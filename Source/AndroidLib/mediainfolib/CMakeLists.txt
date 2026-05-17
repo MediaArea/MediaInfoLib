@@ -13,6 +13,8 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../../../brotli/CMakeLists.txt)
     set(BUILD_BROTLI ON CACHE BOOL "Build bundled Brotli" FORCE)
 endif()
 
+find_package(curl REQUIRED CONFIG)
+
 add_subdirectory(../../../Project/CMake ${CMAKE_CURRENT_BINARY_DIR}/MediaInfoLib)
 
 target_link_options(mediainfo
