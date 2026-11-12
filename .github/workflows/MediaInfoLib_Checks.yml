@@ -93,7 +93,7 @@ jobs:
         run: |
           if [ "$RUNNER_OS" == "Linux" ]; then
             sudo apt-get update -y
-            sudo apt-get install -y ccache libbrotli-dev libxml2-utils zlib1g-dev libcurl4-gnutls-dev libmms-dev ${{ matrix.environement == 'cmake-dll' && 'g++-mingw-w64-x86-64' || '' }} ${{ env.LINK_CURL_GRAPHVIZ && 'libgraphviz-dev' || '' }}
+            sudo apt-get install -y ccache ${{ matrix.environement != 'minimal' && 'libbrotli-dev' || '' }} libxml2-utils zlib1g-dev libcurl4-gnutls-dev libmms-dev ${{ matrix.environement == 'cmake-dll' && 'g++-mingw-w64-x86-64' || '' }} ${{ env.LINK_CURL_GRAPHVIZ && 'libgraphviz-dev' || '' }}
           fi
           if [ "$RUNNER_OS" == "macOS" ]; then
             brew install brotli ccache libtool automake ${{ env.LINK_CURL_GRAPHVIZ && 'graphviz' || '' }}
@@ -442,7 +442,7 @@ jobs:
           exit ${Status}
 
   # Functions of the UWP API (WinRT for the files, which works without package except FutureAccessList), not in a solution: files of the UWP
-  # projects of zlib, ZenLib and MediaInfoLib (MSVC2022) compiled with and without Unicode, test program run with Unicode (C API)
+  # projects of zlib, Brotli, ZenLib and MediaInfoLib (MSVC2022) compiled with and without Unicode, test program run with Unicode (C API)
   UWP:
     name: UWP (x64)
     runs-on: windows-latest
@@ -457,6 +457,11 @@ jobs:
         with:
           repository: MediaArea/zlib
           path: zlib
+      - name: Checkout brotli
+        uses: actions/checkout@v6
+        with:
+          repository: MediaArea/brotli
+          path: brotli
       - name: Checkout MediaInfoLib
         uses: actions/checkout@v6
         with:
@@ -482,9 +487,9 @@ jobs:
           # Files of the UWP projects with the definitions of MediaInfoLib_UWP.vcxproj, static libraries as for an application (only the objects
           # used), one compilation per call for the compiler cache
           Source=$(cygpath -w "${PWD}/MediaInfoLib/Source")
-          export Flags="/DWINAPI_FAMILY=WINAPI_FAMILY_APP /D__WRL_NO_DEFAULT_LIB__ /DWINDOWS_UWP /DMEDIAINFO_MPEGTS_DUPLICATE_NO /DMEDIAINFO_LIBCURL_DLL_RUNTIME /DMEDIAINFO_GRAPHVIZ_DLL_RUNTIME /DFMT_UNICODE=0 /D_CRT_SECURE_NO_WARNINGS /I${Source} /I${Source}\ThirdParty\aes-gladman /I${Source}\ThirdParty\hmac-gladman /I${Source}\ThirdParty\sha1-gladman /I${Source}\ThirdParty\sha2-gladman /I${Source}\ThirdParty\md5 /I${Source}\ThirdParty\base64 /I${Source}\ThirdParty /I$(cygpath -w "${PWD}/ZenLib/Source") /I$(cygpath -w "${PWD}/zlib")"
+          export Flags="/DWINAPI_FAMILY=WINAPI_FAMILY_APP /D__WRL_NO_DEFAULT_LIB__ /DWINDOWS_UWP /DMEDIAINFO_MPEGTS_DUPLICATE_NO /DMEDIAINFO_LIBCURL_DLL_RUNTIME /DMEDIAINFO_GRAPHVIZ_DLL_RUNTIME /DFMT_UNICODE=0 /DMEDIAINFO_BROTLI_YES /D_CRT_SECURE_NO_WARNINGS /I${Source} /I${Source}\ThirdParty\aes-gladman /I${Source}\ThirdParty\hmac-gladman /I${Source}\ThirdParty\sha1-gladman /I${Source}\ThirdParty\sha2-gladman /I${Source}\ThirdParty\md5 /I${Source}\ThirdParty\base64 /I${Source}\ThirdParty /I$(cygpath -w "${PWD}/ZenLib/Source") /I$(cygpath -w "${PWD}/zlib") /I$(cygpath -w "${PWD}/brotli/c/include")"
           for Unicode in yes no ; do
-            for Project in zlib/contrib/vstudio/vc17/zlibuwp ZenLib/Project/MSVC2022/Library/ZenLib_UWP MediaInfoLib/Project/MSVC2022/Library/MediaInfoLib_UWP ; do
+            for Project in zlib/contrib/vstudio/vc17/zlibuwp brotli/Project/MSVC2022/brotliuwp ZenLib/Project/MSVC2022/Library/ZenLib_UWP MediaInfoLib/Project/MSVC2022/Library/MediaInfoLib_UWP ; do
               export Output="build_uwp_${Unicode}\\$(basename ${Project})\\" UnicodeFlags=$([ "${Unicode}" == "yes" ] && echo "/DUNICODE /D_UNICODE")
               mkdir -p "build_uwp_${Unicode}/$(basename ${Project})"
               powershell -NoProfile -Command "([xml](Get-Content '${Project}.vcxproj')).Project.ItemGroup.ClCompile.Include | ForEach-Object { Join-Path (Split-Path '${Project}.vcxproj') \$_ }" | tr -d '\r' \
@@ -497,15 +502,15 @@ jobs:
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
-          set Flags=/DWINAPI_FAMILY=WINAPI_FAMILY_APP /D__WRL_NO_DEFAULT_LIB__ /DWINDOWS_UWP /DMEDIAINFO_MPEGTS_DUPLICATE_NO /DMEDIAINFO_LIBCURL_DLL_RUNTIME /DMEDIAINFO_GRAPHVIZ_DLL_RUNTIME /DFMT_UNICODE=0 /D_CRT_SECURE_NO_WARNINGS
+          set Flags=/DWINAPI_FAMILY=WINAPI_FAMILY_APP /D__WRL_NO_DEFAULT_LIB__ /DWINDOWS_UWP /DMEDIAINFO_MPEGTS_DUPLICATE_NO /DMEDIAINFO_LIBCURL_DLL_RUNTIME /DMEDIAINFO_GRAPHVIZ_DLL_RUNTIME /DFMT_UNICODE=0 /DMEDIAINFO_BROTLI_YES /D_CRT_SECURE_NO_WARNINGS
           set Source=%CD%\MediaInfoLib\Source
-          set Includes=/I%Source% /I%Source%\ThirdParty\aes-gladman /I%Source%\ThirdParty\hmac-gladman /I%Source%\ThirdParty\sha1-gladman /I%Source%\ThirdParty\sha2-gladman /I%Source%\ThirdParty\md5 /I%Source%\ThirdParty\base64 /I%Source%\ThirdParty /I%CD%\ZenLib\Source /I%CD%\zlib
+          set Includes=/I%Source% /I%Source%\ThirdParty\aes-gladman /I%Source%\ThirdParty\hmac-gladman /I%Source%\ThirdParty\sha1-gladman /I%Source%\ThirdParty\sha2-gladman /I%Source%\ThirdParty\md5 /I%Source%\ThirdParty\base64 /I%Source%\ThirdParty /I%CD%\ZenLib\Source /I%CD%\zlib /I%CD%\brotli\c\include
           set Test=MediaInfoLib\Project\GNU\Library\test
           rem Test program for the code page of the system (cp1252) and with the code page of its manifest, which initializes WinRT as an application
           rem does it: with Unicode with the C API of MediaInfoDLL.cpp, without Unicode only linked (C++ classes, the names given as the bytes of
           rem the code page which are also UTF-8 text are read as UTF-8 with UWP, not as the existing name)
-          cl /nologo /EHsc /O1 %Flags% /DUNICODE /D_UNICODE %Includes% /Fobuild_uwp_yes\ /Febuild_uwp_yes\mil_filename_1252.exe %Test%\Source\filename.cpp %Source%\MediaInfoDLL\MediaInfoDLL.cpp build_uwp_yes\MediaInfoLib_UWP.lib build_uwp_yes\ZenLib_UWP.lib build_uwp_yes\zlibuwp.lib runtimeobject.lib || exit /b 1
-          cl /nologo /EHsc /O1 %Flags% %Includes% /Fobuild_uwp_no\ /Febuild_uwp_no\mil_filename.exe %Test%\Source\filename.cpp build_uwp_no\MediaInfoLib_UWP.lib build_uwp_no\ZenLib_UWP.lib build_uwp_no\zlibuwp.lib runtimeobject.lib || exit /b 1
+          cl /nologo /EHsc /O1 %Flags% /DUNICODE /D_UNICODE %Includes% /Fobuild_uwp_yes\ /Febuild_uwp_yes\mil_filename_1252.exe %Test%\Source\filename.cpp %Source%\MediaInfoDLL\MediaInfoDLL.cpp build_uwp_yes\MediaInfoLib_UWP.lib build_uwp_yes\ZenLib_UWP.lib build_uwp_yes\zlibuwp.lib build_uwp_yes\brotliuwp.lib runtimeobject.lib || exit /b 1
+          cl /nologo /EHsc /O1 %Flags% %Includes% /Fobuild_uwp_no\ /Febuild_uwp_no\mil_filename.exe %Test%\Source\filename.cpp build_uwp_no\MediaInfoLib_UWP.lib build_uwp_no\ZenLib_UWP.lib build_uwp_no\zlibuwp.lib build_uwp_no\brotliuwp.lib runtimeobject.lib || exit /b 1
           for %%c in (65001 932) do (
             copy /y build_uwp_yes\mil_filename_1252.exe build_uwp_yes\mil_filename_%%c.exe >nul
             mt -nologo -manifest %Test%\codepage_%%c.manifest -outputresource:build_uwp_yes\mil_filename_%%c.exe;1 || exit /b 1
