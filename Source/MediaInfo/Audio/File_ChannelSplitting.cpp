@@ -116,7 +116,6 @@ void File_ChannelSplitting::Streams_Fill()
         Open_Buffer_Init(&Parser);
         Parser.Accept();
         Fill(&Parser);
-        size_t Pos=Count_Get(Stream_Audio);
         Merge(Parser);
 
         for (int c=0; c<2; c++)

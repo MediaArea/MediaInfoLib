@@ -740,8 +740,8 @@ protected :
         bool    DropFrame;
 
         mxftimecode(int16u RoundedTimecodeBase_ = 0, int64u StartTimecode_ = (int64u)-1, bool DropFrame_ = false)
-            : RoundedTimecodeBase(RoundedTimecodeBase_)
-            , StartTimecode(StartTimecode_)
+            : StartTimecode(StartTimecode_)
+            , RoundedTimecodeBase(RoundedTimecodeBase_)
             , DropFrame(DropFrame_)
         {
         }
@@ -1180,6 +1180,7 @@ protected :
             *this = b;
             b.Parser = nullptr;
         }
+        descriptor& operator=(const descriptor&) = default;
 
         ~descriptor()
         {

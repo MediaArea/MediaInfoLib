@@ -2071,7 +2071,7 @@ void File_Av2::frame_header(bool isFirst)
 }
 
 //---------------------------------------------------------------------------
-void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u uniformSbSize, int8u sbSize, bool isBridge)
+void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u /*uniformSbSize*/, int8u sbSize, bool isBridge)
 {
     const int8u Num_4x4_Blocks_Wide[BLOCK_SIZES] = {
         1, 1, 2, 2, 2, 4, 4, 4, 8, 8, 8,

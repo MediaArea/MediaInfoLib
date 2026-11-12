@@ -1275,7 +1275,7 @@ public :
     //Fill with datas
     void Fill_Dup (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
     void Fill_Measure (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, const Ztring& Measure, bool Replace=false);
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string&  Value, const Ztring& Measure, bool Utf8=true, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Measure, Replace);}
+    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string&  Value, const Ztring& Measure, bool /*Utf8*/=true, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Measure, Replace);}
     inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, int            Value, const Ztring& Measure, int8u Radix=10, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Measure, Replace);}
     inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, const Ztring& Measure, int8u AfterComma=3, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, AfterComma), Measure, Replace);}
     void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
@@ -1736,21 +1736,21 @@ public :
         void                RanOutOfData(const char* Prefix = nullptr);
         void                SynchLost(const char* Prefix = nullptr, int64u CountOfBytes = 0, bool AreZero = false, int64u Offset = (int64u)-1); //Offset of the first lost byte, by default CountOfBytes before the current position
     #else //MEDIAINFO_CONFORMANCE
-        void                Fill_Conformance(const char* Field, const char* Value, uint8_t Flags = {}, conformance_type Level = Conformance_Error, stream_t StreamKind = Stream_Max, size_t StreamPos = 0) {}
+        void                Fill_Conformance(const char* /*Field*/, const char* /*Value*/, uint8_t /*Flags*/ = {}, conformance_type /*Level*/ = Conformance_Error, stream_t /*StreamKind*/ = Stream_Max, size_t /*StreamPos*/ = 0) {}
         void                Fill_Conformance(const char* Field, const string& Value, uint8_t Flags = {}, conformance_type Level = Conformance_Error, stream_t StreamKind = Stream_Max, size_t StreamPos = 0) { Fill_Conformance(Field, Value.c_str(), Flags, Level, StreamKind, StreamPos); }
-        void                Fill_Conformance_Specification(const char* Field, const string& Specification, const conformance_errors& Errors, conformance_type Level = Conformance_Error) {}
+        void                Fill_Conformance_Specification(const char* /*Field*/, const string& /*Specification*/, const conformance_errors& /*Errors*/, conformance_type /*Level*/ = Conformance_Error) {}
         void                Clear_Conformance() {}
-        void                Merge_Conformance(bool FromConfig = false) {}
+        void                Merge_Conformance(bool /*FromConfig*/ = false) {}
         void                Merge_Conformance(File__Analyze&) {}
         void                Streams_Finish_Conformance(stream_t = Stream_Max, size_t = (size_t)-1) {}
         void                Conformance_Stream_Move(stream_t, size_t, size_t) {}
         void                Conformance_Stream_Erase(stream_t, size_t) {}
         string              CreateElementName() { return {}; }
-        string              BuildConformanceName(const string& ParserName, const char* Prefix, const char* Suffix) { return {}; }
-        void                IsTruncated(int64u ExpectedSize = (int64u)-1, bool MoreThan = false, const char* = nullptr) {}
-        void                DurationIssue(int64u ActualDuration, int64u ExpectedDuration = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr) {}
+        string              BuildConformanceName(const string& /*ParserName*/, const char* /*Prefix*/, const char* /*Suffix*/) { return {}; }
+        void                IsTruncated(int64u /*ExpectedSize*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* = nullptr) {}
+        void                DurationIssue(int64u /*ActualDuration*/, int64u /*ExpectedDuration*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* /*Prefix*/ = nullptr) {}
         void                RanOutOfData(const char* = nullptr) { Trusted_IsNot(); }
-        void                SynchLost(const char* = nullptr, int64u CountOfBytes = 0, bool AreZero = false, int64u = (int64u)-1) { Trusted_IsNot(); }
+        void                SynchLost(const char* = nullptr, int64u /*CountOfBytes*/ = 0, bool /*AreZero*/ = false, int64u = (int64u)-1) { Trusted_IsNot(); }
     #endif //MEDIAINFO_CONFORMANCE
 
     #if MEDIAINFO_SEEK
