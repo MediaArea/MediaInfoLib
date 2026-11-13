@@ -5410,6 +5410,9 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                     Fill_Conformance("DolbyVisionConfiguration dv_bl_signal_compatibility_id", ("Dolby Vision configuration dv_profile 20 does not permit a cross-compatible base layer (actual " + Container_Compatibility.To_UTF8() + ", expected none)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
             }
         }
+    #else //MEDIAINFO_CONFORMANCE
+        (void)ToAdd_colour_range;
+        (void)ToAdd_matrix_coefficients;
     #endif //MEDIAINFO_CONFORMANCE
 }
 
