@@ -363,6 +363,8 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
             {
                 if (MatchQName(Asset_Item, "Id", NameSpace))
                     Id=Dcp_Lower(Dcp_Text(Asset_Item));
+                if (MatchQName(Asset_Item, "Chunk", NameSpace))
+                    Errors.Add("Chunk is not in a ChunkList (Id "+Id+")");
                 if (!MatchQName(Asset_Item, "ChunkList", NameSpace))
                     continue;
                 for (const auto* Chunk=Asset_Item->FirstChildElement(); Chunk; Chunk=Chunk->NextSiblingElement())
