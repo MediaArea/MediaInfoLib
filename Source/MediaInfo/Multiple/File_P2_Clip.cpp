@@ -331,6 +331,9 @@ bool File_P2_Clip::FileHeader_Begin()
                             };
                             Fill(Stream_General, 0, General_Encoded_Application_CompanyName, Text(Manufacturer->GetText()));
                             Fill(Stream_General, 0, General_Encoded_Application_Name, Text(ModelName->GetText()));
+                            XMLElement* SerialNo=Device->FirstChildElement("SerialNo.");
+                            if (SerialNo && SerialNo->GetText())
+                                Fill(Stream_General, 0, "SerialNumber", Text(SerialNo->GetText())); //The version of the writing software for some applications writing their name as device (e.g. "2.2.0"), see the generic code
                         }
                     }
 

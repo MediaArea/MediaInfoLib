@@ -143,6 +143,9 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                     const char* modelName=Element->Attribute("modelName");
                     if (modelName)
                         Fill(Stream_General, 0, General_Encoded_Hardware_Model, modelName, Unlimited, true, true);
+                    const char* serialNo=Element->Attribute("serialNo");
+                    if (serialNo)
+                        Fill(Stream_General, 0, "SerialNumber", string(serialNo), true, true);
                 }
             }
 

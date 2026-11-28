@@ -4213,6 +4213,34 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     RemoveSynonyms(General_Encoded_Hardware_CompanyName, General_Encoded_Hardware_Model);
     RemoveSynonyms(General_Encoded_Application_CompanyName, General_Encoded_Application_Name);
 
+    // Serial number of the device which is a version, e.g. some applications write their version as serial number of the device of the Sony Non-Real Time Metadata or of a P2 Clip
+    // (version of the hardware, or of the application if the device is the writing application)
+    {
+        const Ztring SerialNumber = Retrieve_Const(Stream_General, StreamPos, "SerialNumber");
+        if (SerialNumber == __T("4294967295")) {
+            Clear(Stream_General, StreamPos, "SerialNumber"); // Not set (0xFFFFFFFF), e.g. by Sony ILCE cameras
+        }
+        auto IsVersion = !SerialNumber.empty() && SerialNumber.front() != __T('.') && SerialNumber.back() != __T('.') && SerialNumber.find(__T('.')) != string::npos;
+        for (const auto Character : SerialNumber) {
+            if ((Character < __T('0') || Character > __T('9')) && Character != __T('.')) {
+                IsVersion = false;
+            }
+        }
+        if (IsVersion) {
+            auto Parameter_Version = (size_t)-1;
+            if (!Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).empty() || !Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_Model).empty()) {
+                Parameter_Version = General_Encoded_Hardware_Version;
+            }
+            else if (!Retrieve_Const(Stream_General, StreamPos, General_Encoded_Application_CompanyName).empty() || !Retrieve_Const(Stream_General, StreamPos, General_Encoded_Application_Name).empty()) {
+                Parameter_Version = General_Encoded_Application_Version;
+            }
+            if (Parameter_Version != (size_t)-1 && Retrieve_Const(Stream_General, StreamPos, Parameter_Version).empty()) {
+                Fill(Stream_General, StreamPos, Parameter_Version, SerialNumber);
+                Clear(Stream_General, StreamPos, "SerialNumber");
+            }
+        }
+    }
+
     // Hardware which is the writing application or library, e.g. some applications write their company, their name and their version as the device of the Sony Non-Real Time Metadata
     // (same company and same version, e.g. "OPENCUBE MxfTk 2.4" for "OpenCube MXFTk 2.4", "AmberFin MXF Express 1.3" for a library 1.3.0.5.1 of AmberFin;
     // not the same name, as the firmware of a camera is often named as the camera)

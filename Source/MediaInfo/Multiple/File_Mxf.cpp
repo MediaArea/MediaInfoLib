@@ -18981,16 +18981,7 @@ void File_Mxf::NonRealTimeMeta(const char* Xml, size_t Xml_Size)
                 else if (!tfsxml_strcmp_charp(n, "modelName"))
                     Fill(Stream_General, 0, General_Encoded_Hardware_Model, tfsxml_decode(v), true, true);
                 else if (!tfsxml_strcmp_charp(n, "serialNo"))
-                {
-                    //Serial number, a version for some applications writing their name as device (e.g. "2.4"), then the hardware is the writing software
-                    const auto SerialNo=tfsxml_decode(v);
-                    auto IsVersion=!SerialNo.empty() && SerialNo.front()!='.' && SerialNo.back()!='.' && SerialNo.find('.')!=string::npos;
-                    for (const auto Character : SerialNo)
-                        if ((Character<'0' || Character>'9') && Character!='.')
-                            IsVersion=false;
-                    if (IsVersion)
-                        Fill(Stream_General, 0, General_Encoded_Hardware_Version, SerialNo, true, true);
-                }
+                    Fill(Stream_General, 0, "SerialNumber", tfsxml_decode(v), true, true); //The version of the writing software for some applications writing their name as device (e.g. "2.4"), see the generic code
             }
             break;
         }
