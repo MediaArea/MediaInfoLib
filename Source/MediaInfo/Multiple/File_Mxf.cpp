@@ -5693,6 +5693,27 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
             Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF PartitionPack KAGSize", "KAGSize is not the same in all partitions of the essence container (actual "+to_string(Partition.KAGSize)+", expected "+to_string(KAGSize.first->second)+')');
     }
 
+    //End of a Partition using a KAG padded to a gridline of this KAG, the first gridline being the start of its Partition Pack (6.4.1)
+    if (Partitions_AreAllParsed())
+    {
+        vector<int64u> Starts;
+        for (const auto& Partition : Partitions)
+            Starts.push_back(Partition.StreamOffset);
+        sort(Starts.begin(), Starts.end());
+        const auto End_Last=RandomIndexPack_Offset;
+        for (const auto& Partition : Partitions)
+        {
+            if (Partition.KAGSize<2 || Partition.KAGSize>1048576)
+                continue; //No grid, undefined grid or wrong value reported elsewhere
+            const auto Next=upper_bound(Starts.begin(), Starts.end(), Partition.StreamOffset);
+            if (Next==Starts.end() && RandomIndexPack_Offset==(int64u)-1)
+                continue; //End of the last Partition unknown without Random Index Pack, e.g. a truncated file
+            const auto End=Next==Starts.end()?End_Last:*Next;
+            if (End>Partition.StreamOffset && (End-Partition.StreamOffset)%Partition.KAGSize)
+                Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF PartitionPack KAGSize", "End of the Partition is not on a gridline of its KLV Alignment Grid (actual "+to_string(End-Partition.StreamOffset)+" bytes, expected a multiple of "+to_string(Partition.KAGSize)+')');
+        }
+    }
+
     //Preface
     const string* OperationalPattern_Preface=nullptr;
     auto OperationalPattern_IsSame=true;
