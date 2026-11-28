@@ -8840,6 +8840,14 @@ void File_Mxf::CompliantWith_St2067202_Essence (const imf_image& Image, conforma
     if (!NamespaceURI || NamespaceURI->empty())
         Errors.Add("NamespaceURI is missing");
 
+    //Frame wrapping of SMPTE ST 379-2 (7.1)
+    auto ContainerConstraints_IsPresent=false;
+    for (const auto& SubDescriptor : Image.SubDescriptors)
+        if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
+            ContainerConstraints_IsPresent=true;
+    if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
+        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+
     //Static XML Documents after the essence and index partitions (5.4), from the partitions parsed
     auto GenericStream_IsPresent=false;
     for (const auto& Partition : Partitions)
