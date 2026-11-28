@@ -109,6 +109,9 @@
 #endif //defined(MEDIAINFO_REFERENCES_YES)
 #include "ZenLib/FileName.h"
 #include "MediaInfo/MediaInfo_Internal.h"
+#if MEDIAINFO_CONFORMANCE
+#include "MediaInfo/XmlUtils.h"
+#endif //MEDIAINFO_CONFORMANCE
 #if defined(MEDIAINFO_REFERENCES_YES)
     #include "MediaInfo/Multiple/File__ReferenceFilesHelper.h"
 #endif //defined(MEDIAINFO_REFERENCES_YES)
@@ -7703,6 +7706,529 @@ void File_Mxf::ImfImage_MasteringDisplay (const properties& Properties, const in
     if (X[0]<X[1] || X[0]<X[2] || Y[1]<Y[0] || Y[1]<Y[2])
         Warnings.Add(string(Prefix)+" Primaries are not ordered with the largest x chromaticity coordinate first then the largest y one");
 }
+
+//---------------------------------------------------------------------------
+// File Descriptor of an EssenceDescriptor of a Composition Playlist (RegXML, SMPTE ST 2001-1)
+#if MEDIAINFO_CONFORMANCE
+namespace
+{
+
+enum regxml_type
+{
+    RegXml_UInt8,
+    RegXml_UInt16,
+    RegXml_UInt32,
+    RegXml_Int16,
+    RegXml_Int32,
+    RegXml_Boolean,
+    RegXml_Rational,
+    RegXml_UL,
+    RegXml_Bytes, //Hexadecimal
+    RegXml_Int32Array,
+    RegXml_RGBALayout,
+    RegXml_J2KComponentSizing,
+    RegXml_ColorPrimaries, //3 primaries
+    RegXml_ColorPrimary, //White point
+    RegXml_J2KExtendedCapabilities,
+    RegXml_FrameLayout,
+    RegXml_ColorSiting,
+    RegXml_ScanningDirection,
+    RegXml_AlphaTransparency,
+    RegXml_FieldDominance,
+    RegXml_SignalStandard,
+};
+
+struct regxml_property
+{
+    const char* Name;
+    int64u      Key;
+    regxml_type Type;
+};
+
+const regxml_property RegXml_Properties[]=
+{
+    //File Descriptor, Generic Picture Essence Descriptor (SMPTE ST 377-1)
+    { "SampleRate",                     0x3001, RegXml_Rational },
+    { "ContainerFormat",                0x3004, RegXml_UL },
+    { "Codec",                          0x3005, RegXml_UL },
+    { "PictureCompression",             0x3201, RegXml_UL },
+    { "StoredHeight",                   0x3202, RegXml_UInt32 },
+    { "StoredWidth",                    0x3203, RegXml_UInt32 },
+    { "SampledHeight",                  0x3204, RegXml_UInt32 },
+    { "SampledWidth",                   0x3205, RegXml_UInt32 },
+    { "SampledXOffset",                 0x3206, RegXml_Int32 },
+    { "SampledYOffset",                 0x3207, RegXml_Int32 },
+    { "DisplayHeight",                  0x3208, RegXml_UInt32 },
+    { "DisplayWidth",                   0x3209, RegXml_UInt32 },
+    { "DisplayXOffset",                 0x320A, RegXml_Int32 },
+    { "DisplayYOffset",                 0x320B, RegXml_Int32 },
+    { "FrameLayout",                    0x320C, RegXml_FrameLayout },
+    { "VideoLineMap",                   0x320D, RegXml_Int32Array },
+    { "ImageAspectRatio",               0x320E, RegXml_Rational },
+    { "AlphaTransparency",              0x320F, RegXml_AlphaTransparency },
+    { "TransferCharacteristic",         0x3210, RegXml_UL },
+    { "ImageAlignmentOffset",           0x3211, RegXml_UInt32 },
+    { "FieldDominance",                 0x3212, RegXml_FieldDominance },
+    { "ImageStartOffset",               0x3213, RegXml_UInt32 },
+    { "ImageEndOffset",                 0x3214, RegXml_UInt32 },
+    { "SignalStandard",                 0x3215, RegXml_SignalStandard },
+    { "StoredF2Offset",                 0x3216, RegXml_Int32 },
+    { "DisplayF2Offset",                0x3217, RegXml_Int32 },
+    { "ActiveFormatDescriptor",         0x3218, RegXml_UInt8 },
+    { "ColorPrimaries",                 0x3219, RegXml_UL },
+    { "CodingEquations",                0x321A, RegXml_UL },
+    //CDCI Picture Essence Descriptor
+    { "ComponentDepth",                 0x3301, RegXml_UInt32 },
+    { "HorizontalSubsampling",          0x3302, RegXml_UInt32 },
+    { "ColorSiting",                    0x3303, RegXml_ColorSiting },
+    { "BlackRefLevel",                  0x3304, RegXml_UInt32 },
+    { "WhiteRefLevel",                  0x3305, RegXml_UInt32 },
+    { "ColorRange",                     0x3306, RegXml_UInt32 },
+    { "PaddingBits",                    0x3307, RegXml_Int16 },
+    { "VerticalSubsampling",            0x3308, RegXml_UInt32 },
+    { "AlphaSampleDepth",               0x3309, RegXml_UInt32 },
+    { "ReversedByteOrder",              0x330B, RegXml_Boolean },
+    //RGBA Picture Essence Descriptor
+    { "PixelLayout",                    0x3401, RegXml_RGBALayout },
+    { "Palette",                        0x3403, RegXml_Bytes },
+    { "PaletteLayout",                  0x3404, RegXml_RGBALayout },
+    { "ScanningDirection",              0x3405, RegXml_ScanningDirection },
+    { "ComponentMaxRef",                0x3406, RegXml_UInt32 },
+    { "ComponentMinRef",                0x3407, RegXml_UInt32 },
+    { "AlphaMaxRef",                    0x3408, RegXml_UInt32 },
+    { "AlphaMinRef",                    0x3409, RegXml_UInt32 },
+    //Mastering display (SMPTE ST 2067-21)
+    { "MasteringDisplayPrimaries",      Elements::MasteringDisplayPrimaries, RegXml_ColorPrimaries },
+    { "MasteringDisplayWhitePointChromaticity", Elements::MasteringDisplayWhitePointChromaticity, RegXml_ColorPrimary },
+    { "MasteringDisplayMaximumLuminance", Elements::MasteringDisplayMaximumLuminance, RegXml_UInt32 },
+    { "MasteringDisplayMinimumLuminance", Elements::MasteringDisplayMinimumLuminance, RegXml_UInt32 },
+    //JPEG 2000 Picture Sub-Descriptor (SMPTE ST 422)
+    { "Rsiz",                           Elements::Rsiz, RegXml_UInt16 },
+    { "Xsiz",                           Elements::Xsiz, RegXml_UInt32 },
+    { "Ysiz",                           Elements::Ysiz, RegXml_UInt32 },
+    { "XOsiz",                          Elements::XOsiz, RegXml_UInt32 },
+    { "YOsiz",                          Elements::YOsiz, RegXml_UInt32 },
+    { "XTsiz",                          Elements::XTsiz, RegXml_UInt32 },
+    { "YTsiz",                          Elements::YTsiz, RegXml_UInt32 },
+    { "XTOsiz",                         Elements::XTOsiz, RegXml_UInt32 },
+    { "YTOsiz",                         Elements::YTOsiz, RegXml_UInt32 },
+    { "Csiz",                           Elements::Csiz, RegXml_UInt16 },
+    { "PictureComponentSizing",         Elements::PictureComponentSizing, RegXml_J2KComponentSizing },
+    { "CodingStyleDefault",             Elements::CodingStyleDefault, RegXml_Bytes },
+    { "QuantizationDefault",            Elements::QuantizationDefault, RegXml_Bytes },
+    { "J2CLayout",                      Elements::J2CLayout, RegXml_RGBALayout },
+    { "J2KExtendedCapabilities",        Elements::J2KExtendedCapabilities, RegXml_J2KExtendedCapabilities },
+};
+
+const char* const RegXml_FrameLayouts[]={"FullFrame", "SeparateFields", "OneField", "MixedFields", "SegmentedFrame"};
+const char* const RegXml_ColorSitings[]={"CoSiting", "MidPoint", "ThreeTap", "Quincunx", "Rec601", "LineAlternating", "VerticalMidpoint"};
+
+struct regxml_component
+{
+    const char* Name;
+    char        Code;
+};
+const regxml_component RegXml_Components[]=
+{
+    { "CompNull",       '\0' },
+    { "CompRed",        'R' },
+    { "CompGreen",      'G' },
+    { "CompBlue",       'B' },
+    { "CompAlpha",      'A' },
+    { "CompFill",       'F' },
+    { "CompPalette",    'P' },
+    { "CompRedLSBs",    'r' },
+    { "CompGreenLSBs",  'g' },
+    { "CompBlueLSBs",   'b' },
+    { "CompAlphaLSBs",  'a' },
+    { "CompLuma",       'Y' },
+    { "CompColorDifferenceU", 'U' },
+    { "CompColorDifferenceV", 'V' },
+    { "CompComposite",  'W' },
+    { "CompColorX",     'X' },
+    { "CompColorY",     'Y' },
+    { "CompColorZ",     'Z' },
+};
+
+//Symbols used instead of ULs by some writers
+struct regxml_ul
+{
+    const char* Name;
+    int64u      Hi;
+    int64u      Lo;
+};
+const regxml_ul RegXml_ULs[]=
+{
+    { "TransferCharacteristic_ITU709",  0x060E2B3404010101LL, 0x0401010101020000LL },
+    { "ColorPrimaries_ITU709",          0x060E2B3404010106LL, 0x0401010103030000LL },
+    { "CodingEquations_ITU601",         0x060E2B3404010101LL, 0x0401010102010000LL },
+    { "CodingEquations_ITU709",         0x060E2B3404010101LL, 0x0401010102020000LL },
+};
+
+//---------------------------------------------------------------------------
+string RegXml_Text(const tinyxml2::XMLElement* Element)
+{
+    const char* Text=Element->GetText();
+    if (!Text)
+        return {};
+    string Value(Text);
+    const auto Begin=Value.find_first_not_of(" \t\r\n");
+    if (Begin==string::npos)
+        return {};
+    Value.erase(Value.find_last_not_of(" \t\r\n")+1);
+    Value.erase(0, Begin);
+    return Value;
+}
+
+//---------------------------------------------------------------------------
+bool RegXml_Int(const string& Text, int64s& Value)
+{
+    if (Text.empty() || Text.size()>20)
+        return false;
+    char* End;
+    Value=strtoll(Text.c_str(), &End, 10);
+    return !*End;
+}
+
+//---------------------------------------------------------------------------
+string RegXml_BigEndian(int64u Value, size_t Size)
+{
+    string Result(Size, '\0');
+    for (size_t i=Size; i--;)
+    {
+        Result[i]=(char)(Value&0xFF);
+        Value>>=8;
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+bool RegXml_Hex(const string& Text, string& Value)
+{
+    Value.clear();
+    int Nibble=-1;
+    for (auto Character : Text)
+    {
+        int Digit;
+        if (Character>='0' && Character<='9')
+            Digit=Character-'0';
+        else if (Character>='a' && Character<='f')
+            Digit=Character-'a'+10;
+        else if (Character>='A' && Character<='F')
+            Digit=Character-'A'+10;
+        else if (Character=='.' || Character==' ' || Character=='-')
+            continue;
+        else
+            return false;
+        if (Nibble<0)
+            Nibble=Digit;
+        else
+        {
+            Value+=(char)(Nibble<<4|Digit);
+            Nibble=-1;
+        }
+    }
+    return Nibble<0;
+}
+
+//---------------------------------------------------------------------------
+//Value of a property in its KLV coding, empty if the RegXML value is not understood
+string RegXml_Value(const tinyxml2::XMLElement* Element, regxml_type Type)
+{
+    const auto Text=RegXml_Text(Element);
+    int64s Value;
+    string Result;
+    switch (Type)
+    {
+        case RegXml_UInt8           : return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_UInt16          : return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFFFF?RegXml_BigEndian(Value, 2):string();
+        case RegXml_UInt32          : return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFFFFFFFFLL?RegXml_BigEndian(Value, 4):string();
+        case RegXml_Int16           : return RegXml_Int(Text, Value) && Value>=-0x8000 && Value<=0x7FFF?RegXml_BigEndian((int64u)Value, 2):string();
+        case RegXml_Int32           : return RegXml_Int(Text, Value) && Value>=-0x80000000LL && Value<=0x7FFFFFFF?RegXml_BigEndian((int64u)Value, 4):string();
+        case RegXml_Boolean         : return Text=="true" || Text=="1"?string(1, '\1'):(Text=="false" || Text=="0"?string(1, '\0'):string());
+        case RegXml_Rational        :
+                                    {
+                                        auto Slash=Text.find('/');
+                                        if (Slash==string::npos)
+                                            Slash=Text.find(' '); //Some writers use a space
+                                        int64s Den;
+                                        if (Slash==string::npos || !RegXml_Int(Text.substr(0, Slash), Value) || !RegXml_Int(Text.substr(Slash+1), Den))
+                                            return {};
+                                        return RegXml_BigEndian((int64u)Value, 4)+RegXml_BigEndian((int64u)Den, 4);
+                                    }
+        case RegXml_UL              :
+                                    {
+                                        for (const auto& UL : RegXml_ULs)
+                                            if (Text==UL.Name)
+                                                return RegXml_BigEndian(UL.Hi, 8)+RegXml_BigEndian(UL.Lo, 8);
+                                        size_t Begin=0;
+                                        if (!Text.rfind("urn:smpte:ul:", 0))
+                                            Begin=13;
+                                        else if (!Text.rfind("urn:uuid:", 0))
+                                            Begin=9; //UL in the UUID syntax by some writers
+                                        if (!RegXml_Hex(Text.substr(Begin), Result) || Result.size()!=16)
+                                            return {};
+                                        return Result;
+                                    }
+        case RegXml_Bytes           : return RegXml_Hex(Text, Result)?Result:string();
+        case RegXml_Int32Array      :
+                                    {
+                                        int32u Count=0;
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            if (!RegXml_Int(RegXml_Text(Item), Value))
+                                                return {};
+                                            Result+=RegXml_BigEndian((int64u)Value, 4);
+                                            Count++;
+                                        }
+                                        return RegXml_BigEndian(Count, 4)+RegXml_BigEndian(4, 4)+Result;
+                                    }
+        case RegXml_RGBALayout      :
+                                    {
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            string Code;
+                                            int64s Size=0;
+                                            for (const auto* Component=Item->FirstChildElement(); Component; Component=Component->NextSiblingElement())
+                                            {
+                                                if (!strcmp(LocalName(Component), "Code"))
+                                                    Code=RegXml_Text(Component);
+                                                else if (!strcmp(LocalName(Component), "ComponentSize") && !RegXml_Int(RegXml_Text(Component), Size))
+                                                    return {};
+                                            }
+                                            const regxml_component* Found=nullptr;
+                                            for (const auto& Component : RegXml_Components)
+                                                if (Code==Component.Name)
+                                                    Found=&Component;
+                                            if (!Found || Size<0 || Size>0xFF)
+                                                return {};
+                                            Result+=Found->Code;
+                                            Result+=(char)Size;
+                                        }
+                                        if (Result.size()>16)
+                                            return {};
+                                        Result.resize(16, '\0');
+                                        return Result;
+                                    }
+        case RegXml_J2KComponentSizing:
+                                    {
+                                        int32u Count=0;
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            int64s Values[3]={-1, -1, -1};
+                                            for (const auto* Component=Item->FirstChildElement(); Component; Component=Component->NextSiblingElement())
+                                            {
+                                                const auto Name=LocalName(Component);
+                                                const auto Pos=!strcmp(Name, "Ssiz")?0:(!strcmp(Name, "XRSiz") || !strcmp(Name, "XRsiz")?1:(!strcmp(Name, "YRSiz") || !strcmp(Name, "YRsiz")?2:-1));
+                                                if (Pos>=0 && !RegXml_Int(RegXml_Text(Component), Values[Pos]))
+                                                    return {};
+                                            }
+                                            for (const auto Item_Value : Values)
+                                            {
+                                                if (Item_Value<0 || Item_Value>0xFF)
+                                                    return {};
+                                                Result+=(char)Item_Value;
+                                            }
+                                            Count++;
+                                        }
+                                        return RegXml_BigEndian(Count, 4)+RegXml_BigEndian(3, 4)+Result;
+                                    }
+        case RegXml_ColorPrimary    :
+        case RegXml_ColorPrimaries  :
+                                    {
+                                        //X and Y of each primary, or of the white point
+                                        vector<const tinyxml2::XMLElement*> Primaries;
+                                        if (Type==RegXml_ColorPrimary)
+                                            Primaries.push_back(Element);
+                                        else
+                                            for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                                Primaries.push_back(Item);
+                                        for (const auto* Primary : Primaries)
+                                        {
+                                            int64s X=-1, Y=-1;
+                                            for (const auto* Component=Primary->FirstChildElement(); Component; Component=Component->NextSiblingElement())
+                                            {
+                                                if (!strcmp(LocalName(Component), "X"))
+                                                    RegXml_Int(RegXml_Text(Component), X);
+                                                else if (!strcmp(LocalName(Component), "Y"))
+                                                    RegXml_Int(RegXml_Text(Component), Y);
+                                            }
+                                            if (X<0 || X>0xFFFF || Y<0 || Y>0xFFFF)
+                                                return {};
+                                            Result+=RegXml_BigEndian(X, 2)+RegXml_BigEndian(Y, 2);
+                                        }
+                                        return Result.size()==(Type==RegXml_ColorPrimary?4:12)?Result:string();
+                                    }
+        case RegXml_J2KExtendedCapabilities:
+                                    {
+                                        int64s Pcap=0;
+                                        string Ccap;
+                                        int32u Ccap_Count=0;
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            const auto Name=LocalName(Item);
+                                            if (!strcmp(Name, "Pcap"))
+                                            {
+                                                if (!RegXml_Int(RegXml_Text(Item), Pcap) || Pcap<0 || Pcap>0xFFFFFFFFLL)
+                                                    return {};
+                                            }
+                                            else if (!strcmp(Name, "Ccapi") || !strcmp(Name, "Ccap"))
+                                                for (const auto* Ccap_Item=Item->FirstChildElement(); Ccap_Item; Ccap_Item=Ccap_Item->NextSiblingElement())
+                                                {
+                                                    if (!RegXml_Int(RegXml_Text(Ccap_Item), Value) || Value<0 || Value>0xFFFF)
+                                                        return {};
+                                                    Ccap+=RegXml_BigEndian(Value, 2);
+                                                    Ccap_Count++;
+                                                }
+                                        }
+                                        return RegXml_BigEndian(Pcap, 4)+RegXml_BigEndian(Ccap_Count, 4)+RegXml_BigEndian(2, 4)+Ccap;
+                                    }
+        case RegXml_FrameLayout     :
+                                    for (size_t i=0; i<sizeof(RegXml_FrameLayouts)/sizeof(*RegXml_FrameLayouts); i++)
+                                        if (Text==RegXml_FrameLayouts[i])
+                                            return RegXml_BigEndian(i, 1);
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_ColorSiting     :
+                                    if (Text=="UnknownSiting")
+                                        return RegXml_BigEndian(0xFF, 1);
+                                    for (size_t i=0; i<sizeof(RegXml_ColorSitings)/sizeof(*RegXml_ColorSitings); i++)
+                                        if (Text==RegXml_ColorSitings[i])
+                                            return RegXml_BigEndian(i, 1);
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_ScanningDirection:
+                                    {
+                                        static const char* const Directions[]={"LeftToRightTopToBottom", "RightToLeftTopToBottom", "LeftToRightBottomToTop", "RightToLeftBottomToTop", "TopToBottomLeftToRight", "TopToBottomRightToLeft", "BottomToTopLeftToRight", "BottomToTopRightToLeft"};
+                                        const auto Name=Text.rfind("ScanningDirection_", 0)?Text:Text.substr(18);
+                                        for (size_t i=0; i<sizeof(Directions)/sizeof(*Directions); i++)
+                                            if (Name==Directions[i])
+                                                return RegXml_BigEndian(i, 1);
+                                        return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+                                    }
+        case RegXml_AlphaTransparency:
+                                    if (Text=="MinValueTransparent" || Text=="AlphaTransparency_MinValueTransparent")
+                                        return string(1, '\0');
+                                    if (Text=="MaxValueTransparent" || Text=="AlphaTransparency_MaxValueTransparent")
+                                        return string(1, '\1');
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_FieldDominance  :
+                                    if (Text=="UnspecifiedField")
+                                        return RegXml_BigEndian(0, 1);
+                                    if (Text=="FieldOne")
+                                        return RegXml_BigEndian(1, 1);
+                                    if (Text=="FieldTwo")
+                                        return RegXml_BigEndian(2, 1);
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_SignalStandard  :
+                                    {
+                                        static const char* const Standards[]={"None", "ITU601", "ITU1358", "SMPTE347M", "SMPTE274M", "SMPTE296M", "SMPTE349M", "SMPTE428_1"};
+                                        const auto Name=Text.rfind("SignalStandard_", 0)?Text:Text.substr(15);
+                                        for (size_t i=0; i<sizeof(Standards)/sizeof(*Standards); i++)
+                                            if (Name==Standards[i])
+                                                return RegXml_BigEndian(i, 1);
+                                        return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+                                    }
+        default                     : return {};
+    }
+}
+
+} //Namespace
+
+//---------------------------------------------------------------------------
+// Properties of a set from its RegXML representation, returns the key of the set (0 if unknown)
+int64u File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, properties& Properties, vector<pair<int64u, properties>>& SubDescriptors, conformance_errors& Errors)
+{
+    struct set_name
+    {
+        const char* Name;
+        int64u      Key;
+    };
+    static const set_name Sets[]=
+    {
+        { "CDCIDescriptor",                     Groups::CDCIDescriptor },
+        { "RGBADescriptor",                     Groups::RGBADescriptor },
+        { "JPEG2000SubDescriptor",              Groups::JPEG2000SubDescriptor },
+        { "JPEG2000PictureSubDescriptor",       Groups::JPEG2000SubDescriptor },
+        { "ContainerConstraintsSubDescriptor",  Groups::ContainerConstraintsSubDescriptor },
+        { "ACESPictureSubDescriptor",           Groups::ACESPictureSubDescriptor },
+        { "TargetFrameSubDescriptor",           Groups::TargetFrameSubDescriptor },
+    };
+    const auto Set_Name=LocalName(Set);
+    int64u Set_Key=0;
+    for (const auto& Item : Sets)
+        if (!strcmp(Set_Name, Item.Name))
+            Set_Key=Item.Key;
+    for (const auto* Item=Set->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+    {
+        const auto Name=LocalName(Item);
+        if (!strcmp(Name, "SubDescriptors"))
+        {
+            for (const auto* SubDescriptor=Item->FirstChildElement(); SubDescriptor; SubDescriptor=SubDescriptor->NextSiblingElement())
+            {
+                SubDescriptors.emplace_back();
+                vector<pair<int64u, properties>> SubDescriptors_Nested;
+                SubDescriptors.back().first=RegXml_Set(SubDescriptor, SubDescriptors.back().second, SubDescriptors_Nested, Errors);
+            }
+            continue;
+        }
+        for (const auto& Property : RegXml_Properties)
+            if (!strcmp(Name, Property.Name))
+            {
+                auto Value=RegXml_Value(Item, Property.Type);
+                if (Value.empty())
+                    Errors.Add(string(Name)+" is not understood (actual \""+RegXml_Text(Item)+"\")");
+                else
+                    Properties[Property.Key]=move(Value);
+                break;
+            }
+    }
+    return Set_Key;
+}
+
+//---------------------------------------------------------------------------
+// EssenceDescriptor of a Composition Playlist checked with the rules of the File Descriptor of an Image Track File of IMF Application #2E
+bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, conformance_errors& Errors, conformance_errors& Warnings)
+{
+    properties Properties;
+    vector<pair<int64u, properties>> SubDescriptors;
+    conformance_errors Parsing_Errors;
+    const auto Key=RegXml_Set(Descriptor, Properties, SubDescriptors, Parsing_Errors);
+    if (Key!=Groups::CDCIDescriptor && Key!=Groups::RGBADescriptor)
+        return false;
+    for (const auto& Error : Parsing_Errors)
+        Errors.Add(Error.Value);
+
+    //Sets as in the Header Metadata
+    imf_image Image;
+    int128u InstanceUID;
+    InstanceUID.hi=0;
+    InstanceUID.lo=1;
+    SetKeys[InstanceUID]=Key;
+    auto& Descriptor_Properties=SetProperties[InstanceUID];
+    Descriptor_Properties=move(Properties);
+    for (auto& SubDescriptor : SubDescriptors)
+    {
+        InstanceUID.lo++;
+        SetKeys[InstanceUID]=SubDescriptor.first;
+        SetProperties[InstanceUID]=move(SubDescriptor.second);
+        Image.SubDescriptors.push_back(InstanceUID);
+    }
+    Image.Properties=&Descriptor_Properties;
+    Image.DescriptorKey=Key;
+    const auto ContainerFormat=Property_Get(Descriptor_Properties, 0x3004);
+    if (ContainerFormat && ContainerFormat->size()==16)
+    {
+        Image.EssenceContainer.hi=BigEndian2int64u(ContainerFormat->data());
+        Image.EssenceContainer.lo=BigEndian2int64u(ContainerFormat->data()+8);
+    }
+    else
+    {
+        Image.EssenceContainer.hi=(int64u)-1;
+        Image.EssenceContainer.lo=(int64u)-1;
+    }
+    CompliantWith_St206721_Descriptors(Image, Errors, Warnings);
+    return true;
+}
+#endif //MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 // Image Track File of IMF Application #2E (SMPTE ST 2067-21:2026, which is a superset of the frame characteristics of the editions since 2016), descriptors only

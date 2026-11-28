@@ -23,6 +23,9 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_DcpCpl.h"
 #include "MediaInfo/Multiple/File_DcpAm.h"
+#if MEDIAINFO_CONFORMANCE && defined(MEDIAINFO_MXF_YES)
+#include "MediaInfo/Multiple/File_Mxf.h"
+#endif //MEDIAINFO_CONFORMANCE && defined(MEDIAINFO_MXF_YES)
 #include "MediaInfo/MediaInfo.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/Multiple/File__ReferenceFilesHelper.h"
@@ -720,6 +723,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     map<string, size_t> EssenceDescriptors; //Id, count of references
     set<string> EssenceDescriptors_Duplicates;
     map<string, pair<string, set<string>>> EssenceDescriptors_Content; //Id, name of the descriptor and of its sub-descriptors
+    map<string, const XMLElement*> EssenceDescriptors_Element; //Id, File Descriptor in RegXML
+    string ApplicationIds;
     struct mga_parameter_set
     {
         string Id;
@@ -767,6 +772,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                         else if (Content.first.empty())
                         {
                             Content.first=LocalName(Descriptor_Item); //File Descriptor (RegXML)
+                            if (!Id.empty())
+                                EssenceDescriptors_Element.emplace(Id, Descriptor_Item);
                             for (const auto* Descriptor_Property=Descriptor_Item->FirstChildElement(); Descriptor_Property; Descriptor_Property=Descriptor_Property->NextSiblingElement())
                                 if (!strcmp(LocalName(Descriptor_Property), "SubDescriptors"))
                                     for (const auto* SubDescriptor=Descriptor_Property->FirstChildElement(); SubDescriptor; SubDescriptor=SubDescriptor->NextSiblingElement())
@@ -784,7 +791,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 const char* Property_NameSpace;
                 const char* Property_Name=LocalName(Property, Property_NameSpace);
                 if (IsSmpteSt2067_2(Property_NameSpace) && !strcmp(Property_Name, "ApplicationIdentification"))
+                {
                     ApplicationIdentification_Count++;
+                    ApplicationIds+=Cpl_Text(Property)+' ';
+                }
                 if (Property_NameSpace && !strncmp(Property_NameSpace, "http://www.smpte-ra.org/ns/2067-203/", 36) && !strcmp(Property_Name, "MGASADMVirtualTrackParameterSet"))
                 {
                     Mga_ParameterSets.emplace_back();
@@ -931,6 +941,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     set<string> Segment_Ids;
     map<string, size_t> TrackIds; //TrackId, count of Segments
     set<string> MainImage_TrackIds;
+    set<string> MainImage_EssenceDescriptors;
     set<string> MainAudio_TrackIds;
     set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
@@ -1010,6 +1021,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 }
                 if (Resource.Marker_IsPresent && Resource.IsValid && Resource.IntrinsicDuration_IsPresent && Resource.IntrinsicDuration<Resource.Marker_Offset_Max)
                     Errors.Add("IntrinsicDuration of a Marker Resource is less than the Offset of a Marker (actual "+to_string(Resource.IntrinsicDuration)+", expected >= "+to_string(Resource.Marker_Offset_Max)+")");
+                if (IsMainImage && !Resource.SourceEncoding.empty())
+                    MainImage_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
@@ -1073,6 +1086,20 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     else
         Errors_Core.clear();
 
+    //EssenceDescriptors of the Main Image Virtual Track with the rules of the File Descriptor of the Application (SMPTE ST 2067-2 6.8: mapping of the File Descriptor of the Track File)
+    conformance_errors Errors_App2E, Warnings_App2E;
+    #if defined(MEDIAINFO_MXF_YES)
+        if (ApplicationIds.find("/2067-21/")!=string::npos)
+            for (const auto& Id : MainImage_EssenceDescriptors)
+            {
+                const auto Element=EssenceDescriptors_Element.find(Id);
+                if (Element==EssenceDescriptors_Element.end())
+                    continue;
+                File_Mxf Mxf;
+                Mxf.CompliantWith_RegXml(Element->second, Errors_App2E, Warnings_App2E);
+            }
+    #endif //defined(MEDIAINFO_MXF_YES)
+
     //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
     set<string> Mga_ParameterSet_Ids;
     for (const auto& ParameterSet : Mga_ParameterSets)
@@ -1103,6 +1130,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Core)
         Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Error : Errors_App2E)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings_App2E)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
     for (const auto& Error : Errors_Isxd)
         Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Mga)

@@ -46,6 +46,11 @@ public :
     File_Mxf();
     ~File_Mxf();
 
+    //Conformance of a File Descriptor in RegXML (e.g. EssenceDescriptor of an IMF Composition Playlist)
+    #if MEDIAINFO_CONFORMANCE
+    bool CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, conformance_errors& Errors, conformance_errors& Warnings); //Rules of the File Descriptor of an Image Track File of IMF Application #2E, returns false if it is not a CDCI or RGBA Picture Essence Descriptor
+    #endif //MEDIAINFO_CONFORMANCE
+
     //int256u
     class int256u
     {
@@ -1795,6 +1800,7 @@ protected :
         void ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings); //4 keys
         void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings); //Codestream restrictions of the JPEG 2000 profiles
         void CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        int64u RegXml_Set (const tinyxml2::XMLElement* Set, properties& Properties, std::vector<std::pair<int64u, properties>>& SubDescriptors, conformance_errors& Errors); //Properties of a set in RegXML, returns the key of the set
         void CompliantWith_St206721_Codestream (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
         conformance_errors CompliantWith_St206721 (conformance_errors& Warnings); //Image Track File of IMF Application #2E, Warnings are filled with the recommendations not followed
         bool CompliantWith_St206721_IsCandidate (); //Candidate for an Image Track File of IMF Application #2E (all descriptor items as expected)
