@@ -197,6 +197,7 @@ static const char* CompanySuffixes =
     "KOREA\n"
     "LABORATORIES\n"
     "LIMITED\n"
+    "LIMITED.\n"
     "LIVING\n"
     "LTD\n"
     "LTD.\n"
