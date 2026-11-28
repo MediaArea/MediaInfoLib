@@ -724,6 +724,107 @@ void Cpl_Homogeneous(const set<string>& Ids, const map<string, const XMLElement*
 }
 
 //---------------------------------------------------------------------------
+//Labels of the sound EssenceDescriptors of a plug-in (MCA items of the soundfield labels)
+void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*>& Elements, const char* Label_Name, bool IsAdm, File__Analyze::conformance_errors& Errors, File__Analyze::conformance_errors& Warnings)
+{
+    for (const auto& Id : Ids)
+    {
+        const auto Element=Elements.find(Id);
+        if (Element==Elements.end())
+            continue;
+        vector<const XMLElement*> Stack(1, Element->second);
+        while (!Stack.empty())
+        {
+            const auto* Item=Stack.back();
+            Stack.pop_back();
+            for (const auto* Child=Item->FirstChildElement(); Child; Child=Child->NextSiblingElement())
+                Stack.push_back(Child);
+            if (strcmp(LocalName(Item), Label_Name))
+                continue;
+            map<string, string> Values;
+            for (const auto* Child=Item->FirstChildElement(); Child; Child=Child->NextSiblingElement())
+                Values[LocalName(Child)]=Cpl_Text(Child);
+            const auto Value=[&](const char* Name) -> const string* {
+                const auto Found=Values.find(Name);
+                return Found==Values.end()?nullptr:&Found->second;
+            };
+            if (IsAdm)
+            {
+                //ADM Soundfield label (SMPTE ST 2067-204 with SMPTE ST 2131): items present and all with the ADM Soundfield label
+                static const char* const Required[]={"MCALabelDictionaryID", "MCATagSymbol", "MCATagName"};
+                for (const auto Name : Required)
+                    if (!Value(Name))
+                        Errors.Add(string(Name)+" of "+Label_Name+" is missing");
+                const auto DictionaryID=Value("MCALabelDictionaryID");
+                string DictionaryID_Lower;
+                if (DictionaryID)
+                    for (auto Character : *DictionaryID)
+                        if (Character!='.' && Character!='-')
+                            DictionaryID_Lower+=(Character>='A' && Character<='Z')?(char)(Character+'a'-'A'):Character;
+                const auto IsAdmLabel_Dictionary=DictionaryID_Lower.size()>=32 && !DictionaryID_Lower.compare(DictionaryID_Lower.size()-32, 14, "060e2b34040101") && !DictionaryID_Lower.compare(DictionaryID_Lower.size()-16, 16, "0302022300000000");
+                const auto IsAdmLabel_Symbol=Value("MCATagSymbol") && *Value("MCATagSymbol")=="ADM";
+                const auto IsAdmLabel_Name=Value("MCATagName") && *Value("MCATagName")=="ADM";
+                const auto Count=(IsAdmLabel_Dictionary?1:0)+(IsAdmLabel_Symbol?1:0)+(IsAdmLabel_Name?1:0);
+                if (Count && Count<3)
+                    Errors.Add(string(Label_Name)+" uses the ADM Soundfield label only in some of MCALabelDictionaryID, MCATagSymbol and MCATagName (actual "+to_string(Count)+" of 3)");
+            }
+            static const char* const Recommended[]={"MCATitle", "MCATitleVersion", "MCAContent", "MCAUseClass"};
+            for (const auto Name : Recommended)
+                if (!Value(Name))
+                    Warnings.Add(string(Name)+" of "+Label_Name+" is not present");
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
+//Id of this file in the Asset Map next to it (SMPTE ST 429-9 in a Mapped File Set, SMPTE ST 2067-2 7.3.1), empty if not found
+string Cpl_AssetMap_Id(const Ztring& File_Name)
+{
+    const ZenLib::FileName Name(File_Name);
+    auto Directory=Name.Path_Get();
+    if (!Directory.empty())
+        Directory+=PathSeparator;
+    const Ztring AssetMap_Name=Directory+__T("ASSETMAP.xml");
+    if (!File::Exists(AssetMap_Name) || File::Size_Get(AssetMap_Name)>0x1000000)
+        return {};
+    XMLDocument AssetMap;
+    if (AssetMap.LoadFile(AssetMap_Name.To_Local().c_str())!=XML_SUCCESS || !AssetMap.FirstChildElement())
+        return {};
+    const string Base=Ztring(Name.Name_Get()+__T('.')+Name.Extension_Get()).To_UTF8();
+    vector<const XMLElement*> Stack(1, AssetMap.FirstChildElement());
+    while (!Stack.empty())
+    {
+        const auto* Item=Stack.back();
+        Stack.pop_back();
+        if (!strcmp(LocalName(Item), "Asset"))
+        {
+            string Id, Path;
+            vector<const XMLElement*> Asset_Stack(1, Item);
+            while (!Asset_Stack.empty())
+            {
+                const auto* Asset_Item=Asset_Stack.back();
+                Asset_Stack.pop_back();
+                for (const auto* Child=Asset_Item->FirstChildElement(); Child; Child=Child->NextSiblingElement())
+                {
+                    if (!strcmp(LocalName(Child), "Id") && Asset_Item==Item)
+                        Id=Cpl_Uuid(Child);
+                    else if (!strcmp(LocalName(Child), "Path"))
+                        Path=Cpl_Text(Child);
+                    else
+                        Asset_Stack.push_back(Child);
+                }
+            }
+            if (Path==Base)
+                return Id;
+            continue;
+        }
+        for (const auto* Child=Item->FirstChildElement(); Child; Child=Child->NextSiblingElement())
+            Stack.push_back(Child);
+    }
+    return {};
+}
+
+//---------------------------------------------------------------------------
 int64u Cpl_Gcd(int64u a, int64u b)
 {
     while (b)
@@ -981,6 +1082,17 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         }
     }
 
+    //Id against the Asset Map
+    for (const auto* Item=Root->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+        if (MatchQName(Item, "Id", NameSpace))
+        {
+            const auto Id=Cpl_Uuid(Item);
+            const auto Id_AssetMap=Cpl_AssetMap_Id(File_Name);
+            if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
+                Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+            break;
+        }
+
     //Composition (6.1)
     if (!EditRate_IsPresent)
         Errors.Add("EditRate is missing");
@@ -1003,6 +1115,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     set<string> MainImage_EssenceDescriptors;
     set<string> MainAudio_TrackIds;
     set<string> MainAudio_EssenceDescriptors;
+    set<string> Adm_EssenceDescriptors, Iab_EssenceDescriptors;
     set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
     {
@@ -1085,6 +1198,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     MainImage_EssenceDescriptors.insert(Resource.SourceEncoding);
                 if (Sequence.IsCoreConstraints && Sequence.Name=="MainAudioSequence" && !Resource.SourceEncoding.empty())
                     MainAudio_EssenceDescriptors.insert(Resource.SourceEncoding);
+                if (!Resource.SourceEncoding.empty() && Sequence.Name=="ADMAudioSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-204/", 0))
+                    Adm_EssenceDescriptors.insert(Resource.SourceEncoding);
+                if (!Resource.SourceEncoding.empty() && Sequence.Name=="IABSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-201/", 0))
+                    Iab_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
@@ -1189,6 +1306,11 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         }
     #endif //defined(MEDIAINFO_MXF_YES)
 
+    //Labels of the EssenceDescriptors of the ADM and IAB Virtual Tracks (SMPTE ST 2067-2 6.8: mapping of the File Descriptor of the Track File)
+    conformance_errors Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab;
+    Cpl_SoundLabels(Adm_EssenceDescriptors, EssenceDescriptors_Element, "ADMSoundfieldGroupLabelSubDescriptor", true, Errors_Adm, Warnings_Adm);
+    Cpl_SoundLabels(Iab_EssenceDescriptors, EssenceDescriptors_Element, "IABSoundfieldLabelSubDescriptor", false, Errors_Iab, Warnings_Iab);
+
     //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
     set<string> Mga_ParameterSet_Ids;
     for (const auto& ParameterSet : Mga_ParameterSets)
@@ -1227,6 +1349,14 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", "SMPTE_ST_2067-50: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Warning : Warnings_App5)
         Fill_Conformance("CPL", "SMPTE_ST_2067-50: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
+    for (const auto& Error : Errors_Adm)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-204: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings_Adm)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-204: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
+    for (const auto& Error : Errors_Iab)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-201: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings_Iab)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-201: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
     for (const auto& Error : Errors_Isxd)
         Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Mga)
@@ -1261,7 +1391,13 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
         if (!Item_NameSpace || strcmp(Item_NameSpace, NameSpace))
             continue;
         if (!strcmp(Item_Name, "Id"))
+        {
             Id_IsPresent=true;
+            const auto Id=Cpl_Uuid(Item);
+            const auto Id_AssetMap=Cpl_AssetMap_Id(File_Name);
+            if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
+                Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+        }
         else if (!strcmp(Item_Name, "IssueDate"))
             IssueDate_IsPresent=true;
         else if (!strcmp(Item_Name, "CompositionPlaylistId"))
