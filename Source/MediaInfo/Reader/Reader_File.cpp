@@ -28,6 +28,8 @@
 #include "ZenLib/FileName.h"
 #include "ZenLib/OS_Utils.h"
 #include <algorithm>
+#include <chrono>
+#include <thread>
 #ifdef WINDOWS
     #undef __TEXT
     #include <windows.h>
@@ -750,9 +752,7 @@ size_t Reader_File::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                         break;
                     }
 
-                    #ifdef WINDOWS
-                        Sleep(1000);
-                    #endif //WINDOWS
+                    std::this_thread::sleep_for(std::chrono::seconds(1));
                 }
 
                 if (CountOfSeconds>=(size_t)MI->Config.File_GrowingFile_Delay_Get())
