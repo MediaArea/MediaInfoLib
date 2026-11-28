@@ -54,6 +54,7 @@ File_Aac::File_Aac()
 
     //File__Tags_Helper
     Base=this;
+    Tags_AtStart_AreParsed=true;
 
     //Configuration
     #if MEDIAINFO_TRACE
@@ -112,6 +113,8 @@ File_Aac::File_Aac()
 
     //Temp - General Audio
     num_window_groups=0;
+    for (size_t g=0; g<8; g++)
+        num_sec[g]=0;
     sbr=NULL;
     ps=NULL;
     raw_data_block_Pos=0;
@@ -396,7 +399,7 @@ bool File_Aac::FileHeader_Begin()
     //Testing
     if (Buffer_Size<4)
         return false;
-    if (!IsSub && (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446)) //Matroska or PDF, the synchronization may find ADTS frames in an attachment
+    if ((!IsSub || IsFormatCandidate) && (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446)) //Matroska or PDF, the synchronization may find ADTS frames in an attachment
     {
         File__Tags_Helper::Reject("AAC");
         return false;
@@ -652,7 +655,15 @@ bool File_Aac::Synchronize_ADTS()
     {
          while (Buffer_Offset+6<=Buffer_Size && (Buffer[Buffer_Offset  ]!=0xFF
                                               || (Buffer[Buffer_Offset+1]&0xF6)!=0xF0))
-            Buffer_Offset++;
+         {
+            //Tags
+            bool Tag_Found_Synchro;
+            size_t Buffer_Offset_BeforeTags=Buffer_Offset;
+            if (!File__Tags_Helper::Synchronize(Tag_Found_Synchro))
+                return false;
+            if (Buffer_Offset==Buffer_Offset_BeforeTags)
+                Buffer_Offset++; //Else tags were parsed, the byte after them is not tested yet
+         }
 
         if (Buffer_Offset+6<=Buffer_Size)//Testing if size is coherant
         {
@@ -688,13 +699,15 @@ bool File_Aac::Synchronize_ADTS()
                 while (Buffer_Offset+aac_frame_length<Buffer_Size && Buffer[Buffer_Offset+aac_frame_length]==0x00)
                     aac_frame_length++;
 
-                if (IsSub && Buffer_Offset+aac_frame_length==Buffer_Size)
+                //After other data, a single frame with padding up to the end is likely a coincidence, also in another file (e.g. in a picture ending with zeros)
+                bool SingleFrame_IsPossible=Status[IsAccepted] || NotZero_Offset==File_Offset+Buffer_Offset;
+                if (IsSub && SingleFrame_IsPossible && Buffer_Offset+aac_frame_length==Buffer_Size)
                     break; //while()
                 if (Buffer_Offset+aac_frame_length+2>Buffer_Size)
                 {
                     if (File_Offset+Buffer_Offset+aac_frame_length!=File_Size-File_EndTagSize)
                         return false; //Need more data
-                    if (SingleFrame_IsEnough())
+                    if (SingleFrame_IsPossible)
                         break; //while(), padding up to the end of the file
                     Buffer_Offset++; //False start
                     continue;
@@ -840,7 +853,19 @@ bool File_Aac::Synchronize_LATM()
     {
          while (Buffer_Offset+3<=Buffer_Size && (Buffer[Buffer_Offset  ]!=0x56
                                               || (Buffer[Buffer_Offset+1]&0xE0)!=0xE0))
+         {
+            //Tags, tested by the ADTS synchronization tried after this one if the mode is not known
+            if (Mode==Mode_LATM)
+            {
+                bool Tag_Found_Synchro;
+                size_t Buffer_Offset_BeforeTags=Buffer_Offset;
+                if (!File__Tags_Helper::Synchronize(Tag_Found_Synchro))
+                    return false;
+                if (Buffer_Offset!=Buffer_Offset_BeforeTags)
+                    continue; //Tags were parsed, the byte after them is not tested yet
+            }
             Buffer_Offset++;
+         }
 
         if (Buffer_Offset+3<=Buffer_Size)//Testing if size is coherant
         {

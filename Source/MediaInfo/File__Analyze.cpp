@@ -21,6 +21,7 @@
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/MediaInfo_Config.h"
 #include "MediaInfo/MediaInfo_Internal.h" //Only for XML escape. TODO: move XML escape function somewhere more generic
+#include "MediaInfo/Tag/File__Tags.h"
 #if MEDIAINFO_IBIUSAGE && MEDIAINFO_SEEK
     #include "MediaInfo/Multiple/File_Ibi.h"
 #endif //MEDIAINFO_IBIUSAGE && MEDIAINFO_SEEK
@@ -682,6 +683,7 @@ File__Analyze::File__Analyze ()
     MustSynchronize=false;
     CA_system_ID_MustSkipSlices=false;
     FillAllMergedStreams=false;
+    Tags_AtStart_AreParsed=false;
 
     //Buffer
     #if MEDIAINFO_SEEK
@@ -695,11 +697,14 @@ File__Analyze::File__Analyze ()
     Buffer_Temp_Size_Max=0;
     Buffer_Offset=0;
     Buffer_Offset_Temp=0;
+    Buffer_AddedBytes=0;
     Buffer_MinimumSize=0;
     Buffer_MaximumSize=16*1024*1024;
+    SubStream_IsEnding=false;
     Buffer_TotalBytes_FirstSynched=0;
     Buffer_TotalBytes_LastSynched=0;
     Buffer_TotalBytes=0;
+    FirstSynched_TagEnd=0;
     if (MediaInfoLib::Config.FormatDetection_MaximumOffset_Get())
         Buffer_TotalBytes_FirstSynched_Max=MediaInfoLib::Config.FormatDetection_MaximumOffset_Get();
     else
@@ -1226,6 +1231,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
         Buffer=ToAdd;
         Buffer_Size=ToAdd_Size;
     }
+    Buffer_AddedBytes+=ToAdd_Size;
 
     //Preparing
     Trusted=(Buffer_Size>2*8*1024?Buffer_Size/8/1024:2)*Trusted_Multiplier; //Never less than 2 acceptable errors
@@ -1249,7 +1255,11 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
             Config->State_Set(((float)Config->File_Names_Pos)/Config->File_Names.size());
     }
     if (Buffer_Size>=Buffer_MinimumSize || File_Offset+Buffer_Size==File_Size) //Parsing only if we have enough buffer
+    {
+        SubStream_IsEnding=SubStream_IsEnding && File_Offset+Buffer_Size>=File_Size;
         while (Open_Buffer_Continue_Loop());
+        SubStream_IsEnding=false;
+    }
 
     //Hash
     #if MEDIAINFO_HASH
@@ -1503,24 +1513,39 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
         return;
 
     //Sub
-    if (Sub->MustAdaptSubOffsets) {
-        auto NewOffset = File_Offset + Buffer_Offset + Element_Offset;
-        auto OldOffset = Sub->File_Offset + Sub->Buffer_Size;
-        auto DiffOffset = NewOffset - OldOffset;
-        for (size_t i = 0; i <= Sub->Element_Level; i++)
-            Sub->Element[i].Next += DiffOffset;
-        if (Sub->File_GoTo != (int64u)-1)
-            Sub->File_GoTo += DiffOffset; //Data skipped after the end of the previous chunk (e.g. an element bigger than the chunk) continues to be skipped in this chunk
-    }
-    else
-        Sub->File_GoTo=(int64u)-1;
-    Sub->File_Offset=File_Offset+Buffer_Offset+Element_Offset;
-    if (Sub->File_Size!=File_Size)
+    Sub->SubStream_IsEnding=!ToAdd_Size && Sub->Buffer_Size && Sub->File_Offset+Sub->Buffer_Size!=File_Offset+Buffer_Offset+Element_Offset;
+    const bool Sub_StreamEnds=!ToAdd_Size && Sub!=this && Sub->Buffer_Size && File_Offset+Buffer_Offset+Element_Offset>=File_Size;
+    if (Sub_StreamEnds) //The data held by the sub-parser keeps its offset, its end is the end of the stream
     {
+        int64u End=Sub->File_Offset+Sub->Buffer_Size;
         for (size_t Pos=0; Pos<=Sub->Element_Level; Pos++)
             if (Sub->Element[Pos].Next==Sub->File_Size)
-                Sub->Element[Pos].Next=File_Size;
-        Sub->File_Size=File_Size;
+                Sub->Element[Pos].Next=End;
+        Sub->File_Size=End;
+        if (!Sub->MustAdaptSubOffsets)
+            Sub->File_GoTo=(int64u)-1;
+    }
+    else
+    {
+        if (Sub->MustAdaptSubOffsets) {
+            auto NewOffset = File_Offset + Buffer_Offset + Element_Offset;
+            auto OldOffset = Sub->File_Offset + Sub->Buffer_Size;
+            auto DiffOffset = NewOffset - OldOffset;
+            for (size_t i = 0; i <= Sub->Element_Level; i++)
+                Sub->Element[i].Next += DiffOffset;
+            if (Sub->File_GoTo != (int64u)-1)
+                Sub->File_GoTo += DiffOffset; //Data skipped after the end of the previous chunk (e.g. an element bigger than the chunk) continues to be skipped in this chunk
+        }
+        else
+            Sub->File_GoTo=(int64u)-1;
+        Sub->File_Offset=File_Offset+Buffer_Offset+Element_Offset;
+        if (Sub->File_Size!=File_Size)
+        {
+            for (size_t Pos=0; Pos<=Sub->Element_Level; Pos++)
+                if (Sub->Element[Pos].Next==Sub->File_Size)
+                    Sub->Element[Pos].Next=File_Size;
+            Sub->File_Size=File_Size;
+        }
     }
     Sub->Element[0].IsComplete=Element[Element_Level].IsComplete;
     #if MEDIAINFO_TRACE
@@ -1530,7 +1555,7 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
     //{File F; F.Open(Ztring(__T("d:\\direct"))+Ztring::ToZtring((size_t)this, 16), File::Access_Write_Append); F.Write(ToAdd, ToAdd_Size);}
 
     //Adaptating File_Offset
-    if (Sub!=this && Sub->Buffer_Size<=Sub->File_Offset)
+    if (!Sub_StreamEnds && Sub!=this && Sub->Buffer_Size<=Sub->File_Offset)
         Sub->File_Offset-=Sub->Buffer_Size;
 
     //Parsing
@@ -1616,6 +1641,7 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
         Config->Demux_EventWasSent=false;
     #endif //MEDIAINFO_DEMUX
     Sub->Open_Buffer_Continue(ToAdd, ToAdd_Size);
+    Sub->SubStream_IsEnding=false;
     #if MEDIAINFO_DEMUX
         if (Demux_EventWasSent_Save)
             Config->Demux_EventWasSent=true;
@@ -1866,6 +1892,8 @@ void File__Analyze::Open_Buffer_Finalize (bool NoBufferModification)
         Config->IsFinishing=true;
         File_Size_Real=File_Size;
         File_Size=File_Offset+Buffer_Size;
+        if (Element[0].Next==(int64u)-1 && !IsSub) //Unknown end of the elements (file size unknown when the parsing started): the end of the data is the end of the elements, as with a known size
+            Element[0].Next=File_Size;
         Open_Buffer_Continue((const int8u*)NULL, 0);
         if (File_Size_Real!=(int64u)-1 || IsSub) //Unknown file size: the end of the data is kept as file size for finishing, except for a sub-parser (its container may give only a part of its stream)
             File_Size=File_Size_Real;
@@ -2432,11 +2460,14 @@ bool File__Analyze::FileHeader_Begin_0x000001()
 //Returns the offset of "<" (Buffer_Size if there are only spaces up to now), or (size_t)-1 after Reject() if there is something else
 size_t File__Analyze::FileHeader_Begin_XML_Start()
 {
-    size_t Offset=0;
-    if (Buffer_Size>=3 && CC3(Buffer)==0xEFBBBF)
-        Offset=3;
-    else if (Buffer_Size>=2 && (CC2(Buffer)==0xFFFE || CC2(Buffer)==0xFEFF))
-        Offset=2;
+    size_t Offset=Buffer_Offset_Temp; //Bytes already tested by the previous calls while waiting for more data, else each call tests again all the spaces from the start of the file
+    if (!Offset)
+    {
+        if (Buffer_Size>=3 && CC3(Buffer)==0xEFBBBF)
+            Offset=3;
+        else if (Buffer_Size>=2 && (CC2(Buffer)==0xFFFE || CC2(Buffer)==0xFEFF))
+            Offset=2;
+    }
     while (Offset<Buffer_Size && (Buffer[Offset]=='\r' || Buffer[Offset]=='\n' || Buffer[Offset]=='\t' || Buffer[Offset]==' '))
         Offset++;
     if (Offset<Buffer_Size && Buffer[Offset]!='<')
@@ -2444,6 +2475,7 @@ size_t File__Analyze::FileHeader_Begin_XML_Start()
         Reject();
         return (size_t)-1;
     }
+    Buffer_Offset_Temp=Offset;
     return Offset;
 }
 
@@ -2738,19 +2770,43 @@ bool File__Analyze::Synchro_Manage()
     //Trying to synchronize
     if (!Synched)
     {
-        //Buffer_TotalBytes_Fill_Max
-        if (!Status[IsFilled] && Buffer_TotalBytes>=Buffer_TotalBytes_Fill_Max)
+        //Buffer_TotalBytes_Fill_Max, the ID3v2 tags at the start are not counted before the first synchronization
+        int64u TagSize=File_Offset_FirstSynched==(int64u)-1?FirstSynched_TagEnd:0;
+        if (!Status[IsFilled] && Buffer_TotalBytes>=TagSize && Buffer_TotalBytes-TagSize>=Buffer_TotalBytes_Fill_Max)
         {
             Open_Buffer_Unsynch();
             GoToFromEnd(0);
             return false;
         }
+        //The ID3v2 tags at the start of the file (e.g. with attached pictures) are not stream data: a top-level parser which does not parse them does not search its first synchronization in them
+        if (!IsSub && !Tags_AtStart_AreParsed && File_Offset_FirstSynched==(int64u)-1)
+        {
+            while (File_Offset+Buffer_Offset<=FirstSynched_TagEnd)
+            {
+                if (FirstSynched_TagEnd-File_Offset>Buffer_Size)
+                {
+                    Buffer_Offset=Buffer_Size;
+                    return false; //Wait for more data
+                }
+                Buffer_Offset=(size_t)(FirstSynched_TagEnd-File_Offset);
+                if (Buffer_Offset+10>Buffer_Size)
+                {
+                    if (File_Offset+Buffer_Size<File_Size)
+                        return false; //Wait for more data
+                    break;
+                }
+                size_t Tag_Size=FirstSynched_TagEnd && CC3(Buffer+Buffer_Offset)==0x334449?10:Id3v2_SizeFromHeader(Buffer+Buffer_Offset); //"3DI": ID3v2.4 footer
+                if (!Tag_Size || FirstSynched_TagEnd+Tag_Size>=File_Size) //Not skipped if no data of the file is after it (e.g. a declared size larger than the file)
+                    break;
+                FirstSynched_TagEnd+=Tag_Size;
+            }
+        }
         int64u Synchro_Start=Buffer_TotalBytes+Buffer_Offset;
         bool Synchro_Result=Synchronize();
         if (!Synchro_Result && Status[IsFinished])
             Finish(); //Finish
-        //Before the first synchronization, the limit is tested where the search starts: a search started before it may wait for more data after it (e.g. at a candidate), the next search is rejected if it goes further than where it starts
-        if (!IsSub && !Status[IsAccepted] && (File_Offset_FirstSynched==(int64u)-1?(Synchro_Start>=Buffer_TotalBytes_FirstSynched_Max && Buffer_TotalBytes+Buffer_Offset>Synchro_Start):(!Synchro_Result && Buffer_TotalBytes+Buffer_Offset>=Buffer_TotalBytes_FirstSynched_Max)))
+        //Before the first synchronization, the limit is tested where the search starts: a search started before it may wait for more data after it (e.g. at a candidate), the next search is rejected if it goes further than where it starts; the ID3v2 tags at the start are not counted
+        if (!IsSub && !Status[IsAccepted] && (File_Offset_FirstSynched==(int64u)-1?(Synchro_Start>=FirstSynched_TagEnd && Synchro_Start-FirstSynched_TagEnd>=Buffer_TotalBytes_FirstSynched_Max && Buffer_TotalBytes+Buffer_Offset>Synchro_Start):(!Synchro_Result && Buffer_TotalBytes+Buffer_Offset>=Buffer_TotalBytes_FirstSynched_Max)))
         {
             Reject();
             return false;
@@ -3011,6 +3067,11 @@ bool File__Analyze::Header_Manage()
     Header_Parse();
 
     //Testing the parser result
+    if (Elem2.UnTrusted && SubStream_IsEnding) //No more data will come, data without a valid header is left as when the container ends the stream without giving it to the parser
+    {
+        Elem2.UnTrusted=false;
+        Elem2.WaitForMoreData=true;
+    }
     if (Elem2.UnTrusted) //Problem
     {
         Elem2.UnTrusted=false;

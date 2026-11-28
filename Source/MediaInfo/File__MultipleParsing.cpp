@@ -602,6 +602,11 @@ File__MultipleParsing::File__MultipleParsing()
         Parser.push_back(new File_Xdcam_Clip());
     #endif
 
+    //Before the raw streams, which may synchronize on parts of its bitmap data
+    #if defined(MEDIAINFO_ICO_YES)
+        Parser.push_back(new File_Ico());
+    #endif
+
     // Video
     #if defined(MEDIAINFO_AVC_YES)
         Parser.push_back(new File_Avc());
@@ -811,9 +816,6 @@ File__MultipleParsing::File__MultipleParsing()
     #if defined(MEDIAINFO_GIF_YES)
         Parser.push_back(new File_Gif());
     #endif
-    #if defined(MEDIAINFO_ICO_YES)
-        Parser.push_back(new File_Ico());
-    #endif
     #if defined(MEDIAINFO_JPEG_YES)
         Parser.push_back(new File_Jpeg());
     #endif
@@ -936,6 +938,7 @@ void File__MultipleParsing::Read_Buffer_Init()
             Parser[Pos]->Init(Config, Stream, Stream_More);
         #endif //MEDIAINFO_TRACE
         Parser[Pos]->IsSub=IsSub;
+        Parser[Pos]->IsFormatCandidate=IsSub;
         #if MEDIAINFO_EVENTS
             //A candidate parser takes the place of this parser, so its events have the stream IDs of this parser, with
             //its own parser ID (as a top level parser, it gets them from the configuration as this parser does)
@@ -979,12 +982,17 @@ void File__MultipleParsing::Read_Buffer_Continue()
     for (size_t Pos=0; Pos<Parser.size(); Pos++)
     {
         //Parsing
+        if (Config->IsFinishing && !IsSub && Parser[Pos]->File_Size==(int64u)-1)
+            Parser[Pos]->File_Size=File_Size; //Stream of unknown size: its end is the file size when finishing, for the candidate parsers as for this parser
         Parser[Pos]->Open_Buffer_Continue(Buffer+Buffer_Offset, (size_t)Element_Size);
         if (File_Offset+Buffer_Size==File_Size && Parser[Pos]->File_GoTo>=File_Size)
         {
             //Config is shared by all the candidate parsers: the finalization of one of
-            //them must not make the next ones parse as if they were finishing
+            //them must not make the next ones parse as if they were finishing, and the
+            //finalization of this parser (end of data of unknown size) must not make a
+            //candidate skip the parsing of the data it waits with
             bool IsFinishing=Config->IsFinishing;
+            Config->IsFinishing=false;
             Parser[Pos]->Open_Buffer_Finalize();
             Config->IsFinishing=IsFinishing;
         }

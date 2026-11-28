@@ -425,6 +425,7 @@ protected :
     //Data - Detect EOF
     virtual void Detect_EOF ()                                                  {};
     bool EOF_AlreadyDetected;
+    bool SubStream_IsEnding; //Sub-parser given no data while the data it holds was given at earlier positions and reaches the end of the stream: its container ends the stream
 
     //Data - Helpers
     void Data_Accept        (const char* ParserName);
@@ -1680,9 +1681,11 @@ protected :
     size_t Buffer_Temp_Size_Max;
     size_t Buffer_Offset; //Temporary usage in this parser
     size_t Buffer_Offset_Temp; //Temporary usage in this parser
+    int64u Buffer_AddedBytes; //Count of the bytes added to the buffer, Buffer[i] is the byte number Buffer_AddedBytes-Buffer_Size+i whatever File_Offset is, a number is never given to 2 bytes (e.g. after a jump)
     size_t Buffer_MinimumSize;
     size_t Buffer_MaximumSize;
     int64u Buffer_TotalBytes_FirstSynched_Max;
+    int64u FirstSynched_TagEnd; //End of the ID3v2 tags at the start of the file, the first synchronization of a top-level parser which does not parse them is not searched before it
     int64u Buffer_TotalBytes_Fill_Max;
     friend class File__Tags_Helper;
     friend class File_Usac;
@@ -1822,6 +1825,7 @@ public :
     bool MustSynchronize;
     bool CA_system_ID_MustSkipSlices;
     bool FillAllMergedStreams;
+    bool Tags_AtStart_AreParsed; //The parser parses the tags at the start of the file itself (File__Tags_Helper)
 
     //Demux
     enum contenttype

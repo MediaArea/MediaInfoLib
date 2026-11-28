@@ -18,6 +18,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Tag/File__Tags.h"
+#include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #if defined(MEDIAINFO_APETAG_YES)
     #include "MediaInfo/Tag/File_ApeTag.h"
 #endif //MEDIAINFO_APETAG_YES
@@ -45,6 +46,49 @@ static bool Id3v2_Header_IsValid(const int8u* Header)
 {
     return Header[3]>=2 && Header[3]<=4
         && Header[4]!=0xFF;
+}
+
+//---------------------------------------------------------------------------
+size_t Id3v2_SizeFromHeader(const int8u* Header)
+{
+    int32u ID=CC3(Header);
+    if ((ID!=0x494433 && ID!=0x656133) || !Id3v2_Header_IsValid(Header)) //"ID3" and "ea3" (found in OpenMG)
+        return 0;
+    int32u Size=BigEndian2int32u(Header+6);
+    return (((Size>>0)&0x7F)
+          | ((Size>>1)&0x3F80)
+          | ((Size>>2)&0x1FC000)
+          | ((Size>>3)&0x0FE00000))
+          +10;
+}
+
+//---------------------------------------------------------------------------
+//ID3v2 tag of Size bytes: an extended header of a valid size, else padding or a frame ID of A-Z or 0-9 (3 characters in ID3v2.2, else 4); not tested with the compression flag of ID3v2.2
+static bool Id3v2_FirstFrame_IsValid(const int8u* Tag, size_t Size)
+{
+    if (Tag[5]&0x40 && Tag[3]>2)
+    {
+        if (Tag[3]==3)
+        {
+            if (Size<10+4+6)
+                return false;
+            int32u ExtendedHeader_Size=BigEndian2int32u(Tag+10);
+            return (ExtendedHeader_Size==6 || ExtendedHeader_Size==10) && Size>=10+4+ExtendedHeader_Size;
+        }
+        if (Size<10+6 || ((Tag[10]|Tag[11]|Tag[12]|Tag[13])&0x80))
+            return false;
+        int32u ExtendedHeader_Size=(Tag[10]<<21)|(Tag[11]<<14)|(Tag[12]<<7)|Tag[13];
+        return ExtendedHeader_Size>=6 && Size>=10+ExtendedHeader_Size && Tag[14]==1;
+    }
+    if (Size<=10 || !Tag[10] || Tag[5]&0x40)
+        return true;
+    size_t ID_Size=Tag[3]==2?3:4;
+    if (ID_Size>Size-10)
+        ID_Size=Size-10;
+    for (size_t Pos=10; Pos<10+ID_Size; Pos++)
+        if ((Tag[Pos]<'A' || Tag[Pos]>'Z') && (Tag[Pos]<'0' || Tag[Pos]>'9'))
+            return false;
+    return true;
 }
 
 //***************************************************************************
@@ -83,6 +127,8 @@ File__Tags_Helper::File__Tags_Helper()
     SearchingForEndTags=false;
     SkippingUpToEnd=false;
     LastTag_End=0;
+    Lyrics_Searched_Offset=(int64u)-1;
+    Lyrics_Searched_Size=0;
 }
 
 //---------------------------------------------------------------------------
@@ -201,6 +247,11 @@ bool File__Tags_Helper::Synchronize(bool &Tag_Found, size_t Synchro_Offset)
     //ID
     if (Base->Buffer_Offset+Synchro_Offset+8>Base->Buffer_Size)
         return false;
+    if (!Synchro_Offset)
+    {
+        Tag_Found=false; //The tags here were parsed by Synched_Test(), the bytes it did not take are not a tag
+        return true;
+    }
     int32u ID3=CC3(Base->Buffer+Base->Buffer_Offset+Synchro_Offset);
     int64u ID8=CC8(Base->Buffer+Base->Buffer_Offset+Synchro_Offset);
     if ((ID3==0x494433 && Id3v2_Header_IsValid(Base->Buffer+Base->Buffer_Offset+Synchro_Offset)) //"ID3"
@@ -255,6 +306,24 @@ bool File__Tags_Helper::Synched_Test()
     if (SearchingForEndTags)
         return true;
 
+    //In other data skipped by the synchronization of the parser, tag bytes whose end is after the end of the data, or would make the buffer too large, are not a tag
+    bool InOtherData=NotZero_Offset!=(int64u)-1 && NotZero_Offset<Base->File_Offset+Base->Buffer_Offset;
+    auto IsNotTag=[&](int64u Size) {return InOtherData && (Base->Config->IsFinishing || Size>Base->Buffer_MaximumSize || Base->File_Offset+Base->Buffer_Offset+Size>Base->File_Size);};
+    auto Id3v1_IsValid=[&](size_t Offset) //Ending the file, or title, artist and album without control characters before their NUL, year of digits, spaces or NUL bytes
+    {
+        if (Base->File_Offset+Base->Buffer_Offset+Offset+128==Base->File_Size)
+            return true;
+        const int8u* Tag=Base->Buffer+Base->Buffer_Offset+Offset;
+        for (size_t Field=3; Field<93; Field+=30)
+            for (size_t Pos=Field; Pos<Field+30 && Tag[Pos]; Pos++)
+                if (Tag[Pos]<0x20)
+                    return false;
+        for (size_t Pos=93; Pos<97; Pos++)
+            if ((Tag[Pos]<'0' || Tag[Pos]>'9') && Tag[Pos]!=' ' && Tag[Pos])
+                return false;
+        return true;
+    };
+
     for (;;)
     {
         if (!Parser)
@@ -267,25 +336,53 @@ bool File__Tags_Helper::Synched_Test()
             int32u ID=CC3(Base->Buffer+Base->Buffer_Offset);
             int32u ID4=CC4(Base->Buffer+Base->Buffer_Offset);
             int64u ID8=CC8(Base->Buffer+Base->Buffer_Offset);
+            if (ID==0x544147 && InOtherData) //"TAG" in other data: an ID3v1 tag, after its "TAG+" extended part if any, is text with a year, not binary data
+            {
+                size_t Tag_Offset=ID4==0x5441472B?227:0;
+                size_t Test_Size=Tag_Offset+(Base->File_Size==(int64u)-1?128+1:97); //With an unknown size, up to the byte after the tag, to know whether the tag ends the data
+                if (Base->Buffer_Offset+Test_Size>Base->Buffer_Size)
+                {
+                    if (IsNotTag(Test_Size))
+                        break;
+                    return false;
+                }
+                if ((Tag_Offset && CC3(Base->Buffer+Base->Buffer_Offset+Tag_Offset)!=0x544147) || !Id3v1_IsValid(Tag_Offset))
+                    break;
+            }
                  if ((ID==0x494433 || ID==0x656133) && Id3v2_Header_IsValid(Base->Buffer+Base->Buffer_Offset)) //"ID3" and "ea3" (found in OpenMG)
             {
                 if (Base->Buffer_Offset+10>Base->Buffer_Size)
+                {
+                    if (IsNotTag(10))
+                        break;
                     return false;
-                int32u Size=BigEndian2int32u(Base->Buffer+Base->Buffer_Offset+6);
-                Parser_Buffer_Size=(((Size>>0)&0x7F)
-                                  | ((Size>>1)&0x3F80)
-                                  | ((Size>>2)&0x1FC000)
-                                  | ((Size>>3)&0x0FE00000))
-                                  +10;
+                }
+                Parser_Buffer_Size=Id3v2_SizeFromHeader(Base->Buffer+Base->Buffer_Offset);
+                if (InOtherData) //In other data, an ID3v2 header followed by neither a frame nor padding is not a tag
+                {
+                    size_t Test_Size=Parser_Buffer_Size<15?Parser_Buffer_Size:15;
+                    if (Base->Buffer_Offset+Test_Size>Base->Buffer_Size)
+                    {
+                        if (IsNotTag(Test_Size))
+                            break;
+                        return false;
+                    }
+                    if (!Id3v2_FirstFrame_IsValid(Base->Buffer+Base->Buffer_Offset, Parser_Buffer_Size))
+                        break;
+                }
                 if (ID==0x494433 && Base->Buffer[Base->Buffer_Offset+3]==4 && (Base->Buffer[Base->Buffer_Offset+5]&0x10)) //ID3v2.4 footer present, not in the tag size
                 {
-                    if (Base->Buffer_Offset+Parser_Buffer_Size+10>Base->Buffer_Size && Base->File_Offset+Base->Buffer_Offset+Parser_Buffer_Size+10<=Base->File_Size)
+                    if (Base->Buffer_Offset+Parser_Buffer_Size+10>Base->Buffer_Size && Base->File_Offset+Base->Buffer_Offset+Parser_Buffer_Size+10<=Base->File_Size && !IsNotTag(Parser_Buffer_Size+10))
                         return false;
                     if (Base->Buffer_Offset+Parser_Buffer_Size+10<=Base->Buffer_Size && CC3(Base->Buffer+Base->Buffer_Offset+Parser_Buffer_Size)==0x334449) //"3DI"
                         Parser_Buffer_Size+=10;
                 }
                 if (Base->Buffer_Offset+Parser_Buffer_Size>Base->Buffer_Size)
+                {
+                    if (IsNotTag(Parser_Buffer_Size))
+                        break;
                     return false;
+                }
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
                 if (Base->File_Offset_FirstSynched==(int64u)-1)
@@ -301,10 +398,14 @@ bool File__Tags_Helper::Synched_Test()
             else if (ID8==0x4150455441474558LL) //"APETAGEX"
             {
                 if (Base->Buffer_Offset+32>Base->Buffer_Size)
+                {
+                    if (IsNotTag(32))
+                        break;
                     return false;
+                }
                 Parser_Buffer_Size=LittleEndian2int32u(Base->Buffer+Base->Buffer_Offset+12); //Items and footer
                 bool IsHeader=(LittleEndian2int32u(Base->Buffer+Base->Buffer_Offset+20)&0x20000000)?true:false;
-                if (!IsHeader && LittleEndian2int32u(Base->Buffer+Base->Buffer_Offset+8)!=1000 && Parser_Buffer_Size>=32 && Base->File_Offset+Base->Buffer_Offset+32+Parser_Buffer_Size<=Base->File_Size) //A header without the "is the header" flag has its footer at the end of the tag, APEv1 has no header
+                if (!IsHeader && LittleEndian2int32u(Base->Buffer+Base->Buffer_Offset+8)!=1000 && Parser_Buffer_Size>=32 && Base->File_Offset+Base->Buffer_Offset+32+Parser_Buffer_Size<=Base->File_Size && !IsNotTag((int64u)Parser_Buffer_Size+16)) //A header without the "is the header" flag has its footer at the end of the tag, APEv1 has no header
                 {
                     if ((int64u)Base->Buffer_Offset+Parser_Buffer_Size+16>Base->Buffer_Size)
                         return false;
@@ -314,13 +415,26 @@ bool File__Tags_Helper::Synched_Test()
                     Parser_Buffer_Size+=32;
                 else
                 {
-                    //Footer, after the items: the items are counted with the tags if they were skipped since the first non-zero byte after the last synchronization, and are not in another tag
+                    //Footer, after the items: the items are in the tag if they were skipped since the first non-zero byte after the last synchronization, and are not in another tag
                     if (Parser_Buffer_Size>32 && NotZero_Offset!=(int64u)-1 && NotZero_Offset+Parser_Buffer_Size-32<=Base->File_Offset+Base->Buffer_Offset && LastTag_End+Parser_Buffer_Size-32<=Base->File_Offset+Base->Buffer_Offset)
-                        TagsSize+=Parser_Buffer_Size-32;
-                    Parser_Buffer_Size=32;
+                    {
+                        if (Base->Buffer_Offset>=Parser_Buffer_Size-32)
+                            Base->Buffer_Offset-=Parser_Buffer_Size-32; //Items still in the buffer, parsed with the footer
+                        else
+                        {
+                            TagsSize+=Parser_Buffer_Size-32;
+                            Parser_Buffer_Size=32;
+                        }
+                    }
+                    else
+                        Parser_Buffer_Size=32;
                 }
                 if (Base->Buffer_Offset+Parser_Buffer_Size>Base->Buffer_Size)
+                {
+                    if (IsNotTag(Parser_Buffer_Size))
+                        break;
                     return false;
+                }
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
                 if (Base->File_Offset_FirstSynched==(int64u)-1)
@@ -336,19 +450,30 @@ bool File__Tags_Helper::Synched_Test()
             else if (ID8==0x4C59524943534245LL) //"LYRICSBE"
             {
                 if (Base->Buffer_Offset+16>Base->Buffer_Size)
+                {
+                    if (IsNotTag(16))
+                        break;
                     return false;
-                //Searching for "LYRICS200"
-                std::string Buf((const char*)(Base->Buffer+Base->Buffer_Offset), Base->Buffer_Size-Base->Buffer_Offset);
+                }
+                //Searching for "LYRICS200", after the bytes already searched when waiting for more data
+                size_t Search_Begin=Lyrics_Searched_Offset==Base->File_Offset+Base->Buffer_Offset && Lyrics_Searched_Size>8 && Lyrics_Searched_Size<=Base->Buffer_Size-Base->Buffer_Offset?Lyrics_Searched_Size-8:0;
+                std::string Buf((const char*)(Base->Buffer+Base->Buffer_Offset+Search_Begin), Base->Buffer_Size-Base->Buffer_Offset-Search_Begin);
                 size_t Pos2=Buf.find("LYRICS200");
                 size_t Pos1=std::string::npos;
                 if (Pos2==std::string::npos)
                     Pos1=Buf.find("LYRICSEND");
                 if (Pos2!=std::string::npos)
-                    Parser_Buffer_Size=Pos2+9;
+                    Parser_Buffer_Size=Search_Begin+Pos2+9;
                 else if (Pos1!=std::string::npos)
-                    Parser_Buffer_Size=Pos1+9;
+                    Parser_Buffer_Size=Search_Begin+Pos1+9;
                 else
+                {
+                    if (InOtherData && (Base->Config->IsFinishing || Base->File_Offset+Base->Buffer_Size>=Base->File_Size || Base->Buffer_Size-Base->Buffer_Offset>=999999+15)) //No end marker up to the end of the data or in the largest Lyrics3v2 block (6-digit size and "LYRICS200" after the lyrics)
+                        break;
+                    Lyrics_Searched_Offset=Base->File_Offset+Base->Buffer_Offset;
+                    Lyrics_Searched_Size=Base->Buffer_Size-Base->Buffer_Offset;
                     Parser_Buffer_Size=(size_t)(Base->File_Size-(Base->File_Offset+Base->Buffer_Offset));
+                }
                 if (Base->Buffer_Offset+Parser_Buffer_Size>Base->Buffer_Size)
                     return false;
                 if (!TagSizeIsFinal)

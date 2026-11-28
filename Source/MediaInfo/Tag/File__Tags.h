@@ -22,6 +22,9 @@
 namespace MediaInfoLib
 {
 
+//Size of the ID3v2 tag ("ID3", or "ea3" in OpenMG) with this 10-byte header, without its footer, 0 if this is not an ID3v2 header
+size_t Id3v2_SizeFromHeader(const int8u* Header);
+
 //***************************************************************************
 // Class File__UnCompressedSize_Helper
 //***************************************************************************
@@ -120,6 +123,8 @@ private :
     bool SearchingForEndTags;
     bool SkippingUpToEnd;
     int64u LastTag_End; //File offset after the last tag parsed
+    int64u Lyrics_Searched_Offset; //File offset of the Lyrics3 block whose end marker is not in the first Lyrics_Searched_Size bytes
+    size_t Lyrics_Searched_Size;
 
     //Helpers
     bool DetectBeginOfEndTags();        //return true if we can continue, false if want return
