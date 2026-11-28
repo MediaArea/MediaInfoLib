@@ -15162,6 +15162,7 @@ void File_Mxf::Data_Parse()
         case 0x63:
             while (Element_Offset < Element_Size)
             {
+                const auto Element_Offset_Begin = Element_Offset;
                 Element_Begin0();
                 Element_Begin1(                                 "Header");
                 switch (((int8u)(Code.hi>>16)) & 0xF0) {
@@ -15229,6 +15230,8 @@ void File_Mxf::Data_Parse()
                 }
                 Element_Size = Element_Size_Save;
                 Element_End0();
+                if (Element_Offset == Element_Offset_Begin)
+                    break;
             }
             if (IsLocalSet)
                 Properties_Store(Properties);
