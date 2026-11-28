@@ -618,6 +618,7 @@ struct cpl_resource
     bool IsTrackFile=false;
     bool IsValid=true; //Integer values are valid
     bool Marker_IsPresent=false;
+    int64u Marker_Offset_Min=(int64u)-1;
     int64u Marker_Offset_Max=0;
 };
 
@@ -937,6 +938,19 @@ void Cpl_Iab(const set<string>& Ids, const map<string, const XMLElement*>& Eleme
                 }
                 if ((Label.find("MCAContent")==Label.end())!=(Label.find("MCAUseClass")==Label.end()))
                     Errors.Add("MCAContent and MCAUseClass of IABSoundfieldLabelSubDescriptor are not both present"); //SMPTE ST 377-4
+                #if defined(MEDIAINFO_MXF_YES)
+                {
+                    const auto Content=Label.find("MCAContent");
+                    const auto UseClass=Label.find("MCAUseClass");
+                    const auto Vocabulary=File_Mxf::Mca_Vocabulary_Check(Content==Label.end()?nullptr:&Content->second, UseClass==Label.end()?nullptr:&UseClass->second); //Set according to SMPTE ST 377-41:2023 if present (SMPTE ST 2067-201:2026 5.10.3)
+                    if (Vocabulary&1)
+                        Errors.Add("MCAContent of IABSoundfieldLabelSubDescriptor is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+Content->second+"\")");
+                    if (Vocabulary&2)
+                        Errors.Add("MCAUseClass of IABSoundfieldLabelSubDescriptor is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+UseClass->second+"\")");
+                    if (Vocabulary&4)
+                        Errors.Add("MCAUseClass of IABSoundfieldLabelSubDescriptor is not a valid one for the MCAContent in SMPTE ST 377-41 (actual "+Content->second+'/'+UseClass->second+")");
+                }
+                #endif //defined(MEDIAINFO_MXF_YES)
             }
         if (Labels!=1)
             Errors.Add("IABEssenceDescriptor does not reference one IABSoundfieldLabelSubDescriptor (actual "+to_string(Labels)+")");
@@ -994,7 +1008,7 @@ bool Cpl_Duration_Add(int64u Duration, const cpl_rational& Resource_EditRate, co
 // Not checked: Sequences or Resources with the same Id but not identical, values of the Track Files (Edit Rate, duration, homogeneous audio, identification), content of the EssenceDescriptors against the Applications, MGASADMSoundfieldGroupSelector, signature
 void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* NameSpace)
 {
-    conformance_errors Errors, Errors_Core, Errors_Isxd, Errors_Mga;
+    conformance_errors Errors, Warnings, Errors_Core, Errors_Isxd, Errors_Mga, Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab;
     cpl_rational EditRate;
     string EditRate_Text;
     bool EditRate_IsPresent=false;
@@ -1190,8 +1204,13 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                                         for (const auto* Marker_Item=Resource_Item->FirstChildElement(); Marker_Item; Marker_Item=Marker_Item->NextSiblingElement())
                                         {
                                             int64u Offset;
-                                            if (MatchQName(Marker_Item, "Offset", NameSpace) && Cpl_Integer(Cpl_Text(Marker_Item), Offset) && Resource.Marker_Offset_Max<Offset)
-                                                Resource.Marker_Offset_Max=Offset;
+                                            if (MatchQName(Marker_Item, "Offset", NameSpace) && Cpl_Integer(Cpl_Text(Marker_Item), Offset))
+                                            {
+                                                if (Resource.Marker_Offset_Max<Offset)
+                                                    Resource.Marker_Offset_Max=Offset;
+                                                if (Resource.Marker_Offset_Min>Offset)
+                                                    Resource.Marker_Offset_Min=Offset;
+                                            }
                                         }
                                     }
                                 }
@@ -1246,7 +1265,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     set<string> MainAudio_TrackIds;
     set<string> MainAudio_EssenceDescriptors;
     set<string> Adm_EssenceDescriptors, Iab_EssenceDescriptors, Mga_EssenceDescriptors;
-    map<string, set<string>> Iab_EssenceDescriptors_PerTrack, Isxd_EssenceDescriptors_PerTrack;
+    map<string, set<string>> Adm_EssenceDescriptors_PerTrack, Iab_EssenceDescriptors_PerTrack, Isxd_EssenceDescriptors_PerTrack;
     set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
     {
@@ -1268,7 +1287,11 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 if (Sequence.Name=="MainAudioSequence" && !Sequence.TrackId.empty())
                     MainAudio_TrackIds.insert(Sequence.TrackId);
             }
+            if (!Sequence.IsCoreConstraints && (!Sequence.NameSpace.rfind("http://www.smpte-ra.org/schemas/2067-2/", 0) || !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-2/", 0)))
+                Errors.Add("Namespace of a Sequence is not the one of an edition of SMPTE ST 2067-2 (actual "+Sequence.NameSpace+")");
             const auto IsIsxd=Sequence.Name=="ISXDSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-202/", 0);
+            const auto IsAdm=Sequence.Name=="ADMAudioSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-204/", 0);
+            const auto IsIab=Sequence.Name=="IABSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-201/", 0);
             if (Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0) && !Sequence.TrackId.empty())
                 Mga_TrackIds.insert(Sequence.TrackId);
             if (Sequence.TrackId.empty())
@@ -1326,12 +1349,23 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 }
                 if (Resource.Marker_IsPresent && Resource.IsValid && Resource.IntrinsicDuration_IsPresent && Resource.IntrinsicDuration<Resource.Marker_Offset_Max)
                     Errors.Add("IntrinsicDuration of a Marker Resource is less than the Offset of a Marker (actual "+to_string(Resource.IntrinsicDuration)+", expected >= "+to_string(Resource.Marker_Offset_Max)+")");
+                else if (Resource.Marker_IsPresent && Resource.IsValid && Resource.IntrinsicDuration_IsPresent && Resource.EntryPoint<=Resource.IntrinsicDuration && Resource.Marker_Offset_Min!=(int64u)-1)
+                {
+                    //Playable region (SMPTE ST 2067-3 4.12, 6.11.4, 6.11.5): a Marker outside is not reproduced
+                    const auto SourceDuration=Resource.SourceDuration_IsPresent?Resource.SourceDuration:(Resource.IntrinsicDuration-Resource.EntryPoint);
+                    const auto Offset=Resource.Marker_Offset_Min<Resource.EntryPoint?Resource.Marker_Offset_Min:Resource.Marker_Offset_Max;
+                    if (Offset<Resource.EntryPoint || Offset-Resource.EntryPoint>=SourceDuration)
+                        Warnings.Add("Offset of a Marker is not in the playable region of its Resource (actual "+to_string(Offset)+", "+(SourceDuration?("expected "+to_string(Resource.EntryPoint)+" to "+to_string(Resource.EntryPoint+SourceDuration-1)):string("empty playable region"))+")");
+                }
                 if (IsMainImage && !Resource.SourceEncoding.empty())
                     MainImage_EssenceDescriptors.insert(Resource.SourceEncoding);
                 if (Sequence.IsCoreConstraints && Sequence.Name=="MainAudioSequence" && !Resource.SourceEncoding.empty())
                     MainAudio_EssenceDescriptors.insert(Resource.SourceEncoding);
-                if (!Resource.SourceEncoding.empty() && Sequence.Name=="ADMAudioSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-204/", 0))
+                if (!Resource.SourceEncoding.empty() && IsAdm)
+                {
                     Adm_EssenceDescriptors.insert(Resource.SourceEncoding);
+                    Adm_EssenceDescriptors_PerTrack[Sequence.TrackId].insert(Resource.SourceEncoding);
+                }
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="IABSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-201/", 0))
                 {
                     Iab_EssenceDescriptors.insert(Resource.SourceEncoding);
@@ -1340,9 +1374,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0))
                     Mga_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
-                if (Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0))
+                const auto IsMga=Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0);
+                if (IsMga || IsAdm)
                 {
-                    //Audio sampling rate of the MGA Sound Essence Descriptor (SMPTE ST 2067-203)
+                    //Audio sampling rate of the MGA Sound Essence Descriptor (SMPTE ST 2067-203) or of the Wave Audio Essence Descriptor of an ADM Audio Track File (SMPTE ST 2067-204 5.1: SMPTE ST 2067-2:2020 5.3.4)
                     const auto Element=EssenceDescriptors_Element.find(Resource.SourceEncoding);
                     if (Element!=EssenceDescriptors_Element.end())
                     {
@@ -1353,9 +1388,18 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                         Rate48.Num=48000; Rate48.Den=1;
                         Rate96.Num=96000; Rate96.Den=1;
                         if (Rate.IsValid() && !(Rate==Rate48) && !(Rate==Rate96))
-                            Errors_Mga.Add("AudioSampleRate of a MGA Sound Essence Descriptor is not 48000/1 or 96000/1 (actual "+Rate.ToString()+")");
+                            (IsMga?Errors_Mga:Errors_Adm).Add("AudioSampleRate of "+string(IsMga?"a MGA Sound Essence Descriptor":"the EssenceDescriptor of an ADM Resource")+" is not 48000/1 or 96000/1 (actual "+Rate.ToString()+")");
+
+                        //Edit Rate of the Resource, the one of the Essence Track (SMPTE ST 2067-204 6.3.2)
+                        Rate_Text=Cpl_Descendant(Element->second, "SampleRate");
+                        replace(Rate_Text.begin(), Rate_Text.end(), '/', ' ');
+                        const auto SampleRate=Cpl_Rational(Rate_Text);
+                        if (IsAdm && SampleRate.IsValid() && Resource_EditRate.IsValid() && !(SampleRate==Resource_EditRate))
+                            Errors_Adm.Add("EditRate of an ADM Resource is not the Sample Rate of its EssenceDescriptor (actual "+Resource_EditRate.ToString()+", expected "+SampleRate.ToString()+")");
                     }
                 }
+                if (IsIab && EditRate.IsValid() && Resource_EditRate.IsValid() && (Resource_EditRate.Num*EditRate.Den)%(Resource_EditRate.Den*EditRate.Num))
+                    Errors_Iab.Add("EditRate of an IAB Resource is not an integer multiple of the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected a multiple of "+EditRate.ToString()+")"); //SMPTE ST 2067-201 6.2.1, the Edit Rate of the Composition is the one of the Main Image Virtual Track
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
                 if (Sequence.IsCoreConstraints && (IsMainImage || Sequence.Name=="MainAudioSequence") && Resource_EditRate.IsValid())
@@ -1442,6 +1486,30 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         //Homogeneous image essence (8.2): characteristics of the frame (6) and JPEG 2000 encoding constraints (6.5.2)
         static const char* const Image_Names[]={"StoredWidth", "StoredHeight", "FrameLayout", "SampleRate", "ColorPrimaries", "TransferCharacteristic", "CodingEquations", "ComponentDepth", "HorizontalSubsampling", "VerticalSubsampling", "BlackRefLevel", "WhiteRefLevel", "ColorRange", "ComponentMinRef", "ComponentMaxRef", "PictureCompression", "Rsiz"};
         Cpl_Homogeneous(MainImage_EssenceDescriptors, EssenceDescriptors_Element, Image_Names, sizeof(Image_Names)/sizeof(*Image_Names), "EssenceDescriptors of the Main Image Virtual Track", Errors_App2E);
+
+        //HTJ2K, since SMPTE ST 2067-21:2023 (not in the editions with the Application Identification of SMPTE ST 2067-21:2014, 2016 and 2020)
+        auto Ht_IsPermitted=false;
+        string Editions;
+        for (size_t Start=0; Start<ApplicationIds.size();)
+        {
+            auto End=ApplicationIds.find(' ', Start);
+            if (End==string::npos)
+                End=ApplicationIds.size();
+            const auto Id=ApplicationIds.substr(Start, End-Start);
+            Start=End+1;
+            if (Id.find("/2067-21/")==string::npos)
+                continue;
+            Editions+=(Editions.empty()?"":" ")+Id;
+            if (Id!="http://www.smpte-ra.org/schemas/2067-21/2014" && Id!="http://www.smpte-ra.org/schemas/2067-21/2016" && Id!="http://www.smpte-ra.org/ns/2067-21/2020")
+                Ht_IsPermitted=true;
+        }
+        if (!Ht_IsPermitted)
+            for (const auto& Id : MainImage_EssenceDescriptors)
+            {
+                const auto Element=EssenceDescriptors_Element.find(Id);
+                if (Element!=EssenceDescriptors_Element.end() && Cpl_UL_Is(Cpl_Descendant(Element->second, "PictureCompression"), "060e2b340401010d0401020203010801"))
+                    Errors_App2E.Add("Picture Essence Coding is HTJ2K, which is not permitted by the editions of the Application Identification (actual "+Editions+", expected http://www.smpte-ra.org/ns/2067-21/2021 or a later edition)");
+            }
     }
     #if defined(MEDIAINFO_MXF_YES)
         for (int Application=2; Application<=5; Application+=3)
@@ -1460,7 +1528,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     #endif //defined(MEDIAINFO_MXF_YES)
 
     //Labels of the EssenceDescriptors of the ADM and IAB Virtual Tracks (SMPTE ST 2067-2 6.8: mapping of the File Descriptor of the Track File)
-    conformance_errors Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab, Errors_MgaLabels, Warnings_MgaLabels;
+    conformance_errors Errors_MgaLabels, Warnings_MgaLabels;
     Cpl_SoundLabels(Adm_EssenceDescriptors, EssenceDescriptors_Element, "ADMSoundfieldGroupLabelSubDescriptor", 1, Errors_Adm, Warnings_Adm);
     Cpl_SoundLabels(Iab_EssenceDescriptors, EssenceDescriptors_Element, "IABSoundfieldLabelSubDescriptor", 0, Errors_Iab, Warnings_Iab);
     Cpl_Iab(Iab_EssenceDescriptors, EssenceDescriptors_Element, Errors_Iab);
@@ -1468,6 +1536,11 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     {
         static const char* const Isxd_Names[]={"NamespaceURI"};
         Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Isxd_Names, 1, "EssenceDescriptors of an ISXD Virtual Track", Errors_Isxd);
+    }
+    for (const auto& Track : Adm_EssenceDescriptors_PerTrack) //Homogeneous essence of an ADM Audio Virtual Track (SMPTE ST 2067-204 6.3.3: audio sampling rate, Edit Rate)
+    {
+        static const char* const Adm_Names[]={"AudioSampleRate", "SampleRate"};
+        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Adm_Names, sizeof(Adm_Names)/sizeof(*Adm_Names), "EssenceDescriptors of an ADM Audio Virtual Track", Errors_Adm);
     }
     for (const auto& Track : Iab_EssenceDescriptors_PerTrack) //Homogeneous essence of an IAB Virtual Track (SMPTE ST 2067-201 6.2.2: BitDepth, FrameRate, SampleRate)
     {
@@ -1514,6 +1587,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
     for (const auto& Error : Errors)
         Fill_Conformance("CPL", Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings)
+        Fill_Conformance("CPL", Warning.Value, {}, Conformance_Warning, Stream_General, 0);
     for (const auto& Error : Errors_Core)
         Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_App2E)
