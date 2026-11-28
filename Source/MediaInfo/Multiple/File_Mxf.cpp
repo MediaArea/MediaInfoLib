@@ -9526,6 +9526,13 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067202 (bool WithTrackFi
 // Not checked: Random Access flags against the metadata, S-ADM frames (type if Random Access is signaled, duration), ST 2109 payloads in Audio Metadata Packs, values of the labels
 void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors& Errors)
 {
+    //Generic Container of SMPTE ST 379-2 (SMPTE ST 2127-1 5)
+    auto ContainerConstraints_IsPresent=false;
+    for (const auto& SubDescriptor : Image.SubDescriptors)
+        if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
+            ContainerConstraints_IsPresent=true;
+    if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
+        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
 
     const auto& Properties=*Image.Properties;
     const auto Get=[&](int64u Key) { return Property_Get(Properties, Key); };
