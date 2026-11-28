@@ -22492,8 +22492,11 @@ void File_Mxf::SystemScheme1_ExtendedClipIDArray()
     VECTOR(64);
     while (Element_Offset<Element_Size)
     {
+        const auto Element_Offset_Begin=Element_Offset;
         Skip_UMID(                                              ); //ExtUMID (ToDo: merge)
         Skip_UMID(                                              );
+        if (Element_Offset==Element_Offset_Begin)
+            break;
     }
 }
 
