@@ -4824,6 +4824,64 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
 }
 
 //---------------------------------------------------------------------------
+int File_Mxf::Mca_Vocabulary_Check (const string* Content, const string* UseClass)
+{
+    //Controlled vocabulary of MCA Content and MCA Use Class (SMPTE ST 377-41:2023)
+    struct vocabulary
+    {
+        const char* Content;
+        const char* UseClasses; //Valid MCA Use Class values for this MCA Content, Table 4
+    };
+    static const vocabulary Vocabulary[]=
+    {
+        { "PRM",    " FCMP SMPL " },
+        { "SAP",    " FCMP SMPL " },
+        { "HI",     " FCMP " },
+        { "DV",     " FCMP " },
+        { "CM",     " FCMP SING " },
+        { "DX",     " ICMP SMPL " },
+        { "MX",     " ICMP SMPL " },
+        { "FX",     " ICMP SMPL " },
+        { "ME",     " ICMP SMPL " },
+        { "OP",     " ICMP SMPL " },
+        { "MESP",   " ICMP SMPL " },
+        { "DME",    " ICMP SMPL " },
+        { "NDME",   " ICMP SMPL " },
+        { "FFX",    " ICMP SMPL " },
+        { "PNAR",   " SING " },
+        { "ONAR",   " SING " },
+        { "LCM",    " SING " },
+        { "VO",     " SING " },
+        { "VI",     " SING " },
+        { "MOS",    " FCMP SMPL " },
+        { "ADR",    " ICMP " },
+        { "GRP",    " ICMP " },
+        { "CRD",    " ICMP " },
+        { "WLA",    " ICMP " },
+        { "VOC",    " ICMP SMPL " },
+        { "FOL",    " ICMP " },
+        { "BG",     " ICMP " },
+    };
+    int Result=0;
+    const auto UseClass_IsValid=UseClass && (*UseClass=="FCMP" || *UseClass=="ICMP" || *UseClass=="SMPL" || *UseClass=="SING");
+    if (UseClass && !UseClass_IsValid)
+        Result|=2;
+    if (Content)
+    {
+        const auto IsPrivate=!Content->rfind("x-", 0) && Content->size()>=3 && Content->size()<=6;
+        const vocabulary* Item=nullptr;
+        for (const auto& Vocabulary_Item : Vocabulary)
+            if (*Content==Vocabulary_Item.Content)
+                Item=&Vocabulary_Item;
+        if (!Item && !IsPrivate)
+            Result|=1;
+        else if (Item && UseClass_IsValid && !strstr(Item->UseClasses, (' '+*UseClass+' ').c_str()))
+            Result|=4;
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
 void File_Mxf::Streams_Finish_Conformance_MCA ()
 {
     if (IsSub)
@@ -5214,64 +5272,21 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         Fill_Conformance_MCA("MXF MCA RFC5646AdditionalSpokenLanguages", "MCAAdditionalLanguageAttributes is present without RFC5646AdditionalSpokenLanguages"+Count_Text(AdditionalLanguages_Alone));
 
     //Controlled vocabulary of MCA Content and MCA Use Class (SMPTE ST 377-41:2023), a recommendation as SMPTE ST 377-4 does not reference it
-    struct vocabulary
-    {
-        const char* Content;
-        const char* UseClasses; //Valid MCA Use Class values for this MCA Content, Table 4
-    };
-    static const vocabulary Vocabulary[]=
-    {
-        { "PRM",    " FCMP SMPL " },
-        { "SAP",    " FCMP SMPL " },
-        { "HI",     " FCMP " },
-        { "DV",     " FCMP " },
-        { "CM",     " FCMP SING " },
-        { "DX",     " ICMP SMPL " },
-        { "MX",     " ICMP SMPL " },
-        { "FX",     " ICMP SMPL " },
-        { "ME",     " ICMP SMPL " },
-        { "OP",     " ICMP SMPL " },
-        { "MESP",   " ICMP SMPL " },
-        { "DME",    " ICMP SMPL " },
-        { "NDME",   " ICMP SMPL " },
-        { "FFX",    " ICMP SMPL " },
-        { "PNAR",   " SING " },
-        { "ONAR",   " SING " },
-        { "LCM",    " SING " },
-        { "VO",     " SING " },
-        { "VI",     " SING " },
-        { "MOS",    " FCMP SMPL " },
-        { "ADR",    " ICMP " },
-        { "GRP",    " ICMP " },
-        { "CRD",    " ICMP " },
-        { "WLA",    " ICMP " },
-        { "VOC",    " ICMP SMPL " },
-        { "FOL",    " ICMP " },
-        { "BG",     " ICMP " },
-    };
     set<string> Contents_Wrong, UseClasses_Wrong, Combinations_Wrong, PartitionNumbers_Wrong;
     for (const auto& Label : Labels)
     {
         const auto& Properties=*Label.Properties;
         const auto Content_Value=Property_Get(Properties, Elements::MCAContent);
         const auto UseClass_Value=Property_Get(Properties, Elements::MCAUseClass);
+        const auto Content=Raw_UTF16_Get(Content_Value);
         const auto UseClass=Raw_UTF16_Get(UseClass_Value);
-        const auto UseClass_IsValid=UseClass=="FCMP" || UseClass=="ICMP" || UseClass=="SMPL" || UseClass=="SING";
-        if (UseClass_Value && !UseClass_IsValid)
+        const auto Vocabulary=Mca_Vocabulary_Check(Content_Value?&Content:nullptr, UseClass_Value?&UseClass:nullptr);
+        if (Vocabulary&2)
             UseClasses_Wrong.insert('\"'+UseClass+'\"');
-        if (Content_Value)
-        {
-            const auto Content=Raw_UTF16_Get(Content_Value);
-            const auto IsPrivate=!Content.rfind("x-", 0) && Content.size()>=3 && Content.size()<=6;
-            const vocabulary* Item=nullptr;
-            for (const auto& Vocabulary_Item : Vocabulary)
-                if (Content==Vocabulary_Item.Content)
-                    Item=&Vocabulary_Item;
-            if (!Item && !IsPrivate)
-                Contents_Wrong.insert('\"'+Content+'\"');
-            else if (Item && UseClass_Value && UseClass_IsValid && !strstr(Item->UseClasses, (' '+UseClass+' ').c_str()))
-                Combinations_Wrong.insert(Content+'/'+UseClass);
-        }
+        if (Vocabulary&1)
+            Contents_Wrong.insert('\"'+Content+'\"');
+        if (Vocabulary&4)
+            Combinations_Wrong.insert(Content+'/'+UseClass);
         const auto PartitionNumber_Value=Property_Get(Properties, Elements::MCAPartitionNumber);
         if (PartitionNumber_Value && Raw_UTF16_Get(Property_Get(Properties, Elements::MCAPartitionKind))=="FL")
         {
@@ -8242,9 +8257,12 @@ void File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, regxml_set& Result, v
             Result.Key=Item.Key;
     Result.InstanceUID.hi=0;
     Result.InstanceUID.lo=0;
+    set<string> Names;
     for (const auto* Item=Set->FirstChildElement(); Item; Item=Item->NextSiblingElement())
     {
         const auto Name=LocalName(Item);
+        if (!Names.insert(Name).second) //A property is present once in a set (SMPTE ST 2001-1: one XML element per property)
+            Errors.Add(string(Name)+" is present several times in "+Set_Name);
         if (!strcmp(Name, "InstanceID"))
         {
             const auto Value=RegXml_Value(Item, RegXml_UUID);
@@ -8337,7 +8355,19 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
     if (Application==5)
     {
         if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCACESPictures)
+        {
             Errors.Add("Essence is not ACES images");
+
+            //Constraints not depending on the essence: Constrained Generic Container (4.1, SMPTE ST 379-2) and RGBA Picture Essence Descriptor (4.3)
+            auto ContainerConstraints_IsPresent=false;
+            for (const auto& SubDescriptor : Image.SubDescriptors)
+                if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor))
+                    ContainerConstraints_IsPresent=true;
+            if (!ContainerConstraints_IsPresent)
+                Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+            if (Image.DescriptorKey!=Groups::RGBADescriptor)
+                Errors.Add("File Descriptor is not a RGBA Picture Essence Descriptor");
+        }
         else
         {
             if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
@@ -9366,6 +9396,17 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
             Warnings.Add("MCAContent is not present");
         if (!Property_Get(*Label, Elements::MCAUseClass) && !Property_Get(*Label, Elements::MCAAudioElementKind))
             Warnings.Add("MCAUseClass is not present");
+        const auto Content_Value=Property_Get(*Label, Elements::MCAContent);
+        const auto UseClass_Value=Property_Get(*Label, Elements::MCAUseClass);
+        const auto Content=Raw_UTF16_Get(Content_Value);
+        const auto UseClass=Raw_UTF16_Get(UseClass_Value);
+        const auto Vocabulary=Mca_Vocabulary_Check(Content_Value?&Content:nullptr, UseClass_Value?&UseClass:nullptr); //MCA Content and MCA Use Class set according to SMPTE ST 377-41:2023 if present (5.10.3)
+        if (Vocabulary&1)
+            Errors.Add("MCAContent is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+Content+"\")");
+        if (Vocabulary&2)
+            Errors.Add("MCAUseClass is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+UseClass+"\")");
+        if (Vocabulary&4)
+            Errors.Add("MCAUseClass is not a valid one for the MCAContent in SMPTE ST 377-41 (actual "+Content+'/'+UseClass+')');
     }
 
     //IAB Channel Sub-Descriptors (Annex E)

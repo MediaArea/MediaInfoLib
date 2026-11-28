@@ -49,6 +49,7 @@ public :
     //Conformance of a File Descriptor in RegXML (e.g. EssenceDescriptor of an IMF Composition Playlist)
     #if MEDIAINFO_CONFORMANCE
     bool CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int Application, conformance_errors& Errors, conformance_errors& Warnings); //Rules of the File Descriptor of an Image Track File of IMF Application #2E or #5 (Application is 2 or 5), returns false if it is not a CDCI or RGBA Picture Essence Descriptor
+    static int Mca_Vocabulary_Check (const std::string* Content, const std::string* UseClass); //Controlled vocabulary of SMPTE ST 377-41:2023 (nullptr if absent), returns flags: 1 MCA Content not in the vocabulary, 2 MCA Use Class not in the vocabulary, 4 combination not valid
     #endif //MEDIAINFO_CONFORMANCE
 
     //int256u
