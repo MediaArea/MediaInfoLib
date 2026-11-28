@@ -8804,7 +8804,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     else if (PictureEssenceCoding && Rsiz!=(int64u)-1 && (IsHT?!(Rsiz&0x4000):Rsiz!=Rsiz_FromLabel))
         Errors.Add("Picture Essence Coding does not reflect the Rsiz of the JPEG 2000 Picture Sub-Descriptor (actual "+(IsHT?string("HTJ2K"):Jpeg2000_Rsiz(Rsiz_FromLabel))+", expected "+Jpeg2000_Rsiz((int16u)Rsiz)+')');
     if (IsHT && Width && Width<=8192 && Height>(Width<=2048?2160:(Width<=4096?3112:6224)))
-        Errors.Add("Image frame is not in the range of HTJ2K (actual "+to_string(Width)+'x'+to_string(Height)+", expected up to "+(Width<=2048?"2048x2160":(Width<=4096?"4096x3112":"8192x6224"))+')');
+        Errors.Add("Image frame is not in the range of HTJ2K (actual "+to_string(Width)+'x'+to_string(Height)+", expected <= "+(Width<=2048?"2048x2160":(Width<=4096?"4096x3112":"8192x6224"))+')');
     if (!IsHT && Rsiz_FromLabel)
     {
         const auto Profile=Mxf_Jp2k_Profile(Rsiz_FromLabel);
@@ -8814,7 +8814,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
             case Jp2k_BCS :
             case Jp2k_BCMR :
                 if (Width>3840 || Height>2160)
-                    Errors.Add("Image frame is too large for a Broadcast Contribution profile (actual "+to_string(Width)+'x'+to_string(Height)+", expected up to 3840x2160)");
+                    Errors.Add("Image frame is too large for a Broadcast Contribution profile (actual "+to_string(Width)+'x'+to_string(Height)+", expected <= 3840x2160)");
                 if (BitDepth>12 && BitDepth!=0xFF)
                     Errors.Add("Bit depth is not supported by a Broadcast Contribution profile (actual "+to_string(BitDepth)+", expected 8 to 12)");
                 break;
@@ -8834,7 +8834,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         }
         const auto SamplingRate_Max=Mxf_Jp2k_SamplingRate_Max(Profile);
         if (Level_IsValid && SamplingRate_Max && Rate_Den && Sampling && Width<=0x10000 && Height<=0x10000 && Width*Height*Sampling*Rate_Num>SamplingRate_Max*1000000*Rate_Den)
-            Errors.Add("Components sampling rate is more than the maximum of the level (actual "+to_string((Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" MSamples/s, expected up to "+to_string(SamplingRate_Max)+')');
+            Errors.Add("Components sampling rate is more than the maximum of the level (actual "+to_string((Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" MSamples/s, expected <= "+to_string(SamplingRate_Max)+')');
     }
 }
 
@@ -9083,7 +9083,7 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
             Errors.Add("Media Type of a Target Frame Sub-Descriptor is wrong (actual \""+MediaType+"\", expected \"image/tiff\" or \"image/png\")");
         int64u Value;
         if (Raw_UInt_Get(Property_Get(Properties, Elements::TargetFrameIndex), 8, Value) && Duration!=(int64u)-1 && Value>=Duration)
-            Errors.Add("Target Frame Index is not in the image essence (actual "+to_string(Value)+", expected less than "+to_string(Duration)+')');
+            Errors.Add("Target Frame Index is not in the image essence (actual "+to_string(Value)+", expected < "+to_string(Duration)+')');
         if (Raw_UInt_Get(Property_Get(Properties, Elements::TargetFrameEssenceStreamID), 4, Value))
         {
             if (!StreamIDs.insert(Value).second)
@@ -9485,7 +9485,7 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
             if (!Raw_UInt_Get(Get(Elements::IABMaxObjectCount), 2, MaxObjectCount))
                 Errors.Add("IABMaxObjectCount is not 2 bytes");
             else if (MaxObjectCount<Checks.Objects_Max)
-                Errors.Add("IABMaxObjectCount is less than the count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected at least "+to_string(Checks.Objects_Max)+')');
+                Errors.Add("IABMaxObjectCount is less than the count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected >= "+to_string(Checks.Objects_Max)+')');
             else if (MaxObjectCount>Checks.Objects_Max && Raw_UInt_Get(Image.Duration, 8, Duration) && Checks.Frame_Count==Duration) //Only if all frames are parsed, the item may be used as an upper limit
                 Warnings.Add("IABMaxObjectCount is greater than the maximum count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected "+to_string(Checks.Objects_Max)+')');
         }
@@ -9655,7 +9655,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
         Errors.Add("MGASoundEssenceBlockAlign is not the one of the Channel Count and the Quantization Bits (actual "+to_string(BlockAlign)+", expected "+to_string(ChannelCount*((QuantizationBits+7)/8))+')');
     const auto SamplingRate=Get(0x3D03);
     if (BlockAlign_IsPresent && SamplingRate && SamplingRate->size()==8 && BigEndian2int32u(SamplingRate->data()+4)==1 && Raw_UInt_Get(Get(Elements::MGASoundEssenceAverageBytesPerSecond), 4, AverageBytesPerSecond) && AverageBytesPerSecond<BlockAlign*BigEndian2int32u(SamplingRate->data())) //May include the metadata
-        Errors.Add("MGASoundEssenceAverageBytesPerSecond is less than the one of the block alignment and the Audio Sampling Rate (actual "+to_string(AverageBytesPerSecond)+", expected at least "+to_string(BlockAlign*BigEndian2int32u(SamplingRate->data()))+')');
+        Errors.Add("MGASoundEssenceAverageBytesPerSecond is less than the one of the block alignment and the Audio Sampling Rate (actual "+to_string(AverageBytesPerSecond)+", expected >= "+to_string(BlockAlign*BigEndian2int32u(SamplingRate->data()))+')');
 
     //MGA Audio Metadata Sub-Descriptors and S-ADM Audio Metadata Sub-Descriptors
     const auto Payload_Sadm=Raw_UL(0x060E2B340401010DLL, 0x0404021200000000LL);
@@ -12528,7 +12528,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         return Errors;
     if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error("Header Metadata is missing in Footer Partition"))
         return Errors;
-    if (HeaderPartition && IsOptionalMetadataRequired && HeaderPartition->HeaderByteCount<2000000 && Error("Header Metadata size in Header Partition is wrong (actual "+to_string(HeaderPartition->HeaderByteCount)+", expected at least 2000000)"))
+    if (HeaderPartition && IsOptionalMetadataRequired && HeaderPartition->HeaderByteCount<2000000 && Error("Header Metadata size in Header Partition is wrong (actual "+to_string(HeaderPartition->HeaderByteCount)+", expected >= 2000000)"))
         return Errors;
     if (!IsCandidateTest)
     {

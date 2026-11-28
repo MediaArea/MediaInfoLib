@@ -1314,9 +1314,9 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 if (!Resource.IntrinsicDuration_IsPresent)
                     Errors.Add("IntrinsicDuration of a Resource is missing");
                 else if (Resource.IsValid && Resource.EntryPoint>Resource.IntrinsicDuration)
-                    Errors.Add("EntryPoint is greater than IntrinsicDuration (actual "+to_string(Resource.EntryPoint)+", IntrinsicDuration "+to_string(Resource.IntrinsicDuration)+")");
+                    Errors.Add("EntryPoint is greater than IntrinsicDuration (actual "+to_string(Resource.EntryPoint)+", expected <= "+to_string(Resource.IntrinsicDuration)+")");
                 else if (Resource.IsValid && Resource.SourceDuration_IsPresent && Resource.SourceDuration>Resource.IntrinsicDuration-Resource.EntryPoint)
-                    Errors.Add("SourceDuration is greater than IntrinsicDuration minus EntryPoint (actual "+to_string(Resource.SourceDuration)+", expected at most "+to_string(Resource.IntrinsicDuration-Resource.EntryPoint)+")");
+                    Errors.Add("SourceDuration is greater than IntrinsicDuration minus EntryPoint (actual "+to_string(Resource.SourceDuration)+", expected <= "+to_string(Resource.IntrinsicDuration-Resource.EntryPoint)+")");
                 if (Resource.IsTrackFile)
                 {
                     if (Resource.SourceEncoding.empty())
@@ -1457,7 +1457,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     }
     for (const auto& TrackId : TrackIds)
         if (TrackId.second!=Segments.size())
-            Errors.Add("Virtual Track is not present in all Segments (actual TrackId "+TrackId.first+", "+to_string(TrackId.second)+" of "+to_string(Segments.size())+" Segments)");
+            Errors.Add("Virtual Track is not present in all Segments (actual "+to_string(TrackId.second)+" of "+to_string(Segments.size())+" Segments, TrackId "+TrackId.first+")");
     for (const auto& EssenceDescriptor : EssenceDescriptors)
         if (!EssenceDescriptor.second)
             Errors.Add("EssenceDescriptor is not referenced by a Track File Resource (actual Id "+EssenceDescriptor.first+")");

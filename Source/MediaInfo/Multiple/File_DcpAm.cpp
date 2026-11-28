@@ -456,7 +456,7 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
                         }
             }
             if (!File::Exists(FullPath))
-                Errors.Add("File of an Asset is missing (actual "+Path+")");
+                Errors.Add("File of an Asset is missing (actual "+Path+", Id "+Id+")");
             else if (Length_IsPresent && Length!=std::to_string(File::Size_Get(FullPath)))
                 Errors.Add("Length is not the size of the file (actual "+Length+", expected "+std::to_string(File::Size_Get(FullPath))+")");
         }
