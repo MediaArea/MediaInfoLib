@@ -318,11 +318,20 @@ bool File_P2_Clip::FileHeader_Begin()
                     XMLElement* Device=ClipMetadata->FirstChildElement("Device");
                     if (Device)
                     {
-                        //Manufacturer+ModelName
+                        //Manufacturer+ModelName, as company and name for their normalization (e.g. "Opencube" written by OpenCube)
                         XMLElement* Manufacturer=Device->FirstChildElement("Manufacturer");
                         XMLElement* ModelName=Device->FirstChildElement("ModelName");
                         if (Manufacturer && ModelName && Manufacturer->GetText() && ModelName->GetText())
-                            Fill(Stream_General, 0, General_Encoded_Application, string(Manufacturer->GetText())+" "+ModelName->GetText());
+                        {
+                            const auto Text=[](const char* Value)
+                            {
+                                const string Result(Value);
+                                const auto Begin=Result.find_first_not_of(" \t\r\n");
+                                return Begin==string::npos?string():Result.substr(Begin, Result.find_last_not_of(" \t\r\n")-Begin+1);
+                            };
+                            Fill(Stream_General, 0, General_Encoded_Application_CompanyName, Text(Manufacturer->GetText()));
+                            Fill(Stream_General, 0, General_Encoded_Application_Name, Text(ModelName->GetText()));
+                        }
                     }
 
                     XMLElement* Shoot=ClipMetadata->FirstChildElement("Shoot");
