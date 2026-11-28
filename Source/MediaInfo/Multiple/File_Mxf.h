@@ -933,6 +933,9 @@ protected :
         int64u Stream_Size;
         int64u Element_Size_Constant; //Size of parsed elements if it is always the same, 0 if no element is parsed, (int64u)-1 if not constant
         int64u Element_Size_Max; //Size of the largest parsed element
+        int64u Mga_Frames_Last; //MGA Frames parsed before the last complete element
+        bool   Mga_SeveralFramesPerElement; //A complete element has several MGA Frames
+        bool   IsMga;
         int64u Element_Count; //Count of parsed complete elements
         int64u Element_Key; //Low part of the key of the last parsed element
         std::set<int64u> Element_Starts; //Distinct offsets of the value of parsed elements, limited to the first ones
@@ -960,6 +963,9 @@ protected :
             Stream_Size=(int64u)-1;
             Element_Size_Constant=0;
             Element_Size_Max=0;
+            Mga_Frames_Last=0;
+            Mga_SeveralFramesPerElement=false;
+            IsMga=false;
             Element_Count=0;
             Element_Key=0;
             TrackID=(int32u)-1;

@@ -9952,7 +9952,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
                     Errors.Add("Audio Essence of the MGA Frames is not for the duration of one Edit Unit (actual "+to_string(Samples)+" samples, expected "+Ztring::ToZtring(Num/Den, Num/Den==floor(Num/Den)?0:3).To_UTF8()+')');
             }
         }
-        if (Image.EssenceContainer.lo==0x0D01030102250100LL && !Image.IsInMultipleDescriptor && Essence->second.Element_Count && Checks.Frame_Count>Essence->second.Element_Count+1) //A frame may be in an element parsed partially
+        if (Image.EssenceContainer.lo==0x0D01030102250100LL && !Image.IsInMultipleDescriptor && Essence->second.Mga_SeveralFramesPerElement) //Counted per complete element
             Errors.Add("Several MGA Frames are in an essence element (actual "+to_string(Checks.Frame_Count)+" frames in "+to_string(Essence->second.Element_Count)+" elements)");
         for (const auto& Payload : Checks.Payloads)
             if (Sections.find(Payload.first)!=Sections.end() && Sections[Payload.first]==2)
@@ -16491,7 +16491,18 @@ void File_Mxf::Data_Parse()
 
         //Element count, an element parsed in several parts is complete when its end is reached
         if (!Buffer_End || File_Offset+Buffer_Offset+Element_Size>=Buffer_End)
+        {
             Essence->second.Element_Count++;
+            #if MEDIAINFO_CONFORMANCE && defined(MEDIAINFO_MGA_YES)
+                if (Essence->second.IsMga && Essence->second.Parsers.size()==1) //Element counted before its parsing: frames of the previous complete element
+                {
+                    const auto Frames=((File_Mga*)Essence->second.Parsers[0])->Checks.Frame_Count;
+                    if (Frames>Essence->second.Mga_Frames_Last+1)
+                        Essence->second.Mga_SeveralFramesPerElement=true;
+                    Essence->second.Mga_Frames_Last=Frames;
+                }
+            #endif //MEDIAINFO_CONFORMANCE && defined(MEDIAINFO_MGA_YES)
+        }
 
         //Element size, for the stream size if all elements have the same size
         if (!Buffer_End)
@@ -27200,6 +27211,7 @@ void File_Mxf::ChooseParser_Mga(const essences::iterator &Essence, const descrip
     //Filling
     #if defined(MEDIAINFO_MGA_YES)
         File_Mga* Parser=new File_Mga;
+        Essence->second.IsMga=true;
     #else
         //Filling
         File__Analyze* Parser=new File_Unknown();
