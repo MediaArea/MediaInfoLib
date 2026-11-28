@@ -852,6 +852,94 @@ string Cpl_AssetMap_Id(const Ztring& File_Name)
 }
 
 //---------------------------------------------------------------------------
+//UL in a RegXML text (URN, UUID syntax or bare hexadecimal) compared to an expected UL in hexadecimal, ignoring the version byte
+bool Cpl_UL_Is(const string& Text, const char* Expected)
+{
+    string Hex;
+    for (auto Character : Text.rfind("urn:smpte:ul:", 0)?(Text.rfind("urn:uuid:", 0)?Text:Text.substr(9)):Text.substr(13))
+        if (Character!='.' && Character!='-')
+            Hex+=(Character>='A' && Character<='Z')?(char)(Character+'a'-'A'):Character;
+    return Hex.size()==32 && !Hex.compare(0, 14, Expected, 14) && !Hex.compare(16, 16, Expected+16, 16);
+}
+
+//---------------------------------------------------------------------------
+//EssenceDescriptors of the IAB Virtual Tracks with the rules of the File Descriptor of an IAB Track File (SMPTE ST 2067-201)
+void Cpl_Iab(const set<string>& Ids, const map<string, const XMLElement*>& Elements, File__Analyze::conformance_errors& Errors)
+{
+    for (const auto& Id : Ids)
+    {
+        const auto Element=Elements.find(Id);
+        if (Element==Elements.end())
+            continue;
+        const auto* Descriptor=Element->second;
+        if (strcmp(LocalName(Descriptor), "IABEssenceDescriptor"))
+        {
+            Errors.Add("EssenceDescriptor of an IAB Resource is not an IABEssenceDescriptor (actual "+string(LocalName(Descriptor))+")");
+            continue;
+        }
+        map<string, string> Values;
+        const XMLElement* SubDescriptors=nullptr;
+        for (const auto* Item=Descriptor->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+        {
+            if (!strcmp(LocalName(Item), "SubDescriptors"))
+                SubDescriptors=Item;
+            else
+                Values[LocalName(Item)]=Cpl_Text(Item);
+        }
+        const auto Value=[&](const char* Name) -> const string* {
+            const auto Found=Values.find(Name);
+            return Found==Values.end()?nullptr:&Found->second;
+        };
+        if (!Value("ContainerFormat") || !Cpl_UL_Is(*Value("ContainerFormat"), "060e2b340401010d0d010301021d0101"))
+            Errors.Add("ContainerFormat of an IABEssenceDescriptor is not the IMF clip-wrapped IAB one (actual "+(Value("ContainerFormat")?*Value("ContainerFormat"):string("none"))+")");
+        if (!Value("SoundCompression") || !Cpl_UL_Is(*Value("SoundCompression"), "060e2b34040101050e09060400000000"))
+            Errors.Add("SoundCompression of an IABEssenceDescriptor is not the IAB one (actual "+(Value("SoundCompression")?*Value("SoundCompression"):string("none"))+")");
+        if (!Value("QuantizationBits") || *Value("QuantizationBits")!="24")
+            Errors.Add("QuantizationBits of an IABEssenceDescriptor is not 24 (actual "+(Value("QuantizationBits")?*Value("QuantizationBits"):string("none"))+")");
+        const auto ElectroSpatial=Value("ElectrospatialFormulation")?Value("ElectrospatialFormulation"):Value("ElectroSpatialFormulation");
+        if (ElectroSpatial && ElectroSpatial->find_first_not_of("0123456789")==string::npos && *ElectroSpatial!="15")
+            Errors.Add("ElectroSpatialFormulation of an IABEssenceDescriptor is not 15 (actual "+*ElectroSpatial+")");
+        if (Value("Codec"))
+            Errors.Add("Codec of an IABEssenceDescriptor is present");
+        if (!Value("AudioSampleRate"))
+            Errors.Add("AudioSampleRate of an IABEssenceDescriptor is missing");
+
+        //Sub-descriptors
+        size_t Labels=0, Others=0;
+        if (SubDescriptors)
+            for (const auto* SubDescriptor=SubDescriptors->FirstChildElement(); SubDescriptor; SubDescriptor=SubDescriptor->NextSiblingElement())
+            {
+                const auto Name=LocalName(SubDescriptor);
+                if (!strcmp(Name, "AudioChannelLabelSubDescriptor") || !strcmp(Name, "SoundfieldGroupLabelSubDescriptor") || !strcmp(Name, "GroupOfSoundfieldGroupsLabelSubDescriptor"))
+                    Others++;
+                if (strcmp(Name, "IABSoundfieldLabelSubDescriptor"))
+                    continue;
+                Labels++;
+                map<string, string> Label;
+                for (const auto* Item=SubDescriptor->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                    Label[LocalName(Item)]=Cpl_Text(Item);
+                const auto DictionaryID=Label.find("MCALabelDictionaryID");
+                if (DictionaryID==Label.end() || !Cpl_UL_Is(DictionaryID->second, "060e2b340401010d0302022100000000"))
+                    Errors.Add("MCALabelDictionaryID of IABSoundfieldLabelSubDescriptor is not the IAB one (actual "+(DictionaryID==Label.end()?string("none"):DictionaryID->second)+")");
+                for (const auto Name_Item : {"MCATagSymbol", "MCATagName"})
+                {
+                    const auto Item=Label.find(Name_Item);
+                    if (Item==Label.end())
+                        Errors.Add(string(Name_Item)+" of IABSoundfieldLabelSubDescriptor is missing");
+                    else if (Item->second!="IAB")
+                        Errors.Add(string(Name_Item)+" of IABSoundfieldLabelSubDescriptor is wrong (actual \""+Item->second+"\", expected \"IAB\")");
+                }
+                if ((Label.find("MCAContent")==Label.end())!=(Label.find("MCAUseClass")==Label.end()))
+                    Errors.Add("MCAContent and MCAUseClass of IABSoundfieldLabelSubDescriptor are not both present"); //SMPTE ST 377-4
+            }
+        if (Labels!=1)
+            Errors.Add("IABEssenceDescriptor does not reference one IABSoundfieldLabelSubDescriptor (actual "+to_string(Labels)+")");
+        if (Others)
+            Errors.Add("AudioChannelLabelSubDescriptor, SoundfieldGroupLabelSubDescriptor or GroupOfSoundfieldGroupsLabelSubDescriptor is present in an IABEssenceDescriptor (actual "+to_string(Others)+")");
+    }
+}
+
+//---------------------------------------------------------------------------
 int64u Cpl_Gcd(int64u a, int64u b)
 {
     while (b)
@@ -1348,6 +1436,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     conformance_errors Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab, Errors_MgaLabels, Warnings_MgaLabels;
     Cpl_SoundLabels(Adm_EssenceDescriptors, EssenceDescriptors_Element, "ADMSoundfieldGroupLabelSubDescriptor", 1, Errors_Adm, Warnings_Adm);
     Cpl_SoundLabels(Iab_EssenceDescriptors, EssenceDescriptors_Element, "IABSoundfieldLabelSubDescriptor", 0, Errors_Iab, Warnings_Iab);
+    Cpl_Iab(Iab_EssenceDescriptors, EssenceDescriptors_Element, Errors_Iab);
     Cpl_SoundLabels(Mga_EssenceDescriptors, EssenceDescriptors_Element, "MGASoundfieldGroupLabelSubDescriptor", 2, Errors_MgaLabels, Warnings_MgaLabels);
     Errors_Mga.insert(Errors_Mga.end(), Errors_MgaLabels.begin(), Errors_MgaLabels.end());
 
