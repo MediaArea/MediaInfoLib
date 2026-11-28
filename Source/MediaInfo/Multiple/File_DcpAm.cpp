@@ -363,6 +363,8 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
             {
                 if (MatchQName(Asset_Item, "Id", NameSpace))
                     Id=Dcp_Lower(Dcp_Text(Asset_Item));
+                if (MatchQName(Asset_Item, "Chunk", NameSpace))
+                    Errors.Add("Chunk is not in a ChunkList (Id "+Id+")");
                 if (!MatchQName(Asset_Item, "ChunkList", NameSpace))
                     continue;
                 for (const auto* Chunk=Asset_Item->FirstChildElement(); Chunk; Chunk=Chunk->NextSiblingElement())
@@ -439,8 +441,22 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
 
             //File
             const auto FullPath=Dcp_FullPath(File_Name, Path);
+            if (File::Exists(FullPath) && Path.size()>4 && (Path.substr(Path.size()-4)==".xml" || Path.substr(Path.size()-4)==".XML") && File::Size_Get(FullPath)<=0x1000000)
+            {
+                //Id of the asset (e.g. Packing List, Composition Playlist), the Id of its document
+                XMLDocument Asset_Document;
+                if (Asset_Document.LoadFile(FullPath.To_Local().c_str())==XML_SUCCESS && Asset_Document.FirstChildElement())
+                    for (const auto* Asset_Item=Asset_Document.FirstChildElement()->FirstChildElement(); Asset_Item; Asset_Item=Asset_Item->NextSiblingElement())
+                        if (!strcmp(LocalName(Asset_Item), "Id"))
+                        {
+                            const auto Document_Id=Dcp_Lower(Dcp_Text(Asset_Item));
+                            if (Document_Id!=Id)
+                                Errors.Add("Id of an Asset is not the Id of its document (actual "+Id+", expected "+Document_Id+")");
+                            break;
+                        }
+            }
             if (!File::Exists(FullPath))
-                Errors.Add("File of an Asset is missing (actual "+Path+")");
+                Errors.Add("File of an Asset is missing (actual "+Path+", Id "+Id+")");
             else if (Length_IsPresent && Length!=std::to_string(File::Size_Get(FullPath)))
                 Errors.Add("Length is not the size of the file (actual "+Length+", expected "+std::to_string(File::Size_Get(FullPath))+")");
         }

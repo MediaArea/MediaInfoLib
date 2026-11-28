@@ -59,6 +59,7 @@ private :
     //Conformance
     #if MEDIAINFO_CONFORMANCE
     void Conformance_Composition(const tinyxml2::XMLElement* Root, const char* NameSpace);
+    void Conformance_OutputProfileList(const tinyxml2::XMLElement* Root, const char* NameSpace);
     #endif //MEDIAINFO_CONFORMANCE
     void MergeFromAm (File_DcpPkl::streams &StreamsToMerge);
 

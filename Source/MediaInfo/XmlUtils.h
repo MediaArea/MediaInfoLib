@@ -33,6 +33,11 @@ const char* LocalName(const tinyxml2::XMLElement* Elem, const char* &NameSpace /
 // <NameSpace>
 bool MatchQName(const tinyxml2::XMLElement* Elem, const char* Name, const char* NameSpace);
 
+// Checks the children of <Parent> in namespace <NameSpace> against an XML Schema sequence: each item is a local name,
+// prefixed with '?' if optional (minOccurs 0) and suffixed with '*' if repeatable (maxOccurs unbounded), the messages are added to <Errors>
+// Elements of other namespaces are ignored (extensions)
+void Xml_Sequence_Check(const tinyxml2::XMLElement* Parent, const char* NameSpace, const char* const* Items, size_t Items_Size, const char* Context, std::vector<std::string>& Errors);
+
 } //NameSpace
 
 #endif

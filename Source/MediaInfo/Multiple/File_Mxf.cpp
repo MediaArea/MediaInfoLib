@@ -109,6 +109,9 @@
 #endif //defined(MEDIAINFO_REFERENCES_YES)
 #include "ZenLib/FileName.h"
 #include "MediaInfo/MediaInfo_Internal.h"
+#if MEDIAINFO_CONFORMANCE
+#include "MediaInfo/XmlUtils.h"
+#endif //MEDIAINFO_CONFORMANCE
 #if defined(MEDIAINFO_REFERENCES_YES)
     #include "MediaInfo/Multiple/File__ReferenceFilesHelper.h"
 #endif //defined(MEDIAINFO_REFERENCES_YES)
@@ -3221,6 +3224,43 @@ void File_Mxf::Streams_Finish()
     //Compliance with specifications
     Streams_Finish_CompliantWith();
     #if MEDIAINFO_CONFORMANCE
+        if (!TrackFileId_Expected.empty())
+        {
+            //Track File identification (SMPTE ST 2067-2 6.5): TrackFileId is the material number of the Package UID of the Top-level File Package
+            string Expected;
+            auto Text=TrackFileId_Expected;
+            if (!Text.rfind("urn:uuid:", 0))
+                Text.erase(0, 9);
+            for (size_t i=0; i+1<Text.size(); i++)
+            {
+                if (Text[i]=='-')
+                    continue;
+                const auto Hex=[](char Character) { return Character>='0' && Character<='9'?Character-'0':(Character>='a' && Character<='f'?Character-'a'+10:(Character>='A' && Character<='F'?Character-'A'+10:-1)); };
+                const auto High=Hex(Text[i]), Low=Hex(Text[i+1]);
+                if (High<0 || Low<0)
+                    break;
+                Expected+=(char)(High<<4|Low);
+                i++;
+            }
+            const string* PackageUID=nullptr;
+            for (const auto& Set : SetKeys)
+                if (Set.second==Groups::EssenceData)
+                {
+                    PackageUID=Property_Get(SetProperties_Get(Set.first), 0x2701);
+                    if (PackageUID && PackageUID->size()==32)
+                        break;
+                    PackageUID=nullptr;
+                }
+            if (PackageUID && Expected.size()==16 && PackageUID->compare(16, 16, Expected))
+            {
+                const auto File_Offset_Save=File_Offset;
+                File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //About the whole file
+                Fill_Conformance("MXF TrackFileId", "SMPTE_ST_2067-2: material number of the Package UID of the Top-level File Package is not the TrackFileId of the Composition Playlist (actual "+Raw_Hex(PackageUID->substr(16))+", expected "+TrackFileId_Expected+")", {}, Conformance_Error, Stream_General, 0);
+                File_Offset=File_Offset_Save;
+            }
+        }
+    #endif //MEDIAINFO_CONFORMANCE
+    #if MEDIAINFO_CONFORMANCE
         if (!MxfProfiles_Declared.empty()) //Profiles declared by a playlist referencing the file are not listed unless requested, as their compliance is mandatory
         {
             const auto Requested=','+MediaInfoLib::Config.MxfProfile()+',';
@@ -4784,6 +4824,64 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
 }
 
 //---------------------------------------------------------------------------
+int File_Mxf::Mca_Vocabulary_Check (const string* Content, const string* UseClass)
+{
+    //Controlled vocabulary of MCA Content and MCA Use Class (SMPTE ST 377-41:2023)
+    struct vocabulary
+    {
+        const char* Content;
+        const char* UseClasses; //Valid MCA Use Class values for this MCA Content, Table 4
+    };
+    static const vocabulary Vocabulary[]=
+    {
+        { "PRM",    " FCMP SMPL " },
+        { "SAP",    " FCMP SMPL " },
+        { "HI",     " FCMP " },
+        { "DV",     " FCMP " },
+        { "CM",     " FCMP SING " },
+        { "DX",     " ICMP SMPL " },
+        { "MX",     " ICMP SMPL " },
+        { "FX",     " ICMP SMPL " },
+        { "ME",     " ICMP SMPL " },
+        { "OP",     " ICMP SMPL " },
+        { "MESP",   " ICMP SMPL " },
+        { "DME",    " ICMP SMPL " },
+        { "NDME",   " ICMP SMPL " },
+        { "FFX",    " ICMP SMPL " },
+        { "PNAR",   " SING " },
+        { "ONAR",   " SING " },
+        { "LCM",    " SING " },
+        { "VO",     " SING " },
+        { "VI",     " SING " },
+        { "MOS",    " FCMP SMPL " },
+        { "ADR",    " ICMP " },
+        { "GRP",    " ICMP " },
+        { "CRD",    " ICMP " },
+        { "WLA",    " ICMP " },
+        { "VOC",    " ICMP SMPL " },
+        { "FOL",    " ICMP " },
+        { "BG",     " ICMP " },
+    };
+    int Result=0;
+    const auto UseClass_IsValid=UseClass && (*UseClass=="FCMP" || *UseClass=="ICMP" || *UseClass=="SMPL" || *UseClass=="SING");
+    if (UseClass && !UseClass_IsValid)
+        Result|=2;
+    if (Content)
+    {
+        const auto IsPrivate=!Content->rfind("x-", 0) && Content->size()>=3 && Content->size()<=6;
+        const vocabulary* Item=nullptr;
+        for (const auto& Vocabulary_Item : Vocabulary)
+            if (*Content==Vocabulary_Item.Content)
+                Item=&Vocabulary_Item;
+        if (!Item && !IsPrivate)
+            Result|=1;
+        else if (Item && UseClass_IsValid && !strstr(Item->UseClasses, (' '+*UseClass+' ').c_str()))
+            Result|=4;
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
 void File_Mxf::Streams_Finish_Conformance_MCA ()
 {
     if (IsSub)
@@ -5174,64 +5272,21 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         Fill_Conformance_MCA("MXF MCA RFC5646AdditionalSpokenLanguages", "MCAAdditionalLanguageAttributes is present without RFC5646AdditionalSpokenLanguages"+Count_Text(AdditionalLanguages_Alone));
 
     //Controlled vocabulary of MCA Content and MCA Use Class (SMPTE ST 377-41:2023), a recommendation as SMPTE ST 377-4 does not reference it
-    struct vocabulary
-    {
-        const char* Content;
-        const char* UseClasses; //Valid MCA Use Class values for this MCA Content, Table 4
-    };
-    static const vocabulary Vocabulary[]=
-    {
-        { "PRM",    " FCMP SMPL " },
-        { "SAP",    " FCMP SMPL " },
-        { "HI",     " FCMP " },
-        { "DV",     " FCMP " },
-        { "CM",     " FCMP SING " },
-        { "DX",     " ICMP SMPL " },
-        { "MX",     " ICMP SMPL " },
-        { "FX",     " ICMP SMPL " },
-        { "ME",     " ICMP SMPL " },
-        { "OP",     " ICMP SMPL " },
-        { "MESP",   " ICMP SMPL " },
-        { "DME",    " ICMP SMPL " },
-        { "NDME",   " ICMP SMPL " },
-        { "FFX",    " ICMP SMPL " },
-        { "PNAR",   " SING " },
-        { "ONAR",   " SING " },
-        { "LCM",    " SING " },
-        { "VO",     " SING " },
-        { "VI",     " SING " },
-        { "MOS",    " FCMP SMPL " },
-        { "ADR",    " ICMP " },
-        { "GRP",    " ICMP " },
-        { "CRD",    " ICMP " },
-        { "WLA",    " ICMP " },
-        { "VOC",    " ICMP SMPL " },
-        { "FOL",    " ICMP " },
-        { "BG",     " ICMP " },
-    };
     set<string> Contents_Wrong, UseClasses_Wrong, Combinations_Wrong, PartitionNumbers_Wrong;
     for (const auto& Label : Labels)
     {
         const auto& Properties=*Label.Properties;
         const auto Content_Value=Property_Get(Properties, Elements::MCAContent);
         const auto UseClass_Value=Property_Get(Properties, Elements::MCAUseClass);
+        const auto Content=Raw_UTF16_Get(Content_Value);
         const auto UseClass=Raw_UTF16_Get(UseClass_Value);
-        const auto UseClass_IsValid=UseClass=="FCMP" || UseClass=="ICMP" || UseClass=="SMPL" || UseClass=="SING";
-        if (UseClass_Value && !UseClass_IsValid)
+        const auto Vocabulary=Mca_Vocabulary_Check(Content_Value?&Content:nullptr, UseClass_Value?&UseClass:nullptr);
+        if (Vocabulary&2)
             UseClasses_Wrong.insert('\"'+UseClass+'\"');
-        if (Content_Value)
-        {
-            const auto Content=Raw_UTF16_Get(Content_Value);
-            const auto IsPrivate=!Content.rfind("x-", 0) && Content.size()>=3 && Content.size()<=6;
-            const vocabulary* Item=nullptr;
-            for (const auto& Vocabulary_Item : Vocabulary)
-                if (Content==Vocabulary_Item.Content)
-                    Item=&Vocabulary_Item;
-            if (!Item && !IsPrivate)
-                Contents_Wrong.insert('\"'+Content+'\"');
-            else if (Item && UseClass_Value && UseClass_IsValid && !strstr(Item->UseClasses, (' '+UseClass+' ').c_str()))
-                Combinations_Wrong.insert(Content+'/'+UseClass);
-        }
+        if (Vocabulary&1)
+            Contents_Wrong.insert('\"'+Content+'\"');
+        if (Vocabulary&4)
+            Combinations_Wrong.insert(Content+'/'+UseClass);
         const auto PartitionNumber_Value=Property_Get(Properties, Elements::MCAPartitionNumber);
         if (PartitionNumber_Value && Raw_UTF16_Get(Property_Get(Properties, Elements::MCAPartitionKind))=="FL")
         {
@@ -7403,7 +7458,7 @@ static int64u Mxf_Jp2k_SamplingRate_Max(const jp2k_profile& Profile)
 //---------------------------------------------------------------------------
 // Codestream restrictions of the JPEG 2000 profiles (ISO/IEC 15444-1 Tables A.48, A.51 and A.52) and of HTJ2K in SMPTE ST 2067-21 (APP2.HT.REV and APP2.HT.IRV), from the main header of the codestream
 // Not checked: tile-parts, marker segments in tile-part headers, COC and QCC marker segments, compressed bit rate
-void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings)
+void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown)
 {
     const auto Segment_Get=[&](int16u Marker) -> const string* {
         const auto Segment=MainHeader.find(Marker);
@@ -7546,12 +7601,18 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
             Error("code-block style is not permitted (actual "+to_string(Style)+", expected "+(IsHT?"64":"0")+')');
         if (Transformation!=(IsReversible?1:0))
             Error("transformation is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string(Transformation)+')');
-        auto Precincts_IsValid=(Scod&0x01) && COD->size()>=10+(size_t)Levels+1;
-        for (size_t i=0; Precincts_IsValid && i<=Levels; i++)
-            if ((int8u)(*COD)[10+i]!=(i?0x88:0x77))
-                Precincts_IsValid=false;
-        if (!Precincts_IsValid)
-            Error("precinct sizes are not 128x128 for the lowest resolution level then 256x256");
+        const auto COD_Size=10+((Scod&0x01)?(size_t)Levels+1:0); //Precinct sizes are present if the first bit of Scod is set
+        if (COD->size()!=COD_Size)
+            Error("size of the COD marker segment is not the one of its content (actual "+to_string(COD->size())+" bytes, expected "+to_string(COD_Size)+')');
+        else
+        {
+            auto Precincts_IsValid=(Scod&0x01)!=0;
+            for (size_t i=0; Precincts_IsValid && i<=Levels; i++)
+                if ((int8u)(*COD)[10+i]!=(i?0x88:0x77))
+                    Precincts_IsValid=false;
+            if (!Precincts_IsValid)
+                Error("precinct sizes are not 128x128 for the lowest resolution level then 256x256");
+        }
 
         //Parameter B (SMPTE ST 2067-21 Annex I, Annex H since 2026)
         if (IsHT && Csiz && SIZ->size()>=39)
@@ -7572,6 +7633,8 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     }
 
     //Other marker segments
+    if (!OtherMarkers_AreKnown)
+        return;
     if (Segment_Get(0xFF5E))
         Error("RGN marker segment is present");
     if (Segment_Get(0xFF5F))
@@ -7703,6 +7766,657 @@ void File_Mxf::ImfImage_MasteringDisplay (const properties& Properties, const in
     if (X[0]<X[1] || X[0]<X[2] || Y[1]<Y[0] || Y[1]<Y[2])
         Warnings.Add(string(Prefix)+" Primaries are not ordered with the largest x chromaticity coordinate first then the largest y one");
 }
+
+//---------------------------------------------------------------------------
+// File Descriptor of an EssenceDescriptor of a Composition Playlist (RegXML, SMPTE ST 2001-1)
+#if MEDIAINFO_CONFORMANCE
+namespace
+{
+
+enum regxml_type
+{
+    RegXml_UInt8,
+    RegXml_UInt16,
+    RegXml_UInt32,
+    RegXml_Int16,
+    RegXml_Int32,
+    RegXml_Boolean,
+    RegXml_Rational,
+    RegXml_UL,
+    RegXml_Bytes, //Hexadecimal
+    RegXml_Int32Array,
+    RegXml_RGBALayout,
+    RegXml_J2KComponentSizing,
+    RegXml_ColorPrimaries, //3 primaries
+    RegXml_ColorPrimary, //White point
+    RegXml_J2KExtendedCapabilities,
+    RegXml_FrameLayout,
+    RegXml_ColorSiting,
+    RegXml_ScanningDirection,
+    RegXml_AlphaTransparency,
+    RegXml_FieldDominance,
+    RegXml_SignalStandard,
+    RegXml_UInt64,
+    RegXml_UUID,
+    RegXml_UTF16,
+};
+
+struct regxml_property
+{
+    const char* Name;
+    int64u      Key;
+    regxml_type Type;
+};
+
+const regxml_property RegXml_Properties[]=
+{
+    //File Descriptor, Generic Picture Essence Descriptor (SMPTE ST 377-1)
+    { "SampleRate",                     0x3001, RegXml_Rational },
+    { "ContainerFormat",                0x3004, RegXml_UL },
+    { "Codec",                          0x3005, RegXml_UL },
+    { "PictureCompression",             0x3201, RegXml_UL },
+    { "StoredHeight",                   0x3202, RegXml_UInt32 },
+    { "StoredWidth",                    0x3203, RegXml_UInt32 },
+    { "SampledHeight",                  0x3204, RegXml_UInt32 },
+    { "SampledWidth",                   0x3205, RegXml_UInt32 },
+    { "SampledXOffset",                 0x3206, RegXml_Int32 },
+    { "SampledYOffset",                 0x3207, RegXml_Int32 },
+    { "DisplayHeight",                  0x3208, RegXml_UInt32 },
+    { "DisplayWidth",                   0x3209, RegXml_UInt32 },
+    { "DisplayXOffset",                 0x320A, RegXml_Int32 },
+    { "DisplayYOffset",                 0x320B, RegXml_Int32 },
+    { "FrameLayout",                    0x320C, RegXml_FrameLayout },
+    { "VideoLineMap",                   0x320D, RegXml_Int32Array },
+    { "ImageAspectRatio",               0x320E, RegXml_Rational },
+    { "AlphaTransparency",              0x320F, RegXml_AlphaTransparency },
+    { "TransferCharacteristic",         0x3210, RegXml_UL },
+    { "ImageAlignmentOffset",           0x3211, RegXml_UInt32 },
+    { "FieldDominance",                 0x3212, RegXml_FieldDominance },
+    { "ImageStartOffset",               0x3213, RegXml_UInt32 },
+    { "ImageEndOffset",                 0x3214, RegXml_UInt32 },
+    { "SignalStandard",                 0x3215, RegXml_SignalStandard },
+    { "StoredF2Offset",                 0x3216, RegXml_Int32 },
+    { "DisplayF2Offset",                0x3217, RegXml_Int32 },
+    { "ActiveFormatDescriptor",         0x3218, RegXml_UInt8 },
+    { "ColorPrimaries",                 0x3219, RegXml_UL },
+    { "CodingEquations",                0x321A, RegXml_UL },
+    //CDCI Picture Essence Descriptor
+    { "ComponentDepth",                 0x3301, RegXml_UInt32 },
+    { "HorizontalSubsampling",          0x3302, RegXml_UInt32 },
+    { "ColorSiting",                    0x3303, RegXml_ColorSiting },
+    { "BlackRefLevel",                  0x3304, RegXml_UInt32 },
+    { "WhiteRefLevel",                  0x3305, RegXml_UInt32 },
+    { "ColorRange",                     0x3306, RegXml_UInt32 },
+    { "PaddingBits",                    0x3307, RegXml_Int16 },
+    { "VerticalSubsampling",            0x3308, RegXml_UInt32 },
+    { "AlphaSampleDepth",               0x3309, RegXml_UInt32 },
+    { "ReversedByteOrder",              0x330B, RegXml_Boolean },
+    //RGBA Picture Essence Descriptor
+    { "PixelLayout",                    0x3401, RegXml_RGBALayout },
+    { "Palette",                        0x3403, RegXml_Bytes },
+    { "PaletteLayout",                  0x3404, RegXml_RGBALayout },
+    { "ScanningDirection",              0x3405, RegXml_ScanningDirection },
+    { "ComponentMaxRef",                0x3406, RegXml_UInt32 },
+    { "ComponentMinRef",                0x3407, RegXml_UInt32 },
+    { "AlphaMaxRef",                    0x3408, RegXml_UInt32 },
+    { "AlphaMinRef",                    0x3409, RegXml_UInt32 },
+    //Mastering display (SMPTE ST 2067-21)
+    { "MasteringDisplayPrimaries",      Elements::MasteringDisplayPrimaries, RegXml_ColorPrimaries },
+    { "MasteringDisplayWhitePointChromaticity", Elements::MasteringDisplayWhitePointChromaticity, RegXml_ColorPrimary },
+    { "MasteringDisplayMaximumLuminance", Elements::MasteringDisplayMaximumLuminance, RegXml_UInt32 },
+    { "MasteringDisplayMinimumLuminance", Elements::MasteringDisplayMinimumLuminance, RegXml_UInt32 },
+    //JPEG 2000 Picture Sub-Descriptor (SMPTE ST 422)
+    { "Rsiz",                           Elements::Rsiz, RegXml_UInt16 },
+    { "Xsiz",                           Elements::Xsiz, RegXml_UInt32 },
+    { "Ysiz",                           Elements::Ysiz, RegXml_UInt32 },
+    { "XOsiz",                          Elements::XOsiz, RegXml_UInt32 },
+    { "YOsiz",                          Elements::YOsiz, RegXml_UInt32 },
+    { "XTsiz",                          Elements::XTsiz, RegXml_UInt32 },
+    { "YTsiz",                          Elements::YTsiz, RegXml_UInt32 },
+    { "XTOsiz",                         Elements::XTOsiz, RegXml_UInt32 },
+    { "YTOsiz",                         Elements::YTOsiz, RegXml_UInt32 },
+    { "Csiz",                           Elements::Csiz, RegXml_UInt16 },
+    { "PictureComponentSizing",         Elements::PictureComponentSizing, RegXml_J2KComponentSizing },
+    { "CodingStyleDefault",             Elements::CodingStyleDefault, RegXml_Bytes },
+    { "QuantizationDefault",            Elements::QuantizationDefault, RegXml_Bytes },
+    { "J2CLayout",                      Elements::J2CLayout, RegXml_RGBALayout },
+    { "J2KExtendedCapabilities",        Elements::J2KExtendedCapabilities, RegXml_J2KExtendedCapabilities },
+    //ACES Picture Sub-Descriptor and Target Frame Sub-Descriptor (SMPTE ST 2067-50)
+    { "ACESMasteringDisplayPrimaries",  Elements::ACESMasteringDisplayPrimaries, RegXml_ColorPrimaries },
+    { "ACESMasteringDisplayWhitePointChromaticity", Elements::ACESMasteringDisplayWhitePointChromaticity, RegXml_ColorPrimary },
+    { "ACESMasteringDisplayMaximumLuminance", Elements::ACESMasteringDisplayMaximumLuminance, RegXml_UInt32 },
+    { "ACESMasteringDisplayMinimumLuminance", Elements::ACESMasteringDisplayMinimumLuminance, RegXml_UInt32 },
+    { "TargetFrameAncillaryResourceID", Elements::TargetFrameAncillaryResourceID, RegXml_UUID },
+    { "MediaType",                      Elements::MediaType, RegXml_UTF16 },
+    { "TargetFrameIndex",               Elements::TargetFrameIndex, RegXml_UInt64 },
+    { "TargetFrameTransferCharacteristic", Elements::TargetFrameTransferCharacteristic, RegXml_UL },
+    { "TargetFrameColorPrimaries",      Elements::TargetFrameColorPrimaries, RegXml_UL },
+    { "TargetFrameComponentMaxRef",     Elements::TargetFrameComponentMaxRef, RegXml_UInt32 },
+    { "TargetFrameComponentMinRef",     Elements::TargetFrameComponentMinRef, RegXml_UInt32 },
+    { "TargetFrameEssenceStreamID",     Elements::TargetFrameEssenceStreamID, RegXml_UInt32 },
+    { "ACESPictureSubDescriptorInstanceID", Elements::ACESPictureSubDescriptorInstanceID, RegXml_UUID },
+    { "TargetFrameViewingEnvironment",  Elements::TargetFrameViewingEnvironment, RegXml_UL },
+};
+
+const char* const RegXml_FrameLayouts[]={"FullFrame", "SeparateFields", "OneField", "MixedFields", "SegmentedFrame"};
+const char* const RegXml_ColorSitings[]={"CoSiting", "MidPoint", "ThreeTap", "Quincunx", "Rec601", "LineAlternating", "VerticalMidpoint"};
+
+struct regxml_component
+{
+    const char* Name;
+    char        Code;
+};
+const regxml_component RegXml_Components[]=
+{
+    { "CompNull",       '\0' },
+    { "CompRed",        'R' },
+    { "CompGreen",      'G' },
+    { "CompBlue",       'B' },
+    { "CompAlpha",      'A' },
+    { "CompFill",       'F' },
+    { "CompPalette",    'P' },
+    { "CompRedLSBs",    'r' },
+    { "CompGreenLSBs",  'g' },
+    { "CompBlueLSBs",   'b' },
+    { "CompAlphaLSBs",  'a' },
+    { "CompLuma",       'Y' },
+    { "CompColorDifferenceU", 'U' },
+    { "CompColorDifferenceV", 'V' },
+    { "CompComposite",  'W' },
+    { "CompColorX",     'X' },
+    { "CompColorY",     'Y' },
+    { "CompColorZ",     'Z' },
+};
+
+//Symbols used instead of ULs by some writers
+struct regxml_ul
+{
+    const char* Name;
+    int64u      Hi;
+    int64u      Lo;
+};
+const regxml_ul RegXml_ULs[]=
+{
+    { "TransferCharacteristic_ITU709",  0x060E2B3404010101LL, 0x0401010101020000LL },
+    { "ColorPrimaries_ITU709",          0x060E2B3404010106LL, 0x0401010103030000LL },
+    { "CodingEquations_ITU601",         0x060E2B3404010101LL, 0x0401010102010000LL },
+    { "CodingEquations_ITU709",         0x060E2B3404010101LL, 0x0401010102020000LL },
+};
+
+//---------------------------------------------------------------------------
+string RegXml_Text(const tinyxml2::XMLElement* Element)
+{
+    const char* Text=Element->GetText();
+    if (!Text)
+        return {};
+    string Value(Text);
+    const auto Begin=Value.find_first_not_of(" \t\r\n");
+    if (Begin==string::npos)
+        return {};
+    Value.erase(Value.find_last_not_of(" \t\r\n")+1);
+    Value.erase(0, Begin);
+    return Value;
+}
+
+//---------------------------------------------------------------------------
+bool RegXml_Int(const string& Text, int64s& Value)
+{
+    if (Text.empty() || Text.size()>20)
+        return false;
+    char* End;
+    Value=strtoll(Text.c_str(), &End, 10);
+    return !*End;
+}
+
+//---------------------------------------------------------------------------
+string RegXml_BigEndian(int64u Value, size_t Size)
+{
+    string Result(Size, '\0');
+    for (size_t i=Size; i--;)
+    {
+        Result[i]=(char)(Value&0xFF);
+        Value>>=8;
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+bool RegXml_Hex(const string& Text, string& Value)
+{
+    Value.clear();
+    int Nibble=-1;
+    for (auto Character : Text)
+    {
+        int Digit;
+        if (Character>='0' && Character<='9')
+            Digit=Character-'0';
+        else if (Character>='a' && Character<='f')
+            Digit=Character-'a'+10;
+        else if (Character>='A' && Character<='F')
+            Digit=Character-'A'+10;
+        else if (Character=='.' || Character==' ' || Character=='-')
+            continue;
+        else
+            return false;
+        if (Nibble<0)
+            Nibble=Digit;
+        else
+        {
+            Value+=(char)(Nibble<<4|Digit);
+            Nibble=-1;
+        }
+    }
+    return Nibble<0;
+}
+
+//---------------------------------------------------------------------------
+//Value of a property in its KLV coding, empty if the RegXML value is not understood
+string RegXml_Value(const tinyxml2::XMLElement* Element, regxml_type Type)
+{
+    const auto Text=RegXml_Text(Element);
+    int64s Value;
+    string Result;
+    switch (Type)
+    {
+        case RegXml_UInt8           : return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_UInt16          : return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFFFF?RegXml_BigEndian(Value, 2):string();
+        case RegXml_UInt32          : return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFFFFFFFFLL?RegXml_BigEndian(Value, 4):string();
+        case RegXml_Int16           : return RegXml_Int(Text, Value) && Value>=-0x8000 && Value<=0x7FFF?RegXml_BigEndian((int64u)Value, 2):string();
+        case RegXml_Int32           : return RegXml_Int(Text, Value) && Value>=-0x80000000LL && Value<=0x7FFFFFFF?RegXml_BigEndian((int64u)Value, 4):string();
+        case RegXml_Boolean         : return Text=="true" || Text=="1"?string(1, '\1'):(Text=="false" || Text=="0"?string(1, '\0'):string());
+        case RegXml_Rational        :
+                                    {
+                                        auto Slash=Text.find('/');
+                                        if (Slash==string::npos)
+                                            Slash=Text.find(' '); //Some writers use a space
+                                        int64s Den;
+                                        if (Slash==string::npos || !RegXml_Int(Text.substr(0, Slash), Value) || !RegXml_Int(Text.substr(Slash+1), Den))
+                                            return {};
+                                        return RegXml_BigEndian((int64u)Value, 4)+RegXml_BigEndian((int64u)Den, 4);
+                                    }
+        case RegXml_UL              :
+                                    {
+                                        for (const auto& UL : RegXml_ULs)
+                                            if (Text==UL.Name)
+                                                return RegXml_BigEndian(UL.Hi, 8)+RegXml_BigEndian(UL.Lo, 8);
+                                        size_t Begin=0;
+                                        if (!Text.rfind("urn:smpte:ul:", 0))
+                                            Begin=13;
+                                        else if (!Text.rfind("urn:uuid:", 0))
+                                            Begin=9; //UL in the UUID syntax by some writers
+                                        if (!RegXml_Hex(Text.substr(Begin), Result) || Result.size()!=16)
+                                            return {};
+                                        return Result;
+                                    }
+        case RegXml_Bytes           : return RegXml_Hex(Text, Result)?Result:string();
+        case RegXml_Int32Array      :
+                                    {
+                                        int32u Count=0;
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            if (!RegXml_Int(RegXml_Text(Item), Value))
+                                                return {};
+                                            Result+=RegXml_BigEndian((int64u)Value, 4);
+                                            Count++;
+                                        }
+                                        return RegXml_BigEndian(Count, 4)+RegXml_BigEndian(4, 4)+Result;
+                                    }
+        case RegXml_RGBALayout      :
+                                    {
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            if (strcmp(LocalName(Item), "RGBAComponent"))
+                                                return {};
+                                            string Code;
+                                            int64s Size=0;
+                                            for (const auto* Component=Item->FirstChildElement(); Component; Component=Component->NextSiblingElement())
+                                            {
+                                                if (!strcmp(LocalName(Component), "Code"))
+                                                    Code=RegXml_Text(Component);
+                                                else if (!strcmp(LocalName(Component), "ComponentSize") && !RegXml_Int(RegXml_Text(Component), Size))
+                                                    return {};
+                                            }
+                                            const regxml_component* Found=nullptr;
+                                            for (const auto& Component : RegXml_Components)
+                                                if (Code==Component.Name)
+                                                    Found=&Component;
+                                            if (!Found || Size<0 || Size>0xFF)
+                                                return {};
+                                            Result+=Found->Code;
+                                            Result+=(char)Size;
+                                        }
+                                        if (Result.size()>16)
+                                            return {};
+                                        Result.resize(16, '\0');
+                                        return Result;
+                                    }
+        case RegXml_J2KComponentSizing:
+                                    {
+                                        int32u Count=0;
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            int64s Values[3]={-1, -1, -1};
+                                            for (const auto* Component=Item->FirstChildElement(); Component; Component=Component->NextSiblingElement())
+                                            {
+                                                const auto Name=LocalName(Component);
+                                                const auto Pos=!strcmp(Name, "Ssiz")?0:(!strcmp(Name, "XRSiz") || !strcmp(Name, "XRsiz")?1:(!strcmp(Name, "YRSiz") || !strcmp(Name, "YRsiz")?2:-1));
+                                                if (Pos>=0 && !RegXml_Int(RegXml_Text(Component), Values[Pos]))
+                                                    return {};
+                                            }
+                                            for (const auto Item_Value : Values)
+                                            {
+                                                if (Item_Value<0 || Item_Value>0xFF)
+                                                    return {};
+                                                Result+=(char)Item_Value;
+                                            }
+                                            Count++;
+                                        }
+                                        return RegXml_BigEndian(Count, 4)+RegXml_BigEndian(3, 4)+Result;
+                                    }
+        case RegXml_ColorPrimary    :
+        case RegXml_ColorPrimaries  :
+                                    {
+                                        //X and Y of each primary, or of the white point
+                                        vector<const tinyxml2::XMLElement*> Primaries;
+                                        if (Type==RegXml_ColorPrimary)
+                                            Primaries.push_back(Element);
+                                        else
+                                            for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                                Primaries.push_back(Item);
+                                        for (const auto* Primary : Primaries)
+                                        {
+                                            int64s X=-1, Y=-1;
+                                            for (const auto* Component=Primary->FirstChildElement(); Component; Component=Component->NextSiblingElement())
+                                            {
+                                                if (!strcmp(LocalName(Component), "X"))
+                                                    RegXml_Int(RegXml_Text(Component), X);
+                                                else if (!strcmp(LocalName(Component), "Y"))
+                                                    RegXml_Int(RegXml_Text(Component), Y);
+                                            }
+                                            if (X<0 || X>0xFFFF || Y<0 || Y>0xFFFF)
+                                                return {};
+                                            Result+=RegXml_BigEndian(X, 2)+RegXml_BigEndian(Y, 2);
+                                        }
+                                        return Result.size()==(Type==RegXml_ColorPrimary?4:12)?Result:string();
+                                    }
+        case RegXml_J2KExtendedCapabilities:
+                                    {
+                                        int64s Pcap=0;
+                                        string Ccap;
+                                        int32u Ccap_Count=0;
+                                        for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                                        {
+                                            const auto Name=LocalName(Item);
+                                            if (!strcmp(Name, "Pcap"))
+                                            {
+                                                if (!RegXml_Int(RegXml_Text(Item), Pcap) || Pcap<0 || Pcap>0xFFFFFFFFLL)
+                                                    return {};
+                                            }
+                                            else if (!strcmp(Name, "Ccapi") || !strcmp(Name, "Ccap"))
+                                                for (const auto* Ccap_Item=Item->FirstChildElement(); Ccap_Item; Ccap_Item=Ccap_Item->NextSiblingElement())
+                                                {
+                                                    if (!RegXml_Int(RegXml_Text(Ccap_Item), Value) || Value<0 || Value>0xFFFF)
+                                                        return {};
+                                                    Ccap+=RegXml_BigEndian(Value, 2);
+                                                    Ccap_Count++;
+                                                }
+                                        }
+                                        return RegXml_BigEndian(Pcap, 4)+RegXml_BigEndian(Ccap_Count, 4)+RegXml_BigEndian(2, 4)+Ccap;
+                                    }
+        case RegXml_FrameLayout     :
+                                    for (size_t i=0; i<sizeof(RegXml_FrameLayouts)/sizeof(*RegXml_FrameLayouts); i++)
+                                        if (Text==RegXml_FrameLayouts[i])
+                                            return RegXml_BigEndian(i, 1);
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_ColorSiting     :
+                                    if (Text=="UnknownSiting")
+                                        return RegXml_BigEndian(0xFF, 1);
+                                    for (size_t i=0; i<sizeof(RegXml_ColorSitings)/sizeof(*RegXml_ColorSitings); i++)
+                                        if (Text==RegXml_ColorSitings[i])
+                                            return RegXml_BigEndian(i, 1);
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_ScanningDirection:
+                                    {
+                                        static const char* const Directions[]={"LeftToRightTopToBottom", "RightToLeftTopToBottom", "LeftToRightBottomToTop", "RightToLeftBottomToTop", "TopToBottomLeftToRight", "TopToBottomRightToLeft", "BottomToTopLeftToRight", "BottomToTopRightToLeft"};
+                                        const auto Name=Text.rfind("ScanningDirection_", 0)?Text:Text.substr(18);
+                                        for (size_t i=0; i<sizeof(Directions)/sizeof(*Directions); i++)
+                                            if (Name==Directions[i])
+                                                return RegXml_BigEndian(i, 1);
+                                        return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+                                    }
+        case RegXml_UInt64          : return Text.find_first_not_of("0123456789")==string::npos && !Text.empty() && Text.size()<=19?RegXml_BigEndian(strtoull(Text.c_str(), nullptr, 10), 8):string();
+        case RegXml_UUID            :
+                                    {
+                                        if (Text.rfind("urn:uuid:", 0) || !RegXml_Hex(Text.substr(9), Result) || Result.size()!=16)
+                                            return {};
+                                        return Result;
+                                    }
+        case RegXml_UTF16           :
+                                    {
+                                        //UTF-16 big endian, ASCII only (other characters are not needed for the values checked)
+                                        for (auto Character : Text)
+                                        {
+                                            if (Character&0x80)
+                                                return {};
+                                            Result+='\0';
+                                            Result+=Character;
+                                        }
+                                        return Result;
+                                    }
+        case RegXml_AlphaTransparency:
+                                    if (Text=="MinValueTransparent" || Text=="AlphaTransparency_MinValueTransparent")
+                                        return string(1, '\0');
+                                    if (Text=="MaxValueTransparent" || Text=="AlphaTransparency_MaxValueTransparent")
+                                        return string(1, '\1');
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_FieldDominance  :
+                                    if (Text=="UnspecifiedField")
+                                        return RegXml_BigEndian(0, 1);
+                                    if (Text=="FieldOne")
+                                        return RegXml_BigEndian(1, 1);
+                                    if (Text=="FieldTwo")
+                                        return RegXml_BigEndian(2, 1);
+                                    return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+        case RegXml_SignalStandard  :
+                                    {
+                                        static const char* const Standards[]={"None", "ITU601", "ITU1358", "SMPTE347M", "SMPTE274M", "SMPTE296M", "SMPTE349M", "SMPTE428_1"};
+                                        const auto Name=Text.rfind("SignalStandard_", 0)?Text:Text.substr(15);
+                                        for (size_t i=0; i<sizeof(Standards)/sizeof(*Standards); i++)
+                                            if (Name==Standards[i])
+                                                return RegXml_BigEndian(i, 1);
+                                        return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
+                                    }
+        default                     : return {};
+    }
+}
+
+} //Namespace
+
+//---------------------------------------------------------------------------
+// Properties of a set from its RegXML representation, key of the set 0 if unknown
+void File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, regxml_set& Result, vector<regxml_set>& SubDescriptors, conformance_errors& Errors)
+{
+    struct set_name
+    {
+        const char* Name;
+        int64u      Key;
+    };
+    static const set_name Sets[]=
+    {
+        { "CDCIDescriptor",                     Groups::CDCIDescriptor },
+        { "RGBADescriptor",                     Groups::RGBADescriptor },
+        { "JPEG2000SubDescriptor",              Groups::JPEG2000SubDescriptor },
+        { "JPEG2000PictureSubDescriptor",       Groups::JPEG2000SubDescriptor },
+        { "ContainerConstraintsSubDescriptor",  Groups::ContainerConstraintsSubDescriptor },
+        { "ACESPictureSubDescriptor",           Groups::ACESPictureSubDescriptor },
+        { "TargetFrameSubDescriptor",           Groups::TargetFrameSubDescriptor },
+    };
+    const auto Set_Name=LocalName(Set);
+    for (const auto& Item : Sets)
+        if (!strcmp(Set_Name, Item.Name))
+            Result.Key=Item.Key;
+    Result.InstanceUID.hi=0;
+    Result.InstanceUID.lo=0;
+    set<string> Names;
+    for (const auto* Item=Set->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+    {
+        const auto Name=LocalName(Item);
+        if (!Names.insert(Name).second) //A property is present once in a set (SMPTE ST 2001-1: one XML element per property)
+            Errors.Add(string(Name)+" is present several times in "+Set_Name);
+        if (!strcmp(Name, "InstanceID"))
+        {
+            const auto Value=RegXml_Value(Item, RegXml_UUID);
+            if (Value.size()==16)
+            {
+                Result.InstanceUID.hi=BigEndian2int64u(Value.data());
+                Result.InstanceUID.lo=BigEndian2int64u(Value.data()+8);
+            }
+            continue;
+        }
+        if (!strcmp(Name, "SubDescriptors"))
+        {
+            for (const auto* SubDescriptor=Item->FirstChildElement(); SubDescriptor; SubDescriptor=SubDescriptor->NextSiblingElement())
+            {
+                SubDescriptors.emplace_back();
+                vector<regxml_set> SubDescriptors_Nested;
+                RegXml_Set(SubDescriptor, SubDescriptors.back(), SubDescriptors_Nested, Errors);
+            }
+            continue;
+        }
+        for (const auto& Property : RegXml_Properties)
+            if (!strcmp(Name, Property.Name))
+            {
+                auto Value=RegXml_Value(Item, Property.Type);
+                if (Value.empty())
+                    Errors.Add(string(Name)+" is not understood (actual \""+RegXml_Text(Item)+"\")");
+                else
+                    Result.Properties[Property.Key]=std::move(Value);
+                break;
+            }
+    }
+}
+
+//---------------------------------------------------------------------------
+// EssenceDescriptor of a Composition Playlist checked with the rules of the File Descriptor of an Image Track File of IMF Application #2E or #5
+bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int Application, conformance_errors& Errors, conformance_errors& Warnings)
+{
+    regxml_set Set;
+    vector<regxml_set> SubDescriptors;
+    conformance_errors Parsing_Errors;
+    RegXml_Set(Descriptor, Set, SubDescriptors, Parsing_Errors);
+    const auto Key=Set.Key;
+    if (Key!=Groups::CDCIDescriptor && Key!=Groups::RGBADescriptor)
+    {
+        Errors.Add("File Descriptor is not a CDCI or RGBA Picture Essence Descriptor (actual "+string(LocalName(Descriptor))+')');
+        return false;
+    }
+    for (const auto& Error : Parsing_Errors)
+        Errors.Add(Error.Value);
+
+    //Sets as in the Header Metadata, with the Instance IDs of the RegXML (references between sub-descriptors) or a value of this function if absent or reused
+    imf_image Image;
+    int128u InstanceUID;
+    InstanceUID.hi=(int64u)-1;
+    InstanceUID.lo=0;
+    const auto Set_Add=[&](regxml_set& Item) {
+        auto UID=Item.InstanceUID;
+        if ((!UID.hi && !UID.lo) || SetKeys.find(UID)!=SetKeys.end())
+        {
+            InstanceUID.lo++;
+            UID=InstanceUID;
+        }
+        SetKeys[UID]=Item.Key;
+        SetProperties[UID]=std::move(Item.Properties);
+        return UID;
+    };
+    const auto Descriptor_UID=Set_Add(Set);
+    for (auto& SubDescriptor : SubDescriptors)
+        Image.SubDescriptors.push_back(Set_Add(SubDescriptor));
+    auto& Descriptor_Properties=SetProperties[Descriptor_UID];
+    Image.Properties=&Descriptor_Properties;
+    Image.DescriptorKey=Key;
+
+    //Required items of the Generic Picture Essence Descriptor (SMPTE ST 377-1) not checked by the Applications
+    if (!Property_Get(Descriptor_Properties, 0x320D))
+        Errors.Add("Video Line Map is missing (SMPTE ST 377-1)");
+    if (!Property_Get(Descriptor_Properties, 0x320E))
+        Errors.Add("Image Aspect Ratio is missing (SMPTE ST 377-1)");
+    const auto ContainerFormat=Property_Get(Descriptor_Properties, 0x3004);
+    if (ContainerFormat && ContainerFormat->size()==16)
+    {
+        Image.EssenceContainer.hi=BigEndian2int64u(ContainerFormat->data());
+        Image.EssenceContainer.lo=BigEndian2int64u(ContainerFormat->data()+8);
+    }
+    else
+    {
+        Image.EssenceContainer.hi=(int64u)-1;
+        Image.EssenceContainer.lo=(int64u)-1;
+    }
+    if (Application==5)
+    {
+        if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCACESPictures)
+        {
+            Errors.Add("Essence is not ACES images");
+
+            //Constraints not depending on the essence: Constrained Generic Container (4.1, SMPTE ST 379-2) and RGBA Picture Essence Descriptor (4.3)
+            auto ContainerConstraints_IsPresent=false;
+            for (const auto& SubDescriptor : Image.SubDescriptors)
+                if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor))
+                    ContainerConstraints_IsPresent=true;
+            if (!ContainerConstraints_IsPresent)
+                Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+            if (Image.DescriptorKey!=Groups::RGBADescriptor)
+                Errors.Add("File Descriptor is not a RGBA Picture Essence Descriptor");
+        }
+        else
+        {
+            if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
+                Errors.Add("ACES images are not frame-wrapped");
+            CompliantWith_St20655(Image, Errors);
+            CompliantWith_St206750_SubDescriptors(Image, Errors, Warnings);
+        }
+    }
+    else
+    {
+        CompliantWith_St206721_Descriptors(Image, Errors, Warnings);
+
+        //Restrictions of the JPEG 2000 profiles, from the main header items of the JPEG 2000 Picture Sub-Descriptor
+        for (const auto& SubDescriptor : Image.SubDescriptors)
+        {
+            if (!SetKey_Is(SubDescriptor, Groups::JPEG2000SubDescriptor))
+                continue;
+            const auto& J2k=SetProperties_Get(SubDescriptor);
+            static const int64u SIZ_Keys[]={Elements::Rsiz, Elements::Xsiz, Elements::Ysiz, Elements::XOsiz, Elements::YOsiz, Elements::XTsiz, Elements::YTsiz, Elements::XTOsiz, Elements::YTOsiz, Elements::Csiz};
+            string SIZ;
+            auto IsComplete=true;
+            for (const auto Key : SIZ_Keys)
+            {
+                const auto Value=Property_Get(J2k, Key);
+                if (!Value)
+                    IsComplete=false;
+                else
+                    SIZ+=*Value;
+            }
+            const auto Sizing=Property_Get(J2k, Elements::PictureComponentSizing);
+            const auto COD=Property_Get(J2k, Elements::CodingStyleDefault);
+            if (!IsComplete || !Sizing || Sizing->size()<8 || !COD)
+                break;
+            map<int16u, string> MainHeader;
+            MainHeader[0xFF51]=SIZ+Sizing->substr(8);
+            MainHeader[0xFF52]=*COD;
+            const auto QCD=Property_Get(J2k, Elements::QuantizationDefault);
+            if (QCD)
+                MainHeader[0xFF5C]=*QCD;
+            const auto CAP=Property_Get(J2k, Elements::J2KExtendedCapabilities);
+            if (CAP && CAP->size()>=12)
+                MainHeader[0xFF50]=CAP->substr(0, 4)+CAP->substr(12); //Pcap and Ccap values
+            Jp2k_Restrictions(MainHeader, Errors, Warnings, false);
+            break;
+        }
+    }
+    return true;
+}
+#endif //MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 // Image Track File of IMF Application #2E (SMPTE ST 2067-21:2026, which is a superset of the frame characteristics of the editions since 2016), descriptors only
@@ -8090,7 +8804,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     else if (PictureEssenceCoding && Rsiz!=(int64u)-1 && (IsHT?!(Rsiz&0x4000):Rsiz!=Rsiz_FromLabel))
         Errors.Add("Picture Essence Coding does not reflect the Rsiz of the JPEG 2000 Picture Sub-Descriptor (actual "+(IsHT?string("HTJ2K"):Jpeg2000_Rsiz(Rsiz_FromLabel))+", expected "+Jpeg2000_Rsiz((int16u)Rsiz)+')');
     if (IsHT && Width && Width<=8192 && Height>(Width<=2048?2160:(Width<=4096?3112:6224)))
-        Errors.Add("Image frame is not in the range of HTJ2K (actual "+to_string(Width)+'x'+to_string(Height)+", expected up to "+(Width<=2048?"2048x2160":(Width<=4096?"4096x3112":"8192x6224"))+')');
+        Errors.Add("Image frame is not in the range of HTJ2K (actual "+to_string(Width)+'x'+to_string(Height)+", expected <= "+(Width<=2048?"2048x2160":(Width<=4096?"4096x3112":"8192x6224"))+')');
     if (!IsHT && Rsiz_FromLabel)
     {
         const auto Profile=Mxf_Jp2k_Profile(Rsiz_FromLabel);
@@ -8100,7 +8814,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
             case Jp2k_BCS :
             case Jp2k_BCMR :
                 if (Width>3840 || Height>2160)
-                    Errors.Add("Image frame is too large for a Broadcast Contribution profile (actual "+to_string(Width)+'x'+to_string(Height)+", expected up to 3840x2160)");
+                    Errors.Add("Image frame is too large for a Broadcast Contribution profile (actual "+to_string(Width)+'x'+to_string(Height)+", expected <= 3840x2160)");
                 if (BitDepth>12 && BitDepth!=0xFF)
                     Errors.Add("Bit depth is not supported by a Broadcast Contribution profile (actual "+to_string(BitDepth)+", expected 8 to 12)");
                 break;
@@ -8120,7 +8834,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         }
         const auto SamplingRate_Max=Mxf_Jp2k_SamplingRate_Max(Profile);
         if (Level_IsValid && SamplingRate_Max && Rate_Den && Sampling && Width<=0x10000 && Height<=0x10000 && Width*Height*Sampling*Rate_Num>SamplingRate_Max*1000000*Rate_Den)
-            Errors.Add("Components sampling rate is more than the maximum of the level (actual "+to_string((Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" MSamples/s, expected up to "+to_string(SamplingRate_Max)+')');
+            Errors.Add("Components sampling rate is more than the maximum of the level (actual "+to_string((Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" MSamples/s, expected <= "+to_string(SamplingRate_Max)+')');
     }
 }
 
@@ -8369,7 +9083,7 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
             Errors.Add("Media Type of a Target Frame Sub-Descriptor is wrong (actual \""+MediaType+"\", expected \"image/tiff\" or \"image/png\")");
         int64u Value;
         if (Raw_UInt_Get(Property_Get(Properties, Elements::TargetFrameIndex), 8, Value) && Duration!=(int64u)-1 && Value>=Duration)
-            Errors.Add("Target Frame Index is not in the image essence (actual "+to_string(Value)+", expected less than "+to_string(Duration)+')');
+            Errors.Add("Target Frame Index is not in the image essence (actual "+to_string(Value)+", expected < "+to_string(Duration)+')');
         if (Raw_UInt_Get(Property_Get(Properties, Elements::TargetFrameEssenceStreamID), 4, Value))
         {
             if (!StreamIDs.insert(Value).second)
@@ -8682,6 +9396,17 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
             Warnings.Add("MCAContent is not present");
         if (!Property_Get(*Label, Elements::MCAUseClass) && !Property_Get(*Label, Elements::MCAAudioElementKind))
             Warnings.Add("MCAUseClass is not present");
+        const auto Content_Value=Property_Get(*Label, Elements::MCAContent);
+        const auto UseClass_Value=Property_Get(*Label, Elements::MCAUseClass);
+        const auto Content=Raw_UTF16_Get(Content_Value);
+        const auto UseClass=Raw_UTF16_Get(UseClass_Value);
+        const auto Vocabulary=Mca_Vocabulary_Check(Content_Value?&Content:nullptr, UseClass_Value?&UseClass:nullptr); //MCA Content and MCA Use Class set according to SMPTE ST 377-41:2023 if present (5.10.3)
+        if (Vocabulary&1)
+            Errors.Add("MCAContent is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+Content+"\")");
+        if (Vocabulary&2)
+            Errors.Add("MCAUseClass is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+UseClass+"\")");
+        if (Vocabulary&4)
+            Errors.Add("MCAUseClass is not a valid one for the MCAContent in SMPTE ST 377-41 (actual "+Content+'/'+UseClass+')');
     }
 
     //IAB Channel Sub-Descriptors (Annex E)
@@ -8760,7 +9485,7 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
             if (!Raw_UInt_Get(Get(Elements::IABMaxObjectCount), 2, MaxObjectCount))
                 Errors.Add("IABMaxObjectCount is not 2 bytes");
             else if (MaxObjectCount<Checks.Objects_Max)
-                Errors.Add("IABMaxObjectCount is less than the count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected at least "+to_string(Checks.Objects_Max)+')');
+                Errors.Add("IABMaxObjectCount is less than the count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected >= "+to_string(Checks.Objects_Max)+')');
             else if (MaxObjectCount>Checks.Objects_Max && Raw_UInt_Get(Image.Duration, 8, Duration) && Checks.Frame_Count==Duration) //Only if all frames are parsed, the item may be used as an upper limit
                 Warnings.Add("IABMaxObjectCount is greater than the maximum count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected "+to_string(Checks.Objects_Max)+')');
         }
@@ -8840,6 +9565,14 @@ void File_Mxf::CompliantWith_St2067202_Essence (const imf_image& Image, conforma
     if (!NamespaceURI || NamespaceURI->empty())
         Errors.Add("NamespaceURI is missing");
 
+    //Frame wrapping of SMPTE ST 379-2 (7.1)
+    auto ContainerConstraints_IsPresent=false;
+    for (const auto& SubDescriptor : Image.SubDescriptors)
+        if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
+            ContainerConstraints_IsPresent=true;
+    if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
+        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+
     //Static XML Documents after the essence and index partitions (5.4), from the partitions parsed
     auto GenericStream_IsPresent=false;
     for (const auto& Partition : Partitions)
@@ -8882,6 +9615,14 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067202 (bool WithTrackFi
 // Not checked: Random Access flags against the metadata, S-ADM frames (type if Random Access is signaled, duration), ST 2109 payloads in Audio Metadata Packs, values of the labels
 void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors& Errors)
 {
+    //Generic Container of SMPTE ST 379-2 (SMPTE ST 2127-1 5)
+    auto ContainerConstraints_IsPresent=false;
+    for (const auto& SubDescriptor : Image.SubDescriptors)
+        if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
+            ContainerConstraints_IsPresent=true;
+    if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
+        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+
     const auto& Properties=*Image.Properties;
     const auto Get=[&](int64u Key) { return Property_Get(Properties, Key); };
     if (Image.EssenceContainer.lo!=0x0D01030102250100LL && Image.EssenceContainer.lo!=0x0D01030102250200LL)
@@ -8914,7 +9655,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
         Errors.Add("MGASoundEssenceBlockAlign is not the one of the Channel Count and the Quantization Bits (actual "+to_string(BlockAlign)+", expected "+to_string(ChannelCount*((QuantizationBits+7)/8))+')');
     const auto SamplingRate=Get(0x3D03);
     if (BlockAlign_IsPresent && SamplingRate && SamplingRate->size()==8 && BigEndian2int32u(SamplingRate->data()+4)==1 && Raw_UInt_Get(Get(Elements::MGASoundEssenceAverageBytesPerSecond), 4, AverageBytesPerSecond) && AverageBytesPerSecond<BlockAlign*BigEndian2int32u(SamplingRate->data())) //May include the metadata
-        Errors.Add("MGASoundEssenceAverageBytesPerSecond is less than the one of the block alignment and the Audio Sampling Rate (actual "+to_string(AverageBytesPerSecond)+", expected at least "+to_string(BlockAlign*BigEndian2int32u(SamplingRate->data()))+')');
+        Errors.Add("MGASoundEssenceAverageBytesPerSecond is less than the one of the block alignment and the Audio Sampling Rate (actual "+to_string(AverageBytesPerSecond)+", expected >= "+to_string(BlockAlign*BigEndian2int32u(SamplingRate->data()))+')');
 
     //MGA Audio Metadata Sub-Descriptors and S-ADM Audio Metadata Sub-Descriptors
     const auto Payload_Sadm=Raw_UL(0x060E2B340401010DLL, 0x0404021200000000LL);
@@ -11787,7 +12528,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         return Errors;
     if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error("Header Metadata is missing in Footer Partition"))
         return Errors;
-    if (HeaderPartition && IsOptionalMetadataRequired && HeaderPartition->HeaderByteCount<2000000 && Error("Header Metadata size in Header Partition is wrong (actual "+to_string(HeaderPartition->HeaderByteCount)+", expected at least 2000000)"))
+    if (HeaderPartition && IsOptionalMetadataRequired && HeaderPartition->HeaderByteCount<2000000 && Error("Header Metadata size in Header Partition is wrong (actual "+to_string(HeaderPartition->HeaderByteCount)+", expected >= 2000000)"))
         return Errors;
     if (!IsCandidateTest)
     {
@@ -13317,6 +14058,7 @@ void File_Mxf::Read_Buffer_Init()
     //Config
     TimeCodeFromMaterialPackage=Config->File_Mxf_TimeCodeFromMaterialPackage_Get();
     #if MEDIAINFO_CONFORMANCE
+        TrackFileId_Expected=Config->File_Mxf_TrackFileId_Get();
         MxfProfiles_Declared=Config->File_Mxf_DeclaredProfiles_Get();
         if (!MxfProfiles_Declared.empty())
         {

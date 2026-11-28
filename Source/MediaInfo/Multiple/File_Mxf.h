@@ -46,6 +46,12 @@ public :
     File_Mxf();
     ~File_Mxf();
 
+    //Conformance of a File Descriptor in RegXML (e.g. EssenceDescriptor of an IMF Composition Playlist)
+    #if MEDIAINFO_CONFORMANCE
+    bool CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int Application, conformance_errors& Errors, conformance_errors& Warnings); //Rules of the File Descriptor of an Image Track File of IMF Application #2E or #5 (Application is 2 or 5), returns false if it is not a CDCI or RGBA Picture Essence Descriptor
+    static int Mca_Vocabulary_Check (const std::string* Content, const std::string* UseClass); //Controlled vocabulary of SMPTE ST 377-41:2023 (nullptr if absent), returns flags: 1 MCA Content not in the vocabulary, 2 MCA Use Class not in the vocabulary, 4 combination not valid
+    #endif //MEDIAINFO_CONFORMANCE
+
     //int256u
     class int256u
     {
@@ -1761,6 +1767,7 @@ protected :
         bool                        St2067201_IsRequested; //SMPTE ST 2067-201 requested by the user, conformance errors are reported
         bool                        St2067202_IsRequested; //SMPTE ST 2067-202 requested by the user, conformance errors are reported
         bool                        St2067203_IsRequested; //SMPTE ST 2067-203 requested by the user, conformance errors are reported
+        std::string                 TrackFileId_Expected; //TrackFileId of a Composition Playlist referencing the file (SMPTE ST 2067-2 6.5)
         std::string                 MxfProfiles_Declared; //Profiles declared by a playlist referencing the file (e.g. an IMF Composition Playlist): conformance errors are reported, not listed in CompliantWith unless requested
         struct imf_image
         {
@@ -1793,8 +1800,15 @@ protected :
         void Streams_Finish_CompliantWith_ImfPlugins ();
         void ImfImage_Generic (const imf_image& Image, conformance_errors& Errors);
         void ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings); //4 keys
-        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings); //Codestream restrictions of the JPEG 2000 profiles
+        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor)
         void CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        struct regxml_set
+        {
+            int64u                  Key=0;
+            int128u                 InstanceUID;
+            properties              Properties;
+        };
+        void RegXml_Set (const tinyxml2::XMLElement* Set, regxml_set& Result, std::vector<regxml_set>& SubDescriptors, conformance_errors& Errors); //Properties of a set in RegXML
         void CompliantWith_St206721_Codestream (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
         conformance_errors CompliantWith_St206721 (conformance_errors& Warnings); //Image Track File of IMF Application #2E, Warnings are filled with the recommendations not followed
         bool CompliantWith_St206721_IsCandidate (); //Candidate for an Image Track File of IMF Application #2E (all descriptor items as expected)

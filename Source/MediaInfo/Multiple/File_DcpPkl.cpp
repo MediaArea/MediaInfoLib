@@ -120,7 +120,8 @@ bool File_DcpPkl::FileHeader_Begin()
     }
     if (strcmp(NameSpace, "http://www.digicine.com/PROTO-ASDCP-PKL-20040311#") &&
         strcmp(NameSpace, "http://www.smpte-ra.org/schemas/429-8/2007/PKL") &&
-        strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL"))
+        strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL") &&
+        strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/20XX/PKL")) //Draft namespace used by some writers
     {
         Reject("DcpPkl");
         return false;
@@ -324,8 +325,52 @@ static Ztring Dcp_FullPath(const Ztring& Reference_FileName, const string& Path)
 #if MEDIAINFO_CONFORMANCE
 void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const char* NameSpace, bool AssetMap_IsParsed)
 {
-    conformance_errors Errors, Warnings_Imf;
-    const auto IsImf=!strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL");
+    conformance_errors Errors, Errors_Imf, Warnings_Imf;
+    const auto IsDraft=!strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/20XX/PKL");
+    const auto IsImf=IsDraft || !strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL");
+    if (IsDraft)
+        Errors_Imf.Add("Namespace is not the one of a published edition (actual "+string(NameSpace)+")");
+    //Id of this file in the Asset Map (SMPTE ST 429-9)
+    {
+        const ZenLib::FileName Name(File_Name);
+        auto Directory=Name.Path_Get();
+        if (!Directory.empty())
+            Directory+=PathSeparator;
+        const Ztring AssetMap_Name=Directory+__T("ASSETMAP.xml");
+        XMLDocument AssetMap;
+        if (File::Exists(AssetMap_Name) && File::Size_Get(AssetMap_Name)<=0x1000000 && AssetMap.LoadFile(AssetMap_Name.To_Local().c_str())==XML_SUCCESS && AssetMap.FirstChildElement())
+        {
+            const string Base=Ztring(Name.Name_Get()+__T('.')+Name.Extension_Get()).To_UTF8();
+            string Id_AssetMap;
+            for (const auto* List=AssetMap.FirstChildElement()->FirstChildElement(); List; List=List->NextSiblingElement())
+                if (!strcmp(LocalName(List), "AssetList"))
+                    for (const auto* Asset=List->FirstChildElement(); Asset; Asset=Asset->NextSiblingElement())
+                    {
+                        string Asset_Id, Path;
+                        for (const auto* Asset_Item=Asset->FirstChildElement(); Asset_Item; Asset_Item=Asset_Item->NextSiblingElement())
+                        {
+                            if (!strcmp(LocalName(Asset_Item), "Id"))
+                                Asset_Id=Dcp_Lower(Dcp_Text(Asset_Item));
+                            if (!strcmp(LocalName(Asset_Item), "ChunkList"))
+                                for (const auto* Chunk=Asset_Item->FirstChildElement(); Chunk; Chunk=Chunk->NextSiblingElement())
+                                    for (const auto* Chunk_Item=Chunk->FirstChildElement(); Chunk_Item; Chunk_Item=Chunk_Item->NextSiblingElement())
+                                        if (!strcmp(LocalName(Chunk_Item), "Path"))
+                                            Path=Dcp_Text(Chunk_Item);
+                        }
+                        if (Path==Base)
+                            Id_AssetMap=Asset_Id;
+                    }
+            for (const auto* Item=PackingList->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                if (MatchQName(Item, "Id", NameSpace))
+                {
+                    const auto Id=Dcp_Lower(Dcp_Text(Item));
+                    if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
+                        Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+                    break;
+                }
+        }
+    }
+
     std::set<string> Ids;
     for (const auto* Item=PackingList->FirstChildElement(); Item; Item=Item->NextSiblingElement())
     {
@@ -384,7 +429,27 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                 continue;
             }
             const auto FullPath=Dcp_FullPath(File_Name, Stream_Found->ChunkList[0].Path);
-            if (Size_IsValid && File::Exists(FullPath) && Size!=std::to_string(File::Size_Get(FullPath)))
+            if (!File::Exists(FullPath))
+            {
+                Errors.Add("File of an Asset is missing (actual "+Stream_Found->ChunkList[0].Path+", Id "+Id+")");
+                continue;
+            }
+            //Id of the asset (SMPTE ST 429-8, SMPTE ST 2067-2 7.3.1), for XML documents (e.g. Composition Playlist, Output Profile List)
+            const auto& Path=Stream_Found->ChunkList[0].Path;
+            if (Path.size()>4 && (Path.substr(Path.size()-4)==".xml" || Path.substr(Path.size()-4)==".XML") && File::Size_Get(FullPath)<=0x1000000)
+            {
+                XMLDocument Asset;
+                if (Asset.LoadFile(FullPath.To_Local().c_str())==XML_SUCCESS && Asset.FirstChildElement())
+                    for (const auto* Item=Asset.FirstChildElement()->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                        if (!strcmp(LocalName(Item), "Id"))
+                        {
+                            const auto Asset_Id=Dcp_Lower(Dcp_Text(Item));
+                            if (Asset_Id!=Id)
+                                Errors.Add("Id of an Asset is not the Id of its document (actual "+Id+", expected "+Asset_Id+")");
+                            break;
+                        }
+            }
+            if (Size_IsValid && Size!=std::to_string(File::Size_Get(FullPath)))
                 Errors.Add("Size of an Asset is not the size of its file (actual "+Size+", expected "+std::to_string(File::Size_Get(FullPath))+")");
         }
     }
@@ -394,6 +459,9 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
     File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
     for (const auto& Error : Errors)
         Fill_Conformance("PKL", Error.Value, {}, Conformance_Error, Stream_General, 0);
+    if (IsImf)
+        for (const auto& Error : Errors_Imf)
+            Fill_Conformance("PKL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     if (IsImf)
         for (const auto& Warning : Warnings_Imf)
             Fill_Conformance("PKL", "SMPTE_ST_2067-2: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
