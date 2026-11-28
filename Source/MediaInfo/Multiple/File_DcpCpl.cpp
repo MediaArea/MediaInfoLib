@@ -35,6 +35,7 @@
 #endif //defined(MEDIAINFO_REFERENCES_YES)
 #include "ZenLib/FileName.h"
 #include "ThirdParty/tfsxml/tfsxml_tinyxml2.h"
+#include <algorithm>
 #include <list>
 #include <map>
 #include <set>
@@ -665,6 +666,46 @@ cpl_rational Cpl_Rational(const string& Text)
 }
 
 //---------------------------------------------------------------------------
+//Text of the first descendant with this local name
+string Cpl_Descendant(const XMLElement* Element, const char* Name)
+{
+    for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+    {
+        if (!strcmp(LocalName(Item), Name))
+            return Cpl_Text(Item);
+        auto Value=Cpl_Descendant(Item, Name);
+        if (!Value.empty())
+            return Value;
+    }
+    return {};
+}
+
+//---------------------------------------------------------------------------
+//Values of items which shall be constant in the EssenceDescriptors (list of distinct values per item, in order of appearance)
+void Cpl_Homogeneous(const set<string>& Ids, const map<string, const XMLElement*>& Elements, const char* const* Names, size_t Names_Size, const char* What, File__Analyze::conformance_errors& Errors)
+{
+    for (size_t i=0; i<Names_Size; i++)
+    {
+        vector<string> Values;
+        for (const auto& Id : Ids)
+        {
+            const auto Element=Elements.find(Id);
+            if (Element==Elements.end())
+                continue;
+            const auto Value=Cpl_Descendant(Element->second, Names[i]);
+            if (find(Values.begin(), Values.end(), Value)==Values.end())
+                Values.push_back(Value);
+        }
+        if (Values.size()<=1)
+            continue;
+        string List;
+        for (const auto& Value : Values)
+            List+=(List.empty()?"":" / ")+(Value.empty()?string("none"):Value);
+        Errors.Add(string(Names[i])+" of the "+What+" is not constant (actual "+List+")");
+    }
+}
+
+//---------------------------------------------------------------------------
 int64u Cpl_Gcd(int64u a, int64u b)
 {
     while (b)
@@ -943,6 +984,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     set<string> MainImage_TrackIds;
     set<string> MainImage_EssenceDescriptors;
     set<string> MainAudio_TrackIds;
+    set<string> MainAudio_EssenceDescriptors;
     set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
     {
@@ -1023,6 +1065,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     Errors.Add("IntrinsicDuration of a Marker Resource is less than the Offset of a Marker (actual "+to_string(Resource.IntrinsicDuration)+", expected >= "+to_string(Resource.Marker_Offset_Max)+")");
                 if (IsMainImage && !Resource.SourceEncoding.empty())
                     MainImage_EssenceDescriptors.insert(Resource.SourceEncoding);
+                if (Sequence.IsCoreConstraints && Sequence.Name=="MainAudioSequence" && !Resource.SourceEncoding.empty())
+                    MainAudio_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
@@ -1082,12 +1126,22 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             Errors_Core.Add("Composition does not contain one Main Image Virtual Track (actual "+to_string(MainImage_TrackIds.size())+")");
         if (Core_IsBefore2020 && !Core_Is2020 && MainAudio_TrackIds.empty()) //One or more Audio Virtual Tracks in SMPTE ST 2067-2:2013 and SMPTE ST 2067-2:2016, zero or more since SMPTE ST 2067-2:2020
             Errors_Core.Add("Composition does not contain an Audio Virtual Track");
+
+        //Homogeneous audio essence (6.2.1)
+        static const char* const Audio_Names[]={"QuantizationBits", "AudioSampleRate"};
+        Cpl_Homogeneous(MainAudio_EssenceDescriptors, EssenceDescriptors_Element, Audio_Names, sizeof(Audio_Names)/sizeof(*Audio_Names), "EssenceDescriptors of the Audio Virtual Tracks", Errors_Core);
     }
     else
         Errors_Core.clear();
 
     //EssenceDescriptors of the Main Image Virtual Track with the rules of the File Descriptor of the Application (SMPTE ST 2067-2 6.8: mapping of the File Descriptor of the Track File)
     conformance_errors Errors_App2E, Warnings_App2E;
+    if (ApplicationIds.find("/2067-21/")!=string::npos)
+    {
+        //Homogeneous image essence (8.2): characteristics of the frame (6) and JPEG 2000 encoding constraints (6.5.2)
+        static const char* const Image_Names[]={"StoredWidth", "StoredHeight", "FrameLayout", "SampleRate", "ColorPrimaries", "TransferCharacteristic", "CodingEquations", "ComponentDepth", "HorizontalSubsampling", "VerticalSubsampling", "BlackRefLevel", "WhiteRefLevel", "ColorRange", "ComponentMinRef", "ComponentMaxRef", "PictureCompression", "Rsiz"};
+        Cpl_Homogeneous(MainImage_EssenceDescriptors, EssenceDescriptors_Element, Image_Names, sizeof(Image_Names)/sizeof(*Image_Names), "EssenceDescriptors of the Main Image Virtual Track", Errors_App2E);
+    }
     #if defined(MEDIAINFO_MXF_YES)
         if (ApplicationIds.find("/2067-21/")!=string::npos)
             for (const auto& Id : MainImage_EssenceDescriptors)
