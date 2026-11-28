@@ -4729,7 +4729,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     for (const auto& Package : TopLevelPackages)
         EssenceTracks_Max=max(EssenceTracks_Max, Package.EssenceTracks);
 
-    //Same duration for all Tracks of the Material Packages and of the Top-Level File Packages, with a precision of an Edit Unit of the track with the lowest Edit Rate (e.g. a duration in frames for samples not multiple of a frame)
+    //Same duration for all Tracks of the Material Packages, of the Top-Level File Packages and of the File Packages of external essence, with a precision of an Edit Unit of the track with the lowest Edit Rate (e.g. a duration in frames for samples not multiple of a frame)
     struct duration_info
     {
         int64u  Duration;
@@ -4738,7 +4738,24 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     };
     vector<duration_info> Durations;
     size_t Durations_TopLevel=0; //Count of durations of tracks of Top-Level File Packages
-    for (const auto* Packages_Kind : {&MaterialPackages, &TopLevelPackages})
+    vector<package_info> ExternalPackages; //File Packages of external essence, referenced by Source Clips of a Material Package but by no Essence Container Data
+    set<string> ExternalPackageUIDs;
+    for (const auto& Package : MaterialPackages)
+        for (const auto& SourcePackageID : Package.SourcePackageIDs)
+            if (TopLevelPackageUIDs.find(SourcePackageID)==TopLevelPackageUIDs.end() && ExternalPackageUIDs.insert(SourcePackageID).second)
+                for (const auto& Set : SetKeys)
+                {
+                    const auto Source_Package=Packages.find(Set.first);
+                    const auto PackageUID=Property_Get(SetProperties_Get(Set.first), 0x4401);
+                    if (Set.second!=Groups::SourcePackage || Source_Package==Packages.end() || !PackageUID || *PackageUID!=SourcePackageID)
+                        continue;
+                    ExternalPackages.emplace_back();
+                    string Kinds;
+                    conformance_errors Tracks_Errors; //Reported elsewhere
+                    Package_Tracks(Source_Package->second, ExternalPackages.back().Tracks, Kinds, Tracks_Errors);
+                    break;
+                }
+    for (const auto* Packages_Kind : {&MaterialPackages, &TopLevelPackages, &ExternalPackages})
         for (const auto& Package : *Packages_Kind)
             for (const auto& Track : Package.Tracks)
             {
