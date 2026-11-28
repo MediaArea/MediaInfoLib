@@ -330,6 +330,47 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
     const auto IsImf=IsDraft || !strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL");
     if (IsDraft)
         Errors_Imf.Add("Namespace is not the one of a published edition (actual "+string(NameSpace)+")");
+    //Id of this file in the Asset Map (SMPTE ST 429-9)
+    {
+        const ZenLib::FileName Name(File_Name);
+        auto Directory=Name.Path_Get();
+        if (!Directory.empty())
+            Directory+=PathSeparator;
+        const Ztring AssetMap_Name=Directory+__T("ASSETMAP.xml");
+        XMLDocument AssetMap;
+        if (File::Exists(AssetMap_Name) && File::Size_Get(AssetMap_Name)<=0x1000000 && AssetMap.LoadFile(AssetMap_Name.To_Local().c_str())==XML_SUCCESS && AssetMap.FirstChildElement())
+        {
+            const string Base=Ztring(Name.Name_Get()+__T('.')+Name.Extension_Get()).To_UTF8();
+            string Id_AssetMap;
+            for (const auto* List=AssetMap.FirstChildElement()->FirstChildElement(); List; List=List->NextSiblingElement())
+                if (!strcmp(LocalName(List), "AssetList"))
+                    for (const auto* Asset=List->FirstChildElement(); Asset; Asset=Asset->NextSiblingElement())
+                    {
+                        string Asset_Id, Path;
+                        for (const auto* Asset_Item=Asset->FirstChildElement(); Asset_Item; Asset_Item=Asset_Item->NextSiblingElement())
+                        {
+                            if (!strcmp(LocalName(Asset_Item), "Id"))
+                                Asset_Id=Dcp_Lower(Dcp_Text(Asset_Item));
+                            if (!strcmp(LocalName(Asset_Item), "ChunkList"))
+                                for (const auto* Chunk=Asset_Item->FirstChildElement(); Chunk; Chunk=Chunk->NextSiblingElement())
+                                    for (const auto* Chunk_Item=Chunk->FirstChildElement(); Chunk_Item; Chunk_Item=Chunk_Item->NextSiblingElement())
+                                        if (!strcmp(LocalName(Chunk_Item), "Path"))
+                                            Path=Dcp_Text(Chunk_Item);
+                        }
+                        if (Path==Base)
+                            Id_AssetMap=Asset_Id;
+                    }
+            for (const auto* Item=PackingList->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                if (MatchQName(Item, "Id", NameSpace))
+                {
+                    const auto Id=Dcp_Lower(Dcp_Text(Item));
+                    if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
+                        Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+                    break;
+                }
+        }
+    }
+
     std::set<string> Ids;
     for (const auto* Item=PackingList->FirstChildElement(); Item; Item=Item->NextSiblingElement())
     {

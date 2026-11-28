@@ -1439,6 +1439,15 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     Cpl_Iab(Iab_EssenceDescriptors, EssenceDescriptors_Element, Errors_Iab);
     Cpl_SoundLabels(Mga_EssenceDescriptors, EssenceDescriptors_Element, "MGASoundfieldGroupLabelSubDescriptor", 2, Errors_MgaLabels, Warnings_MgaLabels);
     Errors_Mga.insert(Errors_Mga.end(), Errors_MgaLabels.begin(), Errors_MgaLabels.end());
+    for (const auto& Id : Mga_EssenceDescriptors) //Quantization Bits of the MGA Sound Essence Descriptor (SMPTE ST 2067-203, as for the Track Files)
+    {
+        const auto Element=EssenceDescriptors_Element.find(Id);
+        if (Element==EssenceDescriptors_Element.end())
+            continue;
+        const auto QuantizationBits=Cpl_Descendant(Element->second, "QuantizationBits");
+        if (QuantizationBits!="24")
+            Errors_Mga.Add("QuantizationBits of a MGA Sound Essence Descriptor is not 24 (actual "+(QuantizationBits.empty()?string("none"):QuantizationBits)+")");
+    }
 
     //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
     set<string> Mga_ParameterSet_Ids;
