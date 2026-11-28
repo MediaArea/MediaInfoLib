@@ -36,7 +36,9 @@
     #undef __TEXT
     #include "curl/curl.h"
 #endif
+#include <chrono>
 #include <ctime>
+#include <thread>
 #include <cstring>
 #include <algorithm> //For Url
 #if !defined(MEDIAINFO_LIBCURL_DLL_RUNTIME) && defined(__linux__) && !defined(__ANDROID__) && LIBCURL_VERSION_NUM>=0x074600 //7.70.0, curl_version_info_data::cainfo
@@ -1565,9 +1567,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                                     }
 
                                     Curl_Data->CountOfSeconds++;
-                                    #ifdef WINDOWS
-                                        Sleep(1000);
-                                    #endif //WINDOWS
+                                    std::this_thread::sleep_for(std::chrono::seconds(1));
 
                                     continue;
                                 }
@@ -1649,9 +1649,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
 
                             if (FileSize_Old==Curl_Data->FileSize)
                             {
-                                #ifdef WINDOWS
-                                    Sleep(1000);
-                                #endif //WINDOWS
+                                std::this_thread::sleep_for(std::chrono::seconds(1));
                             }
                         }
 
