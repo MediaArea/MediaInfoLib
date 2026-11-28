@@ -34,6 +34,11 @@ if (Test-Path "${artifact}") {
     Remove-Item -Force "${artifact}"
 }
 
+$artifact = "${release_directory}\MediaInfo_DLL_${version}_Windows_${arch_alt}_DebugInfo.zip"
+if (Test-Path "${artifact}") {
+    Remove-Item -Force "${artifact}"
+}
+
 $artifact = "${release_directory}\MediaInfo_DLL_${version}_Windows_${arch_alt}.exe"
 if (Test-Path "${artifact}") {
     Remove-Item -Force "${artifact}"
@@ -195,6 +200,14 @@ Push-Location "${release_directory}"
         ### Archive
         7za.exe a -r -t7z -mx9 "..\MediaInfo_DLL_${version}_Windows_${arch_alt}_WithoutInstaller.7z" *
         7za.exe a -r -tzip -mx9 "..\MediaInfo_DLL_${version}_Windows_${arch_alt}_WithoutInstaller.zip" *
+        ### Debug info
+        if ($arch -eq "ARM64") {
+            7za.exe a -tzip -mx9 "..\MediaInfo_DLL_${version}_Windows_${arch_alt}_DebugInfo.zip" "..\..\Project\MSVC2022\${arch}EC\Release\MediaInfo.pdb"
+        }
+        else {
+            7za.exe a -tzip -mx9 "..\MediaInfo_DLL_${version}_Windows_${arch_alt}_DebugInfo.zip" "..\..\Project\MSVC2022\${arch}\Release\MediaInfo.pdb"
+        }
+        7za.exe a -tzip -mx9 "..\MediaInfo_DLL_${version}_Windows_${arch_alt}_DebugInfo.zip" "..\..\Project\MSVC2022\${arch}\Release\MediaInfo_InfoTip.pdb"
     Pop-Location
 Pop-Location
 
