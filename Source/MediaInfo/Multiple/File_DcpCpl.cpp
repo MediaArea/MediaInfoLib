@@ -228,6 +228,11 @@ bool File_DcpCpl::FileHeader_Begin()
                             ApplicationIds+=' ';
                         }
                     }
+        string Composition_EditRate; //Edit Rate of the Resources without EditRate element
+        if (IsImf)
+            for (XMLElement* Item=Root->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                if (MatchQName(Item, "EditRate", NameSpace) && Item->GetText())
+                    Composition_EditRate=Item->GetText();
     #endif //MEDIAINFO_CONFORMANCE
                         
     //Parsing main elements
@@ -431,6 +436,9 @@ bool File_DcpCpl::FileHeader_Begin()
                                             Sequence->StreamKind=Stream_Audio;
                                     }
 
+                                    #if MEDIAINFO_CONFORMANCE
+                                        string First_EditRate, First_IntrinsicDuration; //Of the first Resource, the Track File parsed for this Sequence
+                                    #endif //MEDIAINFO_CONFORMANCE
                                     for (XMLElement* File_Item=AssetList_Item->FirstChildElement(); File_Item; File_Item=File_Item->NextSiblingElement())
                                     {
                                         //Id
@@ -456,6 +464,15 @@ bool File_DcpCpl::FileHeader_Begin()
                                                         const char *ResItemNs, *ResItemName = LocalName(Resource_Item, ResItemNs);
                                                         if (!ResItemNs || strcmp(ResItemNs, NameSpace))
                                                             continue; // item has wrong namespace
+                                                        #if MEDIAINFO_CONFORMANCE
+                                                            if (Sequence->Resources.empty())
+                                                            {
+                                                                if (!strcmp(ResItemName, "EditRate"))
+                                                                    First_EditRate=ResText;
+                                                                else if (!strcmp(ResItemName, "IntrinsicDuration"))
+                                                                    First_IntrinsicDuration=ResText;
+                                                            }
+                                                        #endif //MEDIAINFO_CONFORMANCE
 
                                                         //EditRate
                                                         if (!strcmp(ResItemName, "EditRate"))
@@ -512,8 +529,15 @@ bool File_DcpCpl::FileHeader_Begin()
                                         Sequence->AddResource(Resource);
                                     }
                                     #if MEDIAINFO_CONFORMANCE
-                                        if (IsImf && !Sequence->Resources[0]->FileNames.empty()) //TrackFileId of the first Resource, the Track File parsed for this Sequence
-                                            Sequence->Config["File_Mxf_TrackFileId"]=Sequence->Resources[0]->FileNames[0];
+                                        if (IsImf && !Sequence->Resources[0]->FileNames.empty()) //TrackFileId, Edit Rate and IntrinsicDuration of the first Resource, the Track File parsed for this Sequence
+                                        {
+                                            auto& Value=Sequence->Config["File_Mxf_TrackFileId"];
+                                            Value=Sequence->Resources[0]->FileNames[0];
+                                            auto Rate=First_EditRate.empty()?Composition_EditRate:First_EditRate;
+                                            replace(Rate.begin(), Rate.end(), '/', ' ');
+                                            if (Rate.find_first_not_of("0123456789 ")==string::npos && !First_IntrinsicDuration.empty() && First_IntrinsicDuration.find_first_not_of("0123456789")==string::npos)
+                                                Value+=Ztring().From_UTF8(' '+Rate+' '+First_IntrinsicDuration);
+                                        }
                                     #endif //MEDIAINFO_CONFORMANCE
                                     Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                                     ReferenceFiles->AddSequence(Sequence);

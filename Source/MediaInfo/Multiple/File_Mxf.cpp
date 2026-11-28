@@ -3230,9 +3230,34 @@ void File_Mxf::Streams_Finish()
     #if MEDIAINFO_CONFORMANCE
         if (!TrackFileId_Expected.empty())
         {
+            //Value: TrackFileId, then optionally Edit Rate (numerator and denominator) and IntrinsicDuration of the Resource, separated by spaces
+            string TrackFileId;
+            int64u Rate_Num=0, Rate_Den=0, IntrinsicDuration=(int64u)-1;
+            {
+                vector<string> Items;
+                size_t Start=0;
+                while (Start<TrackFileId_Expected.size())
+                {
+                    auto End=TrackFileId_Expected.find(' ', Start);
+                    if (End==string::npos)
+                        End=TrackFileId_Expected.size();
+                    if (End>Start)
+                        Items.push_back(TrackFileId_Expected.substr(Start, End-Start));
+                    Start=End+1;
+                }
+                if (!Items.empty())
+                    TrackFileId=Items[0];
+                if (Items.size()==4)
+                {
+                    Rate_Num=strtoull(Items[1].c_str(), nullptr, 10);
+                    Rate_Den=strtoull(Items[2].c_str(), nullptr, 10);
+                    IntrinsicDuration=strtoull(Items[3].c_str(), nullptr, 10);
+                }
+            }
+
             //Track File identification (SMPTE ST 2067-2 6.5): TrackFileId is the material number of the Package UID of the Top-level File Package
             string Expected;
-            auto Text=TrackFileId_Expected;
+            auto Text=TrackFileId;
             if (!Text.rfind("urn:uuid:", 0))
                 Text.erase(0, 9);
             for (size_t i=0; i+1<Text.size(); i++)
@@ -3259,8 +3284,42 @@ void File_Mxf::Streams_Finish()
             {
                 const auto File_Offset_Save=File_Offset;
                 File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //About the whole file
-                Fill_Conformance("MXF TrackFileId", "SMPTE_ST_2067-2: material number of the Package UID of the Top-level File Package is not the TrackFileId of the Composition Playlist (actual "+Raw_Hex(PackageUID->substr(16))+", expected "+TrackFileId_Expected+")", {}, Conformance_Error, Stream_General, 0);
+                Fill_Conformance("MXF TrackFileId", "SMPTE_ST_2067-2: material number of the Package UID of the Top-level File Package is not the TrackFileId of the Composition Playlist (actual "+Raw_Hex(PackageUID->substr(16))+", expected "+TrackFileId+")", {}, Conformance_Error, Stream_General, 0);
                 File_Offset=File_Offset_Save;
+            }
+
+            //Edit Rate (SMPTE ST 2067-2 6.3, Edit Rate of the Resource being the Sample Rate or audio sampling rate of the essence) and native duration (SMPTE ST 2067-3 6.11.4) of the Essence Track of the Top-Level File Package
+            if (PackageUID && Rate_Num && Rate_Den)
+            {
+                for (const auto& Set : SetKeys)
+                {
+                    if (Set.second!=Groups::SourcePackage)
+                        continue;
+                    const auto Set_PackageUID=Property_Get(SetProperties_Get(Set.first), 0x4401);
+                    const auto Package=Packages.find(Set.first);
+                    if (!Set_PackageUID || *Set_PackageUID!=*PackageUID || Package==Packages.end())
+                        continue;
+                    vector<track_info> List;
+                    string Kinds;
+                    conformance_errors Tracks_Errors; //Reported elsewhere
+                    Package_Tracks(Package->second, List, Kinds, Tracks_Errors);
+                    for (const auto& Track : List)
+                    {
+                        if (Track.Kind!='V' && Track.Kind!='A' && Track.Kind!='D')
+                            continue;
+                        const auto EditRate=Property_Get(*Track.Properties, 0x4B01);
+                        int64u Duration;
+                        const auto File_Offset_Save=File_Offset;
+                        File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //About the whole file
+                        if (EditRate && EditRate->size()==8 && (int64u)BigEndian2int32u(EditRate->data())*Rate_Den!=(int64u)BigEndian2int32u(EditRate->data()+4)*Rate_Num)
+                            Fill_Conformance("MXF EditRate", "SMPTE_ST_2067-2: Edit Rate of the Essence Track is not the EditRate of the Resource of the Composition Playlist (actual "+Raw_Text(*EditRate, true)+", expected "+to_string(Rate_Num)+'/'+to_string(Rate_Den)+")", {}, Conformance_Error, Stream_General, 0);
+                        else if (IntrinsicDuration!=(int64u)-1 && Raw_UInt_Get(Property_Get(SetProperties_Get(Track.Track->second.Sequence), 0x0202), 8, Duration) && Duration!=(int64u)-1 && Duration!=IntrinsicDuration)
+                            Fill_Conformance("MXF Duration", "SMPTE_ST_2067-3: Duration of the Essence Track is not the IntrinsicDuration of the Resource of the Composition Playlist (actual "+to_string(Duration)+", expected "+to_string(IntrinsicDuration)+")", {}, Conformance_Error, Stream_General, 0);
+                        File_Offset=File_Offset_Save;
+                        break;
+                    }
+                    break;
+                }
             }
         }
     #endif //MEDIAINFO_CONFORMANCE
