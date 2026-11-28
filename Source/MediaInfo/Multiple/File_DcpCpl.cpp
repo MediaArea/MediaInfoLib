@@ -725,7 +725,7 @@ void Cpl_Homogeneous(const set<string>& Ids, const map<string, const XMLElement*
 
 //---------------------------------------------------------------------------
 //Labels of the sound EssenceDescriptors of a plug-in (MCA items of the soundfield labels)
-void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*>& Elements, const char* Label_Name, bool IsAdm, File__Analyze::conformance_errors& Errors, File__Analyze::conformance_errors& Warnings)
+void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*>& Elements, const char* Label_Name, int Kind, File__Analyze::conformance_errors& Errors, File__Analyze::conformance_errors& Warnings) //Kind: 0 IAB, 1 ADM, 2 MGA
 {
     for (const auto& Id : Ids)
     {
@@ -748,7 +748,30 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
                 const auto Found=Values.find(Name);
                 return Found==Values.end()?nullptr:&Found->second;
             };
-            if (IsAdm)
+            if (Kind==2)
+            {
+                //MGA Soundfield label (SMPTE ST 2067-203, SMPTE ST 2127-10), as for the Track Files
+                const auto DictionaryID=Value("MCALabelDictionaryID");
+                string DictionaryID_Lower;
+                if (DictionaryID)
+                    for (auto Character : *DictionaryID)
+                        if (Character!='.' && Character!='-')
+                            DictionaryID_Lower+=(Character>='A' && Character<='Z')?(char)(Character+'a'-'A'):Character;
+                const auto IsMgaSoundfield=DictionaryID_Lower.size()>=32 && !DictionaryID_Lower.compare(DictionaryID_Lower.size()-32, 32, "060e2b340401010d0302022200000000");
+                const auto TagSymbol=Value("MCATagSymbol")?*Value("MCATagSymbol"):string();
+                const auto TagName=Value("MCATagName");
+                if (!DictionaryID)
+                    Errors.Add(string("MCALabelDictionaryID of ")+Label_Name+" is missing");
+                if (IsMgaSoundfield?TagSymbol!="MGASf":(TagSymbol.rfind("sg", 0) && (DictionaryID || TagSymbol!="MGASf")))
+                    Errors.Add(string("MCATagSymbol of ")+Label_Name+" is wrong (actual \""+TagSymbol+"\", expected "+(IsMgaSoundfield?"\"MGASf\"":"a symbol with the \"sg\" prefix")+")");
+                if (!TagName)
+                    Errors.Add(string("MCATagName of ")+Label_Name+" is missing");
+                else if (IsMgaSoundfield && *TagName!="MGA Soundfield")
+                    Errors.Add(string("MCATagName of ")+Label_Name+" is wrong (actual \""+*TagName+"\", expected \"MGA Soundfield\")");
+            }
+            if (!Kind && Value("MCAChannelID"))
+                Errors.Add(string("MCAChannelID of ")+Label_Name+" is present"); //SMPTE ST 2067-201
+            if (Kind==1)
             {
                 //ADM Soundfield label (SMPTE ST 2067-204 with SMPTE ST 2131): items present and all with the ADM Soundfield label
                 static const char* const Required[]={"MCALabelDictionaryID", "MCATagSymbol", "MCATagName"};
@@ -1115,7 +1138,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     set<string> MainImage_EssenceDescriptors;
     set<string> MainAudio_TrackIds;
     set<string> MainAudio_EssenceDescriptors;
-    set<string> Adm_EssenceDescriptors, Iab_EssenceDescriptors;
+    set<string> Adm_EssenceDescriptors, Iab_EssenceDescriptors, Mga_EssenceDescriptors;
     set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
     {
@@ -1202,6 +1225,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     Adm_EssenceDescriptors.insert(Resource.SourceEncoding);
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="IABSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-201/", 0))
                     Iab_EssenceDescriptors.insert(Resource.SourceEncoding);
+                if (!Resource.SourceEncoding.empty() && Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0))
+                    Mga_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
@@ -1307,9 +1332,11 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     #endif //defined(MEDIAINFO_MXF_YES)
 
     //Labels of the EssenceDescriptors of the ADM and IAB Virtual Tracks (SMPTE ST 2067-2 6.8: mapping of the File Descriptor of the Track File)
-    conformance_errors Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab;
-    Cpl_SoundLabels(Adm_EssenceDescriptors, EssenceDescriptors_Element, "ADMSoundfieldGroupLabelSubDescriptor", true, Errors_Adm, Warnings_Adm);
-    Cpl_SoundLabels(Iab_EssenceDescriptors, EssenceDescriptors_Element, "IABSoundfieldLabelSubDescriptor", false, Errors_Iab, Warnings_Iab);
+    conformance_errors Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab, Errors_MgaLabels, Warnings_MgaLabels;
+    Cpl_SoundLabels(Adm_EssenceDescriptors, EssenceDescriptors_Element, "ADMSoundfieldGroupLabelSubDescriptor", 1, Errors_Adm, Warnings_Adm);
+    Cpl_SoundLabels(Iab_EssenceDescriptors, EssenceDescriptors_Element, "IABSoundfieldLabelSubDescriptor", 0, Errors_Iab, Warnings_Iab);
+    Cpl_SoundLabels(Mga_EssenceDescriptors, EssenceDescriptors_Element, "MGASoundfieldGroupLabelSubDescriptor", 2, Errors_MgaLabels, Warnings_MgaLabels);
+    Errors_Mga.insert(Errors_Mga.end(), Errors_MgaLabels.begin(), Errors_MgaLabels.end());
 
     //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
     set<string> Mga_ParameterSet_Ids;
@@ -1361,6 +1388,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Mga)
         Fill_Conformance("CPL", "SMPTE_ST_2067-203: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings_MgaLabels)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-203: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
     File_Offset=File_Offset_Save;
 }
 
