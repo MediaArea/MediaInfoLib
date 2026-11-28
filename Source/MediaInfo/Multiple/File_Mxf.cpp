@@ -3224,6 +3224,43 @@ void File_Mxf::Streams_Finish()
     //Compliance with specifications
     Streams_Finish_CompliantWith();
     #if MEDIAINFO_CONFORMANCE
+        if (!TrackFileId_Expected.empty())
+        {
+            //Track File identification (SMPTE ST 2067-2 6.5): TrackFileId is the material number of the Package UID of the Top-level File Package
+            string Expected;
+            auto Text=TrackFileId_Expected;
+            if (!Text.rfind("urn:uuid:", 0))
+                Text.erase(0, 9);
+            for (size_t i=0; i+1<Text.size(); i++)
+            {
+                if (Text[i]=='-')
+                    continue;
+                const auto Hex=[](char Character) { return Character>='0' && Character<='9'?Character-'0':(Character>='a' && Character<='f'?Character-'a'+10:(Character>='A' && Character<='F'?Character-'A'+10:-1)); };
+                const auto High=Hex(Text[i]), Low=Hex(Text[i+1]);
+                if (High<0 || Low<0)
+                    break;
+                Expected+=(char)(High<<4|Low);
+                i++;
+            }
+            const string* PackageUID=nullptr;
+            for (const auto& Set : SetKeys)
+                if (Set.second==Groups::EssenceData)
+                {
+                    PackageUID=Property_Get(SetProperties_Get(Set.first), 0x2701);
+                    if (PackageUID && PackageUID->size()==32)
+                        break;
+                    PackageUID=nullptr;
+                }
+            if (PackageUID && Expected.size()==16 && PackageUID->compare(16, 16, Expected))
+            {
+                const auto File_Offset_Save=File_Offset;
+                File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //About the whole file
+                Fill_Conformance("MXF TrackFileId", "SMPTE_ST_2067-2: material number of the Package UID of the Top-level File Package is not the TrackFileId of the Composition Playlist (actual "+Raw_Hex(PackageUID->substr(16))+", expected "+TrackFileId_Expected+")", {}, Conformance_Error, Stream_General, 0);
+                File_Offset=File_Offset_Save;
+            }
+        }
+    #endif //MEDIAINFO_CONFORMANCE
+    #if MEDIAINFO_CONFORMANCE
         if (!MxfProfiles_Declared.empty()) //Profiles declared by a playlist referencing the file are not listed unless requested, as their compliance is mandatory
         {
             const auto Requested=','+MediaInfoLib::Config.MxfProfile()+',';
@@ -13975,6 +14012,7 @@ void File_Mxf::Read_Buffer_Init()
     //Config
     TimeCodeFromMaterialPackage=Config->File_Mxf_TimeCodeFromMaterialPackage_Get();
     #if MEDIAINFO_CONFORMANCE
+        TrackFileId_Expected=Config->File_Mxf_TrackFileId_Get();
         MxfProfiles_Declared=Config->File_Mxf_DeclaredProfiles_Get();
         if (!MxfProfiles_Declared.empty())
         {

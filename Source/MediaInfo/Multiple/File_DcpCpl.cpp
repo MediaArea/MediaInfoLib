@@ -511,6 +511,10 @@ bool File_DcpCpl::FileHeader_Begin()
                                         Resource->FileNames.push_back(Asset_Id);
                                         Sequence->AddResource(Resource);
                                     }
+                                    #if MEDIAINFO_CONFORMANCE
+                                        if (IsImf && !Sequence->Resources[0]->FileNames.empty()) //TrackFileId of the first Resource, the Track File parsed for this Sequence
+                                            Sequence->Config["File_Mxf_TrackFileId"]=Sequence->Resources[0]->FileNames[0];
+                                    #endif //MEDIAINFO_CONFORMANCE
                                     Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                                     ReferenceFiles->AddSequence(Sequence);
 

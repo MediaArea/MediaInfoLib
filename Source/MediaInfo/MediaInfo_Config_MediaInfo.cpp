@@ -1182,6 +1182,11 @@ Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &V
     {
         return File_Mxf_TimeCodeFromMaterialPackage_Get()?"1":"0";
     }
+    else if (Option_Lower==__T("file_mxf_trackfileid"))
+    {
+        File_Mxf_TrackFileId_Set(Ztring(Value).To_UTF8());
+        return __T("");
+    }
     else if (Option_Lower==__T("file_mxf_declaredprofiles"))
     {
         File_Mxf_DeclaredProfiles_Set(Ztring(Value).To_UTF8());
@@ -3592,6 +3597,19 @@ string MediaInfo_Config_MediaInfo::File_Mxf_DeclaredProfiles_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return File_Mxf_DeclaredProfiles;
+}
+
+//---------------------------------------------------------------------------
+void MediaInfo_Config_MediaInfo::File_Mxf_TrackFileId_Set (const string& NewValue)
+{
+    CriticalSectionLocker CSL(CS);
+    File_Mxf_TrackFileId=NewValue;
+}
+
+string MediaInfo_Config_MediaInfo::File_Mxf_TrackFileId_Get ()
+{
+    CriticalSectionLocker CSL(CS);
+    return File_Mxf_TrackFileId;
 }
 
 //---------------------------------------------------------------------------
