@@ -737,6 +737,7 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
         if (Element==Elements.end())
             continue;
         vector<const XMLElement*> Stack(1, Element->second);
+        size_t Labels_Count=0;
         while (!Stack.empty())
         {
             const auto* Item=Stack.back();
@@ -744,7 +745,12 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
             for (const auto* Child=Item->FirstChildElement(); Child; Child=Child->NextSiblingElement())
                 Stack.push_back(Child);
             if (strcmp(LocalName(Item), Label_Name))
+            {
+                if (Stack.empty() && Kind==1 && !Labels_Count)
+                    Errors.Add(string("EssenceDescriptor of an ADM Resource does not reference an ")+Label_Name);
                 continue;
+            }
+            Labels_Count++;
             map<string, string> Values;
             for (const auto* Child=Item->FirstChildElement(); Child; Child=Child->NextSiblingElement())
                 Values[LocalName(Child)]=Cpl_Text(Child);
@@ -1329,6 +1335,22 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0))
                     Mga_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
+                if (Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0))
+                {
+                    //Audio sampling rate of the MGA Sound Essence Descriptor (SMPTE ST 2067-203)
+                    const auto Element=EssenceDescriptors_Element.find(Resource.SourceEncoding);
+                    if (Element!=EssenceDescriptors_Element.end())
+                    {
+                        auto Rate_Text=Cpl_Descendant(Element->second, "AudioSampleRate");
+                        replace(Rate_Text.begin(), Rate_Text.end(), '/', ' ');
+                        const auto Rate=Cpl_Rational(Rate_Text);
+                        cpl_rational Rate48, Rate96;
+                        Rate48.Num=48000; Rate48.Den=1;
+                        Rate96.Num=96000; Rate96.Den=1;
+                        if (Rate.IsValid() && !(Rate==Rate48) && !(Rate==Rate96))
+                            Errors_Mga.Add("AudioSampleRate of a MGA Sound Essence Descriptor is not 48000/1 or 96000/1 (actual "+Rate.ToString()+")");
+                    }
+                }
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
                 if (Sequence.IsCoreConstraints && (IsMainImage || Sequence.Name=="MainAudioSequence") && Resource_EditRate.IsValid())
