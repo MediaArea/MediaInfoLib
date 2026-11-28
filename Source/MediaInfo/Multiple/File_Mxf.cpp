@@ -3292,6 +3292,10 @@ void File_Mxf::Streams_Finish()
         Streams_Finish_Conformance_HeaderMetadata();
         Streams_Finish_Conformance_IndexTables();
         Streams_Finish_Conformance_OperationalPattern();
+
+        //Profiles are based on the MXF format (SMPTE ST 377-1, SMPTE ST 378...), a file with errors about the MXF format itself is not compliant with them
+        if (FileFormat_HasErrors)
+            Clear(Stream_General, 0, General_CompliantWith);
     #endif //MEDIAINFO_CONFORMANCE
     Streams_Finish_Conformance();
 
@@ -3727,6 +3731,7 @@ void File_Mxf::Streams_Finish_ContentStorage_Conformance (const int128u ContentS
 
     //Filled once streams are known, in the stream with the Track ID
     const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value, int32u TrackID) {
+        FileFormat_HasErrors=true; //About the MXF format itself
         Conformance_References.push_back({Offset, Field, Value, TrackID});
     };
 
@@ -4001,6 +4006,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
         return; //Rules of SMPTE ST 377-1:2009 and later, checked for version 1.3 only
 
     const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value) {
+        FileFormat_HasErrors=true; //About the MXF format itself
         //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
         const auto File_Offset_Save=File_Offset;
         const auto Frame_Count_Save=Frame_Count;
@@ -4329,6 +4335,7 @@ void File_Mxf::Streams_Finish_Conformance_IndexTables ()
         return; //Rules of SMPTE ST 377-1:2009 and later, checked for version 1.3 only
 
     const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value) {
+        FileFormat_HasErrors=true; //About the MXF format itself
         //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
         const auto File_Offset_Save=File_Offset;
         const auto Frame_Count_Save=Frame_Count;
@@ -4463,6 +4470,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     const auto Name=IsOPAtom?string("OP-Atom"):OP_Name(ItemComplexity, PackageComplexity);
 
     const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value) {
+        FileFormat_HasErrors=true; //About the MXF format itself
         //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
         const auto File_Offset_Save=File_Offset;
         const auto Frame_Count_Save=Frame_Count;
@@ -5402,6 +5410,8 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
         return (Major<<8)|((Major==1 && Minor==1)?2:Minor);
     };
     const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value, conformance_type Level=Conformance_Error) {
+        if (Level==Conformance_Error)
+            FileFormat_HasErrors=true; //About the MXF format itself
         //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
         const auto File_Offset_Save=File_Offset;
         const auto Frame_Count_Save=Frame_Count;
