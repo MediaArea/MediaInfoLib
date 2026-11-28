@@ -3289,36 +3289,37 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         Clear(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName);
     }
 
+    // Words in upper case without the legal suffixes and the other generic words of the company names, with the other name of the company if any
+    auto CompanyWords = [](const Ztring& Value) {
+        const auto ValueU = Ztring(Value).MakeUpperCase().To_UTF8();
+        string Result;
+        for (size_t Begin = 0; Begin < ValueU.size();) {
+            const auto End = min(ValueU.find_first_of(" ,", Begin), ValueU.size());
+            const auto Word = ValueU.substr(Begin, End - Begin);
+            auto IsGeneric = Word.empty();
+            for (const auto& CompanySuffix : NewlineRange(CompanySuffixes)) {
+                if (!IsGeneric && !Word.compare(0, string::npos, CompanySuffix.data(), CompanySuffix.size())) {
+                    IsGeneric = true;
+                }
+            }
+            if (!IsGeneric) {
+                if (!Result.empty()) {
+                    Result += ' ';
+                }
+                Result += Word;
+            }
+            Begin = End + 1;
+        }
+        const auto Replacement = Find_Replacement(CompanyNames_Replace, Result);
+        if (Replacement.data()) {
+            Result.assign(Replacement.data(), Replacement.size());
+        }
+        return Ztring().From_UTF8(Result).MakeUpperCase();
+    };
+
     // The hardware given as performer, e.g. the make written as artist of Exif by some phones ("LG Electronics Inc.", or "Mobile SAGEM" for "SAGEM"): it is not a performer
     // (not for the writing application: the make or the model of some files is the software written by a tool, e.g. "FinePixViewer Ver.4.2", or a build number of the firmware)
     {
-        auto CompanyWords = [](const Ztring& Value) {
-            // Words in upper case without the legal suffixes and the other generic words of the company names, with the other name of the company if any
-            const auto ValueU = Ztring(Value).MakeUpperCase().To_UTF8();
-            string Result;
-            for (size_t Begin = 0; Begin < ValueU.size();) {
-                const auto End = min(ValueU.find_first_of(" ,", Begin), ValueU.size());
-                const auto Word = ValueU.substr(Begin, End - Begin);
-                auto IsGeneric = Word.empty();
-                for (const auto& CompanySuffix : NewlineRange(CompanySuffixes)) {
-                    if (!IsGeneric && !Word.compare(0, string::npos, CompanySuffix.data(), CompanySuffix.size())) {
-                        IsGeneric = true;
-                    }
-                }
-                if (!IsGeneric) {
-                    if (!Result.empty()) {
-                        Result += ' ';
-                    }
-                    Result += Word;
-                }
-                Begin = End + 1;
-            }
-            const auto Replacement = Find_Replacement(CompanyNames_Replace, Result);
-            if (Replacement.data()) {
-                Result.assign(Replacement.data(), Replacement.size());
-            }
-            return Ztring().From_UTF8(Result).MakeUpperCase();
-        };
         const auto CompanyName = CompanyWords(Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
         auto ModelU = Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_Model);
         ModelU.Trim(__T(' '));
@@ -4209,6 +4210,30 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         };
     RemoveSynonyms(General_Encoded_Hardware_CompanyName, General_Encoded_Hardware_Model);
     RemoveSynonyms(General_Encoded_Application_CompanyName, General_Encoded_Application_Name);
+
+    // Hardware which is the writing application or library, e.g. some applications write their company, their name and their version as the device of the Sony Non-Real Time Metadata
+    // (same company and same version, e.g. "OPENCUBE MxfTk 2.4" for "OpenCube Toolkit 2.4", "AmberFin MXF Express 1.3" for a library 1.3.0.5.1 of AmberFin;
+    // not the same name, as the firmware of a camera is often named as the camera)
+    {
+        const auto Hardware_CompanyName = CompanyWords(Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
+        if (!Hardware_CompanyName.empty()) {
+            auto IsSameCompany = [&](size_t Parameter) {
+                return CompanyWords(Retrieve_Const(Stream_General, StreamPos, Parameter)) == Hardware_CompanyName;
+            };
+            auto IsSameVersion = [&](size_t Parameter) {
+                // The hardware version is the start of the software version, with whole components, e.g. "1.3" in "1.3.0.5.1" but not in "1.30"
+                const auto& Version = Retrieve_Const(Stream_General, StreamPos, Parameter);
+                const auto& Hardware_Version = Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_Version);
+                return !Hardware_Version.empty() && !Version.compare(0, Hardware_Version.size(), Hardware_Version) && (Version.size() == Hardware_Version.size() || Version[Hardware_Version.size()] == __T('.'));
+            };
+            if ((IsSameCompany(General_Encoded_Application_CompanyName) || IsSameCompany(General_Encoded_Library_CompanyName))
+             && (IsSameVersion(General_Encoded_Application_Version) || IsSameVersion(General_Encoded_Library_Version))) {
+                for (const auto Parameter : { General_Encoded_Hardware, General_Encoded_Hardware_String, General_Encoded_Hardware_CompanyName, General_Encoded_Hardware_Name, General_Encoded_Hardware_Model, General_Encoded_Hardware_Version }) {
+                    Clear(Stream_General, StreamPos, Parameter);
+                }
+            }
+        }
+    }
 
     // Create displayed string
     auto CreateString = [&](size_t Parameter_Start, bool HasModel) {
