@@ -867,6 +867,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
 
     //Segments (6.9, 7.2), Sequences (6.10, 7.3), Resources (6.11, 6.12, 7.4)
     bool IsCoreConstraints=ApplicationIdentification_Count!=0;
+    const auto Hash_IsChecked=strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-3/2013")!=0; //No HashAlgorithm element in SMPTE ST 2067-3:2013
     set<string> Segment_Ids;
     map<string, size_t> TrackIds; //TrackId, count of Segments
     set<string> MainImage_TrackIds;
@@ -915,9 +916,9 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     }
                     if (Resource.TrackFileId.empty())
                         Errors.Add("TrackFileId of a Track File Resource is missing");
-                    if (Resource.Hash_IsPresent && !Resource.HashAlgorithm_IsPresent)
+                    if (Hash_IsChecked && Resource.Hash_IsPresent && !Resource.HashAlgorithm_IsPresent)
                         Errors.Add("HashAlgorithm is missing (Hash is present)");
-                    if (!Resource.Hash_IsPresent && Resource.HashAlgorithm_IsPresent)
+                    if (Hash_IsChecked && !Resource.Hash_IsPresent && Resource.HashAlgorithm_IsPresent)
                         Errors.Add("HashAlgorithm is present without Hash");
                 }
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
