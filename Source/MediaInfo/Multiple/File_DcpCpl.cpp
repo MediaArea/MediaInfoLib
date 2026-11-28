@@ -1120,6 +1120,15 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             break;
         }
 
+    //Sequence of the XML Schema (SMPTE ST 2067-3)
+    {
+        static const char* const Root_Items[]={"Id", "?Annotation", "IssueDate", "?Issuer", "?Creator", "?ContentOriginator", "ContentTitle", "?ContentKind", "?ContentVersionList", "?EssenceDescriptorList", "?CompositionTimecode", "EditRate", "?TotalRunningTime", "?LocaleList", "?ExtensionProperties", "SegmentList", "?Signer"}; //Same in all editions, Signature is in another namespace
+        vector<string> Schema_Errors;
+        Xml_Sequence_Check(Root, NameSpace, Root_Items, sizeof(Root_Items)/sizeof(*Root_Items), "CompositionPlaylist", Schema_Errors);
+        for (const auto& Error : Schema_Errors)
+            Errors.Add(Error);
+    }
+
     //Composition (6.1)
     if (!EditRate_IsPresent)
         Errors.Add("EditRate is missing");
