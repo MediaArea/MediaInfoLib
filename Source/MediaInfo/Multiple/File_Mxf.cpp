@@ -7595,7 +7595,7 @@ static int64u Mxf_Jp2k_SamplingRate_Max(const jp2k_profile& Profile)
 
 //---------------------------------------------------------------------------
 // Codestream restrictions of the JPEG 2000 profiles (ISO/IEC 15444-1 Tables A.48, A.51 and A.52) and of HTJ2K in SMPTE ST 2067-21 (APP2.HT.REV and APP2.HT.IRV), from the main header of the codestream
-// Not checked: tile-parts, marker segments in tile-part headers, COC and QCC marker segments, compressed bit rate
+// Not checked: tile-parts, marker segments in tile-part headers, COC and QCC marker segments
 void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown)
 {
     const auto Segment_Get=[&](int16u Marker) -> const string* {
@@ -8559,7 +8559,7 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
 //---------------------------------------------------------------------------
 // Image Track File of IMF Application #2E (SMPTE ST 2067-21:2026, which is a superset of the frame characteristics of the editions since 2016), descriptors only
 // Items not permitted in an edition but permitted in another one are accepted: 8K images (since 2026), Alpha Transparency (ignored since 2026), Display F2 Offset (required before 2023), mastering display metadata with COLOR.3 (since 2020)
-// Not checked: rectangles of the active area, composition (ApplicationIdentification, homogeneous image essence, segment duration, MaxCLL and MaxFALL), compressed bit rate
+// Not checked: rectangles of the active area, composition (ApplicationIdentification, homogeneous image essence, segment duration, MaxCLL and MaxFALL)
 void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings)
 {
     const auto& Properties=*Image.Properties;
@@ -8973,6 +8973,18 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         const auto SamplingRate_Max=Mxf_Jp2k_SamplingRate_Max(Profile);
         if (Level_IsValid && SamplingRate_Max && Rate_Den && Sampling && Width<=0x10000 && Height<=0x10000 && Width*Height*Sampling*Rate_Num>SamplingRate_Max*1000000*Rate_Den)
             Errors.Add("Components sampling rate is more than the maximum of the level (actual "+to_string((Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" MSamples/s, expected <= "+to_string(SamplingRate_Max)+')');
+
+        //Maximum compressed bit rate, an instantaneous one (ISO/IEC 15444-1 Table A.49 by mainlevel for the Broadcast Contribution Single Tile profile, Table A.54 by sublevel for the IMF profiles), with the largest frame parsed
+        int64u BitRate_Max=0; //In Mbit/s, 0 if not specified
+        if (Profile.Family==Jp2k_BCS && Profile.MainLevel && Profile.MainLevel<=11)
+            BitRate_Max=Profile.MainLevel<=3?200:(200ULL<<(Profile.MainLevel-3));
+        else if ((Profile.Family==Jp2k_IMFS || Profile.Family==Jp2k_IMFMR) && Profile.SubLevel && Profile.SubLevel<=9)
+            BitRate_Max=200ULL<<(Profile.SubLevel-1);
+        const auto Essence=Essences.find(Image.TrackNumber);
+        const auto Wrapping=(int8u)(Image.EssenceContainer.lo>>8); //Not clip-wrapped, an element is a frame or a field
+        if (Level_IsValid && BitRate_Max && Rate_Num && Rate_Den && Wrapping!=0x02 && Essence!=Essences.end() && Essence->second.Element_Size_Max && Essence->second.Element_Size_Max<((int64u)1<<40)
+         && Essence->second.Element_Size_Max*8*Rate_Num>BitRate_Max*1000000*Rate_Den)
+            Errors.Add("Compressed bit rate of the largest frame is more than the maximum of the level (actual "+to_string((Essence->second.Element_Size_Max*8*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" Mbit/s, expected <= "+to_string(BitRate_Max)+')');
     }
 }
 
@@ -16472,6 +16484,8 @@ void File_Mxf::Data_Parse()
                 Essence->second.Element_Size_Constant=Size;
             else if (Essence->second.Element_Size_Constant!=Size)
                 Essence->second.Element_Size_Constant=(int64u)-1;
+            if (Essence->second.Element_Size_Max<Size)
+                Essence->second.Element_Size_Max=Size;
 
             //Content packages of the first pass, for estimating the size of an edit unit
             if (Essence->first==Essences_UsedForFrameCount && IsParsingMiddle_MaxOffset==(int64u)-1)

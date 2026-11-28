@@ -932,6 +932,7 @@ protected :
         std::map<std::string, Ztring> Infos;
         int64u Stream_Size;
         int64u Element_Size_Constant; //Size of parsed elements if it is always the same, 0 if no element is parsed, (int64u)-1 if not constant
+        int64u Element_Size_Max; //Size of the largest parsed element
         int64u Element_Count; //Count of parsed complete elements
         int64u Element_Key; //Low part of the key of the last parsed element
         std::set<int64u> Element_Starts; //Distinct offsets of the value of parsed elements, limited to the first ones
@@ -958,6 +959,7 @@ protected :
             StreamPos_Initial=(size_t)-1;
             Stream_Size=(int64u)-1;
             Element_Size_Constant=0;
+            Element_Size_Max=0;
             Element_Count=0;
             Element_Key=0;
             TrackID=(int32u)-1;
