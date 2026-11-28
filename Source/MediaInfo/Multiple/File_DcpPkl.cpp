@@ -384,7 +384,12 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                 continue;
             }
             const auto FullPath=Dcp_FullPath(File_Name, Stream_Found->ChunkList[0].Path);
-            if (Size_IsValid && File::Exists(FullPath) && Size!=std::to_string(File::Size_Get(FullPath)))
+            if (!File::Exists(FullPath))
+            {
+                Errors.Add("File of an Asset is missing (actual "+Stream_Found->ChunkList[0].Path+", Id "+Id+")");
+                continue;
+            }
+            if (Size_IsValid && Size!=std::to_string(File::Size_Get(FullPath)))
                 Errors.Add("Size of an Asset is not the size of its file (actual "+Size+", expected "+std::to_string(File::Size_Get(FullPath))+")");
         }
     }

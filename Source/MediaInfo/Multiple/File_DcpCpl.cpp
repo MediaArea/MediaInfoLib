@@ -591,13 +591,17 @@ struct cpl_resource
     bool HashAlgorithm_IsPresent=false;
     bool IsTrackFile=false;
     bool IsValid=true; //Integer values are valid
+    bool Marker_IsPresent=false;
+    int64u Marker_Offset_Max=0;
 };
 
 struct cpl_sequence
 {
     string Name;
+    string NameSpace;
     string TrackId;
     bool IsCoreConstraints=false; //Sequence defined by SMPTE ST 2067-2
+    bool ResourceList_IsPresent=false;
     vector<cpl_resource> Resources;
 };
 
@@ -701,11 +705,12 @@ bool Cpl_Duration_Add(int64u Duration, const cpl_rational& Resource_EditRate, co
 } //Namespace
 
 //---------------------------------------------------------------------------
-// Composition Playlist (SMPTE ST 2067-3:2020, SMPTE ST 2067-3:2016 and SMPTE ST 2067-3:2013), Composition constraints of SMPTE ST 2067-2:2020 6 if the Composition Playlist uses the Sequences of SMPTE ST 2067-2
-// Not checked: Sequences or Resources with the same Id but not identical, values of the Track Files (Edit Rate, duration, homogeneous audio, identification), signature
+// Composition Playlist (SMPTE ST 2067-3:2020, SMPTE ST 2067-3:2016 and SMPTE ST 2067-3:2013), Composition constraints of SMPTE ST 2067-2 6 if the Composition Playlist uses the Sequences of SMPTE ST 2067-2,
+// ISXD Virtual Tracks (SMPTE ST 2067-202:2023 6), MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203:2023 6.3.4)
+// Not checked: Sequences or Resources with the same Id but not identical, values of the Track Files (Edit Rate, duration, homogeneous audio, identification), content of the EssenceDescriptors against the Applications, MGASADMSoundfieldGroupSelector, signature
 void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* NameSpace)
 {
-    conformance_errors Errors, Errors_Core;
+    conformance_errors Errors, Errors_Core, Errors_Isxd, Errors_Mga;
     cpl_rational EditRate;
     string EditRate_Text;
     bool EditRate_IsPresent=false;
@@ -714,6 +719,14 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     size_t ApplicationIdentification_Count=0;
     map<string, size_t> EssenceDescriptors; //Id, count of references
     set<string> EssenceDescriptors_Duplicates;
+    map<string, pair<string, set<string>>> EssenceDescriptors_Content; //Id, name of the descriptor and of its sub-descriptors
+    struct mga_parameter_set
+    {
+        string Id;
+        string TrackId;
+        string OperationalMode;
+    };
+    vector<mga_parameter_set> Mga_ParameterSets;
     vector<cpl_segment> Segments;
     for (const auto* Item=Root->FirstChildElement(); Item; Item=Item->NextSiblingElement())
     {
@@ -737,14 +750,32 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         {
             for (const auto* Descriptor=Item->FirstChildElement(); Descriptor; Descriptor=Descriptor->NextSiblingElement())
                 if (MatchQName(Descriptor, "EssenceDescriptor", NameSpace))
+                {
+                    string Id;
+                    pair<string, set<string>> Content;
                     for (const auto* Descriptor_Item=Descriptor->FirstChildElement(); Descriptor_Item; Descriptor_Item=Descriptor_Item->NextSiblingElement())
+                    {
                         if (MatchQName(Descriptor_Item, "Id", NameSpace))
                         {
-                            const auto Id=Cpl_Uuid(Descriptor_Item);
-                            if (!EssenceDescriptors.emplace(Id, 0).second)
-                                EssenceDescriptors_Duplicates.insert(Id);
-                            break;
+                            if (Id.empty())
+                            {
+                                Id=Cpl_Uuid(Descriptor_Item);
+                                if (!EssenceDescriptors.emplace(Id, 0).second)
+                                    EssenceDescriptors_Duplicates.insert(Id);
+                            }
                         }
+                        else if (Content.first.empty())
+                        {
+                            Content.first=LocalName(Descriptor_Item); //File Descriptor (RegXML)
+                            for (const auto* Descriptor_Property=Descriptor_Item->FirstChildElement(); Descriptor_Property; Descriptor_Property=Descriptor_Property->NextSiblingElement())
+                                if (!strcmp(LocalName(Descriptor_Property), "SubDescriptors"))
+                                    for (const auto* SubDescriptor=Descriptor_Property->FirstChildElement(); SubDescriptor; SubDescriptor=SubDescriptor->NextSiblingElement())
+                                        Content.second.insert(LocalName(SubDescriptor));
+                        }
+                    }
+                    if (!Id.empty())
+                        EssenceDescriptors_Content.emplace(Id, Content);
+                }
         }
         else if (!strcmp(Item_Name, "ExtensionProperties"))
         {
@@ -754,6 +785,21 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 const char* Property_Name=LocalName(Property, Property_NameSpace);
                 if (IsSmpteSt2067_2(Property_NameSpace) && !strcmp(Property_Name, "ApplicationIdentification"))
                     ApplicationIdentification_Count++;
+                if (Property_NameSpace && !strncmp(Property_NameSpace, "http://www.smpte-ra.org/ns/2067-203/", 36) && !strcmp(Property_Name, "MGASADMVirtualTrackParameterSet"))
+                {
+                    Mga_ParameterSets.emplace_back();
+                    auto& ParameterSet=Mga_ParameterSets.back();
+                    for (const auto* ParameterSet_Item=Property->FirstChildElement(); ParameterSet_Item; ParameterSet_Item=ParameterSet_Item->NextSiblingElement())
+                    {
+                        const auto ParameterSet_Item_Name=LocalName(ParameterSet_Item);
+                        if (!strcmp(ParameterSet_Item_Name, "Id"))
+                            ParameterSet.Id=Cpl_Uuid(ParameterSet_Item);
+                        else if (!strcmp(ParameterSet_Item_Name, "TrackId"))
+                            ParameterSet.TrackId=Cpl_Uuid(ParameterSet_Item);
+                        else if (!strcmp(ParameterSet_Item_Name, "MGASADMOperationalMode"))
+                            ParameterSet.OperationalMode=Cpl_Text(ParameterSet_Item);
+                    }
+                }
             }
         }
         else if (!strcmp(Item_Name, "SegmentList"))
@@ -777,6 +823,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                         Segment.Sequences.emplace_back();
                         auto& Sequence=Segment.Sequences.back();
                         Sequence.Name=Sequence_Name;
+                        if (Sequence_NameSpace)
+                            Sequence.NameSpace=Sequence_NameSpace;
                         Sequence.IsCoreConstraints=IsSmpteSt2067_2(Sequence_NameSpace);
                         for (const auto* Sequence_Item=Sequence_Element->FirstChildElement(); Sequence_Item; Sequence_Item=Sequence_Item->NextSiblingElement())
                         {
@@ -784,6 +832,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                                 Sequence.TrackId=Cpl_Uuid(Sequence_Item);
                             if (!MatchQName(Sequence_Item, "ResourceList", NameSpace))
                                 continue;
+                            Sequence.ResourceList_IsPresent=true;
                             for (const auto* Resource_Element=Sequence_Item->FirstChildElement(); Resource_Element; Resource_Element=Resource_Element->NextSiblingElement())
                             {
                                 if (!MatchQName(Resource_Element, "Resource", NameSpace))
@@ -844,6 +893,16 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                                         Resource.Hash_IsPresent=true;
                                     else if (!strcmp(Resource_Item_Name, "HashAlgorithm"))
                                         Resource.HashAlgorithm_IsPresent=true;
+                                    else if (!strcmp(Resource_Item_Name, "Marker"))
+                                    {
+                                        Resource.Marker_IsPresent=true;
+                                        for (const auto* Marker_Item=Resource_Item->FirstChildElement(); Marker_Item; Marker_Item=Marker_Item->NextSiblingElement())
+                                        {
+                                            int64u Offset;
+                                            if (MatchQName(Marker_Item, "Offset", NameSpace) && Cpl_Integer(Cpl_Text(Marker_Item), Offset) && Resource.Marker_Offset_Max<Offset)
+                                                Resource.Marker_Offset_Max=Offset;
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -867,10 +926,13 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
 
     //Segments (6.9, 7.2), Sequences (6.10, 7.3), Resources (6.11, 6.12, 7.4)
     bool IsCoreConstraints=ApplicationIdentification_Count!=0;
+    bool Core_Is2020=false, Core_IsBefore2020=false; //Editions of the Core Constraints used by the Sequences
     const auto Hash_IsChecked=strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-3/2013")!=0; //No HashAlgorithm element in SMPTE ST 2067-3:2013
     set<string> Segment_Ids;
     map<string, size_t> TrackIds; //TrackId, count of Segments
     set<string> MainImage_TrackIds;
+    set<string> MainAudio_TrackIds;
+    set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
     {
         if (!Segment.Id.empty() && !Segment_Ids.insert(Segment.Id).second)
@@ -882,11 +944,26 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         for (const auto& Sequence : Segment.Sequences)
         {
             if (Sequence.IsCoreConstraints)
+            {
                 IsCoreConstraints=true;
+                if (Sequence.NameSpace.find("/2013")!=string::npos || Sequence.NameSpace.find("/2016")!=string::npos)
+                    Core_IsBefore2020=true;
+                else
+                    Core_Is2020=true;
+                if (Sequence.Name=="MainAudioSequence" && !Sequence.TrackId.empty())
+                    MainAudio_TrackIds.insert(Sequence.TrackId);
+            }
+            const auto IsIsxd=Sequence.Name=="ISXDSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-202/", 0);
+            if (Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0) && !Sequence.TrackId.empty())
+                Mga_TrackIds.insert(Sequence.TrackId);
             if (Sequence.TrackId.empty())
                 Errors.Add("TrackId of a Sequence is missing");
             else if (!Segment_TrackIds.insert(Sequence.TrackId).second)
                 Errors.Add("Several Sequences of a Segment have the same TrackId (actual "+Sequence.TrackId+")");
+            if (!Sequence.ResourceList_IsPresent)
+                Errors.Add("ResourceList of a Sequence is missing");
+            else if (Sequence.Resources.empty())
+                Errors.Add("ResourceList of a Sequence does not contain a Resource");
             const auto IsMainImage=Sequence.IsCoreConstraints && Sequence.Name=="MainImageSequence";
             if (IsMainImage && !Sequence.TrackId.empty())
                 MainImage_TrackIds.insert(Sequence.TrackId);
@@ -912,7 +989,17 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                         if (EssenceDescriptor==EssenceDescriptors.end())
                             Errors.Add("SourceEncoding does not reference an EssenceDescriptor (actual "+Resource.SourceEncoding+")");
                         else
+                        {
                             EssenceDescriptor->second++;
+                            if (IsIsxd)
+                            {
+                                const auto& Content=EssenceDescriptors_Content[Resource.SourceEncoding];
+                                if (Content.first!="ISXDDataEssenceDescriptor")
+                                    Errors_Isxd.Add("EssenceDescriptor of an ISXD Resource is not an ISXDDataEssenceDescriptor (actual "+(Content.first.empty()?string("none"):Content.first)+")");
+                                else if (Content.second.find("ContainerConstraintsSubDescriptor")==Content.second.end())
+                                    Errors_Isxd.Add("ISXDDataEssenceDescriptor of an ISXD Resource does not have a ContainerConstraintsSubDescriptor");
+                            }
+                        }
                     }
                     if (Resource.TrackFileId.empty())
                         Errors.Add("TrackFileId of a Track File Resource is missing");
@@ -921,7 +1008,11 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     if (Hash_IsChecked && !Resource.Hash_IsPresent && Resource.HashAlgorithm_IsPresent)
                         Errors.Add("HashAlgorithm is present without Hash");
                 }
+                if (Resource.Marker_IsPresent && Resource.IsValid && Resource.IntrinsicDuration_IsPresent && Resource.IntrinsicDuration<Resource.Marker_Offset_Max)
+                    Errors.Add("IntrinsicDuration of a Marker Resource is less than the Offset of a Marker (actual "+to_string(Resource.IntrinsicDuration)+", expected >= "+to_string(Resource.Marker_Offset_Max)+")");
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
+                if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
+                    Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
                 if (IsMainImage && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Core.Add("EditRate is not the Edit Rate of the Main Image Virtual Track (actual "+EditRate.ToString()+", expected "+Resource_EditRate.ToString()+")");
                 if (!Duration_IsKnown || !Resource.IsValid || !Resource.IntrinsicDuration_IsPresent || !Resource_EditRate.IsValid() || Resource.EntryPoint>Resource.IntrinsicDuration || Resource.RepeatCount>>16)
@@ -976,9 +1067,34 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+")");
         if (MainImage_TrackIds.size()!=1)
             Errors_Core.Add("Composition does not contain one Main Image Virtual Track (actual "+to_string(MainImage_TrackIds.size())+")");
+        if (Core_IsBefore2020 && !Core_Is2020 && MainAudio_TrackIds.empty()) //One or more Audio Virtual Tracks in SMPTE ST 2067-2:2013 and SMPTE ST 2067-2:2016, zero or more since SMPTE ST 2067-2:2020
+            Errors_Core.Add("Composition does not contain an Audio Virtual Track");
     }
     else
         Errors_Core.clear();
+
+    //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
+    set<string> Mga_ParameterSet_Ids;
+    for (const auto& ParameterSet : Mga_ParameterSets)
+    {
+        if (!ParameterSet.Id.empty() && !Mga_ParameterSet_Ids.insert(ParameterSet.Id).second)
+            Errors_Mga.Add("Several MGASADMVirtualTrackParameterSet elements have the same Id (actual "+ParameterSet.Id+")");
+        if (Mga_TrackIds.find(ParameterSet.TrackId)==Mga_TrackIds.end())
+            Errors_Mga.Add("TrackId of a MGASADMVirtualTrackParameterSet is not the one of a MGA S-ADM Virtual Track (actual "+ParameterSet.TrackId+")");
+        if (ParameterSet.OperationalMode.empty())
+            Errors_Mga.Add("MGASADMOperationalMode of a MGASADMVirtualTrackParameterSet is missing");
+        else if (ParameterSet.OperationalMode!="http://www.smpte-ra.org/ns/2067-203/2022#Operational-Mode-A") //Only Operational Mode A is defined (7)
+            Errors_Mga.Add("MGASADMOperationalMode of a MGASADMVirtualTrackParameterSet is not a known Operational Mode (actual "+ParameterSet.OperationalMode+")");
+    }
+    for (const auto& TrackId : Mga_TrackIds)
+    {
+        size_t Count=0;
+        for (const auto& ParameterSet : Mga_ParameterSets)
+            if (ParameterSet.TrackId==TrackId)
+                Count++;
+        if (Count!=1)
+            Errors_Mga.Add("ExtensionProperties does not contain one MGASADMVirtualTrackParameterSet for a MGA S-ADM Virtual Track (actual "+to_string(Count)+", TrackId "+TrackId+")");
+    }
 
     //Filling
     const auto File_Offset_Save=File_Offset;
@@ -987,6 +1103,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Core)
         Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Error : Errors_Isxd)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Error : Errors_Mga)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-203: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     File_Offset=File_Offset_Save;
 }
 #endif //MEDIAINFO_CONFORMANCE
