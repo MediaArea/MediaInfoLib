@@ -1088,6 +1088,19 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
+                if (Sequence.IsCoreConstraints && (IsMainImage || Sequence.Name=="MainAudioSequence") && Resource_EditRate.IsValid())
+                {
+                    //Edit Rate of the Resources (6.3.1, 6.3.2): Sample Rate of the picture (not for interlaced content, depending on the application) or audio sampling rate
+                    const auto Element=EssenceDescriptors_Element.find(Resource.SourceEncoding);
+                    if (Element!=EssenceDescriptors_Element.end() && (!IsMainImage || Cpl_Descendant(Element->second, "FrameLayout")!="SeparateFields"))
+                    {
+                        auto Rate_Text=Cpl_Descendant(Element->second, IsMainImage?"SampleRate":"AudioSampleRate");
+                        replace(Rate_Text.begin(), Rate_Text.end(), '/', ' ');
+                        const auto Rate=Cpl_Rational(Rate_Text);
+                        if (Rate.IsValid() && !(Rate==Resource_EditRate))
+                            Errors_Core.Add("EditRate of a Resource is not the "+string(IsMainImage?"Sample Rate":"Audio Sample Rate")+" of its EssenceDescriptor (actual "+Resource_EditRate.ToString()+", expected "+Rate.ToString()+")");
+                    }
+                }
                 if (IsMainImage && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
                     Errors_Core.Add("EditRate is not the Edit Rate of the Main Image Virtual Track (actual "+EditRate.ToString()+", expected "+Resource_EditRate.ToString()+")");
                 if (!Duration_IsKnown || !Resource.IsValid || !Resource.IntrinsicDuration_IsPresent || !Resource_EditRate.IsValid() || Resource.EntryPoint>Resource.IntrinsicDuration || Resource.RepeatCount>>16)
