@@ -334,6 +334,7 @@ static const char* CompanyNames_Replace =
     "NTT DOCOMO;DoCoMo\n"
     "OC;OpenCube\n"
     "OM;Olympus\n"
+    "OPENCUBE;OpenCube\n"
     "PENTAX RICOH;Ricoh\n"
     "PENTAX;Ricoh\n"
     "PLA100Z;Polaroid\n"
@@ -411,9 +412,10 @@ static const char* Model_Replace_Canon = // Based on https://en.wikipedia.org/wi
     "EOS REBEL XSI;EOS 450D\n"
 ;
 
-static const char* Model_Replace_OpenCube =
-    "OCTK;Toolkit\n"
-    "TK;Toolkit\n"
+static const char* Model_Replace_OpenCube = // MXF Toolkit, named MXFTk by OpenCube
+    "MXFTK;MXFTk\n"
+    "OCTK;MXFTk\n"
+    "TK;MXFTk\n"
 ;
 
 struct FindReplaceCompany_struct {
@@ -4212,7 +4214,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     RemoveSynonyms(General_Encoded_Application_CompanyName, General_Encoded_Application_Name);
 
     // Hardware which is the writing application or library, e.g. some applications write their company, their name and their version as the device of the Sony Non-Real Time Metadata
-    // (same company and same version, e.g. "OPENCUBE MxfTk 2.4" for "OpenCube Toolkit 2.4", "AmberFin MXF Express 1.3" for a library 1.3.0.5.1 of AmberFin;
+    // (same company and same version, e.g. "OPENCUBE MxfTk 2.4" for "OpenCube MXFTk 2.4", "AmberFin MXF Express 1.3" for a library 1.3.0.5.1 of AmberFin;
     // not the same name, as the firmware of a camera is often named as the camera)
     {
         const auto Hardware_CompanyName = CompanyWords(Retrieve_Const(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
