@@ -1246,6 +1246,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     set<string> MainAudio_TrackIds;
     set<string> MainAudio_EssenceDescriptors;
     set<string> Adm_EssenceDescriptors, Iab_EssenceDescriptors, Mga_EssenceDescriptors;
+    map<string, set<string>> Iab_EssenceDescriptors_PerTrack, Isxd_EssenceDescriptors_PerTrack;
     set<string> Mga_TrackIds;
     for (const auto& Segment : Segments)
     {
@@ -1307,6 +1308,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                             EssenceDescriptor->second++;
                             if (IsIsxd)
                             {
+                                Isxd_EssenceDescriptors_PerTrack[Sequence.TrackId].insert(Resource.SourceEncoding);
                                 const auto& Content=EssenceDescriptors_Content[Resource.SourceEncoding];
                                 if (Content.first!="ISXDDataEssenceDescriptor")
                                     Errors_Isxd.Add("EssenceDescriptor of an ISXD Resource is not an ISXDDataEssenceDescriptor (actual "+(Content.first.empty()?string("none"):Content.first)+")");
@@ -1331,7 +1333,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="ADMAudioSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-204/", 0))
                     Adm_EssenceDescriptors.insert(Resource.SourceEncoding);
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="IABSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-201/", 0))
+                {
                     Iab_EssenceDescriptors.insert(Resource.SourceEncoding);
+                    Iab_EssenceDescriptors_PerTrack[Sequence.TrackId].insert(Resource.SourceEncoding);
+                }
                 if (!Resource.SourceEncoding.empty() && Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0))
                     Mga_EssenceDescriptors.insert(Resource.SourceEncoding);
                 const auto& Resource_EditRate=Resource.EditRate_IsPresent?Resource.EditRate:EditRate;
@@ -1459,6 +1464,16 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     Cpl_SoundLabels(Adm_EssenceDescriptors, EssenceDescriptors_Element, "ADMSoundfieldGroupLabelSubDescriptor", 1, Errors_Adm, Warnings_Adm);
     Cpl_SoundLabels(Iab_EssenceDescriptors, EssenceDescriptors_Element, "IABSoundfieldLabelSubDescriptor", 0, Errors_Iab, Warnings_Iab);
     Cpl_Iab(Iab_EssenceDescriptors, EssenceDescriptors_Element, Errors_Iab);
+    for (const auto& Track : Isxd_EssenceDescriptors_PerTrack) //Same NamespaceURI for the ISXD Track Files of an ISXD Virtual Track (SMPTE ST 2067-202 6)
+    {
+        static const char* const Isxd_Names[]={"NamespaceURI"};
+        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Isxd_Names, 1, "EssenceDescriptors of an ISXD Virtual Track", Errors_Isxd);
+    }
+    for (const auto& Track : Iab_EssenceDescriptors_PerTrack) //Homogeneous essence of an IAB Virtual Track (SMPTE ST 2067-201 6.2.2: BitDepth, FrameRate, SampleRate)
+    {
+        static const char* const Iab_Names[]={"QuantizationBits", "SampleRate", "AudioSampleRate"};
+        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Iab_Names, sizeof(Iab_Names)/sizeof(*Iab_Names), "EssenceDescriptors of an IAB Virtual Track", Errors_Iab);
+    }
     Cpl_SoundLabels(Mga_EssenceDescriptors, EssenceDescriptors_Element, "MGASoundfieldGroupLabelSubDescriptor", 2, Errors_MgaLabels, Warnings_MgaLabels);
     Errors_Mga.insert(Errors_Mga.end(), Errors_MgaLabels.begin(), Errors_MgaLabels.end());
     for (const auto& Id : Mga_EssenceDescriptors) //Quantization Bits of the MGA Sound Essence Descriptor (SMPTE ST 2067-203, as for the Track Files)
