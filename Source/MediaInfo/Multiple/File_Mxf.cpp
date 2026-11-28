@@ -19722,6 +19722,8 @@ void File_Mxf::NonRealTimeMeta(const char* Xml, size_t Xml_Size)
                     Fill(Stream_General, 0, General_Encoded_Hardware_CompanyName, tfsxml_decode(v), true, true);
                 else if (!tfsxml_strcmp_charp(n, "modelName"))
                     Fill(Stream_General, 0, General_Encoded_Hardware_Model, tfsxml_decode(v), true, true);
+                else if (!tfsxml_strcmp_charp(n, "serialNo"))
+                    Fill(Stream_General, 0, "SerialNumber", tfsxml_decode(v), true, true); //The version of the writing software for some applications writing their name as device (e.g. "2.4"), see the generic code
             }
             break;
         }

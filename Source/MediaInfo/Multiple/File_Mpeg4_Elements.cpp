@@ -5664,8 +5664,8 @@ void File_Mpeg4::moov_meta_xml_NonRealTimeMeta(const char* Xml, size_t Xml_Size)
         else if (!Device_IsParsed && !tfsxml_strcmp_charp(b, "Device"))
         {
             Device_IsParsed=true;
-            bool manufacturer_IsFound=false, modelName_IsFound=false;
-            string manufacturer, modelName;
+            bool manufacturer_IsFound=false, modelName_IsFound=false, serialNo_IsFound=false;
+            string manufacturer, modelName, serialNo;
             while (!tfsxml_attr(&p, &n, &v))
             {
                 if (!manufacturer_IsFound && !tfsxml_strcmp_charp(n, "manufacturer"))
@@ -5678,12 +5678,19 @@ void File_Mpeg4::moov_meta_xml_NonRealTimeMeta(const char* Xml, size_t Xml_Size)
                     modelName_IsFound=true;
                     modelName=tfsxml_decode(v);
                 }
+                else if (!serialNo_IsFound && !tfsxml_strcmp_charp(n, "serialNo"))
+                {
+                    serialNo_IsFound=true;
+                    serialNo=tfsxml_decode(v);
+                }
             }
             if (manufacturer_IsFound)
             {
                 Fill(Stream_General, 0, General_Encoded_Hardware_CompanyName, manufacturer, true, false);
                 if (modelName_IsFound)
                     Fill(Stream_General, 0, General_Encoded_Hardware_Model, modelName, true, false);
+                if (serialNo_IsFound)
+                    Fill(Stream_General, 0, "SerialNumber", serialNo, true, false);
             }
         }
         else if (!Lens_IsParsed && !tfsxml_strcmp_charp(b, "Lens"))
