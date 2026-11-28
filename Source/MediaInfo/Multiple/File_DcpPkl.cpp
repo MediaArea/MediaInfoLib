@@ -35,6 +35,10 @@
 #if MEDIAINFO_CONFORMANCE
 #include "ZenLib/File.h"
 #include <set>
+#if MEDIAINFO_SHA1 || MEDIAINFO_SHA2
+    #include "MediaInfo/HashWrapper.h"
+    #include "ThirdParty/base64/base64.h"
+#endif //MEDIAINFO_SHA1 || MEDIAINFO_SHA2
 #endif //MEDIAINFO_CONFORMANCE
 #include "ThirdParty/tfsxml/tfsxml_tinyxml2.h"
 using namespace tinyxml2;
@@ -321,7 +325,8 @@ static Ztring Dcp_FullPath(const Ztring& Reference_FileName, const string& Path)
 
 //---------------------------------------------------------------------------
 // Packing List (SMPTE ST 429-8:2007, IMF Packing List of SMPTE ST 2067-2:2020 Annex J and 7.3)
-// Not checked: Hash values, Id of the assets against their content, signature
+// Hash values checked only with a parse speed of 1, as the whole files are read
+// Not checked: Id of the assets against their content, signature
 #if MEDIAINFO_CONFORMANCE
 void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const char* NameSpace, bool AssetMap_IsParsed)
 {
@@ -386,14 +391,19 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
         {
             if (!MatchQName(Asset, "Asset", NameSpace))
                 continue;
-            string Id, Size;
+            string Id, Size, Hash, HashAlgorithm;
             bool Hash_IsPresent=false, Size_IsPresent=false, Type_IsPresent=false;
             for (const auto* Asset_Item=Asset->FirstChildElement(); Asset_Item; Asset_Item=Asset_Item->NextSiblingElement())
             {
                 if (MatchQName(Asset_Item, "Id", NameSpace))
                     Id=Dcp_Lower(Dcp_Text(Asset_Item));
                 else if (MatchQName(Asset_Item, "Hash", NameSpace))
+                {
                     Hash_IsPresent=true;
+                    Hash=Dcp_Text(Asset_Item);
+                }
+                else if (!strcmp(LocalName(Asset_Item), "HashAlgorithm") && Asset_Item->Attribute("Algorithm"))
+                    HashAlgorithm=Asset_Item->Attribute("Algorithm");
                 else if (MatchQName(Asset_Item, "Size", NameSpace))
                 {
                     Size_IsPresent=true;
@@ -451,6 +461,38 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
             }
             if (Size_IsValid && Size!=std::to_string(File::Size_Get(FullPath)))
                 Errors.Add("Size of an Asset is not the size of its file (actual "+Size+", expected "+std::to_string(File::Size_Get(FullPath))+")");
+
+            #if MEDIAINFO_SHA1 || MEDIAINFO_SHA2
+                //Hash value, Base64 of the digest of the file (SMPTE ST 429-8 SHA-1, SMPTE ST 2067-2 HashAlgorithm), the whole file is read so only with a parse speed of 1
+                if (!Hash.empty() && Config->ParseSpeed>=1.0)
+                {
+                    auto Function=HashWrapper::HashFunction_Max;
+                    #if MEDIAINFO_SHA1
+                        if (HashAlgorithm.empty() || HashAlgorithm=="http://www.w3.org/2000/09/xmldsig#sha1")
+                            Function=HashWrapper::SHA1;
+                    #endif //MEDIAINFO_SHA1
+                    #if MEDIAINFO_SHA2
+                        if (HashAlgorithm=="http://www.w3.org/2001/04/xmlenc#sha256")
+                            Function=HashWrapper::SHA256;
+                    #endif //MEDIAINFO_SHA2
+                    File Asset_File;
+                    if (Function!=HashWrapper::HashFunction_Max && Asset_File.Open(FullPath))
+                    {
+                        HashWrapper Hasher(HashWrapper::HashFunctions().set(Function));
+                        std::vector<int8u> Buffer(1<<20);
+                        size_t Read;
+                        while ((Read=Asset_File.Read(Buffer.data(), Buffer.size()))>0)
+                            Hasher.Update(Buffer.data(), Read);
+                        const auto Digest_Hex=Hasher.Generate(Function);
+                        string Digest;
+                        for (size_t i=0; i+1<Digest_Hex.size(); i+=2)
+                            Digest+=(char)strtol(Digest_Hex.substr(i, 2).c_str(), nullptr, 16);
+                        const auto Expected=Base64::encode(Digest);
+                        if (Hash!=Expected)
+                            Errors.Add("Hash of an Asset is not the one of its file (actual "+Hash+", expected "+Expected+", Id "+Id+")");
+                    }
+                }
+            #endif //MEDIAINFO_SHA1 || MEDIAINFO_SHA2
         }
     }
 
