@@ -4757,17 +4757,29 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
                         Durations_TopLevel++;
                 }
             }
-    size_t Durations_Different=0; //Position of the first duration which is not the first one, 0 if all are the same
-    for (size_t i=1; i<Durations.size() && !Durations_Different; i++)
-    {
-        const auto& A=Durations[0];
-        const auto& B=Durations[i];
+    const auto Durations_Same=[&](const duration_info& A, const duration_info& B) {
         const auto Time_A=((float64)A.Duration)*A.EditRate_Den/A.EditRate_Num;
         const auto Time_B=((float64)B.Duration)*B.EditRate_Den/B.EditRate_Num;
         const auto Precision=max(((float64)A.EditRate_Den)/A.EditRate_Num, ((float64)B.EditRate_Den)/B.EditRate_Num);
-        if (fabs(Time_A-Time_B)>=Precision*0.999)
-            Durations_Different=i;
+        return fabs(Time_A-Time_B)<Precision*0.999;
+    };
+    size_t Durations_Reference=0, Durations_Reference_Count=0; //Duration of most tracks, the reference, so a single modified track is the one reported
+    for (size_t i=0; i<Durations.size(); i++)
+    {
+        size_t Count=0;
+        for (const auto& Duration : Durations)
+            if (Durations_Same(Durations[i], Duration))
+                Count++;
+        if (Count>Durations_Reference_Count)
+        {
+            Durations_Reference=i;
+            Durations_Reference_Count=Count;
+        }
     }
+    size_t Durations_Different=0; //Position+1 of the first duration which is not the reference one, 0 if all are the same
+    for (size_t i=0; i<Durations.size() && !Durations_Different; i++)
+        if (!Durations_Same(Durations[Durations_Reference], Durations[i]))
+            Durations_Different=i+1;
 
     //Generalized Operational Patterns, the simplest one is signaled (SMPTE ST 377-1, SMPTE ST 378 for OP1a)
     if (IsGeneralized && !MaterialPackages.empty())
@@ -4815,8 +4827,8 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
             Fill_Conformance_OP("MXF OperationalPattern EssenceContainer", "Essence Container is present more than once but the Operational Pattern is OP1a (actual "+to_string(BodySIDs.size())+')');
         if (Durations_Different)
         {
-            const auto& A=Durations[0];
-            const auto& B=Durations[Durations_Different];
+            const auto& A=Durations[Durations_Reference];
+            const auto& B=Durations[Durations_Different-1];
             Fill_Conformance_OP("MXF OperationalPattern Duration", "Tracks of the Material Package and of the File Package do not have the same duration (actual "+to_string((int64s)B.Duration)+" at "+to_string(B.EditRate_Num)+'/'+to_string(B.EditRate_Den)+", expected "+to_string((int64s)A.Duration)+" at "+to_string(A.EditRate_Num)+'/'+to_string(A.EditRate_Den)+')');
         }
 
