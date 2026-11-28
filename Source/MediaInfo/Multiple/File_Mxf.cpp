@@ -8275,6 +8275,12 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
     auto& Descriptor_Properties=SetProperties[Descriptor_UID];
     Image.Properties=&Descriptor_Properties;
     Image.DescriptorKey=Key;
+
+    //Required items of the Generic Picture Essence Descriptor (SMPTE ST 377-1) not checked by the Applications
+    if (!Property_Get(Descriptor_Properties, 0x320D))
+        Errors.Add("Video Line Map is missing (SMPTE ST 377-1)");
+    if (!Property_Get(Descriptor_Properties, 0x320E))
+        Errors.Add("Image Aspect Ratio is missing (SMPTE ST 377-1)");
     const auto ContainerFormat=Property_Get(Descriptor_Properties, 0x3004);
     if (ContainerFormat && ContainerFormat->size()==16)
     {
