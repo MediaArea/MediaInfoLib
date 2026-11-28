@@ -34,6 +34,11 @@
 #include "ZenLib/File.h"
 #endif //defined(MEDIAINFO_REFERENCES_YES)
 #include "ZenLib/FileName.h"
+#if MEDIAINFO_CONFORMANCE
+#include "ZenLib/Dir.h"
+#include "ZenLib/File.h"
+#include <functional>
+#endif //MEDIAINFO_CONFORMANCE
 #include "ThirdParty/tfsxml/tfsxml_tinyxml2.h"
 #include <algorithm>
 #include <list>
@@ -161,6 +166,19 @@ bool File_DcpCpl::FileHeader_Begin()
 
     XMLElement* Root=document.FirstChildElement();
     const char *NameSpace;
+
+    //Output Profile List (SMPTE ST 2067-100), IMF XML document parsed here for its conformance
+    if (Root && !strcmp(LocalName(Root, NameSpace), "OutputProfileList") && NameSpace && !strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-100/2014"))
+    {
+        Accept("DcpCpl");
+        Fill(Stream_General, 0, General_Format, "IMF OPL");
+        #if MEDIAINFO_CONFORMANCE
+            Conformance_OutputProfileList(Root, NameSpace);
+        #endif //MEDIAINFO_CONFORMANCE
+        Element_Offset=File_Size;
+        return true;
+    }
+
     if (!Root || strcmp(LocalName(Root, NameSpace), "CompositionPlaylist") || !NameSpace)
     {
         Reject("DcpCpl");
@@ -1200,6 +1218,224 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Mga)
         Fill_Conformance("CPL", "SMPTE_ST_2067-203: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    File_Offset=File_Offset_Save;
+}
+
+//---------------------------------------------------------------------------
+// Output Profile List (SMPTE ST 2067-100:2014), the Composition Playlist is searched next to the Output Profile List
+// Not checked: Macros (other specifications), Handles defined by other specifications, signature
+void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const char* NameSpace)
+{
+    conformance_errors Errors, Warnings;
+    bool Id_IsPresent=false, IssueDate_IsPresent=false, CompositionPlaylistId_IsPresent=false, AliasList_IsPresent=false, MacroList_IsPresent=false;
+    string CompositionPlaylistId;
+    struct alias
+    {
+        string Name;
+        string Handle;
+    };
+    vector<alias> Aliases;
+    struct macro
+    {
+        string Name;
+        vector<string> Inputs; //Handles
+    };
+    vector<macro> Macros;
+    for (const auto* Item=Root->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+    {
+        const char* Item_NameSpace;
+        const char* Item_Name=LocalName(Item, Item_NameSpace);
+        if (!Item_NameSpace || strcmp(Item_NameSpace, NameSpace))
+            continue;
+        if (!strcmp(Item_Name, "Id"))
+            Id_IsPresent=true;
+        else if (!strcmp(Item_Name, "IssueDate"))
+            IssueDate_IsPresent=true;
+        else if (!strcmp(Item_Name, "CompositionPlaylistId"))
+        {
+            CompositionPlaylistId_IsPresent=true;
+            CompositionPlaylistId=Cpl_Uuid(Item);
+        }
+        else if (!strcmp(Item_Name, "AliasList"))
+        {
+            AliasList_IsPresent=true;
+            for (const auto* Alias=Item->FirstChildElement(); Alias; Alias=Alias->NextSiblingElement())
+            {
+                if (!MatchQName(Alias, "Alias", NameSpace))
+                    continue;
+                Aliases.push_back({Cpl_Text(Alias), Alias->Attribute("handle")?Alias->Attribute("handle"):string()});
+                if (!Alias->Attribute("handle"))
+                    Errors.Add("handle attribute of an Alias is missing");
+            }
+        }
+        else if (!strcmp(Item_Name, "MacroList"))
+        {
+            MacroList_IsPresent=true;
+            for (const auto* Macro=Item->FirstChildElement(); Macro; Macro=Macro->NextSiblingElement())
+            {
+                if (!MatchQName(Macro, "Macro", NameSpace))
+                    continue;
+                Macros.emplace_back();
+                auto& Macro_Item=Macros.back();
+                //Name, and input Handles of any depth (defined by the specification of the Macro)
+                vector<const XMLElement*> Stack;
+                for (const auto* Macro_Element=Macro->FirstChildElement(); Macro_Element; Macro_Element=Macro_Element->NextSiblingElement())
+                {
+                    if (MatchQName(Macro_Element, "Name", NameSpace))
+                        Macro_Item.Name=Cpl_Text(Macro_Element);
+                    else
+                        Stack.push_back(Macro_Element);
+                }
+                while (!Stack.empty())
+                {
+                    const auto* Element=Stack.back();
+                    Stack.pop_back();
+                    if (!strcmp(LocalName(Element), "Handle"))
+                        Macro_Item.Inputs.push_back(Cpl_Text(Element));
+                    for (const auto* Child=Element->FirstChildElement(); Child; Child=Child->NextSiblingElement())
+                        Stack.push_back(Child);
+                }
+            }
+        }
+    }
+
+    //Required elements (5.2)
+    if (!Id_IsPresent)
+        Errors.Add("Id is missing");
+    if (!IssueDate_IsPresent)
+        Errors.Add("IssueDate is missing");
+    if (!CompositionPlaylistId_IsPresent)
+        Errors.Add("CompositionPlaylistId is missing");
+    if (!AliasList_IsPresent)
+        Errors.Add("AliasList is missing");
+    if (!MacroList_IsPresent)
+        Errors.Add("MacroList is missing");
+    else if (Macros.empty())
+        Errors.Add("MacroList does not contain a Macro");
+
+    //Handles are unique (8.1)
+    set<string> Names;
+    for (const auto& Macro : Macros)
+        if (!Names.insert(Macro.Name).second)
+            Errors.Add("Several Macros have the same Name (actual "+Macro.Name+")");
+    Names.clear();
+    for (const auto& Alias : Aliases)
+        if (!Names.insert(Alias.Name).second)
+            Errors.Add("Several Aliases have the same value (actual "+Alias.Name+")");
+
+    //Virtual Tracks of the Composition Playlist
+    set<string> TrackIds;
+    auto Cpl_IsFound=false;
+    if (!CompositionPlaylistId.empty())
+    {
+        const auto List=Dir::GetAllFileNames(ZenLib::FileName(File_Name).Path_Get(), Dir::Include_Files);
+        for (const auto& Name : List)
+        {
+            if (Cpl_IsFound || Name==File_Name || Name.size()<4 || Ztring(Name.substr(Name.size()-4)).MakeLowerCase()!=__T(".xml") || File::Size_Get(Name)>0x1000000)
+                continue;
+            XMLDocument Document;
+            if (Document.LoadFile(Name.To_Local().c_str())!=XML_SUCCESS)
+                continue;
+            const auto* Cpl=Document.FirstChildElement();
+            const char* Cpl_NameSpace;
+            if (!Cpl || strcmp(LocalName(Cpl, Cpl_NameSpace), "CompositionPlaylist") || !IsSmpteSt2067_3(Cpl_NameSpace))
+                continue;
+            for (const auto* Item=Cpl->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                if (MatchQName(Item, "Id", Cpl_NameSpace) && Cpl_Uuid(Item)==CompositionPlaylistId)
+                    Cpl_IsFound=true;
+            if (!Cpl_IsFound)
+                continue;
+            vector<const XMLElement*> Stack(1, Cpl);
+            while (!Stack.empty())
+            {
+                const auto* Element=Stack.back();
+                Stack.pop_back();
+                if (!strcmp(LocalName(Element), "TrackId"))
+                {
+                    auto TrackId=Cpl_Uuid(Element);
+                    if (!TrackId.rfind("urn:uuid:", 0))
+                        TrackId.erase(0, 9);
+                    TrackIds.insert(TrackId);
+                }
+                for (const auto* Child=Element->FirstChildElement(); Child; Child=Child->NextSiblingElement())
+                    Stack.push_back(Child);
+            }
+        }
+        if (!Cpl_IsFound)
+            Warnings.Add("Composition Playlist of CompositionPlaylistId is not next to the Output Profile List, Virtual Tracks are not checked (actual "+CompositionPlaylistId+")");
+    }
+
+    //Handles of Aliases and of the inputs of the Macros (8.2, 7: Macros are executed in order)
+    std::function<void(const string&, size_t, const string&, size_t)> Handle_Test;
+    Handle_Test=[&](const string& Handle, size_t Macro_Limit, const string& Context, size_t Depth) {
+        {
+            if (Handle.empty())
+            {
+                Errors.Add("Handle of "+Context+" is empty");
+                return;
+            }
+            if (Handle[0]=='/' || Handle.find_first_of("?#")!=string::npos || Handle.find(':')<Handle.find('/'))
+            {
+                Errors.Add("Handle of "+Context+" is not a relative-path reference (actual "+Handle+")");
+                return;
+            }
+            if (Handle=="cpl")
+                return;
+            if (!Handle.rfind("cpl/virtual-tracks/", 0))
+            {
+                auto TrackId=Handle.substr(19);
+                TrackId.erase(min(TrackId.find('/'), TrackId.size())); //Other specifications may define Handles in a Virtual Track
+                for (auto& Character : TrackId)
+                    if (Character>='A' && Character<='Z')
+                        Character+='a'-'A';
+                if (Cpl_IsFound && TrackIds.find(TrackId)==TrackIds.end())
+                    Errors.Add("Handle of "+Context+" is not the one of a Virtual Track of the Composition Playlist (actual "+Handle+")");
+                return;
+            }
+            if (!Handle.rfind("macros/", 0))
+            {
+                auto Name=Handle.substr(7);
+                const auto Slash=Name.find('/');
+                const auto IsOutput=Slash!=string::npos && !Name.compare(Slash, 9, "/outputs/");
+                Name.erase(min(Slash, Name.size()));
+                size_t Pos=0;
+                while (Pos<Macros.size() && Macros[Pos].Name!=Name)
+                    Pos++;
+                if (Pos==Macros.size())
+                    Errors.Add("Handle of "+Context+" is not the one of a Macro (actual "+Handle+")");
+                else if (IsOutput && Pos>=Macro_Limit)
+                    Errors.Add("Handle of "+Context+" is the output of a Macro which is not before (actual "+Handle+")");
+                return;
+            }
+            if (!Handle.rfind("alias/", 0))
+            {
+                const auto Name=Handle.substr(6);
+                const alias* Found=nullptr;
+                for (const auto& Alias : Aliases)
+                    if (Alias.Name==Name)
+                        Found=&Alias;
+                if (!Found)
+                    Errors.Add("Handle of "+Context+" is not the one of an Alias (actual "+Handle+")");
+                else if (Depth<16)
+                    Handle_Test(Found->Handle, Macro_Limit, Context, Depth+1);
+                return;
+            }
+        }
+    };
+    for (const auto& Alias : Aliases)
+        if (!Alias.Handle.empty())
+            Handle_Test(Alias.Handle, Macros.size(), "an Alias", 0);
+    for (size_t i=0; i<Macros.size(); i++)
+        for (const auto& Input : Macros[i].Inputs)
+            Handle_Test(Input, i, "an input of the "+Macros[i].Name+" Macro", 0);
+
+    //Filling
+    const auto File_Offset_Save=File_Offset;
+    File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
+    for (const auto& Error : Errors)
+        Fill_Conformance("OPL", Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings)
+        Fill_Conformance("OPL", Warning.Value, {}, Conformance_Information, Stream_General, 0);
     File_Offset=File_Offset_Save;
 }
 #endif //MEDIAINFO_CONFORMANCE
