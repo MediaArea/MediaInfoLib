@@ -4185,6 +4185,38 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
             Fill_Conformance_AtOffset((int64u)-1, "MXF StrongReference", string(Reference.Name)+" references a set which is not present (actual "+UUIDs_Text(Missing)+')');
     }
 
+    //Packages strongly referenced by a Content Storage, as the Preface directly or indirectly references all the sets (9.5.1), Primary Package of a Preface being a Package (weak reference, Annex A.2)
+    set<int128u> ContentStorage_Packages, Package_UIDs;
+    auto ContentStorage_IsPresent=false;
+    for (const auto& Set : SetKeys)
+        if (Set.second==Groups::ContentStorage)
+        {
+            ContentStorage_IsPresent=true;
+            UIDs_Get(Property_Get(SetProperties_Get(Set.first), 0x1901), true, UIDs);
+            ContentStorage_Packages.insert(UIDs.begin(), UIDs.end());
+        }
+    size_t Packages_NotReferenced=0;
+    for (const auto& Set : SetKeys)
+        if (Set.second==Groups::MaterialPackage || Set.second==Groups::SourcePackage)
+        {
+            Package_UIDs.insert(Set.first);
+            if (ContentStorage_Packages.find(Set.first)==ContentStorage_Packages.end())
+                Packages_NotReferenced++;
+        }
+    if (ContentStorage_IsPresent && Packages_NotReferenced) //Else the Content Storage is reported as missing
+        Fill_Conformance_AtOffset((int64u)-1, "MXF ContentStorage Packages", "Package is not referenced by a Content Storage (actual "+to_string(Packages_NotReferenced)+" Package"+(Packages_NotReferenced>1?"s":"")+')');
+    set<int128u> PrimaryPackages_Unknown;
+    for (const auto& Set : SetKeys)
+        if (Set.second==Groups::Preface)
+        {
+            UIDs_Get(Property_Get(SetProperties_Get(Set.first), 0x3B08), false, UIDs);
+            for (const auto& UID : UIDs)
+                if ((UID.hi || UID.lo) && Package_UIDs.find(UID)==Package_UIDs.end())
+                    PrimaryPackages_Unknown.insert(UID);
+        }
+    if (!PrimaryPackages_Unknown.empty())
+        Fill_Conformance_AtOffset((int64u)-1, "MXF Preface PrimaryPackage", "Primary Package does not reference a Package (actual "+UUIDs_Text(PrimaryPackages_Unknown)+')');
+
     //Generation UID of the sets, equal to the This Generation UID of an Identification
     set<int128u> ThisGenerationUIDs;
     for (const auto& Set : SetKeys)
