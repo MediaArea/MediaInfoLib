@@ -8050,6 +8050,8 @@ string RegXml_Value(const tinyxml2::XMLElement* Element, regxml_type Type)
                                     {
                                         for (const auto* Item=Element->FirstChildElement(); Item; Item=Item->NextSiblingElement())
                                         {
+                                            if (strcmp(LocalName(Item), "RGBAComponent"))
+                                                return {};
                                             string Code;
                                             int64s Size=0;
                                             for (const auto* Component=Item->FirstChildElement(); Component; Component=Component->NextSiblingElement())
@@ -8286,7 +8288,10 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
     RegXml_Set(Descriptor, Set, SubDescriptors, Parsing_Errors);
     const auto Key=Set.Key;
     if (Key!=Groups::CDCIDescriptor && Key!=Groups::RGBADescriptor)
+    {
+        Errors.Add("File Descriptor is not a CDCI or RGBA Picture Essence Descriptor (actual "+string(LocalName(Descriptor))+')');
         return false;
+    }
     for (const auto& Error : Parsing_Errors)
         Errors.Add(Error.Value);
 
