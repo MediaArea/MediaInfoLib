@@ -4011,29 +4011,30 @@ void File__Analyze::Trusted_IsNot (const char* Reason)
 void File__Analyze::Trusted_IsNot ()
 #endif //MEDIAINFO_TRACE
 {
-    if (Element[Element_Level].UnTrusted)
-        return;
-
-    //Enough data?
-    if (!FrameIsAlwaysComplete && !Element[Element_Level].IsComplete && (Buffer_Size - (Buffer_Offset + Element_Offset + BS->Offset_Get() + BT->Offset_Get()) < 64))
+    if (!Element[Element_Level].UnTrusted)
     {
-        Element_WaitForMoreData();
-        return;
+        //Enough data?
+        if (!FrameIsAlwaysComplete && !Element[Element_Level].IsComplete && (Buffer_Size - (Buffer_Offset + Element_Offset + BS->Offset_Get() + BT->Offset_Get()) < 64))
+        {
+            Element_WaitForMoreData();
+            return;
+        }
+
+        #if MEDIAINFO_TRACE
+            Param(Reason, 0);
+        #endif //MEDIAINFO_TRACE
+
+        Element[Element_Level].UnTrusted=true;
+        Synched=false;
+        if (!Status[IsFilled] && Trusted>0)
+        {
+            Trusted--;
+            if (Trusted == 0 && !Status[IsAccepted])
+                Reject();
+        }
     }
 
-    #if MEDIAINFO_TRACE
-        Param(Reason, 0);
-    #endif //MEDIAINFO_TRACE
-
-    Element[Element_Level].UnTrusted=true;
-    Synched=false;
-    if (!Status[IsFilled] && Trusted>0)
-    {
-        Trusted--;
-        if (Trusted == 0 && !Status[IsAccepted])
-            Reject();
-    }
-
+    //Also when already not trusted, else a loop on the items of the element may never end
     if (BS && (BS->Offset_Get() || BS->Remain()))
         BS->Skip(BS->Remain());
     else if (BT && (BT->Offset_Get() || BT->Remain()))
