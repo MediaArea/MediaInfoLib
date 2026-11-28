@@ -7406,7 +7406,7 @@ static int64u Mxf_Jp2k_SamplingRate_Max(const jp2k_profile& Profile)
 //---------------------------------------------------------------------------
 // Codestream restrictions of the JPEG 2000 profiles (ISO/IEC 15444-1 Tables A.48, A.51 and A.52) and of HTJ2K in SMPTE ST 2067-21 (APP2.HT.REV and APP2.HT.IRV), from the main header of the codestream
 // Not checked: tile-parts, marker segments in tile-part headers, COC and QCC marker segments, compressed bit rate
-void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings)
+void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown)
 {
     const auto Segment_Get=[&](int16u Marker) -> const string* {
         const auto Segment=MainHeader.find(Marker);
@@ -7549,12 +7549,18 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
             Error("code-block style is not permitted (actual "+to_string(Style)+", expected "+(IsHT?"64":"0")+')');
         if (Transformation!=(IsReversible?1:0))
             Error("transformation is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string(Transformation)+')');
-        auto Precincts_IsValid=(Scod&0x01) && COD->size()>=10+(size_t)Levels+1;
-        for (size_t i=0; Precincts_IsValid && i<=Levels; i++)
-            if ((int8u)(*COD)[10+i]!=(i?0x88:0x77))
-                Precincts_IsValid=false;
-        if (!Precincts_IsValid)
-            Error("precinct sizes are not 128x128 for the lowest resolution level then 256x256");
+        const auto COD_Size=10+((Scod&0x01)?(size_t)Levels+1:0); //Precinct sizes are present if the first bit of Scod is set
+        if (COD->size()!=COD_Size)
+            Error("size of the COD marker segment is not the one of its content (actual "+to_string(COD->size())+" bytes, expected "+to_string(COD_Size)+')');
+        else
+        {
+            auto Precincts_IsValid=(Scod&0x01)!=0;
+            for (size_t i=0; Precincts_IsValid && i<=Levels; i++)
+                if ((int8u)(*COD)[10+i]!=(i?0x88:0x77))
+                    Precincts_IsValid=false;
+            if (!Precincts_IsValid)
+                Error("precinct sizes are not 128x128 for the lowest resolution level then 256x256");
+        }
 
         //Parameter B (SMPTE ST 2067-21 Annex I, Annex H since 2026)
         if (IsHT && Csiz && SIZ->size()>=39)
@@ -7575,6 +7581,8 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     }
 
     //Other marker segments
+    if (!OtherMarkers_AreKnown)
+        return;
     if (Segment_Get(0xFF5E))
         Error("RGN marker segment is present");
     if (Segment_Get(0xFF5F))
@@ -8291,7 +8299,43 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
         }
     }
     else
+    {
         CompliantWith_St206721_Descriptors(Image, Errors, Warnings);
+
+        //Restrictions of the JPEG 2000 profiles, from the main header items of the JPEG 2000 Picture Sub-Descriptor
+        for (const auto& SubDescriptor : Image.SubDescriptors)
+        {
+            if (!SetKey_Is(SubDescriptor, Groups::JPEG2000SubDescriptor))
+                continue;
+            const auto& J2k=SetProperties_Get(SubDescriptor);
+            static const int64u SIZ_Keys[]={Elements::Rsiz, Elements::Xsiz, Elements::Ysiz, Elements::XOsiz, Elements::YOsiz, Elements::XTsiz, Elements::YTsiz, Elements::XTOsiz, Elements::YTOsiz, Elements::Csiz};
+            string SIZ;
+            auto IsComplete=true;
+            for (const auto Key : SIZ_Keys)
+            {
+                const auto Value=Property_Get(J2k, Key);
+                if (!Value)
+                    IsComplete=false;
+                else
+                    SIZ+=*Value;
+            }
+            const auto Sizing=Property_Get(J2k, Elements::PictureComponentSizing);
+            const auto COD=Property_Get(J2k, Elements::CodingStyleDefault);
+            if (!IsComplete || !Sizing || Sizing->size()<8 || !COD)
+                break;
+            map<int16u, string> MainHeader;
+            MainHeader[0xFF51]=SIZ+Sizing->substr(8);
+            MainHeader[0xFF52]=*COD;
+            const auto QCD=Property_Get(J2k, Elements::QuantizationDefault);
+            if (QCD)
+                MainHeader[0xFF5C]=*QCD;
+            const auto CAP=Property_Get(J2k, Elements::J2KExtendedCapabilities);
+            if (CAP && CAP->size()>=12)
+                MainHeader[0xFF50]=CAP->substr(0, 4)+CAP->substr(12); //Pcap and Ccap values
+            Jp2k_Restrictions(MainHeader, Errors, Warnings, false);
+            break;
+        }
+    }
     return true;
 }
 #endif //MEDIAINFO_CONFORMANCE
@@ -9482,6 +9526,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067202 (bool WithTrackFi
 // Not checked: Random Access flags against the metadata, S-ADM frames (type if Random Access is signaled, duration), ST 2109 payloads in Audio Metadata Packs, values of the labels
 void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors& Errors)
 {
+
     const auto& Properties=*Image.Properties;
     const auto Get=[&](int64u Key) { return Property_Get(Properties, Key); };
     if (Image.EssenceContainer.lo!=0x0D01030102250100LL && Image.EssenceContainer.lo!=0x0D01030102250200LL)
