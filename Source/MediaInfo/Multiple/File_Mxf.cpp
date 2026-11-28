@@ -7736,6 +7736,9 @@ enum regxml_type
     RegXml_AlphaTransparency,
     RegXml_FieldDominance,
     RegXml_SignalStandard,
+    RegXml_UInt64,
+    RegXml_UUID,
+    RegXml_UTF16,
 };
 
 struct regxml_property
@@ -7818,6 +7821,21 @@ const regxml_property RegXml_Properties[]=
     { "QuantizationDefault",            Elements::QuantizationDefault, RegXml_Bytes },
     { "J2CLayout",                      Elements::J2CLayout, RegXml_RGBALayout },
     { "J2KExtendedCapabilities",        Elements::J2KExtendedCapabilities, RegXml_J2KExtendedCapabilities },
+    //ACES Picture Sub-Descriptor and Target Frame Sub-Descriptor (SMPTE ST 2067-50)
+    { "ACESMasteringDisplayPrimaries",  Elements::ACESMasteringDisplayPrimaries, RegXml_ColorPrimaries },
+    { "ACESMasteringDisplayWhitePointChromaticity", Elements::ACESMasteringDisplayWhitePointChromaticity, RegXml_ColorPrimary },
+    { "ACESMasteringDisplayMaximumLuminance", Elements::ACESMasteringDisplayMaximumLuminance, RegXml_UInt32 },
+    { "ACESMasteringDisplayMinimumLuminance", Elements::ACESMasteringDisplayMinimumLuminance, RegXml_UInt32 },
+    { "TargetFrameAncillaryResourceID", Elements::TargetFrameAncillaryResourceID, RegXml_UUID },
+    { "MediaType",                      Elements::MediaType, RegXml_UTF16 },
+    { "TargetFrameIndex",               Elements::TargetFrameIndex, RegXml_UInt64 },
+    { "TargetFrameTransferCharacteristic", Elements::TargetFrameTransferCharacteristic, RegXml_UL },
+    { "TargetFrameColorPrimaries",      Elements::TargetFrameColorPrimaries, RegXml_UL },
+    { "TargetFrameComponentMaxRef",     Elements::TargetFrameComponentMaxRef, RegXml_UInt32 },
+    { "TargetFrameComponentMinRef",     Elements::TargetFrameComponentMinRef, RegXml_UInt32 },
+    { "TargetFrameEssenceStreamID",     Elements::TargetFrameEssenceStreamID, RegXml_UInt32 },
+    { "ACESPictureSubDescriptorInstanceID", Elements::ACESPictureSubDescriptorInstanceID, RegXml_UUID },
+    { "TargetFrameViewingEnvironment",  Elements::TargetFrameViewingEnvironment, RegXml_UL },
 };
 
 const char* const RegXml_FrameLayouts[]={"FullFrame", "SeparateFields", "OneField", "MixedFields", "SegmentedFrame"};
@@ -8104,6 +8122,25 @@ string RegXml_Value(const tinyxml2::XMLElement* Element, regxml_type Type)
                                                 return RegXml_BigEndian(i, 1);
                                         return RegXml_Int(Text, Value) && Value>=0 && Value<=0xFF?RegXml_BigEndian(Value, 1):string();
                                     }
+        case RegXml_UInt64          : return Text.find_first_not_of("0123456789")==string::npos && !Text.empty() && Text.size()<=19?RegXml_BigEndian(strtoull(Text.c_str(), nullptr, 10), 8):string();
+        case RegXml_UUID            :
+                                    {
+                                        if (Text.rfind("urn:uuid:", 0) || !RegXml_Hex(Text.substr(9), Result) || Result.size()!=16)
+                                            return {};
+                                        return Result;
+                                    }
+        case RegXml_UTF16           :
+                                    {
+                                        //UTF-16 big endian, ASCII only (other characters are not needed for the values checked)
+                                        for (auto Character : Text)
+                                        {
+                                            if (Character&0x80)
+                                                return {};
+                                            Result+='\0';
+                                            Result+=Character;
+                                        }
+                                        return Result;
+                                    }
         case RegXml_AlphaTransparency:
                                     if (Text=="MinValueTransparent" || Text=="AlphaTransparency_MinValueTransparent")
                                         return string(1, '\0');
@@ -8134,8 +8171,8 @@ string RegXml_Value(const tinyxml2::XMLElement* Element, regxml_type Type)
 } //Namespace
 
 //---------------------------------------------------------------------------
-// Properties of a set from its RegXML representation, returns the key of the set (0 if unknown)
-int64u File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, properties& Properties, vector<pair<int64u, properties>>& SubDescriptors, conformance_errors& Errors)
+// Properties of a set from its RegXML representation, key of the set 0 if unknown
+void File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, regxml_set& Result, vector<regxml_set>& SubDescriptors, conformance_errors& Errors)
 {
     struct set_name
     {
@@ -8153,20 +8190,31 @@ int64u File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, properties& Propert
         { "TargetFrameSubDescriptor",           Groups::TargetFrameSubDescriptor },
     };
     const auto Set_Name=LocalName(Set);
-    int64u Set_Key=0;
     for (const auto& Item : Sets)
         if (!strcmp(Set_Name, Item.Name))
-            Set_Key=Item.Key;
+            Result.Key=Item.Key;
+    Result.InstanceUID.hi=0;
+    Result.InstanceUID.lo=0;
     for (const auto* Item=Set->FirstChildElement(); Item; Item=Item->NextSiblingElement())
     {
         const auto Name=LocalName(Item);
+        if (!strcmp(Name, "InstanceID"))
+        {
+            const auto Value=RegXml_Value(Item, RegXml_UUID);
+            if (Value.size()==16)
+            {
+                Result.InstanceUID.hi=BigEndian2int64u(Value.data());
+                Result.InstanceUID.lo=BigEndian2int64u(Value.data()+8);
+            }
+            continue;
+        }
         if (!strcmp(Name, "SubDescriptors"))
         {
             for (const auto* SubDescriptor=Item->FirstChildElement(); SubDescriptor; SubDescriptor=SubDescriptor->NextSiblingElement())
             {
                 SubDescriptors.emplace_back();
-                vector<pair<int64u, properties>> SubDescriptors_Nested;
-                SubDescriptors.back().first=RegXml_Set(SubDescriptor, SubDescriptors.back().second, SubDescriptors_Nested, Errors);
+                vector<regxml_set> SubDescriptors_Nested;
+                RegXml_Set(SubDescriptor, SubDescriptors.back(), SubDescriptors_Nested, Errors);
             }
             continue;
         }
@@ -8177,41 +8225,46 @@ int64u File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, properties& Propert
                 if (Value.empty())
                     Errors.Add(string(Name)+" is not understood (actual \""+RegXml_Text(Item)+"\")");
                 else
-                    Properties[Property.Key]=move(Value);
+                    Result.Properties[Property.Key]=std::move(Value);
                 break;
             }
     }
-    return Set_Key;
 }
 
 //---------------------------------------------------------------------------
-// EssenceDescriptor of a Composition Playlist checked with the rules of the File Descriptor of an Image Track File of IMF Application #2E
-bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, conformance_errors& Errors, conformance_errors& Warnings)
+// EssenceDescriptor of a Composition Playlist checked with the rules of the File Descriptor of an Image Track File of IMF Application #2E or #5
+bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int Application, conformance_errors& Errors, conformance_errors& Warnings)
 {
-    properties Properties;
-    vector<pair<int64u, properties>> SubDescriptors;
+    regxml_set Set;
+    vector<regxml_set> SubDescriptors;
     conformance_errors Parsing_Errors;
-    const auto Key=RegXml_Set(Descriptor, Properties, SubDescriptors, Parsing_Errors);
+    RegXml_Set(Descriptor, Set, SubDescriptors, Parsing_Errors);
+    const auto Key=Set.Key;
     if (Key!=Groups::CDCIDescriptor && Key!=Groups::RGBADescriptor)
         return false;
     for (const auto& Error : Parsing_Errors)
         Errors.Add(Error.Value);
 
-    //Sets as in the Header Metadata
+    //Sets as in the Header Metadata, with the Instance IDs of the RegXML (references between sub-descriptors) or a value of this function if absent or reused
     imf_image Image;
     int128u InstanceUID;
-    InstanceUID.hi=0;
-    InstanceUID.lo=1;
-    SetKeys[InstanceUID]=Key;
-    auto& Descriptor_Properties=SetProperties[InstanceUID];
-    Descriptor_Properties=move(Properties);
+    InstanceUID.hi=(int64u)-1;
+    InstanceUID.lo=0;
+    const auto Set_Add=[&](regxml_set& Item) {
+        auto UID=Item.InstanceUID;
+        if ((!UID.hi && !UID.lo) || SetKeys.find(UID)!=SetKeys.end())
+        {
+            InstanceUID.lo++;
+            UID=InstanceUID;
+        }
+        SetKeys[UID]=Item.Key;
+        SetProperties[UID]=std::move(Item.Properties);
+        return UID;
+    };
+    const auto Descriptor_UID=Set_Add(Set);
     for (auto& SubDescriptor : SubDescriptors)
-    {
-        InstanceUID.lo++;
-        SetKeys[InstanceUID]=SubDescriptor.first;
-        SetProperties[InstanceUID]=move(SubDescriptor.second);
-        Image.SubDescriptors.push_back(InstanceUID);
-    }
+        Image.SubDescriptors.push_back(Set_Add(SubDescriptor));
+    auto& Descriptor_Properties=SetProperties[Descriptor_UID];
     Image.Properties=&Descriptor_Properties;
     Image.DescriptorKey=Key;
     const auto ContainerFormat=Property_Get(Descriptor_Properties, 0x3004);
@@ -8225,7 +8278,20 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, con
         Image.EssenceContainer.hi=(int64u)-1;
         Image.EssenceContainer.lo=(int64u)-1;
     }
-    CompliantWith_St206721_Descriptors(Image, Errors, Warnings);
+    if (Application==5)
+    {
+        if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCACESPictures)
+            Errors.Add("Essence is not ACES images");
+        else
+        {
+            if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
+                Errors.Add("ACES images are not frame-wrapped");
+            CompliantWith_St20655(Image, Errors);
+            CompliantWith_St206750_SubDescriptors(Image, Errors, Warnings);
+        }
+    }
+    else
+        CompliantWith_St206721_Descriptors(Image, Errors, Warnings);
     return true;
 }
 #endif //MEDIAINFO_CONFORMANCE

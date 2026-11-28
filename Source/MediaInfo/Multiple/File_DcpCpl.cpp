@@ -1135,7 +1135,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Errors_Core.clear();
 
     //EssenceDescriptors of the Main Image Virtual Track with the rules of the File Descriptor of the Application (SMPTE ST 2067-2 6.8: mapping of the File Descriptor of the Track File)
-    conformance_errors Errors_App2E, Warnings_App2E;
+    conformance_errors Errors_App2E, Warnings_App2E, Errors_App5, Warnings_App5;
     if (ApplicationIds.find("/2067-21/")!=string::npos)
     {
         //Homogeneous image essence (8.2): characteristics of the frame (6) and JPEG 2000 encoding constraints (6.5.2)
@@ -1143,15 +1143,19 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Cpl_Homogeneous(MainImage_EssenceDescriptors, EssenceDescriptors_Element, Image_Names, sizeof(Image_Names)/sizeof(*Image_Names), "EssenceDescriptors of the Main Image Virtual Track", Errors_App2E);
     }
     #if defined(MEDIAINFO_MXF_YES)
-        if (ApplicationIds.find("/2067-21/")!=string::npos)
+        for (int Application=2; Application<=5; Application+=3)
+        {
+            if (ApplicationIds.find(Application==5?"/2067-50/":"/2067-21/")==string::npos)
+                continue;
             for (const auto& Id : MainImage_EssenceDescriptors)
             {
                 const auto Element=EssenceDescriptors_Element.find(Id);
                 if (Element==EssenceDescriptors_Element.end())
                     continue;
                 File_Mxf Mxf;
-                Mxf.CompliantWith_RegXml(Element->second, Errors_App2E, Warnings_App2E);
+                Mxf.CompliantWith_RegXml(Element->second, Application, Application==5?Errors_App5:Errors_App2E, Application==5?Warnings_App5:Warnings_App2E);
             }
+        }
     #endif //defined(MEDIAINFO_MXF_YES)
 
     //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
@@ -1188,6 +1192,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Warning : Warnings_App2E)
         Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
+    for (const auto& Error : Errors_App5)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-50: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings_App5)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-50: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
     for (const auto& Error : Errors_Isxd)
         Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Error : Errors_Mga)
