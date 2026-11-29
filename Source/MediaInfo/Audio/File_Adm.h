@@ -37,6 +37,7 @@ public :
     float Container_Duration = {};
     int64u TotalSize = 0;
     void chna_Add(int32u Index, const string& TrackUID);
+    void chna_Stream(int32u Index, const string& StreamID, int32u Channel); //Index of chna_Add is the channel of a stream of the container
     void* chna_Move();
     void chna_Move(File_Adm*);
 

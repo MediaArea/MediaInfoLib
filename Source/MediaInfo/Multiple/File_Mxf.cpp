@@ -3177,14 +3177,14 @@ void File_Mxf::Streams_Finish()
     #endif //MEDIAINFO_CONFORMANCE
 
     if (DolbyAudioMetadata) //Before ADM for having content before all ADM stuff
-        Merge(*DolbyAudioMetadata, Stream_Audio, 0, 0);
+        Merge(*DolbyAudioMetadata, Stream_Audio, 0, Adm_StreamPos);
     #if defined(MEDIAINFO_ADM_YES)
     if (Adm)
     {
         Fill(Adm);
         CompareAdmProfiles();
         Finish(Adm);
-        Merge(*Adm, Stream_Audio, 0, 0);
+        Merge(*Adm, Stream_Audio, 0, Adm_StreamPos);
     }
     #endif //defined(MEDIAINFO_ADM_YES)
     #if defined(MEDIAINFO_IAB_YES)
@@ -3200,19 +3200,19 @@ void File_Mxf::Streams_Finish()
         {
             //Check if compatible
             size_t End=(Stream_Audio<S.size() && !S[Stream_Audio].empty())?S[Stream_Audio][0].size():0;
-            bool Adm_HasNumberOfDynamicObjects=!Retrieve_Const(Stream_Audio, 0, "NumberOfDynamicObjects").empty(); //Beds and dynamic objects are in ADM only for Dolby Atmos
+            bool Adm_HasNumberOfDynamicObjects=!Retrieve_Const(Stream_Audio, Adm_StreamPos, "NumberOfDynamicObjects").empty(); //Beds and dynamic objects are in ADM only for Dolby Atmos
             for (size_t i=Start; i<End; i++)
             {
                 const auto& Field_Name=S[Stream_Audio][0][i][Info_Name];
                 if (!Adm_HasNumberOfDynamicObjects && (Field_Name==__T("NumberOfDynamicObjects") || Field_Name==__T("NumberOfBeds") || Field_Name.rfind(__T("BedChannel"), 0)==0))
                     continue;
                 const auto& Field_Text_Iab=S[Stream_Audio][0][i][Info_Text];
-                const auto& Field_Text_Adm=Retrieve_Const(Stream_Audio, 0, Field_Name.To_UTF8().c_str());
+                const auto& Field_Text_Adm=Retrieve_Const(Stream_Audio, Adm_StreamPos, Field_Name.To_UTF8().c_str());
                 if ((Field_Text_Iab==__T("Yes") && Field_Text_Adm.empty())
                  || (Field_Text_Iab!=__T("Yes") && Field_Text_Iab!=Field_Text_Adm && ((Field_Name.find(__T(" ChannelLayout"))==string::npos && Field_Name!=__T("BedChannelConfiguration"))
                                                                                    || ChannelLayout_2018_Rename(Field_Text_Iab, __T("IAB"))!=ChannelLayout_2018_Rename(Field_Text_Adm, __T("ADM")))))
                 {
-                    Fill(Stream_Audio, 0, "Warnings", "Potential IAB/ADM coherency issues detected");
+                    Fill(Stream_Audio, Adm_StreamPos, "Warnings", "Potential IAB/ADM coherency issues detected");
                     break; //Only one warning
                 }
 
@@ -3222,18 +3222,18 @@ void File_Mxf::Streams_Finish()
         #endif //defined(MEDIAINFO_ADM_YES)
         {
             //Merge
-            Merge(*Adm_ForLaterMerge, Stream_Audio, 0, 0);
+            Merge(*Adm_ForLaterMerge, Stream_Audio, 0, Adm_StreamPos);
         }
     }
     #endif //defined(MEDIAINFO_IAB_YES)
     if (DolbyAudioMetadata) //After ADM for having content inside ADM stuff
-        ((File_DolbyAudioMetadata*)DolbyAudioMetadata)->Merge(*this, 0);
+        ((File_DolbyAudioMetadata*)DolbyAudioMetadata)->Merge(*this, Adm_StreamPos);
     #if defined(MEDIAINFO_ADM_YES)
-    if (Adm && (!DolbyAudioMetadata || !((File_DolbyAudioMetadata*)DolbyAudioMetadata)->HasSegment9) && Retrieve_Const(Stream_Audio, 0, "AdmProfile_Format")==__T("Dolby Atmos Master"))
+    if (Adm && (!DolbyAudioMetadata || !((File_DolbyAudioMetadata*)DolbyAudioMetadata)->HasSegment9) && Retrieve_Const(Stream_Audio, Adm_StreamPos, "AdmProfile_Format")==__T("Dolby Atmos Master"))
     {
-        Clear(Stream_Audio, 0, "AdmProfile");
-        Clear(Stream_Audio, 0, "AdmProfile_Format");
-        Clear(Stream_Audio, 0, "AdmProfile_Version");
+        Clear(Stream_Audio, Adm_StreamPos, "AdmProfile");
+        Clear(Stream_Audio, Adm_StreamPos, "AdmProfile_Format");
+        Clear(Stream_Audio, Adm_StreamPos, "AdmProfile_Version");
     }
     #endif //defined(MEDIAINFO_ADM_YES)
 
@@ -29170,7 +29170,8 @@ void File_Mxf::Streams_Finish_ADM_CHNA()
     if (Mappings.empty())
         return;
     vector<pair<int64u, string> > Chna; //Channel and ADM audioTrackUID
-    const auto Chna_Add=[&](const vector<int128u>& MappingUIDs, int32u ChannelOffset, int32u ChannelCount) {
+    map<int64u, pair<size_t, int64u> > Chna_Streams; //Channel, position of its audio stream and channel in this stream
+    const auto Chna_Add=[&](const vector<int128u>& MappingUIDs, int32u ChannelOffset, int32u ChannelCount, size_t StreamPos) {
         for (const auto& MappingUID : MappingUIDs)
         {
             const auto& Properties=SetProperties_Get(MappingUID, Groups::ADMChannelMapping);
@@ -29178,8 +29179,11 @@ void File_Mxf::Streams_Finish_ADM_CHNA()
             if (!Raw_UInt_Get(Property_Get(Properties, Elements::LocalChannelID), 4, LocalChannelID) || !LocalChannelID || LocalChannelID>ChannelCount)
                 continue;
             auto UID=Raw_UTF16_Get(Property_Get(Properties, Elements::ADMAudioTrackUID));
-            if (!UID.empty())
-                Chna.emplace_back(ChannelOffset+LocalChannelID, std::move(UID));
+            if (UID.empty())
+                continue;
+            Chna.emplace_back(ChannelOffset+LocalChannelID, std::move(UID));
+            if (StreamPos!=(size_t)-1)
+                Chna_Streams[ChannelOffset+LocalChannelID]=make_pair(StreamPos, LocalChannelID);
         }
     };
 
@@ -29204,9 +29208,9 @@ void File_Mxf::Streams_Finish_ADM_CHNA()
             if (SubDescriptor!=Descriptors.end() && SubDescriptor->second.Type==descriptor::Type_ADM_CHNASubDescriptor && Chnas_Linked.insert(&SubDescriptor->second).second)
             {
                 if (ChannelOffset_IsKnown)
-                    Chna_Add(SubDescriptor->second.ADMChannelMappings, ChannelOffset, (SoundDescriptors.size()==1 || ChannelCount==(int32u)-1)?(int32u)-1:ChannelCount);
+                    Chna_Add(SubDescriptor->second.ADMChannelMappings, ChannelOffset, (SoundDescriptors.size()==1 || ChannelCount==(int32u)-1)?(int32u)-1:ChannelCount, SoundDescriptor.first);
                 else
-                    Chna_Add(SubDescriptor->second.ADMChannelMappings, 0, (int32u)-1); //Channels of the previous Sound Tracks are unknown, channels are kept as is
+                    Chna_Add(SubDescriptor->second.ADMChannelMappings, 0, (int32u)-1, (size_t)-1); //Channels of the previous Sound Tracks are unknown, channels are kept as is
             }
         }
         if (ChannelCount==(int32u)-1)
@@ -29220,16 +29224,27 @@ void File_Mxf::Streams_Finish_ADM_CHNA()
     for (const auto Descriptor : Chnas)
     {
         if (Chnas_Linked.find(Descriptor)==Chnas_Linked.end() && (Chnas_Linked.empty() || Chnas_NotUsed.find(Descriptor)==Chnas_NotUsed.end()))
-            Chna_Add(Descriptor->ADMChannelMappings, 0, (int32u)-1);
+            Chna_Add(Descriptor->ADMChannelMappings, 0, (int32u)-1, (size_t)-1);
         Mappings_Listed.insert(Descriptor->ADMChannelMappings.begin(), Descriptor->ADMChannelMappings.end());
     }
     vector<int128u> Mappings_NotListed;
     for (const auto& Mapping : Mappings)
         if (Mappings_Listed.find(Mapping)==Mappings_Listed.end())
             Mappings_NotListed.push_back(Mapping);
-    Chna_Add(Mappings_NotListed, 0, (int32u)-1);
+    Chna_Add(Mappings_NotListed, 0, (int32u)-1, (size_t)-1);
     if (Chna.empty())
         return;
+
+    //ADM content in the first audio stream having at least one of its tracks
+    if (!Chna_Streams.empty())
+    {
+        Adm_StreamPos=(size_t)-1;
+        for (const auto& Item : Chna_Streams)
+            if (Item.first<=0x10000)
+                Adm_StreamPos=min(Adm_StreamPos, Item.second.first);
+        if (Adm_StreamPos==(size_t)-1)
+            Adm_StreamPos=0;
+    }
 
     if (!Adm)
     {
@@ -29238,7 +29253,12 @@ void File_Mxf::Streams_Finish_ADM_CHNA()
     }
     for (const auto& Item : Chna)
         if (Item.first<=0x10000)
+        {
             ((File_Adm*)Adm)->chna_Add((int32u)Item.first, Item.second);
+            const auto Stream=Chna_Streams.find(Item.first);
+            if (Stream!=Chna_Streams.end())
+                ((File_Adm*)Adm)->chna_Stream((int32u)Item.first, Retrieve_Const(Stream_Audio, Stream->second.first, Audio_ID).To_UTF8(), (int32u)Stream->second.second);
+        }
 }
 #endif
 
