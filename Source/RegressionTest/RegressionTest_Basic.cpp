@@ -333,7 +333,7 @@ static void Basic_Times_Diff(const Ztring& DataBaseDirectory)
             IsCountsDiff=CPU_Diff>CPU_Tolerance || CPU_Diff<-CPU_Tolerance || N.Reads!=R.Reads || N.Bytes!=R.Bytes || N.Others!=R.Others;
         }
         if (Seconds_Diff>1 || Seconds_Diff<-1 || IsSizeDiff || IsCountsDiff) //1 second of tolerance
-            Diff+=N.Name+__T(";;")+(IsSizeDiff?(N.Size+__T(" --- ")+R.Size):N.Size)+__T(';')+N.Seconds+__T(" --- ")+R.Seconds+Basic_Times_Counts_Diff(N, R)+EOL;
+            Diff+=N.Name+__T(";;")+(IsSizeDiff?Ztring(N.Size+__T(" --- ")+R.Size):N.Size)+__T(';')+N.Seconds+__T(" --- ")+R.Seconds+Basic_Times_Counts_Diff(N, R)+EOL;
     }
     for (size_t Pos=0; Pos<Ref.size(); Pos++)
         if (!Ref_IsUsed[Pos])
@@ -413,7 +413,7 @@ static void Basic_Extra_Diff(const ZtringList& N, const ZtringList& R, size_t Ex
         {
             const Ztring& N_Cell=Basic_Cell(N, Pos);
             size_t Equal=N_Cell.find(__T('='));
-            if ((Equal==string::npos?N_Cell:N_Cell.substr(Equal+1))!=Basic_Cell(R, Pos))
+            if ((Equal==string::npos?N_Cell:Ztring(N_Cell.substr(Equal+1)))!=Basic_Cell(R, Pos))
                 Diff_Cells.push_back(make_pair(Pos, N_Cell+__T(" --- ")+Basic_Cell(R, Pos)));
         }
         return;
