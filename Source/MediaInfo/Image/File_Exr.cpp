@@ -114,6 +114,9 @@ bool File_Exr::FileHeader_Begin()
 
     if (CC4(Buffer)!=0x762F3101) //"v/1"+1
     {
+        #if MEDIAINFO_CONFORMANCE
+            Header_Error="Magic number of the ACES image is wrong (actual "+std::to_string(LittleEndian2int32u(Buffer))+", expected 20000630)";
+        #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
     }
@@ -143,6 +146,9 @@ void File_Exr::FileHeader_Parse()
     //Filling
     if (Frame_Count==0)
     {
+        #if MEDIAINFO_CONFORMANCE
+            Header_Version=Version|(Flags<<8);
+        #endif //MEDIAINFO_CONFORMANCE
         Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
         Fill(StreamKind_Last, 0, "Format", "EXR");
         Fill(StreamKind_Last, 0, "Format_Version", __T("Version ")+Ztring::ToZtring(Version));
@@ -193,6 +199,10 @@ bool File_Exr::Header_Begin()
         return false;
     if (name_End>(size_t)(LongName?255:31))
     {
+        #if MEDIAINFO_CONFORMANCE
+            if (Frame_Count==1)
+                Header_Error="Length of the name of an attribute of the ACES image header is more than the maximum of the version field (expected <= "+std::to_string(LongName?255:31)+')';
+        #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
     }
@@ -214,6 +224,10 @@ bool File_Exr::Header_Begin()
         return false;
     if (type_End>(size_t)(LongName?255:31))
     {
+        #if MEDIAINFO_CONFORMANCE
+            if (Frame_Count==1)
+                Header_Error="Length of the type name of the attribute "+string((const char*)Buffer+Buffer_Offset, name_End)+" of the ACES image header is more than the maximum of the version field (expected <= "+std::to_string(LongName?255:31)+')';
+        #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
     }
@@ -265,6 +279,16 @@ void File_Exr::Data_Parse()
         FileHeader_Parse();
         return;
     }
+
+    #if MEDIAINFO_CONFORMANCE
+        if (Frame_Count==1) //Header of the first image
+        {
+            if (name_End==0)
+                Header_IsComplete=true;
+            else
+                Header_Attributes.push_back({name, type, string((const char*)Buffer+Buffer_Offset, (size_t)Element_Size)});
+        }
+    #endif //MEDIAINFO_CONFORMANCE
 
          if (name_End==0)
         ImageData();

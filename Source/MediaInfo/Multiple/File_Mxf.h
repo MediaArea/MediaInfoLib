@@ -1495,6 +1495,9 @@ protected :
     Ztring      Name;
 
     //Parsers
+    #if MEDIAINFO_CONFORMANCE
+    static void    Aces_Header_Check(const File__Analyze& Parser, std::vector<std::string>& Errors);
+    #endif //MEDIAINFO_CONFORMANCE
     void           ChooseParser__FromCodingScheme(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssenceContainer(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssence(const essences::iterator& Essence, const descriptors::iterator& Descriptor);

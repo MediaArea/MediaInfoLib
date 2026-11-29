@@ -32,6 +32,20 @@ public :
     //In
     stream_t            StreamKind=Stream_Image; //Kind of the stream if parsed in a container
 
+    //Out
+    #if MEDIAINFO_CONFORMANCE
+    struct header_attribute
+    {
+        std::string     Name;
+        std::string     Type;
+        std::string     Value;
+    };
+    std::vector<header_attribute> Header_Attributes; //Attributes of the header of the first image, in their order
+    int32u              Header_Version=0; //Version field of the first image
+    bool                Header_IsComplete=false; //The null byte at the end of the header of the first image is parsed
+    std::string         Header_Error; //Why the header is not parsed until its end, if known
+    #endif //MEDIAINFO_CONFORMANCE
+
     //Constructor/Destructor
     File_Exr();
 

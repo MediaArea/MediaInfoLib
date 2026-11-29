@@ -9136,8 +9136,159 @@ bool File_Mxf::CompliantWith_St206721_IsCandidate ()
 }
 
 //---------------------------------------------------------------------------
+// ACES image header (SMPTE ST 2065-4:2023 6 and 8) of the first image, from the EXR parser
+// Not checked: attributes not required, line offset table, pixel data
+void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<std::string>& Errors)
+{
+    #if defined(MEDIAINFO_EXR_YES)
+    const auto& Parser=(const File_Exr&)Parser_Base;
+    if (!Parser.Header_Error.empty())
+        Errors.push_back(Parser.Header_Error);
+    if (!Parser.Status[IsAccepted])
+        return;
+    const auto Version=Parser.Header_Version;
+    if (Version!=2 && Version!=1026)
+        Errors.push_back("Version field of the ACES image is wrong (actual "+to_string(Version)+", expected 2 or 1026)");
+    if (!Parser.Header_IsComplete)
+        return; //Header not parsed until its end
+
+    //Attributes
+    map<string, pair<string, string> > Attributes; //Name, type and value
+    size_t Header_Size=1; //Null byte at its end
+    for (const auto& Attribute : Parser.Header_Attributes)
+    {
+        Header_Size+=Attribute.Name.size()+1+Attribute.Type.size()+1+4+Attribute.Value.size();
+        if (!Attributes.emplace(Attribute.Name, make_pair(Attribute.Type, Attribute.Value)).second)
+            Errors.push_back("Attribute "+Attribute.Name+" of the ACES image header is present several times");
+    }
+    if (Header_Size>1048576)
+        Errors.push_back("Size of the ACES image header is more than 1048576 bytes (actual "+to_string(Header_Size)+')');
+
+    //Required attributes and their values
+    static const struct { const char* Name; const char* Type; size_t Size; } Required[]=
+    {
+        { "acesImageContainerFlag", "int", 4 },
+        { "channels", "chlist", 0 },
+        { "chromaticities", "chromaticities", 32 },
+        { "compression", "compression", 1 },
+        { "dataWindow", "box2i", 16 },
+        { "displayWindow", "box2i", 16 },
+        { "lineOrder", "lineOrder", 1 },
+        { "pixelAspectRatio", "float", 4 },
+        { "screenWindowCenter", "v2f", 8 },
+        { "screenWindowWidth", "float", 4 },
+    };
+    map<string, const string*> Values;
+    for (const auto& Item : Required)
+    {
+        const auto Attribute=Attributes.find(Item.Name);
+        if (Attribute==Attributes.end())
+            Errors.push_back(string(Item.Name)+" attribute of the ACES image header is missing");
+        else if (Attribute->second.first!=Item.Type)
+            Errors.push_back("Type of the "+string(Item.Name)+" attribute of the ACES image header is wrong (actual "+Attribute->second.first+", expected "+Item.Type+')');
+        else if (Item.Size && Attribute->second.second.size()!=Item.Size)
+            Errors.push_back("Size of the "+string(Item.Name)+" attribute of the ACES image header is wrong (actual "+to_string(Attribute->second.second.size())+", expected "+to_string(Item.Size)+')');
+        else
+            Values[Item.Name]=&Attribute->second.second;
+    }
+    const auto Value_Get=[&](const char* Name) -> const int8u* {
+        const auto Value=Values.find(Name);
+        return Value==Values.end()?nullptr:(const int8u*)Value->second->data();
+    };
+    if (const auto Value=Value_Get("acesImageContainerFlag"))
+    {
+        const auto Flag=(int32s)LittleEndian2int32u(Value);
+        if (Flag!=1)
+            Errors.push_back("acesImageContainerFlag of the ACES image header is wrong (actual "+to_string(Flag)+", expected 1)");
+    }
+    if (const auto Value=Value_Get("compression"))
+        if (*Value)
+            Errors.push_back("compression of the ACES image header is wrong (actual "+to_string(*Value)+", expected 0)");
+    if (const auto Value=Value_Get("lineOrder"))
+        if (*Value>1)
+            Errors.push_back("lineOrder of the ACES image header is wrong (actual "+to_string(*Value)+", expected 0 or 1)");
+    for (const auto Name : { "pixelAspectRatio", "screenWindowWidth" })
+        if (const auto Value=Value_Get(Name))
+        {
+            const auto Float=LittleEndian2float32(Value);
+            if (!(Float>0))
+                Errors.push_back(string(Name)+" of the ACES image header is wrong (actual "+Ztring::ToZtring(Float, 6).To_UTF8()+", expected > 0)");
+        }
+    if (const auto Value=Value_Get("chromaticities"))
+    {
+        static const float32 Aces[8]={0.73470F, 0.26530F, 0.00000F, 1.00000F, 0.00010F, -0.07700F, 0.32168F, 0.33767F};
+        string Actual, Expected;
+        bool IsDifferent=false;
+        for (int i=0; i<8; i++)
+        {
+            const auto Float=LittleEndian2float32(Value+i*4);
+            if (!(Float>Aces[i]-0.000005F && Float<Aces[i]+0.000005F))
+                IsDifferent=true;
+            if (i)
+            {
+                Actual+=' ';
+                Expected+=' ';
+            }
+            Actual+=Ztring::ToZtring(Float, 5).To_UTF8();
+            Expected+=Ztring::ToZtring(Aces[i], 5).To_UTF8();
+        }
+        if (IsDifferent)
+            Errors.push_back("chromaticities of the ACES image header are not the ACES ones (actual "+Actual+", expected "+Expected+')');
+    }
+    auto IsStereoscopic=false;
+    if (Values.find("channels")!=Values.end())
+    {
+        const auto& List=*Values["channels"];
+        vector<string> Names;
+        size_t Pos=0;
+        while (Pos<List.size() && List[Pos])
+        {
+            const auto End=List.find('\0', Pos);
+            if (End==string::npos || List.size()-End<17)
+            {
+                Errors.push_back("channels attribute of the ACES image header is truncated");
+                break;
+            }
+            Names.push_back(List.substr(Pos, End-Pos));
+            const auto Channel=(const int8u*)List.data()+End+1;
+            const auto PixelType=LittleEndian2int32u(Channel);
+            const auto XSampling=LittleEndian2int32u(Channel+8);
+            const auto YSampling=LittleEndian2int32u(Channel+12);
+            if (PixelType!=1)
+                Errors.push_back("pixelType of the channel "+Names.back()+" of the ACES image header is wrong (actual "+to_string(PixelType)+", expected 1)");
+            if (Channel[4])
+                Errors.push_back("pLinear of the channel "+Names.back()+" of the ACES image header is wrong (actual "+to_string(Channel[4])+", expected 0)");
+            if (XSampling!=1 || YSampling!=1)
+                Errors.push_back("Sampling of the channel "+Names.back()+" of the ACES image header is wrong (actual "+to_string(XSampling)+'x'+to_string(YSampling)+", expected 1x1)");
+            Pos=End+17;
+        }
+        string Actual;
+        for (const auto& Name : Names)
+        {
+            if (!Actual.empty())
+                Actual+=' ';
+            Actual+=Name;
+        }
+        static const char* const Lists[4]={ "B G R", "A B G R", "B G R left.B left.G left.R", "A B G R left.A left.B left.G left.R" };
+        size_t List_Pos=0;
+        while (List_Pos<4 && Actual!=Lists[List_Pos])
+            List_Pos++;
+        if (List_Pos>=4)
+            Errors.push_back("channels of the ACES image header are wrong (actual \""+Actual+"\", expected \"B G R\", \"A B G R\", \"B G R left.B left.G left.R\" or \"A B G R left.A left.B left.G left.R\")");
+        IsStereoscopic=List_Pos>=2 && List_Pos<4;
+        const auto MultiView_IsPresent=Attributes.find("multiView")!=Attributes.end();
+        if (List_Pos<4 && IsStereoscopic!=MultiView_IsPresent)
+            Errors.push_back(string("multiView attribute of the ACES image header is ")+(MultiView_IsPresent?"present with a monoscopic image":"missing with a stereoscopic image"));
+    }
+    #else //defined(MEDIAINFO_EXR_YES)
+    (void)Parser_Base;
+    (void)Errors;
+    #endif //defined(MEDIAINFO_EXR_YES)
+}
+
+//---------------------------------------------------------------------------
 // ACES images in MXF (SMPTE ST 2065-5:2016 and SMPTE ST 2065-5:2023, items required to be absent or present by the first one and ignored by the second one are accepted)
-// Not checked: ACES image headers
+// ACES image header of the first element checked with SMPTE ST 2065-4:2023
 void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors& Errors)
 {
     const auto& Properties=*Image.Properties;
@@ -9153,6 +9304,13 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
     const auto Essence=Essences.find(Image.TrackNumber);
     if (IsFrameWrapped && Essence!=Essences.end() && Essence->second.Element_Size_Constant==(int64u)-1)
         Errors.Add("ACES images do not have the same size");
+    if ((IsFrameWrapped || IsClipWrapped) && Essence!=Essences.end() && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->ParserName=="EXR")
+    {
+        vector<string> Header_Errors;
+        Aces_Header_Check(*Essence->second.Parsers[0], Header_Errors);
+        for (const auto& Error : Header_Errors)
+            Errors.Add(Error);
+    }
 
     //Constrained Generic Container (4.1, SMPTE ST 379-2)
     auto ContainerConstraints_IsPresent=false;
