@@ -1668,6 +1668,7 @@ protected :
     std::map<int128u, properties>   SetProperties; //Key is InstanceUID of the set
     std::set<std::pair<int64u, int64u> > SetProperties_FooterDifferences; //Low part of the set key and property key, for properties having another value in the Footer Partition
     std::set<std::pair<int64u, int64u> > SetProperties_FooterPresenceDifferences; //Low part of the set key and property key, for properties present in only one of the Header Metadata repetitions
+    std::map<int128u, properties>   SetProperties_BeforeFooter; //Copy read before the Footer Partition of the sets with a Duration or Structural Components, key is InstanceUID of the set
     #if MEDIAINFO_CONFORMANCE
         struct instanceuid_set
         {

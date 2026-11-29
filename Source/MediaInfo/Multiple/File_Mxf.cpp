@@ -4303,7 +4303,8 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
     if (!GenerationUIDs_Unknown.empty())
         Fill_Conformance_AtOffset((int64u)-1, "MXF GenerationUID", "GenerationUID is not the ThisGenerationUID of an Identification (actual "+UUIDs_Text(GenerationUIDs_Unknown)+')');
 
-    //Duration of a Sequence of a Timeline Track, sum of the Durations of its Structural Components
+    //Duration of a Sequence of a Timeline Track, sum of the Durations of its Structural Components, in the last copy read and in the one before the Footer Partition
+    for (int Copy=0; Copy<2; Copy++)
     for (const auto& Set : SetKeys)
     {
         if (Set.second!=Groups::TimelineTrack)
@@ -4311,7 +4312,16 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
         UIDs_Get(Property_Get(SetProperties_Get(Set.first), 0x4803), false, UIDs);
         if (UIDs.empty())
             continue;
-        const auto& Sequence=SetProperties_Get(UIDs[0]);
+        const auto Copy_Get=[&](const int128u& UID) -> const properties& {
+            if (Copy)
+            {
+                const auto Before=SetProperties_BeforeFooter.find(UID);
+                if (Before!=SetProperties_BeforeFooter.end())
+                    return Before->second;
+            }
+            return SetProperties_Get(UID);
+        };
+        const auto& Sequence=Copy_Get(UIDs[0]);
         int64u Duration;
         const auto Components=Property_Get(Sequence, 0x1001);
         if (!Raw_UInt_Get(Property_Get(Sequence, 0x0202), 8, Duration) || Duration==(int64u)-1 || !Components || Components->size()<8 || Components->size()!=8+(size_t)BigEndian2int32u(Components->data())*16)
@@ -4322,7 +4332,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
         for (const auto& UID : UIDs)
         {
             int64u Component_Duration;
-            if (!Raw_UInt_Get(Property_Get(SetProperties_Get(UID), 0x0202), 8, Component_Duration) || Component_Duration==(int64u)-1)
+            if (!Raw_UInt_Get(Property_Get(Copy_Get(UID), 0x0202), 8, Component_Duration) || Component_Duration==(int64u)-1)
             {
                 IsKnown=false;
                 break;
@@ -28517,6 +28527,8 @@ void File_Mxf::Properties_Store(properties& Properties)
         auto& Properties_Previous=SetProperties[InstanceUID];
         if (Partitions_IsFooter && !Properties_Previous.empty()) //Header Metadata repeated in the Footer Partition
         {
+            if (Properties_Previous.find(0x0202)!=Properties_Previous.end() || Properties_Previous.find(0x1001)!=Properties_Previous.end())
+                SetProperties_BeforeFooter.emplace(InstanceUID, Properties_Previous); //First copy kept, for checks of each copy
             //References to sets may have another value, as Instance UIDs of sets may be different (SMPTE ST 377-1)
             const auto IsReference=[&](const string& Value) {
                 size_t Begin=(Value.size()>=24 && BigEndian2int32u(Value.data()+4)==16)?8:0; //Batch or array of references
