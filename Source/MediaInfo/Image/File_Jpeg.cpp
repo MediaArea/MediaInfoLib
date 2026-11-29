@@ -2246,6 +2246,10 @@ void File_Jpeg::CAP()
 #if MEDIAINFO_CONFORMANCE
 void File_Jpeg::Jp2k_MainHeader_Parse()
 {
+    //Markers of the first tile-part header of the first codestream
+    if (!Jp2k_MainHeader_IsCurrent && Jp2k_SOT_Offset!=(int64u)-1 && Element_Code!=Elements::SOT && Element_Code!=Elements::SOD) //Between the first SOT and the first SOD
+        Jp2k_TilePartHeader_Markers.insert((int16u)Element_Code);
+
     switch (Element_Code)
     {
         case Elements::SOC :
@@ -2257,6 +2261,11 @@ void File_Jpeg::Jp2k_MainHeader_Parse()
                             if (!Jp2k_MainHeader_IsCurrent)
                                 break;
                             Jp2k_MainHeader_IsCurrent=false;
+                            if (Jp2k_Codestream_Count==1 && Element_Size>=6 && Buffer_Offset>=4)
+                            {
+                                Jp2k_SOT_Offset=File_Offset+Buffer_Offset-4; //Marker and Lsot
+                                Jp2k_SOT_Psot=BigEndian2int32u(Buffer+Buffer_Offset+2);
+                            }
                             if (Jp2k_MainHeader.empty())
                                 Jp2k_MainHeader=std::move(Jp2k_MainHeader_Current);
                             else
@@ -2290,8 +2299,50 @@ void File_Jpeg::Jp2k_MainHeader_Parse()
                             if (Jp2k_MainHeader_IsCurrent)
                                 Jp2k_MainHeader_Current[(int16u)Element_Code];
                             break;
+        case Elements::COC : //Several ones are permitted in the main header
+                            if (Jp2k_MainHeader_IsCurrent && Jp2k_Codestream_Count==1 && Element_Size<=0x10000)
+                                Jp2k_MainHeader_COCs.emplace_back((const char*)Buffer+Buffer_Offset, (size_t)Element_Size);
+                            break;
         default             : ;
     }
+}
+
+//---------------------------------------------------------------------------
+// Next tile-parts of the first codestream, from the length of each tile-part, in the bytes available after the first SOD marker
+void File_Jpeg::Jp2k_TileParts_Parse()
+{
+    const auto Data=Buffer+Buffer_Offset+(size_t)Element_Size;
+    const auto Begin=File_Offset+Buffer_Offset+Element_Size;
+    const auto End=File_Offset+Buffer_Size;
+    auto Offset=Jp2k_SOT_Offset;
+    auto Psot=Jp2k_SOT_Psot;
+    Jp2k_SOT_Offset=(int64u)-1;
+    size_t Count=1;
+    while (Psot) //0 for the last tile-part up to the EOC marker
+    {
+        Offset+=Psot;
+        if (Offset<Begin || Offset+2>End)
+            return; //Not available
+        const auto SOT=Data+(size_t)(Offset-Begin);
+        if (BigEndian2int16u(SOT)==Elements::EOI)
+            break;
+        if (Offset+12>End)
+            return; //Not available
+        if (BigEndian2int16u(SOT)!=Elements::SOT || BigEndian2int16u(SOT+2)!=10)
+            return; //Not found
+        Psot=BigEndian2int32u(SOT+6);
+        Count++;
+        for (auto Pos=Offset+12; Pos+4<=End;)
+        {
+            const auto Marker_Pointer=Data+(size_t)(Pos-Begin);
+            const auto Marker=BigEndian2int16u(Marker_Pointer);
+            if (Marker==Elements::SOD || Marker<0xFF00)
+                break;
+            Jp2k_TilePartHeader_Markers.insert(Marker);
+            Pos+=2+BigEndian2int16u(Marker_Pointer+2);
+        }
+    }
+    Jp2k_TileParts_Count=Count;
 }
 #endif //MEDIAINFO_CONFORMANCE
 
@@ -2618,6 +2669,10 @@ void File_Jpeg::SOD()
     }
 
     SOS_SOD_Parsed=true;
+    #if MEDIAINFO_CONFORMANCE
+        if (Jp2k_SOT_Offset!=(int64u)-1)
+            Jp2k_TileParts_Parse();
+    #endif //MEDIAINFO_CONFORMANCE
     if (Data_Size != (int64u)-1) {
         Data_Size += IsSub ? (Buffer_Size - (Buffer_Offset + Element_Size)) : (File_Size - (File_Offset + Buffer_Offset + Element_Size));
     }

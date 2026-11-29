@@ -7622,8 +7622,8 @@ static int64u Mxf_Jp2k_SamplingRate_Max(const jp2k_profile& Profile)
 
 //---------------------------------------------------------------------------
 // Codestream restrictions of the JPEG 2000 profiles (ISO/IEC 15444-1 Tables A.48, A.51 and A.52) and of HTJ2K in SMPTE ST 2067-21 (APP2.HT.REV and APP2.HT.IRV), from the main header of the codestream
-// Not checked: tile-parts, marker segments in tile-part headers, COC and QCC marker segments
-void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown)
+// Not checked: QCC marker segments of the main header, tile-parts and COC marker segments with HTJ2K, TLM marker segments of the codestreams after the first one
+void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown, const vector<string>* COCs, const set<int16u>* TilePartHeader_Markers, size_t TileParts_Count)
 {
     const auto Segment_Get=[&](int16u Marker) -> const string* {
         const auto Segment=MainHeader.find(Marker);
@@ -7779,6 +7779,42 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                 Error("precinct sizes are not 128x128 for the lowest resolution level then 256x256");
         }
 
+        //COC marker segments, with the same values as the COD marker segment
+        if (COCs && !IsHT)
+            for (const auto& COC : *COCs)
+            {
+                const size_t Ccoc_Size=Csiz<257?1:2;
+                if (COC.size()<Ccoc_Size+6)
+                {
+                    Error("COC marker segment is too small (actual "+to_string(COC.size())+" bytes)");
+                    continue;
+                }
+                const auto Component=Ccoc_Size==1?(int16u)(int8u)COC[0]:BigEndian2int16u(COC.data());
+                const auto Scoc=(int8u)COC[Ccoc_Size];
+                const auto SPcoc=COC.data()+Ccoc_Size+1;
+                const auto Name="COC marker segment of the component "+to_string(Component);
+                if ((int8u)SPcoc[0]!=Levels)
+                    Error("number of decomposition levels of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[0])+", expected "+to_string(Levels)+')');
+                if ((int8u)SPcoc[1]+2!=Xcb || (int8u)SPcoc[2]+2!=Ycb)
+                    Error("code-block size of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[1]+2<16?(1<<((int8u)SPcoc[1]+2)):0)+'x'+to_string((int8u)SPcoc[2]+2<16?(1<<((int8u)SPcoc[2]+2)):0)+", expected "+to_string(Xcb<16?(1<<Xcb):0)+'x'+to_string(Ycb<16?(1<<Ycb):0)+')');
+                if ((int8u)SPcoc[3])
+                    Error("code-block style of the "+Name+" is not permitted (actual "+to_string((int8u)SPcoc[3])+", expected 0)");
+                if ((int8u)SPcoc[4]!=(IsReversible?1:0))
+                    Error("transformation of the "+Name+" is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string((int8u)SPcoc[4])+')');
+                const auto COC_Size=Ccoc_Size+6+((Scoc&0x01)?(size_t)(int8u)SPcoc[0]+1:0);
+                if (COC.size()!=COC_Size)
+                    Error("size of the "+Name+" is not the one of its content (actual "+to_string(COC.size())+" bytes, expected "+to_string(COC_Size)+')');
+                else
+                {
+                    auto Precincts_IsValid=(Scoc&0x01)!=0;
+                    for (size_t i=0; Precincts_IsValid && i<=(int8u)SPcoc[0]; i++)
+                        if ((int8u)SPcoc[5+i]!=(i?0x88:0x77))
+                            Precincts_IsValid=false;
+                    if (!Precincts_IsValid)
+                        Error("precinct sizes of the "+Name+" are not 128x128 for the lowest resolution level then 256x256");
+                }
+            }
+
         //Parameter B (SMPTE ST 2067-21 Annex I, Annex H since 2026)
         if (IsHT && Csiz && SIZ->size()>=39)
         {
@@ -7808,6 +7844,32 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         Error("PPM marker segment is present");
     if (!Segment_Get(0xFF55))
         Error("TLM marker segment is not present");
+
+    //Tile-parts, one per tile-component, and their headers
+    if (IsHT)
+        return;
+    if (TilePartHeader_Markers)
+    {
+        static const struct { int16u Marker; const char* Name; } Markers[]=
+        {
+            {0xFF52, "COD"},
+            {0xFF53, "COC"},
+            {0xFF5C, "QCD"},
+            {0xFF5D, "QCC"},
+            {0xFF5E, "RGN"},
+            {0xFF5F, "POC"},
+            {0xFF61, "PPT"},
+        };
+        for (const auto& Item : Markers)
+            if (TilePartHeader_Markers->find(Item.Marker)!=TilePartHeader_Markers->end())
+                Error(string(Item.Name)+" marker segment is in a tile-part header");
+    }
+    if (TileParts_Count && XTsiz && YTsiz)
+    {
+        const auto Tiles=(((int64u)Xsiz-XTOsiz+XTsiz-1)/XTsiz)*(((int64u)Ysiz-YTOsiz+YTsiz-1)/YTsiz);
+        if (TileParts_Count!=Tiles*Csiz)
+            Error("count of tile-parts is not one per tile-component (actual "+to_string(TileParts_Count)+", expected "+to_string(Tiles*Csiz)+')');
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -9096,7 +9158,7 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
                 default     : ;
             }
 
-        Jp2k_Restrictions(MainHeader, Errors, Warnings);
+        Jp2k_Restrictions(MainHeader, Errors, Warnings, true, &Parser->Jp2k_MainHeader_COCs, &Parser->Jp2k_TilePartHeader_Markers, Parser->Jp2k_TileParts_Count);
     #endif //defined(MEDIAINFO_JPEG_YES)
 }
 
