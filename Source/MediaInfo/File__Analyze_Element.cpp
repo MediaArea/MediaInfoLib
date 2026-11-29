@@ -445,80 +445,54 @@ static inline size_t Xml_Content_Escape_MustEscape(const std::string &Content)
 //---------------------------------------------------------------------------
 static void Xml_Content_Escape(const char* Content, size_t Size, std::string& ToReturn, size_t Pos)
 {
-    if (Size)
-        ToReturn = std::string(Content, Size);
-    else
-    {
-        ToReturn.clear();
-        return;
-    }
-
-    size_t Content_Size = Size;
+    ToReturn.clear();
+    ToReturn.reserve(Size);
+    size_t Copied = 0; // Appended by chunks, an insert per escaped character is quadratic with long content
 
     for (; Pos<Size; Pos++)
     {
-        const char C = ToReturn[Pos];
+        const char C = Content[Pos];
+        const char* Entity;
+        size_t Pos_Next = Pos + 1;
         switch (C)
         {
             case '\"':
-                ToReturn[Pos] = '&';
-                ToReturn.insert(Pos + 1, "quot;");
-                Pos += 5;
-                Size += 5;
+                Entity = "&quot;";
                 break;
             case '&':
-                ToReturn[Pos] = '&';
-                ToReturn.insert(Pos + 1, "amp;");
-                Pos += 4;
-                Size += 4;
+                Entity = "&amp;";
                 break;
             case '\'':
-                ToReturn[Pos] = '&';
-                ToReturn.insert(Pos + 1, "apos;");
-                Pos += 5;
-                Size += 5;
+                Entity = "&apos;";
                 break;
             case '<':
-                ToReturn[Pos] = '&';
-                ToReturn.insert(Pos + 1, "lt;");
-                Pos += 3;
-                Size += 3;
+                Entity = "&lt;";
                 break;
             case '>':
-                ToReturn[Pos] = '&';
-                ToReturn.insert(Pos + 1, "gt;");
-                Pos += 3;
-                Size += 3;
+                Entity = "&gt;";
                 break;
             case '\n':
-                ToReturn[Pos] = '&';
-                ToReturn.insert(Pos + 1, "#xA;");
-                Pos += 4;
-                Size += 4;
+                Entity = "&#xA;";
                 break;
             case '\r': //Doing like XML rule "(...) translating both the two-character sequence #xD #xA and any #xD that is not followed by #xA to a single #xA character".
-                ToReturn[Pos] = '&';
-                if (Pos + 1 < Size && ToReturn[Pos + 1] == '\n')
-                {
-                    Pos++;
-                    ToReturn[Pos] = '#';
-                    ToReturn.insert(Pos + 1, "xA;");
-                    Pos += 3;
-                    Size += 3;
-                    break;
-                }
-                ToReturn.insert(Pos + 1, "#xA;");
-                Pos += 4;
-                Size += 4;
+                Entity = "&#xA;";
+                if (Pos_Next < Size && Content[Pos_Next] == '\n')
+                    Pos_Next++;
                 break;
             default:
                 if (C<0x20)
                 {
-                    ToReturn = Base64::encode(std::string(Content, Content_Size));
+                    ToReturn = Base64::encode(std::string(Content, Size));
                     return; //End
                 }
+                continue;
         }
+        ToReturn.append(Content + Copied, Pos - Copied);
+        ToReturn += Entity;
+        Copied = Pos_Next;
+        Pos = Pos_Next - 1;
     }
+    ToReturn.append(Content + Copied, Size - Copied);
 }
 
 //---------------------------------------------------------------------------
