@@ -39,6 +39,7 @@
     #include "MediaInfo/Tag/File_Iim.h"
 #endif
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 //---------------------------------------------------------------------------
 
@@ -2643,8 +2644,8 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD)
 void File_Exif::GetValueOffsetu(ifditem &IfdItem)
 {
     auto GetDecimalPlaces = [](int64s numerator, int64s denominator) -> int8u {
-        numerator = abs(numerator);
-        denominator = abs(denominator);
+        numerator = std::abs(numerator);
+        denominator = std::abs(denominator);
         if (denominator == 1)
             return 0;
         int8u count{ 1 };
