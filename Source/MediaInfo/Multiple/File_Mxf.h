@@ -782,7 +782,7 @@ protected :
     bool   Buffer_End_Unlimited;
     int64u Buffer_Header_Size;
     int16u Code2;
-    int16u Length2;
+    int64u Length2;
     int64u File_Size_Total; //Used only in Finish()
     int64u IsParsingMiddle_MinOffset; //End of the essences parsed contiguously from the start of the file, (int64u)-1 after a seek
     int64u IsParsingMiddle_MaxOffset;
