@@ -140,7 +140,8 @@ jobs:
           popd
           cd Project/GNU/Library
           autoreconf -if
-          ./configure --enable-silent-rules ${{ env.LINK_CURL_GRAPHVIZ && '--with-libcurl --with-graphviz' || '--with-libcurl=runtime --with-graphviz=runtime' }}
+          # -Wall -Wextra warnings of this library and of its tests as errors, ZenLib and the CLI keep the default warnings
+          CFLAGS="-Wall -Wextra -Werror" CXXFLAGS="${CXXFLAGS} -Wall -Wextra" ./configure --enable-silent-rules ${{ env.LINK_CURL_GRAPHVIZ && '--with-libcurl --with-graphviz' || '--with-libcurl=runtime --with-graphviz=runtime' }}
       - name: Build
         if: ${{ (matrix.environement != 'cmake') && (matrix.environement != 'cmake-dll') }}
         run: |
@@ -219,7 +220,7 @@ jobs:
           export CCACHE_DIR="${PWD}/.ccache" # In the directory of the cache action, the path of the runner is not the one of the container
           sh .github/clone_branch.sh ZenLib ../ZenLib
           ( cd ../ZenLib/Project/GNU/Library && autoreconf -if && ./configure --enable-silent-rules --enable-unicode=${{ matrix.unicode }} && make -j4 && make install )
-          ( cd Project/GNU/Library && autoreconf -if && ./configure --enable-silent-rules && make -j4 && make check TESTS='filename.sh longpath.sh' && make install )
+          ( cd Project/GNU/Library && autoreconf -if && CFLAGS="-Wall -Wextra -Werror" CXXFLAGS="${CXXFLAGS} -Wall -Wextra -Werror" ./configure --enable-silent-rules && make -j4 && make check TESTS='filename.sh longpath.sh' && make install )
           sh .github/check_cli.sh shared
           ccache --show-stats || true
 
@@ -253,7 +254,7 @@ jobs:
             export CCACHE_DIR="${PWD}/.ccache" CCACHE_MAXSIZE=300M CCACHE_COMPRESS=1 CC="ccache cc" CXX="ccache c++" CXXFLAGS=-O0 MAKE=gmake
             sh .github/clone_branch.sh ZenLib ../ZenLib
             ( cd ../ZenLib/Project/GNU/Library && autoreconf -if && ./configure --enable-silent-rules --enable-unicode=${{ matrix.unicode }} && gmake -j4 && gmake install )
-            ( cd Project/GNU/Library && autoreconf -if && ./configure --enable-silent-rules && gmake -j4 && gmake check TESTS='filename.sh longpath.sh' && gmake install )
+            ( cd Project/GNU/Library && autoreconf -if && CFLAGS="-Wall -Wextra -Werror" CXXFLAGS="${CXXFLAGS} -Wall -Wextra -Werror" ./configure --enable-silent-rules && gmake -j4 && gmake check TESTS='filename.sh longpath.sh' && gmake install )
             ldconfig -m /usr/local/lib
             sh .github/check_cli.sh shared
             ccache --show-stats || true
