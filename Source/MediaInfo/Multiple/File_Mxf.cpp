@@ -9475,8 +9475,159 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
 }
 
 //---------------------------------------------------------------------------
+// Constraints of the Target Frames in PNG (SMPTE ST 2067-50:2018 Annex B) and TIFF (SMPTE ST 2067-50:2018 Annex C), MediaType is empty if the content is not PNG or TIFF
+// Not checked: pixel data, chunks and fields not listed in Tables 22 and 23
+void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& MediaType, std::vector<std::string>& Errors)
+{
+    //PNG
+    if (Size>=8 && !memcmp(Data, "\x89PNG\r\n\x1A\n", 8))
+    {
+        MediaType="image/png";
+        size_t Offset=8;
+        auto IHDR_IsFound=false;
+        while (Offset+12<=Size)
+        {
+            const auto Length=BigEndian2int32u(Data+Offset);
+            const auto Type=BigEndian2int32u(Data+Offset+4);
+            if (Length>Size-Offset-12)
+                break; //Truncated
+            const auto Chunk=Data+Offset+8;
+            switch (Type)
+            {
+                case 0x49484452 : //IHDR
+                    if (Offset==8 && Length<13)
+                    {
+                        IHDR_IsFound=true;
+                        Errors.push_back("IHDR chunk is truncated (actual "+to_string(Length)+" bytes, expected 13)");
+                    }
+                    else if (Offset==8)
+                    {
+                        IHDR_IsFound=true;
+                        if (Chunk[8]!=16)
+                            Errors.push_back("bit depth is wrong (actual "+to_string(Chunk[8])+", expected 16)");
+                        if (Chunk[9]!=2 && Chunk[9]!=6)
+                            Errors.push_back("colour type is wrong (actual "+to_string(Chunk[9])+", expected 2 or 6)");
+                        if (Chunk[12])
+                            Errors.push_back("interlace method is wrong (actual "+to_string(Chunk[12])+", expected 0)");
+                    }
+                    break;
+                case 0x504C5445 : Errors.push_back("PLTE chunk is present"); break;
+                case 0x67414D41 : Errors.push_back("gAMA chunk is present"); break;
+                case 0x69434350 : Errors.push_back("iCCP chunk is present"); break;
+                case 0x73524742 : Errors.push_back("sRGB chunk is present"); break;
+                default         : ;
+            }
+            if (Type==0x49454E44) //IEND
+                break;
+            Offset+=12+(size_t)Length;
+        }
+        if (!IHDR_IsFound)
+            Errors.push_back("IHDR chunk is not the first chunk");
+        return;
+    }
+
+    //TIFF
+    const auto IsBigEndian=Size>=8 && !memcmp(Data, "MM\0*", 4);
+    const auto IsLittleEndian=Size>=8 && !memcmp(Data, "II*\0", 4);
+    if (!IsBigEndian && !IsLittleEndian)
+        return;
+    MediaType="image/tiff";
+    if (IsLittleEndian)
+        Errors.push_back("byte order is not big-endian (actual \"II\", expected \"MM\")");
+    const auto Get2=[&](size_t Pos) -> int32u { return IsBigEndian?BigEndian2int16u(Data+Pos):LittleEndian2int16u(Data+Pos); };
+    const auto Get4=[&](size_t Pos) -> int32u { return IsBigEndian?BigEndian2int32u(Data+Pos):LittleEndian2int32u(Data+Pos); };
+    const auto IFD=Get4(4);
+    if (IFD<8 || IFD>Size || Size-IFD<2)
+    {
+        Errors.push_back("Image File Directory is not in the file");
+        return;
+    }
+    const auto Entries=Get2(IFD);
+    if ((Size-IFD-2)/12<Entries || Size-IFD-2-(size_t)Entries*12<4)
+    {
+        Errors.push_back("Image File Directory is truncated");
+        return;
+    }
+    if (Get4(IFD+2+(size_t)Entries*12))
+        Errors.push_back("file has more than one Image File Directory");
+    map<int16u, vector<int64u> > Fields; //First values
+    map<int16u, int32u> Fields_Count; //Count of values
+    for (int32u i=0; i<Entries; i++)
+    {
+        const auto Entry=IFD+2+(size_t)i*12;
+        const auto Tag=(int16u)Get2(Entry);
+        const auto FieldType=Get2(Entry+2);
+        const auto Count=Get4(Entry+4);
+        if ((FieldType!=3 && FieldType!=4) || !Count)
+            continue; //Not SHORT or LONG
+        const size_t Item_Size=FieldType==3?2:4;
+        auto Values_Offset=Entry+8;
+        if (Count*Item_Size>4)
+            Values_Offset=Get4(Entry+8);
+        if (Values_Offset+(int64u)Count*Item_Size>Size)
+            continue;
+        Fields_Count[Tag]=Count;
+        auto& Values=Fields[Tag];
+        for (int32u j=0; j<Count && j<4; j++)
+            Values.push_back(Item_Size==2?Get2(Values_Offset+j*2):Get4(Values_Offset+j*4));
+    }
+    static const struct { int16u Tag; const char* Name; } Mandatory[]=
+    {
+        {256, "ImageWidth"},
+        {257, "ImageLength"},
+        {258, "BitsPerSample"},
+        {259, "Compression"},
+        {262, "PhotometricInterpretation"},
+        {274, "Orientation"},
+        {277, "SamplesPerPixel"},
+        {278, "RowsPerStrip"},
+        {279, "StripByteCounts"},
+        {284, "PlanarConfiguration"},
+    };
+    for (const auto& Item : Mandatory)
+        if (Fields.find(Item.Tag)==Fields.end())
+            Errors.push_back(string("TIFF field ")+Item.Name+" is missing");
+    const auto Value_Get=[&](int16u Tag) -> int64u {
+        const auto Field=Fields.find(Tag);
+        return Field==Fields.end()?(int64u)-1:Field->second[0];
+    };
+    const auto Test=[&](int16u Tag, const char* Name, int64u Expected) {
+        const auto Value=Value_Get(Tag);
+        if (Value!=(int64u)-1 && Value!=Expected)
+            Errors.push_back(string("TIFF field ")+Name+" is wrong (actual "+to_string(Value)+", expected "+to_string(Expected)+')');
+    };
+    Test(259, "Compression", 1);
+    Test(262, "PhotometricInterpretation", 2);
+    Test(274, "Orientation", 1);
+    Test(284, "PlanarConfiguration", 1);
+    const auto SamplesPerPixel=Value_Get(277);
+    if (SamplesPerPixel!=(int64u)-1 && SamplesPerPixel!=3 && SamplesPerPixel!=4)
+        Errors.push_back("TIFF field SamplesPerPixel is wrong (actual "+to_string(SamplesPerPixel)+", expected 3 or 4)");
+    const auto BitsPerSample=Fields.find(258);
+    if (BitsPerSample!=Fields.end())
+    {
+        if (SamplesPerPixel!=(int64u)-1 && Fields_Count[258]!=SamplesPerPixel)
+            Errors.push_back("TIFF field BitsPerSample is not repeated SamplesPerPixel times (actual "+to_string(Fields_Count[258])+", expected "+to_string(SamplesPerPixel)+')');
+        for (const auto Value : BitsPerSample->second)
+            if (Value!=16)
+            {
+                Errors.push_back("TIFF field BitsPerSample is wrong (actual "+to_string(Value)+", expected 16)");
+                break;
+            }
+    }
+    const auto Width=Value_Get(256);
+    const auto Length=Value_Get(257);
+    if (Length!=(int64u)-1)
+        Test(278, "RowsPerStrip", Length);
+    if (Fields.find(279)!=Fields.end() && Fields_Count[279]!=1)
+        Errors.push_back("TIFF field StripByteCounts does not indicate one strip (actual "+to_string(Fields_Count[279])+" strips)");
+    else if (Width!=(int64u)-1 && Length!=(int64u)-1 && SamplesPerPixel!=(int64u)-1)
+        Test(279, "StripByteCounts", Width*Length*2*SamplesPerPixel);
+}
+
+//---------------------------------------------------------------------------
 // ACES Picture Sub-Descriptors and Target Frame Sub-Descriptors (SMPTE ST 2067-50:2018 8.2.4 and 8.2.5), returns true if one is present
-// Not checked: value of the Ancillary Resource ID (Version 5 UUID of the hash of the resource), content of the Target Frames, Target Frame Color Primaries
+// Not checked: value of the Ancillary Resource ID (Version 5 UUID of the hash of the resource), Target Frame Color Primaries, pixels of the Target Frames against Component Max Ref and Component Min Ref
 bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings)
 {
     set<int128u> AcesSubDescriptors;
@@ -9542,6 +9693,21 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
                 Errors.Add("Target Frame Essence Stream ID is not the one of a Generic Stream Partition (actual "+to_string(Value)+')');
             else if (Count>1)
                 Errors.Add("Target Frame Essence Stream ID is the one of several partitions (actual "+to_string(Value)+')');
+
+            //Content of the Target Frame (7.2), if parsed
+            for (const auto& Elem : MXFGenericStreamDataElementKey)
+            {
+                if (Elem.second.SID!=Value)
+                    continue;
+                const auto Prefix="Target Frame with Stream ID "+to_string(Value);
+                if (Elem.second.Image_MediaType.empty())
+                    Errors.Add(Prefix+" is not a TIFF or PNG image");
+                else if ((MediaType=="image/tiff" || MediaType=="image/png") && MediaType!=Elem.second.Image_MediaType)
+                    Errors.Add("Media Type of a Target Frame Sub-Descriptor is not the one of its Target Frame (actual \""+MediaType+"\", expected \""+Elem.second.Image_MediaType+"\")");
+                for (const auto& Error : Elem.second.Image_Errors)
+                    Errors.Add(Prefix+": "+Error);
+                break;
+            }
         }
         const auto AcesInstanceID=Property_Get(Properties, Elements::ACESPictureSubDescriptorInstanceID);
         if (AcesInstanceID)
@@ -19477,6 +19643,7 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
                 Elem.SHA1.assign((const char*)Digest, 20);
             }
         #endif //MEDIAINFO_SHA1
+        TargetFrame_Check(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset), Elem.Image_MediaType, Elem.Image_Errors);
     #endif //MEDIAINFO_CONFORMANCE
 
     //Preparing

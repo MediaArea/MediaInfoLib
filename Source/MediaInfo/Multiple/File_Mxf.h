@@ -1497,6 +1497,7 @@ protected :
     //Parsers
     #if MEDIAINFO_CONFORMANCE
     static void    Aces_Header_Check(const File__Analyze& Parser, std::vector<std::string>& Errors);
+    static void    TargetFrame_Check(const int8u* Data, size_t Size, std::string& MediaType, std::vector<std::string>& Errors);
     #endif //MEDIAINFO_CONFORMANCE
     void           ChooseParser__FromCodingScheme(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssenceContainer(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1950,6 +1951,8 @@ protected :
             bool IsAfterPartitionPack = {}; //Directly after a Generic Stream Partition Pack
             std::string Format; //Format of the content, empty if unknown
             std::string SHA1; //SHA-1 digest of the content, empty if not computed
+            std::string Image_MediaType; //Media type of a PNG or TIFF content, for Target Frames
+            std::vector<std::string> Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames
         #endif //MEDIAINFO_CONFORMANCE
 
         generic_stream_data_element_key() = default;
