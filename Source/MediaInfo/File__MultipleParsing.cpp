@@ -974,6 +974,14 @@ void File__MultipleParsing::Read_Buffer_Unsynched()
 //---------------------------------------------------------------------------
 void File__MultipleParsing::Read_Buffer_Continue()
 {
+    //Data of the parent shown here, the generic parsing is skipped when the selected candidate finishes or seeks
+    if (IsSub && Element_Size)
+    {
+        Element_Begin1("Unknown");
+        Element_Offset=Element_Size;
+        Element_End0();
+    }
+
     //Position if requested (reset of value after it was set in the previous call)
     if (Parser.size()==1 && Parser[0]->File_GoTo!=(int64u)-1)
         Parser[0]->File_GoTo=File_GoTo;
