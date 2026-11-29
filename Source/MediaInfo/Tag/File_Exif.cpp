@@ -1185,6 +1185,7 @@ static string Exif_Tag_Description(int8u NameSpace, int16u Tag_ID)
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 namespace Exif_IFD0_Orientation {
     const int16u Horizontal                   = 1;
     const int16u MirrorHorizontal             = 2;
@@ -1195,6 +1196,7 @@ namespace Exif_IFD0_Orientation {
     const int16u MirrorHorizontalRotate90CW   = 7;
     const int16u Rotate270CW                  = 8;
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE

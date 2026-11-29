@@ -351,6 +351,7 @@ void File_T35::itu_t_t35_B5_0031_GA94_06()
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 // USA - 0031 - GA94 - 09 - SMPTE ST 2094-10
 static const char* Smpte209410_BlockNames[]=
 {
@@ -361,7 +362,10 @@ static const char* Smpte209410_BlockNames[]=
     nullptr,
     "Active Area",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const auto Smpte209410_BlockNames_Size=sizeof(Smpte209410_BlockNames)/sizeof(decltype(*Smpte209410_BlockNames));
+#endif //MEDIAINFO_TRACE
 void File_T35::itu_t_t35_B5_0031_GA94_09()
 {
     Element_Info1("SMPTE ST 2094-10");

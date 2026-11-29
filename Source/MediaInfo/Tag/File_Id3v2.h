@@ -221,7 +221,6 @@ private :
     ZtringList Element_Values;
     Ztring Element_Value;
     Ztring Year, Month, Day, Hour, Minute;
-    stream_t StreamKind;
     int64u Id3v2_Size;
     int8u  Id3v2_Version;
     bool   Unsynchronisation_Global;

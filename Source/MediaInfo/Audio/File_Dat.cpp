@@ -54,7 +54,9 @@ static const char* Dat_pack_id[] =
     "International Standard Recording Code",
     "Pro Binary",
 };
+#if MEDIAINFO_TRACE
 const auto Dat_pack_id_size = sizeof(Dat_pack_id) / sizeof(*Dat_pack_id);
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
@@ -392,7 +394,6 @@ void File_Dat::Data_Parse()
     Skip_XX(5760,                                               "audio");
     Element_Begin1("dtsubcode");
         BS_Begin();
-        size_t numpacks_Min = 0;
         auto Frame = Priv ? Priv->Frame_Last : file_dat_frame();
         for (int i = 0; i < 7; i++) {
             auto ParityCheck_Cur = Buffer + (size_t)(Buffer_Offset + Element_Offset + i * 8);
@@ -404,9 +405,6 @@ void File_Dat::Data_Parse()
             Element_Begin1("dtsubcodepack");
             int8u id;
             Get_S1(4, id,                                       "id"); Element_Info1C(id && id <= Dat_pack_id_size, Dat_pack_id[id - 1]);
-            if (id) {
-                numpacks_Min++;
-            }
             if (Parity) {
                 Element_Info1("Parity error");
                 Skip_BS(52,                                     "(Skipped)");

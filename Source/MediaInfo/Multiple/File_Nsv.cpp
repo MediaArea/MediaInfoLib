@@ -1334,6 +1334,9 @@ void File_StarDiva::Read_Buffer_Continue()
             }
             BS_End_LE();
             Element_Info2(HasSeqAgenda_Count, " seq+agendas");
+            #if !MEDIAINFO_TRACE
+                (void)HasSeqAgenda_Count;
+            #endif //MEDIAINFO_TRACE
             Element_Info2(HasSpeaker_Count, " speakers");
             #if MEDIAINFO_TRACE
                 for (const auto& Count : Flags_Count)

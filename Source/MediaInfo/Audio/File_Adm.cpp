@@ -66,12 +66,14 @@ namespace MediaInfoLib
 
 #define IncoherencyMessage "Incoherency between enums and message strings"
 
+#if MEDIAINFO_CONFORMANCE
 static const char* ADM_Atmos_1_0 = " (additional constraint from Dolby Atmos Master ADM Profile v1.0)";
 static const char* ADM_Atmos_1_1 = " (additional constraint from Dolby Atmos Master ADM Profile v1.1)";
 static const char* ADM_AdvSSE_1 = " (additional constraint from AdvSS Emission v1)";
 static const char* ADM_DolbyE_1_2 = " (additional constraint from Dolby E Profile for emission v1.2)";
 
 static const uint8_t Version_Max = 3;
+#endif //MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 static const char Hex2String_List[16] = {'0','1','2','3','4','5','6','7','8','9','a','b','c','d','e','f'};
@@ -1174,6 +1176,7 @@ enum source {
     Source_Atmos_1_1,
     source_Max,
 };
+#if MEDIAINFO_CONFORMANCE
 static const char* Source_Strings[] = {
     "",
     ADM_Atmos_1_0,
@@ -1189,6 +1192,7 @@ static const char* error_Type_String[] = {
     "Infos",
 };
 static_assert(sizeof(error_Type_String) / sizeof(error_Type_String[0]) == error_Type_Max, IncoherencyMessage);
+#endif //MEDIAINFO_CONFORMANCE
 
 enum schema {
     Schema_Unknown,
@@ -2030,14 +2034,18 @@ static attribute_items dynRng1_Attributes =
 };
 static_assert(sizeof(dynRng1_Attributes) / sizeof(attribute_item) == dynRng1_Attribute_Max, IncoherencyMessage);
 
+#if MEDIAINFO_CONFORMANCE
 static const char* formatDefinition_List[] = { "PCM" };
+#endif //MEDIAINFO_CONFORMANCE
 enum format : int8s
 {
     Format_Unknown = -1,
     Format_PCM,
     Format_Max
 };
+#if MEDIAINFO_CONFORMANCE
 static_assert(sizeof(formatDefinition_List) / sizeof(formatDefinition_List[0]) == Format_Max, IncoherencyMessage);
+#endif //MEDIAINFO_CONFORMANCE
 static const char* typeDefinition_List[] = { "DirectSpeakers", "Matrix", "Objects", "HOA", "Binaural" };
 enum type : int8s
 {
@@ -2179,6 +2187,7 @@ struct idref {
     int8u   Target_Type;
 };
 typedef idref idrefs[];
+#if MEDIAINFO_CONFORMANCE
 static constexpr idrefs IDRefs = {
     { item_audioProgramme, audioProgramme_audioContentIDRef, item_audioContent },
     { item_audioProgramme, audioProgramme_alternativeValueSetIDRef, item_alternativeValueSet },
@@ -2203,6 +2212,7 @@ static constexpr idrefs IDRefs = {
     { item_audioStreamFormat, audioStreamFormat_audioTrackFormatIDRef, item_audioTrackFormat },
     { item_audioTrack, audioTrack_audioTrackUIDRef, item_audioTrackUID },
 };
+#endif //MEDIAINFO_CONFORMANCE
 
 // First value of each line is the line count
 static const int8u audioPackFormat_2_audioChannelFormatIDRef_Table[] = {
@@ -2459,6 +2469,7 @@ enum class E {
     Permitted,
     Size
 };
+#if MEDIAINFO_CONFORMANCE
 static const char* E_Strings[] = {
     "is not present",
     "is present",
@@ -2467,6 +2478,7 @@ static const char* E_Strings[] = {
     "value \"{}\" is not permitted",
 };
 static_assert(sizeof(E_Strings) / sizeof(E_Strings[0]) == (size_t)E::Size, "");
+#endif //MEDIAINFO_CONFORMANCE
 
 enum class e {
     Magic, // 0
@@ -6912,17 +6924,6 @@ void File_Adm::Streams_Fill()
         }
         for (const auto& alternativeValueS : Object.Elements[audioObject_alternativeValueSet]) {
             TopLevel_alternativeValueSetIDRefs.insert(alternativeValueS);
-        }
-    }
-
-    size_t Max_Group_Comp = 0;
-    for (size_t i = 0; i < Objects.size(); i++) {
-        auto& Object = Objects[i];
-        if (TopLevelObjects.find(Object.Attributes[audioObject_audioObjectID]) == TopLevelObjects.end()) {
-            continue;
-        }
-        if (!Object.Elements[audioObject_audioComplementaryObjectIDRef].empty()) {
-            Max_Group_Comp++;
         }
     }
 

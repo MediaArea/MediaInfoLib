@@ -879,6 +879,7 @@ static const int32u DTS_SamplingRate[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const int32u DTS_BitRate[]=
 {
       32000,   56000,   64000,   96000,  112000,  128000,  192000,  224000,
@@ -886,6 +887,7 @@ static const int32u DTS_BitRate[]=
      960000, 1024000, 1152000, 1280000, 1344000, 1408000, 1411200, 1472000,
     1509750, 1920000, 2048000, 3072000, 3840000,       0,       0,       0,
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int8u DTS_Channels[]=
@@ -1232,6 +1234,7 @@ static int32u DTS_Extension_Mapping[]=
     0x9A1105A0,
 };
 static_assert(sizeof(DTS_Extension_Mapping)/sizeof(decltype(*DTS_Extension_Mapping))==Ext_Max, "");
+#if MEDIAINFO_TRACE
 static const char* DTS_Extension_Names[]=
 {
     "Padding",
@@ -1245,6 +1248,7 @@ static const char* DTS_Extension_Names[]=
     "Aux",
 };
 static_assert(sizeof(DTS_Extension_Names)/sizeof(decltype(*DTS_Extension_Names))==Ext_Max, "");
+#endif //MEDIAINFO_TRACE
 static size_t DTS_Extension_Index_Get(int32u SyncWord)
 {
     for (size_t i=0; i<Ext_Max; i++)

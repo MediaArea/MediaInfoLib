@@ -63,7 +63,6 @@ namespace Elements
 {
     const int32u AIFF_SSND=0x53534E44;
     const int32u AVI_=0x41564920;
-    const int32u AVI__hdlr_strl_strh_txts=0x74787473;
     const int32u BW64=0x42573634;
     const int32u FORM=0x464F524D;
     const int32u LIST=0x4C495354;

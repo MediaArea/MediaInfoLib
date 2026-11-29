@@ -1115,7 +1115,9 @@ void File_Aac::sbr_extension_data(size_t End, int8u id_aac, bool crc_flag)
     Element_Begin1("sbr_extension_data");
     bool bs_header_flag;
     if (crc_flag)
+    {
         Skip_S2(10,                                             "bs_sbr_crc_bits");
+    }
     //~ if (sbr_layer != SBR_STEREO_ENHANCE)
     //~ {
         Get_SB(bs_header_flag,                                  "bs_header_flag");

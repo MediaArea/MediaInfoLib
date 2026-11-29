@@ -2174,7 +2174,7 @@ void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u /*unifor
     else {
         auto widestTileSb = 1;
         auto startSb = 0;
-        for (int i = 0; startSb < sbCols; ++i) {
+        while (startSb < sbCols) {
             auto maxWidth = std::min(sbCols - startSb, maxTileWidthSb);
             int64u width_in_sbs_minus_1;
             Get_ns(maxWidth, width_in_sbs_minus_1,              "width_in_sbs_minus_1");
@@ -2183,7 +2183,7 @@ void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u /*unifor
             startSb += sizeSb;
         }
         startSb = 0;
-        for (int i = 0; startSb < sbRows; ++i) {
+        while (startSb < sbRows) {
             auto maxTileHeightSb = std::max(maxTileAreaSb / widestTileSb, 1);
             auto maxHeight = std::min(sbRows - startSb, maxTileHeightSb);
             int64u height_in_sbs_minus_1;

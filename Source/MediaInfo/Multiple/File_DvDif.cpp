@@ -175,6 +175,7 @@ static const int32u  Dv_Audio_BitDepth[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const int8u  Dv_ChannelsPerBlock[]=
 {
     1,
@@ -182,6 +183,7 @@ static const int8u  Dv_ChannelsPerBlock[]=
     0,
     0,
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE

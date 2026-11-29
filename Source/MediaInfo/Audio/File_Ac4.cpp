@@ -111,11 +111,13 @@ bool Value_IsEmpty(const sized_array_string Array, size_t Pos)
     return !Array[Pos][0];
 }
 
+#if MEDIAINFO_TRACE
 static const int16u Ac4_fs_index[2]=
 {
     44100,
     48000,
 };
+#endif //MEDIAINFO_TRACE
 
 static const variable_size Ac4_channel_mode[]=
 {
@@ -1066,7 +1068,9 @@ static const char* out_ch_config_Values[] =
     "7.1",
     "7.1.2",
 };
+#if MEDIAINFO_TRACE
 static constexpr size_t out_ch_config_Size=sizeof(out_ch_config_Values)/sizeof(const char*);
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
@@ -1102,7 +1106,6 @@ static const char* gain_Text[] =
     "TopBackToSide",
     "TopBackToBack",
 };
-static constexpr size_t gain_Size=sizeof(gain_Text)/sizeof(const char*);
 
 //***************************************************************************
 // Constructor/Destructor
@@ -5162,13 +5165,15 @@ void File_Ac4::ac4_substream_group_dsi(presentation& P)
             int32u dsi_substream_channel_mask;
             Get_S3 (24, dsi_substream_channel_mask,             "dsi_substream_channel_mask");
             dsi_substream_channel_mask&=((int32u)-1)>>(32-Ac4_channel_mask_Size);
-            int32u nonstd_bed_channel_assignment_mask=0;
-            for (size_t i=0; i<Ac4_channel_mask_Size; i++)
-                if (dsi_substream_channel_mask&(1<<i))
-                    for (size_t j=0; j<2; j++)
-                        if (Ac4_channel_mask[i][j]!=ch_Max)
-                            nonstd_bed_channel_assignment_mask|=Ac4_channel_mask[i][j];
-            Param_Info1(AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask));
+            #if MEDIAINFO_TRACE
+                int32u nonstd_bed_channel_assignment_mask=0;
+                for (size_t i=0; i<Ac4_channel_mask_Size; i++)
+                    if (dsi_substream_channel_mask&(1<<i))
+                        for (size_t j=0; j<2; j++)
+                            if (Ac4_channel_mask[i][j]!=ch_Max)
+                                nonstd_bed_channel_assignment_mask|=Ac4_channel_mask[i][j];
+                Param_Info1(AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask));
+            #endif //MEDIAINFO_TRACE
         }
         else
         {

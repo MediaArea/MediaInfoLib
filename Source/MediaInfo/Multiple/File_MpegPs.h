@@ -334,7 +334,9 @@ private :
     #if MEDIAINFO_SEEK
         std::map<int16u, int64u>    Unsynch_Frame_Counts;
         int64u                      Seek_Value;
+        #if MEDIAINFO_IBIUSAGE
         int64u                      Seek_Value_Maximal;
+        #endif //MEDIAINFO_IBIUSAGE
         int64u                      Seek_ID;
         bool                        Duration_Detected;
     #endif //MEDIAINFO_SEEK

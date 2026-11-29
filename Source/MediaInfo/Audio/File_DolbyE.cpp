@@ -3685,13 +3685,11 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata ServiceKind", "N NTY");
                 Fill(Stream_Audio, program, "AC3_Metadata ServiceKind/String", AC3_Mode_String[AC3_Mode_Pos(meta[ac3_bsmod], meta[ac3_acmod])]);
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata ServiceKind/String", "Y NTN");
-                int8u Channels = AC3_Channels[meta[ac3_acmod]];
                 Ztring ChannelPositions; ChannelPositions.From_UTF8(AC3_ChannelPositions[meta[ac3_acmod]]);
                 Ztring ChannelPositions2; ChannelPositions2.From_UTF8(AC3_ChannelPositions2[meta[ac3_acmod]]);
                 Ztring ChannelLayout; ChannelLayout.From_UTF8(meta[ac3_lfeon] ? AC3_ChannelLayout_lfeon[meta[ac3_acmod]] : AC3_ChannelLayout_lfeoff[meta[ac3_acmod]]);
                 if (meta[ac3_lfeon])
                 {
-                    Channels += 1;
                     ChannelPositions += __T(", LFE");
                     ChannelPositions2 += __T(".1");
                 }

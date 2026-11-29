@@ -524,7 +524,6 @@ private :
     int8u frame_rate_index;
     bool fs_index;
     int8u frame_rate_factor;
-    int8u frame_rate_fraction;
     int8u max_group_index;
     int8u n_substreams;
     vector<size_t> IFrames;

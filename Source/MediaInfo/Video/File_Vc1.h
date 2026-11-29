@@ -123,10 +123,6 @@ private :
     int16u TemporalReference_Offset;
 
     //Temp
-    size_t Width;
-    size_t Height;
-    size_t RatioValue;
-    size_t BitRate;
     int8u  start_code;
     bool   EntryPoint_Parsed;
     float64 FrameRate;

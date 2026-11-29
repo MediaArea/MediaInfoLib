@@ -884,7 +884,6 @@ namespace Elements
     const int64u ftyp_cmfl=0x636D666C;
     const int64u ftyp_cmfs=0x636D6673;
     const int64u ftyp_dash=0x64617368;
-    const int64u ftyp_isom=0x69736F6D;
     const int64u ftyp_mif3=0x6D696633;
     const int64u ftyp_caqv=0x63617176;
     const int64u idat=0x69646174;
@@ -951,7 +950,6 @@ namespace Elements
     const int64u moov_meta___day=0xA9646179;
     const int64u moov_meta__disk=0x6469736B;
     const int64u moov_meta__trkn=0x74726B6E;
-    const int64u moov_meta__trng=0x74726E67;
     const int64u moov_meta__covr=0x636F7672;
     const int64u moov_meta__gnre=0x676E7265;
     const int64u moov_meta_bxml=0x62786D6C;
@@ -1012,8 +1010,6 @@ namespace Elements
     const int64u moov_trak_mdia_minf_dinf_dref=0x64726566;
     const int64u moov_trak_mdia_minf_dinf_dref_alis=0x616C6973;
     const int64u moov_trak_mdia_minf_dinf_dref_rsrc=0x72737263;
-    const int64u moov_trak_mdia_minf_dinf_dref_url_=0x75726C20;
-    const int64u moov_trak_mdia_minf_dinf_derf_urn_=0x75726E20;
     const int64u moov_trak_mdia_minf_gmhd=0x676D6864;
     const int64u moov_trak_mdia_minf_gmhd_gmin=0x676D696E;
     const int64u moov_trak_mdia_minf_gmhd_tmcd=0x746D6364;
@@ -1036,7 +1032,6 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stps=0x73747073;
     const int64u moov_trak_mdia_minf_stbl_stsc=0x73747363;
     const int64u moov_trak_mdia_minf_stbl_stsd=0x73747364;
-    const int64u moov_trak_mdia_minf_stbl_stsd_alac=0x616C6163;
     const int64u moov_trak_mdia_minf_stbl_stsd_mebx=0x6D656278;
     const int64u moov_trak_mdia_minf_stbl_stsd_mebx_keys=0x6B657973;
     const int64u moov_trak_mdia_minf_stbl_stsd_mebx_keys_PHDR=0x50484452;
@@ -1104,12 +1099,14 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_hvcE=0x68766345;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_iacb=0x69616362;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm=0x6964666D;
+#if MEDIAINFO_TRACE
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_atom=0x61746F6D;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_qtat=0x71746174;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_fxat=0x66786174;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_priv=0x70726976;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_subs=0x73756273;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_cspc=0x63737063;
+#endif //MEDIAINFO_TRACE
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_jp2h=0x6A703268;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_jp2h_colr=0x636F6C72;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_jp2h_ihdr=0x69686472;
@@ -1157,27 +1154,27 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stz2=0x73747A32;
     const int64u moov_trak_mdia_minf_sthd=0x73746864;
     const int64u moov_trak_mdia_minf_vmhd=0x766D6864;
-    const int64u moov_trak_meta=0x6D657461;
-    const int64u moov_trak_meta______=0x2D2D2D2D;
-    const int64u moov_trak_meta___day=0xA9646179;
-    const int64u moov_trak_meta__disk=0x6469736B;
-    const int64u moov_trak_meta__trkn=0x74726B6E;
-    const int64u moov_trak_meta__trng=0x74726E67;
-    const int64u moov_trak_meta__covr=0x636F7672;
-    const int64u moov_trak_meta__gnre=0x676E7265;
-    const int64u moov_trak_meta_bxml=0x62786D6C;
-    const int64u moov_trak_meta_hdlr=0x68646C72;
-    const int64u moov_trak_meta_hdlr_mdir=0x6D646972;
-    const int64u moov_trak_meta_hdlr_mdta=0x6D647461;
-    const int64u moov_trak_meta_hdlr_mp7b=0x6D703762;
-    const int64u moov_trak_meta_hdlr_mp7t=0x6D703774;
-    const int64u moov_trak_meta_keys=0x6B657973;
-    const int64u moov_trak_meta_keys_mdta=0x6D647461;
-    const int64u moov_trak_meta_ilst=0x696C7374;
-    const int64u moov_trak_meta_ilst_xxxx_data=0x64617461;
-    const int64u moov_trak_meta_ilst_xxxx_mean=0x6D65616E;
-    const int64u moov_trak_meta_ilst_xxxx_name=0x6E616D65;
-    const int64u moov_trak_meta_xml=0x786D6C20;
+    //const int64u moov_trak_meta=0x6D657461;
+    //const int64u moov_trak_meta______=0x2D2D2D2D;
+    //const int64u moov_trak_meta___day=0xA9646179;
+    //const int64u moov_trak_meta__disk=0x6469736B;
+    //const int64u moov_trak_meta__trkn=0x74726B6E;
+    //const int64u moov_trak_meta__trng=0x74726E67;
+    //const int64u moov_trak_meta__covr=0x636F7672;
+    //const int64u moov_trak_meta__gnre=0x676E7265;
+    //const int64u moov_trak_meta_bxml=0x62786D6C;
+    //const int64u moov_trak_meta_hdlr=0x68646C72;
+    //const int64u moov_trak_meta_hdlr_mdir=0x6D646972;
+    //const int64u moov_trak_meta_hdlr_mdta=0x6D647461;
+    //const int64u moov_trak_meta_hdlr_mp7b=0x6D703762;
+    //const int64u moov_trak_meta_hdlr_mp7t=0x6D703774;
+    //const int64u moov_trak_meta_keys=0x6B657973;
+    //const int64u moov_trak_meta_keys_mdta=0x6D647461;
+    //const int64u moov_trak_meta_ilst=0x696C7374;
+    //const int64u moov_trak_meta_ilst_xxxx_data=0x64617461;
+    //const int64u moov_trak_meta_ilst_xxxx_mean=0x6D65616E;
+    //const int64u moov_trak_meta_ilst_xxxx_name=0x6E616D65;
+    //const int64u moov_trak_meta_xml=0x786D6C20;
     const int64u moov_trak_tapt=0x74617074;
     const int64u moov_trak_tapt_clef=0x636C6566;
     const int64u moov_trak_tapt_enof=0x656E6F66;
@@ -6823,6 +6820,9 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
         Element_End0();
     }
     Element_Info2(Total, " samples");
+    #if !MEDIAINFO_TRACE && !MEDIAINFO_CONFORMANCE
+        (void)Total;
+    #endif
 }
 
 //---------------------------------------------------------------------------
@@ -12038,7 +12038,6 @@ void File_Mpeg4::moov_udta_chpl()
     std::string ValueS;
     int64u Time;
     int8u Size;
-    size_t Pos=0;
     Skip_B4(                                                    "(Unknown)");
     Skip_B1(                                                    "Chapter Count");
     Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
@@ -12054,9 +12053,6 @@ void File_Mpeg4::moov_udta_chpl()
         FILLING_BEGIN();
             Fill(Stream_Menu, StreamPos_Last, Ztring().Duration_From_Milliseconds(Time/10000).To_UTF8().c_str(), Value);
         FILLING_END();
-
-        //Next
-        Pos++;
     }
     Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_End, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
 }

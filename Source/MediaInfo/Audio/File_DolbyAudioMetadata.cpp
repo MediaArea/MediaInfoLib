@@ -36,6 +36,7 @@ namespace MediaInfoLib
 // Info
 //***************************************************************************
 
+#if MEDIAINFO_TRACE
 static const char* metadata_segment_Name[] =
 {
     "End",
@@ -50,7 +51,10 @@ static const char* metadata_segment_Name[] =
     "Dolby Atmos Metadata",
     "Dolby Atmos Supplemental Metadata",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const size_t metadata_segment_Name_Size=sizeof(metadata_segment_Name)/sizeof(const char*);
+#endif //MEDIAINFO_TRACE
 
 static const char* binaural_render_mode_Name[] =
 {

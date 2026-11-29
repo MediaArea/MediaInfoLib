@@ -62,7 +62,6 @@ namespace Elements
     const int64u free=0x66726565;
     const int64u ftyp=0x66747970;
     const int64u mdat=0x6D646174;
-    const int64u moov_meta______=0x2D2D2D2D;
     const int64u moov_meta___ART=0xA9415254;
     const int64u moov_meta___alb=0xA9616C62;
     const int64u moov_meta___ard=0xA9617264;
@@ -114,7 +113,6 @@ namespace Elements
     const int64u moov_meta__cnID=0x636E4944;
     const int64u moov_meta__cpil=0x6370696C;
     const int64u moov_meta__cprt=0x63707274;
-    const int64u moov_meta__covr=0x636F7672;
     const int64u moov_meta__desc=0x64657363;
     const int64u moov_meta__disk=0x6469736B;
     const int64u moov_meta__dscp=0x64736370;
@@ -136,8 +134,6 @@ namespace Elements
     const int64u moov_meta__purd=0x70757264;
     const int64u moov_meta__purl=0x7075726C;
     const int64u moov_meta__rate=0x72617465;
-    const int64u moov_meta__rndu=0x726E6475;
-    const int64u moov_meta__rpdu=0x72706475;
     const int64u moov_meta__rtng=0x72746E67;
     const int64u moov_meta__sdes=0x73646573;
     const int64u moov_meta__sfID=0x73664944;
@@ -160,9 +156,6 @@ namespace Elements
     const int64u moov_meta__tvsn=0x7476736E;
     const int64u moov_meta__xid_=0x78696420;
     const int64u moov_meta__year=0x79656172;
-    const int64u moov_meta__yyrc=0x79797263;
-    const int64u moov_trak_mdia_hdlr_alis=0x616C6973;
-    const int64u moov_trak_mdia_hdlr_hint=0x68696E74;
     const int64u skip=0x736B6970;
     const int64u uuid=0x75756964;
     const int64u wide=0x77696465;

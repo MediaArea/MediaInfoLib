@@ -69,7 +69,6 @@ private :
     //Temp
     std::vector<int32u> Sizes;
     size_t              Sizes_Pos;
-    int8u               Version;
     bool                IsDpx;
     bool                LittleEndian;
 

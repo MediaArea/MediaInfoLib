@@ -1508,10 +1508,10 @@ void MediaInfo_Internal::Entry()
             Reader_Cin_Thread* Cin=new Reader_Cin_Thread;
             Cin->Run();
             Open_Buffer_Init();
-            clock_t LastIn=-1;
+            clock_t LastIn=(clock_t)-1;
             int64u TimeOut_Temp=MediaInfoLib::Config.TimeOut_Get();
             int64u TimeOut_Temp2=TimeOut_Temp*CLOCKS_PER_SEC;
-            clock_t TimeOut=(!CLOCKS_PER_SEC || !TimeOut_Temp || TimeOut_Temp2/CLOCKS_PER_SEC==TimeOut_Temp)?((clock_t)TimeOut_Temp2):-1;
+            clock_t TimeOut=(!CLOCKS_PER_SEC || !TimeOut_Temp || TimeOut_Temp2/CLOCKS_PER_SEC==TimeOut_Temp)?((clock_t)TimeOut_Temp2):(clock_t)-1;
 
             while (!CtrlC_IsReceived)
             {
@@ -1524,14 +1524,14 @@ void MediaInfo_Internal::Entry()
                     Cin->IsManaged();
                     if (IsFinished || Config.RequestTerminate)
                         break;
-                    if (TimeOut!=-1)
+                    if (TimeOut!=(clock_t)-1)
                         LastIn=clock();
                 }
                 else
                 {
                     if (IsEnded)
                         break;
-                    if (LastIn!=-1)
+                    if (LastIn!=(clock_t)-1)
                     {
                         clock_t NewLastIn=clock();
                         if (NewLastIn-LastIn>=TimeOut)

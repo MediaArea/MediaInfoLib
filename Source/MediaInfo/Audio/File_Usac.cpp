@@ -134,6 +134,7 @@ static const int16u huffman_scl[][4]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const int16u arith_lookup_m[]=
 {
     0x01,0x34,0x0D,0x13,0x12,0x25,0x00,0x3A,0x05,0x00,0x21,0x13,0x1F,0x1A,0x1D,0x36,
@@ -390,6 +391,7 @@ static const int16u arith_cf_r[][4]=
     {12661,  5700,  3751,     0},
     {10827,  6884,  2929,     0}
 };
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 static const int8u freq_res[]=
@@ -398,12 +400,13 @@ static const int8u freq_res[]=
 };
 
 //---------------------------------------------------------------------------
-static const int8u freq_res_ld[]=
-{
-    0, 23, 15, 12,  9,  7,  5,  4
-};
+//static const int8u freq_res_ld[]=
+//{
+//    0, 23, 15, 12,  9,  7,  5,  4
+//};
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const int8u pb_stride[]=
 {
     1,  2,  5, 28
@@ -1072,6 +1075,7 @@ static const int8u  nBitsTsdCWTab64[]=
     61, 61, 61, 60, 60, 60, 59, 58, 58, 57, 56, 55, 53, 52, 51, 49,
     48, 46, 44, 42, 40, 38, 35, 33, 30, 27, 23, 20, 16, 11,  6,  0
 };
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //***************************************************************************
 // Info
@@ -1109,6 +1113,7 @@ enum usacElementType_Value
     ID_USAC_EXT,
     ID_USAC_Max
 };
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const char* usacElementType_IdNames[]=
 {
     "SCE",
@@ -1117,6 +1122,7 @@ static const char* usacElementType_IdNames[]=
     "EXT",
 };
 static_assert(sizeof(usacElementType_IdNames)/sizeof(const char*)==ID_USAC_Max, "");
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 enum usacExtElementType_Value
@@ -1163,18 +1169,14 @@ enum loudnessInfoSetExtType_Value
     UNIDRCLOUDEXT_EQ,
     UNIDRCLOUDEXT_Max
 };
+#if MEDIAINFO_TRACE
 static const char* loudnessInfoSetExtType_IdNames[]=
 {
     "UNIDRCLOUDEXT_TERM",
     "UNIDRCLOUDEXT_EQ",
 };
 static_assert(sizeof(loudnessInfoSetExtType_IdNames)/sizeof(const char*)==UNIDRCLOUDEXT_Max, "");
-static const char* loudnessInfoSetExtType_ConfNames[]=
-{
-    "",
-    "V1loudnessInfo",
-};
-static_assert(sizeof(loudnessInfoSetExtType_ConfNames)/sizeof(const char*)==UNIDRCLOUDEXT_Max, "");
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 enum uniDrcConfigExtType_Value
@@ -1184,6 +1186,7 @@ enum uniDrcConfigExtType_Value
     UNIDRCCONFEXT_V1,
     UNIDRCCONFEXT_Max
 };
+#if MEDIAINFO_TRACE
 static const char* uniDrcConfigExtType_IdNames[]=
 {
     "UNIDRCCONFEXT_TERM",
@@ -1191,6 +1194,7 @@ static const char* uniDrcConfigExtType_IdNames[]=
     "UNIDRCCONFEXT_V1",
 };
 static_assert(sizeof(uniDrcConfigExtType_IdNames)/sizeof(const char*)==UNIDRCCONFEXT_Max, "");
+#endif //MEDIAINFO_TRACE
 static const char* uniDrcConfigExtType_ConfNames[]=
 {
     "",
@@ -1212,18 +1216,6 @@ enum usacConfigExtType_Value
     ID_CONFIG_EXT_STREAM_ID,
     ID_CONFIG_EXT_Max
 };
-static const char* usacConfigExtType_IdNames[]=
-{
-    "ID_CONFIG_EXT_FILL",
-    "",
-    "ID_CONFIG_EXT_LOUDNESS_INFO",
-    "",
-    "",
-    "",
-    "",
-    "ID_CONFIG_EXT_STREAM_ID",
-};
-static_assert(sizeof(usacConfigExtType_IdNames)/sizeof(const char*)==ID_CONFIG_EXT_Max, "");
 static const char* usacConfigExtType_ConfNames[]=
 {
     "ConfigExtFill",
@@ -1312,6 +1304,7 @@ static Ztring Loudness_Value(int8u methodDefinition, int8u methodValue)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const char* measurementSystems[]=
 {
     "",
@@ -1338,6 +1331,7 @@ static const char* reliabilities[]=
     "Accurate",
 };
 auto reliabilities_Size=sizeof(reliabilities)/sizeof(const char*);
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 static const char* drcSetEffect_List[]=

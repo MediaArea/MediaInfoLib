@@ -488,9 +488,6 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-const size_t Avc_Errors_MaxCount=32;
-
-//---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 static const char* Avc_primary_pic_type[]=
 {
@@ -521,7 +518,6 @@ static const char* Avc_slice_type[]=
 };
 
 //---------------------------------------------------------------------------
-const int8u Avc_pic_struct_Size=9;
 #if MEDIAINFO_TRACE
 static const char* Avc_pic_struct[]=
 {
@@ -3801,7 +3797,7 @@ void File_Avc::sei_message_user_data_registered_itu_t_t35_GA94_03_Delayed(int32u
             Element_End0();
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
-        TemporalReferences_Min+=((seq_parameter_sets[seq_parameter_set_id]->frame_mbs_only_flag | !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
+        TemporalReferences_Min+=((seq_parameter_sets[seq_parameter_set_id]->frame_mbs_only_flag || !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
     }
 }
 
@@ -5292,7 +5288,6 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
 
     //Creating all GOP values
     std::vector<Ztring> GOPs;
-    size_t GOP_Frame_Count=0;
     size_t GOP_BFrames_Max=0;
     size_t I_Pos1=PictureTypes.find('I');
     while (I_Pos1!=std::string::npos)
@@ -5336,7 +5331,6 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
             }
             else
                 GOPs.push_back(Ztring()); //There is a problem, blank
-            GOP_Frame_Count+=I_Pos2-I_Pos1;
         }
         I_Pos1=I_Pos2;
     }

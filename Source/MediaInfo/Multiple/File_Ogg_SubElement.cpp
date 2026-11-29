@@ -91,7 +91,6 @@ namespace MediaInfoLib
 
 namespace Elements
 {
-    const int32u fLaC=0x664C6143;
 
     //http://wiki.xiph.org/index.php/MIMETypesCodecs
     OGG_ID(CELT,     43454C54, 20202020, 8)

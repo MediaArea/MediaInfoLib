@@ -69,7 +69,6 @@ namespace Elements
 
     const int32u MANZ=0x4D414E5A; //Manzanita Systems
 
-    const int32u DVB =0x00000001; //Forced value, does not exist is stream
 }
 
 //***************************************************************************
@@ -994,6 +993,7 @@ const char* Mpeg_Descriptors_stream_Codec(int8u descriptor_tag, int32u format_id
     }
 }
 
+#if MEDIAINFO_TRACE
 static const char* Mpeg_Descriptors_descriptor_tag_extension_Array[] = {
     "image_icon_descriptor",
     "cpcm_delivery_signalling_descriptor",
@@ -1030,7 +1030,10 @@ static const char* Mpeg_Descriptors_descriptor_tag_extension_Array[] = {
     "TTML_subtitling_descriptor",
     "DTS-UHD_descriptor ",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const auto Mpeg_Descriptors_descriptor_tag_extension_Array_Size = sizeof(Mpeg_Descriptors_descriptor_tag_extension_Array) / sizeof(*Mpeg_Descriptors_descriptor_tag_extension_Array);
+#endif //MEDIAINFO_TRACE
 #if MEDIAINFO_TRACE
 static string Mpeg_Descriptors_descriptor_tag_extension(int8u descriptor_tag_extension)
 {
@@ -1573,6 +1576,7 @@ static string JpegXs_Plev(int16u Value, bool Bayer=false)
 };
 
 //---------------------------------------------------------------------------
+/*
 const int16u DVB_Text_00[96]=
 {
     0x00A0,
@@ -1672,6 +1676,7 @@ const int16u DVB_Text_00[96]=
     0x0148,
     0x00AD,
 };
+*/
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE

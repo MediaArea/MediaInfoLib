@@ -40,6 +40,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mga_Section_Names[]=
 {
     "Audio Essence",
@@ -47,7 +48,10 @@ static const char* Mga_Section_Names[]=
     "Audio Metadata Payload",
     "UL-defined metadata",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const size_t Mga_Section_Names_Size=sizeof(Mga_Section_Names)/sizeof(*Mga_Section_Names);
+#endif //MEDIAINFO_TRACE
 
 //***************************************************************************
 // Constructor/Destructor
