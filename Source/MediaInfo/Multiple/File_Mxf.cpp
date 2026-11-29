@@ -7964,6 +7964,44 @@ void File_Mxf::ImfImage_Generic (const imf_image& Image, conformance_errors& Err
 }
 
 //---------------------------------------------------------------------------
+// Active Area Rectangle in the Display Rectangle (SMPTE ST 2067-2:2020 Annex G)
+void File_Mxf::ImfImage_ActiveArea (const imf_image& Image, conformance_errors& Errors)
+{
+    const auto& Properties=*Image.Properties;
+    const auto UInt32_Get=[&](int64u Key, const char* Name, int64u& Value) {
+        const auto Item=Property_Get(Properties, Key);
+        if (!Item)
+            return false;
+        if (Item->size()!=4)
+        {
+            Errors.Add(string(Name)+" is not 4 bytes (actual "+to_string(Item->size())+')');
+            return false;
+        }
+        Value=BigEndian2int32u(Item->data());
+        return true;
+    };
+    static const struct { int64u Active, ActiveOffset, Display, Sampled, Stored; const char* Name; const char* Offset_Name; const char* Display_Name; } Dimensions[2]=
+    {
+        {Elements::ActiveWidth, Elements::ActiveXOffset, 0x3209, 0x3205, 0x3203, "Active Width", "Active X Offset", "Display Width"},
+        {Elements::ActiveHeight, Elements::ActiveYOffset, 0x3208, 0x3204, 0x3202, "Active Height", "Active Y Offset", "Display Height"},
+    };
+    for (const auto& Dimension : Dimensions)
+    {
+        int64u Active, Offset=0, Display=0;
+        const auto Active_IsPresent=UInt32_Get(Dimension.Active, Dimension.Name, Active);
+        const auto Offset_IsPresent=UInt32_Get(Dimension.ActiveOffset, Dimension.Offset_Name, Offset);
+        if (!Active_IsPresent && !Offset_IsPresent)
+            continue;
+        if (!UInt32_Get(Dimension.Display, Dimension.Display_Name, Display) && !UInt32_Get(Dimension.Sampled, "Sampled size", Display) && !UInt32_Get(Dimension.Stored, "Stored size", Display))
+            continue;
+        if (!Active_IsPresent)
+            Active=Display; //Default value
+        if (Active+Offset>Display)
+            Errors.Add(string(Dimension.Name)+" and "+Dimension.Offset_Name+" are not in the "+Dimension.Display_Name+" (actual "+to_string(Active)+'+'+to_string(Offset)+", expected <= "+to_string(Display)+')');
+    }
+}
+
+//---------------------------------------------------------------------------
 // Mastering Display Color Volume Metadata: all or none of the items, recommended order of the primaries
 void File_Mxf::ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings)
 {
@@ -8067,6 +8105,10 @@ const regxml_property RegXml_Properties[]=
     { "ActiveFormatDescriptor",         0x3218, RegXml_UInt8 },
     { "ColorPrimaries",                 0x3219, RegXml_UL },
     { "CodingEquations",                0x321A, RegXml_UL },
+    { "ActiveHeight",                   Elements::ActiveHeight, RegXml_UInt32 },
+    { "ActiveWidth",                    Elements::ActiveWidth, RegXml_UInt32 },
+    { "ActiveXOffset",                  Elements::ActiveXOffset, RegXml_UInt32 },
+    { "ActiveYOffset",                  Elements::ActiveYOffset, RegXml_UInt32 },
     //CDCI Picture Essence Descriptor
     { "ComponentDepth",                 0x3301, RegXml_UInt32 },
     { "HorizontalSubsampling",          0x3302, RegXml_UInt32 },
@@ -8600,6 +8642,8 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
             if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
                 Errors.Add("ACES images are not frame-wrapped");
             CompliantWith_St20655(Image, Errors);
+            if (Image.DescriptorKey==Groups::RGBADescriptor)
+                ImfImage_ActiveArea(Image, Errors);
             CompliantWith_St206750_SubDescriptors(Image, Errors, Warnings);
         }
     }
@@ -8648,7 +8692,7 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
 //---------------------------------------------------------------------------
 // Image Track File of IMF Application #2E (SMPTE ST 2067-21:2026, which is a superset of the frame characteristics of the editions since 2016), descriptors only
 // Items not permitted in an edition but permitted in another one are accepted: 8K images (since 2026), Alpha Transparency (ignored since 2026), Display F2 Offset (required before 2023), mastering display metadata with COLOR.3 (since 2020)
-// Not checked: rectangles of the active area, composition (ApplicationIdentification, homogeneous image essence, segment duration, MaxCLL and MaxFALL)
+// Not checked: composition (ApplicationIdentification, homogeneous image essence, segment duration, MaxCLL and MaxFALL)
 void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings)
 {
     const auto& Properties=*Image.Properties;
@@ -8679,6 +8723,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
 
     //Generic Picture Essence Descriptor (7.2.1)
     ImfImage_Generic(Image, Errors);
+    ImfImage_ActiveArea(Image, Errors);
     int64u FrameLayout=(int64u)-1;
     Raw_UInt_Get(Get(0x320C), 1, FrameLayout);
     if (FrameLayout>1)
@@ -9539,6 +9584,8 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St206750 (conformance_error
         if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
             Errors.Add("ACES images are not frame-wrapped");
         CompliantWith_St20655(Image, Errors);
+        if (Image.DescriptorKey==Groups::RGBADescriptor)
+            ImfImage_ActiveArea(Image, Errors);
         CompliantWith_St206750_SubDescriptors(Image, Errors, Warnings);
     }
     Warnings.StreamID=StreamID_Save;
