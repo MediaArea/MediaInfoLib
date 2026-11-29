@@ -673,6 +673,9 @@ Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph
     ToReturn+=NewLine(Level)+__T("label=<<b>")+FileName+__T("</b>>");
 
     Ztring Temp;
+    #if !defined(MEDIAINFO_AC4_YES) && !defined(MEDIAINFO_DOLBYE_YES) && !defined(MEDIAINFO_ADM_YES) && !defined(MEDIAINFO_MPEGH3DA_YES)
+        (void)Graph;
+    #endif
     for (size_t StreamPos=0; StreamPos<(size_t)MI.Count_Get(Stream_Audio); StreamPos++)
     {
         #if defined(MEDIAINFO_AC4_YES)
@@ -701,6 +704,8 @@ Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph
 #ifdef MEDIAINFO_GRAPHVIZ_YES
     if (Format==Format_Svg)
         ToReturn=Dot2Svg(ToReturn);
+#else //MEDIAINFO_GRAPHVIZ_YES
+    (void)Format;
 #endif //MEDIAINFO_GRAPHVIZ_YES
 
     MI.Config.File_ExpandSubs_Set(ExpandSub_Old);

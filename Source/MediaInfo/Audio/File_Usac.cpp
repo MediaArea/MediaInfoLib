@@ -134,6 +134,7 @@ static const int16u huffman_scl[][4]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const int16u arith_lookup_m[]=
 {
     0x01,0x34,0x0D,0x13,0x12,0x25,0x00,0x3A,0x05,0x00,0x21,0x13,0x1F,0x1A,0x1D,0x36,
@@ -390,6 +391,7 @@ static const int16u arith_cf_r[][4]=
     {12661,  5700,  3751,     0},
     {10827,  6884,  2929,     0}
 };
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 static const int8u freq_res[]=
@@ -398,12 +400,13 @@ static const int8u freq_res[]=
 };
 
 //---------------------------------------------------------------------------
-static const int8u freq_res_ld[]=
-{
-    0, 23, 15, 12,  9,  7,  5,  4
-};
+//static const int8u freq_res_ld[]=
+//{
+//    0, 23, 15, 12,  9,  7,  5,  4
+//};
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const int8u pb_stride[]=
 {
     1,  2,  5, 28
@@ -1072,6 +1075,7 @@ static const int8u  nBitsTsdCWTab64[]=
     61, 61, 61, 60, 60, 60, 59, 58, 58, 57, 56, 55, 53, 52, 51, 49,
     48, 46, 44, 42, 40, 38, 35, 33, 30, 27, 23, 20, 16, 11,  6,  0
 };
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //***************************************************************************
 // Info
@@ -1109,6 +1113,7 @@ enum usacElementType_Value
     ID_USAC_EXT,
     ID_USAC_Max
 };
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const char* usacElementType_IdNames[]=
 {
     "SCE",
@@ -1117,6 +1122,7 @@ static const char* usacElementType_IdNames[]=
     "EXT",
 };
 static_assert(sizeof(usacElementType_IdNames)/sizeof(const char*)==ID_USAC_Max, "");
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 enum usacExtElementType_Value
@@ -1163,18 +1169,14 @@ enum loudnessInfoSetExtType_Value
     UNIDRCLOUDEXT_EQ,
     UNIDRCLOUDEXT_Max
 };
+#if MEDIAINFO_TRACE
 static const char* loudnessInfoSetExtType_IdNames[]=
 {
     "UNIDRCLOUDEXT_TERM",
     "UNIDRCLOUDEXT_EQ",
 };
 static_assert(sizeof(loudnessInfoSetExtType_IdNames)/sizeof(const char*)==UNIDRCLOUDEXT_Max, "");
-static const char* loudnessInfoSetExtType_ConfNames[]=
-{
-    "",
-    "V1loudnessInfo",
-};
-static_assert(sizeof(loudnessInfoSetExtType_ConfNames)/sizeof(const char*)==UNIDRCLOUDEXT_Max, "");
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 enum uniDrcConfigExtType_Value
@@ -1184,6 +1186,7 @@ enum uniDrcConfigExtType_Value
     UNIDRCCONFEXT_V1,
     UNIDRCCONFEXT_Max
 };
+#if MEDIAINFO_TRACE
 static const char* uniDrcConfigExtType_IdNames[]=
 {
     "UNIDRCCONFEXT_TERM",
@@ -1191,6 +1194,7 @@ static const char* uniDrcConfigExtType_IdNames[]=
     "UNIDRCCONFEXT_V1",
 };
 static_assert(sizeof(uniDrcConfigExtType_IdNames)/sizeof(const char*)==UNIDRCCONFEXT_Max, "");
+#endif //MEDIAINFO_TRACE
 static const char* uniDrcConfigExtType_ConfNames[]=
 {
     "",
@@ -1212,18 +1216,6 @@ enum usacConfigExtType_Value
     ID_CONFIG_EXT_STREAM_ID,
     ID_CONFIG_EXT_Max
 };
-static const char* usacConfigExtType_IdNames[]=
-{
-    "ID_CONFIG_EXT_FILL",
-    "",
-    "ID_CONFIG_EXT_LOUDNESS_INFO",
-    "",
-    "",
-    "",
-    "",
-    "ID_CONFIG_EXT_STREAM_ID",
-};
-static_assert(sizeof(usacConfigExtType_IdNames)/sizeof(const char*)==ID_CONFIG_EXT_Max, "");
 static const char* usacConfigExtType_ConfNames[]=
 {
     "ConfigExtFill",
@@ -1312,6 +1304,7 @@ static Ztring Loudness_Value(int8u methodDefinition, int8u methodValue)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 static const char* measurementSystems[]=
 {
     "",
@@ -1338,6 +1331,7 @@ static const char* reliabilities[]=
     "Accurate",
 };
 auto reliabilities_Size=sizeof(reliabilities)/sizeof(const char*);
+#endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 static const char* drcSetEffect_List[]=
@@ -1513,6 +1507,9 @@ void File_Usac::Read_Buffer_Init()
 //---------------------------------------------------------------------------
 void File_Usac::hcod_sf(const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
     int16u Pos=0;
     int32u index=0;
@@ -1611,6 +1608,9 @@ int32u File_Usac::arith_decode(int16u& low, int16u& high, int16u& value, const i
 //---------------------------------------------------------------------------
 int16u File_Usac::sbr_huff_dec(const int8s(*Table)[2], const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     int8u bit;
     int8s index=0;
 
@@ -1628,6 +1628,9 @@ int16u File_Usac::sbr_huff_dec(const int8s(*Table)[2], const char* Name)
 //---------------------------------------------------------------------------
 int16s File_Usac::huff_dec_1D(const int16s (*Table)[2], const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
 
     int8u bit;
@@ -1716,6 +1719,9 @@ bool File_Usac::BS_Bookmark(File_Usac::bs_bookmark& B)
             LastByte=1;
         }
         Skip_BS(BitsRemaining,                                  LastByte?"Unknown":"Padding");
+        #if !MEDIAINFO_TRACE
+            (void)LastByte;
+        #endif //MEDIAINFO_TRACE
     }
     else if (C.IFrameParsed && Data_BS_Remain()<B.BitsNotIncluded)
         Trusted_IsNot("Too big");
@@ -2176,6 +2182,9 @@ void File_Usac::UsacConfig(size_t BitsNotIncluded)
                 LastByte=1;
             }
             Skip_BS(BitsRemaining,                              LastByte?"Unknown":"Padding");
+            #if !MEDIAINFO_TRACE
+                (void)LastByte;
+            #endif //MEDIAINFO_TRACE
         }
         else if (C.IFrameParsed && Data_BS_Remain()<BitsNotIncluded)
             Trusted_IsNot("Too big");
@@ -2353,6 +2362,9 @@ void File_Usac::Fill_Loudness(const char* Prefix, bool NoConCh)
             Fill_SetOptions(Stream_Audio, 0, "ConformanceCheck", "N NT"); // Hidden in text output (deprecated)
             Fill_SetOptions(Stream_Audio, 0, "ConformanceCheck/Short", "N NT"); // Hidden in text output
         }
+    #else
+        (void)NoConCh;
+        (void)DefaultIdPresent;
     #endif
 }
 
@@ -2361,8 +2373,8 @@ void File_Usac::UsacDecoderConfig()
 {
     #if MEDIAINFO_CONFORMANCE
         usacExtElementType_Present.clear();
-        int8u channelConfiguration_Orders_Pos;
-        int8u channelConfiguration_Orders_Max;
+        int8u channelConfiguration_Orders_Pos = 0;
+        int8u channelConfiguration_Orders_Max = 0;
         int8u CheckChannelConfiguration = (int8u)(C.channelConfigurationIndex && C.channelConfigurationIndex < Aac_Channels_Size_Usac);
         if (CheckChannelConfiguration)
         {
@@ -2390,7 +2402,7 @@ void File_Usac::UsacDecoderConfig()
                     channelConfiguration_Orders_Pos++;
             }
         #endif
-        C.usacElements.push_back({usacElementType, 0});
+        C.usacElements.push_back({usacElementType, 0, false});
         switch (usacElementType)
         {
             case ID_USAC_SCE                                    : UsacSingleChannelElementConfig(); break;
@@ -2905,7 +2917,7 @@ void File_Usac::uniDrcConfigExtension()
             default:
                 Skip_BS(bitSize,                                "Unknown");
         }
-        #pragma warning (suppress : 6385) //Visual Studio fail to detect 'uniDrcConfigExtType<UNIDRCCONFEXT_Max' check when it is inside function parameter and warns about reading invalid data
+        MEDIAINFO_MSVC_SUPPRESS(6385) //Visual Studio fail to detect 'uniDrcConfigExtType<UNIDRCCONFEXT_Max' check when it is inside function parameter and warns about reading invalid data
         BS_Bookmark(B, uniDrcConfigExtType<UNIDRCCONFEXT_Max?string(uniDrcConfigExtType_ConfNames[uniDrcConfigExtType]):("uniDrcConfigExtType"+to_string(uniDrcConfigExtType)));
         Element_End0();
     }
@@ -3195,7 +3207,6 @@ bool File_Usac::drcInstructionsUniDrc(bool V1, bool NoV0)
     #if MEDIAINFO_CONFORMANCE
         C.drcSetEffect |= (int8u)drcSetEffect; // We need only the 8 first bits
     #endif
-    bool IsNOK=false;
     if ((drcSetEffect & (3<<10)) == 0)
     {
         TESTELSE_SB_SKIP(                                       "limiterPeakTargetPresent");
@@ -3338,6 +3349,7 @@ void File_Usac::channelLayout()
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const size_t UsacConfigExtension_usacConfigExtType_Size=8;
 static const char* UsacConfigExtension_usacConfigExtType[UsacConfigExtension_usacConfigExtType_Size]=
 {
@@ -3350,6 +3362,7 @@ static const char* UsacConfigExtension_usacConfigExtType[UsacConfigExtension_usa
     NULL,
     "STREAM_ID",
 };
+#endif //MEDIAINFO_TRACE
 void File_Usac::UsacConfigExtension()
 {
     Element_Begin1("UsacConfigExtension");
@@ -3381,7 +3394,7 @@ void File_Usac::UsacConfigExtension()
                 case ID_CONFIG_EXT_STREAM_ID                  : streamId(); break;
                 default                                       : Skip_BS(usacConfigExtLength,                "Unknown");
             }
-            #pragma warning (suppress : 6385) //Visual Studio fail to detect 'usacConfigExtType<ID_CONFIG_EXT_Max' check when it is inside function parameter and warns about reading invalid data
+            MEDIAINFO_MSVC_SUPPRESS(6385) //Visual Studio fail to detect 'usacConfigExtType<ID_CONFIG_EXT_Max' check when it is inside function parameter and warns about reading invalid data
             if (BS_Bookmark(B, usacConfigExtType<ID_CONFIG_EXT_Max?string(usacConfigExtType_ConfNames[usacConfigExtType]):("usacConfigExtType"+to_string(usacConfigExtType))))
             {
                 #if MEDIAINFO_CONFORMANCE
@@ -3747,6 +3760,9 @@ void File_Usac::UsacFrame(size_t BitsNotIncluded)
                 LastByte=1;
             }
             Skip_BS(BitsRemaining,                              LastByte?"Unknown":"Padding");
+            #if !MEDIAINFO_TRACE
+                (void)LastByte;
+            #endif //MEDIAINFO_TRACE
         }
         else if (C.IFrameParsed && Data_BS_Remain()<BitsNotIncluded)
             Trusted_IsNot("Too big");
@@ -4704,14 +4720,14 @@ void File_Usac::sbrDtdf(size_t ch, bool usacIndependencyFlag)
         C.sbrHandler.bs_df_noise[ch][0]=false;
 
     for (int8u n=1; n<C.sbrHandler.bs_num_noise[ch]; n++)
-        #pragma warning(suppress : 6385, justification : "bs_num_noise will not exceed size of bs_df_noise")
+        MEDIAINFO_MSVC_SUPPRESS(6385, justification : "bs_num_noise will not exceed size of bs_df_noise")
         Get_S1(1, C.sbrHandler.bs_df_noise[ch][n],               "bs_df_noise[ch][noise]");
 
     Element_End0();
 }
 
 //---------------------------------------------------------------------------
-void File_Usac::sbrInvf(size_t ch)
+void File_Usac::sbrInvf(size_t /*ch*/)
 {
     Element_Begin1("sbr_invf");
     for (int8u n=0; n<C.sbrHandler.num_noise_bands; n++ )
@@ -5161,7 +5177,7 @@ void File_Usac::EcData(ec_data_type dataType, int8u paramIdx, int8u startBand, i
 }
 
 //---------------------------------------------------------------------------
-void File_Usac::GroupedPcmData(ec_data_type dataType, bool pairFlag, int8u numQuantSteps, int8u dataBands)
+void File_Usac::GroupedPcmData(ec_data_type /*dataType*/, bool pairFlag, int8u numQuantSteps, int8u dataBands)
 {
     //TODO: Check this code
     if (pairFlag)
@@ -5612,7 +5628,7 @@ void File_Usac::LsbData(ec_data_type dataType, bool bsQuantCoarseXXX, int8u data
 }
 
 //---------------------------------------------------------------------------
-void File_Usac::EcDataPair(ec_data_type dataType, int8u paramIdx, int8u setIdx, int8u dataBands, bool bsDataPairXXX, bool bsQuantCoarseXXX, bool usacIndependencyFlag)
+void File_Usac::EcDataPair(ec_data_type dataType, int8u /*paramIdx*/, int8u setIdx, int8u dataBands, bool bsDataPairXXX, bool bsQuantCoarseXXX, bool usacIndependencyFlag)
 {
     int8u numQuantSteps{};
     switch (dataType)
@@ -5875,7 +5891,7 @@ void File_Usac::Mps212Data(bool usacIndependencyFlag)
 }
 
 //---------------------------------------------------------------------------
-void File_Usac::UsacLfeElement(bool usacIndependencyFlag)
+void File_Usac::UsacLfeElement(bool /*usacIndependencyFlag*/)
 {
     Element_Begin1("UsacLfeElement");
         //fdChannelStream(0, false, false, false, usacIndependencyFlag);
@@ -5952,7 +5968,7 @@ void File_Usac::UsacExtElement(size_t elemIdx, bool usacIndependencyFlag)
                 default:
                     Skip_BS(usacExtElementPayloadLength,        usacExtElementType==ID_EXT_ELE_FILL?"(Not parsed)":"Unknown");
             }
-            #pragma warning (suppress : 6385) //Visual Studio fail to detect 'usacExtElementType<ID_EXT_ELE_Max' check when it is inside function parameter and warns about reading invalid data
+            MEDIAINFO_MSVC_SUPPRESS(6385) //Visual Studio fail to detect 'usacExtElementType<ID_EXT_ELE_Max' check when it is inside function parameter and warns about reading invalid data
             BS_Bookmark(B, usacExtElementType<ID_EXT_ELE_Max?string(usacExtElementType_Names[usacExtElementType]):("usacExtElementType"+to_string(usacExtElementType)));
         }
     }
@@ -6076,14 +6092,17 @@ void File_Usac::AudioPreRoll()
 //---------------------------------------------------------------------------
 void File_Usac::escapedValue(int32u &Value, int8u nBits1, int8u nBits2, int8u nBits3, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
     Get_S4(nBits1, Value,                                       "nBits1");
-    if (Value==((1<<nBits1)-1))
+    if (Value==((1u<<nBits1)-1))
     {
         int32u ValueAdd;
         Get_S4(nBits2, ValueAdd,                                "nBits2");
         Value+=ValueAdd;
-        if (nBits3 && ValueAdd==((1<<nBits2)-1))
+        if (nBits3 && ValueAdd==((1u<<nBits2)-1))
         {
             Get_S4(nBits3, ValueAdd,                            "nBits3");
             Value+=ValueAdd;

@@ -182,7 +182,8 @@ static std::vector<std::pair<string, string>> Trims_Messages(const trim_ranges& 
 {
     // Field and message of the trims out of range
     std::vector<std::pair<string, string>> Messages;
-    for (const auto& Level : { std::make_pair("DolbyVision Level2", &Level2), std::make_pair("DolbyVision Level8", &Level8) })
+    const std::pair<const char*, const trim_ranges*> Levels[]={ {"DolbyVision Level2", &Level2}, {"DolbyVision Level8", &Level8} };
+    for (const auto& Level : Levels)
         for (const auto& Range : *Level.second)
             Messages.emplace_back(Level.first, Range.first + " out of range " + std::to_string(Range.second.Count) + " time(s), first at frame " + std::to_string(Range.second.First_Frame) + " with \"" + Range.second.First_Trim + "\" (actual " + std::to_string(Range.second.First_Value) + ", expected 0 to 4095)");
     return Messages;
@@ -1438,6 +1439,9 @@ struct xsd_attribute
     bool                Required;
     const xsd_value*    Value;
     const char*         Fixed;          // Fixed value
+
+    constexpr xsd_attribute(const char* Name_ = nullptr, bool Required_ = false, const xsd_value* Value_ = nullptr, const char* Fixed_ = nullptr)
+        : Name(Name_), Required(Required_), Value(Value_), Fixed(Fixed_) {}
 };
 
 enum xsd_flags : int8u
@@ -1463,6 +1467,9 @@ struct xsd_element
     const xsd_element*      Children;   // Terminated by a null name
     const xsd_attribute*    Attributes; // Terminated by a null name
     int8u                   Flags;
+
+    constexpr xsd_element(const char* Name_ = nullptr, int8u Min_ = 0, int8u Max_ = 0, int8u Versions_ = 0, const xsd_value* Value_ = nullptr, const xsd_element* Children_ = nullptr, const xsd_attribute* Attributes_ = nullptr, int8u Flags_ = 0)
+        : Name(Name_), Min(Min_), Max(Max_), Versions(Versions_), Value(Value_), Children(Children_), Attributes(Attributes_), Flags(Flags_) {}
 };
 
 //---------------------------------------------------------------------------

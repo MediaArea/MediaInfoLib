@@ -54,9 +54,12 @@ static const char* Dat_pack_id[] =
     "International Standard Recording Code",
     "Pro Binary",
 };
+#if MEDIAINFO_TRACE
 const auto Dat_pack_id_size = sizeof(Dat_pack_id) / sizeof(*Dat_pack_id);
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Dat_fmtid[4] =
 {
     "for audio use",
@@ -64,6 +67,7 @@ static const char* Dat_fmtid[4] =
     nullptr,
     nullptr,
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Dat_emphasis[4] =
@@ -111,6 +115,7 @@ static const int8u Dat_quantization[4] =
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Dat_copy[4] =
 {
     "Yes",
@@ -127,6 +132,7 @@ static const char* Dat_sid[4] =
     "Time-of-day Pro DIO",
     nullptr,
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const float Dat_xrate[8] =
@@ -210,7 +216,7 @@ void File_Dat::Streams_Accept()
         }
         Max_Value >>= 2;
         for (size_t i = 0; i < 4; i++) {
-            if (Max_Value < Values[i] && i != Max_Pos) {
+            if (Max_Value < Values[i] && i != (size_t)Max_Pos) {
                 return -1;
             }
         }
@@ -388,7 +394,6 @@ void File_Dat::Data_Parse()
     Skip_XX(5760,                                               "audio");
     Element_Begin1("dtsubcode");
         BS_Begin();
-        size_t numpacks_Min = 0;
         auto Frame = Priv ? Priv->Frame_Last : file_dat_frame();
         for (int i = 0; i < 7; i++) {
             auto ParityCheck_Cur = Buffer + (size_t)(Buffer_Offset + Element_Offset + i * 8);
@@ -400,9 +405,6 @@ void File_Dat::Data_Parse()
             Element_Begin1("dtsubcodepack");
             int8u id;
             Get_S1(4, id,                                       "id"); Element_Info1C(id && id <= Dat_pack_id_size, Dat_pack_id[id - 1]);
-            if (id) {
-                numpacks_Min++;
-            }
             if (Parity) {
                 Element_Info1("Parity error");
                 Skip_BS(52,                                     "(Skipped)");
@@ -521,8 +523,8 @@ void File_Dat::Data_Parse()
             }
         }
 
-        int8u MoreData[0x100];
         #if MEDIAINFO_EVENTS
+            int8u MoreData[0x100];
             EVENT_BEGIN(DvDif, Change, 0)
                 Event.StreamOffset = File_Size + Buffer_Offset;
                 Event.FrameNumber = Frame_Count_NotParsedIncluded - 1;
@@ -745,6 +747,10 @@ void File_Dat::dtdatepack(string& Date)
 
 void File_Dat::Get_BCD(int8u& Value, const char* Name0, const char* Name1)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name0;
+        (void)Name1;
+    #endif //MEDIAINFO_TRACE
     int8u Value0;
     Get_S1 (4, Value0,                                          Name0);
     Get_S1 (4, Value,                                           Name1);

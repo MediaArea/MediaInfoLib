@@ -62,7 +62,6 @@ namespace Elements
     const int64u free=0x66726565;
     const int64u ftyp=0x66747970;
     const int64u mdat=0x6D646174;
-    const int64u moov_meta______=0x2D2D2D2D;
     const int64u moov_meta___ART=0xA9415254;
     const int64u moov_meta___alb=0xA9616C62;
     const int64u moov_meta___ard=0xA9617264;
@@ -114,7 +113,6 @@ namespace Elements
     const int64u moov_meta__cnID=0x636E4944;
     const int64u moov_meta__cpil=0x6370696C;
     const int64u moov_meta__cprt=0x63707274;
-    const int64u moov_meta__covr=0x636F7672;
     const int64u moov_meta__desc=0x64657363;
     const int64u moov_meta__disk=0x6469736B;
     const int64u moov_meta__dscp=0x64736370;
@@ -136,8 +134,6 @@ namespace Elements
     const int64u moov_meta__purd=0x70757264;
     const int64u moov_meta__purl=0x7075726C;
     const int64u moov_meta__rate=0x72617465;
-    const int64u moov_meta__rndu=0x726E6475;
-    const int64u moov_meta__rpdu=0x72706475;
     const int64u moov_meta__rtng=0x72746E67;
     const int64u moov_meta__sdes=0x73646573;
     const int64u moov_meta__sfID=0x73664944;
@@ -160,9 +156,6 @@ namespace Elements
     const int64u moov_meta__tvsn=0x7476736E;
     const int64u moov_meta__xid_=0x78696420;
     const int64u moov_meta__year=0x79656172;
-    const int64u moov_meta__yyrc=0x79797263;
-    const int64u moov_trak_mdia_hdlr_alis=0x616C6973;
-    const int64u moov_trak_mdia_hdlr_hint=0x68696E74;
     const int64u skip=0x736B6970;
     const int64u uuid=0x75756964;
     const int64u wide=0x77696465;
@@ -326,10 +319,10 @@ const char* Avs3V_matrix_coefficients(int8u matrix_coefficients);
 //---------------------------------------------------------------------------
 File_Mpeg4::File_Mpeg4()
     :File__Analyze(), File__HasReferences(),
-    File_Buffer_Size_Hint_Pointer{}, FrameCount_MaxPerStream{}, List{}, Version_Temp{}, channelcount{}, mdat_Pos_Max{}, mdat_Pos_Temp{}, 
-    meta_iprp_ipco_Buffer_Size{}, moof_base_data_offset{}, moof_traf_default_sample_duration{}, moof_traf_default_sample_size{},
-    moov_cmov_dcom_Compressor{}, moov_meta_hdlr_Type{}, moov_trak_mdia_minf_stbl_stsd_Pos{}, moov_trak_mdia_minf_stbl_stsz_Pos{},
-    moov_trak_tkhd_DisplayAspectRatio{}, moov_trak_tkhd_Height{}, moov_trak_tkhd_Rotation{}, moov_trak_tkhd_Width{}, moov_udta_meta_keys_ilst_Pos{}
+    List{}, moov_cmov_dcom_Compressor{}, moov_meta_hdlr_Type{}, moov_trak_mdia_minf_stbl_stsd_Pos{}, moov_trak_mdia_minf_stbl_stsz_Pos{},
+    moov_trak_tkhd_Width{}, moov_trak_tkhd_Height{}, moov_trak_tkhd_DisplayAspectRatio{}, moov_trak_tkhd_Rotation{}, moov_udta_meta_keys_ilst_Pos{},
+    moof_base_data_offset{}, FrameCount_MaxPerStream{}, moof_traf_default_sample_duration{}, moof_traf_default_sample_size{},
+    meta_iprp_ipco_Buffer_Size{}, channelcount{}, Version_Temp{}, File_Buffer_Size_Hint_Pointer{}, mdat_Pos_Temp{}, mdat_Pos_Max{}
 {
     //Configuration
     ParserName="MPEG-4";

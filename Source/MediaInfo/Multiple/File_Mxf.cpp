@@ -148,7 +148,9 @@ static bool Mxf_IsSame(const int128u& A, const int128u& B)
     return A.hi==B.hi && A.lo==B.lo;
 }
 
+#if defined(_MSC_VER)
 #pragma warning(disable: 4065) // switch statement contains 'default' but no 'case' labels
+#endif
 
 #if defined(MEDIAINFO_IAB_YES)
     Ztring ChannelLayout_2018_Rename(const Ztring& Channels, const Ztring& Format);
@@ -231,6 +233,14 @@ static const char* Mxf_Param_Info_IfAny(int32u, int64u)
 
 #if MEDIAINFO_TRACE
 //---------------------------------------------------------------------------
+static string Mxf_Param_Info_OrUUID(const int128u& Value, const int128u& UUID)
+{
+    if (const char* Name=Mxf_Param_Info((int32u)Value.hi, Value.lo))
+        return Name;
+    return Ztring().From_UUID(UUID).To_UTF8();
+}
+
+//---------------------------------------------------------------------------
 static const char* Mxf_Category(int8u Category)
 {
     switch(Category)
@@ -296,6 +306,7 @@ static const char* Mxf_MPEG2_CodedContentType(int8u CodedContentType)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mxf_AVC_SequenceParameterSetFlag_Constancy(bool Constancy)
 {
     if (Constancy)
@@ -303,6 +314,7 @@ static const char* Mxf_AVC_SequenceParameterSetFlag_Constancy(bool Constancy)
     else
         return "Constant";
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Mxf_OperationalPattern(const int128u OperationalPattern)
@@ -1090,6 +1102,7 @@ static const char* Mxf_EssenceCompression_Version(const int128u& EssenceCompress
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mxf_Sequence_DataDefinition(const int128u DataDefinition)
 {
     int8u Code4=(int8u)((DataDefinition.lo&0x000000FF00000000LL)>>32);
@@ -1131,6 +1144,7 @@ static const char* Mxf_FrameLayout(int8u FrameLayout)
         default   : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Mxf_FrameLayout_ScanType(int8u FrameLayout)
@@ -1683,115 +1697,115 @@ struct mxf_as11_audiotracklayout_assignment
 };
 static const mxf_as11_audiotracklayout_assignment Mxf_AS11_AudioTrackLayout_ChannelPositions[Mxf_AS11_AudioTrackLayout_Count]=
 {
-    {  2, "Front: C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 1a
-    {  4, "Front: C", NULL, "Front: C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 1b
-    {  8, "Front: C", NULL, "Front: C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 1c
-    {  2, "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 2a
-    {  4, "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 2b
-    {  8, "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 2c
-    {  4, "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 3a
-    {  8, "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 3b
-    {  2, "EBU R 48: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 5a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 5b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 6a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 6b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 7a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 7b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  2, "EBU R 48: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 9a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 9b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  2, "EBU R 48: 10a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 11a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 11b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 11c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  2, "EBU R 123: 2a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 123: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 123: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 123: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8i", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 16, "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", }, //123 16a
-    { 16, "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", }, //123 16b
-    { 16, "Front: L", "Front: R", "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", }, //123 16c
-    { 16, "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", }, //123 16d
-    { 16, "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Side: L", "Side: R", "Side: L", "Side: R", }, //123 16e
-    { 16, "Front: L", "Front: R", NULL, NULL, "Front: L", "Front: R", NULL, NULL, "Front: L", "Front: R", NULL, NULL, "Front: L", "Front: R", "Front: L", "Front: R", }, //123 16f
+    {  2, { "Front: C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 1a
+    {  4, { "Front: C", NULL, "Front: C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 1b
+    {  8, { "Front: C", NULL, "Front: C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 1c
+    {  2, { "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 2a
+    {  4, { "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 2b
+    {  8, { "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 2c
+    {  4, { "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 3a
+    {  8, { "Front: L", "Front: R", "Front: L", "Front: R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 3b
+    {  2, { "EBU R 48: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 5a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 5b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 6a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 6b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 7a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 7b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  2, { "EBU R 48: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 9a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 9b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  2, { "EBU R 48: 10a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 11a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 11b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 11c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  2, { "EBU R 123: 2a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 123: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 123: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 123: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8i", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 16, { "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R" } }, //123 16a
+    { 16, { "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R" } }, //123 16b
+    { 16, { "Front: L", "Front: R", "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R" } }, //123 16c
+    { 16, { "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R" } }, //123 16d
+    { 16, { "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Front: L", "Front: R", "Front: C", "LFE", "Side: L", "Side: R", "Side: L", "Side: R", "Side: L", "Side: R" } }, //123 16e
+    { 16, { "Front: L", "Front: R", NULL, NULL, "Front: L", "Front: R", NULL, NULL, "Front: L", "Front: R", NULL, NULL, "Front: L", "Front: R", "Front: L", "Front: R" } }, //123 16f
 };
 static const mxf_as11_audiotracklayout_assignment Mxf_AS11_AudioTrackLayout_ChannelLayout[Mxf_AS11_AudioTrackLayout_Count]=
 {
-    {  2, "C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 1a
-    {  4, "C", NULL, "C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 1b
-    {  8, "C", NULL, "C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 1c
-    {  2, "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 2a
-    {  4, "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 2b
-    {  8, "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 2c
-    {  4, "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 3a
-    {  8, "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, }, //48 3b
-    {  2, "EBU R 48: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 5a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 5b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 6a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 6b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 7a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 7b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  2, "EBU R 48: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 9a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 9b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  2, "EBU R 48: 10a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 48: 11a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 11b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 48: 11c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  2, "EBU R 123: 2a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 123: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 123: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  4, "EBU R 123: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    {  8, "EBU R 123: 8i", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 12, "EBU R 123: 12h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, },
-    { 16, "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", }, //123 16a
-    { 16, "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", }, //123 16b
-    { 16, "L", "R", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "C", "LFE", "Ls", "Rs", }, //123 16c
-    { 16, "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", }, //123 16d
-    { 16, "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", }, //123 16e
-    { 16, "L", "R", NULL, NULL, "L", "R", NULL, NULL, "L", "R", NULL, NULL, "L", "R", "L", "R", }, //123 16f
+    {  2, { "C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 1a
+    {  4, { "C", NULL, "C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 1b
+    {  8, { "C", NULL, "C", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 1c
+    {  2, { "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 2a
+    {  4, { "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 2b
+    {  8, { "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 2c
+    {  4, { "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 3a
+    {  8, { "L", "R", "L", "R", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } }, //48 3b
+    {  2, { "EBU R 48: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 5a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 5b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 6a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 6b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 7a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 7b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  2, { "EBU R 48: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 9a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 9b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  2, { "EBU R 48: 10a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 48: 11a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 11b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 48: 11c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  2, { "EBU R 123: 2a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 123: 4a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 123: 4b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  4, { "EBU R 123: 4c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    {  8, { "EBU R 123: 8i", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12a", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12b", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12c", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12d", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12e", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12f", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12g", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 12, { "EBU R 123: 12h", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
+    { 16, { "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R" } }, //123 16a
+    { 16, { "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs" } }, //123 16b
+    { 16, { "L", "R", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "C", "LFE", "Ls", "Rs" } }, //123 16c
+    { 16, { "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R" } }, //123 16d
+    { 16, { "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "C", "LFE", "Ls", "Rs", "L", "R", "L", "R" } }, //123 16e
+    { 16, { "L", "R", NULL, NULL, "L", "R", NULL, NULL, "L", "R", NULL, NULL, "L", "R", "L", "R" } }, //123 16f
 };
 
 
@@ -1833,11 +1847,13 @@ static const char* Mxf_AS11_AudioLoudnessStandard[Mxf_AS11_AudioLoudnessStandard
 
 //---------------------------------------------------------------------------
 const size_t Mxf_AS11_AudioDescriptionType_Count=2;
+#if MEDIAINFO_TRACE
 static const char* Mxf_AS11_AudioDescriptionType[Mxf_AS11_AudioDescriptionType_Count]=
 {
     "Control data / Narration",
     "AD Mix",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 const size_t Mxf_AS11_OpenCaptionsType_Count=2;
@@ -1873,6 +1889,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_GammaforCDL(int8u Value)
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 // EBU Tech 3349
 static string Mxf_CameraUnitAcquisitionMetadata_NeutralDensityFilterWheelSetting(int16u Value)
 {
@@ -1882,6 +1899,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_NeutralDensityFilterWheelSetting
         default   : return Ztring::ToZtring(Value).To_UTF8();
     }
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 // EBU Tech 3349
@@ -11682,12 +11700,6 @@ void File_Mxf::Streams_Finish_Descriptor(const int128u DescriptorUID, const int1
     }
 
     //Locators
-    size_t Before_Count[Stream_Max];
-    for (size_t Pos=0; Pos<Stream_Max; Pos++)
-        Before_Count[Pos]=(size_t)-1;
-    Before_Count[Stream_Video]=Count_Get(Stream_Video);
-    Before_Count[Stream_Audio]=Count_Get(Stream_Audio);
-    Before_Count[Stream_Text]=Count_Get(Stream_Text);
     for (size_t Locator_Pos=0; Locator_Pos<Descriptor->second.Locators.size(); Locator_Pos++)
     {
         //Locator
@@ -12508,6 +12520,8 @@ const File_Mxf::properties& File_Mxf::SetProperties_Get(const int128u& InstanceU
         const auto Properties=SetProperties_Duplicates.find(make_pair(InstanceUID, Key));
         if (Properties!=SetProperties_Duplicates.end())
             return Properties->second;
+    #else //MEDIAINFO_CONFORMANCE
+        (void)Key;
     #endif //MEDIAINFO_CONFORMANCE
     return SetProperties_Get(InstanceUID);
 }
@@ -13494,14 +13508,20 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         Error("Preface is missing");
         return Errors; //Next items depend on the Preface
     }
-    if (!IsSD && Test(PrefaceProperties->second, {
-        {0x3B05, "Preface Version", {UInt(0x0103, 2)}, false},
-    }))
-        return Errors;
-    if (!IsXdf && !IsSD && Test(PrefaceProperties->second, {
-        {Elements::IsRIPPresent, "Is RIP Present", {UInt(1, 1)}, false},
-    }))
-        return Errors;
+    if (!IsSD)
+    {
+        if (Test(PrefaceProperties->second, {
+            {0x3B05, "Preface Version", {UInt(0x0103, 2)}, false},
+        }))
+            return Errors;
+    }
+    if (!IsXdf && !IsSD)
+    {
+        if (Test(PrefaceProperties->second, {
+            {Elements::IsRIPPresent, "Is RIP Present", {UInt(1, 1)}, false},
+        }))
+            return Errors;
+    }
     const auto OperationalPattern=Get(PrefaceProperties->second, 0x3B09);
     if ((!OperationalPattern || OperationalPattern->size()!=16 || !IsOP1a(BigEndian2int64u(OperationalPattern->data()), BigEndian2int64u(OperationalPattern->data()+8))) && Error(OperationalPattern?"Preface Operational Pattern is wrong (actual "+Raw_Text(*OperationalPattern)+", expected OP1a with internal essence)":string("Preface Operational Pattern is missing")))
         return Errors;
@@ -13908,19 +13928,24 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                              || TestRange(AVCSubDescriptorProperties->second, Elements::AVCAverageBitRate, "AVC Average Bitrate", 110000000, 115000000))
                                 return Errors;
                         }
-                        else if (Test(AVCSubDescriptorProperties->second, IsIntra?vector<property_expected>{
-                            {Elements::AVCCodedContentKind, "AVC Coded Content Kind", {UInt(1, 1)}, false},
-                            {Elements::AVCMaximumGOPSize, "AVC Maximum GOP Size", {UInt(1, 2)}, false},
-                            {Elements::AVCMaximumBPictureCount, "AVC Maximum B Picture Count", {UInt(0, 2)}, false},
-                            {Elements::AVCMaximumBitRate, "AVC Maximum Bitrate", {UInt(500121600, 4)}, false},
-                            {Elements::AVCProfile, "AVC Profile", {UInt(122, 1)}, false},
-                            {Elements::AVCProfileConstraint, "AVC Profile Constraint", {UInt(0x10, 1)}, false},
-                            {Elements::AVCLevel, "AVC Level", {UInt(52, 1)}, false},
-                            {Elements::AVCDecodingDelay, "AVC Decoding Delay", {UInt(0, 1)}, false},
-                            {Elements::AVCMaximumRefFrames, "AVC Maximum Ref Frames", {UInt(0, 1)}, false},
-                            {Elements::AVCSequenceParameterSetFlag, "AVC Sequence Parameter Set Flag", {UInt(0x20, 1)}, false},
-                            {Elements::AVCPictureParameterSetFlag, "AVC Picture Parameter Set Flag", {UInt(0x20, 1)}, false},
-                        }:vector<property_expected>{
+                        else if (IsIntra)
+                        {
+                            if (Test(AVCSubDescriptorProperties->second, {
+                                {Elements::AVCCodedContentKind, "AVC Coded Content Kind", {UInt(1, 1)}, false},
+                                {Elements::AVCMaximumGOPSize, "AVC Maximum GOP Size", {UInt(1, 2)}, false},
+                                {Elements::AVCMaximumBPictureCount, "AVC Maximum B Picture Count", {UInt(0, 2)}, false},
+                                {Elements::AVCMaximumBitRate, "AVC Maximum Bitrate", {UInt(500121600, 4)}, false},
+                                {Elements::AVCProfile, "AVC Profile", {UInt(122, 1)}, false},
+                                {Elements::AVCProfileConstraint, "AVC Profile Constraint", {UInt(0x10, 1)}, false},
+                                {Elements::AVCLevel, "AVC Level", {UInt(52, 1)}, false},
+                                {Elements::AVCDecodingDelay, "AVC Decoding Delay", {UInt(0, 1)}, false},
+                                {Elements::AVCMaximumRefFrames, "AVC Maximum Ref Frames", {UInt(0, 1)}, false},
+                                {Elements::AVCSequenceParameterSetFlag, "AVC Sequence Parameter Set Flag", {UInt(0x20, 1)}, false},
+                                {Elements::AVCPictureParameterSetFlag, "AVC Picture Parameter Set Flag", {UInt(0x20, 1)}, false},
+                            }))
+                                return Errors;
+                        }
+                        else if (Test(AVCSubDescriptorProperties->second, {
                             {Elements::AVCCodedContentKind, "AVC Coded Content Kind", {UInt(1, 1)}, false},
                             {Elements::AVCMaximumGOPSize, "AVC Maximum GOP Size", {UInt(24, 2)}, false},
                             {Elements::AVCMaximumBPictureCount, "AVC Maximum B Picture Count", {UInt(2, 2)}, false},
@@ -14090,6 +14115,7 @@ bool File_Mxf::CompliantWith_St20672_IsTested (bool WithApplications)
         return St20672_IsRequested || St20675_IsRequested || CompliantWith_St20672_IsCandidate()
             || (WithApplications && (St2067204_IsRequested || St206721_IsRequested || St206750_IsRequested || CompliantWith_St206721_IsCandidate() || CompliantWith_St206750_IsCandidate() || CompliantWith_ImfPlugins_IsTested()));
     #else //MEDIAINFO_CONFORMANCE
+        (void)WithApplications;
         return false;
     #endif //MEDIAINFO_CONFORMANCE
 }
@@ -14159,7 +14185,7 @@ void File_Mxf::Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int6
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence)
+void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 EditRate, int32u /*TrackID*/, int64s Origin, const size_t* StreamCount_BeforeEssence)
 {
     components::iterator Component=Components.find(ComponentUID);
     if (Component==Components.end())
@@ -14319,7 +14345,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, bool IsSourcePackage, const Ztring& TrackName)
+void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, float64 /*EditRate*/, int32u TrackID, int64s Origin, bool IsSourcePackage, const Ztring& TrackName)
 {
     components::iterator Component=Components.find(ComponentUID);
     if (Component==Components.end())
@@ -14429,7 +14455,7 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin)
+void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, float64 /*EditRate*/, int32u TrackID, int64s /*Origin*/)
 {
     components::iterator Component=Components.find(ComponentUID);
     if (Component==Components.end())
@@ -15356,6 +15382,8 @@ void File_Mxf::Position_Update(int64u FutureFileOffset, bool UnsynchParsers)
             Frame_Count_NotParsedIncluded=(int64u)-1;
         }
 
+    #else //if MEDIAINFO_DEMUX || MEDIAINFO_SEEK
+        (void)FutureFileOffset;
     #endif //if MEDIAINFO_DEMUX || MEDIAINFO_SEEK
 
     if (!Tracks.empty() && Tracks.begin()->second.EditRate) //TODO: use the corresponding track instead of the first one
@@ -16034,7 +16062,7 @@ bool File_Mxf::Header_Begin()
                                 if (Buffer_Size_Target<128*1024)
                                     Buffer_Size_Target=128*1024;
                                 //if ((*File_Buffer_Size_Hint_Pointer)<Buffer_Size_Target)
-                                    (*File_Buffer_Size_Hint_Pointer)=Buffer_Size_Target;
+                                (*File_Buffer_Size_Hint_Pointer)=Buffer_Size_Target;
                             }
 
                             return false;
@@ -16104,7 +16132,7 @@ bool File_Mxf::Header_Begin()
                                         if (Buffer_Size_Target<128*1024)
                                             Buffer_Size_Target=128*1024;
                                         //if ((*File_Buffer_Size_Hint_Pointer)<Buffer_Size_Target)
-                                            (*File_Buffer_Size_Hint_Pointer)=Buffer_Size_Target;
+                                        (*File_Buffer_Size_Hint_Pointer)=Buffer_Size_Target;
                                     }
 
                                     return false;
@@ -16206,7 +16234,6 @@ void File_Mxf::Header_Parse()
     }
 
     //Filling
-    int32u Code_Compare3=Code.lo>>32;
     bool IsFiller=(Code.hi>>24)==0x060E2B3401
               && (Code.lo==Elements::FillerData || Code.lo==Elements::TerminatingFillerData);
     const auto IsEssence=(Code.hi>>8)==0x060E2B34010201LL; //Filler code in the essence registry is parsed as essence
@@ -16438,7 +16465,7 @@ void File_Mxf::Header_Parse()
                     if (Buffer_Size_Target<128*1024)
                         Buffer_Size_Target=128*1024;
                     //if ((*File_Buffer_Size_Hint_Pointer)<Buffer_Size_Target)
-                        (*File_Buffer_Size_Hint_Pointer)=(size_t)Buffer_Size_Target;
+                    (*File_Buffer_Size_Hint_Pointer)=(size_t)Buffer_Size_Target;
                 }
 
 
@@ -16651,8 +16678,10 @@ void File_Mxf::Data_Parse()
             Code_Compare4 = (int32u)Essences::FrameWrappedMPEGPictureElement | 0x010000;
         }
 
-        auto Name = Mxf_Param_Info((int32u)Code.hi, Code.lo & 0xFFFFFFFFFF00FF00);
-        Element_Name(Name ? Name : "Unknown stream");
+        #if MEDIAINFO_TRACE
+            auto Name = Mxf_Param_Info((int32u)Code.hi, Code.lo & 0xFFFFFFFFFF00FF00);
+            Element_Name(Name ? Name : "Unknown stream");
+        #endif //MEDIAINFO_TRACE
 
         //Config
         if (!Essences_FirstEssence_Parsed)
@@ -16827,7 +16856,7 @@ void File_Mxf::Data_Parse()
                     ChooseParser__FromCodingScheme(Essence, Descriptor); //Searching by the descriptor
                     if (Essence->second.Parsers.empty())
                         ChooseParser__FromEssence(Essence, Descriptor); //Searching by the track identifier
-                    if ((Essence->second.Parsers.size()==1 || Essence->second.StreamKind==Stream_Video) && Descriptor->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0 || Essence->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0) //TODO: Parsers.size()==1 is for avoiding Dolby E issues, it should be fixed instead
+                    if (((Essence->second.Parsers.size()==1 || Essence->second.StreamKind==Stream_Video) && Descriptor->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0) || Essence->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0) //TODO: Parsers.size()==1 is for avoiding Dolby E issues, it should be fixed instead
                         for (const auto Parser : Essence->second.Parsers)
                             Parser->FrameIsAlwaysComplete=true;
 
@@ -17591,8 +17620,7 @@ void File_Mxf::Data_Parse()
     case 0x##_CODE :    { \
                         std::map<int16u, int128u>::iterator Primer_Value=Primer_Values.find(0x##_CODE); \
                         if (Primer_Value!=Primer_Values.end()) { \
-                            auto Temp = Mxf_Param_Info((int32u)Primer_Value->second.hi, Primer_Value->second.lo); \
-                            Element_Name(Temp ? Temp : Ztring().From_UUID(Code).To_UTF8().c_str()); \
+                            Element_Name(Mxf_Param_Info_OrUUID(Primer_Value->second, Code).c_str()); \
                         } \
                         else { \
                             Element_Name(Ztring().From_CC2(0x##_CODE).To_UTF8().c_str()); \
@@ -17605,8 +17633,7 @@ void File_Mxf::Data_Parse()
 else if ((Primer_Value->second.hi>>24)==0x060E2B3401LL \
       && Primer_Value->second.lo==Elements::_ELEMENT) \
 { \
-    auto Temp = Mxf_Param_Info((int32u)Primer_Value->second.hi, Primer_Value->second.lo); \
-    Element_Name(Temp ? Temp : Ztring().From_UUID(Code).To_UTF8().c_str()); \
+    Element_Name(Mxf_Param_Info_OrUUID(Primer_Value->second, Code).c_str()); \
     _ELEMENT(); \
     Element_Offset=Element_Size; \
 }
@@ -18451,7 +18478,7 @@ void File_Mxf::PrimerPack()
         int16u LocalTag;
         int128u UID;
         Get_B2 (LocalTag,                                       "LocalTag"); Element_Info1(Ztring().From_CC2(LocalTag));
-        Get_UL (UID,                                            "UID", NULL); { auto Temp = Mxf_Param_Info((int32u)UID.hi, UID.lo); Element_Info1(Temp ? Temp : Ztring().From_UUID(UID).To_UTF8().c_str()); };
+        Get_UL (UID,                                            "UID", NULL); Element_Info1(Mxf_Param_Info_OrUUID(UID, UID).c_str());
         Element_End0();
 
         FILLING_BEGIN();
@@ -21337,7 +21364,6 @@ void File_Mxf::FileDescriptor_EssenceContainer()
     FILLING_BEGIN();
         int8u Code6=(int8u)((EssenceContainer.lo&0x0000000000FF0000LL)>>16);
         int8u Code7=(int8u)((EssenceContainer.lo&0x000000000000FF00LL)>> 8);
-        int8u Code8=(int8u)((EssenceContainer.lo&0x00000000000000FFLL)    );
 
         Descriptors[InstanceUID].EssenceContainer=EssenceContainer;
         Descriptor_Fill("Format_Settings_Wrapping", Mxf_EssenceContainer_Mapping(EssenceContainer.lo));
@@ -23372,7 +23398,7 @@ void File_Mxf::PartitionMetadata()
                 if (Buffer_Size_Target<128*1024)
                     Buffer_Size_Target=128*1024;
                 //if ((*File_Buffer_Size_Hint_Pointer)<Buffer_Size_Target)
-                    (*File_Buffer_Size_Hint_Pointer)=Buffer_Size_Target;
+                (*File_Buffer_Size_Hint_Pointer)=Buffer_Size_Target;
             }
         }
     }
@@ -26082,14 +26108,18 @@ void File_Mxf::Info_Rational()
 //---------------------------------------------------------------------------
 void File_Mxf::Get_UL(int128u &Value, const char* Name, const char* (*Param) (int128u))
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+        (void)Param;
+    #endif //MEDIAINFO_TRACE
     //Parsing
     Element_Begin1(Name);
     int128u V;
     int64u Temp;
     Peek_B8(Temp);
     V.hi = Temp;
-    bool IsSmpte = (V.hi >> 32) == 0x060E2B34;
     #if MEDIAINFO_TRACE
+    bool IsSmpte = (V.hi >> 32) == 0x060E2B34;
     if (Trace_Activated && IsSmpte) {
     Skip_B1(                                                    "Identifier"); Param_Info1("Object Identifier");
     Skip_B1(                                                    "Length");
@@ -26383,6 +26413,9 @@ void File_Mxf::Skip_UL(const char* Name)
 //---------------------------------------------------------------------------
 void File_Mxf::Get_UMID(int256u &Value, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Name(Name);
 
     //Parsing
@@ -26481,6 +26514,9 @@ void File_Mxf::Info_Timestamp()
 //---------------------------------------------------------------------------
 void File_Mxf::Get_BER(int64u &Value, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     int8u Length;
     Get_B1(Length,                                              Name);
     if (Length<0x80)
@@ -26914,7 +26950,7 @@ void File_Mxf::ChooseParser__FromEssence(const essences::iterator &Essence, cons
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Avc(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Avc(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -26933,7 +26969,7 @@ void File_Mxf::ChooseParser_Avc(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_DV(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_DV(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -26951,7 +26987,7 @@ void File_Mxf::ChooseParser_DV(const essences::iterator &Essence, const descript
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Mpeg4v(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Mpeg4v(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -26971,7 +27007,7 @@ void File_Mxf::ChooseParser_Mpeg4v(const essences::iterator &Essence, const desc
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Mpegv(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Mpegv(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27002,7 +27038,7 @@ void File_Mxf::ChooseParser_Mpegv(const essences::iterator &Essence, const descr
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Raw(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Raw(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27015,7 +27051,7 @@ void File_Mxf::ChooseParser_Raw(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_RV24(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_RV24(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27048,7 +27084,7 @@ void File_Mxf::ChooseParser_Vc3(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_TimedText(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_TimedText(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Text;
 
@@ -27066,7 +27102,7 @@ void File_Mxf::ChooseParser_TimedText(const essences::iterator &Essence, const d
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Aac(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Aac(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27084,7 +27120,7 @@ void File_Mxf::ChooseParser_Aac(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Adif(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Adif(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27104,7 +27140,7 @@ void File_Mxf::ChooseParser_Adif(const essences::iterator &Essence, const descri
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Adts(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Adts(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27124,7 +27160,7 @@ void File_Mxf::ChooseParser_Adts(const essences::iterator &Essence, const descri
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Latm(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Latm(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27144,7 +27180,7 @@ void File_Mxf::ChooseParser_Latm(const essences::iterator &Essence, const descri
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Ac3(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Ac3(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27162,7 +27198,7 @@ void File_Mxf::ChooseParser_Ac3(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Alaw(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Alaw(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27299,7 +27335,7 @@ void File_Mxf::ChooseParser_ChannelSplitting(const essences::iterator &Essence, 
     ChooseParser_Pcm(Essence, Descriptor);
 }
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Mpega(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Mpega(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27496,7 +27532,7 @@ void File_Mxf::ChooseParser_Jpeg2000(const essences::iterator &Essence, const de
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_ProRes(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_ProRes(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27542,7 +27578,6 @@ void File_Mxf::ChooseParser_Ffv1(const essences::iterator &Essence, const descri
 
     //Filling
     #if defined(MEDIAINFO_FFV1_YES)
-        File__Analyze* Parser=NULL;
         if (Descriptor!=Descriptors.end())
         {
             if (Descriptor->second.Parser)
@@ -27612,7 +27647,7 @@ void File_Mxf::ChooseParser_Phdr(const essences::iterator& Essence, const descri
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_HdrVivid(const essences::iterator& Essence, const descriptors::iterator& Descriptor)
+void File_Mxf::ChooseParser_HdrVivid(const essences::iterator& Essence, const descriptors::iterator& /*Descriptor*/)
 {
     Essence->second.StreamKind = Stream_Other;
     Essence->second.Infos["MuxingMode_MoreInfo"] = "Contains additional metadata for other tracks";
@@ -27631,7 +27666,7 @@ void File_Mxf::ChooseParser_HdrVivid(const essences::iterator& Essence, const de
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_DolbyVisionFrameData(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_DolbyVisionFrameData(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     //Filling
     #if 1 // TODO
@@ -27647,7 +27682,7 @@ void File_Mxf::ChooseParser_DolbyVisionFrameData(const essences::iterator &Essen
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Iab(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Iab(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27665,7 +27700,7 @@ void File_Mxf::ChooseParser_Iab(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Mga(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Mga(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Audio;
 
@@ -27684,14 +27719,14 @@ void File_Mxf::ChooseParser_Mga(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Mxf(const essences::iterator& Essence, const descriptors::iterator& Descriptor)
+void File_Mxf::ChooseParser_Mxf(const essences::iterator& Essence, const descriptors::iterator& /*Descriptor*/)
 {
     if (!IsSub)
         Essence->second.Parsers.push_back(new File_Mxf());
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Vc1(const essences::iterator& Essence, const descriptors::iterator& Descriptor)
+void File_Mxf::ChooseParser_Vc1(const essences::iterator& Essence, const descriptors::iterator& /*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27727,7 +27762,7 @@ void File_Mxf::ChooseParser_Vc2(const essences::iterator& Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Vbi(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Vbi(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     //Filling
     #if defined(MEDIAINFO_VBI_YES)
@@ -27744,7 +27779,7 @@ void File_Mxf::ChooseParser_Vbi(const essences::iterator &Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Ancillary(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Ancillary(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     //Filling
     #if defined(MEDIAINFO_ANCILLARY_YES)
@@ -27763,7 +27798,7 @@ void File_Mxf::ChooseParser_Ancillary(const essences::iterator &Essence, const d
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_xAnc(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_xAnc(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     //Filling
     #if 0
@@ -27778,7 +27813,7 @@ void File_Mxf::ChooseParser_xAnc(const essences::iterator &Essence, const descri
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Hdcam(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Hdcam(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27795,7 +27830,7 @@ void File_Mxf::ChooseParser_Hdcam(const essences::iterator &Essence, const descr
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser_Hevc(const essences::iterator &Essence, const descriptors::iterator &Descriptor)
+void File_Mxf::ChooseParser_Hevc(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/)
 {
     Essence->second.StreamKind=Stream_Video;
 
@@ -27829,7 +27864,7 @@ void File_Mxf::ChooseParser_Exr(const essences::iterator& Essence, const descrip
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::ChooseParser(const essences::iterator &Essence, const descriptors::iterator &Descriptor, stream_t StreamKind, const char* Format)
+void File_Mxf::ChooseParser(const essences::iterator &Essence, const descriptors::iterator &/*Descriptor*/, stream_t StreamKind, const char* Format)
 {
     Essence->second.StreamKind=StreamKind;
 
@@ -27934,7 +27969,7 @@ void File_Mxf::ColorLevels_Compute(descriptors::iterator Descriptor, bool Force,
         }
     }
 
-    if (!Force && (Descriptor->second.MinRefLevel==(int32u)-1 || Descriptor->second.MaxRefLevel==(int32u)-1) || (Descriptor->second.Type!=descriptor::Type_RGBA && Descriptor->second.ColorRange==(int32u)-1))
+    if ((!Force && (Descriptor->second.MinRefLevel==(int32u)-1 || Descriptor->second.MaxRefLevel==(int32u)-1)) || (Descriptor->second.Type!=descriptor::Type_RGBA && Descriptor->second.ColorRange==(int32u)-1))
         return;
 
     // Listing values

@@ -134,28 +134,13 @@ namespace Tiff_Tag
     const int16u BitsPerSample              = 258;
     const int16u Compression                = 259;
     const int16u PhotometricInterpretation  = 262;
-    const int16u Make                       = 271;
-    const int16u Model                      = 272;
     const int16u StripOffsets               = 273;
-    const int16u SamplesPerPixel            = 277;
-    const int16u RowsPerStrip               = 278;
     const int16u StripByteCounts            = 279;
     const int16u XResolution                = 282;
     const int16u YResolution                = 283;
-    const int16u PlanarConfiguration        = 284;
     const int16u ResolutionUnit             = 296;
     const int16u Software                   = 305;
     const int16u ExtraSamples               = 338;
-    const int16u JPEGTables                 = 347;
-    const int16u JPEGProc                   = 512;
-    const int16u JPEGInterchangeFormat      = 513;
-    const int16u JPEGInterchangeFormatLngth = 514;
-    const int16u JPEGRestartInterval        = 515;
-    const int16u JPEGLosslessPredictors     = 517;
-    const int16u JPEGPointTransforms        = 518;
-    const int16u JPEGQTables                = 519;
-    const int16u JPEGDCTables               = 520;
-    const int16u JPEGACTables               = 521;
 }
 
 //---------------------------------------------------------------------------
@@ -173,22 +158,6 @@ static const char* Tiff_Compression_Mode(int32u Compression)
     }
 }
 
-//---------------------------------------------------------------------------
-static const char* Tiff_PhotometricInterpretation(int32u PhotometricInterpretation)
-{
-    switch (PhotometricInterpretation)
-    {
-        case     0 :
-        case     1 : return "B/W or Grey scale";
-        case     2 : return "RGB";
-        case     3 : return "Palette";
-        case     4 : return "Transparency mask";
-        case     5 : return "CMYK";
-        case     6 : return "YCbCr";
-        case     8 : return "CIELAB";
-        default    : return ""; //Unknown
-    }
-}
 
 //---------------------------------------------------------------------------
 static const char* Tiff_PhotometricInterpretation_ColorSpace (int32u PhotometricInterpretation)

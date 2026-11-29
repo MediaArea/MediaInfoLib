@@ -289,7 +289,7 @@ string PercentDecode(const string& In)
                     C2-='A'-10;
                 else
                     C2-='0';
-                Result+=(const char)((C1<<4)|C2);
+                Result+=(char)((C1<<4)|C2);
                 continue;
             }
             default:
@@ -921,7 +921,7 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
     }
 
     #if MEDIAINFO_EVENTS
-        if (size*nmemb)
+        if (size*nmemb!=0)
         {
             struct MediaInfo_Event_Global_BytesRead_0 Event;
             memset(&Event, 0xFF, sizeof(struct MediaInfo_Event_Generic));
@@ -965,7 +965,7 @@ bool Reader_libcurl_HomeIsSet()
     #ifdef WINDOWS_UWP
         return false; //Environment is not aviable
     #else
-        #pragma warning(suppress : 4996) //'getenv': This function or variable may be unsafe.
+        MEDIAINFO_MSVC_SUPPRESS(4996) //'getenv': This function or variable may be unsafe.
         return getenv("HOME")?true:false;
     #endif
 }
@@ -978,14 +978,14 @@ Ztring Reader_libcurl_ExpandFileName(const Ztring &FileName)
         Ztring FileName_Modified(FileName);
         if (FileName_Modified.find(__T("$HOME"))==0)
         {
-            #pragma warning(suppress : 4996) //'getenv': This function or variable may be unsafe.
+            MEDIAINFO_MSVC_SUPPRESS(4996) //'getenv': This function or variable may be unsafe.
             char* env=getenv("HOME");
             if (env)
                 FileName_Modified.FindAndReplace(__T("$HOME"), FileName_From_Native(env));
         }
         if (FileName_Modified.find(__T('~'))==0)
         {
-            #pragma warning(suppress : 4996) //'getenv': This function or variable may be unsafe.
+            MEDIAINFO_MSVC_SUPPRESS(4996) //'getenv': This function or variable may be unsafe.
             char* env=getenv("HOME");
             if (env)
                 FileName_Modified.FindAndReplace(__T("~"), FileName_From_Native(env));
@@ -1762,6 +1762,9 @@ size_t Reader_libcurl::Format_Test_PerParser_Seek (MediaInfo_Internal* MI, size_
 //---------------------------------------------------------------------------
 bool Reader_libcurl::Load(const Ztring &File_Name)
 {
+    #if !defined MEDIAINFO_LIBCURL_DLL_RUNTIME || !MEDIAINFO_EVENTS
+        (void)File_Name;
+    #endif //!defined MEDIAINFO_LIBCURL_DLL_RUNTIME || !MEDIAINFO_EVENTS
     #if defined MEDIAINFO_LIBCURL_DLL_RUNTIME
         if (libcurl_Module_Count==0)
         {

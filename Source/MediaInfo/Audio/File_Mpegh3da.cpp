@@ -169,6 +169,7 @@ static const char* const Mpegh3da_signalGroupType[]=
 static const size_t Mpegh3da_signalGroupType_Size=sizeof(Mpegh3da_signalGroupType)/sizeof(const char* const);
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* const Mpegh3da_marker_byte[]=
 {
     "",
@@ -176,6 +177,8 @@ static const char* const Mpegh3da_marker_byte[]=
     "Random access or Immediate playout marker",
     "Program boundary marker",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const size_t Mpegh3da_marker_byte_Size=sizeof(Mpegh3da_marker_byte)/sizeof(const char* const);
 
 //---------------------------------------------------------------------------
@@ -186,8 +189,10 @@ static const char* const Mpegh3da_usacElementType[4]=
     "LFE",
     "EXT",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* const Mpegh3da_usacExtElementType[]=
 {
     "FILL",
@@ -205,9 +210,13 @@ static const char* const Mpegh3da_usacExtElementType[]=
     "HREP",
     "ENHANCED_OBJ_METADATA",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const size_t Mpegh3da_usacExtElementType_Size=sizeof(Mpegh3da_usacExtElementType)/sizeof(const char* const);
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* const Mpegh3da_usacConfigExtType[]=
 {
     "FILL",
@@ -219,7 +228,10 @@ static const char* const Mpegh3da_usacConfigExtType[]=
     "SIG_GROUP_INFO",
     "COMPATIBLE_PROFILE_LEVEL_SET",
 };
+#endif //MEDIAINFO_TRACE
+#if MEDIAINFO_TRACE
 static const size_t Mpegh3da_usacConfigExtType_Size=sizeof(Mpegh3da_usacConfigExtType)/sizeof(const char* const);
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const size_t Mpegh3da_SpeakerInfo_Size=43;
@@ -1815,7 +1827,7 @@ void File_Mpegh3da::mae_Description(MaeDataType type)
     for (int8u Pos=0; Pos<mae_bsNumDescriptionBlocks; Pos++)
     {
         Element_Begin1("mae_descriptionGroup");
-        int8u ID;
+        int8u ID=(int8u)-1;
         switch (type)
         {
             case ID_MAE_GROUP_DESCRIPTION:

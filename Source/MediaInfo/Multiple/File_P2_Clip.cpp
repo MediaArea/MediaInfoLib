@@ -166,14 +166,14 @@ bool File_P2_Clip::FileHeader_Begin()
                                 string Text=ChildElement->GetText();
                                 if (Text.size()==11)
                                 {
-                                    int64u ToFill=(Text[0]-'0')*10*60*60*1000
-                                                + (Text[1]-'0')   *60*60*1000
-                                                + (Text[3]-'0')   *10*60*1000
-                                                + (Text[4]-'0')      *60*1000
-                                                + (Text[6]-'0')      *10*1000
-                                                + (Text[7]-'0')         *1000;
-                                        if (FrameRate)
-                                            ToFill+=float64_int64s(((Text[9]-'0')*10+(Text[10]-'0'))*1000/FrameRate);
+                                    //int64u ToFill=(Text[0]-'0')*10*60*60*1000
+                                    //            + (Text[1]-'0')   *60*60*1000
+                                    //            + (Text[3]-'0')   *10*60*1000
+                                    //            + (Text[4]-'0')      *60*1000
+                                    //            + (Text[6]-'0')      *10*1000
+                                    //            + (Text[7]-'0')         *1000;
+                                    //    if (FrameRate)
+                                    //        ToFill+=float64_int64s(((Text[9]-'0')*10+(Text[10]-'0'))*1000/FrameRate);
                                     //Fill(Stream_Video, StreamPos_Last, Video_Delay, ToFill);
                                     //Fill(Stream_Video, StreamPos_Last, Video_Delay_Source, "P2 Clip");
                                 }

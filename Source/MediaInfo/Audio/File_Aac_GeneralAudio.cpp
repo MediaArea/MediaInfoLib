@@ -2855,6 +2855,7 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Aac_id_syn_ele[8]=
 {
     "SCE - single_channel_element",
@@ -2875,6 +2876,7 @@ static const char* Aac_window_sequence[4]=
     "EIGHT_SHORT_SEQUENCE",
     "LONG_STOP_SEQUENCE"
 };
+#endif //MEDIAINFO_TRACE
 
 //***************************************************************************
 // Elements - Decoder configuration
@@ -3165,7 +3167,7 @@ void File_Aac::payload(size_t BitsNotIncluded)
         case  42: UsacFrame(BitsNotIncluded); break;
         #endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
         default:
-            Skip_BS(Data_BS_Remain()-(BitsNotIncluded!=-1?BitsNotIncluded:0), "payload");
+            Skip_BS(Data_BS_Remain()-(BitsNotIncluded!=(size_t)-1?BitsNotIncluded:0), "payload");
             if (Mode!=Mode_ADTS && Mode!=Mode_LATM) //Their frame sizes are still useful
                 Frame_Count_Valid=Frame_Count;
     }
@@ -3968,7 +3970,9 @@ void File_Aac::extension_payload(size_t End, int8u id_aac)
                     {
                         Element_Begin1("fill_byte");
                         while (Data_BS_Remain()>End)
+                        {
                             Skip_S1(8,                          "fill_byte[i]"); Param_Info1("must be 10100101");
+                        }
                         Element_End0();
                     }
                     break;
@@ -4094,6 +4098,9 @@ bool File_Aac::is_noise(size_t group, size_t sfb)
 //---------------------------------------------------------------------------
 void File_Aac::hcod_sf(const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
     int16u Pos=0;
 
@@ -4270,6 +4277,9 @@ void File_Aac::ld_sbr_header()
 //---------------------------------------------------------------------------
 void File_Aac::hcod(int8u sect_cb, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     int8s Values[4];
 
     Element_Begin1(Name);

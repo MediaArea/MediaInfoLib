@@ -374,6 +374,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mpeg4_Meta_Kind(int32u Kind)
 {
     //QuickTime 2014-02-11, Table 3-5, Well-known data types
@@ -435,6 +436,7 @@ static const char* Mpeg4_sample_has_redundancy[]=
     "there is no redundant coding in this sample",
     "reserved",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static Ztring Mpeg4_Vendor(int32u Vendor)
@@ -760,6 +762,7 @@ extern string Aac_OutputChannelPosition_GetString(int8u OutputChannelPosition);
 #endif //defined(MEDIAINFO_AV2_YES)
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mpeg4_jp2h_METH(int8u METH)
 {
     switch (METH)
@@ -769,6 +772,7 @@ static const char* Mpeg4_jp2h_METH(int8u METH)
         default   : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Mpeg4_jp2h_EnumCS(int32u EnumCS)
@@ -880,7 +884,6 @@ namespace Elements
     const int64u ftyp_cmfl=0x636D666C;
     const int64u ftyp_cmfs=0x636D6673;
     const int64u ftyp_dash=0x64617368;
-    const int64u ftyp_isom=0x69736F6D;
     const int64u ftyp_mif3=0x6D696633;
     const int64u ftyp_caqv=0x63617176;
     const int64u idat=0x69646174;
@@ -947,7 +950,6 @@ namespace Elements
     const int64u moov_meta___day=0xA9646179;
     const int64u moov_meta__disk=0x6469736B;
     const int64u moov_meta__trkn=0x74726B6E;
-    const int64u moov_meta__trng=0x74726E67;
     const int64u moov_meta__covr=0x636F7672;
     const int64u moov_meta__gnre=0x676E7265;
     const int64u moov_meta_bxml=0x62786D6C;
@@ -1008,8 +1010,6 @@ namespace Elements
     const int64u moov_trak_mdia_minf_dinf_dref=0x64726566;
     const int64u moov_trak_mdia_minf_dinf_dref_alis=0x616C6973;
     const int64u moov_trak_mdia_minf_dinf_dref_rsrc=0x72737263;
-    const int64u moov_trak_mdia_minf_dinf_dref_url_=0x75726C20;
-    const int64u moov_trak_mdia_minf_dinf_derf_urn_=0x75726E20;
     const int64u moov_trak_mdia_minf_gmhd=0x676D6864;
     const int64u moov_trak_mdia_minf_gmhd_gmin=0x676D696E;
     const int64u moov_trak_mdia_minf_gmhd_tmcd=0x746D6364;
@@ -1032,7 +1032,6 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stps=0x73747073;
     const int64u moov_trak_mdia_minf_stbl_stsc=0x73747363;
     const int64u moov_trak_mdia_minf_stbl_stsd=0x73747364;
-    const int64u moov_trak_mdia_minf_stbl_stsd_alac=0x616C6163;
     const int64u moov_trak_mdia_minf_stbl_stsd_mebx=0x6D656278;
     const int64u moov_trak_mdia_minf_stbl_stsd_mebx_keys=0x6B657973;
     const int64u moov_trak_mdia_minf_stbl_stsd_mebx_keys_PHDR=0x50484452;
@@ -1100,12 +1099,14 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_hvcE=0x68766345;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_iacb=0x69616362;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm=0x6964666D;
+#if MEDIAINFO_TRACE
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_atom=0x61746F6D;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_qtat=0x71746174;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_fxat=0x66786174;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_priv=0x70726976;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_subs=0x73756273;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_idfm_cspc=0x63737063;
+#endif //MEDIAINFO_TRACE
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_jp2h=0x6A703268;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_jp2h_colr=0x636F6C72;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_jp2h_ihdr=0x69686472;
@@ -1153,27 +1154,27 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stz2=0x73747A32;
     const int64u moov_trak_mdia_minf_sthd=0x73746864;
     const int64u moov_trak_mdia_minf_vmhd=0x766D6864;
-    const int64u moov_trak_meta=0x6D657461;
-    const int64u moov_trak_meta______=0x2D2D2D2D;
-    const int64u moov_trak_meta___day=0xA9646179;
-    const int64u moov_trak_meta__disk=0x6469736B;
-    const int64u moov_trak_meta__trkn=0x74726B6E;
-    const int64u moov_trak_meta__trng=0x74726E67;
-    const int64u moov_trak_meta__covr=0x636F7672;
-    const int64u moov_trak_meta__gnre=0x676E7265;
-    const int64u moov_trak_meta_bxml=0x62786D6C;
-    const int64u moov_trak_meta_hdlr=0x68646C72;
-    const int64u moov_trak_meta_hdlr_mdir=0x6D646972;
-    const int64u moov_trak_meta_hdlr_mdta=0x6D647461;
-    const int64u moov_trak_meta_hdlr_mp7b=0x6D703762;
-    const int64u moov_trak_meta_hdlr_mp7t=0x6D703774;
-    const int64u moov_trak_meta_keys=0x6B657973;
-    const int64u moov_trak_meta_keys_mdta=0x6D647461;
-    const int64u moov_trak_meta_ilst=0x696C7374;
-    const int64u moov_trak_meta_ilst_xxxx_data=0x64617461;
-    const int64u moov_trak_meta_ilst_xxxx_mean=0x6D65616E;
-    const int64u moov_trak_meta_ilst_xxxx_name=0x6E616D65;
-    const int64u moov_trak_meta_xml=0x786D6C20;
+    //const int64u moov_trak_meta=0x6D657461;
+    //const int64u moov_trak_meta______=0x2D2D2D2D;
+    //const int64u moov_trak_meta___day=0xA9646179;
+    //const int64u moov_trak_meta__disk=0x6469736B;
+    //const int64u moov_trak_meta__trkn=0x74726B6E;
+    //const int64u moov_trak_meta__trng=0x74726E67;
+    //const int64u moov_trak_meta__covr=0x636F7672;
+    //const int64u moov_trak_meta__gnre=0x676E7265;
+    //const int64u moov_trak_meta_bxml=0x62786D6C;
+    //const int64u moov_trak_meta_hdlr=0x68646C72;
+    //const int64u moov_trak_meta_hdlr_mdir=0x6D646972;
+    //const int64u moov_trak_meta_hdlr_mdta=0x6D647461;
+    //const int64u moov_trak_meta_hdlr_mp7b=0x6D703762;
+    //const int64u moov_trak_meta_hdlr_mp7t=0x6D703774;
+    //const int64u moov_trak_meta_keys=0x6B657973;
+    //const int64u moov_trak_meta_keys_mdta=0x6D647461;
+    //const int64u moov_trak_meta_ilst=0x696C7374;
+    //const int64u moov_trak_meta_ilst_xxxx_data=0x64617461;
+    //const int64u moov_trak_meta_ilst_xxxx_mean=0x6D65616E;
+    //const int64u moov_trak_meta_ilst_xxxx_name=0x6E616D65;
+    //const int64u moov_trak_meta_xml=0x786D6C20;
     const int64u moov_trak_tapt=0x74617074;
     const int64u moov_trak_tapt_clef=0x636C6566;
     const int64u moov_trak_tapt_enof=0x656E6F66;
@@ -1270,6 +1271,7 @@ namespace Elements
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mpeg4_Description(int32u Description)
 {
     switch (Description)
@@ -1283,6 +1285,7 @@ static const char* Mpeg4_Description(int32u Description)
         default                                                     : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //***************************************************************************
 // Format
@@ -1291,8 +1294,10 @@ static const char* Mpeg4_Description(int32u Description)
 //---------------------------------------------------------------------------
 void File_Mpeg4::Data_Parse()
 {
+    #if defined(_MSC_VER)
     #pragma warning(push)
     #pragma warning(disable: 4065) // switch statement contains 'default' but no 'case' labels
+    #endif
 
     //mdat
     if (IsParsing_mdat)
@@ -1784,7 +1789,9 @@ void File_Mpeg4::Data_Parse()
     LIST_SKIP(wide)
     DATA_END
 
+    #if defined(_MSC_VER)
     #pragma warning(pop)
+    #endif
 }
 
 //***************************************************************************
@@ -3733,6 +3740,7 @@ void File_Mpeg4::mfra_tfra()
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mpeg4_mini_chroma_subsampling[4]=
 {
     "4:0:0",
@@ -3740,11 +3748,15 @@ static const char* Mpeg4_mini_chroma_subsampling[4]=
     "4:2:2",
     "4:4:4",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 template<typename F>
 void File_Mpeg4::mini_Chunk(const char* Name, int64u Size, F Parse)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     if (!Size)
         return;
 
@@ -6789,6 +6801,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
     #if MEDIAINFO_CONFORMANCE
         Streams[moov_trak_tkhd_TrackID].sbgp_IsPresent=true;
         auto& sbgp=Stream.sbgp;
+    #else
+        (void)Stream;
     #endif
     Loop_CheckValue(Count, 8, "entry_count");
     for (int32u Pos=0; Pos<Count; Pos++)
@@ -6806,6 +6820,9 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
         Element_End0();
     }
     Element_Info2(Total, " samples");
+    #if !MEDIAINFO_TRACE && !MEDIAINFO_CONFORMANCE
+        (void)Total;
+    #endif
 }
 
 //---------------------------------------------------------------------------
@@ -7101,6 +7118,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_mebx_keys_xxxx_keyd() {
 //---------------------------------------------------------------------------
 void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_mebx_keys_xxxx_dtyp() {
 
+    #if MEDIAINFO_TRACE
     auto getTypeName = [](int32u code) -> const char* {
         switch (code) {
         case 0:  return "reserved";
@@ -7132,6 +7150,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_mebx_keys_xxxx_dtyp() {
         default: return "";
         }
     };
+    #endif //MEDIAINFO_TRACE
 
     //Parsing
     int32u datatype_namespace, datatype_array_1;
@@ -9225,16 +9244,20 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_acxd()
     {
         Skip_XX(Element_Size-3,                                 "Decoder config");
         Get_B2 (Layout,                                         "channel_layout"); Param_Info1(Ztring::ToZtring(Layout, 16));
-        if (const char* Name=Mpeg4_AuroCx_LayoutName(Layout))
-            Param_Info1(Name);
+        #if MEDIAINFO_TRACE
+            if (const char* Name=Mpeg4_AuroCx_LayoutName(Layout))
+                Param_Info1(Name);
+        #endif //MEDIAINFO_TRACE
         Skip_B1(                                                "reserved");
     }
     else if (Element_Size>=38)
     {
         Skip_XX(36,                                             "Decoder config");
         Get_B2 (Layout,                                         "channel_layout"); Param_Info1(Ztring::ToZtring(Layout, 16));
-        if (const char* Name=Mpeg4_AuroCx_LayoutName(Layout))
-            Param_Info1(Name);
+        #if MEDIAINFO_TRACE
+            if (const char* Name=Mpeg4_AuroCx_LayoutName(Layout))
+                Param_Info1(Name);
+        #endif //MEDIAINFO_TRACE
         Skip_XX(Element_Size-Element_Offset,                    "reserved");
     }
     else
@@ -10632,12 +10655,13 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_sv3d_proj_mshp_mesh()
     constexpr static const char* const Vertices_String_Digits = " {:#.6g} "; // the digit here must be same as the one below (last digit of the formula)
     vector<size_t> Vertices_String_OffsetPerItem;
     Vertices_String_OffsetPerItem.resize(vertex_count);
-    #else //MEDIAINFO_ADVANCED
-    constexpr auto Vertex_Data = false;
     #endif //MEDIAINFO_ADVANCED
     for (int32u i = 0; i < vertex_count; ++i) {
         Element_Begin1("index_delta");
         auto index_delta = [&](size_t i, const char* Name) {
+            #if !MEDIAINFO_TRACE
+            (void)Name;
+            #endif //MEDIAINFO_TRACE
             #if MEDIAINFO_ADVANCED
             int32u index_delta_zigzag;
             Get_S4 (ccsb, index_delta_zigzag,                   Name);
@@ -10655,6 +10679,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_sv3d_proj_mshp_mesh()
             Vertices_String += static_cast<char>('u' + i);
             Vertices_String += fmt::format(Vertices_String_Digits, coordinate);
             #else //MEDIAINFO_ADVANCED
+            (void)i;
             Skip_S4(ccsb,                                       Name);
             #endif //MEDIAINFO_ADVANCED
         };
@@ -10706,11 +10731,16 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_sv3d_proj_mshp_mesh()
         }
         Element_Begin1("indexes");
         BS_Begin();
+        #if MEDIAINFO_ADVANCED
         string Vertices_Indices_String;
         string Vertices_List_String;
         int32u Index{};
+        #endif //MEDIAINFO_ADVANCED
         for (int32u i = 0; i < index_count; ++i) {
             auto index_delta = [&](const char* Name) {
+                #if !MEDIAINFO_TRACE
+                (void)Name;
+                #endif //MEDIAINFO_TRACE
                 #if MEDIAINFO_ADVANCED
                 int32u index_delta_zigzag;
                 Get_S4 (vcsb, index_delta_zigzag,               Name);
@@ -11683,7 +11713,7 @@ void File_Mpeg4::moov_trak_tkhd()
         }
         Fill(StreamKind_Last, StreamPos_Last, General_ID, moov_trak_tkhd_TrackID, 10, true);
         Streams[moov_trak_tkhd_TrackID].tkhd_Duration=Duration;
-        if (moov_trak_tkhd_Height*d)
+        if (moov_trak_tkhd_Height*d!=0)
             moov_trak_tkhd_DisplayAspectRatio=(moov_trak_tkhd_Width*a)/(moov_trak_tkhd_Height*d);
         moov_trak_tkhd_Rotation=(float32)(std::atan2(b, a)*180.0/3.14159);
         if (moov_trak_tkhd_Rotation<0)
@@ -12008,7 +12038,6 @@ void File_Mpeg4::moov_udta_chpl()
     std::string ValueS;
     int64u Time;
     int8u Size;
-    size_t Pos=0;
     Skip_B4(                                                    "(Unknown)");
     Skip_B1(                                                    "Chapter Count");
     Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
@@ -12024,9 +12053,6 @@ void File_Mpeg4::moov_udta_chpl()
         FILLING_BEGIN();
             Fill(Stream_Menu, StreamPos_Last, Ztring().Duration_From_Milliseconds(Time/10000).To_UTF8().c_str(), Value);
         FILLING_END();
-
-        //Next
-        Pos++;
     }
     Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_End, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
 }
@@ -12679,7 +12705,6 @@ void File_Mpeg4::moov_udta_xxxx()
                         string FinalValue, FinalValue_String;
                         if (name_space=="urn:mpeg:dash:role:2011")
                         {
-                            int8u Index=0;
                                  if (value=="alternate")
                             {
                                 FinalValue_String=FinalValue="Alternate";

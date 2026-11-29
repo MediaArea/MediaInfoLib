@@ -369,50 +369,6 @@ void element_details::Element_Node_Data::get_hexa_from_deci_limited_by_bits(std:
 }
 
 //---------------------------------------------------------------------------
-static size_t Xml_Name_Escape_MustEscape(const char* Name, size_t Size)
-{
-    // Case it is empty
-    if (!Size)
-        return (size_t)-1;
-
-    // Case first char is a digit
-    if ((Name[0] >= '0' && Name[0] <= '9'))
-        return 0;
-
-    // Cheking all chars
-    for (size_t Pos = 0; Pos < Size; Pos++)
-    {
-        const char C = Name[Pos];
-        switch (C)
-        {
-            case ' ':
-            case '/':
-            case '(':
-            case ')':
-            case '*':
-            case ',':
-            case ':':
-            case '@':
-                return Pos;
-            default:
-                if (!(C >= 'A' && C <= 'Z')
-                    && !(C >= 'a' && C <= 'z')
-                    && !(C >= '0' && C <= '9')
-                    && !(C == '_'))
-                    return Pos;
-        }
-     }
-
-    return (size_t)-1;
-}
-
-//---------------------------------------------------------------------------
-static inline size_t Xml_Name_Escape_MustEscape(const std::string &Name)
-{
-    return Xml_Name_Escape_MustEscape(Name.c_str(), Name.size());
-}
-
-//---------------------------------------------------------------------------
 static size_t Xml_Content_Escape_MustEscape(const char* Content, size_t Size)
 {
     // Cheking all chars
@@ -434,12 +390,6 @@ static size_t Xml_Content_Escape_MustEscape(const char* Content, size_t Size)
     }
 
     return (size_t)-1;
-}
-
-//---------------------------------------------------------------------------
-static inline size_t Xml_Content_Escape_MustEscape(const std::string &Content)
-{
-    return Xml_Content_Escape_MustEscape(Content.c_str(), Content.size());
 }
 
 //---------------------------------------------------------------------------
@@ -493,12 +443,6 @@ static void Xml_Content_Escape(const char* Content, size_t Size, std::string& To
         Pos = Pos_Next - 1;
     }
     ToReturn.append(Content + Copied, Size - Copied);
-}
-
-//---------------------------------------------------------------------------
-static inline void Xml_Content_Escape(const std::string &Content, std::string& ToReturn, size_t Pos)
-{
-    Xml_Content_Escape(Content.c_str(), Content.size(), ToReturn, Pos);
 }
 
 //---------------------------------------------------------------------------

@@ -62,6 +62,7 @@ namespace Elements
     const int64u    Config_VbrDetection_Occurences=4;
 #endif // MEDIAINFO_ADVANCED
 
+#if MEDIAINFO_TRACE
 static const char* Scte128_tag (int8u tag)
 {
     switch (tag)
@@ -74,6 +75,7 @@ static const char* Scte128_tag (int8u tag)
         default  : return tag<0xE0?"Reserved":"User private";
     }
 }
+#endif //MEDIAINFO_TRACE
 //***************************************************************************
 // Depends of configuration
 //***************************************************************************
@@ -135,7 +137,7 @@ static const int8u MpegTs_DtsNeural_Channels_6[MpegTs_DtsNeural_6_Count]=
     8,
 };
 
-static const int8u MpegTs_DtsNeural_Channels(int8u Channels, int8u config_id)
+static int8u MpegTs_DtsNeural_Channels(int8u Channels, int8u config_id)
 {
     if (config_id==0)
         return 0;
@@ -978,7 +980,6 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
 
                     //Look for PresentationID in descriptor
                     size_t Pos=0;
-                    bool Pos_FoundInID=false;
                     for (;;)
                     {
                         Ztring LookingFor=__T("Presentation")+Ztring::ToZtring(Pos);
@@ -2072,7 +2073,9 @@ void File_MpegTs::Header_Parse_Events_Duration_Helper(int64u& program_clock_refe
                 float64 Duration_InstantaneousBitRate_Max=(float64)(program_clock_reference-Complete_Stream->Streams[pid]->TimeStamp_End+(Config_VbrDetection_Delta?0:810));
                 float64 Bytes_InstantaneousBitRate=(float64)(File_Offset+Buffer_Offset-Complete_Stream->Streams[pid]->TimeStamp_End_Offset);
                 float64 TimeStamp_InstantaneousBitRate_Current_Min=Bytes_InstantaneousBitRate*8/Duration_InstantaneousBitRate_Max*27000000*(1-Config_VbrDetection_Delta);
-                float64 TimeStamp_InstantaneousBitRate_Current_Raw=Bytes_InstantaneousBitRate*8/Duration_InstantaneousBitRate_Min*27000000;
+                #if MEDIAINFO_ADVANCED
+                    float64 TimeStamp_InstantaneousBitRate_Current_Raw=Bytes_InstantaneousBitRate*8/Duration_InstantaneousBitRate_Min*27000000;
+                #endif // MEDIAINFO_ADVANCED
                 float64 TimeStamp_InstantaneousBitRate_Current_Max=Bytes_InstantaneousBitRate*8/Duration_InstantaneousBitRate_Min*27000000*(1+Config_VbrDetection_Delta);
                 if (Complete_Stream->Streams[pid]->TimeStamp_InstantaneousBitRate_Current_Min)
                 {
@@ -2393,6 +2396,10 @@ void File_MpegTs::Read_Buffer_AfterParsing()
 #if MEDIAINFO_SEEK
 size_t File_MpegTs::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
 {
+    #if !MEDIAINFO_IBIUSAGE
+        (void)ID;
+    #endif //MEDIAINFO_IBIUSAGE
+
     //Reset
     Seek_Value=(int64u)-1;
     Seek_ID=(int64u)-1;
@@ -3132,7 +3139,7 @@ void File_MpegTs::Header_Parse_Events()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_EVENTS
-void File_MpegTs::Header_Parse_Events_Duration(int64u program_clock_reference)
+void File_MpegTs::Header_Parse_Events_Duration(int64u /*program_clock_reference*/)
 {
 }
 #endif //MEDIAINFO_EVENTS

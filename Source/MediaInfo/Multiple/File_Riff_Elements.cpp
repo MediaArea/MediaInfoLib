@@ -290,11 +290,6 @@ namespace MediaInfoLib
 
 namespace Elements
 {
-    const int32u FORM=0x464F524D;
-    const int32u LIST=0x4C495354;
-    const int32u ON2_=0x4F4E3220;
-    const int32u RIFF=0x52494646;
-    const int32u RF64=0x52463634;
 
     const int32u AIFC=0x41494643;
     const int32u AIFC_COMM=0x434F4D4D;
@@ -409,7 +404,9 @@ namespace Elements
     const int32u AVI__movi_xxxx_____=0x00005F5F;
     const int32u AVI__movi_xxxx___db=0x00006462;
     const int32u AVI__movi_xxxx___dc=0x00006463;
+#if MEDIAINFO_TRACE
     const int32u AVI__movi_xxxx___sb=0x00007362;
+#endif //MEDIAINFO_TRACE
     const int32u AVI__movi_xxxx___tx=0x00007478;
     const int32u AVI__movi_xxxx___wb=0x00007762;
     const int32u AVI__PrmA=0x50726D41;
@@ -490,7 +487,6 @@ namespace Elements
 
     #define UUID(NAME, PART1, PART2, PART3, PART4, PART5) \
         const int64u NAME   =((int64u(0x##PART1))&0xFF)<<56 | ((int64u(0x##PART1)>>8)&0xFF)<<48 | ((int64u(0x##PART1)>>16)&0xFF)<<40 | ((int64u(0x##PART1)>>24)&0xFF)<<32 | ((int64u(0x##PART2))&0xFF)<<24 | ((int64u(0x##PART2)>>8)&0xFF)<<16 | ((int64u(0x##PART3))&0xFF)<<8 | ((int64u(0x##PART3)>>8)&0xFF); \
-        const int64u NAME##2=0x##PART4##PART5##ULL; \
 
     UUID(QLCM_QCELP1,                                           5E7F6D41, B115, 11D0, BA91, 00805FB4B97E)
     UUID(QLCM_QCELP2,                                           5E7F6D42, B115, 11D0, BA91, 00805FB4B97E)
@@ -3855,13 +3851,6 @@ static const char* profile_names[]=
     "levelID",
 };
 static const int profile_names_size=(int)sizeof(profile_names)/sizeof(const char*);
-static const char* profile_names_InternalID[profile_names_size]=
-{
-    "Format",
-    "Version",
-    "Profile",
-    "Level",
-};
 struct profile_info
 {
     string Strings[4];

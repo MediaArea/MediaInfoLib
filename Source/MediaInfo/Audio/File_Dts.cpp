@@ -863,11 +863,13 @@ static int8u DtsX_ObjectCount(const int8u* Buffer, size_t Size, int8u& Supplemen
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char*  DTS_FrameType[]=
 {
     "Termination",
     "Normal",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int32u DTS_SamplingRate[]=
@@ -877,6 +879,7 @@ static const int32u DTS_SamplingRate[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const int32u DTS_BitRate[]=
 {
       32000,   56000,   64000,   96000,  112000,  128000,  192000,  224000,
@@ -884,6 +887,7 @@ static const int32u DTS_BitRate[]=
      960000, 1024000, 1152000, 1280000, 1344000, 1408000, 1411200, 1472000,
     1509750, 1920000, 2048000, 3072000, 3840000,       0,       0,       0,
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int8u DTS_Channels[]=
@@ -960,6 +964,7 @@ static const char*  DTS_ChannelLayout[16]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* DTS_ExtensionAudioDescriptor[]=
 {
     "Channel Extension",
@@ -971,6 +976,7 @@ static const char* DTS_ExtensionAudioDescriptor[]=
     "",
     "",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 std::string DTS_HD_SpeakerActivityMask (int16u SpeakerActivityMask, bool AddCs=false, bool AddLrsRrs=false)
@@ -1137,6 +1143,7 @@ std::string DTS_HD_SpeakerActivityMask_ChannelLayout (int16u SpeakerActivityMask
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* DTS_HD_TypeDescriptor[]=
 {
     "Music",
@@ -1156,6 +1163,7 @@ static const char* DTS_HD_TypeDescriptor[]=
     "Complete Audio Presentation",
     "",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static int32u DTS_HD_MaximumSampleRate[]=
@@ -1226,6 +1234,7 @@ static int32u DTS_Extension_Mapping[]=
     0x9A1105A0,
 };
 static_assert(sizeof(DTS_Extension_Mapping)/sizeof(decltype(*DTS_Extension_Mapping))==Ext_Max, "");
+#if MEDIAINFO_TRACE
 static const char* DTS_Extension_Names[]=
 {
     "Padding",
@@ -1239,6 +1248,7 @@ static const char* DTS_Extension_Names[]=
     "Aux",
 };
 static_assert(sizeof(DTS_Extension_Names)/sizeof(decltype(*DTS_Extension_Names))==Ext_Max, "");
+#endif //MEDIAINFO_TRACE
 static size_t DTS_Extension_Index_Get(int32u SyncWord)
 {
     for (size_t i=0; i<Ext_Max; i++)
@@ -1731,7 +1741,6 @@ void File_Dts_Common::FileHeader_Parse()
         return;
     int64u StreamSize{ static_cast<int64u>(-1) };
     int16u Bitw_Stream_Metadata{};
-    bool Header_Parsed{ false };
     int64u Num_Samples_Orig_Audio_At_Max_Fs{ 0 };
     int32u Num_Frames_Total{};
     int32u TimeStamp{};
@@ -1743,7 +1752,7 @@ void File_Dts_Common::FileHeader_Parse()
     int16u Codec_Delay_At_Max_Fs{ 0 };
     int8u RefClockCode{};
     int8u TC_Frame_Rate{ static_cast<int8u>(-1) };
-    while (StreamSize==-1 && Element_Size-Element_Offset>=16)
+    while (StreamSize==(int64u)-1 && Element_Size-Element_Offset>=16)
     {
         int64u Name, Size;
         Element_Begin1("Element");
@@ -1843,7 +1852,7 @@ void File_Dts_Common::FileHeader_Parse()
         }
         Element_End0();
     }
-    if (StreamSize==-1)
+    if (StreamSize==(int64u)-1)
     {
         Element_WaitForMoreData();
         return;
@@ -1895,7 +1904,7 @@ void File_Dts_Common::FileHeader_Parse()
 //---------------------------------------------------------------------------
 bool File_Dts_Common::Header_Begin()
 {
-    if (Stream_Offset_Max==-1 || File_Offset+Buffer_Offset!=Stream_Offset_Max || File_Size==-1)
+    if (Stream_Offset_Max==(int64u)-1 || File_Offset+Buffer_Offset!=Stream_Offset_Max || File_Size==(int64u)-1)
         return true;
 
     //Handling DTSHDHDR footer
@@ -2074,7 +2083,7 @@ bool File_Dts::Synched_Test()
         return false; //Need more data
     if (!Synched)
     {
-        if (Stream_Offset_Max!=-1 && File_Offset+Buffer_Offset==Stream_Offset_Max && File_Size!=-1)
+        if (Stream_Offset_Max!=(int64u)-1 && File_Offset+Buffer_Offset==Stream_Offset_Max && File_Size!=(int64u)-1)
             Synched=true; // It is the file footer
         return true;
     }
@@ -2476,7 +2485,7 @@ void File_Dts::Core()
             //No more need data
             if (!IsSub && Config->ParseSpeed<1.0)
             {
-                if (Stream_Offset_Max!=-1)
+                if (Stream_Offset_Max!=(int64u)-1)
                     GoTo(Stream_Offset_Max);
                 else
                     Finish("DTS");
@@ -2702,7 +2711,6 @@ void File_Dts::LBR()
 void File_Dts::X96()
 {
     //Coherency check
-    auto MaxSize=Element_Size-Element_Offset+3;
     if (Element_Code)
     {
         // HD
@@ -3086,7 +3094,7 @@ void File_Dts::XCh()
     int16u Begin;
     Peek_B2(Begin);
     int16u Size=Begin>>6;
-    if (Size<95 || (Size!=MaxSize && Size-1!=MaxSize)) // Is last item and manage legacy bitstreams
+    if (Size<95 || (Size!=MaxSize && (int64u)Size-1!=MaxSize)) // Is last item and manage legacy bitstreams
         return;
 
     FILLING_BEGIN();
@@ -3161,7 +3169,6 @@ void File_Dts::XBR()
     BS_End();
     Skip_B2 (                                                   "CRC16Header"); Param_Info1("OK");
     Element_End0();
-    int32u ChSetFsizeXXCHs_Total=0;
     for (auto ChSetFsize : ChSetFsizes)
         ChSetFsizes_Total+=ChSetFsize;
     if (Element_Size-Element_Offset<ChSetFsizes_Total+ChSetFsizes.size())

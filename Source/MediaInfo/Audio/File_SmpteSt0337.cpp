@@ -134,6 +134,7 @@ static stream_t Smpte_St0337_data_type_StreamKind[sizeof(Smpte_St0337_data_type)
     Stream_Audio,
 };
 
+#if MEDIAINFO_TRACE
 static const char* Smpte_St0337_Adm_multiple_chunk_flag[4]=
 {
     "Full",
@@ -146,6 +147,7 @@ static const char* Smpte_St0337_Adm_format_type[2]=
     "UTF-8",
     "UTF-8 gzip",
 };
+#endif //MEDIAINFO_TRACE
 
 #if MEDIAINFO_CONFORMANCE
 //---------------------------------------------------------------------------
@@ -1517,7 +1519,7 @@ void File_SmpteSt0337::Data_Parse()
                 int8u multiple_chunk_flag=data_type_dependent>>3;               //2-bit
                 bool format_flag=((data_type_dependent>>2)&1)?true:false;       //1-bit
                 bool assemble_flag=((data_type_dependent>>1)&1)?true:false;     //1-bit
-                bool changedMetadata_flag=(data_type_dependent&1)?true:false;   //1-bit
+                //bool changedMetadata_flag=(data_type_dependent&1)?true:false; //1-bit
                 Param_Info1(Smpte_St0337_Adm_multiple_chunk_flag[multiple_chunk_flag]);
                 int8u format_type=0, Track_ID=0, track_numbers=0, in_timeline_flag=0;
                 if (format_flag)
@@ -1641,6 +1643,9 @@ void File_SmpteSt0337::Data_Parse()
 
     #if MEDIAINFO_CONFORMANCE
         Conformance_Burst({Burst_Begin, Burst_Size, length_code, extended_data_type, Pf, data_stream_number, data_type_dependent, data_mode, data_type_Pc, Pc_Reserved, Pe_Reserved});
+    #else //MEDIAINFO_CONFORMANCE
+        (void)extended_data_type;
+        (void)data_type_Pc;
     #endif //MEDIAINFO_CONFORMANCE
 
     if (data_type_New!=data_type)

@@ -242,6 +242,7 @@ namespace Elements
     const int64u Ebml_DocTypeVersion=0x287;
     const int64u Ebml_DocTypeReadVersion=0x285;
 
+#if MEDIAINFO_TRACE
     //RAWcooked
     const int64u RawcookedBlock=0x7262;
     const int64u RawcookedBlock_AfterData=0x02;
@@ -269,6 +270,7 @@ namespace Elements
     const int64u RawcookedTrack_MaskBaseBeforeData=0x03;
     const int64u RawcookedTrack_MaskBaseFileName=0x11;
     const int64u RawcookedTrack_MaskBaseInData=0x06;
+#endif //MEDIAINFO_TRACE
 
     //Segment
     const int64u Segment=0x8538067;
@@ -1207,14 +1209,11 @@ void File_Mk::Streams_Finish()
                 //Trying to detect VFR
                 std::vector<int64s> FrameRate_Between;
                 std::sort(Temp->second.TimeCodes.begin(), Temp->second.TimeCodes.end()); //This is PTS, no DTS --> Some frames are out of order
-                size_t FramesToAdd=0;
                 for (size_t Pos=1; Pos<Temp->second.TimeCodes.size(); Pos++)
                 {
                     int64u Duration=Temp->second.TimeCodes[Pos]-Temp->second.TimeCodes[Pos-1];
                     if (Duration)
                         FrameRate_Between.push_back(Duration);
-                    else
-                        FramesToAdd++;
                 }
                 if (FrameRate_Between.size()>=60+32) //Minimal 1 seconds (@60 fps)
                     FrameRate_Between.resize(FrameRate_Between.size()-16); //We remove the last ones, because this is PTS, no DTS --> Some frames are out of order
@@ -1693,7 +1692,7 @@ void File_Mk::Read_Buffer_Unsynched()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
-size_t File_Mk::Read_Buffer_Seek(size_t Method, int64u Value, int64u ID)
+size_t File_Mk::Read_Buffer_Seek(size_t /*Method*/, int64u /*Value*/, int64u /*ID*/)
 {
     //Currently stupidely go back to 0 //TODO: 
     GoTo(Buffer_TotalBytes_FirstSynched);
@@ -3302,7 +3301,9 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                         Laces.push_back(Element_Size - Element_Offset);
                                     }
                                     else
+                                    {
                                         Laces.push_back(Element_Size-Element_Offset-Element_Offset_Virtual); Param_Info1(Size); //last lace
+                                    }
                                 }
                                 break;
                         default : ; //Should never be here

@@ -969,7 +969,7 @@ void File_Nsv::Data_Parse()
             if (Stream.Parser->Status[IsAccepted])
             {
                 Demux(Buffer+Buffer_Offset+(size_t)Element_Offset-len, len, ContentType_MainStream);
-                if (FrameInfo.DUR!=-1)
+                if (FrameInfo.DUR!=(int64u)-1)
                 {
                     switch(Stream_Type[i])
                     {
@@ -1334,9 +1334,14 @@ void File_StarDiva::Read_Buffer_Continue()
             }
             BS_End_LE();
             Element_Info2(HasSeqAgenda_Count, " seq+agendas");
+            #if !MEDIAINFO_TRACE
+                (void)HasSeqAgenda_Count;
+            #endif //MEDIAINFO_TRACE
             Element_Info2(HasSpeaker_Count, " speakers");
-            for (const auto& Count : Flags_Count)
-                Element_Info2(Count.second, (Ztring(__T(" Value ")+Ztring::ToZtring(Count.first))).To_UTF8().c_str());
+            #if MEDIAINFO_TRACE
+                for (const auto& Count : Flags_Count)
+                    Element_Info2(Count.second, (Ztring(__T(" Value ")+Ztring::ToZtring(Count.first))).To_UTF8().c_str());
+            #endif //MEDIAINFO_TRACE
         Element_End0();
 
         // Zeroes in some specific cases
@@ -1491,13 +1496,15 @@ void File_StarDiva::Read_Buffer_Continue()
                 Fill(Stream_Menu, 0, "Errors", "StarDiva metadata");
                 return;
             }
-            const char* Name;
-            switch (CheckOfMultiplesOfTimes2x_Value)
-            {
-                case 1 : Name="Unknown - 4 bits per line"; break;
-                case 2 : Name="Unknown - 1 byte per line"; break;
-                default: Name="Unknown - 2 bytes per line"; break;
-            }
+            #if MEDIAINFO_TRACE
+                const char* Name;
+                switch (CheckOfMultiplesOfTimes2x_Value)
+                {
+                    case 1 : Name="Unknown - 4 bits per line"; break;
+                    case 2 : Name="Unknown - 1 byte per line"; break;
+                    default: Name="Unknown - 2 bytes per line"; break;
+                }
+            #endif //MEDIAINFO_TRACE
             Element_Begin1(Name);
                 if (CheckOfMultiplesOfTimes2x_Value==1)
                     BS_Begin_LE();
@@ -1563,7 +1570,6 @@ void File_StarDiva::Read_Buffer_Continue()
 
         //Filling
         size_t Seqs_Pos=0;
-        size_t Subtitles_Index=1;
         Offsets.resize(Times.size());
         Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
         for (size_t i = 0; i < Times.size(); i++)

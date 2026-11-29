@@ -488,9 +488,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-const size_t Avc_Errors_MaxCount=32;
-
-//---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Avc_primary_pic_type[]=
 {
     "I",
@@ -502,6 +500,7 @@ static const char* Avc_primary_pic_type[]=
     "I, SI, P, SP",
     "I, SI, P, SP, B",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Avc_slice_type[]=
@@ -519,7 +518,7 @@ static const char* Avc_slice_type[]=
 };
 
 //---------------------------------------------------------------------------
-const int8u Avc_pic_struct_Size=9;
+#if MEDIAINFO_TRACE
 static const char* Avc_pic_struct[]=
 {
     "frame",
@@ -532,6 +531,7 @@ static const char* Avc_pic_struct[]=
     "frame doubling",
     "frame tripling",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int8u Avc_NumClockTS[]=
@@ -548,6 +548,7 @@ static const int8u Avc_NumClockTS[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Avc_ct_type[]=
 {
     "Progressive",
@@ -555,6 +556,7 @@ static const char* Avc_ct_type[]=
     "Unknown",
     "Reserved",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int8u Avc_SubWidthC[]=
@@ -722,6 +724,7 @@ namespace AVC_Intra_Headers
 
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 // Some DV Metadata info: http://www.freepatentsonline.com/20050076039.pdf
 static const char* MDPM(int8u ID)
 {
@@ -742,6 +745,7 @@ static const char* MDPM(int8u ID)
         default  : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* MDPM_MakeName(int16u Value)
@@ -2647,7 +2651,6 @@ void File_Avc::slice_header()
         if ((*seq_parameter_set_Item)->vui_parameters && (*seq_parameter_set_Item)->vui_parameters->time_scale && (*seq_parameter_set_Item)->vui_parameters->num_units_in_tick)
             tc=float64_int64s(((float64)1000000000)/((float64)(*seq_parameter_set_Item)->vui_parameters->time_scale/(*seq_parameter_set_Item)->vui_parameters->num_units_in_tick/((*seq_parameter_set_Item)->pic_order_cnt_type==2?1:2)/FrameRate_Divider)/((!(*seq_parameter_set_Item)->frame_mbs_only_flag && field_pic_flag)?2:1));
 
-        int32s TemporalReferences_Offset_pic_order_cnt_lsb_Diff=0;
         if ((*seq_parameter_set_Item)->pic_order_cnt_type!=1 && first_mb_in_slice==0 && (Element_Code!=0x14 || seq_parameter_sets.empty()) && TemporalReferences_Reserved) //Not slice_layer_extension except if MVC only
         {
             if (field_pic_flag)
@@ -2820,7 +2823,6 @@ void File_Avc::slice_header()
                     for (size_t Pos=1; Pos<(size_t)TemporalReferences_Size; Pos+=2)
                         if (TemporalReferences[Pos])
                             HasOddNumbers=true;
-                    bool IsStarted=false;
                     size_t IsBeforeI_Next=0;
                     auto IsBeforeI=false;
                     for (size_t Pos=0; Pos<TemporalReferences_Reserved; Pos++)
@@ -2885,7 +2887,6 @@ void File_Avc::slice_header()
                 }
             }
 
-            TemporalReferences_Offset_pic_order_cnt_lsb_Diff=(int32s)((int32s)(TemporalReferences_Offset+pic_order_cnt)-TemporalReferences_Offset_pic_order_cnt_lsb_Last);
             TemporalReferences_Offset_pic_order_cnt_lsb_Last=(size_t)(TemporalReferences_Offset+pic_order_cnt);
             if (field_pic_flag && (*seq_parameter_set_Item)->pic_order_cnt_type==2 && TemporalReferences_Offset_pic_order_cnt_lsb_Last<TemporalReferences.size() && TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last])
                 TemporalReferences_Offset_pic_order_cnt_lsb_Last++;
@@ -3245,7 +3246,7 @@ void File_Avc::ParameterSet_Compare(bool IsPps, int32u Id)
 
 //---------------------------------------------------------------------------
 //
-void File_Avc::slice_data(bool AllCategories)
+void File_Avc::slice_data(bool /*AllCategories*/)
 {
     Element_Begin1("slice_data");
 
@@ -3796,7 +3797,7 @@ void File_Avc::sei_message_user_data_registered_itu_t_t35_GA94_03_Delayed(int32u
             Element_End0();
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
-        TemporalReferences_Min+=((seq_parameter_sets[seq_parameter_set_id]->frame_mbs_only_flag | !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
+        TemporalReferences_Min+=((seq_parameter_sets[seq_parameter_set_id]->frame_mbs_only_flag || !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
     }
 }
 
@@ -5287,7 +5288,6 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
 
     //Creating all GOP values
     std::vector<Ztring> GOPs;
-    size_t GOP_Frame_Count=0;
     size_t GOP_BFrames_Max=0;
     size_t I_Pos1=PictureTypes.find('I');
     while (I_Pos1!=std::string::npos)
@@ -5331,7 +5331,6 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
             }
             else
                 GOPs.push_back(Ztring()); //There is a problem, blank
-            GOP_Frame_Count+=I_Pos2-I_Pos1;
         }
         I_Pos1=I_Pos2;
     }

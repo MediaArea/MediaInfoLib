@@ -616,7 +616,6 @@ private :
         }
     };
     std::vector<seek>   Segment_Seeks;
-    size_t              Segment_Seeks_Pos{};
     int64u              Segment_Cluster_First{(int64u)-1};
     int64u              Segment_Cluster_End{(int64u)-1};
     int64u              Segment_Cues_End{};

@@ -113,6 +113,7 @@ namespace MediaInfoLib
 #define XML_ELEMENT_LIST(TYPE) \
         XML_ELEMENT(TYPE) \
             int count{}; \
+            (void)count; \
             XML_ELEMENT_START \
             XML_ELEMENT("rdf:li") \
 

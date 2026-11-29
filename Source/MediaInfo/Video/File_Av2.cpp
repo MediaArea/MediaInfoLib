@@ -232,6 +232,7 @@ const char* Av2_seq_level_idx(int8u seq_level_idx)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Av2_scan_type_idc(int8u scan_type_idc)
 {
     switch (scan_type_idc)
@@ -275,6 +276,7 @@ static const char* Av2_metadata_type(int8u metadata_type)
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 //Position of an OBU in a temporal unit up to the first sequence header (spec 7.3.7 then 7.3.6 for the extended layer), 0 if it can not be there
@@ -2071,7 +2073,7 @@ void File_Av2::frame_header(bool isFirst)
 }
 
 //---------------------------------------------------------------------------
-void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u uniformSbSize, int8u sbSize, bool isBridge)
+void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u /*uniformSbSize*/, int8u sbSize, bool isBridge)
 {
     const int8u Num_4x4_Blocks_Wide[BLOCK_SIZES] = {
         1, 1, 2, 2, 2, 4, 4, 4, 8, 8, 8,
@@ -2172,7 +2174,7 @@ void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u uniformS
     else {
         auto widestTileSb = 1;
         auto startSb = 0;
-        for (int i = 0; startSb < sbCols; ++i) {
+        while (startSb < sbCols) {
             auto maxWidth = std::min(sbCols - startSb, maxTileWidthSb);
             int64u width_in_sbs_minus_1;
             Get_ns(maxWidth, width_in_sbs_minus_1,              "width_in_sbs_minus_1");
@@ -2181,7 +2183,7 @@ void File_Av2::tile_params(int16u frameWidth, int16u frameHeight, int8u uniformS
             startSb += sizeSb;
         }
         startSb = 0;
-        for (int i = 0; startSb < sbRows; ++i) {
+        while (startSb < sbRows) {
             auto maxTileHeightSb = std::max(maxTileAreaSb / widestTileSb, 1);
             auto maxHeight = std::min(sbRows - startSb, maxTileHeightSb);
             int64u height_in_sbs_minus_1;
@@ -2284,6 +2286,9 @@ void File_Av2::obu_end()
 //---------------------------------------------------------------------------
 void File_Av2::Get_leb128(int64u& Info, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Info = 0;
     for (int8u i = 0; i < 8; i++)
     {
@@ -2321,7 +2326,11 @@ void File_Av2::Get_uvlc(int32u& Info, const char* Name)
 {
     Info = 0;
     int64u Info64 = 0;
-    auto remain_begin = BS->Remain();
+    #if MEDIAINFO_TRACE
+        auto remain_begin = BS->Remain();
+    #else //MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     int64u leadingZeros = 0;
     while (true) {
         INTEGRITY(BS->Remain() >= 1, "Size is wrong", BS->Offset_Get())
@@ -2357,7 +2366,11 @@ void File_Av2::Skip_uvlc(const char* Name)
 void File_Av2::Get_su(int8u n, int64s& Info, const char* Name)
 {
     Info = 0;
-    auto remain_begin = BS->Remain();
+    #if MEDIAINFO_TRACE
+        auto remain_begin = BS->Remain();
+    #else //MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     INTEGRITY(BS->Remain() >= n, "Size is wrong", BS->Offset_Get())
     Info = BS->Get4(n);
     auto signMask = 1ULL << (n - 1);
@@ -2382,7 +2395,11 @@ void File_Av2::Skip_su(int8u n, const char* Name)
 void File_Av2::Get_ns(int8u n, int64u& Info, const char* Name)
 {
     Info = 0;
-    auto remain_begin = BS->Remain();
+    #if MEDIAINFO_TRACE
+        auto remain_begin = BS->Remain();
+    #else //MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     auto w = FloorLog2(n) + 1U;
     auto m = (1U << w) - n;
     INTEGRITY(BS->Remain() >= w - 1, "Size is wrong", BS->Offset_Get())
@@ -2413,7 +2430,11 @@ void File_Av2::Skip_ns(int8u n, const char* Name)
 void File_Av2::Get_rg(int8u n, int64u& Info, const char* Name)
 {
     Info = 0;
-    auto remain_begin = BS->Remain();
+    #if MEDIAINFO_TRACE
+        auto remain_begin = BS->Remain();
+    #else //MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     for (int8u q = 0; q < 32; ++q) {
         INTEGRITY(BS->Remain() >= 1, "Size is wrong", BS->Offset_Get())
         auto rg_bit = BS->GetB();

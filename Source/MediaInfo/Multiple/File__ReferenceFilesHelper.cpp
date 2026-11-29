@@ -683,7 +683,7 @@ void File__ReferenceFilesHelper::ParseReferences()
 
         //Filling Filenames from the more complete version and Edit rates
         float64 EditRate=DBL_MAX;
-        size_t  EditRate_Count=0;
+        //size_t  EditRate_Count=0;
         for (Sequences_Current=0; Sequences_Current<Sequences.size(); Sequences_Current++)
             if (Sequences[Sequences_Current]->FileNames.empty())
                 for (size_t Pos=0; Pos<Sequences[Sequences_Current]->Resources.size(); Pos++)
@@ -694,7 +694,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                     {
                         if (EditRate>Sequences[Sequences_Current]->Resources[Pos]->EditRate)
                             EditRate=Sequences[Sequences_Current]->Resources[Pos]->EditRate;
-                        EditRate_Count++;
+                        //EditRate_Count++;
                     }
                 }
         /*

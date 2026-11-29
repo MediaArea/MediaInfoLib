@@ -101,7 +101,7 @@ void File_Iso9660::Streams_Finish()
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
             for (size_t Pos=MI_Offsets[i][StreamKind]; Pos<Count_Get((stream_t)StreamKind); Pos++)
                 Fill((stream_t)StreamKind, Pos, "Source", MI_MasterFile.first);
-        #pragma warning(suppress : 6385, justification : "code analysis does not handle pointer to array")
+        MEDIAINFO_MSVC_SUPPRESS(6385, justification : "code analysis does not handle pointer to array")
         for (size_t Pos=MI_Offsets[i][Stream_Menu]; Pos<Count_Get(Stream_Menu); Pos++)
             for (auto& Field : FieldsToOffset)
             {
@@ -414,6 +414,9 @@ void File_Iso9660::File()
 //---------------------------------------------------------------------------
 void File_Iso9660::Directory_Record(int32u Size, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     //Parsing
     Element_Begin1(Name?Name:"Directory Record");
     auto End=Element_Offset+Size;
@@ -647,6 +650,9 @@ bool File_Iso9660::Manage_File(file_infos& MI_FileInfos)
 
 void File_Iso9660::Get_DateTime(Ztring* Value, const char* Info)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Info;
+    #endif //MEDIAINFO_TRACE
     //Parsing
     Element_Begin1(Info);
     Ztring YY, MM, DD, hh, mm, ss, ds;

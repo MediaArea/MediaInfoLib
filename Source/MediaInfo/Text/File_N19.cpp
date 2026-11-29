@@ -27,6 +27,7 @@
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Events_Internal.h"
 #endif //MEDIAINFO_EVENTS
+#include <type_traits>
 using namespace std;
 //---------------------------------------------------------------------------
 
@@ -38,6 +39,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* N19_CodePageNumber(int32u CPN)
 {
     switch (CPN)
@@ -64,6 +66,7 @@ static const char* N19_CharacterCodeTable(int16u CCT)
         default       : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static string N19_CharacterCodeTable_CharSet(int16u CCT)
@@ -122,6 +125,7 @@ static float64 N19_DiskFormatCode_FrameRate_FromRounded(int8u DFC)
     else
         return DFC;
 }
+#if MEDIAINFO_TRACE
 static float64 N19_DiskFormatCode_FrameRate(int64u DFC64)
 {
     return N19_DiskFormatCode_FrameRate_FromRounded(N19_DiskFormatCode_FrameRate_Rounded(DFC64));
@@ -138,6 +142,7 @@ static const char* N19_DisplayStandardCode(int8u DSC)
         default   : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* N19_LanguageCode(int16u LC)
@@ -605,7 +610,7 @@ void File_N19::FileHeader_Parse()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
-size_t File_N19::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
+size_t File_N19::Read_Buffer_Seek (size_t /*Method*/, int64u /*Value*/, int64u /*ID*/)
 {
     #if MEDIAINFO_DEMUX
         TCO_Previous=(int32u)-1;
@@ -641,11 +646,9 @@ void File_N19::Data_Parse()
     Get_B1    (EBN,                                             "EBN - Extension Block Number");
     Skip_B1   (                                                 "CS - Cumulative Status");
     Get_B4    (TCI,                                             "TCI - Time Code In");
-    auto TCI_TC=N19_HHMMSSFF_TC(TCI, FrameRate);
-    Param_Info1(TCI_TC.ToString());
+    Param_Info1(N19_HHMMSSFF_TC(TCI, FrameRate).ToString());
     Get_B4    (TCO,                                             "TCO - Time Code Out");
-    auto TCO_TC=N19_HHMMSSFF_TC(TCO, FrameRate);
-    Param_Info1(TCO_TC.ToString());
+    Param_Info1(N19_HHMMSSFF_TC(TCO, FrameRate).ToString());
     Get_B1    (VP,                                              "VP - Vertical Position");
     if (VP 
 #if MEDIAINFO_DEMUX
@@ -673,7 +676,7 @@ void File_N19::Data_Parse()
     {
         for (auto Value : TF)
         {
-            if ((Value>=0x20 && Value<0x7F) || (wchar_t)Value>=0xA0)
+            if ((Value>=0x20 && Value<0x7F) || (make_unsigned<Char>::type)Value>=0xA0)
                 Line_HasContent=true;
             else
             {

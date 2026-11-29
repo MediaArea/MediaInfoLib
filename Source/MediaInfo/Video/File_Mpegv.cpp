@@ -343,6 +343,7 @@ static const char* Mpegv_video_format[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mpegv_picture_structure[]=
 {
     "",
@@ -350,6 +351,7 @@ static const char* Mpegv_picture_structure[]=
     "B", //Bottom Field
     "F", //Frame
 };
+#endif //MEDIAINFO_TRACE
 
 static const char* Mpegv_picture_coding_type[]=
 {
@@ -363,6 +365,7 @@ static const char* Mpegv_picture_coding_type[]=
     "",
 };
 
+#if MEDIAINFO_TRACE
 static const char* Mpegv_extension_start_code_identifier[]=
 {
     "",
@@ -382,6 +385,7 @@ static const char* Mpegv_extension_start_code_identifier[]=
     "",
     "",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_MACROBLOCKS
@@ -3068,7 +3072,7 @@ void File_Mpegv::slice_start_macroblock_motion_vectors(bool s)
 //---------------------------------------------------------------------------
 // Packet Packet "01" --> "AF", slice_start, macroblock, motion_vectors, motion_vector
 #if MEDIAINFO_MACROBLOCKS
-void File_Mpegv::slice_start_macroblock_motion_vectors_motion_vector(bool r, bool s)
+void File_Mpegv::slice_start_macroblock_motion_vectors_motion_vector(bool /*r*/, bool s)
 {
     Element_Trace_Begin1("motion_vector");
     size_t motion_code_;

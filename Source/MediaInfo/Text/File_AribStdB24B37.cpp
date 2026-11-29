@@ -59,6 +59,7 @@ static const char* AribStdB24B37_Caption_conversion_type(int8u Caption_conversio
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* AribStdB24B37_Caption_DataIdentifier(int8u DataIdentifier)
 {
     switch (DataIdentifier)
@@ -87,6 +88,7 @@ static const char* AribStdB24B37_DRCS_conversion_type(int8u DRCS_conversion_type
         default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* AribStdB24B37_data_group_id(int8u data_group_id)
@@ -107,6 +109,7 @@ static const char* AribStdB24B37_data_group_id(int8u data_group_id)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* AribStdB24B37_TMD(int8u TMD)
 {
     switch (TMD)
@@ -202,6 +205,7 @@ static const char* AribStdB24B37_data_unit_parameter(int8u data_unit_parameter)
         default   : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 // Table 7-18 Default macro code strings
@@ -855,13 +859,13 @@ void File_AribStdB24B37::data_unit_data(int64u End)
                 Add((Char)header);
             }
             else if (header&0x80) // GR //TODO: buffer check //Note about Caption_conversion_type == Mobile closed caption: see B37 Figure 3-4 Code Ranges for Mobile Closed Caption
-                Character(Caption_conversion_type==4?GS_Kanji:Streams[(size_t)(Element_Code-1)].G[Streams[(size_t)(Element_Code-1)].GR],
+                Character(Caption_conversion_type==4?(int16u)GS_Kanji:Streams[(size_t)(Element_Code-1)].G[Streams[(size_t)(Element_Code-1)].GR],
                           Streams[(size_t)(Element_Code-1)].GR,
                           Buffer[Buffer_Offset+Element_Offset]&0x7F,
                           End-Element_Offset>=2?Buffer[Buffer_Offset+Element_Offset+1]&0x7F:0);
             else // GL
             {
-                Character(Caption_conversion_type==4?GS_DRCS:Streams[(size_t)(Element_Code-1)].G[Streams[(size_t)(Element_Code-1)].GL_SS?Streams[(size_t)(Element_Code-1)].GL_SS:Streams[(size_t)(Element_Code-1)].GL],
+                Character(Caption_conversion_type==4?(int16u)GS_DRCS:Streams[(size_t)(Element_Code-1)].G[Streams[(size_t)(Element_Code-1)].GL_SS?Streams[(size_t)(Element_Code-1)].GL_SS:Streams[(size_t)(Element_Code-1)].GL],
                           Streams[(size_t)(Element_Code-1)].GL_SS?Streams[(size_t)(Element_Code-1)].GL_SS:Streams[(size_t)(Element_Code-1)].GL,
                           Buffer[Buffer_Offset+Element_Offset],
                           End-Element_Offset>=2?Buffer[Buffer_Offset+Element_Offset+1]:0);
@@ -902,6 +906,7 @@ void File_AribStdB24B37::JIS (int8u Row, int8u Column)
             Add (Ztring().From_Unicode(Temp));
         }
     #else // __WINDOWS__
+        (void)Row;
         //TODO
     #endif // __WINDOWS__
 }

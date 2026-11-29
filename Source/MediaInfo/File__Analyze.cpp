@@ -2013,6 +2013,8 @@ size_t File__Analyze::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
             if (ReturnValue!=(size_t)-1) // If IBI file is supported
                 return ReturnValue;
         }
+    #else //MEDIAINFO_IBI
+        (void)ID;
     #endif //MEDIAINFO_IBI
 
     //Parsing
@@ -2034,7 +2036,7 @@ size_t File__Analyze::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
-size_t File__Analyze::Read_Buffer_Seek_OneFramePerFile (size_t Method, int64u Value, int64u ID)
+size_t File__Analyze::Read_Buffer_Seek_OneFramePerFile (size_t Method, int64u Value, int64u /*ID*/)
 {
     //Parsing
     switch (Method)
@@ -2658,6 +2660,8 @@ void File__Analyze::TS_Ajust(int64s Ticks)
         if (PTSb!=NoTs)
             PTSb+=Ticks;
     }
+#else //MEDIAINFO_ADVANCED2
+    (void)Ticks;
 #endif //MEDIAINFO_ADVANCED2
 }
 
@@ -3045,7 +3049,6 @@ bool File__Analyze::Header_Manage()
     }
 
     //Going in a lower level
-    auto S = Element_Level;
     Element_Size=Elem.Next-(File_Offset+Buffer_Offset+Element_Offset);
     Elem.UnTrusted=false;
     if (Elem.Next<File_Offset+Buffer_Offset+Element_Offset || Buffer_Offset+Element_Size>Buffer_Size) //Also when the data is after the end of this level, see Header_Fill_Size()
@@ -3509,6 +3512,8 @@ void File__Analyze::Loop_CheckValue(int64u& Value, int64u RemainingSize, int64u 
                 FullName += ' ';
 
             Fill_Conformance((FullName + Name).c_str(), "Value " + std::to_string(Value) + " is bigger than what the element can contain " + std::to_string(MaxSize));
+        #else //MEDIAINFO_CONFORMANCE
+            (void)Name;
         #endif //MEDIAINFO_CONFORMANCE
         Value = MaxSize;
     }
@@ -3953,7 +3958,7 @@ void File__Analyze::Element_Prepare (int64u Size)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Info(const std::string& Value, size_t Element_Level_Minus)
+void File__Analyze::Info(const std::string& Value, size_t /*Element_Level_Minus*/)
 {
     if (Config_Trace_Format==MediaInfo_Config::Trace_Format_CSV)
         return; //Do not display info
@@ -4247,7 +4252,7 @@ void File__Analyze::Accept (const char* ParserName_Char)
             EVENT_BEGIN (General, Parser_Selected, 0)
                 std::memset(Event.Name, 0, 16);
             if (!ParserName.empty()) {
-                #pragma warning(suppress: 4996, justification: "ensured it is null terminated") //'strncpy': This function or variable may be unsafe.
+                MEDIAINFO_MSVC_SUPPRESS(4996, justification: "ensured it is null terminated") //'strncpy': This function or variable may be unsafe.
                 strncpy(Event.Name, Ztring().From_UTF8(ParserName).To_Local().c_str(), 15);
                 Event.Name[15] = '\0';
             }
@@ -4273,7 +4278,7 @@ void File__Analyze::Accept (File__Analyze* Parser)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Update (const char* ParserName_Char)
+void File__Analyze::Update (const char* /*ParserName_Char*/)
 #else //MEDIAINFO_TRACE
 void File__Analyze::Update ()
 #endif //MEDIAINFO_TRACE
@@ -4989,7 +4994,7 @@ void File__Analyze::Event_Prepare(struct MediaInfo_Event_Generic* Event, int32u 
 // Demux
 //***************************************************************************
 #if MEDIAINFO_DEMUX
-void File__Analyze::Demux (const int8u* Buffer, size_t Buffer_Size, contenttype Content_Type, const int8u* xx, size_t xxx)
+void File__Analyze::Demux (const int8u* Buffer, size_t Buffer_Size, contenttype Content_Type, const int8u* /*xx*/, size_t /*xxx*/)
 {
     if (!(Config_Demux&Demux_Level))
         return;
@@ -5162,6 +5167,8 @@ void File__Analyze::Decoded (const int8u* Buffer, size_t Buffer_Size)
             Event.Content=Buffer;
             Event.Flags=0;
         EVENT_END()
+    #else //MEDIAINFO_EVENTS
+        (void)Buffer;
     #endif //MEDIAINFO_EVENTS
 }
 
@@ -5437,7 +5444,7 @@ void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* 
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_CONFORMANCE
-void File__Analyze::DurationIssue(int64u ActualDuration, int64u ExpectedDuration, bool MoreThan, const char* Prefix)
+void File__Analyze::DurationIssue(int64u ActualDuration, int64u ExpectedDuration, bool /*MoreThan*/, const char* Prefix)
 {
     auto ExpectedDuration_Min = ExpectedDuration;
     auto ExpectedDurationI = ((int64u)(ExpectedDuration / 1000)) * 1000;

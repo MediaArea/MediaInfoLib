@@ -238,8 +238,6 @@ private :
     bool   lfeon_Max[8][9];
     bool   dxc3_Parsed;
     bool   HD_MajorSync_Parsed;
-    bool   HD_NoRestart{};
-    bool   HD_ExtraParity{};
     bool   HD_IsVBR{};
     bool   HD_HasAtmos;
     bool   Core_IsPresent;

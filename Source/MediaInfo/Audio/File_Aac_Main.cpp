@@ -50,11 +50,13 @@ extern const int32u Aac_sampling_frequency[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Aac_Adts_ID[]=
 {
     "MPEG-4",
     "MPEG-2",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Aac_Format(int8u ID)
@@ -457,7 +459,7 @@ extern string Aac_ChannelLayout_GetString(const vector<Aac_OutputChannel>& Outpu
 
 //---------------------------------------------------------------------------
 extern const int8u Aac_ChannelMode_Max=4; // 0=Middle, 1=LFE, 2=Upper, 3=Bottom
-extern const char Aac_ChannelMode[Aac_OutputChannelPosition_Size]=
+extern const int8u Aac_ChannelMode[Aac_OutputChannelPosition_Size]=
 {
     //USAC
     0,
@@ -944,6 +946,9 @@ void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u 
 //---------------------------------------------------------------------------
 void File_Aac::GetAudioObjectType(int8u &ObjectType, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
     Get_S1(5, ObjectType,                                       "audioObjectType");
     if (ObjectType==31)
@@ -1145,6 +1150,9 @@ void File_Aac::StreamMuxConfig()
 //---------------------------------------------------------------------------
 int32u File_Aac::LatmGetValue(const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
     int8u valueTmp, bytesForValue;
     Get_S1(2, bytesForValue,                                    "bytesForValue");

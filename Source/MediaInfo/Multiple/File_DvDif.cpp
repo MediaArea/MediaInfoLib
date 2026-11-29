@@ -112,6 +112,7 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char*  Dv_sct[]=
 {
     "Header",
@@ -136,6 +137,7 @@ static const char*  Dv_Disp[]=
     "",
     "16/9 or 4/3 depends of ssyb AP3", //Which spec?
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int32u  Dv_Audio_SamplingRate[]=
@@ -151,11 +153,13 @@ static const int32u  Dv_Audio_SamplingRate[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char*  Dv_StereoMode[]=
 {
     "Multi-Stero",
     "Lumped",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const int32u  Dv_Audio_BitDepth[]=
@@ -171,6 +175,7 @@ static const int32u  Dv_Audio_BitDepth[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const int8u  Dv_ChannelsPerBlock[]=
 {
     1,
@@ -178,8 +183,10 @@ static const int8u  Dv_ChannelsPerBlock[]=
     0,
     0,
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char*  Dv_Pair[]=
 {
     "One pair of channels",
@@ -221,19 +228,8 @@ static const char*  Dv_Emphasis[]=
     "Reserved",
     "Reserved",
 };
+#endif //MEDIAINFO_TRACE
 
-//---------------------------------------------------------------------------
-static const char*  Dv_APT[] =
-{
-    "IEC",
-    "SMPTE",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "", //no info
-};
 
 //---------------------------------------------------------------------------
 static std::array<char, 10> DvDif_Date2String(int32u Value)
@@ -987,9 +983,6 @@ bool File_DvDif::Demux_UnpacketizeContainer_Test()
         Element_Code=-1;
     #ifdef MEDIAINFO_DVDIF_ANALYZE_YES
         FrameInfo.DTS=FrameInfo.PTS=Speed_FrameCount_system[0]*100100000/3+Speed_FrameCount_system[1]*40000000;
-        Speed_FrameCount_system[system]++;
-        int64u NextPTS=Speed_FrameCount_system[0]*100100000/3+Speed_FrameCount_system[1]*40000000;
-        Speed_FrameCount_system[system]--;
     #endif //MEDIAINFO_DVDIF_ANALYZE_YES
         FrameInfo.DUR=(int64u)-1; // Unknown, system flag is not yet checked
         Demux_UnpacketizeContainer_Demux();

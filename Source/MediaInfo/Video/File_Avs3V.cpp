@@ -72,7 +72,7 @@ constexpr auto HAVE_DolbyVision_DMI = 2;
 constexpr auto HAVE_SLHDR2_DMI = 4;
 constexpr auto HAVE_HDR10plus_DMI = 8;
 
-#define Patch_Start_Code(sc)            ((sc)>=0x00 && (sc)<=0x7F)
+#define Patch_Start_Code(sc)            ((sc)<=0x7F)
 #define Patch_End_Code                  0x8F
 #define Video_Sequence_Start_Code       0xB0
 #define Video_Sequence_End_Code         0xB1
@@ -185,6 +185,7 @@ static const char* Avs3V_chroma_format[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Avs3V_extension_start_code_identifier[]=
 {
   /* 0000 */  "",
@@ -204,6 +205,7 @@ static const char* Avs3V_extension_start_code_identifier[]=
   /* 1110 */  "adaptive_intra_refresh_parameters",
   /* 1111 */  "",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Avs3V_video_format[]=
@@ -240,6 +242,7 @@ static const float32 Avs3V_aspect_ratio[]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Avs3V_picture_coding_type[]=
 {
     "",
@@ -247,6 +250,7 @@ static const char* Avs3V_picture_coding_type[]=
     "B",
     "",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);

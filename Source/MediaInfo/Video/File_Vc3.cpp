@@ -99,7 +99,7 @@ static const char* Vc3_FromCID_Level(int32u CompressionID)
 }
 
 //---------------------------------------------------------------------------
-static const bool Vc3_FromCID_IsSupported (int32u CompressionID)
+static bool Vc3_FromCID_IsSupported (int32u CompressionID)
 {
     switch (CompressionID)
     {
@@ -123,7 +123,7 @@ static const bool Vc3_FromCID_IsSupported (int32u CompressionID)
 }
 
 //---------------------------------------------------------------------------
-static const int32u Vc3_CompressedFrameSize_RI(int64u Size, int16u Width, int16u Height)
+static int32u Vc3_CompressedFrameSize_RI(int64u Size, int16u Width, int16u Height)
 {
     int32u WidthBlock = Width / 16;
     if (Width % 16)
@@ -149,7 +149,7 @@ static const int32u Vc3_CompressedFrameSize_RI(int64u Size, int16u Width, int16u
 }
 
 //---------------------------------------------------------------------------
-static const int32u Vc3_CompressedFrameSize(int32u CompressionID, int16u Width, int16u Height)
+static int32u Vc3_CompressedFrameSize(int32u CompressionID, int16u Width, int16u Height)
 {
     int32u Size;
     switch (CompressionID)
@@ -192,7 +192,7 @@ static const int32u Vc3_CompressedFrameSize(int32u CompressionID, int16u Width, 
 };
 
 //---------------------------------------------------------------------------
-static const int8u Vc3_SBD(int32u SBD) //Sample Bit Depth
+static int8u Vc3_SBD(int32u SBD) //Sample Bit Depth
 {
     switch (SBD)
     {
@@ -204,7 +204,7 @@ static const int8u Vc3_SBD(int32u SBD) //Sample Bit Depth
 };
 
 //---------------------------------------------------------------------------
-static const int8u Vc3_SBD_FromCID (int32u CompressionID)
+static int8u Vc3_SBD_FromCID (int32u CompressionID)
 {
     switch (CompressionID)
     {
@@ -229,6 +229,7 @@ static const int8u Vc3_SBD_FromCID (int32u CompressionID)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Vc3_FFC[4]=
 {
     "",
@@ -236,6 +237,7 @@ static const char* Vc3_FFC[4]=
     "Interlaced",
     "Interlaced",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Vc3_FFC_ScanOrder[4]=
@@ -247,11 +249,13 @@ static const char* Vc3_FFC_ScanOrder[4]=
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Vc3_FFE[2]=
 {
     "Interlaced",
     "Progressive",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Vc3_SST[2]=
@@ -291,7 +295,7 @@ static const char* Vc3_SST_FromCID (int32u CompressionID)
 }
 
 //---------------------------------------------------------------------------
-static const int16u Vc3_SPL_FromCID (int32u CompressionID)
+static int16u Vc3_SPL_FromCID (int32u CompressionID)
 {
     switch (CompressionID)
     {
@@ -319,7 +323,7 @@ static const int16u Vc3_SPL_FromCID (int32u CompressionID)
 }
 
 //---------------------------------------------------------------------------
-static const int16u Vc3_ALPF_PerFrame_FromCID (int32u CompressionID)
+static int16u Vc3_ALPF_PerFrame_FromCID (int32u CompressionID)
 {
     switch (CompressionID)
     {
@@ -344,6 +348,7 @@ static const int16u Vc3_ALPF_PerFrame_FromCID (int32u CompressionID)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Vc3_CLV[4]=
 {
     "BT.709",
@@ -351,6 +356,7 @@ static const char* Vc3_CLV[4]=
     "BT.2020 constant",
     "",                         //Out of band
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Vc3_CLF[2]=

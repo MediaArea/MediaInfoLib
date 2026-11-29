@@ -136,7 +136,7 @@ static const int8u DolbyE_Channels[64]=
 {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 6, 6, 6, 6, 6, 6, 6, 4, 4, 4, 4, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 //---------------------------------------------------------------------------
-const int8u DolbyE_Channels_PerProgram(int8u program_config, int8u program)
+int8u DolbyE_Channels_PerProgram(int8u program_config, int8u program)
 {
     switch (program_config)
     {
@@ -1961,12 +1961,14 @@ void File_DolbyE::metadata_segment()
     {
         for (;;)
         {
+            #if MEDIAINFO_TRACE
             const size_t evolution_data_segment_id_Name_Size=2;
             const char* const evolution_data_segment_id_Name[evolution_data_segment_id_Name_Size]=
             {
                 "End",
                 "intelligent_loudness_evolution_data_segment",
             };
+            #endif //MEDIAINFO_TRACE
 
             Element_Begin1("evolution_data_segment");
             int16u evolution_data_segment_length;
@@ -3065,6 +3067,9 @@ void File_DolbyE::mgi_payload()
 //---------------------------------------------------------------------------
 void File_DolbyE::Get_V4(int8u Bits, int8u MaxLoops, int32u& Info, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Info=0;
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
@@ -3100,6 +3105,9 @@ void File_DolbyE::Get_V4(int8u Bits, int8u MaxLoops, int32u& Info, const char* N
 //---------------------------------------------------------------------------
 void File_DolbyE::Get_V4(int8u Bits, int32u& Info, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     Info=0;
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
@@ -3145,6 +3153,9 @@ void File_DolbyE::Get_V4(int8u Bits, int32u& Info, const char* Name)
 //---------------------------------------------------------------------------
 void File_DolbyE::Skip_V4(int8u  Bits, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
         {
@@ -3192,7 +3203,7 @@ void File_DolbyE::audio_segment()
     Element_Begin1("audio_segment");
     #if MEDIAINFO_TRACE
         //CRC test
-        size_t Pos_Begin=0;
+        //size_t Pos_Begin=0;
     #endif //MEDIAINFO_TRACE
     for (int8u Channel=0; Channel<DolbyE_Channels[program_config]; Channel++)
     {
@@ -3241,8 +3252,8 @@ void File_DolbyE::audio_segment()
 
         #if MEDIAINFO_TRACE
             //CRC test
-            if ((Channel%(DolbyE_Channels[program_config]/2))==0)
-                Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
+            //if ((Channel%(DolbyE_Channels[program_config]/2))==0)
+            //    Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
         #endif //MEDIAINFO_TRACE
 
         Element_Begin1(__T("Channel ")+Ztring::ToZtring(Channel));
@@ -3326,7 +3337,7 @@ void File_DolbyE::metadata_extension_segment()
 
     #if MEDIAINFO_TRACE
         //CRC test
-        size_t Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
+        //size_t Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
     #endif //MEDIAINFO_TRACE
 
     size_t  metadata_extension_segment_BitCountAfter=Data_BS_Remain();
@@ -3390,7 +3401,7 @@ void File_DolbyE::audio_extension_segment()
     Element_Begin1("audio_extension_segment");
     #if MEDIAINFO_TRACE
         //CRC test
-        size_t Pos_Begin=0;
+        //size_t Pos_Begin=0;
     #endif //MEDIAINFO_TRACE
     for (int8u Channel=0; Channel<DolbyE_Channels[program_config]; Channel++)
     {
@@ -3439,8 +3450,8 @@ void File_DolbyE::audio_extension_segment()
 
         #if MEDIAINFO_TRACE
             //CRC test
-            if ((Channel%(DolbyE_Channels[program_config]/2))==0)
-                Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
+            //if ((Channel%(DolbyE_Channels[program_config]/2))==0)
+            //    Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
         #endif //MEDIAINFO_TRACE
 
         Element_Begin1(__T("Channel ")+Ztring::ToZtring(Channel));
@@ -3674,13 +3685,11 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata ServiceKind", "N NTY");
                 Fill(Stream_Audio, program, "AC3_Metadata ServiceKind/String", AC3_Mode_String[AC3_Mode_Pos(meta[ac3_bsmod], meta[ac3_acmod])]);
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata ServiceKind/String", "Y NTN");
-                int8u Channels = AC3_Channels[meta[ac3_acmod]];
                 Ztring ChannelPositions; ChannelPositions.From_UTF8(AC3_ChannelPositions[meta[ac3_acmod]]);
                 Ztring ChannelPositions2; ChannelPositions2.From_UTF8(AC3_ChannelPositions2[meta[ac3_acmod]]);
                 Ztring ChannelLayout; ChannelLayout.From_UTF8(meta[ac3_lfeon] ? AC3_ChannelLayout_lfeon[meta[ac3_acmod]] : AC3_ChannelLayout_lfeoff[meta[ac3_acmod]]);
                 if (meta[ac3_lfeon])
                 {
-                    Channels += 1;
                     ChannelPositions += __T(", LFE");
                     ChannelPositions2 += __T(".1");
                 }

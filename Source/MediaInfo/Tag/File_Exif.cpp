@@ -39,6 +39,7 @@
     #include "MediaInfo/Tag/File_Iim.h"
 #endif
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 //---------------------------------------------------------------------------
 
@@ -78,6 +79,7 @@ namespace Exif_Type {
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Exif_Type_Name(int16u Type)
 {
     switch (Type)
@@ -99,9 +101,10 @@ static const char* Exif_Type_Name(int16u Type)
     default                     : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-static const int8u Exif_Type_Size(int16u Type)
+static int8u Exif_Type_Size(int16u Type)
 {
     switch (Type)
     {
@@ -1183,6 +1186,7 @@ static string Exif_Tag_Description(int8u NameSpace, int16u Tag_ID)
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 namespace Exif_IFD0_Orientation {
     const int16u Horizontal                   = 1;
     const int16u MirrorHorizontal             = 2;
@@ -1193,8 +1197,10 @@ namespace Exif_IFD0_Orientation {
     const int16u MirrorHorizontalRotate90CW   = 7;
     const int16u Rotate270CW                  = 8;
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Exif_IFD0_Orientation_Name(int16u orientation)
 {
     switch (orientation)
@@ -1210,6 +1216,7 @@ static const char* Exif_IFD0_Orientation_Name(int16u orientation)
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 // Clockwise rotation, then left-right mirror, like HEIF irot and imir
@@ -1228,6 +1235,7 @@ static const struct {
 };
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Exif_ExifIFD_Tag_LightSource_Name(int16u value) {
     switch (value) {
     case 0: return "Unknown";
@@ -1255,6 +1263,7 @@ static const char* Exif_ExifIFD_Tag_LightSource_Name(int16u value) {
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static string Exif_IFDExif_Flash_Name(int8u value) {
@@ -1283,6 +1292,7 @@ static string Exif_IFDExif_Flash_Name(int8u value) {
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Exif_IFDExif_ColorSpace_Name(int16u value)
 {
     switch (value)
@@ -1295,6 +1305,7 @@ static const char* Exif_IFDExif_ColorSpace_Name(int16u value)
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Exif_IFDExif_ExposureProgram_Name(int16u value)
@@ -1325,6 +1336,7 @@ static const char* Exif_IFDExif_WhiteBalance_Name(int16u value)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Exif_IFDExif_CompositeImage_Name(int16u value)
 {
     switch (value) {
@@ -1359,6 +1371,7 @@ static const char* Exif_IFDMakernoteApple_ImageCaptureType_Name(int32s value)
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Exif_IFDMakernoteApple_CameraType_Name(int32s value)
@@ -1372,6 +1385,7 @@ static const char* Exif_IFDMakernoteApple_CameraType_Name(int32s value)
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Exif_IFDMakernoteNikon_CropHiSpeed_Name(int16u value) {
     switch (value) {
     case 0: return "Off";
@@ -1402,6 +1416,7 @@ static const char* Exif_IFDMakernoteNikon_ColorSpace_Name(int16u value) {
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Exif_IFDMakernoteNikon_ColorSpace_ColourPrimaries(int16u value) {
@@ -1481,6 +1496,7 @@ static const char* Exif_IFDMakernoteSony_WhiteBalance_Name(int32u value) {
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static string Mpf_ImageAttribute_Desc(int32u value)
 {
     string desc;
@@ -1504,6 +1520,7 @@ static string Mpf_ImageAttribute_Desc(int32u value)
     }
     return desc;
 }
+#endif //MEDIAINFO_TRACE
 
 std::string mp_entry::Type() const
 {
@@ -1528,7 +1545,6 @@ std::string mp_entry::Type() const
 void File_Exif::Streams_Finish()
 {
     const auto Infos_Image_It = Infos.find(Kind_IFD0);
-    const auto Infos_Thumbnail_It = Infos.find(Kind_IFD1);
     const auto Infos_Exif_It = Infos.find(Kind_Exif);
     const auto Infos_GPS_It = Infos.find(Kind_GPS);
     const auto Infos_Interop_It = Infos.find(Kind_Interop);
@@ -2095,21 +2111,21 @@ void File_Exif::FileHeader_Parse()
             currentIFD = Kind_MakernoteNikon;
             OffsetFromContainer = 10;
         }
-        else if (Buffer_Size >= 12 &&
+        else if (Buffer_Size >= 12 && (
             (!strncmp(reinterpret_cast<const char*>(Buffer), "SONY DSC \0\0", 12)) || // the char* contains another terminating \0
             (!strncmp(reinterpret_cast<const char*>(Buffer), "SONY CAM \0\0", 12)) || // the char* contains another terminating \0
             (!strncmp(reinterpret_cast<const char*>(Buffer), "SONY MOBILE", 12))      // the char* contains a terminating \0
-            ) {
+            )) {
             Skip_String(12,                                     "Identifier");
             currentIFD = Kind_MakernoteSony;
             OffsetFromContainer = -static_cast<int64s>(MakernoteOffset);
             SkipHeader = true;
             IFD_Offsets[MakernoteOffset + static_cast<int32u>(Element_Offset)] = currentIFD;
         }
-        else if (Buffer_Size > 26 && 
+        else if (Buffer_Size > 26 && (
             (!strncmp(reinterpret_cast<const char*>(Buffer) + Buffer_Size - 8, "\x49\x49\x2A\x00", 4)) || // Canon Makernote footer
             (!strncmp(reinterpret_cast<const char*>(Buffer) + Buffer_Size - 8, "\x4D\x4D\x00\x2A", 4))
-            ) {
+            )) {
             Element_Offset = Buffer_Size - 8;
             int32u makernote_offset;
             Get_C4(Alignment,                                   "Alignment");
@@ -2289,11 +2305,10 @@ void File_Exif::Data_Parse()
             Infos[currentIFD].clear();
 
             //Parsing new IFD
-            int32u IFDOffset{};
             while (Element_Size - Element_Offset >= 12)
                 Read_Directory();
             if (Element_Offset < Element_Size) // Some IFD does not have offset to next IFD
-                Get_IFDOffset(currentIFD == Kind_IFD0 ? Kind_IFD1 : currentIFD == Kind_IFD1 ? Kind_IFD2 : currentIFD == Kind_MPF ? Kind_MPF : (int8u)-1);
+                Get_IFDOffset(currentIFD == Kind_IFD0 ? (int8u)Kind_IFD1 : currentIFD == Kind_IFD1 ? (int8u)Kind_IFD2 : currentIFD == Kind_MPF ? (int8u)Kind_MPF : (int8u)-1);
         }
     }
     else
@@ -2593,6 +2608,9 @@ void File_Exif::IPTC_NAA()
 //---------------------------------------------------------------------------
 void File_Exif::Get_X2(int16u& Info, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     if (LittleEndian)
         Get_L2(Info, Name);
     else
@@ -2602,6 +2620,9 @@ void File_Exif::Get_X2(int16u& Info, const char* Name)
 //---------------------------------------------------------------------------
 void File_Exif::Get_X4(int32u& Info, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     if (LittleEndian)
         Get_L4(Info, Name);
     else
@@ -2623,8 +2644,8 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD)
 void File_Exif::GetValueOffsetu(ifditem &IfdItem)
 {
     auto GetDecimalPlaces = [](int64s numerator, int64s denominator) -> int8u {
-        numerator = abs(numerator);
-        denominator = abs(denominator);
+        numerator = std::abs(numerator);
+        denominator = std::abs(denominator);
         if (denominator == 1)
             return 0;
         int8u count{ 1 };
