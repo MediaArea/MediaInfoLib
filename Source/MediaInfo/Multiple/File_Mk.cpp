@@ -2955,6 +2955,7 @@ void File_Mk::Segment_Attachments_AttachedFile_FileData()
         }
 
         #if MEDIAINFO_TRACE
+            const auto Trace_DoNotSave_Save=Trace_DoNotSave;
             if (Trace_Activated)
             {
                 //Parsing
@@ -2964,13 +2965,20 @@ void File_Mk::Segment_Attachments_AttachedFile_FileData()
                 MI.Open_Buffer_Init(Element_Size-Element_Offset);
                 MI.Open_Buffer_Continue(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
                 MI.Open_Buffer_Finalize();
-                Element[Element_Level].TraceNode.TakeChilrenFrom(MI.Info->Element[0].TraceNode);
+                if (!MI.Info->Element[0].TraceNode.Children.empty())
+                {
+                    Element[Element_Level].TraceNode.TakeChilrenFrom(MI.Info->Element[0].TraceNode);
+                    Trace_DoNotSave=true; //Data traced here, not again by Attachment()
+                }
             }
         #endif //MEDIAINFO_TRACE
 
         //Filling
         auto Image_Count=Count_Get(Stream_Image);
         Attachment("Attachment", Ztring().From_UTF8(AttachedFile_FileDescription.empty() ? AttachedFile_FileName : AttachedFile_FileDescription), Ztring(),  Ztring().From_UTF8(AttachedFile_FileMimeType));
+        #if MEDIAINFO_TRACE
+            Trace_DoNotSave=Trace_DoNotSave_Save;
+        #endif //MEDIAINFO_TRACE
         if (Count_Get(Stream_Image)>Image_Count && !AttachedFiles.empty())
             AttachedFiles.back().StreamPos=Count_Get(Stream_Image)-1;
 

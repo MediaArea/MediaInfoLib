@@ -529,6 +529,7 @@ void File_Bdmv::Read_Buffer_Continue()
         Element_WaitForMoreData();
         return; //Wait for more data
     }
+    FrameIsAlwaysComplete=true; //The whole file is there, the data missing in a cut file is not waited for
 
     //Parsing
     int16u version_numberH;
@@ -719,7 +720,7 @@ void File_Bdmv::BDMV()
     Fill(Stream_General, 0, General_FileName, Disc_Name, true);
     File_Name.clear();
 
-    Finish("BDMV");
+    ForceFinish("BDMV"); //The folder is parsed (Finish() would continue the parsing with ParseSpeed>=1)
 }
 
 //---------------------------------------------------------------------------
@@ -765,6 +766,7 @@ void File_Bdmv::Clpi_ProgramInfo()
     int8u number_of_program_sequences;
     Skip_B1(                                                    "Unknown");
     Get_B1 (number_of_program_sequences,                        "number_of_program_sequences");
+    Loop_CheckValue(number_of_program_sequences, 8, "number_of_program_sequences");
     for (int8u program_sequence=0; program_sequence<number_of_program_sequences; program_sequence++)
     {
         int8u number_of_streams_in_ps;
@@ -772,6 +774,7 @@ void File_Bdmv::Clpi_ProgramInfo()
         Skip_B2(                                                "program_map_PID");
         Get_B1 (number_of_streams_in_ps,                        "number_of_streams_in_ps");
         Skip_B1(                                                "Unknown");
+        Loop_CheckValue(number_of_streams_in_ps, 4, "number_of_streams_in_ps");
         for (int16u Pos=0; Pos<number_of_streams_in_ps; Pos++)
         {
             Element_Begin1("Stream");
@@ -831,6 +834,7 @@ void File_Bdmv::Clpi_ExtensionData()
     Skip_B3(                                                    "Unknown");
     Element_Begin1("Offsets");
     Get_B1 (number_of_ext_data_entries,                         "number_of_ext_data_entries");
+    Loop_CheckValue(number_of_ext_data_entries, 12, "number_of_ext_data_entries");
     for (size_t Start_Adress_Pos=0; Start_Adress_Pos<number_of_ext_data_entries; Start_Adress_Pos++)
     {
         int32u Start_Adress, Length;
@@ -907,6 +911,7 @@ void File_Bdmv::Indx_Indexes()
         Indx_Indexes_Index(TopMenu_object_type);
     Element_End0();
     Get_B2 (number_of_Titles,                                   "number_of_Titles");
+    Loop_CheckValue(number_of_Titles, 12, "number_of_Titles");
     for (int16u Pos=0; Pos<number_of_Titles; Pos++)
     {
         Element_Begin1("Title");
@@ -957,6 +962,7 @@ void File_Bdmv::Indx_ExtensionData()
     Skip_B4(                                                    "data_block_start_adress");
     Skip_B3(                                                    "reserved");
     Get_B1 (number_of_ext_data_entries,                         "number_of_ext_data_entries");
+    Loop_CheckValue(number_of_ext_data_entries, 12, "number_of_ext_data_entries");
     for (int16u Pos=0; Pos<number_of_ext_data_entries; Pos++)
     {
         Element_Begin1("ext_data_entry");
@@ -1080,6 +1086,7 @@ void File_Bdmv::Indx_ExtensionData_IDEX_MakersPrivateData()
     Get_B4 (datablock_start_adress,                             "datablock_start_adress");
     Skip_XX(24,                                                 "reserved");
     Get_B1 (number_of_maker_entries,                            "number_of_maker_entries");
+    Loop_CheckValue(number_of_maker_entries, 12, "number_of_maker_entries");
     for (int8u Pos=0; Pos<number_of_maker_entries; Pos++)
     {
         Element_Begin1("maker_entry");
@@ -1166,12 +1173,14 @@ void File_Bdmv::Mpls_PlayList()
     Skip_B2(                                                    "reserved");
     Get_B2 (number_of_PlayItems,                                "number_of_PlayItems");
     Get_B2 (number_of_SubPaths,                                 "number_of_SubPaths");
+    Loop_CheckValue(number_of_PlayItems, 7, "number_of_PlayItems"); //Up to the clip name, the clip information file of a cut play item is still used
     for (int16u Pos=0; Pos<number_of_PlayItems; Pos++)
         Mpls_PlayList_PlayItem();
 
     if (Mpls_PlayList_Duration)
         Fill(Stream_General, 0, General_Duration, Mpls_PlayList_Duration/45);
 
+    Loop_CheckValue(number_of_SubPaths, 10, "number_of_SubPaths");
     for (int16u SubPath_Pos=0; SubPath_Pos<number_of_SubPaths; SubPath_Pos++)
     {
         Element_Begin1("SubPath");
@@ -1184,6 +1193,7 @@ void File_Bdmv::Mpls_PlayList()
         Get_B1 (SubPath_type,                                   "SubPath_type");
         Skip_B2(                                                "repeat");
         Get_B2 (number_of_SubPlayItems,                         "number_of_SubPlayItems");
+        Loop_CheckValue(number_of_SubPlayItems, 30, "number_of_SubPlayItems");
         for (int16u Pos=0; Pos<number_of_SubPlayItems; Pos++)
             Mpls_PlayList_SubPlayItem(SubPath_type, Pos);
 
@@ -1461,6 +1471,7 @@ void File_Bdmv::Mpls_PlayListMarks()
     int32u time_Pos0=0, time_Pos=1;
     int16u count;
     Get_B2 (count,                                              "count");
+    Loop_CheckValue(count, 14, "number_of_PlayList_marks");
     for (int16u Pos=0; Pos<count; Pos++)
     {
         Element_Begin1("Mark");
@@ -1511,6 +1522,7 @@ void File_Bdmv::Mpls_ExtensionData()
     Skip_B3(                                                    "Unknown");
     Element_Begin1("Offsets");
     Get_B1 (number_of_ext_data_entries,                         "number_of_ext_data_entries");
+    Loop_CheckValue(number_of_ext_data_entries, 12, "number_of_ext_data_entries");
     for (size_t Start_Adress_Pos=0; Start_Adress_Pos<number_of_ext_data_entries; Start_Adress_Pos++)
     {
         int32u Start_Adress, Length;
@@ -1590,6 +1602,7 @@ void File_Bdmv::Mpls_ExtensionData_SubPath_entries()
                         int8u number_of_SubPlayItems;
                         Skip_B3(                                "Unknown");
                         Get_B1 (number_of_SubPlayItems,         "number_of_SubPlayItems");
+                        Loop_CheckValue(number_of_SubPlayItems, 30, "number_of_SubPlayItems");
                         for (int8u Pos=0; Pos<number_of_SubPlayItems; Pos++)
                             Mpls_PlayList_SubPlayItem(SubPath_type, Pos);
                         }

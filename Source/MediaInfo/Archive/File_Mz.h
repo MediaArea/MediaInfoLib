@@ -57,6 +57,7 @@ protected :
     struct PESectionInfo {
         int32u virtual_address;
         int32u size;
+        int32u raw_size;
         int32u offset;
     };
     std::map<State, PESectionInfo> to_parse;

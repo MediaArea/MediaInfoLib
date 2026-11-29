@@ -1672,7 +1672,7 @@ bool File__Analyze::Open_Buffer_Continue_Loop ()
 
     //Parsing specific
     Element_Offset=0;
-    Element_Size=Buffer_Size;
+    Element_Size=Buffer_Size-Buffer_Offset;
     Element[Element_Level].WaitForMoreData=false;
     Read_Buffer_Continue();
     if (Element_IsWaitingForMoreData())
@@ -3923,7 +3923,7 @@ void File__Analyze::Element_End_Common_Flush_Details()
     {
         auto& Elem1 = Element[Element_Level + 1];
         auto& Elem = Element[Element_Level];
-        if (!Elem1.WaitForMoreData && (Elem1.IsComplete || !Elem1.UnTrusted) && !Elem1.TraceNode.NoShow)
+        if (!Elem1.WaitForMoreData && (Elem1.IsComplete || FrameIsAlwaysComplete || !Elem1.UnTrusted) && !Elem1.TraceNode.NoShow) //An untrusted element of a complete frame is not parsed again
         {
             //Info
             if (!Elem1.TraceNode.Value.empty())

@@ -974,6 +974,14 @@ void File__MultipleParsing::Read_Buffer_Unsynched()
 //---------------------------------------------------------------------------
 void File__MultipleParsing::Read_Buffer_Continue()
 {
+    //Data of the parent shown here, the generic parsing is skipped when the selected candidate finishes or seeks
+    if (IsSub && Element_Size)
+    {
+        Element_Begin1("Unknown");
+        Element_Offset=Element_Size;
+        Element_End0();
+    }
+
     //Position if requested (reset of value after it was set in the previous call)
     if (Parser.size()==1 && Parser[0]->File_GoTo!=(int64u)-1)
         Parser[0]->File_GoTo=File_GoTo;
@@ -983,7 +991,11 @@ void File__MultipleParsing::Read_Buffer_Continue()
     {
         //Parsing
         if (Config->IsFinishing && !IsSub && Parser[Pos]->File_Size==(int64u)-1)
+        {
             Parser[Pos]->File_Size=File_Size; //Stream of unknown size: its end is the file size when finishing, for the candidate parsers as for this parser
+            if (Parser[Pos]->Element[0].Next==(int64u)-1)
+                Parser[Pos]->Element[0].Next=File_Size; //And the end of its top level elements, as in its own finalization, else it parses its last bytes without this limit
+        }
         Parser[Pos]->Open_Buffer_Continue(Buffer+Buffer_Offset, (size_t)Element_Size);
         if (File_Offset+Buffer_Size==File_Size && Parser[Pos]->File_GoTo>=File_Size)
         {
