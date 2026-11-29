@@ -1969,6 +1969,7 @@ protected :
     int64u ExtraMetadata_Offset;
     std::set<int32u> ExtraMetadata_SID;
     File__Analyze* DolbyAudioMetadata;
+    size_t Adm_StreamPos=0; //First audio stream having at least one track of the ADM content, where DolbyAudioMetadata and ADM content are
     #if defined(MEDIAINFO_ADM_YES)
     File__Analyze* Adm;
     std::map<int128u, set<int128u> > ADMProfileLevelULBatch_List;
