@@ -1935,7 +1935,7 @@ void File_Ac3::Streams_Finish()
             if (Programs_StreamCount==1) //Else computed from the bit rate of each program
                 Fill(Stream_Audio, 0, Audio_StreamSize, File_Offset+Buffer_Offset+Element_Size-File_Offset_FirstSynched);
         }
-        else if (bsid_Max<=9 && frmsizecods.size()==1 && fscods.size()==1 && Frame_Count_HD==0)
+        else if (bsid_Max<=9 && frmsizecods.size()==1 && fscods.size()==1 && Frame_Count_HD==0 && File_Size!=(int64u)-1 && File_Size>File_Offset_FirstSynched) //Unknown file size (e.g. stdin stopped before its end): the count of frames is not known
         {
             int16u Size=AC3_FrameSize_Get(frmsizecods.begin()->first, fscods.begin()->first);
             if (Size)
