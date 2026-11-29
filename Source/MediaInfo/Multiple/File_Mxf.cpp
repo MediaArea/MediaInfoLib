@@ -95,6 +95,9 @@
 #if defined(MEDIAINFO_SMPTEST0337_YES)
     #include "MediaInfo/Audio/File_SmpteSt0337.h"
 #endif
+#if defined(MEDIAINFO_EXR_YES)
+    #include "MediaInfo/Image/File_Exr.h"
+#endif
 #if defined(MEDIAINFO_JPEG_YES)
     #include "MediaInfo/Image/File_Jpeg.h"
 #endif
@@ -639,6 +642,7 @@ static const char* Mxf_EssenceCompression(const int128u EssenceCompression)
                                                                                     {
                                                                                         case 0x01 : return "JPEG 2000";
                                                                                         case 0x03 : return "VC-2";
+                                                                                        case 0x04 : return "EXR";
                                                                                         case 0x06 : return "ProRes";
                                                                                         case 0x09 : return "FFV1";
                                                                                         default   : return "";
@@ -10316,8 +10320,9 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
         {
             const auto Wrapping=Descriptor->second.Infos.find("Format_Settings_Wrapping");
             const auto IsCbe=IndexTable_SegmentCount && IndexTable_SegmentCount_Cbe==IndexTable_SegmentCount; //Constant size of edit units, so of the elements
+            const auto IsRaw=Retrieve_Const(Stream_Video, StreamPos_Last, Video_Format)==__T("EXR") && Retrieve_Const(Stream_Video, StreamPos_Last, Video_Format_Compression)==__T("raw"); //Uncompressed images, with the same byte count for ACES (SMPTE ST 2065-5)
             const auto Stream_Size=Essence->second.Element_Size_Constant*Descriptor->second.Duration;
-            if (IsCbe && Stream_Size<=File_Size && Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.rfind(__T("Frame"), 0)==0)
+            if ((IsCbe || IsRaw) && Stream_Size<=File_Size && Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.rfind(__T("Frame"), 0)==0)
                 StreamSizes_FromElements.push_back({StreamPos_Last, Retrieve_Const(Stream_Video, StreamPos_Last, Video_ID), Stream_Size, Essence->second.Element_Size_Constant*8*Track->second.EditRate}); //Filled after the check of truncation
         }
     }
@@ -26220,7 +26225,7 @@ void File_Mxf::ChooseParser__FromEssence(const essences::iterator &Essence, cons
     case Essences::FrameWrappedVC2PictureElement:
     case Essences::ClipWrappedVC2PictureElement: ChooseParser_Vc2(Essence, Descriptor); break;
     case Essences::FrameWrappedACESPictureElement:
-    case Essences::ClipWrappedACESPictureElement: ChooseParser(Essence, Descriptor, Stream_Video, "ACES"); break;
+    case Essences::ClipWrappedACESPictureElement: ChooseParser_Exr(Essence, Descriptor); break;
     case Essences::FrameWrappedVC5PictureElement:
     case Essences::ClipWrappedVC5PictureElement:
     case Essences::CustomWrappedVC5PictureElement: ChooseParser(Essence, Descriptor, Stream_Video, "VC-5"); break;
@@ -27168,6 +27173,21 @@ void File_Mxf::ChooseParser_Hevc(const essences::iterator &Essence, const descri
         Parser->Fill(Stream_Video, 0, Video_Format, "HEVC");
     #endif
     Essence->second.Parsers.push_back(Parser);
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::ChooseParser_Exr(const essences::iterator& Essence, const descriptors::iterator& Descriptor)
+{
+    //ACES images (SMPTE ST 2065-4), a constrained OpenEXR file per image
+    #if defined(MEDIAINFO_EXR_YES)
+        Essence->second.StreamKind=Stream_Video;
+        File_Exr* Parser=new File_Exr;
+        Parser->StreamKind=Stream_Video;
+        Essence->second.Parsers.push_back(Parser);
+        (void)Descriptor; //Not used
+    #else
+        ChooseParser(Essence, Descriptor, Stream_Video, "EXR");
+    #endif
 }
 
 //---------------------------------------------------------------------------

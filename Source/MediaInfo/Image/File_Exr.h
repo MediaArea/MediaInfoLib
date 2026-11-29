@@ -29,6 +29,9 @@ namespace MediaInfoLib
 class File_Exr : public File__Analyze
 {
 public :
+    //In
+    stream_t            StreamKind=Stream_Image; //Kind of the stream if parsed in a container
+
     //Constructor/Destructor
     File_Exr();
 
@@ -74,6 +77,9 @@ private :
     size_t              type_End;
     int64u              ImageData_End;
     bool                LongName;
+    bool                ImageData_IsParsed=false; //In a container, the next element is the file header of the next image
+    int64u              DataWindow_Width=0; //Size of the stored image
+    int64u              DataWindow_Height=0;
 };
 
 } //NameSpace
