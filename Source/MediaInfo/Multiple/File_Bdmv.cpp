@@ -719,7 +719,7 @@ void File_Bdmv::BDMV()
     Fill(Stream_General, 0, General_FileName, Disc_Name, true);
     File_Name.clear();
 
-    Finish("BDMV");
+    ForceFinish("BDMV"); //The folder is parsed (Finish() would continue the parsing with ParseSpeed>=1)
 }
 
 //---------------------------------------------------------------------------
