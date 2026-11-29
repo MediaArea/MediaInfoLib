@@ -9782,8 +9782,7 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
             Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-21", Warnings, Conformance_Warning);
         }
     }
-    //SMPTE ST 2065-5 is declared by the Essence Container label, and the sub-descriptors are defined by SMPTE ST 2067-50: their compliance is mandatory, it is checked without request, and SMPTE ST 2067-50 is not listed unless requested if there are such sub-descriptors
-    auto St206750_IsDeclared=false;
+    //SMPTE ST 2065-5 is declared by the Essence Container label, and the sub-descriptors are defined by SMPTE ST 2067-50: their compliance is mandatory, it is checked without request, but they do not declare a compliance with SMPTE ST 2067-50
     vector<imf_image> Images;
     const auto Image_Main_IsPresent=ImfEssences_Get(Images);
     for (const auto& Image : Images)
@@ -9794,8 +9793,7 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
         if (Image.TrackID!=(int32u)-1)
             Aces_Errors.StreamID=SubDescriptors_Errors.StreamID=SubDescriptors_Warnings.StreamID=to_string(Image.TrackID);
         CompliantWith_St20655(Image, Aces_Errors);
-        if (CompliantWith_St206750_SubDescriptors(Image, SubDescriptors_Errors, SubDescriptors_Warnings))
-            St206750_IsDeclared=true;
+        CompliantWith_St206750_SubDescriptors(Image, SubDescriptors_Errors, SubDescriptors_Warnings);
         if (St206750_IsRequested && Image_Main_IsPresent)
             continue; //Reported with the profile
         Fill_Conformance_Specification("MXF AcesPictures", "SMPTE_ST_2065-5", Aces_Errors);
@@ -9806,7 +9804,7 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
     {
         conformance_errors Warnings;
         const auto Errors=CompliantWith_St206750(Warnings);
-        if (Errors.empty() && (St206750_IsRequested || !St206750_IsDeclared))
+        if (Errors.empty())
             Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-50");
         if (St206750_IsRequested) //Conformance errors and warnings only if this profile is requested
         {
