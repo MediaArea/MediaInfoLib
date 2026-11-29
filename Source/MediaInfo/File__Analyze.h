@@ -1688,6 +1688,7 @@ protected :
     int64u FirstSynched_TagEnd; //End of the ID3v2 tags at the start of the file, the first synchronization of a top-level parser which does not parse them is not searched before it
     int64u Buffer_TotalBytes_Fill_Max;
     friend class File__Tags_Helper;
+    friend class File__MultipleParsing;
     friend class File_Usac;
     friend class File_Mk;
     friend class File_Riff;
