@@ -1672,7 +1672,7 @@ bool File__Analyze::Open_Buffer_Continue_Loop ()
 
     //Parsing specific
     Element_Offset=0;
-    Element_Size=Buffer_Size;
+    Element_Size=Buffer_Size-Buffer_Offset;
     Element[Element_Level].WaitForMoreData=false;
     Read_Buffer_Continue();
     if (Element_IsWaitingForMoreData())
