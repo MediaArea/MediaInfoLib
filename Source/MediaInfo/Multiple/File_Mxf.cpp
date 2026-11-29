@@ -226,6 +226,7 @@ static const char* Mxf_Param_Info_IfAny(int32u, int64u)
 }
 #endif //MEDIAINFO_TRACE
 
+#if MEDIAINFO_TRACE
 //---------------------------------------------------------------------------
 static const char* Mxf_Category(int8u Category)
 {
@@ -240,25 +241,44 @@ static const char* Mxf_Category(int8u Category)
 }
 
 //---------------------------------------------------------------------------
-static const char* Mxf_Registry(int16u CategoryRegistry) // SMPTE ST 336
+static string Mxf_Registry(int16u CategoryRegistry) // SMPTE ST 336
 {
-    switch (CategoryRegistry)
+    const auto Category=(int8u)(CategoryRegistry>>8);
+    const auto Registry=(int8u)CategoryRegistry;
+    if (Category==0x01) // Dictionary
     {
-        // Dictionary
-        case 0x0101 : return "Metadata";
-        case 0x0102 : return "Essence";
-        // Group
-        case 0x0204 : return "Variable-Length Packs";
-        case 0x0205 : return "Defined-Length Packs";
-        case 0x0243 : return "2-byte length, 1-byte tag";
-        case 0x0253 : return "2-byte length, 2-byte tag";
-        case 0x0263 : return "4-byte length, 1-byte tag";
-        case 0x0273 : return "4-byte length, 2-byte tag";
-        // Label
-        case 0x0401 : return "Fixed";
-        default   : return "";
+        if (Registry==0x01)
+            return "Metadata";
+        if (Registry==0x02)
+            return "Essence";
     }
+    if (Category==0x04 && Registry==0x01) // Label
+        return "Fixed";
+    if (Category!=0x02 || (Registry&0x80) || ((Registry&0x07)!=0x03 && (Registry&0x18)))
+        return {};
+
+    // Group: kind in bits 2-0, Length field size in bits 6-5, Local Tag field size of local sets in bits 4-3
+    static const char* const Lengths[]={"BER length", "1-byte length", "2-byte length", "4-byte length"};
+    static const char* const Tags[]={"1-byte tag", "ASN.1 OID BER tag", "2-byte tag", "4-byte tag"};
+    const auto LengthCoding=(Registry>>5)&3;
+    switch (Registry&0x07)
+    {
+        case 0x01 :
+            if (!LengthCoding)
+                return "Universal Sets";
+            break;
+        case 0x02 : return LengthCoding?(string("Global Sets, ")+Lengths[LengthCoding]):string("Global Sets");
+        case 0x03 : return string(Lengths[LengthCoding])+", "+Tags[(Registry>>3)&3];
+        case 0x04 : return LengthCoding?(string("Variable-Length Packs, ")+Lengths[LengthCoding]):string("Variable-Length Packs");
+        case 0x05 :
+            if (!LengthCoding)
+                return "Defined-Length Packs";
+            break;
+        default   : ;
+    }
+    return {};
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static const char* Mxf_MPEG2_CodedContentType(int8u CodedContentType)
@@ -15894,89 +15914,87 @@ void File_Mxf::Data_Parse()
     } \
 
     auto ManageGroup = [&](method_name MethodName) {
-        const auto IsLocalSet=(int8u)(Code.hi>>16)==0x53;
-        properties Properties;
-        switch ((int8u)(Code.hi>>16))         {
-        case 0x05: (this->*MethodName)(); break;
-        case 0x13:
-        case 0x43:
-        case 0x53:
-        case 0x63:
-            while (Element_Offset < Element_Size)
-            {
-                Element_Begin0();
-                Element_Begin1(                                 "Header");
-                switch (((int8u)(Code.hi>>16)) & 0xF0) {
-                case 0x40:
-                {
-                    int8u Code1;
-                    Get_B1(Code1,                               "Code");
-                    Code2 = Code1;
-                }
-                break;
-                default:
-                    Get_B2(Code2,                               "Code");
-                }
-                int64u Length3 = 0;
-                switch (((int8u)(Code.hi>>16)) & 0xF0) {
-                case 0x10:
-                    Get_BER(Length3,                            "Length");
-                    Length2 = Length3 > 0xFFFF ? 0xFFFF : (int16u)Length3;
-                    break;
-                case 0x60:
-                {
-                    int32u Code4;
-                    Get_B4(Code4,                               "Length");
-                    if (Code4 >> 16) {
-                        Skip_XX(Element_Size - Element_Offset,  "(Unsupported)");
-                    }
-                    Code2 = (int16u)Code4;
-                    Length3 = Length2;
-                }
-                break;
-                default:
-                    Get_B2(Length2,                             "Length");
-                    Length3 = Length2;
-                }
-                Element_End0();
-                #if MEDIAINFO_CONFORMANCE
-                    //The Primer Pack contains all Local Tags used in Header Metadata Sets of its partition, Index Table Segments do not use it (SMPTE ST 377-1)
-                    if (IsLocalSet && PrimerPack_IsParsed && Code.lo!=Groups::IndexTableSegment && File_Offset+Buffer_Offset<HeaderMetadata_End && PrimerPack_Tags.find(Code2)==PrimerPack_Tags.end())
-                        HeaderMetadata_TagsNotInPrimer.emplace(Code2, File_Offset+Buffer_Offset-Header_Size);
-                #endif //MEDIAINFO_CONFORMANCE
-                #if MEDIAINFO_TRACE
-                if (Trace_Activated) {
-                    std::map<int16u, int128u>::iterator Primer_Value = Primer_Values.find(Code2);
-                    if (Primer_Value != Primer_Values.end()) {
-                        auto Name = Mxf_Param_Info((int32u)Primer_Value->second.hi, Primer_Value->second.lo);
-                        Element_Name(Name ? Name : Ztring().From_UUID(Primer_Value->second).To_UTF8().c_str());
-                    }
-                    else {
-                        Element_Name(Ztring().From_CC2(Code2).To_UTF8().c_str());
-                    }
-                }
-                #endif //MEDIAINFO_TRACE
-                auto Length3_Max = Element_Size - Element_Offset;
-                if (Length3 > Length3_Max) {
-                    Length3 = Length3_Max;
-                    Length2 = Length3 > 0xFFFF ? 0xFFFF : (int16u)Length3;
-                }
-                if (IsLocalSet)
-                    Property_Store(Properties, Length3);
-                auto Element_Size_Save = Element_Size;
-                Element_Size = Element_Offset + Length3;
-                (this->*MethodName)();
-                if (Element_Offset < Element_Size) {
-                    Skip_XX(Element_Size - Element_Offset,      "Unknown");
-                }
-                Element_Size = Element_Size_Save;
-                Element_End0();
-            }
-            if (IsLocalSet)
-                Properties_Store(Properties);
-            break;
-        default: Skip_XX(Element_Size - Element_Offset,         "Unknown");
+        //Registry Designator: kind of group in bits 2-0, Length field size in bits 6-5, Local Tag field size of local sets in bits 4-3 (SMPTE ST 336)
+        const auto Registry=(int8u)(Code.hi>>16);
+        if (Registry==0x05) {
+            (this->*MethodName)();
+            return;
         }
+        if ((Registry&0x8F)!=0x03) { //Local sets with ASN.1 OID BER or 4-byte Local Tags are not supported
+            Skip_XX(Element_Size - Element_Offset,          "Unknown");
+            return;
+        }
+        const auto IsLocalSet=Registry==0x53;
+        properties Properties;
+        while (Element_Offset < Element_Size)
+        {
+            Element_Begin0();
+            Element_Begin1(                                 "Header");
+            if (Registry&0x10)
+                Get_B2(Code2,                               "Code");
+            else {
+                int8u Code1;
+                Get_B1(Code1,                               "Code");
+                Code2 = Code1;
+            }
+            switch (Registry&0x60) {
+            case 0x00:
+                Get_BER(Length2,                            "Length");
+                break;
+            case 0x20:
+            {
+                int8u Length8;
+                Get_B1(Length8,                             "Length");
+                Length2 = Length8;
+            }
+            break;
+            case 0x40:
+            {
+                int16u Length16;
+                Get_B2(Length16,                            "Length");
+                Length2 = Length16;
+            }
+            break;
+            default:
+            {
+                int32u Length32;
+                Get_B4(Length32,                            "Length");
+                Length2 = Length32;
+            }
+            }
+            Element_End0();
+            #if MEDIAINFO_CONFORMANCE
+                //The Primer Pack contains all Local Tags used in Header Metadata Sets of its partition, Index Table Segments do not use it (SMPTE ST 377-1)
+                if (IsLocalSet && PrimerPack_IsParsed && Code.lo!=Groups::IndexTableSegment && File_Offset+Buffer_Offset<HeaderMetadata_End && PrimerPack_Tags.find(Code2)==PrimerPack_Tags.end())
+                    HeaderMetadata_TagsNotInPrimer.emplace(Code2, File_Offset+Buffer_Offset-Header_Size);
+            #endif //MEDIAINFO_CONFORMANCE
+            #if MEDIAINFO_TRACE
+            if (Trace_Activated) {
+                std::map<int16u, int128u>::iterator Primer_Value = Primer_Values.find(Code2);
+                if (Primer_Value != Primer_Values.end()) {
+                    auto Name = Mxf_Param_Info((int32u)Primer_Value->second.hi, Primer_Value->second.lo);
+                    Element_Name(Name ? Name : Ztring().From_UUID(Primer_Value->second).To_UTF8().c_str());
+                }
+                else {
+                    Element_Name(Ztring().From_CC2(Code2).To_UTF8().c_str());
+                }
+            }
+            #endif //MEDIAINFO_TRACE
+            if (Length2 > Element_Size - Element_Offset)
+                Length2 = Element_Size - Element_Offset;
+            if (IsLocalSet)
+                Property_Store(Properties, Length2);
+            auto Element_Size_Save = Element_Size;
+            Element_Size = Element_Offset + Length2;
+            (this->*MethodName)();
+            if (Element_Offset < Element_Size) {
+                Skip_XX(Element_Size - Element_Offset,      "Unknown");
+            }
+            Element_Size = Element_Size_Save;
+            Element_End0();
+        }
+        if (IsLocalSet)
+            Properties_Store(Properties);
         };
     #undef GROUP
     #define GROUP(_ELEMENT) \
@@ -16013,7 +16031,10 @@ void File_Mxf::Data_Parse()
     */
 
     //Parsing
-    switch (Code.hi >> 8) {
+    auto Key=Code.hi>>8;
+    if ((Key&0xFFFFFFFFFF8FFFLL)==0x060E2B34020301LL) //Local sets with 1-byte or 2-byte Local Tags (see ManageGroup): with the 53h ones for a Length field of fixed size, with the 13h ones for a BER Length field
+        Key=(Key&0x6000)?0x060E2B34025301LL:0x060E2B34021301LL;
+    switch (Key) {
     case 0x060E2B34010201LL: {
     {
         if (IsArriExperimental && Code.lo == 0x0F01030101010100LL) {
@@ -16701,9 +16722,7 @@ void File_Mxf::Data_Parse()
     }
     case 0x060E2B34020401LL:
     case 0x060E2B34020501LL:
-    case 0x060E2B34024301LL:
-    case 0x060E2B34025301LL:
-    case 0x060E2B34026301LL: {
+    case 0x060E2B34025301LL: { //Also local sets with a Length field of 1, 2 or 4 bytes
     if (!Element_IsComplete_Get())
     {
         Element_WaitForMoreData();
@@ -16830,7 +16849,7 @@ void File_Mxf::Data_Parse()
     }
     break;
     }
-    case 0x060E2B34021301LL: //Local sets with BER length
+    case 0x060E2B34021301LL: //Local sets with a BER Length field
         if (ManageArri()) {
         }
         else if (IsArriExperimental && Code.lo==Arri::BinaryPack) {
@@ -25454,7 +25473,7 @@ void File_Mxf::Get_UL(int128u &Value, const char* Name, const char* (*Param) (in
     Skip_B1(                                                    "Hierarchy"); Param_Info1("ISO");
     Skip_B1(                                                    "Organization"); Param_Info1("SMPTE");
     Skip_B1(                                                    "Category"); Param_Info1(Mxf_Category((int8u)(V.hi >> 24)));
-    Skip_B1(                                                    "Registry"); Param_Info1(Mxf_Registry((int16u)(V.hi >> 16)));
+    Skip_B1(                                                    "Registry"); Param_Info1(Mxf_Registry((int16u)(V.hi >> 16)).c_str());
     Skip_B1(                                                    "Structure");
     Skip_B1(                                                    "Version");
     }
