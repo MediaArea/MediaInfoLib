@@ -436,9 +436,6 @@ bool File_DcpCpl::FileHeader_Begin()
                                             Sequence->StreamKind=Stream_Audio;
                                     }
 
-                                    #if MEDIAINFO_CONFORMANCE
-                                        string First_EditRate, First_IntrinsicDuration; //Of the first Resource, the Track File parsed for this Sequence
-                                    #endif //MEDIAINFO_CONFORMANCE
                                     for (XMLElement* File_Item=AssetList_Item->FirstChildElement(); File_Item; File_Item=File_Item->NextSiblingElement())
                                     {
                                         //Id
@@ -456,6 +453,9 @@ bool File_DcpCpl::FileHeader_Begin()
                                                     Ztring Resource_Id;
 
                                                     resource* Resource=new resource;
+                                                    #if MEDIAINFO_CONFORMANCE
+                                                        string Resource_EditRate, Resource_IntrinsicDuration;
+                                                    #endif //MEDIAINFO_CONFORMANCE
                                                     for (XMLElement* Resource_Item=ResourceList_Item->FirstChildElement(); Resource_Item; Resource_Item=Resource_Item->NextSiblingElement())
                                                     {
                                                         const char* ResText=Resource_Item->GetText();
@@ -465,13 +465,10 @@ bool File_DcpCpl::FileHeader_Begin()
                                                         if (!ResItemNs || strcmp(ResItemNs, NameSpace))
                                                             continue; // item has wrong namespace
                                                         #if MEDIAINFO_CONFORMANCE
-                                                            if (Sequence->Resources.empty())
-                                                            {
-                                                                if (!strcmp(ResItemName, "EditRate"))
-                                                                    First_EditRate=ResText;
-                                                                else if (!strcmp(ResItemName, "IntrinsicDuration"))
-                                                                    First_IntrinsicDuration=ResText;
-                                                            }
+                                                            if (!strcmp(ResItemName, "EditRate"))
+                                                                Resource_EditRate=ResText;
+                                                            else if (!strcmp(ResItemName, "IntrinsicDuration"))
+                                                                Resource_IntrinsicDuration=ResText;
                                                         #endif //MEDIAINFO_CONFORMANCE
 
                                                         //EditRate
@@ -516,6 +513,17 @@ bool File_DcpCpl::FileHeader_Begin()
 
                                                     if (Resource->FileNames.empty())
                                                         Resource->FileNames.push_back(Resource_Id);
+                                                    #if MEDIAINFO_CONFORMANCE
+                                                        if (!Resource->FileNames[0].empty()) //TrackFileId, Edit Rate and IntrinsicDuration of the Resource, for the checks of its Track File
+                                                        {
+                                                            auto& Value=Resource->Config["File_Mxf_TrackFileId"];
+                                                            Value=Resource->FileNames[0];
+                                                            auto Rate=Resource_EditRate.empty()?Composition_EditRate:Resource_EditRate;
+                                                            replace(Rate.begin(), Rate.end(), '/', ' ');
+                                                            if (Rate.find_first_not_of("0123456789 ")==string::npos && !Resource_IntrinsicDuration.empty() && Resource_IntrinsicDuration.find_first_not_of("0123456789")==string::npos)
+                                                                Value+=Ztring().From_UTF8(' '+Rate+' '+Resource_IntrinsicDuration);
+                                                        }
+                                                    #endif //MEDIAINFO_CONFORMANCE
                                                     Sequence->AddResource(Resource);
                                                 }
                                             }
@@ -529,14 +537,11 @@ bool File_DcpCpl::FileHeader_Begin()
                                         Sequence->AddResource(Resource);
                                     }
                                     #if MEDIAINFO_CONFORMANCE
-                                        if (IsImf && !Sequence->Resources[0]->FileNames.empty()) //TrackFileId, Edit Rate and IntrinsicDuration of the first Resource, the Track File parsed for this Sequence
+                                        if (IsImf) //Options of the first Resource, the Track File parsed for this Sequence, the next ones are applied to each Resource
                                         {
-                                            auto& Value=Sequence->Config["File_Mxf_TrackFileId"];
-                                            Value=Sequence->Resources[0]->FileNames[0];
-                                            auto Rate=First_EditRate.empty()?Composition_EditRate:First_EditRate;
-                                            replace(Rate.begin(), Rate.end(), '/', ' ');
-                                            if (Rate.find_first_not_of("0123456789 ")==string::npos && !First_IntrinsicDuration.empty() && First_IntrinsicDuration.find_first_not_of("0123456789")==string::npos)
-                                                Value+=Ztring().From_UTF8(' '+Rate+' '+First_IntrinsicDuration);
+                                            const auto TrackFileId=Sequence->Resources[0]->Config.find("File_Mxf_TrackFileId");
+                                            if (TrackFileId!=Sequence->Resources[0]->Config.end())
+                                                Sequence->Config[TrackFileId->first]=TrackFileId->second;
                                         }
                                     #endif //MEDIAINFO_CONFORMANCE
                                     Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
