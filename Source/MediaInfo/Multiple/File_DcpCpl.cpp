@@ -228,6 +228,11 @@ bool File_DcpCpl::FileHeader_Begin()
                             ApplicationIds+=' ';
                         }
                     }
+        string Composition_EditRate; //Edit Rate of the Resources without EditRate element
+        if (IsImf)
+            for (XMLElement* Item=Root->FirstChildElement(); Item; Item=Item->NextSiblingElement())
+                if (MatchQName(Item, "EditRate", NameSpace) && Item->GetText())
+                    Composition_EditRate=Item->GetText();
     #endif //MEDIAINFO_CONFORMANCE
                         
     //Parsing main elements
@@ -448,6 +453,9 @@ bool File_DcpCpl::FileHeader_Begin()
                                                     Ztring Resource_Id;
 
                                                     resource* Resource=new resource;
+                                                    #if MEDIAINFO_CONFORMANCE
+                                                        string Resource_EditRate, Resource_IntrinsicDuration;
+                                                    #endif //MEDIAINFO_CONFORMANCE
                                                     for (XMLElement* Resource_Item=ResourceList_Item->FirstChildElement(); Resource_Item; Resource_Item=Resource_Item->NextSiblingElement())
                                                     {
                                                         const char* ResText=Resource_Item->GetText();
@@ -456,6 +464,12 @@ bool File_DcpCpl::FileHeader_Begin()
                                                         const char *ResItemNs, *ResItemName = LocalName(Resource_Item, ResItemNs);
                                                         if (!ResItemNs || strcmp(ResItemNs, NameSpace))
                                                             continue; // item has wrong namespace
+                                                        #if MEDIAINFO_CONFORMANCE
+                                                            if (!strcmp(ResItemName, "EditRate"))
+                                                                Resource_EditRate=ResText;
+                                                            else if (!strcmp(ResItemName, "IntrinsicDuration"))
+                                                                Resource_IntrinsicDuration=ResText;
+                                                        #endif //MEDIAINFO_CONFORMANCE
 
                                                         //EditRate
                                                         if (!strcmp(ResItemName, "EditRate"))
@@ -499,6 +513,17 @@ bool File_DcpCpl::FileHeader_Begin()
 
                                                     if (Resource->FileNames.empty())
                                                         Resource->FileNames.push_back(Resource_Id);
+                                                    #if MEDIAINFO_CONFORMANCE
+                                                        if (!Resource->FileNames[0].empty()) //TrackFileId, Edit Rate and IntrinsicDuration of the Resource, for the checks of its Track File
+                                                        {
+                                                            auto& Value=Resource->Config["File_Mxf_TrackFileId"];
+                                                            Value=Resource->FileNames[0];
+                                                            auto Rate=Resource_EditRate.empty()?Composition_EditRate:Resource_EditRate;
+                                                            replace(Rate.begin(), Rate.end(), '/', ' ');
+                                                            if (Rate.find_first_not_of("0123456789 ")==string::npos && !Resource_IntrinsicDuration.empty() && Resource_IntrinsicDuration.find_first_not_of("0123456789")==string::npos)
+                                                                Value+=Ztring().From_UTF8(' '+Rate+' '+Resource_IntrinsicDuration);
+                                                        }
+                                                    #endif //MEDIAINFO_CONFORMANCE
                                                     Sequence->AddResource(Resource);
                                                 }
                                             }
@@ -512,8 +537,12 @@ bool File_DcpCpl::FileHeader_Begin()
                                         Sequence->AddResource(Resource);
                                     }
                                     #if MEDIAINFO_CONFORMANCE
-                                        if (IsImf && !Sequence->Resources[0]->FileNames.empty()) //TrackFileId of the first Resource, the Track File parsed for this Sequence
-                                            Sequence->Config["File_Mxf_TrackFileId"]=Sequence->Resources[0]->FileNames[0];
+                                        if (IsImf) //Options of the first Resource, the Track File parsed for this Sequence, the next ones are applied to each Resource
+                                        {
+                                            const auto TrackFileId=Sequence->Resources[0]->Config.find("File_Mxf_TrackFileId");
+                                            if (TrackFileId!=Sequence->Resources[0]->Config.end())
+                                                Sequence->Config[TrackFileId->first]=TrackFileId->second;
+                                        }
                                     #endif //MEDIAINFO_CONFORMANCE
                                     Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                                     ReferenceFiles->AddSequence(Sequence);
@@ -1634,6 +1663,8 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
     {
         string Name;
         vector<string> Inputs; //Handles
+        bool IsPreset=false; //Preset Macro (Annex B)
+        size_t Presets=0; //Count of Preset elements
     };
     vector<macro> Macros;
     for (const auto* Item=Root->FirstChildElement(); Item; Item=Item->NextSiblingElement())
@@ -1678,6 +1709,11 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                     continue;
                 Macros.emplace_back();
                 auto& Macro_Item=Macros.back();
+                if (const auto* Type=Macro->Attribute("xsi:type"))
+                {
+                    const auto* Type_Name=strchr(Type, ':');
+                    Macro_Item.IsPreset=!strcmp(Type_Name?Type_Name+1:Type, "PresetMacroType");
+                }
                 //Name, and input Handles of any depth (defined by the specification of the Macro)
                 vector<const XMLElement*> Stack;
                 for (const auto* Macro_Element=Macro->FirstChildElement(); Macro_Element; Macro_Element=Macro_Element->NextSiblingElement())
@@ -1685,7 +1721,11 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                     if (MatchQName(Macro_Element, "Name", NameSpace))
                         Macro_Item.Name=Cpl_Text(Macro_Element);
                     else
+                    {
+                        if (!strcmp(LocalName(Macro_Element), "Preset"))
+                            Macro_Item.Presets++;
                         Stack.push_back(Macro_Element);
+                    }
                 }
                 while (!Stack.empty())
                 {
@@ -1713,6 +1753,18 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
         Errors.Add("MacroList is missing");
     else if (Macros.empty())
         Errors.Add("MacroList does not contain a Macro");
+
+    //Preset Macro and Simple OPL (Annex B)
+    size_t Presets=0;
+    for (const auto& Macro : Macros)
+        if (Macro.IsPreset)
+        {
+            Presets++;
+            if (Macro.Presets!=1)
+                Errors.Add("Preset Macro does not contain one Preset element (actual "+to_string(Macro.Presets)+")");
+        }
+    if (Presets && Macros.size()>1)
+        Errors.Add("MacroList with a Preset Macro contains other Macros (actual "+to_string(Macros.size())+" Macros)");
 
     //Handles are unique (8.1)
     set<string> Names;
@@ -1804,6 +1856,8 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                     Pos++;
                 if (Pos==Macros.size())
                     Errors.Add("Handle of "+Context+" is not the one of a Macro (actual "+Handle+")");
+                else if (IsOutput && Macros[Pos].IsPreset)
+                    Errors.Add("Handle of "+Context+" is the output of a Preset Macro, which does not expose outputs (actual "+Handle+")"); //Annex B
                 else if (IsOutput && Pos>=Macro_Limit)
                     Errors.Add("Handle of "+Context+" is the output of a Macro which is not before (actual "+Handle+")");
                 return;

@@ -932,6 +932,10 @@ protected :
         std::map<std::string, Ztring> Infos;
         int64u Stream_Size;
         int64u Element_Size_Constant; //Size of parsed elements if it is always the same, 0 if no element is parsed, (int64u)-1 if not constant
+        int64u Element_Size_Max; //Size of the largest parsed element
+        int64u Mga_Frames_Last; //MGA Frames parsed before the last complete element
+        bool   Mga_SeveralFramesPerElement; //A complete element has several MGA Frames
+        bool   IsMga;
         int64u Element_Count; //Count of parsed complete elements
         int64u Element_Key; //Low part of the key of the last parsed element
         std::set<int64u> Element_Starts; //Distinct offsets of the value of parsed elements, limited to the first ones
@@ -958,6 +962,10 @@ protected :
             StreamPos_Initial=(size_t)-1;
             Stream_Size=(int64u)-1;
             Element_Size_Constant=0;
+            Element_Size_Max=0;
+            Mga_Frames_Last=0;
+            Mga_SeveralFramesPerElement=false;
+            IsMga=false;
             Element_Count=0;
             Element_Key=0;
             TrackID=(int32u)-1;
@@ -1487,6 +1495,10 @@ protected :
     Ztring      Name;
 
     //Parsers
+    #if MEDIAINFO_CONFORMANCE
+    static void    Aces_Header_Check(const File__Analyze& Parser, std::vector<std::string>& Errors);
+    static void    TargetFrame_Check(const int8u* Data, size_t Size, std::string& MediaType, std::vector<std::string>& Errors);
+    #endif //MEDIAINFO_CONFORMANCE
     void           ChooseParser__FromCodingScheme(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssenceContainer(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssence(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1514,6 +1526,7 @@ protected :
     void           ChooseParser_ProRes(const essences::iterator &Essence, const descriptors::iterator &Descriptor);
     void           ChooseParser_ArriRaw(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Ffv1(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
+    void           ChooseParser_Exr(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Isxd(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Phdr(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_HdrVivid(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1659,6 +1672,7 @@ protected :
     std::map<int128u, properties>   SetProperties; //Key is InstanceUID of the set
     std::set<std::pair<int64u, int64u> > SetProperties_FooterDifferences; //Low part of the set key and property key, for properties having another value in the Footer Partition
     std::set<std::pair<int64u, int64u> > SetProperties_FooterPresenceDifferences; //Low part of the set key and property key, for properties present in only one of the Header Metadata repetitions
+    std::map<int128u, properties>   SetProperties_BeforeFooter; //Copy read before the Footer Partition of the sets with a Duration or Structural Components, key is InstanceUID of the set
     #if MEDIAINFO_CONFORMANCE
         struct instanceuid_set
         {
@@ -1767,6 +1781,7 @@ protected :
         bool                        St2067201_IsRequested; //SMPTE ST 2067-201 requested by the user, conformance errors are reported
         bool                        St2067202_IsRequested; //SMPTE ST 2067-202 requested by the user, conformance errors are reported
         bool                        St2067203_IsRequested; //SMPTE ST 2067-203 requested by the user, conformance errors are reported
+        bool                        FileFormat_HasErrors=false; //Errors about the MXF format itself (SMPTE ST 377-1, SMPTE ST 378...)
         std::string                 TrackFileId_Expected; //TrackFileId of a Composition Playlist referencing the file (SMPTE ST 2067-2 6.5)
         std::string                 MxfProfiles_Declared; //Profiles declared by a playlist referencing the file (e.g. an IMF Composition Playlist): conformance errors are reported, not listed in CompliantWith unless requested
         struct imf_image
@@ -1799,8 +1814,9 @@ protected :
         bool CompliantWith_ImfPlugins_IsTested (); //All partitions are needed for a Track File of a plug-in
         void Streams_Finish_CompliantWith_ImfPlugins ();
         void ImfImage_Generic (const imf_image& Image, conformance_errors& Errors);
+        void ImfImage_ActiveArea (const imf_image& Image, conformance_errors& Errors);
         void ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings); //4 keys
-        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor)
+        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true, const std::vector<std::string>* COCs=nullptr, const std::set<int16u>* TilePartHeader_Markers=nullptr, size_t TileParts_Count=0); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor), COC marker segments, markers of the tile-part headers and count of tile-parts if known
         void CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
         struct regxml_set
         {
@@ -1935,6 +1951,8 @@ protected :
             bool IsAfterPartitionPack = {}; //Directly after a Generic Stream Partition Pack
             std::string Format; //Format of the content, empty if unknown
             std::string SHA1; //SHA-1 digest of the content, empty if not computed
+            std::string Image_MediaType; //Media type of a PNG or TIFF content, for Target Frames
+            std::vector<std::string> Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames
         #endif //MEDIAINFO_CONFORMANCE
 
         generic_stream_data_element_key() = default;

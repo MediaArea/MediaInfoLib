@@ -95,7 +95,7 @@ void File_Exr::Streams_Accept()
             Fill(Stream_Video, StreamPos_Last, Video_FrameCount, Config->File_Names.size());
     }
     else
-        Stream_Prepare(Stream_Image);
+        Stream_Prepare(StreamKind);
 
     //Configuration
     Buffer_MaximumSize=64*1024*1024; //Some big frames are possible (e.g YUV 4:2:2 10 bits 1080p)
@@ -114,6 +114,9 @@ bool File_Exr::FileHeader_Begin()
 
     if (CC4(Buffer)!=0x762F3101) //"v/1"+1
     {
+        #if MEDIAINFO_CONFORMANCE
+            Header_Error="Magic number of the ACES image is wrong (actual "+std::to_string(LittleEndian2int32u(Buffer))+", expected 20000630)";
+        #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
     }
@@ -143,6 +146,9 @@ void File_Exr::FileHeader_Parse()
     //Filling
     if (Frame_Count==0)
     {
+        #if MEDIAINFO_CONFORMANCE
+            Header_Version=Version|(Flags<<8);
+        #endif //MEDIAINFO_CONFORMANCE
         Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
         Fill(StreamKind_Last, 0, "Format", "EXR");
         Fill(StreamKind_Last, 0, "Format_Version", __T("Version ")+Ztring::ToZtring(Version));
@@ -155,7 +161,7 @@ void File_Exr::FileHeader_Parse()
     Frame_Count++;
     if (Frame_Count_NotParsedIncluded!=(int64u)-1)
         Frame_Count_NotParsedIncluded++;
-    ImageData_End=Config->File_Current_Size;
+    ImageData_End=IsSub?(File_Offset+Buffer_Size):Config->File_Current_Size; //In a container, the image is the content of the buffer
 }
 
 //***************************************************************************
@@ -165,6 +171,20 @@ void File_Exr::FileHeader_Parse()
 //---------------------------------------------------------------------------
 bool File_Exr::Header_Begin()
 {
+    //Next image in a container
+    if (ImageData_IsParsed)
+    {
+        if (Buffer_Offset+8>Buffer_Size)
+            return false;
+        if (CC4(Buffer+Buffer_Offset)!=0x762F3101) //"v/1"+1
+        {
+            Finish();
+            return false;
+        }
+        name_End=(size_t)-1;
+        return true;
+    }
+
     //Name
     name_End=0;
     while (Buffer_Offset+name_End<Buffer_Size)
@@ -179,6 +199,10 @@ bool File_Exr::Header_Begin()
         return false;
     if (name_End>(size_t)(LongName?255:31))
     {
+        #if MEDIAINFO_CONFORMANCE
+            if (Frame_Count==1)
+                Header_Error="Length of the name of an attribute of the ACES image header is more than the maximum of the version field (expected <= "+std::to_string(LongName?255:31)+')';
+        #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
     }
@@ -200,6 +224,10 @@ bool File_Exr::Header_Begin()
         return false;
     if (type_End>(size_t)(LongName?255:31))
     {
+        #if MEDIAINFO_CONFORMANCE
+            if (Frame_Count==1)
+                Header_Error="Length of the type name of the attribute "+string((const char*)Buffer+Buffer_Offset, name_End)+" of the ACES image header is more than the maximum of the version field (expected <= "+std::to_string(LongName?255:31)+')';
+        #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
     }
@@ -213,6 +241,14 @@ bool File_Exr::Header_Begin()
 //---------------------------------------------------------------------------
 void File_Exr::Header_Parse()
 {
+    //File header of the next image in a container
+    if (name_End==(size_t)-1)
+    {
+        Header_Fill_Code(0, "File header");
+        Header_Fill_Size(8);
+        return;
+    }
+
     //Image data
     if (name_End==0)
     {
@@ -237,6 +273,23 @@ void File_Exr::Header_Parse()
 //---------------------------------------------------------------------------
 void File_Exr::Data_Parse()
 {
+    if (name_End==(size_t)-1)
+    {
+        ImageData_IsParsed=false;
+        FileHeader_Parse();
+        return;
+    }
+
+    #if MEDIAINFO_CONFORMANCE
+        if (Frame_Count==1) //Header of the first image
+        {
+            if (name_End==0)
+                Header_IsComplete=true;
+            else
+                Header_Attributes.push_back({name, type, string((const char*)Buffer+Buffer_Offset, (size_t)Element_Size)});
+        }
+    #endif //MEDIAINFO_CONFORMANCE
+
          if (name_End==0)
         ImageData();
     else if (name=="channels" && type=="chlist")
@@ -263,6 +316,15 @@ void File_Exr::Data_Parse()
 void File_Exr::ImageData()
 {
     Skip_XX(Element_Size,                                       "data");
+    ImageData_IsParsed=IsSub;
+
+    //Stored image, if not the displayed one
+    if (Frame_Count==1 && DataWindow_Width && DataWindow_Height
+     && (Retrieve_Const(StreamKind_Last, 0, "Width").To_int64u()!=DataWindow_Width || Retrieve_Const(StreamKind_Last, 0, "Height").To_int64u()!=DataWindow_Height))
+    {
+        Fill(StreamKind_Last, 0, "Stored_Width", DataWindow_Width);
+        Fill(StreamKind_Last, 0, "Stored_Height", DataWindow_Height);
+    }
 
     if (!Status[IsFilled])
         Fill();
@@ -423,6 +485,13 @@ void File_Exr::dataWindow ()
     Get_L4 (yMin,                                               "yMin");
     Get_L4 (xMax,                                               "xMax");
     Get_L4 (yMax,                                               "yMax");
+
+    //Filling
+    if (Frame_Count==1)
+    {
+        DataWindow_Width=(int64u)((int32s)xMax-(int32s)xMin)+1;
+        DataWindow_Height=(int64u)((int32s)yMax-(int32s)yMin)+1;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -452,7 +521,8 @@ void File_Exr::framesPerSecond()
     Get_L4 (d,                                                  "d");
 
     //Filling
-    Fill(StreamKind_Last, 0, "FrameRate", ((float)n)/d);
+    if (Frame_Count==1)
+        Fill(StreamKind_Last, 0, "FrameRate", ((float)n)/d);
 }
 
 //---------------------------------------------------------------------------
@@ -484,7 +554,8 @@ void File_Exr::timeCode ()
     auto Field =            ((timeAndFlags >> 15 ) & 0x01);
     auto Drop =             ((timeAndFlags >>  6 ) & 0x01);
     TimeCode TC(HH, MM, SS, FF, 99, TimeCode::flags().DropFrame(Drop).Field(Field));
-    Fill(StreamKind_Last, 0, "TimeCode", TC.ToString());
+    if (Frame_Count==1)
+        Fill(StreamKind_Last, 0, "TimeCode", TC.ToString());
 }
 
 } //NameSpace

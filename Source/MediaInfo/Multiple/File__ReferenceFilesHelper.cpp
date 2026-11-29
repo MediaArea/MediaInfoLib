@@ -1222,6 +1222,8 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
             if (Pos)
             {
                 Sequences[Sequences_Current]->Resources[Pos]->MI=MI_Create();
+                for (const auto& Config_Item : Sequences[Sequences_Current]->Resources[Pos]->Config)
+                    Sequences[Sequences_Current]->Resources[Pos]->MI->Option(Ztring().From_UTF8(Config_Item.first.c_str()), Config_Item.second);
                 Sequences[Sequences_Current]->Resources[Pos]->MI->Config.File_IgnoreEditsBefore=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore;
                 if (Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfter==(int64u)-1 && Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration!=(int64u)-1)
                     Sequences[Sequences_Current]->Resources[Pos]->MI->Config.File_IgnoreEditsAfter=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore+Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration;
@@ -1447,6 +1449,9 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
     bool StreamFound=false;
     #if MEDIAINFO_CONFORMANCE
         bool StreamFound_Conformance=false;
+        stream_t StreamKind_Conformance=Stream_Max;
+        size_t StreamPos_Conformance=(size_t)-1;
+        vector<pair<pair<stream_t, size_t>, size_t> > Streams_Conformance; //Kind and position of the stream in the referenced file, position in this file
     #endif //MEDIAINFO_CONFORMANCE
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
     {
@@ -1478,12 +1483,53 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
 
             ParseReference_Finalize_PerStream();
             #if MEDIAINFO_CONFORMANCE
+                Streams_Conformance.push_back({{StreamKind_Last, StreamPos_From}, StreamPos_To});
                 if (!StreamFound_Conformance && Sequences[Sequences_Current]->ConformanceFromGeneral && Sequences[Sequences_Current]->MI->Info)
+                {
                     ParseReference_Finalize_Conformance(*Sequences[Sequences_Current]->MI->Info);
+                    StreamKind_Conformance=StreamKind_Last;
+                    StreamPos_Conformance=StreamPos_To;
+                }
                 StreamFound_Conformance=true;
             #endif //MEDIAINFO_CONFORMANCE
         }
     }
+
+    #if MEDIAINFO_CONFORMANCE
+        //Conformance items of the other resources of the sequence, parsed only with a parse speed of 1 or more
+        if (StreamKind_Conformance!=Stream_Max)
+        {
+            const auto StreamKind_Last_Save=StreamKind_Last;
+            const auto StreamPos_To_Save=StreamPos_To;
+            StreamKind_Last=StreamKind_Conformance;
+            StreamPos_To=StreamPos_Conformance;
+            for (size_t Pos=1; Pos<Sequences[Sequences_Current]->Resources.size(); Pos++)
+            {
+                const auto Resource_MI=Sequences[Sequences_Current]->Resources[Pos]->MI;
+                if (!Resource_MI || !Resource_MI->Info)
+                    continue;
+                StreamKind_Last=StreamKind_Conformance;
+                StreamPos_To=StreamPos_Conformance;
+                ParseReference_Finalize_Conformance_Resource(*Resource_MI->Info, Stream_General, 0);
+                for (const auto& Stream : Streams_Conformance) //Conformance items of the streams, at the same place as the ones of the first resource
+                    if (Stream.first.second<Resource_MI->Info->Count_Get(Stream.first.first))
+                    {
+                        StreamKind_Last=Stream.first.first;
+                        StreamPos_To=Stream.second;
+                        ParseReference_Finalize_Conformance_Resource(*Resource_MI->Info, Stream.first.first, Stream.first.second);
+                    }
+            }
+            if (Sequences[Sequences_Current]->Resources.size()>1)
+                for (const auto& Stream : Streams_Conformance)
+                {
+                    StreamKind_Last=Stream.first.first;
+                    StreamPos_To=Stream.second;
+                    ParseReference_Finalize_Conformance_Order();
+                }
+            StreamKind_Last=StreamKind_Last_Save;
+            StreamPos_To=StreamPos_To_Save;
+        }
+    #endif //MEDIAINFO_CONFORMANCE
 
     if (!StreamFound && Sequences[Sequences_Current]->StreamKind!=Stream_Max && Sequences[Sequences_Current]->StreamPos!=(size_t)-1 && Sequences[Sequences_Current]->MI->Info)
     {
@@ -1517,6 +1563,155 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
         if (!Options.empty())
             MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
     }
+}
+
+//---------------------------------------------------------------------------
+void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (File__Analyze& Source, stream_t Source_StreamKind, size_t Source_StreamPos)
+{
+    //Conformance items of a stream of another resource of the sequence, added to the stream of the sequence if not already present
+    const auto Split=[](const Ztring& Value) {
+        vector<Ztring> Items; //Messages separated by " / " outside parentheses, e.g. not in "(actual 1 / 2)"
+        size_t Depth=0, Begin=0;
+        for (size_t i=0; i<Value.size(); i++)
+        {
+            if (Value[i]==__T('('))
+                Depth++;
+            else if (Value[i]==__T(')') && Depth)
+                Depth--;
+            else if (!Depth && !Value.compare(i, 3, __T(" / ")))
+            {
+                Items.push_back(Value.substr(Begin, i-Begin));
+                Begin=i+3;
+                i+=2;
+            }
+        }
+        Items.push_back(Value.substr(Begin));
+        return Items;
+    };
+    static const Char* const Levels[3]={__T("ConformanceErrors"), __T("ConformanceWarnings"), __T("ConformanceInfos")};
+    size_t Added[3]={};
+    const auto Count=Source.Count_Get(Source_StreamKind, Source_StreamPos);
+    for (size_t Pos=0; Pos<Count; Pos++)
+    {
+        const auto& Name=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Name);
+        size_t Level=0;
+        while (Level<3 && Name.rfind(Levels[Level], 0))
+            Level++;
+        if (Level>=3)
+            continue;
+        const auto& Value=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos);
+        const auto Name_UTF8=Name.To_UTF8();
+        const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        Ztring NewValue;
+        if (Name.find(__T(' '))==string::npos) //Count of items, updated after the messages
+        {
+            if (!Current.empty())
+                continue;
+            NewValue.From_Number(0);
+        }
+        else if (Value==__T("Yes")) //Group of items
+        {
+            if (!Current.empty())
+                continue;
+            NewValue=Value;
+        }
+        else
+        {
+            auto Items=Split(Current);
+            if (Current.empty())
+                Items.clear();
+            NewValue=Current;
+            for (const auto& Item : Split(Value))
+            {
+                if (find(Items.begin(), Items.end(), Item)!=Items.end())
+                    continue;
+                if (!NewValue.empty())
+                    NewValue+=__T(" / ");
+                NewValue+=Item;
+                Items.push_back(Item);
+                Added[Level]++;
+            }
+            if (NewValue==Current)
+                continue;
+        }
+        const auto IsNew=Current.empty();
+        MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), NewValue, true);
+        const auto& Options=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
+        if (IsNew && !Options.empty())
+            MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
+    }
+    for (size_t Level=0; Level<3; Level++)
+        if (Added[Level])
+        {
+            const auto Name_UTF8=Ztring(Levels[Level]).To_UTF8();
+            const auto Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
+            MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Current+Added[Level], 10, true);
+        }
+}
+
+//---------------------------------------------------------------------------
+void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
+{
+    //Conformance items as one tree after the first one, each item after its parent and the previous items of the same parent, for the outputs nesting consecutive items
+    if (!MI->Stream_More || (size_t)StreamKind_Last>=MI->Stream_More->size() || StreamPos_To>=(*MI->Stream_More)[StreamKind_Last].size())
+        return;
+    auto& Items=(*MI->Stream_More)[StreamKind_Last][StreamPos_To];
+    static const Char* const Levels[3]={__T("ConformanceErrors"), __T("ConformanceWarnings"), __T("ConformanceInfos")};
+    vector<size_t> Positions;
+    for (size_t Pos=0; Pos<Items.size(); Pos++)
+    {
+        if (Items[Pos].empty())
+            continue;
+        const auto& Name=Items[Pos][Info_Name];
+        for (const auto Level : Levels)
+            if (!Name.rfind(Level, 0) && (Name.size()==Ztring(Level).size() || Name[Ztring(Level).size()]==__T(' ')))
+            {
+                Positions.push_back(Pos);
+                break;
+            }
+    }
+    if (Positions.size()<2)
+        return;
+
+    //Rank of each item: positions of the first item of each of its ancestors and of itself
+    const auto Rank_Get=[&](const Ztring& Name) {
+        vector<size_t> Rank;
+        for (size_t Space=0;; Space++)
+        {
+            Space=Name.find(__T(' '), Space);
+            const auto Prefix=Name.substr(0, Space);
+            size_t First=0;
+            while (First<Positions.size())
+            {
+                const auto& Other=Items[Positions[First]][Info_Name];
+                if (!Other.rfind(Prefix, 0) && (Other.size()==Prefix.size() || Other[Prefix.size()]==__T(' ')))
+                    break;
+                First++;
+            }
+            Rank.push_back(First);
+            if (Space==string::npos)
+                break;
+        }
+        return Rank;
+    };
+    vector<pair<vector<size_t>, size_t> > Ranks;
+    for (size_t i=0; i<Positions.size(); i++)
+        Ranks.emplace_back(Rank_Get(Items[Positions[i]][Info_Name]), i);
+    stable_sort(Ranks.begin(), Ranks.end());
+    auto IsSame=true;
+    for (size_t i=0; i<Ranks.size(); i++)
+        if (Ranks[i].second!=i || Positions[i]!=Positions[0]+i)
+            IsSame=false;
+    if (IsSame)
+        return;
+
+    //Items moved together at the place of the first one
+    vector<ZtringList> Sorted;
+    for (const auto& Rank : Ranks)
+        Sorted.push_back(Items[Positions[Rank.second]]);
+    for (size_t i=Positions.size(); i-->0;)
+        Items.erase(Items.begin()+Positions[i]);
+    Items.insert(Items.begin()+Positions[0], Sorted.begin(), Sorted.end());
 }
 #endif //MEDIAINFO_CONFORMANCE
 
