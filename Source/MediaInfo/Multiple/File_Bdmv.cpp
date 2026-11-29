@@ -529,6 +529,7 @@ void File_Bdmv::Read_Buffer_Continue()
         Element_WaitForMoreData();
         return; //Wait for more data
     }
+    FrameIsAlwaysComplete=true; //The whole file is there, the data missing in a cut file is not waited for
 
     //Parsing
     int16u version_numberH;

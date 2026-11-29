@@ -3923,7 +3923,7 @@ void File__Analyze::Element_End_Common_Flush_Details()
     {
         auto& Elem1 = Element[Element_Level + 1];
         auto& Elem = Element[Element_Level];
-        if (!Elem1.WaitForMoreData && (Elem1.IsComplete || !Elem1.UnTrusted) && !Elem1.TraceNode.NoShow)
+        if (!Elem1.WaitForMoreData && (Elem1.IsComplete || FrameIsAlwaysComplete || !Elem1.UnTrusted) && !Elem1.TraceNode.NoShow) //An untrusted element of a complete frame is not parsed again
         {
             //Info
             if (!Elem1.TraceNode.Value.empty())
