@@ -1581,6 +1581,7 @@ protected :
     mxftimecode MxfTimeCodeMaterial;
     float64 DTS_Delay; //In seconds
     TimeCode            SDTI_TimeCode_StartTimecode;
+    bool                SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown; //Undefined or reserved Package Rate
     size_t              SDTI_TimeCode_RepetitionCount;
     TimeCode            SDTI_TimeCode_Previous;
     int64u SDTI_SizePerFrame;

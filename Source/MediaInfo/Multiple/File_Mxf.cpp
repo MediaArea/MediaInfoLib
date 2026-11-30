@@ -2245,6 +2245,7 @@ File_Mxf::File_Mxf()
     PartitionMetadata_BodySID=0;
     RandomIndexPacks_MaxOffset=(int64u)-1;
     DTS_Delay=0;
+    SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown=false;
     SDTI_TimeCode_RepetitionCount=0;
     SDTI_SizePerFrame=0;
     SDTI_IsPresent=false;
@@ -2905,7 +2906,8 @@ void File_Mxf::Streams_Finish()
             Fill(Stream_Other, StreamPos_Last, Other_Format, "SMPTE TC");
             Fill(Stream_Other, StreamPos_Last, Other_MuxingMode, "SDTI");
             Fill(Stream_Other, StreamPos_Last, Other_TimeCode_FirstFrame, SDTI_TimeCode_StartTimecode.ToString());
-            Fill(Stream_Other, StreamPos_Last, Other_FrameRate, SDTI_TimeCode_StartTimecode.GetFrameRate());
+            if (!SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown)
+                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, SDTI_TimeCode_StartTimecode.GetFrameRate());
         }
     }
 
@@ -11704,6 +11706,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         int32u FrameRate=float32_int32s(Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate)).To_float32());
         if (FrameRate)
             TC.SetFramesMax((int16u)(FrameRate-1));
+        else if (SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown)
+            TC.SetFrames(0); //Frames not convertible without frame rate
         Fill(StreamKind_Last, SDTI_TimeCode_StartTimecode_StreamPos_Last, "Delay_SDTI", (int64s)TC.ToMilliseconds(), true, true);
     }
     if (!SystemScheme1s.empty() && !SystemScheme1s.begin()->second.TimeCodeArray_StartTimecodes.empty())
@@ -13950,7 +13954,10 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         else if (MxfTimeCode.RoundedTimecodeBase && MxfTimeCode.RoundedTimecodeBase<0x8000)
                         {
                             const TimeCode StartTimecode((uint64_t)MxfTimeCode.StartTimecode, MxfTimeCode.RoundedTimecodeBase-1, TimeCode::flags().DropFrame(MxfTimeCode.DropFrame));
-                            if (!(StartTimecode==SDTI_TimeCode_StartTimecode) && Error("Source Package start timecode is not the System Item one (actual "+StartTimecode.ToString()+", expected "+SDTI_TimeCode_StartTimecode.ToString()+')'))
+                            auto SystemItem_StartTimecode=SDTI_TimeCode_StartTimecode;
+                            if (SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown)
+                                SystemItem_StartTimecode.SetFramesMax(StartTimecode.GetFramesMax()); //Frames of the System Item at the Timecode Component rate
+                            if (!(StartTimecode==SystemItem_StartTimecode) && Error("Source Package start timecode is not the System Item one (actual "+StartTimecode.ToString()+", expected "+SystemItem_StartTimecode.ToString()+')'))
                                 return Errors;
                         }
                     }
@@ -21032,7 +21039,7 @@ void File_Mxf::SDTISystemMetadataPack() //SMPTE 385M + 326M
                                     Minutes_Tens*10+Minutes_Units,
                                     Seconds_Tens*10+Seconds_Units,
                                     (Frames_Tens *10+Frames_Units)*(RepetitionMaxCount+1),
-                                    FrameRate-1,
+                                    FrameRate?(FrameRate-1):29, //Undefined or reserved Package Rate: frame rate unknown, time address frames are up to 29 at any rate
                                     TimeCode::DropFrame(DropFrame).FPS1001(CPR_1_1001));
         TimeCode_Current.Set1001fps(CPR_1_1001);
         if (RepetitionMaxCount)
@@ -21060,7 +21067,10 @@ void File_Mxf::SDTISystemMetadataPack() //SMPTE 385M + 326M
             }
         }
         else if (!SDTI_TimeCode_StartTimecode.IsSet())
+        {
             SDTI_TimeCode_StartTimecode=TimeCode_Current;
+            SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown=!FrameRate;
+        }
 
         Element_Info1(Ztring().From_UTF8(TimeCode_Current.ToString().c_str()));
         Element_Level--;
