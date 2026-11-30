@@ -280,6 +280,7 @@ jobs:
             runner: windows-latest
             vcvarsall: x86
             python: x86
+            ccache: true
           - architecture: x64
             runner: windows-latest
             vcvarsall: x64
@@ -288,6 +289,7 @@ jobs:
             runner: windows-11-vs2026-arm # Run of the tests on ARM64
             vcvarsall: arm64
             python: arm64
+            ccache: true
       fail-fast: false
     name: MSBuild (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
@@ -319,8 +321,44 @@ jobs:
         uses: microsoft/setup-msbuild@v3
         with:
           msbuild-architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - name: MSVC environment
+        if: ${{ matrix.ccache }}
+        uses: ./MediaInfoLib/.github/actions/setup-msvc
+        with:
+          arch: ${{ matrix.vcvarsall }}
+      - name: Compiler cache
+        if: ${{ matrix.ccache }}
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: msbuild-${{ matrix.architecture }}
+          max-size: 300M
+      - name: Compiler cache for MSBuild
+        if: ${{ matrix.ccache }}
+        shell: bash
+        run: |
+          # ccache with the name of the compiler (it runs the one of the MSVC environment), one compilation per call, without the precompiled
+          # headers and with the debug information in the objects (both not supported by ccache, the precompiled headers are in the x64 job)
+          mkdir -p "${RUNNER_TEMP}/ccache"
+          cp "$(which ccache)" "${RUNNER_TEMP}/ccache/cl.exe"
+          cat > "${RUNNER_TEMP}/ccache/ccache.props" << 'EOF'
+          <Project>
+            <ItemDefinitionGroup>
+              <ClCompile>
+                <PrecompiledHeader>NotUsing</PrecompiledHeader>
+                <DebugInformationFormat Condition="'%(ClCompile.DebugInformationFormat)' != 'None'">OldStyle</DebugInformationFormat>
+              </ClCompile>
+            </ItemDefinitionGroup>
+          </Project>
+          EOF
+          Directory=$(cygpath -m "${RUNNER_TEMP}/ccache")
+          echo "CCACHE_DEPEND=1" >> "${GITHUB_ENV}" # Without a run of the preprocessor (warnings about the bytes of the sources which are not UTF-8)
+          echo "MSBUILD_CCACHE=-p:CLToolPath=${Directory} -p:CLToolExe=cl.exe -p:UseMultiToolTask=true -p:TrackFileAccess=false -p:ForceImportAfterCppTargets=${Directory}/ccache.props" >> "${GITHUB_ENV}"
       - name: Build
-        run: MSBuild.exe -p:Configuration=Release -p:Platform=${{ matrix.architecture }} MediaInfoLib/Project/MSVC2026/MediaInfoLib.slnx -verbosity:quiet -warnaserror -m
+        run: MSBuild.exe -p:Configuration=Release -p:Platform=${{ matrix.architecture }} MediaInfoLib/Project/MSVC2026/MediaInfoLib.slnx -verbosity:quiet -warnaserror -m ${MSBUILD_CCACHE}
+      - name: Compiler cache statistics
+        if: ${{ matrix.ccache }}
+        shell: bash
+        run: ccache --show-stats
       - name: Compile test
         shell: cmd
         working-directory: MediaInfoLib
@@ -405,27 +443,42 @@ jobs:
           path: MediaInfoLib
       - name: Clone ZenLib
         run: sh MediaInfoLib/.github/clone_branch.sh ZenLib ZenLib
+      - name: MSVC environment
+        uses: ./MediaInfoLib/.github/actions/setup-msvc
+        with:
+          arch: x64
+      - name: Compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: uwp
+          max-size: 300M
+      - name: Compile libraries
+        env:
+          MSYS_NO_PATHCONV: 1 # Options of cl
+          CCACHE_DEPEND: 1 # Without a run of the preprocessor (warnings about the bytes of the sources which are not UTF-8)
+        run: |
+          # Files of the UWP projects with the definitions of MediaInfoLib_UWP.vcxproj, static libraries as for an application (only the objects
+          # used), one compilation per call for the compiler cache
+          Source=$(cygpath -w "${PWD}/MediaInfoLib/Source")
+          export Flags="/DWINAPI_FAMILY=WINAPI_FAMILY_APP /D__WRL_NO_DEFAULT_LIB__ /DWINDOWS_UWP /DMEDIAINFO_MPEGTS_DUPLICATE_NO /DMEDIAINFO_LIBCURL_DLL_RUNTIME /DMEDIAINFO_GRAPHVIZ_DLL_RUNTIME /DFMT_UNICODE=0 /D_CRT_SECURE_NO_WARNINGS /I${Source} /I${Source}\ThirdParty\aes-gladman /I${Source}\ThirdParty\hmac-gladman /I${Source}\ThirdParty\sha1-gladman /I${Source}\ThirdParty\sha2-gladman /I${Source}\ThirdParty\md5 /I${Source}\ThirdParty\base64 /I${Source}\ThirdParty /I$(cygpath -w "${PWD}/ZenLib/Source") /I$(cygpath -w "${PWD}/zlib")"
+          for Unicode in yes no ; do
+            for Project in zlib/contrib/vstudio/vc17/zlibuwp ZenLib/Project/MSVC2022/Library/ZenLib_UWP MediaInfoLib/Project/MSVC2022/Library/MediaInfoLib_UWP ; do
+              export Output="build_uwp_${Unicode}\\$(basename ${Project})\\" UnicodeFlags=$([ "${Unicode}" == "yes" ] && echo "/DUNICODE /D_UNICODE")
+              mkdir -p "build_uwp_${Unicode}/$(basename ${Project})"
+              powershell -NoProfile -Command "([xml](Get-Content '${Project}.vcxproj')).Project.ItemGroup.ClCompile.Include | ForEach-Object { Join-Path (Split-Path '${Project}.vcxproj') \$_ }" | tr -d '\r' \
+                | xargs -d '\n' -P4 -n1 bash -c 'ccache cl /nologo /c /EHsc /O1 ${Flags} ${UnicodeFlags} /Fo${Output} "$0"'
+              lib /nologo /out:build_uwp_${Unicode}/$(basename ${Project}).lib build_uwp_${Unicode}/$(basename ${Project})/*.obj
+            done
+          done
+          ccache --show-stats
       - name: Compile
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64
-          rem Files of the UWP projects with the definitions of MediaInfoLib_UWP.vcxproj, static libraries as for an application (only the objects used)
           set Flags=/DWINAPI_FAMILY=WINAPI_FAMILY_APP /D__WRL_NO_DEFAULT_LIB__ /DWINDOWS_UWP /DMEDIAINFO_MPEGTS_DUPLICATE_NO /DMEDIAINFO_LIBCURL_DLL_RUNTIME /DMEDIAINFO_GRAPHVIZ_DLL_RUNTIME /DFMT_UNICODE=0 /D_CRT_SECURE_NO_WARNINGS
           set Source=%CD%\MediaInfoLib\Source
           set Includes=/I%Source% /I%Source%\ThirdParty\aes-gladman /I%Source%\ThirdParty\hmac-gladman /I%Source%\ThirdParty\sha1-gladman /I%Source%\ThirdParty\sha2-gladman /I%Source%\ThirdParty\md5 /I%Source%\ThirdParty\base64 /I%Source%\ThirdParty /I%CD%\ZenLib\Source /I%CD%\zlib
           set Test=MediaInfoLib\Project\GNU\Library\test
-          for %%u in (yes no) do (
-            for %%p in (zlib\contrib\vstudio\vc17\zlibuwp ZenLib\Project\MSVC2022\Library\ZenLib_UWP MediaInfoLib\Project\MSVC2022\Library\MediaInfoLib_UWP) do (
-              mkdir build_uwp_%%u\%%~np
-              powershell -NoProfile -Command "([xml](Get-Content '%%p.vcxproj')).Project.ItemGroup.ClCompile.Include | ForEach-Object { Join-Path (Split-Path '%%p.vcxproj') $_ }" > build_uwp_%%u\%%~np.txt || exit /b 1
-              if "%%u"=="yes" (
-                cl /nologo /c /MP /EHsc /O1 %Flags% /DUNICODE /D_UNICODE %Includes% /Fobuild_uwp_%%u\%%~np\ @build_uwp_%%u\%%~np.txt || exit /b 1
-              ) else (
-                cl /nologo /c /MP /EHsc /O1 %Flags% %Includes% /Fobuild_uwp_%%u\%%~np\ @build_uwp_%%u\%%~np.txt || exit /b 1
-              )
-              lib /nologo /out:build_uwp_%%u\%%~np.lib build_uwp_%%u\%%~np\*.obj || exit /b 1
-            )
-          )
           rem Test program for the code page of the system (cp1252) and with the code page of its manifest, which initializes WinRT as an application
           rem does it: with Unicode with the C API of MediaInfoDLL.cpp, without Unicode only linked (C++ classes, the names given as the bytes of
           rem the code page which are also UTF-8 text are read as UTF-8 with UWP, not as the existing name)
