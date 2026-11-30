@@ -1357,6 +1357,13 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
         return;
     }
 
+    //A rejected parser does not parse the next data, the data not used is not kept (e.g. a candidate format on a big buffer)
+    if (Status[IsFinished] && !Status[IsAccepted])
+    {
+        Buffer_Clear();
+        return;
+    }
+
     //Buffer handling
     if (Buffer_Size && Buffer_Offset<=Buffer_Size) //all is not used
     {
