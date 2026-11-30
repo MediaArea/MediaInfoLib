@@ -28316,6 +28316,16 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
             GoToFromEnd(0);
     };
 
+    //The read size asked for a big element before the jump (up to the maximum size of the buffer) is not kept for the partition pack
+    const auto GoTo_NextPartition=[&](int64u ByteOffset) {
+        GoTo(ByteOffset);
+        Open_Buffer_Unsynch();
+
+        //Hints
+        if (File_Buffer_Size_Hint_Pointer)
+            (*File_Buffer_Size_Hint_Pointer)=64*1024;
+    };
+
     if (RandomIndexPacks.empty())
     {
         if (!RandomIndexPacks_AlreadyParsed && !ProbeCaption_IsParsingPartitions && (Partitions_IsAllNeeded() || !ExtraMetadata_SID.empty())) //Without Random Index Pack, previous partitions are parsed if all partitions are needed or for finding Generic Stream Partitions
@@ -28324,10 +28334,7 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
             while (Partitions_Pos<Partitions.size() && Partitions[Partitions_Pos].StreamOffset!=PartitionMetadata_PreviousPartition)
                 Partitions_Pos++;
             if (Partitions_Pos==Partitions.size())
-            {
-                GoTo(PartitionMetadata_PreviousPartition);
-                Open_Buffer_Unsynch();
-            }
+                GoTo_NextPartition(PartitionMetadata_PreviousPartition);
             else
                 GoToEnd();
         }
@@ -28338,8 +28345,7 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
     {
         const auto ByteOffset=RandomIndexPacks[0].ByteOffset;
         RandomIndexPacks.pop_front(); //Before GoTo(), it calls BookMark_Needed() if this is the end of the file
-        GoTo(ByteOffset);
-        Open_Buffer_Unsynch();
+        GoTo_NextPartition(ByteOffset);
     }
 
     RandomIndexPacks_MaxOffset=(int64u)-1;
