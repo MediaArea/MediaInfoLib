@@ -4795,6 +4795,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
         int64u  Duration;
         int32u  EditRate_Num;
         int32u  EditRate_Den;
+        bool    IsEssence; //Picture, sound or data track, preferred as the reference to a time code track
     };
     vector<duration_info> Durations;
     size_t Durations_TopLevel=0; //Count of durations of tracks of Top-Level File Packages
@@ -4829,7 +4830,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
                 const auto EditRate_Den=BigEndian2int32u(EditRate->data()+4);
                 if (EditRate_Num && EditRate_Den)
                 {
-                    Durations.push_back({Duration, EditRate_Num, EditRate_Den});
+                    Durations.push_back({Duration, EditRate_Num, EditRate_Den, Track.Kind=='V' || Track.Kind=='A' || Track.Kind=='D'});
                     if (Packages_Kind==&TopLevelPackages)
                         Durations_TopLevel++;
                 }
@@ -4840,17 +4841,22 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
         const auto Precision=max(((float64)A.EditRate_Den)/A.EditRate_Num, ((float64)B.EditRate_Den)/B.EditRate_Num);
         return fabs(Time_A-Time_B)<Precision*0.999;
     };
-    size_t Durations_Reference=0, Durations_Reference_Count=0; //Duration of most tracks, the reference, so a single modified track is the one reported
+    size_t Durations_Reference=0, Durations_Reference_Count=0, Durations_Reference_EssenceCount=0; //Duration of most essence tracks then of most tracks, the reference, so a single modified track is the one reported and time code tracks are not the reference of essence tracks
     for (size_t i=0; i<Durations.size(); i++)
     {
-        size_t Count=0;
+        size_t Count=0, EssenceCount=0;
         for (const auto& Duration : Durations)
             if (Durations_Same(Durations[i], Duration))
+            {
                 Count++;
-        if (Count>Durations_Reference_Count)
+                if (Duration.IsEssence)
+                    EssenceCount++;
+            }
+        if (EssenceCount>Durations_Reference_EssenceCount || (EssenceCount==Durations_Reference_EssenceCount && Count>Durations_Reference_Count))
         {
             Durations_Reference=i;
             Durations_Reference_Count=Count;
+            Durations_Reference_EssenceCount=EssenceCount;
         }
     }
     size_t Durations_Different=0; //Position+1 of the first duration which is not the reference one, 0 if all are the same
