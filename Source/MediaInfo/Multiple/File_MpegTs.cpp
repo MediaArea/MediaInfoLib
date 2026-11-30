@@ -1817,7 +1817,7 @@ bool File_MpegTs::Synched_Test()
                         if (*Table_ID)
                         {
                             //Searching table_id_extension, version_number, section_number
-                            if (!(Buffer[Buffer_Offset+Version_Pos+1]&0x80)) //section_syntax_indicator
+                            if (Version_Pos+1>=BDAV_Size+188 || !(Buffer[Buffer_Offset+Version_Pos+1]&0x80)) //section_syntax_indicator, not in this packet: handled as 0 (TDT, TOT)
                             {
                                 if (table_id==0x70 && Config_Trace_TimeSection_OnlyFirstOccurrence)
                                 {
