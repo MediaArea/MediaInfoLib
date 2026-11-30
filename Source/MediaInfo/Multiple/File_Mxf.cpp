@@ -5406,6 +5406,20 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor of another File Package (actual "+List_Text(GroupOfSoundfieldGroups_OtherPackage)+')');
     if (!GroupOfSoundfieldGroups_NoPackage.empty())
         Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor which is not referenced by a File Descriptor of a File Package (actual "+List_Text(GroupOfSoundfieldGroups_NoPackage)+')');
+
+    //SoundfieldGroupLinkID written with the UL of MCATagName (seen with an UL of version 0x0D), its value is then the MCALinkID of a Soundfield Group
+    set<string> SoundfieldGroups_InTagName;
+    for (const auto& Label : Labels)
+    {
+        int128u LinkID;
+        if (Label.Kind=='C' && !Property_Get(*Label.Properties, Elements::SoundfieldGroupLinkID) && UUID_Get(Property_Get(*Label.Properties, Elements::MCATagName), LinkID) && LinkIDs_SoundfieldGroup_Any.find(LinkID)!=LinkIDs_SoundfieldGroup_Any.end())
+        {
+            SoundfieldGroups_InTagName.insert(Ztring().From_UUID(LinkID).To_UTF8());
+            Error_Count(Label);
+        }
+    }
+    if (!SoundfieldGroups_InTagName.empty())
+        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLinkID", "SoundfieldGroupLinkID is written with the UL of MCATagName (actual "+List_Text(SoundfieldGroups_InTagName)+')');
     size_t SoundfieldGroups_NotReferenced=0, GroupOfSoundfieldGroups_NotReferenced=0;
     for (const auto& Label : Labels)
     {
@@ -5416,9 +5430,15 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         if (!Label.Package_IsKnown)
             continue; //Already reported
         if (Label.Kind=='S' && !Label.IsSubclass && SoundfieldGroups_Referenced.find(Item)==SoundfieldGroups_Referenced.end())
+        {
             SoundfieldGroups_NotReferenced++;
+            Error_Count(Label);
+        }
         if (Label.Kind=='G' && GroupOfSoundfieldGroups_Referenced.find(Item)==GroupOfSoundfieldGroups_Referenced.end())
+        {
             GroupOfSoundfieldGroups_NotReferenced++;
+            Error_Count(Label);
+        }
     }
     if (SoundfieldGroups_NotReferenced)
         Fill_Conformance_MCA("MXF MCA SoundfieldGroupLabelSubDescriptor", "Soundfield Group Label Sub-Descriptor is not referenced by an Audio Channel Label Sub-Descriptor of the File Package"+Count_Text(SoundfieldGroups_NotReferenced));
@@ -5529,11 +5549,25 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
             int64u ChannelID;
             if ((InstanceUID_IsReused(SubDescriptorUID) && !SubDescriptors_Done.insert(SubDescriptorUID).second) || !SetKey_Is(SubDescriptorUID, Groups::AudioChannelLabelSubDescriptor) || !Raw_UInt_Get(Property_Get(SetProperties_Get(SubDescriptorUID, Groups::AudioChannelLabelSubDescriptor), Elements::MCAChannelID), 4, ChannelID))
                 continue;
+            const auto Error_Count_UID=[&]() {
+                for (const auto& Label : Labels)
+                    if (Label.InstanceUID==SubDescriptorUID)
+                    {
+                        Error_Count(Label);
+                        break;
+                    }
+            };
             if (!ChannelIDs.insert(ChannelID).second)
+            {
                 ChannelIDs_Duplicated.insert(to_string(ChannelID));
+                Error_Count_UID();
+            }
             const auto Channel=ChannelID&0xFFFF;
             if (!Channel || Channel>ChannelCount)
+            {
                 ChannelIDs_OutOfRange.insert(to_string(ChannelID)+" for "+to_string(ChannelCount)+" channels");
+                Error_Count_UID();
+            }
         }
     }
     if (!ChannelIDs_Duplicated.empty())
