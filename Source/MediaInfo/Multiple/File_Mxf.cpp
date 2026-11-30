@@ -18708,6 +18708,12 @@ void File_Mxf::RandomIndexPack()
     if (!PartitionPack_AlreadyParsed.insert(File_Offset+Buffer_Offset-Header_Size).second)
         RandomIndexPacks_AlreadyParsed=true;
 
+    //Body SIDs of the Essence Containers, a partition with another non-zero Body SID is a Generic Stream Partition even if this stream is not declared in the Header Metadata, its content is parsed for metadata as for the declared ones
+    set<int32u> Essence_BodySIDs;
+    for (const auto& EssenceData : EssenceDatas)
+        if (EssenceData.second.BodySID)
+            Essence_BodySIDs.insert(EssenceData.second.BodySID);
+
     //Parsing
     while (Element_Offset+4<Element_Size)
     {
@@ -18722,6 +18728,8 @@ void File_Mxf::RandomIndexPack()
                 RandomIndexPack_Entries.push_back(RandomIndexPack);
             const auto RunIn=Partitions.empty()?0:Partitions.front().StreamOffset; //Byte offsets are relative to the Header Partition
             const auto IsInFile=RandomIndexPack.ByteOffset<File_Size-RunIn;
+            if (!RandomIndexPacks_AlreadyParsed && IsInFile && RandomIndexPack.BodySID && !Essence_BodySIDs.empty() && Essence_BodySIDs.find(RandomIndexPack.BodySID)==Essence_BodySIDs.end())
+                ExtraMetadata_SID.insert(RandomIndexPack.BodySID); //Generic Stream not declared in the Header Metadata
             RandomIndexPack.ByteOffset+=RunIn;
             if (!RandomIndexPacks_AlreadyParsed && IsInFile && PartitionPack_AlreadyParsed.find(RandomIndexPack.ByteOffset)==PartitionPack_AlreadyParsed.end())
                 RandomIndexPacks.push_back(RandomIndexPack);
