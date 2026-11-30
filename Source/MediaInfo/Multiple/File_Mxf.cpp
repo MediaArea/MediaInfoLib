@@ -2252,6 +2252,7 @@ File_Mxf::File_Mxf()
     SDTI_PackageMetadataSet_IsPresent=false;
     PrivateMetadata_IsPresent=false;
     RandomIndexPack_Offset=(int64u)-1;
+    RandomIndexPack_NotKLV.clear();
     RandomIndexPack_Size=0;
     RandomIndexPack_Length=0;
     Anc_ElementSize=(int64u)-1;
@@ -2922,7 +2923,10 @@ void File_Mxf::Streams_Finish()
         if (Footer_Position!=(int64u)-1)
             Fill(Stream_General, 0, General_FooterSize, File_Size-Footer_Position);
         else if ((Config->ParseSpeed>-1 || (!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)) && Retrieve_Const(Stream_General, 0, "IsTruncated").empty()) //If not already detected
-            IsTruncated((!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)?Partitions[0].FooterPartition:(int64u)-1, false, "MXF");
+        {
+            if (!FooterPartition_IsNotAtRandomIndexPack()) //Else the end of the file is present, the Footer Partition is not at the offset given by the Random Index Pack
+                IsTruncated((!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)?Partitions[0].FooterPartition:(int64u)-1, false, "MXF");
+        }
     #endif //MEDIAINFO_ADVANCED
 
     //Stream sizes from the size of frame wrapped elements, only if all elements of the container duration are present
@@ -5644,6 +5648,8 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
             else if (Entry->BodySID!=Partition.BodySID)
                 Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack BodySID", "BodySID is not the one of the Partition Pack (actual "+to_string(Entry->BodySID)+", expected "+to_string(Partition.BodySID)+", partition at "+Hex(Entry->ByteOffset)+')');
         }
+        for (const auto Offset : RandomIndexPack_NotKLV)
+            Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack ByteOffset", "Byte Offset is not the offset of a Partition Pack, there is no KLV (actual "+Hex(Offset-RunIn)+')');
     }
 
     //Partition Packs
@@ -7179,7 +7185,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
     if ((!HeaderPartition || HeaderPartition->Status!=0x04) && (!FooterPartition || FooterPartition->Status!=0x04))
         Error("Header Partition and Footer Partition are not Closed Complete");
     if (!FooterPartition)
-        Error("Footer Partition is missing");
+        Error(FooterPartition_IsNotAtRandomIndexPack()?"Footer Partition is not at the offset given by the Random Index Pack":"Footer Partition is missing");
     else if (FooterPartition->HeaderByteCount && FooterPartition->Status!=0x04)
         Error("Footer Partition with Header Metadata is not Closed Complete");
     if (!RandomIndexPacks_AlreadyParsed)
@@ -13335,7 +13341,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     }
     if (!HeaderPartition && Error("Header Partition is missing"))
         return Errors;
-    if (!FooterPartition && Error("Footer Partition is missing"))
+    if (!FooterPartition && Error(FooterPartition_IsNotAtRandomIndexPack()?"Footer Partition is not at the offset given by the Random Index Pack":"Footer Partition is missing"))
         return Errors;
     if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error("Header Metadata is missing in Footer Partition"))
         return Errors;
@@ -16050,6 +16056,20 @@ bool File_Mxf::Synchronize()
 {
     static const int8u Sync_Pattern[4] = { 0x06, 0x0E, 0x2B, 0x34 };
 
+    //Entry of the Random Index Pack without a KLV, the synchronization is searched from its byte offset after the jump
+    const auto Synchronize_Start=File_Offset+Buffer_Offset;
+    const auto RandomIndexPack_Test=[&]() {
+        if (File_Offset+Buffer_Offset==Synchronize_Start || RandomIndexPack_Entries.empty())
+            return;
+        const auto RunIn=Partitions.empty()?0:Partitions.front().StreamOffset; //Byte offsets are relative to the Header Partition
+        for (const auto& Entry : RandomIndexPack_Entries)
+            if (Entry.ByteOffset+RunIn==Synchronize_Start)
+            {
+                RandomIndexPack_NotKLV.insert(Synchronize_Start);
+                break;
+            }
+    };
+
     //Synchronizing
     while (Buffer_Size - Buffer_Offset >= 4)
     {
@@ -16068,6 +16088,7 @@ bool File_Mxf::Synchronize()
                 Accept();
 
             //Synched is OK
+            RandomIndexPack_Test();
             return true;
         }
 
@@ -16077,7 +16098,17 @@ bool File_Mxf::Synchronize()
     //Parsing last bytes if needed
     while (Buffer_Offset < Buffer_Size && memcmp(Buffer + Buffer_Offset, Sync_Pattern, Buffer_Size - Buffer_Offset))
         Buffer_Offset++;
+    RandomIndexPack_Test();
     return false;
+}
+
+//---------------------------------------------------------------------------
+bool File_Mxf::FooterPartition_IsNotAtRandomIndexPack() const
+{
+    if (RandomIndexPack_Offset==(int64u)-1 || RandomIndexPack_Entries.empty() || RandomIndexPack_Offset+RandomIndexPack_Size!=File_Size)
+        return false;
+    const auto RunIn=Partitions.empty()?0:Partitions.front().StreamOffset; //Byte offsets are relative to the Header Partition
+    return RandomIndexPack_NotKLV.find(RandomIndexPack_Entries.back().ByteOffset+RunIn)!=RandomIndexPack_NotKLV.end();
 }
 
 //---------------------------------------------------------------------------

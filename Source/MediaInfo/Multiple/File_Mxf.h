@@ -1750,6 +1750,8 @@ protected :
     int64u                          RandomIndexPack_Offset; //Offset of the Random Index Pack, (int64u)-1 if not parsed
     int64u                          RandomIndexPack_Size; //Size of the Random Index Pack
     int32u                          RandomIndexPack_Length; //Value of the Length item of the Random Index Pack
+    std::set<int64u>                RandomIndexPack_NotKLV; //Byte offsets (run-in included) of entries of the Random Index Pack where there is no KLV, e.g. bytes inserted or removed in the file
+    bool                            FooterPartition_IsNotAtRandomIndexPack() const; //The Random Index Pack ends the file and there is no KLV at its last entry, so the Footer Partition is not found at its offset but the file is not truncated
     struct systemitem_checks
     {
         int16u  ContentPackageRate=(int16u)-1;  //Package Rate and 1.001 Flag, (int16u)-1 if not yet parsed, (int16u)-2 if not constant
