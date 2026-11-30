@@ -107,6 +107,15 @@ jobs:
             echo "CC=ccache ${CC:-cc}" >> "${GITHUB_ENV}"
             echo "CXX=ccache ${CXX:-c++}" >> "${GITHUB_ENV}"
           fi
+      - name: MSVC environment
+        if: ${{ runner.os == 'Windows' }}
+        uses: ./.github/actions/setup-msvc
+      - name: Compiler cache (Windows)
+        if: ${{ runner.os == 'Windows' }}
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: ccache-${{ matrix.os }}-${{ matrix.environement }}
+          max-size: 300M
       - name: Compiler cache
         if: ${{ runner.os != 'Windows' }}
         uses: actions/cache@v6
@@ -172,6 +181,10 @@ jobs:
         run: |
           if [ "$RUNNER_OS" == "Windows" ]; then
             export CXXFLAGS="$MSVC_CXXFLAGS"
+            # Ninja for the compiler cache (not used with the Visual Studio generators), without the precompiled headers (MSVC ones
+            # not supported by ccache, they are in the MSBuild jobs)
+            export CMAKE_GENERATOR=Ninja CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
+            CMAKE_PCH=-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
           fi
           # cmake toolchain file for mingw-w64 x86_64 builds on Ubuntu
           if [ "$RUNNER_OS" == "Linux" ] && [ "${{ matrix.environement }}" == "cmake-dll" ]; then
@@ -180,10 +193,10 @@ jobs:
           fi
           mkdir Project/CMake/Build
           cd Project/CMake/Build
-          cmake -DBUILD_ZENLIB=1 -DZLIB_BUILD_SHARED=OFF -DZLIB_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release ${{ matrix.environement == 'cmake-dll' && '-DBUILD_SHARED_LIBS=ON' || '' }} ..
-          cmake --build . ${{ runner.os == 'Windows' && '--config Release' || '-j4' }}
+          cmake -DBUILD_ZENLIB=1 -DZLIB_BUILD_SHARED=OFF -DZLIB_BUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release ${CMAKE_PCH} ${{ matrix.environement == 'cmake-dll' && '-DBUILD_SHARED_LIBS=ON' || '' }} ..
+          cmake --build . -j4
       - name: Compiler cache statistics
-        if: ${{ runner.os != 'Windows' }}
+        shell: bash
         run: ccache --show-stats || true
 
   # File names with Alpine (musl) and FreeBSD, with and without Unicode, with the CLI
