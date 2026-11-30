@@ -78,7 +78,7 @@ File_DcpCpl::File_DcpCpl()
 
 //---------------------------------------------------------------------------
 
-#if defined(MEDIAINFO_REFERENCES_YES)
+#if defined(MEDIAINFO_REFERENCES_YES) || MEDIAINFO_CONFORMANCE
 static bool IsSmpteSt2067_2(const char* Ns)
 {
     return Ns &&
@@ -88,7 +88,7 @@ static bool IsSmpteSt2067_2(const char* Ns)
             !strcmp(Ns, "http://www.smpte-ra.org/schemas/2067-2/XXXX")); //Some muxers use XXXX instead of year
 
 }
-#endif //defined(MEDIAINFO_REFERENCES_YES)
+#endif //defined(MEDIAINFO_REFERENCES_YES) || MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 
@@ -102,7 +102,7 @@ static bool IsSmpteSt2067_3(const char* Ns)
 }
 
 //---------------------------------------------------------------------------
-#if MEDIAINFO_CONFORMANCE
+#if defined(MEDIAINFO_REFERENCES_YES) && MEDIAINFO_CONFORMANCE
 //Profiles of the Track Files of an IMF Sequence, declared by the Composition Playlist
 static string Imf_DeclaredProfiles(const char* Name, const char* NameSpace, const string& ApplicationIds)
 {
@@ -153,7 +153,7 @@ static string Imf_DeclaredProfiles(const char* Name, const char* NameSpace, cons
             return Plugin.Profiles;
     return {};
 }
-#endif //MEDIAINFO_CONFORMANCE
+#endif //defined(MEDIAINFO_REFERENCES_YES) && MEDIAINFO_CONFORMANCE
 
 //***************************************************************************
 // Buffer - File header
