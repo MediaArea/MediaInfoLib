@@ -279,6 +279,7 @@ protected :
     void ProductionFramework();
     void TextBasedFramework();
     void GenericStreamTextBasedSet();
+    void AS_07_GSP_DMS_Object();
     void UTF8TextBasedSet();
     void TextBasedObjectGroup();
     void MXFGenericStreamDataElementKey_09_01();
@@ -1953,6 +1954,8 @@ protected :
     {
         File__Analyze* Parser = {};
         int32u SID = {};
+        bool IsDetected = {}; //Content found by the detection of all formats (e.g. image, timed text), its streams are kept with their kind
+        int64u Size = {}; //Size of the content
         #if MEDIAINFO_CONFORMANCE
             int64u Key_Lo = {}; //Low part of the key of the Generic Stream Data Element
             bool IsAfterPartitionPack = {}; //Directly after a Generic Stream Partition Pack
