@@ -7660,8 +7660,9 @@ static int64u Mxf_Jp2k_SamplingRate_Max(const jp2k_profile& Profile)
 
 //---------------------------------------------------------------------------
 // Codestream restrictions of the JPEG 2000 profiles (ISO/IEC 15444-1 Tables A.48, A.51 and A.52) and of HTJ2K in SMPTE ST 2067-21 (APP2.HT.REV and APP2.HT.IRV), from the main header of the codestream
-// Not checked: QCC marker segments of the main header, tile-parts and COC marker segments with HTJ2K, TLM marker segments of the codestreams after the first one
-void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown, const vector<string>* COCs, const set<int16u>* TilePartHeader_Markers, size_t TileParts_Count)
+// QCD and QCC marker segments (ISO/IEC 15444-1 A.6.4 and A.6.5): quantization style of the transformation, size from the decomposition levels, one QCC marker segment per component
+// Not checked: TLM marker segments of the codestreams after the first one, tile-parts with the PCRL progression order with HTJ2K, step size values
+void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown, const vector<string>* COCs, const vector<string>* QCCs, const set<int16u>* TilePartHeader_Markers, size_t TileParts_Count)
 {
     const auto Segment_Get=[&](int16u Marker) -> const string* {
         const auto Segment=MainHeader.find(Marker);
@@ -7764,19 +7765,24 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
 
     //COD marker segment
     const auto COD=Segment_Get(0xFF52);
+    int8u Progression=(int8u)-1; //Unknown
+    int8u Levels=0;
+    int8u Transformation_Default=(int8u)-1;
+    map<int16u, pair<int8u, int8u> > Components_Coc; //Component, decomposition levels and transformation of its COC marker segment
     if (!COD || COD->size()<10)
         Error("COD marker segment is not present");
     else
     {
         const auto Scod=(int8u)(*COD)[0];
-        const auto Progression=(int8u)(*COD)[1];
+        Progression=(int8u)(*COD)[1];
         const auto Layers=BigEndian2int16u(COD->data()+2);
         const auto Mct=(int8u)(*COD)[4];
-        const auto Levels=(int8u)(*COD)[5];
+        Levels=(int8u)(*COD)[5];
         const auto Xcb=(int8u)(*COD)[6]+2;
         const auto Ycb=(int8u)(*COD)[7]+2;
         const auto Style=(int8u)(*COD)[8];
         const auto Transformation=(int8u)(*COD)[9];
+        Transformation_Default=Transformation;
         if (IsHT?Progression>4:Progression!=4)
             Error("progression order is not "+string(IsHT?"permitted":"CPRL")+" (actual "+to_string(Progression)+')');
         else if (IsHT && Progression!=2)
@@ -7818,7 +7824,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         }
 
         //COC marker segments, with the same values as the COD marker segment
-        if (COCs && !IsHT)
+        if (COCs)
             for (const auto& COC : *COCs)
             {
                 const size_t Ccoc_Size=Csiz<257?1:2;
@@ -7831,12 +7837,13 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                 const auto Scoc=(int8u)COC[Ccoc_Size];
                 const auto SPcoc=COC.data()+Ccoc_Size+1;
                 const auto Name="COC marker segment of the component "+to_string(Component);
+                Components_Coc[Component]=make_pair((int8u)SPcoc[0], (int8u)SPcoc[4]);
                 if ((int8u)SPcoc[0]!=Levels)
                     Error("number of decomposition levels of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[0])+", expected "+to_string(Levels)+')');
                 if ((int8u)SPcoc[1]+2!=Xcb || (int8u)SPcoc[2]+2!=Ycb)
                     Error("code-block size of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[1]+2<16?(1<<((int8u)SPcoc[1]+2)):0)+'x'+to_string((int8u)SPcoc[2]+2<16?(1<<((int8u)SPcoc[2]+2)):0)+", expected "+to_string(Xcb<16?(1<<Xcb):0)+'x'+to_string(Ycb<16?(1<<Ycb):0)+')');
-                if ((int8u)SPcoc[3])
-                    Error("code-block style of the "+Name+" is not permitted (actual "+to_string((int8u)SPcoc[3])+", expected 0)");
+                if ((int8u)SPcoc[3]!=(IsHT?0x40:0x00))
+                    Error("code-block style of the "+Name+" is not permitted (actual "+to_string((int8u)SPcoc[3])+", expected "+(IsHT?"64":"0")+')');
                 if ((int8u)SPcoc[4]!=(IsReversible?1:0))
                     Error("transformation of the "+Name+" is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string((int8u)SPcoc[4])+')');
                 const auto COC_Size=Ccoc_Size+6+((Scoc&0x01)?(size_t)(int8u)SPcoc[0]+1:0);
@@ -7871,6 +7878,61 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         }
     }
 
+    //QCD and QCC marker segments
+    if (COD && COD->size()>=10)
+    {
+        const auto Quantization_Test=[&](const char* Data, size_t Size, const string& Name, int8u Levels, int8u Transformation) { //Levels and transformation of the tile-components using the marker segment
+            if (!Size)
+            {
+                Error(Name+" is empty");
+                return;
+            }
+            const auto Style=(int8u)Data[0]&0x1F;
+            if (Style>2)
+            {
+                Error("quantization style of the "+Name+" is not permitted (actual "+to_string(Style)+')');
+                return;
+            }
+            static const char* const Style_Names[3]={"no quantization", "scalar derived", "scalar expounded"};
+            const auto Transformation_IsReversible=Transformation==1;
+            if (Transformation<=1 && (Transformation_IsReversible?(Style!=0):(Style==0)))
+                Error("quantization style of the "+Name+" is not the one of the "+string(Transformation_IsReversible?"5-3 reversible":"9-7 irreversible")+" transformation (actual "+Style_Names[Style]+", expected "+(Transformation_IsReversible?"no quantization":"scalar derived or scalar expounded")+')');
+            const auto SubBands=3*(size_t)Levels+1;
+            const auto Expected=1+(Style==0?SubBands:(Style==1?2:2*SubBands));
+            if (Size!=Expected)
+                Error("size of the "+Name+" is not the one of its content (actual "+to_string(Size)+" bytes, expected "+to_string(Expected)+" for "+Style_Names[Style]+" with "+to_string(Levels)+" decomposition levels)");
+        };
+        if (const auto QCD=Segment_Get(0xFF5C))
+        {
+            auto QCD_Levels=Levels; //Greatest number of decomposition levels of the tile-components (A.6.4)
+            for (const auto& Component : Components_Coc)
+                QCD_Levels=max(QCD_Levels, Component.second.first);
+            const auto Coc_Only=Csiz && Components_Coc.size()>=Csiz; //No component uses the COD marker segment
+            Quantization_Test(QCD->data(), QCD->size(), "QCD marker segment", QCD_Levels, Coc_Only?(int8u)-1:Transformation_Default);
+        }
+        if (QCCs)
+        {
+            set<int16u> Components;
+            for (const auto& QCC : *QCCs)
+            {
+                const size_t Cqcc_Size=Csiz<257?1:2;
+                if (QCC.size()<=Cqcc_Size)
+                {
+                    Error("QCC marker segment is too small (actual "+to_string(QCC.size())+" bytes)");
+                    continue;
+                }
+                const auto Component=Cqcc_Size==1?(int16u)(int8u)QCC[0]:BigEndian2int16u(QCC.data());
+                const auto Name="QCC marker segment of the component "+to_string(Component);
+                if (Component>=Csiz)
+                    Error(Name+" is not about a component of the image (actual "+to_string(Component)+", expected < "+to_string(Csiz)+')');
+                else if (!Components.insert(Component).second)
+                    Error("main header has several QCC marker segments of the component "+to_string(Component));
+                const auto Coc=Components_Coc.find(Component);
+                Quantization_Test(QCC.data()+Cqcc_Size, QCC.size()-Cqcc_Size, Name, Coc==Components_Coc.end()?Levels:Coc->second.first, Coc==Components_Coc.end()?Transformation_Default:Coc->second.second);
+            }
+        }
+    }
+
     //Other marker segments
     if (!OtherMarkers_AreKnown)
         return;
@@ -7883,9 +7945,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     if (!Segment_Get(0xFF55))
         Error("TLM marker segment is not present");
 
-    //Tile-parts, one per tile-component, and their headers
-    if (IsHT)
-        return;
+    //Tile-parts, one per tile-component (one per resolution or per component with HTJ2K), and their headers (no functional marker segment, also the HOMOGENEOUS set of ISO/IEC 15444-15 with HTJ2K)
     if (TilePartHeader_Markers)
     {
         static const struct { int16u Marker; const char* Name; } Markers[]=
@@ -7902,11 +7962,18 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
             if (TilePartHeader_Markers->find(Item.Marker)!=TilePartHeader_Markers->end())
                 Error(string(Item.Name)+" marker segment is in a tile-part header");
     }
-    if (TileParts_Count && XTsiz && YTsiz)
+    if (TileParts_Count && XTsiz && YTsiz && !IsHT)
     {
         const auto Tiles=(((int64u)Xsiz-XTOsiz+XTsiz-1)/XTsiz)*(((int64u)Ysiz-YTOsiz+YTsiz-1)/YTsiz);
         if (TileParts_Count!=Tiles*Csiz)
             Error("count of tile-parts is not one per tile-component (actual "+to_string(TileParts_Count)+", expected "+to_string(Tiles*Csiz)+')');
+    }
+    if (TileParts_Count && IsHT && IsSingleTile && Levels) //SMPTE ST 2067-21:2023 Table I.1 (one tile)
+    {
+        if (Progression<=2 && TileParts_Count!=(size_t)Levels+1) //LRCP, RLCP, RPCL
+            Error("count of tile-parts is not one per resolution (actual "+to_string(TileParts_Count)+", expected "+to_string(Levels+1)+')');
+        if (Progression==4 && TileParts_Count!=Csiz) //CPRL
+            Error("count of tile-parts is not one per component (actual "+to_string(TileParts_Count)+", expected "+to_string(Csiz)+')');
     }
 }
 
@@ -9241,7 +9308,7 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
                 default     : ;
             }
 
-        Jp2k_Restrictions(MainHeader, Errors, Warnings, true, &Parser->Jp2k_MainHeader_COCs, &Parser->Jp2k_TilePartHeader_Markers, Parser->Jp2k_TileParts_Count);
+        Jp2k_Restrictions(MainHeader, Errors, Warnings, true, &Parser->Jp2k_MainHeader_COCs, &Parser->Jp2k_MainHeader_QCCs, &Parser->Jp2k_TilePartHeader_Markers, Parser->Jp2k_TileParts_Count);
     #endif //defined(MEDIAINFO_JPEG_YES)
 }
 

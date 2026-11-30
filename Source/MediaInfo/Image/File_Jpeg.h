@@ -46,6 +46,7 @@ public :
     std::set<int16u> Jp2k_MainHeader_Differences; //Markers whose segment is not the same in the next codestreams
     int64u Jp2k_Codestream_Count = 0; //Count of JPEG 2000 codestreams parsed
     std::vector<std::string> Jp2k_MainHeader_COCs; //COC marker segments of the main header of the first codestream
+    std::vector<std::string> Jp2k_MainHeader_QCCs; //QCC marker segments of the main header of the first codestream
     std::set<int16u> Jp2k_TilePartHeader_Markers; //Markers of the tile-part headers of the first codestream
     size_t Jp2k_TileParts_Count = 0; //Count of tile-parts of the first codestream, 0 if they are not all found
     #endif //MEDIAINFO_CONFORMANCE

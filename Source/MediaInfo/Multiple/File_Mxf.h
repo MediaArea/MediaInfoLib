@@ -1817,7 +1817,7 @@ protected :
         void ImfImage_Generic (const imf_image& Image, conformance_errors& Errors);
         void ImfImage_ActiveArea (const imf_image& Image, conformance_errors& Errors);
         void ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings); //4 keys
-        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true, const std::vector<std::string>* COCs=nullptr, const std::set<int16u>* TilePartHeader_Markers=nullptr, size_t TileParts_Count=0); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor), COC marker segments, markers of the tile-part headers and count of tile-parts if known
+        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true, const std::vector<std::string>* COCs=nullptr, const std::vector<std::string>* QCCs=nullptr, const std::set<int16u>* TilePartHeader_Markers=nullptr, size_t TileParts_Count=0); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor), COC and QCC marker segments, markers of the tile-part headers and count of tile-parts if known
         void CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
         struct regxml_set
         {
