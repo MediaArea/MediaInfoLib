@@ -1508,6 +1508,7 @@ void MediaInfo_Internal::Entry()
             Reader_Cin_Thread* Cin=new Reader_Cin_Thread;
             Cin->Run();
             Open_Buffer_Init();
+            int64u Cin_Offset=0;
             clock_t LastIn=(clock_t)-1;
             int64u TimeOut_Temp=MediaInfoLib::Config.TimeOut_Get();
             int64u TimeOut_Temp2=TimeOut_Temp*CLOCKS_PER_SEC;
@@ -1521,6 +1522,25 @@ void MediaInfo_Internal::Entry()
                 if (Buffer_Size_New)
                 {
                     bool IsFinished=Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished];
+
+                    //A jump inside this data is done with it, stdin can not seek
+                    std::vector<int64u> Jumps;
+                    while (!IsFinished && !Config.RequestTerminate)
+                    {
+                        int64u GoTo=Open_Buffer_Continue_GoTo_Get();
+                        if (GoTo<Cin_Offset || GoTo>=Cin_Offset+Buffer_Size_New) //Also when there is no jump
+                            break;
+                        size_t Jumps_Pos=0;
+                        while (Jumps_Pos<Jumps.size() && Jumps[Jumps_Pos]!=GoTo)
+                            Jumps_Pos++;
+                        if (Jumps_Pos<Jumps.size())
+                            break; //Already jumped there in this data, endless loop
+                        Jumps.push_back(GoTo);
+                        Open_Buffer_Init((int64u)-1, GoTo);
+                        IsFinished=Open_Buffer_Continue(Buffer_New+(size_t)(GoTo-Cin_Offset), (size_t)(Cin_Offset+Buffer_Size_New-GoTo))[File__Analyze::IsFinished];
+                    }
+                    Cin_Offset+=Buffer_Size_New;
+
                     Cin->IsManaged();
                     if (IsFinished || Config.RequestTerminate)
                         break;
