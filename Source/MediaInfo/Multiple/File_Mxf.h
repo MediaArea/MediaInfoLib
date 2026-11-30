@@ -1954,6 +1954,8 @@ protected :
             std::string SHA1; //SHA-1 digest of the content, empty if not computed
             std::string Image_MediaType; //Media type of a PNG or TIFF content, for Target Frames
             std::vector<std::string> Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames
+            std::string Image_ResourceID; //Version 5 UUID of a PNG or TIFF content with the content as name (SMPTE ST 2067-50 Ancillary Resource ID as written by the reference implementation), empty if not computed
+            std::string Image_ResourceID_FromHash; //Version 5 UUID of a PNG or TIFF content with the SHA-1 hash of the content as name (literal reading of SMPTE ST 2067-50:2018 8.2.5.4), empty if not computed
         #endif //MEDIAINFO_CONFORMANCE
 
         generic_stream_data_element_key() = default;

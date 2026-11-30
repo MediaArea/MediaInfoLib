@@ -9740,7 +9740,7 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
 
 //---------------------------------------------------------------------------
 // ACES Picture Sub-Descriptors and Target Frame Sub-Descriptors (SMPTE ST 2067-50:2018 8.2.4 and 8.2.5), returns true if one is present
-// Not checked: value of the Ancillary Resource ID (Version 5 UUID of the hash of the resource), Target Frame Color Primaries, pixels of the Target Frames against Component Max Ref and Component Min Ref
+// Not checked: Target Frame Color Primaries, pixels of the Target Frames against Component Max Ref and Component Min Ref
 bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings)
 {
     set<int128u> AcesSubDescriptors;
@@ -9808,17 +9808,29 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
                 Errors.Add("Target Frame Essence Stream ID is the one of several partitions (actual "+to_string(Value)+')');
 
             //Content of the Target Frame (7.2), if parsed
+            size_t Elem_Count=0;
+            for (const auto& Elem : MXFGenericStreamDataElementKey)
+                if (Elem.second.SID==Value)
+                    Elem_Count++;
             for (const auto& Elem : MXFGenericStreamDataElementKey)
             {
                 if (Elem.second.SID!=Value)
                     continue;
                 const auto Prefix="Target Frame with Stream ID "+to_string(Value);
+                if (Elem_Count>1) //A single KLV packet containing all of the resource data (SMPTE ST 429-5 6.1, from SMPTE ST 2067-50:2018 8.2.1)
+                {
+                    Errors.Add(Prefix+" is in more than one Generic Stream Data Element (actual "+to_string(Elem_Count)+')');
+                    break;
+                }
                 if (Elem.second.Image_MediaType.empty())
                     Errors.Add(Prefix+" is not a TIFF or PNG image");
                 else if ((MediaType=="image/tiff" || MediaType=="image/png") && MediaType!=Elem.second.Image_MediaType)
                     Errors.Add("Media Type of a Target Frame Sub-Descriptor is not the one of its Target Frame (actual \""+MediaType+"\", expected \""+Elem.second.Image_MediaType+"\")");
                 for (const auto& Error : Elem.second.Image_Errors)
                     Errors.Add(Prefix+": "+Error);
+                const auto AncillaryResourceID=Property_Get(Properties, Elements::TargetFrameAncillaryResourceID);
+                if (AncillaryResourceID && AncillaryResourceID->size()==16 && Elem.second.Image_ResourceID.size()==16 && *AncillaryResourceID!=Elem.second.Image_ResourceID && *AncillaryResourceID!=Elem.second.Image_ResourceID_FromHash)
+                    Errors.Add("Target Frame Ancillary Resource ID is not the Version 5 UUID of its Target Frame (actual "+Raw_Hex(*AncillaryResourceID)+", expected "+Raw_Hex(Elem.second.Image_ResourceID)+')');
                 break;
             }
         }
@@ -19763,6 +19775,37 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
             }
         #endif //MEDIAINFO_SHA1
         TargetFrame_Check(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset), Elem.Image_MediaType, Elem.Image_Errors);
+        #if MEDIAINFO_SHA1
+            if (!Elem.Image_MediaType.empty()) //Ancillary Resource ID of a Target Frame (SMPTE ST 2067-50:2018 8.2.5.4): Version 5 UUID (IETF RFC 4122), with the resource as name (reference implementation) or with its SHA-1 hash as name (literal reading)
+            {
+                static const unsigned char NameSpace[16]={0xBB, 0xA4, 0x15, 0x61, 0xC5, 0x05, 0x4C, 0x9C, 0xAB, 0x5A, 0x71, 0xC6, 0x8C, 0x2D, 0x70, 0xEA}; //bba41561-c505-4c9c-ab5a-71c68c2d70ea
+                sha1_ctx Context, Context_Hash;
+                sha1_begin(&Context);
+                sha1_begin(&Context_Hash);
+                sha1_hash(NameSpace, 16, &Context);
+                for (int64u Pos=Element_Offset; Pos<Element_Size;)
+                {
+                    const auto Size=(unsigned long)min(Element_Size-Pos, (int64u)0x10000000);
+                    sha1_hash(Buffer+Buffer_Offset+(size_t)Pos, Size, &Context);
+                    sha1_hash(Buffer+Buffer_Offset+(size_t)Pos, Size, &Context_Hash);
+                    Pos+=Size;
+                }
+                unsigned char Digest[20], Digest_Hash[20];
+                sha1_end(Digest, &Context);
+                sha1_end(Digest_Hash, &Context_Hash);
+                sha1_begin(&Context_Hash);
+                sha1_hash(NameSpace, 16, &Context_Hash);
+                sha1_hash(Digest_Hash, 20, &Context_Hash);
+                sha1_end(Digest_Hash, &Context_Hash);
+                for (auto Value : {Digest, Digest_Hash})
+                {
+                    Value[6]=(Value[6]&0x0F)|0x50; //Version 5
+                    Value[8]=(Value[8]&0x3F)|0x80; //Variant of IETF RFC 4122
+                }
+                Elem.Image_ResourceID.assign((const char*)Digest, 16);
+                Elem.Image_ResourceID_FromHash.assign((const char*)Digest_Hash, 16);
+            }
+        #endif //MEDIAINFO_SHA1
     #endif //MEDIAINFO_CONFORMANCE
 
     //Preparing
