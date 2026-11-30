@@ -2266,6 +2266,8 @@ File_Mxf::File_Mxf()
         St2067204_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-204,")!=string::npos;
         St2067204_IsTested=false;
         St20672_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-2,")!=string::npos;
+        St20672_Labels_Descriptor.hi=0;
+        St20672_Labels_Descriptor.lo=0;
         St20675_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-5,")!=string::npos;
         St206721_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-21,")!=string::npos;
         St206750_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-50,")!=string::npos;
@@ -3200,7 +3202,13 @@ void File_Mxf::Streams_Finish()
     if (Adm)
     {
         Fill(Adm);
-        CompareAdmProfiles();
+        const auto AdmProfiles_Differences=CompareAdmProfiles();
+        #if MEDIAINFO_CONFORMANCE
+            if (AdmProfiles_Differences) //The ADM Audio Metadata Sub-Descriptor shall accurately describe the ADM metadata (SMPTE ST 2131 9.2)
+                St2067204_Errors.Add("ADM Profile and Level UL Batch of the ADMAudioMetadataSubDescriptor does not match the profiles of the ADM content");
+        #else //MEDIAINFO_CONFORMANCE
+            (void)AdmProfiles_Differences;
+        #endif //MEDIAINFO_CONFORMANCE
         Finish(Adm);
         Merge(*Adm, Stream_Audio, 0, Adm_StreamPos);
     }
@@ -5987,7 +5995,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
 
         //Location
         const auto Parent=Parent_Get(Definition->first);
-        if (Parent!=Descriptors.end() && PackageDescriptors.find(Parent->first)==PackageDescriptors.end())
+        if (Parent==Descriptors.end() || PackageDescriptors.find(Parent->first)==PackageDescriptors.end())
             Error_Definition("MXF RIFFChunkDefinitionSubDescriptor", "RIFFChunkDefinitionSubDescriptor is not referenced by the File Descriptor of the File Package");
 
         //RIFFChunkID
@@ -6119,8 +6127,6 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
 
         //Location
         const auto Parent=Parent_Get(Reference->first);
-        if (Parent==Descriptors.end())
-            continue;
         if (!IsSoundDescriptor(Parent))
         {
             Error_Reference("MXF RIFFChunkReferencesSubDescriptor", "RIFFChunkReferencesSubDescriptor is not referenced by the File Descriptor of a Sound Track");
@@ -6144,7 +6150,6 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         //Location, channels of a Sound Track mapped with SMPTE ST 382 are identified with a 1-based index
         const auto Parent=Parent_Get(Chna->first);
         auto ChannelCount=(int32u)-1;
-        if (Parent!=Descriptors.end())
         {
             if (!IsSoundDescriptor(Parent))
                 Error_Chna("MXF ADM_CHNASubDescriptor", "ADM_CHNASubDescriptor is not referenced by the File Descriptor of a Sound Track");
@@ -6152,7 +6157,8 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             {
                 if (++Chnas_ByParent[Parent->first]==2)
                     Error_Chna("MXF ADM_CHNASubDescriptor", "File Descriptor of the Sound Track references more than one ADM_CHNASubDescriptor");
-                if ((Parent->second.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)==0x0D01030102060000LL)
+                const auto Mapping=Parent->second.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL;
+                if (Mapping==0x0D01030102060000LL || Mapping==0x0D01030102030000LL) //Wave or AES3
                     ChannelCount=Parent->second.ChannelCount;
             }
         }
@@ -6263,7 +6269,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             Error_Metadata("MXF ADMAudioMetadataSubDescriptor", "More than one ADMAudioMetadataSubDescriptor for the RIFF Chunk (Stream ID "+to_string(SID)+')');
         const auto Parent=Parent_Get(Metadata->first);
         const auto Definition_Parent=Parent_Get(Definition->second->first);
-        if (Parent!=Descriptors.end() && Definition_Parent!=Descriptors.end() && Parent!=Definition_Parent)
+        if (Parent==Descriptors.end() || (Definition_Parent!=Descriptors.end() && Parent!=Definition_Parent))
             Error_Metadata("MXF ADMAudioMetadataSubDescriptor", "ADMAudioMetadataSubDescriptor is not referenced by the File Descriptor referencing the RIFFChunkDefinitionSubDescriptor (Stream ID "+to_string(SID)+')');
         #if defined(MEDIAINFO_ADM_YES)
             const auto Format=GenericStream_Format((int32u)SID);
@@ -6699,9 +6705,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
             }
         if (!GenericStream)
             Errors.Add("<axml> RIFF Chunk is not found (Stream ID "+to_string(Axml_SID)+')');
-        else if (GenericStream->Format!="ADM")
-            Errors.Add("<axml> RIFF Chunk does not contain an ADM XML document (Stream ID "+to_string(Axml_SID)+')');
-        #if defined(MEDIAINFO_ADM_YES)
+        #if defined(MEDIAINFO_ADM_YES) //Content not parsed without the ADM parser
+            else if (GenericStream->Format!="ADM")
+                Errors.Add("<axml> RIFF Chunk does not contain an ADM XML document (Stream ID "+to_string(Axml_SID)+')');
             else if (Adm)
             {
                 AdmContent=(File_Adm*)Adm;
@@ -6796,6 +6802,8 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
                         Errors.Add("audioTrackUID "+UID+" of the ADM metadata is not mapped to a channel of the Sound Track (Operational Mode A)");
             }
         }
+    #else //defined(MEDIAINFO_ADM_YES)
+        (void)Chna;
     #endif //defined(MEDIAINFO_ADM_YES)
 
     return Errors;
@@ -7381,6 +7389,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St20672 (conformance_errors
 
         //Multichannel Audio Labeling (5.3.6)
         CompliantWith_St20672_Labels(Descriptor_Properties, SubDescriptors, Errors);
+        St20672_Labels_Descriptor=Package.Descriptor;
         if (McaLabels_ErrorCount)
             Errors.Add("MCA Label Sub-Descriptors are not compliant with SMPTE ST 377-4");
     }
@@ -7660,8 +7669,9 @@ static int64u Mxf_Jp2k_SamplingRate_Max(const jp2k_profile& Profile)
 
 //---------------------------------------------------------------------------
 // Codestream restrictions of the JPEG 2000 profiles (ISO/IEC 15444-1 Tables A.48, A.51 and A.52) and of HTJ2K in SMPTE ST 2067-21 (APP2.HT.REV and APP2.HT.IRV), from the main header of the codestream
-// Not checked: QCC marker segments of the main header, tile-parts and COC marker segments with HTJ2K, TLM marker segments of the codestreams after the first one
-void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown, const vector<string>* COCs, const set<int16u>* TilePartHeader_Markers, size_t TileParts_Count)
+// QCD and QCC marker segments (ISO/IEC 15444-1 A.6.4 and A.6.5): quantization style of the transformation, size from the decomposition levels, one QCC marker segment per component
+// Not checked: TLM marker segments of the codestreams after the first one, tile-parts with the PCRL progression order with HTJ2K, step size values
+void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown, const vector<string>* COCs, const vector<string>* QCCs, const set<int16u>* TilePartHeader_Markers, size_t TileParts_Count)
 {
     const auto Segment_Get=[&](int16u Marker) -> const string* {
         const auto Segment=MainHeader.find(Marker);
@@ -7764,19 +7774,24 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
 
     //COD marker segment
     const auto COD=Segment_Get(0xFF52);
+    int8u Progression=(int8u)-1; //Unknown
+    int8u Levels=0;
+    int8u Transformation_Default=(int8u)-1;
+    map<int16u, pair<int8u, int8u> > Components_Coc; //Component, decomposition levels and transformation of its COC marker segment
     if (!COD || COD->size()<10)
         Error("COD marker segment is not present");
     else
     {
         const auto Scod=(int8u)(*COD)[0];
-        const auto Progression=(int8u)(*COD)[1];
+        Progression=(int8u)(*COD)[1];
         const auto Layers=BigEndian2int16u(COD->data()+2);
         const auto Mct=(int8u)(*COD)[4];
-        const auto Levels=(int8u)(*COD)[5];
+        Levels=(int8u)(*COD)[5];
         const auto Xcb=(int8u)(*COD)[6]+2;
         const auto Ycb=(int8u)(*COD)[7]+2;
         const auto Style=(int8u)(*COD)[8];
         const auto Transformation=(int8u)(*COD)[9];
+        Transformation_Default=Transformation;
         if (IsHT?Progression>4:Progression!=4)
             Error("progression order is not "+string(IsHT?"permitted":"CPRL")+" (actual "+to_string(Progression)+')');
         else if (IsHT && Progression!=2)
@@ -7818,7 +7833,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         }
 
         //COC marker segments, with the same values as the COD marker segment
-        if (COCs && !IsHT)
+        if (COCs)
             for (const auto& COC : *COCs)
             {
                 const size_t Ccoc_Size=Csiz<257?1:2;
@@ -7831,12 +7846,13 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                 const auto Scoc=(int8u)COC[Ccoc_Size];
                 const auto SPcoc=COC.data()+Ccoc_Size+1;
                 const auto Name="COC marker segment of the component "+to_string(Component);
+                Components_Coc[Component]=make_pair((int8u)SPcoc[0], (int8u)SPcoc[4]);
                 if ((int8u)SPcoc[0]!=Levels)
                     Error("number of decomposition levels of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[0])+", expected "+to_string(Levels)+')');
                 if ((int8u)SPcoc[1]+2!=Xcb || (int8u)SPcoc[2]+2!=Ycb)
                     Error("code-block size of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[1]+2<16?(1<<((int8u)SPcoc[1]+2)):0)+'x'+to_string((int8u)SPcoc[2]+2<16?(1<<((int8u)SPcoc[2]+2)):0)+", expected "+to_string(Xcb<16?(1<<Xcb):0)+'x'+to_string(Ycb<16?(1<<Ycb):0)+')');
-                if ((int8u)SPcoc[3])
-                    Error("code-block style of the "+Name+" is not permitted (actual "+to_string((int8u)SPcoc[3])+", expected 0)");
+                if ((int8u)SPcoc[3]!=(IsHT?0x40:0x00))
+                    Error("code-block style of the "+Name+" is not permitted (actual "+to_string((int8u)SPcoc[3])+", expected "+(IsHT?"64":"0")+')');
                 if ((int8u)SPcoc[4]!=(IsReversible?1:0))
                     Error("transformation of the "+Name+" is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string((int8u)SPcoc[4])+')');
                 const auto COC_Size=Ccoc_Size+6+((Scoc&0x01)?(size_t)(int8u)SPcoc[0]+1:0);
@@ -7871,6 +7887,61 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         }
     }
 
+    //QCD and QCC marker segments
+    if (COD && COD->size()>=10)
+    {
+        const auto Quantization_Test=[&](const char* Data, size_t Size, const string& Name, int8u Levels, int8u Transformation) { //Levels and transformation of the tile-components using the marker segment
+            if (!Size)
+            {
+                Error(Name+" is empty");
+                return;
+            }
+            const auto Style=(int8u)Data[0]&0x1F;
+            if (Style>2)
+            {
+                Error("quantization style of the "+Name+" is not permitted (actual "+to_string(Style)+')');
+                return;
+            }
+            static const char* const Style_Names[3]={"no quantization", "scalar derived", "scalar expounded"};
+            const auto Transformation_IsReversible=Transformation==1;
+            if (Transformation<=1 && (Transformation_IsReversible?(Style!=0):(Style==0)))
+                Error("quantization style of the "+Name+" is not the one of the "+string(Transformation_IsReversible?"5-3 reversible":"9-7 irreversible")+" transformation (actual "+Style_Names[Style]+", expected "+(Transformation_IsReversible?"no quantization":"scalar derived or scalar expounded")+')');
+            const auto SubBands=3*(size_t)Levels+1;
+            const auto Expected=1+(Style==0?SubBands:(Style==1?2:2*SubBands));
+            if (Size!=Expected)
+                Error("size of the "+Name+" is not the one of its content (actual "+to_string(Size)+" bytes, expected "+to_string(Expected)+" for "+Style_Names[Style]+" with "+to_string(Levels)+" decomposition levels)");
+        };
+        if (const auto QCD=Segment_Get(0xFF5C))
+        {
+            auto QCD_Levels=Levels; //Greatest number of decomposition levels of the tile-components (A.6.4)
+            for (const auto& Component : Components_Coc)
+                QCD_Levels=max(QCD_Levels, Component.second.first);
+            const auto Coc_Only=Csiz && Components_Coc.size()>=Csiz; //No component uses the COD marker segment
+            Quantization_Test(QCD->data(), QCD->size(), "QCD marker segment", QCD_Levels, Coc_Only?(int8u)-1:Transformation_Default);
+        }
+        if (QCCs)
+        {
+            set<int16u> Components;
+            for (const auto& QCC : *QCCs)
+            {
+                const size_t Cqcc_Size=Csiz<257?1:2;
+                if (QCC.size()<=Cqcc_Size)
+                {
+                    Error("QCC marker segment is too small (actual "+to_string(QCC.size())+" bytes)");
+                    continue;
+                }
+                const auto Component=Cqcc_Size==1?(int16u)(int8u)QCC[0]:BigEndian2int16u(QCC.data());
+                const auto Name="QCC marker segment of the component "+to_string(Component);
+                if (Component>=Csiz)
+                    Error(Name+" is not about a component of the image (actual "+to_string(Component)+", expected < "+to_string(Csiz)+')');
+                else if (!Components.insert(Component).second)
+                    Error("main header has several QCC marker segments of the component "+to_string(Component));
+                const auto Coc=Components_Coc.find(Component);
+                Quantization_Test(QCC.data()+Cqcc_Size, QCC.size()-Cqcc_Size, Name, Coc==Components_Coc.end()?Levels:Coc->second.first, Coc==Components_Coc.end()?Transformation_Default:Coc->second.second);
+            }
+        }
+    }
+
     //Other marker segments
     if (!OtherMarkers_AreKnown)
         return;
@@ -7883,9 +7954,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     if (!Segment_Get(0xFF55))
         Error("TLM marker segment is not present");
 
-    //Tile-parts, one per tile-component, and their headers
-    if (IsHT)
-        return;
+    //Tile-parts, one per tile-component (one per resolution or per component with HTJ2K), and their headers (no functional marker segment, also the HOMOGENEOUS set of ISO/IEC 15444-15 with HTJ2K)
     if (TilePartHeader_Markers)
     {
         static const struct { int16u Marker; const char* Name; } Markers[]=
@@ -7902,11 +7971,18 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
             if (TilePartHeader_Markers->find(Item.Marker)!=TilePartHeader_Markers->end())
                 Error(string(Item.Name)+" marker segment is in a tile-part header");
     }
-    if (TileParts_Count && XTsiz && YTsiz)
+    if (TileParts_Count && XTsiz && YTsiz && !IsHT)
     {
         const auto Tiles=(((int64u)Xsiz-XTOsiz+XTsiz-1)/XTsiz)*(((int64u)Ysiz-YTOsiz+YTsiz-1)/YTsiz);
         if (TileParts_Count!=Tiles*Csiz)
             Error("count of tile-parts is not one per tile-component (actual "+to_string(TileParts_Count)+", expected "+to_string(Tiles*Csiz)+')');
+    }
+    if (TileParts_Count && IsHT && IsSingleTile && Levels) //SMPTE ST 2067-21:2023 Table I.1 (one tile)
+    {
+        if (Progression<=2 && TileParts_Count!=(size_t)Levels+1) //LRCP, RLCP, RPCL
+            Error("count of tile-parts is not one per resolution (actual "+to_string(TileParts_Count)+", expected "+to_string(Levels+1)+')');
+        if (Progression==4 && TileParts_Count!=Csiz) //CPRL
+            Error("count of tile-parts is not one per component (actual "+to_string(TileParts_Count)+", expected "+to_string(Csiz)+')');
     }
 }
 
@@ -9241,7 +9317,7 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
                 default     : ;
             }
 
-        Jp2k_Restrictions(MainHeader, Errors, Warnings, true, &Parser->Jp2k_MainHeader_COCs, &Parser->Jp2k_TilePartHeader_Markers, Parser->Jp2k_TileParts_Count);
+        Jp2k_Restrictions(MainHeader, Errors, Warnings, true, &Parser->Jp2k_MainHeader_COCs, &Parser->Jp2k_MainHeader_QCCs, &Parser->Jp2k_TilePartHeader_Markers, Parser->Jp2k_TileParts_Count);
     #endif //defined(MEDIAINFO_JPEG_YES)
 }
 
@@ -9433,7 +9509,7 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
 
 //---------------------------------------------------------------------------
 // ACES images in MXF (SMPTE ST 2065-5:2016 and SMPTE ST 2065-5:2023, items required to be absent or present by the first one and ignored by the second one are accepted)
-// ACES image header of the first element checked with SMPTE ST 2065-4:2023
+// ACES image header of the first element checked with SMPTE ST 2065-4:2023, Stored, Display and Aspect Ratio items checked with its windows and pixel aspect ratio (SMPTE ST 2065-5:2023 8.2.3 to 8.2.5)
 void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors& Errors)
 {
     const auto& Properties=*Image.Properties;
@@ -9455,6 +9531,81 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
         Aces_Header_Check(*Essence->second.Parsers[0], Header_Errors);
         for (const auto& Error : Header_Errors)
             Errors.Add(Error);
+
+        //Items of the Generic Picture Essence Descriptor from the windows and pixel aspect ratio of the ACES image header (SMPTE ST 2065-5:2023 8.2.3 to 8.2.5)
+        #if defined(MEDIAINFO_EXR_YES)
+        if (Image.DescriptorKey==Groups::RGBADescriptor)
+        {
+            const auto& Exr=(const File_Exr&)*Essence->second.Parsers[0];
+            const string* DataWindow=nullptr;
+            const string* DisplayWindow=nullptr;
+            const string* PixelAspectRatio=nullptr;
+            for (const auto& Attribute : Exr.Header_Attributes) //First instance, several instances are already reported
+            {
+                if (!DataWindow && Attribute.Name=="dataWindow" && Attribute.Type=="box2i" && Attribute.Value.size()==16)
+                    DataWindow=&Attribute.Value;
+                if (!DisplayWindow && Attribute.Name=="displayWindow" && Attribute.Type=="box2i" && Attribute.Value.size()==16)
+                    DisplayWindow=&Attribute.Value;
+                if (!PixelAspectRatio && Attribute.Name=="pixelAspectRatio" && Attribute.Type=="float" && Attribute.Value.size()==4)
+                    PixelAspectRatio=&Attribute.Value;
+            }
+            const auto Box_Get=[](const string& Value, int Pos) { return (int64s)(int32s)LittleEndian2int32u(Value.data()+Pos*4); }; //xMin, yMin, xMax, yMax
+            const auto Item_Get=[&](int64u Key, bool IsSigned, int64s& Value) { //0 if absent, 1 if present, 2 if malformed
+                const auto Item=Get(Key);
+                if (!Item)
+                    return 0;
+                if (Item->size()!=4)
+                    return 2;
+                const auto Value32=BigEndian2int32u(Item->data());
+                Value=IsSigned?(int64s)(int32s)Value32:(int64s)Value32;
+                return 1;
+            };
+            const auto Item_Test=[&](int64u Key, const char* Name, bool IsSigned, bool Default_IsKnown, int64s Default, int64s Expected, const char* Formula) {
+                auto Actual=Default;
+                const auto Status=Item_Get(Key, IsSigned, Actual);
+                if (Status==2)
+                    Errors.Add(string(Name)+" is not 4 bytes (actual "+to_string(Get(Key)->size())+')');
+                else if ((Status==1 || Default_IsKnown) && Actual!=Expected)
+                    Errors.Add(string(Name)+" is not the "+Formula+" of the ACES image header (actual "+(Status==1?to_string(Actual):("absent, meaning "+to_string(Actual)))+", expected "+to_string(Expected)+')');
+            };
+            int64s StoredWidth=0, StoredHeight=0;
+            const auto StoredWidth_IsPresent=Item_Get(0x3203, false, StoredWidth)==1; //Else already reported
+            const auto StoredHeight_IsPresent=Item_Get(0x3202, false, StoredHeight)==1;
+            auto SampledWidth=StoredWidth, SampledHeight=StoredHeight; //Defaults of Sampled Width and Sampled Height (SMPTE ST 377-1)
+            const auto SampledWidth_Status=Item_Get(0x3205, false, SampledWidth);
+            const auto SampledHeight_Status=Item_Get(0x3204, false, SampledHeight);
+            if (DataWindow)
+            {
+                if (StoredWidth_IsPresent)
+                    Item_Test(0x3203, "Stored Width", false, false, 0, Box_Get(*DataWindow, 2)-Box_Get(*DataWindow, 0)+1, "width of the dataWindow");
+                if (StoredHeight_IsPresent)
+                    Item_Test(0x3202, "Stored Height", false, false, 0, Box_Get(*DataWindow, 3)-Box_Get(*DataWindow, 1)+1, "height of the dataWindow");
+            }
+            if (DataWindow && DisplayWindow)
+            {
+                const auto DisplayWidth=Box_Get(*DisplayWindow, 2)-Box_Get(*DisplayWindow, 0)+1;
+                const auto DisplayHeight=Box_Get(*DisplayWindow, 3)-Box_Get(*DisplayWindow, 1)+1;
+                Item_Test(0x3209, "Display Width", false, SampledWidth_Status==1 || StoredWidth_IsPresent, SampledWidth, DisplayWidth, "width of the displayWindow"); //Default is Sampled Width (SMPTE ST 377-1)
+                Item_Test(0x3208, "Display Height", false, SampledHeight_Status==1 || StoredHeight_IsPresent, SampledHeight, DisplayHeight, "height of the displayWindow");
+                Item_Test(0x320A, "Display X Offset", true, true, 0, Box_Get(*DisplayWindow, 0)-Box_Get(*DataWindow, 0), "horizontal offset of the displayWindow in the dataWindow");
+                Item_Test(0x320B, "Display Y Offset", true, true, 0, Box_Get(*DisplayWindow, 1)-Box_Get(*DataWindow, 1), "vertical offset of the displayWindow in the dataWindow");
+
+                //Aspect Ratio: roundToIntegralTiesToAway(DisplayWidth*pixelAspectRatio)/DisplayHeight, the same ratio with other values and a rounding error of 1 on the numerator (8.2.5 NOTE 2) are accepted
+                const auto AspectRatio=Get(0x320E);
+                const auto PixelAspectRatio_Value=PixelAspectRatio?LittleEndian2float32(PixelAspectRatio->data()):0;
+                const auto Expected_Num_Float=std::round((float64)DisplayWidth*PixelAspectRatio_Value); //std::round rounds halfway cases away from zero
+                if (AspectRatio && AspectRatio->size()==8 && DisplayWidth>0 && DisplayHeight>0 && DisplayHeight<0x100000000LL && Expected_Num_Float>=1 && Expected_Num_Float<4294967296.0) //Numerator of 32 bits
+                {
+                    const auto Num=(float64)BigEndian2int32u(AspectRatio->data());
+                    const auto Den=(float64)BigEndian2int32u(AspectRatio->data()+4);
+                    const auto Expected_Num=(int64s)Expected_Num_Float;
+                    const auto Difference=Num*DisplayHeight-Expected_Num_Float*Den; //Exact in float64 (products of 32-bit values)
+                    if (Num && Den && (Difference>Den || -Difference>Den))
+                        Errors.Add("Aspect Ratio is not the ratio of the displayWindow with the pixelAspectRatio of the ACES image header (actual "+to_string((int64u)Num)+'/'+to_string((int64u)Den)+", expected "+to_string(Expected_Num)+'/'+to_string(DisplayHeight)+')');
+                }
+            }
+        }
+        #endif //defined(MEDIAINFO_EXR_YES)
     }
 
     //Constrained Generic Container (4.1, SMPTE ST 379-2)
@@ -9665,7 +9816,7 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
 
 //---------------------------------------------------------------------------
 // ACES Picture Sub-Descriptors and Target Frame Sub-Descriptors (SMPTE ST 2067-50:2018 8.2.4 and 8.2.5), returns true if one is present
-// Not checked: value of the Ancillary Resource ID (Version 5 UUID of the hash of the resource), Target Frame Color Primaries, pixels of the Target Frames against Component Max Ref and Component Min Ref
+// Not checked: Target Frame Color Primaries, pixels of the Target Frames against Component Max Ref and Component Min Ref
 bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings)
 {
     set<int128u> AcesSubDescriptors;
@@ -9733,17 +9884,29 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
                 Errors.Add("Target Frame Essence Stream ID is the one of several partitions (actual "+to_string(Value)+')');
 
             //Content of the Target Frame (7.2), if parsed
+            size_t Elem_Count=0;
+            for (const auto& Elem : MXFGenericStreamDataElementKey)
+                if (Elem.second.SID==Value)
+                    Elem_Count++;
             for (const auto& Elem : MXFGenericStreamDataElementKey)
             {
                 if (Elem.second.SID!=Value)
                     continue;
                 const auto Prefix="Target Frame with Stream ID "+to_string(Value);
+                if (Elem_Count>1) //A single KLV packet containing all of the resource data (SMPTE ST 429-5 6.1, from SMPTE ST 2067-50:2018 8.2.1)
+                {
+                    Errors.Add(Prefix+" is in more than one Generic Stream Data Element (actual "+to_string(Elem_Count)+')');
+                    break;
+                }
                 if (Elem.second.Image_MediaType.empty())
                     Errors.Add(Prefix+" is not a TIFF or PNG image");
                 else if ((MediaType=="image/tiff" || MediaType=="image/png") && MediaType!=Elem.second.Image_MediaType)
                     Errors.Add("Media Type of a Target Frame Sub-Descriptor is not the one of its Target Frame (actual \""+MediaType+"\", expected \""+Elem.second.Image_MediaType+"\")");
                 for (const auto& Error : Elem.second.Image_Errors)
                     Errors.Add(Prefix+": "+Error);
+                const auto AncillaryResourceID=Property_Get(Properties, Elements::TargetFrameAncillaryResourceID);
+                if (AncillaryResourceID && AncillaryResourceID->size()==16 && Elem.second.Image_ResourceID.size()==16 && *AncillaryResourceID!=Elem.second.Image_ResourceID && *AncillaryResourceID!=Elem.second.Image_ResourceID_FromHash)
+                    Errors.Add("Target Frame Ancillary Resource ID is not the Version 5 UUID of its Target Frame (actual "+Raw_Hex(*AncillaryResourceID)+", expected "+Raw_Hex(Elem.second.Image_ResourceID)+')');
                 break;
             }
         }
@@ -12820,18 +12983,23 @@ void File_Mxf::Streams_Finish_CompliantWith ()
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-2");
             else if (St20675.EssenceComponent_Errors.empty() && (St20675_IsRequested || (!St20672_IsRequested && !IsDeclared))) //Not if only SMPTE ST 2067-2 is requested
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-5");
-            if (IsDeclared && !St20672_IsRequested)
+            if (IsDeclared)
             {
-                //Audio labeling of each Sound Track with the Channel Assignment label of SMPTE ST 2067-2
+                //Audio labeling of each Sound Track with the Channel Assignment label of SMPTE ST 2067-2, also if the profile is requested (except the File Descriptor already checked with the profile)
                 const auto ChannelAssignment_St20672=Raw_UL(0x060E2B340401010DLL, 0x0402021004010000LL);
                 for (const auto& Descriptor : Descriptors)
                 {
+                    if (St20672_IsRequested && Descriptor.first==St20672_Labels_Descriptor)
+                        continue;
                     const auto& Properties=SetProperties_Get(Descriptor.first, SetKey_FileDescriptor_Get(Descriptor.first)); //Also if another set of the same Header Metadata reuses its Instance UID
                     const auto ChannelAssignment=Property_Get(Properties, 0x3D32);
-                    if (Descriptor.second.StreamKind!=Stream_Audio || Descriptor.second.StreamPos==(size_t)-1 || !ChannelAssignment || !Raw_IsSame(*ChannelAssignment, ChannelAssignment_St20672))
+                    if (Descriptor.second.StreamKind!=Stream_Audio || !ChannelAssignment || !Raw_IsSame(*ChannelAssignment, ChannelAssignment_St20672))
                         continue;
                     conformance_errors Labels_Errors;
-                    Labels_Errors.StreamID=Descriptor.second.LinkedTrackID!=(int32u)-1?to_string(Descriptor.second.LinkedTrackID):Retrieve_Const(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
+                    if (Descriptor.second.LinkedTrackID!=(int32u)-1)
+                        Labels_Errors.StreamID=to_string(Descriptor.second.LinkedTrackID);
+                    else if (Descriptor.second.StreamPos!=(size_t)-1)
+                        Labels_Errors.StreamID=Retrieve_Const(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
                     CompliantWith_St20672_Labels(Properties, SubDescriptors_Get(Descriptor.first), Labels_Errors);
                     Fill_Conformance_Specification("MXF ChannelAssignment", "SMPTE_ST_2067-2", Labels_Errors);
                 }
@@ -19688,6 +19856,37 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
             }
         #endif //MEDIAINFO_SHA1
         TargetFrame_Check(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset), Elem.Image_MediaType, Elem.Image_Errors);
+        #if MEDIAINFO_SHA1
+            if (!Elem.Image_MediaType.empty()) //Ancillary Resource ID of a Target Frame (SMPTE ST 2067-50:2018 8.2.5.4): Version 5 UUID (IETF RFC 4122), with the resource as name (reference implementation) or with its SHA-1 hash as name (literal reading)
+            {
+                static const unsigned char NameSpace[16]={0xBB, 0xA4, 0x15, 0x61, 0xC5, 0x05, 0x4C, 0x9C, 0xAB, 0x5A, 0x71, 0xC6, 0x8C, 0x2D, 0x70, 0xEA}; //bba41561-c505-4c9c-ab5a-71c68c2d70ea
+                sha1_ctx Context, Context_Hash;
+                sha1_begin(&Context);
+                sha1_begin(&Context_Hash);
+                sha1_hash(NameSpace, 16, &Context);
+                for (int64u Pos=Element_Offset; Pos<Element_Size;)
+                {
+                    const auto Size=(unsigned long)min(Element_Size-Pos, (int64u)0x10000000);
+                    sha1_hash(Buffer+Buffer_Offset+(size_t)Pos, Size, &Context);
+                    sha1_hash(Buffer+Buffer_Offset+(size_t)Pos, Size, &Context_Hash);
+                    Pos+=Size;
+                }
+                unsigned char Digest[20], Digest_Hash[20];
+                sha1_end(Digest, &Context);
+                sha1_end(Digest_Hash, &Context_Hash);
+                sha1_begin(&Context_Hash);
+                sha1_hash(NameSpace, 16, &Context_Hash);
+                sha1_hash(Digest_Hash, 20, &Context_Hash);
+                sha1_end(Digest_Hash, &Context_Hash);
+                for (auto Value : {Digest, Digest_Hash})
+                {
+                    Value[6]=(Value[6]&0x0F)|0x50; //Version 5
+                    Value[8]=(Value[8]&0x3F)|0x80; //Variant of IETF RFC 4122
+                }
+                Elem.Image_ResourceID.assign((const char*)Digest, 16);
+                Elem.Image_ResourceID_FromHash.assign((const char*)Digest_Hash, 16);
+            }
+        #endif //MEDIAINFO_SHA1
     #endif //MEDIAINFO_CONFORMANCE
 
     //Preparing
@@ -29110,14 +29309,18 @@ static adm_ul_to_string Mxf_ADM_UL_To_String[] = {
     { 0x0E09010106010200LL, "Dolby Atmos Master, Version 1"}, // 1.1
     { 0x0E09010106020100LL, "Dolby E Emission, Version 1, Level 1"},
 };
-void File_Mxf::CompareAdmProfiles()
+size_t File_Mxf::CompareAdmProfiles()
 {
     if (ADMProfileLevelULBatch_List.empty() || ADMProfileLevelULBatch_List.size() > 1)
-        return; // TODO: support multiple ADMProfileLevelULBatch
+        return 0; // TODO: support multiple ADMProfileLevelULBatch
+
+    const auto& Batch = ADMProfileLevelULBatch_List.cbegin()->second;
+    if (Batch.empty())
+        return 0; // Empty batch, no profile is claimed as with an omitted batch (SMPTE ST 2131 9.2)
 
     std::set<string> Profile_List_Container;
     auto CanNotCompare = false;
-    for (const auto& Item : ADMProfileLevelULBatch_List.cbegin()->second)
+    for (const auto& Item : Batch)
     {
         const char* Item_String = nullptr;
         for (const auto& UL_To_String : Mxf_ADM_UL_To_String)
@@ -29139,8 +29342,10 @@ void File_Mxf::CompareAdmProfiles()
 
         Profile_List_Container.insert(Item_String);
     }
-    if (Profile_List_Container.empty())
-        return; // No known profile in the container, e.g. only ADM not further constrained by a profile
+    if (Profile_List_Container.empty() && CanNotCompare)
+        return 0; // No known profile in the container and unknown labels
+    const auto IsItu2076Only = Profile_List_Container.empty(); // Only ADM not further constrained by a profile, but the metadata of Recommendation ITU-R BS.2168 is identified by one of its labels (SMPTE ST 2131 9.3 Table 14)
+    size_t Differences = 0; // Profiles listed in the container but not in the ADM content, profiles of Recommendation ITU-R BS.2168 in the ADM content but not listed
 
     auto Max = Adm->Count_Get(Stream_Audio, 0);
     std::set<string> Profile_List_Stream;
@@ -29157,7 +29362,10 @@ void File_Mxf::CompareAdmProfiles()
     {
         const auto Profile_Stream = Profile_List_Stream.find(Profile_Container);
         if (Profile_Stream == Profile_List_Stream.end())
+        {
             Adm->Fill_Conformance("Crosscheck AdmProfile", '\"' + Profile_Container + "\" is listed in the container but not found in the ADM content");
+            Differences++;
+        }
         else
             Profile_List_Stream.erase(Profile_Stream);
     }
@@ -29174,8 +29382,16 @@ void File_Mxf::CompareAdmProfiles()
             }
         }
         if (IsKnown && !CanNotCompare)
+        {
+            const auto IsBs2168 = !Profile_Stream.rfind("AdvSS Emission", 0);
+            if (IsItu2076Only && !IsBs2168)
+                continue;
             Adm->Fill_Conformance("Crosscheck AdmProfile", '\"' + Profile_Stream + "\" is not listed in the container but found in the ADM content");
+            if (IsBs2168)
+                Differences++;
+        }
     }
+    return Differences;
 }
 
 //---------------------------------------------------------------------------

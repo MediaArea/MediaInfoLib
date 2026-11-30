@@ -1776,6 +1776,7 @@ protected :
         conformance_errors          St2067204_Warnings;
         st20675_results             St20675_Results;
         bool                        St20672_IsRequested; //SMPTE ST 2067-2 requested by the user, conformance errors are reported
+        int128u                     St20672_Labels_Descriptor; //File Descriptor whose audio labeling is checked with the profile SMPTE ST 2067-2, 0 if none
         bool                        St20675_IsRequested; //SMPTE ST 2067-5 requested by the user, conformance errors are reported
         bool                        St206721_IsRequested; //SMPTE ST 2067-21 requested by the user, conformance errors are reported
         bool                        St206750_IsRequested; //SMPTE ST 2067-50 requested by the user, conformance errors are reported
@@ -1817,7 +1818,7 @@ protected :
         void ImfImage_Generic (const imf_image& Image, conformance_errors& Errors);
         void ImfImage_ActiveArea (const imf_image& Image, conformance_errors& Errors);
         void ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings); //4 keys
-        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true, const std::vector<std::string>* COCs=nullptr, const std::set<int16u>* TilePartHeader_Markers=nullptr, size_t TileParts_Count=0); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor), COC marker segments, markers of the tile-part headers and count of tile-parts if known
+        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true, const std::vector<std::string>* COCs=nullptr, const std::vector<std::string>* QCCs=nullptr, const std::set<int16u>* TilePartHeader_Markers=nullptr, size_t TileParts_Count=0); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor), COC and QCC marker segments, markers of the tile-part headers and count of tile-parts if known
         void CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
         struct regxml_set
         {
@@ -1954,6 +1955,8 @@ protected :
             std::string SHA1; //SHA-1 digest of the content, empty if not computed
             std::string Image_MediaType; //Media type of a PNG or TIFF content, for Target Frames
             std::vector<std::string> Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames
+            std::string Image_ResourceID; //Version 5 UUID of a PNG or TIFF content with the content as name (SMPTE ST 2067-50 Ancillary Resource ID as written by the reference implementation), empty if not computed
+            std::string Image_ResourceID_FromHash; //Version 5 UUID of a PNG or TIFF content with the SHA-1 hash of the content as name (literal reading of SMPTE ST 2067-50:2018 8.2.5.4), empty if not computed
         #endif //MEDIAINFO_CONFORMANCE
 
         generic_stream_data_element_key() = default;
@@ -1974,7 +1977,7 @@ protected :
     #if defined(MEDIAINFO_ADM_YES)
     File__Analyze* Adm;
     std::map<int128u, set<int128u> > ADMProfileLevelULBatch_List;
-    void CompareAdmProfiles();
+    size_t CompareAdmProfiles(); //Returns the count of differences
     void Streams_Finish_ADM_CHNA();
     #endif
     #if defined(MEDIAINFO_IAB_YES)

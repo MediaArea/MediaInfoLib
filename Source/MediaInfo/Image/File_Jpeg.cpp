@@ -2303,6 +2303,10 @@ void File_Jpeg::Jp2k_MainHeader_Parse()
                             if (Jp2k_MainHeader_IsCurrent && Jp2k_Codestream_Count==1 && Element_Size<=0x10000)
                                 Jp2k_MainHeader_COCs.emplace_back((const char*)Buffer+Buffer_Offset, (size_t)Element_Size);
                             break;
+        case Elements::QCC : //Several ones are permitted in the main header
+                            if (Jp2k_MainHeader_IsCurrent && Jp2k_Codestream_Count==1 && Element_Size<=0x10000)
+                                Jp2k_MainHeader_QCCs.emplace_back((const char*)Buffer+Buffer_Offset, (size_t)Element_Size);
+                            break;
         default             : ;
     }
 }
