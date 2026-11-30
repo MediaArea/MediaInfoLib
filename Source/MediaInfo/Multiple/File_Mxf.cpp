@@ -16430,7 +16430,7 @@ void File_Mxf::Header_Parse()
         {
             if (PartitionMetadata_FooterPartition+17<=File_Size)
             {
-                GoTo(PartitionMetadata_FooterPartition);
+                GoTo_Partition(PartitionMetadata_FooterPartition);
                 IsCheckingFooterPartitionAddress=true;
             }
             else
@@ -17507,7 +17507,7 @@ void File_Mxf::Data_Parse()
             if (Frame_Count_NotParsedIncluded>=IgnoreSamplesAfter)
             {
                 if (PartitionMetadata_FooterPartition!=(int64u)-1 && PartitionMetadata_FooterPartition>=File_Offset+Buffer_Offset+Element_Size)
-                    GoTo(PartitionMetadata_FooterPartition);
+                    GoTo_Partition(PartitionMetadata_FooterPartition);
                 else
                     GoToFromEnd(0);
                 }
@@ -17739,7 +17739,7 @@ void File_Mxf::Data_Parse()
         {
             if (PartitionMetadata_FooterPartition+17<=File_Size)
             {
-                GoTo(PartitionMetadata_FooterPartition);
+                GoTo_Partition(PartitionMetadata_FooterPartition);
                 IsCheckingFooterPartitionAddress=true;
             }
             else
@@ -18708,6 +18708,12 @@ void File_Mxf::RandomIndexPack()
     if (!PartitionPack_AlreadyParsed.insert(File_Offset+Buffer_Offset-Header_Size).second)
         RandomIndexPacks_AlreadyParsed=true;
 
+    //Body SIDs of the Essence Containers, a partition with another non-zero Body SID is a Generic Stream Partition even if this stream is not declared in the Header Metadata, its content is parsed for metadata as for the declared ones
+    set<int32u> Essence_BodySIDs;
+    for (const auto& EssenceData : EssenceDatas)
+        if (EssenceData.second.BodySID)
+            Essence_BodySIDs.insert(EssenceData.second.BodySID);
+
     //Parsing
     while (Element_Offset+4<Element_Size)
     {
@@ -18722,6 +18728,8 @@ void File_Mxf::RandomIndexPack()
                 RandomIndexPack_Entries.push_back(RandomIndexPack);
             const auto RunIn=Partitions.empty()?0:Partitions.front().StreamOffset; //Byte offsets are relative to the Header Partition
             const auto IsInFile=RandomIndexPack.ByteOffset<File_Size-RunIn;
+            if (!RandomIndexPacks_AlreadyParsed && IsInFile && RandomIndexPack.BodySID && !Essence_BodySIDs.empty() && Essence_BodySIDs.find(RandomIndexPack.BodySID)==Essence_BodySIDs.end())
+                ExtraMetadata_SID.insert(RandomIndexPack.BodySID); //Generic Stream not declared in the Header Metadata
             RandomIndexPack.ByteOffset+=RunIn;
             if (!RandomIndexPacks_AlreadyParsed && IsInFile && PartitionPack_AlreadyParsed.find(RandomIndexPack.ByteOffset)==PartitionPack_AlreadyParsed.end())
                 RandomIndexPacks.push_back(RandomIndexPack);
@@ -18752,7 +18760,7 @@ void File_Mxf::RandomIndexPack()
             IsParsingEnd=true;
             const auto ByteOffset=RandomIndexPacks[0].ByteOffset;
             RandomIndexPacks.pop_front(); //Before GoTo(), it calls BookMark_Needed() if this is the end of the file
-            GoTo(ByteOffset);
+            GoTo_Partition(ByteOffset);
             Open_Buffer_Unsynch();
 
             //Hints
@@ -18761,7 +18769,7 @@ void File_Mxf::RandomIndexPack()
         }
         else if (!RandomIndexPacks_AlreadyParsed && !Partitions_IsFooter && !RandomIndexPacks.empty() && (!RandomIndexPacks[RandomIndexPacks.size()-1].BodySID || File_Offset+Buffer_Offset-Header_Size-RandomIndexPacks[RandomIndexPacks.size()-1].ByteOffset<16*1024*1024)) // If footer was not parsed but is available
         {
-            GoTo(RandomIndexPacks[RandomIndexPacks.size()-1].ByteOffset);
+            GoTo_Partition(RandomIndexPacks[RandomIndexPacks.size()-1].ByteOffset);
         }
         const auto IsFiltered=!RandomIndexPacks_AlreadyParsed && !IsAllNeeded;
         RandomIndexPacks_AlreadyParsed=true;
@@ -23547,7 +23555,9 @@ void File_Mxf::PartitionMetadata()
         Partitions_IsCalculatingHeaderByteCount=true;
     }
 
-    Fill(Stream_General, 0, General_Format_Version, Ztring::ToZtring(MajorVersion)+__T('.')+Ztring::ToZtring(MinorVersion), true);
+    //Version of the file from its last partition, a partition before it and parsed later (e.g. for the caption probe or the compliance tests) does not replace it
+    if (Partitions.empty() || Partitions.back().StreamOffset<=File_Offset+Buffer_Offset-Header_Size)
+        Fill(Stream_General, 0, General_Format_Version, Ztring::ToZtring(MajorVersion)+__T('.')+Ztring::ToZtring(MinorVersion), true);
 
     auto PartitionStatus_ToString = [](const int128u& Code) {
         array<string, 2> PartitionStatus;
@@ -28314,6 +28324,16 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
             GoToFromEnd(0);
     };
 
+    //The read size asked for a big element before the jump (up to the maximum size of the buffer) is not kept for the partition pack
+    const auto GoTo_NextPartition=[&](int64u ByteOffset) {
+        GoTo_Partition(ByteOffset);
+        Open_Buffer_Unsynch();
+
+        //Hints
+        if (File_Buffer_Size_Hint_Pointer)
+            (*File_Buffer_Size_Hint_Pointer)=64*1024;
+    };
+
     if (RandomIndexPacks.empty())
     {
         if (!RandomIndexPacks_AlreadyParsed && !ProbeCaption_IsParsingPartitions && (Partitions_IsAllNeeded() || !ExtraMetadata_SID.empty())) //Without Random Index Pack, previous partitions are parsed if all partitions are needed or for finding Generic Stream Partitions
@@ -28322,10 +28342,7 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
             while (Partitions_Pos<Partitions.size() && Partitions[Partitions_Pos].StreamOffset!=PartitionMetadata_PreviousPartition)
                 Partitions_Pos++;
             if (Partitions_Pos==Partitions.size())
-            {
-                GoTo(PartitionMetadata_PreviousPartition);
-                Open_Buffer_Unsynch();
-            }
+                GoTo_NextPartition(PartitionMetadata_PreviousPartition);
             else
                 GoToEnd();
         }
@@ -28336,11 +28353,18 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
     {
         const auto ByteOffset=RandomIndexPacks[0].ByteOffset;
         RandomIndexPacks.pop_front(); //Before GoTo(), it calls BookMark_Needed() if this is the end of the file
-        GoTo(ByteOffset);
-        Open_Buffer_Unsynch();
+        GoTo_NextPartition(ByteOffset);
     }
 
     RandomIndexPacks_MaxOffset=(int64u)-1;
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::GoTo_Partition(int64u ByteOffset)
+{
+    //A Random Index Pack entry or a Footer Partition the parsing jumped to is not searched again, even if there is no partition pack there
+    Partitions_GoTo.insert(ByteOffset);
+    GoTo(ByteOffset);
 }
 
 //---------------------------------------------------------------------------
@@ -28437,7 +28461,7 @@ bool File_Mxf::BookMark_Needed()
     {
         const auto ByteOffset=ExtraMetadata_Offset;
         ExtraMetadata_Offset=(int64u)-1; //Before GoTo(), it calls BookMark_Needed() if this is the end of the file
-        GoTo(ByteOffset);
+        GoTo_Partition(ByteOffset);
         return false; //Caption probe decided after the parsing of the extra metadata
     }
 
@@ -28593,7 +28617,7 @@ bool File_Mxf::BookMark_Needed()
                     {
                         ProbeCaption_IsChecked=false; //Caption probe decided after the parsing of these partitions
                         ProbeCaption_IsParsingPartitions=true;
-                        GoTo(RandomIndexPacks[0].ByteOffset);
+                        GoTo_Partition(RandomIndexPacks[0].ByteOffset);
                         RandomIndexPacks.pop_front();
                         Open_Buffer_Unsynch();
 
@@ -28725,11 +28749,20 @@ bool File_Mxf::CompliantWith_IsPossible()
 bool File_Mxf::CompliantWith_Partitions_Search()
 {
     //If the first Body Partition or an Index Table Segment is not parsed with the first partitions, the Footer Partition or the partitions parsed for the caption probe, one partition is parsed for each of them
-    if (!Partitions_AreFiltered || Partitions.empty() || Status[IsFinished] || (CompliantWith_BodyPartition_IsSearched && CompliantWith_IndexTableSegment_IsSearched) || !CompliantWith_IsPossible())
+    //Without compliance tests, a partition is parsed if no Index Table Segment is parsed, for the information from the index tables (end of the indexed essence for the rollout, constant size of the edit units)
+    if (!Partitions_AreFiltered || Partitions.empty() || Status[IsFinished] || (CompliantWith_BodyPartition_IsSearched && CompliantWith_IndexTableSegment_IsSearched))
         return false;
+    if (Partitions_AreAllParsed())
+        return false; //Nothing more to find, e.g. the first pass parsed the whole file, and a Random Index Pack entry not at a partition would parse again the content
+    if (!CompliantWith_IsPossible())
+    {
+        if (IndexTable_SegmentCount)
+            return false;
+        CompliantWith_BodyPartition_IsSearched=true;
+    }
     const auto RunIn=Partitions[0].StreamOffset;
     const auto IsNotParsed=[&](const randomindexpack& Entry) {
-        return PartitionPack_AlreadyParsed.find(RunIn+Entry.ByteOffset)==PartitionPack_AlreadyParsed.end() && ExtraMetadata_SID.find(Entry.BodySID)==ExtraMetadata_SID.end() && Entry.ByteOffset<File_Size-RunIn;
+        return PartitionPack_AlreadyParsed.find(RunIn+Entry.ByteOffset)==PartitionPack_AlreadyParsed.end() && Partitions_GoTo.find(RunIn+Entry.ByteOffset)==Partitions_GoTo.end() && ExtraMetadata_SID.find(Entry.BodySID)==ExtraMetadata_SID.end() && Entry.ByteOffset<File_Size-RunIn;
     };
     const randomindexpack* Partition=nullptr;
     if (!CompliantWith_BodyPartition_IsSearched)
@@ -28746,18 +28779,18 @@ bool File_Mxf::CompliantWith_Partitions_Search()
     }
     if (!Partition && !CompliantWith_IndexTableSegment_IsSearched)
     {
-        //A partition without essence if possible
+        //The last partition without essence if possible, else the last partition, as it has the end of the indexed essence
         CompliantWith_IndexTableSegment_IsSearched=true;
         if (IndexTableSegments.empty())
-            for (const auto& Entry : RandomIndexPack_Entries)
+            for (auto Entry=RandomIndexPack_Entries.rbegin(); Entry!=RandomIndexPack_Entries.rend(); ++Entry)
             {
-                if (!IsNotParsed(Entry))
+                if (!IsNotParsed(*Entry))
                     continue;
                 if (!Partition)
-                    Partition=&Entry;
-                if (!Entry.BodySID)
+                    Partition=&*Entry;
+                if (!Entry->BodySID)
                 {
-                    Partition=&Entry;
+                    Partition=&*Entry;
                     break;
                 }
             }
@@ -28766,7 +28799,7 @@ bool File_Mxf::CompliantWith_Partitions_Search()
         return false;
 
     IsParsingEnd=true;
-    GoTo(RunIn+Partition->ByteOffset);
+    GoTo_Partition(RunIn+Partition->ByteOffset);
     Open_Buffer_Unsynch();
 
     //Hints

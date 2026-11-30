@@ -773,6 +773,7 @@ protected :
     bool                             CompliantWith_BodyPartition_IsSearched;
     bool                             CompliantWith_IndexTableSegment_IsSearched;
     std::set<int64u>                 PartitionPack_AlreadyParsed;
+    std::set<int64u>                 Partitions_GoTo; //Offsets of the partitions the parsing jumped to, even if there is no partition pack there
     size_t Streams_Count;
     int128u Code;
     int128u OperationalPattern;
@@ -1557,6 +1558,7 @@ protected :
     #endif //defined(MEDIAINFO_REFERENCES_YES)
     void NextRandomIndexPack();
     void NextRandomIndexPack_GoTo(bool IsInHeader=false);
+    void GoTo_Partition(int64u ByteOffset);
     bool Essence_IsNotNeeded();
     bool Essence_HeadIsEnough(); //Only the content of the current essence element already in the buffer is needed by the parser
     int64u Element_Size_AsIfRead();
