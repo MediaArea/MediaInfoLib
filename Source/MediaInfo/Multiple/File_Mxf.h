@@ -1776,6 +1776,7 @@ protected :
         conformance_errors          St2067204_Warnings;
         st20675_results             St20675_Results;
         bool                        St20672_IsRequested; //SMPTE ST 2067-2 requested by the user, conformance errors are reported
+        int128u                     St20672_Labels_Descriptor; //File Descriptor whose audio labeling is checked with the profile SMPTE ST 2067-2, 0 if none
         bool                        St20675_IsRequested; //SMPTE ST 2067-5 requested by the user, conformance errors are reported
         bool                        St206721_IsRequested; //SMPTE ST 2067-21 requested by the user, conformance errors are reported
         bool                        St206750_IsRequested; //SMPTE ST 2067-50 requested by the user, conformance errors are reported

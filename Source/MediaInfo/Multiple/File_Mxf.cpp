@@ -2266,6 +2266,8 @@ File_Mxf::File_Mxf()
         St2067204_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-204,")!=string::npos;
         St2067204_IsTested=false;
         St20672_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-2,")!=string::npos;
+        St20672_Labels_Descriptor.hi=0;
+        St20672_Labels_Descriptor.lo=0;
         St20675_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-5,")!=string::npos;
         St206721_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-21,")!=string::npos;
         St206750_IsRequested=MxfProfiles.find(",SMPTE_ST_2067-50,")!=string::npos;
@@ -7381,6 +7383,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St20672 (conformance_errors
 
         //Multichannel Audio Labeling (5.3.6)
         CompliantWith_St20672_Labels(Descriptor_Properties, SubDescriptors, Errors);
+        St20672_Labels_Descriptor=Package.Descriptor;
         if (McaLabels_ErrorCount)
             Errors.Add("MCA Label Sub-Descriptors are not compliant with SMPTE ST 377-4");
     }
@@ -12974,18 +12977,23 @@ void File_Mxf::Streams_Finish_CompliantWith ()
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-2");
             else if (St20675.EssenceComponent_Errors.empty() && (St20675_IsRequested || (!St20672_IsRequested && !IsDeclared))) //Not if only SMPTE ST 2067-2 is requested
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-5");
-            if (IsDeclared && !St20672_IsRequested)
+            if (IsDeclared)
             {
-                //Audio labeling of each Sound Track with the Channel Assignment label of SMPTE ST 2067-2
+                //Audio labeling of each Sound Track with the Channel Assignment label of SMPTE ST 2067-2, also if the profile is requested (except the File Descriptor already checked with the profile)
                 const auto ChannelAssignment_St20672=Raw_UL(0x060E2B340401010DLL, 0x0402021004010000LL);
                 for (const auto& Descriptor : Descriptors)
                 {
+                    if (St20672_IsRequested && Descriptor.first==St20672_Labels_Descriptor)
+                        continue;
                     const auto& Properties=SetProperties_Get(Descriptor.first, SetKey_FileDescriptor_Get(Descriptor.first)); //Also if another set of the same Header Metadata reuses its Instance UID
                     const auto ChannelAssignment=Property_Get(Properties, 0x3D32);
-                    if (Descriptor.second.StreamKind!=Stream_Audio || Descriptor.second.StreamPos==(size_t)-1 || !ChannelAssignment || !Raw_IsSame(*ChannelAssignment, ChannelAssignment_St20672))
+                    if (Descriptor.second.StreamKind!=Stream_Audio || !ChannelAssignment || !Raw_IsSame(*ChannelAssignment, ChannelAssignment_St20672))
                         continue;
                     conformance_errors Labels_Errors;
-                    Labels_Errors.StreamID=Descriptor.second.LinkedTrackID!=(int32u)-1?to_string(Descriptor.second.LinkedTrackID):Retrieve_Const(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
+                    if (Descriptor.second.LinkedTrackID!=(int32u)-1)
+                        Labels_Errors.StreamID=to_string(Descriptor.second.LinkedTrackID);
+                    else if (Descriptor.second.StreamPos!=(size_t)-1)
+                        Labels_Errors.StreamID=Retrieve_Const(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
                     CompliantWith_St20672_Labels(Properties, SubDescriptors_Get(Descriptor.first), Labels_Errors);
                     Fill_Conformance_Specification("MXF ChannelAssignment", "SMPTE_ST_2067-2", Labels_Errors);
                 }
