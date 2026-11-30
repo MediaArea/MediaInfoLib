@@ -1036,12 +1036,12 @@ bool Cpl_Duration_Add(int64u Duration, const cpl_rational& Resource_EditRate, co
 } //Namespace
 
 //---------------------------------------------------------------------------
-// Composition Playlist (SMPTE ST 2067-3:2020, SMPTE ST 2067-3:2016 and SMPTE ST 2067-3:2013), Composition constraints of SMPTE ST 2067-2 6 if the Composition Playlist uses the Sequences of SMPTE ST 2067-2,
+// Composition Playlist (SMPTE ST 2067-3:2020, SMPTE ST 2067-3:2016 and SMPTE ST 2067-3:2013), Composition constraints of SMPTE ST 2067-2 6 if the Composition Playlist uses the Sequences of SMPTE ST 2067-2 (Application ID values: unknown values as information, values looking like SMPTE ones as warnings),
 // ISXD Virtual Tracks (SMPTE ST 2067-202:2023 6), MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203:2023 6.3.4)
 // Not checked: Sequences or Resources with the same Id but not identical, values of the Track Files (Edit Rate, duration, homogeneous audio, identification), content of the EssenceDescriptors against the Applications, MGASADMSoundfieldGroupSelector, signature
 void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* NameSpace)
 {
-    conformance_errors Errors, Warnings, Errors_Core, Errors_Isxd, Errors_Mga, Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab;
+    conformance_errors Errors, Warnings, Errors_Core, Warnings_Core, Infos_Core, Errors_Isxd, Errors_Mga, Errors_Adm, Warnings_Adm, Errors_Iab, Warnings_Iab;
     cpl_rational EditRate;
     string EditRate_Text;
     bool EditRate_IsPresent=false;
@@ -1500,6 +1500,55 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     {
         if (ApplicationIdentification_Count!=1)
             Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+")");
+
+        //Application ID values (6.1): unknown values, values looking like misspelled SMPTE values
+        static const char* const Applications_Known[]=
+        {
+            "http://www.smpte-ra.org/schemas/2067-20/2013", //SMPTE ST 2067-20:2013 (Application #2)
+            "http://www.smpte-ra.org/schemas/2067-20/2016", //SMPTE ST 2067-20:2016
+            "http://www.smpte-ra.org/schemas/2067-21/2014", //SMPTE ST 2067-21:2014 (Application #2E)
+            "http://www.smpte-ra.org/schemas/2067-21/2016", //SMPTE ST 2067-21:2016
+            "http://www.smpte-ra.org/ns/2067-21/2020", //SMPTE ST 2067-21:2020
+            "http://www.smpte-ra.org/ns/2067-21/2021", //SMPTE ST 2067-21:2023
+            "http://www.smpte-ra.org/ns/2067-21/5ED", //SMPTE ST 2067-21:2026
+            "http://www.smpte-ra.org/schemas/2067-30/2013", //SMPTE ST 2067-30:2013 (Application #3)
+            "http://www.smpte-ra.org/schemas/2067-40/2016", //SMPTE ST 2067-40:2016 (Application #4)
+            "http://www.smpte-ra.org/ns/2067-40-linear/2020", //SMPTE ST 2067-40:2021 (linear characteristics)
+            "http://www.smpte-ra.org/ns/2067-40-DCDM/2020", //SMPTE ST 2067-40:2021 (DCDM characteristics)
+            "http://www.smpte-ra.org/ns/2067-50/2017", //SMPTE ST 2067-50:2018 (Application #5)
+            "http://www.smpte-ra.org/ns/2067-70/2020", //SMPTE ST 2067-70 (Application VC-3, draft)
+            "http://www.smpte-ra.org/ns/2067-71/2023", //SMPTE ST 2067-71 (VC-6, draft)
+            "tag:apple.com,2017:imf:rdd45:2017", //SMPTE RDD 45:2017 (Application ProRes)
+            "http://www.digitalproductionpartnership.co.uk/schema/imf/TSP2121-1/2018", //SMPTE RDD 59-1 (Application DPP)
+            "http://schema.thedpp.com/imf/RDD59-1/2021", //SMPTE RDD 59-1 (Application DPP)
+        };
+        set<string> ApplicationIds_Done;
+        for (size_t Start=0; Start<ApplicationIds.size();)
+        {
+            const auto End=ApplicationIds.find_first_of(" \t\r\n", Start);
+            const auto Id=ApplicationIds.substr(Start, End==string::npos?string::npos:(End-Start));
+            Start=End==string::npos?ApplicationIds.size():(End+1);
+            if (Id.empty() || !ApplicationIds_Done.insert(Id).second)
+                continue;
+            auto IsKnown=false;
+            for (const auto Known : Applications_Known)
+                if (Id==Known)
+                    IsKnown=true;
+            if (IsKnown)
+                continue;
+            if (!Id.rfind("http://www.smpte-ra.org/", 0))
+                Warnings_Core.Add("ApplicationIdentification is not an Application ID value of a SMPTE document (actual "+Id+")");
+            else
+            {
+                auto Id_Lower=Id;
+                for (auto& Char : Id_Lower)
+                    Char=(char)tolower((unsigned char)Char);
+                if (Id_Lower.find("smpte")!=string::npos)
+                    Warnings_Core.Add("ApplicationIdentification is not an Application ID value of a SMPTE document, its domain may be misspelled (actual "+Id+", expected a value beginning with http://www.smpte-ra.org/)");
+                else
+                    Infos_Core.Add("ApplicationIdentification is not a known Application ID value (actual "+Id+")");
+            }
+        }
         if (MainImage_TrackIds.size()!=1)
             Errors_Core.Add("Composition does not contain one Main Image Virtual Track (actual "+to_string(MainImage_TrackIds.size())+")");
         if (Core_IsBefore2020 && !Core_Is2020 && MainAudio_TrackIds.empty()) //One or more Audio Virtual Tracks in SMPTE ST 2067-2:2013 and SMPTE ST 2067-2:2016, zero or more since SMPTE ST 2067-2:2020
@@ -1525,7 +1574,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         string Editions;
         for (size_t Start=0; Start<ApplicationIds.size();)
         {
-            auto End=ApplicationIds.find(' ', Start);
+            auto End=ApplicationIds.find_first_of(" \t\r\n", Start);
             if (End==string::npos)
                 End=ApplicationIds.size();
             const auto Id=ApplicationIds.substr(Start, End-Start);
@@ -1624,6 +1673,10 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
         Fill_Conformance("CPL", Warning.Value, {}, Conformance_Warning, Stream_General, 0);
     for (const auto& Error : Errors_Core)
         Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+    for (const auto& Warning : Warnings_Core)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
+    for (const auto& Info : Infos_Core)
+        Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Info.Value, {}, Conformance_Information, Stream_General, 0);
     for (const auto& Error : Errors_App2E)
         Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
     for (const auto& Warning : Warnings_App2E)
