@@ -9433,7 +9433,7 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
 
 //---------------------------------------------------------------------------
 // ACES images in MXF (SMPTE ST 2065-5:2016 and SMPTE ST 2065-5:2023, items required to be absent or present by the first one and ignored by the second one are accepted)
-// ACES image header of the first element checked with SMPTE ST 2065-4:2023
+// ACES image header of the first element checked with SMPTE ST 2065-4:2023, Stored, Display and Aspect Ratio items checked with its windows and pixel aspect ratio (SMPTE ST 2065-5:2023 8.2.3 to 8.2.5)
 void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors& Errors)
 {
     const auto& Properties=*Image.Properties;
@@ -9455,6 +9455,81 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
         Aces_Header_Check(*Essence->second.Parsers[0], Header_Errors);
         for (const auto& Error : Header_Errors)
             Errors.Add(Error);
+
+        //Items of the Generic Picture Essence Descriptor from the windows and pixel aspect ratio of the ACES image header (SMPTE ST 2065-5:2023 8.2.3 to 8.2.5)
+        #if defined(MEDIAINFO_EXR_YES)
+        if (Image.DescriptorKey==Groups::RGBADescriptor)
+        {
+            const auto& Exr=(const File_Exr&)*Essence->second.Parsers[0];
+            const string* DataWindow=nullptr;
+            const string* DisplayWindow=nullptr;
+            const string* PixelAspectRatio=nullptr;
+            for (const auto& Attribute : Exr.Header_Attributes) //First instance, several instances are already reported
+            {
+                if (!DataWindow && Attribute.Name=="dataWindow" && Attribute.Type=="box2i" && Attribute.Value.size()==16)
+                    DataWindow=&Attribute.Value;
+                if (!DisplayWindow && Attribute.Name=="displayWindow" && Attribute.Type=="box2i" && Attribute.Value.size()==16)
+                    DisplayWindow=&Attribute.Value;
+                if (!PixelAspectRatio && Attribute.Name=="pixelAspectRatio" && Attribute.Type=="float" && Attribute.Value.size()==4)
+                    PixelAspectRatio=&Attribute.Value;
+            }
+            const auto Box_Get=[](const string& Value, int Pos) { return (int64s)(int32s)LittleEndian2int32u(Value.data()+Pos*4); }; //xMin, yMin, xMax, yMax
+            const auto Item_Get=[&](int64u Key, bool IsSigned, int64s& Value) { //0 if absent, 1 if present, 2 if malformed
+                const auto Item=Get(Key);
+                if (!Item)
+                    return 0;
+                if (Item->size()!=4)
+                    return 2;
+                const auto Value32=BigEndian2int32u(Item->data());
+                Value=IsSigned?(int64s)(int32s)Value32:(int64s)Value32;
+                return 1;
+            };
+            const auto Item_Test=[&](int64u Key, const char* Name, bool IsSigned, bool Default_IsKnown, int64s Default, int64s Expected, const char* Formula) {
+                auto Actual=Default;
+                const auto Status=Item_Get(Key, IsSigned, Actual);
+                if (Status==2)
+                    Errors.Add(string(Name)+" is not 4 bytes (actual "+to_string(Get(Key)->size())+')');
+                else if ((Status==1 || Default_IsKnown) && Actual!=Expected)
+                    Errors.Add(string(Name)+" is not the "+Formula+" of the ACES image header (actual "+(Status==1?to_string(Actual):("absent, meaning "+to_string(Actual)))+", expected "+to_string(Expected)+')');
+            };
+            int64s StoredWidth=0, StoredHeight=0;
+            const auto StoredWidth_IsPresent=Item_Get(0x3203, false, StoredWidth)==1; //Else already reported
+            const auto StoredHeight_IsPresent=Item_Get(0x3202, false, StoredHeight)==1;
+            auto SampledWidth=StoredWidth, SampledHeight=StoredHeight; //Defaults of Sampled Width and Sampled Height (SMPTE ST 377-1)
+            const auto SampledWidth_Status=Item_Get(0x3205, false, SampledWidth);
+            const auto SampledHeight_Status=Item_Get(0x3204, false, SampledHeight);
+            if (DataWindow)
+            {
+                if (StoredWidth_IsPresent)
+                    Item_Test(0x3203, "Stored Width", false, false, 0, Box_Get(*DataWindow, 2)-Box_Get(*DataWindow, 0)+1, "width of the dataWindow");
+                if (StoredHeight_IsPresent)
+                    Item_Test(0x3202, "Stored Height", false, false, 0, Box_Get(*DataWindow, 3)-Box_Get(*DataWindow, 1)+1, "height of the dataWindow");
+            }
+            if (DataWindow && DisplayWindow)
+            {
+                const auto DisplayWidth=Box_Get(*DisplayWindow, 2)-Box_Get(*DisplayWindow, 0)+1;
+                const auto DisplayHeight=Box_Get(*DisplayWindow, 3)-Box_Get(*DisplayWindow, 1)+1;
+                Item_Test(0x3209, "Display Width", false, SampledWidth_Status==1 || StoredWidth_IsPresent, SampledWidth, DisplayWidth, "width of the displayWindow"); //Default is Sampled Width (SMPTE ST 377-1)
+                Item_Test(0x3208, "Display Height", false, SampledHeight_Status==1 || StoredHeight_IsPresent, SampledHeight, DisplayHeight, "height of the displayWindow");
+                Item_Test(0x320A, "Display X Offset", true, true, 0, Box_Get(*DisplayWindow, 0)-Box_Get(*DataWindow, 0), "horizontal offset of the displayWindow in the dataWindow");
+                Item_Test(0x320B, "Display Y Offset", true, true, 0, Box_Get(*DisplayWindow, 1)-Box_Get(*DataWindow, 1), "vertical offset of the displayWindow in the dataWindow");
+
+                //Aspect Ratio: roundToIntegralTiesToAway(DisplayWidth*pixelAspectRatio)/DisplayHeight, the same ratio with other values and a rounding error of 1 on the numerator (8.2.5 NOTE 2) are accepted
+                const auto AspectRatio=Get(0x320E);
+                const auto PixelAspectRatio_Value=PixelAspectRatio?LittleEndian2float32(PixelAspectRatio->data()):0;
+                const auto Expected_Num_Float=std::round((float64)DisplayWidth*PixelAspectRatio_Value); //std::round rounds halfway cases away from zero
+                if (AspectRatio && AspectRatio->size()==8 && DisplayWidth>0 && DisplayHeight>0 && DisplayHeight<0x100000000LL && Expected_Num_Float>=1 && Expected_Num_Float<4294967296.0) //Numerator of 32 bits
+                {
+                    const auto Num=(float64)BigEndian2int32u(AspectRatio->data());
+                    const auto Den=(float64)BigEndian2int32u(AspectRatio->data()+4);
+                    const auto Expected_Num=(int64s)Expected_Num_Float;
+                    const auto Difference=Num*DisplayHeight-Expected_Num_Float*Den; //Exact in float64 (products of 32-bit values)
+                    if (Num && Den && (Difference>Den || -Difference>Den))
+                        Errors.Add("Aspect Ratio is not the ratio of the displayWindow with the pixelAspectRatio of the ACES image header (actual "+to_string((int64u)Num)+'/'+to_string((int64u)Den)+", expected "+to_string(Expected_Num)+'/'+to_string(DisplayHeight)+')');
+                }
+            }
+        }
+        #endif //defined(MEDIAINFO_EXR_YES)
     }
 
     //Constrained Generic Container (4.1, SMPTE ST 379-2)
