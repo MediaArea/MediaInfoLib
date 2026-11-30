@@ -143,6 +143,9 @@ private :
             picture_structure=(int8u)-1;
             IsValid=false;
             HasPictureCoding=false;
+            progressive_frame=false; // Not set by field pictures nor by pictures without picture coding extension
+            top_field_first=false;
+            repeat_first_field=false;
         }
 
         ~temporalreference()
