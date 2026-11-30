@@ -23547,7 +23547,9 @@ void File_Mxf::PartitionMetadata()
         Partitions_IsCalculatingHeaderByteCount=true;
     }
 
-    Fill(Stream_General, 0, General_Format_Version, Ztring::ToZtring(MajorVersion)+__T('.')+Ztring::ToZtring(MinorVersion), true);
+    //Version of the file from its last partition, a partition before it and parsed later (e.g. for the caption probe or the compliance tests) does not replace it
+    if (Partitions.empty() || Partitions.back().StreamOffset<=File_Offset+Buffer_Offset-Header_Size)
+        Fill(Stream_General, 0, General_Format_Version, Ztring::ToZtring(MajorVersion)+__T('.')+Ztring::ToZtring(MinorVersion), true);
 
     auto PartitionStatus_ToString = [](const int128u& Code) {
         array<string, 2> PartitionStatus;
