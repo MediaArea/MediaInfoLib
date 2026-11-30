@@ -1812,6 +1812,20 @@ void File__Analyze::Open_Buffer_Position_Set (int64u File_Offset_)
 }
 
 //---------------------------------------------------------------------------
+void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
+{
+    if (File_Size!=(int64u)-1 || File_Size_==(int64u)-1)
+        return; //Only an unknown size becoming known during the parsing (e.g. end of stdin), without the new initialization of Open_Buffer_Init()
+
+    for (size_t Pos=0; Pos<=Element_Level; Pos++)
+        if (Element[Pos].Next==File_Size)
+            Element[Pos].Next=File_Size_;
+    File_Size=File_Size_;
+    if (!IsSub && Count_Get(Stream_General) && Retrieve_Const(Stream_General, 0, General_FileSize).empty())
+        Fill(Stream_General, 0, General_FileSize, File_Size);
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_CheckFileModifications()
 {
     Read_Buffer_CheckFileModifications();

@@ -1507,8 +1507,16 @@ void MediaInfo_Internal::Entry()
         {
             Reader_Cin_Thread* Cin=new Reader_Cin_Thread;
             Cin->Run();
-            Open_Buffer_Init();
             int64u Cin_Offset=0;
+            bool Cin_SizeIsKnown=false;
+            bool Cin_IsRead=false;
+            const auto Cin_Size_Set=[this](int64u Size) //End of the input known during the parsing
+            {
+                CriticalSectionLocker CSL(CS);
+                Config.File_Size=Config.File_Current_Size=Size;
+                if (Info)
+                    Info->Open_Buffer_Size_Set(Size);
+            };
             clock_t LastIn=(clock_t)-1;
             int64u TimeOut_Temp=MediaInfoLib::Config.TimeOut_Get();
             int64u TimeOut_Temp2=TimeOut_Temp*CLOCKS_PER_SEC;
@@ -1521,6 +1529,16 @@ void MediaInfo_Internal::Entry()
                 bool IsEnded=Cin->Current(Buffer_New, Buffer_Size_New);
                 if (Buffer_Size_New)
                 {
+                    if (Buffer_Size_New<Cin->Buffer_MaxSize) //Only the last block is not full: the size of the input is known before its parsing, as with a file
+                    {
+                        Cin_SizeIsKnown=true;
+                        if (!Cin_Offset)
+                            Open_Buffer_Init(Buffer_Size_New);
+                        else
+                            Cin_Size_Set(Cin_Offset+Buffer_Size_New);
+                    }
+                    else if (!Cin_Offset)
+                        Open_Buffer_Init();
                     bool IsFinished=Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished];
 
                     //A jump inside this data is done with it, stdin can not seek
@@ -1550,7 +1568,10 @@ void MediaInfo_Internal::Entry()
                 else
                 {
                     if (IsEnded)
+                    {
+                        Cin_IsRead=true;
                         break;
+                    }
                     if (LastIn!=(clock_t)-1)
                     {
                         clock_t NewLastIn=clock();
@@ -1566,6 +1587,10 @@ void MediaInfo_Internal::Entry()
                 }
             }
             Cin->Stop();
+            if (!Cin_Offset)
+                Open_Buffer_Init(Cin_IsRead?0:(int64u)-1);
+            else if (Cin_IsRead && !Cin_SizeIsKnown)
+                Cin_Size_Set(Cin_Offset); //Size multiple of the block size, known only after the last block
             Open_Buffer_Finalize();
             if (Cin->Wait_Exit())
                 delete Cin;

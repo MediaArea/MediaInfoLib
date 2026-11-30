@@ -1020,9 +1020,9 @@ void File__MultipleParsing::Read_Buffer_Continue_Block(const int8u* Block, size_
     for (size_t Pos=0; Pos<Parser.size(); Pos++)
     {
         //Parsing
-        if (Config->IsFinishing && !IsSub && Parser[Pos]->File_Size==(int64u)-1)
+        if (!IsSub && File_Size!=(int64u)-1 && Parser[Pos]->File_Size==(int64u)-1)
         {
-            Parser[Pos]->File_Size=File_Size; //Stream of unknown size: its end is the file size when finishing, for the candidate parsers as for this parser
+            Parser[Pos]->File_Size=File_Size; //Stream of unknown size: its end is the file size when finishing or when the end of the input is known (e.g. stdin), for the candidate parsers as for this parser
             if (Parser[Pos]->Element[0].Next==(int64u)-1)
                 Parser[Pos]->Element[0].Next=File_Size; //And the end of its top level elements, as in its own finalization, else it parses its last bytes without this limit
         }
