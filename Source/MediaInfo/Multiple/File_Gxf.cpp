@@ -1370,9 +1370,9 @@ void File_Gxf::map()
             Streams[TrackID].FrameRate_Code=Stream_Video_FrameRate_Code;
             Streams[TrackID].FieldsPerFrame_Code=Stream_Video_FieldsPerFrame_Code;
         }
-        if (Material_Fields_First_IsValid && Gxf_MediaTypes_StreamKind(Streams[TrackID].MediaType)==Stream_Audio) //In case of offset, MediaFieldNumber-Material_Fields_First is not well rounded
+        if (Material_Fields_First_IsValid && Gxf_MediaTypes_StreamKind(Streams[TrackID].MediaType)==Stream_Audio && Gxf_FrameRate(Streams[TrackID].FrameRate_Code)) //In case of offset, MediaFieldNumber-Material_Fields_First is not well rounded
         {
-            float64 Temp=((float64)Material_Fields_First/Streams[TrackID].FieldsPerFrame_Code)/Gxf_FrameRate(Streams[TrackID].FrameRate_Code);
+            float64 Temp=((float64)Material_Fields_First/(Streams[TrackID].FieldsPerFrame_Code?Streams[TrackID].FieldsPerFrame_Code:Material_Fields_FieldsPerFrame))/Gxf_FrameRate(Streams[TrackID].FrameRate_Code); //Fields per frame of the material if 0 for the track, as in media()
             Temp*=48000; //TODO: find where this piece of info is available
             Temp/=32768;
             Temp-=(int64u)(Temp);
