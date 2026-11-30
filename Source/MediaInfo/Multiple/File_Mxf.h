@@ -1977,7 +1977,7 @@ protected :
     #if defined(MEDIAINFO_ADM_YES)
     File__Analyze* Adm;
     std::map<int128u, set<int128u> > ADMProfileLevelULBatch_List;
-    void CompareAdmProfiles();
+    size_t CompareAdmProfiles(); //Returns the count of differences
     void Streams_Finish_ADM_CHNA();
     #endif
     #if defined(MEDIAINFO_IAB_YES)

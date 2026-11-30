@@ -3202,7 +3202,13 @@ void File_Mxf::Streams_Finish()
     if (Adm)
     {
         Fill(Adm);
-        CompareAdmProfiles();
+        const auto AdmProfiles_Differences=CompareAdmProfiles();
+        #if MEDIAINFO_CONFORMANCE
+            if (AdmProfiles_Differences) //The ADM Audio Metadata Sub-Descriptor shall accurately describe the ADM metadata (SMPTE ST 2131 9.2)
+                St2067204_Errors.Add("ADM Profile and Level UL Batch of the ADMAudioMetadataSubDescriptor does not match the profiles of the ADM content");
+        #else //MEDIAINFO_CONFORMANCE
+            (void)AdmProfiles_Differences;
+        #endif //MEDIAINFO_CONFORMANCE
         Finish(Adm);
         Merge(*Adm, Stream_Audio, 0, Adm_StreamPos);
     }
@@ -5989,7 +5995,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
 
         //Location
         const auto Parent=Parent_Get(Definition->first);
-        if (Parent!=Descriptors.end() && PackageDescriptors.find(Parent->first)==PackageDescriptors.end())
+        if (Parent==Descriptors.end() || PackageDescriptors.find(Parent->first)==PackageDescriptors.end())
             Error_Definition("MXF RIFFChunkDefinitionSubDescriptor", "RIFFChunkDefinitionSubDescriptor is not referenced by the File Descriptor of the File Package");
 
         //RIFFChunkID
@@ -6121,8 +6127,6 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
 
         //Location
         const auto Parent=Parent_Get(Reference->first);
-        if (Parent==Descriptors.end())
-            continue;
         if (!IsSoundDescriptor(Parent))
         {
             Error_Reference("MXF RIFFChunkReferencesSubDescriptor", "RIFFChunkReferencesSubDescriptor is not referenced by the File Descriptor of a Sound Track");
@@ -6146,7 +6150,6 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         //Location, channels of a Sound Track mapped with SMPTE ST 382 are identified with a 1-based index
         const auto Parent=Parent_Get(Chna->first);
         auto ChannelCount=(int32u)-1;
-        if (Parent!=Descriptors.end())
         {
             if (!IsSoundDescriptor(Parent))
                 Error_Chna("MXF ADM_CHNASubDescriptor", "ADM_CHNASubDescriptor is not referenced by the File Descriptor of a Sound Track");
@@ -6154,7 +6157,8 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             {
                 if (++Chnas_ByParent[Parent->first]==2)
                     Error_Chna("MXF ADM_CHNASubDescriptor", "File Descriptor of the Sound Track references more than one ADM_CHNASubDescriptor");
-                if ((Parent->second.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)==0x0D01030102060000LL)
+                const auto Mapping=Parent->second.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL;
+                if (Mapping==0x0D01030102060000LL || Mapping==0x0D01030102030000LL) //Wave or AES3
                     ChannelCount=Parent->second.ChannelCount;
             }
         }
@@ -6265,7 +6269,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             Error_Metadata("MXF ADMAudioMetadataSubDescriptor", "More than one ADMAudioMetadataSubDescriptor for the RIFF Chunk (Stream ID "+to_string(SID)+')');
         const auto Parent=Parent_Get(Metadata->first);
         const auto Definition_Parent=Parent_Get(Definition->second->first);
-        if (Parent!=Descriptors.end() && Definition_Parent!=Descriptors.end() && Parent!=Definition_Parent)
+        if (Parent==Descriptors.end() || (Definition_Parent!=Descriptors.end() && Parent!=Definition_Parent))
             Error_Metadata("MXF ADMAudioMetadataSubDescriptor", "ADMAudioMetadataSubDescriptor is not referenced by the File Descriptor referencing the RIFFChunkDefinitionSubDescriptor (Stream ID "+to_string(SID)+')');
         #if defined(MEDIAINFO_ADM_YES)
             const auto Format=GenericStream_Format((int32u)SID);
@@ -6701,9 +6705,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
             }
         if (!GenericStream)
             Errors.Add("<axml> RIFF Chunk is not found (Stream ID "+to_string(Axml_SID)+')');
-        else if (GenericStream->Format!="ADM")
-            Errors.Add("<axml> RIFF Chunk does not contain an ADM XML document (Stream ID "+to_string(Axml_SID)+')');
-        #if defined(MEDIAINFO_ADM_YES)
+        #if defined(MEDIAINFO_ADM_YES) //Content not parsed without the ADM parser
+            else if (GenericStream->Format!="ADM")
+                Errors.Add("<axml> RIFF Chunk does not contain an ADM XML document (Stream ID "+to_string(Axml_SID)+')');
             else if (Adm)
             {
                 AdmContent=(File_Adm*)Adm;
@@ -6798,6 +6802,8 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
                         Errors.Add("audioTrackUID "+UID+" of the ADM metadata is not mapped to a channel of the Sound Track (Operational Mode A)");
             }
         }
+    #else //defined(MEDIAINFO_ADM_YES)
+        (void)Chna;
     #endif //defined(MEDIAINFO_ADM_YES)
 
     return Errors;
@@ -29303,14 +29309,18 @@ static adm_ul_to_string Mxf_ADM_UL_To_String[] = {
     { 0x0E09010106010200LL, "Dolby Atmos Master, Version 1"}, // 1.1
     { 0x0E09010106020100LL, "Dolby E Emission, Version 1, Level 1"},
 };
-void File_Mxf::CompareAdmProfiles()
+size_t File_Mxf::CompareAdmProfiles()
 {
     if (ADMProfileLevelULBatch_List.empty() || ADMProfileLevelULBatch_List.size() > 1)
-        return; // TODO: support multiple ADMProfileLevelULBatch
+        return 0; // TODO: support multiple ADMProfileLevelULBatch
+
+    const auto& Batch = ADMProfileLevelULBatch_List.cbegin()->second;
+    if (Batch.empty())
+        return 0; // Empty batch, no profile is claimed as with an omitted batch (SMPTE ST 2131 9.2)
 
     std::set<string> Profile_List_Container;
     auto CanNotCompare = false;
-    for (const auto& Item : ADMProfileLevelULBatch_List.cbegin()->second)
+    for (const auto& Item : Batch)
     {
         const char* Item_String = nullptr;
         for (const auto& UL_To_String : Mxf_ADM_UL_To_String)
@@ -29332,8 +29342,10 @@ void File_Mxf::CompareAdmProfiles()
 
         Profile_List_Container.insert(Item_String);
     }
-    if (Profile_List_Container.empty())
-        return; // No known profile in the container, e.g. only ADM not further constrained by a profile
+    if (Profile_List_Container.empty() && CanNotCompare)
+        return 0; // No known profile in the container and unknown labels
+    const auto IsItu2076Only = Profile_List_Container.empty(); // Only ADM not further constrained by a profile, but the metadata of Recommendation ITU-R BS.2168 is identified by one of its labels (SMPTE ST 2131 9.3 Table 14)
+    size_t Differences = 0; // Profiles listed in the container but not in the ADM content, profiles of Recommendation ITU-R BS.2168 in the ADM content but not listed
 
     auto Max = Adm->Count_Get(Stream_Audio, 0);
     std::set<string> Profile_List_Stream;
@@ -29350,7 +29362,10 @@ void File_Mxf::CompareAdmProfiles()
     {
         const auto Profile_Stream = Profile_List_Stream.find(Profile_Container);
         if (Profile_Stream == Profile_List_Stream.end())
+        {
             Adm->Fill_Conformance("Crosscheck AdmProfile", '\"' + Profile_Container + "\" is listed in the container but not found in the ADM content");
+            Differences++;
+        }
         else
             Profile_List_Stream.erase(Profile_Stream);
     }
@@ -29367,8 +29382,16 @@ void File_Mxf::CompareAdmProfiles()
             }
         }
         if (IsKnown && !CanNotCompare)
+        {
+            const auto IsBs2168 = !Profile_Stream.rfind("AdvSS Emission", 0);
+            if (IsItu2076Only && !IsBs2168)
+                continue;
             Adm->Fill_Conformance("Crosscheck AdmProfile", '\"' + Profile_Stream + "\" is not listed in the container but found in the ADM content");
+            if (IsBs2168)
+                Differences++;
+        }
     }
+    return Differences;
 }
 
 //---------------------------------------------------------------------------
