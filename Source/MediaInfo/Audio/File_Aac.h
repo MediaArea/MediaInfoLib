@@ -28,7 +28,7 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
-enum Aac_OutputChannel
+enum Aac_OutputChannel : int8u // Fixed type, so CICP indexes up to 127 and (Aac_OutputChannel)-1 are valid values
 {
     //USAC
     CH_M_L030,
