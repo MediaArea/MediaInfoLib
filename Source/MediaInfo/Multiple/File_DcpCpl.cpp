@@ -83,12 +83,28 @@ static bool IsSmpteSt2067_2(const char* Ns)
 {
     return Ns &&
            (!strcmp(Ns, "http://www.smpte-ra.org/schemas/2067-2/2013") ||
+            !strcmp(Ns, "http://www.smpte-ra.org/schemas/2067-2/2014") || //Some muxers use the namespace of a revision draft between the 2013 and 2016 editions
             !strcmp(Ns, "http://www.smpte-ra.org/schemas/2067-2/2016") ||
             !strcmp(Ns, "http://www.smpte-ra.org/ns/2067-2/2020") ||
             !strcmp(Ns, "http://www.smpte-ra.org/schemas/2067-2/XXXX")); //Some muxers use XXXX instead of year
 
 }
 #endif //defined(MEDIAINFO_REFERENCES_YES) || MEDIAINFO_CONFORMANCE
+
+//---------------------------------------------------------------------------
+#if MEDIAINFO_CONFORMANCE
+//Edition of SMPTE ST 2067-2 or SMPTE ST 2067-3 from the year of its namespace, XXXX (drafts used before the 2013 editions were published) is the 2013 edition, 2014 (revision draft) is between 2013 and 2016
+static int Imf_Edition(const string& Ns)
+{
+    const auto Pos=Ns.find_last_of('/');
+    if (Pos==string::npos)
+        return 0;
+    const auto Year=Ns.substr(Pos+1);
+    if (Year=="XXXX")
+        return 2013;
+    return atoi(Year.c_str());
+}
+#endif //MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 
@@ -110,9 +126,11 @@ static string Imf_DeclaredProfiles(const char* Name, const char* NameSpace, cons
         return {};
     if (IsSmpteSt2067_2(NameSpace))
     {
+        //Rules of the 2013 edition which are relaxed in the later ones
+        const auto Profile=string(Imf_Edition(NameSpace)==2013?"SMPTE_ST_2067-2,SMPTE_ST_2067-2:2013":"SMPTE_ST_2067-2");
         if (!strcmp(Name, "MainImageSequence"))
         {
-            string Profiles("SMPTE_ST_2067-2");
+            auto Profiles=Profile;
             if (ApplicationIds.find("/2067-21/")!=string::npos) //Application #2E
                 Profiles+=",SMPTE_ST_2067-21";
             if (ApplicationIds.find("/2067-50/")!=string::npos) //Application #5
@@ -132,7 +150,7 @@ static string Imf_DeclaredProfiles(const char* Name, const char* NameSpace, cons
         };
         for (const auto TrackFileSequence : TrackFileSequences)
             if (!strcmp(Name, TrackFileSequence))
-                return "SMPTE_ST_2067-2";
+                return Profile;
         return {};
     }
     struct plugin
@@ -1048,6 +1066,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     bool Signer_IsPresent=false;
     bool Signature_IsPresent=false;
     size_t ApplicationIdentification_Count=0;
+    map<string, size_t> ApplicationIdentification_OtherNameSpaces; //ApplicationIdentification elements in a namespace which is not the one of an edition of SMPTE ST 2067-2
     map<string, size_t> EssenceDescriptors; //Id, count of references
     set<string> EssenceDescriptors_Duplicates;
     map<string, pair<string, set<string>>> EssenceDescriptors_Content; //Id, name of the descriptor and of its sub-descriptors
@@ -1123,6 +1142,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     ApplicationIdentification_Count++;
                     ApplicationIds+=Cpl_Text(Property)+' ';
                 }
+                else if (!strcmp(Property_Name, "ApplicationIdentification"))
+                    ApplicationIdentification_OtherNameSpaces[Property_NameSpace?Property_NameSpace:"none"]++;
                 if (Property_NameSpace && !strncmp(Property_NameSpace, "http://www.smpte-ra.org/ns/2067-203/", 36) && !strcmp(Property_Name, "MGASADMVirtualTrackParameterSet"))
                 {
                     Mga_ParameterSets.emplace_back();
@@ -1290,7 +1311,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     //Segments (6.9, 7.2), Sequences (6.10, 7.3), Resources (6.11, 6.12, 7.4)
     bool IsCoreConstraints=ApplicationIdentification_Count!=0;
     bool Core_Is2020=false, Core_IsBefore2020=false; //Editions of the Core Constraints used by the Sequences
-    const auto Hash_IsChecked=strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-3/2013")!=0; //No HashAlgorithm element in SMPTE ST 2067-3:2013
+    const auto Hash_IsChecked=Imf_Edition(NameSpace)!=2013; //No HashAlgorithm element in SMPTE ST 2067-3:2013
     set<string> Segment_Ids;
     map<string, size_t> TrackIds; //TrackId, count of Segments
     set<string> MainImage_TrackIds;
@@ -1313,7 +1334,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             if (Sequence.IsCoreConstraints)
             {
                 IsCoreConstraints=true;
-                if (Sequence.NameSpace.find("/2013")!=string::npos || Sequence.NameSpace.find("/2016")!=string::npos)
+                if (Imf_Edition(Sequence.NameSpace)<2020)
                     Core_IsBefore2020=true;
                 else
                     Core_Is2020=true;
@@ -1499,7 +1520,12 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     if (IsCoreConstraints)
     {
         if (ApplicationIdentification_Count!=1)
-            Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+")");
+        {
+            string OtherNameSpaces; //An element in another namespace is not the one of SMPTE ST 2067-2
+            for (const auto& Item : ApplicationIdentification_OtherNameSpaces)
+                OtherNameSpaces+=", "+to_string(Item.second)+" in the namespace "+Item.first;
+            Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+OtherNameSpaces+")");
+        }
 
         //Application ID values (6.1): unknown values, values looking like misspelled SMPTE values
         static const char* const Applications_Known[]=

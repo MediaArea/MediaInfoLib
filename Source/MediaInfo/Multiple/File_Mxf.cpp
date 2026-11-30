@@ -2252,6 +2252,7 @@ File_Mxf::File_Mxf()
     SDTI_PackageMetadataSet_IsPresent=false;
     PrivateMetadata_IsPresent=false;
     RandomIndexPack_Offset=(int64u)-1;
+    RandomIndexPack_NotKLV.clear();
     RandomIndexPack_Size=0;
     RandomIndexPack_Length=0;
     Anc_ElementSize=(int64u)-1;
@@ -2922,7 +2923,10 @@ void File_Mxf::Streams_Finish()
         if (Footer_Position!=(int64u)-1)
             Fill(Stream_General, 0, General_FooterSize, File_Size-Footer_Position);
         else if ((Config->ParseSpeed>-1 || (!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)) && Retrieve_Const(Stream_General, 0, "IsTruncated").empty()) //If not already detected
-            IsTruncated((!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)?Partitions[0].FooterPartition:(int64u)-1, false, "MXF");
+        {
+            if (!FooterPartition_IsNotAtRandomIndexPack()) //Else the end of the file is present, the Footer Partition is not at the offset given by the Random Index Pack
+                IsTruncated((!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)?Partitions[0].FooterPartition:(int64u)-1, false, "MXF");
+        }
     #endif //MEDIAINFO_ADVANCED
 
     //Stream sizes from the size of frame wrapped elements, only if all elements of the container duration are present
@@ -4791,6 +4795,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
         int64u  Duration;
         int32u  EditRate_Num;
         int32u  EditRate_Den;
+        bool    IsEssence; //Picture, sound or data track, preferred as the reference to a time code track
     };
     vector<duration_info> Durations;
     size_t Durations_TopLevel=0; //Count of durations of tracks of Top-Level File Packages
@@ -4825,7 +4830,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
                 const auto EditRate_Den=BigEndian2int32u(EditRate->data()+4);
                 if (EditRate_Num && EditRate_Den)
                 {
-                    Durations.push_back({Duration, EditRate_Num, EditRate_Den});
+                    Durations.push_back({Duration, EditRate_Num, EditRate_Den, Track.Kind=='V' || Track.Kind=='A' || Track.Kind=='D'});
                     if (Packages_Kind==&TopLevelPackages)
                         Durations_TopLevel++;
                 }
@@ -4836,17 +4841,22 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
         const auto Precision=max(((float64)A.EditRate_Den)/A.EditRate_Num, ((float64)B.EditRate_Den)/B.EditRate_Num);
         return fabs(Time_A-Time_B)<Precision*0.999;
     };
-    size_t Durations_Reference=0, Durations_Reference_Count=0; //Duration of most tracks, the reference, so a single modified track is the one reported
+    size_t Durations_Reference=0, Durations_Reference_Count=0, Durations_Reference_EssenceCount=0; //Duration of most essence tracks then of most tracks, the reference, so a single modified track is the one reported and time code tracks are not the reference of essence tracks
     for (size_t i=0; i<Durations.size(); i++)
     {
-        size_t Count=0;
+        size_t Count=0, EssenceCount=0;
         for (const auto& Duration : Durations)
             if (Durations_Same(Durations[i], Duration))
+            {
                 Count++;
-        if (Count>Durations_Reference_Count)
+                if (Duration.IsEssence)
+                    EssenceCount++;
+            }
+        if (EssenceCount>Durations_Reference_EssenceCount || (EssenceCount==Durations_Reference_EssenceCount && Count>Durations_Reference_Count))
         {
             Durations_Reference=i;
             Durations_Reference_Count=Count;
+            Durations_Reference_EssenceCount=EssenceCount;
         }
     }
     size_t Durations_Different=0; //Position+1 of the first duration which is not the reference one, 0 if all are the same
@@ -5396,6 +5406,20 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor of another File Package (actual "+List_Text(GroupOfSoundfieldGroups_OtherPackage)+')');
     if (!GroupOfSoundfieldGroups_NoPackage.empty())
         Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor which is not referenced by a File Descriptor of a File Package (actual "+List_Text(GroupOfSoundfieldGroups_NoPackage)+')');
+
+    //SoundfieldGroupLinkID written with the UL of MCATagName (seen with an UL of version 0x0D), its value is then the MCALinkID of a Soundfield Group
+    set<string> SoundfieldGroups_InTagName;
+    for (const auto& Label : Labels)
+    {
+        int128u LinkID;
+        if (Label.Kind=='C' && !Property_Get(*Label.Properties, Elements::SoundfieldGroupLinkID) && UUID_Get(Property_Get(*Label.Properties, Elements::MCATagName), LinkID) && LinkIDs_SoundfieldGroup_Any.find(LinkID)!=LinkIDs_SoundfieldGroup_Any.end())
+        {
+            SoundfieldGroups_InTagName.insert(Ztring().From_UUID(LinkID).To_UTF8());
+            Error_Count(Label);
+        }
+    }
+    if (!SoundfieldGroups_InTagName.empty())
+        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLinkID", "SoundfieldGroupLinkID is written with the UL of MCATagName (actual "+List_Text(SoundfieldGroups_InTagName)+')');
     size_t SoundfieldGroups_NotReferenced=0, GroupOfSoundfieldGroups_NotReferenced=0;
     for (const auto& Label : Labels)
     {
@@ -5406,9 +5430,15 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         if (!Label.Package_IsKnown)
             continue; //Already reported
         if (Label.Kind=='S' && !Label.IsSubclass && SoundfieldGroups_Referenced.find(Item)==SoundfieldGroups_Referenced.end())
+        {
             SoundfieldGroups_NotReferenced++;
+            Error_Count(Label);
+        }
         if (Label.Kind=='G' && GroupOfSoundfieldGroups_Referenced.find(Item)==GroupOfSoundfieldGroups_Referenced.end())
+        {
             GroupOfSoundfieldGroups_NotReferenced++;
+            Error_Count(Label);
+        }
     }
     if (SoundfieldGroups_NotReferenced)
         Fill_Conformance_MCA("MXF MCA SoundfieldGroupLabelSubDescriptor", "Soundfield Group Label Sub-Descriptor is not referenced by an Audio Channel Label Sub-Descriptor of the File Package"+Count_Text(SoundfieldGroups_NotReferenced));
@@ -5519,11 +5549,25 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
             int64u ChannelID;
             if ((InstanceUID_IsReused(SubDescriptorUID) && !SubDescriptors_Done.insert(SubDescriptorUID).second) || !SetKey_Is(SubDescriptorUID, Groups::AudioChannelLabelSubDescriptor) || !Raw_UInt_Get(Property_Get(SetProperties_Get(SubDescriptorUID, Groups::AudioChannelLabelSubDescriptor), Elements::MCAChannelID), 4, ChannelID))
                 continue;
+            const auto Error_Count_UID=[&]() {
+                for (const auto& Label : Labels)
+                    if (Label.InstanceUID==SubDescriptorUID)
+                    {
+                        Error_Count(Label);
+                        break;
+                    }
+            };
             if (!ChannelIDs.insert(ChannelID).second)
+            {
                 ChannelIDs_Duplicated.insert(to_string(ChannelID));
+                Error_Count_UID();
+            }
             const auto Channel=ChannelID&0xFFFF;
             if (!Channel || Channel>ChannelCount)
+            {
                 ChannelIDs_OutOfRange.insert(to_string(ChannelID)+" for "+to_string(ChannelCount)+" channels");
+                Error_Count_UID();
+            }
         }
     }
     if (!ChannelIDs_Duplicated.empty())
@@ -5644,6 +5688,8 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
             else if (Entry->BodySID!=Partition.BodySID)
                 Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack BodySID", "BodySID is not the one of the Partition Pack (actual "+to_string(Entry->BodySID)+", expected "+to_string(Partition.BodySID)+", partition at "+Hex(Entry->ByteOffset)+')');
         }
+        for (const auto Offset : RandomIndexPack_NotKLV)
+            Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack ByteOffset", "Byte Offset is not the offset of a Partition Pack, there is no KLV (actual "+Hex(Offset-RunIn)+')');
     }
 
     //Partition Packs
@@ -6832,7 +6878,7 @@ void File_Mxf::CompliantWith_St20672_Audio (const descriptor& Sound, const prope
     if (!Property_Get(Sound_Properties, Elements::ReferenceAudioAlignmentLevel))
         Warnings.Add("Reference Audio Alignment Level is not present");
     if (!Property_Get(Sound_Properties, Elements::ReferenceImageEditRate))
-        Warnings.Add("Reference Image Edit Rate is not present");
+        (St20672_Is2013?Errors:Warnings).Add("Reference Image Edit Rate is not present"); //"Shall be present" in SMPTE ST 2067-2:2013, "should be present" since SMPTE ST 2067-2:2016
 }
 
 //---------------------------------------------------------------------------
@@ -7179,7 +7225,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
     if ((!HeaderPartition || HeaderPartition->Status!=0x04) && (!FooterPartition || FooterPartition->Status!=0x04))
         Error("Header Partition and Footer Partition are not Closed Complete");
     if (!FooterPartition)
-        Error("Footer Partition is missing");
+        Error(FooterPartition_IsNotAtRandomIndexPack()?"Footer Partition is not at the offset given by the Random Index Pack":"Footer Partition is missing");
     else if (FooterPartition->HeaderByteCount && FooterPartition->Status!=0x04)
         Error("Footer Partition with Header Metadata is not Closed Complete");
     if (!RandomIndexPacks_AlreadyParsed)
@@ -13335,7 +13381,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     }
     if (!HeaderPartition && Error("Header Partition is missing"))
         return Errors;
-    if (!FooterPartition && Error("Footer Partition is missing"))
+    if (!FooterPartition && Error(FooterPartition_IsNotAtRandomIndexPack()?"Footer Partition is not at the offset given by the Random Index Pack":"Footer Partition is missing"))
         return Errors;
     if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error("Header Metadata is missing in Footer Partition"))
         return Errors;
@@ -14894,6 +14940,7 @@ void File_Mxf::Read_Buffer_Init()
             St2067201_IsRequested|=IsDeclared("SMPTE_ST_2067-201");
             St2067202_IsRequested|=IsDeclared("SMPTE_ST_2067-202");
             St2067203_IsRequested|=IsDeclared("SMPTE_ST_2067-203");
+            St20672_Is2013=IsDeclared("SMPTE_ST_2067-2:2013");
         }
     #endif //MEDIAINFO_CONFORMANCE
 }
@@ -16049,6 +16096,20 @@ bool File_Mxf::Synchronize()
 {
     static const int8u Sync_Pattern[4] = { 0x06, 0x0E, 0x2B, 0x34 };
 
+    //Entry of the Random Index Pack without a KLV, the synchronization is searched from its byte offset after the jump
+    const auto Synchronize_Start=File_Offset+Buffer_Offset;
+    const auto RandomIndexPack_Test=[&]() {
+        if (File_Offset+Buffer_Offset==Synchronize_Start || RandomIndexPack_Entries.empty())
+            return;
+        const auto RunIn=Partitions.empty()?0:Partitions.front().StreamOffset; //Byte offsets are relative to the Header Partition
+        for (const auto& Entry : RandomIndexPack_Entries)
+            if (Entry.ByteOffset+RunIn==Synchronize_Start)
+            {
+                RandomIndexPack_NotKLV.insert(Synchronize_Start);
+                break;
+            }
+    };
+
     //Synchronizing
     while (Buffer_Size - Buffer_Offset >= 4)
     {
@@ -16067,6 +16128,7 @@ bool File_Mxf::Synchronize()
                 Accept();
 
             //Synched is OK
+            RandomIndexPack_Test();
             return true;
         }
 
@@ -16076,7 +16138,17 @@ bool File_Mxf::Synchronize()
     //Parsing last bytes if needed
     while (Buffer_Offset < Buffer_Size && memcmp(Buffer + Buffer_Offset, Sync_Pattern, Buffer_Size - Buffer_Offset))
         Buffer_Offset++;
+    RandomIndexPack_Test();
     return false;
+}
+
+//---------------------------------------------------------------------------
+bool File_Mxf::FooterPartition_IsNotAtRandomIndexPack() const
+{
+    if (RandomIndexPack_Offset==(int64u)-1 || RandomIndexPack_Entries.empty() || RandomIndexPack_Offset+RandomIndexPack_Size!=File_Size)
+        return false;
+    const auto RunIn=Partitions.empty()?0:Partitions.front().StreamOffset; //Byte offsets are relative to the Header Partition
+    return RandomIndexPack_NotKLV.find(RandomIndexPack_Entries.back().ByteOffset+RunIn)!=RandomIndexPack_NotKLV.end();
 }
 
 //---------------------------------------------------------------------------
