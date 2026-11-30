@@ -995,25 +995,30 @@ void File_Mpeg4::Streams_Finish()
 
         if (StreamKind_Last==Stream_Video && Temp->second.TimeCode==NULL)
         {
-            //Frame durations from the presentation times if there are composition offsets, else from the decoding times
+            //Constant frame durations, durations of 1 tick around the frame duration are a constant frame rate, e.g. a frame duration which is not a multiple of the tick
+            const auto TimeScale=Temp->second.mdhd_TimeScale;
+            const auto IsConstant=[TimeScale](int64u Min, int64u Max) {
+                const auto IsJitter=Max-Min<=2 && (Max-Min)*10<=Min;
+                return IsJitter || ((float)TimeScale)/Min-((float)TimeScale)/Max<0.001;
+            };
+
+            //Frame durations from the presentation times if there are composition offsets and the decoding durations are not constant, else from the decoding times
+            //With constant decoding durations, presentation times only reorder the frames, a gap there is from a wrong composition offset (often of the first or last samples, after the end of the edit or of truncated tables)
             //Presentation times shared by several samples are not reliable for frame durations, the decoding times are used then
             int64u Duration_Min=Temp->second.stts_Min, Duration_Max=Temp->second.stts_Max;
-            if (PresentationDuration_Max && !PresentationTime_Duplicates)
+            if (PresentationDuration_Max && !PresentationTime_Duplicates && !(TimeScale && Duration_Min && Duration_Max && IsConstant(Duration_Min, Duration_Max)))
             {
                 Duration_Min=PresentationDuration_Min;
                 Duration_Max=PresentationDuration_Max;
             }
-            if (Temp->second.mdhd_TimeScale && Duration_Min && Duration_Max)
+            if (TimeScale && Duration_Min && Duration_Max)
             {
                 //Count of frames for the average frame rate from the decoding durations, their total does not include the display of the last sample if its duration is 0
                 int64u FrameCount=Temp->second.stts_FrameCount;
                 if (FrameCount>1 && !Temp->second.stts.empty() && !Temp->second.stts.back().SampleDuration)
                     FrameCount--;
 
-                //Durations of 1 tick around the frame duration are a constant frame rate, e.g. a frame duration which is not a multiple of the tick
-                bool IsJitter=Duration_Max-Duration_Min<=2 && (Duration_Max-Duration_Min)*10<=Duration_Min;
-
-                if (!IsJitter && ((float)Temp->second.mdhd_TimeScale)/Duration_Min-((float)Temp->second.mdhd_TimeScale)/Duration_Max>=0.001)
+                if (!IsConstant(Duration_Min, Duration_Max))
                 {
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Minimum, ((float)Temp->second.mdhd_TimeScale)/Duration_Max, 3, true);
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Maximum, ((float)Temp->second.mdhd_TimeScale)/Duration_Min, 3, true);
