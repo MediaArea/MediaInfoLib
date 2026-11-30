@@ -6832,7 +6832,7 @@ void File_Mxf::CompliantWith_St20672_Audio (const descriptor& Sound, const prope
     if (!Property_Get(Sound_Properties, Elements::ReferenceAudioAlignmentLevel))
         Warnings.Add("Reference Audio Alignment Level is not present");
     if (!Property_Get(Sound_Properties, Elements::ReferenceImageEditRate))
-        Warnings.Add("Reference Image Edit Rate is not present");
+        (St20672_Is2013?Errors:Warnings).Add("Reference Image Edit Rate is not present"); //"Shall be present" in SMPTE ST 2067-2:2013, "should be present" since SMPTE ST 2067-2:2016
 }
 
 //---------------------------------------------------------------------------
@@ -14894,6 +14894,7 @@ void File_Mxf::Read_Buffer_Init()
             St2067201_IsRequested|=IsDeclared("SMPTE_ST_2067-201");
             St2067202_IsRequested|=IsDeclared("SMPTE_ST_2067-202");
             St2067203_IsRequested|=IsDeclared("SMPTE_ST_2067-203");
+            St20672_Is2013=IsDeclared("SMPTE_ST_2067-2:2013");
         }
     #endif //MEDIAINFO_CONFORMANCE
 }

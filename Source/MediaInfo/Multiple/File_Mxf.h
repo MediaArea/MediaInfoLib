@@ -1784,6 +1784,7 @@ protected :
         bool                        St2067202_IsRequested; //SMPTE ST 2067-202 requested by the user, conformance errors are reported
         bool                        St2067203_IsRequested; //SMPTE ST 2067-203 requested by the user, conformance errors are reported
         bool                        FileFormat_HasErrors=false; //Errors about the MXF format itself (SMPTE ST 377-1, SMPTE ST 378...)
+        bool                        St20672_Is2013=false; //SMPTE ST 2067-2:2013 declared by a playlist referencing the file, for its rules relaxed in the later editions
         std::string                 TrackFileId_Expected; //TrackFileId of a Composition Playlist referencing the file (SMPTE ST 2067-2 6.5)
         std::string                 MxfProfiles_Declared; //Profiles declared by a playlist referencing the file (e.g. an IMF Composition Playlist): conformance errors are reported, not listed in CompliantWith unless requested
         struct imf_image
