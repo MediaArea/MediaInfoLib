@@ -1066,6 +1066,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     bool Signer_IsPresent=false;
     bool Signature_IsPresent=false;
     size_t ApplicationIdentification_Count=0;
+    map<string, size_t> ApplicationIdentification_OtherNameSpaces; //ApplicationIdentification elements in a namespace which is not the one of an edition of SMPTE ST 2067-2
     map<string, size_t> EssenceDescriptors; //Id, count of references
     set<string> EssenceDescriptors_Duplicates;
     map<string, pair<string, set<string>>> EssenceDescriptors_Content; //Id, name of the descriptor and of its sub-descriptors
@@ -1141,6 +1142,8 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     ApplicationIdentification_Count++;
                     ApplicationIds+=Cpl_Text(Property)+' ';
                 }
+                else if (!strcmp(Property_Name, "ApplicationIdentification"))
+                    ApplicationIdentification_OtherNameSpaces[Property_NameSpace?Property_NameSpace:"none"]++;
                 if (Property_NameSpace && !strncmp(Property_NameSpace, "http://www.smpte-ra.org/ns/2067-203/", 36) && !strcmp(Property_Name, "MGASADMVirtualTrackParameterSet"))
                 {
                     Mga_ParameterSets.emplace_back();
@@ -1517,7 +1520,12 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     if (IsCoreConstraints)
     {
         if (ApplicationIdentification_Count!=1)
-            Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+")");
+        {
+            string OtherNameSpaces; //An element in another namespace is not the one of SMPTE ST 2067-2
+            for (const auto& Item : ApplicationIdentification_OtherNameSpaces)
+                OtherNameSpaces+=", "+to_string(Item.second)+" in the namespace "+Item.first;
+            Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+OtherNameSpaces+")");
+        }
 
         //Application ID values (6.1): unknown values, values looking like misspelled SMPTE values
         static const char* const Applications_Known[]=
