@@ -15162,6 +15162,11 @@ void File_Mxf::Read_Buffer_Continue()
 
     if (Config->ParseSpeed<1.0 && File_Offset+Buffer_Offset+4==File_Size)
     {
+        if (Buffer_Offset+4>Buffer_Size) //The 4 bytes may not all be in the buffer yet (jump inside the buffer, small chunks)
+        {
+            Element_WaitForMoreData();
+            return;
+        }
         int32u Length;
         Get_B4 (Length,                                         "Length (Random Index)");
         if (Length>=16+4 && Length<File_Size/2)
