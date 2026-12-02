@@ -939,7 +939,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         DV.L254_Present = true;
                         DV.dm_mode = (int8u)Values[0];
                         DV.dm_version_index = (int8u)Values[1];
-                        DV.CMVersion = Ztring::ToZtring((int64u)Values[2]) + __T('.') + Ztring::ToZtring((int64u)Values[3]);
+                        DV.CMVersion = Ztring::ToZtring((int64u)Values[2]) + __T(' ') + Ztring::ToZtring((int64u)Values[3]); // As in the XML, the second number is not a minor version
                     }
                 }
             }
@@ -1304,8 +1304,8 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                             // "4 1" is displayed as "4.1"
                             Ztring CMVersion;
                             CMVersion.From_UTF8(Text);
-                            CMVersion.FindAndReplace(__T(" "), __T("."), 0, Ztring_Recursive);
-                            CMVersion.FindAndReplace(__T(","), __T("."), 0, Ztring_Recursive);
+                            CMVersion.FindAndReplace(__T(","), __T(" "), 0, Ztring_Recursive);
+                            CMVersion.Trim();
                             DV.CMVersion = CMVersion;
                         }
                         if (Is(Level254_Item, "DMVersion"))
