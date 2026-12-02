@@ -2378,22 +2378,6 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         };
         MasteringDisplay_Fill(Video_MasteringDisplay_ColorPrimaries, MasteringDisplay_ColorPrimaries);
         MasteringDisplay_Fill(Video_MasteringDisplay_Luminance, MasteringDisplay_Luminance);
-        if (!Data.L6.empty())
-        {
-            // Maximum of the values found (0 means unknown), the values may change during the stream
-            float64 MaxCLL=0, MaxFALL=0;
-            for (const auto& L6 : Data.L6)
-            {
-                if (MaxCLL<L6.max_content_light_level)
-                    MaxCLL=L6.max_content_light_level;
-                if (MaxFALL<L6.max_frame_average_light_level)
-                    MaxFALL=L6.max_frame_average_light_level;
-            }
-            if (MaxCLL && Retrieve_Const(Stream_Video, StreamPos, Video_MaxCLL).empty())
-                Fill(Stream_Video, StreamPos, Video_MaxCLL, MaxCLL, 0);
-            if (MaxFALL && Retrieve_Const(Stream_Video, StreamPos, Video_MaxFALL).empty())
-                Fill(Stream_Video, StreamPos, Video_MaxFALL, MaxFALL, 0);
-        }
 
         // Active area
         if (Data.L5_Present && (Data.L5_First[0] || Data.L5_First[1] || Data.L5_First[2] || Data.L5_First[3]) && Retrieve_Const(Stream_Video, StreamPos, Video_Active_Width).empty() && Retrieve_Const(Stream_Video, StreamPos, Video_Active_Height).empty())
@@ -2582,7 +2566,19 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     };
     if (!Data.L6.empty())
     {
-        // MaxCLL and MaxFALL are in the video stream, see above
+        // Declared light levels (0 means unknown), all the values found as they may change during the stream
+        vector<float64> MaxCLLs, MaxFALLs;
+        for (const auto& L6 : Data.L6)
+        {
+            if (L6.max_content_light_level)
+                MaxCLLs.push_back(L6.max_content_light_level);
+            if (L6.max_frame_average_light_level)
+                MaxFALLs.push_back(L6.max_frame_average_light_level);
+        }
+        if (!MaxCLLs.empty())
+            LightLevel_Fill("MaxCLL_Level6", MaxCLLs);
+        if (!MaxFALLs.empty())
+            LightLevel_Fill("MaxFALL_Level6", MaxFALLs);
         ZtringList Luminance;
         Luminance.Separator_Set(0, __T(" / "));
         for (const auto& L6 : Data.L6)

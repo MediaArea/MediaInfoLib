@@ -1015,7 +1015,8 @@ Matrix_ChannelPositions;Matrix encoding, channel positions
 matrix_coefficients;Matrix coefficients
 Matrix_Format;Matrix encoding, format
 MaxCLL;Maximum Content Light Level
-MaxCLL_Analysis;Maximum Content Light Level (analysis)
+MaxCLL_Analysis;MaxCLL (Level 1 analysis)
+MaxCLL_Level6;MaxCLL (Level 6)
 MaxFALL;Maximum Frame-Average Light Level
 MaxFALL_Analysis;Max. Frame-Avg. Light Level (analysis)
 MaxGain;Max gain
