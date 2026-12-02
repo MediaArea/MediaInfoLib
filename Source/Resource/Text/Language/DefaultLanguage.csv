@@ -1018,7 +1018,8 @@ MaxCLL;Maximum Content Light Level
 MaxCLL_Analysis;MaxCLL (Level 1 analysis)
 MaxCLL_Level6;MaxCLL (Level 6)
 MaxFALL;Maximum Frame-Average Light Level
-MaxFALL_Analysis;Max. Frame-Avg. Light Level (analysis)
+MaxFALL_Analysis;MaxFALL (Level 1 analysis)
+MaxFALL_Level6;MaxFALL (Level 6)
 MaxGain;Max gain
 MaximumMomentaryLoudness;Maximum momentary loudness
 MaxTruePeak;Max true peak

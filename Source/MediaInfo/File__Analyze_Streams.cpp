@@ -2404,8 +2404,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
             Fill_Conformance("DolbyVision Level254", "Level254 is missing", {}, Conformance_Warning, Stream_Video, StreamPos);
     }
 
-    // Details
-    string Summary;
+    // Details, the heading of the group has no value of its own
     ZtringList Profiles;
     Profiles.Separator_Set(0, __T(" / "));
     if (Source==DV_Source_AV1)
@@ -2414,21 +2413,11 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         for (int8u i=1; i<16; i++)
             if (Data.Profiles&(1<<i))
                 Profiles.push_back(Ztring::ToZtring(i));
-    if (!Profiles.empty())
-        Summary="Profile "+Profiles.Read().To_UTF8();
-    if (HasEL && EL_Type)
-    {
-        if (!Summary.empty())
-            Summary+=", ";
-        Summary+=EL_Type;
-    }
     const dv_display* MasteringDisplay=nullptr;
     if (!Data.MasteringDisplay_ID.empty())
         MasteringDisplay=DV_Display_Get(DV_MasteringDisplays, Data.MasteringDisplay_ID.To_int8u());
     Ztring MasteringDisplay_Name=MasteringDisplay?Ztring().From_UTF8(MasteringDisplay->Name):Data.MasteringDisplay_Name;
-    if (Summary.empty())
-        Summary=MasteringDisplay_Name.empty()?string("Yes"):MasteringDisplay_Name.To_UTF8();
-    Fill(Stream_Video, StreamPos, "DolbyVision", Summary);
+    Fill(Stream_Video, StreamPos, "DolbyVision", "Yes");
     if (!Profiles.empty())
         Fill(Stream_Video, StreamPos, "DolbyVision Profile", Profiles.Read());
     if (HasEL && EL_Type)

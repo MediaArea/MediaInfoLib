@@ -1301,7 +1301,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                             continue;
                         if (Is(Level254_Item, "CMVersion"))
                         {
-                            // "4 1" is displayed as "4.1"
+                            // Kept as in the XML (e.g. "4 1"), the second number is not a minor version
                             Ztring CMVersion;
                             CMVersion.From_UTF8(Text);
                             CMVersion.FindAndReplace(__T(","), __T(" "), 0, Ztring_Recursive);
