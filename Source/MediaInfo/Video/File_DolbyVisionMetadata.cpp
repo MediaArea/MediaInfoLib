@@ -2623,7 +2623,6 @@ void File_DolbyVisionMetadata::Conformance_MDF(XMLElement* Root, XMLElement* Tra
 
     // Global data
     std::set<string> TargetDisplay_IDs;
-    const char* MasteringDisplay_Peak = nullptr;
     XMLElement* Level254 = nullptr;
     auto Display_Parse = [&](XMLElement* Parent)
     {
@@ -2637,11 +2636,6 @@ void File_DolbyVisionMetadata::Conformance_MDF(XMLElement* Root, XMLElement* Tra
                         ID = Text;
                 if (ID)
                     TargetDisplay_IDs.insert(ID);
-            }
-            if (Is(Item, "MasteringDisplay"))
-            {
-                if (XMLElement* PeakBrightness = Child(Item, "PeakBrightness"))
-                    MasteringDisplay_Peak = PeakBrightness->GetText();
             }
         }
     };
@@ -2679,14 +2673,6 @@ void File_DolbyVisionMetadata::Conformance_MDF(XMLElement* Root, XMLElement* Tra
         else if (!HasSchema)
             Fill_Conformance("DolbyVision Level254", "CMVersion is missing", {}, Conformance_Warning, Stream_Video, StreamPos);
     }
-
-    // Level 6
-    if (MasteringDisplay_Peak)
-        if (XMLElement* Level6 = Child(Track, "Level6"))
-            if (XMLElement* MaxCLL = Child(Level6, "MaxCLL"))
-                if (const char* Text = MaxCLL->GetText())
-                    if (Ztring().From_UTF8(Text).To_float64() > Ztring().From_UTF8(MasteringDisplay_Peak).To_float64())
-                        Fill_Conformance("DolbyVision Level6", "MaxCLL is more than mastering display peak brightness (actual " + string(Text) + ", expected <= " + MasteringDisplay_Peak + ")", {}, Conformance_Warning, Stream_Video, StreamPos);
 
     // Shots
     std::set<string> TIDs;
@@ -2779,12 +2765,9 @@ void File_DolbyVisionMetadata::Conformance_Shots(const std::vector<std::pair<int
 void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
 {
     // Same checks as with version 4.x, with the version 6.x structure
-    float64 MasteringDisplay_Peak = 0;
-    string MasteringDisplay_Peak_Text;
     std::set<string> Target_IDs;
     std::set<string> TIDs;
     std::vector<std::pair<int64u, int64u>> Shots;
-    std::vector<string> MaxCLLs;
     trim_ranges Level2_Ranges, Level8_Ranges;
     for (XMLElement* Track = Child(Root, "Track"); Track; Track = Next(Track, "Track"))
     {
@@ -2801,23 +2784,6 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
         for (XMLElement* Channel = Child(Track, "Channel"); Channel; Channel = Next(Channel, "Channel"))
             for (XMLElement* Item = Channel->FirstChildElement(); Item; Item = Item->NextSiblingElement())
             {
-                if (Is(Item, "MasteringDisplay"))
-                    if (XMLElement* Luminance = Child(Item, "Luminance"))
-                    {
-                        auto Values = Values_Get(Luminance->GetText() ? Luminance->GetText() : "");
-                        auto Texts = Split(Trim(Luminance->GetText()));
-                        if (Values.size() == 2 && Texts.size() == 2 && MasteringDisplay_Peak < Values[1])
-                        {
-                            MasteringDisplay_Peak = Values[1];
-                            MasteringDisplay_Peak_Text = Texts[1];
-                        }
-                    }
-                if (Is(Item, "L6"))
-                {
-                    auto Texts = Split(Trim(Item->GetText())); // MaxFALL, MaxCLL
-                    if (Texts.size() == 2)
-                        MaxCLLs.push_back(Texts[1]);
-                }
                 if (Is(Item, "L10"))
                     for (XMLElement* Target = Child(Item, "Target"); Target; Target = Next(Target, "Target"))
                         if (XMLElement* ID = Child(Target, "ID"))
@@ -2842,12 +2808,6 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                 }
             }
     }
-
-    // Level 6
-    if (MasteringDisplay_Peak)
-        for (const auto& MaxCLL : MaxCLLs)
-            if (Ztring().From_UTF8(MaxCLL).To_float64() > MasteringDisplay_Peak)
-                Fill_Conformance("DolbyVision Level6", "MaxCLL is more than mastering display peak brightness (actual " + MaxCLL + ", expected <= " + MasteringDisplay_Peak_Text + ")", {}, Conformance_Warning, Stream_Video, 0);
 
     // Shots
     Conformance_Shots(Shots);
