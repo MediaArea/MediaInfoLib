@@ -2478,7 +2478,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     if (!CMVersion.empty())
         Fill(Stream_Video, StreamPos, "DolbyVision CMVersion", CMVersion);
     if (Data.L254_Present)
-        Fill(Stream_Video, StreamPos, "DolbyVision DMVersion", Data.dm_version_index);
+        Fill(Stream_Video, StreamPos, "DolbyVision DMVersion", Value_Or_Number(Data.dm_version_index==2?"4.0":nullptr, Data.dm_version_index)); // Display management version from its index, 2 is version 4.0 (the only known value)
 
     // Mastering display
     if (!MasteringDisplay_Name.empty())
