@@ -1970,7 +1970,6 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
         New.el_bit_depth = (int8u)(el_bit_depth_minus8 + 8);
         New.vdr_bit_depth = (int8u)(vdr_bit_depth_minus8 + 8);
         New.ext_mapping_idc = ext_mapping_idc;
-        New.dm_compression = dm_compression;
         New.Profile_First = Profile;
         New.chroma_resampling_explicit_filter_flag = chroma_resampling_explicit_filter_flag;
         New.BL_video_full_range_flag = BL_video_full_range_flag;
@@ -1979,6 +1978,14 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
         New.disable_residual_flag = disable_residual_flag;
     }
     New.Profiles = (int16u)(New.Profiles | (1 << Profile));
+    // Metadata compression, not in the first RPU (a random access point) so from all of them: dm_compression, or the reuse of the previous RPU
+    if (dm_compression > New.dm_compression)
+        New.dm_compression = dm_compression;
+    if (use_prev_vdr_rpu_flag) {
+        New.Count_use_prev_vdr_rpu++;
+        if (!New.dm_compression)
+            New.dm_compression = 1;
+    }
     New.Count++;
     if (scene_refresh_flag)
         New.Count_Shot++;
@@ -5252,6 +5259,10 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                 const auto& Stream_Layers=Stream_Values[Video_HDR_Format_Settings-Video_HDR_Format][Stream_DolbyVision];
                 if (DolbyVision_Conformance() && !Container_Layers.empty() && !Stream_Layers.empty() && Layers_HasEL(Container_Layers)!=Layers_HasEL(Stream_Layers))
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration el_present_flag", (string("Dolby Vision configuration el_present_flag does not match the enhancement layer of Dolby Vision RPU (actual ") + (Layers_HasEL(Container_Layers)?'1':'0') + ", expected " + (Layers_HasEL(Stream_Layers)?'1':'0') + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                const auto& Container_Compression=Container_Values[Video_HDR_Format_Compression-Video_HDR_Format][Container_DolbyVision];
+                const auto& Stream_Compression=Stream_Values[Video_HDR_Format_Compression-Video_HDR_Format][Stream_DolbyVision];
+                if (DolbyVision_Conformance() && !Container_Compression.empty() && !Stream_Compression.empty() && Container_Compression!=Stream_Compression)
+                    Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_md_compression", ("Dolby Vision configuration dv_md_compression does not match the metadata compression of Dolby Vision RPU (actual " + Container_Compression.To_UTF8() + ", expected " + Stream_Compression.To_UTF8() + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
             #endif //MEDIAINFO_CONFORMANCE
 
             for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
