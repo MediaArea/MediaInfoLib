@@ -2841,7 +2841,7 @@ void File_Mpegv::slice_start()
         if (!Status[IsFilled] && Frame_Count>=Frame_Count_Valid)
         {
             Fill("MPEG Video");
-            if (File_Size==(int64u)-1)
+            if (File_Size==(int64u)-1 && !IsSub) //The size of a container does not tell where the stream ends, its container decides
                 Finish("MPEG Video");
             else if (!IsSub && 2*(File_Offset+Buffer_Size+SizeToAnalyse_End)<File_Size && Config->ParseSpeed<1.0)
             {

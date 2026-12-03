@@ -4669,7 +4669,7 @@ void File__Analyze::GoToFromEnd (int64u GoToFromEnd, const char* ParserName)
         return;
     }
 
-    if (File_Size==(int64u)-1)
+    if (File_Size==(int64u)-1 && !IsSub) //A sub-parser does not jump, with a known size too, its container decides
     {
         #if MEDIAINFO_SEEK
             if (
@@ -4697,7 +4697,7 @@ void File__Analyze::GoToFromEnd (int64u GoToFromEnd)
     if (GoToFromEnd>File_Size)
         return;
 
-    if (File_Size==(int64u)-1)
+    if (File_Size==(int64u)-1 && !IsSub) //A sub-parser does not jump, with a known size too, its container decides
     {
         #if MEDIAINFO_SEEK
             if (
