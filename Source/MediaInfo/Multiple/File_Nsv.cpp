@@ -1394,7 +1394,7 @@ void File_StarDiva::Read_Buffer_Continue()
             size_t Max=JL_TotalSize;
             map<int, size_t> CheckOfMultiplesOfTimes2x_Values;
             int CheckOfMultiplesOfTimes2x=4;
-            int CheckOfMultiplesOfTimes2x_Previous=CheckOfMultiplesOfTimes2x;
+            int CheckOfMultiplesOfTimes2x_Previous=0; // No catch yet
             for (;;)
             {
                 size_t i=Element_Offset+Times.size()*CheckOfMultiplesOfTimes2x/2;
@@ -1431,7 +1431,7 @@ void File_StarDiva::Read_Buffer_Continue()
                 {
                     // Check if it is part of the previous catch
                     bool PartOfPrevious=false;
-                    if (CheckOfMultiplesOfTimes2x_Previous!=CheckOfMultiplesOfTimes2x)
+                    if (CheckOfMultiplesOfTimes2x_Previous)
                     {
                         PartOfPrevious=true;
                         size_t j_Max=Element_Offset+CheckOfMultiplesOfTimes2x_Previous/2*Times.size();
