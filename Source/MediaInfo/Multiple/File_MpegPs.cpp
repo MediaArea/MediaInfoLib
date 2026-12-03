@@ -2448,7 +2448,7 @@ void File_MpegPs::pack_start()
     {
     #endif //MEDIAINFO_TRACE
         //Parsing
-        Version=Buffer[Buffer_Pos]>>6;
+        Version=Element_Size?(Buffer[Buffer_Pos]>>6):0;
     #if MEDIAINFO_TRACE
     }
     #endif //MEDIAINFO_TRACE
@@ -2495,6 +2495,12 @@ void File_MpegPs::pack_start()
         {
         #endif //MEDIAINFO_TRACE
             //Parsing
+            if (Element_Size<10)
+            {
+                Trusted_IsNot("Truncated pack header");
+                Skip_XX(Element_Size,                               "Data");
+                return;
+            }
             Streams[0xBA].TimeStamp_End.PTS.TimeStamp=(((int64u)(Buffer[Buffer_Pos    ] & 0x38)) << 30)
                                                     | (((int64u)(Buffer[Buffer_Pos    ] & 0x03)) << 28)
                                                     | (((int64u)(Buffer[Buffer_Pos + 1]       )) << 20)
