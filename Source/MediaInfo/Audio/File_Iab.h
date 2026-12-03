@@ -87,7 +87,7 @@ private :
     void AudioDataPCM();
 
     //Temp
-    int8u Version;
+    int16u Version; //Wider than the 8-bit field so (int16u)-1 means not read
     int8u SampleRate;
     int8u BitDepth;
     int8u FrameRate;
