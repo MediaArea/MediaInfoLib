@@ -4467,6 +4467,8 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
         int64u StreamSize=Buffer_TotalBytes;
         if (Buffer_NotStreamBytes && File_Size!=(int64u)-1 && File_Size>Buffer_NotStreamBytes)
             StreamSize=File_Size-Buffer_NotStreamBytes;
+        else if (StreamSize>FirstSynched_TagEnd)
+            StreamSize-=FirstSynched_TagEnd; //The ID3v2 tags at the start, skipped before the first synchronization, are not stream data
         Fill(StreamKind_Last, 0, "StreamSize", StreamSize, 10, true);
     }
 
