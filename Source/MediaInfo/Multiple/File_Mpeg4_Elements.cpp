@@ -11689,6 +11689,8 @@ void File_Mpeg4::moov_trak_tkhd()
         if (Temp!=Streams.end() && moov_trak_tkhd_TrackID!=(int32u)-1)
         {
             auto New=Streams.find(moov_trak_tkhd_TrackID);
+            Temp->second.TrackID=New->second.TrackID;
+            Temp->second.tkhd_Found=true;
             const auto IsCurrentStream=Stream==Temp || Stream==New;
             Streams.erase(New);
             New=Streams.emplace(moov_trak_tkhd_TrackID, Temp->second).first; //A copy, the items sub-parsers have pointers to are shared with it
