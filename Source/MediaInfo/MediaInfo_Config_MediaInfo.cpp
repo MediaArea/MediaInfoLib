@@ -270,6 +270,7 @@ MediaInfo_Config_MediaInfo::MediaInfo_Config_MediaInfo()
     File_IsGrowing=false;
     File_IsNotGrowingAnymore=false;
     File_IsImageSequence=false;
+    File_IsForwardOnly=false;
     #if defined(MEDIAINFO_REFERENCES_YES)
     File_IsSideCarDxw=false;
     #endif //defined(MEDIAINFO_REFERENCES_YES)

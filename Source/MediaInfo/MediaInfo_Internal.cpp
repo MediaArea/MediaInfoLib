@@ -1517,6 +1517,9 @@ void MediaInfo_Internal::Entry()
             #endif //defined(WINDOWS) && !defined(WINDOWS_UWP) && !defined(__BORLANDC__)
             )
         {
+            const bool File_IsSeekable_Old=Config.File_IsSeekable_Get();
+            Config.File_IsSeekable_Set(false); //Parsers avoid the jumps back they can avoid, the data before the block in memory is no longer available
+            Config.File_IsForwardOnly=true;
             Reader_Cin_Thread* Cin=new Reader_Cin_Thread;
             Cin->Run();
             int64u Cin_Offset=0;
@@ -1628,6 +1631,8 @@ void MediaInfo_Internal::Entry()
             if (!Cin_Offset)
                 Open_Buffer_Init(Cin_IsRead?0:(int64u)-1);
             Open_Buffer_Finalize();
+            Config.File_IsSeekable_Set(File_IsSeekable_Old);
+            Config.File_IsForwardOnly=false;
             if (Cin->Wait_Exit())
                 delete Cin;
             else
@@ -1882,7 +1887,7 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
     return 1;
     #else
     //The parser wanted seek but the buffer is not seekable
-    if (Info->File_GoTo!=(int64u)-1 && Config.File_IsSeekable_Get()==0)
+    if (Info->File_GoTo!=(int64u)-1 && Config.File_IsSeekable_Get()==0 && !Config.File_IsForwardOnly) //A forward only reader does the jumps forward by skipping the data, and the jumps inside the data it has
     {
         Info->Fill();
         Info->File_GoTo=(int64u)-1;

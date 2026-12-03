@@ -1320,7 +1320,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
     //Demand to go elsewhere
     if (File_GoTo!=(int64u)-1)
     {
-        if (Config->File_IsSeekable_Get())
+        if (Config->File_IsSeekable_Get() || Config->File_IsForwardOnly) //Forward only: the next data is after this buffer, skipped up to a jump forward
         {
             if (File_GoTo>=File_Size)
                 File_GoTo=File_Size;

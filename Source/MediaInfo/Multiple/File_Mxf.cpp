@@ -28844,7 +28844,7 @@ bool File_Mxf::BookMark_Needed()
 bool File_Mxf::Partitions_IsAllNeeded()
 {
     //Partitions to parse are not filtered with full parsing, if the Index Tables are needed (seek, demux), if a hash is computed, or if the parsing does not jump
-    return Config->ParseSpeed>=1.0 || Config->File_Mxf_ParseIndex_Get() || IsSub || !Config->File_IsSeekable_Get()
+    return Config->ParseSpeed>=1.0 || Config->File_Mxf_ParseIndex_Get() || IsSub || (!Config->File_IsSeekable_Get() && !Config->File_IsForwardOnly)
         #if MEDIAINFO_DEMUX
             || Config_Demux
         #endif //MEDIAINFO_DEMUX
