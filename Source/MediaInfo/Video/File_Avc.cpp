@@ -1399,6 +1399,11 @@ void File_Avc::Streams_Finish()
     //Pictures info
     Picture_End();
 
+    //Dolby Vision, profile 9 is the only one with AVC
+    if (DV_RPU_data.Count)
+        DV_RPU_data.Profile_Forced=9;
+    DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_AVC);
+
     if (PTS_End!=(int64u)-1 && (IsSub || File_Offset+Buffer_Offset+Element_Size==File_Size))
     {
         if (PTS_End>PTS_Begin)
@@ -2341,6 +2346,7 @@ void File_Avc::Data_Parse()
         case 0x13 : Element_Name("slice_layer_without_partitioning"); Skip_XX(Element_Size-Element_Offset, "Data"); break;
         case 0x14 : slice_layer_extension(svc_extension_flag); break;
         case 0x15 : Element_Name("slice_layer_extension (depth or 3D-AVC texture view)"); Skip_XX(Element_Size-Element_Offset, "Data"); break;
+        case 0x1C : Dolby_Vision_reference_processing_unit(); break;
         default :
             if (Element_Code<0x18)
                 Element_Name("reserved");
@@ -3392,6 +3398,64 @@ void File_Avc::dec_ref_pic_marking(std::vector<int8u> &memory_management_control
 }
 
 //---------------------------------------------------------------------------
+// Packet "1C"
+void File_Avc::Dolby_Vision_reference_processing_unit()
+{
+    //Dolby Vision RPU in NAL unit type 28 (profile 9), with a second NAL unit header byte as in HEVC before the RPU prefix
+    int16u nal_prefix;
+    Peek_B2(nal_prefix);
+    if (nal_prefix!=0x0119 && (nal_prefix>>8)!=0x19)
+    {
+        Element_Name("unspecified");
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
+        return;
+    }
+    Element_Name("Dolby Vision Reference Processing Unit (RPU)");
+    if (nal_prefix==0x0119)
+        Skip_B1(                                                "nuh_temporal_id_plus1");
+
+    //Copy without the emulation prevention bytes, the CRC is computed on the RBSP
+    std::vector<int8u> Rbsp;
+    Rbsp.reserve((size_t)(Element_Size-Element_Offset));
+    size_t Zeroes=0;
+    for (size_t Pos=(size_t)Element_Offset; Pos<(size_t)Element_Size; Pos++)
+    {
+        auto Byte=Buffer[Buffer_Offset+Pos];
+        if (Zeroes>=2 && Byte==0x03)
+        {
+            Zeroes=0;
+            continue;
+        }
+        Zeroes=Byte?0:(Zeroes+1);
+        Rbsp.push_back(Byte);
+    }
+    auto Save_Buffer=Buffer;
+    auto Save_Buffer_Offset=Buffer_Offset;
+    auto Save_Buffer_Size=Buffer_Size;
+    auto Save_Element_Size=Element_Size;
+    auto Save_File_Offset=File_Offset;
+    File_Offset+=Buffer_Offset+Element_Offset;
+    Buffer=Rbsp.data();
+    Buffer_Offset=0;
+    Buffer_Size=Rbsp.size();
+    Element_Offset=0;
+    Element_Size=Rbsp.size();
+
+    //Parsing
+    Skip_B1(                                                    "nal_prefix");
+    BS_Begin();
+    Get_DolbyVision_ReferenceProcessingUnit(DV_RPU_data);
+    BS_End();
+
+    Buffer=Save_Buffer;
+    Buffer_Offset=Save_Buffer_Offset;
+    Buffer_Size=Save_Buffer_Size;
+    File_Offset=Save_File_Offset;
+    Element_Size=Save_Element_Size;
+    Element_Offset=Element_Size;
+}
+
+//---------------------------------------------------------------------------
 // Packet "06"
 void File_Avc::sei()
 {
@@ -4287,6 +4351,7 @@ void File_Avc::seq_parameter_set()
         if (Streams[0x07].ShouldDuplicate)
             Streams[0x0A].ShouldDuplicate=true; //end_of_seq
         Streams[0x0B].Searching_Payload=true; //end_of_stream
+        Streams[0x1C].Searching_Payload=true; //Dolby Vision RPU (unspecified NAL unit type 28)
         if (Streams[0x07].ShouldDuplicate)
             Streams[0x0B].ShouldDuplicate=true; //end_of_stream
     FILLING_ELSE();
@@ -4626,6 +4691,7 @@ void File_Avc::subset_seq_parameter_set()
         if (Streams[0x0F].ShouldDuplicate)
             Streams[0x0A].ShouldDuplicate=true; //end_of_seq
         Streams[0x0B].Searching_Payload=true; //end_of_stream
+        Streams[0x1C].Searching_Payload=true; //Dolby Vision RPU (unspecified NAL unit type 28)
         if (Streams[0x0F].ShouldDuplicate)
             Streams[0x0B].ShouldDuplicate=true; //end_of_stream
     FILLING_END();

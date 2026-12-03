@@ -847,6 +847,31 @@ const char* DolbyVision_Compatibility[] =
     "Blu-ray",
 };
 static const size_t DolbyVision_Compatibility_Size = sizeof(DolbyVision_Compatibility) / sizeof(const char*);
+#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES) || MEDIAINFO_CONFORMANCE
+// Transfer characteristics expected for a base layer signal cross-compatibility ID, nullptr if the VUI matches or is unknown
+static const char* DolbyVision_Compatibility_VUI_Mismatch(int8u CCID, const Ztring& transfer_characteristics)
+{
+    if (transfer_characteristics.empty())
+        return nullptr;
+    ZtringList List; // e.g. "HLG / HLG" with the alternative transfer characteristics
+    List.Separator_Set(0, __T(" / "));
+    List.Write(transfer_characteristics);
+    auto IsPQ=List.Find(__T("PQ"))!=Error;
+    auto IsHLG=List.Find(__T("HLG"))!=Error;
+    switch (CCID)
+    {
+        case 1: // HDR10
+        case 6: // Blu-ray
+            return IsPQ?nullptr:"PQ";
+        case 2: // SDR
+            return (IsPQ || IsHLG)?"not PQ or HLG":nullptr;
+        case 4: // HLG
+            return IsHLG?nullptr:"HLG";
+        default:
+            return nullptr;
+    }
+}
+#endif
 size_t DolbyVision_Compatibility_Pos(const Ztring& Value)
 {
 
@@ -933,7 +958,7 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
     Element_Name("Dolby Vision Configuration");
 
     //Parsing
-    int8u  dv_version_major, dv_version_minor, dv_profile, dv_level, dv_bl_signal_compatibility_id, dv_md_compression;
+    int8u  dv_version_major, dv_version_minor, dv_profile, dv_level, dv_bl_signal_compatibility_id, dv_md_compression, dv_feature_flags{};
     bool rpu_present_flag, el_present_flag, bl_present_flag;
     Get_B1 (dv_version_major,                                   "dv_version_major");
     if (dv_version_major && dv_version_major<=3) //Spec says nothing, we hope that a minor version change means that the stream is backward compatible
@@ -962,6 +987,8 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
         {
             Get_S1 (4, dv_bl_signal_compatibility_id,           "dv_bl_signal_compatibility_id"); // in dv_version_major 2 only if based on specs but it was confirmed to be seen in dv_version_major 1 too and it does not hurt (value 0 means no new display)
             Get_S1 (2, dv_md_compression,                       "dv_md_compression");
+            if (Data_BS_Remain()>=End+2)
+                Get_S1 (2, dv_feature_flags,                    "dv_feature_flags"); // First flag: Dolby Vision 2
             if (End<Data_BS_Remain())
                 Skip_BS(Data_BS_Remain()-End,                   "reserved");
         }
@@ -1036,6 +1063,13 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
                 else
                     Fill(Stream_Video, StreamPos_Last, Video_HDR_Format_Compatibility, Compatibility);
             }
+            if (dv_feature_flags&2)
+            {
+                if (Infos)
+                    (*Infos)["DolbyVision DolbyVision2"]=__T("Yes");
+                else
+                    DolbyVision2_FromConfiguration=true; //Filled with the Dolby Vision group of the stream
+            }
             if (dv_profile == 5) {
                 // VUI information is optional for a profile 5 bitstream.
                 if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_colour_primaries).empty() && Retrieve_Const(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty() && Retrieve_Const(Stream_Video, StreamPos_Last, Video_matrix_coefficients).empty()) {
@@ -1055,7 +1089,7 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
 #endif
 
 //---------------------------------------------------------------------------
-#if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
+#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
 
 const char* DV_content_type(int8u content_type)
 {
@@ -1092,9 +1126,9 @@ const char* DV_white_point(int8u white_point)
     }
 }
 
-#endif // defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
+#endif // defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
 
-#if defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_FFV1_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
+#if defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_FFV1_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
 
 // CRC Table for CRC-32/MPEG-2
 // Polynomial - 0x04C11DB7
@@ -1134,9 +1168,9 @@ extern const int32u CRC_32_MPEG_2_Table[256] =
     0xAFB010B1, 0xAB710D06,  0xA6322BDF, 0xA2F33668,   0xBCB4666D, 0xB8757BDA,  0xB5365D03, 0xB1F740B4
 };
 
-#endif // defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_FFV1_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
+#endif // defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_FFV1_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
 
-#if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
+#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
 
 // CRC32 check for Dolby Vision Rererence Processing Unit (RPU)
 // Supports non-byte aligned RPU
@@ -1689,7 +1723,6 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
                     Element_Begin1("ext_metadata_block");
                     int32u ext_block_length;
                     int8u ext_block_level;
-                    int8u l16_count{ 0 };
                     Get_UE(ext_block_length,                    "ext_block_length");
                     Get_S1(8, ext_block_level,                  "ext_block_level");
                     if (ext_block_length > Remaining_Bits() / 8) {
@@ -1804,69 +1837,11 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
                         Unique_Add(New.L11, L11);
                         break;
                     }
-                    case 15:
-                    {   // Consumer look metadata, Precision Rendering/Detail (Dolby Image Engine, Standard mode)
-                        // Source: Dolby Vision Metadata Spec v1.5.1 (L15),
-                        // cross-validated against quietvoid/dovi_tool and the
-                        // official DV2 TV SDK v6.0 MFV-L15 / CST-DV2 test vectors.
-                        // 10 x 8-bit fields + 4-bit revision + 4-bit reserved = 88 bits (11 bytes).
-                        Skip_S1( 8,                             "confidence");
-                        Skip_S1( 8,                             "precision_rendering_strength");
-                        Skip_S1( 8,                             "d_local_contrast");
-                        Skip_S1( 8,                             "d_brightness");
-                        Skip_S1( 8,                             "d_saturation_plus_one");
-                        Skip_S1( 8,                             "d_contrast_plus_one");
-                        Skip_S1( 8,                             "confidence_no_pr");
-                        Skip_S1( 8,                             "d_brightness_no_pr");
-                        Skip_S1( 8,                             "d_saturation_plus_one_no_pr");
-                        Skip_S1( 8,                             "d_contrast_plus_one_no_pr");
-                        Skip_S1( 4,                             "revision");
-                        Skip_S1( 4,                             "reserved");
-                        ext_block_use_bits += 88;
-                        break;
-                    }
-                    case 16:
-                    {   // Local tone mapping metadata (Reference mode Image Engine)
-                        // Source: Dolby Vision Metadata Spec v1.5.1 (L16),
-                        // cross-validated against quietvoid/dovi_tool.
-                        // Variable length: 4-bit revision + 4-bit count, then count x Level16Params (5 bytes each).
-                        Skip_S1( 4,                             "revision");
-                        Get_S1 ( 4, l16_count,                  "count");
-                        Loop_CheckValue(l16_count, ext_block_len_bits - 8, 40, "count");
-                        ext_block_use_bits += 8;
-                        for (int8u p = 0; p < l16_count; ++p) {
-                            Element_Begin1("Level16Params");
-                            Skip_S1( 8,                         "contrast_target");
-                            Skip_S1( 8,                         "precision_rendering_strength");
-                            Skip_S1( 8,                         "d_local_contrast");
-                            Skip_S1( 8,                         "max_d_brightness");
-                            Skip_S1( 8,                         "max_d_saturation_plus_one");
-                            Element_End0();
-                            ext_block_use_bits += 40;
-                        }
-                        break;
-                    }
-                    case 17:
-                    {   // Up mapping metadata
-                        Skip_BS(ext_block_len_bits,             "(Unknown)");
+                    case 15: // Dolby Vision 2 consumer look metadata, syntax not public, its presence means Dolby Vision 2
+                        New.L15_Present = true;
+                        Skip_BS(ext_block_len_bits,             "(Not parsed)");
                         ext_block_use_bits += ext_block_len_bits;
                         break;
-                    }
-                    case 18:
-                    {   // Creative environment metadata (Precision Black)
-                        // Source: Dolby Vision Metadata Spec v1.5.1 (L18),
-                        // cross-validated against quietvoid/dovi_tool and the
-                        // official DV2 TV SDK v6.0 MFV-L18 / CST-DV2 test vectors.
-                        // 4 x 12-bit PQ-coded luminance + 4-bit revision + 4-bit reserved = 56 bits (7 bytes).
-                        Skip_S2(12,                             "surround_luminance_PQ");
-                        Skip_S2(12,                             "min_preserved_luminance_PQ");
-                        Skip_S2(12,                             "adaptation_luminance_PQ");
-                        Skip_S2(12,                             "max_preserved_luminance_PQ");
-                        Skip_S1( 4,                             "revision");
-                        Skip_S1( 4,                             "reserved");
-                        ext_block_use_bits += 56;
-                        break;
-                    }
                     case 254: // CM version
                     {
                         int8u dm_mode, dm_version_index;
@@ -1945,7 +1920,6 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
         New.el_bit_depth = (int8u)(el_bit_depth_minus8 + 8);
         New.vdr_bit_depth = (int8u)(vdr_bit_depth_minus8 + 8);
         New.ext_mapping_idc = ext_mapping_idc;
-        New.dm_compression = dm_compression;
         New.Profile_First = Profile;
         New.chroma_resampling_explicit_filter_flag = chroma_resampling_explicit_filter_flag;
         New.BL_video_full_range_flag = BL_video_full_range_flag;
@@ -1954,6 +1928,14 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
         New.disable_residual_flag = disable_residual_flag;
     }
     New.Profiles = (int16u)(New.Profiles | (1 << Profile));
+    // Metadata compression, not in the first RPU (a random access point) so from all of them: dm_compression, or the reuse of the previous RPU
+    if (dm_compression > New.dm_compression)
+        New.dm_compression = dm_compression;
+    if (use_prev_vdr_rpu_flag) {
+        New.Count_use_prev_vdr_rpu++;
+        if (!New.dm_compression)
+            New.dm_compression = 1;
+    }
     New.Count++;
     if (scene_refresh_flag)
         New.Count_Shot++;
@@ -1965,7 +1947,7 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
     FILLING_END();
 }
 
-#endif // defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
+#endif // defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_T35_YES)
@@ -2189,7 +2171,7 @@ void File__Analyze::DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Po
     }
 }
 
-#if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
+#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------
 static const float64 DV_PQ_m1=2610.0/16384;
@@ -2332,7 +2314,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     };
 
     // Profile and layers
-    auto Profile=Source==DV_Source_AV1?(int8u)10:(Source==DV_Source_AV2?(int8u)0:Data.Profile_First); //No profile is defined for AV2
+    auto Profile=Data.Profile_Forced?Data.Profile_Forced:(Source==DV_Source_AV1?(int8u)10:(Source==DV_Source_AV2?(int8u)0:Data.Profile_First)); //No profile is defined for AV2
     auto HasEL=Source==DV_Source_HEVC && (Data.rpu_format&0x700)==0 && !Data.disable_residual_flag;
     const char* EL_Type=Data.Count_FEL?"FEL":(Data.Count_MEL?"MEL":nullptr);
     float64 Source_Max=Data.Sources.empty()?0:DV_PQ12_ToNits((int16u)Data.Sources.front());
@@ -2361,6 +2343,14 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         HDR["HDR_Format_Settings"].From_UTF8(Layers);
         if (Data.dm_compression<sizeof(DolbyVision_Compression)/sizeof(*DolbyVision_Compression) && DolbyVision_Compression[Data.dm_compression])
             HDR["HDR_Format_Compression"].From_UTF8(DolbyVision_Compression[Data.dm_compression]);
+        auto CCID_RPU=Data.ext_mapping_idc>>5; // Base layer signal cross-compatibility ID in the upper bits of ext_mapping_idc when it is set: 1 HDR10, 2 SDR, 4 HLG, 7 none
+        if (CCID_RPU==1 || CCID_RPU==2 || CCID_RPU==4)
+        {
+            HDR["HDR_Format_Compatibility"].From_UTF8(DolbyVision_Compatibility[CCID_RPU]);
+            if (DolbyVision_Conformance() && (Source==DV_Source_HEVC || Source==DV_Source_AVC))
+                if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch(CCID_RPU, Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics)))
+                    Fill_Conformance("Crosscheck DolbyVision ext_mapping_idc", ("Base layer signal compatibility "+string(DolbyVision_Compatibility[CCID_RPU])+" from Dolby Vision RPU ext_mapping_idc does not match "+(Source==DV_Source_AVC?"AVC":"HEVC")+" VUI transfer_characteristics (actual "+Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics).To_UTF8()+", expected "+Expected+')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
+        }
         Fill_HDR_Format(Stream_Video, StreamPos, HDR);
 
         // Mastering display, per HDR format if the other HDR formats have different values, else only if there is no other value
@@ -2407,7 +2397,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     // Details, the heading of the group has no value of its own
     ZtringList Profiles;
     Profiles.Separator_Set(0, __T(" / "));
-    if (Source==DV_Source_AV1)
+    if (Data.Profile_Forced || Source==DV_Source_AV1)
         Profiles.push_back(Ztring::ToZtring(Profile));
     else if (Source!=DV_Source_AV2)
         for (int8u i=1; i<16; i++)
@@ -2436,6 +2426,10 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         Fill(Stream_Video, StreamPos, "DolbyVision BitDepth", BitDepth);
         Fill(Stream_Video, StreamPos, "DolbyVision BaseLayer_ColorRange", Data.BL_video_full_range_flag?"Full":"Limited");
     }
+
+    // Dolby Vision 2, from the configuration (dv_feature_flags) or the RPU (Level 15)
+    if (Data.L15_Present)
+        Fill(Stream_Video, StreamPos, "DolbyVision DolbyVision2", "Yes", Unlimited, true, true);
 
     // Content mapping and display management versions
     auto CMVersion=Data.CMVersion;
@@ -2668,7 +2662,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     }
 }
 
-#endif // defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
+#endif // defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_PNG_YES)
@@ -5002,7 +4996,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         Ztring HDR_ToAdd[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
         for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
             HDR_ToAdd[i-Video_HDR_Format]=ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, i);
-        Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_colour_range), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_matrix_coefficients));
+        Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_colour_range), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_matrix_coefficients), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_transfer_characteristics));
     }
     if (StreamKind==Stream_Image && !HDR_Temp[0].empty() && !ToAdd.Retrieve_Const(Stream_Image, StreamPos_From, Image_HDR_Format).empty())
     {
@@ -5159,7 +5153,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients)
+void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients, const Ztring& ToAdd_transfer_characteristics)
 {
     ZtringList Container_Formats, Stream_Formats;
     Container_Formats.Separator_Set(0, __T(" / "));
@@ -5187,18 +5181,22 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
         if (Container_DolbyVision!=Error && Stream_DolbyVision!=Error)
         {
             //Dolby Vision in both container configuration and stream RPU, the configuration has priority and the RPU adds what is not in the configuration
+            const auto Profile_Number=[](const Ztring& Profile) {
+                auto Dot=Profile.find(__T('.'));
+                return Dot==string::npos?Ztring():Ztring::ToZtring(Ztring(Profile.substr(Dot+1)).To_int8u());
+            };
+            const auto Container_Profile=Profile_Number(Container_Values[Video_HDR_Format_Profile-Video_HDR_Format][Container_DolbyVision]);
+            if (!Container_Profile.empty())
+                Fill(Stream_Video, StreamPos_To, "DolbyVision Profile", Container_Profile, true); //The profile of the configuration, the one deduced from the RPU is only a signature (e.g. 5 for MV-HEVC profile 20)
+            if (DolbyVision2_FromConfiguration)
+                Fill(Stream_Video, StreamPos_To, "DolbyVision DolbyVision2", "Yes", Unlimited, true, true);
             #if MEDIAINFO_CONFORMANCE
-                const auto Profile_Number=[](const Ztring& Profile) {
-                    auto Dot=Profile.find(__T('.'));
-                    return Dot==string::npos?Ztring():Ztring::ToZtring(Ztring(Profile.substr(Dot+1)).To_int8u());
-                };
                 const auto Layers_HasEL=[](const Ztring& Layers) {
                     ZtringList List;
                     List.Separator_Set(0, __T("+"));
                     List.Write(Layers);
                     return List.Find(__T("EL"))!=Error || List.Find(__T("MEL"))!=Error || List.Find(__T("FEL"))!=Error;
                 };
-                const auto Container_Profile=Profile_Number(Container_Values[Video_HDR_Format_Profile-Video_HDR_Format][Container_DolbyVision]);
                 const auto Stream_Profile=Profile_Number(Stream_Values[Video_HDR_Format_Profile-Video_HDR_Format][Stream_DolbyVision]);
                 Ztring Container_Profile_RPU; //Profile with the signature expected in the RPU, empty if unknown
                 switch (Container_Profile.To_int8u())
@@ -5211,12 +5209,16 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                     case 20: Container_Profile_RPU=Container_Values[Video_HDR_Format_Compatibility-Video_HDR_Format][Container_DolbyVision].empty()?__T("5"):__T("8"); break; //MV-HEVC, the RPU has the signature of the single view equivalent
                     default:;
                 }
-                if (DolbyVision_Conformance() && !Container_Profile_RPU.empty() && !Stream_Profile.empty() && Container_Profile_RPU!=Stream_Profile)
+                if (DolbyVision_Conformance() && !Container_Profile_RPU.empty() && !Stream_Profile.empty() && Container_Profile_RPU!=Stream_Profile && Container_Profile!=Stream_Profile) //The stream profile is from the codec (e.g. 20 from MV-HEVC) or the RPU signature
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", ("Dolby Vision configuration dv_profile does not match Dolby Vision RPU profile (actual " + Container_Profile.To_UTF8() + ", expected " + Stream_Profile.To_UTF8() + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
                 const auto& Container_Layers=Container_Values[Video_HDR_Format_Settings-Video_HDR_Format][Container_DolbyVision];
                 const auto& Stream_Layers=Stream_Values[Video_HDR_Format_Settings-Video_HDR_Format][Stream_DolbyVision];
                 if (DolbyVision_Conformance() && !Container_Layers.empty() && !Stream_Layers.empty() && Layers_HasEL(Container_Layers)!=Layers_HasEL(Stream_Layers))
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration el_present_flag", (string("Dolby Vision configuration el_present_flag does not match the enhancement layer of Dolby Vision RPU (actual ") + (Layers_HasEL(Container_Layers)?'1':'0') + ", expected " + (Layers_HasEL(Stream_Layers)?'1':'0') + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                const auto& Container_Compression=Container_Values[Video_HDR_Format_Compression-Video_HDR_Format][Container_DolbyVision];
+                const auto& Stream_Compression=Stream_Values[Video_HDR_Format_Compression-Video_HDR_Format][Stream_DolbyVision];
+                if (DolbyVision_Conformance() && !Container_Compression.empty() && !Stream_Compression.empty() && Container_Compression!=Stream_Compression)
+                    Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_md_compression", ("Dolby Vision configuration dv_md_compression does not match the metadata compression of Dolby Vision RPU (actual " + Container_Compression.To_UTF8() + ", expected " + Stream_Compression.To_UTF8() + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
             #endif //MEDIAINFO_CONFORMANCE
 
             for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
@@ -5274,30 +5276,33 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
             const auto Container_Profile_Is=[&](const Char* Suffix) {
                 return Container_Profile.size()>=3 && !Container_Profile.compare(Container_Profile.size()-3, 3, Suffix);
             };
-            const char* Profile_NoCompatibility=Container_Profile_Is(__T(".05"))?"5":(Container_Profile_Is(__T(".20"))?"20":nullptr);
+            ZtringList Container_Compatibilities;
+            Container_Compatibilities.Separator_Set(0, __T(" / "));
+            Container_Compatibilities.Write(Container[Video_HDR_Format_Compatibility-Video_HDR_Format]);
+            Container_Compatibilities.resize(Container_Formats.size());
+            const auto& Container_Compatibility=Container_Compatibilities[Container_DolbyVision];
+            const char* Profile_NoCompatibility=Container_Profile_Is(__T(".05"))?"5":((Container_Profile_Is(__T(".20")) && Container_Compatibility.empty())?"20":nullptr); //Profile 20 without compatibility has the VUI of profile 5
             if (Profile_NoCompatibility)
             {
-                //Profile 5 VUI is either 1,2,2,2,0 or 1,9,16,15,0, profile 20 VUI is 1,9,16,15,2 with matrix_coeffs 2 tolerated (video_full_range_flag, colour_primaries, transfer_characteristics, matrix_coeffs, chroma_sample_loc_type)
+                //Profile 5 VUI is either 1,2,2,2,0 or 1,9,16,15,0, profile 20 VUI is 1,9,16,15,2 with matrix_coeffs 2 tolerated (Dolby Vision Profiles and Levels v1.4) (video_full_range_flag, colour_primaries, transfer_characteristics, matrix_coeffs, chroma_sample_loc_type)
                 if (ToAdd_colour_range==__T("Limited"))
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", (string("Dolby Vision configuration dv_profile ") + Profile_NoCompatibility + " does not permit HEVC VUI video_full_range_flag (actual 0, expected 1)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
                 if (!ToAdd_matrix_coefficients.empty() && ToAdd_matrix_coefficients!=__T("IPT-PQ-C2"))
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", (string("Dolby Vision configuration dv_profile ") + Profile_NoCompatibility + " does not permit HEVC VUI matrix_coeffs (actual " + ToAdd_matrix_coefficients.To_UTF8() + ", expected IPT-PQ-C2)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
             }
-            if (Container_Profile_Is(__T(".20")))
+            if (!Container_Compatibility.empty() && DolbyVision_Conformance())
             {
-                //Profile 20 has no cross-compatible base layer (Dolby Vision Profiles and Levels v1.4)
-                ZtringList Container_Compatibilities;
-                Container_Compatibilities.Separator_Set(0, __T(" / "));
-                Container_Compatibilities.Write(Container[Video_HDR_Format_Compatibility-Video_HDR_Format]);
-                Container_Compatibilities.resize(Container_Formats.size());
-                const auto& Container_Compatibility=Container_Compatibilities[Container_DolbyVision];
-                if (!Container_Compatibility.empty())
-                    Fill_Conformance("DolbyVisionConfiguration dv_bl_signal_compatibility_id", ("Dolby Vision configuration dv_profile 20 does not permit a cross-compatible base layer (actual " + Container_Compatibility.To_UTF8() + ", expected none)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                //The base layer signal compatibility of the configuration against the VUI
+                for (size_t i=0; i<DolbyVision_Compatibility_Size; i++)
+                    if (DolbyVision_Compatibility[i] && Container_Compatibility==Ztring().From_UTF8(DolbyVision_Compatibility[i]))
+                        if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch((int8u)i, ToAdd_transfer_characteristics))
+                            Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_bl_signal_compatibility_id", ("Dolby Vision configuration dv_bl_signal_compatibility_id " + Container_Compatibility.To_UTF8() + " does not match HEVC VUI transfer_characteristics (actual " + ToAdd_transfer_characteristics.To_UTF8() + ", expected " + Expected + ')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos_To);
             }
         }
     #else //MEDIAINFO_CONFORMANCE
         (void)ToAdd_colour_range;
         (void)ToAdd_matrix_coefficients;
+        (void)ToAdd_transfer_characteristics;
     #endif //MEDIAINFO_CONFORMANCE
 }
 

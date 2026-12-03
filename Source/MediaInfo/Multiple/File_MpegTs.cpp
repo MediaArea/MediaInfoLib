@@ -1061,7 +1061,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                             Fill(Stream_Video, StreamPos, i, HDR_Container[i-Video_HDR_Format], true);
                 }
                 else
-                    Merge_HDR(StreamPos, HDR_Container, HDR_Stream, Retrieve(Stream_Video, StreamPos, Video_colour_range), Retrieve(Stream_Video, StreamPos, Video_matrix_coefficients));
+                    Merge_HDR(StreamPos, HDR_Container, HDR_Stream, Retrieve(Stream_Video, StreamPos, Video_colour_range), Retrieve(Stream_Video, StreamPos, Video_matrix_coefficients), Retrieve(Stream_Video, StreamPos, Video_transfer_characteristics));
             }
 
             //Common

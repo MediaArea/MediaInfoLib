@@ -4578,12 +4578,17 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
      || Retrieve(Stream_Video, Pos, Video_MasteringDisplay_ColorPrimaries).empty())
     {
         //We actually fill HDR10/HDR10+ by default, so it is removed if not fitting in the color related rules, per HDR format (e.g. after Dolby Vision)
-        ZtringList Compatibilities;
+        ZtringList Compatibilities, Formats;
         Compatibilities.Separator_Set(0, __T(" / "));
+        Formats.Separator_Set(0, __T(" / "));
         Compatibilities.Write(Retrieve(Stream_Video, Pos, Video_HDR_Format_Compatibility));
+        Formats.Write(Retrieve(Stream_Video, Pos, Video_HDR_Format));
+        auto DolbyVision_Pos=Formats.Find(__T("Dolby Vision")); //Not for Dolby Vision, its compatibility is declared by the configuration or the RPU (a mismatch with the VUI is a conformance issue)
         bool IsModified=false;
-        for (auto& Compatibility : Compatibilities)
-            if (Compatibility.rfind(__T("HDR10"), 0)==0)
+        for (size_t i=0; i<Compatibilities.size(); i++)
+        {
+            auto& Compatibility=Compatibilities[i];
+            if (i!=DolbyVision_Pos && Compatibility.rfind(__T("HDR10"), 0)==0)
             {
                 //If HDR10+ Profile A with HLG, it is actually HLG+
                 if (Retrieve(Stream_Video, Pos, Video_transfer_characteristics)==__T("HLG") && Compatibility.rfind(__T("HDR10+ Profile A"), 0)==0)
@@ -4592,6 +4597,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
                     Compatibility.clear();
                 IsModified=true;
             }
+        }
         if (IsModified)
         {
             auto Value=Compatibilities.Read();

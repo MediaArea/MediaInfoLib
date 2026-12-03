@@ -1048,6 +1048,7 @@ public :
     bool DolbyVision_EL_IsAlone(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Ztring>* Container=nullptr); //Dolby Vision enhancement layer without base layer
     void DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Ztring>* Container, size_t StreamPos); //Dolby Vision enhancement layer of a video stream of Source merged in the base layer video stream StreamPos
     bool DolbyVision_EL_IsHalfResolution{}; //The stream is a Dolby Vision enhancement layer alone (base layer in another stream) with half the resolution of the base layer, from the RPU
+    bool DolbyVision2_FromConfiguration{}; //dv_feature_flags of the Dolby Vision configuration, for the group filled by the stream parser
     #if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES)
     void Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, Ztring& AmbientViewingEnvironment_Illuminance_string, Ztring& AmbientViewingEnvironment_Chromaticity);
     #endif
@@ -1057,7 +1058,7 @@ public :
     #if defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MK_YES)
     void dvcC(bool has_dependency_pid=false, std::map<std::string, Ztring>* Infos=NULL, int16u* dependency_pid=NULL);
     #endif
-    #if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
+    #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
     // Dolby Vision metadata, from the RPU or from Dolby Vision XML metadata
     struct DV_RPU {
         // Header, from the first RPU
@@ -1074,6 +1075,8 @@ public :
         int8u dm_compression{};
         int8u Profile_First{};
         int16u Profiles{}; // Bit field of the profiles deduced from each RPU header (HEVC rules)
+        int8u Profile_Forced{}; // Profile from the codec, not from the RPU: 9 for AVC, 20 for MV-HEVC with 3D reference displays
+        int32u Count_use_prev_vdr_rpu{}; // RPUs reusing the previous one (limited metadata compression)
         bool chroma_resampling_explicit_filter_flag{};
         bool BL_video_full_range_flag{};
         bool spatial_resampling_filter_flag{};
@@ -1149,6 +1152,7 @@ public :
         int16u L5_Max[4]{};
         bool L5_Present{};
         bool L254_Present{};
+        bool L15_Present{}; // Dolby Vision 2
         int8u dm_mode{};
         int8u dm_version_index{};
         std::vector<int16u> L2_target_max_PQ;
@@ -1170,6 +1174,7 @@ public :
     };
     enum dv_source {
         DV_Source_HEVC,
+        DV_Source_AVC,
         DV_Source_AV1,
         DV_Source_AV2,
         DV_Source_XML,
@@ -1177,7 +1182,7 @@ public :
     void DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, size_t StreamPos = 0);
     static int16u DolbyVision_Nits_ToPQ12(float64 Nits);
     #endif
-    #if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
+    #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
     // Must be in bitstream before calling this function.
     void Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t BitsAfter = 0);
     #endif
@@ -1536,7 +1541,7 @@ public :
     size_t Merge(MediaInfo_Internal &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, bool Erase=true); //Merge 2 streams
     size_t Merge(File__Analyze &ToAdd, bool Erase=true); //Merge 2 File_Base
     size_t Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, bool Erase=true); //Merge 2 streams
-    void Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients); //Merge HDR formats of a container and of a stream, from Video_HDR_Format to Video_HDR_Format_Compatibility
+    void Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients, const Ztring& ToAdd_transfer_characteristics); //Merge HDR formats of a container and of a stream, from Video_HDR_Format to Video_HDR_Format_Compatibility
 
     //Tags in a format which is not the one of the container, in the order of their priority: audio formats then image formats, the formats with the most limits (size of the fields, no character encoding, no fraction of second) are the last ones
     enum tags_format
