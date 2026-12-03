@@ -1205,12 +1205,7 @@ void File_StarDiva::Read_Buffer_Continue()
                     for (size_t i=0; i<i_Max; i++)
                     {
                         size_t CurrentOffset=Element_Offset+i*j;
-                        int32u Current;
-                        switch (j)
-                        {
-                        case 2: Current=LittleEndian2int16u(Buffer+CurrentOffset); break;
-                        case 4: Current=LittleEndian2int32u(Buffer+CurrentOffset); break;
-                        }
+                        int32u Current=j==2?LittleEndian2int16u(Buffer+CurrentOffset):LittleEndian2int32u(Buffer+CurrentOffset);
                         if (Current<Previous)
                         {
                             IsNOK=true;
