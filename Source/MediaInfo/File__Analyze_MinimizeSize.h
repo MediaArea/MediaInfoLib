@@ -872,7 +872,7 @@ public :
     #if defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MK_YES)
     void dvcC(bool has_dependency_pid=false, std::map<std::string, Ztring>* Infos=NULL, int16u* dependency_pid=NULL);
     #endif
-    #if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
+    #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
     // Dolby Vision metadata, from the RPU or from Dolby Vision XML metadata
     struct DV_RPU {
         // Header, from the first RPU
@@ -986,6 +986,7 @@ public :
     };
     enum dv_source {
         DV_Source_HEVC,
+        DV_Source_AVC,
         DV_Source_AV1,
         DV_Source_AV2,
         DV_Source_XML,
@@ -993,7 +994,7 @@ public :
     void DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, size_t StreamPos = 0);
     static int16u DolbyVision_Nits_ToPQ12(float64 Nits);
     #endif
-    #if defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
+    #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_T35_YES)
     // Must be in bitstream before calling this function.
     void Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t BitsAfter = 0);
     #endif

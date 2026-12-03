@@ -456,6 +456,7 @@ private :
     void sei_message_user_data_registered_itu_t_t35_GA94_03_Delayed(int32u seq_parameter_set_id);
     void sei_message_user_data_unregistered(int32u payloadSize);
     void sei_message_user_data_unregistered_x264(int32u payloadSize);
+    void Dolby_Vision_reference_processing_unit();
     void sei_message_user_data_unregistered_bluray(int32u payloadSize);
     void sei_message_user_data_unregistered_bluray_MDPM(int32u payloadSize);
     void sei_message_mastering_display_colour_volume();
@@ -621,6 +622,7 @@ private :
     void                                ParameterSet_Compare(bool IsPps, int32u Id);
 
     //Temp
+    DV_RPU                              DV_RPU_data;
     Ztring                              Encoded_Library;
     Ztring                              Encoded_Library_Name;
     Ztring                              Encoded_Library_Version;
