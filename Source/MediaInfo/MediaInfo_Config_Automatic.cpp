@@ -394,6 +394,7 @@ void MediaInfo_Config_DefaultLanguage (Translation &Info)
     "DistributedBy;Distributed by\n"
     "Distributor;Distributor\n"
     "DMVersion;DM version\n"
+    "DolbyVision2;Dolby Vision 2\n"
     "Dolby_Atmos_Metadata;Dolby Atmos metadata\n"
     "DolbyAtmos;Dolby Atmos\n"
     "DolbyVision;Dolby Vision\n"

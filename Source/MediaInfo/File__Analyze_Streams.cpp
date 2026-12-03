@@ -958,7 +958,7 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
     Element_Name("Dolby Vision Configuration");
 
     //Parsing
-    int8u  dv_version_major, dv_version_minor, dv_profile, dv_level, dv_bl_signal_compatibility_id, dv_md_compression;
+    int8u  dv_version_major, dv_version_minor, dv_profile, dv_level, dv_bl_signal_compatibility_id, dv_md_compression, dv_feature_flags{};
     bool rpu_present_flag, el_present_flag, bl_present_flag;
     Get_B1 (dv_version_major,                                   "dv_version_major");
     if (dv_version_major && dv_version_major<=3) //Spec says nothing, we hope that a minor version change means that the stream is backward compatible
@@ -987,6 +987,8 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
         {
             Get_S1 (4, dv_bl_signal_compatibility_id,           "dv_bl_signal_compatibility_id"); // in dv_version_major 2 only if based on specs but it was confirmed to be seen in dv_version_major 1 too and it does not hurt (value 0 means no new display)
             Get_S1 (2, dv_md_compression,                       "dv_md_compression");
+            if (Data_BS_Remain()>=End+2)
+                Get_S1 (2, dv_feature_flags,                    "dv_feature_flags"); // First flag: Dolby Vision 2
             if (End<Data_BS_Remain())
                 Skip_BS(Data_BS_Remain()-End,                   "reserved");
         }
@@ -1060,6 +1062,13 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
                     (*Infos)["HDR_Format_Compatibility"].From_UTF8(Compatibility);
                 else
                     Fill(Stream_Video, StreamPos_Last, Video_HDR_Format_Compatibility, Compatibility);
+            }
+            if (dv_feature_flags&2)
+            {
+                if (Infos)
+                    (*Infos)["DolbyVision DolbyVision2"]=__T("Yes");
+                else
+                    DolbyVision2_FromConfiguration=true; //Filled with the Dolby Vision group of the stream
             }
             if (dv_profile == 5) {
                 // VUI information is optional for a profile 5 bitstream.
@@ -1714,7 +1723,6 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
                     Element_Begin1("ext_metadata_block");
                     int32u ext_block_length;
                     int8u ext_block_level;
-                    int8u l16_count{ 0 };
                     Get_UE(ext_block_length,                    "ext_block_length");
                     Get_S1(8, ext_block_level,                  "ext_block_level");
                     if (ext_block_length > Remaining_Bits() / 8) {
@@ -1829,69 +1837,11 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
                         Unique_Add(New.L11, L11);
                         break;
                     }
-                    case 15:
-                    {   // Consumer look metadata, Precision Rendering/Detail (Dolby Image Engine, Standard mode)
-                        // Source: Dolby Vision Metadata Spec v1.5.1 (L15),
-                        // cross-validated against quietvoid/dovi_tool and the
-                        // official DV2 TV SDK v6.0 MFV-L15 / CST-DV2 test vectors.
-                        // 10 x 8-bit fields + 4-bit revision + 4-bit reserved = 88 bits (11 bytes).
-                        Skip_S1( 8,                             "confidence");
-                        Skip_S1( 8,                             "precision_rendering_strength");
-                        Skip_S1( 8,                             "d_local_contrast");
-                        Skip_S1( 8,                             "d_brightness");
-                        Skip_S1( 8,                             "d_saturation_plus_one");
-                        Skip_S1( 8,                             "d_contrast_plus_one");
-                        Skip_S1( 8,                             "confidence_no_pr");
-                        Skip_S1( 8,                             "d_brightness_no_pr");
-                        Skip_S1( 8,                             "d_saturation_plus_one_no_pr");
-                        Skip_S1( 8,                             "d_contrast_plus_one_no_pr");
-                        Skip_S1( 4,                             "revision");
-                        Skip_S1( 4,                             "reserved");
-                        ext_block_use_bits += 88;
-                        break;
-                    }
-                    case 16:
-                    {   // Local tone mapping metadata (Reference mode Image Engine)
-                        // Source: Dolby Vision Metadata Spec v1.5.1 (L16),
-                        // cross-validated against quietvoid/dovi_tool.
-                        // Variable length: 4-bit revision + 4-bit count, then count x Level16Params (5 bytes each).
-                        Skip_S1( 4,                             "revision");
-                        Get_S1 ( 4, l16_count,                  "count");
-                        Loop_CheckValue(l16_count, ext_block_len_bits - 8, 40, "count");
-                        ext_block_use_bits += 8;
-                        for (int8u p = 0; p < l16_count; ++p) {
-                            Element_Begin1("Level16Params");
-                            Skip_S1( 8,                         "contrast_target");
-                            Skip_S1( 8,                         "precision_rendering_strength");
-                            Skip_S1( 8,                         "d_local_contrast");
-                            Skip_S1( 8,                         "max_d_brightness");
-                            Skip_S1( 8,                         "max_d_saturation_plus_one");
-                            Element_End0();
-                            ext_block_use_bits += 40;
-                        }
-                        break;
-                    }
-                    case 17:
-                    {   // Up mapping metadata
-                        Skip_BS(ext_block_len_bits,             "(Unknown)");
+                    case 15: // Dolby Vision 2 consumer look metadata, syntax not public, its presence means Dolby Vision 2
+                        New.L15_Present = true;
+                        Skip_BS(ext_block_len_bits,             "(Not parsed)");
                         ext_block_use_bits += ext_block_len_bits;
                         break;
-                    }
-                    case 18:
-                    {   // Creative environment metadata (Precision Black)
-                        // Source: Dolby Vision Metadata Spec v1.5.1 (L18),
-                        // cross-validated against quietvoid/dovi_tool and the
-                        // official DV2 TV SDK v6.0 MFV-L18 / CST-DV2 test vectors.
-                        // 4 x 12-bit PQ-coded luminance + 4-bit revision + 4-bit reserved = 56 bits (7 bytes).
-                        Skip_S2(12,                             "surround_luminance_PQ");
-                        Skip_S2(12,                             "min_preserved_luminance_PQ");
-                        Skip_S2(12,                             "adaptation_luminance_PQ");
-                        Skip_S2(12,                             "max_preserved_luminance_PQ");
-                        Skip_S1( 4,                             "revision");
-                        Skip_S1( 4,                             "reserved");
-                        ext_block_use_bits += 56;
-                        break;
-                    }
                     case 254: // CM version
                     {
                         int8u dm_mode, dm_version_index;
@@ -2476,6 +2426,10 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         Fill(Stream_Video, StreamPos, "DolbyVision BitDepth", BitDepth);
         Fill(Stream_Video, StreamPos, "DolbyVision BaseLayer_ColorRange", Data.BL_video_full_range_flag?"Full":"Limited");
     }
+
+    // Dolby Vision 2, from the configuration (dv_feature_flags) or the RPU (Level 15)
+    if (Data.L15_Present)
+        Fill(Stream_Video, StreamPos, "DolbyVision DolbyVision2", "Yes", Unlimited, true, true);
 
     // Content mapping and display management versions
     auto CMVersion=Data.CMVersion;
@@ -5234,6 +5188,8 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
             const auto Container_Profile=Profile_Number(Container_Values[Video_HDR_Format_Profile-Video_HDR_Format][Container_DolbyVision]);
             if (!Container_Profile.empty())
                 Fill(Stream_Video, StreamPos_To, "DolbyVision Profile", Container_Profile, true); //The profile of the configuration, the one deduced from the RPU is only a signature (e.g. 5 for MV-HEVC profile 20)
+            if (DolbyVision2_FromConfiguration)
+                Fill(Stream_Video, StreamPos_To, "DolbyVision DolbyVision2", "Yes", Unlimited, true, true);
             #if MEDIAINFO_CONFORMANCE
                 const auto Layers_HasEL=[](const Ztring& Layers) {
                     ZtringList List;
