@@ -889,6 +889,7 @@ public :
         int8u dm_compression{};
         int8u Profile_First{};
         int16u Profiles{}; // Bit field of the profiles deduced from each RPU header (HEVC rules)
+        int8u Profile_Forced{}; // Profile from the codec, not from the RPU: 9 for AVC, 20 for MV-HEVC with 3D reference displays
         bool chroma_resampling_explicit_filter_flag{};
         bool BL_video_full_range_flag{};
         bool spatial_resampling_filter_flag{};

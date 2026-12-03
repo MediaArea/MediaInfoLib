@@ -714,6 +714,8 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
 //---------------------------------------------------------------------------
 void File_Hevc::Streams_Finish()
 {
+    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve_Const(Stream_Video, 0, Video_Format_Profile).rfind(__T("Multiview Main"), 0)==0)
+        DV_RPU_data.Profile_Forced=20; //Dolby Vision profile 20 is MV-HEVC with 3D reference displays, the RPU has the signature of the single view equivalent
     DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_HEVC);
 
     //GA94 captions
@@ -3481,6 +3483,7 @@ void File_Hevc::sei_ambient_viewing_environment()
 void File_Hevc::three_dimensional_reference_displays_info(int32u payloadSize)
 {
     Element_Info1("three_dimensional_reference_displays_info");
+    three_dimensional_reference_displays_info_IsPresent=true;
 
     //Parsing
     BS_Begin_EmulationPrevention();

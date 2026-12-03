@@ -2332,7 +2332,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     };
 
     // Profile and layers
-    auto Profile=Source==DV_Source_AV1?(int8u)10:(Source==DV_Source_AV2?(int8u)0:Data.Profile_First); //No profile is defined for AV2
+    auto Profile=Data.Profile_Forced?Data.Profile_Forced:(Source==DV_Source_AV1?(int8u)10:(Source==DV_Source_AV2?(int8u)0:Data.Profile_First)); //No profile is defined for AV2
     auto HasEL=Source==DV_Source_HEVC && (Data.rpu_format&0x700)==0 && !Data.disable_residual_flag;
     const char* EL_Type=Data.Count_FEL?"FEL":(Data.Count_MEL?"MEL":nullptr);
     float64 Source_Max=Data.Sources.empty()?0:DV_PQ12_ToNits((int16u)Data.Sources.front());
@@ -2407,7 +2407,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     // Details, the heading of the group has no value of its own
     ZtringList Profiles;
     Profiles.Separator_Set(0, __T(" / "));
-    if (Source==DV_Source_AV1)
+    if (Data.Profile_Forced || Source==DV_Source_AV1)
         Profiles.push_back(Ztring::ToZtring(Profile));
     else if (Source!=DV_Source_AV2)
         for (int8u i=1; i<16; i++)
@@ -5187,18 +5187,20 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
         if (Container_DolbyVision!=Error && Stream_DolbyVision!=Error)
         {
             //Dolby Vision in both container configuration and stream RPU, the configuration has priority and the RPU adds what is not in the configuration
+            const auto Profile_Number=[](const Ztring& Profile) {
+                auto Dot=Profile.find(__T('.'));
+                return Dot==string::npos?Ztring():Ztring::ToZtring(Ztring(Profile.substr(Dot+1)).To_int8u());
+            };
+            const auto Container_Profile=Profile_Number(Container_Values[Video_HDR_Format_Profile-Video_HDR_Format][Container_DolbyVision]);
+            if (!Container_Profile.empty())
+                Fill(Stream_Video, StreamPos_To, "DolbyVision Profile", Container_Profile, true); //The profile of the configuration, the one deduced from the RPU is only a signature (e.g. 5 for MV-HEVC profile 20)
             #if MEDIAINFO_CONFORMANCE
-                const auto Profile_Number=[](const Ztring& Profile) {
-                    auto Dot=Profile.find(__T('.'));
-                    return Dot==string::npos?Ztring():Ztring::ToZtring(Ztring(Profile.substr(Dot+1)).To_int8u());
-                };
                 const auto Layers_HasEL=[](const Ztring& Layers) {
                     ZtringList List;
                     List.Separator_Set(0, __T("+"));
                     List.Write(Layers);
                     return List.Find(__T("EL"))!=Error || List.Find(__T("MEL"))!=Error || List.Find(__T("FEL"))!=Error;
                 };
-                const auto Container_Profile=Profile_Number(Container_Values[Video_HDR_Format_Profile-Video_HDR_Format][Container_DolbyVision]);
                 const auto Stream_Profile=Profile_Number(Stream_Values[Video_HDR_Format_Profile-Video_HDR_Format][Stream_DolbyVision]);
                 Ztring Container_Profile_RPU; //Profile with the signature expected in the RPU, empty if unknown
                 switch (Container_Profile.To_int8u())
@@ -5211,7 +5213,7 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                     case 20: Container_Profile_RPU=Container_Values[Video_HDR_Format_Compatibility-Video_HDR_Format][Container_DolbyVision].empty()?__T("5"):__T("8"); break; //MV-HEVC, the RPU has the signature of the single view equivalent
                     default:;
                 }
-                if (DolbyVision_Conformance() && !Container_Profile_RPU.empty() && !Stream_Profile.empty() && Container_Profile_RPU!=Stream_Profile)
+                if (DolbyVision_Conformance() && !Container_Profile_RPU.empty() && !Stream_Profile.empty() && Container_Profile_RPU!=Stream_Profile && Container_Profile!=Stream_Profile) //The stream profile is from the codec (e.g. 20 from MV-HEVC) or the RPU signature
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", ("Dolby Vision configuration dv_profile does not match Dolby Vision RPU profile (actual " + Container_Profile.To_UTF8() + ", expected " + Stream_Profile.To_UTF8() + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
                 const auto& Container_Layers=Container_Values[Video_HDR_Format_Settings-Video_HDR_Format][Container_DolbyVision];
                 const auto& Stream_Layers=Stream_Values[Video_HDR_Format_Settings-Video_HDR_Format][Stream_DolbyVision];

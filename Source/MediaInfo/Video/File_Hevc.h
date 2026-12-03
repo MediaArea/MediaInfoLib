@@ -559,6 +559,7 @@ private :
     Ztring                              Encoded_Library_Settings;
     hdr                                 HDR;
     DV_RPU                              DV_RPU_data;
+    bool                                three_dimensional_reference_displays_info_IsPresent{};
     Ztring                              EtsiTS103433;
     int32u  chroma_format_idc{};
     int32u  slice_pic_parameter_set_id{};
