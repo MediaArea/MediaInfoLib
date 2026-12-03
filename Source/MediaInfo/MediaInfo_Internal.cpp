@@ -962,11 +962,12 @@ static void Reader_Cin_Remove()
 class Reader_Cin_Thread : public Thread
 {
 public:
-    int8u* Buffer[2];
-    size_t Buffer_Size[2];
+    static const size_t Buffer_Count=3; //One more than the buffers being read and parsed, so a full block is not held long for the next read
+    int8u* Buffer[Buffer_Count];
+    size_t Buffer_Size[Buffer_Count];
     size_t Buffer_MaxSize;
-    bool   Buffer_Filling;
-    bool   Buffer_Used;
+    size_t Buffer_Filling;
+    size_t Buffer_Used;
     bool   IsReading;
     bool   IsEnded;
     bool   IsStopped;
@@ -975,12 +976,13 @@ public:
     Reader_Cin_Thread()
     {
         Buffer_MaxSize=64*1024;
-        Buffer[0]=new int8u[Buffer_MaxSize];
-        Buffer[1]=new int8u[Buffer_MaxSize];
-        Buffer_Size[0]=0;
-        Buffer_Size[1]=0;
-        Buffer_Filling=false;
-        Buffer_Used=false;
+        for (size_t Pos=0; Pos<Buffer_Count; Pos++)
+        {
+            Buffer[Pos]=new int8u[Buffer_MaxSize];
+            Buffer_Size[Pos]=0;
+        }
+        Buffer_Filling=0;
+        Buffer_Used=0;
         IsReading=false;
         IsEnded=false;
         IsStopped=false;
@@ -989,19 +991,29 @@ public:
 
     ~Reader_Cin_Thread()
     {
-        delete[] Buffer[0];
-        delete[] Buffer[1];
+        for (size_t Pos=0; Pos<Buffer_Count; Pos++)
+            delete[] Buffer[Pos];
     }
 
-    bool Current(int8u*& Buffer_New, size_t& Buffer_Size_New)
+    bool Current(int8u*& Buffer_New, size_t& Buffer_Size_New, bool& IsLast, bool& IsHeld, bool NoWait=false)
     {
         CriticalSectionLocker CSL(CS);
 
         //If the current buffer is full
         Buffer_New=Buffer[Buffer_Used];
         Buffer_Size_New=Buffer_Size[Buffer_Used];
+        bool Next_IsEmpty=!Buffer_Size[(Buffer_Used+1)%Buffer_Count];
+        IsLast=IsEnded && Next_IsEmpty;
+        IsHeld=false;
         if (Buffer_Size_New==Buffer_MaxSize)
+        {
+            if (!IsEnded && Next_IsEmpty && !NoWait)
+            {
+                Buffer_Size_New=0; //Given after the next read, which says if it is the last block
+                IsHeld=true;
+            }
             return IsEnded;
+        }
 
         //Not full, we accept it only if read is finished
         if (!IsEnded)
@@ -1013,7 +1025,7 @@ public:
     {
         CriticalSectionLocker CSL(CS);
         Buffer_Size[Buffer_Used]=0;
-        Buffer_Used=!Buffer_Used;
+        Buffer_Used=(Buffer_Used+1)%Buffer_Count;
     }
 
     void Stop()
@@ -1076,7 +1088,7 @@ public:
             }
             Buffer_Size[Buffer_Filling]+=(size_t)Read;
             if (Buffer_Size[Buffer_Filling]==Buffer_MaxSize) //If end of buffer is reached
-                Buffer_Filling=!Buffer_Filling;
+                Buffer_Filling=(Buffer_Filling+1)%Buffer_Count;
         }
     }
 };
@@ -1508,8 +1520,8 @@ void MediaInfo_Internal::Entry()
             Reader_Cin_Thread* Cin=new Reader_Cin_Thread;
             Cin->Run();
             int64u Cin_Offset=0;
-            bool Cin_SizeIsKnown=false;
             bool Cin_IsRead=false;
+            bool Cin_IsStopped=false;
             const auto Cin_Size_Set=[this](int64u Size) //End of the input known during the parsing
             {
                 CriticalSectionLocker CSL(CS);
@@ -1517,50 +1529,59 @@ void MediaInfo_Internal::Entry()
                 if (Info)
                     Info->Open_Buffer_Size_Set(Size);
             };
+            const auto Cin_Parse=[&](int8u* Buffer_New, size_t Buffer_Size_New, bool IsLast) //Returns true if the parsing is finished
+            {
+                if (IsLast) //The size of the input is known before the parsing of its last block, as with a file
+                {
+                    if (!Cin_Offset)
+                        Open_Buffer_Init(Buffer_Size_New);
+                    else
+                        Cin_Size_Set(Cin_Offset+Buffer_Size_New);
+                }
+                else if (!Cin_Offset)
+                    Open_Buffer_Init();
+                bool IsFinished=Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished];
+
+                //A jump inside this data is done with it, stdin can not seek
+                std::vector<int64u> Jumps;
+                while (!IsFinished && !Config.RequestTerminate)
+                {
+                    int64u GoTo=Open_Buffer_Continue_GoTo_Get();
+                    if (GoTo<Cin_Offset || GoTo>=Cin_Offset+Buffer_Size_New) //Also when there is no jump
+                        break;
+                    size_t Jumps_Pos=0;
+                    while (Jumps_Pos<Jumps.size() && Jumps[Jumps_Pos]!=GoTo)
+                        Jumps_Pos++;
+                    if (Jumps_Pos<Jumps.size())
+                        break; //Already jumped there in this data, endless loop
+                    Jumps.push_back(GoTo);
+                    Open_Buffer_Init((int64u)-1, GoTo);
+                    IsFinished=Open_Buffer_Continue(Buffer_New+(size_t)(GoTo-Cin_Offset), (size_t)(Cin_Offset+Buffer_Size_New-GoTo))[File__Analyze::IsFinished];
+                }
+                Cin_Offset+=Buffer_Size_New;
+
+                Cin->IsManaged();
+                return IsFinished;
+            };
             clock_t LastIn=(clock_t)-1;
             int64u TimeOut_Temp=MediaInfoLib::Config.TimeOut_Get();
             int64u TimeOut_Temp2=TimeOut_Temp*CLOCKS_PER_SEC;
             clock_t TimeOut=(!CLOCKS_PER_SEC || !TimeOut_Temp || TimeOut_Temp2/CLOCKS_PER_SEC==TimeOut_Temp)?((clock_t)TimeOut_Temp2):(clock_t)-1;
 
-            while (!CtrlC_IsReceived)
+            for (;;)
             {
+                if (CtrlC_IsReceived)
+                {
+                    Cin_IsStopped=true;
+                    break;
+                }
                 int8u* Buffer_New;
                 size_t Buffer_Size_New;
-                bool IsEnded=Cin->Current(Buffer_New, Buffer_Size_New);
+                bool IsLast, IsHeld;
+                bool IsEnded=Cin->Current(Buffer_New, Buffer_Size_New, IsLast, IsHeld);
                 if (Buffer_Size_New)
                 {
-                    if (Buffer_Size_New<Cin->Buffer_MaxSize) //Only the last block is not full: the size of the input is known before its parsing, as with a file
-                    {
-                        Cin_SizeIsKnown=true;
-                        if (!Cin_Offset)
-                            Open_Buffer_Init(Buffer_Size_New);
-                        else
-                            Cin_Size_Set(Cin_Offset+Buffer_Size_New);
-                    }
-                    else if (!Cin_Offset)
-                        Open_Buffer_Init();
-                    bool IsFinished=Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished];
-
-                    //A jump inside this data is done with it, stdin can not seek
-                    std::vector<int64u> Jumps;
-                    while (!IsFinished && !Config.RequestTerminate)
-                    {
-                        int64u GoTo=Open_Buffer_Continue_GoTo_Get();
-                        if (GoTo<Cin_Offset || GoTo>=Cin_Offset+Buffer_Size_New) //Also when there is no jump
-                            break;
-                        size_t Jumps_Pos=0;
-                        while (Jumps_Pos<Jumps.size() && Jumps[Jumps_Pos]!=GoTo)
-                            Jumps_Pos++;
-                        if (Jumps_Pos<Jumps.size())
-                            break; //Already jumped there in this data, endless loop
-                        Jumps.push_back(GoTo);
-                        Open_Buffer_Init((int64u)-1, GoTo);
-                        IsFinished=Open_Buffer_Continue(Buffer_New+(size_t)(GoTo-Cin_Offset), (size_t)(Cin_Offset+Buffer_Size_New-GoTo))[File__Analyze::IsFinished];
-                    }
-                    Cin_Offset+=Buffer_Size_New;
-
-                    Cin->IsManaged();
-                    if (IsFinished || Config.RequestTerminate)
+                    if (Cin_Parse(Buffer_New, Buffer_Size_New, IsLast) || Config.RequestTerminate)
                         break;
                     if (TimeOut!=(clock_t)-1)
                         LastIn=clock();
@@ -1572,11 +1593,16 @@ void MediaInfo_Internal::Entry()
                         Cin_IsRead=true;
                         break;
                     }
+                    if (IsHeld && LastIn==(clock_t)-1 && TimeOut!=(clock_t)-1)
+                        LastIn=clock(); //Data is read but held for the next read, a stall after it also times out
                     if (LastIn!=(clock_t)-1)
                     {
                         clock_t NewLastIn=clock();
                         if (NewLastIn-LastIn>=TimeOut)
+                        {
+                            Cin_IsStopped=true;
                             break;
+                        }
                     }
 
                     #ifdef WINDOWS
@@ -1586,11 +1612,18 @@ void MediaInfo_Internal::Entry()
                     #endif //_POSIX_PRIORITY_SCHEDULING
                 }
             }
+            if (Cin_IsStopped) //Ctrl+C or time out, the full block held for the next read is parsed as the data already read
+            {
+                int8u* Buffer_New;
+                size_t Buffer_Size_New;
+                bool IsLast, IsHeld;
+                Cin->Current(Buffer_New, Buffer_Size_New, IsLast, IsHeld, true);
+                if (Buffer_Size_New)
+                    Cin_Parse(Buffer_New, Buffer_Size_New, IsLast);
+            }
             Cin->Stop();
             if (!Cin_Offset)
                 Open_Buffer_Init(Cin_IsRead?0:(int64u)-1);
-            else if (Cin_IsRead && !Cin_SizeIsKnown)
-                Cin_Size_Set(Cin_Offset); //Size multiple of the block size, known only after the last block
             Open_Buffer_Finalize();
             if (Cin->Wait_Exit())
                 delete Cin;
