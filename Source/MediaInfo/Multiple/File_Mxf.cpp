@@ -107,6 +107,7 @@
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/TimeCode.h"
 #include "MediaInfo/File_Unknown.h"
+#include "MediaInfo/File__MultipleParsing.h"
 #if defined(MEDIAINFO_FILE_YES)
 #include "ZenLib/File.h"
 #endif //defined(MEDIAINFO_REFERENCES_YES)
@@ -3152,7 +3153,7 @@ void File_Mxf::Streams_Finish()
         {
             for (const auto& Elem : MXFGenericStreamDataElementKey)
             {
-                if (Elem.second.Parser->Count_Get(Stream_Video) && Elem.second.Parser->Retrieve_Const(Stream_General, 0, General_Format)==Parser->Retrieve_Const(Stream_General, 0, General_Format))
+                if (Elem.second.Parser && !Elem.second.IsDetected && Elem.second.Parser->Count_Get(Stream_Video) && Elem.second.Parser->Retrieve_Const(Stream_General, 0, General_Format)==Parser->Retrieve_Const(Stream_General, 0, General_Format))
                     Parser->Merge(*Elem.second.Parser, Stream_Video, 0, 0);
             }
             if (!Count_Get(Stream_Video))
@@ -3169,19 +3170,50 @@ void File_Mxf::Streams_Finish()
     //Metadata
     for (const auto& Elem : MXFGenericStreamDataElementKey)
     {
-        if (!Elem.second.Parser || !Count_Get(Stream_Other))
+        if (!Elem.second.Parser)
             continue;
-        Stream_Prepare(Stream_Other);
-        Fill(Stream_Other, StreamPos_Last, Other_MuxingMode, "Generic Stream Data");
-        Fill(Stream_Other, StreamPos_Last, "MuxingMode_MoreInfo", "Contains additional metadata for other tracks");
-        Merge(*Elem.second.Parser, Stream_Other, 0, StreamPos_Last);
+        auto& Parser=*Elem.second.Parser;
 
+        //Streams of the content with their kind if the content is found by the detection of all formats, else an Other stream
+        vector<pair<stream_t, size_t> > Streams;
+        if (Elem.second.IsDetected)
+        {
+            for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
+            {
+                const auto Count=Parser.Count_Get((stream_t)StreamKind);
+                for (size_t StreamPos=0; StreamPos<Count; StreamPos++)
+                {
+                    Stream_Prepare((stream_t)StreamKind);
+                    Fill(StreamKind_Last, StreamPos_Last, "MuxingMode", "Generic Stream Data");
+                    Merge(Parser, StreamKind_Last, StreamPos, StreamPos_Last);
+                    Streams.emplace_back(StreamKind_Last, StreamPos_Last);
+                }
+            }
+            if (Streams.size()==1) //Size of the content, exact
+                Fill(Streams[0].first, Streams[0].second, Fill_Parameter(Streams[0].first, Generic_StreamSize), Elem.second.Size, 10, true);
+        }
+        if (Streams.empty())
+        {
+            if (!Count_Get(Stream_Other))
+                continue;
+            Stream_Prepare(Stream_Other);
+            Fill(Stream_Other, StreamPos_Last, Other_MuxingMode, "Generic Stream Data");
+            Fill(Stream_Other, StreamPos_Last, "MuxingMode_MoreInfo", "Contains additional metadata for other tracks");
+            Merge(Parser, Stream_Other, 0, StreamPos_Last);
+            Streams.emplace_back(Stream_Other, StreamPos_Last);
+        }
+
+        //Information of the Header Metadata about this Generic Stream (e.g. media type and language of a Generic Stream Text-based Set), the values found in a detected content are kept
         auto SID = Elem.second.SID;
         if (SID) {
             for (const auto& Descriptor : Descriptors) {
                 if (Descriptor.second.SID == SID) {
                     for (const auto& Info : Descriptor.second.Infos) {
-                        Fill(Stream_Other, StreamPos_Last, Info.first.c_str(), Info.second);
+                        for (const auto& Stream : Streams) {
+                            const auto& Current=Retrieve_Const(Stream.first, Stream.second, Info.first.c_str());
+                            if (Current.empty() || (!Elem.second.IsDetected && Current!=Info.second)) //Same value from several sets (e.g. one per Descriptive Metadata track) shown once
+                                Fill(Stream.first, Stream.second, Info.first.c_str(), Info.second);
+                        }
                     }
                 }
             }
@@ -17718,6 +17750,7 @@ void File_Mxf::Data_Parse()
     GROUP(ProductionFramework)
     GROUP(TextBasedFramework)
     GROUP(GenericStreamTextBasedSet)
+    GROUP(AS_07_GSP_DMS_Object)
     GROUP(UTF8TextBasedSet)
     GROUP(ISXDDataEssenceDescriptor)
     GROUP(PHDRMetadataTrackSubDescriptor)
@@ -19847,6 +19880,13 @@ void File_Mxf::GenericStreamTextBasedSet()
 }
 
 //---------------------------------------------------------------------------
+// AMWA AS-07, a Generic Stream Text-based Set with more properties (Identifiers, MIME Media Type, Data Description, Note) not used
+void File_Mxf::AS_07_GSP_DMS_Object()
+{
+    GenericStreamTextBasedSet();
+}
+
+//---------------------------------------------------------------------------
 void File_Mxf::UTF8TextBasedSet()
 {
     ELEMENT_BEGIN()
@@ -19900,6 +19940,7 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
         return;
     }
     auto& Elem=MXFGenericStreamDataElementKey[Offset];
+    Elem.Size=Element_Size;
     if (Partitions_Pos<Partitions.size())
         Elem.SID=Partitions[Partitions_Pos].BodySID;
 
@@ -20001,6 +20042,24 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
             Elem.Parser=Parser;
         else
             delete Parser;
+        Element_Offset=0;
+    }
+    if (!Elem.Parser)
+    {
+        //Other content (e.g. image, timed text), with the detection of all formats
+        auto MultipleParsing=new File__MultipleParsing;
+        Open_Buffer_Init(MultipleParsing, Element_Size);
+        Open_Buffer_Continue(MultipleParsing);
+        Open_Buffer_Finalize(MultipleParsing);
+        auto Parser=MultipleParsing->Status[IsAccepted]?MultipleParsing->Parser_Get():nullptr; //The parser found, its streams are in the storage of MultipleParsing
+        if (Parser && Parser->ParserName!="MiXml") //A MediaInfo XML report describes another file, not a content of this file
+        {
+            Elem.Parser=MultipleParsing;
+            Elem.IsDetected=true;
+        }
+        else
+            delete MultipleParsing;
+        delete Parser;
         Element_Offset=0;
     }
     if (!Elem.Parser)
@@ -20297,7 +20356,13 @@ void File_Mxf::NamespaceURI()
 void File_Mxf::TextMIMEMediaType()
 {
     //Parsing
-    Info_UTF16B (Length2, Value,                                "Value"); Element_Info1(Value);
+    Ztring Value;
+    Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
+
+    FILLING_BEGIN();
+        if (!Value.empty())
+            Descriptors[InstanceUID].Infos["InternetMediaType"]=Value;
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -23521,7 +23586,13 @@ void File_Mxf::MultipleDescriptor_FileDescriptors()
 void File_Mxf::RFC5646TextLanguageCode()
 {
     //Parsing
-    Skip_UTF16B(Length2,                                        "Content");
+    Ztring Value;
+    Get_UTF16B (Length2, Value,                                 "Content"); Element_Info1(Value);
+
+    FILLING_BEGIN();
+        if (!Value.empty())
+            Descriptors[InstanceUID].Infos["Language"]=Value;
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------

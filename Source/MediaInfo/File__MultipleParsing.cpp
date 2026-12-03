@@ -986,7 +986,37 @@ void File__MultipleParsing::Read_Buffer_Continue()
     if (Parser.size()==1 && Parser[0]->File_GoTo!=(int64u)-1)
         Parser[0]->File_GoTo=File_GoTo;
 
-    //Parsing
+    //Parsing, by blocks while several candidates are tested: as with the reads of a file, the candidates test the first bytes and only the format found parses the next ones (e.g. a big content given whole by a container)
+    const size_t Block_Size_Max=64*1024; //As the first read of a file
+    const auto Data_Size=(size_t)Element_Size;
+    for (size_t Block_Offset=0;;)
+    {
+        const auto Block_Size=(Parser.size()>1 && Data_Size-Block_Offset>Block_Size_Max)?Block_Size_Max:(Data_Size-Block_Offset);
+        const auto Block_IsLast=Block_Offset+Block_Size==Data_Size;
+        Read_Buffer_Continue_Block(Buffer+Buffer_Offset+Block_Offset, Block_Size, Block_IsLast);
+        Block_Offset+=Block_Size;
+        if (Block_IsLast || Parser.empty())
+            break;
+        if (Parser.size()==1 && Parser[0]->File_GoTo!=(int64u)-1)
+        {
+            if (Parser[0]->File_GoTo<File_Offset+Buffer_Offset+Block_Offset)
+                break; //Before the next block, the seek is done by the caller
+            File_GoTo=(int64u)-1; //In the next blocks, the parser skips the data before it
+        }
+    }
+
+    if (Parser.empty())
+    {
+        File__Analyze* Temp=new File_Unknown(); Parser.push_back(Temp);
+        Read_Buffer_Init();
+        Accept();
+        Finish();
+    }
+}
+
+//---------------------------------------------------------------------------
+void File__MultipleParsing::Read_Buffer_Continue_Block(const int8u* Block, size_t Block_Size, bool Block_IsLast)
+{
     for (size_t Pos=0; Pos<Parser.size(); Pos++)
     {
         //Parsing
@@ -996,8 +1026,8 @@ void File__MultipleParsing::Read_Buffer_Continue()
             if (Parser[Pos]->Element[0].Next==(int64u)-1)
                 Parser[Pos]->Element[0].Next=File_Size; //And the end of its top level elements, as in its own finalization, else it parses its last bytes without this limit
         }
-        Parser[Pos]->Open_Buffer_Continue(Buffer+Buffer_Offset, (size_t)Element_Size);
-        if (File_Offset+Buffer_Size==File_Size && Parser[Pos]->File_GoTo>=File_Size)
+        Parser[Pos]->Open_Buffer_Continue(Block, Block_Size);
+        if (Block_IsLast && File_Offset+Buffer_Size==File_Size && Parser[Pos]->File_GoTo>=File_Size)
         {
             //Config is shared by all the candidate parsers: the finalization of one of
             //them must not make the next ones parse as if they were finishing, and the
@@ -1058,14 +1088,6 @@ void File__MultipleParsing::Read_Buffer_Continue()
                 #endif //MEDIAINFO_TRACE
             }
         }
-    }
-
-    if (Parser.empty())
-    {
-        File__Analyze* Temp=new File_Unknown(); Parser.push_back(Temp);
-        Read_Buffer_Init();
-        Accept();
-        Finish();
     }
 }
 
