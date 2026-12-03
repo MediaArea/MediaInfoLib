@@ -265,7 +265,6 @@ Choose filename;Choose your desired filename
 Choose language;Choose your desired language
 Choreographer;Choreographer
 Chroma;Chroma
-ChromaResamplingExplicitFilter;Chroma resampling explicit filter
 ChromaSubsampling;Chroma subsampling
 Classifier;Content classifier
 Close;Close
@@ -296,8 +295,6 @@ CodecConfigurationBox;Codec configuration box
 CodecID;Codec ID
 CodecID_Description;Description of the codec
 CoDirector;Codirector
-CoefficientDataType;Coefficient data type
-CoefficientLog2Denom;Coefficient log2 denominator
 Collection;Collection
 Colorimetry;Colorimetry
 ColorSpace;Color space
@@ -362,13 +359,11 @@ Dimensions;Dimensions
 Director;Director
 DirectorOfPhotography;Director of photography
 Disabled;Disabled
-DisableResidual;Disable residual
 DisplayAspectRatio;Display aspect ratio
 DisplayAspectRatio_CleanAperture;Clean aperture display aspect ratio
 DisplayAspectRatio_Original;Original display aspect ratio
 DistributedBy;Distributed by
 Distributor;Distributor
-DMMode;DM mode
 DMVersion;DM version
 Dolby_Atmos_Metadata;Dolby Atmos metadata
 DolbyAtmos;Dolby Atmos
@@ -393,7 +388,6 @@ Eac3DrcProfile;E-AC-3 DRC profile
 Edit;Edit
 EditedBy;Edited by
 EditorialClassification;Editorial classification
-EL_SpatialResamplingFilter;EL spatial resampling filter
 ElementaryStream;Elementary stream
 ElementCount;Count of elements
 EMail;E-Mail
@@ -420,7 +414,6 @@ Exit_Hint;Quit the program
 Export;Export
 Export_Hint;Export in a customized format
 Extensions;Extensions usually used
-ExtMappingIdc;Extended mapping IDC
 Family;Family
 Fax;Fax
 File;File
@@ -1009,8 +1002,6 @@ LtRtCenterMixGain;LtRt center mix gain
 LtRtSurroundMixGain;LtRt surround mix gain
 Lyricist;Lyricist
 Lyrics;Lyrics
-MappingChromaFormat;Mapping chroma format
-MappingColorSpace;Mapping color space
 Mastered_Date;Mastered date
 MasteredBy;Mastered by
 MasteringDisplay_ColorPrimaries;Mastering display color primaries
@@ -1024,9 +1015,11 @@ Matrix_ChannelPositions;Matrix encoding, channel positions
 matrix_coefficients;Matrix coefficients
 Matrix_Format;Matrix encoding, format
 MaxCLL;Maximum Content Light Level
-MaxCLL_Analysis;Maximum Content Light Level (analysis)
+MaxCLL_Analysis;MaxCLL (Level 1 analysis)
+MaxCLL_Level6;MaxCLL (Level 6)
 MaxFALL;Maximum Frame-Average Light Level
-MaxFALL_Analysis;Max. Frame-Avg. Light Level (analysis)
+MaxFALL_Analysis;MaxFALL (Level 1 analysis)
+MaxFALL_Level6;MaxFALL (Level 6)
 MaxGain;Max gain
 MaximumMomentaryLoudness;Maximum momentary loudness
 MaxTruePeak;Max true peak
@@ -1064,7 +1057,6 @@ Newest version;Check for new versions (requires Internet connection)
 NewVersion_Menu;A new version is available
 NewVersion_Question_Content;A new version (v%Version%) is available, would you like to download it?
 NewVersion_Question_Title;A new version was released!
-NLQ_Method;NLQ method
 No;No
 Not yet;Not yet
 NumberOfBeds;Number of beds
@@ -1112,7 +1104,6 @@ PackFormat;Pack format
 Part;Part
 Part_Count;Total count
 PartialParsing;Partial parsing
-Partitions;Partitions
 PartNumber;Part Number
 PartTotal;Part Total
 Performer;Performer
@@ -1165,14 +1156,12 @@ RealtimeLoudnessCorrected;Realtime loudness corrected
 Reel;Reel
 Recorded_Date;Recorded date
 Recorded_Location;Recorded location
-ReferenceMode;Reference mode
 Released_Date;Released date
 RemixedBy;Remixed by
 RenderMode;Render mode
 ReplayGain_Gain;Replay gain
 ReplayGain_Peak;Replay gain peak
 Resolution;Resolution
-RPU_Format;RPU format
 s; s
 SamplePeakLevel;Sample peak level
 SamplePeakLevel_Album;Sample peak level (album)
@@ -1217,12 +1206,6 @@ ShimVersion;Shim Version
 ShotCount;Shot count
 Show menu;Show menu
 Show toolbar;Show toolbar
-Signal_BitDepth;Signal bit depth
-Signal_ChromaFormat;Signal chroma format
-Signal_ColorRange;Signal color range
-Signal_ColorSpace;Signal color space
-Signal_EOTF;Signal EOTF
-Signal_EOTF_Parameters;Signal EOTF parameters
 SignalGroup;Signal group
 SigningPresent;Signing Present
 SignLanguage;Sign Language
@@ -1235,7 +1218,6 @@ Source_FrameCount;Source frame count
 Source_SamplingCount;Source sample count
 Source_StreamSize;Source stream size
 Source_StreamSize_Encoded;Source encoded stream size
-SpatialResamplingFilter;Spatial resampling filter
 SpokenSubtitles;Spoken subtitles
 Standard;Standard
 StoreMethod_InterleavedFields;Interleaved fields
@@ -1361,9 +1343,6 @@ UniversalAdID_Registry;Universal Ad ID registry
 UniversalAdID_Value;Universal Ad ID value
 Unknown;Unknown
 Url;Url
-VDR_RPU_Level;VDR RPU level
-VDR_RPU_NormalizedIdc;VDR RPU normalized IDC
-VDR_RPU_Profile;VDR RPU profile
 Video;Video
 Video stream(s);Video stream(s)
 Video_Codec_List;Codecs Video

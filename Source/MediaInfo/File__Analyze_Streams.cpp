@@ -2316,36 +2316,6 @@ static const dv_display* DV_Display_Get(const dv_display (&Displays)[Size], int8
             return &Display;
     return nullptr;
 }
-static const char* DV_ColorRange(int8u Value)
-{
-    switch (Value)
-    {
-        case 0: return "Limited";
-        case 1: return "Full";
-        case 2: return "SDI";
-        default: return nullptr;
-    }
-}
-static const char* DV_ColorSpace(int8u Value)
-{
-    switch (Value)
-    {
-        case 0: return "YCbCr";
-        case 1: return "RGB";
-        case 2: return "IPT";
-        default: return nullptr;
-    }
-}
-static const char* DV_ChromaFormat(int8u Value)
-{
-    switch (Value)
-    {
-        case 0: return "4:2:0";
-        case 1: return "4:2:2";
-        case 2: return "4:4:4";
-        default: return nullptr;
-    }
-}
 
 //---------------------------------------------------------------------------
 void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, size_t StreamPos)
@@ -2359,9 +2329,6 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
 
     const auto Value_Or_Number=[](const char* Value, int32u Number) {
         return Value?Ztring().From_UTF8(Value):Ztring::ToZtring(Number);
-    };
-    const auto YesNo=[](bool Value) {
-        return Value?"Yes":"No";
     };
 
     // Profile and layers
@@ -2384,6 +2351,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
             HDR["HDR_Format_Profile"].From_UTF8(Profile_String);
         }
         string Layers(HasEL && !Data.Count_EL?"":"BL+"); // No enhancement layer NAL unit with the RPUs: the stream is the enhancement layer, the base layer is in another stream
+        DolbyVision_EL_IsHalfResolution=HasEL && !Data.Count_EL && Data.el_spatial_resampling_filter_flag;
         if (HasEL)
         {
             Layers+=EL_Type?EL_Type:"EL";
@@ -2410,22 +2378,6 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         };
         MasteringDisplay_Fill(Video_MasteringDisplay_ColorPrimaries, MasteringDisplay_ColorPrimaries);
         MasteringDisplay_Fill(Video_MasteringDisplay_Luminance, MasteringDisplay_Luminance);
-        if (!Data.L6.empty())
-        {
-            // Maximum of the values found (0 means unknown), the values may change during the stream
-            float64 MaxCLL=0, MaxFALL=0;
-            for (const auto& L6 : Data.L6)
-            {
-                if (MaxCLL<L6.max_content_light_level)
-                    MaxCLL=L6.max_content_light_level;
-                if (MaxFALL<L6.max_frame_average_light_level)
-                    MaxFALL=L6.max_frame_average_light_level;
-            }
-            if (MaxCLL && Retrieve_Const(Stream_Video, StreamPos, Video_MaxCLL).empty())
-                Fill(Stream_Video, StreamPos, Video_MaxCLL, MaxCLL, 0);
-            if (MaxFALL && Retrieve_Const(Stream_Video, StreamPos, Video_MaxFALL).empty())
-                Fill(Stream_Video, StreamPos, Video_MaxFALL, MaxFALL, 0);
-        }
 
         // Active area
         if (Data.L5_Present && (Data.L5_First[0] || Data.L5_First[1] || Data.L5_First[2] || Data.L5_First[3]) && Retrieve_Const(Stream_Video, StreamPos, Video_Active_Width).empty() && Retrieve_Const(Stream_Video, StreamPos, Video_Active_Height).empty())
@@ -2448,19 +2400,11 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         }
 
         // Conformance, same checks as with XML metadata
-        if (DolbyVision_Conformance())
-        {
-            if (Data.Count_CMv40 && !Data.L254_Present)
-                Fill_Conformance("DolbyVision Level254", "Level254 is missing", {}, Conformance_Warning, Stream_Video, StreamPos);
-            if (Source_Max)
-                for (const auto& L6 : Data.L6)
-                    if (L6.max_content_light_level>Source_Max)
-                        Fill_Conformance("DolbyVision Level6", ("MaxCLL is more than mastering display peak brightness (actual "+DV_Nits_String(L6.max_content_light_level).To_UTF8()+", expected <= "+DV_Nits_String(Source_Max).To_UTF8()+')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
-        }
+        if (DolbyVision_Conformance() && Data.Count_CMv40 && !Data.L254_Present)
+            Fill_Conformance("DolbyVision Level254", "Level254 is missing", {}, Conformance_Warning, Stream_Video, StreamPos);
     }
 
-    // Details
-    string Summary;
+    // Details, the heading of the group has no value of its own
     ZtringList Profiles;
     Profiles.Separator_Set(0, __T(" / "));
     if (Source==DV_Source_AV1)
@@ -2469,21 +2413,11 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         for (int8u i=1; i<16; i++)
             if (Data.Profiles&(1<<i))
                 Profiles.push_back(Ztring::ToZtring(i));
-    if (!Profiles.empty())
-        Summary="Profile "+Profiles.Read().To_UTF8();
-    if (HasEL && EL_Type)
-    {
-        if (!Summary.empty())
-            Summary+=", ";
-        Summary+=EL_Type;
-    }
     const dv_display* MasteringDisplay=nullptr;
     if (!Data.MasteringDisplay_ID.empty())
         MasteringDisplay=DV_Display_Get(DV_MasteringDisplays, Data.MasteringDisplay_ID.To_int8u());
     Ztring MasteringDisplay_Name=MasteringDisplay?Ztring().From_UTF8(MasteringDisplay->Name):Data.MasteringDisplay_Name;
-    if (Summary.empty())
-        Summary=MasteringDisplay_Name.empty()?string("Yes"):MasteringDisplay_Name.To_UTF8();
-    Fill(Stream_Video, StreamPos, "DolbyVision", Summary);
+    Fill(Stream_Video, StreamPos, "DolbyVision", "Yes");
     if (!Profiles.empty())
         Fill(Stream_Video, StreamPos, "DolbyVision Profile", Profiles.Read());
     if (HasEL && EL_Type)
@@ -2510,7 +2444,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     if (!CMVersion.empty())
         Fill(Stream_Video, StreamPos, "DolbyVision CMVersion", CMVersion);
     if (Data.L254_Present)
-        Fill(Stream_Video, StreamPos, "DolbyVision DMVersion", Data.dm_version_index);
+        Fill(Stream_Video, StreamPos, "DolbyVision DMVersion", Value_Or_Number(Data.dm_version_index==2?"4.0":nullptr, Data.dm_version_index)); // Display management version from its index, 2 is version 4.0 (the only known value)
 
     // Mastering display
     if (!MasteringDisplay_Name.empty())
@@ -2614,7 +2548,19 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     };
     if (!Data.L6.empty())
     {
-        // MaxCLL and MaxFALL are in the video stream, see above
+        // Declared light levels (0 means unknown), all the values found as they may change during the stream
+        vector<float64> MaxCLLs, MaxFALLs;
+        for (const auto& L6 : Data.L6)
+        {
+            if (L6.max_content_light_level)
+                MaxCLLs.push_back(L6.max_content_light_level);
+            if (L6.max_frame_average_light_level)
+                MaxFALLs.push_back(L6.max_frame_average_light_level);
+        }
+        if (!MaxCLLs.empty())
+            LightLevel_Fill("MaxCLL_Level6", MaxCLLs);
+        if (!MaxFALLs.empty())
+            LightLevel_Fill("MaxFALL_Level6", MaxFALLs);
         ZtringList Luminance;
         Luminance.Separator_Set(0, __T(" / "));
         for (const auto& L6 : Data.L6)
@@ -2691,10 +2637,9 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     // Content type
     if (!Data.L11.empty())
     {
-        ZtringList ContentType, WhitePoint, ReferenceMode;
+        ZtringList ContentType, WhitePoint;
         ContentType.Separator_Set(0, __T(" / "));
         WhitePoint.Separator_Set(0, __T(" / "));
-        ReferenceMode.Separator_Set(0, __T(" / "));
         for (const auto& L11 : Data.L11)
         {
             const char* ContentType_Name=DV_content_type(L11.content_type);
@@ -2705,17 +2650,9 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
             auto WhitePoint_Value=Value_Or_Number(*WhitePoint_Name?WhitePoint_Name:nullptr, L11.white_point);
             if (WhitePoint.Find(WhitePoint_Value)==Error)
                 WhitePoint.push_back(WhitePoint_Value);
-            if (L11.reference_mode!=(int8u)-1)
-            {
-                Ztring ReferenceMode_Value; ReferenceMode_Value.From_UTF8(YesNo(L11.reference_mode));
-                if (ReferenceMode.Find(ReferenceMode_Value)==Error)
-                    ReferenceMode.push_back(ReferenceMode_Value);
-            }
         }
         Fill(Stream_Video, StreamPos, "DolbyVision Content_Type", ContentType.Read());
         Fill(Stream_Video, StreamPos, "DolbyVision WhitePoint", WhitePoint.Read());
-        if (!ReferenceMode.empty())
-            Fill(Stream_Video, StreamPos, "DolbyVision ReferenceMode", ReferenceMode.Read());
     }
 
     // Values for the whole stream, always available with XML metadata, only when the whole stream is parsed with the RPU
@@ -2723,64 +2660,12 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
     {
         if (Data.L1_max_PQ)
         {
-            auto Analysis_Max=DV_PQ12_ToNits(Data.L1_max_PQ, true);
-            LightLevel_Fill("MaxCLL_Analysis", { Analysis_Max });
+            LightLevel_Fill("MaxCLL_Analysis", { DV_PQ12_ToNits(Data.L1_max_PQ, true) });
             LightLevel_Fill("MaxFALL_Analysis", { DV_PQ12_ToNits(Data.L1_avg_PQ, true) });
-
-            // Conformance, MaxCLL declared in Level6 compared with the brightest pixels from the analysis (Level1), 1 code away for the rounding of the analysis
-            // No check of MaxFALL, the average from the analysis is an average of PQ values so it is lower than the average of the linear values
-            if (DolbyVision_Conformance())
-            {
-                auto Analysis_Max_Tolerance=DV_PQ_ToNits(((float64)Data.L1_max_PQ+1)/4095);
-                for (const auto& L6 : Data.L6)
-                    if (L6.max_content_light_level>Analysis_Max_Tolerance)
-                        Fill_Conformance("DolbyVision Level6", ("MaxCLL is more than the maximum from the analysis (actual "+DV_Nits_String(L6.max_content_light_level).To_UTF8()+", expected <= "+DV_Nits_String(Analysis_Max).To_UTF8()+')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
-            }
         }
         if (Data.Count_Shot || (IsRPU && Data.Count_CMv29))
             Fill(Stream_Video, StreamPos, "DolbyVision ShotCount", Data.Count_Shot);
     }
-
-    // Low level details
-    const auto Fill_Hidden=[&](const char* Parameter, const Ztring& Value) {
-        auto Name=string("DolbyVision ")+Parameter;
-        Fill(Stream_Video, StreamPos, Name.c_str(), Value);
-        Fill_SetOptions(Stream_Video, StreamPos, Name.c_str(), "N NT");
-    };
-    if (IsRPU)
-    {
-        Fill_Hidden("RPU_Format", Ztring::ToZtring(Data.rpu_format));
-        Fill_Hidden("VDR_RPU_Profile", Ztring::ToZtring(Data.vdr_rpu_profile));
-        Fill_Hidden("VDR_RPU_Level", Ztring::ToZtring(Data.vdr_rpu_level));
-        Fill_Hidden("VDR_RPU_NormalizedIdc", Ztring::ToZtring(Data.vdr_rpu_normalized_idc));
-        Fill_Hidden("CoefficientDataType", Value_Or_Number(Data.coefficient_data_type==0?"Fixed":(Data.coefficient_data_type==1?"Float":nullptr), Data.coefficient_data_type));
-        if (!Data.coefficient_data_type)
-            Fill_Hidden("CoefficientLog2Denom", Ztring::ToZtring(Data.coefficient_log2_denom));
-        Fill_Hidden("ChromaResamplingExplicitFilter", Ztring().From_UTF8(YesNo(Data.chroma_resampling_explicit_filter_flag)));
-        Fill_Hidden("SpatialResamplingFilter", Ztring().From_UTF8(YesNo(Data.spatial_resampling_filter_flag)));
-        Fill_Hidden("EL_SpatialResamplingFilter", Ztring().From_UTF8(YesNo(Data.el_spatial_resampling_filter_flag)));
-        Fill_Hidden("DisableResidual", Ztring().From_UTF8(YesNo(Data.disable_residual_flag)));
-        Fill_Hidden("ExtMappingIdc", Ztring::ToZtring(Data.ext_mapping_idc));
-        if (Data.Mapping_Present)
-        {
-            Fill_Hidden("MappingColorSpace", Ztring::ToZtring(Data.mapping_color_space));
-            Fill_Hidden("MappingChromaFormat", Ztring::ToZtring(Data.mapping_chroma_format_idc));
-            if (HasEL)
-                Fill_Hidden("NLQ_Method", Value_Or_Number(Data.nlq_method_idc?nullptr:"Linear dead zone", Data.nlq_method_idc));
-            Fill_Hidden("Partitions", Ztring::ToZtring(((int64u)Data.num_x_partitions_minus1)+1)+__T('x')+Ztring::ToZtring(((int64u)Data.num_y_partitions_minus1)+1));
-        }
-        if (Data.DM_Present)
-        {
-            Fill_Hidden("Signal_EOTF", Ztring::ToZtring(Data.signal_eotf));
-            Fill_Hidden("Signal_EOTF_Parameters", Ztring::ToZtring(Data.signal_eotf_param0)+__T(", ")+Ztring::ToZtring(Data.signal_eotf_param1)+__T(", ")+Ztring::ToZtring(Data.signal_eotf_param2));
-            Fill_Hidden("Signal_BitDepth", Ztring::ToZtring(Data.signal_bit_depth));
-            Fill_Hidden("Signal_ColorSpace", Value_Or_Number(DV_ColorSpace(Data.signal_color_space), Data.signal_color_space));
-            Fill_Hidden("Signal_ChromaFormat", Value_Or_Number(DV_ChromaFormat(Data.signal_chroma_format), Data.signal_chroma_format));
-            Fill_Hidden("Signal_ColorRange", Value_Or_Number(DV_ColorRange(Data.signal_full_range_flag), Data.signal_full_range_flag));
-        }
-    }
-    if (Data.L254_Present)
-        Fill_Hidden("DMMode", Ztring::ToZtring(Data.dm_mode));
 }
 
 #endif // defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
