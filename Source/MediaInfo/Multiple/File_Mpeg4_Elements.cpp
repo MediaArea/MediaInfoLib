@@ -11686,14 +11686,19 @@ void File_Mpeg4::moov_trak_tkhd()
         Streams[moov_trak_tkhd_TrackID].tkhd_Found=true;
         //Case of header is after main part
         std::map<int32u, stream>::iterator Temp=Streams.find((int32u)-1);
-        if (Temp!=Streams.end())
+        if (Temp!=Streams.end() && moov_trak_tkhd_TrackID!=(int32u)-1)
         {
-            Streams[moov_trak_tkhd_TrackID]=Temp->second;
-            Temp->second.Parsers_Clear(); //They are a copy, we don't want that the destructor deletes the Parser
-            const auto IsCurrentStream=Stream==Temp;
+            auto New=Streams.find(moov_trak_tkhd_TrackID);
+            const auto IsCurrentStream=Stream==Temp || Stream==New;
+            Streams.erase(New);
+            New=Streams.emplace(moov_trak_tkhd_TrackID, Temp->second).first; //A copy, the items sub-parsers have pointers to are shared with it
+            Temp->second.Parsers_Clear(); //They are a copy, we don't want that the destructor deletes them
+            Temp->second.MI=nullptr;
+            Temp->second.TimeCode=nullptr;
+            Temp->second.Nclc=nullptr;
             Streams.erase(Temp);
             if (IsCurrentStream)
-                Stream=Streams.find(moov_trak_tkhd_TrackID);
+                Stream=New;
         }
         Streams[moov_trak_tkhd_TrackID].IsEnabled = Enabled;
         if (Alternate_Group) Fill(StreamKind_Last, StreamPos_Last, "AlternateGroup", Alternate_Group);

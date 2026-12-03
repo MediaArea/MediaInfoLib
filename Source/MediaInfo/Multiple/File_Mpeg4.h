@@ -592,9 +592,22 @@ private :
         std::vector<int64u>     stsz_Total; //TODO: merge with stsz
         int64u                  stsz_StreamSize; //TODO: merge with stsz
         int64u                  stsz_MoreThan2_Count;
-        std::vector<int64u>     stss; //Sync Sample, base=0
+        struct shared //Sub-parsers have pointers to these items, which a copy of the stream shares instead of moving them
+        {
+            std::vector<int64u> stss; //Sync Sample, base=0
+            std::vector<stts_struct> stts;
+            #if MEDIAINFO_CONFORMANCE
+                bool            stss_IsPresent;
+                bool            sbgp_IsPresent;
+                std::vector<sgpd_prol_struct> sgpd_prol;
+                std::vector<sbgp_struct> sbgp;
+                size_t          FirstOutputtedDecodedSample;
+            #endif
+        };
+        std::shared_ptr<shared> Shared;
+        std::vector<int64u>&    stss;
         int64u                  FramePos_Offset;
-        std::vector<stts_struct> stts;
+        std::vector<stts_struct>& stts;
         std::vector<ctts_struct> ctts; //Composition offsets, from ctts or from trun in fragmented files
         int64u                  ctts_SampleCount;
         bool                    ctts_HasOffset;
@@ -692,15 +705,25 @@ private :
             void            SplitAudio(File_Mpeg4::stream& Video, int32u moov_mvhd_TimeScale);
         #endif //MEDIAINFO_DEMUX
         #if MEDIAINFO_CONFORMANCE
-            bool                stss_IsPresent;
-            bool                sbgp_IsPresent;
-            std::vector<sgpd_prol_struct> sgpd_prol;
-            std::vector<sbgp_struct> sbgp;
+            bool&               stss_IsPresent;
+            bool&               sbgp_IsPresent;
+            std::vector<sgpd_prol_struct>& sgpd_prol;
+            std::vector<sbgp_struct>& sbgp;
             int8u               default_sample_is_non_sync_sample_PresenceAndValue;
-            size_t              FirstOutputtedDecodedSample;
+            size_t&             FirstOutputtedDecodedSample;
         #endif
 
         stream()
+            : Shared(std::make_shared<shared>())
+            , stss(Shared->stss)
+            , stts(Shared->stts)
+            #if MEDIAINFO_CONFORMANCE
+                , stss_IsPresent(Shared->stss_IsPresent)
+                , sbgp_IsPresent(Shared->sbgp_IsPresent)
+                , sgpd_prol(Shared->sgpd_prol)
+                , sbgp(Shared->sbgp)
+                , FirstOutputtedDecodedSample(Shared->FirstOutputtedDecodedSample)
+            #endif
         {
             Tags_Format=Tags_Max;
             MI=NULL;
