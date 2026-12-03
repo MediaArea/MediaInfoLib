@@ -4458,7 +4458,7 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
     Status[IsFinished]=true;
 
     //Real stream size
-    if (Config->ParseSpeed>=1 && StreamSource==IsStream && !StreamSource_IsShared && Buffer_TotalBytes)
+    if (Config->ParseSpeed>=1 && StreamSource==IsStream && !StreamSource_IsShared && Buffer_TotalBytes && (File_Size!=(int64u)-1 || Buffer_TotalBytes<=File_Offset+Buffer_Size)) //With an unknown file size, a skip up to its end is not a size
     {
         //Exception with text streams embedded in video
         if (StreamKind_Last==Stream_Text)
