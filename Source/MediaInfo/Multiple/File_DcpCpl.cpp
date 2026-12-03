@@ -865,6 +865,8 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
 //Id of this file in the Asset Map next to it (SMPTE ST 429-9 in a Mapped File Set, SMPTE ST 2067-2 7.3.1), empty if not found
 string Cpl_AssetMap_Id(const Ztring& File_Name)
 {
+    if (!RelatedFiles_CanBeSearched(File_Name))
+        return {}; //Not searched without file name (e.g. stdin) or in a build which can not open files
     const ZenLib::FileName Name(File_Name);
     auto Directory=Name.Path_Get();
     if (!Directory.empty())
