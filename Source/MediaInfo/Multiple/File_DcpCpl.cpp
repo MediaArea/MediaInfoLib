@@ -1866,7 +1866,7 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
     //Virtual Tracks of the Composition Playlist
     set<string> TrackIds;
     auto Cpl_IsFound=false;
-    if (!CompositionPlaylistId.empty())
+    if (!CompositionPlaylistId.empty() && RelatedFiles_CanBeSearched(File_Name))
     {
         const auto List=Dir::GetAllFileNames(ZenLib::FileName(File_Name).Path_Get(), Dir::Include_Files);
         for (const auto& Name : List)
