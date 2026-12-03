@@ -1179,23 +1179,24 @@ void File_Riff::Header_Parse()
     }
 
     //Testing malformed (not word aligned)
+    bool IsNotWordAligned_Deferred=false;
     if (!IsNotWordAligned_Tested && !IsBigEndian && Size_Complete %2)
     {
+        auto IsNotWordAligned_Check=[](const int8u* After, size_t After_Size) //Start of a chunk name right after the chunk
+        {
+            auto IsNameByte=[](int8u Value) {return (Value>='A' && Value<='z') || (Value>='0' && Value<='9') || Value==' ';};
+            auto IsName=[&IsNameByte](const int8u* Name) {return IsNameByte(Name[0]) && IsNameByte(Name[1]) && IsNameByte(Name[2]) && IsNameByte(Name[3]);};
+            if (!After_Size)
+                return false;
+            if (After[0]<'0' || After[0]>'9')
+                return IsNameByte(After[0]);
+            return After_Size>=5 && IsName(After) && !IsName(After+1); //Digit, e.g. "01wb" in AVI, but also a possible value of a padding byte followed by a name
+        };
         if (File_Offset+Buffer_Offset+8+Size_Complete==File_Size)
             IsNotWordAligned=true;
         #if defined(MEDIAINFO_FILE_YES) //TODO: seek if file API is not available
         else if (!File_Name.empty())
         {
-            auto IsNotWordAligned_Check=[](const int8u* After, size_t After_Size) //Start of a chunk name right after the chunk
-            {
-                auto IsNameByte=[](int8u Value) {return (Value>='A' && Value<='z') || (Value>='0' && Value<='9') || Value==' ';};
-                auto IsName=[&IsNameByte](const int8u* Name) {return IsNameByte(Name[0]) && IsNameByte(Name[1]) && IsNameByte(Name[2]) && IsNameByte(Name[3]);};
-                if (!After_Size)
-                    return false;
-                if (After[0]<'0' || After[0]>'9')
-                    return IsNameByte(After[0]);
-                return After_Size>=5 && IsName(After) && !IsName(After+1); //Digit, e.g. "01wb" in AVI, but also a possible value of a padding byte followed by a name
-            };
             File F(File_Name);
             F.GoTo(File_Offset+Buffer_Offset+8+Size_Complete); // TODO: remove this code and check non word aligned streams directly
             int8u Temp[5];
@@ -1203,7 +1204,35 @@ void File_Riff::Header_Parse()
                 IsNotWordAligned=true;
         }
         #endif //defined(MEDIAINFO_FILE_YES)
-        IsNotWordAligned_Tested=true;
+        else if (File_Offset+Buffer_Offset+8+Size_Complete<File_Size) //No file name (e.g. stdin), the bytes after the chunk from the buffer
+        {
+            int64u After_Size=File_Size-(File_Offset+Buffer_Offset+8+Size_Complete);
+            if (After_Size>5)
+                After_Size=5;
+            if (Size_Complete<=Buffer_Size-Buffer_Offset && 8+Size_Complete+After_Size<=Buffer_Size-Buffer_Offset) //Size_Complete alone first, the sum may wrap with a 64-bit size
+            {
+                if (IsNotWordAligned_Check(Buffer+Buffer_Offset+8+(size_t)Size_Complete, (size_t)After_Size))
+                    IsNotWordAligned=true;
+            }
+            else if (Size_Complete<=Buffer_MaximumSize && 8+Size_Complete+After_Size<=Buffer_MaximumSize
+                  && Name!=Elements::LIST && Name!=Elements::RIFF && Name!=Elements::RF64 && Name!=Elements::BW64 && Name!=Elements::ON2_
+                  && Name!=Elements::WAVE_data && Name!=Elements::AIFF_SSND && Name!=Elements::WAVE_axml) //Not for a chunk whose content is not kept in the buffer
+            {
+                Element_WaitForMoreData();
+                return;
+            }
+            else
+                IsNotWordAligned_Deferred=true; //Nothing to decide yet, the next odd-sized chunk is tested
+        }
+        if (!IsNotWordAligned_Deferred)
+        {
+            IsNotWordAligned_Tested=true;
+            if (IsNotWordAligned)
+                for (const auto& List : NotWordAligned_PaddedLists)
+                    if (List.first<Element_Level-1 && Element[List.first].Next==List.second)
+                        Element[List.first].Next--; //Still open list, its end was set with a padding byte
+            NotWordAligned_PaddedLists.clear();
+        }
     }
 
     //Coherency
@@ -1240,6 +1269,8 @@ void File_Riff::Header_Parse()
         if (Name==Elements::BW64)
             IsRIFF64=IsBW64=true;
         Get_C4 (Name,                                           "Real Name");
+        if (IsNotWordAligned_Deferred && Alignement_ExtraByte)
+            NotWordAligned_PaddedLists.emplace_back(Element_Level-1, File_Offset+Buffer_Offset+8+Size_Complete); //Padding byte to remove if the file is found not word aligned while the list is open
 
         //Handling buggy files
         if (Size_Complete>=8 && Size_Complete<12) //Not possible (would contain only the name of the RIFF block + the name of the sub-element, no size)
