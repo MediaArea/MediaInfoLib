@@ -847,6 +847,31 @@ const char* DolbyVision_Compatibility[] =
     "Blu-ray",
 };
 static const size_t DolbyVision_Compatibility_Size = sizeof(DolbyVision_Compatibility) / sizeof(const char*);
+#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES) || MEDIAINFO_CONFORMANCE
+// Transfer characteristics expected for a base layer signal cross-compatibility ID, nullptr if the VUI matches or is unknown
+static const char* DolbyVision_Compatibility_VUI_Mismatch(int8u CCID, const Ztring& transfer_characteristics)
+{
+    if (transfer_characteristics.empty())
+        return nullptr;
+    ZtringList List; // e.g. "HLG / HLG" with the alternative transfer characteristics
+    List.Separator_Set(0, __T(" / "));
+    List.Write(transfer_characteristics);
+    auto IsPQ=List.Find(__T("PQ"))!=Error;
+    auto IsHLG=List.Find(__T("HLG"))!=Error;
+    switch (CCID)
+    {
+        case 1: // HDR10
+        case 6: // Blu-ray
+            return IsPQ?nullptr:"PQ";
+        case 2: // SDR
+            return (IsPQ || IsHLG)?"not PQ or HLG":nullptr;
+        case 4: // HLG
+            return IsHLG?nullptr:"HLG";
+        default:
+            return nullptr;
+    }
+}
+#endif
 size_t DolbyVision_Compatibility_Pos(const Ztring& Value)
 {
 
@@ -2361,6 +2386,14 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         HDR["HDR_Format_Settings"].From_UTF8(Layers);
         if (Data.dm_compression<sizeof(DolbyVision_Compression)/sizeof(*DolbyVision_Compression) && DolbyVision_Compression[Data.dm_compression])
             HDR["HDR_Format_Compression"].From_UTF8(DolbyVision_Compression[Data.dm_compression]);
+        auto CCID_RPU=Data.ext_mapping_idc>>5; // Base layer signal cross-compatibility ID in the upper bits of ext_mapping_idc when it is set: 1 HDR10, 2 SDR, 4 HLG, 7 none
+        if (CCID_RPU==1 || CCID_RPU==2 || CCID_RPU==4)
+        {
+            HDR["HDR_Format_Compatibility"].From_UTF8(DolbyVision_Compatibility[CCID_RPU]);
+            if (DolbyVision_Conformance() && (Source==DV_Source_HEVC || Source==DV_Source_AVC))
+                if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch(CCID_RPU, Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics)))
+                    Fill_Conformance("Crosscheck DolbyVision ext_mapping_idc", ("Base layer signal compatibility "+string(DolbyVision_Compatibility[CCID_RPU])+" from Dolby Vision RPU ext_mapping_idc does not match "+(Source==DV_Source_AVC?"AVC":"HEVC")+" VUI transfer_characteristics (actual "+Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics).To_UTF8()+", expected "+Expected+')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
+        }
         Fill_HDR_Format(Stream_Video, StreamPos, HDR);
 
         // Mastering display, per HDR format if the other HDR formats have different values, else only if there is no other value
@@ -5002,7 +5035,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         Ztring HDR_ToAdd[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
         for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
             HDR_ToAdd[i-Video_HDR_Format]=ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, i);
-        Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_colour_range), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_matrix_coefficients));
+        Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_colour_range), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_matrix_coefficients), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_transfer_characteristics));
     }
     if (StreamKind==Stream_Image && !HDR_Temp[0].empty() && !ToAdd.Retrieve_Const(Stream_Image, StreamPos_From, Image_HDR_Format).empty())
     {
@@ -5159,7 +5192,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients)
+void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients, const Ztring& ToAdd_transfer_characteristics)
 {
     ZtringList Container_Formats, Stream_Formats;
     Container_Formats.Separator_Set(0, __T(" / "));
@@ -5290,10 +5323,19 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                 if (!ToAdd_matrix_coefficients.empty() && ToAdd_matrix_coefficients!=__T("IPT-PQ-C2"))
                     Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", (string("Dolby Vision configuration dv_profile ") + Profile_NoCompatibility + " does not permit HEVC VUI matrix_coeffs (actual " + ToAdd_matrix_coefficients.To_UTF8() + ", expected IPT-PQ-C2)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
             }
+            if (!Container_Compatibility.empty() && DolbyVision_Conformance())
+            {
+                //The base layer signal compatibility of the configuration against the VUI
+                for (size_t i=0; i<DolbyVision_Compatibility_Size; i++)
+                    if (DolbyVision_Compatibility[i] && Container_Compatibility==Ztring().From_UTF8(DolbyVision_Compatibility[i]))
+                        if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch((int8u)i, ToAdd_transfer_characteristics))
+                            Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_bl_signal_compatibility_id", ("Dolby Vision configuration dv_bl_signal_compatibility_id " + Container_Compatibility.To_UTF8() + " does not match HEVC VUI transfer_characteristics (actual " + ToAdd_transfer_characteristics.To_UTF8() + ", expected " + Expected + ')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos_To);
+            }
         }
     #else //MEDIAINFO_CONFORMANCE
         (void)ToAdd_colour_range;
         (void)ToAdd_matrix_coefficients;
+        (void)ToAdd_transfer_characteristics;
     #endif //MEDIAINFO_CONFORMANCE
 }
 
