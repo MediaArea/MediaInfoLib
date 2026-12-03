@@ -63,6 +63,7 @@ namespace Elements
 {
     const int32u AIFF_SSND=0x53534E44;
     const int32u AVI_=0x41564920;
+    const int32u AVI__movi=0x6D6F7669;
     const int32u BW64=0x42573634;
     const int32u FORM=0x464F524D;
     const int32u LIST=0x4C495354;
@@ -1299,6 +1300,11 @@ void File_Riff::Header_Parse()
         IsWaveBroken=true; //Non standard big files detection
     if (IsWaveBroken && (Name==Elements::WAVE || Name==Elements::WAVE_data))
         Size_Complete=File_Size-(File_Offset+Buffer_Offset+8); //Non standard big files detection
+    if (movi_Size && !Config->File_IsSeekable_Get() && Element_Level==(rec__Present?(size_t)5:(size_t)4) && Element[2].Code==Elements::AVI__movi && File_Offset+Buffer_Offset+8+Size_Complete-Alignement_ExtraByte>Element[2].Next)
+    {
+        GoTo(Element[2].Next, "AVI"); //Not seekable, chunks parsed in one pass: a damaged chunk ends it, the old index is after the list
+        return;
+    }
     if (movi_Size && Size_Complete>movi_Size/2 && 8+Size_Complete>1024*1024 && !((Name&0xFFFF0000)==0x69780000 || (Name&0x0000FFFF)==0x00006978) && Element_Level==(rec__Present?(size_t)5:(size_t)4) && Buffer_Offset+8+Size_Complete>Buffer_Size)
     {
         Buffer_DataToParse_End=File_Offset+Buffer_Offset+8+Size_Complete;
@@ -1329,7 +1335,7 @@ void File_Riff::Header_Parse()
 //---------------------------------------------------------------------------
 bool File_Riff::BookMark_Needed()
 {
-    if (!movi_Size || SecondPass)
+    if (!movi_Size || SecondPass || !Config->File_IsSeekable_Get()) //Not seekable: the chunks are parsed in the first pass
         return false;
 
     //Go to the first usefull chunk
