@@ -2261,6 +2261,18 @@ static Ztring DV_Primaries_String(const File__Analyze::DV_RPU::l9& L9)
         default: return __T("Index ")+Ztring::ToZtring(L9.source_primary_index);
     }
 }
+static Ztring DV_Display_String(const File__Analyze::DV_RPU::display& Display)
+{
+    // As the names of the predefined displays (e.g. "100-nit, BT.709, BT.1886"), with the minimum luminance first
+    Ztring Name;
+    if (Display.Luminance_Max)
+        Name=DV_Nits_String(Display.Luminance_Min)+__T(' ')+DV_Nits_String(Display.Luminance_Max)+__T("-nit");
+    if (!Display.Gamut.empty())
+        Name+=(Name.empty()?Ztring():Ztring(__T(", ")))+Display.Gamut;
+    if (!Display.Transfer.empty())
+        Name+=(Name.empty()?Ztring():Ztring(__T(", ")))+Display.Transfer;
+    return Name;
+}
 // Predefined displays, same IDs in the RPU (target_display_index) and in the XML metadata (ID)
 struct dv_display
 {
@@ -2291,7 +2303,7 @@ static const dv_display DV_TargetDisplays[]=
     { 49, 1000, "1000-nit, BT.2020, ST.2084, Full" },
 };
 template<size_t Size>
-static const dv_display* DV_Display_Get(const dv_display (&Displays)[Size], int8u ID)
+static const dv_display* DV_Display_Get(const dv_display (&Displays)[Size], int32u ID)
 {
     for (const auto& Display : Displays)
         if (Display.ID==ID)
@@ -2471,55 +2483,157 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         Fill_SetOptions(Stream_Video, StreamPos, "DolbyVision MasteringDisplay_Diagonal", "N NT");
     }
 
-    // Target displays, names of the predefined displays if known
+    // Intended color volume (XML version 6), with the mastering display
+    if (!Data.L0.empty())
     {
-        vector<pair<float64, Ztring> > Targets;
-        const auto Target_Add=[&](float64 Nits, const Ztring& Name) {
+        ZtringList ColorPrimaries, Luminance;
+        ColorPrimaries.Separator_Set(0, __T(" / "));
+        Luminance.Separator_Set(0, __T(" / "));
+        for (const auto& L0 : Data.L0)
+        {
+            if (!L0.Gamut.empty() && ColorPrimaries.Find(L0.Gamut)==Error)
+                ColorPrimaries.push_back(L0.Gamut);
+            if (L0.Luminance_Max)
+            {
+                auto Luminance_Value=DV_Luminance_String(L0.Luminance_Min, L0.Luminance_Max);
+                if (Luminance.Find(Luminance_Value)==Error)
+                    Luminance.push_back(Luminance_Value);
+            }
+        }
+        if (!ColorPrimaries.empty())
+            Fill(Stream_Video, StreamPos, "DolbyVision IntendedColorVolume_ColorPrimaries", ColorPrimaries.Read());
+        if (!Luminance.empty())
+            Fill(Stream_Video, StreamPos, "DolbyVision IntendedColorVolume_Luminance", Luminance.Read());
+    }
+
+    // Target displays: CM 2.9 targets of the Level 2 trims, CM 4.0 targets of the Level 8 trims, anchor target and SDR definition (XML version 6)
+    // Names of the predefined displays if known, else from their definition in the metadata
+    {
+        const auto Definition_Get=[&](int32u ID)->const DV_RPU::display* {
+            for (const auto& Display : Data.TargetDisplays)
+                if (Display.ID==ID)
+                    return &Display;
+            return nullptr;
+        };
+        const auto Target_Nits=[&](int32u ID)->float64 {
+            for (const auto& L10 : Data.L10)
+                if (L10.target_display_index==ID)
+                    return DV_PQ12_ToNits(L10.target_max_PQ);
+            if (const auto* Definition=Definition_Get(ID))
+                return Definition->Luminance_Max;
+            const auto* Predefined=DV_Display_Get(DV_TargetDisplays, ID);
+            return Predefined?Predefined->Nits:0;
+        };
+        const auto Target_Name=[&](int32u ID)->Ztring {
+            const auto* Predefined=DV_Display_Get(DV_TargetDisplays, ID);
+            if (Predefined && Predefined->Name)
+                return Ztring().From_UTF8(Predefined->Name);
+            if (const auto* Definition=Definition_Get(ID))
+                return Definition->Name.empty()?DV_Display_String(*Definition):Definition->Name;
+            auto Nits=Target_Nits(ID);
+            return Nits?(DV_Nits_String(Nits)+__T("-nit")):(__T("Target display ")+Ztring::ToZtring(ID));
+        };
+        typedef vector<pair<float64, Ztring> > targets;
+        const auto Target_Add=[](targets& Targets, float64 Nits, const Ztring& Name) {
             for (const auto& Target : Targets)
                 if (Target.second==Name)
                     return;
             Targets.emplace_back(Nits, Name);
         };
-        for (auto target_display_index : Data.L8_target_display_index)
-        {
-            const auto* Predefined=DV_Display_Get(DV_TargetDisplays, target_display_index);
-            float64 Nits=Predefined?Predefined->Nits:0;
-            for (const auto& L10 : Data.L10)
-                if (L10.target_display_index==target_display_index)
-                {
-                    Nits=DV_PQ12_ToNits(L10.target_max_PQ);
-                    break;
-                }
-            Ztring Name;
-            if (Predefined && Predefined->Name)
-                Name.From_UTF8(Predefined->Name);
-            else
-            {
-                for (const auto& TargetDisplay_Name : Data.TargetDisplay_Names)
-                    if (TargetDisplay_Name.first==target_display_index)
-                        Name=TargetDisplay_Name.second;
-                if (Name.empty())
-                    Name=Nits?(DV_Nits_String(Nits)+__T("-nit")):(__T("Target display ")+Ztring::ToZtring(target_display_index));
-            }
-            Target_Add(Nits, Name);
-        }
+        const auto Targets_Fill=[&](const char* Parameter, targets& Targets) {
+            stable_sort(Targets.begin(), Targets.end(), [](const pair<float64, Ztring>& a, const pair<float64, Ztring>& b) { return a.first<b.first; });
+            ZtringList List;
+            List.Separator_Set(0, __T(" / "));
+            for (const auto& Target : Targets)
+                List.push_back(Target.second);
+            if (!List.empty())
+                Fill(Stream_Video, StreamPos, Parameter, List.Read());
+        };
+        targets Targets_CM40;
+        for (auto ID : Data.L8_target_display_index)
+            Target_Add(Targets_CM40, Target_Nits(ID), Target_Name(ID));
+        targets Targets_CM29;
+        for (auto ID : Data.L2_target_display_index)
+            Target_Add(Targets_CM29, Target_Nits(ID), Target_Name(ID));
         for (auto target_max_PQ : Data.L2_target_max_PQ)
         {
+            // Only the peak luminance in the RPU, the name of the CM 4.0 target with the same peak luminance if any
             auto Nits=DV_PQ12_ToNits(target_max_PQ);
-            auto IsKnown=false;
-            for (const auto& Target : Targets)
+            Ztring Name;
+            for (const auto& Target : Targets_CM40)
                 if (Target.first==Nits)
-                    IsKnown=true;
-            if (!IsKnown)
-                Target_Add(Nits, DV_Nits_String(Nits)+__T("-nit"));
+                    Name=Target.second;
+            Target_Add(Targets_CM29, Nits, Name.empty()?(DV_Nits_String(Nits)+__T("-nit")):Name);
         }
-        stable_sort(Targets.begin(), Targets.end(), [](const pair<float64, Ztring>& a, const pair<float64, Ztring>& b) { return a.first<b.first; });
+        Targets_Fill("DolbyVision TargetDisplays_CM29", Targets_CM29);
+        Targets_Fill("DolbyVision TargetDisplays_CM40", Targets_CM40);
+        if (Targets_CM29.empty() && Targets_CM40.empty() && !Data.TargetDisplays.empty())
+        {
+            // Declared targets without the trims using them (e.g. global data alone), listed without their purpose
+            targets Targets;
+            for (const auto& Display : Data.TargetDisplays)
+                Target_Add(Targets, Display.Luminance_Max, Target_Name(Display.ID));
+            Targets_Fill("DolbyVision TargetDisplays", Targets);
+        }
+        const auto Displays_Fill=[&](const char* Parameter, const vector<DV_RPU::display>& Displays) {
+            ZtringList List;
+            List.Separator_Set(0, __T(" / "));
+            for (const auto& Display_Item : Displays)
+            {
+                auto Display=Display_Item;
+                if (Display.Transfer.empty())
+                {
+                    // The anchor target has no transfer function in the XML, the one of the target with the same ID, luminance and gamut
+                    for (const auto& Definition : Data.TargetDisplays)
+                        if (Definition.ID==Display.ID && Definition.Luminance_Max==Display.Luminance_Max && Definition.Gamut==Display.Gamut)
+                        {
+                            Display.Transfer=Definition.Transfer;
+                            break;
+                        }
+                }
+                auto Name=Display.Name.empty()?DV_Display_String(Display):Display.Name;
+                if (!Name.empty() && List.Find(Name)==Error)
+                    List.push_back(Name);
+            }
+            if (!List.empty())
+                Fill(Stream_Video, StreamPos, Parameter, List.Read());
+        };
+        Displays_Fill("DolbyVision AnchorTarget", Data.AnchorTargets);
+        Displays_Fill("DolbyVision SDRDefinition", Data.SDRDefinitions);
+    }
+
+    // Creation profile and creative environment (XML version 6)
+    if (!Data.CreationProfiles.empty())
+    {
         ZtringList List;
         List.Separator_Set(0, __T(" / "));
-        for (const auto& Target : Targets)
-            List.push_back(Target.second);
+        for (const auto& CreationProfile : Data.CreationProfiles)
+            if (List.Find(CreationProfile)==Error)
+                List.push_back(CreationProfile);
+        Fill(Stream_Video, StreamPos, "DolbyVision CreationProfile", List.Read());
+    }
+    if (!Data.CreativeEnvironments.empty())
+    {
+        ZtringList List;
+        List.Separator_Set(0, __T(" / "));
+        for (const auto& CreativeEnvironment : Data.CreativeEnvironments)
+        {
+            Ztring Value;
+            if (CreativeEnvironment.first>=0)
+                Value+=__T("Surround luminance PQ: ")+DV_Nits_String(CreativeEnvironment.first);
+            if (CreativeEnvironment.second>=0)
+            {
+                if (!Value.empty())
+                    Value+=__T(", s");
+                else
+                    Value+=__T('S');
+                Value+=__T("tep out of black PQ: ")+DV_Nits_String(CreativeEnvironment.second);
+            }
+            if (!Value.empty() && List.Find(Value)==Error)
+                List.push_back(Value);
+        }
         if (!List.empty())
-            Fill(Stream_Video, StreamPos, "DolbyVision TargetDisplays", List.Read());
+            Fill(Stream_Video, StreamPos, "DolbyVision CreativeEnvironment", List.Read());
     }
 
     // Light levels
@@ -2647,6 +2761,32 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         }
         Fill(Stream_Video, StreamPos, "DolbyVision Content_Type", ContentType.Read());
         Fill(Stream_Video, StreamPos, "DolbyVision WhitePoint", WhitePoint.Read());
+    }
+
+    // De-judder strength (Level 11x, XML version 6): the knob from 0 to 12 is the RPU value minus 1, the XML value is the RPU value divided by 13 except at the ends
+    if (!Data.L11x.empty())
+    {
+        ZtringList List;
+        List.Separator_Set(0, __T(" / "));
+        for (auto L11x : Data.L11x)
+        {
+            Ztring Value;
+            if (L11x<0)
+                Value=__T("Off"); // -1 in the XML, 0 in the RPU
+            else if (L11x>1.5)
+                Value=__T("True max"); // 2 in the XML, 15 in the RPU
+            else
+            {
+                auto RPU_Value=float64_int64s(L11x*13)+1; // 0 to 0.8462 for the knob 0 to 11 (RPU value 1 to 12), 0.9231 for the RPU value 13 without knob, 1 for the knob 12 (RPU value 14, max with offset)
+                if (RPU_Value==13)
+                    Value=__T("RPU value 13");
+                else
+                    Value=Ztring::ToZtring(RPU_Value==14?12:(RPU_Value-1));
+            }
+            if (List.Find(Value)==Error)
+                List.push_back(Value);
+        }
+        Fill(Stream_Video, StreamPos, "DolbyVision DeJudderStrength", List.Read());
     }
 
     // Values for the whole stream, always available with XML metadata, only when the whole stream is parsed with the RPU
