@@ -2115,7 +2115,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
         Mark_1();
         Get_S2 (15, ESCR_14,                                    "PTS_14");
         Mark_1();
-        Get_S2 (15, ESCR_extension,                             "ESCR_extension");
+        Get_S2 ( 9, ESCR_extension,                             "ESCR_extension");
         Mark_1();
         BS_End();
         Element_End0();
