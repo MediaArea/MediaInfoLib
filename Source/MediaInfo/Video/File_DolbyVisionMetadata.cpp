@@ -702,6 +702,17 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         if (Shot_Out < In_Value + Duration_Value)
             Shot_Out = In_Value + Duration_Value;
     };
+    const auto Shot_Levels_Parse = [&](XMLElement* Shot)
+    {
+        for (XMLElement* Shot_Item = Shot->FirstChildElement(); Shot_Item; Shot_Item = Shot_Item->NextSiblingElement())
+        {
+            if (Is(Shot_Item, "PluginNode"))
+                DynamicData_Parse(Shot_Item);
+            if (Is(Shot_Item, "Frame"))
+                if (XMLElement* PluginNode = Child(Shot_Item, "PluginNode"))
+                    DynamicData_Parse(PluginNode);
+        }
+    };
     const auto Shot_Parse = [&](XMLElement* Shot)
     {
         if (XMLElement* Record = Child(Shot, "Record"))
@@ -714,14 +725,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                 Shot_Add(Ztring().From_UTF8(In_Text).To_int64u(), Ztring().From_UTF8(Duration_Text).To_int64u());
         }
         Shot_HasL5 = false;
-        for (XMLElement* Shot_Item = Shot->FirstChildElement(); Shot_Item; Shot_Item = Shot_Item->NextSiblingElement())
-        {
-            if (Is(Shot_Item, "PluginNode"))
-                DynamicData_Parse(Shot_Item);
-            if (Is(Shot_Item, "Frame"))
-                if (XMLElement* PluginNode = Child(Shot_Item, "PluginNode"))
-                    DynamicData_Parse(PluginNode);
-        }
+        Shot_Levels_Parse(Shot);
         if (!Shot_HasL5)
             Shot_WithoutL5 = true;
     };
@@ -953,14 +957,22 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
     {
     if (!MasterElement)
         continue;
-    if (IsWholeStream && Is(MasterElement, "DolbyVisionFrameData") && Child(MasterElement, "Record"))
-        Shot_Parse(MasterElement); // Version 2.x, the shot data is directly in the frame data
+    if (Is(MasterElement, "DolbyVisionFrameData") && Child(MasterElement, "Record"))
+    {
+        // Version 2.x, the shot data is directly in the frame data
+        if (IsWholeStream)
+            Shot_Parse(MasterElement);
+        else
+            Shot_Levels_Parse(MasterElement); // The levels of the frame, not the shot of a frame only
+    }
     for (XMLElement* DolbyVisionGlobalData_Item=MasterElement->FirstChildElement(); DolbyVisionGlobalData_Item; DolbyVisionGlobalData_Item=DolbyVisionGlobalData_Item->NextSiblingElement())
     {
         if (Is(DolbyVisionGlobalData_Item, "Shot"))
         {
-            if (IsWholeStream) // Not the shot of a frame only
+            if (IsWholeStream)
                 Shot_Parse(DolbyVisionGlobalData_Item);
+            else
+                Shot_Levels_Parse(DolbyVisionGlobalData_Item); // The levels of the frame, not the shot of a frame only
             continue;
         }
         if (Is(DolbyVisionGlobalData_Item, "ColorEncoding"))
