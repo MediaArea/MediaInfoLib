@@ -729,6 +729,7 @@ File__Analyze::File__Analyze ()
 
     //Header
     Header_Size=0;
+    Header_IsProblem=false;
 
     //Elements
     Element_WantNextLevel=false;
@@ -3106,6 +3107,7 @@ bool File__Analyze::Header_Manage()
         Elem2.UnTrusted=false;
         Elem2.WaitForMoreData=true;
     }
+    Header_IsProblem=Elem2.UnTrusted;
     if (Elem2.UnTrusted) //Problem
     {
         Elem2.UnTrusted=false;
@@ -3284,7 +3286,7 @@ bool File__Analyze::Data_Manage()
 {
     Element_WantNextLevel=false;
     auto& Elem = Element[Element_Level];
-    if (!Elem.UnTrusted && (!Status[IsFinished] || Status[IsAccepted])) //Not for a parser rejected during the parsing of the header
+    if (!Elem.UnTrusted && !Header_IsProblem && (!Status[IsFinished] || Status[IsAccepted])) //Not for a parser rejected during the parsing of the header, nor for the byte skipped after a header not trusted
     {
         Element_Code=Elem.Code;
         //size_t Element_Level_Save=Element_Level;

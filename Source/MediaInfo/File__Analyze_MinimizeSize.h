@@ -1608,6 +1608,7 @@ public: //TO CHANGE
     };
     std::vector<unescape> Unescapes;
     int64u Header_Size;             //Size of the header of the current element
+    bool   Header_IsProblem;        //The header of the current element is not trusted, its data is not parsed
 private :
 
     //Elements
