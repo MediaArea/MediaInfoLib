@@ -2231,7 +2231,11 @@ bool File__Analyze::Buffer_Parse()
 
     //Data
     if (!Data_Manage())
+    {
+        if (File_Offset+Buffer_Size>=File_Size)
+            Merge_Conformance(); //Items of the element keep their position, the data never comes
         return false; //Wait for more data
+    }
 
     Buffer_TotalBytes_LastSynched=Buffer_TotalBytes+Buffer_Offset;
     Merge_Conformance();
@@ -3137,6 +3141,8 @@ bool File__Analyze::Header_Manage()
     {
         //The header is not complete, need more data
         Elem2.WaitForMoreData=true;
+        if (File_Offset+Buffer_Size>=File_Size)
+            Merge_Conformance(); //Items of the header keep their position, the data never comes
         Element_End0(); //Header
         Element_End0(); //Element
         return false;
@@ -4405,6 +4411,9 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
 {
     if (Status[IsFinished])
         return;
+
+    if (Element_Level)
+        Merge_Conformance(); //Items of the element being parsed keep their position
 
     #if MEDIAINFO_ADVANCED
         if (!IsSub && Config->TimeCode_Dumps)
