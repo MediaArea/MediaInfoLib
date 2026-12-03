@@ -1522,6 +1522,7 @@ void MediaInfo_Internal::Entry()
             int64u Cin_Offset=0;
             bool Cin_IsRead=false;
             bool Cin_IsStopped=false;
+            bool Cin_IsParsed=false;
             const auto Cin_Size_Set=[this](int64u Size) //End of the input known during the parsing
             {
                 CriticalSectionLocker CSL(CS);
@@ -1540,7 +1541,7 @@ void MediaInfo_Internal::Entry()
                 }
                 else if (!Cin_Offset)
                     Open_Buffer_Init();
-                bool IsFinished=Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished];
+                bool IsFinished=Cin_IsParsed || Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished]; //After the end of the parsing, the input is read only for its size
 
                 //A jump inside this data is done with it, stdin can not seek
                 std::vector<int64u> Jumps;
@@ -1581,8 +1582,10 @@ void MediaInfo_Internal::Entry()
                 bool IsEnded=Cin->Current(Buffer_New, Buffer_Size_New, IsLast, IsHeld);
                 if (Buffer_Size_New)
                 {
-                    if (Cin_Parse(Buffer_New, Buffer_Size_New, IsLast) || Config.RequestTerminate)
+                    bool IsFinished=Cin_Parse(Buffer_New, Buffer_Size_New, IsLast);
+                    if ((IsFinished && Config.File_ParseSpeed_Get()<1) || Config.RequestTerminate)
                         break;
+                    Cin_IsParsed=IsFinished; //Full parsing: the input is read to its end, for its size as with a file
                     if (TimeOut!=(clock_t)-1)
                         LastIn=clock();
                 }

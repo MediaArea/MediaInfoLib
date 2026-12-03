@@ -1822,7 +1822,17 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
             Element[Pos].Next=File_Size_;
     File_Size=File_Size_;
     if (!IsSub && Count_Get(Stream_General) && Retrieve_Const(Stream_General, 0, General_FileSize).empty())
+    {
         Fill(Stream_General, 0, General_FileSize, File_Size);
+        if (Status[IsFinished]) //Size known after the end of the parsing (e.g. stdin read to its end), the values derived from it are filled again
+        {
+            Streams_Finish_StreamOnly();
+            Streams_Finish_InterStreams();
+            Streams_Finish_StreamOnly();
+            if (!Config->File_IsReferenced_Get() && MediaInfoLib::Config.ReadByHuman_Get())
+                Streams_Finish_HumanReadable();
+        }
+    }
 }
 
 //---------------------------------------------------------------------------
