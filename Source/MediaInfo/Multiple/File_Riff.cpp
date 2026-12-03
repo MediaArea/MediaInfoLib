@@ -1186,14 +1186,21 @@ void File_Riff::Header_Parse()
         #if defined(MEDIAINFO_FILE_YES) //TODO: seek if file API is not available
         else if (!File_Name.empty())
         {
+            auto IsNotWordAligned_Check=[](const int8u* After, size_t After_Size) //Start of a chunk name right after the chunk
+            {
+                auto IsNameByte=[](int8u Value) {return (Value>='A' && Value<='z') || (Value>='0' && Value<='9') || Value==' ';};
+                auto IsName=[&IsNameByte](const int8u* Name) {return IsNameByte(Name[0]) && IsNameByte(Name[1]) && IsNameByte(Name[2]) && IsNameByte(Name[3]);};
+                if (!After_Size)
+                    return false;
+                if (After[0]<'0' || After[0]>'9')
+                    return IsNameByte(After[0]);
+                return After_Size>=5 && IsName(After) && !IsName(After+1); //Digit, e.g. "01wb" in AVI, but also a possible value of a padding byte followed by a name
+            };
             File F(File_Name);
             F.GoTo(File_Offset+Buffer_Offset+8+Size_Complete); // TODO: remove this code and check non word aligned streams directly
-            int8u Temp;
-            if (F.Read(&Temp, 1))
-            {
-                if (!((Temp<'A' || Temp>'z') && Temp!=' '))
-                    IsNotWordAligned=true;
-            }
+            int8u Temp[5];
+            if (IsNotWordAligned_Check(Temp, F.Read(Temp, 5)))
+                IsNotWordAligned=true;
         }
         #endif //defined(MEDIAINFO_FILE_YES)
         IsNotWordAligned_Tested=true;
