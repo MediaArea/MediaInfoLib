@@ -130,11 +130,11 @@ bool File_Rar::FileHeader_Begin()
 //---------------------------------------------------------------------------
 bool File_Rar::Header_Begin()
 {
-    if (Element_Offset+7>Element_Size)
+    if (Buffer_Offset+7>Buffer_Size)
         return false; //Not enough data for header size
-    int16u HEAD_SIZE=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+5);
+    int16u HEAD_SIZE=LittleEndian2int16u(Buffer+Buffer_Offset+5);
 
-    if (Element_Offset+HEAD_SIZE>Element_Size)
+    if (Buffer_Offset+HEAD_SIZE>Buffer_Size)
         return false; //Not enough data for header
 
     return true;

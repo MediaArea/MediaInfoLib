@@ -1817,7 +1817,7 @@ bool File_MpegTs::Synched_Test()
                         if (*Table_ID)
                         {
                             //Searching table_id_extension, version_number, section_number
-                            if (!(Buffer[Buffer_Offset+Version_Pos+1]&0x80)) //section_syntax_indicator
+                            if (Version_Pos+1>=BDAV_Size+188 || !(Buffer[Buffer_Offset+Version_Pos+1]&0x80)) //section_syntax_indicator, not in this packet: handled as 0 (TDT, TOT)
                             {
                                 if (table_id==0x70 && Config_Trace_TimeSection_OnlyFirstOccurrence)
                                 {
@@ -2354,7 +2354,7 @@ void File_MpegTs::Read_Buffer_AfterParsing()
             }
 
             //Jumping
-            if (Config->ParseSpeed<1.0 && Config->File_IsSeekable_Get()
+            if (Config->ParseSpeed<1.0 && (Config->File_IsSeekable_Get() || Config->File_IsForwardOnly) //Forward only: the end is reached by skipping, or by parsing up to it when the size is unknown
             #if MEDIAINFO_ADVANCED
              && (!Config->File_IgnoreSequenceFileSize_Get() || Config->File_Names_Pos!=Config->File_Names.size()) // TODO: temporary disabling theses options for MPEG-TS (see above), because it does not work as expected
             #endif //MEDIAINFO_ADVANCED

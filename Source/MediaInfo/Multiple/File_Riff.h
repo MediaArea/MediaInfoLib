@@ -195,6 +195,7 @@ private :
     bool   IsWaveBroken;
     bool   IsNotWordAligned;
     bool   IsNotWordAligned_Tested;
+    std::vector<std::pair<size_t, int64u> > NotWordAligned_PaddedLists; //Level and end of the odd-sized lists opened with a padding byte before the test
     bool   SecondPass;      //Second pass for streams
     File__Analyze*  DV_FromHeader;
     enum kind

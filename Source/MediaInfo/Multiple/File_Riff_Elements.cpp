@@ -2682,7 +2682,7 @@ void File_Riff::AVI__movi()
         movi_Size+=Element_TotalSize_Get();
 
     //We must parse moov?
-    if (NeedOldIndex || (stream_Count==0 && Index_Pos.empty()))
+    if ((NeedOldIndex && Config->File_IsSeekable_Get()) || (stream_Count==0 && Index_Pos.empty())) //Not seekable: no jump back after the index, the chunks are parsed now
     {
         //Jumping
         #if MEDIAINFO_TRACE
@@ -2743,7 +2743,16 @@ void File_Riff::AVI__movi_xxxx()
         return;
     }
 
+    const size_t Stream_Size_Before=Stream.size();
     stream& StreamItem = Stream[Stream_ID];
+    if (Stream.size()!=Stream_Size_Before && !Config->File_IsSeekable_Get())
+        StreamItem.SearchingPayload=false; //Not declared in the headers and not met in an index, not counted in stream_Count
+    if (!Element_Size && !Config->File_IsSeekable_Get())
+    {
+        Element_DoNotShow(); //Empty chunk, not counted as with the parsing from the old index, which ignores entries of size 0
+        AVI__movi_StreamJump();
+        return;
+    }
     #if MEDIAINFO_DEMUX
         if (StreamItem.Rate) //AVI
         {
@@ -2971,10 +2980,12 @@ bool File_Riff::AVI__movi_xxxx___wb_PcmIsComplete(stream& StreamItem)
 void File_Riff::AVI__movi_StreamJump()
 {
     //Jump to next useful data
-    if (!Index_Pos.empty())
+    if (!Index_Pos.empty() && (stream_Count==0 || Config->File_IsSeekable_Get())) //Not seekable: the chunks are parsed up to the end of the streams parsing, then only the index chunks
     {
         if (Index_Pos.begin()->first<=File_Offset+Buffer_Offset && Element_Code!=Elements::AVI__movi)
             Index_Pos.erase(Index_Pos.begin());
+        while (!Config->File_IsSeekable_Get() && !Index_Pos.empty() && Index_Pos.begin()->first<File_Offset+Buffer_Offset)
+            Index_Pos.erase(Index_Pos.begin()); //Index chunks parsed with the other chunks
         int64u ToJump=File_Size;
         if (!Index_Pos.empty())
             ToJump=Index_Pos.begin()->first;

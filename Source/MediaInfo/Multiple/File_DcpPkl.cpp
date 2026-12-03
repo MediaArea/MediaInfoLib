@@ -335,7 +335,8 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
     const auto IsImf=IsDraft || !strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL");
     if (IsDraft)
         Errors_Imf.Add("Namespace is not the one of a published edition (actual "+string(NameSpace)+")");
-    //Id of this file in the Asset Map (SMPTE ST 429-9)
+    //Id of this file in the Asset Map (SMPTE ST 429-9), not searched without file name (e.g. stdin) or in a build which can not open files
+    if (RelatedFiles_CanBeSearched(File_Name))
     {
         const ZenLib::FileName Name(File_Name);
         auto Directory=Name.Path_Get();

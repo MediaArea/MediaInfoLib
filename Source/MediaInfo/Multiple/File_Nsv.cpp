@@ -1205,12 +1205,7 @@ void File_StarDiva::Read_Buffer_Continue()
                     for (size_t i=0; i<i_Max; i++)
                     {
                         size_t CurrentOffset=Element_Offset+i*j;
-                        int32u Current;
-                        switch (j)
-                        {
-                        case 2: Current=LittleEndian2int16u(Buffer+CurrentOffset); break;
-                        case 4: Current=LittleEndian2int32u(Buffer+CurrentOffset); break;
-                        }
+                        int32u Current=j==2?LittleEndian2int16u(Buffer+CurrentOffset):LittleEndian2int32u(Buffer+CurrentOffset);
                         if (Current<Previous)
                         {
                             IsNOK=true;
@@ -1394,7 +1389,7 @@ void File_StarDiva::Read_Buffer_Continue()
             size_t Max=JL_TotalSize;
             map<int, size_t> CheckOfMultiplesOfTimes2x_Values;
             int CheckOfMultiplesOfTimes2x=4;
-            int CheckOfMultiplesOfTimes2x_Previous=CheckOfMultiplesOfTimes2x;
+            int CheckOfMultiplesOfTimes2x_Previous=0; // No catch yet
             for (;;)
             {
                 size_t i=Element_Offset+Times.size()*CheckOfMultiplesOfTimes2x/2;
@@ -1431,7 +1426,7 @@ void File_StarDiva::Read_Buffer_Continue()
                 {
                     // Check if it is part of the previous catch
                     bool PartOfPrevious=false;
-                    if (CheckOfMultiplesOfTimes2x_Previous!=CheckOfMultiplesOfTimes2x)
+                    if (CheckOfMultiplesOfTimes2x_Previous)
                     {
                         PartOfPrevious=true;
                         size_t j_Max=Element_Offset+CheckOfMultiplesOfTimes2x_Previous/2*Times.size();

@@ -159,6 +159,7 @@ File_Iab::File_Iab()
     Frame_Count_Valid=1;
 
     //Temp
+    Version=(int16u)-1;
     SampleRate=(int8u)-1;
     BitDepth=(int8u)-1;
     FrameRate=(int8u)-1;
@@ -532,7 +533,8 @@ void File_Iab::Streams_Fill()
     Stream_Prepare(Stream_Audio);
     Fill(Stream_Audio, 0, Audio_Format, "IAB");
     Fill(Stream_Audio, 0, Audio_Format_Info, "Immersive Audio Bitstream");
-    Fill(Stream_Audio, 0, Audio_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+    if (Version!=(int16u)-1) //Not set if accepted from the frame header only or if the IAFrame element is empty
+        Fill(Stream_Audio, 0, Audio_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
     if (SampleRate<4 && Iab_SampleRate[SampleRate])
         Fill(Stream_Audio, 0, Audio_SamplingRate, Iab_SampleRate[SampleRate]);
     if (BitDepth<4 && Iab_BitDepth[BitDepth])
@@ -645,7 +647,11 @@ void File_Iab::IAFrame()
 {
     //Parsing
     int32u MaxRendered, SubElementCount;
-    Get_B1 (Version,                                                "Version");
+    int8u Version8;
+    Get_B1 (Version8,                                               "Version");
+    if (!Element_IsOK())
+        return; //No version byte
+    Version=Version8;
     if (Version==1)
     {
         BS_Begin();

@@ -1974,7 +1974,7 @@ void File_Mk::Header_Parse()
         return;
     }
 
-    if ((Name==Elements::Segment_Cluster_BlockGroup_Block || Name==Elements::Segment_Cluster_SimpleBlock) && Buffer_Offset+Element_Offset+Size>Buffer_Size && File_Buffer_Size_Hint_Pointer)
+    if ((Name==Elements::Segment_Cluster_BlockGroup_Block || Name==Elements::Segment_Cluster_SimpleBlock) && Buffer_Offset+Element_Offset+Size>Buffer_Size && File_Offset+Buffer_Offset+Element_Offset+Size<=File_Size && File_Buffer_Size_Hint_Pointer) //Not for a block going past the end of the file, the missing bytes never come
     {
         int64u Buffer_Size_Target = (size_t)(Buffer_Offset + Element_Offset + Size - Buffer_Size + Element_Offset); //+Element_Offset for next packet header
 

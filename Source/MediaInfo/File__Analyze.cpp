@@ -729,6 +729,7 @@ File__Analyze::File__Analyze ()
 
     //Header
     Header_Size=0;
+    Header_IsProblem=false;
 
     //Elements
     Element_WantNextLevel=false;
@@ -1320,7 +1321,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
     //Demand to go elsewhere
     if (File_GoTo!=(int64u)-1)
     {
-        if (Config->File_IsSeekable_Get())
+        if (Config->File_IsSeekable_Get() || Config->File_IsForwardOnly) //Forward only: the next data is after this buffer, skipped up to a jump forward
         {
             if (File_GoTo>=File_Size)
                 File_GoTo=File_Size;
@@ -1812,6 +1813,30 @@ void File__Analyze::Open_Buffer_Position_Set (int64u File_Offset_)
 }
 
 //---------------------------------------------------------------------------
+void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
+{
+    if (File_Size!=(int64u)-1 || File_Size_==(int64u)-1)
+        return; //Only an unknown size becoming known during the parsing (e.g. end of stdin), without the new initialization of Open_Buffer_Init()
+
+    for (size_t Pos=0; Pos<=Element_Level; Pos++)
+        if (Element[Pos].Next==File_Size)
+            Element[Pos].Next=File_Size_;
+    File_Size=File_Size_;
+    if (!IsSub && Count_Get(Stream_General) && Retrieve_Const(Stream_General, 0, General_FileSize).empty())
+    {
+        Fill(Stream_General, 0, General_FileSize, File_Size);
+        if (Status[IsFinished]) //Size known after the end of the parsing (e.g. stdin read to its end), the values derived from it are filled again
+        {
+            Streams_Finish_StreamOnly();
+            Streams_Finish_InterStreams();
+            Streams_Finish_StreamOnly();
+            if (!Config->File_IsReferenced_Get() && MediaInfoLib::Config.ReadByHuman_Get())
+                Streams_Finish_HumanReadable();
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_CheckFileModifications()
 {
     Read_Buffer_CheckFileModifications();
@@ -2206,7 +2231,11 @@ bool File__Analyze::Buffer_Parse()
 
     //Data
     if (!Data_Manage())
+    {
+        if (File_Offset+Buffer_Size>=File_Size)
+            Merge_Conformance(); //Items of the element keep their position, the data never comes
         return false; //Wait for more data
+    }
 
     Buffer_TotalBytes_LastSynched=Buffer_TotalBytes+Buffer_Offset;
     Merge_Conformance();
@@ -3082,6 +3111,7 @@ bool File__Analyze::Header_Manage()
         Elem2.UnTrusted=false;
         Elem2.WaitForMoreData=true;
     }
+    Header_IsProblem=Elem2.UnTrusted;
     if (Elem2.UnTrusted) //Problem
     {
         Elem2.UnTrusted=false;
@@ -3111,6 +3141,8 @@ bool File__Analyze::Header_Manage()
     {
         //The header is not complete, need more data
         Elem2.WaitForMoreData=true;
+        if (File_Offset+Buffer_Size>=File_Size)
+            Merge_Conformance(); //Items of the header keep their position, the data never comes
         Element_End0(); //Header
         Element_End0(); //Element
         return false;
@@ -3260,7 +3292,7 @@ bool File__Analyze::Data_Manage()
 {
     Element_WantNextLevel=false;
     auto& Elem = Element[Element_Level];
-    if (!Elem.UnTrusted && (!Status[IsFinished] || Status[IsAccepted])) //Not for a parser rejected during the parsing of the header
+    if (!Elem.UnTrusted && !Header_IsProblem && (!Status[IsFinished] || Status[IsAccepted])) //Not for a parser rejected during the parsing of the header, nor for the byte skipped after a header not trusted
     {
         Element_Code=Elem.Code;
         //size_t Element_Level_Save=Element_Level;
@@ -4380,6 +4412,9 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
     if (Status[IsFinished])
         return;
 
+    if (Element_Level)
+        Merge_Conformance(); //Items of the element being parsed keep their position
+
     #if MEDIAINFO_ADVANCED
         if (!IsSub && Config->TimeCode_Dumps)
             Config->TimeCode_Dumps_Jump(File_Offset+Buffer_Offset, (int64u)-1);
@@ -4444,7 +4479,7 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
     Status[IsFinished]=true;
 
     //Real stream size
-    if (Config->ParseSpeed>=1 && StreamSource==IsStream && !StreamSource_IsShared && Buffer_TotalBytes)
+    if (Config->ParseSpeed>=1 && StreamSource==IsStream && !StreamSource_IsShared && Buffer_TotalBytes && (File_Size!=(int64u)-1 || Buffer_TotalBytes<=File_Offset+Buffer_Size)) //With an unknown file size, a skip up to its end is not a size
     {
         //Exception with text streams embedded in video
         if (StreamKind_Last==Stream_Text)
@@ -4453,6 +4488,8 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
         int64u StreamSize=Buffer_TotalBytes;
         if (Buffer_NotStreamBytes && File_Size!=(int64u)-1 && File_Size>Buffer_NotStreamBytes)
             StreamSize=File_Size-Buffer_NotStreamBytes;
+        else if (StreamSize>FirstSynched_TagEnd)
+            StreamSize-=FirstSynched_TagEnd; //The ID3v2 tags at the start, skipped before the first synchronization, are not stream data
         Fill(StreamKind_Last, 0, "StreamSize", StreamSize, 10, true);
     }
 
@@ -4643,7 +4680,7 @@ void File__Analyze::GoToFromEnd (int64u GoToFromEnd, const char* ParserName)
         return;
     }
 
-    if (File_Size==(int64u)-1)
+    if (File_Size==(int64u)-1 && !IsSub) //A sub-parser does not jump, with a known size too, its container decides
     {
         #if MEDIAINFO_SEEK
             if (
@@ -4671,7 +4708,7 @@ void File__Analyze::GoToFromEnd (int64u GoToFromEnd)
     if (GoToFromEnd>File_Size)
         return;
 
-    if (File_Size==(int64u)-1)
+    if (File_Size==(int64u)-1 && !IsSub) //A sub-parser does not jump, with a known size too, its container decides
     {
         #if MEDIAINFO_SEEK
             if (

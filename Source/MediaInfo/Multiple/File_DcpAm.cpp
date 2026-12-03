@@ -330,10 +330,13 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
 {
     conformance_errors Errors;
 
-    //File name (A.2)
-    const Ztring Name(ZenLib::FileName(File_Name).Name_Get()+__T('.')+ZenLib::FileName(File_Name).Extension_Get());
-    if (Name!=__T("ASSETMAP.xml"))
-        Errors.Add("File name is not ASSETMAP.xml (actual "+Name.To_UTF8()+")");
+    //File name (A.2), unknown without file name (e.g. stdin)
+    if (!File_Name.empty())
+    {
+        const Ztring Name(ZenLib::FileName(File_Name).Name_Get()+__T('.')+ZenLib::FileName(File_Name).Extension_Get());
+        if (Name!=__T("ASSETMAP.xml"))
+            Errors.Add("File name is not ASSETMAP.xml (actual "+Name.To_UTF8()+")");
+    }
 
     bool VolumeCount_IsPresent=false;
     std::set<string> Ids, Paths;
@@ -439,7 +442,9 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
             if (IsOutside)
                 Errors.Add("Path is outside the directory of the Asset Map (actual "+Path+")");
 
-            //File
+            //File, not searched without file name (e.g. stdin) or in a build which can not open files
+            if (!RelatedFiles_CanBeSearched(File_Name))
+                continue;
             const auto FullPath=Dcp_FullPath(File_Name, Path);
             if (File::Exists(FullPath) && Path.size()>4 && (Path.substr(Path.size()-4)==".xml" || Path.substr(Path.size()-4)==".XML") && File::Size_Get(FullPath)<=0x1000000)
             {

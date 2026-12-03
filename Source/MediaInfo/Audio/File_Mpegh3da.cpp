@@ -1497,7 +1497,7 @@ void File_Mpegh3da::mpegh3daConfigExtension()
         }
 
         size_t Remain_Before=BS->Remain();
-        switch ((UsacConfigExtType)usacConfigExtType)
+        switch (usacConfigExtType) // Not cast to UsacConfigExtType, values above 7 are out of its range
         {
         case ID_CONFIG_EXT_FILL:
             while (usacConfigExtLength)

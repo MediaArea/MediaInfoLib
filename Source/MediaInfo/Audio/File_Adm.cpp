@@ -3029,6 +3029,9 @@ int tfsxml::Value() {
         return Result;
     }
     ParsingAttr = false;
+    if (Result < 0) {
+        v.len = 0; // Element without content, the previous value (possibly in a buffer already released) is not kept
+    }
     return Result;
 }
 
