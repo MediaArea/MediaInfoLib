@@ -1158,16 +1158,32 @@ public :
         std::vector<int16u> L2_target_max_PQ;
         std::vector<l5> L5;
         std::vector<l6> L6;
-        std::vector<int8u> L8_target_display_index;
+        std::vector<int32u> L8_target_display_index; // Targets of the Level 8 trims (CM 4.0), 8-bit in the RPU, any unsigned integer in the XML
         std::vector<l9> L9;
         std::vector<l10> L10;
         std::vector<l11> L11;
 
         // From XML metadata only
+        struct display { // A display or a color volume defined in the metadata
+            int32u ID;
+            float64 Luminance_Min; // cd/m2
+            float64 Luminance_Max;
+            Ztring Name;
+            Ztring Gamut;
+            Ztring Transfer;
+            bool operator==(const display& b) const { return ID==b.ID && Luminance_Min==b.Luminance_Min && Luminance_Max==b.Luminance_Max && Name==b.Name && Gamut==b.Gamut && Transfer==b.Transfer; }
+        };
         Ztring CMVersion;
         Ztring MasteringDisplay_Name;
         Ztring MasteringDisplay_ID;
-        std::vector<std::pair<int8u, Ztring> > TargetDisplay_Names;
+        std::vector<int32u> L2_target_display_index; // Targets of the Level 2 trims (CM 2.9)
+        std::vector<display> TargetDisplays; // Definitions of the targets (TargetDisplay list or Level 10)
+        std::vector<display> L0; // Intended color volume (version 6)
+        std::vector<display> SDRDefinitions; // Version 6
+        std::vector<display> AnchorTargets; // Version 6
+        std::vector<Ztring> CreationProfiles; // Version 6, profile name and variant name
+        std::vector<std::pair<float64, float64> > CreativeEnvironments; // Version 6, surround luminance PQ and step out of black PQ, -1 if not present
+        std::vector<float64> L11x; // Version 6, de-judder strength (translated value)
         std::vector<float64> Active_DisplayAspectRatios;
         int64u FrameRange_Start{(int64u)-1};
         int64u FrameRange_End{};

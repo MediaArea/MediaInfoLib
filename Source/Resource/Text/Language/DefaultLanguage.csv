@@ -190,6 +190,7 @@ Alignment_Aligned;Aligned on interleaves
 Alignment_Split;Split across interleaves
 All;All
 AlternateGroup;Alternate group
+AnchorTarget;Anchor target
 Archival_Location;Archival location
 Arranger;Arranger
 ArtDirector;ArtDirector
@@ -336,6 +337,8 @@ Cover_Datas;Cover datas
 Cover_Description;Cover description
 Cover_Mime;Cover MIME
 Cover_Type;Cover type
+CreationProfile;Creation profile
+CreativeEnvironment;Creative environment
 Cropped;Crop dimensions
 Custom;Custom
 CustomDownmixTargets;Custom downmix targets
@@ -344,6 +347,7 @@ Date;Date
 Debug;Debug
 Decimal point;Decimal point
 DefaultTargetDeviceConfig;Default target device config
+DeJudderStrength;De-judder/MEMC strength
 Delay;Delay
 Delay_Source;Delay, origin
 Delay_Source_Container;Container
@@ -723,6 +727,8 @@ Instruments;Instruments
 IntegratedLoudness;Integrated loudness
 IntegratedLoudness_Level;Integrated loudness (level gated)
 IntegratedLoudness_Speech;Integrated loudness (speech gated)
+IntendedColorVolume_ColorPrimaries;Intended color volume color primaries
+IntendedColorVolume_Luminance;Intended color volume luminance
 InteractivityEnabled;Interactivity enabled
 Interlaced_BFF;Bottom Field First
 Interlaced_Interlaced;Interlaced
@@ -1181,6 +1187,7 @@ ScanType_StoreMethod;Scan type, store method
 ScreenplayBy;Screenplay by
 ScreenToCenter;Screen to center
 ScreenToFront;Screen to front
+SDRDefinition;SDR definition
 Season;Season
 SecondaryAudioLanguage;Secondary Audio Language
 see below;see below
@@ -1253,6 +1260,8 @@ Tagged_Application;Tagging application
 Tagged_Date;Tagged date
 TargetDeviceConfig;Target device config
 TargetDisplays;Target displays
+TargetDisplays_CM29;CM 2.9 targets
+TargetDisplays_CM40;CM 4.0 targets
 Technician;Technician
 TermsOfUse;Terms of use
 TertiaryAudioLanguage;Tertiary Audio Language
