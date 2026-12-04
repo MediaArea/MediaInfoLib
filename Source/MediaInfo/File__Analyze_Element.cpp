@@ -401,7 +401,7 @@ static void Xml_Content_Escape(const char* Content, size_t Size, std::string& To
 
     for (; Pos<Size; Pos++)
     {
-        const char C = Content[Pos];
+        const unsigned char C = Content[Pos];
         const char* Entity;
         size_t Pos_Next = Pos + 1;
         switch (C)
