@@ -2230,19 +2230,8 @@ bool File_Ac3::FileHeader_Begin()
     if (MustParse_dac3 || MustParse_dec3)
         return true;
 
-    //Must have enough buffer for having header
-    if (Buffer_Size<4)
-        return false; //Must wait for more data
-
     //False positives detection: detect Matroska files, AC-3 parser is not smart enough
-    if (!FileHeader_Begin_0x000001())
-    {
-        Finish("AC-3");
-        return false;
-    }
-
-    //All should be OK...
-    return true;
+    return FileHeader_Begin_0x000001();
 }
 
 //***************************************************************************
