@@ -2223,7 +2223,7 @@ void File_Riff::AVI__hdlr_strl_strh()
     {
         //FrameRate (without known value detection)
         FrameRate=((float32)Rate)/Scale;
-        if (FrameRate>1)
+        if (FrameRate>1 && FrameRate<4294967296.0f) //Integer part in the int32u range
         {
             float32 Rest=FrameRate-(int32u)FrameRate;
             if (Rest<0.01)
