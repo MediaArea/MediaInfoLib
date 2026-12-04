@@ -1965,6 +1965,9 @@ void File_Mk::Header_Parse()
     //Filling
     Header_Fill_Code(Name, Ztring().From_Number(Name, 16));
     Header_Fill_Size(Element_Offset+Size);
+    if (Element_DeclaredEnd.size()<Element_Level)
+        Element_DeclaredEnd.resize(Element_Level);
+    Element_DeclaredEnd[Element_Level-1]=Size==0xFFFFFFFFFFFFFFLL?Element[Element_Level-1].Next:(File_Offset+Buffer_Offset+Element_Offset+Size); //Size 0 of a Segment changed to unlimited: up to the end of the upper element, as for an unlimited size
     }
 
     //End of the probe of the middle of the file, at the end of its window or at the first element which is not a cluster (e.g. Cues)
@@ -2556,6 +2559,12 @@ void File_Mk::CRC32()
         
         Get_L4(CRC32Compute[Element_Level-1].Expected,          "Value");
 
+        if (Element_DeclaredEnd[Element_Level-1]>File_Size)
+        {
+            Param_Info1("Not tested"); //The element goes past the end of the file, its content is not complete
+            CRC32Compute[Element_Level-1].UpTo=0;
+        }
+        else
         {
             Param_Info1(__T("Not tested ")+Ztring::ToZtring(Element_Level-1)+__T(' ')+Ztring::ToZtring(CRC32Compute[Element_Level-1].Expected));
             CRC32Compute[Element_Level-1].Computed=0xFFFFFFFF;

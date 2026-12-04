@@ -567,6 +567,7 @@ private :
     };
     std::vector<crc32> CRC32Compute;
     int64u CRC32Compute_SkipUpTo;
+    std::vector<int64u> Element_DeclaredEnd; //Per level, end of the element from the size in its header, also when it is past the end of the file
 
     //Chapters
     struct chapterdisplay
