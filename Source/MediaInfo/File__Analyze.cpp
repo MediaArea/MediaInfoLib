@@ -347,7 +347,7 @@ void conformance::Merge_Conformance(bool FromConfig)
                     else if (Item.Frame_Count_Min != (int64u)-1 && !Current->FramePoss.empty() && (Item.Frame_Count_Min - Current->FramePoss.back().Frame_Count_Min <= 1 || Item.Frame_Count_Min - Current->FramePoss.back().Frame_Count_Max <= 1)) {
                         Current->FramePoss.back().Frame_Count_Max = Item.Frame_Count_Min;
                         Current->FramePoss.back().Frame_Count_NotParsedIncluded_Max = Item.Frame_Count_NotParsedIncluded_Min;
-                        Current->FramePoss.back().SubFramePos_Min = Item.SubFramePos_Min;
+                        Current->FramePoss.back().SubFramePos_Max = Item.SubFramePos_Min;
                         Current->FramePoss.back().PTS_Max = Item.PTS_Min;
                         Current->FramePoss.back().File_Offset_Max = Item.File_Offset_Min;
                     }
