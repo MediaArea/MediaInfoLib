@@ -133,7 +133,10 @@ void File_Zip::Read_Buffer_Continue()
     if (!end_of_central_directory_IsFound)
     {
         if (File_Offset+Buffer_Size<File_Size)
+        {
+            Element_WaitForMoreData();
             return; //Not enough data
+        }
         if (Element_Size<22)
         {
             Finish();
