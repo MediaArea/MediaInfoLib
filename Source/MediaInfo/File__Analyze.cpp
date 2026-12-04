@@ -2525,7 +2525,8 @@ bool File__Analyze::FileHeader_Begin_XML(XMLDocument &Document, bool Reject_IfMa
 {
     //Element_Size
     //IMF Composition Playlist documents can be larger than 16 MB
-    if (Buffer_Size<32 || (!IsSub && File_Size>64*1024*1024))
+    //Unknown file size (e.g. stdin): the end of the data is waited, limited by Buffer_MaximumSize
+    if (!IsSub && File_Size!=(int64u)-1 && File_Size>64*1024*1024)
     {
         Reject();
         return false; //XML files are not expected to be so big
@@ -2542,10 +2543,10 @@ bool File__Analyze::FileHeader_Begin_XML(XMLDocument &Document, bool Reject_IfMa
         Element_WaitForMoreData();
         return false; //Must wait for more data
     }
-    if (Start>=Buffer_Size)
+    if (Buffer_Size<32 || Start>=Buffer_Size)
     {
         Reject();
-        return false; //Only spaces
+        return false; //Too small or only spaces
     }
     Buffer_Offset=Start;
 
