@@ -4717,6 +4717,8 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_auds_ExtensibleWave(int16u 
                 Stream[TrackNumber].StreamKind=Stream_Audio;
                 Open_Buffer_Init(Stream[TrackNumber].Parser);
             }
+            #else
+            (void)BitsPerSample;
             #endif
         }
         else
@@ -6021,9 +6023,8 @@ void File_Mk::Audio_Manage()
     if (!Stream[TrackNumber].Parser)
         return; //Not ready (or not needed)
 
-    const stream& streamItem=Stream[TrackNumber];
-
     #ifdef MEDIAINFO_PCM_YES
+        const stream& streamItem=Stream[TrackNumber];
         if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_Format)==__T("PCM") && streamItem.Parser->ParserName=="PCM")
         {
             File_Pcm* Parser=(File_Pcm*)streamItem.Parser;
