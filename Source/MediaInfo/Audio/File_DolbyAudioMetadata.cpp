@@ -170,6 +170,7 @@ bool File_DolbyAudioMetadata::FileHeader_Begin()
         int32u Name, Size;
         Get_C4 (Name,                                           "Name");
         Get_L4 (Size,                                           "Size");
+        Element_End0();
         if (Name==0x64626D64 && Size==Element_Size-Element_Offset)
             Read_Buffer_Continue();
         else
