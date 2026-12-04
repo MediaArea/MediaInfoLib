@@ -1391,11 +1391,13 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
     while (Retour.find(__T('$'), PosX)!=(size_t)-1)
     {
         PosX=Retour.find(__T('$'), PosX);
-        if (Retour.size()>PosX+2 && !(Retour(PosX+1)==__T('i') && Retour(PosX+2)==__T('f') && Retour(PosX+3)==__T('('))) //To keep out "%" without any signification, or "$if(..."
+        size_t PosX_End=Retour.find(__T('$'), PosX+1);
+        if (Retour.size()>PosX+2 && !(Retour(PosX+1)==__T('i') && Retour(PosX+2)==__T('f') && Retour(PosX+3)==__T('(')) //To keep out "%" without any signification, or "$if(..."
+         && PosX_End!=(size_t)-1)
         {
-            Ztring ARemplacer=Ztring(__T("$")+Retour.SubString(__T("$"), __T("$"), PosX))+__T("$");
-            Ztring RemplacerPar=MediaInfoLib::Config.Language_Get(Retour.SubString(__T("$"), __T("$"), PosX)); //TODO : case sensitive
-            Retour.FindAndReplace(ARemplacer, RemplacerPar);
+            Ztring RemplacerPar=MediaInfoLib::Config.Language_Get(Retour.substr(PosX+1, PosX_End-PosX-1)); //TODO : case sensitive
+            Retour.replace(PosX, PosX_End+1-PosX, RemplacerPar);
+            PosX+=RemplacerPar.size();
         }
         else if (PosX == (size_t)-1)
             break;
@@ -1431,9 +1433,14 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
         }
 
         //Replace
-        while (Elements(Elements_Index).SubString(__T("%"), __T("%")).size()>0)
+        Ztring& Element=Elements(Elements_Index);
+        size_t Element_Pos=0;
+        for (;;)
         {
-            Ztring ToReplace=Elements(Elements_Index).SubString(__T("%"), __T("%"));
+            Element_Pos=Element.find(__T('%'), Element_Pos);
+            Ztring ToReplace=Element.SubString(__T("%"), __T("%"), Element_Pos);
+            if (ToReplace.empty())
+                break;
             Ztring ReplacedBy=Get(StreamKind, StreamPos, ToReplace);
             ReplacedBy.FindAndReplace(__T("\\"), __T("|SC1|"), 0, Ztring_Recursive);
             ReplacedBy.FindAndReplace(__T("["), __T("|SC2|"), 0, Ztring_Recursive);
@@ -1442,34 +1449,38 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
             ReplacedBy.FindAndReplace(__T(";"), __T("|SC5|"), 0, Ztring_Recursive);
             ReplacedBy.FindAndReplace(__T("("), __T("|SC6|"), 0, Ztring_Recursive);
             ReplacedBy.FindAndReplace(__T(")"), __T("|SC7|"), 0, Ztring_Recursive);
-            ToReplace=Ztring(__T("%"))+ToReplace+Ztring(__T("%"));
-            Elements(Elements_Index).FindAndReplace(ToReplace, ReplacedBy);
+            Element.replace(Element_Pos, ToReplace.size()+2, ReplacedBy);
+            Element_Pos+=ReplacedBy.size();
         }
 
         Ztring ToReplace=Ztring(__T("$if("))+Retour.SubString(__T("$if("), __T(")"), Position)+__T(")");
-        Retour.FindAndReplace(ToReplace, Elements(Elements_Index));
+        Retour.FindAndReplace(ToReplace, Element);
         Position=Retour.find(__T("$if("));
     }
 
     //Gestion []
-    while (!Retour.SubString(__T("["), __T("]")).empty())
+    size_t Crochets_Pos=0;
+    for (;;)
     {
-        Ztring Crochets=Retour.SubString(__T("["), __T("]"));
+        Crochets_Pos=Retour.find(__T('['), Crochets_Pos);
+        if (Crochets_Pos==(size_t)-1)
+            break;
+        size_t Crochets_End=Retour.find(__T(']'), Crochets_Pos+1);
+        if (Crochets_End==(size_t)-1 || Crochets_End==Crochets_Pos+1)
+            break;
+        Ztring Crochets=Retour.substr(Crochets_Pos+1, Crochets_End-Crochets_Pos-1);
         Ztring ValueToFind=Crochets.SubString(__T("%"), __T("%"));
-        Ztring ARemplacer=Ztring(__T("[")+Crochets+__T("]"));
+        Ztring ATraiter;
+        Ztring RemplacerPar= Get(StreamKind, StreamPos, ValueToFind);
+        if (!RemplacerPar.empty())
         {
-            Ztring RemplacerPar= Get(StreamKind, StreamPos, ValueToFind);
-            if (RemplacerPar.empty())
-                Retour.FindAndReplace(ARemplacer, Ztring());
-            else
-            {
-                //Formate l'interieur
-                Ztring ATraiter=Crochets;
-                Ztring Crochets_ARemplacer=__T("%")+ValueToFind+__T("%");
-                ATraiter.FindAndReplace(Crochets_ARemplacer, RemplacerPar);
-                Retour.FindAndReplace(ARemplacer, ATraiter);
-            }
+            //Formate l'interieur
+            ATraiter=Crochets;
+            Ztring Crochets_ARemplacer=__T("%")+ValueToFind+__T("%");
+            ATraiter.FindAndReplace(Crochets_ARemplacer, RemplacerPar);
         }
+        Retour.replace(Crochets_Pos, Crochets_End+1-Crochets_Pos, ATraiter);
+        Crochets_Pos+=ATraiter.size();
     }
 
     //Gestion %xxx%
@@ -1477,16 +1488,18 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
     while (Retour.find(__T('%'), PosX)!=(size_t)-1)
     {
         PosX=Retour.find(__T('%'), PosX);
+        Ztring ToReplace;
         if (Retour.size() > PosX + 2
          && ((Retour[PosX + 1] >= __T('a') && Retour[PosX + 1] <= __T('z'))
-          || (Retour[PosX + 1] >= __T('A') && Retour[PosX + 1] <= __T('Z')))) //To keep out "%" without any signification
+          || (Retour[PosX + 1] >= __T('A') && Retour[PosX + 1] <= __T('Z'))) //To keep out "%" without any signification
+         && !(ToReplace=Retour.SubString(__T("%"), __T("%"), PosX)).empty())
         {
-            Ztring ARemplacer = Ztring(__T("%") + Retour.SubString(__T("%"), __T("%"), PosX)) + __T("%");
-            Ztring RemplacerPar = Get(StreamKind, StreamPos, Retour.SubString(__T("%"), __T("%"), PosX));
+            Ztring RemplacerPar = Get(StreamKind, StreamPos, ToReplace);
             RemplacerPar.FindAndReplace(__T("\\"), __T("|SC1|"), 0, Ztring_Recursive);
             RemplacerPar.FindAndReplace(__T("),"), __T("|SC9|"), 0, Ztring_Recursive);
             RemplacerPar.FindAndReplace(__T(")"), __T("|SC8|"), 0, Ztring_Recursive);
-            Retour.FindAndReplace(ARemplacer, RemplacerPar);
+            Retour.replace(PosX, ToReplace.size()+2, RemplacerPar);
+            PosX+=RemplacerPar.size();
         }
         else if (PosX == (size_t)-1)
             break;
