@@ -1238,6 +1238,29 @@ size_t MediaInfo_Internal::Open(const String &File_Name_Given)
     }
     else if (!File_Name_.empty())
         Config.File_Names.push_back(File_Name_);
+    }
+
+    return Open_FileNames();
+}
+
+//---------------------------------------------------------------------------
+size_t MediaInfo_Internal::Open(const std::vector<Ztring> &File_Names)
+{
+    Close();
+
+    {
+    CriticalSectionLocker CSL(CS);
+    Config.File_Names.assign(File_Names.begin(), File_Names.end());
+    }
+
+    return Open_FileNames();
+}
+
+//---------------------------------------------------------------------------
+size_t MediaInfo_Internal::Open_FileNames()
+{
+    {
+    CriticalSectionLocker CSL(CS);
     if (Config.File_Names.empty())
     {
         return 0;

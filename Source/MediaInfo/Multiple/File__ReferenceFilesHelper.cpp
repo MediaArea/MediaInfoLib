@@ -925,8 +925,6 @@ void File__ReferenceFilesHelper::ParseReferences()
                     Sequences[Sequences_Current]->StreamPos=Stream_Prepare(Sequences[Sequences_Current]->StreamKind);
                 MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source", Sequences[Sequences_Current]->Source);
             }
-            if (!AbsoluteNames.empty())
-                Sequences[Sequences_Current]->FileNames=AbsoluteNames;
 
             if (!AbsoluteNames.empty() && File__ReferenceFilesHelper_IsCircular(AbsoluteNames, FilesForStorage?AbsoluteNames.size():1, Names_Referencing()))
             {
@@ -936,8 +934,8 @@ void File__ReferenceFilesHelper::ParseReferences()
             }
             else if (!AbsoluteNames.empty())
             {
-                Sequences[Sequences_Current]->FileNames=AbsoluteNames;
-                Sequences[Sequences_Current]->FileNames_FromFolder=FromFolderNames;
+                Sequences[Sequences_Current]->FileNames.swap(AbsoluteNames);
+                Sequences[Sequences_Current]->FileNames_FromFolder.swap(FromFolderNames);
             }
             else
             {
@@ -1274,7 +1272,7 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
         #if MEDIAINFO_EVENTS
             SubFile_Start();
         #endif //MEDIAINFO_EVENTS
-        if (!Sequences[Sequences_Current]->MI->Open(Sequences[Sequences_Current]->FileNames.Read()))
+        if (!Sequences[Sequences_Current]->MI->Open(Sequences[Sequences_Current]->FileNames))
         {
             #if MEDIAINFO_EVENTS
                 Config->Event_SubFile_Missing(Sequences[Sequences_Current]->Source);
