@@ -1818,7 +1818,7 @@ void File_Mk::Header_Parse()
     if (!Laces.empty())
     {
         Header_Fill_Code(Elements::Segment_Cluster_BlockGroup_Block_Lace, "Data");
-        Header_Fill_Size(Laces[Laces_Pos]);
+        Header_Fill_Size(Laces[Laces_Pos]<=Element_TotalSize_Get()?Laces[Laces_Pos]:Element_TotalSize_Get()); //Available bytes of a lace cut by the end of the file
         return;
     }
 
@@ -3251,6 +3251,11 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
             Element_End0();
             if (Lacing>0)
             {
+                //Size of the laces from the size of the block in its header, also when the block goes past the end of the file (the lace cut by it gets the available bytes)
+                int64u Block_Size=Element_Size;
+                if (Element_DeclaredEnd[Element_Level]>File_Size && File_Offset+Buffer_Offset+Element_Size>=File_Size) //Not for a block cut by its upper element
+                    Block_Size=Element_DeclaredEnd[Element_Level]-(File_Offset+Buffer_Offset);
+
                 Element_Begin1("Lacing");
                     int8u FrameCountMinus1;
                     Get_B1(FrameCountMinus1,                    "Frame count minus 1");
@@ -3273,19 +3278,19 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                         Element_Offset_Virtual+=Size;
                                         Laces.push_back(Size);
                                     }
-                                    if (Element_Offset+Element_Offset_Virtual>Element_Size)
+                                    if (Element_Offset+Element_Offset_Virtual>Block_Size)
                                     {
                                         //Problem
                                         Laces.clear();
                                         Laces.push_back(Element_Size - Element_Offset);
                                     }
                                     else
-                                        Laces.push_back(Element_Size-Element_Offset-Element_Offset_Virtual); //last lace
+                                        Laces.push_back(Block_Size-Element_Offset-Element_Offset_Virtual); //last lace
                                 }
                                 break;
                         case 2 : //Fixed-size lacing - No more data
                                 {
-                                    int64u Size=(Element_Size-Element_Offset)/(FrameCountMinus1+1);
+                                    int64u Size=(Block_Size-Element_Offset)/(FrameCountMinus1+1);
                                     Laces.resize(FrameCountMinus1+1, Size);
                                 }
                                 break;
@@ -3303,7 +3308,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                         Element_Offset_Virtual+=Size;
                                         Laces.push_back(Size);
                                     }
-                                    if (Element_Offset+Element_Offset_Virtual>Element_Size)
+                                    if (Element_Offset+Element_Offset_Virtual>Block_Size)
                                     {
                                         //Problem
                                         Laces.clear();
@@ -3311,7 +3316,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                     }
                                     else
                                     {
-                                        Laces.push_back(Element_Size-Element_Offset-Element_Offset_Virtual); Param_Info1(Size); //last lace
+                                        Laces.push_back(Block_Size-Element_Offset-Element_Offset_Virtual); Param_Info1(Size); //last lace
                                     }
                                 }
                                 break;
