@@ -573,6 +573,8 @@ void File_Bdmv::Read_Buffer_Continue()
                 int32u length;
                 Get_B4 (length,                                 "length");
                 int64u End=Element_Offset+length;
+                auto Type_Next=std::next(Type);
+                Items_End_Set(End, Type_Next==Types.end()?Element_Size:Type_Next->first);
                 switch (type_indicator)
                 {
                     case Elements::CLPI :
@@ -625,6 +627,26 @@ void File_Bdmv::Read_Buffer_Continue()
         Skip_XX(Element_Size-Element_Offset,                    "Unknown");
 
     ForceFinish("BDMV"); //The whole file is parsed, also when it is cut (Finish() would continue the parsing with ParseSpeed>=1)
+}
+
+//---------------------------------------------------------------------------
+//The items end at the declared end, or at the start of what follows if later (declared length too small), up to the end of the data if they reach it
+void File_Bdmv::Items_End_Set(int64u End, int64u Next_Start)
+{
+    Items_End=std::max(End, Next_Start);
+    if (Items_End>=Element_Size)
+        Items_End=(int64u)-1;
+}
+
+//---------------------------------------------------------------------------
+//Bound of the counts of fixed size items: items starting before the end of the items, as variable size items, and fully in the data
+int64u File_Bdmv::Items_Remain(int64u Item_Size)
+{
+    auto Data_Remain=Element_Size>Element_Offset?(Element_Size-Element_Offset):0;
+    if (Items_End>=Element_Size)
+        return Data_Remain;
+    auto Bound_Remain=Items_End>Element_Offset?(Items_End-Element_Offset):0;
+    return std::min((Bound_Remain+Item_Size-1)/Item_Size*Item_Size, Data_Remain/Item_Size*Item_Size);
 }
 
 //***************************************************************************
@@ -772,16 +794,20 @@ void File_Bdmv::Clpi_ProgramInfo()
     int8u number_of_program_sequences;
     Skip_B1(                                                    "Unknown");
     Get_B1 (number_of_program_sequences,                        "number_of_program_sequences");
+    auto number_of_program_sequences_Declared=number_of_program_sequences;
     Loop_CheckValue(number_of_program_sequences, 8, "number_of_program_sequences");
-    for (int8u program_sequence=0; program_sequence<number_of_program_sequences; program_sequence++)
+    int8u program_sequence=0;
+    for (; program_sequence<number_of_program_sequences && Element_Offset<Items_End; program_sequence++)
     {
         int8u number_of_streams_in_ps;
         Skip_B4(                                                "Unknown");
         Skip_B2(                                                "program_map_PID");
         Get_B1 (number_of_streams_in_ps,                        "number_of_streams_in_ps");
         Skip_B1(                                                "Unknown");
+        auto number_of_streams_in_ps_Declared=number_of_streams_in_ps;
         Loop_CheckValue(number_of_streams_in_ps, 4, "number_of_streams_in_ps");
-        for (int16u Pos=0; Pos<number_of_streams_in_ps; Pos++)
+        int16u Pos=0;
+        for (; Pos<number_of_streams_in_ps && Element_Offset<Items_End; Pos++)
         {
             Element_Begin1("Stream");
             int16u stream_PID;
@@ -817,7 +843,11 @@ void File_Bdmv::Clpi_ProgramInfo()
                 }
             FILLING_END();
         }
+        if (number_of_streams_in_ps==number_of_streams_in_ps_Declared && Element_Offset<Element_Size)
+            Loop_CheckValue(number_of_streams_in_ps, Pos, 1, "number_of_streams_in_ps"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
     }
+    if (number_of_program_sequences==number_of_program_sequences_Declared && Element_Offset<Element_Size)
+        Loop_CheckValue(number_of_program_sequences, program_sequence, 1, "number_of_program_sequences"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
 }
 
 struct entry
@@ -840,7 +870,7 @@ void File_Bdmv::Clpi_ExtensionData()
     Skip_B3(                                                    "Unknown");
     Element_Begin1("Offsets");
     Get_B1 (number_of_ext_data_entries,                         "number_of_ext_data_entries");
-    Loop_CheckValue(number_of_ext_data_entries, 12, "number_of_ext_data_entries");
+    Loop_CheckValue(number_of_ext_data_entries, Items_Remain(12), 12, "number_of_ext_data_entries");
     for (size_t Start_Adress_Pos=0; Start_Adress_Pos<number_of_ext_data_entries; Start_Adress_Pos++)
     {
         int32u Start_Adress, Length;
@@ -855,6 +885,7 @@ void File_Bdmv::Clpi_ExtensionData()
     }
     Element_End0();
 
+    auto Section_Items_End=Items_End;
     for (entries::iterator Entry=Entries.begin(); Entry!=Entries.end(); ++Entry)
     {
         if (Entry->first>=Element_Offset) //If valid
@@ -866,6 +897,8 @@ void File_Bdmv::Clpi_ExtensionData()
             int32u length;
             Get_B4 (length,                                 "length");
             int64u End=Element_Offset+length;
+            auto Entry_Next=std::next(Entry);
+            Items_End_Set(End, Entry_Next==Entries.end()?Section_Items_End:Entry_Next->first);
             switch (Entry->second.ID1)
             {
                 case 0x0002 :
@@ -917,7 +950,7 @@ void File_Bdmv::Indx_Indexes()
         Indx_Indexes_Index(TopMenu_object_type);
     Element_End0();
     Get_B2 (number_of_Titles,                                   "number_of_Titles");
-    Loop_CheckValue(number_of_Titles, 12, "number_of_Titles");
+    Loop_CheckValue(number_of_Titles, Items_Remain(12), 12, "number_of_Titles");
     for (int16u Pos=0; Pos<number_of_Titles; Pos++)
     {
         Element_Begin1("Title");
@@ -968,7 +1001,7 @@ void File_Bdmv::Indx_ExtensionData()
     Skip_B4(                                                    "data_block_start_adress");
     Skip_B3(                                                    "reserved");
     Get_B1 (number_of_ext_data_entries,                         "number_of_ext_data_entries");
-    Loop_CheckValue(number_of_ext_data_entries, 12, "number_of_ext_data_entries");
+    Loop_CheckValue(number_of_ext_data_entries, Items_Remain(12), 12, "number_of_ext_data_entries");
     for (int16u Pos=0; Pos<number_of_ext_data_entries; Pos++)
     {
         Element_Begin1("ext_data_entry");
@@ -981,6 +1014,7 @@ void File_Bdmv::Indx_ExtensionData()
         exts[ext_data_start_adress]=ext_data_length;
     }
 
+    auto Section_Items_End=Items_End;
     for (std::map<int32u, int32u>::iterator ext=exts.begin(); ext!=exts.end(); ++ext)
     {
         if (Base_Offset+ext->first>=Element_Offset)
@@ -990,6 +1024,8 @@ void File_Bdmv::Indx_ExtensionData()
 
             Element_Begin0();
             int64u End=Element_Offset+ext->second;
+            auto ext_Next=std::next(ext);
+            Items_End_Set(End, ext_Next==exts.end()?Section_Items_End:(Base_Offset+ext_Next->first));
 
             int32u type_indicator;
             Get_C4(type_indicator,                              "type_indicator"); Element_Info1(Ztring().From_CC4(type_indicator));
@@ -1092,7 +1128,7 @@ void File_Bdmv::Indx_ExtensionData_IDEX_MakersPrivateData()
     Get_B4 (datablock_start_adress,                             "datablock_start_adress");
     Skip_XX(24,                                                 "reserved");
     Get_B1 (number_of_maker_entries,                            "number_of_maker_entries");
-    Loop_CheckValue(number_of_maker_entries, 12, "number_of_maker_entries");
+    Loop_CheckValue(number_of_maker_entries, Items_Remain(12), 12, "number_of_maker_entries");
     for (int8u Pos=0; Pos<number_of_maker_entries; Pos++)
     {
         Element_Begin1("maker_entry");
@@ -1120,8 +1156,10 @@ void File_Bdmv::Mobj_MovieObjects()
     int16u number_of_mobjs;
     Skip_B4(                                                    "reserved");
     Get_B2 (number_of_mobjs,                                    "number_of_mobj");
+    auto number_of_mobjs_Declared=number_of_mobjs;
     Loop_CheckValue(number_of_mobjs, 4, "number_of_mobj");
-    for (int16u mobjs_Pos=0; mobjs_Pos<number_of_mobjs; mobjs_Pos++)
+    int16u mobjs_Pos=0;
+    for (; mobjs_Pos<number_of_mobjs && Element_Offset<Items_End; mobjs_Pos++)
     {
         Element_Begin1("mobj");
         int16u number_of_navigation_commands;
@@ -1132,8 +1170,10 @@ void File_Bdmv::Mobj_MovieObjects()
         Skip_BS(13,                                             "reserved");
         BS_End();
         Get_B2 (number_of_navigation_commands,                  "number_of_navigation_commands");
+        auto number_of_navigation_commands_Declared=number_of_navigation_commands;
         Loop_CheckValue(number_of_navigation_commands, 12, "number_of_navigation_commands");
-        for (int16u navigation_command_Pos=0; navigation_command_Pos<number_of_navigation_commands; navigation_command_Pos++)
+        int16u navigation_command_Pos=0;
+        for (; navigation_command_Pos<number_of_navigation_commands && Element_Offset<Items_End; navigation_command_Pos++)
         {
             Element_Begin1("navigation_command");
             Skip_B4(                                            "opcode");
@@ -1141,8 +1181,12 @@ void File_Bdmv::Mobj_MovieObjects()
             Skip_B4(                                            "source");
             Element_End0();
         }
+        if (number_of_navigation_commands==number_of_navigation_commands_Declared && Element_Offset<Element_Size)
+            Loop_CheckValue(number_of_navigation_commands, navigation_command_Pos, 1, "number_of_navigation_commands"); //Read like variable size items, a movie object has no length and a cut one would make the next one start inside it
         Element_End0();
     }
+    if (number_of_mobjs==number_of_mobjs_Declared && Element_Offset<Element_Size)
+        Loop_CheckValue(number_of_mobjs, mobjs_Pos, 1, "number_of_mobj"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
 }
 
 //---------------------------------------------------------------------------
@@ -1179,15 +1223,21 @@ void File_Bdmv::Mpls_PlayList()
     Skip_B2(                                                    "reserved");
     Get_B2 (number_of_PlayItems,                                "number_of_PlayItems");
     Get_B2 (number_of_SubPaths,                                 "number_of_SubPaths");
+    auto number_of_PlayItems_Declared=number_of_PlayItems;
     Loop_CheckValue(number_of_PlayItems, 7, "number_of_PlayItems"); //Up to the clip name, the clip information file of a cut play item is still used
-    for (int16u Pos=0; Pos<number_of_PlayItems; Pos++)
+    int16u Pos=0;
+    for (; Pos<number_of_PlayItems && Element_Offset<Items_End; Pos++)
         Mpls_PlayList_PlayItem();
+    if (number_of_PlayItems==number_of_PlayItems_Declared && Element_Offset<Element_Size)
+        Loop_CheckValue(number_of_PlayItems, Pos, 1, "number_of_PlayItems"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
 
     if (Mpls_PlayList_Duration)
         Fill(Stream_General, 0, General_Duration, Mpls_PlayList_Duration/45);
 
+    auto number_of_SubPaths_Declared=number_of_SubPaths;
     Loop_CheckValue(number_of_SubPaths, 10, "number_of_SubPaths");
-    for (int16u SubPath_Pos=0; SubPath_Pos<number_of_SubPaths; SubPath_Pos++)
+    int16u SubPath_Pos=0;
+    for (; SubPath_Pos<number_of_SubPaths && Element_Offset<Items_End; SubPath_Pos++)
     {
         Element_Begin1("SubPath");
         int32u SubPath_length;
@@ -1199,14 +1249,20 @@ void File_Bdmv::Mpls_PlayList()
         Get_B1 (SubPath_type,                                   "SubPath_type");
         Skip_B2(                                                "repeat");
         Get_B2 (number_of_SubPlayItems,                         "number_of_SubPlayItems");
+        auto number_of_SubPlayItems_Declared=number_of_SubPlayItems;
         Loop_CheckValue(number_of_SubPlayItems, 30, "number_of_SubPlayItems");
-        for (int16u Pos=0; Pos<number_of_SubPlayItems; Pos++)
-            Mpls_PlayList_SubPlayItem(SubPath_type, Pos);
+        int16u SubPlayItem_Pos=0;
+        for (; SubPlayItem_Pos<number_of_SubPlayItems && Element_Offset<Items_End; SubPlayItem_Pos++)
+            Mpls_PlayList_SubPlayItem(SubPath_type, SubPlayItem_Pos);
+        if (number_of_SubPlayItems==number_of_SubPlayItems_Declared && Element_Offset<Element_Size)
+            Loop_CheckValue(number_of_SubPlayItems, SubPlayItem_Pos, 1, "number_of_SubPlayItems"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
 
         if (SubPath_End>Element_Offset)
             Skip_XX(SubPath_End-Element_Offset,                 "unknown");
         Element_End0();
     }
+    if (number_of_SubPaths==number_of_SubPaths_Declared && Element_Offset<Element_Size)
+        Loop_CheckValue(number_of_SubPaths, SubPath_Pos, 1, "number_of_SubPaths"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
 
     FILLING_BEGIN();
         if (!Mpls_PlayList_IsParsed)
@@ -1477,7 +1533,7 @@ void File_Bdmv::Mpls_PlayListMarks()
     int32u time_Pos0=0, time_Pos=1;
     int16u count;
     Get_B2 (count,                                              "count");
-    Loop_CheckValue(count, 14, "number_of_PlayList_marks");
+    Loop_CheckValue(count, Items_Remain(14), 14, "number_of_PlayList_marks");
     for (int16u Pos=0; Pos<count; Pos++)
     {
         Element_Begin1("Mark");
@@ -1528,7 +1584,7 @@ void File_Bdmv::Mpls_ExtensionData()
     Skip_B3(                                                    "Unknown");
     Element_Begin1("Offsets");
     Get_B1 (number_of_ext_data_entries,                         "number_of_ext_data_entries");
-    Loop_CheckValue(number_of_ext_data_entries, 12, "number_of_ext_data_entries");
+    Loop_CheckValue(number_of_ext_data_entries, Items_Remain(12), 12, "number_of_ext_data_entries");
     for (size_t Start_Adress_Pos=0; Start_Adress_Pos<number_of_ext_data_entries; Start_Adress_Pos++)
     {
         int32u Start_Adress, Length;
@@ -1543,6 +1599,7 @@ void File_Bdmv::Mpls_ExtensionData()
     }
     Element_End0();
 
+    auto Section_Items_End=Items_End;
     for (entries::iterator Entry=Entries.begin(); Entry!=Entries.end(); ++Entry)
     {
         if (Entry->first>=Element_Offset) //If valid
@@ -1552,6 +1609,8 @@ void File_Bdmv::Mpls_ExtensionData()
 
             Element_Begin1("Entry");
             int64u End=Element_Offset+Entry->second.Length;
+            auto Entry_Next=std::next(Entry);
+            Items_End_Set(End, Entry_Next==Entries.end()?Section_Items_End:Entry_Next->first);
             switch (Entry->second.ID1)
             {
                 case 0x0001 :
@@ -1592,8 +1651,10 @@ void File_Bdmv::Mpls_ExtensionData_SubPath_entries()
     Get_B4 (length,                                             "length");
     int64u End=Element_Offset+length;
     Get_B2 (number_of_SubPath_extensions,                       "number_of_SubPath_extensions");
+    auto number_of_SubPath_extensions_Declared=number_of_SubPath_extensions;
     Loop_CheckValue(number_of_SubPath_extensions, 6, "number_of_SubPath_extensions");
-    for (int16u SubPath_extension=0; SubPath_extension<number_of_SubPath_extensions; SubPath_extension++)
+    int16u SubPath_extension=0;
+    for (; SubPath_extension<number_of_SubPath_extensions && Element_Offset<Items_End; SubPath_extension++)
     {
         Element_Begin1("SubPath_extension");
         int32u SubPath_extension_length;
@@ -1608,9 +1669,13 @@ void File_Bdmv::Mpls_ExtensionData_SubPath_entries()
                         int8u number_of_SubPlayItems;
                         Skip_B3(                                "Unknown");
                         Get_B1 (number_of_SubPlayItems,         "number_of_SubPlayItems");
+                        auto number_of_SubPlayItems_Declared=number_of_SubPlayItems;
                         Loop_CheckValue(number_of_SubPlayItems, 30, "number_of_SubPlayItems");
-                        for (int8u Pos=0; Pos<number_of_SubPlayItems; Pos++)
-                            Mpls_PlayList_SubPlayItem(SubPath_type, Pos);
+                        int8u SubPlayItem_Pos=0;
+                        for (; SubPlayItem_Pos<number_of_SubPlayItems && Element_Offset<Items_End; SubPlayItem_Pos++)
+                            Mpls_PlayList_SubPlayItem(SubPath_type, SubPlayItem_Pos);
+                        if (number_of_SubPlayItems==number_of_SubPlayItems_Declared && Element_Offset<Element_Size)
+                            Loop_CheckValue(number_of_SubPlayItems, SubPlayItem_Pos, 1, "number_of_SubPlayItems"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
                         }
                         break;
             default   : ;
@@ -1619,6 +1684,8 @@ void File_Bdmv::Mpls_ExtensionData_SubPath_entries()
             Skip_XX(SubPath_extension_End-Element_Offset,       "Padding");
         Element_End0();
     }
+    if (number_of_SubPath_extensions==number_of_SubPath_extensions_Declared && Element_Offset<Element_Size)
+        Loop_CheckValue(number_of_SubPath_extensions, SubPath_extension, 1, "number_of_SubPath_extensions"); //Variable size items, lowered to the items starting before the end of the items if they stop before the end of the data
     if (End-Element_Offset)
         Skip_XX(End-Element_Offset,                             "Padding");
     Element_End0();
