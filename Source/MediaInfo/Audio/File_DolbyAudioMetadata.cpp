@@ -157,6 +157,7 @@ bool File_DolbyAudioMetadata::FileHeader_Begin()
         return false;
     }
 
+    bool IsDbmd=false;
     if (const char* Text=Base64DbmdWrapper->GetText())
     {
         const int8u* Save_Buffer=Buffer;
@@ -171,13 +172,19 @@ bool File_DolbyAudioMetadata::FileHeader_Begin()
         Get_C4 (Name,                                           "Name");
         Get_L4 (Size,                                           "Size");
         Element_End0();
-        if (Name==0x64626D64 && Size==Element_Size-Element_Offset)
+        IsDbmd=Element_IsOK() && Name==0x64626D64 && Size==Element_Size-Element_Offset;
+        if (IsDbmd)
             Read_Buffer_Continue();
         else
             Skip_XX(Element_Size-Element_Offset,                "Unknown");
 
         Buffer=Save_Buffer;
         Element_Offset=Element_Size=Buffer_Size=Save_Buffer_Size;
+    }
+    if (!IsDbmd)
+    {
+        Reject();
+        return false;
     }
 
     return true;
