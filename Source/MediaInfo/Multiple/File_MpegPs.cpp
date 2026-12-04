@@ -1280,11 +1280,8 @@ void File_MpegPs::Read_Buffer_Continue()
             }
         #endif //MEDIAINFO_EVENTS
 
-        if (Buffer_Size<=Buffer_DataSizeToParse)
-        {
-            Element_Size=Buffer_Size; //All the buffer is used
-            Buffer_DataSizeToParse-=(int16u)Buffer_Size;
-        }
+        if (Element_Size<=Buffer_DataSizeToParse)
+            Buffer_DataSizeToParse-=(int16u)Element_Size; //All the buffer is used
         else
         {
             Element_Size=Buffer_DataSizeToParse;
@@ -1304,7 +1301,7 @@ void File_MpegPs::Read_Buffer_Continue()
         PES_FirstByte_Value=false;
 
         //Look for next Sync word
-        size_t Buffer_Offset_Temp=0;
+        size_t Buffer_Offset_Temp=Buffer_Offset;
         while (Buffer_Offset_Temp+4<=Buffer_Size
             && (Buffer[Buffer_Offset_Temp  ]!=0x00
              || Buffer[Buffer_Offset_Temp+1]!=0x00
@@ -1335,11 +1332,11 @@ void File_MpegPs::Read_Buffer_Continue()
 
         if (Buffer_Offset_Temp==Buffer_Size)
         {
-            Element_Size=Buffer_Size; //All the buffer is used
+            Element_Size=Buffer_Size-Buffer_Offset; //All the buffer is used
         }
         else
         {
-            Element_Size=Buffer_Offset_Temp;
+            Element_Size=Buffer_Offset_Temp-Buffer_Offset;
             if (Buffer_Offset_Temp+4<=Buffer_Size)
                 video_stream_Unlimited=false;
             else
