@@ -152,6 +152,7 @@ private :
         string Inform_Cache;
     #endif //MEDIAINFO_ADVANCED
     Ztring ParserName;
+    bool Inform_InCustomTemplate; //%Inform% in a custom template is the default report of the stream
     void Traiter(Ztring &C); //enleve les $if...
 
 public :

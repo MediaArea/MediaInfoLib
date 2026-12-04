@@ -1160,6 +1160,7 @@ MediaInfo_Internal::MediaInfo_Internal()
         Reader=NULL;
     #endif //!defined(MEDIAINFO_READER_NO)
     Info_IsMultipleParsing=false;
+    Inform_InCustomTemplate=false;
 
     Stream.resize(Stream_Max);
     Stream_More.resize(Stream_Max);

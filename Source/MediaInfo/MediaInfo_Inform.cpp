@@ -887,13 +887,14 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
     if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size())
         return Ztring();
 
-    if (MediaInfoLib::Config.Inform_Get(__T("General")).empty()
+    if (Inform_InCustomTemplate
+     || (MediaInfoLib::Config.Inform_Get(__T("General")).empty()
      && MediaInfoLib::Config.Inform_Get(__T("Video")).empty()
      && MediaInfoLib::Config.Inform_Get(__T("Audio")).empty()
      && MediaInfoLib::Config.Inform_Get(__T("Text")).empty()
      && MediaInfoLib::Config.Inform_Get(__T("Other")).empty()
      && MediaInfoLib::Config.Inform_Get(__T("Image")).empty()
-     && MediaInfoLib::Config.Inform_Get(__T("Menu")).empty())
+     && MediaInfoLib::Config.Inform_Get(__T("Menu")).empty()))
     {
         Ztring Retour;
         #if defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
@@ -1376,6 +1377,7 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
     }
 
     Ztring Retour=MediaInfoLib::Config.Inform_Get(Get(StreamKind, 0, __T("StreamKind"), Info_Text));
+    Inform_InCustomTemplate=true;
 
     //Special characters
     Retour.FindAndReplace(__T("\\\\"), __T("|SC1|"), 0, Ztring_Recursive);
@@ -1516,6 +1518,7 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
         ConvertRetourSCX(Retour);
     }
 
+    Inform_InCustomTemplate=false;
     return Retour;
 }
 #endif //defined(MEDIAINFO_TEXT_YES) || defined(MEDIAINFO_HTML_YES) || defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_CSV_YES) || defined(MEDIAINFO_CUSTOM_YES)
