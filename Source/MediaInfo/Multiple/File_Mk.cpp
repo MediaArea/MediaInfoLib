@@ -1769,9 +1769,9 @@ bool File_Mk::Synchronize()
 void File_Mk::Read_Buffer_Continue()
 {
     //Handling CRC32 computing when there is no need of the data (data not parsed, only needed for CRC32)
-    if (CRC32Compute_SkipUpTo>File_Offset)
+    if (CRC32Compute_SkipUpTo>File_Offset+Buffer_Offset)
     {
-        int64u Size=CRC32Compute_SkipUpTo-File_Offset;
+        int64u Size=CRC32Compute_SkipUpTo-(File_Offset+Buffer_Offset);
         if (Element_Size>Size)
             Element_Size=Size;
         Element_Offset=Element_Size;
