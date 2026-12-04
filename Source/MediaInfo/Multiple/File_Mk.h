@@ -405,6 +405,13 @@ private :
         int64u                  PixelCropRight;
         int64u                  PixelCropTop;
         mastering_metadata_2086      MasteringMetadata;
+        struct
+        {
+            int64u Type{};
+            float64 Yaw{};
+            float64 Pitch{};
+            float64 Roll{};
+        } Projection;
         struct block_addition {
             Ztring Title;
             File__Analyze* Parser = nullptr;
