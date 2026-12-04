@@ -662,6 +662,9 @@ File__MultipleParsing::File__MultipleParsing()
     #if defined(MEDIAINFO_AAC_YES)
         {File_Aac* Temp=new File_Aac(); Temp->Mode=File_Aac::Mode_ADTS; Parser.push_back(Temp);}
     #endif
+    #if defined(MEDIAINFO_AAC_YES)
+        {File_Aac* Temp=new File_Aac(); Temp->Mode=File_Aac::Mode_LATM; Parser.push_back(Temp);}
+    #endif
     #if defined(MEDIAINFO_AC3_YES)
         Parser.push_back(new File_Ac3());
     #endif
