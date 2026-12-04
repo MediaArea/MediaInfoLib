@@ -1300,6 +1300,13 @@ void File_Hevc::Header_Parse()
         Get_S1 (6, nuh_layer_id,                                "nuh_layer_id");
         Get_S1 (3, nuh_temporal_id_plus1,                       "nuh_temporal_id_plus1");
         BS_End();
+        if (!Trusted_Get() && !Status[IsFilled] && Trusted)
+        {
+            //The data of the NAL unit is not parsed, its error is also counted (as when it was parsed as an empty slice segment), else the search of start codes in the files of other formats goes on far longer
+            Trusted--;
+            if (!Trusted && !Status[IsAccepted])
+                Reject("HEVC");
+        }
 
         //Partial frames, after the first frame if it has one picture and no other parsed NAL unit than slice segments after its first slice segment (e.g. no Dolby Vision RPU)
         const auto IsSliceSegment=nal_unit_type<=9 || (nal_unit_type>=16 && nal_unit_type<=21);
