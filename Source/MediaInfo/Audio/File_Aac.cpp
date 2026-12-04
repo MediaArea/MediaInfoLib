@@ -702,7 +702,7 @@ bool File_Aac::Synchronize_ADTS()
                     continue;
                 }
             }
-            if (IsSub && Buffer_Offset+aac_frame_length==Buffer_Size)
+            if (IsSub && !IsFormatCandidate && Buffer_Offset+aac_frame_length==Buffer_Size)
                 break;
             if (File_Offset+Buffer_Offset+aac_frame_length!=File_Size-File_EndTagSize)
             {
@@ -712,7 +712,7 @@ bool File_Aac::Synchronize_ADTS()
 
                 //After other data, a single frame with padding up to the end is likely a coincidence, also in another file (e.g. in a picture ending with zeros)
                 bool SingleFrame_IsPossible=Status[IsAccepted] || NotZero_Offset==File_Offset+Buffer_Offset;
-                if (IsSub && SingleFrame_IsPossible && Buffer_Offset+aac_frame_length==Buffer_Size)
+                if (IsSub && !IsFormatCandidate && SingleFrame_IsPossible && Buffer_Offset+aac_frame_length==Buffer_Size)
                     break; //while()
                 if (Buffer_Offset+aac_frame_length+2>Buffer_Size)
                 {
@@ -759,7 +759,7 @@ bool File_Aac::Synchronize_ADTS()
                         while (Buffer_Offset+aac_frame_length+aac_frame_length2<Buffer_Size && Buffer[Buffer_Offset+aac_frame_length+aac_frame_length2]==0x00)
                             aac_frame_length2++;
 
-                        if (IsSub && Buffer_Offset+aac_frame_length+aac_frame_length2==Buffer_Size)
+                        if (IsSub && !IsFormatCandidate && Buffer_Offset+aac_frame_length+aac_frame_length2==Buffer_Size)
                             break; //while()
                         if (Buffer_Offset+aac_frame_length+aac_frame_length2+2>Buffer_Size)
                         {
@@ -796,7 +796,7 @@ bool File_Aac::Synchronize_ADTS()
                                 while (Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3<Buffer_Size && Buffer[Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3]==0x00)
                                     aac_frame_length3++;
 
-                                if (IsSub && Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3==Buffer_Size)
+                                if (IsSub && !IsFormatCandidate && Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3==Buffer_Size)
                                     break; //while()
                                 if (Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3+2>Buffer_Size)
                                 {
