@@ -381,6 +381,7 @@ private :
         int64u                  TimeCode_Start;
         int64u                  TrackUID;
         File__Analyze*          Parser;
+        bool                    Parser_IsAacRaw{}; //File_Aac for frames without ADTS or LATM framing
         stream_t                StreamKind;
         size_t                  StreamPos;
         size_t                  PacketCount;

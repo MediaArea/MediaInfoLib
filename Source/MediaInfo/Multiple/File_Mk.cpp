@@ -3395,6 +3395,10 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             Demux(streamItem.ContentCompSettings_Buffer, (size_t)streamItem.ContentCompSettings_Buffer_Size, ContentType_MainStream);
         }
         */
+        #if defined(MEDIAINFO_AAC_YES)
+            //AAC frame cut by the end of the file, the AAC parser does not know it without ADTS or LATM framing
+            const bool Aac_IsCut=streamItem.Parser_IsAacRaw && Element_DeclaredEnd[Element_Level-1]>File_Size && File_Offset+Buffer_Offset+Element_Size>=File_Size && (Laces.size()==1 || Element_Size<Laces[Laces_Pos]);
+        #endif //MEDIAINFO_AAC_YES
         int8u* Buffer_Stripping=NULL;
         const int8u* Save_Buffer=Buffer;
         int64u Save_File_Offset=File_Offset;
@@ -3429,7 +3433,15 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             Demux_Level=Demux_Level_old;
             streamItem.Parser->FrameInfo.PTS=FrameInfo.PTS;
         #endif //MEDIAINFO_DEMUX
+        #if defined(MEDIAINFO_AAC_YES)
+            if (Aac_IsCut)
+                ((File_Aac*)streamItem.Parser)->Frame_IsCut=true;
+        #endif //MEDIAINFO_AAC_YES
             Open_Buffer_Continue(streamItem.Parser, (size_t)(Element_Size-Element_Offset));
+        #if defined(MEDIAINFO_AAC_YES)
+            if (Aac_IsCut)
+                ((File_Aac*)streamItem.Parser)->Frame_IsCut=false;
+        #endif //MEDIAINFO_AAC_YES
         if (streamItem.Parser->Status[IsFinished]
             || (streamItem.PacketCount>=300 && Config->ParseSpeed<1.0 && (Probe_IsRunning || !streamItem.Parser->MustExtendParsingDuration)) //Up to the end of the first pass for some substreams difficult to detect (e.g. captions)
             || (streamItem.PacketCount>=3 && Config->ParseSpeed==0)
@@ -5873,6 +5885,7 @@ void File_Mk::CodecID_Manage()
     {
         File_Aac* parser = new File_Aac;
         streamItem.Parser = parser;
+        streamItem.Parser_IsAacRaw=true;
         parser->Mode=File_Aac::Mode_AudioSpecificConfig;
     }
     #endif
@@ -5905,6 +5918,7 @@ void File_Mk::CodecID_Manage()
 
         File_Aac* parser = new File_Aac;
         streamItem.Parser = parser;
+        streamItem.Parser_IsAacRaw=true;
         parser->Mode=File_Aac::Mode_AudioSpecificConfig;
         parser->AudioSpecificConfig_OutOfBand(sampling_frequency, audioObjectType, SBR==1?true:false, PS==1?true:false, SBR==1?true:false, PS==1?true:false);
     }
