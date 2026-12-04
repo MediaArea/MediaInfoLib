@@ -207,6 +207,7 @@ void File_DolbyAudioMetadata::Read_Buffer_Continue()
     if ((version>>24)>1)
     {
         Skip_XX(Element_Size-Element_Offset,                    "Data");
+        Finish();
         return;
     }
     while(Element_Offset<Element_Size)
