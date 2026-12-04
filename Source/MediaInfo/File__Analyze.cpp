@@ -3543,6 +3543,12 @@ void File__Analyze::Loop_CheckValue(int64u& Value, int64u RemainingSize, int64u 
     }
     auto MaxSize = RemainingSize / MinBlockSize;
     if (Value > MaxSize) {
+        #if MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
+            auto Message = "Value " + std::to_string(Value) + " is bigger than what the element can contain " + std::to_string(MaxSize);
+        #endif //MEDIAINFO_TRACE || MEDIAINFO_CONFORMANCE
+        #if MEDIAINFO_TRACE
+            Param(Name, Message);
+        #endif //MEDIAINFO_TRACE
         #if MEDIAINFO_CONFORMANCE
             // Name of the current element and of its parents, without the trace only elements (no code)
             auto Element_Level_Save = Element_Level;
@@ -3554,7 +3560,7 @@ void File__Analyze::Loop_CheckValue(int64u& Value, int64u RemainingSize, int64u 
             if (!FullName.empty())
                 FullName += ' ';
 
-            Fill_Conformance((FullName + Name).c_str(), "Value " + std::to_string(Value) + " is bigger than what the element can contain " + std::to_string(MaxSize));
+            Fill_Conformance((FullName + Name).c_str(), Message);
         #else //MEDIAINFO_CONFORMANCE
             (void)Name;
         #endif //MEDIAINFO_CONFORMANCE
