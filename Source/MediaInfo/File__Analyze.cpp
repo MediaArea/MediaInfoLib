@@ -281,7 +281,7 @@ void conformance::Fill_Conformance(const char* Field, const char* Value, bitset8
 {
     if (Level == Conformance_Warning && Warning_Error)
         Level = Conformance_Error;
-    field_value FieldValue(Field, Value, Flags, (int64u)-1, (int64u)-1, IsParsingRaw >= 2 ? (IsParsingRaw - 2) : (int64u)-1, (int64u)-1, (int64u)-1);
+    field_value FieldValue(Field, Value, Flags, Frame_Count, Frame_Count_NotParsedIncluded, IsParsingRaw >= 2 ? (IsParsingRaw - 2) : (int64u)-1, PTS, File_Offset);
     FieldValue.StreamKind = StreamKind;
     FieldValue.StreamPos = StreamPos;
     auto& Conformance = ConformanceErrors[Level];
@@ -322,15 +322,16 @@ void conformance::Merge_Conformance(bool FromConfig)
         auto& Conformance = ConformanceErrors[Level];
         auto& Conformance_Total = ConformanceErrors_Total[Level];
         for (const auto& FieldValue : Conformance) {
+            const auto& Item = FieldValue.FramePoss[0]; //Position of the item when it was filled
             auto Current = find(Conformance_Total.begin(), Conformance_Total.end(), FieldValue);
             if (Current != Conformance_Total.end()) {
                 if (!FromConfig && !Current->FramePoss.empty()) {
                     const auto& Last = Current->FramePoss.back();
-                    if (Last.Frame_Count_Min == Frame_Count
-                     && Last.Frame_Count_NotParsedIncluded_Min == Frame_Count_NotParsedIncluded
-                     && Last.SubFramePos_Min == FieldValue.FramePoss[0].SubFramePos_Min
-                     && Last.PTS_Min == PTS
-                     && Last.File_Offset_Min == File_Offset
+                    if (Last.Frame_Count_Min == Item.Frame_Count_Min
+                     && Last.Frame_Count_NotParsedIncluded_Min == Item.Frame_Count_NotParsedIncluded_Min
+                     && Last.SubFramePos_Min == Item.SubFramePos_Min
+                     && Last.PTS_Min == Item.PTS_Min
+                     && Last.File_Offset_Min == Item.File_Offset_Min
                      && Last.Frame_Count_Max == (int64u)-1) {
                         continue; //Same position, e.g. an element parsed again when more data is available
                     }
@@ -341,17 +342,17 @@ void conformance::Merge_Conformance(bool FromConfig)
                         while (Pos != Current->FramePoss.end() && Pos->Frame_Count_Min == (int64u)-2) {
                             ++Pos; //After the previous configurations
                         }
-                        Current->FramePoss.emplace(Pos, (int64u)-2, (int64u)-1, FieldValue.FramePoss[0].SubFramePos_Min, (int64u)-1, File_Offset);
+                        Current->FramePoss.emplace(Pos, (int64u)-2, (int64u)-1, Item.SubFramePos_Min, (int64u)-1, Item.File_Offset_Min);
                     }
-                    else if (Frame_Count != (int64u)-1 && !Current->FramePoss.empty() && (Frame_Count - Current->FramePoss.back().Frame_Count_Min <= 1 || Frame_Count - Current->FramePoss.back().Frame_Count_Max <= 1)) {
-                        Current->FramePoss.back().Frame_Count_Max = Frame_Count;
-                        Current->FramePoss.back().Frame_Count_NotParsedIncluded_Max = Frame_Count_NotParsedIncluded;
-                        Current->FramePoss.back().SubFramePos_Min = FieldValue.FramePoss[0].SubFramePos_Min;
-                        Current->FramePoss.back().PTS_Max = PTS;
-                        Current->FramePoss.back().File_Offset_Max = File_Offset;
+                    else if (Item.Frame_Count_Min != (int64u)-1 && !Current->FramePoss.empty() && (Item.Frame_Count_Min - Current->FramePoss.back().Frame_Count_Min <= 1 || Item.Frame_Count_Min - Current->FramePoss.back().Frame_Count_Max <= 1)) {
+                        Current->FramePoss.back().Frame_Count_Max = Item.Frame_Count_Min;
+                        Current->FramePoss.back().Frame_Count_NotParsedIncluded_Max = Item.Frame_Count_NotParsedIncluded_Min;
+                        Current->FramePoss.back().SubFramePos_Min = Item.SubFramePos_Min;
+                        Current->FramePoss.back().PTS_Max = Item.PTS_Min;
+                        Current->FramePoss.back().File_Offset_Max = Item.File_Offset_Min;
                     }
                     else {
-                        Current->FramePoss.push_back({ Frame_Count, Frame_Count_NotParsedIncluded, FieldValue.FramePoss[0].SubFramePos_Min, PTS, File_Offset });
+                        Current->FramePoss.push_back(Item);
                     }
                 }
                 else if (Current->FramePoss.size() == Limit)
@@ -363,7 +364,9 @@ void conformance::Merge_Conformance(bool FromConfig)
             }
             if (Conformance_Total.size() < Limit) {
                 Conformance_Total.push_back(FieldValue);
-                Conformance_Total.back().FramePoss.front() = { FromConfig ? ((int64u)-2) : Frame_Count, FromConfig ? ((int64u)-1) : Frame_Count_NotParsedIncluded, FieldValue.FramePoss[0].SubFramePos_Min, FromConfig ? ((int64u)-1) : PTS, File_Offset };
+                if (FromConfig) {
+                    Conformance_Total.back().FramePoss.front() = { (int64u)-2, (int64u)-1, Item.SubFramePos_Min, (int64u)-1, Item.File_Offset_Min };
+                }
             }
             else {
                 if (Conformance_Total.size() == Limit) {
@@ -5339,17 +5342,17 @@ void File__Analyze::Merge_Conformance(File__Analyze& Sub)
         return;
     }
     auto& Sub_Data = *(conformance_data*)Sub.Conformance_Data;
-    bool IsFilled = false;
     for (size_t Level = 0; Level < Conformance_Max; Level++) {
         auto& Conformance = Sub_Data.ConformanceErrors[Level];
         for (const auto& FieldValue : Conformance) {
+            const auto Items_Size = Conformance_Data ? ((conformance_data*)Conformance_Data)->ConformanceErrors[Level].size() : 0;
             Fill_Conformance(FieldValue.Field.c_str(), FieldValue.Value.c_str(), FieldValue.Flags.to_int8u(), (conformance_type)Level, FieldValue.StreamKind, FieldValue.StreamPos);
-            IsFilled = true;
+            auto& Items = ((conformance_data*)Conformance_Data)->ConformanceErrors[Level];
+            if (Items.size() > Items_Size) {
+                Items.back().FramePoss[0].File_Offset_Min = FieldValue.FramePoss[0].File_Offset_Min; //Position in the sub-parser, frame of this parser
+            }
         }
         Conformance.clear();
-    }
-    if (IsFilled) {
-        ((conformance_data*)Conformance_Data)->File_Offset = Sub_Data.File_Offset; //Position in the sub-parser, frame of this parser
     }
 }
 #endif
