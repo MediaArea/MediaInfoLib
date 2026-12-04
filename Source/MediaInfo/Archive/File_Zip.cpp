@@ -140,7 +140,7 @@ void File_Zip::Read_Buffer_Continue()
             return;
         }
         int64u Pos=Element_Size-22;
-        while (LittleEndian2int32u(Buffer+(size_t)Pos)!=0x06054b50 || Pos+22+LittleEndian2int16u(Buffer+(size_t)Pos+20)!=Element_Size) //Signature and comment up to the end of the file
+        while (LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Pos)!=0x06054b50 || Pos+22+LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Pos+20)!=Element_Size) //Signature and comment up to the end of the file
         {
             if (Pos<=Element_Offset || Element_Size-Pos>=22+0xFFFF)
             {
@@ -160,7 +160,7 @@ void File_Zip::Read_Buffer_Continue()
         {
             if (Element_Offset+4>Element_Size) //signature size
                 return; //Not enough data
-            signature=LittleEndian2int32u(Buffer+(size_t)Element_Offset);
+            signature=LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset);
         }
 
         //Parsing
@@ -230,7 +230,7 @@ bool File_Zip::archive_extra_data_record()
         return false; //Not enough data
 
     //Retrieving complete archive_extra_data_record size
-    int32u extra_field_length=LittleEndian2int32u(Buffer+(size_t)Element_Offset+4);
+    int32u extra_field_length=LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset+4);
 
     //Parsing
     Element_Begin1("archive_extra_data_record");
@@ -248,7 +248,7 @@ bool File_Zip::digital_signature()
         return false; //Not enough data
 
     //Retrieving complete archive_extra_data_record size
-    int16u size_of_data=LittleEndian2int16u(Buffer+(size_t)Element_Offset+4);
+    int16u size_of_data=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+4);
 
     //Parsing
     Element_Begin1("digital_signature");
@@ -266,8 +266,8 @@ bool File_Zip::local_file_header()
         return false; //Not enough data
 
     //Retrieving complete local_file_header size
-    int16u file_name_length=LittleEndian2int16u(Buffer+(size_t)Element_Offset+26);
-    int16u extra_field_length=LittleEndian2int16u(Buffer+(size_t)Element_Offset+28);
+    int16u file_name_length=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+26);
+    int16u extra_field_length=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+28);
     if (Element_Offset+30+file_name_length+extra_field_length>Element_Size) //local_file_header all included
         return false; //Not enough data
 
@@ -324,7 +324,7 @@ bool File_Zip::file_data()
 
     if (Element_Offset>Element_Size)
     {
-        GoTo(File_Offset+Element_Offset);
+        GoTo(File_Offset+Buffer_Offset+Element_Offset);
         return false;
     }
     return true;
@@ -353,9 +353,9 @@ bool File_Zip::central_directory()
         return false; //Not enough data
 
     //Retrieving complete local_file_header size
-    int16u file_name_length=LittleEndian2int16u(Buffer+(size_t)Element_Offset+28);
-    int16u extra_field_length=LittleEndian2int16u(Buffer+(size_t)Element_Offset+30);
-    int16u file_comment_length=LittleEndian2int16u(Buffer+(size_t)Element_Offset+32);
+    int16u file_name_length=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+28);
+    int16u extra_field_length=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+30);
+    int16u file_comment_length=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+32);
     if (Element_Offset+46+file_name_length+extra_field_length+file_comment_length>Element_Size) //central_directory_structure all included
         return false; //Not enough data
 
@@ -420,7 +420,7 @@ bool File_Zip::end_of_central_directory()
         return false; //Not enough data
 
     //Retrieving complete local_file_header size
-    int16u zip_comment_length=LittleEndian2int16u(Buffer+(size_t)Element_Offset+20);
+    int16u zip_comment_length=LittleEndian2int16u(Buffer+Buffer_Offset+(size_t)Element_Offset+20);
     if (Element_Offset+22+zip_comment_length>Element_Size) //end_of_central_directory all included
         return false; //Not enough data
 
@@ -453,7 +453,7 @@ bool File_Zip::Zip64_end_of_central_directory_record()
         return false; //Not enough data
 
     //Retrieving complete Zip64_end_of_central_directory_record size
-    int64u size_of_Zip64_end_of_central_directory_record=LittleEndian2int64u(Buffer+(size_t)Element_Offset+4);
+    int64u size_of_Zip64_end_of_central_directory_record=LittleEndian2int64u(Buffer+Buffer_Offset+(size_t)Element_Offset+4);
     if (Element_Offset+12+size_of_Zip64_end_of_central_directory_record>Element_Size) //end_of_central_directory all included
         return false; //Not enough data
 
