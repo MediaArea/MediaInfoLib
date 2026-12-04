@@ -129,6 +129,8 @@ File__Tags_Helper::File__Tags_Helper()
     LastTag_End=0;
     Lyrics_Searched_Offset=(int64u)-1;
     Lyrics_Searched_Size=0;
+    ApeTagItems_Offset=(int64u)-1;
+    ApeTagItems_Size=0;
 }
 
 //---------------------------------------------------------------------------
@@ -349,7 +351,23 @@ bool File__Tags_Helper::Synched_Test()
                 if ((Tag_Offset && CC3(Base->Buffer+Base->Buffer_Offset+Tag_Offset)!=0x544147) || !Id3v1_IsValid(Tag_Offset))
                     break;
             }
-                 if ((ID==0x494433 || ID==0x656133) && Id3v2_Header_IsValid(Base->Buffer+Base->Buffer_Offset)) //"ID3" and "ea3" (found in OpenMG)
+                 if (Base->File_Offset+Base->Buffer_Offset==ApeTagItems_Offset) //Items of an APE tag without header, after the jump back from its footer
+            {
+                ApeTagItems_Offset=(int64u)-1;
+                Parser_Buffer_Size=ApeTagItems_Size;
+                if (!TagSizeIsFinal)
+                    File_BeginTagSize+=Parser_Buffer_Size;
+                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                    Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
+                #ifdef MEDIAINFO_APETAG_YES
+                    Parser=new File_ApeTag;
+                #else
+                    Parser=new File_Unknown;
+                #endif
+                Parser_Format=File__Analyze::Tags_ApeTag;
+                Base->Element_Begin1("ApeTag");
+            }
+            else if ((ID==0x494433 || ID==0x656133) && Id3v2_Header_IsValid(Base->Buffer+Base->Buffer_Offset)) //"ID3" and "ea3" (found in OpenMG)
             {
                 if (Base->Buffer_Offset+10>Base->Buffer_Size)
                 {
@@ -418,8 +436,16 @@ bool File__Tags_Helper::Synched_Test()
                     //Footer, after the items: the items are in the tag if they were skipped since the first non-zero byte after the last synchronization, and are not in another tag
                     if (Parser_Buffer_Size>32 && NotZero_Offset!=(int64u)-1 && NotZero_Offset+Parser_Buffer_Size-32<=Base->File_Offset+Base->Buffer_Offset && LastTag_End+Parser_Buffer_Size-32<=Base->File_Offset+Base->Buffer_Offset)
                     {
+                        int64u Items_Offset=Base->File_Offset+Base->Buffer_Offset-(Parser_Buffer_Size-32);
                         if (Base->Buffer_Offset>=Parser_Buffer_Size-32)
                             Base->Buffer_Offset-=Parser_Buffer_Size-32; //Items still in the buffer, parsed with the footer
+                        else if (Base->Status[File__Analyze::IsAccepted] && !Base->IsSub && Base->Config->File_IsSeekable_Get() && !Base->Config->IsFinishing && ApeTagItems_Offset!=Items_Offset) //Items no longer in the buffer, read again, once
+                        {
+                            ApeTagItems_Offset=Items_Offset;
+                            ApeTagItems_Size=Parser_Buffer_Size;
+                            Base->GoTo(Items_Offset, "Tags");
+                            return false;
+                        }
                         else
                         {
                             TagsSize+=Parser_Buffer_Size-32;
