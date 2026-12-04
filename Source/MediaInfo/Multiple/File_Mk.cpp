@@ -1818,7 +1818,7 @@ void File_Mk::Header_Parse()
     if (!Laces.empty())
     {
         Header_Fill_Code(Elements::Segment_Cluster_BlockGroup_Block_Lace, "Data");
-        Header_Fill_Size(Laces[Laces_Pos]);
+        Header_Fill_Size(Laces[Laces_Pos]<=Element_TotalSize_Get()?Laces[Laces_Pos]:Element_TotalSize_Get()); //Available bytes of a lace cut by the end of the file
         return;
     }
 
@@ -1965,6 +1965,9 @@ void File_Mk::Header_Parse()
     //Filling
     Header_Fill_Code(Name, Ztring().From_Number(Name, 16));
     Header_Fill_Size(Element_Offset+Size);
+    if (Element_DeclaredEnd.size()<Element_Level)
+        Element_DeclaredEnd.resize(Element_Level);
+    Element_DeclaredEnd[Element_Level-1]=Size==0xFFFFFFFFFFFFFFLL?Element[Element_Level-1].Next:(File_Offset+Buffer_Offset+Element_Offset+Size); //Size 0 of a Segment changed to unlimited: up to the end of the upper element, as for an unlimited size
     }
 
     //End of the probe of the middle of the file, at the end of its window or at the first element which is not a cluster (e.g. Cues)
@@ -2556,6 +2559,12 @@ void File_Mk::CRC32()
         
         Get_L4(CRC32Compute[Element_Level-1].Expected,          "Value");
 
+        if (Element_DeclaredEnd[Element_Level-1]>File_Size)
+        {
+            Param_Info1("Not tested"); //The element goes past the end of the file, its content is not complete
+            CRC32Compute[Element_Level-1].UpTo=0;
+        }
+        else
         {
             Param_Info1(__T("Not tested ")+Ztring::ToZtring(Element_Level-1)+__T(' ')+Ztring::ToZtring(CRC32Compute[Element_Level-1].Expected));
             CRC32Compute[Element_Level-1].Computed=0xFFFFFFFF;
@@ -3242,6 +3251,11 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
             Element_End0();
             if (Lacing>0)
             {
+                //Size of the laces from the size of the block in its header, also when the block goes past the end of the file (the lace cut by it gets the available bytes)
+                int64u Block_Size=Element_Size;
+                if (Element_DeclaredEnd[Element_Level]>File_Size && File_Offset+Buffer_Offset+Element_Size>=File_Size) //Not for a block cut by its upper element
+                    Block_Size=Element_DeclaredEnd[Element_Level]-(File_Offset+Buffer_Offset);
+
                 Element_Begin1("Lacing");
                     int8u FrameCountMinus1;
                     Get_B1(FrameCountMinus1,                    "Frame count minus 1");
@@ -3264,19 +3278,19 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                         Element_Offset_Virtual+=Size;
                                         Laces.push_back(Size);
                                     }
-                                    if (Element_Offset+Element_Offset_Virtual>Element_Size)
+                                    if (Element_Offset+Element_Offset_Virtual>Block_Size)
                                     {
                                         //Problem
                                         Laces.clear();
                                         Laces.push_back(Element_Size - Element_Offset);
                                     }
                                     else
-                                        Laces.push_back(Element_Size-Element_Offset-Element_Offset_Virtual); //last lace
+                                        Laces.push_back(Block_Size-Element_Offset-Element_Offset_Virtual); //last lace
                                 }
                                 break;
                         case 2 : //Fixed-size lacing - No more data
                                 {
-                                    int64u Size=(Element_Size-Element_Offset)/(FrameCountMinus1+1);
+                                    int64u Size=(Block_Size-Element_Offset)/(FrameCountMinus1+1);
                                     Laces.resize(FrameCountMinus1+1, Size);
                                 }
                                 break;
@@ -3294,7 +3308,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                         Element_Offset_Virtual+=Size;
                                         Laces.push_back(Size);
                                     }
-                                    if (Element_Offset+Element_Offset_Virtual>Element_Size)
+                                    if (Element_Offset+Element_Offset_Virtual>Block_Size)
                                     {
                                         //Problem
                                         Laces.clear();
@@ -3302,7 +3316,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                                     }
                                     else
                                     {
-                                        Laces.push_back(Element_Size-Element_Offset-Element_Offset_Virtual); Param_Info1(Size); //last lace
+                                        Laces.push_back(Block_Size-Element_Offset-Element_Offset_Virtual); Param_Info1(Size); //last lace
                                     }
                                 }
                                 break;
@@ -3381,6 +3395,10 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             Demux(streamItem.ContentCompSettings_Buffer, (size_t)streamItem.ContentCompSettings_Buffer_Size, ContentType_MainStream);
         }
         */
+        #if defined(MEDIAINFO_AAC_YES)
+            //AAC frame cut by the end of the file, the AAC parser does not know it without ADTS or LATM framing
+            const bool Aac_IsCut=streamItem.Parser_IsAacRaw && Element_DeclaredEnd[Element_Level-1]>File_Size && File_Offset+Buffer_Offset+Element_Size>=File_Size && (Laces.size()==1 || Element_Size<Laces[Laces_Pos]);
+        #endif //MEDIAINFO_AAC_YES
         int8u* Buffer_Stripping=NULL;
         const int8u* Save_Buffer=Buffer;
         int64u Save_File_Offset=File_Offset;
@@ -3415,7 +3433,15 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             Demux_Level=Demux_Level_old;
             streamItem.Parser->FrameInfo.PTS=FrameInfo.PTS;
         #endif //MEDIAINFO_DEMUX
+        #if defined(MEDIAINFO_AAC_YES)
+            if (Aac_IsCut)
+                ((File_Aac*)streamItem.Parser)->Frame_IsCut=true;
+        #endif //MEDIAINFO_AAC_YES
             Open_Buffer_Continue(streamItem.Parser, (size_t)(Element_Size-Element_Offset));
+        #if defined(MEDIAINFO_AAC_YES)
+            if (Aac_IsCut)
+                ((File_Aac*)streamItem.Parser)->Frame_IsCut=false;
+        #endif //MEDIAINFO_AAC_YES
         if (streamItem.Parser->Status[IsFinished]
             || (streamItem.PacketCount>=300 && Config->ParseSpeed<1.0 && (Probe_IsRunning || !streamItem.Parser->MustExtendParsingDuration)) //Up to the end of the first pass for some substreams difficult to detect (e.g. captions)
             || (streamItem.PacketCount>=3 && Config->ParseSpeed==0)
@@ -5859,6 +5885,7 @@ void File_Mk::CodecID_Manage()
     {
         File_Aac* parser = new File_Aac;
         streamItem.Parser = parser;
+        streamItem.Parser_IsAacRaw=true;
         parser->Mode=File_Aac::Mode_AudioSpecificConfig;
     }
     #endif
@@ -5891,6 +5918,7 @@ void File_Mk::CodecID_Manage()
 
         File_Aac* parser = new File_Aac;
         streamItem.Parser = parser;
+        streamItem.Parser_IsAacRaw=true;
         parser->Mode=File_Aac::Mode_AudioSpecificConfig;
         parser->AudioSpecificConfig_OutOfBand(sampling_frequency, audioObjectType, SBR==1?true:false, PS==1?true:false, SBR==1?true:false, PS==1?true:false);
     }

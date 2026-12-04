@@ -381,6 +381,7 @@ private :
         int64u                  TimeCode_Start;
         int64u                  TrackUID;
         File__Analyze*          Parser;
+        bool                    Parser_IsAacRaw{}; //File_Aac for frames without ADTS or LATM framing
         stream_t                StreamKind;
         size_t                  StreamPos;
         size_t                  PacketCount;
@@ -567,6 +568,7 @@ private :
     };
     std::vector<crc32> CRC32Compute;
     int64u CRC32Compute_SkipUpTo;
+    std::vector<int64u> Element_DeclaredEnd; //Per level, end of the element from the size in its header, also when it is past the end of the file
 
     //Chapters
     struct chapterdisplay

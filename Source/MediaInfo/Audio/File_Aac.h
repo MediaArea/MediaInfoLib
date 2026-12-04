@@ -102,6 +102,7 @@ public :
     mode   Mode;
     bool   FromIamf;
     int8u  objectTypeIndication;
+    bool   Frame_IsCut; //The frame is parsed without all its data (end of the file), set by the container for a frame given without framing
     void   AudioSpecificConfig_OutOfBand(int64s sampling_frequency, int8u audioObjectType=(int8u)-1, bool sbrData=false, bool psData=false, bool sbrPresentFlag=false, bool psPresentFlag=false);
 
     // Conformance
@@ -228,7 +229,6 @@ protected :
     int64u  LastFrame_End; //Since the start of the parsing or the last jump
     int64u  LastFrame_TagsSize; //TagsSize at the end of the last frame
     bool    adts_buffer_fullness_Is7FF;
-    bool    Frame_IsCut; //The frame is parsed without all its data (end of the file)
     #if MEDIAINFO_ADVANCED
         int64u  aac_frame_length_Total;
     #endif //MEDIAINFO_ADVANCED

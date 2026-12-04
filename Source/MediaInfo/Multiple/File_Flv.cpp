@@ -927,7 +927,12 @@ void File_Flv::Header_Parse()
         }
 
         if (Type==0)
-            Trusted_IsNot("Wrong type");
+        {
+            if (Searching_Duration)
+                BodyLength=0; //Only its PreviousTagSize is used, for going to the previous tag
+            else
+                Trusted_IsNot("Wrong type");
+        }
     }
     else
     {
