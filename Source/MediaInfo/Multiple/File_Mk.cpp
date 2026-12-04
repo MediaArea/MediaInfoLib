@@ -4424,8 +4424,9 @@ void File_Mk::Segment_Tracks_TrackEntry_BlockAdditionMapping_Manage()
     if (Parser)
     {
         Open_Buffer_Init(Parser);
-        stream& streamItem=Stream[TrackNumber];
-        streamItem.BlockAdditions[BlockAddIDValue].Parser=Parser;
+        auto& BlockAddition=Stream[TrackNumber].BlockAdditions[BlockAddIDValue];
+        delete BlockAddition.Parser; //A previous BlockAdditionMapping with the same BlockAddIDValue is replaced
+        BlockAddition.Parser=Parser;
     }
 }
 
@@ -4551,6 +4552,7 @@ void File_Mk::Segment_Tracks_TrackEntry_ContentEncodings_ContentEncoding_Content
         if (Segment_Info_Count>1)
             return; //First element has the priority
         stream& streamItem = Stream[TrackNumber];
+        delete[] streamItem.ContentCompSettings_Buffer; //A previous ContentCompSettings is replaced
         streamItem.ContentCompSettings_Buffer=new int8u[(size_t)Element_Size];
         std::memcpy(streamItem.ContentCompSettings_Buffer, Buffer+Buffer_Offset, (size_t)Element_Size);
         streamItem.ContentCompSettings_Buffer_Size=(size_t)Element_Size;
