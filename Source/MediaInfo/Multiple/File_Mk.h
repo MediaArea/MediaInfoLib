@@ -170,7 +170,7 @@ private :
     void Segment_Tracks_TrackEntry_TrackNumber();
     void Segment_Tracks_TrackEntry_TrackUID();
     void Segment_Tracks_TrackEntry_TrackType();
-    void Segment_Tracks_TrackEntry_FlagEnabled(){UInteger_Info();};
+    void Segment_Tracks_TrackEntry_FlagEnabled();
     void Segment_Tracks_TrackEntry_FlagDefault();
     void Segment_Tracks_TrackEntry_FlagForced();
     void Segment_Tracks_TrackEntry_FlagHearingImpaired();

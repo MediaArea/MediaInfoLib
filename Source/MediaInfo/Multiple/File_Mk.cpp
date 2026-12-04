@@ -197,6 +197,7 @@ enum service_kind
     Service_Max,
     Service_Default = Service_Max, // They are extra, actually not service
     Service_Forced,
+    Service_Disabled,
 };
 
 //---------------------------------------------------------------------------
@@ -1592,6 +1593,8 @@ void File_Mk::Streams_Finish()
         {
             Fill(StreamKind_Last, StreamPos, "Default", Temp->second.ServiceKind[Service_Default]?"Yes":"No");
             Fill(StreamKind_Last, StreamPos, "Forced", Temp->second.ServiceKind[Service_Forced]?"Yes":"No");
+            if (Temp->second.ServiceKind[Service_Disabled])
+                Fill(StreamKind_Last, StreamPos, "Disabled", "Yes");
             for (auto i = 0; i < Service_Max; i++) {
                 if (Temp->second.ServiceKind[i]) {
                     Fill(StreamKind_Last, StreamPos, "ServiceKind", Matroska_ServiceKind[i]);
@@ -4829,6 +4832,19 @@ void File_Mk::Segment_Tracks_TrackEntry_DefaultDuration()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].TrackDefaultDuration=UInteger;
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Segment_Tracks_TrackEntry_FlagEnabled()
+{
+    //Parsing
+    int64u UInteger=UInteger_Get();
+
+    FILLING_BEGIN();
+        if (Segment_Info_Count>1)
+            return; //First element has the priority
+        Stream[TrackNumber].ServiceKind[Service_Disabled]=UInteger?false:true;
     FILLING_END();
 }
 
