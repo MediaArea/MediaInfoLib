@@ -11321,7 +11321,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     {
         bool MxfTimeCodeForDelay_Is1001 = false;
         if (Demux_Rate) {
-            MxfTimeCodeForDelay_Is1001 = Demux_Rate != (int)Demux_Rate;
+            MxfTimeCodeForDelay_Is1001 = Demux_Rate != floor(Demux_Rate);
         }
         else if (MxfTimeCodeForDelay.InstanceUID != 0) {
             for (const auto& Component : Components) {
@@ -11329,7 +11329,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                     if (StructuralComponent == MxfTimeCodeForDelay.InstanceUID) {
                         for (const auto& Track : Tracks) {
                             if (Track.second.Sequence == Component.first) {
-                                if (Track.second.EditRate && Track.second.EditRate != (int)Track.second.EditRate) {
+                                if (Track.second.EditRate && Track.second.EditRate != floor(Track.second.EditRate)) {
                                     MxfTimeCodeForDelay_Is1001 = true; // TODO: if audio with timecode with audio sampling rate, it does not work, is there a way to know that it is 1/1.001 based?
                                 }
                             }
@@ -11541,7 +11541,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                 {
                     bool MxfTimeCodeForDelay_Is1001 = false;
                     if (Demux_Rate) {
-                        MxfTimeCodeForDelay_Is1001 = Demux_Rate != (int)Demux_Rate;
+                        MxfTimeCodeForDelay_Is1001 = Demux_Rate != floor(Demux_Rate);
                     }
                     else if (MxfTimeCodeForDelay.InstanceUID != 0) {
                         for (const auto& Component : Components) {
@@ -11549,7 +11549,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                                 if (StructuralComponent == MxfTimeCodeForDelay.InstanceUID) {
                                     for (const auto& Track : Tracks) {
                                         if (Track.second.Sequence == Component.first) {
-                                            if (Track.second.EditRate && Track.second.EditRate != (int)Track.second.EditRate) {
+                                            if (Track.second.EditRate && Track.second.EditRate != floor(Track.second.EditRate)) {
                                                 MxfTimeCodeForDelay_Is1001 = true; // TODO: if audio with timecode with audio sampling rate, it does not work, is there a way to know that it is 1/1.001 based?
                                             }
                                         }
@@ -11596,7 +11596,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             {
                 bool MxfTimeCodeForDelay_Is1001 = false;
                 if (Demux_Rate) {
-                    MxfTimeCodeForDelay_Is1001 = Demux_Rate != (int)Demux_Rate;
+                    MxfTimeCodeForDelay_Is1001 = Demux_Rate != floor(Demux_Rate);
                 }
                 else if (MxfTimeCodeForDelay.InstanceUID != 0) {
                     for (const auto& Component : Components) {
@@ -11604,7 +11604,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                             if (StructuralComponent == MxfTimeCodeForDelay.InstanceUID) {
                                 for (const auto& Track : Tracks) {
                                     if (Track.second.Sequence == Component.first) {
-                                        if (Track.second.EditRate && Track.second.EditRate != (int)Track.second.EditRate) {
+                                        if (Track.second.EditRate && Track.second.EditRate != floor(Track.second.EditRate)) {
                                             MxfTimeCodeForDelay_Is1001 = true; // TODO: if audio with timecode with audio sampling rate, it does not work, is there a way to know that it is 1/1.001 based?
                                         }
                                     }
@@ -24436,7 +24436,7 @@ void File_Mxf::Track_EditRate()
     Get_Rational(Data); Element_Info1(Data);
 
     Tracks[InstanceUID].EditRate=Data;
-    if (Data!=(int)Data)
+    if (Data!=floor(Data))
         Is1001=true;
 }
 
