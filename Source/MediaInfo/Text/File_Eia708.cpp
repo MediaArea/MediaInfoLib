@@ -33,6 +33,14 @@
 namespace MediaInfoLib
 {
 
+//---------------------------------------------------------------------------
+// Count of columns for an aspect ratio, limited to the room of the events (64 columns and a null character)
+static int8u Columns_Count(float64 AspectRatio)
+{
+    const auto Columns=24*AspectRatio;
+    return Columns<64?(int8u)Columns:64;
+}
+
 //***************************************************************************
 // Constructor/Destructor
 //***************************************************************************
@@ -325,7 +333,7 @@ void File_Eia708::Service()
         Streams[service_number]=new stream;
         Streams[service_number]->Minimal.CC.resize(15);
         for (int8u Pos_Y=0; Pos_Y<15; Pos_Y++)
-            Streams[service_number]->Minimal.CC[Pos_Y].resize((size_t)(24*AspectRatio));
+            Streams[service_number]->Minimal.CC[Pos_Y].resize(Columns_Count(AspectRatio));
         Streams[service_number]->Windows.resize(8);
     }
 
@@ -1384,7 +1392,8 @@ void File_Eia708::DFx(int8u WindowID)
     if (relative_positioning)
     {
         Window->Minimal.Window_y=(int8u)(((float)15)*anchor_vertical/100);
-        Window->Minimal.Window_x=(int8u)(24*AspectRatio*anchor_horizontal/100);
+        const auto Window_x=24*AspectRatio*anchor_horizontal/100;
+        Window->Minimal.Window_x=Window_x<255?(int8u)Window_x:255;
     }
     else
     {
@@ -1444,21 +1453,21 @@ void File_Eia708::DFx(int8u WindowID)
     {
         Window->row_count=15; //Limitation of specifications
     }
-    if (AspectRatio && Window->column_count>(int8u)(24*AspectRatio))
+    if (AspectRatio && Window->column_count>Columns_Count(AspectRatio))
     {
-        Window->column_count=(int8u)(24*AspectRatio); //Limitation of specifications
+        Window->column_count=Columns_Count(AspectRatio); //Limitation of specifications
     }
     Window->Minimal.CC.resize(Window->row_count);
     for (int8u Pos_Y=0; Pos_Y<Window->row_count; Pos_Y++)
         Window->Minimal.CC[Pos_Y].resize(Window->column_count);
 
-    if (Window->Minimal.Window_y+Window->row_count>15 || (AspectRatio && Window->Minimal.Window_x+Window->column_count>(int8u)(24*AspectRatio)))
+    if (Window->Minimal.Window_y+Window->row_count>15 || (AspectRatio && Window->Minimal.Window_x+Window->column_count>Columns_Count(AspectRatio)))
     {
         //Correcting
         if (Window->Minimal.Window_y+Window->row_count>15)
             Window->Minimal.Window_y=15-Window->row_count;
-        if (AspectRatio && Window->Minimal.Window_x+Window->column_count>(int8u)(24*AspectRatio))
-            Window->Minimal.Window_x=(int8u)(24*AspectRatio)-Window->column_count;
+        if (AspectRatio && Window->Minimal.Window_x+Window->column_count>Columns_Count(AspectRatio))
+            Window->Minimal.Window_x=Columns_Count(AspectRatio)-Window->column_count;
     }
 }
 
@@ -1592,7 +1601,7 @@ void File_Eia708::HasChanged(bool IsReset)
                     Event.Row_Values[Pos_Y][Pos_X]=Streams[service_number]->Minimal.CC[Pos_Y][Pos_X].Value;
                     Event.Row_Attributes[Pos_Y][Pos_X]=Streams[service_number]->Minimal.CC[Pos_Y][Pos_X].Attribute;
                 }
-                Event.Row_Values[Pos_Y][(size_t)(24*AspectRatio)]=L'\0';
+                Event.Row_Values[Pos_Y][Columns_Count(AspectRatio)]=L'\0';
             }
         EVENT_END   ()
     #endif //MEDIAINFO_EVENTS
