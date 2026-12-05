@@ -297,7 +297,7 @@ bool File__Tags_Helper::Synchronize_TagsAndPadding(bool &Tag_Found)
 //---------------------------------------------------------------------------
 bool File__Tags_Helper::SingleFrame_IsEnough()
 {
-    return Base->Status[File__Analyze::IsAccepted] || Base->IsSub || NotZero_Offset==Base->File_Offset+Base->Buffer_Offset;
+    return Base->Status[File__Analyze::IsAccepted] || (Base->IsSub && !Base->IsFormatCandidate) || NotZero_Offset==Base->File_Offset+Base->Buffer_Offset; //A container gives one frame per buffer, not data tried as a format
 }
 
 //---------------------------------------------------------------------------
