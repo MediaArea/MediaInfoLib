@@ -6222,7 +6222,7 @@ void File__Analyze::Streams_Finish_Tags()
         for (const stream_t StreamKind : { Stream_Video, Stream_Audio, Stream_Text, Stream_Other })
             for (size_t StreamPos=0; StreamPos<Count_Get(StreamKind); StreamPos++)
                 Duration=max(Duration, Retrieve_Const(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Duration)).To_float64());
-        return (int64s)(Duration/1000);
+        return float64_int64s(Duration/1000, false);
     };
 
     static const size_t Titles[]={General_Title, General_Title_More, General_Title_Url, General_Movie, General_Movie_More, General_Movie_Url, General_Movie_Country, General_Track, General_Track_More, General_Track_Url};
@@ -6418,7 +6418,7 @@ void File__Analyze::Streams_Finish_Tags()
 
                 //The date of the container and the date of the tags written when the file is finished (e.g. XMP written by the tool which exported the file): the same date when their difference is up to the duration of the file, with a margin of 1 minute as the writing is sometimes slower than real time
                 int64s Difference;
-                if (Source==Sources.end() && Tags_Date_Difference(Current, Item.Value, Difference) && Difference<=Duration_Seconds()+60)
+                if (Source==Sources.end() && Tags_Date_Difference(Current, Item.Value, Difference) && Difference-60<=Duration_Seconds())
                     continue;
 
                 //Not the same date
