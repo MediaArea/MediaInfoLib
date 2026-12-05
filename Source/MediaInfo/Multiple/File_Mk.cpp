@@ -4125,7 +4125,7 @@ void File_Mk::Segment_Tags_Tag_Targets_Remap()
         {
             tagspertrack& Items = Segment_Tags_Tag_Items[Target]; // Creates it if not yet present, else take the previous one
             for (const auto& Item : Tag.Items)
-                Items[Item.first] = Item.second;
+                Mk_Value_Add(Items[Item.first], Item.second); // Same tag may be in several Tag elements with the same target
             if (!Title_Und.empty() && Target.TagTrackUID && !Target.TagBlockAddIDValue)
                 Segment_Tags_Tag_Titles_Tracks[Target.TagTrackUID] = Title_Und;
         }
