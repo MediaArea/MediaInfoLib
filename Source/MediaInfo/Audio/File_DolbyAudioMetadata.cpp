@@ -161,10 +161,12 @@ bool File_DolbyAudioMetadata::FileHeader_Begin()
     if (const char* Text=Base64DbmdWrapper->GetText())
     {
         const int8u* Save_Buffer=Buffer;
+        size_t Save_Buffer_Offset=Buffer_Offset;
         size_t Save_Buffer_Size=Buffer_Size;
 
         string BufferS = Base64::decode(Text);
         Buffer=(const int8u*)BufferS.c_str();
+        Buffer_Offset=0;
         Element_Size=Buffer_Size=BufferS.size();
 
         Element_Begin1("Header");
@@ -179,7 +181,9 @@ bool File_DolbyAudioMetadata::FileHeader_Begin()
             Skip_XX(Element_Size-Element_Offset,                "Unknown");
 
         Buffer=Save_Buffer;
-        Element_Offset=Element_Size=Buffer_Size=Save_Buffer_Size;
+        Buffer_Offset=Save_Buffer_Offset;
+        Buffer_Size=Save_Buffer_Size;
+        Element_Offset=Element_Size=Buffer_Size-Buffer_Offset;
     }
     if (!IsDbmd)
     {
