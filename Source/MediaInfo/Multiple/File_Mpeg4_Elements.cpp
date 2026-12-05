@@ -2616,7 +2616,7 @@ void File_Mpeg4::mdat_ProbeCaption()
                     break;
                 case config_probe_dur:
                     if (FrameRate)
-                        ProbeCaption_mdatPos=(int64u)(Probe.Start*FrameRate);
+                        ProbeCaption_mdatPos=float64_int64s(Probe.Start*FrameRate, false);
                     break;
                 case config_probe_size:
                     ProbeCaption_mdatPos=Probe.Start<File_Size?(int64u)(((float64)Probe.Start)/File_Size*FrameCount):FrameCount; //File pos is not relevant there
@@ -2631,7 +2631,7 @@ void File_Mpeg4::mdat_ProbeCaption()
                     break;
                 case config_probe_dur:
                     if (FrameRate)
-                        ProbeCaption_mdatDur=(int64u)(Probe.Duration*FrameRate);
+                        ProbeCaption_mdatDur=float64_int64s(Probe.Duration*FrameRate, false);
                     break;
                 case config_probe_size:
                     ProbeCaption_mdatDur=Probe.Duration<File_Size?(int64u)(((float64)Probe.Duration)/File_Size*FrameCount):FrameCount; //File pos is not relevant there
@@ -8331,8 +8331,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Ztring().From_CC4((int32u)Element_Code), InfoCodecID_Format)==__T("FFV1"))
                 {
                     File_Ffv1* Parser=new File_Ffv1;
-                    Parser->Width=(int32u)moov_trak_tkhd_Width;
-                    Parser->Height=(int32u)moov_trak_tkhd_Height;
+                    Parser->Width=moov_trak_tkhd_Width>0?(int32u)moov_trak_tkhd_Width:0;
+                    Parser->Height=moov_trak_tkhd_Height>0?(int32u)moov_trak_tkhd_Height:0;
                     Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
                 }
             #endif
