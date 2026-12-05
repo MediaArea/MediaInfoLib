@@ -64,6 +64,8 @@ bool File_ApeTag::Header_Begin()
 {
     if (Buffer_Size<0x20)
         return false; //At least 32 bytes are needed for footer
+    if (Buffer_Offset+8>Buffer_Size)
+        return false; //Footer signature, or length and flags of an item
 
     return true;
 }
