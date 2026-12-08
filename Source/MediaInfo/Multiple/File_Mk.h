@@ -373,6 +373,7 @@ private :
     void sei_message_user_data_registered_itu_t_t35();
     #if defined(MEDIAINFO_T35_YES)
         File_T35*                       T35_Parser{};
+        int64u                          T35_TrackNumber{(int64u)-1}; //Track of the block having the last ITU-T T.35 block addition
     #endif //defined(MEDIAINFO_T35_YES)
 
     struct stream

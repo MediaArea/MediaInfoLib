@@ -715,7 +715,7 @@ void File_Hevc::Streams_Finish()
     #if defined(MEDIAINFO_T35_YES)
         T35_Pictures_Fill();
         if (T35_Parser)
-            T35_Parser->GA94_03_Streams_Finish();
+            T35_Parser->GA94_03_Streams_Finish(this, "SCTE 128");
     #endif //defined(MEDIAINFO_T35_YES)
 }
 

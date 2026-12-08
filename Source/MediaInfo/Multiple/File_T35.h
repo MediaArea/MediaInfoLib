@@ -61,7 +61,7 @@ public :
     //Out, filling of the stream of the container
     void Picture_Fill(picture& Picture); //Content of the messages of a picture not output yet, except the captions which need all the pictures before
     void SmpteSt209450_Fill(File__Analyze* Parent, stream_t StreamKind, size_t StreamPos);
-    void GA94_03_Streams_Finish();
+    void GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingMode); //Caption streams are the text streams of Target, MuxingMode is how the messages are carried
 
     //Constructor/Destructor
     File_T35(File__Analyze* Container_, hdr* HDR_=nullptr, Ztring* EtsiTS103433_=nullptr, DV_RPU* DV_RPU_data_=nullptr);

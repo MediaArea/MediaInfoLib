@@ -323,31 +323,34 @@ void File_T35::GA94_03_Parse(const int8u* Data, size_t Size)
 #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
 //---------------------------------------------------------------------------
-void File_T35::GA94_03_Streams_Finish()
+void File_T35::GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingMode)
 {
     #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        if (!Container || !GA94_03_Parser || !GA94_03_Parser->Status[IsAccepted])
+        if (!GA94_03_Parser || !GA94_03_Parser->Status[IsAccepted])
             return;
 
-        Container->Clear(Stream_Text);
+        Target->Clear(Stream_Text);
 
         Finish(GA94_03_Parser.get());
-        Container->Merge(*GA94_03_Parser);
+        Target->Merge(*GA94_03_Parser);
 
         Ztring LawRating=GA94_03_Parser->Retrieve(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
-            Container->Fill(Stream_General, 0, General_LawRating, LawRating, true);
+            Target->Fill(Stream_General, 0, General_LawRating, LawRating, true);
         Ztring Title=GA94_03_Parser->Retrieve(Stream_General, 0, General_Title);
-        if (!Title.empty() && Container->Retrieve(Stream_General, 0, General_Title).empty())
-            Container->Fill(Stream_General, 0, General_Title, Title);
+        if (!Title.empty() && Target->Retrieve(Stream_General, 0, General_Title).empty())
+            Target->Fill(Stream_General, 0, General_Title, Title);
 
-        for (size_t Pos=0; Pos<Container->Count_Get(Stream_Text); Pos++)
+        for (size_t Pos=0; Pos<Target->Count_Get(Stream_Text); Pos++)
         {
-            Ztring MuxingMode=Container->Retrieve(Stream_Text, Pos, "MuxingMode");
-            Container->Fill(Stream_Text, Pos, "MuxingMode", __T("SCTE 128 / ")+MuxingMode, true);
-            if (!Container->IsSub && !Config->IsFinishing)
-                Container->Clear(Stream_Text, Pos, Text_Duration); //Only the start of a raw stream is parsed, it must not be used as the duration of the stream
+            Ztring MuxingMode_Parser=Target->Retrieve(Stream_Text, Pos, "MuxingMode");
+            Target->Fill(Stream_Text, Pos, "MuxingMode", Ztring().From_UTF8(MuxingMode)+__T(" / ")+MuxingMode_Parser, true);
+            if (!Target->IsSub && !Config->IsFinishing)
+                Target->Clear(Stream_Text, Pos, Text_Duration); //Only the start of a raw stream is parsed, it must not be used as the duration of the stream
         }
+    #else //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        (void)Target;
+        (void)MuxingMode;
     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 }
 
