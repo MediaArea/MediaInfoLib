@@ -1199,6 +1199,17 @@ void File_Mk::Streams_Finish()
         //Video specific
         if (StreamKind_Last==Stream_Video)
         {
+            const auto& Projection=Temp->second.Projection;
+            if (!Projection.Type && !Projection.Yaw && !Projection.Pitch
+             && Projection.Roll && Projection.Roll>=-180 && Projection.Roll<=180
+             && Retrieve_Const(Stream_Video, StreamPos_Last, Video_Rotation).empty())
+            {
+                // RFC 9559 stores counter-clockwise roll. Report clockwise rotation as in MP4.
+                const auto Rotation=Projection.Roll>0?360-Projection.Roll:-Projection.Roll;
+                Fill(Stream_Video, StreamPos_Last, Video_Rotation, Rotation, 3);
+                Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Rotation, 0)+__T("\xB0"));
+            }
+
             //FrameRate
             bool IsVfr=false;
             bool RelyOnParser=false;
@@ -4224,6 +4235,7 @@ void File_Mk::Segment_Tracks_TrackEntry()
     Fill(StreamKind_Last, StreamPos_Last, "Language", "eng");
     Fill(StreamKind_Last, StreamPos_Last, General_StreamOrder, Stream.size());
     Stream[(int64u)-1].ServiceKind[Service_Default] = true;
+    Stream[(int64u)-1].Projection={};
 }
 
 //---------------------------------------------------------------------------
@@ -4241,6 +4253,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Projection_ProjectionType()
     FILLING_BEGIN();
         if (Segment_Info_Count>1)
             return; //First element has the priority
+        Stream[TrackNumber].Projection.Type=UInteger;
         if (UInteger)
         {
             Fill(StreamKind_Last, StreamPos_Last, "Spatial ProjectionType", File_Mpeg4_sv3d_ProjectionType(UInteger));
@@ -4257,6 +4270,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Projection_ProjectionPoseYaw()
     FILLING_BEGIN();
         if (Segment_Info_Count>1)
             return; //First element has the priority
+        Stream[TrackNumber].Projection.Yaw=Value;
         Fill(StreamKind_Last, StreamPos_Last, "Spatial PoseYaw", Value);
     FILLING_END();
 }
@@ -4270,6 +4284,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Projection_ProjectionPosePitch()
     FILLING_BEGIN();
         if (Segment_Info_Count>1)
             return; //First element has the priority
+        Stream[TrackNumber].Projection.Pitch=Value;
         Fill(StreamKind_Last, StreamPos_Last, "Spatial PosePitch", Value);
     FILLING_END();
 }
@@ -4283,6 +4298,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Projection_ProjectionPoseRoll()
     FILLING_BEGIN();
         if (Segment_Info_Count>1)
             return; //First element has the priority
+        Stream[TrackNumber].Projection.Roll=Value;
         Fill(StreamKind_Last, StreamPos_Last, "Spatial PoseRoll", Value);
     FILLING_END();
 }
