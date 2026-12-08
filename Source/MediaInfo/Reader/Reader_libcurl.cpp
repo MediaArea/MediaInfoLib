@@ -411,6 +411,7 @@ struct Reader_libcurl::curl_data
     bool                Ssh_IgnoreSecurity;
     bool                Init_AlreadyDone;
     bool                Init_NotAFile;
+    bool                Write_Stopped;
     #if MEDIAINFO_NEXTPACKET
         bool            NextPacket;
     #endif //MEDIAINFO_NEXTPACKET
@@ -437,6 +438,7 @@ struct Reader_libcurl::curl_data
         Ssh_IgnoreSecurity=false;
         Init_AlreadyDone=false;
         Init_NotAFile=false;
+        Write_Stopped=false;
         #if MEDIAINFO_NEXTPACKET
             NextPacket=false;
         #endif //MEDIAINFO_NEXTPACKET
@@ -882,6 +884,7 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
         if (Result==CURLE_OK && File_Size==0)
         {
             ((Reader_libcurl::curl_data*)data)->Init_NotAFile=true;
+            ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
             return 0; //Great chances it is FTP file listing due to interogation mark in the file name
         }
         else if (Result==CURLE_OK && File_Size!=-1)
@@ -947,17 +950,31 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
 
     if (((Reader_libcurl::curl_data*)data)->Status[File__Analyze::IsFinished] || (((Reader_libcurl::curl_data*)data)->Time_Max && CurrentTime>=((Reader_libcurl::curl_data*)data)->Time_Max))
     {
+        ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
         return 0;
     }
 
     //GoTo
     if (((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Continue_GoTo_Get()!=(int64u)-1)
     {
+        ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
         return 0;
     }
 
     //Continue parsing
     return size*nmemb;
+}
+
+//---------------------------------------------------------------------------
+// The transfer is stopped on purpose by returning 0 from the write callback,
+// some libcurl versions (e.g. 8.7.1 with HTTP/2) then return another error code than CURLE_WRITE_ERROR
+CURLcode Reader_libcurl_Perform(Reader_libcurl::curl_data* Curl_Data)
+{
+    Curl_Data->Write_Stopped=false;
+    CURLcode Result=curl_easy_perform(Curl_Data->Curl);
+    if (Result!=CURLE_OK && Curl_Data->Write_Stopped)
+        Result=CURLE_WRITE_ERROR;
+    return Result;
 }
 
 bool Reader_libcurl_HomeIsSet()
@@ -1603,14 +1620,14 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                 else
             #endif //MEDIAINFO_NEXTPACKET
             {
-                Result=curl_easy_perform(Curl_Data->Curl);
+                Result=Reader_libcurl_Perform(Curl_Data);
                 if (Result==CURLE_WRITE_ERROR && Curl_Data->Init_NotAFile)
                 {
                     //Not possible to get the file with UTF-8, trying local code page
                     Curl_Data->Init_NotAFile=false;
                     string FileName_String=Ztring(Curl_Data->File_Name).To_Local();
                     curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, FileName_String.c_str());
-                    Result=curl_easy_perform(Curl_Data->Curl);
+                    Result=Reader_libcurl_Perform(Curl_Data);
                 }
                 if ((MI->Config.File_IsGrowing                                                                          //Was previously detected as growing
                   || (!MI->Config.File_IsNotGrowingAnymore && MI->Config.File_GrowingFile_Force_Get())))                //Forced test and container did not indicate it is not growing anymore
@@ -1645,7 +1662,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                                 curl_off_t FileSize_Old_Off=(curl_off_t)FileSize_Old;
                                 curl_easy_setopt(Curl_Data->Curl, CURLOPT_RESUME_FROM_LARGE, FileSize_Old_Off);
                             }
-                            Result=curl_easy_perform(Curl_Data->Curl);
+                            Result=Reader_libcurl_Perform(Curl_Data);
 
                             if (FileSize_Old==Curl_Data->FileSize)
                             {
