@@ -948,6 +948,7 @@ void File_Mk::Streams_Finish()
                     Ztring TagsList=Item2->second;
                     Item->second.erase(Item2);
                     bool Tags_Verified=false;
+                    bool Tags_CopiedByLavf=false;
                     {
                         Ztring Hutc = Retrieve(Stream_General, 0, "Encoded_Date");
                         Hutc.FindAndReplace(__T(" UTC"), Ztring());
@@ -965,7 +966,10 @@ void File_Mk::Streams_Finish()
                             Utc=Item2->second;
                             Item->second.erase(Item2);
                         }
-                        if (Utc>=Hutc)
+                        // libavformat does not compute statistics tags, it copies them from the source even if the track is transcoded or cut, with DateUTC; DURATION is not copied but written by libavformat
+                        if (App.find(__T("mkvpropedit"))!=0 && Retrieve(Stream_General, 0, "Encoded_Library").find(__T("Lavf"))==0)
+                            Tags_CopiedByLavf=true;
+                        if (Utc>=Hutc && !Tags_CopiedByLavf)
                             Tags_Verified=true;
                         else
                             Fill(StreamKind_Last, StreamPos_Last, "Statistics Tags Issue", App + __T(' ') + Utc + __T(" / ") + Retrieve(Stream_General, 0, "Encoded_Application") + __T(' ') + Hutc);
@@ -995,7 +999,7 @@ void File_Mk::Streams_Finish()
                                     }
                                     else if (TempTag==__T("DURATION"))
                                     {
-                                        if (Tags_Verified)
+                                        if (Tags_Verified || Tags_CopiedByLavf)
                                         {
                                             ZtringList Parts;
                                             Parts.Separator_Set(0, ":");
