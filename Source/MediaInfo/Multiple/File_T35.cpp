@@ -28,6 +28,10 @@
 #if defined(MEDIAINFO_AFDBARDATA_YES)
     #include "MediaInfo/Video/File_AfdBarData.h"
 #endif //defined(MEDIAINFO_AFDBARDATA_YES)
+#if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+    #include "MediaInfo/Text/File_DtvccTransport.h"
+#endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+#include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include <string>
 #include <vector>
 using namespace std;
@@ -90,10 +94,35 @@ void File_T35::Read_Buffer_Init()
 }
 
 //---------------------------------------------------------------------------
+void File_T35::Read_Buffer_Unsynched()
+{
+    Picture_Decoded.reset();
+    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        if (GA94_03_Parser)
+            GA94_03_Parser->Open_Buffer_Unsynch();
+    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+}
+
+//---------------------------------------------------------------------------
 void File_T35::Read_Buffer_Continue()
 {
+    //Picture output by the container
+    if (Picture_Output)
+    {
+        Picture_Fill(*Picture_Output);
+        #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+            if (!Picture_Output->GA94_03.empty())
+            {
+                Element_Begin1("Reordered DTVCC Transport");
+                GA94_03_Parse(Picture_Output->GA94_03.data(), Picture_Output->GA94_03.size());
+                Element_End0();
+            }
+        #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        Picture_Output.reset();
+        return;
+    }
+
     //Parsing
-    GA94_03_Offset=0;
     Identifier_Offset=0;
     itu_t_t35();
     while (Element_Level)
@@ -180,6 +209,153 @@ void File_T35::Peek_Code(int32u& Code, int8u Size)
 int64u File_T35::Code_Remain()
 {
     return Identifier.size()-Identifier_Offset+Element_Size-Element_Offset;
+}
+
+//***************************************************************************
+// Pictures
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+File_T35::picture& File_T35::Picture()
+{
+    if (!Picture_Decoded)
+        Picture_Decoded.reset(new picture);
+    return *Picture_Decoded;
+}
+
+//---------------------------------------------------------------------------
+// Where the message being parsed fills a HDR format, nullptr if a picture displayed before (or the same picture) has this HDR format
+File__Analyze::hdr* File_T35::HDR_New(hdr_format Format)
+{
+    auto Known=HDR.find(Video_HDR_Format);
+    if (Known!=HDR.end() && !Known->second[Format].empty())
+        return nullptr;
+    if (!Pictures_Reordered)
+        return &HDR;
+    auto& Decoded=Picture().HDR;
+    Known=Decoded.find(Video_HDR_Format);
+    if (Known!=Decoded.end() && !Known->second[Format].empty())
+        return nullptr;
+    return &Decoded;
+}
+
+//---------------------------------------------------------------------------
+void File_T35::Picture_Fill(picture& Picture)
+{
+    //HDR formats, from the first picture having each of them
+    auto Formats=Picture.HDR.find(Video_HDR_Format);
+    if (Formats!=Picture.HDR.end())
+    {
+        for (size_t Format=0; Format<HdrFormat_Max; Format++)
+        {
+            if (Formats->second[Format].empty() || !HDR[Video_HDR_Format][Format].empty())
+                continue;
+            for (auto& Field : Picture.HDR)
+                HDR[Field.first][Format]=std::move(Field.second[Format]);
+            switch (Format)
+            {
+                case HdrFormat_EtsiTs103433   : EtsiTS103433=std::move(Picture.EtsiTS103433); break;
+                case HdrFormat_SmpteSt209450  : SmpteSt209450_Infos=std::move(Picture.SmpteSt209450_Infos); break;
+                default                       : ;
+            }
+        }
+    }
+    Picture.HDR.clear();
+
+    //Active Format Description, from the last picture having it
+    if (Picture.DTG1_Parser)
+    {
+        Container->Merge(*Picture.DTG1_Parser, Stream_Video, 0, 0);
+        Picture.DTG1_Parser.reset();
+    }
+
+    //Dolby Vision RPU
+    DV_RPU_data.Merge(Picture.DV_RPU_data);
+    Picture.DV_RPU_data=DV_RPU();
+}
+
+//***************************************************************************
+// Captions
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+void File_T35::GA94_03(const int8u* Data, size_t Size)
+{
+    GA94_03_IsPresent=true;
+    if (Pictures_Reordered)
+        Picture().GA94_03.assign(Data, Data+Size);
+    else
+        GA94_03_Parse(Data, Size);
+}
+#endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+void File_T35::GA94_03_Parse(const int8u* Data, size_t Size)
+{
+    if (!GA94_03_Parser)
+    {
+        GA94_03_Parser.reset(new File_DtvccTransport);
+        #if MEDIAINFO_EVENTS
+            //The captions are identified as a sub-stream of the container, this parser is not a level between them
+            auto Element_Code_Save=Element_Code;
+            auto StreamIDs_Size_Save=StreamIDs_Size;
+            Element_Code=0x4741393400000003LL;
+            if (StreamIDs_Size>1)
+                StreamIDs_Size--;
+        #endif //MEDIAINFO_EVENTS
+        Open_Buffer_Init(GA94_03_Parser.get());
+        #if MEDIAINFO_EVENTS
+            StreamIDs_Size=StreamIDs_Size_Save;
+            Element_Code=Element_Code_Save;
+        #endif //MEDIAINFO_EVENTS
+        ((File_DtvccTransport*)GA94_03_Parser.get())->Format=File_DtvccTransport::Format_A53_4_GA94_03;
+    }
+    ((File_DtvccTransport*)GA94_03_Parser.get())->AspectRatio=AspectRatio;
+    if (GA94_03_Parser->PTS_DTS_Needed)
+    {
+        GA94_03_Parser->FrameInfo.PCR=FrameInfo.PCR;
+        GA94_03_Parser->FrameInfo.PTS=FrameInfo.PTS;
+        GA94_03_Parser->FrameInfo.DTS=FrameInfo.DTS;
+    }
+    #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
+        GA94_03_Parser->ServiceDescriptors=ServiceDescriptors;
+    #endif
+    Open_Buffer_Continue(GA94_03_Parser.get(), Data, Size);
+}
+#endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+
+//---------------------------------------------------------------------------
+void File_T35::GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingMode)
+{
+    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        if (!GA94_03_Parser || !GA94_03_Parser->Status[IsAccepted])
+            return;
+
+        Target->Clear(Stream_Text);
+
+        Finish(GA94_03_Parser.get());
+        Target->Merge(*GA94_03_Parser);
+
+        Ztring LawRating=GA94_03_Parser->Retrieve(Stream_General, 0, General_LawRating);
+        if (!LawRating.empty())
+            Target->Fill(Stream_General, 0, General_LawRating, LawRating, true);
+        Ztring Title=GA94_03_Parser->Retrieve(Stream_General, 0, General_Title);
+        if (!Title.empty() && Target->Retrieve(Stream_General, 0, General_Title).empty())
+            Target->Fill(Stream_General, 0, General_Title, Title);
+
+        for (size_t Pos=0; Pos<Target->Count_Get(Stream_Text); Pos++)
+        {
+            Ztring MuxingMode_Parser=Target->Retrieve(Stream_Text, Pos, "MuxingMode");
+            Target->Fill(Stream_Text, Pos, "MuxingMode", Ztring().From_UTF8(MuxingMode)+__T(" / ")+MuxingMode_Parser, true);
+            if (!Target->IsSub && !Config->IsFinishing)
+                Target->Clear(Stream_Text, Pos, Text_Duration); //Only the start of a raw stream is parsed, it must not be used as the duration of the stream
+        }
+    #else //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        (void)Target;
+        (void)MuxingMode;
+    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 }
 
 //***************************************************************************
@@ -273,13 +449,18 @@ void File_T35::itu_t_t35_B5_0031_DTG1()
     #if defined(MEDIAINFO_AFDBARDATA_YES)
     if (Element_Offset<Element_Size)
     {
-        File_AfdBarData DTG1_Parser;
-        DTG1_Parser.aspect_ratio_FromContainer=aspect_ratio_FromContainer;
-        Open_Buffer_Init(&DTG1_Parser);
-        DTG1_Parser.Format=File_AfdBarData::Format_A53_4_DTG1;
-        Open_Buffer_Continue(&DTG1_Parser, Buffer+Buffer_Offset+(size_t)Element_Offset, Element_Size-Element_Offset);
+        std::unique_ptr<File_AfdBarData> DTG1_Parser(new File_AfdBarData);
+        DTG1_Parser->aspect_ratio_FromContainer=aspect_ratio_FromContainer;
+        Open_Buffer_Init(DTG1_Parser.get());
+        DTG1_Parser->Format=File_AfdBarData::Format_A53_4_DTG1;
+        Open_Buffer_Continue(DTG1_Parser.get(), Buffer+Buffer_Offset+(size_t)Element_Offset, Element_Size-Element_Offset);
         if (Container)
-            Container->Merge(DTG1_Parser, Stream_Video, 0, 0);
+        {
+            if (Pictures_Reordered)
+                Picture().DTG1_Parser=std::move(DTG1_Parser);
+            else
+                Container->Merge(*DTG1_Parser, Stream_Video, 0, 0);
+        }
         Element_Offset=Element_Size;
     }
     #endif //defined(MEDIAINFO_AFDBARDATA_YES)
@@ -296,11 +477,26 @@ void File_T35::itu_t_t35_B5_0031_GA94()
     Get_B1 (user_data_type_code,                                "user_data_type_code");
     switch (user_data_type_code)
     {
-        case 0x03 : GA94_03_Offset=Element_Offset; break; //DTVCC transport, parsed by the container
+        case 0x03 : itu_t_t35_B5_0031_GA94_03(); break;
         case 0x06 : itu_t_t35_B5_0031_GA94_06(); break;
         case 0x09 : itu_t_t35_B5_0031_GA94_09(); break;
         default   : Skip_XX(Element_Size-Element_Offset,        "GA94_reserved_user_data");
     }
+}
+
+//---------------------------------------------------------------------------
+// USA - 0031 - GA94 - 03 - DTVCC transport
+void File_T35::itu_t_t35_B5_0031_GA94_03()
+{
+    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        Element_Info1("DTVCC Transport");
+
+        GA94_03(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
+        if (Pictures_Reordered)
+            Skip_XX(Element_Size-Element_Offset,                "CC data");
+    #else //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        Skip_XX(Element_Size-Element_Offset,                    "DTVCC Transport data");
+    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 }
 
 //---------------------------------------------------------------------------
@@ -465,12 +661,11 @@ void File_T35::itu_t_t35_B5_0031_GA94_09()
         BS_End();
     }
 
-    auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_SmpteSt209410];
-    if (HDR_Format.empty())
+    if (auto New=HDR_New(HdrFormat_SmpteSt209410))
     {
-        HDR_Format=__T("SMPTE ST 2094-10");
+        (*New)[Video_HDR_Format][HdrFormat_SmpteSt209410]=__T("SMPTE ST 2094-10");
         FILLING_BEGIN();
-            HDR[Video_HDR_Format_Version][HdrFormat_SmpteSt209410].From_Number(app_version);
+            (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209410].From_Number(app_version);
         FILLING_END();
     }
     if (!Trusted_Get() && Container)
@@ -555,13 +750,12 @@ void File_T35::itu_t_t35_B5_003A_00()
             Get_B1 (k_coefficient_value[i],                     "k_coefficient_value");
 
         FILLING_BEGIN()
-            auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_EtsiTs103433];
-            if (HDR_Format.empty())
+            if (auto New=HDR_New(HdrFormat_EtsiTs103433))
             {
-                HDR_Format=__T("SL-HDR")+Ztring().From_Number(sl_hdr_mode_value_minus1+1);
-                HDR[Video_HDR_Format_Version][HdrFormat_EtsiTs103433]=Ztring().From_Number(sl_hdr_spec_major_version_idc)+__T('.')+Ztring().From_Number(sl_hdr_spec_minor_version_idc);
-                Get_MasteringDisplayColorVolume(HDR[Video_MasteringDisplay_ColorPrimaries][HdrFormat_EtsiTs103433], HDR[Video_MasteringDisplay_Luminance][HdrFormat_EtsiTs103433], Meta);
-                auto& HDR_Format_Settings=HDR[Video_HDR_Format_Settings][HdrFormat_EtsiTs103433];
+                (*New)[Video_HDR_Format][HdrFormat_EtsiTs103433]=__T("SL-HDR")+Ztring().From_Number(sl_hdr_mode_value_minus1+1);
+                (*New)[Video_HDR_Format_Version][HdrFormat_EtsiTs103433]=Ztring().From_Number(sl_hdr_spec_major_version_idc)+__T('.')+Ztring().From_Number(sl_hdr_spec_minor_version_idc);
+                Get_MasteringDisplayColorVolume((*New)[Video_MasteringDisplay_ColorPrimaries][HdrFormat_EtsiTs103433], (*New)[Video_MasteringDisplay_Luminance][HdrFormat_EtsiTs103433], Meta);
+                auto& HDR_Format_Settings=(*New)[Video_HDR_Format_Settings][HdrFormat_EtsiTs103433];
                 if (sl_hdr_payload_mode<2)
                     HDR_Format_Settings=sl_hdr_payload_mode?__T("Table-based"):__T("Parameter-based");
                 else
@@ -569,11 +763,12 @@ void File_T35::itu_t_t35_B5_003A_00()
                 if (!sl_hdr_mode_value_minus1)
                     HDR_Format_Settings+=k_coefficient_value[0]==0 && k_coefficient_value[1]==0 && k_coefficient_value[2]==0?__T(", non-constant"):__T(", constant");
 
-                EtsiTS103433 = __T("SL-HDR") + Ztring().From_Number(sl_hdr_mode_value_minus1 + 1);
+                auto& EtsiTS103433_New=Pictures_Reordered?Picture().EtsiTS103433:EtsiTS103433;
+                EtsiTS103433_New = __T("SL-HDR") + Ztring().From_Number(sl_hdr_mode_value_minus1 + 1);
                 if (!sl_hdr_mode_value_minus1)
-                    EtsiTS103433 += k_coefficient_value[0] == 0 && k_coefficient_value[1] == 0 && k_coefficient_value[2] == 0 ? __T(" NCL") : __T(" CL");
-                EtsiTS103433 += __T(" specVersion=") + Ztring().From_Number(sl_hdr_spec_major_version_idc) + __T(".") + Ztring().From_Number(sl_hdr_spec_minor_version_idc);
-                EtsiTS103433 += __T(" payloadMode=") + Ztring().From_Number(sl_hdr_payload_mode);
+                    EtsiTS103433_New += k_coefficient_value[0] == 0 && k_coefficient_value[1] == 0 && k_coefficient_value[2] == 0 ? __T(" NCL") : __T(" CL");
+                EtsiTS103433_New += __T(" specVersion=") + Ztring().From_Number(sl_hdr_spec_major_version_idc) + __T(".") + Ztring().From_Number(sl_hdr_spec_minor_version_idc);
+                EtsiTS103433_New += __T(" payloadMode=") + Ztring().From_Number(sl_hdr_payload_mode);
             }
         FILLING_END();
     }
@@ -769,7 +964,7 @@ void File_T35::itu_t_t35_B5_003B_00000800()
         Element_Begin1("emdf_payload_bytes");
             switch (emdf_payload_id)
             {
-                case 256: Get_DolbyVision_ReferenceProcessingUnit(DV_RPU_data, emdf_payload_End); break;
+                case 256: Get_DolbyVision_ReferenceProcessingUnit(Pictures_Reordered?Picture().DV_RPU_data:DV_RPU_data, emdf_payload_End); break;
                 default : Skip_BS(static_cast<size_t>(emdf_payload_size) * 8, "(Unknown)"); break;
             }
             size_t RemainginBits=Data_BS_Remain();
@@ -863,13 +1058,12 @@ void File_T35::itu_t_t35_B5_003C_0001_04()
     Get_SMPTE_ST_2094_40(application_version, IsHDRplus, tone_mapping_flag);
 
     FILLING_BEGIN();
-        auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_SmpteSt209440];
-        if (HDR_Format.empty())
+        if (auto New=HDR_New(HdrFormat_SmpteSt209440))
         {
-            HDR_Format=__T("SMPTE ST 2094 App 4");
-            HDR[Video_HDR_Format_Version][HdrFormat_SmpteSt209440].From_Number(application_version);
+            (*New)[Video_HDR_Format][HdrFormat_SmpteSt209440]=__T("SMPTE ST 2094 App 4");
+            (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209440].From_Number(application_version);
             if (IsHDRplus)
-                HDR[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt209440]=tone_mapping_flag?__T("HDR10+ Profile B"):__T("HDR10+ Profile A");
+                (*New)[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt209440]=tone_mapping_flag?__T("HDR10+ Profile B"):__T("HDR10+ Profile A");
         }
     FILLING_END();
 }
@@ -902,19 +1096,18 @@ void File_T35::itu_t_t35_B5_0090_0001()
         Open_Buffer_Continue(&MI);
 
         FILLING_BEGIN();
-            auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_SmpteSt209450];
-            if (HDR_Format.empty())
+            if (auto New=HDR_New(HdrFormat_SmpteSt209450))
             {
                 for (const auto& Item : MI.HDR)
                 {
                     if (Item.first=="HDR_Format")
-                        HDR_Format=Item.second;
+                        (*New)[Video_HDR_Format][HdrFormat_SmpteSt209450]=Item.second;
                     else if (Item.first=="HDR_Format_Version")
-                        HDR[Video_HDR_Format_Version][HdrFormat_SmpteSt209450]=Item.second;
+                        (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209450]=Item.second;
                     else if (Item.first=="HDR_Format_Settings")
-                        HDR[Video_HDR_Format_Settings][HdrFormat_SmpteSt209450]=Item.second;
+                        (*New)[Video_HDR_Format_Settings][HdrFormat_SmpteSt209450]=Item.second;
                 }
-                SmpteSt209450_Infos=MI.Infos;
+                (Pictures_Reordered?Picture().SmpteSt209450_Infos:SmpteSt209450_Infos)=MI.Infos;
             }
         FILLING_END();
     #endif //defined(MEDIAINFO_SMPTEST209450_YES)
@@ -1087,11 +1280,10 @@ void File_T35::itu_t_t35_26_0004_0005()
     BS_End();
 
     FILLING_BEGIN();
-        auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_HdrVivid];
-        if (HDR_Format.empty())
+        if (auto New=HDR_New(HdrFormat_HdrVivid))
         {
-            HDR_Format=__T("HDR Vivid");
-            HDR[Video_HDR_Format_Version][HdrFormat_HdrVivid]=Ztring::ToZtring(system_start_code);
+            (*New)[Video_HDR_Format][HdrFormat_HdrVivid]=__T("HDR Vivid");
+            (*New)[Video_HDR_Format_Version][HdrFormat_HdrVivid]=Ztring::ToZtring(system_start_code);
         }
     FILLING_END();
 }

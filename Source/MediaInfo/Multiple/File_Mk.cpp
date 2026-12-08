@@ -1471,23 +1471,33 @@ void File_Mk::Streams_Finish()
                 }
             #endif
 
-            //Video and Text are together, e.g. captions in the video stream
+            //Video and Text are together, e.g. captions in the video stream or in its block additions
             if (StreamKind_Last==Stream_Video)
             {
-                size_t Text_Count=Temp->second.Parser->Count_Get(Stream_Text);
-                for (size_t Text_Pos=0; Text_Pos<Text_Count; Text_Pos++)
-                {
-                    Fill_Flush();
-                    Stream_Prepare(Stream_Text);
-                    Merge(*Temp->second.Parser, Stream_Text, Text_Pos, StreamPos_Last);
-                    Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
-                    const Ztring& Duration_Video=Retrieve_Const(Stream_Video, Temp->second.StreamPos, Video_Duration);
-                    Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve_Const(Stream_General, 0, General_Duration):Duration_Video); //Without statistics tags, the video duration comes later from the general one
-                    Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
-                    Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay), true);
-                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay_Source), true);
-                }
+                std::vector<File__Analyze*> Text_Parsers(1, Temp->second.Parser);
+                #if defined(MEDIAINFO_T35_YES)
+                    if (T35_Parser && (Temp->first==T35_TrackNumber || (T35_TrackNumber==(int64u)-1 && !Temp->second.StreamPos))) //First video stream when the block additions are before their block
+                    {
+                        T35_Parser->GA94_03_Streams_Finish(T35_Parser, "ITU-T T.35");
+                        Text_Parsers.push_back(T35_Parser);
+                    }
+                #endif //defined(MEDIAINFO_T35_YES)
+                for (const auto Text_Parser : Text_Parsers)
+                    for (size_t Text_Pos=0; Text_Pos<Text_Parser->Count_Get(Stream_Text); Text_Pos++)
+                    {
+                        Fill_Flush();
+                        Stream_Prepare(Stream_Text);
+                        Merge(*Text_Parser, Stream_Text, Text_Pos, StreamPos_Last);
+                        if (Text_Parser!=Temp->second.Parser)
+                            Clear(Stream_Text, StreamPos_Last, Text_Duration); //It is the duration of the parsed block additions only
+                        Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
+                        const Ztring& Duration_Video=Retrieve_Const(Stream_Video, Temp->second.StreamPos, Video_Duration);
+                        Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve_Const(Stream_General, 0, General_Duration):Duration_Video); //Without statistics tags, the video duration comes later from the general one
+                        Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
+                        Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay), true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay_Source), true);
+                    }
 
                 StreamKind_Last=Stream_Video;
                 StreamPos_Last=Temp->second.StreamPos;
@@ -3240,13 +3250,9 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                 if (streamItem.TimeCodes.size()>128)
                     streamItem.Searching_TimeStamps=false;
             }
-            if (!streamItem.BlockAdditions.empty())
-            {
-                //The block additions are about a frame of the track, the last one is the one with the highest time stamp
-                Segment_Cluster_BlockGroup_Block_TimeCode=Segment_Cluster_TimeCode_Value+TimeCode;
-                if (streamItem.TimeCode_Last==(int64u)-1 || streamItem.TimeCode_Last<Segment_Cluster_BlockGroup_Block_TimeCode)
-                    streamItem.TimeCode_Last=Segment_Cluster_BlockGroup_Block_TimeCode;
-            }
+            Segment_Cluster_BlockGroup_Block_TimeCode=Segment_Cluster_TimeCode_Value+TimeCode; //The block additions are about a frame of the track
+            if (!streamItem.BlockAdditions.empty() && (streamItem.TimeCode_Last==(int64u)-1 || streamItem.TimeCode_Last<Segment_Cluster_BlockGroup_Block_TimeCode))
+                streamItem.TimeCode_Last=Segment_Cluster_BlockGroup_Block_TimeCode; //The last one is the one with the highest time stamp
 
             if (Segment_Cluster_BlockGroup_BlockDuration_Value!=(int64u)-1)
             {
@@ -6456,6 +6462,15 @@ void File_Mk::sei_message_user_data_registered_itu_t_t35()
             T35_Parser=new File_T35(this, &HDR);
             Open_Buffer_Init(T35_Parser);
         }
+        if (Segment_Cluster_BlockGroup_Block_IsParsed)
+        {
+            T35_TrackNumber=TrackNumber;
+            if (!T35_Parser->AspectRatio)
+                T35_Parser->AspectRatio=Stream[TrackNumber].DisplayAspectRatio;
+        }
+        const bool Block_IsKnown=Segment_Cluster_BlockGroup_Block_TimeCode!=(int64u)-1;
+        T35_Parser->FrameInfo.PTS=Block_IsKnown?(Segment_Cluster_BlockGroup_Block_TimeCode*TimecodeScale):(int64u)-1;
+        T35_Parser->FrameInfo.DTS=T35_Parser->FrameInfo.PTS;
         Open_Buffer_Continue(T35_Parser);
         Merge_Conformance(*T35_Parser);
     #endif //defined(MEDIAINFO_T35_YES)

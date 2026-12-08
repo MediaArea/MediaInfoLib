@@ -208,7 +208,10 @@ void File_Av1::Streams_Finish()
     HDR.clear(); //Streams_Finish() may be called again (e.g. by Matroska), values must not be added twice
     #if defined(MEDIAINFO_T35_YES)
         if (T35_Parser)
+        {
             T35_Parser->SmpteSt209450_Fill(this, Stream_Video, 0);
+            T35_Parser->GA94_03_Streams_Finish(this, "ITU-T T.35");
+        }
     #endif //defined(MEDIAINFO_T35_YES)
 
     if (!maximum_content_light_level.empty())
@@ -727,7 +730,7 @@ void File_Av1::frame_header()
                 Accept();
             }
         }
-        if (!Status[IsFilled] && Frame_Count >= (Frame_Count_Valid << 2)) {
+        if (!Status[IsFilled] && Frame_Count >= (Frame_Count_Valid << 2) && !(MustExtendParsingDuration && Config->ParseSpeed >= 0.3 && Frame_Count < 512)) { //Caption services may start later, same count of frames as for AVC
             Fill();
             if (Config->ParseSpeed <= 1.0) {
                 Finish();
@@ -829,8 +832,22 @@ void File_Av1::metadata_itu_t_t35()
             T35_Parser=new File_T35(this, &HDR, nullptr, &DV_RPU_data);
             Open_Buffer_Init(T35_Parser);
         }
+        if (!T35_Parser->AspectRatio)
+        {
+            const auto Height=Retrieve_Const(Stream_Video, 0, Video_Height).To_float64();
+            if (Height)
+                T35_Parser->AspectRatio=Retrieve_Const(Stream_Video, 0, Video_Width).To_float64()/Height;
+        }
+        T35_Parser->FrameInfo.PCR=FrameInfo.PCR;
+        T35_Parser->FrameInfo.PTS=FrameInfo.PTS;
+        T35_Parser->FrameInfo.DTS=FrameInfo.DTS;
         Open_Buffer_Continue(T35_Parser);
         Merge_Conformance(*T35_Parser);
+        if (T35_Parser->GA94_03_IsPresent)
+        {
+            MustExtendParsingDuration=true;
+            Buffer_TotalBytes_Fill_Max=(int64u)-1; //Disabling this feature for this format, this is done in the parser
+        }
     #endif //defined(MEDIAINFO_T35_YES)
 }
 

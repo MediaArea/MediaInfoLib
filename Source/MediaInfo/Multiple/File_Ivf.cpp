@@ -64,6 +64,13 @@ void File_Ivf::Streams_Finish()
     //Frames parser, also when the file ends before the parser finishes
     Open_Buffer_Finalize(MI.get());
     Merge(*MI, Stream_Video, 0, 0, false);
+
+    //Video and Text are together, e.g. captions in the video stream
+    for (size_t Text_Pos=0; Text_Pos<MI->Count_Get(Stream_Text); Text_Pos++)
+    {
+        Stream_Prepare(Stream_Text);
+        Merge(*MI, Stream_Text, Text_Pos, StreamPos_Last);
+    }
 }
 
 //***************************************************************************

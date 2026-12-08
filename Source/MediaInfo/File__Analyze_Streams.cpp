@@ -1250,6 +1250,112 @@ static void Unique_Add(std::vector<T>& List, const V& Value)
         List.push_back(Value);
 }
 
+void File__Analyze::DV_RPU::Merge(const DV_RPU& ToAdd)
+{
+    if (!ToAdd.Count)
+        return;
+
+    // Header, from the first RPU
+    if (!Count) {
+        rpu_format = ToAdd.rpu_format;
+        vdr_rpu_profile = ToAdd.vdr_rpu_profile;
+        vdr_rpu_level = ToAdd.vdr_rpu_level;
+        coefficient_data_type = ToAdd.coefficient_data_type;
+        coefficient_log2_denom = ToAdd.coefficient_log2_denom;
+        vdr_rpu_normalized_idc = ToAdd.vdr_rpu_normalized_idc;
+        bl_bit_depth = ToAdd.bl_bit_depth;
+        el_bit_depth = ToAdd.el_bit_depth;
+        vdr_bit_depth = ToAdd.vdr_bit_depth;
+        ext_mapping_idc = ToAdd.ext_mapping_idc;
+        Profile_First = ToAdd.Profile_First;
+        chroma_resampling_explicit_filter_flag = ToAdd.chroma_resampling_explicit_filter_flag;
+        BL_video_full_range_flag = ToAdd.BL_video_full_range_flag;
+        spatial_resampling_filter_flag = ToAdd.spatial_resampling_filter_flag;
+        el_spatial_resampling_filter_flag = ToAdd.el_spatial_resampling_filter_flag;
+        disable_residual_flag = ToAdd.disable_residual_flag;
+    }
+    Profiles |= ToAdd.Profiles;
+    if (dm_compression < ToAdd.dm_compression)
+        dm_compression = ToAdd.dm_compression;
+    Count_use_prev_vdr_rpu += ToAdd.Count_use_prev_vdr_rpu;
+
+    // Mapping, from the first RPU having it
+    if (!Mapping_Present && ToAdd.Mapping_Present) {
+        Mapping_Present = true;
+        nlq_method_idc = ToAdd.nlq_method_idc;
+        mapping_color_space = ToAdd.mapping_color_space;
+        mapping_chroma_format_idc = ToAdd.mapping_chroma_format_idc;
+        num_x_partitions_minus1 = ToAdd.num_x_partitions_minus1;
+        num_y_partitions_minus1 = ToAdd.num_y_partitions_minus1;
+    }
+
+    // Display management, from the first RPU having it
+    if (!DM_Present && ToAdd.DM_Present) {
+        DM_Present = true;
+        signal_bit_depth = ToAdd.signal_bit_depth;
+        signal_color_space = ToAdd.signal_color_space;
+        signal_chroma_format = ToAdd.signal_chroma_format;
+        signal_full_range_flag = ToAdd.signal_full_range_flag;
+        signal_eotf = ToAdd.signal_eotf;
+        signal_eotf_param0 = ToAdd.signal_eotf_param0;
+        signal_eotf_param1 = ToAdd.signal_eotf_param1;
+        signal_eotf_param2 = ToAdd.signal_eotf_param2;
+        source_diagonal = ToAdd.source_diagonal;
+    }
+    for (const auto Source : ToAdd.Sources)
+        Unique_Add(Sources, Source);
+
+    // Counts
+    Count += ToAdd.Count;
+    Count_Shot += ToAdd.Count_Shot;
+    Count_MEL += ToAdd.Count_MEL;
+    Count_FEL += ToAdd.Count_FEL;
+    Count_CMv29 += ToAdd.Count_CMv29;
+    Count_CMv40 += ToAdd.Count_CMv40;
+
+    // Extension blocks
+    if (L1_max_PQ < ToAdd.L1_max_PQ)
+        L1_max_PQ = ToAdd.L1_max_PQ;
+    if (L1_avg_PQ < ToAdd.L1_avg_PQ)
+        L1_avg_PQ = ToAdd.L1_avg_PQ;
+    if (ToAdd.L5_Present) {
+        for (int8u j = 0; j < 4; ++j) {
+            if (!L5_Present) {
+                L5_First[j] = ToAdd.L5_First[j];
+                L5_Min[j] = ToAdd.L5_Min[j];
+                L5_Max[j] = ToAdd.L5_Max[j];
+                continue;
+            }
+            if (L5_Min[j] > ToAdd.L5_Min[j])
+                L5_Min[j] = ToAdd.L5_Min[j];
+            if (L5_Max[j] < ToAdd.L5_Max[j])
+                L5_Max[j] = ToAdd.L5_Max[j];
+        }
+        L5_Present = true;
+    }
+    if (!L254_Present && ToAdd.L254_Present) {
+        L254_Present = true;
+        dm_mode = ToAdd.dm_mode;
+        dm_version_index = ToAdd.dm_version_index;
+    }
+    if (ToAdd.L15_Present)
+        L15_Present = true;
+    for (const auto target_max_PQ : ToAdd.L2_target_max_PQ)
+        Unique_Add(L2_target_max_PQ, target_max_PQ);
+    for (const auto& Item : ToAdd.L5)
+        Unique_Add(L5, Item);
+    for (const auto& Item : ToAdd.L6)
+        Unique_Add(L6, Item);
+    for (const auto target_display_index : ToAdd.L8_target_display_index)
+        Unique_Add(L8_target_display_index, target_display_index);
+    for (const auto& Item : ToAdd.L9)
+        Unique_Add(L9, Item);
+    for (const auto& Item : ToAdd.L10)
+        Unique_Add(L10, Item);
+    for (const auto& Item : ToAdd.L11)
+        Unique_Add(L11, Item);
+}
+
 // Must be in bitstream before calling this function.
 void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t BitsAfter)
 {
@@ -1260,8 +1366,8 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
         return Remain > BitsAfter ? Remain - BitsAfter : 0;
     } };
 
-    // Values are added to a copy, the copy is kept only if the RPU is fully parsed
-    DV_RPU New(data);
+    // Values of this RPU, added to the ones of the other RPUs only if this RPU is fully parsed
+    DV_RPU New;
 
     //Parsing
     Element_Begin1("rpu_data");
@@ -1374,14 +1480,12 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
         }
         Get_UE (num_x_partitions_minus1,                        "num_x_partitions_minus1");
         Get_UE (num_y_partitions_minus1,                        "num_y_partitions_minus1");
-        if (!New.Mapping_Present) {
-            New.Mapping_Present = true;
-            New.mapping_color_space = mapping_color_space;
-            New.mapping_chroma_format_idc = mapping_chroma_format_idc;
-            New.nlq_method_idc = nlq_method_idc;
-            New.num_x_partitions_minus1 = num_x_partitions_minus1;
-            New.num_y_partitions_minus1 = num_y_partitions_minus1;
-        }
+        New.Mapping_Present = true;
+        New.mapping_color_space = mapping_color_space;
+        New.mapping_chroma_format_idc = mapping_chroma_format_idc;
+        New.nlq_method_idc = nlq_method_idc;
+        New.num_x_partitions_minus1 = num_x_partitions_minus1;
+        New.num_y_partitions_minus1 = num_y_partitions_minus1;
         // }
         Element_End0(); // rpu_data_header / EDR RPU header
 
@@ -1560,19 +1664,17 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
             Get_S2 (12, source_min_PQ,                          "source_min_PQ");
             Get_S2 (12, source_max_PQ,                          "source_max_PQ");
             Get_S2 (10, source_diagonal,                        "source_diagonal");
-            if (!New.DM_Present) {
-                New.DM_Present = true;
-                New.signal_eotf = signal_eotf;
-                New.signal_eotf_param0 = signal_eotf_param0;
-                New.signal_eotf_param1 = signal_eotf_param1;
-                New.signal_eotf_param2 = signal_eotf_param2;
-                New.signal_bit_depth = signal_bit_depth;
-                New.signal_color_space = signal_color_space;
-                New.signal_chroma_format = signal_chroma_format;
-                New.signal_full_range_flag = signal_full_range_flag;
-                New.source_diagonal = source_diagonal;
-            }
-            Unique_Add(New.Sources, (((int32u)source_min_PQ) << 16) | source_max_PQ);
+            New.DM_Present = true;
+            New.signal_eotf = signal_eotf;
+            New.signal_eotf_param0 = signal_eotf_param0;
+            New.signal_eotf_param1 = signal_eotf_param1;
+            New.signal_eotf_param2 = signal_eotf_param2;
+            New.signal_bit_depth = signal_bit_depth;
+            New.signal_color_space = signal_color_space;
+            New.signal_chroma_format = signal_chroma_format;
+            New.signal_full_range_flag = signal_full_range_flag;
+            New.source_diagonal = source_diagonal;
+            New.Sources.push_back((((int32u)source_min_PQ) << 16) | source_max_PQ);
         }
 
         // Extension blocks
@@ -1909,28 +2011,25 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
             Profile = 8;
         break;
     }
-    if (!New.Count) {
-        New.rpu_format = rpu_format;
-        New.vdr_rpu_profile = vdr_rpu_profile;
-        New.vdr_rpu_level = vdr_rpu_level;
-        New.coefficient_data_type = coefficient_data_type;
-        New.coefficient_log2_denom = (int8u)coefficient_log2_denom;
-        New.vdr_rpu_normalized_idc = vdr_rpu_normalized_idc;
-        New.bl_bit_depth = (int8u)(bl_bit_depth_minus8 + 8);
-        New.el_bit_depth = (int8u)(el_bit_depth_minus8 + 8);
-        New.vdr_bit_depth = (int8u)(vdr_bit_depth_minus8 + 8);
-        New.ext_mapping_idc = ext_mapping_idc;
-        New.Profile_First = Profile;
-        New.chroma_resampling_explicit_filter_flag = chroma_resampling_explicit_filter_flag;
-        New.BL_video_full_range_flag = BL_video_full_range_flag;
-        New.spatial_resampling_filter_flag = spatial_resampling_filter_flag;
-        New.el_spatial_resampling_filter_flag = el_spatial_resampling_filter_flag;
-        New.disable_residual_flag = disable_residual_flag;
-    }
-    New.Profiles = (int16u)(New.Profiles | (1 << Profile));
+    New.rpu_format = rpu_format;
+    New.vdr_rpu_profile = vdr_rpu_profile;
+    New.vdr_rpu_level = vdr_rpu_level;
+    New.coefficient_data_type = coefficient_data_type;
+    New.coefficient_log2_denom = (int8u)coefficient_log2_denom;
+    New.vdr_rpu_normalized_idc = vdr_rpu_normalized_idc;
+    New.bl_bit_depth = (int8u)(bl_bit_depth_minus8 + 8);
+    New.el_bit_depth = (int8u)(el_bit_depth_minus8 + 8);
+    New.vdr_bit_depth = (int8u)(vdr_bit_depth_minus8 + 8);
+    New.ext_mapping_idc = ext_mapping_idc;
+    New.Profile_First = Profile;
+    New.chroma_resampling_explicit_filter_flag = chroma_resampling_explicit_filter_flag;
+    New.BL_video_full_range_flag = BL_video_full_range_flag;
+    New.spatial_resampling_filter_flag = spatial_resampling_filter_flag;
+    New.el_spatial_resampling_filter_flag = el_spatial_resampling_filter_flag;
+    New.disable_residual_flag = disable_residual_flag;
+    New.Profiles = (int16u)(1 << Profile);
     // Metadata compression, not in the first RPU (a random access point) so from all of them: dm_compression, or the reuse of the previous RPU
-    if (dm_compression > New.dm_compression)
-        New.dm_compression = dm_compression;
+    New.dm_compression = dm_compression;
     if (use_prev_vdr_rpu_flag) {
         New.Count_use_prev_vdr_rpu++;
         if (!New.dm_compression)
@@ -1943,7 +2042,7 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
     case 0: New.Count_FEL++; break;
     case 1: New.Count_MEL++; break;
     }
-    data = std::move(New);
+    data.Merge(New);
     FILLING_END();
 }
 

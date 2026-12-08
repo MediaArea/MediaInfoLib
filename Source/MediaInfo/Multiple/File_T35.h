@@ -17,6 +17,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
+#include <memory>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -29,17 +30,39 @@ namespace MediaInfoLib
 class File_T35 : public File__Analyze
 {
 public :
+    //Content of the messages of a picture, handled in display order
+    struct picture
+    {
+        hdr                         HDR;
+        Ztring                      EtsiTS103433;
+        std::vector<std::pair<std::string, Ztring> > SmpteSt209450_Infos;
+        std::unique_ptr<File__Analyze> DTG1_Parser;
+        DV_RPU                      DV_RPU_data; //Also for the RPU of the picture which the container has outside a message
+        #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+            std::vector<int8u>      GA94_03; //DTVCC transport data
+        #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+    };
+
     //In
     int8u                       aspect_ratio_FromContainer{(int8u)-1};
     std::string                 Identifier; //Start of each message (country code, terminal provider code...) when the container carries it apart from the messages
     bool                        IsMetadataTrackOrItem{}; //Messages are the samples of a timed metadata track or the data of a metadata item, the first one is shown as the streams of the parser
+    bool                        Pictures_Reordered{}; //Pictures are not provided in display order: the container takes Picture_Decoded with each picture and gives it back in Picture_Output, with an empty buffer, when the picture is output
+    std::unique_ptr<picture>    Picture_Output;
+    float64                     AspectRatio{}; //Display aspect ratio, for the captions
+    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        void GA94_03(const int8u* Data, size_t Size); //DTVCC transport data of the picture being decoded which the container has outside a message
+    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
     //Out
-    int64u                      GA94_03_Offset{}; //Offset of the DTVCC transport data, parsed by the container as it depends on the picture order, 0 if none
+    std::unique_ptr<picture>    Picture_Decoded; //Content of the messages of the picture being decoded, if Pictures_Reordered
+    bool                        GA94_03_IsPresent{};
     std::vector<std::pair<std::string, Ztring> > SmpteSt209450_Infos; //Fields of the first SMPTE ST 2094-50 message other than the HDR format ones
 
     //Out, filling of the stream of the container
+    void Picture_Fill(picture& Picture); //Content of the messages of a picture not output yet, except the captions which need all the pictures before
     void SmpteSt209450_Fill(File__Analyze* Parent, stream_t StreamKind, size_t StreamPos);
+    void GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingMode); //Caption streams are the text streams of Target, MuxingMode is how the messages are carried
 
     //Constructor/Destructor
     File_T35(File__Analyze* Container_, hdr* HDR_=nullptr, Ztring* EtsiTS103433_=nullptr, DV_RPU* DV_RPU_data_=nullptr);
@@ -50,6 +73,7 @@ private :
 
     //Buffer - Global
     void Read_Buffer_Init();
+    void Read_Buffer_Unsynched();
     void Read_Buffer_Continue();
 
     //Elements
@@ -64,6 +88,7 @@ private :
     void itu_t_t35_B5_0031();
     void itu_t_t35_B5_0031_DTG1();
     void itu_t_t35_B5_0031_GA94();
+    void itu_t_t35_B5_0031_GA94_03();
     void itu_t_t35_B5_0031_GA94_06();
     void itu_t_t35_B5_0031_GA94_09();
     void itu_t_t35_B5_003A();
@@ -90,6 +115,16 @@ private :
     hdr&                        HDR;
     Ztring&                     EtsiTS103433;
     DV_RPU&                     DV_RPU_data;
+
+    //Pictures
+    picture& Picture();
+    hdr* HDR_New(hdr_format Format);
+
+    //Captions
+    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        void GA94_03_Parse(const int8u* Data, size_t Size);
+        std::unique_ptr<File__Analyze> GA94_03_Parser;
+    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
     //Temp
     size_t                      Identifier_Offset{};

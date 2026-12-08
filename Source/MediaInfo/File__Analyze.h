@@ -1188,6 +1188,8 @@ public :
         std::vector<float64> Active_DisplayAspectRatios;
         int64u FrameRange_Start{(int64u)-1};
         int64u FrameRange_End{};
+
+        void Merge(const DV_RPU& ToAdd); // Adds the RPUs of ToAdd after the ones already there, the caller provides them in display order
     };
     enum dv_source {
         DV_Source_HEVC,

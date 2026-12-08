@@ -13,6 +13,9 @@
 #include "MediaInfo/File__Analyze.h"
 #include "MediaInfo/File__Duplicate.h"
 #include "MediaInfo/TimeCode.h"
+#if defined(MEDIAINFO_T35_YES)
+    #include "MediaInfo/Multiple/File_T35.h"
+#endif //defined(MEDIAINFO_T35_YES)
 #include <bitset>
 #include <cmath>
 
@@ -20,10 +23,6 @@
 
 namespace MediaInfoLib
 {
-
-#if defined(MEDIAINFO_T35_YES)
-    class File_T35;
-#endif //defined(MEDIAINFO_T35_YES)
 
 //***************************************************************************
 // Class File_Avc
@@ -452,8 +451,7 @@ private :
     void sei_message_buffering_period_xxl(seq_parameter_set_struct::vui_parameters_struct::xxl* xxl);
     void sei_message_pic_timing(int32u payloadSize, int32u seq_parameter_set_id);
     void sei_message_user_data_registered_itu_t_t35();
-    void sei_message_user_data_registered_itu_t_t35_GA94_03();
-    void sei_message_user_data_registered_itu_t_t35_GA94_03_Delayed(int32u seq_parameter_set_id);
+    void sei_message_user_data_unregistered_bluray_GA94();
     void sei_message_user_data_unregistered(int32u payloadSize);
     void sei_message_user_data_unregistered_x264(int32u payloadSize);
     void Dolby_Vision_reference_processing_unit();
@@ -514,9 +512,9 @@ private :
     //Temporal references
     struct temporal_reference
     {
-        #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-            buffer_data* GA94_03;
-        #endif //MEDIAINFO_DTVCCTRANSPORT_YES
+        #if defined(MEDIAINFO_T35_YES)
+            std::unique_ptr<File_T35::picture> T35;
+        #endif //defined(MEDIAINFO_T35_YES)
 
         int32u frame_num;
         int8u  slice_type;
@@ -525,23 +523,12 @@ private :
 
         temporal_reference()
         {
-            #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-                GA94_03=NULL;
-            #endif //MEDIAINFO_DTVCCTRANSPORT_YES
             slice_type=(int8u)-1;
-        }
-
-        ~temporal_reference()
-        {
-            #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-                delete GA94_03; //GA94_03=NULL;
-            #endif //MEDIAINFO_DTVCCTRANSPORT_YES
         }
     };
     typedef vector<temporal_reference*> temporal_references;
     temporal_references                 TemporalReferences; //per pic_order_cnt_lsb
     void Clean_Temp_References();
-    temporal_reference*                 TemporalReferences_DelayedElement;
     size_t                              TemporalReferences_Min;
     size_t                              TemporalReferences_Max;
     size_t                              TemporalReferences_Reserved;
@@ -552,11 +539,13 @@ private :
     //ITU-T T.35
     #if defined(MEDIAINFO_T35_YES)
         File_T35*                       T35_Parser;
+        void T35_Parser_Init();
+        void T35_Pictures_Output(int32u seq_parameter_set_id);
+        void T35_Pictures_Fill();
     #endif //defined(MEDIAINFO_T35_YES)
 
     //Text
     #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        File__Analyze*                  GA94_03_Parser;
         bool                            GA94_03_IsPresent;
     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
