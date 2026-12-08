@@ -3644,7 +3644,6 @@ void File_Avc::sei_message_pic_timing(int32u /*payloadSize*/, int32u seq_paramet
         {
             Element_Begin1("ClockTS");
             TEST_SB_SKIP(                                       "clock_timestamp_flag");
-                int32u time_offset=0;
                 int8u counting_type, n_frames;
                 bool nuit_field_based_flag, full_timestamp_flag, seconds_flag, minutes_flag, hours_flag;
                 Info_S1(2, ct_type,                             "ct_type"); Param_Info1(Avc_ct_type[ct_type]);
@@ -3691,7 +3690,9 @@ void File_Avc::sei_message_pic_timing(int32u /*payloadSize*/, int32u seq_paramet
                 if ((*seq_parameter_set_Item)->CpbDpbDelaysPresentFlag())
                     time_offset_length=(*seq_parameter_set_Item)->vui_parameters->NAL?(*seq_parameter_set_Item)->vui_parameters->NAL->time_offset_length:(*seq_parameter_set_Item)->vui_parameters->VCL->time_offset_length; //Spec is not precise, I am not sure
                 if (time_offset_length)
-                    Get_S4 (time_offset_length, time_offset,        "time_offset");
+                {
+                    Info_S4(time_offset_length, time_offset,        "time_offset"); Param_Info1(((int32s)(time_offset<<(32-time_offset_length)))>>(32-time_offset_length)); //i(v), signed
+                }
             TEST_SB_END();
             Element_End0();
         }
