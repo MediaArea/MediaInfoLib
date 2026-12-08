@@ -488,6 +488,7 @@ private :
     size_t                                  moov_trak_mdia_minf_stbl_stsd_Pos;
     size_t                                  moov_trak_mdia_minf_stbl_stsz_Pos;
     int32u                                  moov_trak_tkhd_TrackID;
+    int64u                                  moov_trak_tkhd_ParsedFirst_Offset;
     float32                                 moov_trak_tkhd_Width;
     float32                                 moov_trak_tkhd_Height;
     float32                                 moov_trak_tkhd_DisplayAspectRatio;
@@ -512,6 +513,7 @@ private :
     bool                                    ftyp_IsBeyondFileEnd;
     bool                                    IsSecondPass;
     bool                                    IsParsing_mdat;
+    bool                                    IsParsing_cmov;
     bool                                    IsFragmented;
     size_t                                  StreamOrder;
     int32u                                  meta_pitm_item_ID;

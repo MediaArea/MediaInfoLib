@@ -4706,7 +4706,10 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         //Parsing
         Buffer=Dest;
         Buffer_Size=Dest_Size;
+        const auto IsParsing_cmov_Sav=IsParsing_cmov;
+        IsParsing_cmov=true; //No more data than the decompressed one
         while (Open_Buffer_Continue_Loop());
+        IsParsing_cmov=IsParsing_cmov_Sav;
         delete[] Dest; //Dest=NULL;
 
         //Resetting file info
@@ -5860,8 +5863,51 @@ void File_Mpeg4::moov_trak()
 {
     Element_Name("Track");
 
+    //Looking for a track header located after other boxes of the track, their parsing needs its content
+    const auto TotalSize=Element_TotalSize_Get();
+    const auto IsInBuffer=[&](int64u End) //Else waits for the data, when it can come and fits in the buffer
+    {
+        if (End<=Element_Size)
+            return true;
+        if (!IsParsing_cmov && End<=Buffer_MaximumSize/2 && File_Offset+Buffer_Offset+End<=File_Size)
+            Element_WaitForMoreData();
+        return false;
+    };
+    int64u tkhd_Begin=0, tkhd_End=0;
+    for (int64u Pos=0; Pos+8<=TotalSize && IsInBuffer(Pos+8);)
+    {
+        int64u Size=BigEndian2int32u(Buffer+Buffer_Offset+(size_t)Pos);
+        const auto Name=BigEndian2int32u(Buffer+Buffer_Offset+(size_t)Pos+4);
+        int64u Begin=Pos+8;
+        if (Size==1)
+        {
+            Begin+=8;
+            if (Begin>TotalSize || !IsInBuffer(Begin))
+                break;
+            Size=BigEndian2int64u(Buffer+Buffer_Offset+(size_t)Pos+8);
+        }
+        else if (Size<8)
+            Size=TotalSize-Pos; //Up to the end of the track
+        if (Size<Begin-Pos || Size>TotalSize-Pos)
+            break;
+        if (Name==Elements::moov_trak_tkhd)
+        {
+            const auto ContentSize=Pos+Size-Begin;
+            if (Pos && ContentSize>=84 && IsInBuffer(Pos+Size) && (ContentSize>=96 || !Buffer[Buffer_Offset+(size_t)Begin])) //One smaller than the content of its version is left to the parsing in order
+            {
+                tkhd_Begin=Begin;
+                tkhd_End=Pos+Size;
+            }
+            break;
+        }
+        Pos+=Size;
+    }
+    if (Element_IsWaitingForMoreData())
+        return;
+
     Fill_Flush();
     moov_trak_tkhd_TrackID=(int32u)-1;
+    moov_trak_tkhd_ParsedFirst_Offset=(int64u)-1;
     moov_trak_tkhd_Width=0;
     moov_trak_tkhd_Height=0;
     moov_trak_tkhd_DisplayAspectRatio=0;
@@ -5876,6 +5922,27 @@ void File_Mpeg4::moov_trak()
     }
     Fill(StreamKind_Last, StreamPos_Last, General_StreamOrder, StreamOrder);
     ++StreamOrder;
+
+    //Parsing first the track header located after other boxes
+    if (tkhd_End)
+    {
+        #if MEDIAINFO_TRACE
+            const auto Trace_Activated_Save=Trace_Activated;
+            Trace_Activated=false; //Shown at its place
+        #endif //MEDIAINFO_TRACE
+        const auto Element_Size_Save=Element_Size;
+        Element_Offset=tkhd_Begin;
+        Element_Size=tkhd_End;
+        Element_Begin0(); //Its element info is not for the track
+        moov_trak_tkhd();
+        Element_End0();
+        Element_Offset=0;
+        Element_Size=Element_Size_Save;
+        #if MEDIAINFO_TRACE
+            Trace_Activated=Trace_Activated_Save;
+        #endif //MEDIAINFO_TRACE
+        moov_trak_tkhd_ParsedFirst_Offset=File_Offset+Buffer_Offset+tkhd_Begin;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -11626,15 +11693,17 @@ void File_Mpeg4::moov_trak_tkhd()
     NAME_VERSION_FLAG("Track Header", 1)
 
     //Parsing
-    if (moov_trak_tkhd_TrackID!=(int32u)-1)
+    const auto IsParsedFirst=File_Offset+Buffer_Offset==moov_trak_tkhd_ParsedFirst_Offset; //Already parsed, before the other boxes of the track, and now only shown
+    if (moov_trak_tkhd_TrackID!=(int32u)-1 && !IsParsedFirst)
     {
         Skip_XX(Element_Size-Element_Offset,                    "(Not parsed)");
         Element_Info1("(Duplicate, skipping)");
         return;
     }
     Ztring Date_Created, Date_Modified;
-    float32 a, b, u, c, d, v, x, y, w;
+    float32 a, b, u, c, d, v, x, y, w, Width, Height;
     int64u Duration;
+    int32u TrackID;
     int16u Volume, Alternate_Group;
     bool Enabled;
         Get_Flags(Flags, 0, Enabled,                            "Track Enabled");
@@ -11643,7 +11712,7 @@ void File_Mpeg4::moov_trak_tkhd()
         Skip_Flags(Flags, 3,                                    "Track in Poster");
     Get_DATE1904_DEPENDOFVERSION(Date_Created,                  "Creation time");
     Get_DATE1904_DEPENDOFVERSION(Date_Modified,                 "Modification time");
-    Get_B4 (moov_trak_tkhd_TrackID,                             "Track ID"); Element_Info1(moov_trak_tkhd_TrackID);
+    Get_B4 (TrackID,                                            "Track ID"); Element_Info1(TrackID);
     Skip_B4(                                                    "Reserved");
     Get_B_DEPENDOFVERSION(Duration,                             "Duration"); if (moov_mvhd_TimeScale && Duration!=((Version==0)?(int32u)-1:(int64u)-1)) {Param_Info2(Duration*1000/moov_mvhd_TimeScale, " ms"); Element_Info2(Duration*1000/moov_mvhd_TimeScale, " ms");}
     Skip_B4(                                                    "Reserved");
@@ -11663,8 +11732,13 @@ void File_Mpeg4::moov_trak_tkhd()
         Get_BFP4(16, y,                                         "y (position top)");
         Get_BFP4( 2, w,                                         "w (divider)");
     Element_End0();
-    Get_BFP4(16, moov_trak_tkhd_Width,                          "Track width");
-    Get_BFP4(16, moov_trak_tkhd_Height,                         "Track height");
+    Get_BFP4(16, Width,                                         "Track width");
+    Get_BFP4(16, Height,                                        "Track height");
+    if (IsParsedFirst)
+        return;
+    moov_trak_tkhd_TrackID=TrackID;
+    moov_trak_tkhd_Width=Width;
+    moov_trak_tkhd_Height=Height;
 
     FILLING_BEGIN();
         //Handle tracks with same ID than a previous track
