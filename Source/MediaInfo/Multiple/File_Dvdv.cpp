@@ -512,13 +512,10 @@ void File_Dvdv::VMG()
         Element_Begin1("Text streams");
             Get_B2 (Text_Count,                                 "number of subpicture streams in VMGM_VOBS");
             Element_Info2(Text_Count, " streams");
-            for (int16u Pos=0; Pos<1; Pos++)
-            {
-                if (Pos<Text_Count)
-                    SUBELEMENT(Text)
-                else
-                    Skip_XX(6,                                  "Reserved for Text");
-            }
+            if (Text_Count)
+                SUBELEMENT(Text)
+            else
+                Skip_XX(6,                                      "Reserved for Text");
             Skip_XX(164,                                        "Unknown");
         Element_End0();
     Element_End0();
@@ -605,13 +602,10 @@ void File_Dvdv::VTS()
         Element_Begin1("Text streams");
             Get_B2 (Text_Count,                                 "number of subpicture streams in VTSM_VOBS");
             Element_Info2(Text_Count, " streams");
-            for (int16u Pos=0; Pos<1; Pos++)
-            {
-                if (Pos<Text_Count)
-                    SUBELEMENT(Text)
-                else
-                    Skip_XX(6,                                  "Reserved for Text");
-            }
+            if (Text_Count)
+                SUBELEMENT(Text)
+            else
+                Skip_XX(6,                                      "Reserved for Text");
             Skip_XX(164,                                        "Unknown");
         Element_End0();
     Element_End0();
