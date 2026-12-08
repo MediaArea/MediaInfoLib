@@ -1201,13 +1201,18 @@ void File_Mk::Streams_Finish()
         {
             const auto& Projection=Temp->second.Projection;
             if (!Projection.Type && !Projection.Yaw && !Projection.Pitch
-             && Projection.Roll && Projection.Roll>=-180 && Projection.Roll<=180
-             && Retrieve_Const(Stream_Video, StreamPos_Last, Video_Rotation).empty())
+             && Projection.Roll>=-180 && Projection.Roll<=180)
             {
                 // RFC 9559 stores counter-clockwise roll. Report clockwise rotation as in MP4.
-                const auto Rotation=Projection.Roll>0?360-Projection.Roll:-Projection.Roll;
-                Fill(Stream_Video, StreamPos_Last, Video_Rotation, Rotation, 3);
-                Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Rotation, 0)+__T("\xB0"));
+                // Rounded to the displayed precision so that a roll close to 0 is not shown as 360 or 0.
+                auto Rotation=std::round((Projection.Roll>0?360-Projection.Roll:-Projection.Roll)*1000)/1000;
+                if (Rotation>=360)
+                    Rotation-=360;
+                if (Rotation)
+                {
+                    Fill(Stream_Video, StreamPos_Last, Video_Rotation, Rotation, 3);
+                    Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Rotation, 0)+__T("\xB0"));
+                }
             }
 
             //FrameRate
