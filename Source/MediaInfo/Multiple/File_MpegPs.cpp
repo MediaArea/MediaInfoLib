@@ -32,6 +32,9 @@
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
 #endif
+#if defined(MEDIAINFO_VVC_YES)
+    #include "MediaInfo/Video/File_Vvc.h"
+#endif
 #if defined(MEDIAINFO_MPEG4V_YES)
     #include "MediaInfo/Video/File_Mpeg4v.h"
 #endif
@@ -3514,6 +3517,8 @@ void File_MpegPs::video_stream()
                         Streams[stream_id].Parsers.push_back(ChooseParser_Avc()   ); break;
             case 0x24 :
             case 0x27 : Streams[stream_id].Parsers.push_back(ChooseParser_Hevc()  ); break;
+            case 0x33 :
+            case 0x34 : Streams[stream_id].Parsers.push_back(ChooseParser_Vvc()   ); break;
             default   :
                         #if defined(MEDIAINFO_MPEGV_YES)
                             Streams[stream_id].Parsers.push_back(ChooseParser_Mpegv());
@@ -3523,6 +3528,9 @@ void File_MpegPs::video_stream()
                         #endif
                         #if defined(MEDIAINFO_HEVC_YES)
                             Streams[stream_id].Parsers.push_back(ChooseParser_Hevc());
+                        #endif
+                        #if defined(MEDIAINFO_VVC_YES)
+                            Streams[stream_id].Parsers.push_back(ChooseParser_Vvc());
                         #endif
                         #if defined(MEDIAINFO_MPEG4V_YES)
                             Streams[stream_id].Parsers.push_back(ChooseParser_Mpeg4v());
@@ -4570,6 +4578,23 @@ File__Analyze* File_MpegPs::ChooseParser_Hevc()
     #endif
     return Parser;
 }
+//---------------------------------------------------------------------------
+File__Analyze* File_MpegPs::ChooseParser_Vvc()
+{
+    //Filling
+    #if defined(MEDIAINFO_VVC_YES)
+        File_Vvc* Parser=new File_Vvc;
+    #else
+        //Filling
+        File__Analyze* Parser=new File_Unknown();
+        Open_Buffer_Init(Parser);
+        Parser->Stream_Prepare(Stream_Video);
+        Parser->Fill(Stream_Video, 0, Video_Codec,  "VVC");
+        Parser->Fill(Stream_Video, 0, Video_Format, "VVC");
+    #endif
+    return Parser;
+}
+
 //---------------------------------------------------------------------------
 File__Analyze* File_MpegPs::ChooseParser_VC1()
 {

@@ -28,7 +28,7 @@ using namespace std;
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MPEG7_YES) || defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_HEVC_YES)
+#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MPEG7_YES) || defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_VVC_YES)
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -333,127 +333,6 @@ const char* Avc_video_full_range[]=
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-#if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES)
-//---------------------------------------------------------------------------
-
-//---------------------------------------------------------------------------
-#include "MediaInfo/Video/File_Avc.h"
-//---------------------------------------------------------------------------
-
-namespace MediaInfoLib
-{
-
-//---------------------------------------------------------------------------
-void File_Avc::Fill_BitRate_Mode(File__Analyze* Instance, bool cbr_flag, bool cbr_flag_IsSet, bool cbr_flag_IsValid, int64u bit_rate_value, bool bit_rate_value_IsValid)
-{
-    if (cbr_flag_IsSet && cbr_flag_IsValid)
-    {
-        Instance->Fill(Stream_Video, 0, Video_BitRate_Mode, cbr_flag?"CBR":"VBR");
-        if (bit_rate_value!=(int64u)-1 && bit_rate_value_IsValid)
-            Instance->Fill(Stream_Video, 0, cbr_flag?Video_BitRate_Nominal:Video_BitRate_Maximum, bit_rate_value);
-    }
-}
-
-//---------------------------------------------------------------------------
-static bool Nalu_Header_IsValid(const int8u* Header, bool IsHevc)
-{
-    if (Header[0]&0x80) //forbidden_zero_bit
-        return false;
-    if (IsHevc)
-        return Header[1]&0x07; //nuh_temporal_id_plus1
-    return Header[0]&0x1F; //nal_unit_type
-}
-File_Avc::nalu_framing File_Avc::NaluFraming_Probe(const int8u* Buffer, size_t Buffer_Size, bool IsHevc, int8u LengthSizeMinusOne_Hint)
-{
-    const size_t Header_Size=IsHevc?2:1;
-
-    //Sized: the NAL units fill the block (zeroes are accepted after them), all with a valid header; tested first because a length can look like a start code
-    int8u LengthSizeMinusOnes[4];
-    size_t LengthSizeMinusOnes_Count=0;
-    if (LengthSizeMinusOne_Hint==0 || LengthSizeMinusOne_Hint==1 || LengthSizeMinusOne_Hint==3) //A length on 3 bytes is not allowed
-        LengthSizeMinusOnes[LengthSizeMinusOnes_Count++]=LengthSizeMinusOne_Hint;
-    for (int8u LengthSizeMinusOne : {3, 1, 0})
-        if (LengthSizeMinusOne!=LengthSizeMinusOne_Hint)
-            LengthSizeMinusOnes[LengthSizeMinusOnes_Count++]=LengthSizeMinusOne;
-    for (size_t Pos=0; Pos<LengthSizeMinusOnes_Count; Pos++)
-    {
-        const size_t Length_Size=(size_t)LengthSizeMinusOnes[Pos]+1;
-        size_t Offset=0;
-        size_t Count=0;
-        bool IsValid=true;
-        while (Offset+Length_Size+Header_Size<=Buffer_Size)
-        {
-            size_t Length=0;
-            for (size_t i=0; i<Length_Size; i++)
-                Length=(Length<<8)|Buffer[Offset+i];
-            if (!Length)
-                break; //Zeroes after the NAL units, checked below
-            if (Length<Header_Size || Length>Buffer_Size-Offset-Length_Size || !Nalu_Header_IsValid(Buffer+Offset+Length_Size, IsHevc))
-            {
-                IsValid=false;
-                break;
-            }
-            Offset+=Length_Size+Length;
-            Count++;
-        }
-        if (!IsValid || !Count)
-            continue;
-        while (Offset<Buffer_Size && !Buffer[Offset])
-            Offset++;
-        if (Offset==Buffer_Size)
-            return (nalu_framing)LengthSizeMinusOnes[Pos];
-    }
-
-    //Annex B: a start code then a valid header
-    size_t StartCode_Size=0;
-    if (Buffer_Size>=3 && !Buffer[0] && !Buffer[1])
-    {
-        if (Buffer[2]==0x01)
-            StartCode_Size=3;
-        else if (Buffer_Size>=4 && !Buffer[2] && Buffer[3]==0x01)
-            StartCode_Size=4;
-    }
-    if (StartCode_Size && StartCode_Size+Header_Size<=Buffer_Size && Nalu_Header_IsValid(Buffer+StartCode_Size, IsHevc))
-        return NaluFraming_AnnexB;
-
-    return NaluFraming_Unknown;
-}
-
-//---------------------------------------------------------------------------
-//Value after the filling is the value before it, or this value repeated (e.g. "8" then "8 / 8")
-static bool Avc_IsRepetition(const Ztring& Before, const Ztring& After, const Ztring& Separator)
-{
-    if (After==Before)
-        return true;
-    const auto Size=Before.size();
-    return Size && After.size()==Size*2+Separator.size() && !After.compare(0, Size, Before) && !After.compare(Size, Separator.size(), Separator) && !After.compare(Size+Separator.size(), Size, Before);
-}
-static void Avc_RemoveRepetitions(const std::vector<ZtringList>& Before, std::vector<ZtringList>& After, const Ztring& Separator)
-{
-    for (size_t Pos=0; Pos<After.size() && Pos<Before.size(); Pos++)
-        for (size_t Pos2=0; Pos2<After[Pos].size() && Pos2<Before[Pos].size(); Pos2++)
-            if (Avc_IsRepetition(Before[Pos][Pos2], After[Pos][Pos2], Separator))
-                After[Pos][Pos2]=Before[Pos][Pos2];
-}
-void File_Avc::Streams_RemoveRepetitions(const std::vector<ZtringList>& Before, const std::vector<ZtringListList>& Before_More, std::vector<ZtringList>& After, std::vector<ZtringListList>& After_More)
-{
-    const auto Separator=MediaInfoLib::Config.TagSeparator_Get();
-    Avc_RemoveRepetitions(Before, After, Separator);
-    for (size_t StreamPos=0; StreamPos<After_More.size() && StreamPos<Before_More.size(); StreamPos++)
-        Avc_RemoveRepetitions(Before_More[StreamPos], After_More[StreamPos], Separator); //Rows of the stream (new ones are after the others), the value is in one of their columns
-}
-
-} //NameSpace
-
-//---------------------------------------------------------------------------
-#endif //...
-//---------------------------------------------------------------------------
-
-//***************************************************************************
-//
-//***************************************************************************
-
-//---------------------------------------------------------------------------
 #if defined(MEDIAINFO_AVC_YES)
 //---------------------------------------------------------------------------
 
@@ -553,52 +432,10 @@ static const char* Avc_ct_type[]=
 #endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-static const int8u Avc_SubWidthC[]=
-{
-    1,
-    2,
-    2,
-    1,
-};
-
-//---------------------------------------------------------------------------
-static const int8u Avc_SubHeightC[]=
-{
-    1,
-    2,
-    1,
-    1,
-};
-
-//---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
-
-//---------------------------------------------------------------------------
-static const char* Avc_ChromaSubsampling_format_idc(int8u chroma_format_idc)
-{
-    switch (chroma_format_idc)
-    {
-        case 1: return "4:2:0";
-        case 2: return "4:2:2";
-        case 3: return "4:4:4";
-        default: return "";
-    }
-}
-
-//---------------------------------------------------------------------------
-static const char* Avc_ChromaSubsampling_format_idc_ColorSpace(int8u chroma_format_idc)
-{
-    switch (chroma_format_idc)
-    {
-        case 0: return "Y";
-        case 1: return "YUV";
-        case 2: return "YUV";
-        default: return "";
-    }
-}
 
 //---------------------------------------------------------------------------
 const char* Avc_user_data_GA94_cc_type(int8u cc_type)
@@ -767,9 +604,7 @@ extern const char*  Dv_consumer_camera_1_fcm[];
 
 //---------------------------------------------------------------------------
 File_Avc::File_Avc()
-#if MEDIAINFO_DUPLICATE
-:File__Duplicate()
-#endif //MEDIAINFO_DUPLICATE
+:File__Nalu(NaluHeader_Avc, "AVC")
 {
     //Config
     #if MEDIAINFO_EVENTS
@@ -785,12 +620,8 @@ File_Avc::File_Avc()
     Frame_Count_NotParsedIncluded=0;
 
     //In
-    Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
     MustParse_SPS_PPS=false;
-    SizedBlocks=false;
-    SizedBlocks_Probe=false;
-    PartialFrames=false;
     FirstFrame_Offset=(int64u)-1;
     FirstFrame_Pictures=0;
     PartialFrames_IsRest=false;
@@ -805,23 +636,15 @@ File_Avc::File_Avc()
     Picture_Aud_Offset=0;
     Picture_FirstSlice_Offset=(int64u)-1;
 
-    //Temp
-    preferred_transfer_characteristics=2;
-
-    //ITU-T T.35
-    #if defined(MEDIAINFO_T35_YES)
-        T35_Parser=NULL;
-    #endif //defined(MEDIAINFO_T35_YES)
+    //File specific
+    Header_Parser_Fill_Size_KeepZeroByte=true;
 }
 
 //---------------------------------------------------------------------------
 File_Avc::~File_Avc()
 {
     Clean_Temp_References();
-    #if defined(MEDIAINFO_T35_YES)
-        delete T35_Parser; //T35_Parser=NULL;
-    #endif //defined(MEDIAINFO_T35_YES)
-     Clean_Seq_Parameter();
+    Clean_Seq_Parameter();
 }
 
 //---------------------------------------------------------------------------
@@ -1064,8 +887,8 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
     int8u chromaArrayType = seq_parameter_set_Item->ChromaArrayType();
     if (chromaArrayType >= 4)
         chromaArrayType = 0;
-    int32u CropUnitX=Avc_SubWidthC [chromaArrayType];
-    int32u CropUnitY=Avc_SubHeightC[chromaArrayType]*(2-seq_parameter_set_Item->frame_mbs_only_flag);
+    int32u CropUnitX=Nalu_SubWidthC [chromaArrayType];
+    int32u CropUnitY=Nalu_SubHeightC[chromaArrayType]*(2-seq_parameter_set_Item->frame_mbs_only_flag);
     Width -=(seq_parameter_set_Item->frame_crop_left_offset+seq_parameter_set_Item->frame_crop_right_offset )*CropUnitX;
     Height-=(seq_parameter_set_Item->frame_crop_top_offset +seq_parameter_set_Item->frame_crop_bottom_offset)*CropUnitY;
 
@@ -1304,14 +1127,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
         }
 
-        Fill(Stream_General, 0, General_Encoded_Library, Encoded_Library);
-        Fill(Stream_General, 0, General_Encoded_Library_Name, Encoded_Library_Name);
-        Fill(Stream_General, 0, General_Encoded_Library_Version, Encoded_Library_Version);
-        Fill(Stream_General, 0, General_Encoded_Library_Settings, Encoded_Library_Settings);
-        Fill(Stream_Video, 0, Video_Encoded_Library, Encoded_Library);
-        Fill(Stream_Video, 0, Video_Encoded_Library_Name, Encoded_Library_Name);
-        Fill(Stream_Video, 0, Video_Encoded_Library_Version, Encoded_Library_Version);
-        Fill(Stream_Video, 0, Video_Encoded_Library_Settings, Encoded_Library_Settings);
+        Streams_Fill_Encoded_Library();
         if (Retrieve_Const(Stream_Video, 0, Video_BitRate_Nominal).empty()) // SPS has priority over other metadata
             Fill(Stream_Video, 0, Video_BitRate_Nominal, BitRate_Nominal);
     }
@@ -1346,8 +1162,8 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
         Fill(Stream_Video, 0, Video_Codec_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);
     }
     if (Retrieve(Stream_Video, 0, Video_ColorSpace).empty())
-        Fill(Stream_Video, 0, Video_ColorSpace, Avc_ChromaSubsampling_format_idc_ColorSpace(seq_parameter_set_Item->chroma_format_idc));
-    Fill(Stream_Video, 0, Video_ChromaSubsampling, Avc_ChromaSubsampling_format_idc(seq_parameter_set_Item->chroma_format_idc));
+        Fill(Stream_Video, 0, Video_ColorSpace, Nalu_chroma_format_idc_ColorSpace(seq_parameter_set_Item->chroma_format_idc));
+    Fill(Stream_Video, 0, Video_ChromaSubsampling, Nalu_chroma_format_idc(seq_parameter_set_Item->chroma_format_idc));
     if (seq_parameter_set_Item->bit_depth_luma_minus8==seq_parameter_set_Item->bit_depth_chroma_minus8)
         Fill(Stream_Video, 0, Video_BitDepth, seq_parameter_set_Item->bit_depth_luma_minus8+8);
     if (!IsFirst)
@@ -1357,17 +1173,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
     if (MaxSlicesCount>1)
         Fill(Stream_Video, 0, Video_Format_Settings_SliceCount, MaxSlicesCount);
 
-    //Merge info about different HDR formats
-    Fill_HDR(HDR);
-    #if defined(MEDIAINFO_T35_YES)
-        if (T35_Parser)
-            T35_Parser->SmpteSt209450_Fill(this, Stream_Video, 0);
-    #endif //defined(MEDIAINFO_T35_YES)
-
-    if (!maximum_content_light_level.empty())
-        Fill(Stream_Video, 0, Video_MaxCLL, maximum_content_light_level);
-    if (!maximum_frame_average_light_level.empty())
-        Fill(Stream_Video, 0, Video_MaxFALL, maximum_frame_average_light_level);
+    Streams_Fill_HDR();
 }
 
 //---------------------------------------------------------------------------
@@ -1419,35 +1225,23 @@ void File_Avc::Streams_Finish()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_IBIUSAGE
 bool File_Avc::Synched_Test()
 {
-    //Must have enough buffer for having header
-    if (Buffer_Offset+6>Buffer_Size)
+    if (!File__Nalu::Synched_Test())
         return false;
-
-    //Quick test of synchro
-    if (Buffer[Buffer_Offset  ]!=0x00
-     || Buffer[Buffer_Offset+1]!=0x00
-     || (Buffer[Buffer_Offset+2]!=0x01 && (Buffer[Buffer_Offset+2]!=0x00 || Buffer[Buffer_Offset+3]!=0x01)))
-    {
-        Synched=false;
+    if (!Synched)
         return true;
-    }
 
-    //Quick search
-    if (!Header_Parser_QuickSearch())
-        return false;
-
-    #if MEDIAINFO_IBIUSAGE
-        bool zero_byte=Buffer[Buffer_Offset+2]==0x00;
-        bool RandomAccess=(Buffer[Buffer_Offset+(zero_byte?4:3)]&0x1F)==0x07 || ((Buffer[Buffer_Offset+(zero_byte?4:3)]&0x1F)==0x09 && ((Buffer[Buffer_Offset+(zero_byte?5:4)]&0xE0)==0x00 || (Buffer[Buffer_Offset+(zero_byte?5:4)]&0xE0)==0xA0)); //seq_parameter_set or access_unit_delimiter with value=0 or 5 (3 bits)
-        if (RandomAccess)
-            Ibi_Add();
-    #endif //MEDIAINFO_IBIUSAGE
+    bool zero_byte=Buffer[Buffer_Offset+2]==0x00;
+    bool RandomAccess=(Buffer[Buffer_Offset+(zero_byte?4:3)]&0x1F)==0x07 || ((Buffer[Buffer_Offset+(zero_byte?4:3)]&0x1F)==0x09 && ((Buffer[Buffer_Offset+(zero_byte?5:4)]&0xE0)==0x00 || (Buffer[Buffer_Offset+(zero_byte?5:4)]&0xE0)==0xA0)); //seq_parameter_set or access_unit_delimiter with value=0 or 5 (3 bits)
+    if (RandomAccess)
+        Ibi_Add();
 
     //We continue
     return true;
 }
+#endif //MEDIAINFO_IBIUSAGE
 
 //***************************************************************************
 // Buffer - Demux
@@ -1480,7 +1274,7 @@ void File_Avc::Data_Parse_Iso14496()
             std::vector<seq_parameter_set_struct*>::iterator Data_Item=subset_seq_parameter_sets.begin();
             if (Data_Item!=subset_seq_parameter_sets.end() && (*Data_Item))
             {
-                SizeOfNALU_Minus1=0;
+                lengthSizeMinusOne=0;
                 (*Data_Item)->Init_Iso14496_10(0x6F, Buffer+Buffer_Offset, Element_Size);
             }
         }
@@ -1505,16 +1299,16 @@ bool File_Avc::Demux_UnpacketizeContainer_Test()
         //Computing final size
         size_t TranscodedBuffer_Size=0;
         size_t Buffer_Offset_Save=Buffer_Offset;
-        while (Buffer_Offset+SizeOfNALU_Minus1+1+1<=Buffer_Size)
+        while (Buffer_Offset+lengthSizeMinusOne+1+1<=Buffer_Size)
         {
             size_t Size;
-            if (Buffer_Offset+SizeOfNALU_Minus1>Buffer_Size)
+            if (Buffer_Offset+lengthSizeMinusOne>Buffer_Size)
             {
                 Size=0;
                 Buffer_Offset=Buffer_Size;
             }
             else
-            switch (SizeOfNALU_Minus1)
+            switch (lengthSizeMinusOne)
             {
                 case 0: Size=Buffer[Buffer_Offset];
                         TranscodedBuffer_Size+=2;
@@ -1529,17 +1323,17 @@ bool File_Avc::Demux_UnpacketizeContainer_Test()
                         break;
                 default:    return true; //Problem
             }
-            Size+=SizeOfNALU_Minus1+1;
+            Size+=lengthSizeMinusOne+1;
 
             //Coherency checking
-            if (Size<(size_t)(SizeOfNALU_Minus1+1+1) || Buffer_Offset+Size>Buffer_Size || (Buffer_Offset+Size!=Buffer_Size && Buffer_Offset+Size+SizeOfNALU_Minus1+1>Buffer_Size))
+            if (Size<(size_t)(lengthSizeMinusOne+1+1) || Buffer_Offset+Size>Buffer_Size || (Buffer_Offset+Size!=Buffer_Size && Buffer_Offset+Size+lengthSizeMinusOne+1>Buffer_Size))
                 Size=Buffer_Size-Buffer_Offset;
 
             //Random access check
-            if (!RandomAccess && Buffer_Offset+SizeOfNALU_Minus1+1<Buffer_Size && (Buffer[Buffer_Offset+SizeOfNALU_Minus1+1]&0x1F) && (Buffer[Buffer_Offset+SizeOfNALU_Minus1+1]&0x1F)<=5) //Is a slice
+            if (!RandomAccess && Buffer_Offset+lengthSizeMinusOne+1<Buffer_Size && (Buffer[Buffer_Offset+lengthSizeMinusOne+1]&0x1F) && (Buffer[Buffer_Offset+lengthSizeMinusOne+1]&0x1F)<=5) //Is a slice
             {
                 int32u slice_type;
-                Element_Offset=SizeOfNALU_Minus1+1+1;
+                Element_Offset=lengthSizeMinusOne+1+1;
                 Element_Size=Size;
                 BS_Begin();
                 Skip_UE("first_mb_in_slice");
@@ -1592,7 +1386,7 @@ bool File_Avc::Demux_UnpacketizeContainer_Test()
                 TranscodedBuffer_Pos+=(*Data_Item)->Iso14496_10_Buffer_Size;
             }
         }
-        while (Buffer_Offset+SizeOfNALU_Minus1+1+1<=Buffer_Size)
+        while (Buffer_Offset+lengthSizeMinusOne+1+1<=Buffer_Size)
         {
             //Sync layer
             TranscodedBuffer[TranscodedBuffer_Pos]=0x00;
@@ -1604,7 +1398,7 @@ bool File_Avc::Demux_UnpacketizeContainer_Test()
 
             //Block
             size_t Size;
-            switch (SizeOfNALU_Minus1)
+            switch (lengthSizeMinusOne)
             {
                 case 0: Size=Buffer[Buffer_Offset];
                         Buffer_Offset++;
@@ -1624,7 +1418,7 @@ bool File_Avc::Demux_UnpacketizeContainer_Test()
             }
 
             //Coherency checking
-            if (Size==0 || Buffer_Offset+Size>Buffer_Size || (Buffer_Offset+Size!=Buffer_Size && Buffer_Offset+Size+SizeOfNALU_Minus1+1>Buffer_Size))
+            if (Size==0 || Buffer_Offset+Size>Buffer_Size || (Buffer_Offset+Size!=Buffer_Size && Buffer_Offset+Size+lengthSizeMinusOne+1>Buffer_Size))
                 Size=Buffer_Size-Buffer_Offset;
 
             std::memcpy(TranscodedBuffer+TranscodedBuffer_Pos, Buffer+Buffer_Offset, Size);
@@ -1808,7 +1602,7 @@ void File_Avc::Synched_Init()
     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
     //File specific
-    SizeOfNALU_Minus1=(int8u)-1;
+    lengthSizeMinusOne=(int8u)-1;
 
     //Status
     IFrame_Count=0;
@@ -1883,39 +1677,14 @@ void File_Avc::Read_Buffer_SegmentChange()
 #endif //MEDIAINFO_ADVANCED2
 
 //---------------------------------------------------------------------------
-void File_Avc::Read_Buffer_Continue()
+bool File_Avc::NaluFraming_Probe_ConfigurationRecord()
 {
-    if (!SizedBlocks_Probe || !FrameIsAlwaysComplete || Buffer_Offset>=Buffer_Size)
-        return;
-
-    const auto Framing=NaluFraming_Probe(Buffer+Buffer_Offset, Buffer_Size-Buffer_Offset, false, SizeOfNALU_Minus1);
-    if (Framing==NaluFraming_Unknown)
-        return; //Trying again with the next block
-    if (MustParse_SPS_PPS)
-    {
-        if (Buffer[Buffer_Offset]==0x01)
-            return; //configurationVersion of a configuration record, NAL units start with a zero byte of their length or start code
-        MustParse_SPS_PPS=false; //No configuration record before the frames, or it was not usable
-    }
-    SizedBlocks_Probe=false;
-    if (Framing==NaluFraming_AnnexB)
-    {
-        SizedBlocks=false;
-        MustSynchronize=true;
-        return;
-    }
-    if (MustSynchronize)
-    {
-        MustSynchronize=false;
-        if (File_Offset_FirstSynched==(int64u)-1)
-        {
-            Synched_Init();
-            Buffer_TotalBytes_FirstSynched=0;
-            File_Offset_FirstSynched=File_Offset;
-        }
-    }
-    SizedBlocks=true;
-    SizeOfNALU_Minus1=Framing;
+    if (!MustParse_SPS_PPS)
+        return true;
+    if (Buffer[Buffer_Offset]==0x01)
+        return false; //configurationVersion of a configuration record, NAL units start with a zero byte of their length or start code
+    MustParse_SPS_PPS=false; //No configuration record before the frames, or it was not usable
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -2014,9 +1783,7 @@ void File_Avc::Header_Parse()
     int8u nal_unit_type;
     if (!SizedBlocks)
     {
-        if (Buffer[Buffer_Offset+2]==0x00)
-            Skip_B1(                                            "zero_byte");
-        Skip_B3(                                                "start_code_prefix_one_3bytes");
+        Header_Parse_StartCode();
         BS_Begin();
         Mark_0 ();
         Get_S1 ( 2, nal_ref_idc,                                "nal_ref_idc");
@@ -2042,8 +1809,8 @@ void File_Avc::Header_Parse()
     else
     {
         //Zeroes (e.g. a sample padded with zeroes): each 0-size NAL unit with nal_unit_type 0 would be an element, they are all in one element (quicker)
-        size_t Zeroes_Unit=(size_t)SizeOfNALU_Minus1+2; //size and NAL unit header
-        if (SizeOfNALU_Minus1<=3 && Element_Size>=Zeroes_Unit*2)
+        size_t Zeroes_Unit=(size_t)lengthSizeMinusOne+2; //size and NAL unit header
+        if (lengthSizeMinusOne<=3 && Element_Size>=Zeroes_Unit*2)
         {
             const int8u* Zeroes=Buffer+Buffer_Offset;
             size_t Zeroes_Max=(size_t)(Element_Size<Buffer_MaximumSize?Element_Size:Buffer_MaximumSize); //Not more than the maximal size of an element
@@ -2060,39 +1827,9 @@ void File_Avc::Header_Parse()
             }
         }
 
-        int64u Size;
-        switch (SizeOfNALU_Minus1)
-        {
-            case 0: {
-                        int8u Size_;
-                        Get_B1 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            case 1: {
-                        int16u Size_;
-                        Get_B2 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            case 2: {
-                        int32u Size_;
-                        Get_B3 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            case 3: {
-                        int32u Size_;
-                        Get_B4 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            default:    Trusted_IsNot("No size of NALU defined");
-                        Header_Fill_Size(Buffer_Size-Buffer_Offset);
-                        return;
-        }
-        if (Element_Size<(int64u)SizeOfNALU_Minus1+1+1 || Size>Element_Size-Element_Offset)
-            return RanOutOfData("AVC");
+        int32u Size;
+        if (!Header_Parse_Size(Size))
+            return;
         Header_Fill_Size(Element_Offset+Size);
         BS_Begin();
         Mark_0 ();
@@ -2108,32 +1845,6 @@ void File_Avc::Header_Parse()
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);
-}
-
-//---------------------------------------------------------------------------
-bool File_Avc::Header_Parser_Fill_Size()
-{
-    //Look for next Sync word
-    if (Buffer_Offset_Temp==0) //Buffer_Offset_Temp is not 0 if Header_Parse_Fill_Size() has already parsed first frames
-        Buffer_Offset_Temp=Buffer_Offset+4;
-    Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
-
-    //Must wait more data?
-    if (Buffer_Offset_Temp+5>Buffer_Size)
-    {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
-            Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
-        else
-            return false;
-    }
-
-    if (!FrameIsAlwaysComplete && Buffer[Buffer_Offset_Temp-1]==0x00)
-        Buffer_Offset_Temp--;
-
-    //OK, we continue
-    Header_Fill_Size(Buffer_Offset_Temp-Buffer_Offset);
-    Buffer_Offset_Temp=0;
-    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -2198,44 +1909,10 @@ bool File_Avc::PartialFrames_HeadIsEnough(const int8u* Head, size_t Head_Size, i
 }
 
 //---------------------------------------------------------------------------
-bool File_Avc::Header_Parser_QuickSearch()
+bool File_Avc::Header_Parser_QuickSearch_IsSearched(const int8u* Header)
 {
-    while (       Buffer_Offset+6<=Buffer_Size
-      &&   Buffer[Buffer_Offset  ]==0x00
-      &&   Buffer[Buffer_Offset+1]==0x00
-      &&  (Buffer[Buffer_Offset+2]==0x01
-        || (Buffer[Buffer_Offset+2]==0x00 && Buffer[Buffer_Offset+3]==0x01)))
-    {
-        //Getting start_code
-        int8u start_code;
-        if (Buffer[Buffer_Offset+2]==0x00)
-            start_code=CC1(Buffer+Buffer_Offset+4)&0x1F;
-        else
-            start_code=CC1(Buffer+Buffer_Offset+3)&0x1F;
-
-        //Searching start
-        if (Streams[start_code].Searching_Payload
-         || Streams[start_code].ShouldDuplicate)
-            return true;
-
-        //Synchronizing
-        Buffer_Offset+=4;
-        if (!Synchronize())
-        {
-            Synched=false;
-            UnSynched_IsNotJunk=true;
-            return false;
-        }
-
-        if (Buffer_Offset+6>Buffer_Size)
-        {
-            UnSynched_IsNotJunk=true;
-            return false;
-        }
-    }
-
-    Trusted_IsNot("AVC, Synchronization lost");
-    return Synchronize();
+    const auto& Item=Streams[Header[0]&0x1F];
+    return Item.Searching_Payload || Item.ShouldDuplicate;
 }
 
 //---------------------------------------------------------------------------
@@ -2251,7 +1928,7 @@ void File_Avc::Data_Parse()
     //Zeroes, see Header_Parse()
     if (Element_Code==(int64u)-2)
     {
-        Element_Info1C(Trace_Activated, Ztring::ToZtring(Element_Size/(SizeOfNALU_Minus1+2))+__T(" NAL units of size 0"));
+        Element_Info1C(Trace_Activated, Ztring::ToZtring(Element_Size/(lengthSizeMinusOne+2))+__T(" NAL units of size 0"));
         Skip_XX(Element_Size,                                   "Data");
         return;
     }
@@ -3476,24 +3153,8 @@ void File_Avc::sei()
 void File_Avc::sei_message(int32u &seq_parameter_set_id)
 {
     //Parsing
-    int32u payloadType=0, payloadSize=0;
-    int8u payload_type_byte, payload_size_byte;
-    Element_Begin1("sei message header");
-        do
-        {
-            Skip_EmulationPrevention();
-            Get_B1 (payload_type_byte,                          "payload_type_byte");
-            payloadType+=payload_type_byte;
-        }
-        while(payload_type_byte==0xFF);
-        do
-        {
-            Skip_EmulationPrevention();
-            Get_B1 (payload_size_byte,                          "payload_size_byte");
-            payloadSize+=payload_size_byte;
-        }
-        while(payload_size_byte==0xFF);
-    Element_End0();
+    int32u payloadType, payloadSize;
+    sei_message_header(payloadType, payloadSize);
 
     //Payload in the raw bytes, emulation_prevention_three_byte included
     int64u EmulationPrevention_Count;
@@ -3718,8 +3379,8 @@ void File_Avc::sei_message_user_data_registered_itu_t_t35()
                 int8u chromaArrayType = seq_parameter_set_Item->ChromaArrayType();
                 if (chromaArrayType >= 4)
                     chromaArrayType = 0;
-                int32u CropUnitX=Avc_SubWidthC [chromaArrayType];
-                int32u CropUnitY=Avc_SubHeightC[chromaArrayType]*(2-seq_parameter_set_Item->frame_mbs_only_flag);
+                int32u CropUnitX=Nalu_SubWidthC [chromaArrayType];
+                int32u CropUnitY=Nalu_SubHeightC[chromaArrayType]*(2-seq_parameter_set_Item->frame_mbs_only_flag);
                 Width -=(seq_parameter_set_Item->frame_crop_left_offset+seq_parameter_set_Item->frame_crop_right_offset )*CropUnitX;
                 Height-=(seq_parameter_set_Item->frame_crop_top_offset +seq_parameter_set_Item->frame_crop_bottom_offset)*CropUnitY;
                 if (Height)
@@ -4219,28 +3880,6 @@ void File_Avc::consumer_camera_2()
 }
 
 //---------------------------------------------------------------------------
-void File_Avc::sei_message_mastering_display_colour_volume()
-{
-    Element_Info1("mastering_display_colour_volume");
-
-    Ztring& HDR_Format = HDR[Video_HDR_Format][HdrFormat_SmpteSt2086];
-    if (HDR_Format.empty())
-    {
-        HDR_Format = __T("SMPTE ST 2086");
-        HDR[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt2086] = "HDR10";
-    }
-    Get_MasteringDisplayColorVolume(HDR[Video_MasteringDisplay_ColorPrimaries][HdrFormat_SmpteSt2086], HDR[Video_MasteringDisplay_Luminance][HdrFormat_SmpteSt2086]);
-}
-//---------------------------------------------------------------------------
-void File_Avc::sei_message_light_level()
-{
-    Element_Info1("light_level");
-
-    //Parsing
-    Get_LightLevel(maximum_content_light_level, maximum_frame_average_light_level);
-}
-
-//---------------------------------------------------------------------------
 // SEI - 6
 void File_Avc::sei_message_recovery_point()
 {
@@ -4272,15 +3911,6 @@ void File_Avc::sei_message_mainconcept(int32u payloadSize)
         Encoded_Library_Version= Ztring().From_UTF8(Text).SubString(__T("produced by MainConcept H.264/AVC Codec v"), __T(" (c) "));
         Encoded_Library_Date=MediaInfoLib::Config.Library_Get(InfoLibrary_Format_MainConcept_Avc, Encoded_Library_Version, InfoLibrary_Date);
     }
-}
-
-//---------------------------------------------------------------------------
-void File_Avc::sei_alternative_transfer_characteristics()
-{
-    Element_Info1("alternative_transfer_characteristics");
-
-    //Parsing
-    Get_B1(preferred_transfer_characteristics, "preferred_transfer_characteristics"); Param_Info1(Mpegv_transfer_characteristics(preferred_transfer_characteristics));
 }
 
 //---------------------------------------------------------------------------
@@ -4761,7 +4391,7 @@ File_Avc::seq_parameter_set_struct* File_Avc::seq_parameter_set_data(int32u &Dat
         case 128 :  //High profiles
         case 138 :
                     Element_Begin1("high profile specific");
-                    Get_UE (chroma_format_idc,                  "chroma_format_idc"); Param_Info1C((chroma_format_idc<3), Avc_ChromaSubsampling_format_idc(chroma_format_idc));
+                    Get_UE (chroma_format_idc,                  "chroma_format_idc"); Param_Info1C((chroma_format_idc<3), Nalu_chroma_format_idc(chroma_format_idc));
                     if (chroma_format_idc==3)
                         Get_SB (separate_colour_plane_flag,     "separate_colour_plane_flag");
                     Get_UE (bit_depth_luma_minus8,              "bit_depth_luma_minus8");
@@ -5146,7 +4776,7 @@ void File_Avc::SPS_PPS()
     Get_B1 (Level,                                              "AVCLevelIndication");
     BS_Begin();
     Skip_S1(6,                                                  "reserved");
-    Get_S1 (2, SizeOfNALU_Minus1,                               "lengthSizeMinusOne");
+    Get_S1 (2, lengthSizeMinusOne,                               "lengthSizeMinusOne");
     Skip_S1(3,                                                  "reserved");
     Get_S1 (5, seq_parameter_set_count,                         "numOfSequenceParameterSets");
     BS_End();

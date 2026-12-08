@@ -10,11 +10,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include "MediaInfo/File__Analyze.h"
-#include "MediaInfo/TimeCode.h"
-#if defined(MEDIAINFO_T35_YES)
-    #include "MediaInfo/Multiple/File_T35.h"
-#endif //defined(MEDIAINFO_T35_YES)
+#include "MediaInfo/Video/File__Nalu.h"
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -24,19 +20,16 @@ namespace MediaInfoLib
 // Class File_Hevc
 //***************************************************************************
 
-class File_Hevc : public File__Analyze
+class File_Hevc : public File__Nalu
 {
 public :
     //In
-    int64u Frame_Count_Valid;
     bool   MustParse_VPS_SPS_PPS;
     bool   MustParse_VPS_SPS_PPS_FromMatroska;
     bool   MustParse_VPS_SPS_PPS_FromFlv;
     bool   MustParse_VPS_SPS_PPS_FromLhvc;
-    bool   SizedBlocks;
     size_t SizedBlocks_FileThenStream;
-    bool   SizedBlocks_Probe; //Sized blocks or Annex B decided by the content of the first complete block, e.g. no usable configuration record
-    bool   PartialFrames; //Complete frames parsed only up to their first slice segment header if the first frame (parsed with all its NAL units, for the slice count) has one frame picture and no other parsed NAL unit than slice segments or filler data after its first slice segment, e.g. by the probe of captions (in prefix SEI messages)
+    //PartialFrames: complete frames parsed only up to their first slice segment header if the first frame (parsed with all its NAL units, for the slice count) has one frame picture and no other parsed NAL unit than slice segments or filler data after its first slice segment, e.g. by the probe of captions (in prefix SEI messages)
 
     //Constructor/Destructor
     File_Hevc();
@@ -391,7 +384,6 @@ private :
 
     //Buffer - Synchro
     bool Synchronize() { return Synchronize_0x000001(true); }
-    bool Synched_Test();
     void Synched_Init();
 
     //Buffer - Demux
@@ -401,13 +393,13 @@ private :
     #endif //MEDIAINFO_DEMUX
 
     //Buffer - Global
-    void Read_Buffer_Continue();
+    bool NaluFraming_Probe_ConfigurationRecord();
+    void NaluFraming_Probe_AnnexB();
     void Read_Buffer_Unsynched();
 
     //Buffer - Per element
     void Header_Parse();
-    bool Header_Parser_QuickSearch();
-    bool Header_Parser_Fill_Size();
+    bool Header_Parser_QuickSearch_IsSearched(const int8u* Header);
     void Data_Parse();
 
     //Elements
@@ -433,10 +425,6 @@ private :
     void sei_message_active_parameter_sets();
     void sei_time_code();
     void sei_message_decoded_picture_hash(int32u payloadSize);
-    void sei_message_mastering_display_colour_volume();
-    void sei_message_light_level();
-    void sei_alternative_transfer_characteristics();
-    void sei_ambient_viewing_environment();
     void three_dimensional_reference_displays_info(int32u payloadSize);
     void Dolby_Vision_reference_processing_unit();
     void Dolby_Vision_enhancement_layer();
@@ -454,9 +442,6 @@ private :
     void VPS_SPS_PPS();
     void VPS_SPS_PPS_FromMatroska();
     void EndOfxPS(const char* FlagName, const char* DataName);
-    void rbsp_trailing_bits();
-    size_t RiskCalculationN;
-    size_t RiskCalculationD;
 
     vector<stream_payload> Streams;
 
@@ -499,19 +484,10 @@ private :
 
     //ITU-T T.35
     #if defined(MEDIAINFO_T35_YES)
-        File_T35*                       T35_Parser;
         void T35_Parser_Init();
         void T35_Pictures_Output(int32u seq_parameter_set_id);
         void T35_Pictures_Fill();
     #endif //defined(MEDIAINFO_T35_YES)
-
-    //Text
-    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        bool                            GA94_03_IsPresent;
-    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-
-    //Misc
-    TimeCode                            TC_Current;
 
     //Replacement of File__Analyze buffer
     const int8u*                        Buffer_ToSave{};
@@ -526,9 +502,6 @@ private :
     void Clean_Seq_Parameter();
 
     //File specific
-    int8u                               lengthSizeMinusOne;
-
-    //File specific
     size_t                              IFrame_Count{};
     size_t                              Slices_CountInThisFrame{}; //Slices of the base layer, not counting dependent slice segments
     size_t                              MaxSlicesCount{};
@@ -540,12 +513,6 @@ private :
     bool                                PartialFrames_IsRest{}; //Current element is the rest of a frame from its first slice segment
 
     //Temp
-    Ztring                              Encoded_Library;
-    Ztring                              Encoded_Library_Name;
-    Ztring                              Encoded_Library_Version;
-    Ztring                              Encoded_Library_Date;
-    Ztring                              Encoded_Library_Settings;
-    hdr                                 HDR;
     DV_RPU                              DV_RPU_data;
     bool                                three_dimensional_reference_displays_info_IsPresent{};
     Ztring                              EtsiTS103433;
@@ -554,14 +521,8 @@ private :
     int32u  slice_type{};
     int32u  chroma_sample_loc_type_top_field{};
     int32u  chroma_sample_loc_type_bottom_field{};
-    Ztring  maximum_content_light_level;
-    Ztring  maximum_frame_average_light_level;
     int8u   nuh_layer_id{};
     int8u   nuh_temporal_id_plus1{};
-    int8u   preferred_transfer_characteristics{};
-    float64 ambient_viewing_environment_illuminance{};
-    Ztring  ambient_viewing_environment_illuminance_string;
-    Ztring  ambient_viewing_environment_chromaticity;
     bool    RapPicFlag{};
     bool    first_slice_segment_in_pic_flag{};
     bool    dependent_slice_segment_flag{};

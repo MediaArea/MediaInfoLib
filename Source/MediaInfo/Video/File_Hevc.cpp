@@ -67,7 +67,6 @@ extern const char* Hevc_profile_idc(int32u profile_idc)
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Video/File_Hevc.h"
-#include "MediaInfo/Video/File_Avc.h"
 #include <cmath>
 #include <algorithm>
 #include "MediaInfo/TimeCode.h"
@@ -86,48 +85,6 @@ namespace MediaInfoLib
 //***************************************************************************
 // Info
 //***************************************************************************
-
-//---------------------------------------------------------------------------
-static const int8u Hevc_SubWidthC[]=
-{
-    1,
-    2,
-    2,
-    1,
-};
-
-//---------------------------------------------------------------------------
-static const int8u Hevc_SubHeightC[]=
-{
-    1,
-    2,
-    1,
-    1,
-};
-
-//---------------------------------------------------------------------------
-static const char* Hevc_chroma_format_idc(int8u chroma_format_idc)
-{
-    switch (chroma_format_idc)
-    {
-        case 1: return "4:2:0";
-        case 2: return "4:2:2";
-        case 3: return "4:4:4";
-        default: return "";
-    }
-}
-
-//---------------------------------------------------------------------------
-static const char* Hevc_chroma_format_idc_ColorSpace(int8u chroma_format_idc)
-{
-    switch (chroma_format_idc)
-    {
-        case 0: return "Y";
-        case 1: return "YUV";
-        case 2: return "YUV";
-        default: return "";
-    }
-}
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
@@ -204,6 +161,7 @@ extern const char* Avc_video_full_range[];
 
 //---------------------------------------------------------------------------
 File_Hevc::File_Hevc()
+:File__Nalu(NaluHeader_Hevc, "HEVC")
 {
     //Config
     #if MEDIAINFO_EVENTS
@@ -219,23 +177,12 @@ File_Hevc::File_Hevc()
     Frame_Count_NotParsedIncluded=0;
 
     //In
-    Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
     MustParse_VPS_SPS_PPS=false;
     MustParse_VPS_SPS_PPS_FromMatroska=false;
     MustParse_VPS_SPS_PPS_FromFlv=false;
     MustParse_VPS_SPS_PPS_FromLhvc=false;
-    SizedBlocks=false;
     SizedBlocks_FileThenStream=0;
-    SizedBlocks_Probe=false;
-    PartialFrames=false;
-
-    //File specific
-    lengthSizeMinusOne=(int8u)-1;
-
-    //Specific
-    RiskCalculationN=0;
-    RiskCalculationD=0;
 
     //Temporal references
     TemporalReferences_Min=0;
@@ -253,16 +200,6 @@ File_Hevc::File_Hevc()
     Pictures_Decoded_SameDts=0;
     Pictures_Output_PTS=(int64u)-1;
     Pictures_Duration=(int64u)-1;
-
-    //ITU-T T.35
-    #if defined(MEDIAINFO_T35_YES)
-        T35_Parser=NULL;
-    #endif //defined(MEDIAINFO_T35_YES)
-
-    //Text
-    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        GA94_03_IsPresent=false;
-    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 }
 
 //---------------------------------------------------------------------------
@@ -270,9 +207,6 @@ File_Hevc::~File_Hevc()
 {
     Clean_Seq_Parameter();
     Clean_Temp_References();
-    #if defined(MEDIAINFO_T35_YES)
-        delete T35_Parser; //T35_Parser=NULL;
-    #endif //defined(MEDIAINFO_T35_YES)
 }
 //---------------------------------------------------------------------------
 void File_Hevc::Clean_Seq_Parameter()
@@ -327,48 +261,23 @@ void File_Hevc::Streams_Fill()
             const auto Video_Before=(*Stream)[Stream_Video];
             const auto Video_More_Before=(*Stream_More)[Stream_Video];
             Streams_Fill(seq_parameter_set_Item);
-            File_Avc::Streams_RemoveRepetitions(Video_Before, Video_More_Before, (*Stream)[Stream_Video], (*Stream_More)[Stream_Video]);
+            Streams_RemoveRepetitions(Video_Before, Video_More_Before, (*Stream)[Stream_Video], (*Stream_More)[Stream_Video]);
         }
 
-    //Library name
-    Fill(Stream_General, 0, General_Encoded_Library, Encoded_Library);
-    Fill(Stream_General, 0, General_Encoded_Library_Name, Encoded_Library_Name);
-    Fill(Stream_General, 0, General_Encoded_Library_Version, Encoded_Library_Version);
-    Fill(Stream_General, 0, General_Encoded_Library_Settings, Encoded_Library_Settings);
-    Fill(Stream_Video, 0, Video_Encoded_Library, Encoded_Library);
-    Fill(Stream_Video, 0, Video_Encoded_Library_Name, Encoded_Library_Name);
-    Fill(Stream_Video, 0, Video_Encoded_Library_Version, Encoded_Library_Version);
-    Fill(Stream_Video, 0, Video_Encoded_Library_Settings, Encoded_Library_Settings);
-
-    //Merge info about different HDR formats
-    Fill_HDR(HDR);
-    #if defined(MEDIAINFO_T35_YES)
-        if (T35_Parser)
-            T35_Parser->SmpteSt209450_Fill(this, Stream_Video, 0);
-    #endif //defined(MEDIAINFO_T35_YES)
+    Streams_Fill_Encoded_Library();
+    Streams_Fill_HDR();
     if (!EtsiTS103433.empty())
     {
         Fill(Stream_Video, 0, "EtsiTS103433", EtsiTS103433);
         Fill_SetOptions(Stream_Video, 0, "EtsiTS103433", "N NTN");
     }
-    if (!maximum_content_light_level.empty())
-        Fill(Stream_Video, 0, Video_MaxCLL, maximum_content_light_level);
-    if (!maximum_frame_average_light_level.empty())
-        Fill(Stream_Video, 0, Video_MaxFALL, maximum_frame_average_light_level);
     if (chroma_sample_loc_type_top_field != (int32u)-1)
     {
     Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(chroma_sample_loc_type_top_field));
     if (chroma_sample_loc_type_bottom_field != (int32u)-1 && chroma_sample_loc_type_bottom_field != chroma_sample_loc_type_top_field)
         Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(chroma_sample_loc_type_bottom_field));
     }
-    if (ambient_viewing_environment_illuminance && !ambient_viewing_environment_illuminance_string.empty()) {
-        Fill(Stream_Video, 0, "AmbientViewingEnvironment_Illuminance", ambient_viewing_environment_illuminance);
-        Fill_SetOptions(Stream_Video, 0, "AmbientViewingEnvironment_Illuminance", "N NF");
-        Fill(Stream_Video, 0, "AmbientViewingEnvironment_Illuminance/String", ambient_viewing_environment_illuminance_string);
-    }
-    if (!ambient_viewing_environment_chromaticity.empty()) {
-        Fill(Stream_Video, 0, "AmbientViewingEnvironment_Chromaticity", ambient_viewing_environment_chromaticity);
-    }
+    Streams_Fill_AmbientViewingEnvironment();
 }
 
 //---------------------------------------------------------------------------
@@ -398,7 +307,7 @@ void File_Hevc::Streams_Fill_Profile(const profile_tier_level_struct& p)
                         ChromaIndex = 3;
                     Profile = Hevc_profile_idc(1);
                     Profile += ' ';
-                    Profile += Hevc_chroma_format_idc(ChromaIndex);
+                    Profile += Nalu_chroma_format_idc(ChromaIndex);
                 }
                 if (p.general_intra_constraint_flag)
                 {
@@ -511,8 +420,8 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
     int8u chromaArrayType = seq_parameter_set_Item->ChromaArrayType();
     if (chromaArrayType >= 4)
         chromaArrayType = 0;
-    int32u CropUnitX=Hevc_SubWidthC [chromaArrayType];
-    int32u CropUnitY=Hevc_SubHeightC[chromaArrayType];
+    int32u CropUnitX=Nalu_SubWidthC [chromaArrayType];
+    int32u CropUnitY=Nalu_SubHeightC[chromaArrayType];
     Width -=(seq_parameter_set_Item->conf_win_left_offset+seq_parameter_set_Item->conf_win_right_offset)*CropUnitX;
     Height-=(seq_parameter_set_Item->conf_win_top_offset +seq_parameter_set_Item->conf_win_bottom_offset)*CropUnitY;
 
@@ -608,8 +517,8 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
                     }
     }
 
-    Fill(Stream_Video, 0, Video_ColorSpace, Hevc_chroma_format_idc_ColorSpace(seq_parameter_set_Item->chroma_format_idc));
-    Fill(Stream_Video, 0, Video_ChromaSubsampling, Hevc_chroma_format_idc(seq_parameter_set_Item->chroma_format_idc));
+    Fill(Stream_Video, 0, Video_ColorSpace, Nalu_chroma_format_idc_ColorSpace(seq_parameter_set_Item->chroma_format_idc));
+    Fill(Stream_Video, 0, Video_ChromaSubsampling, Nalu_chroma_format_idc(seq_parameter_set_Item->chroma_format_idc));
     if (seq_parameter_set_Item->bit_depth_luma_minus8==seq_parameter_set_Item->bit_depth_chroma_minus8)
         Fill(Stream_Video, 0, Video_BitDepth, seq_parameter_set_Item->bit_depth_luma_minus8+8);
     if (MaxSlicesCount>1)
@@ -700,7 +609,7 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
                     cbr_flag_IsSet=true;
                 }
             }
-        File_Avc::Fill_BitRate_Mode(this, cbr_flag, cbr_flag_IsSet, cbr_flag_IsValid, bit_rate_value, bit_rate_value_IsValid);
+        Fill_BitRate_Mode(this, cbr_flag, cbr_flag_IsSet, cbr_flag_IsValid, bit_rate_value, bit_rate_value_IsValid);
     }
 }
 
@@ -721,34 +630,6 @@ void File_Hevc::Streams_Finish()
         if (T35_Parser)
             T35_Parser->GA94_03_Streams_Finish(this, "SCTE 128");
     #endif //defined(MEDIAINFO_T35_YES)
-}
-
-//***************************************************************************
-// Buffer - Synchro
-//***************************************************************************
-
-//---------------------------------------------------------------------------
-bool File_Hevc::Synched_Test()
-{
-    //Must have enough buffer for having header
-    if (Buffer_Offset+6>Buffer_Size)
-        return false;
-
-    //Quick test of synchro
-    if (Buffer[Buffer_Offset  ]!=0x00
-     || Buffer[Buffer_Offset+1]!=0x00
-     || (Buffer[Buffer_Offset+2]!=0x01 && (Buffer[Buffer_Offset+2]!=0x00 || Buffer[Buffer_Offset+3]!=0x01)))
-    {
-        Synched=false;
-        return true;
-    }
-
-    //Quick search
-    if (!Header_Parser_QuickSearch())
-        return false;
-
-    //We continue
-    return true;
 }
 
 //***************************************************************************
@@ -1164,42 +1045,22 @@ void File_Hevc::Synched_Init()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File_Hevc::Read_Buffer_Continue()
+bool File_Hevc::NaluFraming_Probe_ConfigurationRecord()
 {
-    if (!SizedBlocks_Probe || !FrameIsAlwaysComplete || Buffer_Offset>=Buffer_Size)
-        return;
+    if (!MustParse_VPS_SPS_PPS)
+        return true;
+    if (Buffer[Buffer_Offset]==0x01)
+        return false; //configurationVersion of a configuration record, NAL units start with a zero byte of their length or start code
+    MustParse_VPS_SPS_PPS=false; //No configuration record before the frames, or it was not usable
+    MustParse_VPS_SPS_PPS_FromMatroska=false; //No old format detected from the configuration record
+    MustParse_VPS_SPS_PPS_FromFlv=false;
+    return true;
+}
 
-    const auto Framing=File_Avc::NaluFraming_Probe(Buffer+Buffer_Offset, Buffer_Size-Buffer_Offset, true, lengthSizeMinusOne);
-    if (Framing==File_Avc::NaluFraming_Unknown)
-        return; //Trying again with the next block
-    if (MustParse_VPS_SPS_PPS)
-    {
-        if (Buffer[Buffer_Offset]==0x01)
-            return; //configurationVersion of a configuration record, NAL units start with a zero byte of their length or start code
-        MustParse_VPS_SPS_PPS=false; //No configuration record before the frames, or it was not usable
-        MustParse_VPS_SPS_PPS_FromMatroska=false; //No old format detected from the configuration record
-        MustParse_VPS_SPS_PPS_FromFlv=false;
-    }
-    SizedBlocks_Probe=false;
-    if (Framing==File_Avc::NaluFraming_AnnexB)
-    {
-        SizedBlocks=false;
-        SizedBlocks_FileThenStream=0;
-        MustSynchronize=true;
-        return;
-    }
-    if (MustSynchronize)
-    {
-        MustSynchronize=false;
-        if (File_Offset_FirstSynched==(int64u)-1)
-        {
-            Synched_Init();
-            Buffer_TotalBytes_FirstSynched=0;
-            File_Offset_FirstSynched=File_Offset;
-        }
-    }
-    SizedBlocks=true;
-    lengthSizeMinusOne=Framing;
+//---------------------------------------------------------------------------
+void File_Hevc::NaluFraming_Probe_AnnexB()
+{
+    SizedBlocks_FileThenStream=0;
 }
 
 //---------------------------------------------------------------------------
@@ -1271,9 +1132,7 @@ void File_Hevc::Header_Parse()
     int8u nal_unit_type;
     if (!SizedBlocks || SizedBlocks_FileThenStream)
     {
-        if (Buffer[Buffer_Offset+2]==0x00)
-            Skip_B1(                                            "zero_byte");
-        Skip_B3(                                                "start_code_prefix_one_3bytes");
+        Header_Parse_StartCode();
         BS_Begin();
         Mark_0 ();
         Get_S1 (6, nal_unit_type,                               "nal_unit_type");
@@ -1324,34 +1183,8 @@ void File_Hevc::Header_Parse()
     else
     {
         int32u Size;
-        switch (lengthSizeMinusOne)
-        {
-            case 0: {
-                        int8u Size_;
-                        Get_B1 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            case 1: {
-                        int16u Size_;
-                        Get_B2 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            case 2: {
-                        int32u Size_;
-                        Get_B3 (Size_,                          "size");
-                        Size=Size_;
-                    }
-                    break;
-            case 3:     Get_B4 (Size,                           "size");
-                    break;
-            default:    Trusted_IsNot("No size of NALU defined");
-                        Header_Fill_Size(Buffer_Size-Buffer_Offset);
-                        return;
-        }
-        if (Element_Size<(int64u)lengthSizeMinusOne+1+2 || Size>Element_Size-Element_Offset)
-            return RanOutOfData("HEVC");
+        if (!Header_Parse_Size(Size))
+            return;
 
         //In case there are more than 1 NAL in the block (in Stream format), trying to find the first NAL being a slice
         size_t Buffer_Offset_Temp=Buffer_Offset+lengthSizeMinusOne+1;
@@ -1397,69 +1230,9 @@ void File_Hevc::Header_Parse()
 }
 
 //---------------------------------------------------------------------------
-bool File_Hevc::Header_Parser_Fill_Size()
+bool File_Hevc::Header_Parser_QuickSearch_IsSearched(const int8u* Header)
 {
-    //Look for next Sync word
-    if (Buffer_Offset_Temp==0) //Buffer_Offset_Temp is not 0 if Header_Parse_Fill_Size() has already parsed first frames
-        Buffer_Offset_Temp=Buffer_Offset+4;
-    Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
-
-    //Must wait more data?
-    if (Buffer_Offset_Temp+5>Buffer_Size)
-    {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
-            Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
-        else
-            return false;
-    }
-
-    if (Buffer[Buffer_Offset_Temp-1]==0x00)
-        Buffer_Offset_Temp--;
-
-    //OK, we continue
-    Header_Fill_Size(Buffer_Offset_Temp-Buffer_Offset);
-    Buffer_Offset_Temp=0;
-    return true;
-}
-
-//---------------------------------------------------------------------------
-bool File_Hevc::Header_Parser_QuickSearch()
-{
-    while (       Buffer_Offset+6<=Buffer_Size
-      &&   Buffer[Buffer_Offset  ]==0x00
-      &&   Buffer[Buffer_Offset+1]==0x00
-      &&  (Buffer[Buffer_Offset+2]==0x01
-        || (Buffer[Buffer_Offset+2]==0x00 && Buffer[Buffer_Offset+3]==0x01)))
-    {
-        //Getting start_code
-        int8u nal_unit_type;
-        if (Buffer[Buffer_Offset+2]==0x00)
-            nal_unit_type=(CC1(Buffer+Buffer_Offset+4)&0x7E)>>1;
-        else
-            nal_unit_type=(CC1(Buffer+Buffer_Offset+3)&0x7E)>>1;
-
-        //Searching start
-        if (Streams[nal_unit_type].Searching_Payload)
-            return true;
-
-        //Synchronizing
-        Buffer_Offset+=4;
-        if (!Synchronize())
-        {
-            Synched=false;
-            UnSynched_IsNotJunk=true;
-            return false;
-        }
-
-        if (Buffer_Offset+6>Buffer_Size)
-        {
-            UnSynched_IsNotJunk=true;
-            return false;
-        }
-    }
-
-    Trusted_IsNot("HEVC, Synchronization lost");
-    return Synchronize();
+    return Streams[(Header[0]&0x7E)>>1].Searching_Payload;
 }
 
 //---------------------------------------------------------------------------
@@ -2246,7 +2019,7 @@ void File_Hevc::seq_parameter_set()
         bit_depth_chroma_minus8=-1;
     }
     else {
-    Get_UE (   chroma_format_idc,                               "chroma_format_idc"); Param_Info1(Hevc_chroma_format_idc((int8u)chroma_format_idc));
+    Get_UE (   chroma_format_idc,                               "chroma_format_idc"); Param_Info1(Nalu_chroma_format_idc((int8u)chroma_format_idc));
     if (chroma_format_idc>=4)
     {
         Trusted_IsNot("chroma_format_idc not valid");
@@ -2778,24 +2551,8 @@ void File_Hevc::sei()
 void File_Hevc::sei_message(int32u &seq_parameter_set_id)
 {
     //Parsing
-    int32u  payloadType=0, payloadSize=0;
-    int8u   payload_type_byte, payload_size_byte;
-    Element_Begin1("sei message header");
-        do
-        {
-            Skip_EmulationPrevention();
-            Get_B1 (payload_type_byte,                          "payload_type_byte");
-            payloadType+=payload_type_byte;
-        }
-        while(payload_type_byte==0xFF);
-        do
-        {
-            Skip_EmulationPrevention();
-            Get_B1 (payload_size_byte,                          "payload_size_byte");
-            payloadSize+=payload_size_byte;
-        }
-        while(payload_size_byte==0xFF);
-    Element_End0();
+    int32u  payloadType, payloadSize;
+    sei_message_header(payloadType, payloadSize);
 
     //Payload in the raw bytes, emulation_prevention_three_byte included
     int64u EmulationPrevention_Count=0;
@@ -2980,8 +2737,8 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35()
                 int8u chromaArrayType = seq_parameter_set_Item->ChromaArrayType();
                 if (chromaArrayType >= 4)
                     chromaArrayType = 0;
-                int32u CropUnitX=Hevc_SubWidthC [chromaArrayType];
-                int32u CropUnitY=Hevc_SubHeightC[chromaArrayType];
+                int32u CropUnitX=Nalu_SubWidthC [chromaArrayType];
+                int32u CropUnitY=Nalu_SubHeightC[chromaArrayType];
                 Width -=(seq_parameter_set_Item->conf_win_left_offset+seq_parameter_set_Item->conf_win_right_offset)*CropUnitX;
                 Height-=(seq_parameter_set_Item->conf_win_top_offset +seq_parameter_set_Item->conf_win_bottom_offset)*CropUnitY;
                 if (Height)
@@ -3419,47 +3176,6 @@ void File_Hevc::sei_message_decoded_picture_hash(int32u payloadSize)
                         break;
             default :   ;
         }
-}
-
-//---------------------------------------------------------------------------
-void File_Hevc::sei_message_mastering_display_colour_volume()
-{
-    Element_Info1("mastering_display_colour_volume");
-
-    auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_SmpteSt2086];
-    if (HDR_Format.empty())
-    {
-        HDR_Format=__T("SMPTE ST 2086");
-        HDR[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt2086]="HDR10";
-    }
-    Get_MasteringDisplayColorVolume(HDR[Video_MasteringDisplay_ColorPrimaries][HdrFormat_SmpteSt2086], HDR[Video_MasteringDisplay_Luminance][HdrFormat_SmpteSt2086]);
-}
-
-//---------------------------------------------------------------------------
-void File_Hevc::sei_message_light_level()
-{
-    Element_Info1("light_level");
-
-    //Parsing
-    Get_LightLevel(maximum_content_light_level, maximum_frame_average_light_level);
-}
-
-//---------------------------------------------------------------------------
-void File_Hevc::sei_alternative_transfer_characteristics()
-{
-    Element_Info1("alternative_transfer_characteristics");
-
-    //Parsing
-    Get_B1(preferred_transfer_characteristics,                  "preferred_transfer_characteristics"); Param_Info1(Mpegv_transfer_characteristics(preferred_transfer_characteristics));
-}
-
-//---------------------------------------------------------------------------
-void File_Hevc::sei_ambient_viewing_environment()
-{
-    Element_Info1("ambient_viewing_environment");
-
-    //Parsing
-    Get_AmbientViewingEnvironment(ambient_viewing_environment_illuminance, ambient_viewing_environment_illuminance_string, ambient_viewing_environment_chromaticity);
 }
 
 //---------------------------------------------------------------------------
@@ -4725,41 +4441,6 @@ void File_Hevc::EndOfxPS(const char* FlagName, const char* DataName)
     TESTELSE_SB_ELSE(                                           FlagName);
         rbsp_trailing_bits();
     TESTELSE_SB_END();
-}
-
-//---------------------------------------------------------------------------
-void File_Hevc::rbsp_trailing_bits()
-{
-    size_t IsRisky;
-    size_t Remain=Data_BS_Remain_Exact();
-    if (!Remain)
-        IsRisky=1; //rbsp_stop_one_bit is missing 
-    else if (Remain>8)
-        IsRisky=1+Remain/80; //there is lot of unexpected content, not normal, so highly risky (risk weight based on remaining content size)
-    else
-    {
-        int8u RealValue;
-        const int8u ExpectedValue=1<<(Remain-1);
-        Peek_S1((int8u)Remain, RealValue);
-        if (RealValue==ExpectedValue)
-        {
-            // Conform to specs
-            IsRisky=0;
-            Mark_1();
-            while (Data_BS_Remain_Exact())
-                Mark_0();
-        }
-        else
-            IsRisky=1; //there is some unexpected content, not normal, so highly risky
-    }
-    if (IsRisky)
-    {
-        Skip_BS(Remain,                                     "Unknown");
-        RiskCalculationN+=IsRisky;
-        RiskCalculationD+=IsRisky;
-    }
-    else
-        RiskCalculationD++;
 }
 
 } //NameSpace

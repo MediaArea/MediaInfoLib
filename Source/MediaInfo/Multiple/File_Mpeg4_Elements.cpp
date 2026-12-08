@@ -254,6 +254,9 @@ std::string File_Mpeg4_sv3d_ProjectionType(int8u Value)
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
 #endif
+#if defined(MEDIAINFO_VVC_YES)
+    #include "MediaInfo/Video/File_Vvc.h"
+#endif
 #if defined(MEDIAINFO_MPEGV_YES)
     #include "MediaInfo/Video/File_Mpegv.h"
 #endif
@@ -8438,6 +8441,15 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                     Streams[moov_trak_tkhd_TrackID].MayHaveCaption=true;
                 }
             #endif
+            #if defined(MEDIAINFO_VVC_YES)
+                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Ztring().From_CC4((int32u)Element_Code), InfoCodecID_Format)==__T("VVC"))
+                {
+                    File_Vvc* Parser=new File_Vvc;
+                    Parser->FrameIsAlwaysComplete=true;
+                    Parser->SizedBlocks_Probe=true; //Used if there is no usable configuration record
+                    Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
+                }
+            #endif
             #if defined(MEDIAINFO_MPEGV_YES)
                 if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Ztring().From_CC4((int32u)Element_Code), InfoCodecID_Format)==__T("MPEG Video"))
                 {
@@ -11037,8 +11049,40 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_vpcC()
 //---------------------------------------------------------------------------
 void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC()
 {
-    Element_Name("VVC decode");
+    NAME_VERSION_FLAG("VvcConfigurationBox", 0);
     AddCodecConfigurationBoxInfo();
+    if (moov_trak_mdia_minf_stbl_stsd_Pos>1)
+    {
+        Skip_XX(Element_Size-Element_Offset,                    "Data not analyzed");
+        return; //Handling only the first description
+    }
+    if (Element_Size-Element_Offset<2)
+    {
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
+        return; //Too small for a configuration record, the parser of the sample entry finds the framing of the samples
+    }
+
+    //Parsing
+    #ifdef MEDIAINFO_VVC_YES
+        for (size_t Pos=0; Pos<Streams[moov_trak_tkhd_TrackID].Parsers.size(); Pos++) //Removing any previous parser (in case of multiple streams in one track, or dummy parser for demux)
+            delete Streams[moov_trak_tkhd_TrackID].Parsers[Pos];
+        Streams[moov_trak_tkhd_TrackID].Parsers_Clear();
+
+        File_Vvc* Parser=new File_Vvc;
+        Parser->FrameIsAlwaysComplete=true;
+        Open_Buffer_Init(Parser);
+        Parser->MustParse_VPS_SPS_PPS=true;
+        Parser->MustSynchronize=false;
+        Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
+        mdat_MustParse=true; //Data is in MDAT
+
+        //Parsing
+        Open_Buffer_Continue(Parser);
+
+        Parser->SizedBlocks=true;  //Now this is SizeBlocks
+    #else
+        Skip_XX(Element_Size-Element_Offset,                    "VVC Data");
+    #endif
 }
 
 //---------------------------------------------------------------------------

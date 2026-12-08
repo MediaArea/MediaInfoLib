@@ -109,6 +109,9 @@ const char* Mk_Video_Colour_Range(int8u range)
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
 #endif
+#if defined(MEDIAINFO_VVC_YES)
+    #include "MediaInfo/Video/File_Vvc.h"
+#endif
 #if defined(MEDIAINFO_FFV1_YES)
     #include "MediaInfo/Video/File_Ffv1.h"
 #endif
@@ -5745,7 +5748,7 @@ void File_Mk::CodecID_Manage()
     stream& streamItem = Stream[TrackNumber];
 
     //Creating the parser
-    #if defined(MEDIAINFO_MPEG4V_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_VC1_YES) || defined(MEDIAINFO_DIRAC_YES) || defined(MEDIAINFO_MPEGV_YES) || defined(MEDIAINFO_VP8_YES) || defined(MEDIAINFO_VP9_YES) || defined(MEDIAINFO_OGG_YES) || defined(MEDIAINFO_DTS_YES)
+    #if defined(MEDIAINFO_MPEG4V_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_VVC_YES) || defined(MEDIAINFO_VC1_YES) || defined(MEDIAINFO_DIRAC_YES) || defined(MEDIAINFO_MPEGV_YES) || defined(MEDIAINFO_VP8_YES) || defined(MEDIAINFO_VP9_YES) || defined(MEDIAINFO_OGG_YES) || defined(MEDIAINFO_DTS_YES)
         const Ztring &Format=MediaInfoLib::Config.CodecID_Get(StreamKind_Last, InfoCodecID_Format_Type, CodecID, InfoCodecID_Format);
     #endif
         if (0);
@@ -5843,6 +5846,21 @@ void File_Mk::CodecID_Manage()
             parser->MustParse_VPS_SPS_PPS=true;
             parser->SizedBlocks=true;
             parser->SizedBlocks_Probe=true;
+        }
+    }
+    #endif
+    #if defined(MEDIAINFO_VVC_YES)
+    else if (Format==__T("VVC"))
+    {
+        File_Vvc* parser = new File_Vvc;
+        streamItem.Parser = parser;
+        parser->FrameIsAlwaysComplete=true;
+        if (InfoCodecID_Format_Type==InfoCodecID_Format_Matroska)
+        {
+            parser->MustSynchronize=false;
+            parser->MustParse_VPS_SPS_PPS=true;
+            parser->SizedBlocks=true;
+            parser->SizedBlocks_Probe=true; //Used if there is no usable configuration record
         }
     }
     #endif

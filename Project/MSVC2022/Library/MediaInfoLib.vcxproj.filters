@@ -275,6 +275,9 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Audio\File_Wvpk.cpp">
       <Filter>Source Files\Audio</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\Source\MediaInfo\Video\File__Nalu.cpp">
+      <Filter>Source Files\Video</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\Source\MediaInfo\Video\File_Avc.cpp">
       <Filter>Source Files\Video</Filter>
     </ClCompile>
@@ -1164,6 +1167,9 @@
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Wm.h">
       <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\Source\MediaInfo\Video\File__Nalu.h">
+      <Filter>Header Files\Video</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\Video\File_Avc.h">
       <Filter>Header Files\Video</Filter>
