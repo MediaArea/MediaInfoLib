@@ -244,10 +244,10 @@ void File_VorbisCom::Data_Parse()
         Ztring Value=comment.SubString(__T("="), __T(""));
 
              if (Key==__T("ADDED_TIMESTAMP"))        Fill(StreamKind_Common,   0, "Added_Date", Ztring().Date_From_Milliseconds_1601(Value.To_int64u()/1000));
-        else if (Key==__T("ALBUM ARTIST"))           AlbumArtists.push_back(Value);
+        else if (Key==__T("ALBUM ARTIST"))           { if (AlbumArtists.Find(Value)==Error) AlbumArtists.push_back(Value); } //Same value may be in both ALBUM ARTIST and ALBUMARTIST
         else if (Key==__T("ALBUM"))                  Fill(StreamKind_Common,   0, "Album", Value);
         else if (Key==__T("ALBUM_COMMENT"))          Fill(StreamKind_Common,   0, "Comment", Value);
-        else if (Key==__T("ALBUMARTIST"))            AlbumArtists.push_back(Value);
+        else if (Key==__T("ALBUMARTIST"))            { if (AlbumArtists.Find(Value)==Error) AlbumArtists.push_back(Value); } //Same value may be in both ALBUM ARTIST and ALBUMARTIST
         else if (Key==__T("ARRANGER"))               Fill(StreamKind_Common,   0, "Arranger", Value);
         else if (Key==__T("ARTIST"))                 Artists.push_back(Value);
         else if (Key==__T("AUTHOR"))                 Fill(StreamKind_Common,   0, "WrittenBy", Value);
