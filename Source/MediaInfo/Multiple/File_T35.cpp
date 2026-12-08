@@ -268,6 +268,10 @@ void File_T35::Picture_Fill(picture& Picture)
         Container->Merge(*Picture.DTG1_Parser, Stream_Video, 0, 0);
         Picture.DTG1_Parser.reset();
     }
+
+    //Dolby Vision RPU
+    DV_RPU_data.Merge(Picture.DV_RPU_data);
+    Picture.DV_RPU_data=DV_RPU();
 }
 
 //***************************************************************************
@@ -960,7 +964,7 @@ void File_T35::itu_t_t35_B5_003B_00000800()
         Element_Begin1("emdf_payload_bytes");
             switch (emdf_payload_id)
             {
-                case 256: Get_DolbyVision_ReferenceProcessingUnit(DV_RPU_data, emdf_payload_End); break;
+                case 256: Get_DolbyVision_ReferenceProcessingUnit(Pictures_Reordered?Picture().DV_RPU_data:DV_RPU_data, emdf_payload_End); break;
                 default : Skip_BS(static_cast<size_t>(emdf_payload_size) * 8, "(Unknown)"); break;
             }
             size_t RemainginBits=Data_BS_Remain();

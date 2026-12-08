@@ -500,6 +500,7 @@ private :
     //ITU-T T.35
     #if defined(MEDIAINFO_T35_YES)
         File_T35*                       T35_Parser;
+        void T35_Parser_Init();
         void T35_Pictures_Output(int32u seq_parameter_set_id);
         void T35_Pictures_Fill();
     #endif //defined(MEDIAINFO_T35_YES)

@@ -707,13 +707,17 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
 //---------------------------------------------------------------------------
 void File_Hevc::Streams_Finish()
 {
+    //ITU-T T.35 and Dolby Vision RPU, pictures not output
+    #if defined(MEDIAINFO_T35_YES)
+        T35_Pictures_Fill();
+    #endif //defined(MEDIAINFO_T35_YES)
+
     if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve_Const(Stream_Video, 0, Video_Format_Profile).rfind(__T("Multiview Main"), 0)==0)
         DV_RPU_data.Profile_Forced=20; //Dolby Vision profile 20 is MV-HEVC with 3D reference displays, the RPU has the signature of the single view equivalent
     DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_HEVC);
 
-    //ITU-T T.35, pictures not output and captions
+    //ITU-T T.35, captions
     #if defined(MEDIAINFO_T35_YES)
-        T35_Pictures_Fill();
         if (T35_Parser)
             T35_Parser->GA94_03_Streams_Finish(this, "SCTE 128");
     #endif //defined(MEDIAINFO_T35_YES)
@@ -2992,12 +2996,7 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35()
         }
 
         //Parsing
-        if (!T35_Parser)
-        {
-            T35_Parser=new File_T35(this, &HDR, &EtsiTS103433, &DV_RPU_data);
-            T35_Parser->Pictures_Reordered=true;
-            Open_Buffer_Init(T35_Parser);
-        }
+        T35_Parser_Init();
         T35_Parser->aspect_ratio_FromContainer=aspect_ratio_FromContainer;
         Open_Buffer_Continue(T35_Parser);
         Merge_Conformance(*T35_Parser);
@@ -3013,6 +3012,18 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35()
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
     #endif //defined(MEDIAINFO_T35_YES)
 }
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_T35_YES)
+void File_Hevc::T35_Parser_Init()
+{
+    if (T35_Parser)
+        return;
+    T35_Parser=new File_T35(this, &HDR, &EtsiTS103433, &DV_RPU_data);
+    T35_Parser->Pictures_Reordered=true;
+    Open_Buffer_Init(T35_Parser);
+}
+#endif //defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_T35_YES)
@@ -3585,10 +3596,23 @@ void File_Hevc::Dolby_Vision_reference_processing_unit()
 
     Element_Name("Dolby Vision Reference Processing Unit (RPU)");
 
+    //The RPU is after the slices of its picture, it is used when the picture is output, so now if it is already output
+    auto RPU=&DV_RPU_data;
+    #if defined(MEDIAINFO_T35_YES)
+        const auto Picture=TemporalReferences_Offset_pic_order_cnt_lsb_Last<TemporalReferences.size()?TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]:nullptr;
+        if (Picture)
+        {
+            T35_Parser_Init();
+            if (!Picture->T35)
+                Picture->T35.reset(new File_T35::picture);
+            RPU=&Picture->T35->DV_RPU_data;
+        }
+    #endif //defined(MEDIAINFO_T35_YES)
+
     //Parsing
     Skip_B1(                                                    "nal_prefix");
     BS_Begin();
-    Get_DolbyVision_ReferenceProcessingUnit(DV_RPU_data);
+    Get_DolbyVision_ReferenceProcessingUnit(*RPU);
     BS_End();
 }
 

@@ -37,6 +37,7 @@ public :
         Ztring                      EtsiTS103433;
         std::vector<std::pair<std::string, Ztring> > SmpteSt209450_Infos;
         std::unique_ptr<File__Analyze> DTG1_Parser;
+        DV_RPU                      DV_RPU_data; //Also for the RPU of the picture which the container has outside a message
         #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
             std::vector<int8u>      GA94_03; //DTVCC transport data
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
