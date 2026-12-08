@@ -68,12 +68,6 @@ extern const char* Hevc_profile_idc(int32u profile_idc)
 //---------------------------------------------------------------------------
 #include "MediaInfo/Video/File_Hevc.h"
 #include "MediaInfo/Video/File_Avc.h"
-#if defined(MEDIAINFO_T35_YES)
-    #include "MediaInfo/Multiple/File_T35.h"
-#endif //defined(MEDIAINFO_T35_YES)
-#if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-    #include "MediaInfo/Text/File_DtvccTransport.h"
-#endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 #include <cmath>
 #include <algorithm>
 #include "MediaInfo/TimeCode.h"
@@ -244,7 +238,6 @@ File_Hevc::File_Hevc()
     RiskCalculationD=0;
 
     //Temporal references
-    TemporalReferences_DelayedElement=NULL;
     TemporalReferences_Min=0;
     TemporalReferences_Max=0;
     TemporalReferences_Reserved=0;
@@ -269,7 +262,6 @@ File_Hevc::File_Hevc()
     //Text
     #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
         GA94_03_IsPresent=false;
-        GA94_03_Parser=NULL;
     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 }
 
@@ -281,9 +273,6 @@ File_Hevc::~File_Hevc()
     #if defined(MEDIAINFO_T35_YES)
         delete T35_Parser; //T35_Parser=NULL;
     #endif //defined(MEDIAINFO_T35_YES)
-    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        delete GA94_03_Parser; //GA94_03_Parser=NULL;
-    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 }
 //---------------------------------------------------------------------------
 void File_Hevc::Clean_Seq_Parameter()
@@ -317,6 +306,10 @@ void File_Hevc::Streams_Fill()
 {
     if (MustParse_VPS_SPS_PPS_FromFlv)
         return;
+
+    #if defined(MEDIAINFO_T35_YES)
+        T35_Pictures_Fill();
+    #endif //defined(MEDIAINFO_T35_YES)
 
     if (Count_Get(Stream_Video)==0)
         Stream_Prepare(Stream_Video);
@@ -718,31 +711,12 @@ void File_Hevc::Streams_Finish()
         DV_RPU_data.Profile_Forced=20; //Dolby Vision profile 20 is MV-HEVC with 3D reference displays, the RPU has the signature of the single view equivalent
     DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_HEVC);
 
-    //GA94 captions
-    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        if (GA94_03_Parser && GA94_03_Parser->Status[IsAccepted])
-        {
-            Clear(Stream_Text);
-
-            Finish(GA94_03_Parser);
-            Merge(*GA94_03_Parser);
-
-            Ztring LawRating=GA94_03_Parser->Retrieve(Stream_General, 0, General_LawRating);
-            if (!LawRating.empty())
-                Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=GA94_03_Parser->Retrieve(Stream_General, 0, General_Title);
-            if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
-                Fill(Stream_General, 0, General_Title, Title);
-
-            for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
-            {
-                Ztring MuxingMode=Retrieve(Stream_Text, Pos, "MuxingMode");
-                Fill(Stream_Text, Pos, "MuxingMode", __T("SCTE 128 / ")+MuxingMode, true);
-                if (!IsSub && !Config->IsFinishing)
-                    Clear(Stream_Text, Pos, Text_Duration); //Only the start of a raw stream is parsed, it must not be used as the duration of the stream
-            }
-        }
-    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+    //ITU-T T.35, pictures not output and captions
+    #if defined(MEDIAINFO_T35_YES)
+        T35_Pictures_Fill();
+        if (T35_Parser)
+            T35_Parser->GA94_03_Streams_Finish();
+    #endif //defined(MEDIAINFO_T35_YES)
 }
 
 //***************************************************************************
@@ -1236,8 +1210,10 @@ void File_Hevc::Read_Buffer_Unsynched()
     Slices_CountInThisFrame=0;
 
     //Temporal references
+    #if defined(MEDIAINFO_T35_YES)
+        T35_Pictures_Fill();
+    #endif //defined(MEDIAINFO_T35_YES)
     Clean_Temp_References();
-    delete TemporalReferences_DelayedElement; TemporalReferences_DelayedElement=NULL;
     TemporalReferences_Min=0;
     TemporalReferences_Max=0;
     TemporalReferences_Reserved=0;
@@ -1252,11 +1228,11 @@ void File_Hevc::Read_Buffer_Unsynched()
     Pictures_Decoded_SameDts=0;
     Pictures_Output_PTS=(int64u)-1;
 
-    //Text
-    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        if (GA94_03_Parser)
-            GA94_03_Parser->Open_Buffer_Unsynch();
-    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+    //ITU-T T.35
+    #if defined(MEDIAINFO_T35_YES)
+        if (T35_Parser)
+            T35_Parser->Open_Buffer_Unsynch();
+    #endif //defined(MEDIAINFO_T35_YES)
 
     //parameter_sets
     //SPS/PPS may be only in container header or at the beginning of the stream, rebuilding TemporalReferences
@@ -3019,46 +2995,28 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35()
         if (!T35_Parser)
         {
             T35_Parser=new File_T35(this, &HDR, &EtsiTS103433, &DV_RPU_data);
+            T35_Parser->Pictures_Reordered=true;
             Open_Buffer_Init(T35_Parser);
         }
         T35_Parser->aspect_ratio_FromContainer=aspect_ratio_FromContainer;
-        auto Element_Offset_Begin=Element_Offset;
         Open_Buffer_Continue(T35_Parser);
         Merge_Conformance(*T35_Parser);
-        if (T35_Parser->GA94_03_Offset)
-        {
-            Element_Offset=Element_Offset_Begin+T35_Parser->GA94_03_Offset;
-            sei_message_user_data_registered_itu_t_t35_B5_0031_GA94_03();
-        }
+        #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+            if (T35_Parser->GA94_03_IsPresent)
+            {
+                GA94_03_IsPresent=true;
+                MustExtendParsingDuration=true;
+                Buffer_TotalBytes_Fill_Max=(int64u)-1; //Disabling this feature for this format, this is done in the parser
+                if (Config->ParseSpeed>=0.3 && Frame_Count_Valid<512)
+                    Frame_Count_Valid=512; //Captions may start later, same count of frames as for AVC
+            }
+        #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
     #endif //defined(MEDIAINFO_T35_YES)
 }
 
 //---------------------------------------------------------------------------
-// SEI - 4 - USA - 0031 - GA94 - 03
-void File_Hevc::sei_message_user_data_registered_itu_t_t35_B5_0031_GA94_03()
-{
-    #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        GA94_03_IsPresent=true;
-        MustExtendParsingDuration=true;
-        Buffer_TotalBytes_Fill_Max=(int64u)-1; //Disabling this feature for this format, this is done in the parser
-        if (Config->ParseSpeed>=0.3 && Frame_Count_Valid<512)
-            Frame_Count_Valid=512; //Captions may start later, same count of frames as for AVC
-
-        Element_Info1("DTVCC Transport");
-
-        //Coherency
-        delete TemporalReferences_DelayedElement; TemporalReferences_DelayedElement=new temporal_reference();
-
-        TemporalReferences_DelayedElement->GA94_03=new buffer_data(Buffer+Buffer_Offset+(size_t)Element_Offset,(size_t)(Element_Size-Element_Offset));
-
-        //Parsing
-        Skip_XX(Element_Size-Element_Offset,                    "CC data");
-    #else //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-        Skip_XX(Element_Size-Element_Offset,                    "DTVCC Transport data");
-    #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-}
-
-void File_Hevc::sei_message_user_data_registered_itu_t_t35_B5_0031_GA94_03_Delayed(int32u seq_parameter_set_id)
+#if defined(MEDIAINFO_T35_YES)
+void File_Hevc::T35_Pictures_Output(int32u seq_parameter_set_id)
 {
     // Picture order count from the slice header may have gaps, the lowest one is output when more pictures than sps_max_num_reorder_pics are waiting, as in a decoder
     size_t Pictures_Waiting=0;
@@ -3066,54 +3024,42 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35_B5_0031_GA94_03_Delay
         if (TemporalReferences[Pos])
             Pictures_Waiting++;
 
-    // Parsing captions
+    // Pictures in display order
     while (Pictures_Waiting>seq_parameter_sets[seq_parameter_set_id]->sps_max_num_reorder_pics)
     {
         while (!TemporalReferences[TemporalReferences_Min])
             TemporalReferences_Min++;
 
         #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-            Element_Begin1("Reordered DTVCC Transport");
-
-            //Parsing
-            #if MEDIAINFO_DEMUX
-                int64u Element_Code_Old=Element_Code;
-                Element_Code=0x4741393400000003LL;
-            #endif //MEDIAINFO_DEMUX
-            if (GA94_03_Parser==NULL)
+            if (GA94_03_IsPresent)
             {
-                GA94_03_Parser=new File_DtvccTransport;
-                Open_Buffer_Init(GA94_03_Parser);
-                ((File_DtvccTransport*)GA94_03_Parser)->Format=File_DtvccTransport::Format_A53_4_GA94_03;
-            }
-            if (((File_DtvccTransport*)GA94_03_Parser)->AspectRatio==0)
-            {
-                std::vector<seq_parameter_set_struct*>::iterator seq_parameter_set_Item_=seq_parameter_sets.begin();
-                for (; seq_parameter_set_Item_!=seq_parameter_sets.end(); ++seq_parameter_set_Item_)
-                    if ((*seq_parameter_set_Item_))
-                        break;
-                if (seq_parameter_set_Item_!=seq_parameter_sets.end())
+                if (T35_Parser->AspectRatio==0)
                 {
-                    const auto seq_parameter_set_Item=*seq_parameter_set_Item_;
-                    const auto vui_parameters=seq_parameter_set_Item->vui_parameters;
-                    if (vui_parameters && vui_parameters->sar_width && vui_parameters->sar_height)
+                    std::vector<seq_parameter_set_struct*>::iterator seq_parameter_set_Item_=seq_parameter_sets.begin();
+                    for (; seq_parameter_set_Item_!=seq_parameter_sets.end(); ++seq_parameter_set_Item_)
+                        if ((*seq_parameter_set_Item_))
+                            break;
+                    if (seq_parameter_set_Item_!=seq_parameter_sets.end())
                     {
-                        const int32u Width =seq_parameter_set_Item->pic_width_in_luma_samples;
-                        const int32u Height=seq_parameter_set_Item->pic_height_in_luma_samples;
-                        if (Height)
+                        const auto seq_parameter_set_Item=*seq_parameter_set_Item_;
+                        const auto vui_parameters=seq_parameter_set_Item->vui_parameters;
+                        if (vui_parameters && vui_parameters->sar_width && vui_parameters->sar_height)
                         {
-                            auto PixelAspectRatio=((float32)seq_parameter_set_Item->vui_parameters->sar_width)/seq_parameter_set_Item->vui_parameters->sar_height;
-                            //Height above is the coded picture height, which for separated fields is the height of a single field, so the ratio is computed on a frame twice as high.
-                            //Interleaved fields (pic_struct 3 to 6) code a full frame, so an interlaced source is not enough, the picture has to be a field.
-                            if (Interlacement_Detect(seq_parameter_set_Item).SeparatedFields)
-                                PixelAspectRatio/=2;
-                            ((File_DtvccTransport*)GA94_03_Parser)->AspectRatio=Width*PixelAspectRatio/Height;
+                            const int32u Width =seq_parameter_set_Item->pic_width_in_luma_samples;
+                            const int32u Height=seq_parameter_set_Item->pic_height_in_luma_samples;
+                            if (Height)
+                            {
+                                auto PixelAspectRatio=((float32)seq_parameter_set_Item->vui_parameters->sar_width)/seq_parameter_set_Item->vui_parameters->sar_height;
+                                //Height above is the coded picture height, which for separated fields is the height of a single field, so the ratio is computed on a frame twice as high.
+                                //Interleaved fields (pic_struct 3 to 6) code a full frame, so an interlaced source is not enough, the picture has to be a field.
+                                if (Interlacement_Detect(seq_parameter_set_Item).SeparatedFields)
+                                    PixelAspectRatio/=2;
+                                T35_Parser->AspectRatio=Width*PixelAspectRatio/Height;
+                            }
                         }
                     }
                 }
-            }
-            if (GA94_03_Parser->PTS_DTS_Needed)
-            {
+
                 //Time of the picture carrying the captions, if the container does not provide it pictures are output at the pace they are decoded, so it is before the picture being decoded by the pictures waiting
                 auto PTS=TemporalReferences[TemporalReferences_Min]->PTS;
                 if (PTS==(int64u)-1)
@@ -3128,46 +3074,65 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35_B5_0031_GA94_03_Delay
                         PTS=Pictures_Output_PTS+(Pictures_Duration!=(int64u)-1?Pictures_Duration:0); //Only some pictures have a PTS (e.g. MPEG-TS), this picture comes after the previous picture output
                 }
                 Pictures_Output_PTS=PTS;
-                GA94_03_Parser->FrameInfo.PCR=FrameInfo.PCR;
-                GA94_03_Parser->FrameInfo.PTS=PTS;
-                GA94_03_Parser->FrameInfo.DTS=PTS;
+                T35_Parser->FrameInfo.PCR=FrameInfo.PCR;
+                T35_Parser->FrameInfo.PTS=PTS;
+                T35_Parser->FrameInfo.DTS=PTS;
             }
-            #if MEDIAINFO_DEMUX
-                if (TemporalReferences[TemporalReferences_Min]->GA94_03)
-                {
-                    int8u Demux_Level_Save=Demux_Level;
-                    Demux_Level=8; //Ancillary
-                    Demux(TemporalReferences[TemporalReferences_Min]->GA94_03->Data, TemporalReferences[TemporalReferences_Min]->GA94_03->Size, ContentType_MainStream);
-                    Demux_Level=Demux_Level_Save;
-                }
-                Element_Code=Element_Code_Old;
-            #endif //MEDIAINFO_DEMUX
-            if (TemporalReferences[TemporalReferences_Min]->GA94_03)
-            {
-                #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
-                    GA94_03_Parser->ServiceDescriptors=ServiceDescriptors;
-                #endif
-
-                //Frame number of the picture carrying the captions, all pictures decoded except the pictures waiting are before it, the parent knows the jumps and this parser the pictures before an IDR picture
-                const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-                if (Frame_Count_NotParsedIncluded!=(int64u)-1)
-                {
-                    const auto Pictures_Count=max(Frame_Count_NotParsedIncluded+1, Pictures_Decoded);
-                    Frame_Count_NotParsedIncluded=Pictures_Count>Pictures_Waiting?(Pictures_Count-Pictures_Waiting):0;
-                }
-                Open_Buffer_Continue(GA94_03_Parser, TemporalReferences[TemporalReferences_Min]->GA94_03->Data, TemporalReferences[TemporalReferences_Min]->GA94_03->Size);
-                Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-            }
-
-            Element_End0();
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
 
-        //TemporalReferences_Min+=((seq_parameter_sets[seq_parameter_set_id]->frame_mbs_only_flag | !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
+        if (TemporalReferences[TemporalReferences_Min]->T35)
+        {
+            #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+                #if MEDIAINFO_DEMUX
+                    const auto& GA94_03=TemporalReferences[TemporalReferences_Min]->T35->GA94_03;
+                    if (!GA94_03.empty())
+                    {
+                        int64u Element_Code_Old=Element_Code;
+                        Element_Code=0x4741393400000003LL;
+                        int8u Demux_Level_Save=Demux_Level;
+                        Demux_Level=8; //Ancillary
+                        Demux(GA94_03.data(), GA94_03.size(), ContentType_MainStream);
+                        Demux_Level=Demux_Level_Save;
+                        Element_Code=Element_Code_Old;
+                    }
+                #endif //MEDIAINFO_DEMUX
+                #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
+                    T35_Parser->ServiceDescriptors=ServiceDescriptors;
+                #endif
+            #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+
+            //Frame number of the picture, all pictures decoded except the pictures waiting are before it, the parent knows the jumps and this parser the pictures before an IDR picture
+            const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
+            if (Frame_Count_NotParsedIncluded!=(int64u)-1)
+            {
+                const auto Pictures_Count=max(Frame_Count_NotParsedIncluded+1, Pictures_Decoded);
+                Frame_Count_NotParsedIncluded=Pictures_Count>Pictures_Waiting?(Pictures_Count-Pictures_Waiting):0;
+            }
+            T35_Parser->Picture_Output=std::move(TemporalReferences[TemporalReferences_Min]->T35);
+            Open_Buffer_Continue(T35_Parser, Buffer, 0);
+            Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
+        }
+
         delete TemporalReferences[TemporalReferences_Min]; TemporalReferences[TemporalReferences_Min]=NULL; //Output only once, even if a lower picture order count comes after it in a stream with a wrong sps_max_num_reorder_pics
         Pictures_Waiting--;
         TemporalReferences_Min++;
     }
 }
+#endif //defined(MEDIAINFO_T35_YES)
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_T35_YES)
+void File_Hevc::T35_Pictures_Fill()
+{
+    if (!T35_Parser)
+        return;
+    for (auto TemporalReference : TemporalReferences)
+        if (TemporalReference && TemporalReference->T35)
+            T35_Parser->Picture_Fill(*TemporalReference->T35);
+    if (T35_Parser->Picture_Decoded)
+        T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
+}
+#endif //defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------
 // SEI - 5
@@ -3912,6 +3877,10 @@ void File_Hevc::slice_segment_header()
                         if ((Pos % 2) == 0)
                             PictureTypes_PreviousFrames+=Avc_slice_type[TemporalReferences[Pos]->slice_type];
                         */
+                        #if defined(MEDIAINFO_T35_YES)
+                            if (TemporalReferences[Pos]->T35)
+                                T35_Parser->Picture_Fill(*TemporalReferences[Pos]->T35); //Not output
+                        #endif //defined(MEDIAINFO_T35_YES)
                         delete TemporalReferences[Pos];
                         TemporalReferences[Pos]=NULL;
                     }
@@ -3958,10 +3927,15 @@ void File_Hevc::slice_segment_header()
             TemporalReferences_Max=TemporalReferences_Offset_pic_order_cnt_lsb_Last;//+((*seq_parameter_set_Item)->frame_mbs_only_flag?2:1);
         if (TemporalReferences_Min>TemporalReferences_Offset_pic_order_cnt_lsb_Last)
             TemporalReferences_Min=TemporalReferences_Offset_pic_order_cnt_lsb_Last;
-        if (TemporalReferences_DelayedElement)
-        {
-            delete TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]; TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]=TemporalReferences_DelayedElement;
-        }
+        #if defined(MEDIAINFO_T35_YES)
+            if (T35_Parser && T35_Parser->Picture_Decoded)
+            {
+                if (TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last] && TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->T35)
+                    T35_Parser->Picture_Fill(*TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->T35); //Not output
+                delete TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]; TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]=new temporal_reference();
+                TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->T35=std::move(T35_Parser->Picture_Decoded);
+            }
+        #endif //defined(MEDIAINFO_T35_YES)
         if (TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]==NULL)
             TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]=new temporal_reference();
         TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->PTS=PTS;
@@ -3971,11 +3945,10 @@ void File_Hevc::slice_segment_header()
         TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->IsTop=!bottom_field_flag;
         TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->IsField=field_pic_flag;
         */
-        TemporalReferences_DelayedElement=NULL;
-        #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-            if (GA94_03_IsPresent)
-                sei_message_user_data_registered_itu_t_t35_B5_0031_GA94_03_Delayed((*pic_parameter_set_Item)->seq_parameter_set_id); //For each picture as a picture waiting must be read before the list of pictures is shifted
-        #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
+        #if defined(MEDIAINFO_T35_YES)
+            if (T35_Parser)
+                T35_Pictures_Output((*pic_parameter_set_Item)->seq_parameter_set_id); //For each picture as a picture waiting must be read before the list of pictures is shifted
+        #endif //defined(MEDIAINFO_T35_YES)
 
         //The demux event of a picture is sent before its slices are parsed, so the time is now the one of the next picture
         if (!IsSub && Frame_Duration && FrameInfo.DTS!=(int64u)-1)
