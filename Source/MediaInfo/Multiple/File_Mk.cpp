@@ -1381,7 +1381,7 @@ void File_Mk::Streams_Finish()
             //else Duration_Temp.clear();
 
             #ifdef MEDIAINFO_PCM_YES
-                if (Temp->second.Parser && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+                if (Temp->second.Parser->ParserName=="PCM" && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
                 {
                     Temp->second.Parser->Accept();
                     Temp->second.Parser->Fill(); // No need of any content for filling, so filling it even if very quick pass
@@ -3167,8 +3167,8 @@ void File_Mk::Segment_Cluster()
 
             //Specific cases
             #ifdef MEDIAINFO_AAC_YES
-                if (Retrieve(Temp->second.StreamKind, Temp->second.StreamPos, Audio_CodecID).find(__T("A_AAC/"))==0)
-                    ((File_Aac*)Stream[Temp->first].Parser)->Mode=File_Aac::Mode_payload; //In case AudioSpecificConfig is not present
+                if (Temp->second.Parser_IsAacRaw && Retrieve(Temp->second.StreamKind, Temp->second.StreamPos, Audio_CodecID).find(__T("A_AAC/"))==0)
+                    ((File_Aac*)Temp->second.Parser)->Mode=File_Aac::Mode_payload; //In case AudioSpecificConfig is not present
             #endif //MEDIAINFO_AAC_YES
         }
     }
@@ -4387,7 +4387,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Audio_SamplingFrequency()
             if (Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate)==__T("8000"))
                 Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, Float, 0, true);
             #ifdef MEDIAINFO_AAC_YES
-                if (Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID).find(__T("A_AAC/"))==0)
+                if (Stream[TrackNumber].Parser_IsAacRaw && Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID).find(__T("A_AAC/"))==0)
                     ((File_Aac*)Stream[TrackNumber].Parser)->AudioSpecificConfig_OutOfBand(float64_int64s(Float));
             #endif //MEDIAINFO_AAC_YES
             Audio_Manage();
@@ -4741,6 +4741,8 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_auds_ExtensibleWave(int16u 
                 Stream[TrackNumber].StreamKind=Stream_Audio;
                 Open_Buffer_Init(Stream[TrackNumber].Parser);
             }
+            #else
+            (void)BitsPerSample;
             #endif
         }
         else
@@ -5327,7 +5329,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_PixelHeight()
             if (0);
         #endif
         #if defined(MEDIAINFO_FFV1_YES)
-        else if (Format==__T("FFV1"))
+        else if (Format==__T("FFV1") && streamItem.Parser && streamItem.Parser->ParserName=="FFV1")
         {
             File_Ffv1* parser = (File_Ffv1*)streamItem.Parser;
             parser->Height=UInteger;
@@ -5357,7 +5359,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_PixelWidth()
             if (0);
         #endif
         #if defined(MEDIAINFO_FFV1_YES)
-        else if (Format==__T("FFV1"))
+        else if (Format==__T("FFV1") && streamItem.Parser && streamItem.Parser->ParserName=="FFV1")
         {
             File_Ffv1* parser = (File_Ffv1*)streamItem.Parser;
             parser->Width=UInteger;
@@ -6058,10 +6060,9 @@ void File_Mk::Audio_Manage()
     if (!Stream[TrackNumber].Parser)
         return; //Not ready (or not needed)
 
-    const stream& streamItem=Stream[TrackNumber];
-
     #ifdef MEDIAINFO_PCM_YES
-        if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_Format)==__T("PCM"))
+        const stream& streamItem=Stream[TrackNumber];
+        if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_Format)==__T("PCM") && streamItem.Parser->ParserName=="PCM")
         {
             File_Pcm* Parser=(File_Pcm*)streamItem.Parser;
             int8u Channels=Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int8u();
