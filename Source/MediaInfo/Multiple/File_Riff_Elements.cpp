@@ -4582,7 +4582,7 @@ void File_Riff::WAVE_fact()
 
             //Filling
             if (IsOK)
-                Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, SamplesCount, 10, true);
+                Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, SamplesCount64, 10, true);
         }
         }
     FILLING_END();
