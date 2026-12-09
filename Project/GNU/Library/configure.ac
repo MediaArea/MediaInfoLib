@@ -164,6 +164,7 @@ AC_ARG_ENABLE(hdsf4m,  AS_HELP_STRING([--disable-hdsf4m],  [Disable Multiple - H
 AC_ARG_ENABLE(hls,     AS_HELP_STRING([--disable-hls],     [Disable Multiple - HLS]),                                     MediaInfoHls=$enableval,     MediaInfoHls=depend)
 AC_ARG_ENABLE(mk,      AS_HELP_STRING([--disable-mk],      [Disable Multiple - Matroska]),                                MediaInfoMk=$enableval,      MediaInfoMk=depend)
 AC_ARG_ENABLE(mixml,   AS_HELP_STRING([--disable-mixml],   [Disable Multiple - MIXML]),                                   MediaInfoMiXml=$enableval,   MediaInfoMiXml=depend)
+AC_ARG_ENABLE(mmt,     AS_HELP_STRING([--disable-mmt],     [Disable Multiple - MMT (MPEG Media Transport)]),              MediaInfoMmt=$enableval,     MediaInfoMmt=depend)
 AC_ARG_ENABLE(mpeg4,   AS_HELP_STRING([--disable-mpeg4],   [Disable Multiple - MPEG-4 based formats (MOV, AAC...)]),      MediaInfoMpeg4=$enableval,   MediaInfoMpeg4=depend)
 AC_ARG_ENABLE(mpegps,  AS_HELP_STRING([--disable-mpegps],  [Disable Multiple - MPEG-PS]),                                 MediaInfoMpegPs=$enableval,  MediaInfoMpegPs=depend)
 AC_ARG_ENABLE(mpegts,  AS_HELP_STRING([--disable-mpegts],  [Disable Multiple - MPEG-TS]),                                 MediaInfoMpegTs=$enableval,  MediaInfoMpegTs=depend)
@@ -177,6 +178,7 @@ AC_ARG_ENABLE(riff,    AS_HELP_STRING([--disable-riff],    [Disable Multiple - R
 AC_ARG_ENABLE(rm,      AS_HELP_STRING([--disable-rm],      [Disable Multiple - Real Media]),                              MediaInfoRm=$enableval,      MediaInfoRm=depend)
 AC_ARG_ENABLE(skm,     AS_HELP_STRING([--disable-skm],     [Disable Multiple - SKM]),                                     MediaInfoSkm=$enableval,     MediaInfoSkm=depend)
 AC_ARG_ENABLE(swf,     AS_HELP_STRING([--disable-swf],     [Disable Multiple - Shockwave]),                               MediaInfoSwf=$enableval,     MediaInfoSwf=depend)
+AC_ARG_ENABLE(tlv,     AS_HELP_STRING([--disable-tlv],     [Disable Multiple - TLV (Type Length Value)]),                 MediaInfoTlv=$enableval,     MediaInfoTlv=depend)
 AC_ARG_ENABLE(tsp,     AS_HELP_STRING([--disable-tsp],     [Disable Multiple - TSP]),                                     MediaInfoTsp=$enableval,     MediaInfoTsp=depend)
 AC_ARG_ENABLE(wm,      AS_HELP_STRING([--disable-wm],      [Disable Multiple - Windows Media (ASF, WMV, WMA)]),           MediaInfoWm=$enableval,      MediaInfoWm=depend)
 AC_ARG_ENABLE(apetag,  AS_HELP_STRING([--disable-apetag],  [Disable Tag - ApeTag]),                                       MediaInfoApeTag=$enableval,  MediaInfoApeTag=depend)
@@ -345,6 +347,7 @@ if test "$MediaInfohdsF4m"  = "no";  then AC_DEFINE(MEDIAINFO_HDSF4M_NO)  fi; if
 if test "$MediaInfoHls"     = "no";  then AC_DEFINE(MEDIAINFO_HLS_NO)     fi; if test "$MediaInfoHls"     = "yes"; then AC_DEFINE(MEDIAINFO_HLS_YES)     fi
 if test "$MediaInfoMk"      = "no";  then AC_DEFINE(MEDIAINFO_MK_NO)      fi; if test "$MediaInfoMk"      = "yes"; then AC_DEFINE(MEDIAINFO_MK_YES)      fi
 if test "$MediaInfoMiXml"   = "no";  then AC_DEFINE(MEDIAINFO_MIXML_NO)   fi; if test "$MediaInfoMiXml"   = "yes"; then AC_DEFINE(MEDIAINFO_MIXML_YES)   fi
+if test "$MediaInfoMmt"     = "no";  then AC_DEFINE(MEDIAINFO_MMT_NO)     fi; if test "$MediaInfoMmt"     = "yes"; then AC_DEFINE(MEDIAINFO_MMT_YES)     fi
 if test "$MediaInfoMpeg4"   = "no";  then AC_DEFINE(MEDIAINFO_MPEG4_NO)   fi; if test "$MediaInfoMpeg4"   = "yes"; then AC_DEFINE(MEDIAINFO_MPEG4_YES)   fi
 if test "$MediaInfoMpegPs"  = "no";  then AC_DEFINE(MEDIAINFO_MPEGPS_NO)  fi; if test "$MediaInfoMpegPs"  = "yes"; then AC_DEFINE(MEDIAINFO_MPEGPS_YES)  fi
 if test "$MediaInfoMpegTs"  = "no";  then AC_DEFINE(MEDIAINFO_MPEGTS_NO)  fi; if test "$MediaInfoMpegTs"  = "yes"; then AC_DEFINE(MEDIAINFO_MPEGTS_YES)  fi
@@ -358,6 +361,7 @@ if test "$MediaInfoRiff"    = "no";  then AC_DEFINE(MEDIAINFO_RIFF_NO)    fi; if
 if test "$MediaInfoRm"      = "no";  then AC_DEFINE(MEDIAINFO_RM_NO)      fi; if test "$MediaInfoRm"      = "yes"; then AC_DEFINE(MEDIAINFO_RM_YES)      fi
 if test "$MediaInfoSkm"     = "no";  then AC_DEFINE(MEDIAINFO_SKM_NO)     fi; if test "$MediaInfoSkm"     = "yes"; then AC_DEFINE(MEDIAINFO_SKM_YES)     fi
 if test "$MediaInfoSwf"     = "no";  then AC_DEFINE(MEDIAINFO_SWF_NO)     fi; if test "$MediaInfoSwf"     = "yes"; then AC_DEFINE(MEDIAINFO_SWF_YES)     fi
+if test "$MediaInfoTlv"     = "no";  then AC_DEFINE(MEDIAINFO_TLV_NO)     fi; if test "$MediaInfoTlv"     = "yes"; then AC_DEFINE(MEDIAINFO_TLV_YES)     fi
 if test "$MediaInfoTsp"     = "no";  then AC_DEFINE(MEDIAINFO_TSP_NO)     fi; if test "$MediaInfoTsp"     = "yes"; then AC_DEFINE(MEDIAINFO_TSP_YES)     fi
 if test "$MediaInfoWm"      = "no";  then AC_DEFINE(MEDIAINFO_WM_NO)      fi; if test "$MediaInfoWm"      = "yes"; then AC_DEFINE(MEDIAINFO_WM_YES)      fi
 if test "$MediaInfoApeTag"  = "no";  then AC_DEFINE(MEDIAINFO_APETAG_NO)  fi; if test "$MediaInfoApeTag"  = "yes"; then AC_DEFINE(MEDIAINFO_APETAG_YES)  fi
@@ -1173,6 +1177,7 @@ Mcho "Hls    " "$MediaInfoHls"
 Mcho "Flv    " "$MediaInfoFlv"
 Mcho "Mk     " "$MediaInfoMk"
 Mcho "MiXml  " "$MediaInfoMiXml"
+Mcho "Mmt    " "$MediaInfoMmt"
 Mcho "Mpeg4  " "$MediaInfoMpeg4"
 Mcho "MpegPs " "$MediaInfoMpegPs"
 Mcho "MpegTs " "$MediaInfoMpegTs"
@@ -1186,6 +1191,7 @@ Mcho "Riff   " "$MediaInfoRiff"
 Mcho "Rm     " "$MediaInfoRm"
 Mcho "Skm    " "$MediaInfoSkm"
 Mcho "Swf    " "$MediaInfoSwf"
+Mcho "Tlv    " "$MediaInfoTlv"
 Mcho "Tsp    " "$MediaInfoTsp"
 Mcho "Wm     " "$MediaInfoWm"
 Mcho "ApeTag " "$MediaInfoApeTag"

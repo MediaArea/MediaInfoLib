@@ -154,6 +154,9 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/Multiple/File_Lxf.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Mk.cpp \
                        ../../../Source/MediaInfo/Multiple/File_MiXml.cpp \
+                       ../../../Source/MediaInfo/Multiple/File_Mmt.cpp \
+                       ../../../Source/MediaInfo/Multiple/File_Mmt_Descriptors.cpp \
+                       ../../../Source/MediaInfo/Multiple/File_Mmt_Signaling.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Mpeg4.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Mpeg4_Descriptors.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Mpeg4_Elements.cpp \
@@ -178,6 +181,7 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/Multiple/File_Skm.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Swf.cpp \
                        ../../../Source/MediaInfo/Multiple/File_T35.cpp \
+                       ../../../Source/MediaInfo/Multiple/File_Tlv.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Umf.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Vbi.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Wm.cpp \
