@@ -436,6 +436,7 @@ struct Reader_libcurl::curl_data
     bool                Init_AlreadyDone;
     bool                Init_NotAFile;
     bool                Write_Stopped;
+    bool                Http_Error; //The server answered with an error status code, the transfer is not started again
     bool                Seek_Done;
     int8u               Retry_Count;
     int64u              Data_Offset;
@@ -466,6 +467,7 @@ struct Reader_libcurl::curl_data
         Init_AlreadyDone=false;
         Init_NotAFile=false;
         Write_Stopped=false;
+        Http_Error=false;
         Seek_Done=false;
         Retry_Count=0;
         Data_Offset=0;
@@ -875,6 +877,39 @@ size_t Amazon_AWS_Manage(Http::Url &File_URL, Reader_libcurl* Reader_Curl, const
 }
 
 //---------------------------------------------------------------------------
+// Message of an HTTP error status code, with its reason phrase for the most common ones
+static Ztring Reader_libcurl_HttpError(long Code)
+{
+    const char* Reason;
+    switch (Code)
+    {
+        case 400: Reason="Bad Request"; break;
+        case 401: Reason="Unauthorized"; break;
+        case 403: Reason="Forbidden"; break;
+        case 404: Reason="Not Found"; break;
+        case 405: Reason="Method Not Allowed"; break;
+        case 407: Reason="Proxy Authentication Required"; break;
+        case 408: Reason="Request Timeout"; break;
+        case 410: Reason="Gone"; break;
+        case 416: Reason="Range Not Satisfiable"; break;
+        case 429: Reason="Too Many Requests"; break;
+        case 500: Reason="Internal Server Error"; break;
+        case 501: Reason="Not Implemented"; break;
+        case 502: Reason="Bad Gateway"; break;
+        case 503: Reason="Service Unavailable"; break;
+        case 504: Reason="Gateway Timeout"; break;
+        default : Reason=nullptr;
+    }
+    string Message="HTTP error "+to_string(Code);
+    if (Reason)
+    {
+        Message+=' ';
+        Message+=Reason;
+    }
+    return Ztring().From_UTF8(Message);
+}
+
+//---------------------------------------------------------------------------
 size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *data)
 {
     #ifdef MEDIAINFO_DEBUG
@@ -889,7 +924,15 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
         if (File_URL.Protocol=="http" || File_URL.Protocol=="https")
         {
             long http_code = 0;
-            if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)!=CURLE_OK || http_code != 200)
+            if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)==CURLE_OK && http_code>=400)
+            {
+                //The body of the response is a page about the error, not the file
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code));
+                ((Reader_libcurl::curl_data*)data)->Http_Error=true;
+                ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
+                return 0;
+            }
+            if (http_code != 200)
             {
                 MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Ztring().From_UTF8(string((char*)ptr, size*nmemb)));
                 return size*nmemb;
@@ -1544,7 +1587,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
     if (ShouldContinue)
     {
         CURLcode Result=CURLE_WRITE_ERROR;
-        while ((!(Curl_Data->Status[File__Analyze::IsFinished] || (StopAfterFilled && Curl_Data->Status[File__Analyze::IsFilled]))) && Result==CURLE_WRITE_ERROR)
+        while ((!(Curl_Data->Status[File__Analyze::IsFinished] || (StopAfterFilled && Curl_Data->Status[File__Analyze::IsFilled]))) && Result==CURLE_WRITE_ERROR && !Curl_Data->Http_Error)
         {
             //GoTo
             if (Curl_Data->MI->Open_Buffer_Continue_GoTo_Get()!=(int64u)-1)
