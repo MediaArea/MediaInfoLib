@@ -55,6 +55,7 @@ static const char* Vp9_Feature[] =
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+std::string Mpegv_colour_description(const char* Name, int64u Value);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients(int8u transfer_characteristics);
 static const int8u Vp9_ColorSpace[8] =
@@ -176,9 +177,9 @@ void File_Vp9::Read_Buffer_OutOfBand()
         if (chromaSubsampling < 2)
             Fill(Stream_Video, 0, Video_ChromaSubsampling_Position, "Type " + std::to_string(chromaSubsampling?2:0)); //Colocated with luma (0,0) is H.273 chroma sample location type 2
         Fill(Stream_Video, 0, Video_colour_range, Vp9_ColorRange[videoFullRangeFlag]);
-        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(colourPrimaries));
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(transferCharacteristics));
-        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(matrixCoefficients));
+        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(colourPrimaries), colourPrimaries).c_str());
+        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transferCharacteristics), transferCharacteristics).c_str());
+        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(matrixCoefficients), matrixCoefficients).c_str());
         FILLING_END();
 
         return;

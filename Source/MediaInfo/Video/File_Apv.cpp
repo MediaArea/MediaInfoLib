@@ -35,6 +35,7 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 extern const char* Mpegv_colour_primaries(int8u colour_primaries);
 extern const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+extern std::string Mpegv_colour_description(const char* Name, int64u Value);
 extern const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 extern const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 extern const char* Avc_video_full_range[];
@@ -129,9 +130,9 @@ void File_Apv::Streams_Accept()
     Fill(Stream_Video, 0, Video_ChromaSubsampling, APV_Chroma(frame_info_Current.chroma_format_idc));
     Fill(Stream_Video, 0, Video_BitDepth, frame_info_Current.bit_depth_minus8 + 8);
     if (frame_info_Current.color_description_present_flag) {
-        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(frame_info_Current.color_primaries));
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(frame_info_Current.transfer_characteristics));
-        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(frame_info_Current.matrix_coefficients));
+        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(frame_info_Current.color_primaries), frame_info_Current.color_primaries).c_str());
+        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(frame_info_Current.transfer_characteristics), frame_info_Current.transfer_characteristics).c_str());
+        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(frame_info_Current.matrix_coefficients), frame_info_Current.matrix_coefficients).c_str());
         Fill(Stream_Video, 0, Video_colour_range, frame_info_Current.full_range_flag ? "Full" : "Limited");
     }
 }

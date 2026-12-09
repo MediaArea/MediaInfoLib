@@ -41,6 +41,7 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 extern const char* Mpegv_colour_primaries(int8u colour_primaries);
 extern const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+extern std::string Mpegv_colour_description(const char* Name, int64u Value);
 extern const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 extern const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 extern const char* Avc_video_full_range[];
@@ -427,9 +428,9 @@ void File_Av2::Fill_Color(size_t StreamPos, const xlayer& XLayer)
     }
     if (XLayer.ColorDescriptionPresent) {
         Fill(Stream_Video, StreamPos, Video_colour_description_present, "Yes");
-        Fill(Stream_Video, StreamPos, Video_colour_primaries, Mpegv_colour_primaries(XLayer.ColorPrimaries));
-        Fill(Stream_Video, StreamPos, Video_transfer_characteristics, Mpegv_transfer_characteristics(XLayer.TransferCharacteristics));
-        Fill(Stream_Video, StreamPos, Video_matrix_coefficients, Mpegv_matrix_coefficients(XLayer.MatrixCoefficients));
+        Fill(Stream_Video, StreamPos, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(XLayer.ColorPrimaries), XLayer.ColorPrimaries).c_str());
+        Fill(Stream_Video, StreamPos, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(XLayer.TransferCharacteristics), XLayer.TransferCharacteristics).c_str());
+        Fill(Stream_Video, StreamPos, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(XLayer.MatrixCoefficients), XLayer.MatrixCoefficients).c_str());
         Fill(Stream_Video, StreamPos, Video_colour_range, Avc_video_full_range[XLayer.FullRange]);
     }
 }
