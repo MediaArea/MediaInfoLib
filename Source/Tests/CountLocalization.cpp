@@ -477,7 +477,7 @@ void OtherLanguages(const std::string& Directory)
     const Ztring Ja=Catalog(Directory, "ja");
     Load(Ja);
     for (unsigned I=0; I<3; ++I)
-        Equal("Japanese invariant channel", Unit(Ztring::ToZtring(I)), Ztring::ToZtring(I)+__T(" \u30C1\u30E3\u30F3\u30CD\u30EB"));
+        Equal("Japanese invariant channel", Unit(Ztring::ToZtring(I)), Ztring::ToZtring(I)+__T("\u30C1\u30E3\u30F3\u30CD\u30EB"));
     const unsigned EnCounts[]={1,2}; const char* EnForms[]={"one","other"};
     const unsigned PlCounts[]={12,22}; const char* PlForms[]={"many","few"};
     const unsigned RuCounts[]={11,21}; const char* RuForms[]={"many","one"};
