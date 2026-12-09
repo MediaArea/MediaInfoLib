@@ -1216,7 +1216,10 @@ void File_Mk::Streams_Finish()
                 if (Rotation)
                 {
                     Fill(Stream_Video, StreamPos_Last, Video_Rotation, Rotation, 3);
-                    Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Rotation, 0)+__T("\xB0"));
+                    Ztring Rotation_String=Ztring::ToZtring(Rotation, 3);
+                    Rotation_String.TrimRight(__T('0'));
+                    Rotation_String.TrimRight(__T('.'));
+                    Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Rotation_String+__T("\xB0"));
                 }
             }
 

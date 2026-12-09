@@ -8283,8 +8283,11 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
             Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, moov_trak_tkhd_DisplayAspectRatio/Width*Height, 3, true);
         }
         Fill(Stream_Video, StreamPos_Last, Video_Rotation, moov_trak_tkhd_Rotation, 3);
-        if (moov_trak_tkhd_Rotation)
-            Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(moov_trak_tkhd_Rotation, 0)+__T("\xB0")); //degree sign
+        Ztring Rotation_String=Ztring::ToZtring(moov_trak_tkhd_Rotation, 3);
+        Rotation_String.TrimRight(__T('0'));
+        Rotation_String.TrimRight(__T('.'));
+        if (Rotation_String!=__T("0"))
+            Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Rotation_String+__T("\xB0")); //degree sign
 
         //Specific cases
         if (Streams[moov_trak_tkhd_TrackID].Parsers.empty())
