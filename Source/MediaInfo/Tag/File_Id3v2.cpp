@@ -974,20 +974,21 @@ void File_Id3v2::COMM()
     T__X();
 
     //Testing
-         if (Element_Values(0)==__T("iTunes_CDDB_IDs")) return;
-    else if (Element_Values(0)==__T("iTunNORM")) return;
-    else if (Element_Values(0)==__T("iTunSMPB")) return;
-    else if (Element_Values(0)==__T("Songs-DB_Tempo")) return;
-    else if (Element_Values(0)==__T("Songs-DB_Preference")) return;
-    else if (Element_Values(0)==__T("MusicMatch_Tempo")) return;
-    else if (Element_Values(0)==__T("MusicMatch_Mood"))
+    const auto Name=Ztring(Element_Values(0)).MakeLowerCase();
+         if (Name==__T("itunes_cddb_ids")) return;
+    else if (Name==__T("itunnorm")) return;
+    else if (Name==__T("itunsmpb")) return;
+    else if (Name==__T("songs-db_tempo")) return;
+    else if (Name==__T("songs-db_preference")) return;
+    else if (Name==__T("musicmatch_tempo")) return;
+    else if (Name==__T("musicmatch_mood"))
     {
         if (Retrieve(Stream_General, 0, General_Mood).empty())
             Element_Values(0)=__T("Mood");
         else
             return;
     }
-    else if (Element_Values(0)==__T("MusicMatch_Preference")) return;
+    else if (Name==__T("musicmatch_preference")) return;
 
     //Filling
     if (Element_Values(0).empty())
@@ -1334,30 +1335,33 @@ void File_Id3v2::Fill_Name()
         case Elements::TSRC : Fill(Stream_General, 0, General_ISRC, Element_Value); break;
         case Elements::TSSE : Fill(Stream_General, 0, General_Encoded_Library, Element_Value); break;
         case Elements::TSST : Fill(Stream_General, 0, General_Part, Element_Value); break;
-        case Elements::TXXX : if (Element_Values(0)==__T("AccurateRipResult"))      ;
-                         else if (Element_Values(0)==__T("AccurateRipDiscID"))      ;
-                         else if (Element_Values(0)==__T("CT_GAPLESS_DATA"))        ;
-                         else if (Element_Values(0)==__T("DISCNUMBER"))             Fill(Stream_General, 0, General_Part_Position,           Element_Values(1), true);
-                         else if (Element_Values(0)==__T("DISCTOTAL"))              Fill(Stream_General, 0, General_Part_Position_Total,     Element_Values(1), true);
-                         else if (Element_Values(0)==__T("first_played_timestamp")) Fill(Stream_General, 0, General_Played_First_Date,       Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
-                         else if (Element_Values(0)==__T("last_played_timestamp"))  Fill(Stream_General, 0, General_Played_Last_Date,        Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
-                         else if (Element_Values(0)==__T("play_count"))             Fill(Stream_General, 0, General_Played_Count,            Element_Values(1).To_int64u());
-                         else if (Element_Values(0)==__T("added_timestamp"))        Fill(Stream_General, 0, General_Added_Date,              Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
-                         else if (Element_Values(0)==__T("replaygain_album_gain"))  Fill(Stream_General, 0, General_Album_ReplayGain_Gain,   Element_Values(1).To_float64(), 2, true);
-                         else if (Element_Values(0)==__T("replaygain_album_peak"))  Fill(Stream_General, 0, General_Album_ReplayGain_Peak,   Element_Values(1).To_float64(), 6, true);
-                         else if (Element_Values(0)==__T("replaygain_track_gain"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Gain,           Element_Values(1).To_float64(), 2, true);
-                         else if (Element_Values(0)==__T("replaygain_track_peak"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Peak,           Element_Values(1).To_float64(), 6, true);
-                         else if (Element_Values(0)==__T("TRACKTOTAL"))             Fill(Stream_General, 0, General_Track_Position_Total,    Element_Values(1), true);
-                         else if (Element_Values(0)==__T("OMG_AGENR"))              ; //Duplicate of Genre
-                         else if (Element_Values(0)==__T("OMG_ALBMS"))              ; //Duplicate of Album
-                         else if (Element_Values(0)==__T("OMG_ASGTM"))              ; //?
-                         else if (Element_Values(0)==__T("OMG_ATPE1"))              ; //Duplicate of Title
-                         else if (Element_Values(0)==__T("OMG_TIT2S"))              ; //Duplicate of Title
-                         else if (Element_Values(0)==__T("OMG_TPE1S"))              ; //Duplicate of Artist
-                         else if (Element_Values(0)==__T("OMG_TRACK"))              Fill(Stream_General, 0, General_Track_Position,          Element_Values(1), true);
-                         else if (Element_Values(0)==__T("OMG_TRLDA"))              ; //Duplicate of Date
+        case Elements::TXXX : {
+                         const auto Name=Ztring(Element_Values(0)).MakeLowerCase();
+                              if (Name==__T("accurateripresult"))      ;
+                         else if (Name==__T("accurateripdiscid"))      ;
+                         else if (Name==__T("ct_gapless_data"))        ;
+                         else if (Name==__T("discnumber"))             Fill(Stream_General, 0, General_Part_Position,           Element_Values(1), true);
+                         else if (Name==__T("disctotal"))              Fill(Stream_General, 0, General_Part_Position_Total,     Element_Values(1), true);
+                         else if (Name==__T("first_played_timestamp")) Fill(Stream_General, 0, General_Played_First_Date,       Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
+                         else if (Name==__T("last_played_timestamp"))  Fill(Stream_General, 0, General_Played_Last_Date,        Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
+                         else if (Name==__T("play_count"))             Fill(Stream_General, 0, General_Played_Count,            Element_Values(1).To_int64u());
+                         else if (Name==__T("added_timestamp"))        Fill(Stream_General, 0, General_Added_Date,              Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
+                         else if (Name==__T("replaygain_album_gain"))  Fill(Stream_General, 0, General_Album_ReplayGain_Gain,   Element_Values(1).To_float64(), 2, true);
+                         else if (Name==__T("replaygain_album_peak"))  Fill(Stream_General, 0, General_Album_ReplayGain_Peak,   Element_Values(1).To_float64(), 6, true);
+                         else if (Name==__T("replaygain_track_gain"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Gain,           Element_Values(1).To_float64(), 2, true);
+                         else if (Name==__T("replaygain_track_peak"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Peak,           Element_Values(1).To_float64(), 6, true);
+                         else if (Name==__T("tracktotal"))             Fill(Stream_General, 0, General_Track_Position_Total,    Element_Values(1), true);
+                         else if (Name==__T("omg_agenr"))              ; //Duplicate of Genre
+                         else if (Name==__T("omg_albms"))              ; //Duplicate of Album
+                         else if (Name==__T("omg_asgtm"))              ; //?
+                         else if (Name==__T("omg_atpe1"))              ; //Duplicate of Title
+                         else if (Name==__T("omg_tit2s"))              ; //Duplicate of Title
+                         else if (Name==__T("omg_tpe1s"))              ; //Duplicate of Artist
+                         else if (Name==__T("omg_track"))              Fill(Stream_General, 0, General_Track_Position,          Element_Values(1), true);
+                         else if (Name==__T("omg_trlda"))              ; //Duplicate of Date
                          else
                             Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1));
+                         }
                          break;
         case Elements::TYER : Year=Element_Value; break;
         case Elements::UFID : Fill(Stream_Audio,   0, "UID", Element_Value); break;
