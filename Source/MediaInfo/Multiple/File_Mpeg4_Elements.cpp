@@ -3368,6 +3368,8 @@ void File_Mpeg4::meta_iprp_ipco_irot()
     FILLING_BEGIN_IPCO();
         int32s Value=angle;
         Value*=-90;
+        if (Value<=-180)
+            Value+=360;
         Fill(Stream_Video, StreamPos_Last, Video_Rotation, Value, 0);
         if (Value)
             Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Value, 0)+__T("\xB0")); //degree sign
@@ -4024,6 +4026,8 @@ void File_Mpeg4::mini()
             {
                 int32s Value=orientation==3?2:((orientation==5 || orientation==8)?1:3);
                 Value*=-90;
+                if (Value<=-180)
+                    Value+=360;
                 Fill(Stream_Video, StreamPos_Last, Video_Rotation, Value, 0);
                 Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Value, 0)+__T("\xB0")); //degree sign
             }
@@ -11851,9 +11855,7 @@ void File_Mpeg4::moov_trak_tkhd()
         Streams[moov_trak_tkhd_TrackID].tkhd_Duration=Duration;
         if (moov_trak_tkhd_Height*d!=0)
             moov_trak_tkhd_DisplayAspectRatio=(moov_trak_tkhd_Width*a)/(moov_trak_tkhd_Height*d);
-        moov_trak_tkhd_Rotation=(float32)(std::atan2(b, a)*180.0/3.14159);
-        if (moov_trak_tkhd_Rotation<0)
-            moov_trak_tkhd_Rotation+=360;
+        moov_trak_tkhd_Rotation=(float32)(std::atan2(b, a)*180.0/3.141592653589793);
 
         #if MEDIAINFO_EVENTS
             if (StreamIDs_Size>1 && Config->File_ID_OnlyRoot_Get())

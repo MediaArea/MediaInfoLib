@@ -184,8 +184,8 @@ Active_Height;; pixel;N YIY;;;Height of frame, not considering black bars
 Active_Height/String;;;Y NT;;;Height of frame, not considering black bars, in pixels, presented in SI unit digit spacing style, with measurement (e.g. 1 080 pixels)
 Active_DisplayAspectRatio;;;N YFY;;;The proportional relationship between the active width and active height of a frame (e.g. 4:3)
 Active_DisplayAspectRatio/String;;;Y NT;;;The proportional relationship between the active width and active height of a frame (e.g. 4:3)
-Rotation;;;N YTY;;;Rotation of video, derived from track header data, in degrees
-Rotation/String;;;Y NT;;;Rotation of video, derived from track header data, in degrees
+Rotation;;;N YTY;;;Rotation of video, derived from track header data, in degrees, clockwise, above -180 and up to 180
+Rotation/String;;;Y NT;;;Rotation of video, derived from track header data, in degrees, clockwise, above -180 and up to 180
 FrameRate_Mode;;;N YTY;;;Frame rate mode, as acronym (e.g. CFR, VFR)
 FrameRate_Mode/String;;;Y NT;;;Frame rate mode, as word (e.g. Constant, Variable)
 FrameRate_Mode_Original;;;N NTY;;;Original frame rate mode, as acronym (e.g. CFR, VFR)
