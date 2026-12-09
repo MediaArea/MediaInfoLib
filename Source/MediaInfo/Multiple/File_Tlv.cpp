@@ -340,6 +340,7 @@ void File_Tlv::Streams_Finish()
         }
     }
 
+    Parsers.clear();
     Compressed_Flows.clear();
     Uncompressed_Flows.clear();
 }
