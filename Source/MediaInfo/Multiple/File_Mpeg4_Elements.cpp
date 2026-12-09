@@ -4679,6 +4679,12 @@ void File_Mpeg4::moov_cmov_cmvd()
 {
     Element_Name("Data");
 
+    if (IsParsing_cmov) //Not one inside another, the depth would have no limit
+    {
+        Skip_XX(Element_Size,                                   "Data");
+        return;
+    }
+
     switch (moov_cmov_dcom_Compressor)
     {
         case Elements::moov_cmov_dcom_zlib : moov_cmov_cmvd_zlib(); break;
@@ -4755,10 +4761,9 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         //Parsing
         Buffer=Dest;
         Buffer_Size=Dest_Size;
-        const auto IsParsing_cmov_Sav=IsParsing_cmov;
-        IsParsing_cmov=true; //No more data than the decompressed one
+        IsParsing_cmov=true;
         while (Open_Buffer_Continue_Loop());
-        IsParsing_cmov=IsParsing_cmov_Sav;
+        IsParsing_cmov=false;
         delete[] Dest; //Dest=NULL;
 
         //Resetting file info
