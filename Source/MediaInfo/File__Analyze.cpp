@@ -1096,7 +1096,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
     #if MEDIAINFO_HASH
         if (ToAdd_Size)
         {
-            if (!IsSub && !Buffer_Temp_Size && File_Offset==Config->File_Current_Offset && Config->File_Hash_Get().to_ulong())
+            if (!IsSub && !Buffer_Temp_Size && File_Offset==Config->File_Current_Offset && Hash_Offset<=File_Offset && Config->File_Hash_Get().to_ulong()) //Not when the start of the file is read again, its hash continues or is already done
             {
                 delete Hash; Hash=new HashWrapper(Config->File_Hash_Get().to_ulong());
             }
