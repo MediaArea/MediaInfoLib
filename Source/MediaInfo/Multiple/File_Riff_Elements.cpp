@@ -905,8 +905,6 @@ void File_Riff::AIFF_COMM()
     //Filling
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, numChannels);
     Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, sampleSize);
-    if (sampleRate)
-        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, numSampleFrames/sampleRate*1000, 0);
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, sampleRate, 0);
 
     //Compute the current codec ID
@@ -917,6 +915,20 @@ void File_Riff::AIFF_COMM()
     //Specific cases
     Ztring Codec=Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID);
     const Ztring Format=MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec);
+
+    //Sample count, numSampleFrames is a count of packets for compressed formats
+    int8u SamplesPerFrame;
+    if (Codec.empty() || Format==__T("PCM") || Codec==__T("alaw") || Codec==__T("ulaw") || Codec==__T("ALAW") || Codec==__T("ULAW"))
+        SamplesPerFrame=1;
+    else if (Codec==__T("ima4"))
+        SamplesPerFrame=64;
+    else
+        SamplesPerFrame=0;
+    if (SamplesPerFrame)
+        Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, ((int64u)numSampleFrames)*SamplesPerFrame);
+    if (sampleRate)
+        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((float64)numSampleFrames)*(SamplesPerFrame?SamplesPerFrame:1)/sampleRate*1000, 0);
+
     #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES)
     if (Codec.empty() || Format==__T("PCM")) //AIFF, or AIFF-C with a PCM compression type
     {
@@ -4570,7 +4582,7 @@ void File_Riff::WAVE_fact()
 
             //Filling
             if (IsOK)
-                Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, SamplesCount, 10, true);
+                Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, SamplesCount64, 10, true);
         }
         }
     FILLING_END();
