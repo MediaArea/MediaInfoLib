@@ -633,12 +633,10 @@ void File_Tlv::Header_compressed_IP_packet()
     flow& Flow=Compressed_Flows[CID];
 
     //Lost packets
+    //A context carries several streams and the missing packet may be from any of them, so the parser is not resynchronized,
+    //it has its own sequence numbers for knowing which stream misses a packet
     if (Flow.SN!=(int8u)-1 && SN!=((Flow.SN+1)&0xF))
-    {
         Element_Info1("Discontinuity");
-        if (Flow.Parser)
-            Flow.Parser->Open_Buffer_Unsynch();
-    }
     Flow.SN=SN;
 
     switch (CID_header_type)

@@ -708,7 +708,12 @@ void File_Mmt::MPU()
     #endif //MEDIAINFO_TRACE
 
     fragments& Fragments=Mpu_Fragments[packet_id];
-    Fragments_Sequence(Fragments);
+    if (!Fragments_Sequence(Fragments))
+    {
+        //The NAL unit being received is not complete
+        Media.Nal_IsParsing=false;
+        Media.Parser->Open_Buffer_Unsynch();
+    }
     const int64u Header_Size=timed_flag?(4+4+4+1+1):4;
     auto Header=[&]()
     {
@@ -916,17 +921,21 @@ void File_Mmt::Signalling()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File_Mmt::Fragments_Sequence(fragments& Fragments)
+// Returns false if a packet is missing
+bool File_Mmt::Fragments_Sequence(fragments& Fragments)
 {
     //Fragments before a missing packet are dropped
+    bool IsContinuous=true;
     if (Fragments.State==fragments::State_Init)
         Fragments.State=fragments::State_Skip;
     else if (packet_sequence_number!=Fragments.Sequence_Last+1)
     {
         Fragments_Clear(Fragments);
         Fragments.State=fragments::State_Skip;
+        IsContinuous=false;
     }
     Fragments.Sequence_Last=packet_sequence_number;
+    return IsContinuous;
 }
 
 //---------------------------------------------------------------------------
