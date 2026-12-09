@@ -107,13 +107,17 @@ static const char* Mpeg4_Descriptors_ObjectTypeIndication(int8u ID)
         case 0x01 : return "Systems ISO/IEC 14496-1";
         case 0x02 : return "Systems ISO/IEC 14496-1 (v2)";
         case 0x03 : return "Interaction Stream";
+        case 0x04 : return "Extended BIFS";
         case 0x05 : return "AFX Stream";
         case 0x06 : return "Font Data Stream";
         case 0x07 : return "Synthesized Texture Stream";
         case 0x08 : return "Streaming Text Stream";
+        case 0x09 : return "LASeR Stream";
+        case 0x0A : return "Simple Aggregation Format (SAF) Stream";
         case 0x20 : return "Visual ISO/IEC 14496-2 (MPEG-4 Visual)";
         case 0x21 : return "Visual ISO/IEC 14496-10 (AVC)";
         case 0x22 : return "Parameter Sets for Visual ISO/IEC 14496-10 (AVC)";
+        case 0x23 : return "Visual ISO/IEC 23008-2 (HEVC)";
         case 0x24 : return "ALS"; //Not sure
         case 0x2B : return "SAOC"; //Not sure
         case 0x33 : return "Visual ISO/IEC 23090-3 (VVC)";
@@ -132,6 +136,7 @@ static const char* Mpeg4_Descriptors_ObjectTypeIndication(int8u ID)
         case 0x6B : return "Audio ISO/IEC 11172-3 (MPEG Audio)";
         case 0x6C : return "Visual ISO/IEC 10918-1 (JPEG)";
         case 0x6D : return "PNG";
+        case 0x6E : return "Visual ISO/IEC 15444-1 (JPEG 2000)";
         case 0xA0 : return "EVRC";
         case 0xA1 : return "SMV";
         case 0xA2 : return "3GPP2 Compact Multimedia Format (CMF)";
@@ -139,17 +144,27 @@ static const char* Mpeg4_Descriptors_ObjectTypeIndication(int8u ID)
         case 0xA4 : return "Dirac";
         case 0xA5 : return "AC-3";
         case 0xA6 : return "E-AC-3";
+        case 0xA7 : return "DRA";
+        case 0xA8 : return "G.719";
         case 0xA9 : return "DTS";
         case 0xAA : return "DTS-HD High Resolution Audio";
         case 0xAB : return "DTS-HD Master Audio";
         case 0xAC : return "DTS-HD Express";
+        case 0xAD : return "Opus";
+        case 0xAE : return "AC-4";
+        case 0xAF : return "Auro-Cx";
+        case 0xB0 : return "RealVideo 11";
+        case 0xB1 : return "VP9";
+        case 0xB2 : return "DTS-UHD Profile 2";
+        case 0xB3 : return "DTS-UHD Profile 3";
         case 0xD1 : return "Private - EVRC";
         case 0xD3 : return "Private - AC-3";
         case 0xD4 : return "Private - DTS";
         case 0xDD : return "Private - Ogg";
         case 0xDE : return "Private - Ogg";
         case 0xE0 : return "Private - VobSub";
-        case 0xE1 : return "Private - QCELP";
+        case 0xE1 : return "QCELP";
+        case 0xFF : return "No object type specified";
         default   : return "";
     }
 }
@@ -703,6 +718,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             {
                 case 0x20 :
                 case 0x21 :
+                case 0x23 :
                 case 0x33 :
                 case 0x60 :
                 case 0x61 :
@@ -716,6 +732,8 @@ void File_Mpeg4_Descriptors::Descriptor_04()
                 case 0x6E :
                 case 0xA3 :
                 case 0xA4 :
+                case 0xB0 :
+                case 0xB1 :
                             KindOfStream=Stream_Video; break;
                 case 0x40 :
                 case 0x66 :
@@ -727,10 +745,17 @@ void File_Mpeg4_Descriptors::Descriptor_04()
                 case 0xA1 :
                 case 0xA5 :
                 case 0xA6 :
+                case 0xA7 :
+                case 0xA8 :
                 case 0xA9 :
                 case 0xAA :
                 case 0xAB :
                 case 0xAC :
+                case 0xAD :
+                case 0xAE :
+                case 0xAF :
+                case 0xB2 :
+                case 0xB3 :
                 case 0xD1 :
                 case 0xD3 :
                 case 0xD4 :
@@ -755,6 +780,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0x20 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "MPEG-4 Visual", Unlimited, true, true); break;
             case 0x21 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "AVC", Unlimited, true, true); break;
             //case 0x22 Parameter Sets for AVC
+            case 0x23 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "HEVC", Unlimited, true, true); break;
             case 0x33 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "VVC", Unlimited, true, true); break;
             case 0x40 : break; //MPEG-4 Audio (several formats are possible)
             case 0x60 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "MPEG Video", Unlimited, true, true); Fill(Stream_Video, StreamPos_Last, Video_Format_Profile, "Simple" , Unlimited, true, true); Fill(Stream_Video, StreamPos_Last, Video_Format_Version, "Version 2", Unlimited, true, true); break; //MPEG-2V Simple
@@ -771,7 +797,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0x6B : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "MPEG Audio", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_Format_Version, "Version 1", Unlimited, true, true); break;
             case 0x6C : Fill(Stream_Video   , StreamPos_Last, Video_Format, "JPEG", Unlimited, true, true); break;
             case 0x6D : Fill(Stream_Video   , StreamPos_Last, Video_Format, "PNG", Unlimited, true, true); break;
-            case 0x6E : Fill(Stream_Video   , StreamPos_Last, Video_Format, "MPEG Video", Unlimited, true, true); break;
+            case 0x6E : Fill(Stream_Video   , StreamPos_Last, Video_Format, "JPEG 2000", Unlimited, true, true); break;
             case 0xA0 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "EVRC", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, 8000, 10, true); Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 1, 10, true); break;
             case 0xA1 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "SMV", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, 8000, 10, true); Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 1, 10, true);  break;
             case 0xA2 : Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "3GPP2", Unlimited, true, true); break;
@@ -779,10 +805,19 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0xA4 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "Dirac", Unlimited, true, true); break;
             case 0xA5 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "AC-3", Unlimited, true, true); break;
             case 0xA6 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "E-AC-3", Unlimited, true, true); break;
+            case 0xA7 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DRA", Unlimited, true, true); break;
+            case 0xA8 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "G.719", Unlimited, true, true); break;
             case 0xA9 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS", Unlimited, true, true); break;
             case 0xAA : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_Format_Profile, "HRA", Unlimited, true, true); break; // DTS-HD High Resolution
             case 0xAB : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_Format_Profile, "MA", Unlimited, true, true); break;  // DTS-HD Master Audio
             case 0xAC : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_Format_Profile, "Express", Unlimited, true, true); break;  // DTS Express a.k.a. LBR
+            case 0xAD : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "Opus", Unlimited, true, true); break;
+            case 0xAE : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "AC-4", Unlimited, true, true); break;
+            case 0xAF : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "Auro-Cx", Unlimited, true, true); break;
+            case 0xB0 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "RealVideo 11", Unlimited, true, true); break;
+            case 0xB1 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "VP9", Unlimited, true, true); break;
+            case 0xB2 :
+            case 0xB3 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS-UHD", Unlimited, true, true); break;
             case 0xD1 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "EVRC", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, 8000, 10, true); Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 1, 10, true);  break;
             case 0xD3 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "AC-3", Unlimited, true, true); break;
             case 0xD4 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS", Unlimited, true, true); break;
@@ -813,7 +848,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0x6B : Fill(Stream_Audio   , StreamPos_Last, Audio_Codec, "MPEG-1A", Unlimited, true, true); break;
             case 0x6C : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "JPEG", Unlimited, true, true); break;
             case 0x6D : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "PNG", Unlimited, true, true); break;
-            case 0x6E : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "MPEG-4V", Unlimited, true, true); break;
+            case 0x6E : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "JPEG 2000", Unlimited, true, true); break;
             case 0xA0 : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "EVRC", Unlimited, true, true); break;
             case 0xA1 : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "SMV", Unlimited, true, true); break;
             case 0xA2 : Fill(Stream_Video   , StreamPos_Last, Video_Codec, "MPEG-4V", Unlimited, true, true); break;
