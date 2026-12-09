@@ -918,6 +918,7 @@ namespace Elements
     const int64u meta_iprp_ipco_irot=0x69726F74;
     const int64u meta_iprp_ipco_ispe=0x69737065;
     const int64u meta_iprp_ipco_lsel=0x6C73656C;
+    const int64u meta_iprp_ipco_vvcC=0x76766343;
     const int64u meta_iprp_ipco_mdcv=0x6D646376;
     const int64u meta_iprp_ipco_pasp=0x70617370;
     const int64u meta_iprp_ipco_pixi=0x70697869;
@@ -1354,6 +1355,7 @@ void File_Mpeg4::Data_Parse()
                 ATOM(meta_iprp_ipco_clli)
                 ATOM(meta_iprp_ipco_colr)
                 ATOM(meta_iprp_ipco_hvcC)
+                ATOM(meta_iprp_ipco_vvcC)
                 ATOM(meta_iprp_ipco_ispe)
                 ATOM(meta_iprp_ipco_imir)
                 ATOM(meta_iprp_ipco_irot)
@@ -3179,6 +3181,7 @@ void File_Mpeg4::meta_iprp_ipco()
         meta_iprp_ipco_File_Offset=File_Offset+Buffer_Offset-8;
         #endif
         meta_iprp_ipco_Buffer_Size=(size_t)Element_Size;
+        delete[] meta_iprp_ipco_Buffer; //A previous container still waiting
         meta_iprp_ipco_Buffer=new int8u[meta_iprp_ipco_Buffer_Size];
         memcpy(meta_iprp_ipco_Buffer, Buffer+Buffer_Offset, meta_iprp_ipco_Buffer_Size);
 
@@ -3333,6 +3336,17 @@ void File_Mpeg4::meta_iprp_ipco_hvcC()
         for (auto& Parser : Parsers) {
             Finish(Parser);
         }
+    FILLING_END_IPCO();
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::meta_iprp_ipco_vvcC()
+{
+    FILLING_BEGIN_IPCO();
+        moov_trak_mdia_minf_stbl_stsd_Pos=0;
+        moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC();
+        for (auto& Parser : Streams[moov_trak_tkhd_TrackID].Parsers)
+            Finish(Parser);
     FILLING_END_IPCO();
 }
 
@@ -3598,6 +3612,7 @@ void File_Mpeg4::meta_iprp_ipma()
         File_Offset=File_Offset_Save;
         Element_Offset=Element_Size_Save;
         Element_Size=Element_Size_Save;
+        delete[] Buffer_Temp; //Data kept by the parsing of the properties when a property is bigger than the container
         Buffer_Temp=Buffer_Temp_Save;
         Buffer_Temp_Size=Buffer_Temp_Size_Save;
         Buffer_Temp_Size_Max=Buffer_Temp_Size_Max_Save;
@@ -4175,6 +4190,11 @@ void File_Mpeg4::mini_CodecConfiguration(int32u item_ID, int32u codec_config_typ
         case Elements::meta_iprp_ipco_hvcC:
                                             moov_trak_mdia_minf_stbl_stsz_Pos=0;
                                             moov_trak_mdia_minf_stbl_stsd_xxxx_hvcC();
+                                            for (auto& Parser : Current.Parsers)
+                                                Finish(Parser);
+                                            break;
+        case Elements::meta_iprp_ipco_vvcC:
+                                            moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC();
                                             for (auto& Parser : Current.Parsers)
                                                 Finish(Parser);
                                             break;

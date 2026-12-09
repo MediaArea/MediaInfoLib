@@ -132,6 +132,7 @@ private :
     void meta_iprp_ipco_imir();
     void meta_iprp_ipco_irot();
     void meta_iprp_ipco_ispe();
+    void meta_iprp_ipco_vvcC();
     void meta_iprp_ipco_lsel();
     void meta_iprp_ipco_mdcv();
     void meta_iprp_ipco_pasp();
