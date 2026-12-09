@@ -4679,6 +4679,12 @@ void File_Mpeg4::moov_cmov_cmvd()
 {
     Element_Name("Data");
 
+    if (moov_cmov_cmvd_IsParsed) //Only the first one is used, and not one inside another, the depth would have no limit
+    {
+        Skip_XX(Element_Size,                                   "Data");
+        return;
+    }
+
     switch (moov_cmov_dcom_Compressor)
     {
         case Elements::moov_cmov_dcom_zlib : moov_cmov_cmvd_zlib(); break;
@@ -4709,7 +4715,7 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         int8u* Dest=new int8u[Dest_Size];
         if (uncompress((Bytef*)Dest, &Dest_Size, (const Bytef*)Buffer+Buffer_Offset+4, Source_Size)<0)
         {
-            Skip_XX(Element_Size,                               "Problem during the decompression");
+            Skip_XX(Element_Size-Element_Offset,                "Problem during the decompression");
             delete[] Dest; //Dest=NULL;
             return;
         }
@@ -4719,10 +4725,12 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
 
         //Configuring level
         std::vector<int64u> Element_Sizes_Sav;
+        std::vector<int64u> Element_Codes_Sav;
         size_t Element_Level_Sav=Element_Level;
         while(Element_Level)
         {
             Element_Sizes_Sav.push_back(Element_TotalSize_Get());
+            Element_Codes_Sav.push_back(Element_Code_Get(Element_Level));
             Element_End0();
         }
 
@@ -4731,12 +4739,14 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         size_t Buffer_Size_Sav=Buffer_Size;
         int8u* Buffer_Temp_Sav=Buffer_Temp;
         size_t Buffer_Temp_Size_Sav=Buffer_Temp_Size;
+        size_t Buffer_Temp_Size_Max_Sav=Buffer_Temp_Size_Max;
         size_t Buffer_Offset_Sav=Buffer_Offset;
         size_t Buffer_Offset_Temp_Sav=Buffer_Offset_Temp;
         Buffer=NULL;
         Buffer_Size=0;
         Buffer_Temp=NULL;
         Buffer_Temp_Size=0;
+        Buffer_Temp_Size_Max=0;
         Buffer_Offset=0;
         Buffer_Offset_Temp=0;
 
@@ -4745,37 +4755,44 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         int64u File_Size_Sav=File_Size;
         if (File_Size<File_Offset+Buffer_Offset+Element_Offset+Dest_Size)
             File_Size=File_Offset+Buffer_Offset+Element_Offset+Dest_Size;
+
+        //Configuring element
+        const auto Element_Offset_Sav=Element_Offset;
+        Element_Offset=0;
         Element_Level++;
-        Header_Fill_Size(File_Size);
+        Header_Fill_Size(Dest_Size); //Elements end at the latest with the decompressed data, no wait or jump for more
         Element_Level--;
 
         //Configuring some status info
+        const auto FirstMoovPos_Sav=FirstMoovPos;
         FirstMoovPos=(int64u)-1;
+        moov_cmov_cmvd_IsParsed=true;
 
         //Parsing
         Buffer=Dest;
         Buffer_Size=Dest_Size;
-        const auto IsParsing_cmov_Sav=IsParsing_cmov;
-        IsParsing_cmov=true; //No more data than the decompressed one
         while (Open_Buffer_Continue_Loop());
-        IsParsing_cmov=IsParsing_cmov_Sav;
+        while(Element_Level)
+            Element_End0(); //With the positions in the decompressed data, used for the sizes in the trace
         delete[] Dest; //Dest=NULL;
 
         //Resetting file info
         File_Offset=File_Offset_Sav;
         File_Size=File_Size_Sav;
+        File_GoTo=(int64u)-1; //A jump to the end of the decompressed data is not a jump in the file
+        FirstMoovPos=FirstMoovPos_Sav; //Position in the file, not in the decompressed data
 
         //Resetting buffer
+        delete[] Buffer_Temp; //Copy of the decompressed data, made by a jump inside it
         Buffer=Buffer_Sav;
         Buffer_Size=Buffer_Size_Sav;
         Buffer_Temp=Buffer_Temp_Sav;
         Buffer_Temp_Size=Buffer_Temp_Size_Sav;
+        Buffer_Temp_Size_Max=Buffer_Temp_Size_Max_Sav;
         Buffer_Offset=Buffer_Offset_Sav;
         Buffer_Offset_Temp=Buffer_Offset_Temp_Sav;
 
         //Configuring level
-        while(Element_Level)
-            Element_End0();
         Element_Level++;
         Header_Fill_Size(File_Size-(File_Offset+Buffer_Offset));
         Element_Level--;
@@ -4783,9 +4800,14 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         {
             Element_Begin1(__T("...Continued")); //TODO: better method
             Element_Begin1(__T("...Continued"));
-            Header_Fill_Size(Element_Sizes_Sav[0]);
+            const auto Pos=Element_Level_Sav+1-Element_Level;
+            Header_Fill_Code(Element_Codes_Sav[Pos]);
+            Header_Fill_Size(Element_Sizes_Sav[Pos]);
             Element_End0();
         }
+
+        //Resetting element
+        Element_Offset=Element_Offset_Sav;
 
         //Filling
         Fill(Stream_General, 0, General_Format_Settings, "Compressed header");
@@ -4838,7 +4860,7 @@ void File_Mpeg4::moov_meta()
 
     //Version and flags are present only if the first box is a known one, its start is needed
     const auto TotalSize=Element_TotalSize_Get();
-    if (TotalSize>=12 && Element_Size<12 && !IsParsing_cmov && File_Offset+Buffer_Offset+12<=File_Size)
+    if (TotalSize>=12 && Element_Size<12 && File_Offset+Buffer_Offset+12<=File_Size)
     {
         Element_WaitForMoreData();
         return;
@@ -5926,7 +5948,7 @@ void File_Mpeg4::moov_trak()
     {
         if (End<=Element_Size)
             return true;
-        if (!IsParsing_cmov && End<=Buffer_MaximumSize/2 && File_Offset+Buffer_Offset+End<=File_Size)
+        if (End<=Buffer_MaximumSize/2 && File_Offset+Buffer_Offset+End<=File_Size)
             Element_WaitForMoreData();
         return false;
     };

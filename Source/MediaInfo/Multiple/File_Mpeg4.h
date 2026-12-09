@@ -517,7 +517,7 @@ private :
     bool                                    ftyp_IsBeyondFileEnd;
     bool                                    IsSecondPass;
     bool                                    IsParsing_mdat;
-    bool                                    IsParsing_cmov;
+    bool                                    moov_cmov_cmvd_IsParsed;
     bool                                    IsFragmented;
     size_t                                  StreamOrder;
     int32u                                  meta_pitm_item_ID;
