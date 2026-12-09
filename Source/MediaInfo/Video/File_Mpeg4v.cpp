@@ -227,6 +227,7 @@ const char* Mpeg4v_vop_coding_type[]=
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+std::string Mpegv_colour_description(const char* Name, int64u Value);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 
@@ -529,9 +530,9 @@ void File_Mpeg4v::Streams_Fill()
     if (colour_description)
     {
         Fill(Stream_Video, 0, Video_colour_description_present, "Yes");
-        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(colour_primaries));
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(transfer_characteristics));
-        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(matrix_coefficients));
+        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(colour_primaries), colour_primaries).c_str());
+        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transfer_characteristics), transfer_characteristics).c_str());
+        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(matrix_coefficients), matrix_coefficients).c_str());
         Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients), Unlimited, true, true);
     }
     if (low_delay)

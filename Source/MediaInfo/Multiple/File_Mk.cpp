@@ -788,6 +788,7 @@ extern std::string ExtensibleWave_ChannelMask_ChannelLayout(int32u ChannelMask);
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+std::string Mpegv_colour_description(const char* Name, int64u Value);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 
@@ -5186,7 +5187,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_MatrixCoefficients()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].Infos["colour_description_present"]="Yes";
-        Stream[TrackNumber].Infos["matrix_coefficients"]=Mpegv_matrix_coefficients(UInteger);
+        Stream[TrackNumber].Infos["matrix_coefficients"].From_UTF8(Mpegv_colour_description(UInteger<=0xFF?Mpegv_matrix_coefficients((int8u)UInteger):"", UInteger));
         Stream[TrackNumber].Infos["ColorSpace"]=Mpegv_matrix_coefficients_ColorSpace(UInteger);
     FILLING_END();
 }
@@ -5224,7 +5225,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_TransferCharacteristics()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].Infos["colour_description_present"]="Yes";
-        Stream[TrackNumber].Infos["transfer_characteristics"]=Mpegv_transfer_characteristics(UInteger);
+        Stream[TrackNumber].Infos["transfer_characteristics"].From_UTF8(Mpegv_colour_description(UInteger<=0xFF?Mpegv_transfer_characteristics((int8u)UInteger):"", UInteger));
     FILLING_END();
 }
 
@@ -5239,7 +5240,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_Primaries()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].Infos["colour_description_present"]="Yes";
-        Stream[TrackNumber].Infos["colour_primaries"]=Mpegv_colour_primaries(UInteger);
+        Stream[TrackNumber].Infos["colour_primaries"].From_UTF8(Mpegv_colour_description(UInteger<=0xFF?Mpegv_colour_primaries((int8u)UInteger):"", UInteger));
     FILLING_END();
 }
 

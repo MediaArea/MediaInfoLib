@@ -308,6 +308,7 @@ extern const char* Mpeg4_chan_Layout(int16u Ordering);
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+std::string Mpegv_colour_description(const char* Name, int64u Value);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 const char* Avs3V_matrix_coefficients(int8u matrix_coefficients);
@@ -581,14 +582,14 @@ void File_Mpeg4::Streams_Finish()
         {
             const auto& Nclc=*Temp->second.Nclc;
             Fill(Stream_Video, StreamPos_Last, Video_colour_description_present, "Yes");
-            Fill(Stream_Video, StreamPos_Last, Video_colour_primaries, Mpegv_colour_primaries(Nclc.colour_primaries));
-            Fill(Stream_Video, StreamPos_Last, Video_transfer_characteristics, Mpegv_transfer_characteristics(Nclc.transfer_characteristics));
+            Fill(Stream_Video, StreamPos_Last, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(Nclc.colour_primaries), Nclc.colour_primaries).c_str());
+            Fill(Stream_Video, StreamPos_Last, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(Nclc.transfer_characteristics), Nclc.transfer_characteristics).c_str());
             const char* matrix_coefficients_String;
             if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_CodecID)==__T("avs3"))
                 matrix_coefficients_String=Avs3V_matrix_coefficients(Nclc.matrix_coefficients);
             else
                 matrix_coefficients_String=Mpegv_matrix_coefficients(Nclc.matrix_coefficients);
-            Fill(Stream_Video, StreamPos_Last, Video_matrix_coefficients, matrix_coefficients_String);
+            Fill(Stream_Video, StreamPos_Last, Video_matrix_coefficients, Mpegv_colour_description(matrix_coefficients_String, Nclc.matrix_coefficients).c_str());
             if (Nclc.matrix_coefficients!=2)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(Nclc.matrix_coefficients), Unlimited, true, true);
             if (Nclc.HasFlags)

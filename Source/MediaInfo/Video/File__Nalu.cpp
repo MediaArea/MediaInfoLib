@@ -82,15 +82,7 @@ extern const char* Mpegv_colour_primaries(int8u colour_primaries);
 extern const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
 extern const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 extern const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
-
-//---------------------------------------------------------------------------
-// A reserved value is shown as its number, 2 (unspecified) is not shown
-static string Nalu_ColourDescription(const char* Name, int8u Value)
-{
-    if (*Name || Value==2)
-        return Name;
-    return to_string(Value);
-}
+extern std::string Mpegv_colour_description(const char* Name, int64u Value);
 
 //***************************************************************************
 // Helpers
@@ -285,9 +277,9 @@ void File__Nalu::Streams_Fill_HDR()
 void File__Nalu::Streams_Fill_ColourDescription(int8u colour_primaries, int8u transfer_characteristics, int8u matrix_coefficients)
 {
     Fill(Stream_Video, 0, Video_colour_description_present, "Yes");
-    Fill(Stream_Video, 0, Video_colour_primaries, Nalu_ColourDescription(Mpegv_colour_primaries(colour_primaries), colour_primaries).c_str());
-    Fill(Stream_Video, 0, Video_transfer_characteristics, Nalu_ColourDescription(Mpegv_transfer_characteristics(transfer_characteristics), transfer_characteristics).c_str());
-    Fill(Stream_Video, 0, Video_matrix_coefficients, Nalu_ColourDescription(Mpegv_matrix_coefficients(matrix_coefficients), matrix_coefficients).c_str());
+    Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(colour_primaries), colour_primaries).c_str());
+    Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transfer_characteristics), transfer_characteristics).c_str());
+    Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(matrix_coefficients), matrix_coefficients).c_str());
     if (matrix_coefficients!=2)
         Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients), Unlimited, true, true);
 }
@@ -296,7 +288,7 @@ void File__Nalu::Streams_Fill_ColourDescription(int8u colour_primaries, int8u tr
 void File__Nalu::Streams_Fill_PreferredTransferCharacteristics()
 {
     if (preferred_transfer_characteristics!=2)
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Nalu_ColourDescription(Mpegv_transfer_characteristics(preferred_transfer_characteristics), preferred_transfer_characteristics).c_str());
+        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(preferred_transfer_characteristics), preferred_transfer_characteristics).c_str());
 }
 
 //---------------------------------------------------------------------------

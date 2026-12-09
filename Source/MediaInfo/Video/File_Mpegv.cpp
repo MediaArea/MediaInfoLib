@@ -24,11 +24,22 @@
 #if defined(MEDIAINFO_MPEGV_YES) || defined(MEDIAINFO_MPEG4V_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_PRORES_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVS3V_YES) || defined(MEDIAINFO_ICC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_MMT_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES) || defined(MEDIAINFO_VP9_YES) || defined(MEDIAINFO_VVC_YES)
 //---------------------------------------------------------------------------
 
+#include <string>
+
 namespace MediaInfoLib
 {
 
 #include "ZenLib/Conf.h"
 using namespace ZenLib;
+
+//---------------------------------------------------------------------------
+// Name of a colour description value, its number when it has no name (reserved), empty for 2 (unspecified)
+extern std::string Mpegv_colour_description(const char* Name, int64u Value)
+{
+    if (*Name || Value==2)
+        return Name;
+    return std::to_string(Value);
+}
 
 //---------------------------------------------------------------------------
 extern const char* Mpegv_colour_primaries(int8u colour_primaries)
@@ -1475,9 +1486,9 @@ void File_Mpegv::Streams_Fill()
     if (colour_description)
     {
         Fill(Stream_Video, 0, Video_colour_description_present, "Yes");
-        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(colour_primaries));
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(transfer_characteristics));
-        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(matrix_coefficients));
+        Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(colour_primaries), colour_primaries).c_str());
+        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transfer_characteristics), transfer_characteristics).c_str());
+        Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(matrix_coefficients), matrix_coefficients).c_str());
         if (matrix_coefficients!=2)
             Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients), Unlimited, true, true);
     }
