@@ -93,6 +93,8 @@ protected :
     //Streams management
     void Streams_Fill_Encoded_Library();
     void Streams_Fill_HDR();
+    void Streams_Fill_ColourDescription(int8u colour_primaries, int8u transfer_characteristics, int8u matrix_coefficients);
+    void Streams_Fill_PreferredTransferCharacteristics();
     void Streams_Fill_AmbientViewingEnvironment();
 
     //Buffer - File header
