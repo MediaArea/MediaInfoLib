@@ -2107,6 +2107,36 @@ void File__Analyze::Fill_HDR(const hdr& HDR, size_t StreamPos)
 #endif
 
 //---------------------------------------------------------------------------
+void File__Analyze::Fill_Orientation(stream_t StreamKind, size_t StreamPos, int8u Orientation, bool RotationIfZero)
+{
+    // Clockwise rotation then mirror, as HEIF writers convert the Exif orientation to irot and imir
+    static const struct {
+        int16s Rotation;
+        char   Mirror; // H: left and right exchanged, V: top and bottom exchanged
+    } Transforms[]=
+    {
+        {   0,  0  },
+        {   0, 'H' },
+        { 180,  0  },
+        {   0, 'V' },
+        {  90, 'H' },
+        {  90,  0  },
+        {  90, 'V' },
+        { -90,  0  },
+    };
+    if (Orientation<1 || Orientation>8 || (StreamKind!=Stream_Video && StreamKind!=Stream_Image))
+        return;
+    const auto& Transform=Transforms[Orientation-1];
+    const auto IsImage=StreamKind==Stream_Image;
+    if (Transform.Rotation || RotationIfZero)
+        Fill(StreamKind, StreamPos, IsImage?(size_t)Image_Rotation:(size_t)Video_Rotation, Transform.Rotation);
+    if (Transform.Rotation)
+        Fill(StreamKind, StreamPos, IsImage?(size_t)Image_Rotation_String:(size_t)Video_Rotation_String, Ztring::ToZtring(Transform.Rotation)+__T("\xB0")); //degree sign
+    if (Transform.Mirror)
+        Fill(StreamKind, StreamPos, IsImage?(size_t)Image_Mirror:(size_t)Video_Mirror, Transform.Mirror=='H'?"Horizontal":"Vertical");
+}
+
+//---------------------------------------------------------------------------
 bool File__Analyze::Fill_HDR_Format(stream_t StreamKind, size_t StreamPos, const std::map<std::string, Ztring>& Values, bool Before)
 {
     static const char* Names[]={"HDR_Format", "HDR_Format_Version", "HDR_Format_Profile", "HDR_Format_Level", "HDR_Format_Settings", "HDR_Format_Compression", "HDR_Format_Compatibility"};

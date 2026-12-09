@@ -3188,6 +3188,7 @@ void File_Mpeg4::meta_iprp()
     Element_Name("Item Property");
 
     meta_iprp_ipma_Entries.clear();
+    meta_iprp_ipma_Items.clear();
     delete[] meta_iprp_ipco_Buffer;
     meta_iprp_ipco_Buffer=NULL;
 }
@@ -3373,6 +3374,14 @@ void File_Mpeg4::meta_iprp_ipco_vvcC()
 }
 
 //---------------------------------------------------------------------------
+// Transformative properties are applied in their association order
+static void meta_iprp_Transform_Add(std::map<size_t, int8u>& Transforms, const std::vector<int16u>& Properties, size_t Property_Pos, int8u Transform)
+{
+    const auto Position=std::find(Properties.begin(), Properties.end(), Property_Pos+1)-Properties.begin();
+    Transforms[(size_t)Position]=Transform;
+}
+
+//---------------------------------------------------------------------------
 void File_Mpeg4::meta_iprp_ipco_imir()
 {
     Element_Name("ImageMirror");
@@ -3385,7 +3394,7 @@ void File_Mpeg4::meta_iprp_ipco_imir()
     BS_End();
 
     FILLING_BEGIN_IPCO();
-        Fill(Stream_Video, StreamPos_Last, "Mirror", axis?"Horizontal":"Vertical");
+        meta_iprp_Transform_Add(Current.Transforms, meta_iprp_ipma_Items[moov_trak_tkhd_TrackID], meta_iprp_ipco_Buffer_Size, axis?4:6); //Left and right exchanged, or top and bottom exchanged (180 degrees then left and right exchanged)
     FILLING_END_IPCO();
 }
 
@@ -3402,13 +3411,8 @@ void File_Mpeg4::meta_iprp_ipco_irot()
     BS_End();
 
     FILLING_BEGIN_IPCO();
-        int32s Value=angle;
-        Value*=-90;
-        if (Value<=-180)
-            Value+=360;
-        Fill(Stream_Video, StreamPos_Last, Video_Rotation, Value, 0);
-        if (Value)
-            Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Value, 0)+__T("\xB0")); //degree sign
+        Current.irot_Found=true;
+        meta_iprp_Transform_Add(Current.Transforms, meta_iprp_ipma_Items[moov_trak_tkhd_TrackID], meta_iprp_ipco_Buffer_Size, (4-angle)&3); //Anticlockwise to clockwise
     FILLING_END_IPCO();
 }
 
@@ -3589,6 +3593,7 @@ void File_Mpeg4::meta_iprp_ipma()
                 std::vector<int32u>& Entry=meta_iprp_ipma_Entries[property_index-1];
                 if (find(Entry.begin(), Entry.end(), item_ID)==Entry.end())
                     Entry.push_back(item_ID);
+                meta_iprp_ipma_Items[item_ID].push_back(property_index);
             }
         }
         Element_End0();
@@ -4059,17 +4064,8 @@ void File_Mpeg4::mini()
             Fill(Stream_Video, StreamPos_Last, Video_Height, height, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, bit_depth);
             Nclc_Fill(Current, colour_primaries, transfer_characteristics, matrix_coefficients, full_range_flag);
-            if (orientation==3 || orientation>=5) //Same as irot
-            {
-                int32s Value=orientation==3?2:((orientation==5 || orientation==8)?1:3);
-                Value*=-90;
-                if (Value<=-180)
-                    Value+=360;
-                Fill(Stream_Video, StreamPos_Last, Video_Rotation, Value, 0);
-                Fill(Stream_Video, StreamPos_Last, Video_Rotation_String, Ztring::ToZtring(Value, 0)+__T("\xB0")); //degree sign
-            }
-            if (orientation==2 || orientation==4 || orientation==5 || orientation==7) //Same as imir
-                Fill(Stream_Video, StreamPos_Last, "Mirror", orientation==2?"Horizontal":"Vertical");
+            if (orientation>1)
+                Fill_Orientation(Stream_Video, StreamPos_Last, orientation, false);
             Hdr_Fill(MaxCLL, MaxFALL, MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance);
         }
         if (alpha_flag)

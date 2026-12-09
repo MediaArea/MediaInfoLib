@@ -536,6 +536,21 @@ void File_Mpeg4::Streams_Finish()
             ++Temp;
             continue;
         }
+        if (StreamKind_Last==Stream_Video && !Temp->second.Transforms.empty())
+        {
+            //irot and imir combined in their association order, as a clockwise rotation then left and right exchanged
+            int8u Rotation=0;
+            bool Mirror=false;
+            for (const auto& Transform : Temp->second.Transforms)
+            {
+                const int8u Transform_Rotation=Transform.second&3;
+                Rotation=(Mirror?(Rotation-Transform_Rotation):(Rotation+Transform_Rotation))&3;
+                if (Transform.second&4)
+                    Mirror=!Mirror;
+            }
+            static const int8u Orientations[2][4]={{1, 6, 3, 8}, {2, 5, 4, 7}}; //Exif orientation
+            Fill_Orientation(Stream_Video, StreamPos_Last, Orientations[Mirror][Rotation], Temp->second.irot_Found);
+        }
         if (Temp->second.hdlr_SubType && (StreamPos_Last==(size_t)-1 || Retrieve_Const(Stream_Other, StreamPos_Last, Other_Type).empty()))
         {
             bool ShowSubType=false;

@@ -186,6 +186,7 @@ Active_DisplayAspectRatio;;;N YFY;;;The proportional relationship between the ac
 Active_DisplayAspectRatio/String;;;Y NT;;;The proportional relationship between the active width and active height of a frame (e.g. 4:3)
 Rotation;;;N YTY;;;Rotation of video, derived from track header data, in degrees, clockwise, above -180 and up to 180
 Rotation/String;;;Y NT;;;Rotation of video, derived from track header data, in degrees, clockwise, above -180 and up to 180
+Mirror;;;Y YTY;;;Mirroring of video, applied after the rotation (Horizontal: left and right exchanged, Vertical: top and bottom exchanged)
 FrameRate_Mode;;;N YTY;;;Frame rate mode, as acronym (e.g. CFR, VFR)
 FrameRate_Mode/String;;;Y NT;;;Frame rate mode, as word (e.g. Constant, Variable)
 FrameRate_Mode_Original;;;N NTY;;;Original frame rate mode, as acronym (e.g. CFR, VFR)
