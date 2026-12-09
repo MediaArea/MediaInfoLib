@@ -185,6 +185,7 @@ void File_Ogg_SubElement::Streams_Fill()
     }
     Merge(*Parser, Stream_Text,     0, 0);
     Merge(*Parser, Stream_Image,    0, 0);
+    Merge(*Parser, Stream_General,  0, 0, false); //e.g. tags in a FLAC metadata block
 }
 
 //---------------------------------------------------------------------------
@@ -218,6 +219,7 @@ void File_Ogg_SubElement::Streams_Finish()
     }
     Merge(*Parser, Stream_Text,     0, 0);
     Merge(*Parser, Stream_Image,    0, 0);
+    Merge(*Parser, Stream_General,  0, 0, false); //e.g. tags in a FLAC metadata block
 }
 
 //***************************************************************************
