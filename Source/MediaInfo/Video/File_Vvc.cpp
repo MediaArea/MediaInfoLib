@@ -394,8 +394,7 @@ void File_Vvc::Streams_Fill(const seq_parameter_set_struct& seq_parameter_set_It
     if (MaxSlicesCount>1)
         Fill(Stream_Video, 0, Video_Format_Settings_SliceCount, MaxSlicesCount);
 
-    if (preferred_transfer_characteristics!=2)
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(preferred_transfer_characteristics));
+    Streams_Fill_PreferredTransferCharacteristics();
 
     if (seq_parameter_set_Item.vui_parameters_present_flag)
     {
@@ -410,12 +409,7 @@ void File_Vvc::Streams_Fill(const seq_parameter_set_struct& seq_parameter_set_It
         if (vui_parameters_Item.colour_description_present_flag)
         {
             Fill(Stream_Video, 0, Video_colour_range, Avc_video_full_range[vui_parameters_Item.full_range_flag]);
-            Fill(Stream_Video, 0, Video_colour_description_present, "Yes");
-            Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(vui_parameters_Item.colour_primaries));
-            Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(vui_parameters_Item.transfer_characteristics));
-            Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(vui_parameters_Item.matrix_coeffs));
-            if (vui_parameters_Item.matrix_coeffs!=2)
-                Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(vui_parameters_Item.matrix_coeffs), Unlimited, true, true);
+            Streams_Fill_ColourDescription(vui_parameters_Item.colour_primaries, vui_parameters_Item.transfer_characteristics, vui_parameters_Item.matrix_coeffs);
         }
 
         //Chroma sample location, 6 is unspecified

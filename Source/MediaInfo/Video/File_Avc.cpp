@@ -924,20 +924,15 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
         }
 
         //Colour description
-        if (IsFirst && preferred_transfer_characteristics!=2) //From an SEI message, for the stream
-            Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(preferred_transfer_characteristics));
+        if (IsFirst) //From an SEI message, for the stream
+            Streams_Fill_PreferredTransferCharacteristics();
         if (vui_parameters->flags[video_signal_type_present_flag])
         {
             Fill(Stream_Video, 0, Video_Standard, Avc_video_format[vui_parameters->video_format]);
             Fill(Stream_Video, 0, Video_colour_range, Avc_video_full_range[vui_parameters->flags[video_full_range_flag]]);
             if (vui_parameters->flags[colour_description_present_flag])
             {
-                Fill(Stream_Video, 0, Video_colour_description_present, "Yes");
-                Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(vui_parameters->colour_primaries));
-                Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(vui_parameters->transfer_characteristics));
-                Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(vui_parameters->matrix_coefficients));
-                if (vui_parameters->matrix_coefficients!=2)
-                    Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(vui_parameters->matrix_coefficients), Unlimited, true, true);
+                Streams_Fill_ColourDescription(vui_parameters->colour_primaries, vui_parameters->transfer_characteristics, vui_parameters->matrix_coefficients);
             }
         }
 

@@ -524,8 +524,7 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
     if (MaxSlicesCount>1)
         Fill(Stream_Video, 0, Video_Format_Settings_SliceCount, MaxSlicesCount);
 
-    if (preferred_transfer_characteristics!=2)
-        Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(preferred_transfer_characteristics));
+    Streams_Fill_PreferredTransferCharacteristics();
     const auto vui_parameters = seq_parameter_set_Item->vui_parameters;
     int32u num_units_in_tick=vui_parameters?vui_parameters->num_units_in_tick:0;
     int32u time_scale=vui_parameters?vui_parameters->time_scale:0;
@@ -559,12 +558,7 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
             Fill(Stream_Video, 0, Video_colour_range, Avc_video_full_range[vui_parameters->flags[video_full_range_flag]]);
             if (vui_parameters->flags[colour_description_present_flag])
             {
-                Fill(Stream_Video, 0, Video_colour_description_present, "Yes");
-                Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(vui_parameters->colour_primaries));
-                Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(vui_parameters->transfer_characteristics));
-                Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(vui_parameters->matrix_coefficients));
-                if (vui_parameters->matrix_coefficients!=2)
-                    Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(vui_parameters->matrix_coefficients), Unlimited, true, true);
+                Streams_Fill_ColourDescription(vui_parameters->colour_primaries, vui_parameters->transfer_characteristics, vui_parameters->matrix_coefficients);
             }
         }
 
