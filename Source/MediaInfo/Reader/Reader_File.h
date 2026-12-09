@@ -68,7 +68,7 @@ public :
     int64u          Partial_Size(int64u FileSize) const; //Size of the partial window in a file of this size
     size_t          CountOfSeconds;
     std::vector<int64u> FileSizes_Others; //Sizes of the files of the list after the first one, got once for all the parsers tested
-    std::vector<bool>   FileMissing_Others; //These files which could not be opened, not tried again by the next parsers tested
+    std::vector<bool>   FileMissing_Others; //These files not found with the sizes or which could not be opened, not tried again
 
     //Thread
     #if MEDIAINFO_READTHREAD
