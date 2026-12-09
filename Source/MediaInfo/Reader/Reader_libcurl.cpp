@@ -412,6 +412,9 @@ struct Reader_libcurl::curl_data
     bool                Init_AlreadyDone;
     bool                Init_NotAFile;
     bool                Write_Stopped;
+    bool                Seek_Done;
+    int8u               Retry_Count;
+    int64u              Data_Offset;
     #if MEDIAINFO_NEXTPACKET
         bool            NextPacket;
     #endif //MEDIAINFO_NEXTPACKET
@@ -439,6 +442,9 @@ struct Reader_libcurl::curl_data
         Init_AlreadyDone=false;
         Init_NotAFile=false;
         Write_Stopped=false;
+        Seek_Done=false;
+        Retry_Count=0;
+        Data_Offset=0;
         #if MEDIAINFO_NEXTPACKET
             NextPacket=false;
         #endif //MEDIAINFO_NEXTPACKET
@@ -945,6 +951,9 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
     #endif //MEDIAINFO_EVENTS
 
     //Continue
+    ((Reader_libcurl::curl_data*)data)->Data_Offset+=size*nmemb;
+    if (size*nmemb!=0)
+        ((Reader_libcurl::curl_data*)data)->Retry_Count=0;
     ((Reader_libcurl::curl_data*)data)->Status=((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Continue((int8u*)ptr, size*nmemb);
     time_t CurrentTime = time(0);
 
@@ -975,6 +984,32 @@ CURLcode Reader_libcurl_Perform(Reader_libcurl::curl_data* Curl_Data)
     if (Result!=CURLE_OK && Curl_Data->Write_Stopped)
         Result=CURLE_WRITE_ERROR;
     return Result;
+}
+
+//---------------------------------------------------------------------------
+// Replaces the handle by a copy of it, the next transfer starting at Offset
+CURLcode Reader_libcurl_Restart(Reader_libcurl::curl_data* Curl_Data, int64u Offset)
+{
+    CURL* Temp=curl_easy_duphandle(Curl_Data->Curl);
+    if (Temp==0)
+        return CURLE_FAILED_INIT;
+    #if MEDIAINFO_NEXTPACKET
+        if (Curl_Data->CurlM)
+                curl_multi_remove_handle(Curl_Data->CurlM, Curl_Data->Curl);
+    #endif //MEDIAINFO_NEXTPACKET
+    curl_easy_cleanup(Curl_Data->Curl); Curl_Data->Curl=Temp;
+    #if MEDIAINFO_NEXTPACKET
+        if (Curl_Data->CurlM)
+                curl_multi_add_handle(Curl_Data->CurlM, Curl_Data->Curl);
+    #endif //MEDIAINFO_NEXTPACKET
+    if (Offset<0x80000000)
+    {
+        //We do NOT use large version if we can, because some version (tested: 7.15 linux) do NOT like large version (error code 18)
+        long Offset_Long=(long)Offset;
+        return curl_easy_setopt(Curl_Data->Curl, CURLOPT_RESUME_FROM, Offset_Long);
+    }
+    curl_off_t Offset_Off=(curl_off_t)Offset;
+    return curl_easy_setopt(Curl_Data->Curl, CURLOPT_RESUME_FROM_LARGE, Offset_Off);
 }
 
 bool Reader_libcurl_HomeIsSet()
@@ -1481,33 +1516,14 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                     Curl_Data->Debug_BytesRead=0;
                     Curl_Data->Debug_Count++;
                 #endif //MEDIAINFO_DEBUG
-                CURLcode Code;
-                CURL* Temp=curl_easy_duphandle(Curl_Data->Curl);
-                if (Temp==0)
+                CURLcode Code=Reader_libcurl_Restart(Curl_Data, Curl_Data->MI->Open_Buffer_Continue_GoTo_Get());
+                if (Code==CURLE_FAILED_INIT)
                     return 0;
-                #if MEDIAINFO_NEXTPACKET
-                    if (Curl_Data->CurlM)
-                            curl_multi_remove_handle(Curl_Data->CurlM, Curl_Data->Curl);
-                #endif //MEDIAINFO_NEXTPACKET
-                curl_easy_cleanup(Curl_Data->Curl); Curl_Data->Curl=Temp;
-                #if MEDIAINFO_NEXTPACKET
-                    if (Curl_Data->CurlM)
-                            curl_multi_add_handle(Curl_Data->CurlM, Curl_Data->Curl);
-                #endif //MEDIAINFO_NEXTPACKET
-                if (Curl_Data->MI->Open_Buffer_Continue_GoTo_Get()<0x80000000)
-                {
-                    //We do NOT use large version if we can, because some version (tested: 7.15 linux) do NOT like large version (error code 18)
-                    long File_GoTo_Long=(long)Curl_Data->MI->Open_Buffer_Continue_GoTo_Get();
-                    Code=curl_easy_setopt(Curl_Data->Curl, CURLOPT_RESUME_FROM, File_GoTo_Long);
-                }
-                else
-                {
-                    curl_off_t File_GoTo_Off=(curl_off_t)Curl_Data->MI->Open_Buffer_Continue_GoTo_Get();
-                    Code=curl_easy_setopt(Curl_Data->Curl, CURLOPT_RESUME_FROM_LARGE, File_GoTo_Off);
-                }
                 if (Code==CURLE_OK)
                 {
                     Curl_Data->FileOffset=Curl_Data->MI->Open_Buffer_Continue_GoTo_Get();
+                    Curl_Data->Data_Offset=Curl_Data->FileOffset;
+                    Curl_Data->Seek_Done=true;
                     MI->Open_Buffer_Init((int64u)-1, Curl_Data->MI->Open_Buffer_Continue_GoTo_Get());
                 }
             }
@@ -1690,6 +1706,20 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                             break;
                         }
                     }
+                }
+            }
+
+            //Unexpected error after a seek, the transfer is started again from the first byte not received
+            if (Result!=CURLE_OK && Result!=CURLE_WRITE_ERROR && Curl_Data->Seek_Done && Curl_Data->Retry_Count<3)
+            {
+                Curl_Data->Retry_Count++;
+                CURLcode Code=Reader_libcurl_Restart(Curl_Data, Curl_Data->Data_Offset);
+                if (Code==CURLE_FAILED_INIT)
+                    return 0;
+                if (Code==CURLE_OK)
+                {
+                    Result=CURLE_WRITE_ERROR; //Continue the loop
+                    continue;
                 }
             }
 
