@@ -3380,7 +3380,7 @@ void File_Mpeg4::meta_iprp_ipco_imir()
     //Parsing
     bool axis;
     BS_Begin();
-    Skip_S1(6,                                                  "reserved");
+    Skip_S1(7,                                                  "reserved");
     Get_SB (axis,                                               "axis");
     BS_End();
 
