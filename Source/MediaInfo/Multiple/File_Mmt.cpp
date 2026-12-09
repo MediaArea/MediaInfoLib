@@ -1320,6 +1320,7 @@ bool File_Mmt::Media_NalFragment(media& Media, const int8u* Data, size_t Size, i
 void File_Mmt::Media_Send(media& Media, const std::vector<int8u>& Frame)
 {
     Open_Buffer_Continue(Media.Parser.get(), Frame.data(), Frame.size());
+    Element_Show(); //Else the packet is removed from the trace when the parser has no trace output, e.g. a fragment of a NAL unit not yet complete
     Media.Bytes+=Frame.size();
     Medias_Bytes+=Frame.size();
     if (Media.Parser->Status[IsAccepted] || Media.Parser->Status[IsFinished])
