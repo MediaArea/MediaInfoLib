@@ -157,26 +157,38 @@ bool File_DolbyAudioMetadata::FileHeader_Begin()
         return false;
     }
 
+    bool IsDbmd=false;
     if (const char* Text=Base64DbmdWrapper->GetText())
     {
         const int8u* Save_Buffer=Buffer;
+        size_t Save_Buffer_Offset=Buffer_Offset;
         size_t Save_Buffer_Size=Buffer_Size;
 
         string BufferS = Base64::decode(Text);
         Buffer=(const int8u*)BufferS.c_str();
+        Buffer_Offset=0;
         Element_Size=Buffer_Size=BufferS.size();
 
         Element_Begin1("Header");
         int32u Name, Size;
         Get_C4 (Name,                                           "Name");
         Get_L4 (Size,                                           "Size");
-        if (Name==0x64626D64 && Size==Element_Size-Element_Offset)
+        Element_End0();
+        IsDbmd=Element_IsOK() && Name==0x64626D64 && Size==Element_Size-Element_Offset;
+        if (IsDbmd)
             Read_Buffer_Continue();
         else
             Skip_XX(Element_Size-Element_Offset,                "Unknown");
 
         Buffer=Save_Buffer;
-        Element_Offset=Element_Size=Buffer_Size=Save_Buffer_Size;
+        Buffer_Offset=Save_Buffer_Offset;
+        Buffer_Size=Save_Buffer_Size;
+        Element_Offset=Element_Size=Buffer_Size-Buffer_Offset;
+    }
+    if (!IsDbmd)
+    {
+        Reject();
+        return false;
     }
 
     return true;
@@ -199,6 +211,7 @@ void File_DolbyAudioMetadata::Read_Buffer_Continue()
     if ((version>>24)>1)
     {
         Skip_XX(Element_Size-Element_Offset,                    "Data");
+        Finish();
         return;
     }
     while(Element_Offset<Element_Size)

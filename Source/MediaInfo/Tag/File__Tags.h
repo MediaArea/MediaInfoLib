@@ -125,6 +125,8 @@ private :
     int64u LastTag_End; //File offset after the last tag parsed
     int64u Lyrics_Searched_Offset; //File offset of the Lyrics3 block whose end marker is not in the first Lyrics_Searched_Size bytes
     size_t Lyrics_Searched_Size;
+    int64u ApeTagItems_Offset; //File offset of the items of an APE tag without header whose footer was met when they were no longer in the buffer, parsed after a jump back to them
+    size_t ApeTagItems_Size; //Size of this APE tag, items and footer
 
     //Helpers
     bool DetectBeginOfEndTags();        //return true if we can continue, false if want return

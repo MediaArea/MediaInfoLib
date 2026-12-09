@@ -22,6 +22,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Archive/File_Mz.h"
+#include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include <zlib.h>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
@@ -206,6 +207,11 @@ void File_Mz::Read_Buffer_Continue()
         return;
     case State::ImageDebug:
         Parse_ImageDebugDirectory();
+        to_parse.erase(to_parse.find(parsing_state));
+        Goto_Next();
+        return;
+    case State::ExtendedDllCharacteristics:
+        Parse_ExtendedDllCharacteristics();
         to_parse.erase(to_parse.find(parsing_state));
         Goto_Next();
         return;
@@ -503,13 +509,35 @@ void File_Mz::Parse_ImageDebugDirectory() {
         if (Type == 20) // IMAGE_DEBUG_TYPE_EX_DLLCHARACTERISTICS
             ExtendedDllCharacteristics_Offset = PointerToRawData;
     }
+    if (!ExtendedDllCharacteristics_Offset)
+        return;
 
-    int16u Ex_DLLCharacteristics_bits{};
-    if (ExtendedDllCharacteristics_Offset) {
-        Element_Offset = ExtendedDllCharacteristics_Offset - Buffer_Offset - File_Offset;
-        if (Element_Offset > Element_Size) Element_Offset = Element_Size;
-        Get_L2(Ex_DLLCharacteristics_bits,                      "ExtendedDllCharacteristics");
+    const auto Buffer_Begin = File_Offset + Buffer_Offset;
+    if (ExtendedDllCharacteristics_Offset >= Buffer_Begin && (int64u)ExtendedDllCharacteristics_Offset + 2 <= Buffer_Begin + Element_Size) {
+        Element_Offset = ExtendedDllCharacteristics_Offset - Buffer_Begin;
+        Parse_ExtendedDllCharacteristics();
+        return;
     }
+    if ((int64u)ExtendedDllCharacteristics_Offset + 2 > File_Size)
+        return; // A jump there would end the parsing
+    const auto CanGoBack = Config->File_IsSeekable_Get(); // Not with stdin
+    if (!CanGoBack && ExtendedDllCharacteristics_Offset < Buffer_Begin)
+        return;
+    if (!CanGoBack || File_Size == (int64u)-1) // Without the size, the offset may be beyond the end
+        for (const auto& Item : to_parse)
+            if (Item.first != State::ImageDebug && Item.second.offset && Item.second.offset < ExtendedDllCharacteristics_Offset)
+                return; // A section still to parse would be lost
+    PESectionInfo info{};
+    info.size = 2;
+    info.raw_size = 2;
+    info.offset = ExtendedDllCharacteristics_Offset;
+    to_parse.insert({ State::ExtendedDllCharacteristics, info });
+}
+
+//---------------------------------------------------------------------------
+void File_Mz::Parse_ExtendedDllCharacteristics() {
+    int16u Ex_DLLCharacteristics_bits;
+    Get_L2(Ex_DLLCharacteristics_bits,                          "ExtendedDllCharacteristics");
 
     FILLING_BEGIN();
     if (Ex_DLLCharacteristics_bits) {

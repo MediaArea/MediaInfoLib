@@ -27,7 +27,6 @@
 #include "MediaInfo/File__Analyze.h"
 #include "ZenLib/FileName.h"
 #include "ZenLib/OS_Utils.h"
-#include <algorithm>
 #include <chrono>
 #include <thread>
 #ifdef WINDOWS
@@ -261,13 +260,12 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
     MI->Config.File_Names_Pos=1;
     if (MI->Config.File_Names.size()>1)
     {
-        //Sizes and files not opened got once for all the parsers tested with the same list
+        //Sizes and files not opened got once for all the parsers tested with the same list, the list given to Open() only growing at its end (sequence of files)
         const vector<Ztring>& Names=MI->Config.File_Names;
-        if (FileNames_Others.size()+1!=Names.size() || !std::equal(FileNames_Others.begin(), FileNames_Others.end(), Names.begin()+1))
+        if (FileMissing_Others.size()+1!=Names.size())
         {
-            FileNames_Others.assign(Names.begin()+1, Names.end());
             FileSizes_Others.clear();
-            FileMissing_Others.assign(FileNames_Others.size(), false);
+            FileMissing_Others.assign(Names.size()-1, false);
         }
         #if MEDIAINFO_ADVANCED
             if (MI->Config.File_IgnoreSequenceFileSize_Get())
@@ -278,7 +276,7 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
         #endif //MEDIAINFO_ADVANCED
             {
                 if (FileSizes_Others.empty())
-                    FileSizes_Others=File::Sizes_Get(FileNames_Others); //Quicker than one by one
+                    FileSizes_Others=File::Sizes_Get(vector<Ztring>(Names.begin()+1, Names.end())); //Quicker than one by one, without the first file which may be elsewhere (e.g. an initialization segment) and would change the directory listed
                 for (size_t Pos=0; Pos<FileSizes_Others.size(); Pos++)
                 {
                     MI->Config.File_Sizes.push_back(FileSizes_Others[Pos]);

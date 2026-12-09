@@ -59,6 +59,7 @@ public :
 
     //File
     size_t Open (const String &File_Name);
+    size_t Open (const std::vector<Ztring> &File_Names); //Names in the internal form, e.g. the names of the files referenced by a file
     size_t Open (const ZenLib::int8u* Begin, size_t Begin_Size, const ZenLib::int8u* End=NULL, size_t End_Size=0, ZenLib::int64u File_Size=0);
     size_t Open_Buffer_Init (ZenLib::int64u File_Size=(ZenLib::int64u)-1, const String &File_Name=String());
     size_t Open_Buffer_Init (ZenLib::int64u File_Size, ZenLib::int64u File_Offset);
@@ -108,6 +109,7 @@ public :
     static Ztring Inform (std::vector<MediaInfo_Internal*> &Info); // Central place for XML headers
 
 private :
+    size_t Open_FileNames (); //Parsing of the files of Config.File_Names
     friend class File_Bdmv;  //Theses classes need access to internal structure for optimization. There is recursivity with theses formats
     friend class File_Cdxa;  //Theses classes need access to internal structure for optimization. There is recursivity with theses formats
     friend class File_Iso9660;  //Theses classes need access to internal structure for optimization. There is recursivity with theses formats

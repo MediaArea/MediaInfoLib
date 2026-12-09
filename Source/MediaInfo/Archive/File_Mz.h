@@ -39,6 +39,7 @@ protected :
     void Goto_Next();
     void Parse_ReadonlyData();
     void Parse_ImageDebugDirectory();
+    void Parse_ExtendedDllCharacteristics();
     void Parse_Resources(size_t Depth=0);
     bool Parse_StringFileInfo(int8u level = 0);
     void Parse_SBAT();
@@ -49,6 +50,7 @@ protected :
         Main,
         ReadonlyData,
         ImageDebug,
+        ExtendedDllCharacteristics,
         Resources,
         SBAT,
         CargoAuditable

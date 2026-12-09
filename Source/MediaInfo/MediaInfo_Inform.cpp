@@ -1623,43 +1623,36 @@ size_t Xml_Content_Escape_MustEscape(const Ztring &Content)
 Ztring &MediaInfo_Internal::Xml_Content_Escape_Modifying (Ztring &Content, size_t &Modified)
 {
     size_t Pos=Xml_Content_Escape_MustEscape(Content);
-    Ztring Content_Save=Content;
     Modified=0;
     if (Pos>=Content.size())
         return Content;
 
+    Ztring ToReturn;
+    ToReturn.reserve(Content.size());
+    size_t Copied=0; //Appended by chunks, an insert per escaped character is quadratic with long content
     for (; Pos<Content.size(); Pos++)
     {
+        const Char* Entity;
         switch (Content[Pos])
         {
             case __T('\"'):
-                            Content[Pos]=__T('&');
-                            Content.insert(Pos+1, __T("quot;"));
-                            Pos+=5;
+                            Entity=__T("&quot;");
                             break;
             case __T('&'):
-                            Content[Pos]=__T('&');
-                            Content.insert(Pos+1, __T("amp;"));
-                            Pos+=4;
+                            Entity=__T("&amp;");
                             break;
             case __T('\''):
-                            Content[Pos]=__T('&');
-                            Content.insert(Pos+1, __T("apos;"));
-                            Pos+=5;
+                            Entity=__T("&apos;");
                             break;
             case __T('<'):
-                            Content[Pos]=__T('&');
-                            Content.insert(Pos+1, __T("lt;"));
-                            Pos+=3;
+                            Entity=__T("&lt;");
                             break;
             case __T('>'):
-                            Content[Pos]=__T('&');
-                            Content.insert(Pos+1, __T("gt;"));
-                            Pos+=3;
+                            Entity=__T("&gt;");
                             break;
             case __T('\r'):
             case __T('\n'):
-                            break;
+                            continue;
             default:
                         if ((int32u)Content[Pos]<0x20)
                         {
@@ -1669,14 +1662,20 @@ Ztring &MediaInfo_Internal::Xml_Content_Escape_Modifying (Ztring &Content, size_
                             Content.insert(Pos+1, Character);
                             Pos+=5;
                             */
-                            string Content_Utf8=Content_Save.To_UTF8(); //TODO: shouldn't we never convert to Unicode?
+                            string Content_Utf8=Content.To_UTF8(); //TODO: shouldn't we never convert to Unicode?
                             string Content_Base64=Base64::encode(Content_Utf8);
                             Content.From_UTF8(Content_Base64);
                             Modified=1; //Base64
-                            Pos=Content.size(); //End
+                            return Content;
                         }
+                        continue;
         }
+        ToReturn.append(Content, Copied, Pos-Copied);
+        ToReturn+=Entity;
+        Copied=Pos+1;
     }
+    ToReturn.append(Content, Copied, Content.size()-Copied);
+    Content.swap(ToReturn);
 
     return Content;
 }

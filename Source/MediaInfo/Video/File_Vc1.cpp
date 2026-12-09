@@ -31,7 +31,6 @@
         Trusted_IsNot("Size error"); \
     else if (Element_IsOK()) \
     {
-#include <cmath>
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Events.h"
@@ -1158,7 +1157,7 @@ void File_Vc1::SequenceHeader()
                 int16u hrd_buffer;
                 Skip_S2(16,                                     "hrd_rate");
                 Get_S2(16, hrd_buffer,                         "hrd_buffer");
-                int32u hrd_buffer_value=(int32u)((hrd_buffer+1)*pow(2.0, 1+buffer_size_exponent)); Param_Info2(hrd_buffer_value, " bytes");
+                int64u hrd_buffer_value=((int64u)hrd_buffer+1)<<(1+buffer_size_exponent); Param_Info2(hrd_buffer_value, " bytes");
                 Element_End0();
 
                 //Filling

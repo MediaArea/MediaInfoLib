@@ -108,6 +108,17 @@ static std::vector<float64> Values_Get(const char* Text)
 }
 
 //---------------------------------------------------------------------------
+// Integer value, clamped to the range of the type
+template<typename T> static T Value_Integer(float64 Value)
+{
+    if (!(Value > 0)) // Also NaN
+        return 0;
+    if (Value >= (float64)std::numeric_limits<T>::max())
+        return std::numeric_limits<T>::max();
+    return (T)Value;
+}
+
+//---------------------------------------------------------------------------
 // Names of the gamuts and transfer functions as in the names of the predefined displays (e.g. "100-nit, BT.709, BT.1886, Full")
 static const char* Gamut_Name(const char* Name)
 {
@@ -929,7 +940,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         const char* Text = Shot->GetText();
                         auto List = Values_Get(Text ? Text : ""); // First frame, frame count
                         if (List.size() == 2)
-                            Shot_Add((int64u)List[0], (int64u)List[1]);
+                            Shot_Add(Value_Integer<int64u>(List[0]), Value_Integer<int64u>(List[1]));
                     }
                 }
             }
@@ -1091,7 +1102,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                     if (Is(Item, "L11") && Values.size() == 2)
                     {
                         // Content type, intended white point
-                        DV_RPU::l11 L11{ (int8u)Values[0], (int8u)Values[1], (int8u)-1 };
+                        DV_RPU::l11 L11{ Value_Integer<int8u>(Values[0]), Value_Integer<int8u>(Values[1]), (int8u)-1 };
                         if (const char* UseInReferenceMode = Item->Attribute("useInReferenceMode"))
                             L11.reference_mode = (!strcmp(UseInReferenceMode, "true") || !strcmp(UseInReferenceMode, "1")) ? 1 : 0;
                         if (find(DV.L11.begin(), DV.L11.end(), L11) == DV.L11.end())
@@ -1107,9 +1118,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                     {
                         // DM mode, DM version, CM version
                         DV.L254_Present = true;
-                        DV.dm_mode = (int8u)Values[0];
-                        DV.dm_version_index = (int8u)Values[1];
-                        Value_Add(CMVersion_L254, Ztring::ToZtring((int64u)Values[2]) + __T(' ') + Ztring::ToZtring((int64u)Values[3])); // As in the XML, the second number is not a minor version
+                        DV.dm_mode = Value_Integer<int8u>(Values[0]);
+                        DV.dm_version_index = Value_Integer<int8u>(Values[1]);
+                        Value_Add(CMVersion_L254, Ztring::ToZtring(Value_Integer<int64u>(Values[2])) + __T(' ') + Ztring::ToZtring(Value_Integer<int64u>(Values[3]))); // As in the XML, the second number is not a minor version
                     }
                 }
             }
@@ -2959,7 +2970,7 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                 {
                     auto Values = Values_Get(Shot->GetText() ? Shot->GetText() : "");
                     if (Values.size() == 2)
-                        Shots.emplace_back((int64u)Values[0], (int64u)Values[1]);
+                        Shots.emplace_back(Value_Integer<int64u>(Values[0]), Value_Integer<int64u>(Values[1]));
                 }
         for (XMLElement* Channel = Child(Track, "Channel"); Channel; Channel = Next(Channel, "Channel"))
             for (XMLElement* Item = Channel->FirstChildElement(); Item; Item = Item->NextSiblingElement())
@@ -2983,7 +2994,7 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                         if (const char* Text = Trim_Item->Attribute("t"))
                             TIDs.insert(Text);
                         if (const char* Text = Trim_Item->GetText())
-                            Trim_Check(IsL2 ? Level2_Ranges : Level8_Ranges, "Trim", Text, 0, IsL2 ? 6 : 8, Frame.empty() ? 0 : (int64u)Frame[0]);
+                            Trim_Check(IsL2 ? Level2_Ranges : Level8_Ranges, "Trim", Text, 0, IsL2 ? 6 : 8, Frame.empty() ? 0 : Value_Integer<int64u>(Frame[0]));
                     }
                 }
             }

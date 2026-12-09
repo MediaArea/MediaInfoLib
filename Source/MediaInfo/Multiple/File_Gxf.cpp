@@ -55,6 +55,7 @@
 #endif //MEDIAINFO_EVENTS
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "ZenLib/Utils.h"
+#include <cmath>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -1426,11 +1427,16 @@ void File_Gxf::media()
         }
     }
 
+    #if MEDIAINFO_SEEK || MEDIAINFO_DEMUX
+        int64s MediaFieldOffset=(int64s)MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0); //Negative if the media packet is before the material start
+        int64s MediaFrameOffset=MediaFieldOffset>=0?(MediaFieldOffset/Material_Fields_FieldsPerFrame):-((Material_Fields_FieldsPerFrame-1-MediaFieldOffset)/Material_Fields_FieldsPerFrame); //Rounded down
+    #endif //MEDIAINFO_SEEK || MEDIAINFO_DEMUX
+
     #if MEDIAINFO_SEEK
         if (!IFrame_IsParsed)
         {
             if (UMF_File && ((File_Umf*)UMF_File)->GopSize!=(int64u)-1)
-                IFrame_IsParsed=(((MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0))/Material_Fields_FieldsPerFrame)%((File_Umf*)UMF_File)->GopSize)==0;
+                IFrame_IsParsed=(MediaFrameOffset%(int64s)((File_Umf*)UMF_File)->GopSize)==0;
             else if (Gxf_MediaTypes_StreamKind(Streams[TrackNumber].MediaType)==Stream_Video)
                 IFrame_IsParsed=true;
         }
@@ -1453,18 +1459,19 @@ void File_Gxf::media()
                 {
                     if (Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code))
                     {
-                        FrameInfo.DTS=TimeCode_First+float64_int64s(((float64)MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0))/Material_Fields_FieldsPerFrame*1000000000/Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code));
+                        int64s DTS_Relative=float64_int64s(((float64)MediaFieldOffset)/Material_Fields_FieldsPerFrame*1000000000/Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code));
+                        FrameInfo.DTS=(DTS_Relative<0 && (TimeCode_First==(int64u)-1 || (int64u)-DTS_Relative>TimeCode_First))?(int64u)-1:(TimeCode_First+DTS_Relative);
                         FrameInfo.PTS=(int64u)-1;
                         FrameInfo.DUR=float64_int64s(((float64)1000000000)/Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code));
                     }
                     else
                         FrameInfo.DTS=FrameInfo.PTS=FrameInfo.DUR=(int64u)-1;
-                    if (MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0)==0)
+                    if (!MediaFieldOffset)
                         Demux_random_access=true;
                     else
                     {
                         if (UMF_File && ((File_Umf*)UMF_File)->GopSize!=(int64u)-1)
-                            Demux_random_access=(((MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0))/Material_Fields_FieldsPerFrame)%((File_Umf*)UMF_File)->GopSize)==0;
+                            Demux_random_access=(MediaFrameOffset%(int64s)((File_Umf*)UMF_File)->GopSize)==0;
                         else
                             Demux_random_access=false;
                     }
@@ -1473,14 +1480,15 @@ void File_Gxf::media()
                 {
                     if (Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code))
                     {
-                        Frame_Count_NotParsedIncluded=(int64u)((MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0))/Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code)*48000/32768/Material_Fields_FieldsPerFrame); //A block is 32768 samples at 48 KHz
-                        FrameInfo.PTS=TimeCode_First+Frame_Count_NotParsedIncluded*1000000000*32768/48000; //A block is 32768 samples at 48 KHz
+                        int64s Block=(int64s)floor(((float64)MediaFieldOffset)/Gxf_FrameRate(Streams[TrackNumber].FrameRate_Code)*48000/32768/Material_Fields_FieldsPerFrame); //A block is 32768 samples at 48 KHz
+                        int64s PTS_Relative=Block>=0?(Block*2048000000/3):-((2-Block*2048000000)/3); //1000000000*32768/48000 rounded down
                         if (Material_Fields_First_IsValid && MediaFieldNumber!=Material_Fields_First && Streams[TrackNumber].FirstFrameDuration) //In case of offset, MediaFieldNumber-Material_Fields_First is not well rounded
                         {
-                            FrameInfo.PTS+=Streams[TrackNumber].FirstFrameDuration;
-                            Frame_Count_NotParsedIncluded++;
+                            PTS_Relative+=Streams[TrackNumber].FirstFrameDuration;
+                            Block++;
                         }
-                        FrameInfo.DTS=FrameInfo.PTS;
+                        Frame_Count_NotParsedIncluded=MediaFieldOffset<0?(int64u)-1:Block;
+                        FrameInfo.DTS=FrameInfo.PTS=(PTS_Relative<0 && (TimeCode_First==(int64u)-1 || (int64u)-PTS_Relative>TimeCode_First))?(int64u)-1:(TimeCode_First+PTS_Relative);
                     }
                     else
                         FrameInfo.DTS=FrameInfo.PTS=(int64u)-1;
@@ -1490,7 +1498,10 @@ void File_Gxf::media()
                 else
                 {
                     if (Gxf_FrameRate(Streams[0x00].FrameRate_Code))
-                        FrameInfo.DTS=FrameInfo.PTS=TimeCode_First+float64_int64s(((float64)(MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0)))*1000000000/Gxf_FrameRate(Streams[0x00].FrameRate_Code)/Material_Fields_FieldsPerFrame);
+                    {
+                        int64s DTS_Relative=float64_int64s(((float64)MediaFieldOffset)*1000000000/Gxf_FrameRate(Streams[0x00].FrameRate_Code)/Material_Fields_FieldsPerFrame);
+                        FrameInfo.DTS=FrameInfo.PTS=(DTS_Relative<0 && (TimeCode_First==(int64u)-1 || (int64u)-DTS_Relative>TimeCode_First))?(int64u)-1:(TimeCode_First+DTS_Relative);
+                    }
                     else
                         FrameInfo.DTS=FrameInfo.PTS=(int64u)-1;
                     FrameInfo.DUR=(int64u)-1;
@@ -1501,7 +1512,7 @@ void File_Gxf::media()
                 #endif //MEDIAINFO_SEEK
                 {
                     if (Gxf_MediaTypes_StreamKind(Streams[TrackNumber].MediaType)!=Stream_Audio)
-                        Frame_Count_NotParsedIncluded=(MediaFieldNumber-(Material_Fields_First_IsValid?Material_Fields_First:0))/Material_Fields_FieldsPerFrame;
+                        Frame_Count_NotParsedIncluded=MediaFrameOffset<0?(int64u)-1:MediaFrameOffset;
                     Demux_Level=(!Streams[TrackNumber].Parsers.empty() && (Streams[TrackNumber].Parsers[0]->Demux_UnpacketizeContainer || Streams[TrackNumber].Parsers[0]->Demux_Level==2))?4:2; //Intermediate (D-10 Audio) / Container
                     Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset), ContentType_MainStream);
                 }

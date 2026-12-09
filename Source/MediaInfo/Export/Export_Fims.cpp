@@ -1286,13 +1286,14 @@ Ztring Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
 
     //format - duration
     bool durationDone=false;
-    if (!MI.Get(Stream_General, 0, General_Duration).empty())
+    float64 DurationS=MI.Get(Stream_General, 0, General_Duration).To_float64()/1000;
+    if (!MI.Get(Stream_General, 0, General_Duration).empty() && DurationS>=0 && DurationS<18446744073709551616.0) //Seconds as int64u
     {
-        float64 DurationS=MI.Get(Stream_General, 0, General_Duration).To_float64()/1000;
-        int64u DurationH=(int64u)(DurationS/60/60);
-        DurationS-=DurationH*60*60;
-        int64u DurationM=(int64u)(DurationS/60);
-        DurationS-=DurationM*60;
+        int64u Seconds=(int64u)DurationS;
+        int64u DurationH=Seconds/(60*60);
+        int64u DurationM=Seconds/60%60;
+        DurationS-=Seconds; //Fractional part, exact
+        DurationS+=Seconds%60;
         Ztring Duration;
         if (DurationH)
             Duration+=Ztring::ToZtring(DurationH)+__T('H');

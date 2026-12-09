@@ -1802,9 +1802,9 @@ bool File_Mk::Synchronize()
 void File_Mk::Read_Buffer_Continue()
 {
     //Handling CRC32 computing when there is no need of the data (data not parsed, only needed for CRC32)
-    if (CRC32Compute_SkipUpTo>File_Offset)
+    if (CRC32Compute_SkipUpTo>File_Offset+Buffer_Offset)
     {
-        int64u Size=CRC32Compute_SkipUpTo-File_Offset;
+        int64u Size=CRC32Compute_SkipUpTo-(File_Offset+Buffer_Offset);
         if (Element_Size>Size)
             Element_Size=Size;
         Element_Offset=Element_Size;
@@ -4458,8 +4458,9 @@ void File_Mk::Segment_Tracks_TrackEntry_BlockAdditionMapping_Manage()
     if (Parser)
     {
         Open_Buffer_Init(Parser);
-        stream& streamItem=Stream[TrackNumber];
-        streamItem.BlockAdditions[BlockAddIDValue].Parser=Parser;
+        auto& BlockAddition=Stream[TrackNumber].BlockAdditions[BlockAddIDValue];
+        delete BlockAddition.Parser; //A previous BlockAdditionMapping with the same BlockAddIDValue is replaced
+        BlockAddition.Parser=Parser;
     }
 }
 
@@ -4585,6 +4586,7 @@ void File_Mk::Segment_Tracks_TrackEntry_ContentEncodings_ContentEncoding_Content
         if (Segment_Info_Count>1)
             return; //First element has the priority
         stream& streamItem = Stream[TrackNumber];
+        delete[] streamItem.ContentCompSettings_Buffer; //A previous ContentCompSettings is replaced
         streamItem.ContentCompSettings_Buffer=new int8u[(size_t)Element_Size];
         std::memcpy(streamItem.ContentCompSettings_Buffer, Buffer+Buffer_Offset, (size_t)Element_Size);
         streamItem.ContentCompSettings_Buffer_Size=(size_t)Element_Size;
@@ -5027,17 +5029,18 @@ void File_Mk::Segment_Tracks_TrackEntry_TrackNumber()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Fill(StreamKind_Last, StreamPos_Last, General_ID, TrackNumber);
-        stream& streamItem = Stream[TrackNumber];
         auto Previous=Stream.find((int64u)-1);
-        if (Previous!=Stream.end() && TrackNumber!=(int64u)-1) //(int64u)-1 would be streamItem itself
+        if (Previous!=Stream.end() && TrackNumber!=(int64u)-1) //(int64u)-1 would be the stream itself
         {
-            streamItem=Previous->second;
-            //The memory allocated by the elements before TrackNumber is now owned by streamItem, it must not be deleted by the erase
+            Stream.erase(TrackNumber); //A previous track entry with the same TrackNumber is replaced, the memory it owns is deleted
+            Stream[TrackNumber]=Previous->second;
+            //The memory allocated by the elements before TrackNumber is now owned by Stream[TrackNumber], it must not be deleted by the erase
             Previous->second.Parser=nullptr;
             Previous->second.ContentCompSettings_Buffer=nullptr;
             Previous->second.BlockAdditions.clear();
             Stream.erase(Previous);
         }
+        stream& streamItem=Stream[TrackNumber];
         if (StreamKind_Last!=Stream_Max)
         {
             streamItem.StreamKind=StreamKind_Last;

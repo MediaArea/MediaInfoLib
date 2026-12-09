@@ -389,6 +389,17 @@ bool File_Aac::FileHeader_Begin()
         case Mode_ADIF                :
         case Mode_ADTS                :
                                         break;
+        case Mode_LATM                :
+                                        if (IsSub && !IsFormatCandidate)
+                                            return true; //no file header test with LATM given by a container
+                                        if (Buffer_Size<4)
+                                            return false;
+                                        if (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446) //Matroska or PDF, the synchronization may find LATM frames in an attachment
+                                        {
+                                            File__Tags_Helper::Reject("AAC");
+                                            return false;
+                                        }
+                                        return true;
         default                       : return true; //no file header test with other modes
     }
 
@@ -691,7 +702,7 @@ bool File_Aac::Synchronize_ADTS()
                     continue;
                 }
             }
-            if (IsSub && Buffer_Offset+aac_frame_length==Buffer_Size)
+            if (IsSub && !IsFormatCandidate && Buffer_Offset+aac_frame_length==Buffer_Size)
                 break;
             if (File_Offset+Buffer_Offset+aac_frame_length!=File_Size-File_EndTagSize)
             {
@@ -701,7 +712,7 @@ bool File_Aac::Synchronize_ADTS()
 
                 //After other data, a single frame with padding up to the end is likely a coincidence, also in another file (e.g. in a picture ending with zeros)
                 bool SingleFrame_IsPossible=Status[IsAccepted] || NotZero_Offset==File_Offset+Buffer_Offset;
-                if (IsSub && SingleFrame_IsPossible && Buffer_Offset+aac_frame_length==Buffer_Size)
+                if (IsSub && !IsFormatCandidate && SingleFrame_IsPossible && Buffer_Offset+aac_frame_length==Buffer_Size)
                     break; //while()
                 if (Buffer_Offset+aac_frame_length+2>Buffer_Size)
                 {
@@ -748,7 +759,7 @@ bool File_Aac::Synchronize_ADTS()
                         while (Buffer_Offset+aac_frame_length+aac_frame_length2<Buffer_Size && Buffer[Buffer_Offset+aac_frame_length+aac_frame_length2]==0x00)
                             aac_frame_length2++;
 
-                        if (IsSub && Buffer_Offset+aac_frame_length+aac_frame_length2==Buffer_Size)
+                        if (IsSub && !IsFormatCandidate && Buffer_Offset+aac_frame_length+aac_frame_length2==Buffer_Size)
                             break; //while()
                         if (Buffer_Offset+aac_frame_length+aac_frame_length2+2>Buffer_Size)
                         {
@@ -785,7 +796,7 @@ bool File_Aac::Synchronize_ADTS()
                                 while (Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3<Buffer_Size && Buffer[Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3]==0x00)
                                     aac_frame_length3++;
 
-                                if (IsSub && Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3==Buffer_Size)
+                                if (IsSub && !IsFormatCandidate && Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3==Buffer_Size)
                                     break; //while()
                                 if (Buffer_Offset+aac_frame_length+aac_frame_length2+aac_frame_length3+2>Buffer_Size)
                                 {
@@ -871,7 +882,7 @@ bool File_Aac::Synchronize_LATM()
         {
             //Testing next start, to be sure
             size_t Size0=3+(CC2(Buffer+Buffer_Offset+1)&0x1FFF); //audioMuxLengthBytes
-            if (IsSub && Buffer_Offset+Size0==Buffer_Size)
+            if (IsSub && !IsFormatCandidate && Buffer_Offset+Size0==Buffer_Size)
                 break;
             if (File_Offset+Buffer_Offset+Size0!=File_Size-File_EndTagSize)
             {
