@@ -4786,7 +4786,15 @@ void File_Mpeg4::moov_iods()
 void File_Mpeg4::moov_meta()
 {
     Element_Name("Metadata");
-    if (Element_Size>=12 && BigEndian2int32u(Buffer+Buffer_Offset+4)<=Element_Size) {
+
+    //Version and flags are present only if the first box is a known one, its start is needed
+    const auto TotalSize=Element_TotalSize_Get();
+    if (TotalSize>=12 && Element_Size<12 && !IsParsing_cmov && File_Offset+Buffer_Offset+12<=File_Size)
+    {
+        Element_WaitForMoreData();
+        return;
+    }
+    if (Element_Size>=12 && BigEndian2int32u(Buffer+Buffer_Offset+4)<=TotalSize) {
         switch (BigEndian2int32u(Buffer + Buffer_Offset + 8)) {
         case Elements::moov_udta_meta_keys:
         case Elements::moov_udta_meta_hdlr:
@@ -12448,16 +12456,7 @@ void File_Mpeg4::moov_udta_MCPS()
 //---------------------------------------------------------------------------
 void File_Mpeg4::moov_udta_meta()
 {
-    Element_Name("Metadata");
-    if (Element_Size>=12 && BigEndian2int32u(Buffer+Buffer_Offset+4)<=Element_Size) {
-        switch (BigEndian2int32u(Buffer + Buffer_Offset + 8)) {
-        case Elements::moov_udta_meta_keys:
-        case Elements::moov_udta_meta_hdlr:
-        case Elements::moov_udta_meta_ilst:
-        case Elements::moov_udta_meta_uuid:
-            VERSION_FLAG(0);
-        }
-    }
+    moov_meta();
 
     //Filling
     moov_meta_hdlr_Type=Elements::moov_udta_meta;
