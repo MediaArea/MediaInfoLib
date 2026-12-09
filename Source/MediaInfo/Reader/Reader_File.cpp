@@ -276,7 +276,13 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
         #endif //MEDIAINFO_ADVANCED
             {
                 if (FileSizes_Others.empty())
-                    FileSizes_Others=File::Sizes_Get(vector<Ztring>(Names.begin()+1, Names.end())); //Quicker than one by one, without the first file which may be elsewhere (e.g. an initialization segment) and would change the directory listed
+                {
+                    vector<bool> NotFound;
+                    FileSizes_Others=File::Sizes_Get(vector<Ztring>(Names.begin()+1, Names.end()), &NotFound); //Quicker than one by one, without the first file which may be elsewhere (e.g. an initialization segment) and would change the directory listed
+                    for (size_t Pos=0; Pos<NotFound.size() && Pos<FileMissing_Others.size(); Pos++)
+                        if (NotFound[Pos])
+                            FileMissing_Others[Pos]=true; //Not opened, as a file not opened by a previous parser
+                }
                 for (size_t Pos=0; Pos<FileSizes_Others.size(); Pos++)
                 {
                     MI->Config.File_Sizes.push_back(FileSizes_Others[Pos]);
