@@ -65,6 +65,10 @@ static const size_t Tlv_Header_Size=4;
 //Count of consecutive packets with a coherent content for considering the stream as synchronized
 static const size_t Tlv_Synchro_Count=8;
 
+//Count of checked bytes of the last packets of a file not yet detected (a file with few packets):
+//2 per packet (synchronization byte and known type) plus the content with a checked value, so 4 packets or fewer packets with a checked content
+static const size_t Tlv_Synchro_Checked_FileEnd=8;
+
 //Count of flows without header compression, the other ones are ignored
 static const size_t Tlv_Uncompressed_Flows_Count_Max=256;
 
@@ -215,6 +219,30 @@ static bool Tlv_IsCoherent(int8u packet_type, int16u length, const int8u* Data, 
 }
 
 //---------------------------------------------------------------------------
+// Count of bytes of the content of a coherent and complete packet having a checked value
+static size_t Tlv_Checked_Size(int8u packet_type, int16u length, const int8u* Data)
+{
+    switch (packet_type)
+    {
+        case packet_type::IPv4_packet :
+                                        return BigEndian2int16u(Data+2)==length?2:0; //Total length
+        case packet_type::IPv6_packet :
+                                        return BigEndian2int16u(Data+4)==length-40?2:0; //Payload length
+        case packet_type::Transmission_control_signal_packet :
+                                        {
+                                        int32u CRC_32=0xFFFFFFFF;
+                                        const int8u* End=Data+3+(BigEndian2int16u(Data+1)&0x0FFF);
+                                        while (Data<End)
+                                            CRC_32=(CRC_32<<8)^CRC_32_MPEG_2_Table[(CRC_32>>24)^(*Data++)];
+                                        return CRC_32?0:4;
+                                        }
+        case packet_type::Null_packet :
+                                        return length; //Padding bytes
+        default                       : return 0;
+    }
+}
+
+//---------------------------------------------------------------------------
 File_Tlv::ip_address::ip_address()
     : IsIPv6(false)
 {
@@ -337,6 +365,7 @@ void File_Tlv::Streams_Finish()
         }
     }
 
+    Parsers.clear();
     Compressed_Flows.clear();
     Uncompressed_Flows.clear();
 }
@@ -380,9 +409,21 @@ bool File_Tlv::Synchronize()
         {
             if (Count==Tlv_Synchro_Count)
                 return true;
-            if (Count && File_Offset+Buffer_Size>=File_Size && (Status[IsAccepted] || Offset<=Buffer_Size))
+            if (!Count || File_Offset+Buffer_Size<File_Size)
+                return false; //Need more data
+            if (Status[IsAccepted])
                 return true; //Last packets of the file
-            return false; //Need more data
+            if (Offset>Buffer_Size)
+                return false; //The last packet is not complete
+            size_t Checked=0;
+            Offset=Buffer_Offset;
+            for (; Count; Count--)
+            {
+                int16u length=BigEndian2int16u(Buffer+Offset+2);
+                Checked+=2+Tlv_Checked_Size(Buffer[Offset+1], length, Buffer+Offset+Tlv_Header_Size);
+                Offset+=Tlv_Header_Size+length;
+            }
+            return Checked>=Tlv_Synchro_Checked_FileEnd; //Last packets of the file, if a single empty packet it may be anything
         }
 
         Buffer_Offset++;
@@ -633,12 +674,10 @@ void File_Tlv::Header_compressed_IP_packet()
     flow& Flow=Compressed_Flows[CID];
 
     //Lost packets
+    //A context carries several streams and the missing packet may be from any of them, so the parser is not resynchronized,
+    //it has its own sequence numbers for knowing which stream misses a packet
     if (Flow.SN!=(int8u)-1 && SN!=((Flow.SN+1)&0xF))
-    {
         Element_Info1("Discontinuity");
-        if (Flow.Parser)
-            Flow.Parser->Open_Buffer_Unsynch();
-    }
     Flow.SN=SN;
 
     switch (CID_header_type)
@@ -722,6 +761,7 @@ void File_Tlv::Transmission_control_signal_packet()
     //Parsing
     int16u table_id_extension;
     int8u table_id;
+    bool current_next_indicator;
     Get_B1 (table_id,                                           "table_id");
     BS_Begin();
     Skip_SB(                                                    "section_syntax_indicator");
@@ -733,7 +773,7 @@ void File_Tlv::Transmission_control_signal_packet()
     BS_Begin();
     Skip_S1( 2,                                                 "reserved");
     Skip_S1( 5,                                                 "version_number");
-    Skip_SB(                                                    "current_next_indicator");
+    Get_SB (    current_next_indicator,                         "current_next_indicator");
     BS_End();
     Skip_B1(                                                    "section_number");
     Skip_B1(                                                    "last_section_number");
@@ -746,7 +786,7 @@ void File_Tlv::Transmission_control_signal_packet()
         case 0xFE : if (!table_id_extension)
                     {
                         Element_Info1("AMT");
-                        AMT();
+                        AMT(current_next_indicator);
                     }
                     break;
         default   : ;
@@ -798,7 +838,8 @@ void File_Tlv::TLV_NIT()
 }
 
 //---------------------------------------------------------------------------
-void File_Tlv::AMT()
+// IsCurrent is false for a table which is not yet applicable, it is not used
+void File_Tlv::AMT(bool IsCurrent)
 {
     //Parsing
     std::vector<amt_entry> Entries;
@@ -841,8 +882,11 @@ void File_Tlv::AMT()
     }
 
     FILLING_BEGIN();
-        Amt=Entries;
-        Amt_IsKnown=true;
+        if (IsCurrent)
+        {
+            Amt=Entries;
+            Amt_IsKnown=true;
+        }
     FILLING_END();
 }
 

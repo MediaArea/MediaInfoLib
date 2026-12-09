@@ -83,7 +83,7 @@ private :
     std::map<int16u, fragments> Mpu_Fragments;
     std::map<int16u, fragments> Signalling_Fragments;
     size_t Fragments_Size=0;                //Of all fragments in memory
-    void Fragments_Sequence(fragments& Fragments);
+    bool Fragments_Sequence(fragments& Fragments);
     void Fragments_Clear(fragments& Fragments);
     bool Fragments_Append(fragments& Fragments, const int8u* Data, size_t Size);
 
