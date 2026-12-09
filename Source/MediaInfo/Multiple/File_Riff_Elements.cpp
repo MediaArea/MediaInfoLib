@@ -917,11 +917,15 @@ void File_Riff::AIFF_COMM()
     const Ztring Format=MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec);
 
     //Sample count, numSampleFrames is a count of packets for compressed formats
-    int8u SamplesPerFrame;
+    int16u SamplesPerFrame;
     if (Codec.empty() || Format==__T("PCM") || Codec==__T("alaw") || Codec==__T("ulaw") || Codec==__T("ALAW") || Codec==__T("ULAW"))
         SamplesPerFrame=1;
+    else if (Codec==__T("MAC3") || Codec==__T("MAC6"))
+        SamplesPerFrame=6;
     else if (Codec==__T("ima4"))
         SamplesPerFrame=64;
+    else if (Codec==__T("GSM ") || Codec==__T("GSM"))
+        SamplesPerFrame=160;
     else
         SamplesPerFrame=0;
     if (SamplesPerFrame)
