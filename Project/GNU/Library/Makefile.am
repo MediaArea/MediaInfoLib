@@ -227,6 +227,7 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/Video/File_Apv.cpp \
                        ../../../Source/MediaInfo/Video/File_Av1.cpp \
                        ../../../Source/MediaInfo/Video/File_Av2.cpp \
+                       ../../../Source/MediaInfo/Video/File__Nalu.cpp \
                        ../../../Source/MediaInfo/Video/File_Avc.cpp \
                        ../../../Source/MediaInfo/Video/File_Avc_Duplicate.cpp \
                        ../../../Source/MediaInfo/Video/File_AvsV.cpp \

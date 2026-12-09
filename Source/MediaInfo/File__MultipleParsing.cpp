@@ -192,6 +192,9 @@
 #if defined(MEDIAINFO_VC3_YES)
     #include "MediaInfo/Video/File_Vc3.h"
 #endif
+#if defined(MEDIAINFO_VVC_YES)
+    #include "MediaInfo/Video/File_Vvc.h"
+#endif
 #if defined(MEDIAINFO_Y4M_YES)
     #include "MediaInfo/Video/File_Y4m.h"
 #endif
@@ -650,6 +653,9 @@ File__MultipleParsing::File__MultipleParsing()
     #endif
     #if defined(MEDIAINFO_VC1_YES)
         Parser.push_back(new File_Vc1());
+    #endif
+    #if defined(MEDIAINFO_VVC_YES)
+        Parser.push_back(new File_Vvc());
     #endif
     #if defined(MEDIAINFO_Y4M_YES)
         Parser.push_back(new File_Y4m());

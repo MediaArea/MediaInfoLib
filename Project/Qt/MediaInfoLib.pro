@@ -250,6 +250,7 @@ HEADERS += \
         ../../Source/MediaInfo/Video/File_Apv.h \
         ../../Source/MediaInfo/Video/File_Av1.h \
         ../../Source/MediaInfo/Video/File_Av2.h \
+        ../../Source/MediaInfo/Video/File__Nalu.h \
         ../../Source/MediaInfo/Video/File_Avc.h \
         ../../Source/MediaInfo/Video/File_AvsV.h \
         ../../Source/MediaInfo/Video/File_Avs3V.h \
@@ -504,6 +505,7 @@ SOURCES += \
         ../../Source/MediaInfo/Video/File_Apv.cpp \
         ../../Source/MediaInfo/Video/File_Av1.cpp \
         ../../Source/MediaInfo/Video/File_Av2.cpp \
+        ../../Source/MediaInfo/Video/File__Nalu.cpp \
         ../../Source/MediaInfo/Video/File_Avc.cpp \
         ../../Source/MediaInfo/Video/File_Avc_Duplicate.cpp \
         ../../Source/MediaInfo/Video/File_AvsV.cpp \
