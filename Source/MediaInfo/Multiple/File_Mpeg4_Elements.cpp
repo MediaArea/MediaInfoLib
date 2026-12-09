@@ -3181,6 +3181,7 @@ void File_Mpeg4::meta_iprp_ipco()
         meta_iprp_ipco_File_Offset=File_Offset+Buffer_Offset-8;
         #endif
         meta_iprp_ipco_Buffer_Size=(size_t)Element_Size;
+        delete[] meta_iprp_ipco_Buffer; //A previous container still waiting
         meta_iprp_ipco_Buffer=new int8u[meta_iprp_ipco_Buffer_Size];
         memcpy(meta_iprp_ipco_Buffer, Buffer+Buffer_Offset, meta_iprp_ipco_Buffer_Size);
 
@@ -3611,6 +3612,7 @@ void File_Mpeg4::meta_iprp_ipma()
         File_Offset=File_Offset_Save;
         Element_Offset=Element_Size_Save;
         Element_Size=Element_Size_Save;
+        delete[] Buffer_Temp; //Data kept by the parsing of the properties when a property is bigger than the container
         Buffer_Temp=Buffer_Temp_Save;
         Buffer_Temp_Size=Buffer_Temp_Size_Save;
         Buffer_Temp_Size_Max=Buffer_Temp_Size_Max_Save;
