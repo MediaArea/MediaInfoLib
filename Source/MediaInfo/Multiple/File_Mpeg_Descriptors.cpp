@@ -62,6 +62,7 @@ namespace Elements
     const int32u KLVA=0x4B4C5641; //KLV Packets
     const int32u Opus=0x4F707573; //Opus
     const int32u S14A=0x53313441; //ATSC - Satellite
+    const int32u VVC_=0x56564320; //VVC
     const int32u SCTE=0x53435445; //SCTE
     const int32u TSHV=0x54534856; //TSHV
     const int32u VC_1=0x56432D31; //Exactly VC-1
@@ -871,6 +872,7 @@ const char* Mpeg_Descriptors_registration_format_identifier_Format(int32u format
         case Elements::GA94 : return "ATSC - Terrestrial";
         case Elements::HDMV : return "Blu-ray";
         case Elements::HEVC : return "HEVC";
+        case Elements::VVC_ : return "VVC";
         case Elements::KLVA : return "KLV";
         case Elements::S14A : return "ATSC - Satellite";
         case Elements::Opus : return "Opus";
@@ -893,6 +895,7 @@ stream_t Mpeg_Descriptors_registration_format_identifier_StreamKind(int32u forma
         case Elements::DTS2 : return Stream_Audio;
         case Elements::DTS3 : return Stream_Audio;
         case Elements::HEVC : return Stream_Video;
+        case Elements::VVC_ : return Stream_Video;
         case Elements::Opus : return Stream_Audio;
         case Elements::VC_1 : return Stream_Video;
         default :             return Stream_Max;
@@ -928,6 +931,7 @@ const char* Mpeg_Descriptors_stream_Format(int8u descriptor_tag, int32u format_i
                 case Elements::DTS3 : return "DTS";
                 case Elements::KLVA : return "KLV";
                 case Elements::HEVC : return "HEVC";
+                case Elements::VVC_ : return "VVC";
                 case Elements::VC_1 : return "VC-1";
                 case Elements::drac : return "Dirac";
                 default                     :
@@ -975,6 +979,7 @@ const char* Mpeg_Descriptors_stream_Codec(int8u descriptor_tag, int32u format_id
                 case Elements::DTS3 : return "DTS";
                 case Elements::KLVA : return "KLV";
                 case Elements::HEVC : return "HEVC";
+                case Elements::VVC_ : return "VVC";
                 case Elements::VC_1 : return "VC-1";
                 case Elements::drac : return "Dirac";
                 default                     :
@@ -1073,6 +1078,7 @@ stream_t Mpeg_Descriptors_stream_Kind(int8u descriptor_tag, int32u format_identi
                 case Elements::DTS2 : return Stream_Audio;
                 case Elements::DTS3 : return Stream_Audio;
                 case Elements::HEVC : return Stream_Video;
+                case Elements::VVC_ : return Stream_Video;
                 case Elements::VC_1 : return Stream_Video;
                 case Elements::drac : return Stream_Video;
                 default                     :

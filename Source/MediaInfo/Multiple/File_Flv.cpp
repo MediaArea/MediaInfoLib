@@ -38,6 +38,9 @@
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
 #endif
+#if defined(MEDIAINFO_VVC_YES)
+    #include "MediaInfo/Video/File_Vvc.h"
+#endif
 #if defined(MEDIAINFO_AAC_YES)
     #include "MediaInfo/Audio/File_Aac.h"
 #endif
@@ -1100,6 +1103,8 @@ void File_Flv::video()
         //Parsing video data
         if (isExVideoHeader && PacketType!=Metadata && FrameType==Command)
             Skip_XX(Element_Size-Element_Offset,                "Unknown"); //No video data in a command frame
+        else if (isExVideoHeader && videoFourCc==0x76766331)
+            video_VVC(PacketType);
         else
         switch (Codec)
         {
@@ -1342,6 +1347,57 @@ void File_Flv::video_AVC(int8u PacketType_plus1)
                     }
                 #else
                     Skip_XX(Element_Size-Element_Offset,        "AVC Data");
+                    video_stream_Count=false; //Unable to parse it
+                #endif
+                break;
+        default: Skip_XX(Element_Size-Element_Offset,           "Unknown");
+                 video_stream_Count=false; //Unable to parse it
+    }
+}
+
+//---------------------------------------------------------------------------
+// With the extended video header only: the sequence start is a VvcDecoderConfigurationRecord, the frames are NAL units prefixed by their size
+void File_Flv::video_VVC(int8u PacketType)
+{
+    if (PacketType==CodedFrames)
+    {
+        if (Element_Offset>Element_Size || Element_Size-Element_Offset<3)
+        {
+            Trusted_IsNot("Truncated video header");
+            return;
+        }
+        Info_B3(CompositionTime,                                "CompositionTime"); Param_Info1(Ztring::ToZtring((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
+    }
+
+    switch (PacketType)
+    {
+        case SequenceStart:
+        case CodedFrames:
+        case CodedFramesX:
+                #ifdef MEDIAINFO_VVC_YES
+                    if (Stream[Stream_Video].Parser==NULL) //Also without sequence start, the framing of the frames is probed
+                    {
+                        File_Vvc* Parser=new File_Vvc;
+                        Stream[Stream_Video].Parser=Parser;
+                        Open_Buffer_Init(Parser);
+                        Parser->FrameIsAlwaysComplete=true;
+                        Parser->MustParse_VPS_SPS_PPS=PacketType==SequenceStart;
+                        Parser->MustSynchronize=false;
+                        Parser->SizedBlocks=true;
+                        Parser->SizedBlocks_Probe=true; //Used if there is no usable configuration record
+                    }
+
+                    //Parsing
+                    Open_Buffer_Continue(Stream[Stream_Video].Parser);
+
+                    //Disabling this stream
+                    if (PacketType!=SequenceStart && (Stream[Stream_Video].Parser->File_GoTo!=(int64u)-1 || Stream[Stream_Video].Parser->Count_Get(Stream_Video)>0 || (Config->ParseSpeed<1.0 && Stream[Stream_Video].PacketCount>=300)))
+                    {
+                        Stream[Stream_Video].Parser->Open_Buffer_Unsynch();
+                        video_stream_Count=false;
+                    }
+                #else
+                    Skip_XX(Element_Size-Element_Offset,        "VVC Data");
                     video_stream_Count=false; //Unable to parse it
                 #endif
                 break;

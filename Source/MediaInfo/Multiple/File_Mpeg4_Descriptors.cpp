@@ -116,6 +116,7 @@ static const char* Mpeg4_Descriptors_ObjectTypeIndication(int8u ID)
         case 0x22 : return "Parameter Sets for Visual ISO/IEC 14496-10 (AVC)";
         case 0x24 : return "ALS"; //Not sure
         case 0x2B : return "SAOC"; //Not sure
+        case 0x33 : return "Visual ISO/IEC 23090-3 (VVC)";
         case 0x40 : return "Audio ISO/IEC 14496-3 (AAC)";
         case 0x60 : return "Visual ISO/IEC 13818-2 Simple Profile (MPEG Video)";
         case 0x61 : return "Visual ISO/IEC 13818-2 Main Profile (MPEG Video)";
@@ -702,6 +703,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             {
                 case 0x20 :
                 case 0x21 :
+                case 0x33 :
                 case 0x60 :
                 case 0x61 :
                 case 0x62 :
@@ -753,6 +755,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0x20 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "MPEG-4 Visual", Unlimited, true, true); break;
             case 0x21 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "AVC", Unlimited, true, true); break;
             //case 0x22 Parameter Sets for AVC
+            case 0x33 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "VVC", Unlimited, true, true); break;
             case 0x40 : break; //MPEG-4 Audio (several formats are possible)
             case 0x60 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "MPEG Video", Unlimited, true, true); Fill(Stream_Video, StreamPos_Last, Video_Format_Profile, "Simple" , Unlimited, true, true); Fill(Stream_Video, StreamPos_Last, Video_Format_Version, "Version 2", Unlimited, true, true); break; //MPEG-2V Simple
             case 0x61 : Fill(Stream_Video   , StreamPos_Last, Video_Format, "MPEG Video", Unlimited, true, true); Fill(Stream_Video, StreamPos_Last, Video_Format_Profile, "Main"   , Unlimited, true, true); Fill(Stream_Video, StreamPos_Last, Video_Format_Version, "Version 2", Unlimited, true, true); break; //MPEG-2V Main
