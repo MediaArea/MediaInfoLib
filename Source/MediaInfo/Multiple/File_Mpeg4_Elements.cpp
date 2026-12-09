@@ -4737,12 +4737,14 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         size_t Buffer_Size_Sav=Buffer_Size;
         int8u* Buffer_Temp_Sav=Buffer_Temp;
         size_t Buffer_Temp_Size_Sav=Buffer_Temp_Size;
+        size_t Buffer_Temp_Size_Max_Sav=Buffer_Temp_Size_Max;
         size_t Buffer_Offset_Sav=Buffer_Offset;
         size_t Buffer_Offset_Temp_Sav=Buffer_Offset_Temp;
         Buffer=NULL;
         Buffer_Size=0;
         Buffer_Temp=NULL;
         Buffer_Temp_Size=0;
+        Buffer_Temp_Size_Max=0;
         Buffer_Offset=0;
         Buffer_Offset_Temp=0;
 
@@ -4778,10 +4780,12 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         FirstMoovPos=FirstMoovPos_Sav; //Position in the file, not in the decompressed data
 
         //Resetting buffer
+        delete[] Buffer_Temp; //Copy of the decompressed data, made by a jump inside it
         Buffer=Buffer_Sav;
         Buffer_Size=Buffer_Size_Sav;
         Buffer_Temp=Buffer_Temp_Sav;
         Buffer_Temp_Size=Buffer_Temp_Size_Sav;
+        Buffer_Temp_Size_Max=Buffer_Temp_Size_Max_Sav;
         Buffer_Offset=Buffer_Offset_Sav;
         Buffer_Offset_Temp=Buffer_Offset_Temp_Sav;
 
