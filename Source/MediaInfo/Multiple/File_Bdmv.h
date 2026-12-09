@@ -41,7 +41,8 @@ private :
 
     //Buffer - Global
     void Read_Buffer_Continue ();
-    void   Items_End_Set(int64u End, int64u Next_Start);
+    void   Items_End_Set(int64u& End, int64u Next_Start);
+    int64u Item_End(int64u End);
     int64u Items_Remain(int64u Item_Size);
 
     //Elements

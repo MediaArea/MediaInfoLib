@@ -631,11 +631,23 @@ void File_Bdmv::Read_Buffer_Continue()
 
 //---------------------------------------------------------------------------
 //The items end at the declared end, or at the start of what follows if later (declared length too small), up to the end of the data if they reach it
-void File_Bdmv::Items_End_Set(int64u End, int64u Next_Start)
+//A declared end after the end of the data is replaced by the start of what follows, which is then still parsed
+void File_Bdmv::Items_End_Set(int64u& End, int64u Next_Start)
 {
+    if (End>Element_Size && Next_Start<Element_Size)
+        End=Next_Start;
     Items_End=std::max(End, Next_Start);
     if (Items_End>=Element_Size)
         Items_End=(int64u)-1;
+}
+
+//---------------------------------------------------------------------------
+//An item declared up to after the end of the data ends at the end of the items when something follows them
+int64u File_Bdmv::Item_End(int64u End)
+{
+    if (End>Element_Size && Items_End<Element_Size)
+        return std::max(Items_End, Element_Offset);
+    return End;
 }
 
 //---------------------------------------------------------------------------
@@ -1244,7 +1256,7 @@ void File_Bdmv::Mpls_PlayList()
         int16u number_of_SubPlayItems;
         int8u  SubPath_type;
         Get_B4 (SubPath_length,                                 "length");
-        int64u SubPath_End=Element_Offset+SubPath_length;
+        int64u SubPath_End=Item_End(Element_Offset+SubPath_length);
         Skip_B1(                                                "Unknown");
         Get_B1 (SubPath_type,                                   "SubPath_type");
         Skip_B2(                                                "repeat");
@@ -1281,7 +1293,7 @@ void File_Bdmv::Mpls_PlayList_PlayItem()
     int32u Time_In, Time_Out;
     int16u length;
     Get_B2 (length,                                         "length");
-    int64u End=Element_Offset+length;
+    int64u End=Item_End(Element_Offset+length);
     Get_UTF8 (5, Clip_Information_file_name,                "Clip_Information_file_name"); Element_Info1(Clip_Information_file_name);
     Skip_Local(4,                                           "Clip_codec_identifier");
     Skip_B2(                                                "unknown");
@@ -1472,7 +1484,7 @@ void File_Bdmv::Mpls_PlayList_SubPlayItem(int8u SubPath_type, int16u Pos)
     Ztring Clip_Information_file_name;
     int16u length;
     Get_B2 (length,                                             "length");
-    int64u End=Element_Offset+length;
+    int64u End=Item_End(Element_Offset+length);
     Get_UTF8 (5, Clip_Information_file_name,                    "Clip_Information_file_name"); Element_Info1(Clip_Information_file_name);
     Skip_Local(4,                                               "Clip_codec_identifier");
     Skip_B4(                                                    "unknown");
