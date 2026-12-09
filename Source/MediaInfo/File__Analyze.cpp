@@ -1179,6 +1179,17 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
         if (Hash_ParseUpTo>File_Offset+Buffer_Size+ToAdd_Size)
         {
             File_Offset+=ToAdd_Size;
+            if (Hash_ParseUpTo>File_Size)
+            {
+                //Nothing is parsed up to the end of the file
+                Hash_Fill();
+                if (!Hash && Hash_ParseUpTo==(int64u)-1)
+                {
+                    Hash_ParseUpTo=0;
+                    if (Status[IsFinished])
+                        Buffer_Clear();
+                }
+            }
             return; //No need of this piece of data
         }
         if (Hash_ParseUpTo>=File_Offset && Hash_ParseUpTo<=File_Offset+ToAdd_Size)
@@ -1270,23 +1281,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
         if (Hash_ParseUpTo>File_Size)
             Hash_ParseUpTo=File_Size;
 
-        if (Hash && Hash_Offset>=Config->File_Current_Size && Status[IsAccepted])
-        {
-        for (size_t Hash_Pos=0; Hash_Pos<HashWrapper::HashFunction_Max; ++Hash_Pos)
-        {
-            string Hash_Name(HashWrapper::Name((HashWrapper::HashFunction)Hash_Pos));
-            Ztring Temp;
-            Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
-            string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
-            if (Config->File_Names_Pos<=1 && !Retrieve(Stream_General, 0, HashPos.c_str()).empty() && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
-                Clear(Stream_General, 0, HashPos.c_str());
-            Fill(Stream_General, 0, HashPos.c_str(), Temp);
-            if (Config->File_Names_Pos<=1)
-                Fill_SetOptions(Stream_General, 0, HashPos.c_str(), "N NT");
-        }
-
-            delete Hash; Hash=NULL;
-        }
+        Hash_Fill();
 
         if (Hash && File_GoTo==(int64u)-1 && Buffer_Offset>=Buffer_Size && Hash_Offset>File_Offset+Buffer_Size && Buffer_Offset<Buffer_Size+16*1024*1024)
         {
@@ -1294,7 +1289,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
             Hash_ParseUpTo=File_Offset+Buffer_Offset;
             Buffer_Offset=Buffer_Size;
         }
-        else if (Hash && File_GoTo>Hash_Offset && File_GoTo<Hash_Offset + 16 * 1024 * 1024)
+        else if (Hash && File_GoTo>Hash_Offset && (File_GoTo<Hash_Offset + 16 * 1024 * 1024 || (File_GoTo>File_Size && File_GoTo!=(int64u)-1))) //Also a jump after the end of the file, nothing is parsed there
         {
             //We need the next data
             Hash_ParseUpTo=File_GoTo;
@@ -1319,7 +1314,15 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
             #endif //MEDIAINFO_TRACE
             ForceFinish();
         }
+        #if MEDIAINFO_HASH
+            if (File_GoTo==(int64u)-1)
+                Hash_ReadUpToFileEnd(); //End of the file and no other part of the file to parse
+        #endif //MEDIAINFO_HASH
     }
+    #if MEDIAINFO_HASH
+        if (Status[IsFinished])
+            Hash_ReadUpToFileEnd();
+    #endif //MEDIAINFO_HASH
 
     //Demand to go elsewhere
     if (File_GoTo!=(int64u)-1)
@@ -1518,6 +1521,50 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
     }
 }
 
+//---------------------------------------------------------------------------
+#if MEDIAINFO_HASH
+void File__Analyze::Hash_Fill ()
+{
+    if (!Hash || Hash_Offset<Config->File_Current_Size || !Status[IsAccepted])
+        return;
+
+    for (size_t Hash_Pos=0; Hash_Pos<HashWrapper::HashFunction_Max; ++Hash_Pos)
+    {
+        string Hash_Name(HashWrapper::Name((HashWrapper::HashFunction)Hash_Pos));
+        Ztring Temp;
+        Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
+        string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
+        if (Config->File_Names_Pos<=1 && !Retrieve(Stream_General, 0, HashPos.c_str()).empty() && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
+            Clear(Stream_General, 0, HashPos.c_str());
+        Fill(Stream_General, 0, HashPos.c_str(), Temp);
+        if (Config->File_Names_Pos<=1)
+            Fill_SetOptions(Stream_General, 0, HashPos.c_str(), "N NT");
+    }
+
+    delete Hash; Hash=NULL;
+}
+#endif //MEDIAINFO_HASH
+
+//---------------------------------------------------------------------------
+// Nothing more to parse (parsing finished or end of the file): the content not yet in the hash is read for the hash only
+#if MEDIAINFO_HASH
+void File__Analyze::Hash_ReadUpToFileEnd ()
+{
+    if (!Hash || IsSub || Config->IsFinishing || !Status[IsAccepted] || File_Size==(int64u)-1 || Hash_Offset>=File_Size
+     || Config->File_Names.size()>1) //Sequence of files: only the files parsed are in the list of hashes
+        return;
+
+    if (Hash_Offset==File_Offset+Buffer_Size)
+        File_GoTo=(int64u)-1;
+    else if (Config->File_IsSeekable_Get())
+        File_GoTo=Hash_Offset; //Content skipped by a jump
+    else
+        return;
+    Hash_ParseUpTo=(int64u)-1;
+}
+#endif //MEDIAINFO_HASH
+
+//---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd, size_t ToAdd_Size, bool IsNewPacket, float64 Ratio)
 {
     if (Sub==NULL)
@@ -2253,7 +2300,11 @@ void File__Analyze::Buffer_Clear()
     BS->Attach(NULL, 0);
     BT->Attach(NULL, 0);
     delete[] Buffer_Temp; Buffer_Temp=NULL;
-    if (!Status[IsFinished])
+    if (!Status[IsFinished]
+        #if MEDIAINFO_HASH
+            || Hash_ParseUpTo==(int64u)-1 //The content after the buffer is read for the hash
+        #endif //MEDIAINFO_HASH
+        )
         File_Offset+=Buffer_Size;
     else
     {

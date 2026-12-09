@@ -1917,6 +1917,15 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
         Info->File_GoTo=(int64u)-1;
     }
 
+    #if MEDIAINFO_HASH
+        if (Info->Status[File__Analyze::IsFinished] && Info->Hash_ParseUpTo==(int64u)-1)
+        {
+            std::bitset<32> Status=Info->Status;
+            Status[File__Analyze::IsFinished]=false; //The remaining content is read for the hash
+            return Status;
+        }
+    #endif //MEDIAINFO_HASH
+
     return Info->Status;
     #endif
 }

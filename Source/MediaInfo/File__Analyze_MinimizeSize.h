@@ -1730,6 +1730,8 @@ public :
         HashWrapper*        Hash;
         int64u              Hash_Offset;
         int64u              Hash_ParseUpTo;
+        void                Hash_Fill();
+        void                Hash_ReadUpToFileEnd();
     #endif //MEDIAINFO_HASH
 
     //Errors found when testing the compliance with a specification (e.g. a profile or an edition of a standard)
