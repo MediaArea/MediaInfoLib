@@ -4751,11 +4751,16 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         int64u File_Size_Sav=File_Size;
         if (File_Size<File_Offset+Buffer_Offset+Element_Offset+Dest_Size)
             File_Size=File_Offset+Buffer_Offset+Element_Offset+Dest_Size;
+
+        //Configuring element
+        const auto Element_Offset_Sav=Element_Offset;
+        Element_Offset=0;
         Element_Level++;
-        Header_Fill_Size(File_Size);
+        Header_Fill_Size(Dest_Size); //Elements end at the latest with the decompressed data, no wait or jump for more
         Element_Level--;
 
         //Configuring some status info
+        const auto FirstMoovPos_Sav=FirstMoovPos;
         FirstMoovPos=(int64u)-1;
 
         //Parsing
@@ -4769,6 +4774,8 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         //Resetting file info
         File_Offset=File_Offset_Sav;
         File_Size=File_Size_Sav;
+        File_GoTo=(int64u)-1; //A jump to the end of the decompressed data is not a jump in the file
+        FirstMoovPos=FirstMoovPos_Sav; //Position in the file, not in the decompressed data
 
         //Resetting buffer
         Buffer=Buffer_Sav;
@@ -4791,6 +4798,9 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
             Header_Fill_Size(Element_Sizes_Sav[0]);
             Element_End0();
         }
+
+        //Resetting element
+        Element_Offset=Element_Offset_Sav;
 
         //Filling
         Fill(Stream_General, 0, General_Format_Settings, "Compressed header");
@@ -4843,7 +4853,7 @@ void File_Mpeg4::moov_meta()
 
     //Version and flags are present only if the first box is a known one, its start is needed
     const auto TotalSize=Element_TotalSize_Get();
-    if (TotalSize>=12 && Element_Size<12 && !IsParsing_cmov && File_Offset+Buffer_Offset+12<=File_Size)
+    if (TotalSize>=12 && Element_Size<12 && File_Offset+Buffer_Offset+12<=File_Size)
     {
         Element_WaitForMoreData();
         return;
@@ -5931,7 +5941,7 @@ void File_Mpeg4::moov_trak()
     {
         if (End<=Element_Size)
             return true;
-        if (!IsParsing_cmov && End<=Buffer_MaximumSize/2 && File_Offset+Buffer_Offset+End<=File_Size)
+        if (End<=Buffer_MaximumSize/2 && File_Offset+Buffer_Offset+End<=File_Size)
             Element_WaitForMoreData();
         return false;
     };
