@@ -65,6 +65,9 @@ static const size_t Tlv_Header_Size=4;
 //Count of consecutive packets with a coherent content for considering the stream as synchronized
 static const size_t Tlv_Synchro_Count=8;
 
+//Same, when they are the last packets of a file not yet detected (a file with few packets)
+static const size_t Tlv_Synchro_Count_FileEnd=4;
+
 //Count of flows without header compression, the other ones are ignored
 static const size_t Tlv_Uncompressed_Flows_Count_Max=256;
 
@@ -380,7 +383,7 @@ bool File_Tlv::Synchronize()
         {
             if (Count==Tlv_Synchro_Count)
                 return true;
-            if (Count && File_Offset+Buffer_Size>=File_Size && (Status[IsAccepted] || Offset<=Buffer_Size))
+            if (Count && File_Offset+Buffer_Size>=File_Size && (Status[IsAccepted] || (Count>=Tlv_Synchro_Count_FileEnd && Offset<=Buffer_Size)))
                 return true; //Last packets of the file
             return false; //Need more data
         }
