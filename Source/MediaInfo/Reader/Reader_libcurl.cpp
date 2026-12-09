@@ -254,6 +254,30 @@ string PercentEncode(const string& In)
     }
     return Result;
 }
+// Characters never valid as is in an URL (spaces, controls, non-ASCII bytes, some symbols) are percent-encoded, the rest is kept as is
+string PercentEncode_Invalid(const string& In)
+{
+    string Result;
+    for (string::size_type i=0; i<In.size(); i++)
+    {
+        unsigned char C=(unsigned char)In[i];
+        if (C<=0x20
+         || C>=0x7F
+         || C=='"'
+         || C=='<'
+         || C=='>'
+         || C=='\\'
+         || C=='^'
+         || C=='`'
+         || C=='{'
+         || C=='|'
+         || C=='}')
+            PercentEncode_Add(Result, In[i]);
+        else
+            Result+=In[i];
+    }
+    return Result;
+}
 string PercentDecode(const string& In)
 {
     string Result;
@@ -1392,6 +1416,20 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
         File_URL.Fragment=PercentEncode(File_URL.Fragment);
         Curl_Data->File_Name=Ztring().From_UTF8(File_URL.ToString());
         UrlEncode=MediaInfo_Config::URLEncode_Yes;
+    }
+    else
+    {
+        //Already encoded, but a part may be not (e.g. the name of a file referenced by a file read from an URL)
+        const auto Path=PercentEncode_Invalid(File_URL.Path);
+        const auto Query=PercentEncode_Invalid(File_URL.Query);
+        const auto Fragment=PercentEncode_Invalid(File_URL.Fragment);
+        if (Path!=File_URL.Path || Query!=File_URL.Query || Fragment!=File_URL.Fragment)
+        {
+            File_URL.Path=Path;
+            File_URL.Query=Query;
+            File_URL.Fragment=Fragment;
+            Curl_Data->File_Name=Ztring().From_UTF8(File_URL.ToString());
+        }
     }
 
     //Special cases
