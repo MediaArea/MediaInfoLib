@@ -4715,7 +4715,7 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         int8u* Dest=new int8u[Dest_Size];
         if (uncompress((Bytef*)Dest, &Dest_Size, (const Bytef*)Buffer+Buffer_Offset+4, Source_Size)<0)
         {
-            Skip_XX(Element_Size,                               "Problem during the decompression");
+            Skip_XX(Element_Size-Element_Offset,                "Problem during the decompression");
             delete[] Dest; //Dest=NULL;
             return;
         }
@@ -4771,6 +4771,8 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         IsParsing_cmov=true;
         while (Open_Buffer_Continue_Loop());
         IsParsing_cmov=false;
+        while(Element_Level)
+            Element_End0(); //With the positions in the decompressed data, used for the sizes in the trace
         delete[] Dest; //Dest=NULL;
 
         //Resetting file info
@@ -4790,8 +4792,6 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         Buffer_Offset_Temp=Buffer_Offset_Temp_Sav;
 
         //Configuring level
-        while(Element_Level)
-            Element_End0();
         Element_Level++;
         Header_Fill_Size(File_Size-(File_Offset+Buffer_Offset));
         Element_Level--;
