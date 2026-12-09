@@ -355,7 +355,7 @@ File_Mpeg4::File_Mpeg4()
     ftyp_IsBeyondFileEnd=false;
     IsSecondPass=false;
     IsParsing_mdat=false;
-    IsParsing_cmov=false;
+    moov_cmov_cmvd_IsParsed=false;
     IsFragmented=false;
     StreamOrder=0;
     meta_pitm_item_ID=(int32u)-1;

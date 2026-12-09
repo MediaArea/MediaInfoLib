@@ -4679,7 +4679,7 @@ void File_Mpeg4::moov_cmov_cmvd()
 {
     Element_Name("Data");
 
-    if (IsParsing_cmov) //Not one inside another, the depth would have no limit
+    if (moov_cmov_cmvd_IsParsed) //Only the first one is used, and not one inside another, the depth would have no limit
     {
         Skip_XX(Element_Size,                                   "Data");
         return;
@@ -4725,10 +4725,12 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
 
         //Configuring level
         std::vector<int64u> Element_Sizes_Sav;
+        std::vector<int64u> Element_Codes_Sav;
         size_t Element_Level_Sav=Element_Level;
         while(Element_Level)
         {
             Element_Sizes_Sav.push_back(Element_TotalSize_Get());
+            Element_Codes_Sav.push_back(Element_Code_Get(Element_Level));
             Element_End0();
         }
 
@@ -4764,13 +4766,12 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         //Configuring some status info
         const auto FirstMoovPos_Sav=FirstMoovPos;
         FirstMoovPos=(int64u)-1;
+        moov_cmov_cmvd_IsParsed=true;
 
         //Parsing
         Buffer=Dest;
         Buffer_Size=Dest_Size;
-        IsParsing_cmov=true;
         while (Open_Buffer_Continue_Loop());
-        IsParsing_cmov=false;
         while(Element_Level)
             Element_End0(); //With the positions in the decompressed data, used for the sizes in the trace
         delete[] Dest; //Dest=NULL;
@@ -4799,7 +4800,9 @@ void File_Mpeg4::moov_cmov_cmvd_zlib()
         {
             Element_Begin1(__T("...Continued")); //TODO: better method
             Element_Begin1(__T("...Continued"));
-            Header_Fill_Size(Element_Sizes_Sav[0]);
+            const auto Pos=Element_Level_Sav+1-Element_Level;
+            Header_Fill_Code(Element_Codes_Sav[Pos]);
+            Header_Fill_Size(Element_Sizes_Sav[Pos]);
             Element_End0();
         }
 
