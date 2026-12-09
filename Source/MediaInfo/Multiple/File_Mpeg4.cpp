@@ -3622,6 +3622,11 @@ void File_Mpeg4::Descriptors()
     Finish(&MI);
     Merge(MI, StreamKind_Last, 0, StreamPos_Last);
 
+    //Object type without known format: the format of the sample entry is not the one of the stream, the Codec ID is shown instead
+    if (!MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty()
+     && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
+        Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format));
+
     //Special case: AAC
     if (StreamKind_Last==Stream_Audio
      && (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("AAC")
