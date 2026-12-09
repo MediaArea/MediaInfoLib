@@ -608,11 +608,69 @@ static CURLcode Reader_libcurl_Protocols_Set(CURL* Curl)
 }
 
 //---------------------------------------------------------------------------
+// Message of an HTTP status code not giving the file, with its reason phrase for the most common ones
+// and the code and message of an Amazon S3 error
+static Ztring Reader_libcurl_HttpError(long Code, const void* Body, size_t Body_Size)
+{
+    const char* Reason;
+    switch (Code)
+    {
+        case 400: Reason="Bad Request"; break;
+        case 401: Reason="Unauthorized"; break;
+        case 403: Reason="Forbidden"; break;
+        case 404: Reason="Not Found"; break;
+        case 405: Reason="Method Not Allowed"; break;
+        case 407: Reason="Proxy Authentication Required"; break;
+        case 408: Reason="Request Timeout"; break;
+        case 410: Reason="Gone"; break;
+        case 416: Reason="Range Not Satisfiable"; break;
+        case 429: Reason="Too Many Requests"; break;
+        case 500: Reason="Internal Server Error"; break;
+        case 501: Reason="Not Implemented"; break;
+        case 502: Reason="Bad Gateway"; break;
+        case 503: Reason="Service Unavailable"; break;
+        case 504: Reason="Gateway Timeout"; break;
+        default : Reason=nullptr;
+    }
+    string Message=(Code>=400?"HTTP error ":"HTTP status not supported ")+to_string(Code);
+    if (Reason)
+    {
+        Message+=' ';
+        Message+=Reason;
+    }
+    tinyxml2::XMLDocument document;
+    if (Body_Size && !document.Parse((const char*)Body, Body_Size))
+    {
+        XMLElement* Root=document.FirstChildElement("Error");
+        if (Root)
+        {
+            XMLElement* Error_Code=Root->FirstChildElement("Code");
+            XMLElement* Error_Message=Root->FirstChildElement("Message");
+            const char* Error_Code_Text=Error_Code?Error_Code->GetText():nullptr;
+            const char* Error_Message_Text=Error_Message?Error_Message->GetText():nullptr;
+            if (Error_Code_Text)
+            {
+                Message+=", ";
+                Message+=Error_Code_Text;
+            }
+            if (Error_Message_Text)
+            {
+                Message+=Error_Code_Text?": ":", ";
+                Message+=Error_Message_Text;
+            }
+        }
+    }
+    return Ztring().From_UTF8(Message);
+}
+
+//---------------------------------------------------------------------------
 struct Reader_libcurl_curl_data_getregion
 {
     CURL*               Curl{};
     Ztring              File_Name;
     std::string         Amazon_AWS_Region;
+    bool                Http_Error{}; //The location request is refused, the file is requested without signature
+    bool                Region_NotFound{};
 };
 
 //---------------------------------------------------------------------------
@@ -622,8 +680,9 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
     long http_code=0;
     if (curl_easy_getinfo(((Reader_libcurl_curl_data_getregion*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)!=CURLE_OK || http_code!=200)
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", ")+Ztring().From_UTF8(string((char*)ptr, size*nmemb)));
-        return size*nmemb;
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
+        ((Reader_libcurl_curl_data_getregion*)data)->Http_Error=true;
+        return 0;
     }
 
     //Must be a LocationConstraint XML
@@ -644,7 +703,8 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
     //Error is displayed if region is not filled
     if (((Reader_libcurl_curl_data_getregion*)data)->Amazon_AWS_Region.empty())
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", ")+Ztring().From_UTF8(string((char*)ptr, size*nmemb)));
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", Amazon S3 region not found in the answer"));
+        ((Reader_libcurl_curl_data_getregion*)data)->Region_NotFound=true;
         return 0;
     }
 
@@ -789,9 +849,10 @@ size_t Amazon_AWS_GetRegion(const string &serviceName, const string &bucketName,
     else
     {
         CURLcode Result=curl_easy_perform(Curl);
-        if (Result)
+        if (Result && !Curl_Data2.Http_Error)
         {
-            Reader_Curl->Curl_Log(Result);
+            if (!Curl_Data2.Region_NotFound)
+                Reader_Curl->Curl_Log(Result);
             ToReturn=1;
         }
     }
@@ -877,39 +938,6 @@ size_t Amazon_AWS_Manage(Http::Url &File_URL, Reader_libcurl* Reader_Curl, const
 }
 
 //---------------------------------------------------------------------------
-// Message of an HTTP error status code, with its reason phrase for the most common ones
-static Ztring Reader_libcurl_HttpError(long Code)
-{
-    const char* Reason;
-    switch (Code)
-    {
-        case 400: Reason="Bad Request"; break;
-        case 401: Reason="Unauthorized"; break;
-        case 403: Reason="Forbidden"; break;
-        case 404: Reason="Not Found"; break;
-        case 405: Reason="Method Not Allowed"; break;
-        case 407: Reason="Proxy Authentication Required"; break;
-        case 408: Reason="Request Timeout"; break;
-        case 410: Reason="Gone"; break;
-        case 416: Reason="Range Not Satisfiable"; break;
-        case 429: Reason="Too Many Requests"; break;
-        case 500: Reason="Internal Server Error"; break;
-        case 501: Reason="Not Implemented"; break;
-        case 502: Reason="Bad Gateway"; break;
-        case 503: Reason="Service Unavailable"; break;
-        case 504: Reason="Gateway Timeout"; break;
-        default : Reason=nullptr;
-    }
-    string Message="HTTP error "+to_string(Code);
-    if (Reason)
-    {
-        Message+=' ';
-        Message+=Reason;
-    }
-    return Ztring().From_UTF8(Message);
-}
-
-//---------------------------------------------------------------------------
 size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *data)
 {
     #ifdef MEDIAINFO_DEBUG
@@ -924,18 +952,13 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
         if (File_URL.Protocol=="http" || File_URL.Protocol=="https")
         {
             long http_code = 0;
-            if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)==CURLE_OK && http_code>=400)
+            if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)==CURLE_OK && http_code!=200 && http_code!=206) //206 when the transfer is started again from an offset
             {
-                //The body of the response is a page about the error, not the file
-                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code));
+                //The body of the response is not the file
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
                 ((Reader_libcurl::curl_data*)data)->Http_Error=true;
                 ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
                 return 0;
-            }
-            if (http_code != 200)
-            {
-                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Ztring().From_UTF8(string((char*)ptr, size*nmemb)));
-                return size*nmemb;
             }
         }
         curl_off_t File_Size;
@@ -980,19 +1003,23 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
 
                 //More iterations (growing file)
                 ((Reader_libcurl::curl_data*)data)->CountOfSeconds=0;
+                ((Reader_libcurl::curl_data*)data)->FileOffset=((Reader_libcurl::curl_data*)data)->FileSize;
                 ((Reader_libcurl::curl_data*)data)->FileSize+=File_Size;
-                ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init(((Reader_libcurl::curl_data*)data)->FileSize);
+                ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init(((Reader_libcurl::curl_data*)data)->FileSize, ((Reader_libcurl::curl_data*)data)->FileOffset); //The parsing continues after the data already read
             }
             else
             {
                 //First time
                 ((Reader_libcurl::curl_data*)data)->FileSize=File_Size;
                 ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init(File_Size, ((Reader_libcurl::curl_data*)data)->File_Name);
+                ((Reader_libcurl::curl_data*)data)->FileOffset=0;
             }
         }
         else
+        {
             ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init((int64u)-1, ((Reader_libcurl::curl_data*)data)->File_Name);
-        ((Reader_libcurl::curl_data*)data)->FileOffset=0;
+            ((Reader_libcurl::curl_data*)data)->FileOffset=0;
+        }
         ((Reader_libcurl::curl_data*)data)->Init_AlreadyDone=true;
     }
 
