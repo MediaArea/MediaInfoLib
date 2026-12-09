@@ -39,6 +39,7 @@ public :
     void                            UpdateMetaDataFromSourceEncoding(const string& SourceEncoding, const string& Name, const string& Value);
     bool                            TestContinuousFileNames;
     bool                            ContainerHasNoId;
+    bool                            NamesAreUris=false; //The names are URI references (percent-encoded), not file names
     int64u                          ID_Max;
 
     //Streams management

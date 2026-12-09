@@ -28396,6 +28396,7 @@ void File_Mxf::Locators_Test()
     if (!Locators.empty() && ReferenceFiles==NULL)
     {
         ReferenceFiles_Accept(this, Config);
+        ReferenceFiles->NamesAreUris=true; //Network locators
 
         for (locators::iterator Locator=Locators.begin(); Locator!=Locators.end(); ++Locator)
             if (!Locator->second.IsTextLocator && !Locator->second.EssenceLocator.empty())

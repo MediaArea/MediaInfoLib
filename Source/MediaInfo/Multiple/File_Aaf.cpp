@@ -143,6 +143,9 @@ bool File_Aaf::FileHeader_Begin()
 
     Step=Step_None;
     ReferenceFiles_Accept(this, Config);
+    #if defined(MEDIAINFO_REFERENCES_YES)
+        ReferenceFiles->NamesAreUris=true; //Network locators
+    #endif //MEDIAINFO_REFERENCES_YES
 
     //All should be OK...
     return true;

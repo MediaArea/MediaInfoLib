@@ -81,6 +81,7 @@ bool File_HdsF4m::FileHeader_Begin()
             ReferenceFiles_Accept(this, Config);
 
             #if defined(MEDIAINFO_REFERENCES_YES)
+            ReferenceFiles->NamesAreUris=true;
             //Parsing main elements
             Ztring BaseURL;
 

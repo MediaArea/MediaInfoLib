@@ -92,6 +92,7 @@ std::string URL_Encoded_Encode(const std::string& URL)
 #include <set>
 #include <algorithm>
 #include <cfloat>
+#include <cstring>
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Events_Internal.h"
     #include "MediaInfo/MediaInfo_Config_PerPackage.h"
@@ -185,6 +186,62 @@ static bool File__ReferenceFilesHelper_IsRelative(const Ztring& Name)
 {
     return FileName::Root_Get(Name).empty() && Name.find(__T("://"))==string::npos;
 }
+
+#if defined(MEDIAINFO_LIBCURL_YES)
+//---------------------------------------------------------------------------
+// The folder is an URL which the URL reader takes as percent-encoded (an encoded name added to it keeps it so), see the URLEncode option
+static bool File__ReferenceFilesHelper_IsEncodedUrl(const Ztring& Folder)
+{
+    const size_t Protocol_End=Folder.find(__T("://"));
+    if (Protocol_End==string::npos)
+        return false;
+    switch (MediaInfoLib::Config.URLEncode_Get())
+    {
+        case MediaInfo_Config::URLEncode_No : return false;
+        case MediaInfo_Config::URLEncode_Yes: return true;
+        default                             : ;
+    }
+    const size_t Path_Begin=Folder.find(__T('/'), Protocol_End+3);
+    if (Path_Begin==string::npos)
+        return false;
+    const string Path=Ztring(Folder.substr(Path_Begin)).To_UTF8();
+    for (size_t Pos=0; Pos<Path.size(); Pos++)
+    {
+        const unsigned char Char=(unsigned char)Path[Pos];
+        if (Char=='%')
+        {
+            if (Pos+2>=Path.size() || !isxdigit((unsigned char)Path[Pos+1]) || !isxdigit((unsigned char)Path[Pos+2]))
+                return false;
+            Pos+=2;
+            continue;
+        }
+        if (Char<=0x20 || Char>=0x7F || strchr("\"<>\\^`{|};:@&=$,?#[]", Char))
+            return false;
+    }
+    return true;
+}
+
+//---------------------------------------------------------------------------
+// File name percent-encoded for an URL, the path separators being kept
+static Ztring File__ReferenceFilesHelper_UrlEncode(const Ztring& Name)
+{
+    const string Name_UTF8=Name.To_UTF8();
+    string Result;
+    for (size_t Pos=0; Pos<Name_UTF8.size(); Pos++)
+    {
+        const unsigned char Char=(unsigned char)Name_UTF8[Pos];
+        if ((Char>='0' && Char<='9') || (Char>='A' && Char<='Z') || (Char>='a' && Char<='z') || Char=='-' || Char=='.' || Char=='_' || Char=='~' || Char=='/')
+            Result+=(char)Char;
+        else
+        {
+            Result+='%';
+            Result+=(char)Hex2Char(Char>>4);
+            Result+=(char)Hex2Char(Char&0xF);
+        }
+    }
+    return Ztring().From_UTF8(Result);
+}
+#endif //MEDIAINFO_LIBCURL_YES
 
 //---------------------------------------------------------------------------
 // Start of the opened name of a file listed by the file whose folder is File_Path: this folder for a name from it; on Windows, for a name
@@ -773,6 +830,9 @@ void File__ReferenceFilesHelper::ParseReferences()
         const Ztring File_Name=File__ReferenceFilesHelper_FileName(MI);
         const Ztring File_Path=File__ReferenceFilesHelper_FolderPath(File_Name);
         const bool IsSearched=RelatedFiles_CanBeSearched(File_Name);
+        #if defined(MEDIAINFO_LIBCURL_YES)
+            const bool IsEncodedUrl=!NamesAreUris && File__ReferenceFilesHelper_IsEncodedUrl(File_Path); //File names added to an encoded URL are encoded, not mixed with it
+        #endif //MEDIAINFO_LIBCURL_YES
         Sequences_Current=0;
         while (Sequences_Current<Sequences.size())
         {
@@ -810,6 +870,10 @@ void File__ReferenceFilesHelper::ParseReferences()
                         AbsoluteName.FindAndReplace(__T("\\"), __T("/"), 0, Ztring_Recursive); //Names[Pos] normalization with protocol (so "/" in all cases)
                 #endif //__WINDOWS__
                 FromFolderNames.push_back(AbsoluteName.substr(Name_Pos));
+                #if defined(MEDIAINFO_LIBCURL_YES)
+                    if (IsEncodedUrl && File__ReferenceFilesHelper_IsRelative(Names[Pos]))
+                        AbsoluteName=AbsoluteName.substr(0, Name_Pos)+File__ReferenceFilesHelper_UrlEncode(AbsoluteName.substr(Name_Pos));
+                #endif //MEDIAINFO_LIBCURL_YES
                 AbsoluteNames.push_back(FileName::ExtendedLength_Get(AbsoluteName)); //The system does not apply "." and ".." to an extended-length name
             }
             if (!IsSearched || AbsoluteNames.empty() || !(AbsoluteNames[0].find(__T("://"))!=string::npos || File::Exists(AbsoluteNames[0])))

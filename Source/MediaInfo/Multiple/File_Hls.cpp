@@ -171,6 +171,7 @@ bool File_Hls::FileHeader_Begin()
     ReferenceFiles_Accept(this, Config);
 
     #if defined(MEDIAINFO_REFERENCES_YES)
+    ReferenceFiles->NamesAreUris=true;
     if (!IsSub)
         ReferenceFiles->ContainerHasNoId=true;
 

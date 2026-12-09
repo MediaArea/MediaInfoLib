@@ -60,6 +60,9 @@ void File_Ism::Streams_Accept()
 {
     Fill(Stream_General, 0, General_Format, "ISM");
     ReferenceFiles_Accept(this, Config);
+    #if defined(MEDIAINFO_REFERENCES_YES)
+        ReferenceFiles->NamesAreUris=true;
+    #endif //MEDIAINFO_REFERENCES_YES
 }
 
 //***************************************************************************
