@@ -523,6 +523,7 @@ bool File_DashMpd::FileHeader_Begin()
             ReferenceFiles_Accept(this, Config);
 
             #if defined(MEDIAINFO_REFERENCES_YES)
+            ReferenceFiles->NamesAreUris=true;
             //Parsing main elements
             Ztring BaseURL;
             int64u Names_Remaining=0x10000; //Segment names from the segment timelines of the whole file, limit against malformed repeat counts
