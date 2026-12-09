@@ -917,11 +917,15 @@ void File_Riff::AIFF_COMM()
     const Ztring Format=MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec);
 
     //Sample count, numSampleFrames is a count of packets for compressed formats
-    int8u SamplesPerFrame;
+    int16u SamplesPerFrame;
     if (Codec.empty() || Format==__T("PCM") || Codec==__T("alaw") || Codec==__T("ulaw") || Codec==__T("ALAW") || Codec==__T("ULAW"))
         SamplesPerFrame=1;
+    else if (Codec==__T("MAC3") || Codec==__T("MAC6"))
+        SamplesPerFrame=6;
     else if (Codec==__T("ima4"))
         SamplesPerFrame=64;
+    else if (Codec==__T("GSM ") || Codec==__T("GSM"))
+        SamplesPerFrame=160;
     else
         SamplesPerFrame=0;
     if (SamplesPerFrame)
@@ -4423,7 +4427,8 @@ void File_Riff::WAVE_cue_()
 void File_Riff::WAVE_data()
 {
     Element_Name("Raw datas");
-    Kind=Kind_Wave;
+    if (Kind!=Kind_Aiff) //Also used for AIFF SSND
+        Kind=Kind_Wave;
 
     if (Buffer_DataToParse_End && Buffer_DataToParse_End-Buffer_DataToParse_Begin<100)
     {
@@ -4437,7 +4442,7 @@ void File_Riff::WAVE_data()
     FILLING_BEGIN();
         int64u StreamSize=Buffer_DataToParse_End?((Buffer_DataToParse_End>File_Size?File_Size:Buffer_DataToParse_End)-Buffer_DataToParse_Begin):(Element_TotalSize_Get()-Alignement_ExtraByte-Element_Offset); //Without the header of the chunk already parsed (offset and blockSize of AIFF SSND)
         Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, StreamSize, 10, true);
-        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && BlockAlign)
+        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && BlockAlign && (Kind!=Kind_Aiff || Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty())) //AIFF numSampleFrames has the priority, SSND may have padding
             Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, StreamSize/BlockAlign, 10, true);
         float64 Duration=Retrieve(Stream_Audio, StreamPos_Last, Audio_Duration).To_float64();
         float64 BitRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
