@@ -720,6 +720,7 @@ void File_Tlv::Transmission_control_signal_packet()
     //Parsing
     int16u table_id_extension;
     int8u table_id;
+    bool current_next_indicator;
     Get_B1 (table_id,                                           "table_id");
     BS_Begin();
     Skip_SB(                                                    "section_syntax_indicator");
@@ -731,7 +732,7 @@ void File_Tlv::Transmission_control_signal_packet()
     BS_Begin();
     Skip_S1( 2,                                                 "reserved");
     Skip_S1( 5,                                                 "version_number");
-    Skip_SB(                                                    "current_next_indicator");
+    Get_SB (    current_next_indicator,                         "current_next_indicator");
     BS_End();
     Skip_B1(                                                    "section_number");
     Skip_B1(                                                    "last_section_number");
@@ -744,7 +745,7 @@ void File_Tlv::Transmission_control_signal_packet()
         case 0xFE : if (!table_id_extension)
                     {
                         Element_Info1("AMT");
-                        AMT();
+                        AMT(current_next_indicator);
                     }
                     break;
         default   : ;
@@ -796,7 +797,8 @@ void File_Tlv::TLV_NIT()
 }
 
 //---------------------------------------------------------------------------
-void File_Tlv::AMT()
+// IsCurrent is false for a table which is not yet applicable, it is not used
+void File_Tlv::AMT(bool IsCurrent)
 {
     //Parsing
     std::vector<amt_entry> Entries;
@@ -839,8 +841,11 @@ void File_Tlv::AMT()
     }
 
     FILLING_BEGIN();
-        Amt=Entries;
-        Amt_IsKnown=true;
+        if (IsCurrent)
+        {
+            Amt=Entries;
+            Amt_IsKnown=true;
+        }
     FILLING_END();
 }
 

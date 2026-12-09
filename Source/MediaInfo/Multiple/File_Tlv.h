@@ -59,7 +59,7 @@ private :
     void Transmission_control_signal_packet();
     void Null_packet();
     void TLV_NIT();
-    void AMT();
+    void AMT(bool IsCurrent);
     void Descriptors(int16u Length);
 
     //An IP address, IPv4 in the last 4 bytes
