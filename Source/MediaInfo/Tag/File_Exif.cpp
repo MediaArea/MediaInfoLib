@@ -1219,22 +1219,6 @@ static const char* Exif_IFD0_Orientation_Name(int16u orientation)
 #endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-// Clockwise rotation, then left-right mirror, like HEIF irot and imir
-static const struct {
-    int16s Rotation;
-    bool   Mirror;
-} Exif_IFD0_Orientation_Transform[] = {
-    {   0, false },
-    {   0, true  },
-    { 180, false },
-    { 180, true  },
-    {  90, true  },
-    {  90, false },
-    { -90, true  },
-    { -90, false },
-};
-
-//---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 static const char* Exif_ExifIFD_Tag_LightSource_Name(int16u value) {
     switch (value) {
@@ -1706,14 +1690,8 @@ void File_Exif::Streams_Finish()
             case IFD0::Orientation: {
                 Parameter = (size_t)-1;
                 const auto Orientation = Item.second.Read().To_int16u();
-                if (Orientation >= 1 && Orientation <= 8) {
-                    const auto& Transform = Exif_IFD0_Orientation_Transform[Orientation - 1];
-                    Fill(Stream_Image, 0, Image_Rotation, Transform.Rotation);
-                    if (Transform.Rotation)
-                        Fill(Stream_Image, 0, Image_Rotation_String, Ztring::ToZtring(Transform.Rotation) + __T("\xB0")); //degree sign
-                    if (Transform.Mirror)
-                        Fill(Stream_Image, 0, "Mirror", "Vertical");
-                }
+                if (Orientation <= 8)
+                    Fill_Orientation(Stream_Image, 0, (int8u)Orientation);
                 break;
             }
             case IFD0::Rating: {
