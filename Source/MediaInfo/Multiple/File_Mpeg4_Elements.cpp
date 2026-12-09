@@ -2244,7 +2244,7 @@ void File_Mpeg4::mdat()
         Trace_Layers_Update(0); //Container1
     #endif //MEDIAINFO_TRACE
 
-    if (IsSecondPass && !mdat_Pos.empty() && mdat_Pos.begin()->Offset<File_Offset+Buffer_Offset+Element_TotalSize_Get())
+    if (IsSecondPass && !mdat_SamplesParsedEarly && !mdat_Pos.empty() && mdat_Pos.begin()->Offset<File_Offset+Buffer_Offset+Element_TotalSize_Get())
     {
         //Next piece of data
         mdat_Pos_Temp=&mdat_Pos[0];
@@ -2278,6 +2278,28 @@ void File_Mpeg4::mdat()
     //ISM
     if (moof_traf_base_data_offset==(int64u)-1 && !data_offset_present && Stream!=Streams.end())
         Stream->second.stco.push_back(File_Offset+Buffer_Offset);
+
+    //moov is already parsed and all chunks are in this mdat: the samples are parsed now, then the first pass resumes after this mdat, instead of going to the end of the file and coming back
+    if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1
+     #if MEDIAINFO_HASH
+      && !Config->File_Hash_Get().to_ulong()
+     #endif //MEDIAINFO_HASH
+     )
+    {
+        const auto mdat_Begin=File_Offset+Buffer_Offset;
+        const auto mdat_End=mdat_Begin+Element_TotalSize_Get();
+        const auto IsInThisMdat=std::all_of(Streams.begin(), Streams.end(), [&](const std::pair<const int32u, stream>& Item) {
+            return std::all_of(Item.second.stco.begin(), Item.second.stco.end(), [&](int64u Offset) {
+                return Offset>=mdat_Begin && Offset<mdat_End;
+            });
+        });
+        if (IsInThisMdat)
+        {
+            mdat_SamplesParsedEarly=true;
+            mdat_FirstPass_Resume=mdat_End;
+            BookMark_Needed();
+        }
+    }
 }
 
 //---------------------------------------------------------------------------

@@ -349,6 +349,8 @@ File_Mpeg4::File_Mpeg4()
     FirstMdatPos=(int64u)-1;
     LastMdatPos=0;
     FirstMoovPos=(int64u)-1;
+    mdat_FirstPass_Resume=(int64u)-1;
+    mdat_SamplesParsedEarly=false;
     MajorBrand=0x00000000;
     ftyp_IsBeyondFileEnd=false;
     IsSecondPass=false;
@@ -2809,7 +2811,10 @@ bool File_Mpeg4::BookMark_Needed()
     #endif //MEDIAINFO_HASH
 
     if (!mdat_MustParse || File_GoTo!=(int64u)-1 || Config->ParseSpeed<0)
+    {
+        mdat_FirstPass_Resume_Jump();
         return false;
+    }
 
     //Handling of some wrong stsz and stsc atoms (ADPCM)
     if (!IsSecondPass)
@@ -2891,6 +2896,7 @@ bool File_Mpeg4::BookMark_Needed()
                     {
                         //Remark: supporting both embedded and referenced streams is currently not supported
                         mdat_Pos.clear();
+                        mdat_FirstPass_Resume_Jump();
                         return false;
                     }
                     else
@@ -3255,7 +3261,10 @@ bool File_Mpeg4::BookMark_Needed()
         #endif //MEDIAINFO_DEMUX
     }
     if (mdat_Pos.empty())
+    {
+        mdat_FirstPass_Resume_Jump();
         return false;
+    }
 
     IsParsing_mdat=false;
     if (!mdat_Pos_ToParseInPriority_StreamIDs.empty())
@@ -3370,7 +3379,29 @@ bool File_Mpeg4::BookMark_Needed()
 
     IsSecondPass=true;
     Buffer_TotalBytes=0; //Reset of the total bytes parsed as we start the second pass from the begining
+    mdat_FirstPass_Resume_Jump();
     return false; //We do not want to use the bookmark feature, only detect the end of the file
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::mdat_FirstPass_Resume_Jump()
+{
+    //Samples parsed before the end of the first pass and nothing more to parse in them, the first pass resumes after the mdat
+    if (mdat_FirstPass_Resume==(int64u)-1 || (File_GoTo!=(int64u)-1 && File_GoTo<File_Size))
+        return;
+    int64u ToResume=mdat_FirstPass_Resume;
+    mdat_FirstPass_Resume=(int64u)-1;
+    if (ToResume>=File_Size)
+        return;
+
+    Element_Show();
+    while (Element_Level>0)
+        Element_End0();
+    IsParsing_mdat=false;
+    GoTo(ToResume);
+    #if MEDIAINFO_TRACE
+        Trace_Levels_Restart(File_GoTo);
+    #endif //MEDIAINFO_TRACE
 }
 
 

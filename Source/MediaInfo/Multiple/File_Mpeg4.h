@@ -109,6 +109,7 @@ private :
     void mdat_xxxx();
     void mdat_ProbeCaption();
     void mdat_StreamJump();
+    void mdat_FirstPass_Resume_Jump();
     void meta();
     void meta_CreateStream();
     void meta_grpl();
@@ -504,6 +505,8 @@ private :
     int64u                                  FirstMdatPos;
     int64u                                  LastMdatPos; //This is the position of the byte after the last byte of mdat
     int64u                                  FirstMoovPos;
+    int64u                                  mdat_FirstPass_Resume; //Position where the first pass resumes after the samples parsed before its end
+    bool                                    mdat_SamplesParsedEarly;
     int64u                                  moof_base_data_offset;
     int32u                                  FrameCount_MaxPerStream;
     bool                                    data_offset_present;
