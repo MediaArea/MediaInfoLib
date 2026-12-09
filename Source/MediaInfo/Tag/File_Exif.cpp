@@ -1221,7 +1221,7 @@ static const char* Exif_IFD0_Orientation_Name(int16u orientation)
 //---------------------------------------------------------------------------
 // Clockwise rotation, then left-right mirror, like HEIF irot and imir
 static const struct {
-    int16u Rotation;
+    int16s Rotation;
     bool   Mirror;
 } Exif_IFD0_Orientation_Transform[] = {
     {   0, false },
@@ -1230,8 +1230,8 @@ static const struct {
     { 180, true  },
     {  90, true  },
     {  90, false },
-    { 270, true  },
-    { 270, false },
+    { -90, true  },
+    { -90, false },
 };
 
 //---------------------------------------------------------------------------
