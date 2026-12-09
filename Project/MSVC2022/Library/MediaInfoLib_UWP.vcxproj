@@ -397,9 +397,9 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Flv.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Gxf.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mk.cpp" />
-    <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_MmtTlv.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt_Descriptors.cpp" />
+    <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt_Signaling.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg4.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg4_Descriptors.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg4_Elements.cpp" />
@@ -418,6 +418,7 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Rm.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Skm.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Swf.cpp" />
+    <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Wm.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Wm_Elements.cpp" />
@@ -687,9 +688,9 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Flv.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Gxf.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mk.h" />
-    <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_MmtTlv.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt_Descriptors.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt_Signaling.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg4.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg4_TimeCode.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg_Descriptors.h" />
@@ -704,6 +705,7 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Rm.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Skm.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Swf.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Wm.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Text\File_AribStdB24B37.h" />

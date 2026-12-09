@@ -7,8 +7,8 @@
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 //
 // ARIB MMT descriptors (STD-B60), carried in the MMT signaling tables. Fed a
-// descriptor loop by File_Mmt; writes the decoded fields into the shared
-// mmt_stream. Analogous to File_Mpeg_Descriptors for MPEG-TS.
+// descriptor loop by File_Mmt_Signaling; writes the decoded fields into the
+// content of the message. Analogous to File_Mpeg_Descriptors for MPEG-TS.
 //
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
@@ -18,7 +18,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include "MediaInfo/Multiple/File_Mmt.h" //mmt_stream
+#include "MediaInfo/Multiple/File_Mmt_Signaling.h"
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -31,9 +31,9 @@ namespace MediaInfoLib
 class File_Mmt_Descriptors : public File__Analyze
 {
 public :
-    //In - set by File_Mmt before feeding a descriptor loop.
-    mmt_stream* Complete_Stream = NULL;
-    asset*      CurrentAsset = NULL;   //the MPT asset being built (NULL for non-asset loops)
+    //In - set by File_Mmt_Signaling before feeding a descriptor loop.
+    mmt_message* Message = nullptr;
+    mmt_asset*   Asset = nullptr;   //the MPT asset being built (null for non-asset loops)
 
 private :
     //Buffer - Global

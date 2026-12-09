@@ -545,8 +545,8 @@
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MIXML_NO) && !defined(MEDIAINFO_MIXML_YES)
     #define MEDIAINFO_MIXML_YES
 #endif
-#if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MMTTLV_NO) && !defined(MEDIAINFO_MMTTLV_YES)
-    #define MEDIAINFO_MMTTLV_YES
+#if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MMT_NO) && !defined(MEDIAINFO_MMT_YES)
+    #define MEDIAINFO_MMT_YES
 #endif
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MPEG4_NO) && !defined(MEDIAINFO_MPEG4_YES)
     #define MEDIAINFO_MPEG4_YES
@@ -598,6 +598,9 @@
 #endif
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_SWF_NO) && !defined(MEDIAINFO_SWF_YES)
     #define MEDIAINFO_SWF_YES
+#endif
+#if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_TLV_NO) && !defined(MEDIAINFO_TLV_YES)
+    #define MEDIAINFO_TLV_YES
 #endif
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_TSP_NO) && !defined(MEDIAINFO_TSP_YES)
     #define MEDIAINFO_TSP_YES

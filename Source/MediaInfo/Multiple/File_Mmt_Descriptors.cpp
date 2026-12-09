@@ -16,7 +16,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#if defined(MEDIAINFO_MMTTLV_YES)
+#if defined(MEDIAINFO_MMT_YES)
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -117,6 +117,7 @@ namespace
     }
 
     //Coded-field meanings (ARIB STD-B60); "" leaves the field with no annotation.
+    #if MEDIAINFO_TRACE
     const char* Mmt_video_resolution(int8u c)
     {
         switch (c)
@@ -229,6 +230,7 @@ namespace
             default    : return "";
         }
     }
+    #endif //MEDIAINFO_TRACE
     const char* Mmt_service_type(int8u c)
     {
         switch (c)
@@ -313,8 +315,8 @@ void File_Mmt_Descriptors::Descriptor_0001()
 {
     //Repeated { mpu_sequence_number(32), presentation_time(64, NTP 32.32) }. Only
     //the video (HEVC) asset's timestamps define the stream span.
-    if (!Complete_Stream || !CurrentAsset
-     || (CurrentAsset->Type != 0x31766568 /*'hev1'*/ && CurrentAsset->Type != 0x31637668 /*'hvc1'*/))
+    if (!Message || !Asset
+     || (Asset->Type != mmt_asset_type::hev1 && Asset->Type != mmt_asset_type::hvc1))
     {
         Skip_XX(Element_Size - Element_Offset,                  "Data");
         return;
@@ -327,8 +329,8 @@ void File_Mmt_Descriptors::Descriptor_0001()
         Get_B4 (fraction,                                       "presentation_time (fraction)");
         int64s us = (int64s)((int64u)seconds * 1000000ULL
                   + ((int64u)fraction * 1000000ULL) / 0x100000000ULL);
-        if (Complete_Stream->PtsMinUs < 0 || us < Complete_Stream->PtsMinUs) Complete_Stream->PtsMinUs = us;
-        if (Complete_Stream->PtsMaxUs < 0 || us > Complete_Stream->PtsMaxUs) Complete_Stream->PtsMaxUs = us;
+        if (Message->Pts_Min < 0 || us < Message->Pts_Min) Message->Pts_Min = us;
+        if (Message->Pts_Max < 0 || us > Message->Pts_Max) Message->Pts_Max = us;
     }
     if (Element_Offset < Element_Size)
         Skip_XX(Element_Size - Element_Offset,                  "Data");
@@ -339,13 +341,13 @@ void File_Mmt_Descriptors::Descriptor_8000()
 {
     //group_identification(8) selection_level(8): main + rain-fade backup of a
     //stream share the group; selection_level 0 is the default member.
-    if (Element_Size - Element_Offset >= 2 && CurrentAsset && CurrentAsset->GroupId < 0)
+    if (Element_Size - Element_Offset >= 2 && Asset && Asset->GroupId < 0)
     {
         int8u group_id, selection_level;
         Get_B1 (group_id,                                       "group_identification");
         Get_B1 (selection_level,                                "selection_level");
-        CurrentAsset->GroupId        = group_id;
-        CurrentAsset->SelectionLevel = selection_level;
+        Asset->GroupId        = group_id;
+        Asset->SelectionLevel = selection_level;
     }
     if (Element_Offset < Element_Size)
         Skip_XX(Element_Size - Element_Offset,                  "Data");
@@ -354,7 +356,7 @@ void File_Mmt_Descriptors::Descriptor_8000()
 //---------------------------------------------------------------------------
 void File_Mmt_Descriptors::Descriptor_8010()
 {
-    if (Element_Size - Element_Offset < 2 || !CurrentAsset)
+    if (Element_Size - Element_Offset < 2 || !Asset)
     {
         if (Element_Offset < Element_Size)
             Skip_XX(Element_Size - Element_Offset,              "Data");
@@ -368,10 +370,10 @@ void File_Mmt_Descriptors::Descriptor_8010()
     Skip_S1(2,                                                  "reserved");
     Get_S1 (5, video_frame_rate,                                "video_frame_rate");   Param_Info1(Mmt_video_frame_rate(video_frame_rate));
     BS_End();
-    CurrentAsset->VideoResolution = video_resolution;
-    CurrentAsset->VideoAspect     = video_aspect_ratio;
-    CurrentAsset->VideoScan       = video_scan_flag;
-    CurrentAsset->VideoFrameRate  = video_frame_rate;
+    Asset->VideoResolution = video_resolution;
+    Asset->VideoAspectRatio    = video_aspect_ratio;
+    Asset->VideoScan       = video_scan_flag;
+    Asset->VideoFrameRate  = video_frame_rate;
     if (Element_Size - Element_Offset >= 3)
     {
         int8u transfer;
@@ -380,8 +382,8 @@ void File_Mmt_Descriptors::Descriptor_8010()
         Get_S1 (4, transfer,                                    "video_transfer_characteristics"); Param_Info1(Mmt_video_transfer(transfer));
         Skip_S1(4,                                              "reserved");
         BS_End();
-        if (Complete_Stream && transfer >= 1 && transfer < 8)
-            Complete_Stream->TransferLast = transfer; // container applies the phase gate
+        if (Message && transfer >= 1 && transfer < 8)
+            Message->Transfer = transfer;
     }
     if (Element_Size - Element_Offset >= 3)
     {
@@ -398,7 +400,7 @@ void File_Mmt_Descriptors::Descriptor_8014()
     //component_type packs the handicapped mode (bits 6-5) and audio_mode (bits
     //4-0); the flags byte carries ES_multi, main_component and the sampling_rate
     //code, then the 3-byte language (a second when ES_multi) and the UTF-8 text.
-    if (Element_Size - Element_Offset < 10 || !CurrentAsset)
+    if (Element_Size - Element_Offset < 10 || !Asset)
     {
         if (Element_Offset < Element_Size)
             Skip_XX(Element_Size - Element_Offset,              "Data");
@@ -422,20 +424,20 @@ void File_Mmt_Descriptors::Descriptor_8014()
     Get_S1 (3, sampling_rate,                                   "sampling_rate"); Param_Info1(Mmt_sampling_rate(sampling_rate));
     Skip_SB(                                                    "reserved_future_use");
     BS_End();
-    CurrentAsset->Handicapped   = (component_type >> 5) & 0x03;
-    CurrentAsset->AudioMode     = component_type & 0x1F;
-    CurrentAsset->MainComponent = main_component;
-    CurrentAsset->SamplingCode  = sampling_rate;
+    Asset->Handicapped   = (component_type >> 5) & 0x03;
+    Asset->AudioMode     = component_type & 0x1F;
+    Asset->MainComponent = main_component;
+    Asset->SamplingRate  = sampling_rate;
     Ztring Language;
     Get_UTF8(3, Language,                                       "ISO_639_language_code");
-    CurrentAsset->Language = Language;
+    Asset->Language = Language;
     if (es_multi && Element_Size - Element_Offset >= 3)
         Skip_UTF8(3,                                            "ISO_639_language_code_2");
     if (Element_Offset < Element_Size)
     {
         Ztring Text;
         Get_UTF8(Element_Size - Element_Offset, Text,           "text");
-        CurrentAsset->Title = Text;
+        Asset->Title = Text;
     }
 }
 
@@ -445,7 +447,7 @@ void File_Mmt_Descriptors::Descriptor_8020()
     //data_component_id 0x0020 = caption; the Additional_Arib_Subtitle_Info (STD-B60 Table 9-4)
     //carries the ISO_639_language_code, then a type byte whose bits 7-6 are 01 = superimposed
     //text, 00 = subtitle.
-    if (Element_Size - Element_Offset >= 8 && CurrentAsset)
+    if (Element_Size - Element_Offset >= 8 && Asset)
     {
         int16u data_component_id;
         Get_B2 (data_component_id,                              "data_component_id"); Param_Info1(Mmt_data_component_id(data_component_id));
@@ -459,8 +461,8 @@ void File_Mmt_Descriptors::Descriptor_8020()
             Get_S1 (2, subtitle_type,                           "subtitle_type");
             Skip_S1(6,                                          "reserved");
             BS_End();
-            CurrentAsset->Language    = Language;
-            CurrentAsset->Superimpose = subtitle_type == 0x01;
+            Asset->Language    = Language;
+            Asset->Superimpose = subtitle_type == 0x01;
         }
     }
     if (Element_Offset < Element_Size)
@@ -473,7 +475,7 @@ void File_Mmt_Descriptors::Descriptor_F001()
     //ISO_639_language(24) event_name_length(8) event_name text_length(16) text.
     //Decrypted MMT SI text is UTF-8 (no ARIB STD-B24 decode). text_length is
     //16-bit here - an 8-bit read would hit the high 0x00 and yield empty text.
-    if (Element_Size - Element_Offset < 4 || !Complete_Stream)
+    if (Element_Size - Element_Offset < 4 || !Message)
     {
         Skip_XX(Element_Size - Element_Offset,                  "Data");
         return;
@@ -481,12 +483,12 @@ void File_Mmt_Descriptors::Descriptor_F001()
     Ztring Language, Name, Text;
     int8u  event_name_length;
     Get_UTF8(3, Language,                                       "ISO_639_language_code");
-    Complete_Stream->EitLanguage = Language;
+    Message->Eit_Language = Language;
     Get_B1 (event_name_length,                                  "event_name_length");
     if (event_name_length && Element_Offset + event_name_length <= Element_Size)
     {
         Get_UTF8(event_name_length, Name,                       "event_name");
-        Complete_Stream->EitName = Name;
+        Message->Eit_Name = Name;
     }
     if (Element_Offset + 2 <= Element_Size)
     {
@@ -495,7 +497,7 @@ void File_Mmt_Descriptors::Descriptor_F001()
         if (text_length && Element_Offset + text_length <= Element_Size)
         {
             Get_UTF8(text_length, Text,                         "text");
-            Complete_Stream->EitText = Text;
+            Message->Eit_Text = Text;
         }
     }
     if (Element_Offset < Element_Size)
@@ -528,18 +530,18 @@ void File_Mmt_Descriptors::Descriptor_8019()
     if (Element_Offset < Element_Size)
         Skip_XX(Element_Size - Element_Offset,                  "Data");
 
-    if (Complete_Stream)
+    if (Message)
     {
         if (!Provider.empty())
-            Complete_Stream->Provider = Provider;
+            Message->ServiceProvider = Provider;
         if (!ServiceName.empty())
-            Complete_Stream->ServiceName = ServiceName;
+            Message->ServiceName = ServiceName;
         const char* Type = Mmt_service_type(service_type);
         if (Type[0])
-            Complete_Stream->ServiceType = Ztring().From_UTF8(Type);
+            Message->ServiceType = Ztring().From_UTF8(Type);
     }
 }
 
 } //NameSpace
 
-#endif //MEDIAINFO_MMTTLV_YES
+#endif //MEDIAINFO_MMT_YES

@@ -559,6 +559,15 @@
         <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mk.cpp">
             <BuildOrder>21</BuildOrder>
         </CppCompile>
+        <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt.cpp">
+            <BuildOrder>247</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt_Descriptors.cpp">
+            <BuildOrder>248</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mmt_Signaling.cpp">
+            <BuildOrder>249</BuildOrder>
+        </CppCompile>
         <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Mpeg4.cpp">
             <BuildOrder>15</BuildOrder>
         </CppCompile>
@@ -627,6 +636,9 @@
         </CppCompile>
         <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Swf.cpp">
             <BuildOrder>172</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.cpp">
+            <BuildOrder>250</BuildOrder>
         </CppCompile>
         <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.cpp">
             <BuildOrder>180</BuildOrder>

@@ -87,8 +87,8 @@
 #if defined(MEDIAINFO_MIXML_YES)
     #include "MediaInfo/Multiple/File_MiXml.h"
 #endif
-#if defined(MEDIAINFO_MMTTLV_YES)
-    #include "MediaInfo/Multiple/File_MmtTlv.h"
+#if defined(MEDIAINFO_TLV_YES)
+    #include "MediaInfo/Multiple/File_Tlv.h"
 #endif
 #if defined(MEDIAINFO_MPEG4_YES)
     #include "MediaInfo/Multiple/File_Mpeg4.h"
@@ -548,8 +548,8 @@ File__MultipleParsing::File__MultipleParsing()
     #if defined(MEDIAINFO_MIXML_YES)
         Parser.push_back(new File_MiXml());
     #endif
-    #if defined(MEDIAINFO_MMTTLV_YES)
-        Parser.push_back(new File_MmtTlv());
+    #if defined(MEDIAINFO_TLV_YES)
+        Parser.push_back(new File_Tlv());
     #endif
     #if defined(MEDIAINFO_MPEG4_YES)
         Parser.push_back(new File_Mpeg4());

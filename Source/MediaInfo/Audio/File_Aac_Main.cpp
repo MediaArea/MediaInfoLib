@@ -174,11 +174,11 @@ const char* Aac_audioObjectType(int8u audioObjectType)
 //---------------------------------------------------------------------------
 
 //***************************************************************************
-// Channels, also used by MPEG-H 3D Audio, MPEG-4 and the MPEG-PS/MPEG-TS descriptors
+// Channels, also used by MPEG-H 3D Audio, MPEG-4, MMT and the MPEG-PS/MPEG-TS descriptors
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-#if defined(MEDIAINFO_AAC_YES) || defined(MEDIAINFO_MPEGH3DA_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES)
+#if defined(MEDIAINFO_AAC_YES) || defined(MEDIAINFO_MPEGH3DA_YES) || defined(MEDIAINFO_MMT_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES)
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------

@@ -176,9 +176,9 @@ HEADERS += \
         ../../Source/MediaInfo/Multiple/File_Ivf.h \
         ../../Source/MediaInfo/Multiple/File_Lxf.h \
         ../../Source/MediaInfo/Multiple/File_Mk.h \
-        ../../Source/MediaInfo/Multiple/File_MmtTlv.h \
         ../../Source/MediaInfo/Multiple/File_Mmt.h \
         ../../Source/MediaInfo/Multiple/File_Mmt_Descriptors.h \
+        ../../Source/MediaInfo/Multiple/File_Mmt_Signaling.h \
         ../../Source/MediaInfo/Multiple/File_Mpeg4.h \
         ../../Source/MediaInfo/Multiple/File_Mpeg4_Descriptors.h \
         ../../Source/MediaInfo/Multiple/File_Mpeg4_TimeCode.h \
@@ -200,6 +200,7 @@ HEADERS += \
         ../../Source/MediaInfo/Multiple/File_Skm.h \
         ../../Source/MediaInfo/Multiple/File_Swf.h \
         ../../Source/MediaInfo/Multiple/File_T35.h \
+        ../../Source/MediaInfo/Multiple/File_Tlv.h \
         ../../Source/MediaInfo/Multiple/File_Umf.h \
         ../../Source/MediaInfo/Multiple/File_Vbi.h \
         ../../Source/MediaInfo/Multiple/File_Wm.h \
@@ -433,9 +434,9 @@ SOURCES += \
         ../../Source/MediaInfo/Multiple/File_Lxf.cpp \
         ../../Source/MediaInfo/Multiple/File_Mk.cpp \
         ../../Source/MediaInfo/Multiple/File_MiXml.cpp \
-        ../../Source/MediaInfo/Multiple/File_MmtTlv.cpp \
         ../../Source/MediaInfo/Multiple/File_Mmt.cpp \
         ../../Source/MediaInfo/Multiple/File_Mmt_Descriptors.cpp \
+        ../../Source/MediaInfo/Multiple/File_Mmt_Signaling.cpp \
         ../../Source/MediaInfo/Multiple/File_Mpeg4.cpp \
         ../../Source/MediaInfo/Multiple/File_Mpeg4_Descriptors.cpp \
         ../../Source/MediaInfo/Multiple/File_Mpeg4_Elements.cpp \
@@ -460,6 +461,7 @@ SOURCES += \
         ../../Source/MediaInfo/Multiple/File_Skm.cpp \
         ../../Source/MediaInfo/Multiple/File_Swf.cpp \
         ../../Source/MediaInfo/Multiple/File_T35.cpp \
+        ../../Source/MediaInfo/Multiple/File_Tlv.cpp \
         ../../Source/MediaInfo/Multiple/File_Umf.cpp \
         ../../Source/MediaInfo/Multiple/File_Vbi.cpp \
         ../../Source/MediaInfo/Multiple/File_Wm.cpp \
