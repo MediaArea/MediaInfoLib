@@ -387,6 +387,68 @@ MediaInfo_Config::urlencode DetectPercentEncode(const string& In, bool AcceptSla
     return Result;
 }
 
+//---------------------------------------------------------------------------
+// URL percent-encoded as the URLEncode option says, from the URL itself with Guess; returns the option applied
+// File_URL is modified (IsModified set) only if a part of it is encoded
+static MediaInfo_Config::urlencode Reader_libcurl_UrlEncode(Http::Url& File_URL, bool& IsModified)
+{
+    MediaInfo_Config::urlencode UrlEncode=MediaInfoLib::Config.URLEncode_Get();
+    if (UrlEncode==MediaInfo_Config::URLEncode_Guess)
+    {
+        UrlEncode=DetectPercentEncode(File_URL.Path, true);
+        if (UrlEncode!=MediaInfo_Config::URLEncode_No && DetectPercentEncode(File_URL.Host)==MediaInfo_Config::URLEncode_No)
+            UrlEncode=MediaInfo_Config::URLEncode_No;
+        if (UrlEncode!=MediaInfo_Config::URLEncode_No)
+        {
+            ZtringListList List;
+            List.Separator_Set(0, "&");
+            List.Separator_Set(1, "=");
+            for (size_t i=0; i<List.size(); i++)
+                for (size_t j=0; j<List[i].size(); j++)
+                    if (DetectPercentEncode(File_URL.Query)==MediaInfo_Config::URLEncode_No)
+                        UrlEncode=MediaInfo_Config::URLEncode_No;
+        }
+        if (UrlEncode!=MediaInfo_Config::URLEncode_No && DetectPercentEncode(File_URL.Fragment)==MediaInfo_Config::URLEncode_No)
+            UrlEncode=MediaInfo_Config::URLEncode_No;
+    }
+    if (UrlEncode==MediaInfo_Config::URLEncode_No)
+    {
+        File_URL.User=PercentEncode(File_URL.User);
+        File_URL.Password=PercentEncode(File_URL.Password);
+        File_URL.Host=PercentEncode(File_URL.Host);
+        File_URL.Path=PercentEncode(File_URL.Path);
+        File_URL.Query=PercentEncode(File_URL.Query);
+        File_URL.Fragment=PercentEncode(File_URL.Fragment);
+        IsModified=true;
+        UrlEncode=MediaInfo_Config::URLEncode_Yes;
+    }
+    else
+    {
+        //Already encoded, but a part may be not (e.g. the name of a file referenced by a file read from an URL)
+        const auto Path=PercentEncode_Invalid(File_URL.Path);
+        const auto Query=PercentEncode_Invalid(File_URL.Query);
+        const auto Fragment=PercentEncode_Invalid(File_URL.Fragment);
+        if (Path!=File_URL.Path || Query!=File_URL.Query || Fragment!=File_URL.Fragment)
+        {
+            File_URL.Path=Path;
+            File_URL.Query=Query;
+            File_URL.Fragment=Fragment;
+            IsModified=true;
+        }
+    }
+
+    return UrlEncode;
+}
+
+//---------------------------------------------------------------------------
+Ztring Reader_libcurl_UrlEncoded(const Ztring& Url)
+{
+    Http::Url File_URL(Url.To_UTF8());
+    bool IsModified=false;
+    Reader_libcurl_UrlEncode(File_URL, IsModified);
+    return IsModified?Ztring().From_UTF8(File_URL.ToString()):Url;
+}
+
 Ztring Reader_libcurl_FileNameWithoutPasswordAndParameters(const Ztring &FileName)
 {
     Ztring FileName_Modified(FileName);
@@ -1430,50 +1492,10 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
 
     // URL encoding
     Http::Url File_URL=Http::Url(Ztring(Curl_Data->File_Name).To_UTF8());
-    MediaInfo_Config::urlencode UrlEncode=Config.URLEncode_Get();
-    if (UrlEncode==MediaInfo_Config::URLEncode_Guess)
-    {
-        UrlEncode=DetectPercentEncode(File_URL.Path, true);
-        if (UrlEncode!=MediaInfo_Config::URLEncode_No && DetectPercentEncode(File_URL.Host)==MediaInfo_Config::URLEncode_No)
-            UrlEncode=MediaInfo_Config::URLEncode_No;
-        if (UrlEncode!=MediaInfo_Config::URLEncode_No)
-        {
-            ZtringListList List;
-            List.Separator_Set(0, "&");
-            List.Separator_Set(1, "=");
-            for (size_t i=0; i<List.size(); i++)
-                for (size_t j=0; j<List[i].size(); j++)
-                    if (DetectPercentEncode(File_URL.Query)==MediaInfo_Config::URLEncode_No)
-                        UrlEncode=MediaInfo_Config::URLEncode_No;
-        }
-        if (UrlEncode!=MediaInfo_Config::URLEncode_No && DetectPercentEncode(File_URL.Fragment)==MediaInfo_Config::URLEncode_No)
-            UrlEncode=MediaInfo_Config::URLEncode_No;
-    }
-    if (UrlEncode==MediaInfo_Config::URLEncode_No)
-    {
-        File_URL.User=PercentEncode(File_URL.User);
-        File_URL.Password=PercentEncode(File_URL.Password);
-        File_URL.Host=PercentEncode(File_URL.Host);
-        File_URL.Path=PercentEncode(File_URL.Path);
-        File_URL.Query=PercentEncode(File_URL.Query);
-        File_URL.Fragment=PercentEncode(File_URL.Fragment);
+    bool IsModified=false;
+    MediaInfo_Config::urlencode UrlEncode=Reader_libcurl_UrlEncode(File_URL, IsModified);
+    if (IsModified)
         Curl_Data->File_Name=Ztring().From_UTF8(File_URL.ToString());
-        UrlEncode=MediaInfo_Config::URLEncode_Yes;
-    }
-    else
-    {
-        //Already encoded, but a part may be not (e.g. the name of a file referenced by a file read from an URL)
-        const auto Path=PercentEncode_Invalid(File_URL.Path);
-        const auto Query=PercentEncode_Invalid(File_URL.Query);
-        const auto Fragment=PercentEncode_Invalid(File_URL.Fragment);
-        if (Path!=File_URL.Path || Query!=File_URL.Query || Fragment!=File_URL.Fragment)
-        {
-            File_URL.Path=Path;
-            File_URL.Query=Query;
-            File_URL.Fragment=Fragment;
-            Curl_Data->File_Name=Ztring().From_UTF8(File_URL.ToString());
-        }
-    }
 
     //Special cases
     if (!File_URL.Protocol.empty())
