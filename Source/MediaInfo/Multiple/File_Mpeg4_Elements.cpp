@@ -2056,10 +2056,6 @@ void File_Mpeg4::free()
 
     //Parsing
     Skip_XX(Element_TotalSize_Get(),                            "Data");
-    #if MEDIAINFO_HASH
-        if (Hash && !IsSecondPass)
-            GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-    #endif //MEDIAINFO_HASH
 
     //ISM
     if (moof_traf_base_data_offset==(int64u)-1 && !data_offset_present && Stream!=Streams.end())
@@ -2621,21 +2617,13 @@ void File_Mpeg4::mdat()
 
     //Parsing
     Skip_XX(Element_TotalSize_Get(),                            "Data");
-    #if MEDIAINFO_HASH
-        if (Hash && !IsSecondPass)
-            GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-    #endif //MEDIAINFO_HASH
 
     //ISM
     if (moof_traf_base_data_offset==(int64u)-1 && !data_offset_present && Stream!=Streams.end())
         Stream->second.stco.push_back(File_Offset+Buffer_Offset);
 
     //moov is already parsed and all chunks are in this mdat: the samples are parsed now, then the first pass resumes after this mdat, instead of going to the end of the file and coming back
-    if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && !moov_mvex_IsPresent && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1
-     #if MEDIAINFO_HASH
-      && !Config->File_Hash_Get().to_ulong()
-     #endif //MEDIAINFO_HASH
-     )
+    if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && !moov_mvex_IsPresent && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1)
     {
         const auto mdat_Begin=File_Offset+Buffer_Offset;
         const auto mdat_End=mdat_Begin+Element_TotalSize_Get();
@@ -3135,16 +3123,7 @@ void File_Mpeg4::mdat_StreamJump()
     {
         if (!Status[IsAccepted])
             Data_Accept("MPEG-4");
-        #if MEDIAINFO_HASH
-            if (ToJump==File_Size && Config->File_Hash_Get().to_ulong() && (IsSecondPass && mdat_Pos_NormalParsing))
-            {
-                //This is the end of the parsing, jump to the hash position, for hash only up to the end of the file)
-                Hash_ParseUpTo=File_Size;
-                Data_GoTo(Hash_Offset, "MPEG-4"); 
-            }
-            else
-        #endif //MEDIAINFO_HASH
-                Data_GoTo(ToJump, "MPEG-4"); //Not just after
+        Data_GoTo(ToJump, "MPEG-4"); //Not just after
     }
 }
 
@@ -4692,10 +4671,6 @@ void File_Mpeg4::moof()
     if (IsSecondPass)
     {
         Skip_XX(Element_TotalSize_Get(),                        "Data");
-        #if MEDIAINFO_HASH
-            if (Hash && !IsSecondPass)
-                GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-        #endif //MEDIAINFO_HASH
         return;
     }
 
@@ -4984,10 +4959,6 @@ void File_Mpeg4::moov()
     if (IsSecondPass || FirstMoovPos!=(int64u)-1) //Currently, the 1 moov atom is used
     {
         Skip_XX(Element_TotalSize_Get(),                        "Data");
-        #if MEDIAINFO_HASH
-            if (Hash && !IsSecondPass)
-                GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-        #endif //MEDIAINFO_HASH
         return;
     }
 
@@ -13176,10 +13147,6 @@ void File_Mpeg4::moov_udta_XMP_()
         }
     #endif //defined(MEDIAINFO_XMP_YES)
     Skip_XX(Element_TotalSize_Get(),                            "Data");
-    #if MEDIAINFO_HASH
-        if (Hash && !IsSecondPass)
-            GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-    #endif //MEDIAINFO_HASH
 }
 
 //---------------------------------------------------------------------------
@@ -13729,10 +13696,6 @@ void File_Mpeg4::skip()
 
     //Parsing
     Skip_XX(Element_TotalSize_Get(),                            "Data");
-    #if MEDIAINFO_HASH
-        if (Hash && !IsSecondPass)
-            GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-    #endif //MEDIAINFO_HASH
 }
 
 //---------------------------------------------------------------------------
@@ -13809,10 +13772,6 @@ void File_Mpeg4::wide()
 
     //Parsing
     Skip_XX(Element_TotalSize_Get(),                            "Free");
-    #if MEDIAINFO_HASH
-        if (Hash && !IsSecondPass)
-            GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Hash will be done during second pass
-    #endif //MEDIAINFO_HASH
 }
 
 //---------------------------------------------------------------------------

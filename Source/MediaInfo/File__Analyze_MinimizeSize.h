@@ -1546,6 +1546,7 @@ private :
     int64u File_Size_Real; //Real file size while Open_Buffer_Finalize() parses the last data with the end of the data as File_Size, (int64u)-1 outside of it or if unknown
 protected :
     //Buffer
+    void Open_Buffer_Continue_Parse(const int8u* Buffer, size_t Buffer_Size);
     bool Open_Buffer_Continue_Loop();
     const int8u* Buffer;
 public : //TO CHANGE
@@ -1738,9 +1739,9 @@ public :
     #if MEDIAINFO_HASH
         HashWrapper*        Hash;
         int64u              Hash_Offset;
-        int64u              Hash_ParseUpTo;
+        int64u              Hash_Only_Offset;
         void                Hash_Fill();
-        void                Hash_ReadUpToFileEnd();
+        void                Hash_ReadUpToFileEnd(int64u Reader_Offset);
     #endif //MEDIAINFO_HASH
 
     //Conformance messages: a parser gives the identifier of a message and the values of its arguments, the catalog (MediaInfo_Conformance_List.h) has its level, its field and its text

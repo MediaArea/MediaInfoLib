@@ -654,7 +654,11 @@ size_t Reader_File::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                     End=Partial_End;
                 int64u Position=F.Position_Get();
                 size_t SizeToRead=Position>=End?0:(End-Position<MI->Config.File_Buffer_Size_ToRead?(size_t)(End-Position):MI->Config.File_Buffer_Size_ToRead);
-                if (MI->Config.File_Buffer_Size_Max>MI->Info->Buffer_Size)
+                if (MI->Config.File_Buffer_Size_Max>MI->Info->Buffer_Size
+                 #if MEDIAINFO_HASH
+                    && MI->Info->Hash_Only_Offset==(int64u)-1 //Else the content read is not added to the buffer of the parser
+                 #endif //MEDIAINFO_HASH
+                    )
                 {
                     size_t SizeToRead_Max=MI->Config.File_Buffer_Size_Max-MI->Info->Buffer_Size;
                     if (SizeToRead>SizeToRead_Max)
