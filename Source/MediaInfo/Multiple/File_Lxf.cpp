@@ -1563,7 +1563,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
             Element_Code=0x200+Pos;
             Frame_Count_NotParsedIncluded=float64_int64s(((float64)(Audios_Header.TimeStamp_End-Audios_Header.Duration))/TimeStamp_Rate*FrameRate);
             Demux_Level=4; //Intermediate
-            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Audio_Sizes[Pos], ContentType_MainStream);
+            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size, ContentType_MainStream);
         }
     #endif //MEDIAINFO_DEMUX
 
@@ -1573,7 +1573,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
     {
         if (Audios[Pos].Parsers[Pos2]->FrameInfo.DTS==(int64u)-1 || !((FrameInfo.DUR/2>FrameInfo.DTS || Audios[Pos].Parsers[Pos2]->FrameInfo.DTS>=FrameInfo.DTS-FrameInfo.DUR/2) && Audios[Pos].Parsers[Pos2]->FrameInfo.DTS<FrameInfo.DTS+FrameInfo.DUR/2))
             Audios[Pos].Parsers[Pos2]->FrameInfo=FrameInfo;
-        Open_Buffer_Continue(Audios[Pos].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Audio_Sizes[Pos]);
+        Open_Buffer_Continue(Audios[Pos].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size);
 
         if (Audios[Pos].Parsers.size()>1)
         {
@@ -1608,7 +1608,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
                 DemuxParser=Audios[Pos].Parsers[0];
         #endif //MEDIAINFO_DEMUX
     }
-    Element_Offset+=Audio_Sizes[Pos];
+    Element_Offset=Element_Size;
 }
 
 //---------------------------------------------------------------------------
@@ -1642,7 +1642,7 @@ void File_Lxf::Video_Stream(size_t Pos)
             Element_Code=0x100+Pos;
             Frame_Count_NotParsedIncluded=float64_int64s(((float64)(Videos_Header.TimeStamp_End-Videos_Header.Duration))/TimeStamp_Rate*FrameRate);
             Demux_Level=2; //Container
-            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Video_Sizes[Pos], ContentType_MainStream);
+            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size, ContentType_MainStream);
         }
     #endif //MEDIAINFO_DEMUX
 
@@ -1660,9 +1660,9 @@ void File_Lxf::Video_Stream(size_t Pos)
 //---------------------------------------------------------------------------
 void File_Lxf::Video_Stream_1()
 {
-    if (Video_Sizes[1]<2)
+    if (Video_Sizes[1]<2 || Element_Size<Video_Sizes[1]) //Too small or truncated
     {
-        Skip_XX(Video_Sizes[1],                         "Unknown");
+        Skip_XX(Element_Size,                           "Unknown");
         return;
     }
 
@@ -1865,7 +1865,7 @@ void File_Lxf::Video_Stream_2()
     for (size_t Pos2=0; Pos2<Videos[2].Parsers.size(); Pos2++)
     {
         Videos[2].Parsers[Pos2]->FrameInfo=FrameInfo;
-        Open_Buffer_Continue(Videos[2].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Video_Sizes[2]);
+        Open_Buffer_Continue(Videos[2].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size);
         Element_Show();
 
         if (Videos[2].Parsers.size()>1)
@@ -1896,7 +1896,7 @@ void File_Lxf::Video_Stream_2()
             Videos[2].IsFilled=true;
         }
     }
-    Element_Offset+=Video_Sizes[2];
+    Element_Offset=Element_Size;
 }
 
 } //NameSpace
