@@ -35,6 +35,9 @@ public :
     bool VorbisHeader;
     bool FromIamf;
 
+    //Out
+    std::unique_ptr<File__Analyze> VorbisComment_Parser; //Tags of the Vorbis comment block, e.g. for Ogg
+
     //Constructor/Destructor
     File_Flac();
 

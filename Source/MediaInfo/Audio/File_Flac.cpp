@@ -358,7 +358,9 @@ void File_Flac::VORBIS_COMMENT()
 {
     //Parsing
     #if defined(MEDIAINFO_VORBISCOM_YES)
-        File_VorbisCom VorbisCom;
+        auto VorbisCom_New=new File_VorbisCom;
+        VorbisComment_Parser.reset(VorbisCom_New);
+        auto& VorbisCom=*VorbisCom_New;
         VorbisCom.StreamKind_Specific=Stream_Audio;
         VorbisCom.SamplingRate=Retrieve_Const(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
         Open_Buffer_Init(&VorbisCom);

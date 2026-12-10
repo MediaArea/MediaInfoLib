@@ -139,6 +139,7 @@ File_Ogg_SubElement::File_Ogg_SubElement()
 
     //Temp
     Parser=NULL;
+    Parser_IsFlac=false;
     OldSize=0;
     Identified=false;
     WithType=true;
@@ -185,7 +186,7 @@ void File_Ogg_SubElement::Streams_Fill()
     }
     Merge(*Parser, Stream_Text,     0, 0);
     Merge(*Parser, Stream_Image,    0, 0);
-    Merge(*Parser, Stream_General,  0, 0, false); //e.g. tags in a FLAC metadata block
+    Streams_Merge_Tags();
 }
 
 //---------------------------------------------------------------------------
@@ -219,7 +220,17 @@ void File_Ogg_SubElement::Streams_Finish()
     }
     Merge(*Parser, Stream_Text,     0, 0);
     Merge(*Parser, Stream_Image,    0, 0);
-    Merge(*Parser, Stream_General,  0, 0, false); //e.g. tags in a FLAC metadata block
+    Streams_Merge_Tags();
+}
+
+//---------------------------------------------------------------------------
+void File_Ogg_SubElement::Streams_Merge_Tags()
+{
+    //Tags in the stream (the general stream of the parser has also the format, size... of the stream)
+    #if defined(MEDIAINFO_FLAC_YES)
+        if (Parser_IsFlac && ((File_Flac*)Parser)->VorbisComment_Parser)
+            Merge(*((File_Flac*)Parser)->VorbisComment_Parser, Stream_General, 0, 0, false);
+    #endif
 }
 
 //***************************************************************************
@@ -465,6 +476,7 @@ void File_Ogg_SubElement::Identification_FLAC()
     #if defined(MEDIAINFO_FLAC_YES)
         StreamKind_Last=Stream_Audio;
         Parser=new File_Flac;
+        Parser_IsFlac=true;
         ((File_Flac*)Parser)->VorbisHeader=true;
     #else
         Stream_Prepare(Stream_Audio);
@@ -748,6 +760,7 @@ void File_Ogg_SubElement::Identification_fLaC()
 {
     #if defined(MEDIAINFO_FLAC_YES)
         Parser=new File_Flac;
+        Parser_IsFlac=true;
         StreamKind_Last=Stream_Audio;
     #endif
     Stream_Prepare(Stream_Audio);
