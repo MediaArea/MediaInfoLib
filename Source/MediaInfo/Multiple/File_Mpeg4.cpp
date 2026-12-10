@@ -352,6 +352,7 @@ File_Mpeg4::File_Mpeg4()
     FirstMoovPos=(int64u)-1;
     mdat_FirstPass_Resume=(int64u)-1;
     mdat_SamplesParsedEarly=false;
+    moov_mvex_IsPresent=false;
     MajorBrand=0x00000000;
     ftyp_IsBeyondFileEnd=false;
     IsSecondPass=false;
