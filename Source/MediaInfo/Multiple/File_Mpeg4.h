@@ -507,6 +507,7 @@ private :
     int64u                                  FirstMoovPos;
     int64u                                  mdat_FirstPass_Resume; //Position where the first pass resumes after the samples parsed before its end
     bool                                    mdat_SamplesParsedEarly;
+    bool                                    Adpcm_SizesAreFixed; //BookMark_Needed() may be called twice before the second pass
     bool                                    moov_mvex_IsPresent; //Movie fragments may follow
     int64u                                  moof_base_data_offset;
     int32u                                  FrameCount_MaxPerStream;
