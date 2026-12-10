@@ -344,7 +344,8 @@ protected :
     //Elements - Begin
     void Element_Begin ();
     #define Element_Begin0() Element_Begin()
-    #define Element_Begin1(_NAME) Element_Begin()
+    void Element_Begin_Named ();
+    #define Element_Begin1(_NAME) Element_Begin_Named()
     #define Element_Trace_Begin0() noop()
     #define Element_Trace_Begin1(_NAME) noop()
 
@@ -358,8 +359,8 @@ protected :
     #define Element_Info1C(_CONDITION,_A) noop()
     #define Element_Info_From_Milliseconds(_A) noop()
     #define Element_Parser(_A) {}
-    #define Element_Error(_A) {}
-    #define Param_Error(_A) {}
+    void Element_Error (const char* Name);
+    void Param_Error (const char* Name);
 
     //Elements - End
     inline void Element_End () {Element_End_Common_Flush();}
@@ -451,32 +452,33 @@ public :
     void Peek_BF8 (float64 &Info);
     void Peek_BF10(float64 &Info);
     void Peek_BFP4(int8u  Bits, float64 &Info);
-    #define Skip_B1(Name) Element_Offset++
-    #define Skip_B2(Name) Element_Offset+=2
-    #define Skip_B3(Name) Element_Offset+=3
-    #define Skip_B4(Name) Element_Offset+=4
-    #define Skip_B5(Name) Element_Offset+=5
-    #define Skip_B6(Name) Element_Offset+=6
-    #define Skip_B7(Name) Element_Offset+=7
-    #define Skip_B8(Name) Element_Offset+=8
-    #define Skip_BF4(Name) Element_Offset+=4
-    #define Skip_BF8(Name) Element_Offset+=8
-    #define Skip_B16(Name) Element_Offset+=16
-    #define Skip_BFP4(Size, Name) Element_Offset+=4
-    #define Skip_Hexa(Bytes, Name) Element_Offset+=Bytes
-    #define Info_B1(_INFO, _NAME)   Element_Offset++
-    #define Info_B2(_INFO, _NAME)   Element_Offset+=2
-    #define Info_B3(_INFO, _NAME)   Element_Offset+=3
-    #define Info_B4(_INFO, _NAME)   Element_Offset+=4
-    #define Info_B5(_INFO, _NAME)   Element_Offset+=5
-    #define Info_B6(_INFO, _NAME)   Element_Offset+=6
-    #define Info_B7(_INFO, _NAME)   Element_Offset+=7
-    #define Info_B8(_INFO, _NAME)   Element_Offset+=8
-    #define Info_B16(_INFO, _NAME)  Element_Offset+=16
-    #define Info_BF4(_INFO, _NAME)  Element_Offset+=4
-    #define Info_BF8(_INFO, _NAME)  Element_Offset+=8
-    #define Info_BF10(_INFO, _NAME) Element_Offset+=10
-    #define Info_BFP4(_BITS, _INFO, _NAME) Element_Offset+=4
+    void Skip_Bytes_(int64u Bytes);
+    #define Skip_B1(Name) Skip_Bytes_(1)
+    #define Skip_B2(Name) Skip_Bytes_(2)
+    #define Skip_B3(Name) Skip_Bytes_(3)
+    #define Skip_B4(Name) Skip_Bytes_(4)
+    #define Skip_B5(Name) Skip_Bytes_(5)
+    #define Skip_B6(Name) Skip_Bytes_(6)
+    #define Skip_B7(Name) Skip_Bytes_(7)
+    #define Skip_B8(Name) Skip_Bytes_(8)
+    #define Skip_BF4(Name) Skip_Bytes_(4)
+    #define Skip_BF8(Name) Skip_Bytes_(8)
+    #define Skip_B16(Name) Skip_Bytes_(16)
+    #define Skip_BFP4(Size, Name) Skip_Bytes_(4)
+    #define Skip_Hexa(Bytes, Name) Skip_Bytes_(Bytes)
+    #define Info_B1(_INFO, _NAME)   Skip_Bytes_(1)
+    #define Info_B2(_INFO, _NAME)   Skip_Bytes_(2)
+    #define Info_B3(_INFO, _NAME)   Skip_Bytes_(3)
+    #define Info_B4(_INFO, _NAME)   Skip_Bytes_(4)
+    #define Info_B5(_INFO, _NAME)   Skip_Bytes_(5)
+    #define Info_B6(_INFO, _NAME)   Skip_Bytes_(6)
+    #define Info_B7(_INFO, _NAME)   Skip_Bytes_(7)
+    #define Info_B8(_INFO, _NAME)   Skip_Bytes_(8)
+    #define Info_B16(_INFO, _NAME)  Skip_Bytes_(16)
+    #define Info_BF4(_INFO, _NAME)  Skip_Bytes_(4)
+    #define Info_BF8(_INFO, _NAME)  Skip_Bytes_(8)
+    #define Info_BF10(_INFO, _NAME) Skip_Bytes_(10)
+    #define Info_BFP4(_BITS, _INFO, _NAME) Skip_Bytes_(4)
 
     //***************************************************************************
     // Little Endian
@@ -521,31 +523,31 @@ public :
     void Peek_LF8 (float64 &Info);
     void Peek_LF10(float64 &Info);
     void Peek_LFP4(int8u  Bits, float64 &Info);
-    #define Skip_L1(Name) Element_Offset++
-    #define Skip_L2(Name) Element_Offset+=2
-    #define Skip_L3(Name) Element_Offset+=3
-    #define Skip_L4(Name) Element_Offset+=4
-    #define Skip_L5(Name) Element_Offset+=5
-    #define Skip_L6(Name) Element_Offset+=6
-    #define Skip_L7(Name) Element_Offset+=7
-    #define Skip_L8(Name) Element_Offset+=8
-    #define Skip_LF4(Name) Element_Offset+=4
-    #define Skip_LF8(Name) Element_Offset+=8
-    #define Skip_L16(Name) Element_Offset+=16
-    #define Skip_LFP4(Size, Name) Element_Offset+=4
-    #define Info_L1(_INFO, _NAME)   Element_Offset++
-    #define Info_L2(_INFO, _NAME)   Element_Offset+=2
-    #define Info_L3(_INFO, _NAME)   Element_Offset+=3
-    #define Info_L4(_INFO, _NAME)   Element_Offset+=4
-    #define Info_L5(_INFO, _NAME)   Element_Offset+=5
-    #define Info_L6(_INFO, _NAME)   Element_Offset+=6
-    #define Info_L7(_INFO, _NAME)   Element_Offset+=7
-    #define Info_L8(_INFO, _NAME)   Element_Offset+=8
-    #define Info_L16(_INFO, _NAME)  Element_Offset+=16
-    #define Info_LF4(_INFO, _NAME)  Element_Offset+=4
-    #define Info_LF8(_INFO, _NAME)  Element_Offset+=8
-    #define Info_LF10(_INFO, _NAME) Element_Offset+=10
-    #define Info_LFP4(_LITS, _INFO, _NAME) Element_Offset+=4
+    #define Skip_L1(Name) Skip_Bytes_(1)
+    #define Skip_L2(Name) Skip_Bytes_(2)
+    #define Skip_L3(Name) Skip_Bytes_(3)
+    #define Skip_L4(Name) Skip_Bytes_(4)
+    #define Skip_L5(Name) Skip_Bytes_(5)
+    #define Skip_L6(Name) Skip_Bytes_(6)
+    #define Skip_L7(Name) Skip_Bytes_(7)
+    #define Skip_L8(Name) Skip_Bytes_(8)
+    #define Skip_LF4(Name) Skip_Bytes_(4)
+    #define Skip_LF8(Name) Skip_Bytes_(8)
+    #define Skip_L16(Name) Skip_Bytes_(16)
+    #define Skip_LFP4(Size, Name) Skip_Bytes_(4)
+    #define Info_L1(_INFO, _NAME)   Skip_Bytes_(1)
+    #define Info_L2(_INFO, _NAME)   Skip_Bytes_(2)
+    #define Info_L3(_INFO, _NAME)   Skip_Bytes_(3)
+    #define Info_L4(_INFO, _NAME)   Skip_Bytes_(4)
+    #define Info_L5(_INFO, _NAME)   Skip_Bytes_(5)
+    #define Info_L6(_INFO, _NAME)   Skip_Bytes_(6)
+    #define Info_L7(_INFO, _NAME)   Skip_Bytes_(7)
+    #define Info_L8(_INFO, _NAME)   Skip_Bytes_(8)
+    #define Info_L16(_INFO, _NAME)  Skip_Bytes_(16)
+    #define Info_LF4(_INFO, _NAME)  Skip_Bytes_(4)
+    #define Info_LF8(_INFO, _NAME)  Skip_Bytes_(8)
+    #define Info_LF10(_INFO, _NAME) Skip_Bytes_(10)
+    #define Info_LFP4(_LITS, _INFO, _NAME) Skip_Bytes_(4)
 
     //***************************************************************************
     // Little and Big Endian together
@@ -590,31 +592,31 @@ public :
     void Peek_DF8 (float64 &Info);
     void Peek_DF10(float64 &Info);
     void Peek_DFP4(int8u  Bits, float64 &Info);
-    #define Skip_D1(Name) Element_Offset++
-    #define Skip_D2(Name) Element_Offset+=2
-    #define Skip_D3(Name) Element_Offset+=3
-    #define Skip_D4(Name) Element_Offset+=4
-    #define Skip_D5(Name) Element_Offset+=5
-    #define Skip_D6(Name) Element_Offset+=6
-    #define Skip_D7(Name) Element_Offset+=7
-    #define Skip_D8(Name) Element_Offset+=8
-    #define Skip_DF4(Name) Element_Offset+=4
-    #define Skip_DF8(Name) Element_Offset+=8
-    #define Skip_D16(Name) Element_Offset+=16
-    #define Skip_DFP4(Size, Name) Element_Offset+=4
-    #define Info_D1(_INFO, _NAME)   Element_Offset++
-    #define Info_D2(_INFO, _NAME)   Element_Offset+=2
-    #define Info_D3(_INFO, _NAME)   Element_Offset+=3
-    #define Info_D4(_INFO, _NAME)   Element_Offset+=4
-    #define Info_D5(_INFO, _NAME)   Element_Offset+=5
-    #define Info_D6(_INFO, _NAME)   Element_Offset+=6
-    #define Info_D7(_INFO, _NAME)   Element_Offset+=7
-    #define Info_D8(_INFO, _NAME)   Element_Offset+=8
-    #define Info_D16(_INFO, _NAME)  Element_Offset+=16
-    #define Info_DF4(_INFO, _NAME)  Element_Offset+=4
-    #define Info_DF8(_INFO, _NAME)  Element_Offset+=8
-    #define Info_DF10(_INFO, _NAME) Element_Offset+=10
-    #define Info_DFP4(_DITS, _INFO, _NAME) Element_Offset+=4
+    #define Skip_D1(Name) Skip_Bytes_(2)
+    #define Skip_D2(Name) Skip_Bytes_(4)
+    #define Skip_D3(Name) Skip_Bytes_(6)
+    #define Skip_D4(Name) Skip_Bytes_(8)
+    #define Skip_D5(Name) Skip_Bytes_(10)
+    #define Skip_D6(Name) Skip_Bytes_(12)
+    #define Skip_D7(Name) Skip_Bytes_(14)
+    #define Skip_D8(Name) Skip_Bytes_(16)
+    #define Skip_DF4(Name) Skip_Bytes_(8)
+    #define Skip_DF8(Name) Skip_Bytes_(16)
+    #define Skip_D16(Name) Skip_Bytes_(32)
+    #define Skip_DFP4(Size, Name) Skip_Bytes_(8)
+    #define Info_D1(_INFO, _NAME)   Skip_Bytes_(2)
+    #define Info_D2(_INFO, _NAME)   Skip_Bytes_(4)
+    #define Info_D3(_INFO, _NAME)   Skip_Bytes_(6)
+    #define Info_D4(_INFO, _NAME)   Skip_Bytes_(8)
+    #define Info_D5(_INFO, _NAME)   Skip_Bytes_(10)
+    #define Info_D6(_INFO, _NAME)   Skip_Bytes_(12)
+    #define Info_D7(_INFO, _NAME)   Skip_Bytes_(14)
+    #define Info_D8(_INFO, _NAME)   Skip_Bytes_(16)
+    #define Info_D16(_INFO, _NAME)  Skip_Bytes_(32)
+    #define Info_DF4(_INFO, _NAME)  Skip_Bytes_(8)
+    #define Info_DF8(_INFO, _NAME)  Skip_Bytes_(16)
+    #define Info_DF10(_INFO, _NAME) Skip_Bytes_(20)
+    #define Info_DFP4(_DITS, _INFO, _NAME) Skip_Bytes_(8)
 
     //***************************************************************************
     // GUID
@@ -783,7 +785,7 @@ public :
     inline void Get_ISO_8859_1 (int64u Bytes, Ztring  &Info, const char*) {Get_ISO_8859_1(Bytes, Info);}
     inline void Get_ISO_8859_2 (int64u Bytes, Ztring  &Info, const char*) {Get_ISO_8859_2(Bytes, Info);}
     inline void Get_ISO_8859_5 (int64u Bytes, Ztring  &Info, const char*) {Get_ISO_8859_5(Bytes, Info);}
-    inline void Get_ISO_8859_9 (int64u Bytes, Ztring  &Info, const char*) {Get_ISO_8859_5(Bytes, Info);}
+    inline void Get_ISO_8859_9 (int64u Bytes, Ztring  &Info, const char*) {Get_ISO_8859_9(Bytes, Info);}
     inline void Get_MacRoman   (int64u Bytes, Ztring  &Info, const char*) {Get_MacRoman(Bytes, Info);}
     inline void Get_String (int64u Bytes, std::string &Info, const char*) {Get_String(Bytes, Info);}
     inline void Get_UTF8   (int64u Bytes, Ztring      &Info, const char*) {Get_UTF8(Bytes, Info);}
@@ -1077,16 +1079,16 @@ public :
     void Peek_S6(int8u  Bits, int64u  &Info);
     void Peek_S7(int8u  Bits, int64u  &Info);
     void Peek_S8(int8u  Bits, int64u  &Info);
-    inline void Skip_BS_(size_t Bits) {BS->Skip(Bits);}
-    inline void Skip_SB_(           ) {BS->Skip(1);}
-    inline void Skip_S1_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S2_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S3_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S4_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S5_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S6_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S7_(int8u  Bits) {BS->Skip(Bits);}
-    inline void Skip_S8_(int8u  Bits) {BS->Skip(Bits);}
+    void Skip_BS_(size_t Bits);
+    inline void Skip_SB_(           ) {Skip_BS_(1);}
+    inline void Skip_S1_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S2_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S3_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S4_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S5_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S6_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S7_(int8u  Bits) {Skip_BS_(Bits);}
+    inline void Skip_S8_(int8u  Bits) {Skip_BS_(Bits);}
     #define Skip_BS(Bits, Name) Skip_BS_(Bits)
     #define Skip_SB(      Name) Skip_SB_()
     #define Skip_S1(Bits, Name) Skip_S1_(Bits)
@@ -1119,7 +1121,7 @@ public :
                 Skip_SB_(); \
             else \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_SB_(); \
 
     #define TEST_SB_SKIP(_NAME) \
@@ -1128,7 +1130,7 @@ public :
                 Skip_SB_(); \
             else \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_SB_(); \
 
     #define TESTELSE_SB_GET(_CODE, _NAME) \
@@ -1136,14 +1138,14 @@ public :
             Peek_SB(_CODE); \
             if (_CODE) \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_SB_(); \
 
     #define TESTELSE_SB_SKIP(_NAME) \
         { \
             if (Peek_SB()) \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_SB_(); \
 
     #define TESTELSE_SB_ELSE(_NAME) \
@@ -1186,12 +1188,12 @@ public :
     void Peek_T2(int8u  Bits, int16u  &Info);
     void Peek_T4(int8u  Bits, int32u  &Info);
     void Peek_T8(int8u  Bits, int64u  &Info);
-    inline void Skip_BT_(size_t Bits) {BT->Skip(Bits);}
-    inline void Skip_TB_(           ) {BT->SkipB();}
-    inline void Skip_T1_(int8u  Bits) {BT->Skip1(Bits);}
-    inline void Skip_T2_(int8u  Bits) {BT->Skip2(Bits);}
-    inline void Skip_T4_(int8u  Bits) {BT->Skip4(Bits);}
-    inline void Skip_T8_(int8u  Bits) {BT->Skip8(Bits);}
+    void Skip_BT_(size_t Bits);
+    inline void Skip_TB_(           ) {Skip_BT_(1);}
+    inline void Skip_T1_(int8u  Bits) {Skip_BT_(Bits);}
+    inline void Skip_T2_(int8u  Bits) {Skip_BT_(Bits);}
+    inline void Skip_T4_(int8u  Bits) {Skip_BT_(Bits);}
+    inline void Skip_T8_(int8u  Bits) {Skip_BT_(Bits);}
     #define Skip_BT(Bits, Name) Skip_BT_(Bits)
     #define Skip_TB(      Name) Skip_TB_()
     #define Skip_T1(Bits, Name) Skip_T1_(Bits)
@@ -1212,7 +1214,7 @@ public :
                 Skip_TB_(); \
             else \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_TB_(); \
 
     #define TEST_TB_TKIP(_NAME) \
@@ -1221,7 +1223,7 @@ public :
                 Skip_TB_(); \
             else \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_TB_(); \
 
     #define TESTELSE_TB_GET(_CODE, _NAME) \
@@ -1229,14 +1231,14 @@ public :
             Peek_TB(_CODE); \
             if (_CODE) \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_TB_(); \
 
     #define TESTELSE_TB_TKIP(_NAME) \
         { \
             if (Peek_TB()) \
             { \
-                Element_Begin0(); \
+                Element_Begin_Named(); \
                 Skip_TB_(); \
 
     #define TESTELSE_TB_ELSE(_NAME) \

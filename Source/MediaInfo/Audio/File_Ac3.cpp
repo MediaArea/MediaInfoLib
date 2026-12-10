@@ -5521,6 +5521,7 @@ void File_Ac3::HD()
             Element_Begin1("substream_segment");
             #if MEDIAINFO_TRACE
             auto substream_segment_begin = Element_Offset;
+            #endif // MEDIAINFO_TRACE
             BS_Begin();
             //bool last_block_in_segment;
             //do {
@@ -5529,7 +5530,9 @@ void File_Ac3::HD()
                 Get_SB(block_header_exists,                     "block_header_exists");
                 if (block_header_exists) {
                     TEST_SB_SKIP(                               "restart_header");
+                        #if MEDIAINFO_TRACE
                         auto restart_BeginRemain = Data_BS_Remain();
+                        #endif // MEDIAINFO_TRACE
                         int8u max_matrix_chan{};
                         Skip_S2(14,                             "restart_sync_word");
                         Skip_S2(16,                             "output_timing");
@@ -5548,9 +5551,12 @@ void File_Ac3::HD()
                         for (int8u ch = 0; ch <= max_matrix_chan; ++ch) {
                             Skip_S1(6,                          ("ch_assign[" + std::to_string(ch) + "]").c_str());
                         }
+                        #if MEDIAINFO_TRACE
                         auto restart_size = restart_BeginRemain - Data_BS_Remain();
+                        #endif // MEDIAINFO_TRACE
                         int8u restart_header_CRC;
                         Get_S1 (8, restart_header_CRC,          "restart_header_CRC");
+                        #if MEDIAINFO_TRACE
                         FILLING_BEGIN();
                         if (Trace_Activated) {
                             if (!CRC_8_1D_Table_HD) {
@@ -5575,6 +5581,7 @@ void File_Ac3::HD()
                             Param_Info1(CRC_8 == restart_header_CRC ? "OK" : "NOK");
                         }
                         FILLING_END();
+                        #endif // MEDIAINFO_TRACE
                     TEST_SB_END();
                     Element_Begin1("block_header");
                     // Not parsed, too much data
@@ -5599,7 +5606,6 @@ void File_Ac3::HD()
             // }
 
             BS_End();
-            #endif // MEDIAINFO_TRACE
             Skip_XX(substreams_begin_ptr + substream_end_ptrs[i] * 2LL - (crc_present ? 2 : 0) - Element_Offset, "(Not parsed)");
             Element_End0();
             if (crc_present) {
