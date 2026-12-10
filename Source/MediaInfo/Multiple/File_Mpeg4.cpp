@@ -3418,6 +3418,9 @@ void File_Mpeg4::mdat_FirstPass_Resume_Jump()
     while (Element_Level>0)
         Element_End0();
     IsParsing_mdat=false;
+    Frame_Count_NotParsedIncluded=(int64u)-1; //The elements after the mdat are not in a sample
+    FrameInfo.DTS=(int64u)-1;
+    FrameInfo.PTS=(int64u)-1;
     GoTo(ToResume);
     #if MEDIAINFO_TRACE
         Trace_Levels_Restart(File_GoTo);
