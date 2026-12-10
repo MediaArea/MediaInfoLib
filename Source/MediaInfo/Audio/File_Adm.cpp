@@ -9556,6 +9556,36 @@ void File_Adm::Streams_Fill()
     if (IsEbu3393) {
         Ebu_Check(File_Adm_Private, Ebu3393_Limits, 0, true, Source_Ebu3393);
     }
+    if ((IsEbu3392 || IsEbu3393) && !File_Adm_Private->IsPartial && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty() && File_Adm_Private->Version <= Version_Max) {
+        // Profiles are based on the ADM format, content with errors about the ADM format itself is not compliant with them
+        auto HasErrors = [&](source Source) {
+            for (size_t t = 0; t < item_Max; t++) {
+                for (const auto& Item : File_Adm_Private->Items[t].Items) {
+                    if (!Item.Errors[Error][Source].empty()) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        const auto HasErrors_Adm = HasErrors(Source_ADM);
+        if (IsEbu3392 && !HasErrors_Adm && !HasErrors(Source_Ebu3392)) {
+            auto Name = "urn:ebu:tech:3392:1.0:" + to_string(Config_AdmProfile.Ebu3392);
+            if (Config_AdmProfile.Ebu3392_Types) {
+                static const char TypeLetters[] = "dmohb"; // Ordered by typeLabel value
+                Name += ':';
+                for (size_t i = 0; TypeLetters[i]; i++) {
+                    if (Config_AdmProfile.Ebu3392_Types & (1 << (i + 1))) {
+                        Name += TypeLetters[i];
+                    }
+                }
+            }
+            Fill(Stream_General, 0, General_CompliantWith, Name);
+        }
+        if (IsEbu3393 && !HasErrors_Adm && !HasErrors(Source_Ebu3393)) {
+            Fill(Stream_General, 0, General_CompliantWith, "urn:ebu:tech:3393:1.0:1");
+        }
+    }
 
     // Errors - Fill
     for (size_t t = 0; t < item_Max; t++) {
