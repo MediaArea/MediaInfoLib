@@ -3888,6 +3888,10 @@ static const char* const AdmProfile_Names[]=
     "urn:ebu:tech:3392:1.0:3",
     "urn:ebu:tech:3392:1.0:4",
 };
+static const char* const AdmProfile_3393_Names[]=
+{
+    "urn:ebu:tech:3393:1.0:1",
+};
 static const char* const Mp4Profile_Names[]=
 {
     "CMAF", //CMAF brands are also accepted
@@ -3976,6 +3980,8 @@ string MediaInfo_Config::Profile(const Ztring& Value)
         size_t Pos;
         if ((Pos=Profile_Find(Item, AdmProfile_Names))!=(size_t)-1)
             Adm.Ebu3392=(int8u)(Pos+1);
+        else if ((Pos=Profile_Find(Item, AdmProfile_3393_Names))!=(size_t)-1)
+            Adm.Ebu3393=(int8u)(Pos+1);
         else if (Item=="AUTO") //ADM, not listed
             Adm.Auto=true;
         else if (Item.size()==12 && !Item.compare(0, 11, "ITURBS.2076") && Item[11]>='0' && Item[11]<='2') //ADM ITU-R_BS.2076-0 to 2, not listed
@@ -4032,6 +4038,8 @@ string MediaInfo_Config::Profile_List()
         Result+=Name;
     };
     for (const auto Name : AdmProfile_Names)
+        Add(Name);
+    for (const auto Name : AdmProfile_3393_Names)
         Add(Name);
     for (const auto Name : Mp4Profile_Names)
         Add(Name);
