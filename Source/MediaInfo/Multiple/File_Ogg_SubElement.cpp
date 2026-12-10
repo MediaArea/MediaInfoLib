@@ -913,6 +913,14 @@ void File_Ogg_SubElement::Default()
     {
         if (!WithType)
             Comment(); //In case of comments
+        #if defined(MEDIAINFO_FLAC_YES)
+            if (Parser_IsFlac)
+            {
+                //Tags of the Vorbis comment block where they are for a Vorbis comment of the Ogg stream
+                ((File_Flac*)Parser)->VorbisComment_StreamKind_Multiple=MultipleStreams?Stream_Audio:Stream_General;
+                ((File_Flac*)Parser)->VorbisComment_StreamKind_Common=InAnotherContainer?Stream_Audio:Stream_General;
+            }
+        #endif
         Open_Buffer_Continue(Parser);
         if (Identified && Parser->Status[IsFilled])
             Finish("OggSubElement");
