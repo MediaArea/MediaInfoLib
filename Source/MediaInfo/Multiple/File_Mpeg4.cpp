@@ -3670,7 +3670,9 @@ void File_Mpeg4::Descriptors()
     Merge(MI, StreamKind_Last, 0, StreamPos_Last);
 
     //Object type without known format: the format of the sample entry is not the one of the stream, the Codec ID is shown instead
+    //(not for the format of another kind of stream, e.g. video in an audio sample entry: the format of the sample entry is kept)
     if (!MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty()
+     && (MI.ObjectTypeId_StreamKind==Stream_Max || MI.ObjectTypeId_StreamKind==StreamKind_Last)
      && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID))!=__T("FF") //No object type specified
      && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
         Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format));

@@ -80,6 +80,7 @@ public :
 
     //Out
     File__Analyze* Parser;
+    stream_t ObjectTypeId_StreamKind; //Kind of stream of the format of the object type, Stream_Max if unknown
     int16u ES_ID;
     struct es_id_info
     {
