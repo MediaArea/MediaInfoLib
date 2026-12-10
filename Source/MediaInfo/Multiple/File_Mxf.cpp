@@ -18973,9 +18973,7 @@ void File_Mxf::StaticTrack()
 void File_Mxf::SystemScheme1FirstElement()
 {
     ELEMENT_BEGIN()
-    #if MEDIAINFO_TRACE
     ELEMENT(0101, SystemScheme1_FrameCount)
-    #endif //MEDIAINFO_TRACE
     ELEMENT(0102, SystemScheme1_TimeCodeArray)
     #if MEDIAINFO_TRACE
     ELEMENT(0103, SystemScheme1_ClipIDArray)
