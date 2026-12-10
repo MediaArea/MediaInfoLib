@@ -28,7 +28,7 @@ Group:          System/Libraries
 License:        BSD-2-Clause
 URL:            http://MediaArea.net/MediaInfo
 Packager:       MediaArea.net SARL <info@mediaarea.net>
-Source0:        %{name_without_0_ending}_%{version}.tar.gz
+Source0:        %{name_without_0_ending}_%{version}.tar.xz
 %if !%{package_with_0_ending}
 Provides:       %{name_without_0_ending}0 = %{version}
 Obsoletes:      %{name_without_0_ending}0 < %{version}
@@ -387,7 +387,3 @@ rm -f %{buildroot}%{_libdir}/%{name_without_0_ending}.la
 %endif
 
 %changelog
-* Sun Jan 01 2012 MediaArea.net SARL <info@mediaarea.net> - 26.10-0
-- See History.txt for more info and real dates
-- Previous packages made by Toni Graffy <toni@links2linux.de>
-- Fedora style made by Vasiliy N. Glazov <vascom2@gmail.com>
