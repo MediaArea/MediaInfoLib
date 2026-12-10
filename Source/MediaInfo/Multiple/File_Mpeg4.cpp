@@ -352,6 +352,8 @@ File_Mpeg4::File_Mpeg4()
     FirstMoovPos=(int64u)-1;
     mdat_FirstPass_Resume=(int64u)-1;
     mdat_SamplesParsedEarly=false;
+    Adpcm_SizesAreFixed=false;
+    moov_mvex_IsPresent=false;
     MajorBrand=0x00000000;
     ftyp_IsBeyondFileEnd=false;
     IsSecondPass=false;
@@ -2833,7 +2835,7 @@ bool File_Mpeg4::BookMark_Needed()
     }
 
     //Handling of some wrong stsz and stsc atoms (ADPCM)
-    if (!IsSecondPass)
+    if (!IsSecondPass && !Adpcm_SizesAreFixed)
         for (std::map<int32u, stream>::iterator Temp=Streams.begin(); Temp!=Streams.end(); ++Temp)
             if (Temp->second.StreamKind==Stream_Audio
              && (Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_CodecID)==__T("ima4")
@@ -2865,6 +2867,8 @@ bool File_Mpeg4::BookMark_Needed()
                     }
                 }
             }
+    if (!IsSecondPass)
+        Adpcm_SizesAreFixed=true;
 
     //In case of second pass
     int64u ToJump=(int64u)-1;
@@ -3414,6 +3418,9 @@ void File_Mpeg4::mdat_FirstPass_Resume_Jump()
     while (Element_Level>0)
         Element_End0();
     IsParsing_mdat=false;
+    Frame_Count_NotParsedIncluded=(int64u)-1; //The elements after the mdat are not in a sample
+    FrameInfo.DTS=(int64u)-1;
+    FrameInfo.PTS=(int64u)-1;
     GoTo(ToResume);
     #if MEDIAINFO_TRACE
         Trace_Levels_Restart(File_GoTo);

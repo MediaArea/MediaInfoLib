@@ -2280,7 +2280,7 @@ void File_Mpeg4::mdat()
         Stream->second.stco.push_back(File_Offset+Buffer_Offset);
 
     //moov is already parsed and all chunks are in this mdat: the samples are parsed now, then the first pass resumes after this mdat, instead of going to the end of the file and coming back
-    if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1
+    if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && !moov_mvex_IsPresent && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1
      #if MEDIAINFO_HASH
       && !Config->File_Hash_Get().to_ulong()
      #endif //MEDIAINFO_HASH
@@ -5835,6 +5835,8 @@ void File_Mpeg4::moov_meta_xml_NonRealTimeMeta(const char* Xml, size_t Xml_Size)
 void File_Mpeg4::moov_mvex()
 {
     Element_Name("Movie Extends");
+
+    moov_mvex_IsPresent=true;
 }
 
 //---------------------------------------------------------------------------
