@@ -250,6 +250,11 @@ void File_Iso9660::Primary_Volume_Descriptor()
     Skip_D2(                                                    "Volume Set Size");
     Skip_D2(                                                    "Volume Sequence Number");
     Get_D2 (Logical_Block_Size,                                 "Logical Block Size");
+    if (!Logical_Block_Size)
+    {
+        Trusted_IsNot("Logical Block Size");
+        Logical_Block_Size=2048;
+    }
     Skip_D4(                                                    "Path Table Size");
     Get_L4 (Location_Of_Path_Table,                             "Location of Occurrence of Type L Path Table");
     Skip_L4(                                                    "Location of Optional Occurrence of Type L Path Table");
