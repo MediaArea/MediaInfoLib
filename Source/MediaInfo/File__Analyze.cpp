@@ -3599,6 +3599,17 @@ void File__Analyze::Element_Begin()
 }
 
 //---------------------------------------------------------------------------
+#if !MEDIAINFO_TRACE
+void File__Analyze::Element_Begin_Named()
+{
+    const auto Level=Element_Level;
+    Element_Begin();
+    if (Element_Level!=Level)
+        Element[Element_Level].WaitForMoreData=false; //As Element_Begin(Name) of the build with trace
+}
+#endif //MEDIAINFO_TRACE
+
+//---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 void File__Analyze::Element_Begin(const Ztring &Name)
 {
@@ -3734,11 +3745,12 @@ void File__Analyze::Element_Parser(const char* Parser)
 #endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 void File__Analyze::Element_Error(const char* Message)
 {
+    #if MEDIAINFO_TRACE
     if (Trace_Activated)
         Trace_Info(Element[Element_Level].TraceNode, Message, "Error", (int8u)-1);
+    #endif //MEDIAINFO_TRACE
 
     // Quick transform of old fashion error to new system. TODO: better wording of errors
     string M(Message);
@@ -3766,14 +3778,14 @@ void File__Analyze::Element_Error(const char* Message)
         Fill_Conformance(M.c_str(), M.substr(Dash_Pos+1));
     }
 }
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 void File__Analyze::Param_Error(const char* Message)
 {
+    #if MEDIAINFO_TRACE
     if (Trace_Activated)
         Param_Info(Message, "Error");
+    #endif //MEDIAINFO_TRACE
 
     // Quick transform of old fashion error to new system. TODO: better wording of errors
     string M(Message);
@@ -3803,7 +3815,6 @@ void File__Analyze::Param_Error(const char* Message)
         Fill_Conformance(M.c_str(), M.substr(Dash_Pos+1));
     }
 }
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE

@@ -298,9 +298,9 @@ inline float32 BigEndian2float16corrected  (const int8u* List) {return BigEndian
 //---------------------------------------------------------------------------
 void File__Analyze::Get_BF2_(float32 &Info)
 {
-    INTEGRITY_SIZE_ATLEAST_INT(4);
+    INTEGRITY_SIZE_ATLEAST_INT(2);
     Info=BigEndian2float16corrected(Buffer+Buffer_Offset+(size_t)Element_Offset);
-    Element_Offset+=4;
+    Element_Offset+=2;
 }
 
 //---------------------------------------------------------------------------
@@ -1510,7 +1510,8 @@ size_t File__Analyze::SizeUpTo0(size_t MaxSize)
 {
     auto Buffer_Begin=Buffer+Buffer_Offset+(size_t)Element_Offset;
     auto Buffer_Current=Buffer_Begin;
-    auto Buffer_End=Buffer+Buffer_Offset+(MaxSize>((size_t)Element_Size)?((size_t)Element_Size):MaxSize);
+    auto Remaining=(size_t)(Element_Size-Element_Offset);
+    auto Buffer_End=Buffer_Begin+(MaxSize>Remaining?Remaining:MaxSize);
     while (Buffer_Current<Buffer_End && *Buffer_Current)
         Buffer_Current++;
     return Buffer_Current-Buffer_Begin;
@@ -1541,6 +1542,27 @@ void File__Analyze::Skip_XX(int64u Bytes)
         INTEGRITY_SIZE_ATLEAST(Bytes);
     }
     Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Skip_Bytes_(int64u Bytes)
+{
+    INTEGRITY_SIZE_ATLEAST(Bytes);
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Skip_BS_(size_t Bits)
+{
+    INTEGRITY(Bits<=BS->Remain())
+    BS->Skip(Bits);
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Skip_BT_(size_t Bits)
+{
+    INTEGRITY(Bits<=BT->Remain())
+    BT->Skip(Bits);
 }
 
 //***************************************************************************
