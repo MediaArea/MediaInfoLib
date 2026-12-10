@@ -444,6 +444,7 @@ File_Mpeg4_Descriptors::File_Mpeg4_Descriptors()
 
     //Out
     Parser=NULL;
+    ObjectTypeId_StreamKind=Stream_Max;
     ES_ID=0x0000;
     SLConfig=NULL;
 
@@ -713,59 +714,60 @@ void File_Mpeg4_Descriptors::Descriptor_04()
 
     FILLING_BEGIN();
         ObjectTypeId=objectTypeIndication; //Set with the parser creation, Descriptor_05 casts the parser depending on it
+        switch (ObjectTypeId)
+        {
+            case 0x20 :
+            case 0x21 :
+            case 0x23 :
+            case 0x33 :
+            case 0x60 :
+            case 0x61 :
+            case 0x62 :
+            case 0x63 :
+            case 0x64 :
+            case 0x65 :
+            case 0x6A :
+            case 0x6C :
+            case 0x6D :
+            case 0x6E :
+            case 0xA3 :
+            case 0xA4 :
+            case 0xB0 :
+            case 0xB1 :
+                        ObjectTypeId_StreamKind=Stream_Video; break;
+            case 0x40 :
+            case 0x66 :
+            case 0x67 :
+            case 0x68 :
+            case 0x69 :
+            case 0x6B :
+            case 0xA0 :
+            case 0xA1 :
+            case 0xA5 :
+            case 0xA6 :
+            case 0xA7 :
+            case 0xA8 :
+            case 0xA9 :
+            case 0xAA :
+            case 0xAB :
+            case 0xAC :
+            case 0xAD :
+            case 0xAE :
+            case 0xAF :
+            case 0xB2 :
+            case 0xB3 :
+            case 0xD1 :
+            case 0xD3 :
+            case 0xD4 :
+            case 0xE1 :
+                        ObjectTypeId_StreamKind=Stream_Audio; break;
+            case 0x08 :
+            case 0xE0 :
+                        ObjectTypeId_StreamKind=Stream_Text; break;
+            default: ;
+        }
         if (KindOfStream==Stream_Max)
-            switch (ObjectTypeId)
-            {
-                case 0x20 :
-                case 0x21 :
-                case 0x23 :
-                case 0x33 :
-                case 0x60 :
-                case 0x61 :
-                case 0x62 :
-                case 0x63 :
-                case 0x64 :
-                case 0x65 :
-                case 0x6A :
-                case 0x6C :
-                case 0x6D :
-                case 0x6E :
-                case 0xA3 :
-                case 0xA4 :
-                case 0xB0 :
-                case 0xB1 :
-                            KindOfStream=Stream_Video; break;
-                case 0x40 :
-                case 0x66 :
-                case 0x67 :
-                case 0x68 :
-                case 0x69 :
-                case 0x6B :
-                case 0xA0 :
-                case 0xA1 :
-                case 0xA5 :
-                case 0xA6 :
-                case 0xA7 :
-                case 0xA8 :
-                case 0xA9 :
-                case 0xAA :
-                case 0xAB :
-                case 0xAC :
-                case 0xAD :
-                case 0xAE :
-                case 0xAF :
-                case 0xB2 :
-                case 0xB3 :
-                case 0xD1 :
-                case 0xD3 :
-                case 0xD4 :
-                case 0xE1 :
-                            KindOfStream=Stream_Audio; break;
-                case 0x08 :
-                case 0xE0 :
-                            KindOfStream=Stream_Text; break;
-                default: ;
-            }
+            KindOfStream=ObjectTypeId_StreamKind;
         if (Count_Get(KindOfStream)==0)
             Stream_Prepare(KindOfStream);
         switch (ObjectTypeId)
