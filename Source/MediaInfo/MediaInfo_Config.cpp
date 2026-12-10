@@ -3888,6 +3888,10 @@ static const char* const AdmProfile_Names[]=
     "urn:ebu:tech:3392:1.0:3",
     "urn:ebu:tech:3392:1.0:4",
 };
+static const char* const AdmProfile_3393_Names[]=
+{
+    "urn:ebu:tech:3393:1.0:1",
+};
 static const char* const Mp4Profile_Names[]=
 {
     "CMAF", //CMAF brands are also accepted
@@ -3975,7 +3979,29 @@ string MediaInfo_Config::Profile(const Ztring& Value)
         const auto Item=Profile_Normalize(ItemZ.To_UTF8());
         size_t Pos;
         if ((Pos=Profile_Find(Item, AdmProfile_Names))!=(size_t)-1)
+        {
             Adm.Ebu3392=(int8u)(Pos+1);
+            Adm.Ebu3392_Types=0;
+        }
+        else if (Item.size()>24 && !Item.compare(0, 22, "URN:EBU:TECH:3392:1.0:") && Item[22]>='1' && Item[22]<='4' && Item[23]==':') //Level and type combination, e.g. urn:ebu:tech:3392:1.0:2:dmo, not listed
+        {
+            static const char TypeLetters[]="DMOHB"; //Ordered by typeLabel value
+            int8u Types=0;
+            size_t TypeLetters_Pos=0;
+            for (size_t i=24; i<Item.size(); i++)
+            {
+                while (TypeLetters[TypeLetters_Pos] && TypeLetters[TypeLetters_Pos]!=Item[i])
+                    TypeLetters_Pos++;
+                if (!TypeLetters[TypeLetters_Pos])
+                    return "Unknown profile "+ItemZ.To_UTF8()+" (type combination letters shall be from \"dmohb\" and in this order)";
+                Types|=(int8u)(1<<(TypeLetters_Pos+1));
+                TypeLetters_Pos++;
+            }
+            Adm.Ebu3392=(int8u)(Item[22]-'0');
+            Adm.Ebu3392_Types=Types;
+        }
+        else if ((Pos=Profile_Find(Item, AdmProfile_3393_Names))!=(size_t)-1)
+            Adm.Ebu3393=(int8u)(Pos+1);
         else if (Item=="AUTO") //ADM, not listed
             Adm.Auto=true;
         else if (Item.size()==12 && !Item.compare(0, 11, "ITURBS.2076") && Item[11]>='0' && Item[11]<='2') //ADM ITU-R_BS.2076-0 to 2, not listed
@@ -4032,6 +4058,8 @@ string MediaInfo_Config::Profile_List()
         Result+=Name;
     };
     for (const auto Name : AdmProfile_Names)
+        Add(Name);
+    for (const auto Name : AdmProfile_3393_Names)
         Add(Name);
     for (const auto Name : Mp4Profile_Names)
         Add(Name);

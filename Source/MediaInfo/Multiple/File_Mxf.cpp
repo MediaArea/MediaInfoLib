@@ -3249,6 +3249,7 @@ void File_Mxf::Streams_Finish()
         #endif //MEDIAINFO_CONFORMANCE
         Finish(Adm);
         Merge(*Adm, Stream_Audio, 0, Adm_StreamPos);
+        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve_Const(Stream_General, 0, General_CompliantWith));
     }
     #endif //defined(MEDIAINFO_ADM_YES)
     #if defined(MEDIAINFO_IAB_YES)

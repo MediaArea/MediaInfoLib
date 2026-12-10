@@ -270,6 +270,7 @@ void File_Riff::Streams_Finish ()
         bool HasBroadcastMetadata=BroadcastMetadata && !BroadcastMetadata->empty();
         if (HasAdm || !HasBroadcastMetadata) //XML chunks may carry only other metadata (ITU-R BS.2088-2 9)
             Merge(*Adm, Stream_Audio, 0, 0);
+        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve_Const(Stream_General, 0, General_CompliantWith));
         if (HasBroadcastMetadata)
         {
             //ITU-R BS.2088-2: XML metadata should be used, bext or ubxt content is replaced
