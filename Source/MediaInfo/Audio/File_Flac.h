@@ -34,6 +34,11 @@ public :
     bool NoFileHeader;
     bool VorbisHeader;
     bool FromIamf;
+    stream_t VorbisComment_StreamKind_Multiple; //Stream kind of the tags of the stream if there are several streams, see File_VorbisCom
+    stream_t VorbisComment_StreamKind_Common; //Stream kind of the common tags, see File_VorbisCom
+
+    //Out
+    std::unique_ptr<File__Analyze> VorbisComment_Parser; //Tags of the Vorbis comment block, e.g. for Ogg
 
     //Constructor/Destructor
     File_Flac();

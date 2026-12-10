@@ -72,6 +72,8 @@ File_Flac::File_Flac()
     NoFileHeader=false;
     VorbisHeader=false;
     FromIamf=false;
+    VorbisComment_StreamKind_Multiple=Stream_General;
+    VorbisComment_StreamKind_Common=Stream_General;
 
     //Temp
     Last_metadata_block=false;
@@ -358,8 +360,12 @@ void File_Flac::VORBIS_COMMENT()
 {
     //Parsing
     #if defined(MEDIAINFO_VORBISCOM_YES)
-        File_VorbisCom VorbisCom;
+        auto VorbisCom_New=new File_VorbisCom;
+        VorbisComment_Parser.reset(VorbisCom_New);
+        auto& VorbisCom=*VorbisCom_New;
         VorbisCom.StreamKind_Specific=Stream_Audio;
+        VorbisCom.StreamKind_Multiple=VorbisComment_StreamKind_Multiple;
+        VorbisCom.StreamKind_Common=VorbisComment_StreamKind_Common;
         VorbisCom.SamplingRate=Retrieve_Const(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
         Open_Buffer_Init(&VorbisCom);
         Open_Buffer_Continue(&VorbisCom);
