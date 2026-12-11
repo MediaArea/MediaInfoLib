@@ -1574,7 +1574,7 @@ struct xsd_attribute
 enum xsd_flags : int8u
 {
     XSD_Any         = 1 << 0,           // Any content (extension properties)
-    XSD_Unordered   = 1 << 1,           // Repeated sequence, the order is not checked
+    XSD_Repeated    = 1 << 1,           // Repeated sequence: the first child element starts an occurrence, the others follow it in order, once each
     XSD_Choice      = 1 << 2,           // Only one kind of child element
 };
 
@@ -2094,7 +2094,7 @@ static const xsd_element E6_Channel[] =
     { "L4"                      , 0, 0, 0 , &V_NormalFloat_2, nullptr, A6_f },
     { "L5"                      , 0, 0, 0 , &V_UnsignedInt_6, nullptr, A6_f },
     { "L6"                      , 0, 0, 0 , &V_FinitePositiveFloat_2, nullptr, A6_f },
-    { "L8"                      , 0, 0, 0 , &V_Complex, E6_L8, A6_f, XSD_Unordered },
+    { "L8"                      , 0, 0, 0 , &V_Complex, E6_L8, A6_f, XSD_Repeated },
     { "L9"                      , 0, 0, 0 , &V_Complex, E6_L9, A6_f },
     { "L10"                     , 0, 0, 0 , &V_Complex, E6_L10, A6_f },
     { "L11"                     , 0, 0, 0 , &V_Count15_2, nullptr, A6_L11 },
@@ -2520,7 +2520,7 @@ static void Schema_Check(const XMLElement* Element, const xsd_element& Info, int
     while (Info.Children && Info.Children[Children_Count].Name)
         Children_Count++;
     std::vector<size_t> Counts(Children_Count);
-    size_t Order_Last = 0;
+    size_t Order_Last = (Info.Flags & XSD_Repeated) ? (size_t)-1 : 0; // No occurrence of a repeated sequence yet
     const char* Choice_Name = nullptr;
     for (auto Child_Element = Element->FirstChildElement(); Child_Element; Child_Element = Child_Element->NextSiblingElement())
     {
@@ -2541,7 +2541,16 @@ static void Schema_Check(const XMLElement* Element, const xsd_element& Info, int
                 Messages.Add(Path + " choice", Path + " element contains " + Choice_Name + " and " + Name + " elements, only one kind is permitted");
             Choice_Name = Name;
         }
-        else if (!(Info.Flags & XSD_Unordered))
+        else if (Info.Flags & XSD_Repeated)
+        {
+            if (!i)
+                Order_Last = 0; // New occurrence
+            else if (Order_Last == (size_t)-1 || i <= Order_Last)
+                Messages.Add(Child_Path + " order", Child_Path + " element is not at the expected position");
+            else
+                Order_Last = i;
+        }
+        else
         {
             if (i < Order_Last)
                 Messages.Add(Child_Path + " order", Child_Path + " element is not at the expected position");
