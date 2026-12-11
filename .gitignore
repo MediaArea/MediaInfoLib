@@ -28,7 +28,8 @@ Debug_Ansi
 Debug_Build
 My Project
 obj
-Release
+Release/*
+!Release/*.sh
 Release_Ansi
 Release_Build
 Thumbs.db

@@ -6,6 +6,19 @@ include /usr/share/dpkg/default.mk
 # shared library versions
 version = $(DEB_VERSION_UPSTREAM)
 
+# python-mediainfodll is only built when Python 2 tooling is available; on newer
+# distributions the build-dependency falls back to python3-all and the package is
+# skipped (same pattern as the optional C2PA package in BWFMetaEdit).
+HAVE_PYTHON2 := $(shell command -v pyversions >/dev/null 2>&1 && test -f /usr/share/perl5/Debian/Debhelper/Sequence/python2.pm && echo yes)
+
+ifeq ($(HAVE_PYTHON2),yes)
+DH_WITH_PYTHON2 := ,python2
+PYTHON2_EXCLUDE :=
+else
+DH_WITH_PYTHON2 :=
+PYTHON2_EXCLUDE := -N python-mediainfodll
+endif
+
 override_dh_auto_configure:
 	dh_auto_configure -DProject/GNU/Library --	\
 		--enable-shared				\
@@ -22,9 +35,11 @@ override_dh_auto_build:
 
 override_dh_auto_install:
 	dh_auto_install -DProject/GNU/Library
+ifeq ($(HAVE_PYTHON2),yes)
 	for py in $(shell pyversions -vr); do												\
 		install -D -m644 Source/MediaInfoDLL/MediaInfoDLL.py debian/tmp/usr/lib/python$$py/dist-packages/MediaInfoDLL.py;	\
 	done
+endif
 	for py3 in $(shell py3versions -vr); do												\
 		install -D -m644 Source/MediaInfoDLL/MediaInfoDLL3.py debian/tmp/usr/lib/python$$py3/dist-packages/MediaInfoDLL3.py;	\
 	done
@@ -41,15 +56,18 @@ override_dh_installchangelogs:
 
 override_dh_installexamples:
 	dh_installexamples
-	if dh_listpackages | grep -q libmediainfo-doc; then					\
-		chmod 0644 debian/libmediainfo-doc/usr/share/doc/libmediainfo-doc/examples/*;	\
-	fi
 
 override_dh_makeshlibs:
 	dh_makeshlibs -- -c4
 
 override_dh_strip:
-	dh_strip --dbg-package=libmediainfo0-dbg
+	dh_strip --dbg-package=libmediainfo0v5-dbg
+
+# dh_dwz is part of the default sequence with compat 12. dwz 0.13 (Debian 11,
+# Ubuntu 20.04) can't parse the debug info of the library and aborts with
+# "Unknown DWARF DW_OP_255" (Debian bug #949296). This is only an optimization,
+# so skip it.
+override_dh_dwz:
 
 %:
-	dh $@ --with=autoreconf,python2,python3 --parallel
+	dh $@ --with=autoreconf,python3$(DH_WITH_PYTHON2) --parallel $(PYTHON2_EXCLUDE)

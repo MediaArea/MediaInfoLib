@@ -11,8 +11,8 @@ url="http://mediaarea.net"
 license=('BSD-2-Clause')
 makedepends=('libtool' 'automake' 'autoconf' 'python')
 depends=( 'curl' 'libmms' 'libzen>=0.4.41')
-source=(${pkgname}_${pkgver}.orig.tar.xz)
-md5sums=('00000000000000000000000000000000')
+source=(libmediainfo_${pkgver}.tar.xz)
+sha256sums=('SKIP')
 
 build() {
   cd $srcdir/MediaInfoLib/Project/GNU/Library
