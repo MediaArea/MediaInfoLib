@@ -4551,6 +4551,9 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
             {"DolbyVision MasteringDisplay_Luminance", Video_MasteringDisplay_Luminance},
             {"DolbyVision MasteringDisplay_Luminance_HDR10", Video_MasteringDisplay_Luminance},
         };
+        const auto& Luminance_HDR10=Retrieve_Const(Stream_Video, Pos, "DolbyVision MasteringDisplay_Luminance_HDR10");
+        if (!Luminance_HDR10.empty() && Luminance_HDR10==Retrieve_Const(Stream_Video, Pos, "DolbyVision MasteringDisplay_Luminance"))
+            Clear(Stream_Video, Pos, "DolbyVision MasteringDisplay_Luminance_HDR10"); //Level 6 mastering display luminance same as the one of the RPU header, shown once
         for (const auto& Item : DolbyVision_InVideo)
         {
             const auto& Value=Retrieve_Const(Stream_Video, Pos, Item.first);
