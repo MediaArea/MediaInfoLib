@@ -958,7 +958,8 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
     Element_Name("Dolby Vision Configuration");
 
     //Parsing
-    int8u  dv_version_major, dv_version_minor, dv_profile, dv_level, dv_bl_signal_compatibility_id, dv_md_compression, dv_feature_flags{};
+    int8u  dv_version_major, dv_version_minor, dv_profile, dv_level, dv_bl_signal_compatibility_id, dv_md_compression;
+    int16u dv_feature_flags{};
     bool rpu_present_flag, el_present_flag, bl_present_flag;
     Get_B1 (dv_version_major,                                   "dv_version_major");
     if (dv_version_major && dv_version_major<=3) //Spec says nothing, we hope that a minor version change means that the stream is backward compatible
@@ -987,8 +988,8 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
         {
             Get_S1 (4, dv_bl_signal_compatibility_id,           "dv_bl_signal_compatibility_id"); // in dv_version_major 2 only if based on specs but it was confirmed to be seen in dv_version_major 1 too and it does not hurt (value 0 means no new display)
             Get_S1 (2, dv_md_compression,                       "dv_md_compression");
-            if (Data_BS_Remain()>=End+2)
-                Get_S1 (2, dv_feature_flags,                    "dv_feature_flags"); // First flag: Dolby Vision 2
+            if (!has_dependency_pid && Data_BS_Remain()>=End+10) // Not in the MPEG-TS descriptor (reserved bits there)
+                Get_S2 (10, dv_feature_flags,                   "dv_feature_flags"); // First flag: Dolby Vision 2
             if (End<Data_BS_Remain())
                 Skip_BS(Data_BS_Remain()-End,                   "reserved");
         }
@@ -1002,10 +1003,11 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
     Skip_XX(Element_Size-Element_Offset,                        "Unknown");
 
     FILLING_BEGIN();
+        const char* Format=(dv_feature_flags&0x200)?"Dolby Vision 2":"Dolby Vision"; //First feature flag: Dolby Vision 2
         if (Infos)
-            (*Infos)["HDR_Format"].From_UTF8("Dolby Vision");
+            (*Infos)["HDR_Format"].From_UTF8(Format);
         else
-            Fill(Stream_Video, StreamPos_Last, Video_HDR_Format, "Dolby Vision");
+            Fill(Stream_Video, StreamPos_Last, Video_HDR_Format, Format);
         if (dv_version_major && dv_version_major<=3)
         {
             Ztring Version=Ztring::ToZtring(dv_version_major)+__T('.')+Ztring::ToZtring(dv_version_minor);
@@ -1063,7 +1065,7 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
                 else
                     Fill(Stream_Video, StreamPos_Last, Video_HDR_Format_Compatibility, Compatibility);
             }
-            if (dv_feature_flags&2)
+            if (dv_feature_flags&0x200)
             {
                 if (Infos)
                     (*Infos)["DolbyVision DolbyVision2"]=__T("Yes");
@@ -2188,7 +2190,7 @@ Ztring File__Analyze::DolbyVision_EL_Layers(File__Analyze& Source, size_t Source
     if (Container)
     {
         auto Info=Container->find("HDR_Format");
-        if (Info!=Container->end() && Info->second==__T("Dolby Vision"))
+        if (Info!=Container->end() && DolbyVision_IsFormat(Info->second))
         {
             auto Settings=Container->find("HDR_Format_Settings");
             if (Settings!=Container->end())
@@ -2200,7 +2202,7 @@ Ztring File__Analyze::DolbyVision_EL_Layers(File__Analyze& Source, size_t Source
     Settings.Separator_Set(0, __T(" / "));
     Formats.Write(Source.Retrieve_Const(Stream_Video, Source_Pos, Video_HDR_Format));
     Settings.Write(Source.Retrieve_Const(Stream_Video, Source_Pos, Video_HDR_Format_Settings));
-    auto Pos=Formats.Find(__T("Dolby Vision"));
+    auto Pos=DolbyVision_FormatPos(Formats);
     if (Pos==Error || Pos>=Settings.size())
         return Ztring();
     return Settings[Pos];
@@ -2224,12 +2226,12 @@ void File__Analyze::DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Po
     ZtringList Formats;
     Formats.Separator_Set(0, __T(" / "));
     Formats.Write(Source.Retrieve_Const(Stream_Video, Source_Pos, Video_HDR_Format));
-    auto Stream_DolbyVision=Formats.Find(__T("Dolby Vision"));
+    auto Stream_DolbyVision=DolbyVision_FormatPos(Formats);
     auto Container_IsDolbyVision=false;
     if (Container)
     {
         auto Info=Container->find("HDR_Format");
-        Container_IsDolbyVision=Info!=Container->end() && Info->second==__T("Dolby Vision");
+        Container_IsDolbyVision=Info!=Container->end() && DolbyVision_IsFormat(Info->second);
     }
     std::map<std::string, Ztring> HDR;
     Ztring Stream_Layers;
@@ -2249,12 +2251,12 @@ void File__Analyze::DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Po
         if (Container_IsDolbyVision)
         {
             auto Container_Value=Container->find(Name);
-            if (Container_Value!=Container->end() && !Container_Value->second.empty())
+            if (Container_Value!=Container->end() && !Container_Value->second.empty() && (strcmp(Name, "HDR_Format") || Stream_Value!=__T("Dolby Vision 2"))) //Dolby Vision 2 is kept if signaled by one of the sources
                 Stream_Value=Container_Value->second;
         }
         HDR[Name]=Stream_Value;
     }
-    if (HDR["HDR_Format"]!=__T("Dolby Vision"))
+    if (!DolbyVision_IsFormat(HDR["HDR_Format"]))
         return;
 
     //Layers, enhancement layer type from the RPU, with the base layer
@@ -2462,9 +2464,9 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
 
     if (IsRPU)
     {
-        // HDR format, inserted before the other HDR formats of the stream
+        // HDR format, inserted before the other HDR formats of the stream, Dolby Vision 2 when Level 15 is present
         std::map<std::string, Ztring> HDR;
-        HDR["HDR_Format"]=__T("Dolby Vision");
+        HDR["HDR_Format"]=Data.L15_Present?__T("Dolby Vision 2"):__T("Dolby Vision");
         if (Profile)
         {
             string Profile_String;
@@ -5429,8 +5431,8 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
     Stream_Formats.Separator_Set(0, __T(" / "));
     Container_Formats.Write(Container[0]);
     Stream_Formats.Write(ToAdd[0]);
-    auto Container_DolbyVision=Container_Formats.Find(__T("Dolby Vision"));
-    auto Stream_DolbyVision=Stream_Formats.Find(__T("Dolby Vision"));
+    auto Container_DolbyVision=DolbyVision_FormatPos(Container_Formats);
+    auto Stream_DolbyVision=DolbyVision_FormatPos(Stream_Formats);
     if (!Container[0].empty() && !ToAdd[0].empty())
     {
         //The container has priority, the stream adds the values and the HDR formats which are not in the container
@@ -5445,6 +5447,12 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
             Stream_Value.Write(ToAdd[i-Video_HDR_Format]);
             Container_Value.resize(Container_Formats.size());
             Stream_Value.resize(Stream_Formats.size());
+        }
+        if (Container_DolbyVision!=Error && Stream_DolbyVision!=Error && Container_Formats[Container_DolbyVision]!=Stream_Formats[Stream_DolbyVision])
+        {
+            //Dolby Vision 2 signaled by the configuration (dv_feature_flags) or by the RPU (Level 15), same format name on both sides
+            Container_Formats[Container_DolbyVision]=Stream_Formats[Stream_DolbyVision]=__T("Dolby Vision 2");
+            Container_Values[0][Container_DolbyVision]=Stream_Values[0][Stream_DolbyVision]=__T("Dolby Vision 2");
         }
 
         if (Container_DolbyVision!=Error && Stream_DolbyVision!=Error)

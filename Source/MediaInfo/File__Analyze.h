@@ -1980,6 +1980,20 @@ public :
 
 #endif //MEDIAINFO_TRACE
 
+//---------------------------------------------------------------------------
+// Dolby Vision HDR format name, "Dolby Vision 2" when Dolby Vision 2 is signaled (dv_feature_flags of the configuration or Level 15 in the RPU)
+inline bool DolbyVision_IsFormat(const Ztring& Format)
+{
+    return Format==__T("Dolby Vision") || Format==__T("Dolby Vision 2");
+}
+inline size_t DolbyVision_FormatPos(const ZtringList& Formats)
+{
+    for (size_t i=0; i<Formats.size(); i++)
+        if (DolbyVision_IsFormat(Formats[i]))
+            return i;
+    return Error;
+}
+
 } //NameSpace
 
 

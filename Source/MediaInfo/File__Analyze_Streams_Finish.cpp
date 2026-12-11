@@ -4437,7 +4437,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         ZtringList Formats;
         Formats.Separator_Set(0, __T(" / "));
         Formats.Write(Retrieve_Const(Stream_Video, Pos, Video_HDR_Format));
-        auto DolbyVision_Pos=Formats.Find(__T("Dolby Vision"));
+        auto DolbyVision_Pos=DolbyVision_FormatPos(Formats);
         if (DolbyVision_Pos!=Error)
         {
             ZtringList Values[Video_HDR_Format_Compatibility-Video_HDR_Format_Version+1];
@@ -4583,7 +4583,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         Formats.Separator_Set(0, __T(" / "));
         Compatibilities.Write(Retrieve(Stream_Video, Pos, Video_HDR_Format_Compatibility));
         Formats.Write(Retrieve(Stream_Video, Pos, Video_HDR_Format));
-        auto DolbyVision_Pos=Formats.Find(__T("Dolby Vision")); //Not for Dolby Vision, its compatibility is declared by the configuration or the RPU (a mismatch with the VUI is a conformance issue)
+        auto DolbyVision_Pos=DolbyVision_FormatPos(Formats); //Not for Dolby Vision, its compatibility is declared by the configuration or the RPU (a mismatch with the VUI is a conformance issue)
         bool IsModified=false;
         for (size_t i=0; i<Compatibilities.size(); i++)
         {
@@ -4613,10 +4613,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         Summary.Separator_Set(0, __T(" / "));
         Summary.Write(Retrieve(Stream_Video, Pos, Video_HDR_Format));
         ZtringList Commercial=Summary;
-        size_t DolbyVision_Pos=(size_t)-1;
-        for (size_t j=0; j<Summary.size(); j++)
-            if (Summary[j]==__T("Dolby Vision"))
-                DolbyVision_Pos=j;
+        size_t DolbyVision_Pos=DolbyVision_FormatPos(Summary);
         if (!Summary.empty())
         {
             ZtringList HDR_Format_Compatibility;

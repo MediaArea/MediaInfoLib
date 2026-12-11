@@ -1114,6 +1114,8 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         if (find(DV.L11x.begin(), DV.L11x.end(), Values[0]) == DV.L11x.end())
                             DV.L11x.push_back(Values[0]);
                     }
+                    if (Is(Item, "L15"))
+                        DV.L15_Present = true; // Dolby Vision 2
                     if (Is(Item, "L254") && Values.size() == 4)
                     {
                         // DM mode, DM version, CM version
