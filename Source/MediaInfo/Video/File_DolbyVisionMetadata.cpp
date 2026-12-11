@@ -173,85 +173,14 @@ static void Value_Add(Ztring& List, const Ztring& Value)
 }
 
 //---------------------------------------------------------------------------
-// Trims (Level2 Trim after 3 unused values in version 2.x to 5.x, Level8 L8Trim, L2 and L8 Trim in version 6.x): lift, gain, gamma, chroma weight, saturation gain, tone detail,
-// then mid contrast bias and highlight clipping in L8 Trim of version 6.x (separate elements in version 4.x and 5.x)
-// Each one must fit in its 12-bit RPU field (2048 for 0), with slope and offset computed from lift and gain and power from gamma as Dolby Vision tools do
-struct trim_range
+// Level 254 CMVersion of the XML: algorithm version number then trim version number (e.g. "4 1"), the algorithm version as the CM version inferred from an RPU ("4.0")
+static void CMVersion_Get(const std::vector<float64>& Values, Ztring& CMVersion, Ztring& TrimVersion)
 {
-    int64u Count = 0;
-    int64u First_Frame = 0;
-    int64s First_Value = 0;
-    string First_Trim;
-};
-typedef std::map<string, trim_range> trim_ranges; // Per element and RPU field, e.g. "Trim gives trim_offset"
-static const char* Trim_Fields[] = { "trim_slope", "trim_offset", "trim_power", "trim_chroma_weight", "trim_saturation_gain", "ms_weight", "target_mid_contrast", "clip_trim" };
-static void Trim_Range_Add(trim_ranges& Ranges, const char* Element_Name, const char* Field, float64 RPU_Value, const char* Text, int64u Frame)
-{
-    auto Value = round(RPU_Value);
-    if (Value >= 0 && Value <= 4095)
+    if (Values.size() != 2)
         return;
-    auto& Range = Ranges[string(Element_Name) + " gives " + Field];
-    if (!Range.Count)
-    {
-        Range.First_Frame = Frame;
-        Range.First_Value = (int64s)(Value < -1e9 ? -1e9 : (Value > 1e9 ? 1e9 : Value));
-        Range.First_Trim = Text;
-    }
-    Range.Count++;
-}
-static void Trim_Check(trim_ranges& Ranges, const char* Element_Name, const char* Text, size_t Unused, size_t Count, int64u Frame)
-{
-    auto Values = Values_Get(Text);
-    if (Values.size() != Unused + Count)
-        return;
-    auto Lift = Values[Unused];
-    auto Gain = Values[Unused + 1];
-    auto Gamma = Values[Unused + 2];
-    Trim_Range_Add(Ranges, Element_Name, Trim_Fields[0], ((Gain + 2) * (1 - Lift / 2) - 2) * 2048 + 2048, Text, Frame);
-    Trim_Range_Add(Ranges, Element_Name, Trim_Fields[1], ((Gain + 2) * (Lift / 2)) * 2048 + 2048, Text, Frame);
-    Trim_Range_Add(Ranges, Element_Name, Trim_Fields[2], 1 + Gamma / 2 > 0 ? (2 / (1 + Gamma / 2) - 2) * 2048 + 2048 : 1e9, Text, Frame);
-    for (size_t i = 3; i < Count; i++)
-        Trim_Range_Add(Ranges, Element_Name, Trim_Fields[i], Values[Unused + i] * 2048 + 2048, Text, Frame);
-}
-static void Trims_Collect(XMLElement* Element, int64u Frame, trim_ranges& Level2, trim_ranges& Level8)
-{
-    for (XMLElement* Item = Element->FirstChildElement(); Item; Item = Item->NextSiblingElement())
-    {
-        const char* Level = Item->Attribute("level");
-        if (Is(Item, "Level2") || (Is(Item, "DolbyEDR") && Level && !strcmp(Level, "2")))
-        {
-            if (XMLElement* Trim_Item = Child(Item, "Trim"))
-                if (const char* Text = Trim_Item->GetText())
-                    Trim_Check(Level2, "Trim", Text, 3, 6, Frame);
-        }
-        else if (Is(Item, "Level8"))
-        {
-            if (XMLElement* Trim_Item = Child(Item, "L8Trim"))
-                if (const char* Text = Trim_Item->GetText())
-                    Trim_Check(Level8, "L8Trim", Text, 0, 6, Frame);
-            static const char* Names[] = { "MidContrastBias", "HighlightClipping" };
-            for (size_t i = 0; i < 2; i++)
-                if (XMLElement* Value_Item = Child(Item, Names[i]))
-                    if (const char* Text = Value_Item->GetText())
-                    {
-                        auto Values = Values_Get(Text);
-                        if (Values.size() == 1)
-                            Trim_Range_Add(Level8, Names[i], Trim_Fields[6 + i], Values[0] * 2048 + 2048, Text, Frame);
-                    }
-        }
-        else
-            Trims_Collect(Item, Frame, Level2, Level8);
-    }
-}
-static std::vector<std::pair<string, string>> Trims_Messages(const trim_ranges& Level2, const trim_ranges& Level8)
-{
-    // Field and message of the trims out of range
-    std::vector<std::pair<string, string>> Messages;
-    const std::pair<const char*, const trim_ranges*> Levels[]={ {"DolbyVision Level2", &Level2}, {"DolbyVision Level8", &Level8} };
-    for (const auto& Level : Levels)
-        for (const auto& Range : *Level.second)
-            Messages.emplace_back(Level.first, Range.first + " out of range " + std::to_string(Range.second.Count) + " time(s), first at frame " + std::to_string(Range.second.First_Frame) + " with \"" + Range.second.First_Trim + "\" (actual " + std::to_string(Range.second.First_Value) + ", expected 0 to 4095)");
-    return Messages;
+    auto Algo = Value_Integer<int64u>(Values[0]);
+    CMVersion = Algo == 4 ? Ztring(__T("4.0")) : (Algo == 2 ? Ztring(__T("2.9")) : Ztring::ToZtring(Algo));
+    TrimVersion = Ztring::ToZtring(Value_Integer<int64u>(Values[1]));
 }
 
 //---------------------------------------------------------------------------
@@ -861,7 +790,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         Display.Luminance_Min = List[0];
         Display.Luminance_Max = List[1];
     };
-    const auto Display_Add = [&](std::vector<DV_RPU::display>& Displays, XMLElement* Item)
+    const auto Display_Add = [&](std::vector<DV_RPU::display>& Displays, XMLElement* Item, const char* Transfer_Default = nullptr)
     {
         // ID, gamut, luminance and transfer function of a display, named as the predefined displays
         DV_RPU::display Display{};
@@ -895,13 +824,15 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         Display.Transfer += __T(' ') + Ztring::ToZtring(List[0], 2);
                 }
             }
+        if (Display.Transfer.empty() && Transfer_Default)
+            Display.Transfer.From_UTF8(Transfer_Name(Transfer_Default));
         if (find(Displays.begin(), Displays.end(), Display) == Displays.end())
             Displays.push_back(Display);
     };
     const auto Tracks_Parse = [&]()
     {
         float64 MaxCLL = 0, MaxFALL = 0;
-        Ztring CMVersion_L254;
+        Ztring CMVersion_L254, TrimVersion_L254;
         for (auto Track : Tracks)
         {
             if (XMLElement* UniversalData = Child(Track, "UniversalData"))
@@ -1095,9 +1026,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                     }
                     if (Is(Item, "L10"))
                     {
-                        // Definitions of the target displays, referenced by the trims with their ID
+                        // Definitions of the target displays, referenced by the trims with their ID, PQ when the transfer function is not provided
                         for (XMLElement* Target = Child(Item, "Target"); Target; Target = Next(Target, "Target"))
-                            Display_Add(DV.TargetDisplays, Target);
+                            Display_Add(DV.TargetDisplays, Target, "pq");
                     }
                     if (Is(Item, "L11") && Values.size() == 2)
                     {
@@ -1114,13 +1045,18 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         if (find(DV.L11x.begin(), DV.L11x.end(), Values[0]) == DV.L11x.end())
                             DV.L11x.push_back(Values[0]);
                     }
+                    if (Is(Item, "L15"))
+                        DV.L15_Present = true; // Dolby Vision 2
                     if (Is(Item, "L254") && Values.size() == 4)
                     {
-                        // DM mode, DM version, CM version
+                        // DM mode, DM version, CM version (algorithm version then trim version)
                         DV.L254_Present = true;
                         DV.dm_mode = Value_Integer<int8u>(Values[0]);
                         DV.dm_version_index = Value_Integer<int8u>(Values[1]);
-                        Value_Add(CMVersion_L254, Ztring::ToZtring(Value_Integer<int64u>(Values[2])) + __T(' ') + Ztring::ToZtring(Value_Integer<int64u>(Values[3]))); // As in the XML, the second number is not a minor version
+                        Ztring CMVersion, TrimVersion;
+                        CMVersion_Get({ Values[2], Values[3] }, CMVersion, TrimVersion);
+                        Value_Add(CMVersion_L254, CMVersion);
+                        Value_Add(TrimVersion_L254, TrimVersion);
                     }
                 }
             }
@@ -1131,6 +1067,8 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             Fill(Stream_Video, Video_Pos, Video_MaxFALL, MaxFALL, 0);
         if (!CMVersion_L254.empty())
             DV.CMVersion = CMVersion_L254;
+        if (!TrimVersion_L254.empty())
+            DV.TrimVersion = TrimVersion_L254;
     };
     for (auto MasterElement : MasterElements)
     {
@@ -1492,12 +1430,10 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                             continue;
                         if (Is(Level254_Item, "CMVersion"))
                         {
-                            // Kept as in the XML (e.g. "4 1"), the second number is not a minor version
-                            Ztring CMVersion;
-                            CMVersion.From_UTF8(Text);
-                            CMVersion.FindAndReplace(__T(","), __T(" "), 0, Ztring_Recursive);
-                            CMVersion.Trim();
-                            DV.CMVersion = CMVersion;
+                            // Algorithm version then trim version (e.g. "4 1")
+                            string CMVersion_Text = Text;
+                            std::replace(CMVersion_Text.begin(), CMVersion_Text.end(), ',', ' ');
+                            CMVersion_Get(Values_Get(CMVersion_Text.c_str()), DV.CMVersion, DV.TrimVersion);
                         }
                         if (Is(Level254_Item, "DMVersion"))
                         {
@@ -1638,7 +1574,7 @@ struct xsd_attribute
 enum xsd_flags : int8u
 {
     XSD_Any         = 1 << 0,           // Any content (extension properties)
-    XSD_Unordered   = 1 << 1,           // Repeated sequence, the order is not checked
+    XSD_Repeated    = 1 << 1,           // Repeated sequence: the first child element starts an occurrence, the others follow it in order, once each
     XSD_Choice      = 1 << 2,           // Only one kind of child element
 };
 
@@ -2158,7 +2094,7 @@ static const xsd_element E6_Channel[] =
     { "L4"                      , 0, 0, 0 , &V_NormalFloat_2, nullptr, A6_f },
     { "L5"                      , 0, 0, 0 , &V_UnsignedInt_6, nullptr, A6_f },
     { "L6"                      , 0, 0, 0 , &V_FinitePositiveFloat_2, nullptr, A6_f },
-    { "L8"                      , 0, 0, 0 , &V_Complex, E6_L8, A6_f, XSD_Unordered },
+    { "L8"                      , 0, 0, 0 , &V_Complex, E6_L8, A6_f, XSD_Repeated },
     { "L9"                      , 0, 0, 0 , &V_Complex, E6_L9, A6_f },
     { "L10"                     , 0, 0, 0 , &V_Complex, E6_L10, A6_f },
     { "L11"                     , 0, 0, 0 , &V_Count15_2, nullptr, A6_L11 },
@@ -2584,7 +2520,7 @@ static void Schema_Check(const XMLElement* Element, const xsd_element& Info, int
     while (Info.Children && Info.Children[Children_Count].Name)
         Children_Count++;
     std::vector<size_t> Counts(Children_Count);
-    size_t Order_Last = 0;
+    size_t Order_Last = (Info.Flags & XSD_Repeated) ? (size_t)-1 : 0; // No occurrence of a repeated sequence yet
     const char* Choice_Name = nullptr;
     for (auto Child_Element = Element->FirstChildElement(); Child_Element; Child_Element = Child_Element->NextSiblingElement())
     {
@@ -2605,7 +2541,16 @@ static void Schema_Check(const XMLElement* Element, const xsd_element& Info, int
                 Messages.Add(Path + " choice", Path + " element contains " + Choice_Name + " and " + Name + " elements, only one kind is permitted");
             Choice_Name = Name;
         }
-        else if (!(Info.Flags & XSD_Unordered))
+        else if (Info.Flags & XSD_Repeated)
+        {
+            if (!i)
+                Order_Last = 0; // New occurrence
+            else if (Order_Last == (size_t)-1 || i <= Order_Last)
+                Messages.Add(Child_Path + " order", Child_Path + " element is not at the expected position");
+            else
+                Order_Last = i;
+        }
+        else
         {
             if (i < Order_Last)
                 Messages.Add(Child_Path + " order", Child_Path + " element is not at the expected position");
@@ -2868,7 +2813,6 @@ void File_DolbyVisionMetadata::Conformance_MDF(XMLElement* Root, XMLElement* Tra
     // Shots
     std::set<string> TIDs;
     std::vector<std::pair<int64u, int64u>> Shots;
-    trim_ranges Level2_Ranges, Level8_Ranges;
     bool DynamicData_Unexpected_Found = HasSchema;
     for (XMLElement* Shot = Child(Track, "Shot"); Shot; Shot = Next(Shot, "Shot"))
     {
@@ -2892,13 +2836,8 @@ void File_DolbyVisionMetadata::Conformance_MDF(XMLElement* Root, XMLElement* Tra
             continue;
         }
         Shots.emplace_back(Ztring().From_UTF8(In_Text).To_int64u(), Ztring().From_UTF8(Duration_Text).To_int64u());
-        Trims_Collect(Shot, Shots.back().first, Level2_Ranges, Level8_Ranges);
     }
     Conformance_Shots(Shots, StreamPos);
-
-    // Trims must fit in the RPU
-    for (const auto& Message : Trims_Messages(Level2_Ranges, Level8_Ranges))
-        Fill_Conformance(Message.first.c_str(), Message.second, {}, Conformance_Warning, Stream_Video, StreamPos);
 
     // Trims must reference a declared target display
     for (const auto& TID : TIDs)
@@ -2959,7 +2898,19 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
     std::set<string> Target_IDs;
     std::set<string> TIDs;
     std::vector<std::pair<int64u, int64u>> Shots;
-    trim_ranges Level2_Ranges, Level8_Ranges;
+    typedef std::pair<string, std::vector<float64>> display_definition; // Gamut name and luminance
+    const auto Definition_Get = [](XMLElement* Item) {
+        display_definition Definition;
+        if (XMLElement* Gamut = Child(Item, "Gamut"))
+            if (const char* Name = Gamut->Attribute("name"))
+                Definition.first = Name;
+        if (XMLElement* Luminance = Child(Item, "Luminance"))
+            if (const char* Text = Luminance->GetText())
+                Definition.second = Values_Get(Text);
+        return Definition;
+    };
+    std::map<string, display_definition> L10_Targets;
+    std::vector<std::pair<XMLElement*, string>> Displays; // SDRDefinition and AnchorTarget elements with their ID
     for (XMLElement* Track = Child(Root, "Track"); Track; Track = Next(Track, "Track"))
     {
         const char* Type = Track->Attribute("type");
@@ -2979,33 +2930,37 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                     for (XMLElement* Target = Child(Item, "Target"); Target; Target = Next(Target, "Target"))
                         if (XMLElement* ID = Child(Target, "ID"))
                             if (const char* Text = ID->GetText())
+                            {
                                 Target_IDs.insert(Trim(Text));
+                                L10_Targets.emplace(Trim(Text), Definition_Get(Target));
+                            }
                 if (Is(Item, "SDRDefinition") || Is(Item, "AnchorTarget"))
                     if (XMLElement* ID = Child(Item, "ID"))
                         if (const char* Text = ID->GetText())
+                        {
                             Target_IDs.insert(Trim(Text));
+                            Displays.emplace_back(Item, Trim(Text));
+                        }
                 if (Is(Item, "L2") || Is(Item, "L8"))
-                {
-                    const auto IsL2 = Is(Item, "L2");
-                    const char* Frames = Item->Attribute("f");
-                    auto Frame = Frames ? Values_Get(Frames) : std::vector<float64>();
                     for (XMLElement* Trim_Item = Child(Item, "Trim"); Trim_Item; Trim_Item = Next(Trim_Item, "Trim"))
-                    {
                         if (const char* Text = Trim_Item->Attribute("t"))
                             TIDs.insert(Text);
-                        if (const char* Text = Trim_Item->GetText())
-                            Trim_Check(IsL2 ? Level2_Ranges : Level8_Ranges, "Trim", Text, 0, IsL2 ? 6 : 8, Frame.empty() ? 0 : Value_Integer<int64u>(Frame[0]));
-                    }
-                }
             }
     }
 
     // Shots
     Conformance_Shots(Shots);
 
-    // Trims must fit in the RPU
-    for (const auto& Message : Trims_Messages(Level2_Ranges, Level8_Ranges))
-        Fill_Conformance(Message.first.c_str(), Message.second, {}, Conformance_Warning, Stream_Video, 0);
+    // The anchor target and the SDR definition are the L10 target with the same ID (only the transfer function of the SDR definition may differ)
+    for (const auto& Display : Displays)
+    {
+        auto L10_Target = L10_Targets.find(Display.second);
+        if (L10_Target != L10_Targets.end() && L10_Target->second != Definition_Get(Display.first))
+        {
+            const string Name = Local(Display.first->Name());
+            Fill_Conformance(("DolbyVision " + Name).c_str(), Name + " ID " + Display.second + " Gamut or Luminance does not match L10 Target " + Display.second, {}, Conformance_Warning, Stream_Video, 0);
+        }
+    }
 
     // Trims must reference a declared target
     if (!Target_IDs.empty())
