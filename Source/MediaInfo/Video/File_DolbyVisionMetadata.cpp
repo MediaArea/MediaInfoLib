@@ -790,7 +790,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         Display.Luminance_Min = List[0];
         Display.Luminance_Max = List[1];
     };
-    const auto Display_Add = [&](std::vector<DV_RPU::display>& Displays, XMLElement* Item)
+    const auto Display_Add = [&](std::vector<DV_RPU::display>& Displays, XMLElement* Item, const char* Transfer_Default = nullptr)
     {
         // ID, gamut, luminance and transfer function of a display, named as the predefined displays
         DV_RPU::display Display{};
@@ -824,6 +824,8 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         Display.Transfer += __T(' ') + Ztring::ToZtring(List[0], 2);
                 }
             }
+        if (Display.Transfer.empty() && Transfer_Default)
+            Display.Transfer.From_UTF8(Transfer_Name(Transfer_Default));
         if (find(Displays.begin(), Displays.end(), Display) == Displays.end())
             Displays.push_back(Display);
     };
@@ -1024,9 +1026,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                     }
                     if (Is(Item, "L10"))
                     {
-                        // Definitions of the target displays, referenced by the trims with their ID
+                        // Definitions of the target displays, referenced by the trims with their ID, PQ when the transfer function is not provided
                         for (XMLElement* Target = Child(Item, "Target"); Target; Target = Next(Target, "Target"))
-                            Display_Add(DV.TargetDisplays, Target);
+                            Display_Add(DV.TargetDisplays, Target, "pq");
                     }
                     if (Is(Item, "L11") && Values.size() == 2)
                     {
@@ -2887,6 +2889,19 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
     std::set<string> Target_IDs;
     std::set<string> TIDs;
     std::vector<std::pair<int64u, int64u>> Shots;
+    typedef std::pair<string, std::vector<float64>> display_definition; // Gamut name and luminance
+    const auto Definition_Get = [](XMLElement* Item) {
+        display_definition Definition;
+        if (XMLElement* Gamut = Child(Item, "Gamut"))
+            if (const char* Name = Gamut->Attribute("name"))
+                Definition.first = Name;
+        if (XMLElement* Luminance = Child(Item, "Luminance"))
+            if (const char* Text = Luminance->GetText())
+                Definition.second = Values_Get(Text);
+        return Definition;
+    };
+    std::map<string, display_definition> L10_Targets;
+    std::vector<std::pair<XMLElement*, string>> Displays; // SDRDefinition and AnchorTarget elements with their ID
     for (XMLElement* Track = Child(Root, "Track"); Track; Track = Next(Track, "Track"))
     {
         const char* Type = Track->Attribute("type");
@@ -2906,11 +2921,17 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                     for (XMLElement* Target = Child(Item, "Target"); Target; Target = Next(Target, "Target"))
                         if (XMLElement* ID = Child(Target, "ID"))
                             if (const char* Text = ID->GetText())
+                            {
                                 Target_IDs.insert(Trim(Text));
+                                L10_Targets.emplace(Trim(Text), Definition_Get(Target));
+                            }
                 if (Is(Item, "SDRDefinition") || Is(Item, "AnchorTarget"))
                     if (XMLElement* ID = Child(Item, "ID"))
                         if (const char* Text = ID->GetText())
+                        {
                             Target_IDs.insert(Trim(Text));
+                            Displays.emplace_back(Item, Trim(Text));
+                        }
                 if (Is(Item, "L2") || Is(Item, "L8"))
                     for (XMLElement* Trim_Item = Child(Item, "Trim"); Trim_Item; Trim_Item = Next(Trim_Item, "Trim"))
                         if (const char* Text = Trim_Item->Attribute("t"))
@@ -2920,6 +2941,17 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
 
     // Shots
     Conformance_Shots(Shots);
+
+    // The anchor target and the SDR definition are the L10 target with the same ID (only the transfer function of the SDR definition may differ)
+    for (const auto& Display : Displays)
+    {
+        auto L10_Target = L10_Targets.find(Display.second);
+        if (L10_Target != L10_Targets.end() && L10_Target->second != Definition_Get(Display.first))
+        {
+            const string Name = Local(Display.first->Name());
+            Fill_Conformance(("DolbyVision " + Name).c_str(), Name + " ID " + Display.second + " Gamut or Luminance does not match L10 Target " + Display.second, {}, Conformance_Warning, Stream_Video, 0);
+        }
+    }
 
     // Trims must reference a declared target
     if (!Target_IDs.empty())

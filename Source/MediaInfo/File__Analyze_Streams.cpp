@@ -2394,7 +2394,7 @@ static Ztring DV_Primaries_String(const File__Analyze::DV_RPU::l9& L9)
 }
 static Ztring DV_Display_String(const File__Analyze::DV_RPU::display& Display)
 {
-    // As the names of the predefined displays (e.g. "100-nit, BT.709, BT.1886"), with the minimum luminance first
+    // As the names of the predefined displays (e.g. "100-nit, BT.709, BT.1886, Full"), with the minimum luminance first, every display defined in the metadata is full range
     Ztring Name;
     if (Display.Luminance_Max)
         Name=DV_Nits_String(Display.Luminance_Min)+__T(' ')+DV_Nits_String(Display.Luminance_Max)+__T("-nit");
@@ -2402,6 +2402,8 @@ static Ztring DV_Display_String(const File__Analyze::DV_RPU::display& Display)
         Name+=(Name.empty()?Ztring():Ztring(__T(", ")))+Display.Gamut;
     if (!Display.Transfer.empty())
         Name+=(Name.empty()?Ztring():Ztring(__T(", ")))+Display.Transfer;
+    if (!Name.empty())
+        Name+=__T(", Full");
     return Name;
 }
 // Predefined displays, same IDs in the RPU (target_display_index) and in the XML metadata (ID)
@@ -2708,21 +2710,30 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
                 Target_Add(Targets, Display.Luminance_Max, Target_Name(Display.ID));
             Targets_Fill("DolbyVision TargetDisplays", Targets);
         }
-        const auto Displays_Fill=[&](const char* Parameter, const vector<DV_RPU::display>& Displays) {
+        const auto Displays_Fill=[&](const char* Parameter, const vector<DV_RPU::display>& Displays, bool IsAnchorTarget) {
             ZtringList List;
             List.Separator_Set(0, __T(" / "));
             for (const auto& Display_Item : Displays)
             {
                 auto Display=Display_Item;
-                if (Display.Transfer.empty())
+                if (Display.Name.empty())
                 {
-                    // The anchor target has no transfer function in the XML, the one of the target with the same ID, luminance and gamut
-                    for (const auto& Definition : Data.TargetDisplays)
-                        if (Definition.ID==Display.ID && Definition.Luminance_Max==Display.Luminance_Max && Definition.Gamut==Display.Gamut)
+                    // The anchor target and the SDR definition are the Level 10 target with the same ID, only the transfer function of the SDR definition may differ (gamma instead of PQ)
+                    // The anchor target has no transfer function in the XML: the one of the Level 10 target if its gamut and luminance match, else PQ
+                    if (const auto* Definition=Definition_Get(Display.ID))
+                    {
+                        if (Display.Gamut.empty())
+                            Display.Gamut=Definition->Gamut;
+                        if (!Display.Luminance_Max)
                         {
-                            Display.Transfer=Definition.Transfer;
-                            break;
+                            Display.Luminance_Min=Definition->Luminance_Min;
+                            Display.Luminance_Max=Definition->Luminance_Max;
                         }
+                        if (Display.Transfer.empty() && IsAnchorTarget && Definition->Luminance_Max==Display.Luminance_Max && Definition->Gamut==Display.Gamut)
+                            Display.Transfer=Definition->Transfer;
+                    }
+                    if (Display.Transfer.empty() && IsAnchorTarget)
+                        Display.Transfer=__T("ST.2084");
                 }
                 auto Name=Display.Name.empty()?DV_Display_String(Display):Display.Name;
                 if (!Name.empty() && List.Find(Name)==Error)
@@ -2731,8 +2742,8 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
             if (!List.empty())
                 Fill(Stream_Video, StreamPos, Parameter, List.Read());
         };
-        Displays_Fill("DolbyVision AnchorTarget", Data.AnchorTargets);
-        Displays_Fill("DolbyVision SDRDefinition", Data.SDRDefinitions);
+        Displays_Fill("DolbyVision AnchorTarget", Data.AnchorTargets, true);
+        Displays_Fill("DolbyVision SDRDefinition", Data.SDRDefinitions, false);
     }
 
     // Creation profile and creative environment (XML version 6)
