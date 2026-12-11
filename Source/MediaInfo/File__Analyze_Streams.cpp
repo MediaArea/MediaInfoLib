@@ -2702,6 +2702,10 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         }
         Targets_Fill("DolbyVision TargetDisplays_CM29", Targets_CM29);
         Targets_Fill("DolbyVision TargetDisplays_CM40", Targets_CM40);
+        if (DolbyVision_Conformance())
+            for (auto ID : Data.L2_target_display_index)
+                if (ID!=1 && ID!=27 && ID!=28 && ID!=38 && ID!=39 && ID!=48 && ID!=49) // The CM 2.9 targets
+                    Fill_Conformance("DolbyVision TID", ("Level 2 trim target ID "+to_string(ID)+" is not a CM 2.9 target (expected 1, 27, 28, 38, 39, 48 or 49)").c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
         if (Targets_CM29.empty() && Targets_CM40.empty() && !Data.TargetDisplays.empty())
         {
             // Declared targets without the trims using them (e.g. global data alone), listed without their purpose
