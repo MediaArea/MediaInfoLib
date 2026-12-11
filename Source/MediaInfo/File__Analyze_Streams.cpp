@@ -2580,6 +2580,8 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         CMVersion.From_UTF8(!Data.Count_CMv40?"2.9":(Data.Count_CMv40==Data.Count_CMv29?"4.0":"2.9 / 4.0"));
     if (!CMVersion.empty())
         Fill(Stream_Video, StreamPos, "DolbyVision CMVersion", CMVersion);
+    if (!Data.TrimVersion.empty())
+        Fill(Stream_Video, StreamPos, "DolbyVision TrimVersion", Data.TrimVersion);
     if (Data.L254_Present)
         Fill(Stream_Video, StreamPos, "DolbyVision DMVersion", Value_Or_Number(Data.dm_version_index==2?"4.0":nullptr, Data.dm_version_index)); // Display management version from its index, 2 is version 4.0 (the only known value)
 

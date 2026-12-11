@@ -173,6 +173,17 @@ static void Value_Add(Ztring& List, const Ztring& Value)
 }
 
 //---------------------------------------------------------------------------
+// Level 254 CMVersion of the XML: algorithm version number then trim version number (e.g. "4 1"), the algorithm version as the CM version inferred from an RPU ("4.0")
+static void CMVersion_Get(const std::vector<float64>& Values, Ztring& CMVersion, Ztring& TrimVersion)
+{
+    if (Values.size() != 2)
+        return;
+    auto Algo = Value_Integer<int64u>(Values[0]);
+    CMVersion = Algo == 4 ? Ztring(__T("4.0")) : (Algo == 2 ? Ztring(__T("2.9")) : Ztring::ToZtring(Algo));
+    TrimVersion = Ztring::ToZtring(Value_Integer<int64u>(Values[1]));
+}
+
+//---------------------------------------------------------------------------
 // Root element of a malformed XML document, after the XML declaration and the comments
 static bool Root_IsMDF(const int8u* Buffer, size_t Buffer_Size)
 {
@@ -819,7 +830,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
     const auto Tracks_Parse = [&]()
     {
         float64 MaxCLL = 0, MaxFALL = 0;
-        Ztring CMVersion_L254;
+        Ztring CMVersion_L254, TrimVersion_L254;
         for (auto Track : Tracks)
         {
             if (XMLElement* UniversalData = Child(Track, "UniversalData"))
@@ -1036,11 +1047,14 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         DV.L15_Present = true; // Dolby Vision 2
                     if (Is(Item, "L254") && Values.size() == 4)
                     {
-                        // DM mode, DM version, CM version
+                        // DM mode, DM version, CM version (algorithm version then trim version)
                         DV.L254_Present = true;
                         DV.dm_mode = Value_Integer<int8u>(Values[0]);
                         DV.dm_version_index = Value_Integer<int8u>(Values[1]);
-                        Value_Add(CMVersion_L254, Ztring::ToZtring(Value_Integer<int64u>(Values[2])) + __T(' ') + Ztring::ToZtring(Value_Integer<int64u>(Values[3]))); // As in the XML, the second number is not a minor version
+                        Ztring CMVersion, TrimVersion;
+                        CMVersion_Get({ Values[2], Values[3] }, CMVersion, TrimVersion);
+                        Value_Add(CMVersion_L254, CMVersion);
+                        Value_Add(TrimVersion_L254, TrimVersion);
                     }
                 }
             }
@@ -1051,6 +1065,8 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             Fill(Stream_Video, Video_Pos, Video_MaxFALL, MaxFALL, 0);
         if (!CMVersion_L254.empty())
             DV.CMVersion = CMVersion_L254;
+        if (!TrimVersion_L254.empty())
+            DV.TrimVersion = TrimVersion_L254;
     };
     for (auto MasterElement : MasterElements)
     {
@@ -1412,12 +1428,10 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                             continue;
                         if (Is(Level254_Item, "CMVersion"))
                         {
-                            // Kept as in the XML (e.g. "4 1"), the second number is not a minor version
-                            Ztring CMVersion;
-                            CMVersion.From_UTF8(Text);
-                            CMVersion.FindAndReplace(__T(","), __T(" "), 0, Ztring_Recursive);
-                            CMVersion.Trim();
-                            DV.CMVersion = CMVersion;
+                            // Algorithm version then trim version (e.g. "4 1")
+                            string CMVersion_Text = Text;
+                            std::replace(CMVersion_Text.begin(), CMVersion_Text.end(), ',', ' ');
+                            CMVersion_Get(Values_Get(CMVersion_Text.c_str()), DV.CMVersion, DV.TrimVersion);
                         }
                         if (Is(Level254_Item, "DMVersion"))
                         {

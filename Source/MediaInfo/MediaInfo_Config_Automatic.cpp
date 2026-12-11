@@ -1352,6 +1352,7 @@ void MediaInfo_Config_DefaultLanguage (Translation &Info)
     "TrimMode6i;Trim mode for 2.1.4\n"
     "TrimMode7i;Trim mode for 5.1.4\n"
     "TrimMode8i;Trim mode for 7.1.4\n"
+    "TrimVersion;Trim version\n"
     "TruePeakLevel;True peak level\n"
     "TruePeakLevel_Album;True peak level (album)\n"
     "Type;Type\n"

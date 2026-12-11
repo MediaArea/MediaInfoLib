@@ -1176,6 +1176,7 @@ public :
             bool operator==(const display& b) const { return ID==b.ID && Luminance_Min==b.Luminance_Min && Luminance_Max==b.Luminance_Max && Name==b.Name && Gamut==b.Gamut && Transfer==b.Transfer; }
         };
         Ztring CMVersion;
+        Ztring TrimVersion; // Second number of the Level 254 CMVersion (version 4.x and more)
         Ztring MasteringDisplay_Name;
         Ztring MasteringDisplay_ID;
         std::vector<int32u> L2_target_display_index; // Targets of the Level 2 trims (CM 2.9)
