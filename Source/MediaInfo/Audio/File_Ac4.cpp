@@ -1131,6 +1131,9 @@ File_Ac4::File_Ac4()
     MustParse_dac4=false;
 
     //Temp
+    bitstream_version=(int8u)-1;
+    frame_rate_index=(int8u)-1;
+    fs_index=false;
     frame_rate_factor=1; //Also when there is no presentation info
 }
 
@@ -1176,11 +1179,17 @@ void File_Ac4::Streams_Fill()
     Stream_Prepare(Stream_Audio);
     Fill(Stream_Audio, 0, Audio_Format, "AC-4");
     Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, "Dolby AC-4");
-    Fill(Stream_Audio, 0, Audio_Format_Version, __T("Version ")+Ztring::ToZtring(bitstream_version));
-    Fill(Stream_Audio, 0, "bitstream_version", bitstream_version, 10, true);//TODO remove
-    Fill_SetOptions(Stream_Audio, 0, "bitstream_version", "N NTN"); //TODO remove
-    Fill(Stream_Audio, 0, Audio_SamplingRate, fs_index?48000:44100);
-    Fill(Stream_Audio, 0, Audio_FrameRate, Ac4_frame_rate[fs_index][frame_rate_index]);
+    if (bitstream_version!=(int8u)-1)
+    {
+        Fill(Stream_Audio, 0, Audio_Format_Version, __T("Version ")+Ztring::ToZtring(bitstream_version));
+        Fill(Stream_Audio, 0, "bitstream_version", bitstream_version, 10, true);//TODO remove
+        Fill_SetOptions(Stream_Audio, 0, "bitstream_version", "N NTN"); //TODO remove
+    }
+    if (frame_rate_index!=(int8u)-1)
+    {
+        Fill(Stream_Audio, 0, Audio_SamplingRate, fs_index?48000:44100);
+        Fill(Stream_Audio, 0, Audio_FrameRate, Ac4_frame_rate[fs_index][frame_rate_index]);
+    }
     if (!IFrames_Value.empty())
         Fill_Measure(Stream_Audio, 0, "IFrameInterval", IFrames_Value, __T(" frames"));
 
