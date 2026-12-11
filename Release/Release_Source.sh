@@ -45,8 +45,6 @@ pushd "${temp_directory}"
         chmod +x SO_Compile.sh
         chmod +x ZenLib/Project/GNU/Library/autogen.sh
         chmod +x MediaInfoLib/Project/GNU/Library/autogen.sh
-        chmod +x MediaInfoLib/Project/Mac/BR_extension_SO.sh
-        chmod +x MediaInfoLib/Project/Mac/Make_tarball.sh
 
         # Remove what is not wanted
         rm -rf MediaInfoLib/.git*
