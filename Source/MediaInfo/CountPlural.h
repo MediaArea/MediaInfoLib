@@ -173,7 +173,7 @@ inline Category SlavicEnding(unsigned ending)
 
 inline Category SelectRule(Rule rule, const Number& number)
 {
-    const unsigned small = number.Small();
+    const unsigned SmallValue = number.Small();
     const unsigned ending = Number::Ending(number.Integer);
     switch (rule)
     {
@@ -190,18 +190,18 @@ inline Category SelectRule(Rule rule, const Number& number)
     }
     switch (rule)
     {
-        case IntegerOne: return !number.Decimal() && small == 1 ? One : Other;
-        case NumericOne: return number.Whole && small == 1 ? One : Other;
-        case SmallIntegerPart: return small <= 1 ? One : Other;
-        case Persian: return small == 0 || (number.Whole && small == 1) ? One : Other;
-        case Danish: return (number.Whole && small == 1) || (!number.Whole && small <= 1) ? One : Other;
+        case IntegerOne: return !number.Decimal() && SmallValue == 1 ? One : Other;
+        case NumericOne: return number.Whole && SmallValue == 1 ? One : Other;
+        case SmallIntegerPart: return SmallValue <= 1 ? One : Other;
+        case Persian: return SmallValue == 0 || (number.Whole && SmallValue == 1) ? One : Other;
+        case Danish: return (number.Whole && SmallValue == 1) || (!number.Whole && SmallValue <= 1) ? One : Other;
         case CzechSlovak:
             if (number.Decimal()) return Many;
-            if (small == 1) return One;
-            return small >= 2 && small <= 4 ? Few : Other;
+            if (SmallValue == 1) return One;
+            return SmallValue >= 2 && SmallValue <= 4 ? Few : Other;
         case Polish:
             if (number.Decimal()) return Other;
-            if (small == 1) return One;
+            if (SmallValue == 1) return One;
             return SlavicEnding(ending) == Few ? Few : Many;
         case EastSlavic:
             return number.Decimal() ? Other : SlavicEnding(ending);
@@ -219,13 +219,13 @@ inline Category SelectRule(Rule rule, const Number& number)
             if (ending % 10 == 1) return One;
             return ending % 10 >= 2 ? Few : Other;
         case Romanian:
-            if (!number.Decimal() && small == 1) return One;
-            return number.Decimal() || small == 0 || (ending >= 1 && ending <= 19) ? Few : Other;
+            if (!number.Decimal() && SmallValue == 1) return One;
+            return number.Decimal() || SmallValue == 0 || (ending >= 1 && ending <= 19) ? Few : Other;
         case Arabic:
             if (!number.Whole) return Other;
-            if (small == 0) return Zero;
-            if (small == 1) return One;
-            if (small == 2) return Two;
+            if (SmallValue == 0) return Zero;
+            if (SmallValue == 1) return One;
+            if (SmallValue == 2) return Two;
             if (ending >= 3 && ending <= 10) return Few;
             return ending >= 11 ? Many : Other;
         default: return Other;
