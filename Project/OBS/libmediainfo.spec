@@ -36,11 +36,19 @@ Obsoletes:      %{name_without_0_ending}0 < %{version}
 
 Prefix:         %{_prefix}
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root
+# Brotli (Brotli-compressed boxes) where the distribution has its development package
+%if 0%{?fedora} >= 28 || 0%{?rhel} >= 8 || 0%{?suse_version} >= 1500 || 0%{?mageia}
+%global with_brotli 1
+%endif
+
 BuildRequires:  gcc-c++
 BuildRequires:  libzen-devel >= %{libzen_version}
 BuildRequires:  libcurl-devel
 BuildRequires:  pkgconfig
 BuildRequires:  zlib-devel
+%if 0%{?with_brotli}
+BuildRequires:  pkgconfig(libbrotlidec)
+%endif
 BuildRequires:  doxygen
 BuildRequires:  libtool
 BuildRequires:  automake
@@ -156,6 +164,9 @@ Group:          Development/Libraries
 Requires:       %{name}%{?_isa} = %{version}
 Requires:       libzen-devel%{?_isa} >= %{libzen_version}
 Requires:       libcurl-devel
+%if 0%{?with_brotli}
+Requires:       pkgconfig(libbrotlidec)
+%endif
 
 %if 0%{?rhel}
 %package        -n %{name_without_0_ending}%{libmediainfo_suffix}-devel
@@ -163,6 +174,9 @@ Summary:        Most relevant technical and tag data for video and audio files -
 Group:          Development/Libraries
 Requires:       %{libmediainfo_name}%{libmediainfo_suffix}%{?_isa} = %{version}
 Requires:       libcurl-devel
+%if 0%{?with_brotli}
+Requires:       pkgconfig(libbrotlidec)
+%endif
 %endif
 
 %global devel_description MediaInfo is a convenient unified display of the most relevant technical\
@@ -288,7 +302,7 @@ popd
 cp Source/Doc/*.html ./
 
 pushd Project/GNU/Library
-%configure --enable-shared --disable-static --enable-visibility --with-libcurl --with-graphviz=runtime
+%configure --enable-shared --disable-static --enable-visibility --with-libcurl --with-graphviz=runtime %{?with_brotli:--with-brotli}%{!?with_brotli:--without-brotli}
 make %{?_smp_mflags}
 popd
 
