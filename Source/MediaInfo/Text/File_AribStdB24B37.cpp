@@ -420,6 +420,12 @@ void File_AribStdB24B37::Read_Buffer_Continue()
     {
         if (!Status[IsAccepted])
             Accept();
+        if (Element_Size<254)
+        {
+            Skip_XX(Element_Size,                               "Data");
+            Trusted_IsNot("Truncated packet");
+            return;
+        }
         int8u DataIdentifier;
         BS_Begin();
         Skip_SB(                                                "Error correction");
@@ -494,7 +500,8 @@ void File_AribStdB24B37::Read_Buffer_Continue()
                 Skip_XX(LEN-204,                                "User Data");
             if (LEN<244)
                 Skip_XX(244-LEN,                                "Unused");
-            Skip_XX(Element_Size-Element_Offset-6,              "Format data");
+            if (Element_Offset+6<=Element_Size)
+                Skip_XX(Element_Size-Element_Offset-6,          "Format data");
             Element_End0();
         }
 
