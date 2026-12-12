@@ -725,6 +725,9 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_EbuCorePlus.cpp">
       <Filter>Source Files\Export</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_EbuQc.cpp">
+      <Filter>Source Files\Export</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_Niso.cpp">
       <Filter>Source Files\Export</Filter>
     </ClCompile>
@@ -1537,6 +1540,9 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_EbuCorePlus.h">
       <Filter>Header Files\Export</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_EbuQc.h">
+      <Filter>Header Files\Export</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_Niso.h">
       <Filter>Header Files\Export</Filter>
     </ClInclude>
@@ -1556,6 +1562,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Conformance.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Conformance_EbuQc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Conformance_List.h">

@@ -398,6 +398,7 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Audio\File_Usac.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_EbuCore.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_EbuCorePlus.cpp" />
+    <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_EbuQc.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_Niso.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_Graph.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Export\Export_Fims.cpp" />
@@ -831,6 +832,7 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Audio\File_Usac.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_EbuCore.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_EbuCorePlus.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_EbuQc.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_Niso.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_Graph.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Export\Export_Graph_gvc_Include.h" />
@@ -864,6 +866,7 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Config_MediaInfo.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Config_PerPackage.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Conformance.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Conformance_EbuQc.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Conformance_List.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Const.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\MediaInfo_Events.h" />

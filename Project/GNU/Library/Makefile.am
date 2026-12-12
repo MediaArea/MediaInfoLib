@@ -103,6 +103,7 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/Duplicate/File__Duplicate_MpegTs.cpp \
                        ../../../Source/MediaInfo/Export/Export_EbuCore.cpp \
                        ../../../Source/MediaInfo/Export/Export_EbuCorePlus.cpp \
+                       ../../../Source/MediaInfo/Export/Export_EbuQc.cpp \
                        ../../../Source/MediaInfo/Export/Export_Fims.cpp \
                        ../../../Source/MediaInfo/Export/Export_Mpeg7.cpp \
                        ../../../Source/MediaInfo/Export/Export_PBCore.cpp \

@@ -128,6 +128,7 @@ private :
     friend class Reader_Directory; //For Reader member
     friend class MediaInfoList_Internal; //For Info member
     friend class File__Analyze; //For the structured data of the conformance fields when merging
+    friend class ebuqc_messages_reader; //For the structured data of the conformance fields in the EBU QC output
 
     //Parsing handles
     File__Analyze*  Info;
