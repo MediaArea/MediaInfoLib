@@ -2594,21 +2594,23 @@ size_t File_MpegTs::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
 //---------------------------------------------------------------------------
 bool File_MpegTs::FileHeader_Begin()
 {
-    if (Buffer_Size<8)
+    if (Buffer_Size-Buffer_Offset<8)
         return false; //Wait for more data
+    const int8u* Header=Buffer+Buffer_Offset;
+    size_t Header_Size=Buffer_Size-Buffer_Offset;
 
     //False positives detection: detect some headers from other files, DV parser is not smart enough
-    if (CC8(Buffer+Buffer_Offset)==0x444C472056312E30LL //DLG
-     || CC4(Buffer)==0x52494646  //RIFF
-     || CC4(Buffer+4)==0x66747970  //ftyp
-     || CC4(Buffer+4)==0x66726565  //free
-     || CC4(Buffer+4)==0x6D646174  //mdat
-     || CC4(Buffer+4)==0x6D6F6F76  //moov
-     || CC4(Buffer+4)==0x736B6970  //skip
-     || CC4(Buffer+4)==0x77696465  //wide
-     || CC4(Buffer)==0x060E2B34  //MXF begin
-     || ((!IsSub || IsFormatCandidate) && (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446) //Matroska or PDF
-      && !(Buffer_Size>4+192 && Buffer[4]==0x47 && Buffer[4+192]==0x47))) //But not BDAV with these bytes as first TP_extra_header
+    if (CC8(Header)==0x444C472056312E30LL //DLG
+     || CC4(Header)==0x52494646  //RIFF
+     || CC4(Header+4)==0x66747970  //ftyp
+     || CC4(Header+4)==0x66726565  //free
+     || CC4(Header+4)==0x6D646174  //mdat
+     || CC4(Header+4)==0x6D6F6F76  //moov
+     || CC4(Header+4)==0x736B6970  //skip
+     || CC4(Header+4)==0x77696465  //wide
+     || CC4(Header)==0x060E2B34  //MXF begin
+     || ((!IsSub || IsFormatCandidate) && (CC4(Header)==0x1A45DFA3 || CC4(Header)==0x25504446) //Matroska or PDF
+      && !(Header_Size>4+192 && Header[4]==0x47 && Header[4+192]==0x47))) //But not BDAV with these bytes as first TP_extra_header
     {
         Reject("MPEG-TS");
         return true;
