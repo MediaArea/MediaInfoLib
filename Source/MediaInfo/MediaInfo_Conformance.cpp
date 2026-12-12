@@ -217,9 +217,140 @@ std::string Field_Get(id Id, const args& Args)
 }
 
 //---------------------------------------------------------------------------
-std::string Text_Get(id Id, const args& Args)
+// Presentation of the details of a text: "Sentence (label value, label value)"
+static const char Details_Begin[]=" (";
+static const char Details_Separator[]=", ";
+static const char Details_End=')';
+static const char Detail_Label_End=' ';
+static const char Label_Actual[]="actual";
+
+//---------------------------------------------------------------------------
+// Parts of a text template, the arguments are kept as is if Args is null
+static text Text_Parts_Get(const char* Template, const args* Args)
 {
-    return Format(Message_Get(Id).Text, Args);
+    text Result;
+    if (!Template)
+        return Result;
+    const auto Template_End=Template+std::strlen(Template);
+    const auto Part_Get=[&](const char* Begin, const char* End, std::string& Part)
+    {
+        if (Args)
+            return Format(Begin, End, *Args, Part);
+        Part.assign(Begin, End);
+        return true;
+    };
+
+    auto Part_End=(const char*)std::memchr(Template, '|', Template_End-Template);
+    if (!Part_End)
+        Part_End=Template_End;
+    Part_Get(Template, Part_End, Result.Sentence);
+    while (Part_End<Template_End)
+    {
+        auto Part_Begin=Part_End+1;
+        Part_End=(const char*)std::memchr(Part_Begin, '|', Template_End-Part_Begin);
+        if (!Part_End)
+            Part_End=Template_End;
+
+        //Label, before ": "
+        text::detail Detail;
+        auto Label_End=Part_Begin;
+        while (Label_End<Part_End && ((*Label_End>='A' && *Label_End<='Z') || (*Label_End>='a' && *Label_End<='z') || (*Label_End>='0' && *Label_End<='9') || *Label_End==' ' || *Label_End=='_'))
+            Label_End++;
+        if (Label_End>Part_Begin && Label_End+1<Part_End && Label_End[0]==':' && Label_End[1]==' ')
+        {
+            Detail.Label.assign(Part_Begin, Label_End);
+            Part_Begin=Label_End+2;
+        }
+
+        if (Part_Get(Part_Begin, Part_End, Detail.Value))
+            Result.Details.push_back(std::move(Detail));
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+std::string text::To_String(size_t* Key_Size) const
+{
+    auto Result=Sentence;
+    auto Actual_Pos=std::string::npos;
+    for (const auto& Detail : Details)
+    {
+        if (Actual_Pos==std::string::npos && Detail.Label==Label_Actual)
+            Actual_Pos=Result.size();
+        Result+=&Detail==&Details.front()?Details_Begin:Details_Separator;
+        if (!Detail.Label.empty())
+        {
+            Result+=Detail.Label;
+            Result+=Detail_Label_End;
+        }
+        Result+=Detail.Value;
+    }
+    if (!Details.empty())
+        Result+=Details_End;
+    if (Key_Size)
+        *Key_Size=Actual_Pos==std::string::npos?Result.size():Actual_Pos;
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+std::string text::Value_Get(const char* Label) const
+{
+    std::string Result;
+    for (const auto& Detail : Details)
+        if (Detail.Label==Label)
+        {
+            if (!Result.empty())
+                Result+=Details_Separator;
+            Result+=Detail.Value;
+        }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+text Text_Parts_Get(id Id, const args& Args)
+{
+    return Text_Parts_Get(Message_Get(Id).Text, &Args);
+}
+
+//---------------------------------------------------------------------------
+std::string Text_Get(id Id, const args& Args, size_t* Key_Size)
+{
+    return Text_Parts_Get(Id, Args).To_String(Key_Size);
+}
+
+//---------------------------------------------------------------------------
+void Text_Detail_Add(std::string& Text, const std::string& Detail)
+{
+    if (!Text.empty() && Text.back()==Details_End)
+    {
+        Text.pop_back();
+        Text+=Details_Separator;
+    }
+    else
+        Text+=Details_Begin;
+    Text+=Detail;
+    Text+=Details_End;
+}
+
+//---------------------------------------------------------------------------
+void Text_Specification_Add(std::string& Text, const std::string& Specification)
+{
+    if (!Specification.empty())
+        Text.insert(0, Specification+": ");
+}
+
+//---------------------------------------------------------------------------
+void Text_AdditionalConstraint_Add(std::string& Text, const std::string& Specification)
+{
+    if (!Specification.empty())
+        Text+=" (additional constraint from "+Specification+')';
+}
+
+//---------------------------------------------------------------------------
+void Text_StreamID_Add(std::string& Text, const std::string& StreamID)
+{
+    if (!StreamID.empty())
+        Text+=" (ID "+StreamID+')';
 }
 
 #if MEDIAINFO_CONFORMANCE
@@ -228,13 +359,26 @@ std::string Text_Get(id Id, const args& Args)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-// Serialized form: name, then items starting with "\x1E" and a letter: 't' + text, 'a' + argument name + "\x1F" + argument value for each argument,
-// 's' + specification, 'c' + specification of the additional constraint, 'i' + stream ID,
+// Serialized form: name, then items starting with "\x1E" and a letter: 't' + text, 'v' + actual value, 'e' + expected value,
+// 'a' + argument name + "\x1F" + argument value for each argument, 's' + specification, 'c' + specification of the additional constraint, 'i' + stream ID,
 // 'l' + the values of a location separated by "\x1F" for each location, 'm' if some locations are not listed
 // Messages sharing a field are separated by "\x1D"
 static const char Separator_Message='\x1D';
 static const char Separator_Item='\x1E';
 static const char Separator_Value='\x1F';
+static const char Label_Expected[]="expected";
+
+//---------------------------------------------------------------------------
+void Data_Set(data& Data, id Id, const args& Args)
+{
+    const auto Parts=Text_Parts_Get(Id, Args);
+    Data.Name=Message_Get(Id).Name;
+    Data.Text=Parts.To_String();
+    Data.Actual=Parts.Value_Get(Label_Actual);
+    Data.Expected=Parts.Value_Get(Label_Expected);
+    for (const auto& Arg : Args)
+        Data.Args.emplace_back(Arg.Name, Arg.To_String());
+}
 
 //---------------------------------------------------------------------------
 static void Data_Append(std::string& Result, const std::string& Value)
@@ -268,14 +412,6 @@ std::string Data_Serialize(const data& Data)
     Result+=Separator_Item;
     Result+='t';
     Data_Append(Result, Data.Text);
-    for (const auto& Arg : Data.Args)
-    {
-        Result+=Separator_Item;
-        Result+='a';
-        Data_Append(Result, Arg.first);
-        Result+=Separator_Value;
-        Data_Append(Result, Arg.second);
-    }
     const auto Append=[&](char Kind, const std::string& Value)
     {
         if (Value.empty())
@@ -284,6 +420,16 @@ std::string Data_Serialize(const data& Data)
         Result+=Kind;
         Data_Append(Result, Value);
     };
+    Append('v', Data.Actual);
+    Append('e', Data.Expected);
+    for (const auto& Arg : Data.Args)
+    {
+        Result+=Separator_Item;
+        Result+='a';
+        Data_Append(Result, Arg.first);
+        Result+=Separator_Value;
+        Data_Append(Result, Arg.second);
+    }
     Append('s', Data.Specification);
     Append('c', Data.AdditionalConstraint);
     Append('i', Data.StreamID);
@@ -342,6 +488,12 @@ static bool Data_Parse_One(const std::string& Serialized, data& Data)
                 case 'a':
                     Values.resize(2);
                     Data.Args.emplace_back(Values[0], Values[1]);
+                    break;
+                case 'v':
+                    Data.Actual=Values[0];
+                    break;
+                case 'e':
+                    Data.Expected=Values[0];
                     break;
                 case 's':
                     Data.Specification=Values[0];
@@ -442,7 +594,7 @@ std::string Catalog_Get()
         Result+=',';
         Csv_Append(Result, Message.Field);
         Result+=',';
-        Csv_Append(Result, Message.Text);
+        Csv_Append(Result, Text_Parts_Get(Message.Text, nullptr).To_String().c_str());
         Result+='\n';
     }
     return Result;

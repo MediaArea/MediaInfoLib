@@ -71,12 +71,12 @@ namespace MediaInfoLib
 #define IncoherencyMessage "Incoherency between enums and message strings"
 
 #if MEDIAINFO_CONFORMANCE
-static const char* ADM_Atmos_1_0 = " (additional constraint from Dolby Atmos Master ADM Profile v1.0)";
-static const char* ADM_Atmos_1_1 = " (additional constraint from Dolby Atmos Master ADM Profile v1.1)";
-static const char* ADM_AdvSSE_1 = " (additional constraint from AdvSS Emission v1)";
-static const char* ADM_DolbyE_1_2 = " (additional constraint from Dolby E Profile for emission v1.2)";
-static const char* ADM_Ebu3392 = " (additional constraint from EBU Tech 3392)";
-static const char* ADM_Ebu3393 = " (additional constraint from EBU Tech 3393)";
+static const char* ADM_Atmos_1_0 = "Dolby Atmos Master ADM Profile v1.0";
+static const char* ADM_Atmos_1_1 = "Dolby Atmos Master ADM Profile v1.1";
+static const char* ADM_AdvSSE_1 = "AdvSS Emission v1";
+static const char* ADM_DolbyE_1_2 = "Dolby E Profile for emission v1.2";
+static const char* ADM_Ebu3392 = "EBU Tech 3392";
+static const char* ADM_Ebu3393 = "EBU Tech 3393";
 
 static const uint8_t Version_Max = 3;
 #endif //MEDIAINFO_CONFORMANCE
@@ -3476,7 +3476,7 @@ static void CheckErrors_Element_Target(file_adm_private* File_Adm_Private, item 
                 const auto Item_ID_yyyyxxxx = Item_ID.substr(3, 8);
                 const auto TargetIDRef_yyyyxxxx = TargetIDRef.substr(3, 8);
                 if (Item_ID_yyyyxxxx != TargetIDRef_yyyyxxxx) {
-                    Item.AddError(IsAtmos ? Error : Warning, item_Type, i, Adm_Message(conformance::Adm_IDRefyyyyxxxx_MismatchID, {{"name", CraftName(item_Infos[Target_Type].Name)}, {"actual", TargetIDRef_yyyyxxxx}, {"target", CraftName(item_Infos[item_Type].Name, true)}, {"expected", Item_ID_yyyyxxxx}, {"suffix", IsAtmos ? ADM_Atmos_1_0 : ""}}));
+                    Item.AddError(IsAtmos ? Error : Warning, item_Type, i, Adm_Message(conformance::Adm_IDRefyyyyxxxx_MismatchID, {{"name", CraftName(item_Infos[Target_Type].Name)}, {"actual", TargetIDRef_yyyyxxxx}, {"target", CraftName(item_Infos[item_Type].Name, true)}, {"expected", Item_ID_yyyyxxxx}}), IsAtmos ? Source_Atmos_1_0 : Source_ADM);
                 }
             }
         }
@@ -6680,22 +6680,14 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                         }
                     }
                     Errors_Field[ErrorType].push_back(Field);
-                    Errors_Value[ErrorType].push_back(Value + Source_Strings[l]);
+                    Errors_Value[ErrorType].push_back(Value);
+                    conformance::Text_AdditionalConstraint_Add(Errors_Value[ErrorType].back(), Source_Strings[l]);
                     string Data;
                     if (Message_Id) {
                         conformance::data Message_Data;
-                        Message_Data.Name = conformance::Message_Get(Message_Id).Name;
+                        conformance::Data_Set(Message_Data, Message_Id, Message_Args);
                         Message_Data.Text = Value;
-                        for (const auto& Arg : Message_Args)
-                            Message_Data.Args.emplace_back(Arg.Name, Arg.To_String());
-                        if (Source_Strings[l][0]) {
-                            // " (additional constraint from <specification>)"
-                            string Source(Source_Strings[l]);
-                            auto From = Source.find(" from ");
-                            if (From != string::npos && Source.back() == ')') {
-                                Message_Data.AdditionalConstraint = Source.substr(From + 6, Source.size() - (From + 6) - 1);
-                            }
-                        }
+                        Message_Data.AdditionalConstraint = Source_Strings[l];
                         Data = conformance::Data_Serialize(Message_Data);
                     }
                     Errors_Data[ErrorType].push_back(Data);

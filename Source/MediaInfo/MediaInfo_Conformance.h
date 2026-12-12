@@ -9,9 +9,10 @@
 // Conformance messages: identifiers, arguments, catalog access
 //
 // Each message has an identifier, a level, a field and a text, all listed
-// in MediaInfo_Conformance.cpp (the catalog). The field and the text are
+// in MediaInfo_Conformance_List.h (the catalog). The field and the text are
 // templates in the fmtlib syntax with named arguments, e.g.
-// "File size is less than expected size (actual {actual}, expected {expected})".
+// "File size is less than expected size|actual: {actual}|expected: {expected}"
+// (a sentence then details, shown as "... (actual 1, expected 2)").
 // Parsers provide the identifier and the values of the arguments, the library
 // builds the text output from the templates and keeps the identifier and the
 // arguments for the structured (XML, JSON) output.
@@ -110,7 +111,7 @@ struct message
     const char*         Name;   // Identifier as text, e.g. "General_FileSize_LessThanExpected"
     conformance_type    Level;  // Default level
     const char*         Field;  // Template of the field, sub-fields separated by a space
-    const char*         Text;   // Template of the text
+    const char*         Text;   // Template of the text, "Sentence|detail|detail..."
 };
 
 // Description of a message
@@ -123,8 +124,38 @@ std::string             Format(const char* Template, const args& Args);
 // Field of a message, without the spaces of empty arguments
 std::string             Field_Get(id Id, const args& Args);
 
+// Text of a message split in parts. A detail of the text template is "label: value" (e.g. "actual: {actual}",
+// "expected: <={expected}", "count: {count}") or a free text, it is not listed if one of its arguments is missing
+struct text
+{
+    struct detail
+    {
+        std::string     Label;  // Empty for a free text
+        std::string     Value;
+    };
+    std::string         Sentence;
+    std::vector<detail> Details;
+
+    // Parts as one text, the presentation of the details is decided there and in Text_Detail_Add() only.
+    // Key_Size: size of the part before the actual value, it is the same for messages differing only by their values
+    std::string         To_String(size_t* Key_Size=nullptr) const;
+
+    // Value of the details having this label
+    std::string         Value_Get(const char* Label) const;
+};
+text                    Text_Parts_Get(id Id, const args& Args);
+
 // Text of a message
-std::string             Text_Get(id Id, const args& Args);
+std::string             Text_Get(id Id, const args& Args, size_t* Key_Size=nullptr);
+
+// Detail added by the library to a text (e.g. the location of the problem), after the details of the message
+void                    Text_Detail_Add(std::string& Text, const std::string& Detail);
+
+// Context added by the library to a text: specification the message comes from, specification adding the constraint
+// to the main one, ID of the stream the message is about
+void                    Text_Specification_Add(std::string& Text, const std::string& Specification);
+void                    Text_AdditionalConstraint_Add(std::string& Text, const std::string& Specification);
+void                    Text_StreamID_Add(std::string& Text, const std::string& StreamID);
 
 #if MEDIAINFO_CONFORMANCE
 // Structured data attached to a conformance field: identifier, text, arguments, context and locations of a message
@@ -144,6 +175,8 @@ struct data
 {
     std::string         Name;           // Identifier as text
     std::string         Text;           // Text of the message, without the items below
+    std::string         Actual;         // Value in the file, as in the text
+    std::string         Expected;       // Expected value, as in the text (e.g. "<=4", "0 to 10")
     std::vector<std::pair<std::string, std::string> > Args;
     std::string         Specification;  // Specification the message comes from, when the stream is checked against several ones (e.g. a profile)
     std::string         AdditionalConstraint; // Specification adding this constraint to the main one
@@ -151,6 +184,7 @@ struct data
     std::vector<location> Locations;
     bool                Locations_More=false; // Some locations are not listed
 };
+void                    Data_Set(data& Data, id Id, const args& Args); // Identifier, text, actual and expected values, arguments of a message
 std::string             Data_Serialize(const data& Data);
 std::vector<data>       Data_Parse(const std::string& Serialized); // Several messages may share a field
 

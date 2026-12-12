@@ -456,7 +456,6 @@ void conformance_data::Streams_Finish_Conformance()
                     continue;
                 }
                 string Extra;
-                bool RemoveOneValueCharacter = false;
                 conformance::data Data;
                 if (!ConformanceError.FramePoss.empty())
                 {
@@ -615,15 +614,6 @@ void conformance_data::Streams_Finish_Conformance()
                         Offsets.pop_back();
                     }
                     if (Frames_HasContent + Times_HasContent + Offsets_HasContent) {
-                        if (ConformanceError.Value.back() == ')') {
-                            RemoveOneValueCharacter = true;
-                            Extra = ',';
-                            Extra += ' ';
-                        }
-                        else {
-                            Extra = ' ';
-                            Extra += '(';
-                        }
                         if (IsConfAndFrames) {
                             Extra += "conf & ";
                         }
@@ -652,7 +642,6 @@ void conformance_data::Streams_Finish_Conformance()
                             Extra += "offset ";
                             Extra += Offsets;
                         }
-                        Extra += ')';
                     }
                     else {
                         // Locations are not shown
@@ -661,15 +650,11 @@ void conformance_data::Streams_Finish_Conformance()
                     }
                 }
                 auto Value = ConformanceError.Value;
-                if (RemoveOneValueCharacter)
-                    Value.pop_back();
-                Value += Extra;
+                if (!Extra.empty())
+                    conformance::Text_Detail_Add(Value, Extra);
                 string Data_Serialized;
                 if (ConformanceError.Id) {
-                    Data.Name = conformance::Message_Get(ConformanceError.Id).Name;
-                    Data.Text = conformance::Text_Get(ConformanceError.Id, ConformanceError.Args);
-                    for (const auto& Arg : ConformanceError.Args)
-                        Data.Args.emplace_back(Arg.Name, Arg.To_String());
+                    conformance::Data_Set(Data, ConformanceError.Id, ConformanceError.Args);
                     Data.Specification = ConformanceError.Specification;
                     Data.StreamID = ConformanceError.StreamID;
                     Data_Serialized = conformance::Data_Serialize(Data);
@@ -5387,15 +5372,15 @@ bool File__Analyze::conformance_errors::Add(conformance::id Id, conformance::arg
 {
     #if MEDIAINFO_CONFORMANCE
         //Errors differing only by their actual and expected values are listed once per stream, with the first values
-        auto Value=conformance::Text_Get(Id, Args);
-        const auto Key_Size=min(Value.find(" (actual "), Value.size());
+        size_t Key_Size;
+        auto Value=conformance::Text_Get(Id, Args, &Key_Size);
         for (const auto& Item : *this)
-            if (Item.StreamID==StreamID && !Item.Value.compare(0, Key_Size, Value, 0, Key_Size) && min(Item.Value.find(" (actual "), Item.Value.size())==Key_Size) //Start compared first, " (actual " is searched in the stored error only if it is the same
+            if (Item.StreamID==StreamID && Item.Key_Size==Key_Size && !Item.Value.compare(0, Key_Size, Value, 0, Key_Size))
                 return StopAtFirst;
-        push_back({Id, std::move(Args), std::move(Value), StreamID});
+        push_back({Id, std::move(Args), std::move(Value), StreamID, Key_Size});
     #else //MEDIAINFO_CONFORMANCE
         //Only the presence of errors is used
-        push_back({Id, std::move(Args), string(), StreamID});
+        push_back({Id, std::move(Args), string(), StreamID, 0});
     #endif //MEDIAINFO_CONFORMANCE
     return StopAtFirst;
 }
@@ -5434,10 +5419,10 @@ void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const str
                 }
         }
         //Text with the specification, and with the ID if its stream is not found
-        auto Value=Specification.empty()?Error.Value:(Specification+": "+Error.Value);
+        auto Value=Error.Value;
+        conformance::Text_Specification_Add(Value, Specification);
         const auto StreamID=StreamFound?string():Error.StreamID;
-        if (!StreamID.empty())
-            Value+=" (ID "+StreamID+')';
+        conformance::Text_StreamID_Add(Value, StreamID);
         Conformance_Position_Update();
         ((conformance_data*)Conformance_Data)->Fill_Conformance(Error.Id, conformance::args(Error.Args), Field?string(Field):conformance::Field_Get(Error.Id, Error.Args), std::move(Value), {}, Conformance_Max, StreamKind, StreamPos, Specification, StreamID);
     }
@@ -5485,10 +5470,7 @@ void File__Analyze::Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos
     Fill(StreamKind, StreamPos, Field.c_str(), Text, true, Replace);
     #if MEDIAINFO_CONFORMANCE
         conformance::data Data;
-        Data.Name = Message.Name;
-        Data.Text = Text;
-        for (const auto& Arg : Args)
-            Data.Args.emplace_back(Arg.Name, Arg.To_String());
+        conformance::Data_Set(Data, Id, Args);
         Fill_SetConformance(StreamKind, StreamPos, Field.c_str(), conformance::Data_Serialize(Data), IsNew);
     #endif //MEDIAINFO_CONFORMANCE
 }

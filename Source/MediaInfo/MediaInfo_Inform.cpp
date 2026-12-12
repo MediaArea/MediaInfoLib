@@ -1237,6 +1237,10 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
                             auto Node_Current=new Node(Nom.To_UTF8(), string(), true);
                             Node_Current->Add_Child("id", Data.Name);
                             Node_Current->Add_Child("text", Data.Text);
+                            if (!Data.Actual.empty())
+                                Node_Current->Add_Child("actual", Data.Actual);
+                            if (!Data.Expected.empty())
+                                Node_Current->Add_Child("expected", Data.Expected);
                             if (!Data.Args.empty())
                             {
                                 auto Node_Args=Node_Current->Add_Child("args");

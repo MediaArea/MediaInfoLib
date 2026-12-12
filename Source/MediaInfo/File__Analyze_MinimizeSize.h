@@ -1750,12 +1750,13 @@ public :
         conformance::args   Args;
         string              Value; //Text of the message (empty if conformance is disabled)
         string              StreamID; //ID of the stream the error is about, empty if it is about the whole file
+        size_t              Key_Size; //Size of the part of the text before the actual value
     };
     struct conformance_errors : vector<conformance_error>
     {
         bool StopAtFirst=false; //Only the first error is needed, e.g. when testing if a file is a candidate before parsing more data
         string StreamID; //ID of the stream the next errors are about, empty if they are about the whole file
-        bool Add(conformance::id Id, conformance::args Args={}); //Adds the error about StreamID if it is not already present for this stream (ignoring the values from " (actual "), returns true if the test must stop
+        bool Add(conformance::id Id, conformance::args Args={}); //Adds the error about StreamID if it is not already present for this stream (ignoring the actual and expected values), returns true if the test must stop
     };
     static const int64u Conformance_Offset_Parser=(int64u)-2; //The message is at the position of the parser (frame, time and offset)
     void                Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos, conformance::id Id, const conformance::args& Args = {}, bool Replace = false); //Conformance field filled directly, without the conformance message list (no location); without conformance support, only for the CONFORMANCE_MESSAGE_ALWAYS messages
