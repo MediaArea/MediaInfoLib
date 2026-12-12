@@ -3437,13 +3437,14 @@ string File_Mpeg4::CreateElementName()
     }
     string Result;
     for (size_t i = 1; i < Element_Level; i++) {
-        Result += Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
-        if (Result.empty()) {
-            Result = "0x20202020"; // Full of spaces
+        auto Name = Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
+        if (Name.empty()) {
+            Name = "0x" + Ztring().From_Number(Element[i].Code, 16).To_UTF8(); // Only spaces, with or without trailing zeros
         }
-        else if (Result.back() >= '0' && Result.back() <= '9') {
-            Result += '_';
+        if (Name.back() >= '0' && Name.back() <= '9') {
+            Name += '_';
         }
+        Result += Name;
         Result += ' ';
     }
     if (!Result.empty())
