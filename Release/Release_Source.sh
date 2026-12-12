@@ -89,6 +89,7 @@ popd
 # All inclusive archive (Windows)
 pushd "${temp_directory}"
     git clone --depth 1 https://github.com/MediaArea/zlib zlib
+    git clone --depth 1 https://github.com/MediaArea/brotli brotli
 
     mkdir libmediainfo_AllInclusive
     pushd libmediainfo_AllInclusive
@@ -96,10 +97,15 @@ pushd "${temp_directory}"
         cp -r "${release_directory}/.." MediaInfoLib
         cp -r "${release_directory}/../../ZenLib" ZenLib
         cp -r "${temp_directory}/zlib" zlib
+        cp -r "${temp_directory}/brotli" brotli
 
         # zlib project files from MediaInfoLib
         mv MediaInfoLib/Project/zlib/projects zlib
         rm -rf zlib/.git zlib/examples zlib/doc
+
+        # Brotli: C sources and project files only
+        find brotli -mindepth 1 -maxdepth 1 ! -name c ! -name Project ! -name CMakeLists.txt ! -name LICENSE ! -name README.md ! -name scripts ! -name tests -exec rm -rf {} +
+        rm -rf brotli/tests/testdata
 
         # Remove what is not wanted
         rm -rf MediaInfoLib/.git*

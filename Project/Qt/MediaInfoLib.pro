@@ -29,6 +29,13 @@ win32 {
 INCLUDEPATH += ../../../zlib/include
 }
 
+# Brotli (Brotli-compressed boxes): used when pkg-config finds it, CONFIG+=no_brotli to not use it
+!no_brotli:packagesExist(libbrotlidec) {
+    CONFIG += link_pkgconfig
+    PKGCONFIG += libbrotlidec
+    DEFINES += MEDIAINFO_BROTLI_YES
+}
+
 !win32-msvc* {
 QMAKE_CXXFLAGS_WARN_ON += -Wno-unused-parameter \
 -Wno-ignored-qualifiers \
