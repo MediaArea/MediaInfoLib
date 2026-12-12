@@ -159,6 +159,7 @@ private :
     void Descriptor_03();
     void Descriptor_04();
     void Descriptor_05();
+    void Descriptor_05_MpegAudio();
     void Descriptor_06();
     void Descriptor_07() {Skip_XX(Element_Size, "Data");};
     void Descriptor_08() {Skip_XX(Element_Size, "Data");};

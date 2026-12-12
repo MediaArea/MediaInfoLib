@@ -80,6 +80,10 @@ namespace MediaInfoLib
 #ifdef MEDIAINFO_MPEG4V_YES
     const char* Mpeg4v_Profile_Level(int32u Profile_Level);
 #endif //MEDIAINFO_MPEG4V_YES
+#ifdef MEDIAINFO_MPEGA_YES
+    extern const char* Mpega_Format_Profile_Version[]; //In Audio/File_Mpega.cpp
+    extern const char* Mpega_Format_Profile_Layer[]; //In Audio/File_Mpega.cpp
+#endif //MEDIAINFO_MPEGA_YES
 //---------------------------------------------------------------------------
 
 //***************************************************************************
@@ -1081,7 +1085,14 @@ void File_Mpeg4_Descriptors::Descriptor_05()
     }
 
     //Parsing
-    Open_Buffer_Continue(Parser);
+    switch (ObjectTypeId)
+    {
+        case 0x69 :
+        case 0x6B : //MPEG Audio, the DecoderSpecificInfo is not a part of the stream
+                    Descriptor_05_MpegAudio();
+                    break;
+        default   : Open_Buffer_Continue(Parser);
+    }
 
     //Demux
     #if MEDIAINFO_DEMUX
@@ -1123,6 +1134,80 @@ void File_Mpeg4_Descriptors::Descriptor_05()
 
     //Positionning
     Element_Offset=Element_Size;
+}
+
+//---------------------------------------------------------------------------
+// ISO/IEC 14496-3 9.D.2.2, informative: an MPEG Audio frame header representative of the stream and an upper bound of main_data_begin
+void File_Mpeg4_Descriptors::Descriptor_05_MpegAudio()
+{
+    #if defined(MEDIAINFO_MPEGA_YES)
+    //Parsing
+    int32u header;
+    int16u syncword, main_data_begin_Max=0;
+    int8u  ID, layer, sampling_frequency;
+    bool   main_data_begin_Max_IsPresent=Element_Size>=6;
+    Peek_B4(header);
+    Element_Begin1("header");
+    BS_Begin();
+    Get_S2 (11, syncword,                                       "syncword");
+    Get_S1 ( 2, ID,                                             "ID"); Param_Info1(Mpega_Format_Profile_Version[ID]);
+    Get_S1 ( 2, layer,                                          "layer"); Param_Info1(Mpega_Format_Profile_Layer[layer]);
+    Skip_SB(                                                    "protection_bit");
+    Skip_S1( 4,                                                 "bitrate_index");
+    Get_S1 ( 2, sampling_frequency,                             "sampling_frequency");
+    Skip_SB(                                                    "padding_bit");
+    Skip_SB(                                                    "private_bit");
+    Skip_S1( 2,                                                 "mode");
+    Skip_S1( 2,                                                 "mode_extension");
+    Skip_SB(                                                    "copyright");
+    Skip_SB(                                                    "original_home");
+    Skip_S1( 2,                                                 "emphasis");
+    Element_End0();
+    if (main_data_begin_Max_IsPresent)
+    {
+        Get_S2 ( 9, main_data_begin_Max,                        "main_data_begin maximum");
+        Skip_S1( 7,                                             "reserved");
+    }
+    BS_End();
+    if (Element_Offset<Element_Size)
+        Skip_XX(Element_Size-Element_Offset,                    "Unknown");
+
+    FILLING_BEGIN();
+        const bool IsValid=syncword==0x7FF && ID!=1 && layer && sampling_frequency!=3;
+        if (IsValid)
+        {
+            Fill(Stream_Audio, StreamPos_Last, Audio_Format_Version, Mpega_Format_Profile_Version[ID], Unlimited, true, true);
+            Fill(Stream_Audio, StreamPos_Last, Audio_Format_Profile, Mpega_Format_Profile_Layer[layer], Unlimited, true, true);
+        }
+
+        #if MEDIAINFO_CONFORMANCE
+            if (!IsValid)
+                Fill_Conformance("DecoderSpecificInfo header", "MP4 DecoderSpecificInfo is not a valid MPEG Audio frame header");
+            else
+            {
+                const int8u ID_Expected=ObjectTypeId==0x6B?3:2;
+                if (ID!=ID_Expected)
+                {
+                    char objectTypeIndicationString[5];
+                    snprintf(objectTypeIndicationString, sizeof(objectTypeIndicationString), "0x%02X", ObjectTypeId);
+                    Fill_Conformance("Crosscheck DecoderConfigDescriptor objectTypeIndication", string("MP4 DecoderConfigDescriptor objectTypeIndication ")+objectTypeIndicationString+" does not permit MP4 DecoderSpecificInfo ID (actual "+to_string(ID)+" ("+Mpega_Format_Profile_Version[ID]+"), expected "+to_string(ID_Expected)+" ("+Mpega_Format_Profile_Version[ID_Expected]+"))");
+                }
+            }
+            if (!main_data_begin_Max_IsPresent)
+                Fill_Conformance("DecoderSpecificInfo main_data_begin", "MP4 DecoderSpecificInfo main_data_begin maximum is missing");
+            else if (layer!=1 && main_data_begin_Max)
+                Fill_Conformance("DecoderSpecificInfo main_data_begin", "MP4 DecoderSpecificInfo main_data_begin maximum is not 0 for Layer 1 or 2 (actual "+to_string(main_data_begin_Max)+')');
+            if (IsValid)
+            {
+                ((File_Mpega*)Parser)->DecoderSpecificInfo_Header=header;
+                if (main_data_begin_Max_IsPresent && layer==1)
+                    ((File_Mpega*)Parser)->DecoderSpecificInfo_main_data_begin_Max=main_data_begin_Max;
+            }
+        #endif
+    FILLING_END();
+    #else
+    Skip_XX(Element_Size,                                       "Data");
+    #endif
 }
 
 //---------------------------------------------------------------------------
