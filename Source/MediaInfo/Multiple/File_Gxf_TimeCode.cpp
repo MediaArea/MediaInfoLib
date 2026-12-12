@@ -467,16 +467,16 @@ void File_Gxf_TimeCode::BlockAddition_Check(const blockaddition_value& Value)
     if (Hours_Units>9 || Hours_Tens*10+Hours_Units>23 || Minutes_Units>9 || Minutes_Tens>5 || Seconds_Units>9 || Seconds_Tens>5 || Frames_Units>9 || Frames>29
      || (DropFrame_IsUsed && !Seconds_Tens && !Seconds_Units && Frames<2 && Minutes_Units)) //With drop frame, frames 00 and 01 are not in the count at the start of a minute, except for minutes 00, 10, 20, 30, 40 and 50
     {
-        Fill_Conformance("TimeAddress", "Time address is not valid (actual "+TimeAddress_String(Hours_Tens, Hours_Units, Minutes_Tens, Minutes_Units, Seconds_Tens, Seconds_Units, DropFrame_IsUsed, Frames_Tens, Frames_Units)+')');
+        Fill_Conformance(conformance::Gxf_TimeAddress_Wrong, {{"actual", TimeAddress_String(Hours_Tens, Hours_Units, Minutes_Tens, Minutes_Units, Seconds_Tens, Seconds_Units, DropFrame_IsUsed, Frames_Tens, Frames_Units)}});
         TimeAddress_IsValid=false;
     }
     else if (FramesPerSecond && Frames>=FramesPerSecond)
     {
-        Fill_Conformance("TimeAddress", "Frames of the time address are out of range (actual "+std::to_string(Frames)+", expected <="+std::to_string(FramesPerSecond-1)+')');
+        Fill_Conformance(conformance::Gxf_TimeAddressFrames_MoreThanFrameRate, {{"actual", Frames}, {"expected", FramesPerSecond-1}});
         TimeAddress_IsValid=false;
     }
     else if (DropFrame && !DropFrame_IsUsed)
-        Fill_Conformance("FlagBits", "Drop frame flag is unused at "+std::to_string(FramesPerSecond)+" frames per second (actual 1, expected 0)", {}, Conformance_Warning);
+        Fill_Conformance(conformance::Gxf_DropFrameFlag_NotExpected, {{"frames_per_second", FramesPerSecond}});
     Merge_Conformance();
 
     if (TimeAddress_IsValid)
@@ -525,7 +525,7 @@ void File_Gxf_TimeCode::Read_Buffer_Continue()
     };
     if (IsBlockAddition && Element_Size!=8)
     {
-        Fill_Conformance("BlockAdditional", "Size is not the size of a SMPTE ST 12-1 time code (actual "+std::to_string(Element_Size)+", expected 8)");
+        Fill_Conformance(conformance::Gxf_BlockAdditional_WrongSize, {{"actual", Element_Size}});
         if (Element_Size<8)
         {
             BlockAddition_End();

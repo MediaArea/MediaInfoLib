@@ -748,9 +748,9 @@ void File_Dirac::Sequence_header()
                 Get_UI (frame_rate_numer,                       "frame rate numer");
                 Get_UI (frame_rate_denom,                       "frame rate denom");
                 if (Element_IsOK() && !frame_rate_numer)
-                    Fill_Conformance("sequence_header frame_rate_numer", "frame_rate_numer is 0");
+                    Fill_Conformance(conformance::Dirac_SequenceHeaderValue_NotPermitted0, {{"name", "frame_rate_numer"}});
                 if (Element_IsOK() && !frame_rate_denom)
-                    Fill_Conformance("sequence_header frame_rate_denom", "frame_rate_denom is 0");
+                    Fill_Conformance(conformance::Dirac_SequenceHeaderValue_NotPermitted0, {{"name", "frame_rate_denom"}});
                 frame_rate=(frame_rate_numer && frame_rate_denom)?((float32)frame_rate_numer)/((float32)frame_rate_denom):0;
             }
             else
@@ -765,9 +765,9 @@ void File_Dirac::Sequence_header()
                 Get_UI (pixel_aspect_ratio_numer,               "pixel aspect ratio numer");
                 Get_UI (pixel_aspect_ratio_denom,               "pixel aspect ratio denom");
                 if (Element_IsOK() && !pixel_aspect_ratio_numer)
-                    Fill_Conformance("sequence_header pixel_aspect_ratio_numer", "pixel_aspect_ratio_numer is 0");
+                    Fill_Conformance(conformance::Dirac_SequenceHeaderValue_NotPermitted0, {{"name", "pixel_aspect_ratio_numer"}});
                 if (Element_IsOK() && !pixel_aspect_ratio_denom)
-                    Fill_Conformance("sequence_header pixel_aspect_ratio_denom", "pixel_aspect_ratio_denom is 0");
+                    Fill_Conformance(conformance::Dirac_SequenceHeaderValue_NotPermitted0, {{"name", "pixel_aspect_ratio_denom"}});
                 pixel_aspect_ratio=(pixel_aspect_ratio_numer && pixel_aspect_ratio_denom)?((float32)pixel_aspect_ratio_numer)/((float32)pixel_aspect_ratio_denom):0;
             }
             else

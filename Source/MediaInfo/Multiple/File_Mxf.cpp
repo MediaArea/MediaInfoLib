@@ -3243,7 +3243,7 @@ void File_Mxf::Streams_Finish()
         const auto AdmProfiles_Differences=CompareAdmProfiles();
         #if MEDIAINFO_CONFORMANCE
             if (AdmProfiles_Differences) //The ADM Audio Metadata Sub-Descriptor shall accurately describe the ADM metadata (SMPTE ST 2131 9.2)
-                St2067204_Errors.Add("ADM Profile and Level UL Batch of the ADMAudioMetadataSubDescriptor does not match the profiles of the ADM content");
+                St2067204_Errors.Add(conformance::Mxf_ADMProfileLevelULBatch_MismatchADMContent);
         #else //MEDIAINFO_CONFORMANCE
             (void)AdmProfiles_Differences;
         #endif //MEDIAINFO_CONFORMANCE
@@ -3367,10 +3367,9 @@ void File_Mxf::Streams_Finish()
                 }
             if (PackageUID && Expected.size()==16 && PackageUID->compare(16, 16, Expected))
             {
-                const auto File_Offset_Save=File_Offset;
-                File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //About the whole file
-                Fill_Conformance("MXF TrackFileId", "SMPTE_ST_2067-2: material number of the Package UID of the Top-level File Package is not the TrackFileId of the Composition Playlist (actual "+Raw_Hex(PackageUID->substr(16))+", expected "+TrackFileId+")", {}, Conformance_Error, Stream_General, 0);
-                File_Offset=File_Offset_Save;
+                conformance_errors Cpl_Errors; //About the whole file
+                Cpl_Errors.Add(conformance::Mxf_TrackFileId_Mismatch, {{"actual", Raw_Hex(PackageUID->substr(16))}, {"expected", TrackFileId}});
+                Fill_Conformance(Cpl_Errors, "SMPTE_ST_2067-2", Stream_General, 0);
             }
 
             //Edit Rate (SMPTE ST 2067-2 6.3, Edit Rate of the Resource being the Sample Rate or audio sampling rate of the essence) and native duration (SMPTE ST 2067-3 6.11.4) of the Essence Track of the Top-Level File Package
@@ -3394,14 +3393,19 @@ void File_Mxf::Streams_Finish()
                             continue;
                         const auto EditRate=Property_Get(*Track.Properties, 0x4B01);
                         int64u Duration;
-                        const auto File_Offset_Save=File_Offset;
-                        File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //About the whole file
+                        conformance_errors Cpl_Errors; //About the whole file
                         if (EditRate && EditRate->size()==8 && (int64u)BigEndian2int32u(EditRate->data())*Rate_Den!=(int64u)BigEndian2int32u(EditRate->data()+4)*Rate_Num)
-                            Fill_Conformance("MXF EditRate", "SMPTE_ST_2067-2: Edit Rate of the Essence Track is not the EditRate of the Resource of the Composition Playlist (actual "+Raw_Text(*EditRate, true)+", expected "+to_string(Rate_Num)+'/'+to_string(Rate_Den)+")", {}, Conformance_Error, Stream_General, 0);
+                        {
+                            Cpl_Errors.Add(conformance::Mxf_EssenceTrackEditRate_MismatchCompositionPlaylist, {{"actual", Raw_Text(*EditRate, true)}, {"expected", to_string(Rate_Num)+'/'+to_string(Rate_Den)}});
+                            Fill_Conformance(Cpl_Errors, "SMPTE_ST_2067-2", Stream_General, 0);
+                        }
                         else if (IntrinsicDuration!=(int64u)-1 && Raw_UInt_Get(Property_Get(SetProperties_Get(Track.Track->second.Sequence), 0x0202), 8, Duration) && Duration!=(int64u)-1 && Duration!=IntrinsicDuration)
-                            Fill_Conformance("MXF Duration", "SMPTE_ST_2067-3: Duration of the Essence Track is not the IntrinsicDuration of the Resource of the Composition Playlist (actual "+to_string(Duration)+", expected "+to_string(IntrinsicDuration)+")", {}, Conformance_Error, Stream_General, 0);
-                        File_Offset=File_Offset_Save;
+                        {
+                            Cpl_Errors.Add(conformance::Mxf_EssenceTrackDuration_MismatchCompositionPlaylist, {{"actual", Duration}, {"expected", IntrinsicDuration}});
+                            Fill_Conformance(Cpl_Errors, "SMPTE_ST_2067-3", Stream_General, 0);
+                        }
                         break;
+
                     }
                     break;
                 }
@@ -3468,7 +3472,7 @@ void File_Mxf::Streams_Finish()
         Frame_Count = 0;
         Frame_Count_NotParsedIncluded = 0;
         File_Offset = TimecodeCache.second.Values[0].Offset;
-        Fill_Conformance(BuildConformanceName(ParserName, "MXF", "Timecode").c_str(), "Header timecode is not same as footer timecode (actual " + TC0.ToString() + ", expected " + TC1.ToString() + ")", {}, Conformance_Warning);
+        Fill_Conformance(conformance::Mxf_HeaderTimecode_MismatchFooter, {{"prefix", Conformance_Prefix("MXF")}, {"actual", TC0.ToString()}, {"expected", TC1.ToString()}});
         Merge_Conformance();
         Streams_Finish_Conformance(Stream_Other, TimecodeCache.second.StreamPos);
     }
@@ -3874,9 +3878,9 @@ void File_Mxf::Streams_Finish_ContentStorage_Conformance (const int128u ContentS
     };
 
     //Filled once streams are known, in the stream with the Track ID
-    const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value, int32u TrackID) {
+    const auto Fill_Conformance_AtOffset=[&](int64u Offset, conformance::id Id, conformance::args Args, int32u TrackID) {
         FileFormat_HasErrors=true; //About the MXF format itself
-        Conformance_References.push_back({Offset, Field, Value, TrackID});
+        Conformance_References.push_back({Offset, Id, std::move(Args), TrackID});
     };
 
     //Material Package references are in the file if the operational pattern indicates internal essence (OP-Atom material package may reference other files)
@@ -3906,9 +3910,9 @@ void File_Mxf::Streams_Finish_ContentStorage_Conformance (const int128u ContentS
                     if (std::find(DescriptorUIDs.begin(), DescriptorUIDs.end(), Descriptor->second.SubDescriptors[SubPos])==DescriptorUIDs.end())
                         DescriptorUIDs.push_back(Descriptor->second.SubDescriptors[SubPos]);
                 if (Descriptor->second.LinkedTrackID_Offset!=(int64u)-1 && std::find(TrackIDs.begin(), TrackIDs.end(), Descriptor->second.LinkedTrackID)==TrackIDs.end())
-                    Fill_Conformance_AtOffset(Descriptor->second.LinkedTrackID_Offset, "MXF LinkedTrackID", "Linked Track ID does not match any Track ID of the Source Package (actual "+std::to_string(Descriptor->second.LinkedTrackID)+", expected any of "+TrackIDs_String+')', Descriptor->second.LinkedTrackID);
+                    Fill_Conformance_AtOffset(Descriptor->second.LinkedTrackID_Offset, conformance::Mxf_LinkedTrackID_Mismatch, {{"actual", Descriptor->second.LinkedTrackID}, {"track_ids", TrackIDs_String}}, Descriptor->second.LinkedTrackID);
                 if (Descriptor->second.SourceTrackID_Offset!=(int64u)-1 && std::find(TrackIDs.begin(), TrackIDs.end(), Descriptor->second.SourceTrackID)==TrackIDs.end())
-                    Fill_Conformance_AtOffset(Descriptor->second.SourceTrackID_Offset, "MXF SourceTrackID", string(Descriptor->second.SourceTrackID_Name)+" Source Track ID does not match any Track ID of the Source Package (actual "+std::to_string(Descriptor->second.SourceTrackID)+", expected any of "+TrackIDs_String+')', Descriptor->second.SourceTrackID);
+                    Fill_Conformance_AtOffset(Descriptor->second.SourceTrackID_Offset, conformance::Mxf_SourceTrackID_Mismatch, {{"package_kind", string(Descriptor->second.SourceTrackID_Name)}, {"actual", Descriptor->second.SourceTrackID}, {"track_ids", TrackIDs_String}}, Descriptor->second.SourceTrackID);
             }
 
             //Source Track ID must reference a track not described by another descriptor (e.g. not an audio track), the error is in the stream of the parent descriptor (e.g. the video)
@@ -3940,7 +3944,7 @@ void File_Mxf::Streams_Finish_ContentStorage_Conformance (const int128u ContentS
                         }
                         if (TrackID==(int32u)-1 && Video_Count==1)
                             TrackID=Video_TrackID;
-                        Fill_Conformance_AtOffset(Descriptor->second.SourceTrackID_Offset, "MXF SourceTrackID", string(Descriptor->second.SourceTrackID_Name)+" Source Track ID references a track described by another descriptor (actual "+std::to_string(Descriptor->second.SourceTrackID)+')', TrackID);
+                        Fill_Conformance_AtOffset(Descriptor->second.SourceTrackID_Offset, conformance::Mxf_SourceTrackID_MismatchDescriptor, {{"source_track_id_name", string(Descriptor->second.SourceTrackID_Name)}, {"actual", Descriptor->second.SourceTrackID}}, TrackID);
                         break;
                     }
                 }
@@ -3977,11 +3981,11 @@ void File_Mxf::Streams_Finish_ContentStorage_Conformance (const int128u ContentS
                 {
                     //Source Package references may be outside of the file (e.g. lower level source packages)
                     if (!Package->second.IsSourcePackage && IsInternalEssence)
-                        Fill_Conformance_AtOffset(SourceClip->second.SourceTrackID_Offset, "MXF SourcePackageID", "Source Package ID of a Source Clip of the Material Package does not match any Source Package (Track ID "+std::to_string(Track->second.TrackID)+", Source Track ID "+std::to_string(SourceClip->second.SourceTrackID)+')', Track->second.TrackID);
+                        Fill_Conformance_AtOffset(SourceClip->second.SourceTrackID_Offset, conformance::Mxf_SourcePackageID_Mismatch, {{"track_id", Track->second.TrackID}, {"source_track_id", SourceClip->second.SourceTrackID}}, Track->second.TrackID);
                     continue;
                 }
                 if (Package_TrackIDs(SourcePackage, TrackIDs, TrackIDs_String) && std::find(TrackIDs.begin(), TrackIDs.end(), SourceClip->second.SourceTrackID)==TrackIDs.end())
-                    Fill_Conformance_AtOffset(SourceClip->second.SourceTrackID_Offset, "MXF SourceTrackID", string("Source Clip Source Track ID of the ")+(Package->second.IsSourcePackage?"Source":"Material")+" Package does not match any Track ID of the referenced Source Package (actual "+std::to_string(SourceClip->second.SourceTrackID)+", expected any of "+TrackIDs_String+')', Track->second.TrackID);
+                    Fill_Conformance_AtOffset(SourceClip->second.SourceTrackID_Offset, conformance::Mxf_SourceClipSourceTrackID_Mismatch, {{"package_kind", Package->second.IsSourcePackage?"Source":"Material"}, {"actual", SourceClip->second.SourceTrackID}, {"track_ids", TrackIDs_String}}, Track->second.TrackID);
             }
         }
     }
@@ -4031,51 +4035,52 @@ struct mxf_property_required
 {
     int64u      SetKey;
     int16u      Tag;
-    const char* Field; //Set and property names
+    const char* Set;
+    const char* Name;
 };
 static const mxf_property_required Mxf_Properties_Required[]=
 {
-    { Groups::Preface,          0x3B02, "Preface LastModifiedDate" },
-    { Groups::Preface,          0x3B05, "Preface Version" },
-    { Groups::Preface,          0x3B06, "Preface Identifications" },
-    { Groups::Preface,          0x3B03, "Preface ContentStorage" },
-    { Groups::Preface,          0x3B09, "Preface OperationalPattern" },
-    { Groups::Preface,          0x3B0A, "Preface EssenceContainers" },
-    { Groups::Preface,          0x3B0B, "Preface DMSchemes" },
-    { Groups::Identification,   0x3C09, "Identification ThisGenerationUID" },
-    { Groups::Identification,   0x3C01, "Identification CompanyName" },
-    { Groups::Identification,   0x3C02, "Identification ProductName" },
-    { Groups::Identification,   0x3C04, "Identification VersionString" },
-    { Groups::Identification,   0x3C05, "Identification ProductUID" },
-    { Groups::Identification,   0x3C06, "Identification ModificationDate" },
-    { Groups::ContentStorage,   0x1901, "ContentStorage Packages" },
-    { Groups::EssenceData,      0x2701, "EssenceContainerData LinkedPackageUID" },
-    { Groups::EssenceData,      0x3F07, "EssenceContainerData BodySID" },
-    { Groups::MaterialPackage,  0x4401, "MaterialPackage PackageUID" },
-    { Groups::MaterialPackage,  0x4405, "MaterialPackage PackageCreationDate" },
-    { Groups::MaterialPackage,  0x4404, "MaterialPackage PackageModifiedDate" },
-    { Groups::MaterialPackage,  0x4403, "MaterialPackage Tracks" },
-    { Groups::SourcePackage,    0x4401, "SourcePackage PackageUID" },
-    { Groups::SourcePackage,    0x4405, "SourcePackage PackageCreationDate" },
-    { Groups::SourcePackage,    0x4404, "SourcePackage PackageModifiedDate" },
-    { Groups::SourcePackage,    0x4403, "SourcePackage Tracks" },
-    { Groups::TimelineTrack,    0x4804, "TimelineTrack TrackNumber" },
-    { Groups::TimelineTrack,    0x4803, "TimelineTrack Sequence" },
-    { Groups::TimelineTrack,    0x4B01, "TimelineTrack EditRate" },
-    { Groups::TimelineTrack,    0x4B02, "TimelineTrack Origin" },
-    { Groups::StaticTrack,      0x4804, "StaticTrack TrackNumber" },
-    { Groups::StaticTrack,      0x4803, "StaticTrack Sequence" },
-    { Groups::Sequence,         0x0201, "Sequence DataDefinition" },
-    { Groups::Sequence,         0x1001, "Sequence StructuralComponents" },
-    { Groups::SourceClip,       0x0201, "SourceClip DataDefinition" },
-    { Groups::SourceClip,       0x1201, "SourceClip StartPosition" },
-    { Groups::SourceClip,       0x1101, "SourceClip SourcePackageID" },
-    { Groups::SourceClip,       0x1102, "SourceClip SourceTrackID" },
-    { Groups::TimecodeGroup,    0x0201, "TimecodeComponent DataDefinition" },
-    { Groups::TimecodeGroup,    0x1501, "TimecodeComponent StartTimecode" },
-    { Groups::TimecodeGroup,    0x1502, "TimecodeComponent RoundedTimecodeBase" },
-    { Groups::TimecodeGroup,    0x1503, "TimecodeComponent DropFrame" },
-    { Groups::FillerGroup,      0x0201, "Filler DataDefinition" },
+    { Groups::Preface,          0x3B02, "Preface", "LastModifiedDate" },
+    { Groups::Preface,          0x3B05, "Preface", "Version" },
+    { Groups::Preface,          0x3B06, "Preface", "Identifications" },
+    { Groups::Preface,          0x3B03, "Preface", "ContentStorage" },
+    { Groups::Preface,          0x3B09, "Preface", "OperationalPattern" },
+    { Groups::Preface,          0x3B0A, "Preface", "EssenceContainers" },
+    { Groups::Preface,          0x3B0B, "Preface", "DMSchemes" },
+    { Groups::Identification,   0x3C09, "Identification", "ThisGenerationUID" },
+    { Groups::Identification,   0x3C01, "Identification", "CompanyName" },
+    { Groups::Identification,   0x3C02, "Identification", "ProductName" },
+    { Groups::Identification,   0x3C04, "Identification", "VersionString" },
+    { Groups::Identification,   0x3C05, "Identification", "ProductUID" },
+    { Groups::Identification,   0x3C06, "Identification", "ModificationDate" },
+    { Groups::ContentStorage,   0x1901, "ContentStorage", "Packages" },
+    { Groups::EssenceData,      0x2701, "EssenceContainerData", "LinkedPackageUID" },
+    { Groups::EssenceData,      0x3F07, "EssenceContainerData", "BodySID" },
+    { Groups::MaterialPackage,  0x4401, "MaterialPackage", "PackageUID" },
+    { Groups::MaterialPackage,  0x4405, "MaterialPackage", "PackageCreationDate" },
+    { Groups::MaterialPackage,  0x4404, "MaterialPackage", "PackageModifiedDate" },
+    { Groups::MaterialPackage,  0x4403, "MaterialPackage", "Tracks" },
+    { Groups::SourcePackage,    0x4401, "SourcePackage", "PackageUID" },
+    { Groups::SourcePackage,    0x4405, "SourcePackage", "PackageCreationDate" },
+    { Groups::SourcePackage,    0x4404, "SourcePackage", "PackageModifiedDate" },
+    { Groups::SourcePackage,    0x4403, "SourcePackage", "Tracks" },
+    { Groups::TimelineTrack,    0x4804, "TimelineTrack", "TrackNumber" },
+    { Groups::TimelineTrack,    0x4803, "TimelineTrack", "Sequence" },
+    { Groups::TimelineTrack,    0x4B01, "TimelineTrack", "EditRate" },
+    { Groups::TimelineTrack,    0x4B02, "TimelineTrack", "Origin" },
+    { Groups::StaticTrack,      0x4804, "StaticTrack", "TrackNumber" },
+    { Groups::StaticTrack,      0x4803, "StaticTrack", "Sequence" },
+    { Groups::Sequence,         0x0201, "Sequence", "DataDefinition" },
+    { Groups::Sequence,         0x1001, "Sequence", "StructuralComponents" },
+    { Groups::SourceClip,       0x0201, "SourceClip", "DataDefinition" },
+    { Groups::SourceClip,       0x1201, "SourceClip", "StartPosition" },
+    { Groups::SourceClip,       0x1101, "SourceClip", "SourcePackageID" },
+    { Groups::SourceClip,       0x1102, "SourceClip", "SourceTrackID" },
+    { Groups::TimecodeGroup,    0x0201, "TimecodeComponent", "DataDefinition" },
+    { Groups::TimecodeGroup,    0x1501, "TimecodeComponent", "StartTimecode" },
+    { Groups::TimecodeGroup,    0x1502, "TimecodeComponent", "RoundedTimecodeBase" },
+    { Groups::TimecodeGroup,    0x1503, "TimecodeComponent", "DropFrame" },
+    { Groups::FillerGroup,      0x0201, "Filler", "DataDefinition" },
 };
 
 //---------------------------------------------------------------------------
@@ -4123,7 +4128,7 @@ void File_Mxf::HeaderMetadata_Sequence_Test()
         }
         const auto IsPrimerPack=(Code.hi>>24)==0x060E2B3402 && Code.lo==GroupsPacks::PrimerPack;
         if (!IsPrimerPack)
-            HeaderMetadata_Errors.push_back({Offset, "MXF PrimerPack", "Header Metadata does not start with the Primer Pack"});
+            HeaderMetadata_Errors.push_back({Offset, conformance::Mxf_PrimerPack_WrongPosition, {}});
         HeaderMetadata_Step=IsPrimerPack?2:0;
         return;
     }
@@ -4134,7 +4139,7 @@ void File_Mxf::HeaderMetadata_Sequence_Test()
         if (Code.lo!=Groups::Preface)
         {
             const auto Name=Mxf_Param_Info_IfAny((int32u)Code.hi, Code.lo);
-            HeaderMetadata_Errors.push_back({Offset, "MXF Preface", string("First Header Metadata Set after the Primer Pack is not the Preface (actual ")+(Name?Name:Ztring().From_UUID(Code).To_UTF8().c_str())+')'});
+            HeaderMetadata_Errors.push_back({Offset, conformance::Mxf_Preface_WrongPosition, {{"actual", Name?string(Name):Ztring().From_UUID(Code).To_UTF8()}}});
         }
         HeaderMetadata_Step=0;
     }
@@ -4149,26 +4154,9 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
     if (HeaderPartition.MajorVersion!=1 || HeaderPartition.MinorVersion!=3)
         return; //Rules of SMPTE ST 377-1:2009 and later, checked for version 1.3 only
 
-    const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value) {
+    const auto Fill_Conformance_AtOffset=[&](int64u Offset, conformance::id Id, conformance::args Args={}) {
         FileFormat_HasErrors=true; //About the MXF format itself
-        //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
-        const auto File_Offset_Save=File_Offset;
-        const auto Frame_Count_Save=Frame_Count;
-        const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-        const auto PTS_Save=FrameInfo.PTS;
-        const auto DTS_Save=FrameInfo.DTS;
-        File_Offset=Offset-(Buffer_Offset+Element_Offset);
-        Frame_Count=(int64u)-1;
-        Frame_Count_NotParsedIncluded=(int64u)-1;
-        FrameInfo.PTS=(int64u)-1;
-        FrameInfo.DTS=(int64u)-1;
-        Fill_Conformance(Field, Value);
-        Merge_Conformance();
-        File_Offset=File_Offset_Save;
-        Frame_Count=Frame_Count_Save;
-        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-        FrameInfo.PTS=PTS_Save;
-        FrameInfo.DTS=DTS_Save;
+        File_Mxf::Fill_Conformance_AtOffset(Offset, Id, std::move(Args));
     };
     const auto UUID_Get=[](const char* Data) {
         int128u Value;
@@ -4212,15 +4200,15 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
 
     //KLV coding
     if (Klv_Ber80_Offset!=(int64u)-1)
-        Fill_Conformance_AtOffset(Klv_Ber80_Offset, "MXF KLV Length", "BER encoded length uses the 80h token (unspecified length)");
+        Fill_Conformance_AtOffset(Klv_Ber80_Offset, conformance::Mxf_BERLength_NotPermittedUnspecified, {});
     if (Klv_BerTooLong_Offset!=(int64u)-1)
-        Fill_Conformance_AtOffset(Klv_BerTooLong_Offset, "MXF KLV Length", "BER encoded length is longer than 9 bytes (actual "+to_string(Klv_BerTooLong_Size)+')');
+        Fill_Conformance_AtOffset(Klv_BerTooLong_Offset, conformance::Mxf_BERLength_MoreThan9Bytes, {{"actual", Klv_BerTooLong_Size}});
 
     //Primer Pack and KLV packet sequence of the Header Metadata, once per item as a partition may be parsed more than once
     set<pair<int64u, string> > HeaderMetadata_Errors_Filled;
     for (const auto& Error : HeaderMetadata_Errors)
-        if (HeaderMetadata_Errors_Filled.emplace(Error.Offset, Error.Value).second)
-            Fill_Conformance_AtOffset(Error.Offset, Error.Field, Error.Value);
+        if (HeaderMetadata_Errors_Filled.emplace(Error.Offset, conformance::Text_Get(Error.Id, Error.Args)).second)
+            Fill_Conformance_AtOffset(Error.Offset, Error.Id, Error.Args);
     if (!HeaderMetadata_TagsNotInPrimer.empty())
     {
         string List;
@@ -4232,16 +4220,16 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
             List+=Mxf_LocalTag_Text(Tag.first);
             Offset=min(Offset, Tag.second);
         }
-        Fill_Conformance_AtOffset(Offset, "MXF PrimerPack LocalTag", "Local Tags used in Header Metadata Sets are not in the Primer Pack (actual "+List+')');
+        Fill_Conformance_AtOffset(Offset, conformance::Mxf_LocalTag_MissingInPrimerPack, {{"actual", List}});
     }
 
     //Preface and Content Storage, one per Header Metadata
     for (const auto& Partition : HeaderMetadata_Prefaces)
         if (Partition.second.size()>1)
-            Fill_Conformance_AtOffset(Partition.first, "MXF Preface", "Preface is present more than once in the Header Metadata (actual "+to_string(Partition.second.size())+')');
+            Fill_Conformance_AtOffset(Partition.first, conformance::Mxf_Preface_Duplicate, {{"actual", Partition.second.size()}});
     for (const auto& Partition : HeaderMetadata_ContentStorages)
         if (Partition.second.size()>1)
-            Fill_Conformance_AtOffset(Partition.first, "MXF ContentStorage", "Content Storage is present more than once in the Header Metadata (actual "+to_string(Partition.second.size())+')');
+            Fill_Conformance_AtOffset(Partition.first, conformance::Mxf_ContentStorage_Duplicate, {{"actual", Partition.second.size()}});
 
     //Required properties, except Start Position of the Source Clips referencing a Static Track (SMPTE ST 377-1 B.10), and Track Number of the Timecode Tracks other than the default one in a Package with several ones (SMPTE ST 377-1 B.15)
     vector<int128u> UIDs;
@@ -4315,8 +4303,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
         }
         if (Missing)
         {
-            const auto Field=string("MXF ")+Required.Field;
-            Fill_Conformance_AtOffset((int64u)-1, Field.c_str(), Field.substr(Field.rfind(' ')+1)+" is not present"+(Missing>1?(" (actual "+to_string(Missing)+" sets)"):string()));
+            Fill_Conformance_AtOffset((int64u)-1, Missing>1?conformance::Mxf_Item_MissingSets:conformance::Mxf_Item_Missing, {{"set", Required.Set}, {"name", Required.Name}, {"actual", Missing}});
         }
     }
 
@@ -4332,7 +4319,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
                     Missing.insert(UID);
         }
         if (!Missing.empty())
-            Fill_Conformance_AtOffset((int64u)-1, "MXF StrongReference", string(Reference.Name)+" references a set which is not present (actual "+UUIDs_Text(Missing)+')');
+            Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_StrongReference_MissingSet, {{"name", string(Reference.Name)}, {"actual", UUIDs_Text(Missing)}});
     }
 
     //Packages strongly referenced by a Content Storage, as the Preface directly or indirectly references all the sets (9.5.1), Primary Package of a Preface being a Package (weak reference, Annex A.2)
@@ -4354,7 +4341,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
                 Packages_NotReferenced++;
         }
     if (ContentStorage_IsPresent && Packages_NotReferenced) //Else the Content Storage is reported as missing
-        Fill_Conformance_AtOffset((int64u)-1, "MXF ContentStorage Packages", "Package is not referenced by a Content Storage (actual "+to_string(Packages_NotReferenced)+" Package"+(Packages_NotReferenced>1?"s":"")+')');
+        Fill_Conformance_AtOffset((int64u)-1, Packages_NotReferenced>1?conformance::Mxf_Package_NotReferencedPackages:conformance::Mxf_Package_NotReferenced, {{"actual", Packages_NotReferenced}});
     set<int128u> PrimaryPackages_Unknown;
     for (const auto& Set : SetKeys)
         if (Set.second==Groups::Preface)
@@ -4365,7 +4352,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
                     PrimaryPackages_Unknown.insert(UID);
         }
     if (!PrimaryPackages_Unknown.empty())
-        Fill_Conformance_AtOffset((int64u)-1, "MXF Preface PrimaryPackage", "Primary Package does not reference a Package (actual "+UUIDs_Text(PrimaryPackages_Unknown)+')');
+        Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_PrefacePrimaryPackage_MissingPackage, {{"actual", UUIDs_Text(PrimaryPackages_Unknown)}});
 
     //Generation UID of the sets, equal to the This Generation UID of an Identification
     set<int128u> ThisGenerationUIDs;
@@ -4386,7 +4373,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
                 GenerationUIDs_Unknown.insert(UID);
     }
     if (!GenerationUIDs_Unknown.empty())
-        Fill_Conformance_AtOffset((int64u)-1, "MXF GenerationUID", "GenerationUID is not the ThisGenerationUID of an Identification (actual "+UUIDs_Text(GenerationUIDs_Unknown)+')');
+        Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_GenerationUID_Mismatch, {{"actual", UUIDs_Text(GenerationUIDs_Unknown)}});
 
     //Duration of a Sequence of a Timeline Track, sum of the Durations of its Structural Components, in the last copy read and in the one before the Footer Partition
     for (int Copy=0; Copy<2; Copy++)
@@ -4425,7 +4412,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
             Sum+=Component_Duration;
         }
         if (IsKnown && Sum!=Duration)
-            Fill_Conformance_AtOffset((int64u)-1, "MXF Sequence Duration", "Duration of the Sequence is not the sum of the Durations of its Structural Components (actual "+to_string((int64s)Duration)+", expected "+to_string((int64s)Sum)+')');
+            Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_SequenceDuration_Mismatch, {{"actual", (int64s)Duration}, {"expected", (int64s)Sum}});
     }
 
     //Edit Rate and Origin, identical for all Essence Tracks of a Top-Level File Package
@@ -4473,9 +4460,9 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
             return Result;
         };
         if (EditRates.size()>1)
-            Fill_Conformance_AtOffset((int64u)-1, "MXF Track EditRate", "Edit Rate is not the same for all Essence Tracks of the Top-Level File Package (actual "+Values_Text(EditRates, true)+')');
+            Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_TrackEditRate_NotConstant, {{"actual", Values_Text(EditRates, true)}});
         if (Origins.size()>1)
-            Fill_Conformance_AtOffset((int64u)-1, "MXF Track Origin", "Origin is not the same for all Essence Tracks of the Top-Level File Package (actual "+Values_Text(Origins, false)+')');
+            Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_TrackOrigin_NotConstantEssenceTracks, {{"actual", Values_Text(Origins, false)}});
     }
 }
 
@@ -4488,26 +4475,9 @@ void File_Mxf::Streams_Finish_Conformance_IndexTables ()
     if (HeaderPartition.MajorVersion!=1 || HeaderPartition.MinorVersion!=3)
         return; //Rules of SMPTE ST 377-1:2009 and later, checked for version 1.3 only
 
-    const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value) {
+    const auto Fill_Conformance_AtOffset=[&](int64u Offset, conformance::id Id, conformance::args Args={}) {
         FileFormat_HasErrors=true; //About the MXF format itself
-        //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
-        const auto File_Offset_Save=File_Offset;
-        const auto Frame_Count_Save=Frame_Count;
-        const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-        const auto PTS_Save=FrameInfo.PTS;
-        const auto DTS_Save=FrameInfo.DTS;
-        File_Offset=Offset-(Buffer_Offset+Element_Offset);
-        Frame_Count=(int64u)-1;
-        Frame_Count_NotParsedIncluded=(int64u)-1;
-        FrameInfo.PTS=(int64u)-1;
-        FrameInfo.DTS=(int64u)-1;
-        Fill_Conformance(Field, Value);
-        Merge_Conformance();
-        File_Offset=File_Offset_Save;
-        Frame_Count=Frame_Count_Save;
-        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-        FrameInfo.PTS=PTS_Save;
-        FrameInfo.DTS=DTS_Save;
+        File_Mxf::Fill_Conformance_AtOffset(Offset, Id, std::move(Args));
     };
 
     //Edit Rates of the Essence Tracks of each Package, then of the Top-Level File Package of each essence container
@@ -4566,7 +4536,7 @@ void File_Mxf::Streams_Finish_Conformance_IndexTables ()
         int64u EditUnitByteCount, IndexDuration, IndexSID;
         if (Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F05), 4, EditUnitByteCount) && !EditUnitByteCount
          && Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F0D), 8, IndexDuration) && !IndexDuration)
-            Fill_Conformance_AtOffset(Segment.StreamOffset, "MXF IndexTableSegment IndexDuration", "IndexDuration is 0 but EditUnitByteCount is 0");
+            Fill_Conformance_AtOffset(Segment.StreamOffset, conformance::Mxf_IndexDuration_NotPermitted0, {});
 
         if (!Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F06), 4, IndexSID))
             continue;
@@ -4577,7 +4547,7 @@ void File_Mxf::Streams_Finish_Conformance_IndexTables ()
                 const auto Value=Property_Get(Segment.Properties, Property.Tag);
                 const auto Value_First=Property_Get(IndexStream.first->second->Properties, Property.Tag);
                 if (Value && Value_First && (Property.IsRational?(Mxf_Rational_Normalized(*Value)!=Mxf_Rational_Normalized(*Value_First)):(*Value!=*Value_First)))
-                    Fill_Conformance_AtOffset(Segment.StreamOffset, (string("MXF IndexTableSegment ")+Property.Name).c_str(), string(Property.Name)+" is not the same in all Index Table Segments of the Index Stream (actual "+Raw_Text(*Value, Property.IsRational)+", expected "+Raw_Text(*Value_First, Property.IsRational)+", IndexSID "+to_string(IndexSID)+')');
+                    Fill_Conformance_AtOffset(Segment.StreamOffset, conformance::Mxf_IndexTableSegmentItem_NotConstant, {{"name", string(Property.Name)}, {"actual", Raw_Text(*Value, Property.IsRational)}, {"expected", Raw_Text(*Value_First, Property.IsRational)}, {"index_sid", IndexSID}});
             }
 
         //Edit Rate of the indexed Tracks, reported once per Index Stream
@@ -4591,7 +4561,7 @@ void File_Mxf::Streams_Finish_Conformance_IndexTables ()
         const auto IndexEditRate_Normalized=Mxf_Rational_Normalized(*IndexEditRate);
         for (const auto& Track_EditRate : Track_EditRates->second)
             if (IndexEditRate_Normalized!=Track_EditRate.first && IndexStreams_EditRate_Reported.insert(IndexSID).second)
-                Fill_Conformance_AtOffset(Segment.StreamOffset, "MXF IndexTableSegment IndexEditRate", "IndexEditRate is not the Edit Rate of the indexed Tracks (actual "+Raw_Text(*IndexEditRate, true)+", expected "+Raw_Text(Track_EditRate.second, true)+", IndexSID "+to_string(IndexSID)+')');
+                Fill_Conformance_AtOffset(Segment.StreamOffset, conformance::Mxf_IndexEditRate_Mismatch, {{"actual", Raw_Text(*IndexEditRate, true)}, {"expected", Raw_Text(Track_EditRate.second, true)}, {"index_sid", IndexSID}});
     }
 }
 
@@ -4623,29 +4593,12 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     };
     const auto Name=IsOPAtom?string("OP-Atom"):OP_Name(ItemComplexity, PackageComplexity);
 
-    const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value) {
+    const auto Fill_Conformance_AtOffset=[&](int64u Offset, conformance::id Id, conformance::args Args={}) {
         FileFormat_HasErrors=true; //About the MXF format itself
-        //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
-        const auto File_Offset_Save=File_Offset;
-        const auto Frame_Count_Save=Frame_Count;
-        const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-        const auto PTS_Save=FrameInfo.PTS;
-        const auto DTS_Save=FrameInfo.DTS;
-        File_Offset=Offset-(Buffer_Offset+Element_Offset);
-        Frame_Count=(int64u)-1;
-        Frame_Count_NotParsedIncluded=(int64u)-1;
-        FrameInfo.PTS=(int64u)-1;
-        FrameInfo.DTS=(int64u)-1;
-        Fill_Conformance(Field, Value);
-        Merge_Conformance();
-        File_Offset=File_Offset_Save;
-        Frame_Count=Frame_Count_Save;
-        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-        FrameInfo.PTS=PTS_Save;
-        FrameInfo.DTS=DTS_Save;
+        File_Mxf::Fill_Conformance_AtOffset(Offset, Id, std::move(Args));
     };
-    const auto Fill_Conformance_OP=[&](const char* Field, const string& Value) {
-        Fill_Conformance_AtOffset((int64u)-1, Field, Value);
+    const auto Fill_Conformance_OP=[&](conformance::id Id, conformance::args Args) {
+        Fill_Conformance_AtOffset((int64u)-1, Id, std::move(Args));
     };
     const auto Batch_Get=[](const string* Value, size_t Size, vector<string>& List) {
         //Complete batches only, long values are truncated
@@ -4903,13 +4856,13 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     if (IsGeneralized && !MaterialPackages.empty())
     {
         if (ItemComplexity==1 && SourceClips_Max>1)
-            Fill_Conformance_OP("MXF OperationalPattern ItemComplexity", "A Material Package Track has more than one Source Clip but the Operational Pattern is "+Name+" (actual "+to_string(SourceClips_Max)+" Source Clips)");
+            Fill_Conformance_OP(conformance::Mxf_OPItemComplexity_LessThanNeeded, {{"name", Name}, {"actual", SourceClips_Max}});
         if (Is2009 && ItemComplexity>1 && Components_Max==1 && SourceClips_Min==1 && Durations_TopLevel && Durations.size()>1 && !Durations_Different)
-            Fill_Conformance_OP("MXF OperationalPattern ItemComplexity", "Operational Pattern is not the simplest one, all Material Package Tracks have one Source Clip with the duration of the File Packages (actual "+Name+", expected "+OP_Name(1, PackageComplexity)+')');
+            Fill_Conformance_OP(conformance::Mxf_OPItemComplexity_MoreThanNeeded, {{"actual", Name}, {"expected", OP_Name(1, PackageComplexity)}});
         if (PackageComplexity==1 && SourcePackages_AtOnce_Max>1)
-            Fill_Conformance_OP("MXF OperationalPattern PackageComplexity", "Material Package Source Clips reference more than one File Package at a time but the Operational Pattern is "+Name+" (actual "+(SourcePackages_AtOnce_IsKnown?"":"at least ")+to_string(SourcePackages_AtOnce_Max)+" File Packages)");
+            Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_LessThanNeededFilePackages, {{"name", Name}, {"actual", SourcePackages_AtOnce_IsKnown?"":"at least "}, {"source_packages_at_once_max", SourcePackages_AtOnce_Max}});
         if (PackageComplexity!=3 && MaterialPackages.size()>1)
-            Fill_Conformance_OP("MXF OperationalPattern PackageComplexity", "Material Package is present more than once but the Operational Pattern is "+Name+" (actual "+to_string(MaterialPackages.size())+" Material Packages)");
+            Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_LessThanNeededMaterialPackages, {{"name", Name}, {"actual", MaterialPackages.size()}});
         if (Is2009 && PackageComplexity==3 && MaterialPackages.size()==1)
         {
             string Expected;
@@ -4919,22 +4872,22 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
                 Expected=OP_Name(ItemComplexity, 1);
             else
                 Expected=OP_Name(ItemComplexity, 1)+" or "+OP_Name(ItemComplexity, 2); //Unknown timeline
-            Fill_Conformance_OP("MXF OperationalPattern PackageComplexity", "Operational Pattern is not the simplest one, there is one Material Package (actual "+Name+", expected "+Expected+')');
+            Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_MoreThanNeededMaterialPackages, {{"actual", Name}, {"expected", Expected}});
         }
         if (Is2009 && PackageComplexity==2 && ((SourcePackageIDs_IsComplete && SourcePackageIDs_Max==1) || (SourcePackages_AtOnce_IsKnown && SourcePackages_AtOnce_Max==1)))
-            Fill_Conformance_OP("MXF OperationalPattern PackageComplexity", "Operational Pattern is not the simplest one, Material Package Source Clips reference one File Package at a time (actual "+Name+", expected "+OP_Name(ItemComplexity, 1)+')');
+            Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_MoreThanNeededFilePackages, {{"actual", Name}, {"expected", OP_Name(ItemComplexity, 1)}});
 
         //Qualifiers
         if (!(Qualifiers&0x01))
-            Fill_Conformance_OP("MXF OperationalPattern Qualifiers", "Marker bit of the qualifiers is 0");
+            Fill_Conformance_OP(conformance::Mxf_OPQualifiersMarkerBit_Wrong, {});
         if (IsOP1a && !BodySIDs.empty() && (Qualifiers&0x02))
-            Fill_Conformance_OP("MXF OperationalPattern Qualifiers", "External essence is signaled but the Essence Container is internal");
+            Fill_Conformance_OP(conformance::Mxf_OPQualifiersExternalEssence_Mismatch, {});
         if (!TopLevelPackages.empty())
         {
             if (EssenceTracks_Max==1 && (Qualifiers&0x08))
-                Fill_Conformance_OP("MXF OperationalPattern Qualifiers", "Multi-track is signaled but each Essence Container has one Essence Track");
+                Fill_Conformance_OP(conformance::Mxf_OPQualifiersMultiTrack_Mismatch, {});
             if (EssenceTracks_Max>1 && !(Qualifiers&0x08))
-                Fill_Conformance_OP("MXF OperationalPattern Qualifiers", "Uni-track is signaled but an Essence Container has more than one Essence Track (actual "+to_string(EssenceTracks_Max)+')');
+                Fill_Conformance_OP(conformance::Mxf_OPQualifiersUniTrack_Mismatch, {{"actual", EssenceTracks_Max}});
         }
     }
 
@@ -4942,12 +4895,12 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     if (IsOP1a)
     {
         if (BodySIDs.size()>1)
-            Fill_Conformance_OP("MXF OperationalPattern EssenceContainer", "Essence Container is present more than once but the Operational Pattern is OP1a (actual "+to_string(BodySIDs.size())+')');
+            Fill_Conformance_OP(conformance::Mxf_OP1aEssenceContainer_Duplicate, {{"actual", BodySIDs.size()}});
         if (Durations_Different)
         {
             const auto& A=Durations[Durations_Reference];
             const auto& B=Durations[Durations_Different-1];
-            Fill_Conformance_OP("MXF OperationalPattern Duration", "Tracks of the Material Package and of the File Package do not have the same duration (actual "+to_string((int64s)B.Duration)+" at "+to_string(B.EditRate_Num)+'/'+to_string(B.EditRate_Den)+", expected "+to_string((int64s)A.Duration)+" at "+to_string(A.EditRate_Num)+'/'+to_string(A.EditRate_Den)+')');
+            Fill_Conformance_OP(conformance::Mxf_OPTrackDuration_Mismatch, {{"actual", (int64s)B.Duration}, {"actual_edit_rate_num", B.EditRate_Num}, {"actual_edit_rate_den", B.EditRate_Den}, {"expected", (int64s)A.Duration}, {"expected_edit_rate_num", A.EditRate_Num}, {"expected_edit_rate_den", A.EditRate_Den}});
         }
 
         //Essence Container labels of the File Descriptors recorded in the Preface, the individual ones for a Multiple Descriptor (SMPTE ST 379-1)
@@ -4980,7 +4933,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
                         if (Raw_IsSame(Item, *EssenceContainer))
                             IsListed=true;
                     if (!IsListed)
-                        Fill_Conformance_OP("MXF OperationalPattern EssenceContainer", "Essence Container of a File Descriptor is not in the Essence Containers of the Preface (actual "+Raw_Text(*EssenceContainer)+')');
+                        Fill_Conformance_OP(conformance::Mxf_FileDescriptorEssenceContainer_MissingInPreface, {{"actual", Raw_Text(*EssenceContainer)}});
                 }
             }
     }
@@ -4988,30 +4941,29 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
     //OP-Atom (SMPTE ST 390:2011)
     if (IsOPAtom)
     {
-        const auto Field="MXF OperationalPattern OPAtom";
         if (TopLevelPackages.size()!=1)
-            Fill_Conformance_OP(Field, "Top-Level File Package count is not 1 (actual "+to_string(TopLevelPackages.size())+')');
+            Fill_Conformance_OP(conformance::Mxf_OPAtomTopLevelFilePackageCount_Wrong, {{"actual", TopLevelPackages.size()}});
         if (EssenceTracks_Max>1)
-            Fill_Conformance_OP(Field, "Top-Level File Package has more than one Essence Track (actual "+to_string(EssenceTracks_Max)+')');
+            Fill_Conformance_OP(conformance::Mxf_OPAtomEssenceTrackCount_MoreThan1, {{"actual", EssenceTracks_Max}});
         if (BodySIDs.size()!=1)
-            Fill_Conformance_OP(Field, "Essence Container count is not 1 (actual "+to_string(BodySIDs.size())+')');
+            Fill_Conformance_OP(conformance::Mxf_OPAtomEssenceContainerCount_Wrong, {{"actual", BodySIDs.size()}});
         if (MaterialPackages.size()>1)
-            Fill_Conformance_OP(Field, "Material Package is present more than once (actual "+to_string(MaterialPackages.size())+')');
+            Fill_Conformance_OP(conformance::Mxf_OPAtomMaterialPackage_Duplicate, {{"actual", MaterialPackages.size()}});
         const auto PrimaryPackage=Property_Get(Preface, 0x3B08);
         if (!PrimaryPackage)
-            Fill_Conformance_OP(Field, "Primary Package is not present");
+            Fill_Conformance_OP(conformance::Mxf_OPAtomPrimaryPackage_Missing, {});
         else if (TopLevelPackages.size()==1 && (PrimaryPackage->size()!=16 || BigEndian2int64u(PrimaryPackage->data())!=TopLevelPackages[0].InstanceUID.hi || BigEndian2int64u(PrimaryPackage->data()+8)!=TopLevelPackages[0].InstanceUID.lo))
-            Fill_Conformance_OP(Field, "Primary Package is not the Top-Level File Package");
+            Fill_Conformance_OP(conformance::Mxf_OPAtomPrimaryPackage_Mismatch, {});
         if (HeaderPartition.StreamOffset)
-            Fill_Conformance_OP(Field, "Run-In is present (actual "+to_string(HeaderPartition.StreamOffset)+" bytes)");
+            Fill_Conformance_OP(conformance::Mxf_OPAtomRunIn_Present, {{"actual", HeaderPartition.StreamOffset}});
         if (HeaderPartition.Status!=0x04)
-            Fill_Conformance_OP(Field, "Header Partition is not Closed Complete");
+            Fill_Conformance_OP(conformance::Mxf_OPAtomHeaderPartitionStatus_Wrong, {});
         map<int32u, size_t> BodySID_Partitions; //Copies of an Index Table are permitted in several Partitions
         auto HeaderMetadata_IsRepeated=false, StreamsInOnePartition=false;
         for (const auto& Partition : Partitions)
         {
             if (Partition.Kind==0x04 && !Partition.IndexByteCount)
-                Fill_Conformance_OP(Field, "Index Table is not in the Footer Partition");
+                Fill_Conformance_OP(conformance::Mxf_OPAtomIndexTable_WrongLocation, {});
             if (Partition.Kind!=0x02 && Partition.HeaderByteCount)
                 HeaderMetadata_IsRepeated=true;
             if (Partition.BodySID && Partition.IndexSID)
@@ -5020,15 +4972,15 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
                 BodySID_Partitions[Partition.BodySID]++;
         }
         if (HeaderMetadata_IsRepeated)
-            Fill_Conformance_OP(Field, "Header Metadata is in a Partition other than the Header Partition");
+            Fill_Conformance_OP(conformance::Mxf_OPAtomHeaderMetadata_WrongLocation, {});
         if (StreamsInOnePartition)
-            Fill_Conformance_OP(Field, "A Partition contains data from more than one data stream");
+            Fill_Conformance_OP(conformance::Mxf_OPAtomPartition_MoreThan1DataStream, {});
         for (const auto& SID : BodySID_Partitions)
             if (SID.second>1)
-                Fill_Conformance_OP(Field, "Essence Container is in more than one Partition (BodySID "+to_string(SID.first)+", actual "+to_string(SID.second)+" Partitions)");
+                Fill_Conformance_OP(conformance::Mxf_OPAtomEssenceContainer_MoreThan1Partition, {{"body_sid", SID.first}, {"actual", SID.second}});
         vector<string> EssenceContainers;
         if (Batch_Get(Property_Get(Preface, 0x3B0A), 16, EssenceContainers) && EssenceContainers.size()!=1)
-            Fill_Conformance_OP(Field, "Essence Containers of the Preface do not have a single entry (actual "+to_string(EssenceContainers.size())+')');
+            Fill_Conformance_OP(conformance::Mxf_OPAtomPrefaceEssenceContainers_WrongCount, {{"actual", EssenceContainers.size()}});
         for (const auto& Package : TopLevelPackages)
         {
             const auto Descriptor=Property_Get(SetProperties_Get(Package.InstanceUID), 0x4701);
@@ -5038,20 +4990,20 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
             DescriptorUID.hi=BigEndian2int64u(Descriptor->data());
             DescriptorUID.lo=BigEndian2int64u(Descriptor->data()+8);
             if (SetKey_FileDescriptor_Get(DescriptorUID)==Groups::MultipleDescriptor) //Also if another set of the same Header Metadata reuses its Instance UID
-                Fill_Conformance_OP(Field, "Descriptor of the Top-Level File Package is a Multiple Descriptor");
+                Fill_Conformance_OP(conformance::Mxf_OPAtomDescriptor_NotPermittedMultipleDescriptor, {});
         }
 
         //Material Package complexity in byte 14
         if (!MaterialPackages.empty())
         {
             if ((PackageComplexity&0x01) && SourceClips_Max<=1)
-                Fill_Conformance_OP(Field, "More than one Source Clip in a Material Package Essence Track is signaled but each one has one Source Clip");
+                Fill_Conformance_OP(conformance::Mxf_OPAtomSeveralSourceClips_Mismatch, {});
             if (!(PackageComplexity&0x01) && SourceClips_Max>1)
-                Fill_Conformance_OP(Field, "One Source Clip in each Material Package Essence Track is signaled but an Essence Track has more than one Source Clip (actual "+to_string(SourceClips_Max)+')');
+                Fill_Conformance_OP(conformance::Mxf_OPAtomOneSourceClip_Mismatch, {{"actual", SourceClips_Max}});
             if ((PackageComplexity&0x02) && MaterialPackage_EssenceTracks_Max<=1)
-                Fill_Conformance_OP(Field, "More than one Material Package Essence Track is signaled but the Material Package has one Essence Track");
+                Fill_Conformance_OP(conformance::Mxf_OPAtomSeveralEssenceTracks_Mismatch, {});
             if (!(PackageComplexity&0x02) && MaterialPackage_EssenceTracks_Max>1)
-                Fill_Conformance_OP(Field, "One Material Package Essence Track is signaled but the Material Package has more than one Essence Track (actual "+to_string(MaterialPackage_EssenceTracks_Max)+')');
+                Fill_Conformance_OP(conformance::Mxf_OPAtomOneEssenceTrack_Mismatch, {{"actual", MaterialPackage_EssenceTracks_Max}});
         }
     }
 }
@@ -5208,31 +5160,8 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
     if (Labels.empty())
         return;
 
-    const auto Fill_Conformance_MCA_Level=[&](const char* Field, const string& Value, conformance_type Level) {
-        //No offset, no frame or time
-        const auto File_Offset_Save=File_Offset;
-        const auto Frame_Count_Save=Frame_Count;
-        const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-        const auto PTS_Save=FrameInfo.PTS;
-        const auto DTS_Save=FrameInfo.DTS;
-        File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset);
-        Frame_Count=(int64u)-1;
-        Frame_Count_NotParsedIncluded=(int64u)-1;
-        FrameInfo.PTS=(int64u)-1;
-        FrameInfo.DTS=(int64u)-1;
-        Fill_Conformance(Field, Value, {}, Level);
-        Merge_Conformance();
-        File_Offset=File_Offset_Save;
-        Frame_Count=Frame_Count_Save;
-        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-        FrameInfo.PTS=PTS_Save;
-        FrameInfo.DTS=DTS_Save;
-    };
-    const auto Fill_Conformance_MCA=[&](const char* Field, const string& Value) {
-        Fill_Conformance_MCA_Level(Field, Value, Conformance_Error);
-    };
-    const auto Fill_Conformance_MCA_Warning=[&](const char* Field, const string& Value) {
-        Fill_Conformance_MCA_Level(Field, Value, Conformance_Warning);
+    const auto Fill_Conformance_MCA=[&](conformance::id Id, conformance::args Args) {
+        Fill_Conformance_AtOffset((int64u)-1, Id, std::move(Args));
     };
     size_t AdmLabels_ErrorCount=0;
     const auto Error_Count=[&](const mca_label& Label) {
@@ -5264,9 +5193,6 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
         return Result;
     };
-    const auto Count_Text=[](size_t Count) {
-        return Count>1?(" (actual "+to_string(Count)+" sets)"):string();
-    };
 
     //Required items (SMPTE ST 377-4)
     struct item
@@ -5290,7 +5216,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
                 Error_Count(Label);
             }
         if (Missing)
-            Fill_Conformance_MCA((string("MXF MCA ")+Item.Name).c_str(), string(Item.Name)+" is not present"+Count_Text(Missing));
+            Fill_Conformance_MCA(Missing>1?conformance::Mxf_Item_MissingSets:conformance::Mxf_Item_Missing, {{"set", "MCA"}, {"name", string(Item.Name)}, {"actual", Missing}});
     }
 
     //Items of the UL or UUID type and array of UUIDs (SMPTE ST 377-4), the other checks ignore their values if the size is wrong
@@ -5313,7 +5239,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
             }
         }
         if (!Sizes_Wrong.empty())
-            Fill_Conformance_MCA((string("MXF MCA ")+Item.Name).c_str(), string(Item.Name)+" is not 16 bytes (actual "+List_Text(Sizes_Wrong)+" bytes)");
+            Fill_Conformance_MCA(conformance::Mxf_MCAItem_WrongSize, {{"name", string(Item.Name)}, {"actual", List_Text(Sizes_Wrong)}});
     }
     size_t GroupOfSoundfieldGroupsLinkIDs_Wrong=0;
     for (const auto& Label : Labels)
@@ -5326,7 +5252,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (GroupOfSoundfieldGroupsLinkIDs_Wrong)
-        Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is not an array of UUIDs"+Count_Text(GroupOfSoundfieldGroupsLinkIDs_Wrong));
+        Fill_Conformance_MCA(GroupOfSoundfieldGroupsLinkIDs_Wrong>1?conformance::Mxf_GroupOfSoundfieldGroupsLinkID_MalformedSets:conformance::Mxf_GroupOfSoundfieldGroupsLinkID_Malformed, {{"actual", GroupOfSoundfieldGroupsLinkIDs_Wrong}});
 
     //MCA Tag Symbol with 2 to 8 alphanumeric characters starting with an alpha character
     set<string> TagSymbols_Wrong;
@@ -5351,7 +5277,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (!TagSymbols_Wrong.empty())
-        Fill_Conformance_MCA("MXF MCA MCATagSymbol", "MCATagSymbol does not have 2 to 8 alphanumeric characters starting with an alpha character (actual "+List_Text(TagSymbols_Wrong)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCATagSymbol_Malformed, {{"actual", List_Text(TagSymbols_Wrong)}});
 
     //Labels not referenced by a File Descriptor of a File Package
     size_t Labels_NoPackage=0;
@@ -5362,7 +5288,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
             Error_Count(Label);
         }
     if (Labels_NoPackage)
-        Fill_Conformance_MCA("MXF MCA MCALabelSubDescriptor", "MCA Label Sub-Descriptor is not referenced by a File Descriptor of a File Package"+Count_Text(Labels_NoPackage));
+        Fill_Conformance_MCA(Labels_NoPackage>1?conformance::Mxf_MCALabelSubDescriptor_NotReferencedSets:conformance::Mxf_MCALabelSubDescriptor_NotReferenced, {{"actual", Labels_NoPackage}});
 
     //MCA Link ID, unique in a File Package of a Header Metadata
     set<pair<scope, int128u> > LinkIDs, LinkIDs_SoundfieldGroup, LinkIDs_GroupOfSoundfieldGroups;
@@ -5396,7 +5322,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (!LinkIDs_Duplicated.empty())
-        Fill_Conformance_MCA("MXF MCA MCALinkID", "MCALinkID is used by more than one MCA Label Sub-Descriptor of the File Package (actual "+List_Text(LinkIDs_Duplicated)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCALinkID_Duplicate, {{"actual", List_Text(LinkIDs_Duplicated)}});
 
     //Links from Audio Channels to Soundfield Groups and from Soundfield Groups to Groups of Soundfield Groups, within the same File Package (in any File Package for labels not referenced by a File Descriptor of a File Package)
     set<pair<scope, int128u> > SoundfieldGroups_Referenced, GroupOfSoundfieldGroups_Referenced;
@@ -5430,17 +5356,17 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
             }
     }
     if (!SoundfieldGroups_Missing.empty())
-        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLinkID", "SoundfieldGroupLinkID is not the MCALinkID of a Soundfield Group Label Sub-Descriptor (actual "+List_Text(SoundfieldGroups_Missing)+')');
+        Fill_Conformance_MCA(conformance::Mxf_SoundfieldGroupLinkID_Mismatch, {{"actual", List_Text(SoundfieldGroups_Missing)}});
     if (!SoundfieldGroups_OtherPackage.empty())
-        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLinkID", "SoundfieldGroupLinkID is the MCALinkID of a Soundfield Group Label Sub-Descriptor of another File Package (actual "+List_Text(SoundfieldGroups_OtherPackage)+')');
+        Fill_Conformance_MCA(conformance::Mxf_SoundfieldGroupLinkID_NotPermittedOtherPackage, {{"actual", List_Text(SoundfieldGroups_OtherPackage)}});
     if (!SoundfieldGroups_NoPackage.empty())
-        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLinkID", "SoundfieldGroupLinkID is the MCALinkID of a Soundfield Group Label Sub-Descriptor which is not referenced by a File Descriptor of a File Package (actual "+List_Text(SoundfieldGroups_NoPackage)+')');
+        Fill_Conformance_MCA(conformance::Mxf_SoundfieldGroupLinkID_NotPermittedNotReferenced, {{"actual", List_Text(SoundfieldGroups_NoPackage)}});
     if (!GroupOfSoundfieldGroups_Missing.empty())
-        Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is not the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor (actual "+List_Text(GroupOfSoundfieldGroups_Missing)+')');
+        Fill_Conformance_MCA(conformance::Mxf_GroupOfSoundfieldGroupsLinkID_Mismatch, {{"actual", List_Text(GroupOfSoundfieldGroups_Missing)}});
     if (!GroupOfSoundfieldGroups_OtherPackage.empty())
-        Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor of another File Package (actual "+List_Text(GroupOfSoundfieldGroups_OtherPackage)+')');
+        Fill_Conformance_MCA(conformance::Mxf_GroupOfSoundfieldGroupsLinkID_NotPermittedOtherPackage, {{"actual", List_Text(GroupOfSoundfieldGroups_OtherPackage)}});
     if (!GroupOfSoundfieldGroups_NoPackage.empty())
-        Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLinkID", "GroupOfSoundfieldGroupsLinkID is the MCALinkID of a Group Of Soundfield Groups Label Sub-Descriptor which is not referenced by a File Descriptor of a File Package (actual "+List_Text(GroupOfSoundfieldGroups_NoPackage)+')');
+        Fill_Conformance_MCA(conformance::Mxf_GroupOfSoundfieldGroupsLinkID_NotPermittedNotReferenced, {{"actual", List_Text(GroupOfSoundfieldGroups_NoPackage)}});
 
     //SoundfieldGroupLinkID written with the UL of MCATagName (seen with an UL of version 0x0D), its value is then the MCALinkID of a Soundfield Group
     set<string> SoundfieldGroups_InTagName;
@@ -5454,7 +5380,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (!SoundfieldGroups_InTagName.empty())
-        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLinkID", "SoundfieldGroupLinkID is written with the UL of MCATagName (actual "+List_Text(SoundfieldGroups_InTagName)+')');
+        Fill_Conformance_MCA(conformance::Mxf_SoundfieldGroupLinkID_WrongULOfMCATagName, {{"actual", List_Text(SoundfieldGroups_InTagName)}});
     size_t SoundfieldGroups_NotReferenced=0, GroupOfSoundfieldGroups_NotReferenced=0;
     for (const auto& Label : Labels)
     {
@@ -5476,9 +5402,9 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (SoundfieldGroups_NotReferenced)
-        Fill_Conformance_MCA("MXF MCA SoundfieldGroupLabelSubDescriptor", "Soundfield Group Label Sub-Descriptor is not referenced by an Audio Channel Label Sub-Descriptor of the File Package"+Count_Text(SoundfieldGroups_NotReferenced));
+        Fill_Conformance_MCA(SoundfieldGroups_NotReferenced>1?conformance::Mxf_SoundfieldGroupLabel_NotReferencedSets:conformance::Mxf_SoundfieldGroupLabel_NotReferenced, {{"actual", SoundfieldGroups_NotReferenced}});
     if (GroupOfSoundfieldGroups_NotReferenced)
-        Fill_Conformance_MCA("MXF MCA GroupOfSoundfieldGroupsLabelSubDescriptor", "Group Of Soundfield Groups Label Sub-Descriptor is not referenced by a Soundfield Group Label Sub-Descriptor of the File Package"+Count_Text(GroupOfSoundfieldGroups_NotReferenced));
+        Fill_Conformance_MCA(GroupOfSoundfieldGroups_NotReferenced>1?conformance::Mxf_GroupOfSoundfieldGroupsLabel_NotReferencedSets:conformance::Mxf_GroupOfSoundfieldGroupsLabel_NotReferenced, {{"actual", GroupOfSoundfieldGroups_NotReferenced}});
 
     //Items present together, items depending on a Spoken Language (SMPTE ST 377-4:2021, MCA Partition Kind and MCA Partition Number are independent in SMPTE ST 377-4:2012)
     size_t Content_Alone=0, Partition_Alone=0, Partition_Alone_2012=0, Languages_Alone=0, AdditionalLanguages_Alone=0;
@@ -5514,15 +5440,15 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (Content_Alone)
-        Fill_Conformance_MCA("MXF MCA MCAContent", "MCAContent and MCAUseClass are not both present"+Count_Text(Content_Alone));
+        Fill_Conformance_MCA(Content_Alone>1?conformance::Mxf_MCAContentMCAUseClass_MissingOneSets:conformance::Mxf_MCAContentMCAUseClass_MissingOne, {{"actual", Content_Alone}});
     if (Partition_Alone)
-        Fill_Conformance_MCA("MXF MCA MCAPartitionNumber", "MCAPartitionKind and MCAPartitionNumber are not both present"+Count_Text(Partition_Alone));
+        Fill_Conformance_MCA(Partition_Alone>1?conformance::Mxf_MCAPartitionKindNumber_MissingOneSets:conformance::Mxf_MCAPartitionKindNumber_MissingOne, {{"actual", Partition_Alone}});
     if (Partition_Alone_2012)
-        Fill_Conformance_MCA_Warning("MXF MCA MCAPartitionNumber", "MCAPartitionKind and MCAPartitionNumber are not both present"+Count_Text(Partition_Alone_2012));
+        Fill_Conformance_MCA(Partition_Alone_2012>1?conformance::Mxf_MCAPartitionKindNumber_MissingOneEdition2012Sets:conformance::Mxf_MCAPartitionKindNumber_MissingOneEdition2012, {{"actual", Partition_Alone_2012}});
     if (Languages_Alone)
-        Fill_Conformance_MCA("MXF MCA RFC5646SpokenLanguage", "RFC5646AdditionalSpokenLanguages or MCASpokenLanguageAttribute is present without RFC5646SpokenLanguage"+Count_Text(Languages_Alone));
+        Fill_Conformance_MCA(Languages_Alone>1?conformance::Mxf_RFC5646SpokenLanguage_MissingSets:conformance::Mxf_RFC5646SpokenLanguage_Missing, {{"actual", Languages_Alone}});
     if (AdditionalLanguages_Alone)
-        Fill_Conformance_MCA("MXF MCA RFC5646AdditionalSpokenLanguages", "MCAAdditionalLanguageAttributes is present without RFC5646AdditionalSpokenLanguages"+Count_Text(AdditionalLanguages_Alone));
+        Fill_Conformance_MCA(AdditionalLanguages_Alone>1?conformance::Mxf_RFC5646AdditionalSpokenLanguages_MissingSets:conformance::Mxf_RFC5646AdditionalSpokenLanguages_Missing, {{"actual", AdditionalLanguages_Alone}});
 
     //Controlled vocabulary of MCA Content and MCA Use Class (SMPTE ST 377-41:2023), a recommendation as SMPTE ST 377-4 does not reference it
     set<string> Contents_Wrong, UseClasses_Wrong, Combinations_Wrong, PartitionNumbers_Wrong;
@@ -5549,13 +5475,13 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (!Contents_Wrong.empty())
-        Fill_Conformance_MCA_Warning("MXF MCA MCAContent", "MCAContent is not in the controlled vocabulary (actual "+List_Text(Contents_Wrong)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCAContent_NotExpected, {{"actual", List_Text(Contents_Wrong)}});
     if (!UseClasses_Wrong.empty())
-        Fill_Conformance_MCA_Warning("MXF MCA MCAUseClass", "MCAUseClass is not in the controlled vocabulary (actual "+List_Text(UseClasses_Wrong)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCAUseClass_NotExpected, {{"actual", List_Text(UseClasses_Wrong)}});
     if (!Combinations_Wrong.empty())
-        Fill_Conformance_MCA_Warning("MXF MCA MCAUseClass", "MCAUseClass is not a valid one for the MCAContent (actual "+List_Text(Combinations_Wrong)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCAUseClass_MismatchMCAContent, {{"actual", List_Text(Combinations_Wrong)}});
     if (!PartitionNumbers_Wrong.empty())
-        Fill_Conformance_MCA_Warning("MXF MCA MCAPartitionNumber", "MCAPartitionNumber is not 1 for the FL MCAPartitionKind (actual "+List_Text(PartitionNumbers_Wrong)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCAPartitionNumber_WrongForFL, {{"actual", List_Text(PartitionNumbers_Wrong)}});
 
     //MCA Channel ID of the Audio Channel Label Sub-Descriptors of a Sound Track, a channel of the Sound Track used once, bits 31-16 may select a subchannel (SMPTE ST 382 Annex E)
     set<string> ChannelIDs_Duplicated, ChannelIDs_OutOfRange;
@@ -5606,9 +5532,9 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         }
     }
     if (!ChannelIDs_Duplicated.empty())
-        Fill_Conformance_MCA("MXF MCA MCAChannelID", "MCAChannelID is used by more than one Audio Channel Label Sub-Descriptor of the Sound Track (actual "+List_Text(ChannelIDs_Duplicated)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCAChannelID_Duplicate, {{"actual", List_Text(ChannelIDs_Duplicated)}});
     if (!ChannelIDs_OutOfRange.empty())
-        Fill_Conformance_MCA("MXF MCA MCAChannelID", "MCAChannelID is not a channel of the Sound Track (actual "+List_Text(ChannelIDs_OutOfRange)+')');
+        Fill_Conformance_MCA(conformance::Mxf_MCAChannelID_Mismatch, {{"actual", List_Text(ChannelIDs_OutOfRange)}});
 
     //Errors on ADM labels are also errors of SMPTE ST 2131, and they are checked before the SMPTE ST 2067-204 compliance test
     RiffChunks_ErrorCount+=AdmLabels_ErrorCount;
@@ -5632,27 +5558,10 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
     const auto Version_Normalized=[](int Major, int Minor) { //Version 1.1 is accepted as version 1.2
         return (Major<<8)|((Major==1 && Minor==1)?2:Minor);
     };
-    const auto Fill_Conformance_AtOffset=[&](int64u Offset, const char* Field, const string& Value, conformance_type Level=Conformance_Error) {
-        if (Level==Conformance_Error)
+    const auto Fill_Conformance_AtOffset=[&](int64u Offset, conformance::id Id, conformance::args Args={}) {
+        if (conformance::Message_Get(Id).Level==Conformance_Error)
             FileFormat_HasErrors=true; //About the MXF format itself
-        //Conformance offset is the one of the item, no offset if (int64u)-1, no frame or time
-        const auto File_Offset_Save=File_Offset;
-        const auto Frame_Count_Save=Frame_Count;
-        const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-        const auto PTS_Save=FrameInfo.PTS;
-        const auto DTS_Save=FrameInfo.DTS;
-        File_Offset=Offset-(Buffer_Offset+Element_Offset);
-        Frame_Count=(int64u)-1;
-        Frame_Count_NotParsedIncluded=(int64u)-1;
-        FrameInfo.PTS=(int64u)-1;
-        FrameInfo.DTS=(int64u)-1;
-        Fill_Conformance(Field, Value, {}, Level);
-        Merge_Conformance();
-        File_Offset=File_Offset_Save;
-        Frame_Count=Frame_Count_Save;
-        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-        FrameInfo.PTS=PTS_Save;
-        FrameInfo.DTS=DTS_Save;
+        File_Mxf::Fill_Conformance_AtOffset(Offset, Id, std::move(Args));
     };
     const auto IsClosed=[](const partition& Partition) {
         return Partition.Status==0x02 || Partition.Status==0x04;
@@ -5672,7 +5581,7 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
         return;
     if (HeaderPartition.MajorVersion!=1 || HeaderPartition.MinorVersion>3)
     {
-        Fill_Conformance_AtOffset(RunIn, HeaderPartition.MajorVersion!=1?"MXF PartitionPack MajorVersion":"MXF PartitionPack MinorVersion", "Version support not implemented (actual "+Version(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion)+')', Conformance_Information);
+        Fill_Conformance_AtOffset(RunIn, conformance::Mxf_PartitionPackVersion_NotSupported, {{"item", HeaderPartition.MajorVersion!=1?"MajorVersion":"MinorVersion"}, {"actual", Version(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion)}});
         return;
     }
     const auto HeaderPartition_Version=Version_Normalized(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion);
@@ -5697,11 +5606,11 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
             if (Partition.StreamOffset-RunIn==RandomIndexPack_Entries.back().ByteOffset)
                 FooterPartition_IsAbsent=true;
     if (HeaderPartition_Count>1)
-        Fill_Conformance_AtOffset(RunIn, "MXF PartitionPack", "Header Partition is present more than once");
+        Fill_Conformance_AtOffset(RunIn, conformance::Mxf_HeaderPartition_Duplicate, {});
     if (FooterPartition_Count>1)
-        Fill_Conformance_AtOffset(FooterPartition->StreamOffset, "MXF PartitionPack", "Footer Partition is present more than once");
+        Fill_Conformance_AtOffset(FooterPartition->StreamOffset, conformance::Mxf_FooterPartition_Duplicate, {});
     else if (FooterPartition && FooterPartition!=&Partitions.back())
-        Fill_Conformance_AtOffset(Partitions.back().StreamOffset, "MXF PartitionPack", "Partition is after the Footer Partition");
+        Fill_Conformance_AtOffset(Partitions.back().StreamOffset, conformance::Mxf_Partition_NotExpectedAfterFooter, {});
 
     //Random Index Pack
     const auto RandomIndexPack_Order=RandomIndexPack_Sorted(); //For finding the entries of each partition
@@ -5709,22 +5618,22 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
     if (RandomIndexPack_Offset!=(int64u)-1)
     {
         if (RandomIndexPack_Length!=RandomIndexPack_Size)
-            Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack Length", "Length is not the size of the Random Index Pack (actual "+to_string(RandomIndexPack_Length)+", expected "+to_string(RandomIndexPack_Size)+')');
+            Fill_Conformance_AtOffset(RandomIndexPack_Offset, conformance::Mxf_RandomIndexPackLength_Mismatch, {{"actual", RandomIndexPack_Length}, {"expected", RandomIndexPack_Size}});
         for (size_t i=1; i<RandomIndexPack_Entries.size(); i++)
             if (RandomIndexPack_Entries[i].ByteOffset<=RandomIndexPack_Entries[i-1].ByteOffset)
                 RandomIndexPack_IsAscending=false;
         if (!RandomIndexPack_IsAscending)
-            Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack ByteOffset", "Byte Offsets are not in ascending order");
+            Fill_Conformance_AtOffset(RandomIndexPack_Offset, conformance::Mxf_RandomIndexPackByteOffset_WrongOrder, {});
         for (const auto& Partition : Partitions)
         {
             const auto Entry=RandomIndexPack_Find(RandomIndexPack_Order, Partition.StreamOffset-RunIn);
             if (!Entry)
-                Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF RandomIndexPack ByteOffset", "Partition is not listed in the Random Index Pack");
+                Fill_Conformance_AtOffset(Partition.StreamOffset, conformance::Mxf_RandomIndexPack_MissingPartition, {});
             else if (Entry->BodySID!=Partition.BodySID)
-                Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack BodySID", "BodySID is not the one of the Partition Pack (actual "+to_string(Entry->BodySID)+", expected "+to_string(Partition.BodySID)+", partition at "+Hex(Entry->ByteOffset)+')');
+                Fill_Conformance_AtOffset(RandomIndexPack_Offset, conformance::Mxf_RandomIndexPackBodySID_Mismatch, {{"actual", Entry->BodySID}, {"expected", Partition.BodySID}, {"byte_offset", Hex(Entry->ByteOffset)}});
         }
         for (const auto Offset : RandomIndexPack_NotKLV)
-            Fill_Conformance_AtOffset(RandomIndexPack_Offset, "MXF RandomIndexPack ByteOffset", "Byte Offset is not the offset of a Partition Pack, there is no KLV (actual "+Hex(Offset-RunIn)+')');
+            Fill_Conformance_AtOffset(RandomIndexPack_Offset, conformance::Mxf_RandomIndexPackByteOffset_WrongNoKLV, {{"actual", Hex(Offset-RunIn)}});
     }
 
     //Partition Packs
@@ -5734,36 +5643,36 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
         const auto Offset=Partition.StreamOffset;
         const auto ByteOffset=Offset-RunIn;
         if (Version_Normalized(Partition.MajorVersion, Partition.MinorVersion)!=HeaderPartition_Version)
-            Fill_Conformance_AtOffset(Offset, Partition.MajorVersion!=HeaderPartition.MajorVersion?"MXF PartitionPack MajorVersion":"MXF PartitionPack MinorVersion", "Version is not the one of the Header Partition (actual "+Version(Partition.MajorVersion, Partition.MinorVersion)+", expected "+Version(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion)+')');
+            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackVersion_MismatchHeaderPartition, {{"item", Partition.MajorVersion!=HeaderPartition.MajorVersion?"MajorVersion":"MinorVersion"}, {"actual", Version(Partition.MajorVersion, Partition.MinorVersion)}, {"expected", Version(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion)}});
         if (Partition.ThisPartition!=ByteOffset)
-            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack ThisPartition", "ThisPartition is not the offset of the partition (actual "+Hex(Partition.ThisPartition)+", expected "+Hex(ByteOffset)+')');
+            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackThisPartition_Mismatch, {{"actual", Hex(Partition.ThisPartition)}, {"expected", Hex(ByteOffset)}});
 
         //Previous partition, checked with the Random Index Pack
         if (Partition.Kind==0x02)
         {
             if (Partition.PreviousPartition)
-                Fill_Conformance_AtOffset(Offset, "MXF PartitionPack PreviousPartition", "PreviousPartition of the Header Partition is wrong (actual "+Hex(Partition.PreviousPartition)+", expected 0)");
+                Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackPreviousPartition_WrongInHeader, {{"actual", Hex(Partition.PreviousPartition)}});
         }
         else if (Partition.PreviousPartition>=ByteOffset)
-            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack PreviousPartition", "PreviousPartition is not the offset of a previous partition (actual "+Hex(Partition.PreviousPartition)+')');
+            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackPreviousPartition_Mismatch, {{"actual", Hex(Partition.PreviousPartition)}});
         else if (RandomIndexPack_IsAscending)
             for (auto Item=lower_bound(RandomIndexPack_Order.begin(), RandomIndexPack_Order.end(), make_pair(ByteOffset, (size_t)0)); Item!=RandomIndexPack_Order.end() && Item->first==ByteOffset; ++Item) //Entries with this byte offset, in file order
             {
                 const auto i=Item->second;
                 if (i && Partition.PreviousPartition!=RandomIndexPack_Entries[i-1].ByteOffset)
-                    Fill_Conformance_AtOffset(Offset, "MXF PartitionPack PreviousPartition", "PreviousPartition is not the offset of the previous partition listed in the Random Index Pack (actual "+Hex(Partition.PreviousPartition)+", expected "+Hex(RandomIndexPack_Entries[i-1].ByteOffset)+')');
+                    Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackPreviousPartition_MismatchRandomIndexPack, {{"actual", Hex(Partition.PreviousPartition)}, {"expected", Hex(RandomIndexPack_Entries[i-1].ByteOffset)}});
             }
 
         //Footer Partition offset
         if (Partition.Kind==0x04)
         {
             if (Partition.FooterPartition!=ByteOffset)
-                Fill_Conformance_AtOffset(Offset, "MXF PartitionPack FooterPartition", "FooterPartition of the Footer Partition is not its offset (actual "+Hex(Partition.FooterPartition)+", expected "+Hex(ByteOffset)+')');
+                Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackFooterPartition_MismatchInFooter, {{"actual", Hex(Partition.FooterPartition)}, {"expected", Hex(ByteOffset)}});
         }
         else if (Partition.FooterPartition)
         {
             if (FooterPartition && Partition.FooterPartition!=FooterPartition->StreamOffset-RunIn)
-                Fill_Conformance_AtOffset(Offset, "MXF PartitionPack FooterPartition", "FooterPartition is not the offset of the Footer Partition (actual "+Hex(Partition.FooterPartition)+", expected "+Hex(FooterPartition->StreamOffset-RunIn)+')');
+                Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackFooterPartition_Mismatch, {{"actual", Hex(Partition.FooterPartition)}, {"expected", Hex(FooterPartition->StreamOffset-RunIn)}});
             else if (FooterPartition_IsAbsent)
             {
                 //The referenced partition is the last one, so it is used as the Footer Partition but it has another kind
@@ -5771,10 +5680,10 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
                 if (LastPartition.StreamOffset-RunIn==Partition.FooterPartition)
                 {
                     if (Kind_Reported.insert(LastPartition.StreamOffset).second)
-                        Fill_Conformance_AtOffset(LastPartition.StreamOffset, "MXF PartitionPack Kind", string("Partition Kind is wrong (actual ")+Kind_Name(LastPartition.Kind)+", expected Footer)");
+                        Fill_Conformance_AtOffset(LastPartition.StreamOffset, conformance::Mxf_PartitionKind_Wrong, {{"actual", Kind_Name(LastPartition.Kind)}});
                 }
                 else
-                    Fill_Conformance_AtOffset(Offset, "MXF PartitionPack FooterPartition", "FooterPartition is wrong as there is no Footer Partition (actual "+Hex(Partition.FooterPartition)+", expected 0)");
+                    Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackFooterPartition_WrongWithoutFooter, {{"actual", Hex(Partition.FooterPartition)}});
             }
         }
         //Not checked: FooterPartition 0 in a Closed Partition of a version 1.2 file with a Footer Partition is not permitted by SMPTE 377M-2004, but it is tolerated as many version 1.2 writers do it, and it is permitted for version 1.3 since SMPTE ST 377-1:2011 Amendment 2:2012 (Body Partitions) and SMPTE ST 377-1:2019 (Header Partition)
@@ -5786,20 +5695,20 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
         {
             case 0x02 :
                         if (!Partition.HeaderByteCount)
-                            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack HeaderByteCount", "HeaderByteCount of the Header Partition is 0");
+                            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackHeaderByteCount_Wrong, {});
                         break;
             case 0x04 :
                         if (!IsClosed(Partition))
-                            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack Status", "Footer Partition is Open");
+                            Fill_Conformance_AtOffset(Offset, conformance::Mxf_FooterPartitionStatus_NotPermittedOpen, {});
                         if (Partition.BodySID)
-                            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack BodySID", "BodySID of the Footer Partition is wrong (actual "+to_string(Partition.BodySID)+", expected 0)");
+                            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackBodySID_WrongInFooter, {{"actual", Partition.BodySID}});
                         if (Partition.BodyOffset)
-                            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack BodyOffset", "BodyOffset of the Footer Partition is wrong (actual "+to_string(Partition.BodyOffset)+", expected 0)");
+                            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackBodyOffset_WrongInFooter, {{"actual", Partition.BodyOffset}});
                         break;
             default   : ;
         }
         if (Partition.IndexSID && !Partition.IndexByteCount)
-            Fill_Conformance_AtOffset(Offset, "MXF PartitionPack IndexSID", "IndexSID is wrong as IndexByteCount is 0 (actual "+to_string(Partition.IndexSID)+", expected 0)");
+            Fill_Conformance_AtOffset(Offset, conformance::Mxf_PartitionPackIndexSID_WrongWithoutIndex, {{"actual", Partition.IndexSID}});
     }
 
     //Index Table Segments
@@ -5825,16 +5734,16 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
         if (!Partition || Partition->PartitionPackByteCount==(int64u)-1 || Segment.StreamOffset>=Partition->StreamOffset+Partition->PartitionPackByteCount+Partition->HeaderByteCount+Partition->IndexByteCount)
             continue;
         if (!Partition->IndexSID)
-            Fill_Conformance_AtOffset(Partition->StreamOffset, "MXF PartitionPack IndexSID", "IndexSID is 0 but the partition contains an Index Table Segment");
+            Fill_Conformance_AtOffset(Partition->StreamOffset, conformance::Mxf_PartitionPackIndexSID_WrongWithIndex, {});
         else if (IndexSID!=Partition->IndexSID)
-            Fill_Conformance_AtOffset(Segment.StreamOffset, "MXF IndexTableSegment IndexSID", "IndexSID is not the one of the partition (actual "+to_string(IndexSID)+", expected "+to_string(Partition->IndexSID)+')');
+            Fill_Conformance_AtOffset(Segment.StreamOffset, conformance::Mxf_IndexTableSegmentIndexSID_Mismatch, {{"actual", IndexSID}, {"expected", Partition->IndexSID}});
     }
 
     //Stream IDs are unique, SMPTE 377M-2004 files may use the same value as IndexSID and BodySID
     if (!Is2004)
         for (const auto& Partition : Partitions)
             if (Partition.IndexSID && BodySIDs.find(Partition.IndexSID)!=BodySIDs.end())
-                Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF PartitionPack IndexSID", "IndexSID is also used as BodySID (actual "+to_string(Partition.IndexSID)+')');
+                Fill_Conformance_AtOffset(Partition.StreamOffset, conformance::Mxf_PartitionPackIndexSID_DuplicateOfBodySID, {{"actual", Partition.IndexSID}});
 
     //KAG size is constant for an essence container, zero is permitted since SMPTE ST 377-1:2009
     map<int32u, int32u> KAGSizes; //Key is BodySID
@@ -5844,7 +5753,7 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
             continue;
         const auto KAGSize=KAGSizes.emplace(Partition.BodySID, Partition.KAGSize);
         if (!KAGSize.second && KAGSize.first->second!=Partition.KAGSize)
-            Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF PartitionPack KAGSize", "KAGSize is not the same in all partitions of the essence container (actual "+to_string(Partition.KAGSize)+", expected "+to_string(KAGSize.first->second)+')');
+            Fill_Conformance_AtOffset(Partition.StreamOffset, conformance::Mxf_PartitionPackKAGSize_NotConstant, {{"actual", Partition.KAGSize}, {"expected", KAGSize.first->second}});
     }
 
     //End of a Partition using a KAG padded to a gridline of this KAG, the first gridline being the start of its Partition Pack (6.4.1)
@@ -5864,7 +5773,8 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
                 continue; //End of the last Partition unknown without Random Index Pack, e.g. a truncated file
             const auto End=Next==Starts.end()?End_Last:*Next;
             if (End>Partition.StreamOffset && (End-Partition.StreamOffset)%Partition.KAGSize)
-                Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF PartitionPack KAGSize", "End of the Partition is not on a gridline of its KLV Alignment Grid (actual "+to_string(End-Partition.StreamOffset)+" bytes, expected a multiple of "+to_string(Partition.KAGSize)+')');
+                Fill_Conformance_AtOffset(Partition.StreamOffset, conformance::Mxf_PartitionEnd_WrongNotOnKAG, {{"actual", End-Partition.StreamOffset}, {"kag_size", Partition.KAGSize}});
+
         }
     }
 
@@ -5878,10 +5788,10 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
             continue;
         const auto Version_Value=Property_Get(Properties->second, 0x3B05);
         if (Version_Value && Version_Value->size()==2 && Version_Normalized((int8u)(*Version_Value)[0], (int8u)(*Version_Value)[1])!=HeaderPartition_Version)
-            Fill_Conformance_AtOffset((int64u)-1, "MXF Preface Version", "Version is not the one of the Partition Packs (actual "+Version((int8u)(*Version_Value)[0], (int8u)(*Version_Value)[1])+", expected "+Version(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion)+')');
+            Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_PrefaceVersion_Mismatch, {{"actual", Version((int8u)(*Version_Value)[0], (int8u)(*Version_Value)[1])}, {"expected", Version(HeaderPartition.MajorVersion, HeaderPartition.MinorVersion)}});
         const auto ObjectModelVersion=Property_Get(Properties->second, 0x3B07);
         if (ObjectModelVersion && ObjectModelVersion->size()==4 && BigEndian2int32u(ObjectModelVersion->data())!=1)
-            Fill_Conformance_AtOffset((int64u)-1, "MXF Preface ObjectModelVersion", "Object Model Version is wrong (actual "+to_string(BigEndian2int32u(ObjectModelVersion->data()))+", expected 1)");
+            Fill_Conformance_AtOffset((int64u)-1, conformance::Mxf_ObjectModelVersion_Wrong, {{"actual", BigEndian2int32u(ObjectModelVersion->data())}});
         const auto OperationalPattern_Value=Property_Get(Properties->second, 0x3B09);
         if (OperationalPattern_Value)
         {
@@ -5893,12 +5803,12 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
     if (OperationalPattern_Preface && OperationalPattern_IsSame) //Only if all Prefaces have the same value, an Open Partition may have another value
         for (const auto& Partition : Partitions)
             if (IsClosed(Partition) && !Raw_IsSame(Raw_UL(Partition.OperationalPattern.hi, Partition.OperationalPattern.lo), *OperationalPattern_Preface))
-                Fill_Conformance_AtOffset(Partition.StreamOffset, "MXF PartitionPack OperationalPattern", "Operational Pattern is not the one of the Preface");
+                Fill_Conformance_AtOffset(Partition.StreamOffset, conformance::Mxf_PartitionPackOperationalPattern_Mismatch, {});
 
     //Header Metadata of Closed Partitions is identical, checked only between Complete Partitions as best effort properties may have a distinguished value in Incomplete Partitions
     if (FooterPartition && HeaderPartition.Status==0x04 && FooterPartition->Status==0x04 && HeaderPartition.HeaderByteCount && FooterPartition->HeaderByteCount)
         for (const auto& Difference : HeaderMetadata_FooterDifferences(true))
-            Fill_Conformance_AtOffset(FooterPartition->StreamOffset, "MXF HeaderMetadata", "Property is not the same in the Header Partition and in the Footer Partition ("+Difference+')');
+            Fill_Conformance_AtOffset(FooterPartition->StreamOffset, conformance::Mxf_HeaderMetadataProperty_MismatchFooter, {{"difference", Difference}});
 
     //Instance UIDs are unique in a Header Metadata
     const auto Set_Name=[](int64u Key) {
@@ -5906,7 +5816,7 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
         return Name?string(Name):Ztring().From_Number(Key, 16).To_UTF8();
     };
     for (const auto& Duplicate : InstanceUID_Duplicates)
-        Fill_Conformance_AtOffset(Duplicate.first, "MXF InstanceUID", "Instance UID is the one of another set (actual "+Ztring().From_UUID(Duplicate.second.InstanceUID).To_UTF8()+", "+Set_Name(Duplicate.second.Key)+" and "+Set_Name(Duplicate.second.Key_Duplicate)+')');
+        Fill_Conformance_AtOffset(Duplicate.first, conformance::Mxf_InstanceUID_Duplicate, {{"actual", Ztring().From_UUID(Duplicate.second.InstanceUID).To_UTF8()}, {"key", Set_Name(Duplicate.second.Key)}, {"key_duplicate", Set_Name(Duplicate.second.Key_Duplicate)}});
 }
 
 //---------------------------------------------------------------------------
@@ -6038,7 +5948,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             PackageDescriptors.insert(Package.second.Descriptor);
 
     //Errors and warnings, in the stream of the Sound Track if the set is referenced by its File Descriptor
-    const auto Report=[&](const int128u* InstanceUID, const char* Field, const string& Value, conformance_type Level) {
+    const auto Report=[&](const int128u* InstanceUID, conformance::id Id, conformance::args Args) {
         conformance_errors Errors;
         const auto Parent=InstanceUID?Parent_Get(*InstanceUID):Descriptors.end();
         if (IsSoundDescriptor(Parent))
@@ -6048,13 +5958,11 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             else if (Count_Get(Stream_Audio)==1)
                 Errors.StreamID=Retrieve_Const(Stream_Audio, 0, Audio_ID).To_UTF8();
         }
-        Errors.Add(Value);
-        Fill_Conformance_Specification(Field, string(), Errors, Level);
-        if (Level==Conformance_Error)
+        Errors.Add(Id, std::move(Args));
+        Fill_Conformance(Errors);
+        if (conformance::Message_Get(Id).Level==Conformance_Error)
             RiffChunks_ErrorCount++;
     };
-    const auto Error=[&](const int128u* InstanceUID, const char* Field, const string& Value) { Report(InstanceUID, Field, Value, Conformance_Error); };
-    const auto Warning=[&](const int128u* InstanceUID, const char* Field, const string& Value) { Report(InstanceUID, Field, Value, Conformance_Warning); };
 
     //Generic Streams, from the parsed Generic Stream Data Elements
     map<int32u, vector<const generic_stream_data_element_key*> > GenericStreams;
@@ -6072,42 +5980,42 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
     for (const auto& Definition : Definitions)
     {
         const auto& Properties=SetProperties_Get(Definition->first, Groups::RIFFChunkDefinitionSubDescriptor);
-        const auto Error_Definition=[&](const char* Field, const string& Value) { Error(&Definition->first, Field, Value); };
+        const auto Error_Definition=[&](conformance::id Id, conformance::args Args) { Report(&Definition->first, Id, std::move(Args)); };
 
         //Location
         const auto Parent=Parent_Get(Definition->first);
         if (Parent==Descriptors.end() || PackageDescriptors.find(Parent->first)==PackageDescriptors.end())
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor", "RIFFChunkDefinitionSubDescriptor is not referenced by the File Descriptor of the File Package");
+            Error_Definition(conformance::Mxf_RIFFChunkDefinitionSubDescriptor_NotReferenced, {});
 
         //RIFFChunkID
         const auto ChunkID=Property_Get(Properties, Elements::RIFFChunkID);
         if (!ChunkID)
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkID", "RIFFChunkID is not present");
+            Error_Definition(conformance::Mxf_RIFFChunkID_Missing, {});
         else if (ChunkID->size()!=4 || any_of(ChunkID->begin(), ChunkID->end(), [](char Character) { return Character<0x20 || Character>0x7E; }))
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkID", "RIFFChunkID is not 4 ISO 7 characters (actual "+Raw_Hex(*ChunkID)+')');
+            Error_Definition(conformance::Mxf_RIFFChunkID_Malformed, {{"actual", Raw_Hex(*ChunkID)}});
         else if (*ChunkID=="BW64" || *ChunkID=="ds64" || *ChunkID=="JUNK" || *ChunkID=="chna")
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkID", "RIFF Chunk \""+*ChunkID+"\" is not permitted");
+            Error_Definition(conformance::Mxf_RIFFChunk_NotPermitted, {{"chunk_id", *ChunkID}});
 
         //RIFFChunkUUID
         const auto UUID=Property_Get(Properties, Elements::RIFFChunkUUID);
         if (UUID && !UUIDs.insert(*UUID).second)
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkUUID", "RIFFChunkUUID is the one of another RIFFChunkDefinitionSubDescriptor");
+            Error_Definition(conformance::Mxf_RIFFChunkUUID_Duplicate, {});
 
         //RIFFChunkHashSHA1
         const auto Hash=Property_Get(Properties, Elements::RIFFChunkHashSHA1);
         if (Hash && Hash->size()!=20)
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkHashSHA1", "RIFFChunkHashSHA1 is not 20 bytes (actual "+to_string(Hash->size())+')');
+            Error_Definition(conformance::Mxf_RIFFChunkHashSHA1_WrongSize, {{"actual", Hash->size()}});
 
         //RIFFChunkStreamID
         int64u SID;
         if (!Raw_UInt_Get(Property_Get(Properties, Elements::RIFFChunkStreamID), 4, SID))
         {
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkStreamID", "RIFFChunkStreamID is not present");
+            Error_Definition(conformance::Mxf_RIFFChunkStreamID_Missing, {});
             continue;
         }
         if (!Definitions_BySID.emplace((int32u)SID, Definition).second)
         {
-            Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkStreamID", "RIFFChunkStreamID is the one of another RIFFChunkDefinitionSubDescriptor (actual "+to_string(SID)+')');
+            Error_Definition(conformance::Mxf_RIFFChunkStreamID_Duplicate, {{"actual", SID}});
             continue;
         }
 
@@ -6119,9 +6027,9 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
                 if (Entry.BodySID==SID)
                     Count++;
             if (!Count)
-                Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkStreamID", "No Generic Stream Partition with the Stream ID of the RIFF Chunk (actual "+to_string(SID)+')');
+                Error_Definition(conformance::Mxf_RIFFChunkGenericStreamPartition_Missing, {{"actual", SID}});
             else if (Count>1)
-                Error_Definition("MXF GenericStreamPartition", "Generic Stream of the RIFF Chunk is in more than one partition (actual "+to_string(Count)+" partitions with Stream ID "+to_string(SID)+')');
+                Error_Definition(conformance::Mxf_RIFFChunkGenericStream_MoreThan1Partition, {{"actual", Count}, {"stream_id", SID}});
         }
 
         //Generic Stream Data Element
@@ -6129,14 +6037,14 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         if (GenericStream!=GenericStreams.end())
         {
             if (GenericStream->second.size()>1)
-                Error_Definition("MXF GenericStreamDataElement", "Generic Stream of the RIFF Chunk is in more than one Generic Stream Data Element (actual "+to_string(GenericStream->second.size())+" elements with Stream ID "+to_string(SID)+')');
+                Error_Definition(conformance::Mxf_RIFFChunkGenericStream_MoreThan1DataElement, {{"actual", GenericStream->second.size()}, {"stream_id", SID}});
             const auto& Elem=*GenericStream->second.front();
             if (Elem.Key_Lo!=0x0D01050901000000LL)
-                Error_Definition("MXF GenericStreamDataElement Key", "Key of the Generic Stream Data Element of the RIFF Chunk is wrong (actual "+Raw_Hex(Raw_UInt(Elem.Key_Lo, 8))+", expected 0D010509.01000000)");
+                Error_Definition(conformance::Mxf_RIFFChunkGenericStreamDataElementKey_Wrong, {{"actual", Raw_Hex(Raw_UInt(Elem.Key_Lo, 8))}});
             if (!Elem.IsAfterPartitionPack)
-                Error_Definition("MXF GenericStreamDataElement", "Generic Stream Data Element of the RIFF Chunk is not directly after a Generic Stream Partition Pack (Stream ID "+to_string(SID)+')');
+                Error_Definition(conformance::Mxf_RIFFChunkGenericStreamDataElement_WrongPosition, {{"stream_id", SID}});
             if (Hash && Hash->size()==20 && Elem.SHA1.size()==20 && *Hash!=Elem.SHA1)
-                Error_Definition("MXF RIFFChunkDefinitionSubDescriptor RIFFChunkHashSHA1", "RIFFChunkHashSHA1 is not the SHA-1 digest of the RIFF Chunk (actual "+Raw_Hex(*Hash)+", expected "+Raw_Hex(Elem.SHA1)+')');
+                Error_Definition(conformance::Mxf_RIFFChunkHashSHA1_Mismatch, {{"actual", Raw_Hex(*Hash)}, {"expected", Raw_Hex(Elem.SHA1)}});
         }
 
         //Index Table
@@ -6145,7 +6053,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             int64u BodySID;
             if (Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F07), 4, BodySID) && BodySID==SID)
             {
-                Error_Definition("MXF IndexTableSegment BodySID", "Generic Stream of the RIFF Chunk is indexed (Stream ID "+to_string(SID)+')');
+                Error_Definition(conformance::Mxf_RIFFChunkGenericStream_NotPermittedIndexed, {{"stream_id", SID}});
                 break;
             }
         }
@@ -6167,7 +6075,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             Count++;
         }
         if (Count>1 && Last-First+1!=Count)
-            Warning(nullptr, "MXF GenericStreamPartition", "Generic Stream Partitions of the RIFF Chunks are not physically adjacent");
+            Report(nullptr, conformance::Mxf_RIFFChunkGenericStreamPartitions_NotRecommendedSeparated, {});
     }
 
     //ADM metadata parsed from a single RIFF Chunk, for checking the references to its content
@@ -6181,7 +6089,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         }
         auto AdmContent=(Adm && AdmChunks_Count==1)?(File_Adm*)Adm:nullptr;
         if (AdmContent && AdmContent->audioMXFLookUp_IsPresent())
-            Error(nullptr, "MXF RIFFChunkDefinitionSubDescriptor", "ADM metadata of the RIFF Chunk includes the audioMXFLookUp element");
+            Report(nullptr, conformance::Mxf_RIFFChunkAudioMXFLookUp_Present, {});
     #endif //defined(MEDIAINFO_ADM_YES)
 
     //RIFFChunkReferencesSubDescriptor
@@ -6190,19 +6098,19 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
     map<int128u, size_t> References_ByParent;
     for (const auto& Reference : References)
     {
-        const auto Error_Reference=[&](const char* Field, const string& Value) { Error(&Reference->first, Field, Value); };
+        const auto Error_Reference=[&](conformance::id Id, conformance::args Args) { Report(&Reference->first, Id, std::move(Args)); };
         set<int32u> SIDs;
         const auto Array=Property_Get(SetProperties_Get(Reference->first, Groups::RIFFChunkReferencesSubDescriptor), Elements::RIFFChunkStreamIDsArray);
         if (!Array || Array->size()<8)
-            Error_Reference("MXF RIFFChunkReferencesSubDescriptor RIFFChunkStreamIDsArray", "RIFFChunkStreamIDsArray is not present");
+            Error_Reference(conformance::Mxf_RIFFChunkStreamIDsArray_Missing, {});
         else
             for (size_t i=8; i+4<=Array->size(); i+=4)
             {
                 const auto SID=BigEndian2int32u(Array->data()+i);
                 if (!SIDs.insert(SID).second)
-                    Error_Reference("MXF RIFFChunkReferencesSubDescriptor RIFFChunkStreamIDsArray", "Stream ID is present more than once (actual "+to_string(SID)+')');
+                    Error_Reference(conformance::Mxf_RIFFChunkStreamIDsArrayStreamID_Duplicate, {{"actual", SID}});
                 else if (Definitions_BySID.find(SID)==Definitions_BySID.end())
-                    Error_Reference("MXF RIFFChunkReferencesSubDescriptor RIFFChunkStreamIDsArray", "Stream ID is not the one of a RIFFChunkDefinitionSubDescriptor (actual "+to_string(SID)+')');
+                    Error_Reference(conformance::Mxf_RIFFChunkStreamIDsArrayStreamID_Mismatch, {{"actual", SID}});
             }
         SIDs_Referenced.insert(SIDs.begin(), SIDs.end());
 
@@ -6210,34 +6118,34 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         const auto Parent=Parent_Get(Reference->first);
         if (!IsSoundDescriptor(Parent))
         {
-            Error_Reference("MXF RIFFChunkReferencesSubDescriptor", "RIFFChunkReferencesSubDescriptor is not referenced by the File Descriptor of a Sound Track");
+            Error_Reference(conformance::Mxf_RIFFChunkReferencesSubDescriptor_NotReferenced, {});
             continue;
         }
         SIDs_ByParent[Parent->first].insert(SIDs.begin(), SIDs.end());
         if (++References_ByParent[Parent->first]==2)
-            Error_Reference("MXF RIFFChunkReferencesSubDescriptor", "File Descriptor of the Sound Track references more than one RIFFChunkReferencesSubDescriptor");
+            Error_Reference(conformance::Mxf_RIFFChunkReferencesSubDescriptor_Duplicate, {});
     }
     for (const auto& Definition : Definitions_BySID)
         if (SIDs_Referenced.find(Definition.first)==SIDs_Referenced.end())
-            Error(&Definition.second->first, "MXF RIFFChunkDefinitionSubDescriptor", "RIFF Chunk is not referenced by a RIFFChunkReferencesSubDescriptor (Stream ID "+to_string(Definition.first)+')');
+            Report(&Definition.second->first, conformance::Mxf_RIFFChunk_NotReferenced, {{"stream_id", Definition.first}});
 
     //ADM_CHNASubDescriptor
     map<int128u, size_t> Chnas_ByParent;
     for (const auto& Chna : Chnas)
     {
         const auto& Properties=SetProperties_Get(Chna->first, Groups::ADM_CHNASubDescriptor);
-        const auto Error_Chna=[&](const char* Field, const string& Value) { Error(&Chna->first, Field, Value); };
+        const auto Error_Chna=[&](conformance::id Id, conformance::args Args) { Report(&Chna->first, Id, std::move(Args)); };
 
         //Location, channels of a Sound Track mapped with SMPTE ST 382 are identified with a 1-based index
         const auto Parent=Parent_Get(Chna->first);
         auto ChannelCount=(int32u)-1;
         {
             if (!IsSoundDescriptor(Parent))
-                Error_Chna("MXF ADM_CHNASubDescriptor", "ADM_CHNASubDescriptor is not referenced by the File Descriptor of a Sound Track");
+                Error_Chna(conformance::Mxf_ADM_CHNASubDescriptor_NotReferenced, {});
             else
             {
                 if (++Chnas_ByParent[Parent->first]==2)
-                    Error_Chna("MXF ADM_CHNASubDescriptor", "File Descriptor of the Sound Track references more than one ADM_CHNASubDescriptor");
+                    Error_Chna(conformance::Mxf_ADM_CHNASubDescriptor_Duplicate, {});
                 const auto Mapping=Parent->second.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL;
                 if (Mapping==0x0D01030102060000LL || Mapping==0x0D01030102030000LL) //Wave or AES3
                     ChannelCount=Parent->second.ChannelCount;
@@ -6249,14 +6157,14 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         const auto NumLocalChannels_IsPresent=Raw_UInt_Get(Property_Get(Properties, Elements::NumLocalChannels), 2, NumLocalChannels);
         const auto NumADMAudioTrackUIDs_IsPresent=Raw_UInt_Get(Property_Get(Properties, Elements::NumADMAudioTrackUIDs), 2, NumADMAudioTrackUIDs);
         if (!NumLocalChannels_IsPresent)
-            Error_Chna("MXF ADM_CHNASubDescriptor NumLocalChannels", "NumLocalChannels is not present");
+            Error_Chna(conformance::Mxf_NumLocalChannels_Missing, {});
         if (!NumADMAudioTrackUIDs_IsPresent)
-            Error_Chna("MXF ADM_CHNASubDescriptor NumADMAudioTrackUIDs", "NumADMAudioTrackUIDs is not present");
+            Error_Chna(conformance::Mxf_NumADMAudioTrackUIDs_Missing, {});
         const auto& Mappings=Chna->second.ADMChannelMappings;
         if (!Property_Get(Properties, Elements::ADMChannelMappingsArray))
-            Error_Chna("MXF ADM_CHNASubDescriptor ADMChannelMappingsArray", "ADMChannelMappingsArray is not present");
+            Error_Chna(conformance::Mxf_ADMChannelMappingsArray_Missing, {});
         else if (Mappings.empty())
-            Error_Chna("MXF ADM_CHNASubDescriptor ADMChannelMappingsArray", "ADMChannelMappingsArray has no entry");
+            Error_Chna(conformance::Mxf_ADMChannelMappingsArray_Empty, {});
 
         //ADMChannelMapping
         set<int64u> LocalChannelIDs;
@@ -6265,7 +6173,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         {
             if (!SetKey_Is(Mappings[i], Groups::ADMChannelMapping)) //Also if the Instance UID is reused by another set
             {
-                Error_Chna("MXF ADM_CHNASubDescriptor ADMChannelMappingsArray", "ADMChannelMapping "+to_string(i+1)+" is not present");
+                Error_Chna(conformance::Mxf_ADMChannelMapping_Missing, {{"index", i+1}});
                 continue;
             }
             const auto& Mapping_Properties=SetProperties_Get(Mappings[i], Groups::ADMChannelMapping);
@@ -6273,33 +6181,33 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             const auto Name=UID.empty()?("ADMChannelMapping "+to_string(i+1)):UID;
             int64u LocalChannelID;
             if (!Raw_UInt_Get(Property_Get(Mapping_Properties, Elements::LocalChannelID), 4, LocalChannelID))
-                Error_Chna("MXF ADMChannelMapping LocalChannelID", "LocalChannelID of "+Name+" is not present");
+                Error_Chna(conformance::Mxf_LocalChannelID_Missing, {{"name", Name}});
             else
             {
                 LocalChannelIDs.insert(LocalChannelID);
                 if (ChannelCount!=(int32u)-1 && (!LocalChannelID || LocalChannelID>ChannelCount))
-                    Error_Chna("MXF ADMChannelMapping LocalChannelID", "LocalChannelID of "+Name+" is not a channel of the Sound Track (actual "+to_string(LocalChannelID)+", expected 1 to "+to_string(ChannelCount)+')');
+                    Error_Chna(conformance::Mxf_LocalChannelID_Mismatch, {{"name", Name}, {"actual", LocalChannelID}, {"channel_count", ChannelCount}});
             }
             if (UID.empty())
-                Error_Chna("MXF ADMChannelMapping ADMAudioTrackUID", "ADMAudioTrackUID of "+Name+" is not present or is empty");
+                Error_Chna(conformance::Mxf_ADMAudioTrackUID_Missing, {{"name", Name}});
             else
             {
                 if (!UIDs.insert(UID).second)
-                    Error_Chna("MXF ADMChannelMapping ADMAudioTrackUID", "ADMAudioTrackUID is present more than once (actual "+UID+')');
+                    Error_Chna(conformance::Mxf_ADMAudioTrackUID_Duplicate, {{"actual", UID}});
                 if (!IsAdmId(UID, "ATU_", 8, 0))
-                    Error_Chna("MXF ADMChannelMapping ADMAudioTrackUID", "ADMAudioTrackUID is not formatted as the UID of a chna RIFF Chunk (actual \""+UID+"\")");
+                    Error_Chna(conformance::Mxf_ADMAudioTrackUID_Malformed, {{"actual", UID}});
             }
             const auto Format=Raw_UTF16_Get(Property_Get(Mapping_Properties, Elements::ADMAudioTrackChannelFormatID));
             if (Format.empty())
-                Error_Chna("MXF ADMChannelMapping ADMAudioTrackChannelFormatID", "ADMAudioTrackChannelFormatID of "+Name+" is not present or is empty");
+                Error_Chna(conformance::Mxf_ADMAudioTrackChannelFormatID_Missing, {{"name", Name}});
             else if (!IsAdmId(Format, "AT_", 8, 2) && !IsAdmId(Format, "AC_", 8, 2))
-                Error_Chna("MXF ADMChannelMapping ADMAudioTrackChannelFormatID", "ADMAudioTrackChannelFormatID of "+Name+" is not formatted as the trackRef of a chna RIFF Chunk (actual \""+Format+"\")");
+                Error_Chna(conformance::Mxf_ADMAudioTrackChannelFormatID_Malformed, {{"name", Name}, {"actual", Format}});
             const auto Pack_Raw=Property_Get(Mapping_Properties, Elements::ADMAudioPackFormatID);
             const auto Pack=Raw_UTF16_Get(Pack_Raw);
             if (Pack_Raw && Pack.empty())
-                Error_Chna("MXF ADMChannelMapping ADMAudioPackFormatID", "ADMAudioPackFormatID of "+Name+" is empty");
+                Error_Chna(conformance::Mxf_ADMAudioPackFormatID_Empty, {{"name", Name}});
             else if (Pack_Raw && !IsAdmId(Pack, "AP_", 8, 0))
-                Error_Chna("MXF ADMChannelMapping ADMAudioPackFormatID", "ADMAudioPackFormatID of "+Name+" is not formatted as the packRef of a chna RIFF Chunk (actual \""+Pack+"\")");
+                Error_Chna(conformance::Mxf_ADMAudioPackFormatID_Malformed, {{"name", Name}, {"actual", Pack}});
 
             //Same references as the audioTrackUID of the ADM metadata
             #if defined(MEDIAINFO_ADM_YES)
@@ -6309,16 +6217,16 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
                     const auto IsChannelFormat=!Format.compare(0, 3, "AC_");
                     const auto& Expected=IsChannelFormat?ChannelFormatIDRef:TrackFormatIDRef;
                     if (!Format.empty() && !Expected.empty() && (IsChannelFormat?Format.substr(0, Expected.size()):Format)!=Expected)
-                        Error_Chna("MXF ADMChannelMapping ADMAudioTrackChannelFormatID", "ADMAudioTrackChannelFormatID of "+UID+" is not the one of the audioTrackUID in the ADM metadata (actual "+Format+", expected "+Expected+')');
+                        Error_Chna(conformance::Mxf_ADMAudioTrackChannelFormatID_MismatchADMMetadata, {{"uid", UID}, {"actual", Format}, {"expected", Expected}});
                     if (!Pack.empty() && !PackFormatIDRef.empty() && Pack!=PackFormatIDRef)
-                        Error_Chna("MXF ADMChannelMapping ADMAudioPackFormatID", "ADMAudioPackFormatID of "+UID+" is not the one of the audioTrackUID in the ADM metadata (actual "+Pack+", expected "+PackFormatIDRef+')');
+                        Error_Chna(conformance::Mxf_ADMAudioPackFormatID_MismatchADMMetadata, {{"uid", UID}, {"actual", Pack}, {"expected", PackFormatIDRef}});
                 }
             #endif //defined(MEDIAINFO_ADM_YES)
         }
         if (NumADMAudioTrackUIDs_IsPresent && !Mappings.empty() && NumADMAudioTrackUIDs!=Mappings.size())
-            Error_Chna("MXF ADM_CHNASubDescriptor NumADMAudioTrackUIDs", "NumADMAudioTrackUIDs is not the count of ADMChannelMapping (actual "+to_string(NumADMAudioTrackUIDs)+", expected "+to_string(Mappings.size())+')');
+            Error_Chna(conformance::Mxf_NumADMAudioTrackUIDs_Mismatch, {{"actual", NumADMAudioTrackUIDs}, {"expected", Mappings.size()}});
         if (NumLocalChannels_IsPresent && !LocalChannelIDs.empty() && NumLocalChannels!=LocalChannelIDs.size())
-            Error_Chna("MXF ADM_CHNASubDescriptor NumLocalChannels", "NumLocalChannels is not the count of channels in ADMChannelMappingsArray (actual "+to_string(NumLocalChannels)+", expected "+to_string(LocalChannelIDs.size())+')');
+            Error_Chna(conformance::Mxf_NumLocalChannels_Mismatch, {{"actual", NumLocalChannels}, {"expected", LocalChannelIDs.size()}});
     }
 
     //ADMAudioMetadataSubDescriptor
@@ -6332,30 +6240,30 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
     map<int32u, size_t> Metadatas_BySID;
     for (const auto& Metadata : Metadatas)
     {
-        const auto Error_Metadata=[&](const char* Field, const string& Value) { Error(&Metadata->first, Field, Value); };
+        const auto Error_Metadata=[&](conformance::id Id, conformance::args Args) { Report(&Metadata->first, Id, std::move(Args)); };
         int64u SID;
         if (!Raw_UInt_Get(Property_Get(SetProperties_Get(Metadata->first, Groups::ADMAudioMetadataSubDescriptor), Elements::RIFFChunkStreamID_link1), 4, SID))
         {
-            Error_Metadata("MXF ADMAudioMetadataSubDescriptor RIFFChunkStreamID_link1", "RIFFChunkStreamID_link1 is not present");
+            Error_Metadata(conformance::Mxf_RIFFChunkStreamID_link1_Missing, {});
             continue;
         }
         const auto Definition=Definitions_BySID.find((int32u)SID);
         if (Definition==Definitions_BySID.end())
         {
-            Error_Metadata("MXF ADMAudioMetadataSubDescriptor RIFFChunkStreamID_link1", "RIFFChunkStreamID_link1 is not the Stream ID of a RIFFChunkDefinitionSubDescriptor (actual "+to_string(SID)+')');
+            Error_Metadata(conformance::Mxf_RIFFChunkStreamID_link1_Mismatch, {{"actual", SID}});
             continue;
         }
         SIDs_Adm.insert((int32u)SID);
         if (++Metadatas_BySID[(int32u)SID]==2)
-            Error_Metadata("MXF ADMAudioMetadataSubDescriptor", "More than one ADMAudioMetadataSubDescriptor for the RIFF Chunk (Stream ID "+to_string(SID)+')');
+            Error_Metadata(conformance::Mxf_ADMAudioMetadataSubDescriptor_Duplicate, {{"stream_id", SID}});
         const auto Parent=Parent_Get(Metadata->first);
         const auto Definition_Parent=Parent_Get(Definition->second->first);
         if (Parent==Descriptors.end() || (Definition_Parent!=Descriptors.end() && Parent!=Definition_Parent))
-            Error_Metadata("MXF ADMAudioMetadataSubDescriptor", "ADMAudioMetadataSubDescriptor is not referenced by the File Descriptor referencing the RIFFChunkDefinitionSubDescriptor (Stream ID "+to_string(SID)+')');
+            Error_Metadata(conformance::Mxf_ADMAudioMetadataSubDescriptor_NotReferenced, {{"stream_id", SID}});
         #if defined(MEDIAINFO_ADM_YES)
             const auto Format=GenericStream_Format((int32u)SID);
             if (Format && *Format!="ADM" && (!Format->empty() || Definition->second->second.RIFFChunkID==0x61786D6C)) //Content of another format, or "axml" RIFF Chunk (XML) without ADM, content of other RIFF Chunks is not parsed (e.g. "bxml" compressed, "sxml" with a binary header)
-                Error_Metadata("MXF ADMAudioMetadataSubDescriptor RIFFChunkStreamID_link1", "No ADM metadata in the RIFF Chunk (actual "+(Format->empty()?string("unknown content"):*Format)+", Stream ID "+to_string(SID)+')');
+                Error_Metadata(conformance::Mxf_RIFFChunkADMMetadata_Missing, {{"actual", Format->empty()?string("unknown content"):*Format}, {"stream_id", SID}});
         #endif //defined(MEDIAINFO_ADM_YES)
     }
 
@@ -6414,7 +6322,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         { 0x0302033001020000LL, "DME",      "DME" },
         { 0x0302033001030000LL, "NDME",     "NDME" },
     };
-    const auto Vocabulary_Check=[&](const int128u& InstanceUID, const properties& Properties, const vocabulary_label* Vocabulary, size_t Vocabulary_Size, const char* Prefix, const string& Field, const char* NotInVocabulary) {
+    const auto Vocabulary_Check=[&](const int128u& InstanceUID, const properties& Properties, const vocabulary_label* Vocabulary, size_t Vocabulary_Size, const char* Prefix, const char* Descriptor, conformance::id NotInVocabulary) {
         const auto DictionaryID=Property_Get(Properties, Elements::MCALabelDictionaryID);
         if (!DictionaryID || DictionaryID->size()!=16)
             return; //Absence is reported by the MCA checks
@@ -6425,17 +6333,17 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
                     Item=Vocabulary+i;
         if (!Item)
         {
-            Warning(&InstanceUID, (Field+" MCALabelDictionaryID").c_str(), string("MCALabelDictionaryID is ")+NotInVocabulary+" (actual "+Raw_Hex(*DictionaryID)+')');
+            Report(&InstanceUID, NotInVocabulary, {{"descriptor", Descriptor}, {"actual", Raw_Hex(*DictionaryID)}});
             return;
         }
         const auto TagSymbol_Value=Property_Get(Properties, Elements::MCATagSymbol);
         const auto TagSymbol=Raw_UTF16_Get(TagSymbol_Value);
         const auto TagSymbol_Expected=Prefix+string(Item->Symbol);
         if (TagSymbol_Value && TagSymbol!=TagSymbol_Expected) //Absence is reported by the MCA checks
-            Warning(&InstanceUID, (Field+" MCATagSymbol").c_str(), "MCATagSymbol is not the one of the "+string(Item->Name)+" label of the MCA Label Controlled Vocabulary (actual \""+TagSymbol+"\", expected \""+TagSymbol_Expected+"\")");
+            Report(&InstanceUID, conformance::Mxf_MCATagSymbol_MismatchVocabulary, {{"descriptor", Descriptor}, {"name", string(Item->Name)}, {"actual", TagSymbol}, {"expected", TagSymbol_Expected}});
         const auto TagName=Raw_UTF16_Get(Property_Get(Properties, Elements::MCATagName));
         if (TagName!=Item->Name)
-            Warning(&InstanceUID, (Field+" MCATagName").c_str(), "MCATagName is not the one of the "+string(Item->Name)+" label of the MCA Label Controlled Vocabulary (actual \""+TagName+"\", expected \""+Item->Name+"\")");
+            Report(&InstanceUID, conformance::Mxf_MCATagName_MismatchVocabulary, {{"descriptor", Descriptor}, {"name", string(Item->Name)}, {"actual", TagName}, {"expected", Item->Name}});
     };
 
     //ADMSoundfieldGroupLabelSubDescriptor
@@ -6444,29 +6352,29 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
     for (const auto& Label : Labels)
     {
         const auto& Properties=SetProperties_Get(Label->first, Groups::ADMSoundfieldGroupLabelSubDescriptor);
-        const auto Error_Label=[&](const char* Field, const string& Value) { Error(&Label->first, Field, Value); };
+        const auto Error_Label=[&](conformance::id Id, conformance::args Args) { Report(&Label->first, Id, std::move(Args)); };
         int64u SID;
         if (!Raw_UInt_Get(Property_Get(Properties, Elements::RIFFChunkStreamID_link2), 4, SID))
-            Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor RIFFChunkStreamID_link2", "RIFFChunkStreamID_link2 is not present");
+            Error_Label(conformance::Mxf_RIFFChunkStreamID_link2_Missing, {});
         else
         {
             SIDs_Labeled.insert((int32u)SID);
             if (Definitions_BySID.find((int32u)SID)==Definitions_BySID.end())
-                Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor RIFFChunkStreamID_link2", "RIFFChunkStreamID_link2 is not the Stream ID of a RIFFChunkDefinitionSubDescriptor (actual "+to_string(SID)+')');
+                Error_Label(conformance::Mxf_RIFFChunkStreamID_link2_Mismatch, {{"actual", SID}});
             else if (Metadatas_BySID.find((int32u)SID)==Metadatas_BySID.end())
-                Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor RIFFChunkStreamID_link2", "RIFFChunkStreamID_link2 is not the Stream ID of an ADMAudioMetadataSubDescriptor (actual "+to_string(SID)+')');
+                Error_Label(conformance::Mxf_RIFFChunkStreamID_link2_MismatchADMAudioMetadata, {{"actual", SID}});
 
             //Location
             const auto Parent=Parent_Get(Label->first);
             if (Parent!=Descriptors.end() && Parent->second.Type!=descriptor::type_Mutiple)
             {
                 if (!IsSoundDescriptor(Parent))
-                    Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor", "ADMSoundfieldGroupLabelSubDescriptor is not referenced by the Multiple Descriptor or by the File Descriptor of a Sound Track");
+                    Error_Label(conformance::Mxf_ADMSoundfieldGroupLabelSubDescriptor_NotReferenced, {});
                 else
                 {
                     const auto SIDs=SIDs_ByParent.find(Parent->first);
                     if (SIDs==SIDs_ByParent.end() || SIDs->second.find((int32u)SID)==SIDs->second.end())
-                        Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor", "Sound Track does not reference the RIFF Chunk of its ADMSoundfieldGroupLabelSubDescriptor (Stream ID "+to_string(SID)+')');
+                        Error_Label(conformance::Mxf_ADMSoundfieldGroupLabelRIFFChunk_NotReferenced, {{"stream_id", SID}});
                 }
             }
         }
@@ -6478,13 +6386,13 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             const auto TagSymbol_Value=Property_Get(Properties, Elements::MCATagSymbol);
             const auto TagSymbol=Raw_UTF16_Get(TagSymbol_Value);
             if (TagSymbol_Value && TagSymbol!="ADM") //Absence is reported by the MCA checks
-                Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor MCATagSymbol", "MCATagSymbol is not the one of the ADM Soundfield label (actual \""+TagSymbol+"\", expected \"ADM\")");
+                Error_Label(conformance::Mxf_ADMSoundfieldGroupLabelMCATagSymbol_Wrong, {{"actual", TagSymbol}});
             const auto TagName=Raw_UTF16_Get(Property_Get(Properties, Elements::MCATagName));
             if (TagName!="ADM")
-                Error_Label("MXF ADMSoundfieldGroupLabelSubDescriptor MCATagName", "MCATagName is not the one of the ADM Soundfield label (actual \""+TagName+"\", expected \"ADM\")");
+                Error_Label(conformance::Mxf_ADMSoundfieldGroupLabelMCATagName_Wrong, {{"actual", TagName}});
         }
         else //Soundfield Group label of the MCA Label Controlled Vocabulary (recommendation if the ADM Soundfield label is not used)
-            Vocabulary_Check(Label->first, Properties, SoundfieldGroups_Vocabulary, sizeof(SoundfieldGroups_Vocabulary)/sizeof(*SoundfieldGroups_Vocabulary), "sg", "MXF ADMSoundfieldGroupLabelSubDescriptor", "neither the ADM Soundfield label nor a Soundfield Group label of the MCA Label Controlled Vocabulary of SMPTE ST 377-42");
+            Vocabulary_Check(Label->first, Properties, SoundfieldGroups_Vocabulary, sizeof(SoundfieldGroups_Vocabulary)/sizeof(*SoundfieldGroups_Vocabulary), "sg", "ADMSoundfieldGroupLabelSubDescriptor", conformance::Mxf_SoundfieldGroupMCALabelDictionaryID_NotExpected);
 
         //Groups of Soundfield Groups of the soundfield group
         const auto GroupOfSoundfieldGroupsLinkID=Property_Get(Properties, Elements::GroupOfSoundfieldGroupsLinkID);
@@ -6514,7 +6422,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
                         continue;
                     const auto Value=Raw_UTF16_Get(Value_Raw);
                     if (!AdmContent->ID_IsPresent(ADM_ID.Element, Value))
-                        Error_Label((string("MXF ADMSoundfieldGroupLabelSubDescriptor ")+ADM_ID.Name).c_str(), string(ADM_ID.Name)+" is not the ID of an "+ADM_ID.Element+" of the ADM metadata (actual \""+Value+"\")");
+                        Error_Label(conformance::Mxf_ADMSoundfieldGroupLabelItem_MismatchADMMetadata, {{"name", string(ADM_ID.Name)}, {"element", ADM_ID.Element}, {"actual", Value}});
                 }
             }
         #endif //defined(MEDIAINFO_ADM_YES)
@@ -6526,19 +6434,19 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
         const auto& Properties=SetProperties_Get(Group->first, Groups::GroupOfSoundfieldGroupsLabelSubDescriptor);
         const auto LinkID=Property_Get(Properties, Elements::MCALinkID);
         if (LinkID && GroupsOfSoundfieldGroups_LinkIDs.find(*LinkID)!=GroupsOfSoundfieldGroups_LinkIDs.end())
-            Vocabulary_Check(Group->first, Properties, GroupsOfSoundfieldGroups_Vocabulary, sizeof(GroupsOfSoundfieldGroups_Vocabulary)/sizeof(*GroupsOfSoundfieldGroups_Vocabulary), "gg", "MXF GroupOfSoundfieldGroupsLabelSubDescriptor", "not a Group of Soundfield Groups label of the MCA Label Controlled Vocabulary of SMPTE ST 377-42");
+            Vocabulary_Check(Group->first, Properties, GroupsOfSoundfieldGroups_Vocabulary, sizeof(GroupsOfSoundfieldGroups_Vocabulary)/sizeof(*GroupsOfSoundfieldGroups_Vocabulary), "gg", "GroupOfSoundfieldGroupsLabelSubDescriptor", conformance::Mxf_GroupOfSoundfieldGroupsMCALabelDictionaryID_NotExpected);
     }
 
     //Audio Labeling Framework for ADM-described Content
     if (Framework_IsIdentified || !Labels.empty())
     {
         if (Labels.empty())
-            Error(nullptr, "MXF ADMSoundfieldGroupLabelSubDescriptor", "No ADMSoundfieldGroupLabelSubDescriptor despite the Audio Labeling Framework for ADM-described Content in the Channel Assignment");
+            Report(nullptr, conformance::Mxf_ADMSoundfieldGroupLabelSubDescriptor_Missing, {});
         for (const auto SID : SIDs_Adm)
             if (SIDs_Labeled.find(SID)==SIDs_Labeled.end())
             {
                 const auto Definition=Definitions_BySID.find(SID);
-                Error(Definition==Definitions_BySID.end()?nullptr:&Definition->second->first, "MXF ADMSoundfieldGroupLabelSubDescriptor", "RIFF Chunk with ADM metadata is not referenced by an ADMSoundfieldGroupLabelSubDescriptor (Stream ID "+to_string(SID)+')');
+                Report(Definition==Definitions_BySID.end()?nullptr:&Definition->second->first, conformance::Mxf_RIFFChunkADM_NotReferenced, {{"stream_id", SID}});
             }
     }
 }
@@ -6699,7 +6607,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
     //Sound Track
     if (Essences!=1 || Sounds.size()!=1)
     {
-        Errors.Add("Essence is not a single Sound Track (actual "+to_string(Essences)+" essence descriptors, "+to_string(Sounds.size())+" for sound)");
+        Errors.Add(conformance::Mxf_Essence_WrongNotSingleSoundTrack, {{"actual", Essences}, {"sounds", Sounds.size()}});
         return Errors;
     }
     const auto Sound=Sounds.front();
@@ -6719,11 +6627,11 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
     const auto ChannelAssignment=Property_Get(Sound_Properties, 0x3D32);
     const auto AudioLabelingFrameworkADMContent=Raw_UL(0x060E2B340401010DLL, 0x0402021005010000LL);
     if (!ChannelAssignment || !Raw_IsSame(*ChannelAssignment, AudioLabelingFrameworkADMContent))
-        Errors.Add("Channel Assignment is not the AudioLabelingFrameworkADMContent label (actual "+(ChannelAssignment?Raw_Hex(*ChannelAssignment):string("none"))+", expected "+Raw_Hex(AudioLabelingFrameworkADMContent)+')');
+        Errors.Add(conformance::Mxf_ChannelAssignment_MismatchADMContentLabel, {{"actual", ChannelAssignment?Raw_Hex(*ChannelAssignment):string("none")}, {"expected", Raw_Hex(AudioLabelingFrameworkADMContent)}});
 
     //SMPTE ST 2131
     if (RiffChunks_ErrorCount)
-        Errors.Add("RIFF Chunks or ADM sets are not compliant with SMPTE ST 2131");
+        Errors.Add(conformance::Mxf_St2131Compliance_Wrong, {});
 
     //Standard ADM Constraints configuration (SMPTE ST 2131)
     size_t Chnas=0, References=0;
@@ -6750,9 +6658,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
         }
     }
     if (Chnas!=1)
-        Errors.Add("File Descriptor of the Sound Track does not reference one ADM_CHNASubDescriptor (actual "+to_string(Chnas)+')');
+        Errors.Add(conformance::Mxf_ADM_CHNASubDescriptorCount_Wrong, {{"actual", Chnas}});
     if (References!=1)
-        Errors.Add("File Descriptor of the Sound Track does not reference one RIFFChunkReferencesSubDescriptor (actual "+to_string(References)+')');
+        Errors.Add(conformance::Mxf_RIFFChunkReferencesSubDescriptorCount_Wrong, {{"actual", References}});
     size_t Axml_Count=0;
     int32u Axml_SID=0;
     for (const auto SID : SIDs)
@@ -6765,13 +6673,13 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
             case 0x61786D6C :   Axml_Count++; //"axml"
                                 Axml_SID=SID;
                                 break;
-            case 0x62786D6C :   Errors.Add("Sound Track references a <bxml> RIFF Chunk"); break;
-            case 0x73786D6C :   Errors.Add("Sound Track references a <sxml> RIFF Chunk"); break;
+            case 0x62786D6C :   Errors.Add(conformance::Mxf_bxmlRIFFChunk_NotPermitted, {}); break;
+            case 0x73786D6C :   Errors.Add(conformance::Mxf_sxmlRIFFChunk_NotPermitted, {}); break;
             default         :   ;
         }
     }
     if (Axml_Count!=1)
-        Errors.Add("Sound Track does not reference one <axml> RIFF Chunk (actual "+to_string(Axml_Count)+')');
+        Errors.Add(conformance::Mxf_axmlRIFFChunkCount_Wrong, {{"actual", Axml_Count}});
     #if defined(MEDIAINFO_ADM_YES)
         File_Adm* AdmContent=nullptr;
     #endif //defined(MEDIAINFO_ADM_YES)
@@ -6785,29 +6693,29 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
                 break;
             }
         if (!GenericStream)
-            Errors.Add("<axml> RIFF Chunk is not found (Stream ID "+to_string(Axml_SID)+')');
+            Errors.Add(conformance::Mxf_axmlRIFFChunk_Missing, {{"stream_id", Axml_SID}});
         #if defined(MEDIAINFO_ADM_YES) //Content not parsed without the ADM parser
             else if (GenericStream->Format!="ADM")
-                Errors.Add("<axml> RIFF Chunk does not contain an ADM XML document (Stream ID "+to_string(Axml_SID)+')');
+                Errors.Add(conformance::Mxf_axmlRIFFChunkADMDocument_Missing, {{"stream_id", Axml_SID}});
             else if (Adm)
             {
                 AdmContent=(File_Adm*)Adm;
                 const auto Count=AdmContent->audioFormatExtended_Count();
                 if (Count!=1)
-                    Errors.Add("<axml> RIFF Chunk does not contain one audioFormatExtended element (actual "+to_string(Count)+')');
+                    Errors.Add(conformance::Mxf_axmlRIFFChunkAudioFormatExtendedCount_Wrong, {{"actual", Count}});
             }
         #endif //defined(MEDIAINFO_ADM_YES)
         if (SIDs_WithMetadata.find(Axml_SID)==SIDs_WithMetadata.end())
-            Errors.Add("<axml> RIFF Chunk is not accompanied by an ADMAudioMetadataSubDescriptor");
+            Errors.Add(conformance::Mxf_axmlRIFFChunkADMAudioMetadataSubDescriptor_Missing, {});
         else if (SIDs_WithProfiles.find(Axml_SID)==SIDs_WithProfiles.end())
-            Warnings.Add("ADMProfileLevelULBatch is not present");
+            Warnings.Add(conformance::Mxf_ADMProfileLevelULBatch_Missing, {});
     }
 
     //Audio labeling
     if (OtherLabels)
-        Errors.Add("AudioChannelLabelSubDescriptor, SoundfieldGroupLabelSubDescriptor or GroupOfSoundfieldGroupsLabelSubDescriptor is present (actual "+to_string(OtherLabels)+')');
+        Errors.Add(conformance::Mxf_MCALabelSubDescriptor_Present, {{"actual", OtherLabels}});
     if (Labels.empty())
-        Errors.Add("No ADMSoundfieldGroupLabelSubDescriptor");
+        Errors.Add(conformance::Mxf_ADMSoundfieldGroupLabelSubDescriptor_MissingAny, {});
     static const struct
     {
         int64u      Key;
@@ -6832,19 +6740,19 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
         const auto Name=ProgrammeID.empty()?("ADMSoundfieldGroupLabelSubDescriptor "+to_string(i+1)):("ADMSoundfieldGroupLabelSubDescriptor of "+ProgrammeID);
         for (const auto& Label_Item : Label_Items)
             if (!Property_Get(Properties, Label_Item.Key))
-                (Label_Item.IsRequired?Errors:Warnings).Add(string(Label_Item.Name)+" of "+Name+" is not present");
+                (Label_Item.IsRequired?Errors:Warnings).Add(Label_Item.IsRequired?conformance::Mxf_ADMSoundfieldGroupLabelItem_Missing:conformance::Mxf_ADMSoundfieldGroupLabelItem_MissingRecommended, {{"item", Label_Item.Name}, {"name", Name}});
         if (Property_Get(Properties, Elements::MCAChannelID))
-            Errors.Add("MCAChannelID of "+Name+" is present");
+            Errors.Add(conformance::Mxf_MCAChannelID_Present, {{"name", Name}});
 
         //Operational Mode A
         if (!ProgrammeID_Raw)
-            Errors.Add("ADMAudioProgrammeID_ST2131 of "+Name+" is not present (Operational Mode A)");
+            Errors.Add(conformance::Mxf_ADMAudioProgrammeID_ST2131_Missing, {{"name", Name}});
         else
             Programmes_Labels[ProgrammeID]++;
         if (Property_Get(Properties, Elements::ADMAudioContentID_ST2131))
-            Errors.Add("ADMAudioContentID_ST2131 of "+Name+" is present (Operational Mode A)");
+            Errors.Add(conformance::Mxf_ADMAudioContentID_ST2131_Present, {{"name", Name}});
         if (Property_Get(Properties, Elements::ADMAudioObjectID_ST2131))
-            Errors.Add("ADMAudioObjectID_ST2131 of "+Name+" is present (Operational Mode A)");
+            Errors.Add(conformance::Mxf_ADMAudioObjectID_ST2131_Present, {{"name", Name}});
         #if defined(MEDIAINFO_ADM_YES)
             const auto Title_Raw=Property_Get(Properties, Elements::MCATitle);
             string Programme_Name, Programme_Label;
@@ -6852,9 +6760,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
             {
                 const auto Title=Labels[i]->second.MCATitle.To_UTF8(); //Full value, not the raw one (limited in size and ISO 7)
                 if (!Programme_Label.empty() && Title!=Programme_Label)
-                    Errors.Add("MCATitle of "+Name+" is not the first audioProgrammeLabel of the audioProgramme (actual \""+Title+"\", expected \""+Programme_Label+"\", Operational Mode A)");
+                    Errors.Add(conformance::Mxf_MCATitle_MismatchAudioProgrammeLabel, {{"name", Name}, {"actual", Title}, {"expected", Programme_Label}});
                 else if (Programme_Label.empty() && Title!=Programme_Name)
-                    Warnings.Add("MCATitle of "+Name+" is not the audioProgrammeName of the audioProgramme (actual \""+Title+"\", expected \""+Programme_Name+"\", Operational Mode A)");
+                    Warnings.Add(conformance::Mxf_MCATitle_MismatchAudioProgrammeName, {{"name", Name}, {"actual", Title}, {"expected", Programme_Name}});
             }
         #endif //defined(MEDIAINFO_ADM_YES)
     }
@@ -6865,13 +6773,13 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
         {
             const auto Programmes=AdmContent->ID_List("audioProgramme");
             if (Programmes.empty())
-                Errors.Add("ADM metadata does not define an audioProgramme (Operational Mode A)");
+                Errors.Add(conformance::Mxf_ADMMetadataAudioProgramme_Missing, {});
             for (const auto& Programme : Programmes)
             {
                 const auto Programme_Labels=Programmes_Labels.find(Programme);
                 const auto Count=Programme_Labels==Programmes_Labels.end()?0:Programme_Labels->second;
                 if (Count!=1)
-                    Errors.Add("audioProgramme "+Programme+" is not referenced by one ADMSoundfieldGroupLabelSubDescriptor (actual "+to_string(Count)+", Operational Mode A)");
+                    Errors.Add(conformance::Mxf_audioProgramme_NotReferenced, {{"programme", Programme}, {"actual", Count}});
             }
             if (Chna)
             {
@@ -6880,7 +6788,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
                     UIDs_Mapped.insert(Raw_UTF16_Get(Property_Get(SetProperties_Get(Mapping, Groups::ADMChannelMapping), Elements::ADMAudioTrackUID)));
                 for (const auto& UID : AdmContent->ID_List("audioTrackUID"))
                     if (UIDs_Mapped.find(UID)==UIDs_Mapped.end())
-                        Errors.Add("audioTrackUID "+UID+" of the ADM metadata is not mapped to a channel of the Sound Track (Operational Mode A)");
+                        Errors.Add(conformance::Mxf_audioTrackUID_MissingChannelMapping, {{"uid", UID}});
             }
         }
     #else //defined(MEDIAINFO_ADM_YES)
@@ -6897,23 +6805,23 @@ void File_Mxf::CompliantWith_St20672_Audio (const descriptor& Sound, const prope
     const auto& EssenceContainer=Sound.EssenceContainer;
     const auto WaveClipWrapped=Raw_UL(0x060E2B3404010101LL, 0x0D01030102060200LL);
     if (EssenceContainer.hi==(int64u)-1 || !Raw_IsSame(Raw_UL(EssenceContainer.hi, EssenceContainer.lo), WaveClipWrapped))
-        Errors.Add("Essence Container is not Wave Clip-Wrapped (actual "+(EssenceContainer.hi==(int64u)-1?string("none"):Raw_Hex(Raw_UL(EssenceContainer.hi, EssenceContainer.lo)))+", expected "+Raw_Hex(WaveClipWrapped)+')');
+        Errors.Add(conformance::Mxf_EssenceContainer_WrongNotWaveClipWrapped, {{"actual", EssenceContainer.hi==(int64u)-1?string("none"):Raw_Hex(Raw_UL(EssenceContainer.hi, EssenceContainer.lo))}, {"expected", Raw_Hex(WaveClipWrapped)}});
     const auto AudioSamplingRate=Property_Get(Sound_Properties, 0x3D03);
     if (!AudioSamplingRate || (*AudioSamplingRate!=Raw_Rational(48000, 1) && *AudioSamplingRate!=Raw_Rational(96000, 1)))
-        Errors.Add("Audio Sampling Rate is not 48000 or 96000 Hz (actual "+(AudioSamplingRate?Raw_Text(*AudioSamplingRate, true):string("none"))+')');
+        Errors.Add(conformance::Mxf_AudioSamplingRate_Wrong, {{"actual", AudioSamplingRate?Raw_Text(*AudioSamplingRate, true):string("none")}});
     else
     {
         const auto SampleRate=Property_Get(Sound_Properties, 0x3001);
         if (!SampleRate || *SampleRate!=*AudioSamplingRate)
-            Errors.Add("Sample Rate is not the Audio Sampling Rate (actual "+(SampleRate?Raw_Text(*SampleRate, true):string("none"))+", expected "+Raw_Text(*AudioSamplingRate, true)+')');
+            Errors.Add(conformance::Mxf_SampleRate_MismatchAudioSamplingRate, {{"actual", SampleRate?Raw_Text(*SampleRate, true):string("none")}, {"expected", Raw_Text(*AudioSamplingRate, true)}});
     }
     const auto QuantizationBits=Property_Get(Sound_Properties, 0x3D01);
     if (!QuantizationBits || *QuantizationBits!=Raw_UInt(24, 4))
-        Errors.Add("Quantization Bits is not 24 (actual "+(QuantizationBits?Raw_Text(*QuantizationBits):string("none"))+')');
+        Errors.Add(conformance::Mxf_QuantizationBits_Wrong, {{"actual", QuantizationBits?Raw_Text(*QuantizationBits):string("none")}});
     if (!Property_Get(Sound_Properties, Elements::ReferenceAudioAlignmentLevel))
-        Warnings.Add("Reference Audio Alignment Level is not present");
+        Warnings.Add(conformance::Mxf_ReferenceAudioAlignmentLevel_Missing, {});
     if (!Property_Get(Sound_Properties, Elements::ReferenceImageEditRate))
-        (St20672_Is2013?Errors:Warnings).Add("Reference Image Edit Rate is not present"); //"Shall be present" in SMPTE ST 2067-2:2013, "should be present" since SMPTE ST 2067-2:2016
+        (St20672_Is2013?Errors:Warnings).Add(St20672_Is2013?conformance::Mxf_ReferenceImageEditRate_MissingRequired:conformance::Mxf_ReferenceImageEditRate_Missing, {}); //"Shall be present" in SMPTE ST 2067-2:2013, "should be present" since SMPTE ST 2067-2:2016
 }
 
 //---------------------------------------------------------------------------
@@ -6975,54 +6883,54 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
     auto& Warnings=Results.TrackFile_Warnings;
 
     //Helpers for the items of both a Track File and an Essence Component, the other items are added to one list only
-    const auto Error=[&](const string& Value) {
-        Errors.Add(Value);
-        Results.EssenceComponent_Errors.Add(Value);
+    const auto Error=[&](conformance::id Id, const conformance::args& Args={}) {
+        Errors.Add(Id, Args);
+        Results.EssenceComponent_Errors.Add(Id, Args);
     };
-    const auto Warning=[&](const string& Value) {
-        Warnings.Add(Value);
-        Results.EssenceComponent_Warnings.Add(Value);
+    const auto Warning=[&](conformance::id Id, const conformance::args& Args={}) {
+        Warnings.Add(Id, Args);
+        Results.EssenceComponent_Warnings.Add(Id, Args);
     };
 
     //Instance UIDs unique in a Header Metadata (SMPTE ST 377-1), the other checks use the first set with a reused Instance UID
     if (!InstanceUID_Duplicates.empty())
-        Error("Instance UID of a set is the one of another set of the same Header Metadata (actual "+to_string(InstanceUID_Duplicates.size())+(InstanceUID_Duplicates.size()==1?" set)":" sets)"));
+        Error(InstanceUID_Duplicates.size()==1?conformance::Mxf_HeaderMetadataInstanceUID_Duplicate:conformance::Mxf_HeaderMetadataInstanceUID_DuplicateSets, {{"actual", InstanceUID_Duplicates.size()}});
 
     //Content Storage (Table 9)
     vector<int128u> MaterialPackages, TopLevelPackages, EssenceContainerDatas;
     ContentStorage_Packages_Get(MaterialPackages, TopLevelPackages, EssenceContainerDatas);
     if (MaterialPackages.size()!=1)
-        Error("Content Storage does not have one Material Package (actual "+to_string(MaterialPackages.size())+')');
+        Error(conformance::Mxf_MaterialPackageCount_Wrong, {{"actual", MaterialPackages.size()}});
     if (TopLevelPackages.size()!=1)
-        Error("Content Storage does not have one Top-Level File Package (actual "+to_string(TopLevelPackages.size())+')');
+        Error(conformance::Mxf_TopLevelFilePackageCount_Wrong, {{"actual", TopLevelPackages.size()}});
     int64u BodySID=0, IndexSID=0;
     if (EssenceContainerDatas.size()!=1)
-        Error("Content Storage does not have one Essence Container Data (actual "+to_string(EssenceContainerDatas.size())+')');
+        Error(conformance::Mxf_EssenceContainerDataCount_Wrong, {{"actual", EssenceContainerDatas.size()}});
     else
     {
         const auto& EssenceContainerData=SetProperties_Get(EssenceContainerDatas[0]);
         if (!Raw_UInt_Get(Property_Get(EssenceContainerData, 0x3F07), 4, BodySID) || !BodySID)
-            Error("BodySID of the Essence Container Data is not present");
+            Error(conformance::Mxf_EssenceContainerDataBodySID_Missing, {});
         if (!Raw_UInt_Get(Property_Get(EssenceContainerData, 0x3F06), 4, IndexSID) || !IndexSID)
-            Error("IndexSID of the Essence Container Data is not present");
+            Error(conformance::Mxf_EssenceContainerDataIndexSID_Missing, {});
         else if (IndexSID==BodySID)
-            Error("IndexSID of the Essence Container Data is the BodySID (actual "+to_string(IndexSID)+')');
+            Error(conformance::Mxf_EssenceContainerDataIndexSID_DuplicateOfBodySID, {{"actual", IndexSID}});
     }
 
     //Preface (5.1.1, 5.2.1, 5.2.2)
     const auto& Preface=SetProperties_Get(Preface_Current);
     const auto OperationalPattern=Property_Get(Preface, 0x3B09);
     if (!OperationalPattern || OperationalPattern->size()!=16 || !IsOP1a(BigEndian2int64u(OperationalPattern->data()), BigEndian2int64u(OperationalPattern->data()+8)))
-        Error("Operational Pattern is not OP1a with internal essence (actual "+(OperationalPattern?Raw_Text(*OperationalPattern):string("none"))+')');
+        Error(conformance::Mxf_OperationalPattern_Wrong, {{"actual", OperationalPattern?Raw_Text(*OperationalPattern):string("none")}});
     else if ((*OperationalPattern)[14]&0x0C)
-        Error("Operational Pattern qualifiers are not stream file and uni-track (actual "+Raw_Text(*OperationalPattern)+')');
+        Error(conformance::Mxf_OperationalPatternQualifiers_Wrong, {{"actual", Raw_Text(*OperationalPattern)}});
     if (TopLevelPackages.size()==1)
     {
         const auto PrimaryPackage=Property_Get(Preface, 0x3B08);
         if (!PrimaryPackage)
-            Error("Primary Package of the Preface is not present");
+            Error(conformance::Mxf_PrimaryPackage_Missing, {});
         else if (PrimaryPackage->size()!=16 || BigEndian2int64u(PrimaryPackage->data())!=TopLevelPackages[0].hi || BigEndian2int64u(PrimaryPackage->data()+8)!=TopLevelPackages[0].lo)
-            Error("Primary Package of the Preface is not the Top-Level File Package");
+            Error(conformance::Mxf_PrimaryPackage_Mismatch, {});
     }
 
     //Tracks of the Packages (5.1.3, Table 9), Package UID (SMPTE ST 2067-2 5.1.5), Origin (SMPTE ST 2067-2 5.1.7), Filler (SMPTE ST 2067-2 5.1.8)
@@ -7043,9 +6951,9 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
         {
             const auto TrackKey=SetKeys.find(Track.Track->first);
             if (TrackKey!=SetKeys.end() && TrackKey->second==Groups::StaticTrack)
-                Warning("Static Track is present");
+                Warning(conformance::Mxf_StaticTrack_Present, {});
             else if (TrackKey!=SetKeys.end() && TrackKey->second==Groups::EventTrack && Track.Kind!='M')
-                Error("Event Track is not a Descriptive Metadata Track");
+                Error(conformance::Mxf_EventTrackKind_Wrong, {});
             if (Track.Kind=='V' || Track.Kind=='A' || Track.Kind=='D')
             {
                 EssenceTracks++;
@@ -7055,18 +6963,18 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
                 continue;
             int64u Origin;
             if (Raw_UInt_Get(Property_Get(*Track.Properties, 0x4B02), 8, Origin) && Origin)
-                Errors.Add("Origin of a Track of the Top-Level File Package is not 0 (actual "+to_string((int64s)Origin)+')');
+                Errors.Add(conformance::Mxf_TopLevelFilePackageTrackOrigin_Wrong, {{"actual", (int64s)Origin}});
             const auto Sequence=Components.find(Track.Track->second.Sequence);
             if (Sequence!=Components.end())
                 for (const auto& Component : Sequence->second.StructuralComponents)
                 {
                     const auto ComponentKey=SetKeys.find(Component);
                     if (ComponentKey!=SetKeys.end() && ComponentKey->second==Groups::FillerGroup)
-                        Errors.Add("Top-Level File Package references a Filler");
+                        Errors.Add(conformance::Mxf_TopLevelFilePackageFiller_Present, {});
                 }
         }
         if (EssenceTracks!=1)
-            Error(string(Package_Name)+" does not have one Essence Track (actual "+to_string(EssenceTracks)+')');
+            Error(conformance::Mxf_PackageEssenceTrackCount_Wrong, {{"package_name", string(Package_Name)}, {"actual", EssenceTracks}});
         if (!IsMaterialPackage)
         {
             EssenceTrack=nullptr;
@@ -7078,7 +6986,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
             const auto PackageUID=Property_Get(SetProperties_Get(Package_UID), 0x4401);
             const string UMID_Expected("\x06\x0A\x2B\x34\x01\x01\x01\x05\x01\x01\x0F\x20\x13\x00\x00\x00", 16);
             if (!PackageUID || PackageUID->size()!=32 || PackageUID->compare(0, 16, UMID_Expected))
-                Errors.Add("Package UID of the Top-Level File Package is not a basic UMID with a UUID material number (actual "+(PackageUID?Raw_Hex(PackageUID->substr(0, 16)):string("none"))+", expected "+Raw_Hex(UMID_Expected)+')');
+                Errors.Add(conformance::Mxf_TopLevelFilePackageUID_Wrong, {{"actual", PackageUID?Raw_Hex(PackageUID->substr(0, 16)):string("none")}, {"expected", Raw_Hex(UMID_Expected)}});
         }
     }
 
@@ -7098,7 +7006,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
             Descriptor_Key=DescriptorKey;
         }
         else
-            Error("Top-Level File Package does not reference a File Descriptor");
+            Error(conformance::Mxf_TopLevelFilePackageFileDescriptor_Missing, {});
     }
     const char* Wrapping="";
     auto SampleRate_IsFieldRate=false; //SMPTE ST 422 I1
@@ -7115,18 +7023,18 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
                 Others++;
         }
         if (Others || VbiAnc<2)
-            Error("File Descriptor is a Multiple Descriptor without only VBI and ANC data");
+            Error(conformance::Mxf_FileDescriptor_NotPermittedMultipleDescriptor, {});
     }
     else if (Descriptor && Descriptor->EssenceContainer.hi!=(int64u)-1)
     {
         const auto EssenceContainer=Raw_UL(Descriptor->EssenceContainer.hi, Descriptor->EssenceContainer.lo);
         const auto IsIsxd=Descriptor->EssenceContainer.lo==0x0E09060701010103LL; //SMPTE ST 2067-202, its label does not comply with SMPTE ST 379-2
         if ((Descriptor->EssenceContainer.lo>>32)!=0x0D010301 && !IsIsxd)
-            Error("Essence Container is not an MXF Generic Container (actual "+Raw_Hex(EssenceContainer)+')');
+            Error(conformance::Mxf_EssenceContainer_WrongNotGenericContainer, {{"actual", Raw_Hex(EssenceContainer)}});
         const auto EssenceContainers=Property_Get(Preface, 0x3B0A);
         const auto EssenceContainers_Count=(EssenceContainers && EssenceContainers->size()>=8)?BigEndian2int32u(EssenceContainers->data()):0;
         if (EssenceContainers_Count!=1)
-            Error("Essence Containers of the Preface do not have one entry (actual "+to_string(EssenceContainers_Count)+')');
+            Error(conformance::Mxf_PrefaceEssenceContainersCount_Wrong, {{"actual", EssenceContainers_Count}});
         else
         {
             //Encrypted Essence Container labels of SMPTE ST 429-6 are permitted (SMPTE ST 2067-2 5.2.4)
@@ -7135,7 +7043,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
              && !Raw_IsSame(Preface_EssenceContainer, Raw_UL(0x060E2B3404010107LL, 0x0D010301020B0100LL))
              && !Raw_IsSame(Preface_EssenceContainer, Raw_UL(0x060E2B340401010DLL, 0x0D010301020B0200LL))
              && !Raw_IsSame(Preface_EssenceContainer, Raw_UL(0x060E2B340401010DLL, 0x0D010301020B0300LL)))
-                Error("Essence Container of the Preface is not the one of the File Descriptor (actual "+Raw_Hex(Preface_EssenceContainer)+", expected "+Raw_Hex(EssenceContainer)+')');
+                Error(conformance::Mxf_PrefaceEssenceContainer_MismatchFileDescriptor, {{"actual", Raw_Hex(Preface_EssenceContainer)}, {"expected", Raw_Hex(EssenceContainer)}});
         }
         Wrapping=IsIsxd?"Frame":Mxf_EssenceContainer_Mapping(Descriptor->EssenceContainer.lo);
         if ((Descriptor->EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)==Labels::MXFGCJPEG2000PictureMappings)
@@ -7154,38 +7062,38 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
         {
             case Labels::MXFGCAESBWFAudio :
                 if (Descriptor_Key!=Groups::WAVEPCMDescriptor && Descriptor_Key!=Groups::AES3PCMDescriptor)
-                    Error("File Descriptor of PCM audio is not a Wave Audio Essence Descriptor");
+                    Error(conformance::Mxf_PCMFileDescriptor_Wrong, {});
                 break;
             case Labels::MXFGCGenericVBIDataMappingUndefinedPayload :
                 if (Descriptor_Key!=Groups::VBIDataDescriptor)
-                    Error("File Descriptor of VBI data is not a VBI Data Descriptor");
+                    Error(conformance::Mxf_VBIFileDescriptor_Wrong, {});
                 break;
             case Labels::MXFGCGenericANCDataMappingUndefinedPayload :
                 if (Descriptor_Key!=Groups::ANCDataDescriptor)
-                    Error("File Descriptor of ANC data is not an ANC Data Descriptor");
+                    Error(conformance::Mxf_ANCFileDescriptor_Wrong, {});
                 break;
             default : ;
         }
     }
     else if (Descriptor)
-        Error("Essence Container of the File Descriptor is not present");
+        Error(conformance::Mxf_FileDescriptorEssenceContainer_Missing, {});
     const auto IsFrameWrapped=!strncmp(Wrapping, "Frame", 5);
     const auto IsClipWrapped=!strncmp(Wrapping, "Clip", 4);
     const auto EssenceKind=EssenceTrack?EssenceTrack->Kind:'\0';
     if (EssenceKind=='V' && *Wrapping && !IsFrameWrapped)
-        Error(string("Picture essence is not frame-wrapped (actual ")+Wrapping+')');
+        Error(conformance::Mxf_PictureEssenceWrapping_Wrong, {{"actual", Wrapping}});
     if (EssenceKind=='A' && *Wrapping && !IsClipWrapped)
-        Error(string("Audio essence is not clip-wrapped (actual ")+Wrapping+')');
+        Error(conformance::Mxf_AudioEssenceWrapping_Wrong, {{"actual", Wrapping}});
     if (ContentPackage_Elements.size()>1)
-        Error("Essence Container does not contain one kind of essence element (actual "+to_string(ContentPackage_Elements.size())+')');
+        Error(conformance::Mxf_EssenceContainerElementKindCount_Wrong, {{"actual", ContentPackage_Elements.size()}});
     if (SDTI_IsPresent || SDTI_PackageMetadataSet_IsPresent)
-        Warning("System Item is present");
+        Warning(conformance::Mxf_SystemItem_Present, {});
     for (const auto& Set : SetKeys)
     {
         if (Set.second==Groups::NetworkLocator)
-            Warning("Network Locator is present");
+            Warning(conformance::Mxf_NetworkLocator_Present, {});
         if (Set.second==Groups::TextLocator)
-            Warning("Text Locator is present");
+            Warning(conformance::Mxf_TextLocator_Present, {});
     }
 
     //Edit Rate of the Essence Tracks (Table 9), the edit rate of clip-wrapped audio which is not PCM may be defined by its application (e.g. SMPTE ST 2067-201)
@@ -7219,7 +7127,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
         {
             const auto EditRate=Property_Get(*Track_Properties, 0x4B01);
             if (EditRate && Mxf_Rational_Normalized(*EditRate)!=Mxf_Rational_Normalized(*EssenceRate) && (!EssenceRate_Other || Mxf_Rational_Normalized(*EditRate)!=Mxf_Rational_Normalized(*EssenceRate_Other)))
-                Error("Edit Rate of an Essence Track is not the "+string(EssenceRate_Name)+" (actual "+Raw_Text(*EditRate, true)+", expected "+Raw_Text(*EssenceRate, true)+(EssenceRate_Other?(" or "+Raw_Text(*EssenceRate_Other, true)):string())+')');
+                Error(EssenceRate_Other?conformance::Mxf_EssenceTrackEditRate_MismatchEither:conformance::Mxf_EssenceTrackEditRate_Mismatch, {{"essence_rate_name", string(EssenceRate_Name)}, {"actual", Raw_Text(*EditRate, true)}, {"expected", Raw_Text(*EssenceRate, true)}, {"expected_2", EssenceRate_Other?Raw_Text(*EssenceRate_Other, true):string()}});
         }
 
     //Partitions (5.1.1, 5.1.5, 5.2.5, 5.3)
@@ -7229,9 +7137,9 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
     vector<const partition*> EssencePartitions;
     set<int32u> KAGSizes;
     if (!HeaderPartition)
-        Error("Header Partition is missing");
+        Error(conformance::Mxf_HeaderPartition_Missing, {});
     else if (HeaderPartition->StreamOffset)
-        Error("Header Partition does not start at the first byte of the file (actual offset "+to_string(HeaderPartition->StreamOffset)+')');
+        Error(conformance::Mxf_HeaderPartition_WrongPosition, {{"offset", HeaderPartition->StreamOffset}});
     for (const auto& Partition : Partitions)
     {
         if (Partition.KAGSize!=1)
@@ -7251,22 +7159,22 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
         if (Partition.BodySID)
             Content_Add(Partition.Status==0x11?"Generic Stream":"Essence");
         if (Content_Count>1)
-            Error("Partition does not contain one kind of data (actual "+Content+" in the Partition at offset "+to_string(Partition.StreamOffset)+')');
+            Error(conformance::Mxf_PartitionDataKindCount_Wrong, {{"actual", Content}, {"offset", Partition.StreamOffset}});
         if (BodySID && Partition.BodySID==BodySID && Partition.Status!=0x11)
             EssencePartitions.push_back(&Partition);
     }
     if (!KAGSizes.empty())
-        Error("KAG size is not 1 (actual "+to_string(*KAGSizes.begin())+')');
+        Error(conformance::Mxf_KAGSize_Wrong, {{"actual", *KAGSizes.begin()}, {"expected", "1"}});
     if ((!HeaderPartition || HeaderPartition->Status!=0x04) && (!FooterPartition || FooterPartition->Status!=0x04))
-        Error("Header Partition and Footer Partition are not Closed Complete");
+        Error(conformance::Mxf_HeaderFooterPartitionStatus_Wrong, {});
     if (!FooterPartition)
-        Error(FooterPartition_IsNotAtRandomIndexPack()?"Footer Partition is not at the offset given by the Random Index Pack":"Footer Partition is missing");
+        Error(FooterPartition_IsNotAtRandomIndexPack()?conformance::Mxf_FooterPartition_NotAtRandomIndexPackOffset:conformance::Mxf_FooterPartition_Missing, {});
     else if (FooterPartition->HeaderByteCount && FooterPartition->Status!=0x04)
-        Error("Footer Partition with Header Metadata is not Closed Complete");
+        Error(conformance::Mxf_FooterPartitionStatus_WrongWithHeaderMetadata, {});
     if (!RandomIndexPacks_AlreadyParsed)
-        Error("Random Index Pack is missing");
+        Error(conformance::Mxf_RandomIndexPack_Missing, {});
     if (IsClipWrapped && (EssencePartitions.size()>1 || (EssencePartitions.empty() && Partitions_AreAll)))
-        Error("Clip-wrapped essence is not in one Partition (actual "+to_string(EssencePartitions.size())+')');
+        Error(conformance::Mxf_ClipWrappedEssencePartitionCount_Wrong, {{"actual", EssencePartitions.size()}});
 
     //Index Tables (5.1.1, 5.1.6 to 5.1.8)
     int64u Duration=(int64u)-1;
@@ -7293,12 +7201,12 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
     if (IndexSID && !IndexSegments)
     {
         if (Partitions_AreAll) //Else it may be in a partition not parsed
-            Error("Index Table is missing");
+            Error(conformance::Mxf_IndexTable_Missing, {});
     }
     else if (Partitions_AreAll && IndexSegments && !IsCbe && IsFrameWrapped && Duration!=(int64u)-1 && IndexDuration!=Duration) //Clip-wrapped essence may have one entry (e.g. SMPTE ST 429-5)
-        Error("Index Table does not index all edit units (actual "+to_string(IndexDuration)+", expected "+to_string(Duration)+')');
+        Error(conformance::Mxf_IndexTable_MissingEditUnits, {{"actual", IndexDuration}, {"expected", Duration}});
     if (Partitions_AreAll && IndexSegments && !IsCbe && Descriptor && (Descriptor->EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)==Labels::MXFGCAESBWFAudio) //Else a calculated one may be in a partition not parsed
-        Error("Index Table of constant bitrate audio is not a calculated one");
+        Error(conformance::Mxf_CBRAudioIndexTable_Wrong, {});
 
     //Edit Unit at the start of each essence partition, from the first Index Table indexing its Body Offset
     vector<int64u> EssencePartitions_Starts;
@@ -7388,7 +7296,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
             for (size_t i=0; i<Spacings.size(); i++)
                 if ((i+1<Spacings.size() && Spacings[i]<Period-Tolerance) || Spacings[i]>Period+Tolerance)
                 {
-                    List.Add(string(IsTrackFile?"Body Partitions do not occur every 54 to 66 s":"Body Partitions are not regularly spaced")+" (actual "+Ztring::ToZtring(Spacings[i], 3).To_UTF8()+" s for the Partition at offset "+to_string(EssencePartitions[i]->StreamOffset)+')');
+                    List.Add(IsTrackFile?conformance::Mxf_BodyPartitionSpacing_Wrong:conformance::Mxf_BodyPartitionSpacing_NotConstant, {{"actual", Ztring::ToZtring(Spacings[i], 3).To_UTF8()}, {"offset", EssencePartitions[i]->StreamOffset}});
                     break;
                 }
         };
@@ -7411,7 +7319,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
             const size_t i=upper_bound(NextStarts_Max.begin(), NextStarts_Max.end(), IndexStartPosition)-NextStarts_Max.begin(); //First essence partition if the start of each one is unknown
             if (EssencePartitions[i]->StreamOffset>Segment.StreamOffset)
             {
-                Errors.Add("Index Table Segment is before the essence it indexes (actual Index Table Segment at offset "+to_string(Segment.StreamOffset)+", essence at offset "+to_string(EssencePartitions[i]->StreamOffset)+')');
+                Errors.Add(conformance::Mxf_IndexTableSegment_WrongPosition, {{"offset", Segment.StreamOffset}, {"essence_offset", EssencePartitions[i]->StreamOffset}});
                 break;
             }
         }
@@ -7466,13 +7374,13 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St20672 (conformance_errors
         const auto ChannelAssignment=Property_Get(Descriptor_Properties, 0x3D32);
         const auto ChannelAssignment_Expected=Raw_UL(0x060E2B340401010DLL, 0x0402021004010000LL);
         if (!ChannelAssignment || !Raw_IsSame(*ChannelAssignment, ChannelAssignment_Expected))
-            Errors.Add("Channel Assignment is not the label of SMPTE ST 2067-2 (actual "+(ChannelAssignment?Raw_Hex(*ChannelAssignment):string("none"))+", expected "+Raw_Hex(ChannelAssignment_Expected)+')');
+            Errors.Add(conformance::Mxf_ChannelAssignment_MismatchSt20672Label, {{"actual", ChannelAssignment?Raw_Hex(*ChannelAssignment):string("none")}, {"expected", Raw_Hex(ChannelAssignment_Expected)}});
 
         //Multichannel Audio Labeling (5.3.6)
         CompliantWith_St20672_Labels(Descriptor_Properties, SubDescriptors, Errors);
         St20672_Labels_Descriptor=Package.Descriptor;
         if (McaLabels_ErrorCount)
-            Errors.Add("MCA Label Sub-Descriptors are not compliant with SMPTE ST 377-4");
+            Errors.Add(conformance::Mxf_St3774Compliance_Wrong, {});
     }
     else if (EssenceTrack->Kind=='D')
     {
@@ -7480,36 +7388,36 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St20672 (conformance_errors
         {
             //Timed Text Track File (5.4)
             if (Property_Get(Descriptor_Properties, 0x3E01))
-                Errors.Add("Data Essence Coding is present");
+                Errors.Add(conformance::Mxf_DataEssenceCoding_Present, {});
             const auto& EssenceContainer=Descriptor->second.EssenceContainer;
             const auto TimedTextClipWrapped=Raw_UL(0x060E2B340401010ALL, 0x0D01030102130101LL);
             if (EssenceContainer.hi==(int64u)-1 || !Raw_IsSame(Raw_UL(EssenceContainer.hi, EssenceContainer.lo), TimedTextClipWrapped))
-                Errors.Add("Essence Container is not Timed Text (actual "+(EssenceContainer.hi==(int64u)-1?string("none"):Raw_Hex(Raw_UL(EssenceContainer.hi, EssenceContainer.lo)))+", expected "+Raw_Hex(TimedTextClipWrapped)+')');
+                Errors.Add(conformance::Mxf_EssenceContainer_WrongNotTimedText, {{"actual", EssenceContainer.hi==(int64u)-1?string("none"):Raw_Hex(Raw_UL(EssenceContainer.hi, EssenceContainer.lo))}, {"expected", Raw_Hex(TimedTextClipWrapped)}});
             if (Raw_UTF16_Get(Property_Get(Descriptor_Properties, Elements::NamespaceURI)).empty())
-                Errors.Add("NamespaceURI of the Timed Text Descriptor is not present");
+                Errors.Add(conformance::Mxf_TimedTextNamespaceURI_Missing, {});
             const auto UCSEncoding=Raw_UTF16_Get(Property_Get(Descriptor_Properties, Elements::UCSEncoding));
             auto UCSEncoding_Upper=UCSEncoding; //Character set names are case-insensitive
             for (auto& Character : UCSEncoding_Upper)
                 if (Character>='a' && Character<='z')
                     Character-='a'-'A';
             if (UCSEncoding_Upper!="UTF-8")
-                Errors.Add("UCSEncoding of the Timed Text Descriptor is not UTF-8 (actual "+(UCSEncoding.empty()?string("none"):('"'+UCSEncoding+'"'))+')');
+                Errors.Add(conformance::Mxf_TimedTextUCSEncoding_Wrong, {{"actual", UCSEncoding.empty()?string("none"):('"'+UCSEncoding+'"')}});
             for (const auto& SubDescriptor : SubDescriptors)
             {
                 if (!SetKey_Is(SubDescriptor, Groups::DCTimedTextResourceSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
                     continue;
                 const auto MIMEMediaType=Raw_UTF16_Get(Property_Get(SetProperties_Get(SubDescriptor, Groups::DCTimedTextResourceSubDescriptor), Elements::MIMEType));
                 if (MIMEMediaType=="application/x-font-opentype")
-                    Warnings.Add("MIMEMediaType of a font resource is application/x-font-opentype");
+                    Warnings.Add(conformance::Mxf_FontResourceMIMEMediaType_NotRecommended, {});
                 else if (MIMEMediaType!="image/png" && MIMEMediaType!="font/otf")
-                    Errors.Add("MIMEMediaType of an Ancillary Resource is not image/png or font/otf (actual "+(MIMEMediaType.empty()?string("none"):('"'+MIMEMediaType+'"'))+')');
+                    Errors.Add(conformance::Mxf_AncillaryResourceMIMEMediaType_Wrong, {{"actual", MIMEMediaType.empty()?string("none"):('"'+MIMEMediaType+'"')}});
             }
         }
         else if ((Descriptor->second.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)==Labels::MXFGCGenericANCDataMappingUndefinedPayload)
         {
             //Ancillary Data Track File (5.5)
             if (DescriptorKey!=Groups::ANCDataDescriptor)
-                Errors.Add("File Descriptor of the Ancillary Data Track File is not an ANC Data Descriptor");
+                Errors.Add(conformance::Mxf_AncillaryDataTrackFileDescriptor_Wrong, {});
         }
     }
     //No constraint on the essence of Image Track Files (5.2)
@@ -7539,19 +7447,19 @@ void File_Mxf::CompliantWith_St20672_Labels (const properties& Sound_Properties,
             GroupsOfSoundfieldGroups.push_back(&SetProperties_Get(SubDescriptor, Groups::GroupOfSoundfieldGroupsLabelSubDescriptor));
     }
     if (ChannelLabels.size()!=ChannelCount)
-        Errors.Add("AudioChannelLabelSubDescriptor count is not the Channel Count (actual "+to_string(ChannelLabels.size())+", expected "+to_string(ChannelCount)+')');
+        Errors.Add(conformance::Mxf_AudioChannelLabelSubDescriptorCount_Mismatch, {{"actual", ChannelLabels.size()}, {"expected", ChannelCount}});
     map<int64u, size_t> Channels; //Count of AudioChannelLabelSubDescriptor per channel
     const string* SoundfieldGroup_LinkID=nullptr;
     if (SoundfieldGroups.size()!=1)
-        Errors.Add("SoundfieldGroupLabelSubDescriptor count is not 1 (actual "+to_string(SoundfieldGroups.size())+')');
+        Errors.Add(conformance::Mxf_SoundfieldGroupLabelSubDescriptorCount_Wrong, {{"actual", SoundfieldGroups.size()}});
     else
     {
         SoundfieldGroup_LinkID=Property_Get(*SoundfieldGroups[0], Elements::MCALinkID);
         if (!SoundfieldGroup_LinkID)
-            Errors.Add("MCALinkID of the SoundfieldGroupLabelSubDescriptor is not present");
+            Errors.Add(conformance::Mxf_SoundfieldGroupLabelSubDescriptorMCALinkID_Missing, {});
     }
     if (GroupsOfSoundfieldGroups.size()>1)
-        Errors.Add("GroupOfSoundfieldGroupsLabelSubDescriptor count is more than 1 (actual "+to_string(GroupsOfSoundfieldGroups.size())+')');
+        Errors.Add(conformance::Mxf_GroupOfSoundfieldGroupsLabelSubDescriptorCount_MoreThan1, {{"actual", GroupsOfSoundfieldGroups.size()}});
     for (const auto ChannelLabel : ChannelLabels)
     {
         int64u ChannelID=1; //Item may be omitted for the first channel
@@ -7561,18 +7469,18 @@ void File_Mxf::CompliantWith_St20672_Labels (const properties& Sound_Properties,
         Channels[ChannelID]++;
         const auto SoundfieldGroupLinkID=Property_Get(*ChannelLabel, Elements::SoundfieldGroupLinkID);
         if (!SoundfieldGroupLinkID)
-            Errors.Add("SoundfieldGroupLinkID of an AudioChannelLabelSubDescriptor is not present");
+            Errors.Add(conformance::Mxf_AudioChannelLabelSoundfieldGroupLinkID_Missing, {});
         else if (SoundfieldGroup_LinkID && *SoundfieldGroupLinkID!=*SoundfieldGroup_LinkID)
-            Errors.Add("AudioChannelLabelSubDescriptor does not reference the SoundfieldGroupLabelSubDescriptor");
+            Errors.Add(conformance::Mxf_AudioChannelLabelSoundfieldGroupLinkID_Mismatch, {});
         if (!Property_Get(*ChannelLabel, Elements::MCATagName))
-            Errors.Add("MCATagName of an AudioChannelLabelSubDescriptor is not present");
+            Errors.Add(conformance::Mxf_AudioChannelLabelMCATagName_Missing, {});
     }
     for (int64u Channel=1; Channel<=ChannelCount && Channel<=0xFFFF; Channel++)
     {
         const auto Count=Channels.find(Channel);
         if (Count==Channels.end() || Count->second!=1)
         {
-            Errors.Add("Audio channel is not associated with one AudioChannelLabelSubDescriptor (actual "+to_string(Count==Channels.end()?0:Count->second)+" for channel "+to_string(Channel)+')');
+            Errors.Add(conformance::Mxf_AudioChannelLabelSubDescriptorCount_WrongForChannel, {{"actual", Count==Channels.end()?0:Count->second}, {"channel", Channel}});
             break;
         }
     }
@@ -7594,7 +7502,7 @@ void File_Mxf::CompliantWith_St20672_Labels (const properties& Sound_Properties,
         const auto& Properties=IsSoundfieldGroup?*SoundfieldGroups[i]:*GroupsOfSoundfieldGroups[i-SoundfieldGroups.size()];
         for (const auto& Group_Item : Group_Items)
             if (!Property_Get(Properties, Group_Item.Key))
-                Errors.Add(string(Group_Item.Name)+" of the "+(IsSoundfieldGroup?"SoundfieldGroupLabelSubDescriptor":"GroupOfSoundfieldGroupsLabelSubDescriptor")+" is not present");
+                Errors.Add(conformance::Mxf_LabelSubDescriptorItem_Missing, {{"name", string(Group_Item.Name)}, {"descriptor", IsSoundfieldGroup?"SoundfieldGroupLabelSubDescriptor":"GroupOfSoundfieldGroupsLabelSubDescriptor"}});
     }
 }
 
@@ -7776,24 +7684,24 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         return; //Reported elsewhere
     const auto IsHT=Profile.Family==Jp2k_HT;
     const auto IsIMF=Profile.Family==Jp2k_IMFS || Profile.Family==Jp2k_IMFMR;
-    const auto Error=[&](const string& Value) { Errors.Add("JPEG 2000 codestream: "+Value); };
+    const auto Error=[&](conformance::id Id, conformance::args Args={}) { Errors.Add(Id, std::move(Args)); };
 
     //SIZ marker segment
     if (XOsiz || YOsiz || XTOsiz || YTOsiz)
-        Error("image or tile origin is not 0");
+        Error(conformance::Mxf_Jp2kOrigin_Wrong);
     const auto IsSingleTile=(int64u)XTsiz+XTOsiz>=Xsiz && (int64u)YTsiz+YTOsiz>=Ysiz;
     if (!IsSingleTile && (Profile.Family==Jp2k_BCS || Profile.Family==Jp2k_IMFS || IsHT))
-        Error("image does not have one tile (actual tiles of "+to_string(XTsiz)+'x'+to_string(YTsiz)+')');
+        Error(conformance::Mxf_Jp2kTileCount_Wrong, {{"XTsiz", XTsiz}, {"YTsiz", YTsiz}});
     else if (!IsSingleTile && Profile.Family==Jp2k_BCMR)
     {
         const auto Tiles=(XTsiz && YTsiz)?((((int64u)Xsiz+XTsiz-1)/XTsiz)*(((int64u)Ysiz+YTsiz-1)/YTsiz)):0;
         if (Tiles!=4 || Xsiz%XTsiz || Ysiz%YTsiz || (int64u)XTsiz*2<Xsiz)
-            Error("image does not have 1x1, 2x2 or 1x4 tiles of the same size (actual tiles of "+to_string(XTsiz)+'x'+to_string(YTsiz)+')');
+            Error(conformance::Mxf_Jp2kTileLayout_Wrong, {{"XTsiz", XTsiz}, {"YTsiz", YTsiz}});
     }
     else if (!IsSingleTile && (XTsiz!=YTsiz || (XTsiz!=1024 && !(XTsiz==2048 && Profile.Width_Max>=4096) && !(XTsiz==4096 && Profile.Width_Max>=8192))))
-        Error("tile size is not permitted (actual "+to_string(XTsiz)+'x'+to_string(YTsiz)+')');
+        Error(conformance::Mxf_Jp2kTileSize_NotPermitted, {{"XTsiz", XTsiz}, {"YTsiz", YTsiz}});
     if (Csiz>(IsIMF?3:4))
-        Error("component count is more than "+string(IsIMF?"3":"4")+" (actual "+to_string(Csiz)+')');
+        Error(conformance::Mxf_Jp2kComponentCount_MoreThan, {{"limit", IsIMF?3:4}, {"actual", Csiz}});
     const int8u Ssiz_Max=(Profile.Family==Jp2k_BCS || Profile.Family==Jp2k_BCMR)?11:15;
     auto Ssiz_IsValid=true, Subsampling_IsValid=true, Ssiz_IsSame=true;
     for (int16u i=0; i<Csiz && 36+(size_t)(i+1)*3<=SIZ->size(); i++)
@@ -7811,14 +7719,14 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     if (Csiz>=3 && SIZ->size()>=45 && (*SIZ)[40]!=(*SIZ)[43])
         Subsampling_IsValid=false;
     if (!Ssiz_IsValid)
-        Error("component bit depth is not unsigned 8 to "+to_string(Ssiz_Max+1)+" bits");
+        Error(conformance::Mxf_Jp2kComponentBitDepth_Wrong, {{"bit_depth_max", Ssiz_Max+1}});
     if (IsHT && !Ssiz_IsSame)
-        Error("components do not have the same bit depth");
+        Error(conformance::Mxf_Jp2kComponentBitDepth_NotConstant);
     if (!Subsampling_IsValid)
-        Error("component subsampling is not 4:4:4 or 4:2:2");
+        Error(conformance::Mxf_Jp2kComponentSubsampling_Wrong);
 
     if (IsHT && (Rsiz&0xB000))
-        Error("Rsiz indicates other capabilities than ISO/IEC 15444-1 and ISO/IEC 15444-15 (actual 0x"+Ztring().From_Number(Rsiz, 16).To_UTF8()+')');
+        Error(conformance::Mxf_Jp2kRsiz_NotPermittedCapabilities, {{"actual", Rsiz}});
 
     //CAP marker segment
     auto IsReversible=Profile.Family==Jp2k_BCMR || Profile.Family==Jp2k_IMFMR;
@@ -7828,26 +7736,26 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         const auto CAP=Segment_Get(0xFF50);
         if (!CAP || CAP->size()<4)
         {
-            Error("CAP marker segment is not present");
+            Error(conformance::Mxf_Jp2kCAP_Missing);
             return;
         }
         const auto Pcap=BigEndian2int32u(CAP->data());
         if (Pcap!=0x00020000 || CAP->size()<6)
         {
-            Error("Pcap does not indicate only ISO/IEC 15444-15 (actual 0x"+Ztring().From_Number(Pcap, 16).To_UTF8()+')');
+            Error(conformance::Mxf_Jp2kPcap_Wrong, {{"actual", Pcap}});
             return;
         }
         const auto Ccap15=BigEndian2int16u(CAP->data()+4);
         if (Ccap15&0xC000)
-            Error("Ccap15 is not HTONLY");
+            Error(conformance::Mxf_Jp2kCcap15_WrongNotHTONLY);
         if (Ccap15&0x2000)
-            Error("Ccap15 is not SINGLEHT");
+            Error(conformance::Mxf_Jp2kCcap15_WrongNotSINGLEHT);
         if (Ccap15&0x1000)
-            Error("Ccap15 is not RGNFREE");
+            Error(conformance::Mxf_Jp2kCcap15_WrongNotRGNFREE);
         if (Ccap15&0x0800)
-            Error("Ccap15 is not HOMOGENEOUS");
+            Error(conformance::Mxf_Jp2kCcap15_WrongNotHOMOGENEOUS);
         if (Ccap15&0x07C0)
-            Error("reserved bits of Ccap15 are not 0");
+            Error(conformance::Mxf_Jp2kCcap15ReservedBits_Wrong);
         IsReversible=!(Ccap15&0x0020);
         const auto P=Ccap15&0x001F;
         Magb=(int8u)(!P?8:(P<20?P+8:(P<31?4*(P-19)+27:74)));
@@ -7860,7 +7768,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     int8u Transformation_Default=(int8u)-1;
     map<int16u, pair<int8u, int8u> > Components_Coc; //Component, decomposition levels and transformation of its COC marker segment
     if (!COD || COD->size()<10)
-        Error("COD marker segment is not present");
+        Error(conformance::Mxf_Jp2kCOD_Missing);
     else
     {
         const auto Scod=(int8u)(*COD)[0];
@@ -7874,11 +7782,11 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         const auto Transformation=(int8u)(*COD)[9];
         Transformation_Default=Transformation;
         if (IsHT?Progression>4:Progression!=4)
-            Error("progression order is not "+string(IsHT?"permitted":"CPRL")+" (actual "+to_string(Progression)+')');
+            Error(IsHT?conformance::Mxf_Jp2kProgressionOrder_NotPermitted:conformance::Mxf_Jp2kProgressionOrder_WrongNotCPRL, {{"actual", Progression}});
         else if (IsHT && Progression!=2)
-            Warnings.Add("JPEG 2000 codestream: progression order is not RPCL, the only one permitted since SMPTE ST 2067-21:2026 (actual "+to_string(Progression)+')');
+            Warnings.Add(conformance::Mxf_Jp2kProgressionOrder_NotRecommendedNotRPCL, {{"actual", Progression}});
         if (Layers!=1)
-            Error("number of layers is not 1 (actual "+to_string(Layers)+')');
+            Error(conformance::Mxf_Jp2kLayers_Wrong, {{"actual", Layers}});
         int8u Levels_Max;
         if (IsHT)
             Levels_Max=max(Xsiz, Ysiz)<=2048?5:(max(Xsiz, Ysiz)<=4096?6:7);
@@ -7893,16 +7801,21 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         else
             Levels_Max=5;
         if (!Levels || Levels>Levels_Max)
-            Error("number of decomposition levels is not "+(Levels_Max==32?string("permitted"):("1 to "+to_string(Levels_Max)))+" (actual "+to_string(Levels)+')');
+        {
+            if (Levels_Max==32)
+                Error(conformance::Mxf_Jp2kDecompositionLevels_NotPermitted, {{"actual", Levels}});
+            else
+                Error(conformance::Mxf_Jp2kDecompositionLevels_Wrong, {{"levels_max", Levels_Max}, {"actual", Levels}});
+        }
         if (IsIMF?(Xcb!=5 || Ycb!=5):(Xcb<5 || Xcb>7 || Ycb<5 || Ycb>6 || Xcb+Ycb>12))
-            Error("code-block size is not permitted (actual "+to_string(Xcb<16?(1<<Xcb):0)+'x'+to_string(Ycb<16?(1<<Ycb):0)+')');
+            Error(conformance::Mxf_Jp2kCodeBlockSize_NotPermitted, {{"actual_width", Xcb<16?(1<<Xcb):0}, {"actual_height", Ycb<16?(1<<Ycb):0}});
         if (Style!=(IsHT?0x40:0x00))
-            Error("code-block style is not permitted (actual "+to_string(Style)+", expected "+(IsHT?"64":"0")+')');
+            Error(conformance::Mxf_Jp2kCodeBlockStyle_NotPermitted, {{"actual", Style}, {"expected", IsHT?64:0}});
         if (Transformation!=(IsReversible?1:0))
-            Error("transformation is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string(Transformation)+')');
+            Error(IsReversible?conformance::Mxf_Jp2kTransformation_WrongNotReversible:conformance::Mxf_Jp2kTransformation_WrongNotIrreversible, {{"actual", Transformation}});
         const auto COD_Size=10+((Scod&0x01)?(size_t)Levels+1:0); //Precinct sizes are present if the first bit of Scod is set
         if (COD->size()!=COD_Size)
-            Error("size of the COD marker segment is not the one of its content (actual "+to_string(COD->size())+" bytes, expected "+to_string(COD_Size)+')');
+            Error(conformance::Mxf_Jp2kCODSize_Mismatch, {{"actual", COD->size()}, {"expected", COD_Size}});
         else
         {
             auto Precincts_IsValid=(Scod&0x01)!=0;
@@ -7910,7 +7823,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                 if ((int8u)(*COD)[10+i]!=(i?0x88:0x77))
                     Precincts_IsValid=false;
             if (!Precincts_IsValid)
-                Error("precinct sizes are not 128x128 for the lowest resolution level then 256x256");
+                Error(conformance::Mxf_Jp2kPrecinctSizes_Wrong);
         }
 
         //COC marker segments, with the same values as the COD marker segment
@@ -7920,25 +7833,24 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                 const size_t Ccoc_Size=Csiz<257?1:2;
                 if (COC.size()<Ccoc_Size+6)
                 {
-                    Error("COC marker segment is too small (actual "+to_string(COC.size())+" bytes)");
+                    Error(conformance::Mxf_Jp2kCOCSize_LessThanMinimum, {{"actual", COC.size()}});
                     continue;
                 }
                 const auto Component=Ccoc_Size==1?(int16u)(int8u)COC[0]:BigEndian2int16u(COC.data());
                 const auto Scoc=(int8u)COC[Ccoc_Size];
                 const auto SPcoc=COC.data()+Ccoc_Size+1;
-                const auto Name="COC marker segment of the component "+to_string(Component);
                 Components_Coc[Component]=make_pair((int8u)SPcoc[0], (int8u)SPcoc[4]);
                 if ((int8u)SPcoc[0]!=Levels)
-                    Error("number of decomposition levels of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[0])+", expected "+to_string(Levels)+')');
+                    Error(conformance::Mxf_Jp2kCOCDecompositionLevels_Mismatch, {{"component", Component}, {"actual", (int8u)SPcoc[0]}, {"expected", Levels}});
                 if ((int8u)SPcoc[1]+2!=Xcb || (int8u)SPcoc[2]+2!=Ycb)
-                    Error("code-block size of the "+Name+" is not the one of the COD marker segment (actual "+to_string((int8u)SPcoc[1]+2<16?(1<<((int8u)SPcoc[1]+2)):0)+'x'+to_string((int8u)SPcoc[2]+2<16?(1<<((int8u)SPcoc[2]+2)):0)+", expected "+to_string(Xcb<16?(1<<Xcb):0)+'x'+to_string(Ycb<16?(1<<Ycb):0)+')');
+                    Error(conformance::Mxf_Jp2kCOCCodeBlockSize_Mismatch, {{"component", Component}, {"actual_width", (int8u)SPcoc[1]+2<16?(1<<((int8u)SPcoc[1]+2)):0}, {"actual_height", (int8u)SPcoc[2]+2<16?(1<<((int8u)SPcoc[2]+2)):0}, {"expected_width", Xcb<16?(1<<Xcb):0}, {"expected_height", Ycb<16?(1<<Ycb):0}});
                 if ((int8u)SPcoc[3]!=(IsHT?0x40:0x00))
-                    Error("code-block style of the "+Name+" is not permitted (actual "+to_string((int8u)SPcoc[3])+", expected "+(IsHT?"64":"0")+')');
+                    Error(conformance::Mxf_Jp2kCOCCodeBlockStyle_NotPermitted, {{"component", Component}, {"actual", (int8u)SPcoc[3]}, {"expected", IsHT?64:0}});
                 if ((int8u)SPcoc[4]!=(IsReversible?1:0))
-                    Error("transformation of the "+Name+" is not the "+string(IsReversible?"5-3 reversible":"9-7 irreversible")+" one (actual "+to_string((int8u)SPcoc[4])+')');
+                    Error(IsReversible?conformance::Mxf_Jp2kCOCTransformation_WrongNotReversible:conformance::Mxf_Jp2kCOCTransformation_WrongNotIrreversible, {{"component", Component}, {"actual", (int8u)SPcoc[4]}});
                 const auto COC_Size=Ccoc_Size+6+((Scoc&0x01)?(size_t)(int8u)SPcoc[0]+1:0);
                 if (COC.size()!=COC_Size)
-                    Error("size of the "+Name+" is not the one of its content (actual "+to_string(COC.size())+" bytes, expected "+to_string(COC_Size)+')');
+                    Error(conformance::Mxf_Jp2kCOCSize_Mismatch, {{"component", Component}, {"actual", COC.size()}, {"expected", COC_Size}});
                 else
                 {
                     auto Precincts_IsValid=(Scoc&0x01)!=0;
@@ -7946,7 +7858,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                         if ((int8u)SPcoc[5+i]!=(i?0x88:0x77))
                             Precincts_IsValid=false;
                     if (!Precincts_IsValid)
-                        Error("precinct sizes of the "+Name+" are not 128x128 for the lowest resolution level then 256x256");
+                        Error(conformance::Mxf_Jp2kCOCPrecinctSizes_Wrong, {{"component", Component}});
                 }
             }
 
@@ -7960,37 +7872,43 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
             else
                 B=(int8u)(BitDepth<=8?9:(BitDepth<=10?11:(BitDepth<=12?(Mct?14:13):(Mct?18:17))));
             if (IsReversible && Magb>B)
-                Error("MAGBP is more than the one of APP2.HT.REV (actual "+to_string(Magb)+", expected "+to_string(B)+')');
+                Error(conformance::Mxf_Jp2kMAGBP_MoreThanREV, {{"actual", Magb}, {"expected", B}});
             if (!IsReversible && Magb>31)
-                Error("MAGBP is more than the one of APP2.HT.IRV (actual "+to_string(Magb)+", expected 31)");
+                Error(conformance::Mxf_Jp2kMAGBP_MoreThanIRV, {{"actual", Magb}});
             else if (!IsReversible && Magb>B)
-                Warnings.Add("JPEG 2000 codestream: MAGBP is more than the recommended one of APP2.HT.IRV (actual "+to_string(Magb)+", expected "+to_string(B)+')');
+                Warnings.Add(conformance::Mxf_Jp2kMAGBP_MoreThanRecommendedIRV, {{"actual", Magb}, {"expected", B}});
         }
     }
 
     //QCD and QCC marker segments
     if (COD && COD->size()>=10)
     {
-        const auto Quantization_Test=[&](const char* Data, size_t Size, const string& Name, int8u Levels, int8u Transformation) { //Levels and transformation of the tile-components using the marker segment
+        const auto Quantization_Test=[&](const char* Data, size_t Size, const char* Marker, const int16u* Component, int8u Levels, int8u Transformation) { //Marker segment (QCD, or QCC with its component), levels and transformation of the tile-components using the marker segment
+            const auto Segment_Error=[&](conformance::id Id, conformance::args Args={}) {
+                if (Component)
+                    Args.insert(Args.begin(), conformance::arg("component", *Component));
+                Args.insert(Args.begin(), conformance::arg("marker", Marker));
+                Error(Id, std::move(Args));
+            };
             if (!Size)
             {
-                Error(Name+" is empty");
+                Segment_Error(conformance::Mxf_Jp2kQuantization_Empty);
                 return;
             }
             const auto Style=(int8u)Data[0]&0x1F;
             if (Style>2)
             {
-                Error("quantization style of the "+Name+" is not permitted (actual "+to_string(Style)+')');
+                Segment_Error(conformance::Mxf_Jp2kQuantizationStyle_NotPermitted, {{"actual", Style}});
                 return;
             }
             static const char* const Style_Names[3]={"no quantization", "scalar derived", "scalar expounded"};
             const auto Transformation_IsReversible=Transformation==1;
             if (Transformation<=1 && (Transformation_IsReversible?(Style!=0):(Style==0)))
-                Error("quantization style of the "+Name+" is not the one of the "+string(Transformation_IsReversible?"5-3 reversible":"9-7 irreversible")+" transformation (actual "+Style_Names[Style]+", expected "+(Transformation_IsReversible?"no quantization":"scalar derived or scalar expounded")+')');
+                Segment_Error(Transformation_IsReversible?conformance::Mxf_Jp2kQuantizationStyle_MismatchReversible:conformance::Mxf_Jp2kQuantizationStyle_MismatchIrreversible, {{"actual", Style_Names[Style]}});
             const auto SubBands=3*(size_t)Levels+1;
             const auto Expected=1+(Style==0?SubBands:(Style==1?2:2*SubBands));
             if (Size!=Expected)
-                Error("size of the "+Name+" is not the one of its content (actual "+to_string(Size)+" bytes, expected "+to_string(Expected)+" for "+Style_Names[Style]+" with "+to_string(Levels)+" decomposition levels)");
+                Segment_Error(conformance::Mxf_Jp2kQuantizationSize_Mismatch, {{"actual", Size}, {"expected", Expected}, {"quantization_style", Style_Names[Style]}, {"decomposition_levels", Levels}});
         };
         if (const auto QCD=Segment_Get(0xFF5C))
         {
@@ -7998,7 +7916,7 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
             for (const auto& Component : Components_Coc)
                 QCD_Levels=max(QCD_Levels, Component.second.first);
             const auto Coc_Only=Csiz && Components_Coc.size()>=Csiz; //No component uses the COD marker segment
-            Quantization_Test(QCD->data(), QCD->size(), "QCD marker segment", QCD_Levels, Coc_Only?(int8u)-1:Transformation_Default);
+            Quantization_Test(QCD->data(), QCD->size(), "QCD", nullptr, QCD_Levels, Coc_Only?(int8u)-1:Transformation_Default);
         }
         if (QCCs)
         {
@@ -8008,17 +7926,16 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
                 const size_t Cqcc_Size=Csiz<257?1:2;
                 if (QCC.size()<=Cqcc_Size)
                 {
-                    Error("QCC marker segment is too small (actual "+to_string(QCC.size())+" bytes)");
+                    Error(conformance::Mxf_Jp2kQCCSize_LessThanMinimum, {{"actual", QCC.size()}});
                     continue;
                 }
                 const auto Component=Cqcc_Size==1?(int16u)(int8u)QCC[0]:BigEndian2int16u(QCC.data());
-                const auto Name="QCC marker segment of the component "+to_string(Component);
                 if (Component>=Csiz)
-                    Error(Name+" is not about a component of the image (actual "+to_string(Component)+", expected < "+to_string(Csiz)+')');
+                    Error(conformance::Mxf_Jp2kQCCComponent_Wrong, {{"actual", Component}, {"expected", Csiz}});
                 else if (!Components.insert(Component).second)
-                    Error("main header has several QCC marker segments of the component "+to_string(Component));
+                    Error(conformance::Mxf_Jp2kQCC_Duplicate, {{"component", Component}});
                 const auto Coc=Components_Coc.find(Component);
-                Quantization_Test(QCC.data()+Cqcc_Size, QCC.size()-Cqcc_Size, Name, Coc==Components_Coc.end()?Levels:Coc->second.first, Coc==Components_Coc.end()?Transformation_Default:Coc->second.second);
+                Quantization_Test(QCC.data()+Cqcc_Size, QCC.size()-Cqcc_Size, "QCC", &Component, Coc==Components_Coc.end()?Levels:Coc->second.first, Coc==Components_Coc.end()?Transformation_Default:Coc->second.second);
             }
         }
     }
@@ -8027,13 +7944,13 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
     if (!OtherMarkers_AreKnown)
         return;
     if (Segment_Get(0xFF5E))
-        Error("RGN marker segment is present");
+        Error(conformance::Mxf_Jp2kMarkerSegment_Present, {{"marker", "RGN"}});
     if (Segment_Get(0xFF5F))
-        Error("POC marker segment is present");
+        Error(conformance::Mxf_Jp2kMarkerSegment_Present, {{"marker", "POC"}});
     if (Segment_Get(0xFF60))
-        Error("PPM marker segment is present");
+        Error(conformance::Mxf_Jp2kMarkerSegment_Present, {{"marker", "PPM"}});
     if (!Segment_Get(0xFF55))
-        Error("TLM marker segment is not present");
+        Error(conformance::Mxf_Jp2kTLM_Missing);
 
     //Tile-parts, one per tile-component (one per resolution or per component with HTJ2K), and their headers (no functional marker segment, also the HOMOGENEOUS set of ISO/IEC 15444-15 with HTJ2K)
     if (TilePartHeader_Markers)
@@ -8050,20 +7967,21 @@ void File_Mxf::Jp2k_Restrictions (const map<int16u, string>& MainHeader, conform
         };
         for (const auto& Item : Markers)
             if (TilePartHeader_Markers->find(Item.Marker)!=TilePartHeader_Markers->end())
-                Error(string(Item.Name)+" marker segment is in a tile-part header");
+                Error(conformance::Mxf_Jp2kMarkerSegment_PresentInTilePartHeader, {{"marker", Item.Name}});
     }
     if (TileParts_Count && XTsiz && YTsiz && !IsHT)
     {
         const auto Tiles=(((int64u)Xsiz-XTOsiz+XTsiz-1)/XTsiz)*(((int64u)Ysiz-YTOsiz+YTsiz-1)/YTsiz);
         if (TileParts_Count!=Tiles*Csiz)
-            Error("count of tile-parts is not one per tile-component (actual "+to_string(TileParts_Count)+", expected "+to_string(Tiles*Csiz)+')');
+            Error(conformance::Mxf_Jp2kTilePartCount_MismatchTileComponents, {{"actual", TileParts_Count}, {"expected", Tiles*Csiz}});
     }
     if (TileParts_Count && IsHT && IsSingleTile && Levels) //SMPTE ST 2067-21:2023 Table I.1 (one tile)
     {
         if (Progression<=2 && TileParts_Count!=(size_t)Levels+1) //LRCP, RLCP, RPCL
-            Error("count of tile-parts is not one per resolution (actual "+to_string(TileParts_Count)+", expected "+to_string(Levels+1)+')');
+            Error(conformance::Mxf_Jp2kTilePartCount_MismatchResolutions, {{"actual", TileParts_Count}, {"expected", Levels+1}});
         if (Progression==4 && TileParts_Count!=Csiz) //CPRL
-            Error("count of tile-parts is not one per component (actual "+to_string(TileParts_Count)+", expected "+to_string(Csiz)+')');
+            Error(conformance::Mxf_Jp2kTilePartCount_MismatchComponents, {{"actual", TileParts_Count}, {"expected", Csiz}});
+
     }
 }
 
@@ -8123,16 +8041,16 @@ void File_Mxf::ImfImage_Generic (const imf_image& Image, conformance_errors& Err
     const auto& Properties=*Image.Properties;
     const auto Absent=[&](int64u Key, const char* Name) {
         if (Property_Get(Properties, Key))
-            Errors.Add(string(Name)+" is present");
+            Errors.Add(conformance::Mxf_Property_Present, {{"name", Name}});
     };
     const auto Present=[&](int64u Key, const char* Name) {
         if (!Property_Get(Properties, Key))
-            Errors.Add(string(Name)+" is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", Name}});
     };
     const auto AbsentOr=[&](int64u Key, const char* Name, const string* Expected) {
         const auto Value=Property_Get(Properties, Key);
         if (Value && Expected && *Value!=*Expected)
-            Errors.Add(string(Name)+" is wrong (actual "+Raw_Text(*Value)+", expected "+Raw_Text(*Expected)+')');
+            Errors.Add(conformance::Mxf_Property_Wrong, {{"name", Name}, {"actual", Raw_Text(*Value)}, {"expected", Raw_Text(*Expected)}});
     };
     const string Zero(4, '\0');
     Present(0x3001, "Sample Rate");
@@ -8142,7 +8060,7 @@ void File_Mxf::ImfImage_Generic (const imf_image& Image, conformance_errors& Err
         Present(Key, Name);
         const auto Value=Property_Get(Properties, Key);
         if (Value && Value->size()!=4)
-            Errors.Add(string(Name)+" is not 4 bytes (actual "+to_string(Value->size())+')');
+            Errors.Add(conformance::Mxf_Property_WrongSize, {{"name", Name}, {"size", 4}, {"actual", Value->size()}});
     }
     Absent(0x3216, "Stored F2 Offset");
     AbsentOr(0x3205, "Sampled Width", Property_Get(Properties, 0x3203));
@@ -8152,7 +8070,7 @@ void File_Mxf::ImfImage_Generic (const imf_image& Image, conformance_errors& Err
     Present(0x320E, "Aspect Ratio");
     const auto AspectRatio=Property_Get(Properties, 0x320E);
     if (AspectRatio && (AspectRatio->size()!=8 || !BigEndian2int32u(AspectRatio->data()) || !BigEndian2int32u(AspectRatio->data()+4)))
-        Errors.Add("Aspect Ratio is unknown (actual "+Raw_Text(*AspectRatio, true)+')');
+        Errors.Add(conformance::Mxf_AspectRatio_Wrong, {{"actual", Raw_Text(*AspectRatio, true)}});
     Absent(0x3211, "Image Alignment Offset");
     Absent(0x3213, "Image Start Offset");
     Absent(0x3214, "Image End Offset");
@@ -8169,7 +8087,7 @@ void File_Mxf::ImfImage_ActiveArea (const imf_image& Image, conformance_errors& 
             return false;
         if (Item->size()!=4)
         {
-            Errors.Add(string(Name)+" is not 4 bytes (actual "+to_string(Item->size())+')');
+            Errors.Add(conformance::Mxf_Property_WrongSize, {{"name", Name}, {"size", 4}, {"actual", Item->size()}});
             return false;
         }
         Value=BigEndian2int32u(Item->data());
@@ -8192,7 +8110,7 @@ void File_Mxf::ImfImage_ActiveArea (const imf_image& Image, conformance_errors& 
         if (!Active_IsPresent)
             Active=Display; //Default value
         if (Active+Offset>Display)
-            Errors.Add(string(Dimension.Name)+" and "+Dimension.Offset_Name+" are not in the "+Dimension.Display_Name+" (actual "+to_string(Active)+'+'+to_string(Offset)+", expected <= "+to_string(Display)+')');
+            Errors.Add(conformance::Mxf_ActiveArea_WrongNotInDisplay, {{"name", Dimension.Name}, {"offset_name", Dimension.Offset_Name}, {"display_name", Dimension.Display_Name}, {"actual", Active}, {"actual_offset", Offset}, {"expected", Display}});
     }
 }
 
@@ -8210,10 +8128,10 @@ void File_Mxf::ImfImage_MasteringDisplay (const properties& Properties, const in
         Count++;
         const size_t Size=i?4:12;
         if (Value->size()!=Size)
-            Errors.Add(string(Prefix)+' '+Names[i]+" is not "+to_string(Size)+" bytes (actual "+to_string(Value->size())+')');
+            Errors.Add(conformance::Mxf_Property_WrongSize, {{"name", string(Prefix)+' '+Names[i]}, {"size", Size}, {"actual", Value->size()}});
     }
     if (Count && Count!=4)
-        Errors.Add(string(Prefix)+" items are not all present (actual "+to_string(Count)+", expected 4)");
+        Errors.Add(conformance::Mxf_MasteringDisplayItems_MissingSome, {{"name", Prefix}, {"actual", Count}});
     const auto Primaries=Property_Get(Properties, Keys[0]);
     if (!Primaries || Primaries->size()!=12)
         return;
@@ -8224,7 +8142,8 @@ void File_Mxf::ImfImage_MasteringDisplay (const properties& Properties, const in
         Y[i]=BigEndian2int16u(Primaries->data()+i*4+2);
     }
     if (X[0]<X[1] || X[0]<X[2] || Y[1]<Y[0] || Y[1]<Y[2])
-        Warnings.Add(string(Prefix)+" Primaries are not ordered with the largest x chromaticity coordinate first then the largest y one");
+        Warnings.Add(conformance::Mxf_MasteringDisplayPrimaries_NotRecommendedOrder, {{"name", Prefix}});
+
 }
 
 //---------------------------------------------------------------------------
@@ -8726,7 +8645,7 @@ void File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, regxml_set& Result, v
     {
         const auto Name=LocalName(Item);
         if (!Names.insert(Name).second) //A property is present once in a set (SMPTE ST 2001-1: one XML element per property)
-            Errors.Add(string(Name)+" is present several times in "+Set_Name);
+            Errors.Add(conformance::Mxf_RegXmlProperty_Duplicate, {{"name", Name}, {"set", Set_Name}});
         if (!strcmp(Name, "InstanceID"))
         {
             const auto Value=RegXml_Value(Item, RegXml_UUID);
@@ -8752,7 +8671,7 @@ void File_Mxf::RegXml_Set(const tinyxml2::XMLElement* Set, regxml_set& Result, v
             {
                 auto Value=RegXml_Value(Item, Property.Type);
                 if (Value.empty())
-                    Errors.Add(string(Name)+" is not understood (actual \""+RegXml_Text(Item)+"\")");
+                    Errors.Add(conformance::Mxf_RegXmlProperty_NotParsed, {{"name", Name}, {"actual", RegXml_Text(Item)}});
                 else
                     Result.Properties[Property.Key]=std::move(Value);
                 break;
@@ -8771,11 +8690,11 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
     const auto Key=Set.Key;
     if (Key!=Groups::CDCIDescriptor && Key!=Groups::RGBADescriptor)
     {
-        Errors.Add("File Descriptor is not a CDCI or RGBA Picture Essence Descriptor (actual "+string(LocalName(Descriptor))+')');
+        Errors.Add(conformance::Mxf_FileDescriptor_WrongNotCDCIOrRGBA, {{"actual", LocalName(Descriptor)}});
         return false;
     }
     for (const auto& Error : Parsing_Errors)
-        Errors.Add(Error.Value);
+        Errors.Add(Error.Id, Error.Args);
 
     //Sets as in the Header Metadata, with the Instance IDs of the RegXML (references between sub-descriptors) or a value of this function if absent or reused
     imf_image Image;
@@ -8802,9 +8721,9 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
 
     //Required items of the Generic Picture Essence Descriptor (SMPTE ST 377-1) not checked by the Applications
     if (!Property_Get(Descriptor_Properties, 0x320D))
-        Errors.Add("Video Line Map is missing (SMPTE ST 377-1)");
+        Errors.Add(conformance::Mxf_VideoLineMap_Missing);
     if (!Property_Get(Descriptor_Properties, 0x320E))
-        Errors.Add("Image Aspect Ratio is missing (SMPTE ST 377-1)");
+        Errors.Add(conformance::Mxf_ImageAspectRatio_Missing);
     const auto ContainerFormat=Property_Get(Descriptor_Properties, 0x3004);
     if (ContainerFormat && ContainerFormat->size()==16)
     {
@@ -8820,7 +8739,7 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
     {
         if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCACESPictures)
         {
-            Errors.Add("Essence is not ACES images");
+            Errors.Add(conformance::Mxf_Essence_WrongNotACES);
 
             //Constraints not depending on the essence: Constrained Generic Container (4.1, SMPTE ST 379-2) and RGBA Picture Essence Descriptor (4.3)
             auto ContainerConstraints_IsPresent=false;
@@ -8828,14 +8747,14 @@ bool File_Mxf::CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int
                 if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor))
                     ContainerConstraints_IsPresent=true;
             if (!ContainerConstraints_IsPresent)
-                Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+                Errors.Add(conformance::Mxf_ContainerConstraintsSubDescriptor_Missing);
             if (Image.DescriptorKey!=Groups::RGBADescriptor)
-                Errors.Add("File Descriptor is not a RGBA Picture Essence Descriptor");
+                Errors.Add(conformance::Mxf_FileDescriptor_WrongNotRGBA);
         }
         else
         {
             if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
-                Errors.Add("ACES images are not frame-wrapped");
+                Errors.Add(conformance::Mxf_ACESEssenceWrapping_Wrong);
             CompliantWith_St20655(Image, Errors);
             if (Image.DescriptorKey==Groups::RGBADescriptor)
                 ImfImage_ActiveArea(Image, Errors);
@@ -8895,11 +8814,11 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     const auto Text=[&](const string* Value) { return Value?Raw_Text(*Value):string("none"); };
     const auto Present=[&](int64u Key, const char* Name) {
         if (!Get(Key))
-            Errors.Add(string(Name)+" is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", Name}});
     };
     const auto Absent=[&](int64u Key, const char* Name) {
         if (Get(Key))
-            Errors.Add(string(Name)+" is present");
+            Errors.Add(conformance::Mxf_Property_Present, {{"name", Name}});
     };
 
     //Wrapping (7.1.2)
@@ -8907,14 +8826,15 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     const auto IsRGBA=Image.DescriptorKey==Groups::RGBADescriptor;
     if (!IsCDCI && !IsRGBA)
     {
-        Errors.Add("File Descriptor is not a CDCI or RGBA Picture Essence Descriptor");
+        Errors.Add(conformance::Mxf_FileDescriptor_WrongNotCDCIOrRGBA);
         return;
     }
     const auto& EssenceContainer=Image.EssenceContainer;
     const auto EssenceContainer_IsP1=EssenceContainer.lo==(Labels::MXFGCJPEG2000PictureMappings|0x0600);
     const auto EssenceContainer_IsI1=EssenceContainer.lo==(Labels::MXFGCJPEG2000PictureMappings|0x0300);
     if (!EssenceContainer_IsP1 && !EssenceContainer_IsI1)
-        Errors.Add("Essence Container is not JPEG 2000 with P1 or I1 wrapping (actual "+(EssenceContainer.hi==(int64u)-1?string("none"):Raw_Hex(Raw_UL(EssenceContainer.hi, EssenceContainer.lo)))+')');
+        Errors.Add(conformance::Mxf_EssenceContainer_WrongNotJPEG2000, {{"actual", EssenceContainer.hi==(int64u)-1?string("none"):Raw_Hex(Raw_UL(EssenceContainer.hi, EssenceContainer.lo))}});
+
 
     //Generic Picture Essence Descriptor (7.2.1)
     ImfImage_Generic(Image, Errors);
@@ -8922,16 +8842,16 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     int64u FrameLayout=(int64u)-1;
     Raw_UInt_Get(Get(0x320C), 1, FrameLayout);
     if (FrameLayout>1)
-        Errors.Add("Frame Layout is not full frame or separate fields (actual "+Text(Get(0x320C))+')');
+        Errors.Add(conformance::Mxf_FrameLayout_Wrong, {{"actual", Text(Get(0x320C))}});
     const auto IsInterlaced=FrameLayout==1;
     if (FrameLayout<=1 && (IsInterlaced?EssenceContainer_IsP1:EssenceContainer_IsI1))
-        Errors.Add("Frame Layout is not the one of the Essence Container wrapping (actual "+string(IsInterlaced?"separate fields":"full frame")+", expected "+(IsInterlaced?"full frame":"separate fields")+')');
+        Errors.Add(conformance::Mxf_FrameLayout_MismatchWrapping, {{"actual", IsInterlaced?"separate fields":"full frame"}, {"expected", IsInterlaced?"full frame":"separate fields"}});
     if (IsInterlaced)
     {
         const auto DisplayF2Offset=Get(0x3217);
         Present(0x3217, "Display F2 Offset");
         if (DisplayF2Offset && *DisplayF2Offset!=Raw_UInt(0, 4) && *DisplayF2Offset!=Raw_UInt((int32u)-1, 4))
-            Errors.Add("Display F2 Offset is wrong (actual "+(DisplayF2Offset->size()==4?to_string((int32s)BigEndian2int32u(DisplayF2Offset->data())):Raw_Text(*DisplayF2Offset))+", expected 0 or -1)");
+            Errors.Add(conformance::Mxf_Property_Wrong, {{"name", "Display F2 Offset"}, {"actual", DisplayF2Offset->size()==4?to_string((int32s)BigEndian2int32u(DisplayF2Offset->data())):Raw_Text(*DisplayF2Offset)}, {"expected", "0 or -1"}});
         const vector<property_expected> List=
         {
             {0x3212, "Field Dominance", {Raw_UInt(1, 1), Raw_UInt(2, 1)}, false},
@@ -8941,7 +8861,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     else if (FrameLayout==0)
     {
         if (Get(0x3217))
-            Warnings.Add("Display F2 Offset is present with a progressive structure");
+            Warnings.Add(conformance::Mxf_DisplayF2Offset_PresentWithProgressive);
         Absent(0x3212, "Field Dominance");
     }
 
@@ -8976,14 +8896,14 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
             if (Raw_IsSame(*TransferCharacteristic, Raw_UL(ColorSystem.TransferCharacteristic_Hi, ColorSystem.TransferCharacteristic)) && Raw_IsSame(*ColorPrimaries, Raw_UL(0x060E2B3404010106LL, ColorSystem.ColorPrimaries)))
                 Color=&ColorSystem;
         if (!Color)
-            Errors.Add("Transfer Characteristic and Color Primaries are not the ones of a COLOR.1 to COLOR.8 system (actual "+Text(TransferCharacteristic)+" and "+Text(ColorPrimaries)+')');
+            Errors.Add(conformance::Mxf_ColorSystem_Wrong, {{"actual", Text(TransferCharacteristic)}, {"color_primaries", Text(ColorPrimaries)}});
     }
     const auto CodingEquations=Get(0x321A);
     if (IsCDCI)
     {
         Present(0x321A, "Coding Equations");
         if (CodingEquations && Color && Color->CodingEquations && !Raw_IsSame(*CodingEquations, Raw_UL(0x060E2B3404010101LL, Color->CodingEquations)))
-            Errors.Add("Coding Equations is not the one of COLOR."+to_string(Color->Number)+" (actual "+Text(CodingEquations)+", expected "+Raw_Hex(Raw_UL(0x060E2B3404010101LL, Color->CodingEquations))+')');
+            Errors.Add(conformance::Mxf_CodingEquations_MismatchColorSystem, {{"color_system", Color->Number}, {"actual", Text(CodingEquations)}, {"expected", Raw_Hex(Raw_UL(0x060E2B3404010101LL, Color->CodingEquations))}});
     }
 
     //Mastering display metadata (7.2.7)
@@ -8993,7 +8913,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         for (const auto Key : MasteringDisplay_Keys)
             if (Get(Key))
             {
-                Errors.Add("Mastering Display items are present with COLOR."+to_string(Color->Number));
+                Errors.Add(conformance::Mxf_MasteringDisplay_PresentWithColorSystem, {{"color_system", Color->Number}});
                 break;
             }
 
@@ -9008,7 +8928,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
             J2k_Count++;
         }
     if (J2k_Count!=1)
-        Errors.Add("File Descriptor does not reference one JPEG 2000 Picture Sub-Descriptor (actual "+to_string(J2k_Count)+')');
+        Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorCount_Wrong, {{"actual", J2k_Count}});
     const auto J2k_Get=[&](int64u Key) { return J2k?Property_Get(*J2k, Key):nullptr; };
 
     //Bit depth, quantization and sampling
@@ -9023,17 +8943,17 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
     {
         int64u ComponentDepth, HorizontalSubsampling;
         if (!Raw_UInt_Get(Get(0x3301), 4, ComponentDepth))
-            Errors.Add("Component Depth is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", "Component Depth"}});
         else
         {
             if (BitDepth && ComponentDepth!=BitDepth)
-                Errors.Add("Component Depth is not the bit depth of the JPEG 2000 Picture Sub-Descriptor (actual "+to_string(ComponentDepth)+", expected "+to_string(BitDepth)+')');
+                Errors.Add(conformance::Mxf_ComponentDepth_MismatchJPEG2000, {{"actual", ComponentDepth}, {"expected", BitDepth}});
             BitDepth=ComponentDepth<=32?(int8u)ComponentDepth:0xFF;
         }
         if (!Raw_UInt_Get(Get(0x3302), 4, HorizontalSubsampling))
-            Errors.Add("Horizontal Subsampling is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", "Horizontal Subsampling"}});
         else if (HorizontalSubsampling!=1 && HorizontalSubsampling!=2)
-            Errors.Add("Horizontal Subsampling is wrong (actual "+to_string(HorizontalSubsampling)+", expected 1 or 2)");
+            Errors.Add(conformance::Mxf_Property_Wrong, {{"name", "Horizontal Subsampling"}, {"actual", HorizontalSubsampling}, {"expected", "1 or 2"}});
         else
             Sampling=HorizontalSubsampling==1?3:2;
         const vector<property_expected> List=
@@ -9082,9 +9002,9 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         const auto MaxRef_IsPresent=Raw_UInt_Get(Get(0x3406), 4, MaxRef);
         const auto MinRef_IsPresent=Raw_UInt_Get(Get(0x3407), 4, MinRef);
         if (!MaxRef_IsPresent)
-            Errors.Add("Component Max Ref is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", "Component Max Ref"}});
         if (!MinRef_IsPresent)
-            Errors.Add("Component Min Ref is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", "Component Min Ref"}});
         if (MaxRef_IsPresent && MinRef_IsPresent)
         {
             for (const auto Depth : {8, 10, 12, 16})
@@ -9101,7 +9021,14 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
                 break;
             }
             if (!Quantization)
-                Errors.Add("Component Min Ref and Component Max Ref are not the ones of QE.1 or QE.2"+(BitDepth?" for a bit depth of "+to_string(BitDepth):string())+" (actual "+to_string(MinRef)+" and "+to_string(MaxRef)+')');
+            {
+                conformance::args Args;
+                if (BitDepth)
+                    Args.emplace_back("bit_depth", BitDepth);
+                Args.emplace_back("actual", MinRef);
+                Args.emplace_back("max_ref", MaxRef);
+                Errors.Add(conformance::Mxf_ComponentMinMaxRef_Wrong, std::move(Args));
+            }
         }
     }
 
@@ -9192,8 +9119,20 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
             string Names;
             if (Failures_Min==1)
                 for (const auto& Name : Failures_Names)
-                    Names+=(Names.empty()?" because of the ":" or of the ")+Name;
-            Errors.Add("Frame characteristics are not a permitted combination"+Names+" (actual "+to_string(Width)+'x'+to_string(Height)+(IsInterlaced?" interlaced ":" progressive ")+(IsRGBA?"R'G'B' ":"Y'CbCr ")+(Sampling==3?"4:4:4 ":"4:2:2 ")+to_string(BitDepth)+"-bit COLOR."+to_string(Color->Number)+" QE."+to_string(Quantization)+" at "+Raw_Text(Mxf_Rational_Normalized(Raw_Rational((int32u)Rate_Num, (int32u)Rate_Den)), true)+')');
+                    Names+=(Names.empty()?"":" or of the ")+Name;
+            conformance::args Args;
+            if (!Names.empty())
+                Args.emplace_back("characteristics", Names);
+            Args.emplace_back("actual_width", Width);
+            Args.emplace_back("actual_height", Height);
+            Args.emplace_back("frame_structure", IsInterlaced?"interlaced":"progressive");
+            Args.emplace_back("color_components", IsRGBA?"R'G'B'":"Y'CbCr");
+            Args.emplace_back("sampling", Sampling==3?"4:4:4":"4:2:2");
+            Args.emplace_back("bit_depth", BitDepth);
+            Args.emplace_back("color_system", Color->Number);
+            Args.emplace_back("quantization", Quantization);
+            Args.emplace_back("frame_rate", Raw_Text(Mxf_Rational_Normalized(Raw_Rational((int32u)Rate_Num, (int32u)Rate_Den)), true));
+            Errors.Add(conformance::Mxf_FrameCharacteristics_NotPermitted, std::move(Args));
         }
     }
 
@@ -9225,9 +9164,9 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         };
         for (const auto& Item : J2k_Required)
             if (!Property_Get(*J2k, Item.Key))
-                Errors.Add(string(Item.Name)+" of the JPEG 2000 Picture Sub-Descriptor is missing");
+                Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorItem_Missing, {{"name", Item.Name}});
         if (IsHT && !Property_Get(*J2k, Elements::J2KExtendedCapabilities))
-            Errors.Add("J2K Extended Capabilities of the JPEG 2000 Picture Sub-Descriptor is missing");
+            Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorItem_Missing, {{"name", "J2K Extended Capabilities"}});
         Raw_UInt_Get(J2k_Get(Elements::Rsiz), 2, Rsiz);
         const auto J2CLayout=J2k_Get(Elements::J2CLayout);
         if (J2CLayout && BitDepth)
@@ -9239,11 +9178,11 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
                 Expected[i*2+1]=(char)BitDepth;
             }
             if (*J2CLayout!=Expected)
-                Errors.Add("J2C Layout of the JPEG 2000 Picture Sub-Descriptor is wrong (actual "+Raw_Hex(*J2CLayout)+", expected "+Raw_Hex(Expected)+')');
+                Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorItem_Wrong, {{"name", "J2C Layout"}, {"actual", Raw_Hex(*J2CLayout)}, {"expected", Raw_Hex(Expected)}});
         }
         int64u Csiz;
         if (Raw_UInt_Get(J2k_Get(Elements::Csiz), 2, Csiz) && Csiz!=3)
-            Errors.Add("Csiz of the JPEG 2000 Picture Sub-Descriptor is not 3 (actual "+to_string(Csiz)+')');
+            Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorCsiz_Wrong, {{"actual", Csiz}});
         if (Sizing_IsValid && Sampling && BitDepth)
         {
             string Expected=Raw_UInt(3, 4)+Raw_UInt(3, 4);
@@ -9254,24 +9193,24 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
                 Expected+=(char)1;
             }
             if (*Sizing!=Expected)
-                Errors.Add("Picture Component Sizing of the JPEG 2000 Picture Sub-Descriptor is wrong (actual "+Raw_Hex(*Sizing)+", expected "+Raw_Hex(Expected)+')');
+                Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorItem_Wrong, {{"name", "Picture Component Sizing"}, {"actual", Raw_Hex(*Sizing)}, {"expected", Raw_Hex(Expected)}});
         }
         for (size_t i=0; i<2; i++)
         {
             int64u Size, Offset, Stored;
             if (Raw_UInt_Get(J2k_Get(i?Elements::Ysiz:Elements::Xsiz), 4, Size) && Raw_UInt_Get(J2k_Get(i?Elements::YOsiz:Elements::XOsiz), 4, Offset) && Raw_UInt_Get(Get(i?0x3202:0x3203), 4, Stored) && Size-Offset!=Stored)
-                Errors.Add(string("Stored ")+(i?"Height":"Width")+" is not the one of the JPEG 2000 Picture Sub-Descriptor (actual "+to_string(Stored)+", expected "+to_string((int64s)(Size-Offset))+')');
+                Errors.Add(conformance::Mxf_StoredSize_MismatchJPEG2000, {{"name", i?"Stored Height":"Stored Width"}, {"actual", Stored}, {"expected", (int64s)(Size-Offset)}});
         }
     }
 
     //JPEG 2000 profile (6.5.2, 7.2.5)
     const auto Rsiz_FromLabel=Mxf_Jp2k_Rsiz_FromLabel(PictureEssenceCoding_Lo);
     if (PictureEssenceCoding && !Rsiz_FromLabel && !IsHT)
-        Errors.Add("Picture Essence Coding is not a Broadcast Contribution, IMF or HTJ2K label (actual "+Text(PictureEssenceCoding)+')');
+        Errors.Add(conformance::Mxf_PictureEssenceCoding_WrongNotJPEG2000Profile, {{"actual", Text(PictureEssenceCoding)}});
     else if (PictureEssenceCoding && Rsiz!=(int64u)-1 && (IsHT?!(Rsiz&0x4000):Rsiz!=Rsiz_FromLabel))
-        Errors.Add("Picture Essence Coding does not reflect the Rsiz of the JPEG 2000 Picture Sub-Descriptor (actual "+(IsHT?string("HTJ2K"):Jpeg2000_Rsiz(Rsiz_FromLabel))+", expected "+Jpeg2000_Rsiz((int16u)Rsiz)+')');
+        Errors.Add(conformance::Mxf_PictureEssenceCoding_MismatchRsiz, {{"actual", IsHT?string("HTJ2K"):Jpeg2000_Rsiz(Rsiz_FromLabel)}, {"expected", Jpeg2000_Rsiz((int16u)Rsiz)}});
     if (IsHT && Width && Width<=8192 && Height>(Width<=2048?2160:(Width<=4096?3112:6224)))
-        Errors.Add("Image frame is not in the range of HTJ2K (actual "+to_string(Width)+'x'+to_string(Height)+", expected <= "+(Width<=2048?"2048x2160":(Width<=4096?"4096x3112":"8192x6224"))+')');
+        Errors.Add(conformance::Mxf_ImageFrame_WrongForHTJ2K, {{"actual_width", Width}, {"actual_height", Height}, {"expected", Width<=2048?"2048x2160":(Width<=4096?"4096x3112":"8192x6224")}});
     if (!IsHT && Rsiz_FromLabel)
     {
         const auto Profile=Mxf_Jp2k_Profile(Rsiz_FromLabel);
@@ -9281,27 +9220,27 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
             case Jp2k_BCS :
             case Jp2k_BCMR :
                 if (Width>3840 || Height>2160)
-                    Errors.Add("Image frame is too large for a Broadcast Contribution profile (actual "+to_string(Width)+'x'+to_string(Height)+", expected <= 3840x2160)");
+                    Errors.Add(conformance::Mxf_ImageFrame_MoreThanBroadcastContribution, {{"actual_width", Width}, {"actual_height", Height}});
                 if (BitDepth>12 && BitDepth!=0xFF)
-                    Errors.Add("Bit depth is not supported by a Broadcast Contribution profile (actual "+to_string(BitDepth)+", expected 8 to 12)");
+                    Errors.Add(conformance::Mxf_BitDepth_NotSupportedBroadcastContribution, {{"actual", BitDepth}});
                 break;
             default :
             {
                 const auto Is2k=Profile.Width_Max==2048;
                 const int32u Height_Max=Is2k?1556:(Profile.Width_Max==4096?3112:6224);
                 if (Width && Height && (Width>Profile.Width_Max || (!Is2k && Width<=Profile.Width_Max/2) || Height>Height_Max))
-                    Errors.Add("Image frame is not in the range of the IMF profile (actual "+to_string(Width)+'x'+to_string(Height)+", expected "+(Is2k?string("1"):to_string(Profile.Width_Max/2+1))+".."+to_string(Profile.Width_Max)+" x 1.."+to_string(Height_Max)+')');
+                    Errors.Add(conformance::Mxf_ImageFrame_WrongForIMFProfile, {{"actual_width", Width}, {"actual_height", Height}, {"width_min", Is2k?1:Profile.Width_Max/2+1}, {"width_max", Profile.Width_Max}, {"height_max", Height_Max}});
                 const int8u MainLevel_Max=Is2k?6:(Profile.Width_Max==4096?8:10);
                 Level_IsValid=Profile.MainLevel && Profile.MainLevel<=MainLevel_Max;
                 if (!Level_IsValid)
-                    Errors.Add("Mainlevel of the IMF profile is not permitted (actual "+to_string(Profile.MainLevel)+", expected 1 to "+to_string(MainLevel_Max)+')');
+                    Errors.Add(conformance::Mxf_IMFProfileMainlevel_NotPermitted, {{"actual", Profile.MainLevel}, {"mainlevel_max", MainLevel_Max}});
                 if (Profile.Family==Jp2k_IMFMR?Profile.SubLevel:!Profile.SubLevel)
-                    Errors.Add("Sublevel of the IMF profile is not permitted (actual "+to_string(Profile.SubLevel)+", expected "+(Profile.Family==Jp2k_IMFMR?"0":"1 or more")+')');
+                    Errors.Add(Profile.Family==Jp2k_IMFMR?conformance::Mxf_IMFProfileSublevel_WrongNot0:conformance::Mxf_IMFProfileSublevel_Wrong0, {{"actual", Profile.SubLevel}});
             }
         }
         const auto SamplingRate_Max=Mxf_Jp2k_SamplingRate_Max(Profile);
         if (Level_IsValid && SamplingRate_Max && Rate_Den && Sampling && Width<=0x10000 && Height<=0x10000 && Width*Height*Sampling*Rate_Num>SamplingRate_Max*1000000*Rate_Den)
-            Errors.Add("Components sampling rate is more than the maximum of the level (actual "+to_string((Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" MSamples/s, expected <= "+to_string(SamplingRate_Max)+')');
+            Errors.Add(conformance::Mxf_ComponentsSamplingRate_MoreThanLevelMaximum, {{"actual", (Width*Height*Sampling*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000)}, {"expected", SamplingRate_Max}});
 
         //Maximum compressed bit rate, an instantaneous one (ISO/IEC 15444-1 Table A.49 by mainlevel for the Broadcast Contribution Single Tile profile, Table A.54 by sublevel for the IMF profiles), with the largest frame parsed
         int64u BitRate_Max=0; //In Mbit/s, 0 if not specified
@@ -9313,7 +9252,7 @@ void File_Mxf::CompliantWith_St206721_Descriptors (const imf_image& Image, confo
         const auto Wrapping=(int8u)(Image.EssenceContainer.lo>>8); //Not clip-wrapped, an element is a frame or a field
         if (Level_IsValid && BitRate_Max && Rate_Num && Rate_Den && Wrapping!=0x02 && Essence!=Essences.end() && Essence->second.Element_Size_Max && Essence->second.Element_Size_Max<((int64u)1<<40)
          && Essence->second.Element_Size_Max*8*Rate_Num>BitRate_Max*1000000*Rate_Den)
-            Errors.Add("Compressed bit rate of the largest frame is more than the maximum of the level (actual "+to_string((Essence->second.Element_Size_Max*8*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000))+" Mbit/s, expected <= "+to_string(BitRate_Max)+')');
+            Errors.Add(conformance::Mxf_CompressedBitRate_MoreThanLevelMaximum, {{"actual", (Essence->second.Element_Size_Max*8*Rate_Num+Rate_Den*1000000-1)/(Rate_Den*1000000)}, {"expected", BitRate_Max}});
     }
 }
 
@@ -9328,7 +9267,7 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
             return; //No complete essence element parsed, or essence not parsed as JPEG 2000 (e.g. encrypted)
         if (Essence->second.Parsers[0]->ParserName!="JPEG 2000")
         {
-            Errors.Add("JPEG 2000 codestream is not found or its main header is not valid");
+            Errors.Add(conformance::Mxf_Jp2kCodestream_Missing);
             return;
         }
         const auto Parser=(File_Jpeg*)Essence->second.Parsers[0];
@@ -9337,11 +9276,11 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
         const auto SIZ=MainHeader.find(0xFF51);
         if (SIZ==MainHeader.end() || SIZ->second.size()<39 || SIZ->second.size()!=36+(size_t)BigEndian2int16u(SIZ->second.data()+34)*3)
         {
-            Errors.Add("JPEG 2000 codestream is not found or its main header is not valid");
+            Errors.Add(conformance::Mxf_Jp2kCodestream_Missing);
             return;
         }
         if (Parser->Jp2k_Codestream_Count>Essence->second.Element_Count+1) //A codestream may be in an element parsed partially
-            Errors.Add("Several JPEG 2000 codestreams are in an essence element (actual "+to_string(Parser->Jp2k_Codestream_Count)+" codestreams in "+to_string(Essence->second.Element_Count)+" elements)");
+            Errors.Add(conformance::Mxf_Jp2kCodestreamCount_MoreThan1PerElement, {{"actual", Parser->Jp2k_Codestream_Count}, {"element_count", Essence->second.Element_Count}});
 
         //Values of the JPEG 2000 Picture Sub-Descriptor are copies of the ones of the codestream (SMPTE ST 422)
         for (const auto& SubDescriptor : Image.SubDescriptors)
@@ -9352,7 +9291,7 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
             const auto Test=[&](int64u Key, const char* Name, const string& Expected) {
                 const auto Value=Property_Get(J2k, Key);
                 if (Value && *Value!=Expected && Value->size()<256) //Longer values are truncated
-                    Errors.Add(string(Name)+" of the JPEG 2000 Picture Sub-Descriptor is not the one of the codestream (actual "+(Value->size()<=4?Raw_Text(*Value):Raw_Hex(*Value))+", expected "+(Expected.size()<=4?Raw_Text(Expected):Raw_Hex(Expected))+')');
+                    Errors.Add(conformance::Mxf_JPEG2000PictureSubDescriptorItem_MismatchCodestream, {{"name", Name}, {"actual", Value->size()<=4?Raw_Text(*Value):Raw_Hex(*Value)}, {"expected", Expected.size()<=4?Raw_Text(Expected):Raw_Hex(Expected)}});
             };
             static const struct { int64u Key; const char* Name; size_t Offset; size_t Size; } List[]=
             {
@@ -9381,20 +9320,20 @@ void File_Mxf::CompliantWith_St206721_Codestream (const imf_image& Image, confor
                 Test(Elements::J2KExtendedCapabilities, "J2K Extended Capabilities", CAP->second.substr(0, 4)+Raw_UInt((CAP->second.size()-4)/2, 4)+Raw_UInt(2, 4)+CAP->second.substr(4));
             const auto ExtendedCapabilities=Property_Get(J2k, Elements::J2KExtendedCapabilities);
             if (CAP==MainHeader.end() && ExtendedCapabilities && (ExtendedCapabilities->size()<4 || BigEndian2int32u(ExtendedCapabilities->data())))
-                Errors.Add("J2K Extended Capabilities of the JPEG 2000 Picture Sub-Descriptor is present but the codestream has no CAP marker segment");
+                Errors.Add(conformance::Mxf_J2KExtendedCapabilities_PresentWithoutCAP);
             if (Property_Get(J2k, Elements::QuantizationDefault) && Differences.find(0xFF5C)!=Differences.end())
-                Errors.Add("Quantization Default of the JPEG 2000 Picture Sub-Descriptor is present but JPEG 2000 codestreams do not have the same QCD marker segment");
+                Errors.Add(conformance::Mxf_QuantizationDefault_PresentWithDifferentQCD);
         }
         for (const auto Marker : Differences)
             switch (Marker)
             {
-                case 0xFF50 : Errors.Add("JPEG 2000 codestreams do not have the same CAP marker segment"); break;
-                case 0xFF51 : Errors.Add("JPEG 2000 codestreams do not have the same SIZ marker segment"); break;
-                case 0xFF52 : Errors.Add("JPEG 2000 codestreams do not have the same COD marker segment"); break;
-                case 0xFF55 : if (MainHeader.find(Marker)!=MainHeader.end()) Errors.Add("JPEG 2000 codestreams do not all have a TLM marker segment"); break;
-                case 0xFF5E : if (MainHeader.find(Marker)==MainHeader.end()) Errors.Add("JPEG 2000 codestreams: RGN marker segment is present"); break;
-                case 0xFF5F : if (MainHeader.find(Marker)==MainHeader.end()) Errors.Add("JPEG 2000 codestreams: POC marker segment is present"); break;
-                case 0xFF60 : if (MainHeader.find(Marker)==MainHeader.end()) Errors.Add("JPEG 2000 codestreams: PPM marker segment is present"); break;
+                case 0xFF50 : Errors.Add(conformance::Mxf_Jp2kMarkerSegment_NotConstant, {{"marker", "CAP"}}); break;
+                case 0xFF51 : Errors.Add(conformance::Mxf_Jp2kMarkerSegment_NotConstant, {{"marker", "SIZ"}}); break;
+                case 0xFF52 : Errors.Add(conformance::Mxf_Jp2kMarkerSegment_NotConstant, {{"marker", "COD"}}); break;
+                case 0xFF55 : if (MainHeader.find(Marker)!=MainHeader.end()) Errors.Add(conformance::Mxf_Jp2kTLM_MissingInSomeCodestreams); break;
+                case 0xFF5E : if (MainHeader.find(Marker)==MainHeader.end()) Errors.Add(conformance::Mxf_Jp2kMarkerSegment_PresentInSomeCodestreams, {{"marker", "RGN"}}); break;
+                case 0xFF5F : if (MainHeader.find(Marker)==MainHeader.end()) Errors.Add(conformance::Mxf_Jp2kMarkerSegment_PresentInSomeCodestreams, {{"marker", "POC"}}); break;
+                case 0xFF60 : if (MainHeader.find(Marker)==MainHeader.end()) Errors.Add(conformance::Mxf_Jp2kMarkerSegment_PresentInSomeCodestreams, {{"marker", "PPM"}}); break;
                 default     : ;
             }
 
@@ -9415,7 +9354,8 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St206721 (conformance_error
     if (Image.TrackID!=(int32u)-1)
         Errors.StreamID=Warnings.StreamID=to_string(Image.TrackID);
     if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCJPEG2000PictureMappings)
-        Errors.Add("Essence is not JPEG 2000");
+        Errors.Add(conformance::Mxf_Essence_WrongNotJPEG2000);
+
     else
     {
         CompliantWith_St206721_Descriptors(Image, Errors, Warnings);
@@ -9440,17 +9380,17 @@ bool File_Mxf::CompliantWith_St206721_IsCandidate ()
 //---------------------------------------------------------------------------
 // ACES image header (SMPTE ST 2065-4:2023 6 and 8) of the first image, from the EXR parser
 // Not checked: attributes not required, line offset table, pixel data
-void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<std::string>& Errors)
+void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, conformance_errors& Errors)
 {
     #if defined(MEDIAINFO_EXR_YES)
     const auto& Parser=(const File_Exr&)Parser_Base;
-    if (!Parser.Header_Error.empty())
-        Errors.push_back(Parser.Header_Error);
+    if (Parser.Header_Error)
+        Errors.Add(Parser.Header_Error, Parser.Header_Error_Args);
     if (!Parser.Status[IsAccepted])
         return;
     const auto Version=Parser.Header_Version;
     if (Version!=2 && Version!=1026)
-        Errors.push_back("Version field of the ACES image is wrong (actual "+to_string(Version)+", expected 2 or 1026)");
+        Errors.Add(conformance::Mxf_ACESVersion_Wrong, {{"actual", Version}});
     if (!Parser.Header_IsComplete)
         return; //Header not parsed until its end
 
@@ -9461,10 +9401,10 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
     {
         Header_Size+=Attribute.Name.size()+1+Attribute.Type.size()+1+4+Attribute.Value.size();
         if (!Attributes.emplace(Attribute.Name, make_pair(Attribute.Type, Attribute.Value)).second)
-            Errors.push_back("Attribute "+Attribute.Name+" of the ACES image header is present several times");
+            Errors.Add(conformance::Mxf_ACESAttribute_Duplicate, {{"attribute", Attribute.Name}});
     }
     if (Header_Size>1048576)
-        Errors.push_back("Size of the ACES image header is more than 1048576 bytes (actual "+to_string(Header_Size)+')');
+        Errors.Add(conformance::Mxf_ACESHeaderSize_MoreThanMaximum, {{"actual", Header_Size}});
 
     //Required attributes and their values
     static const struct { const char* Name; const char* Type; size_t Size; } Required[]=
@@ -9485,11 +9425,11 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
     {
         const auto Attribute=Attributes.find(Item.Name);
         if (Attribute==Attributes.end())
-            Errors.push_back(string(Item.Name)+" attribute of the ACES image header is missing");
+            Errors.Add(conformance::Mxf_ACESAttribute_Missing, {{"attribute", Item.Name}});
         else if (Attribute->second.first!=Item.Type)
-            Errors.push_back("Type of the "+string(Item.Name)+" attribute of the ACES image header is wrong (actual "+Attribute->second.first+", expected "+Item.Type+')');
+            Errors.Add(conformance::Mxf_ACESAttributeType_Wrong, {{"attribute", Item.Name}, {"actual", Attribute->second.first}, {"expected", Item.Type}});
         else if (Item.Size && Attribute->second.second.size()!=Item.Size)
-            Errors.push_back("Size of the "+string(Item.Name)+" attribute of the ACES image header is wrong (actual "+to_string(Attribute->second.second.size())+", expected "+to_string(Item.Size)+')');
+            Errors.Add(conformance::Mxf_ACESAttributeSize_Wrong, {{"attribute", Item.Name}, {"actual", Attribute->second.second.size()}, {"expected", Item.Size}});
         else
             Values[Item.Name]=&Attribute->second.second;
     }
@@ -9501,20 +9441,20 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
     {
         const auto Flag=(int32s)LittleEndian2int32u(Value);
         if (Flag!=1)
-            Errors.push_back("acesImageContainerFlag of the ACES image header is wrong (actual "+to_string(Flag)+", expected 1)");
+            Errors.Add(conformance::Mxf_ACESAttributeValue_Wrong, {{"attribute", "acesImageContainerFlag"}, {"actual", Flag}, {"expected", 1}});
     }
     if (const auto Value=Value_Get("compression"))
         if (*Value)
-            Errors.push_back("compression of the ACES image header is wrong (actual "+to_string(*Value)+", expected 0)");
+            Errors.Add(conformance::Mxf_ACESAttributeValue_Wrong, {{"attribute", "compression"}, {"actual", *Value}, {"expected", 0}});
     if (const auto Value=Value_Get("lineOrder"))
         if (*Value>1)
-            Errors.push_back("lineOrder of the ACES image header is wrong (actual "+to_string(*Value)+", expected 0 or 1)");
+            Errors.Add(conformance::Mxf_ACESAttributeValue_Wrong, {{"attribute", "lineOrder"}, {"actual", *Value}, {"expected", "0 or 1"}});
     for (const auto Name : { "pixelAspectRatio", "screenWindowWidth" })
         if (const auto Value=Value_Get(Name))
         {
             const auto Float=LittleEndian2float32(Value);
             if (!(Float>0))
-                Errors.push_back(string(Name)+" of the ACES image header is wrong (actual "+Ztring::ToZtring(Float, 6).To_UTF8()+", expected > 0)");
+                Errors.Add(conformance::Mxf_ACESAttributeValue_WrongNotPositive, {{"attribute", Name}, {"actual", Ztring::ToZtring(Float, 6).To_UTF8()}});
         }
     if (const auto Value=Value_Get("chromaticities"))
     {
@@ -9535,7 +9475,7 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
             Expected+=Ztring::ToZtring(Aces[i], 5).To_UTF8();
         }
         if (IsDifferent)
-            Errors.push_back("chromaticities of the ACES image header are not the ACES ones (actual "+Actual+", expected "+Expected+')');
+            Errors.Add(conformance::Mxf_ACESChromaticities_Wrong, {{"actual", Actual}, {"expected", Expected}});
     }
     auto IsStereoscopic=false;
     if (Values.find("channels")!=Values.end())
@@ -9548,7 +9488,7 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
             const auto End=List.find('\0', Pos);
             if (End==string::npos || List.size()-End<17)
             {
-                Errors.push_back("channels attribute of the ACES image header is truncated");
+                Errors.Add(conformance::Mxf_ACESChannels_Malformed);
                 break;
             }
             Names.push_back(List.substr(Pos, End-Pos));
@@ -9557,11 +9497,11 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
             const auto XSampling=LittleEndian2int32u(Channel+8);
             const auto YSampling=LittleEndian2int32u(Channel+12);
             if (PixelType!=1)
-                Errors.push_back("pixelType of the channel "+Names.back()+" of the ACES image header is wrong (actual "+to_string(PixelType)+", expected 1)");
+                Errors.Add(conformance::Mxf_ACESChannelPixelType_Wrong, {{"channel", Names.back()}, {"actual", PixelType}});
             if (Channel[4])
-                Errors.push_back("pLinear of the channel "+Names.back()+" of the ACES image header is wrong (actual "+to_string(Channel[4])+", expected 0)");
+                Errors.Add(conformance::Mxf_ACESChannelPLinear_Wrong, {{"channel", Names.back()}, {"actual", Channel[4]}});
             if (XSampling!=1 || YSampling!=1)
-                Errors.push_back("Sampling of the channel "+Names.back()+" of the ACES image header is wrong (actual "+to_string(XSampling)+'x'+to_string(YSampling)+", expected 1x1)");
+                Errors.Add(conformance::Mxf_ACESChannelSampling_Wrong, {{"channel", Names.back()}, {"xSampling", XSampling}, {"ySampling", YSampling}});
             Pos=End+17;
         }
         string Actual;
@@ -9576,11 +9516,11 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, std::vector<
         while (List_Pos<4 && Actual!=Lists[List_Pos])
             List_Pos++;
         if (List_Pos>=4)
-            Errors.push_back("channels of the ACES image header are wrong (actual \""+Actual+"\", expected \"B G R\", \"A B G R\", \"B G R left.B left.G left.R\" or \"A B G R left.A left.B left.G left.R\")");
+            Errors.Add(conformance::Mxf_ACESChannels_Wrong, {{"actual", Actual}});
         IsStereoscopic=List_Pos>=2 && List_Pos<4;
         const auto MultiView_IsPresent=Attributes.find("multiView")!=Attributes.end();
         if (List_Pos<4 && IsStereoscopic!=MultiView_IsPresent)
-            Errors.push_back(string("multiView attribute of the ACES image header is ")+(MultiView_IsPresent?"present with a monoscopic image":"missing with a stereoscopic image"));
+            Errors.Add(MultiView_IsPresent?conformance::Mxf_ACESMultiView_PresentWithMonoscopic:conformance::Mxf_ACESMultiView_MissingWithStereoscopic);
     }
     #else //defined(MEDIAINFO_EXR_YES)
     (void)Parser_Base;
@@ -9600,18 +9540,15 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
     const auto IsFrameWrapped=Image.EssenceContainer.lo==(Labels::MXFGCACESPictures|0x0100);
     const auto IsClipWrapped=Image.EssenceContainer.lo==(Labels::MXFGCACESPictures|0x0200);
     if (!IsFrameWrapped && !IsClipWrapped)
-        Errors.Add("Essence Container is not frame-wrapped or clip-wrapped ACES images (actual "+Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))+')');
+        Errors.Add(conformance::Mxf_EssenceContainer_WrongNotACES, {{"actual", Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))}});
     else if (Image.TrackNumber && Image.TrackNumber!=(int32u)-1 && (Image.TrackNumber&0xFF00FF00)!=(int32u)(IsFrameWrapped?0x15001200:0x15001300))
-        Errors.Add("Track Number is not the one of a "+string(IsFrameWrapped?"frame":"clip")+"-wrapped ACES Picture Element (actual "+Raw_Hex(Raw_UInt(Image.TrackNumber, 4))+')');
+        Errors.Add(conformance::Mxf_TrackNumber_MismatchACESPictureElement, {{"wrapping", IsFrameWrapped?"frame":"clip"}, {"actual", Raw_Hex(Raw_UInt(Image.TrackNumber, 4))}});
     const auto Essence=Essences.find(Image.TrackNumber);
     if (IsFrameWrapped && Essence!=Essences.end() && Essence->second.Element_Size_Constant==(int64u)-1)
-        Errors.Add("ACES images do not have the same size");
+        Errors.Add(conformance::Mxf_ACESImageSize_NotConstant);
     if ((IsFrameWrapped || IsClipWrapped) && Essence!=Essences.end() && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->ParserName=="EXR")
     {
-        vector<string> Header_Errors;
-        Aces_Header_Check(*Essence->second.Parsers[0], Header_Errors);
-        for (const auto& Error : Header_Errors)
-            Errors.Add(Error);
+        Aces_Header_Check(*Essence->second.Parsers[0], Errors);
 
         //Items of the Generic Picture Essence Descriptor from the windows and pixel aspect ratio of the ACES image header (SMPTE ST 2065-5:2023 8.2.3 to 8.2.5)
         #if defined(MEDIAINFO_EXR_YES)
@@ -9645,9 +9582,9 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
                 auto Actual=Default;
                 const auto Status=Item_Get(Key, IsSigned, Actual);
                 if (Status==2)
-                    Errors.Add(string(Name)+" is not 4 bytes (actual "+to_string(Get(Key)->size())+')');
+                    Errors.Add(conformance::Mxf_Property_WrongSize, {{"name", Name}, {"size", 4}, {"actual", Get(Key)->size()}});
                 else if ((Status==1 || Default_IsKnown) && Actual!=Expected)
-                    Errors.Add(string(Name)+" is not the "+Formula+" of the ACES image header (actual "+(Status==1?to_string(Actual):("absent, meaning "+to_string(Actual)))+", expected "+to_string(Expected)+')');
+                    Errors.Add(Status==1?conformance::Mxf_ACESDescriptorItem_MismatchHeader:conformance::Mxf_ACESDescriptorItem_MismatchHeaderDefault, {{"name", Name}, {"header_item", Formula}, {"actual", Actual}, {"expected", Expected}});
             };
             int64s StoredWidth=0, StoredHeight=0;
             const auto StoredWidth_IsPresent=Item_Get(0x3203, false, StoredWidth)==1; //Else already reported
@@ -9682,7 +9619,7 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
                     const auto Expected_Num=(int64s)Expected_Num_Float;
                     const auto Difference=Num*DisplayHeight-Expected_Num_Float*Den; //Exact in float64 (products of 32-bit values)
                     if (Num && Den && (Difference>Den || -Difference>Den))
-                        Errors.Add("Aspect Ratio is not the ratio of the displayWindow with the pixelAspectRatio of the ACES image header (actual "+to_string((int64u)Num)+'/'+to_string((int64u)Den)+", expected "+to_string(Expected_Num)+'/'+to_string(DisplayHeight)+')');
+                        Errors.Add(conformance::Mxf_AspectRatio_MismatchACESHeader, {{"actual", to_string((int64u)Num)+'/'+to_string((int64u)Den)}, {"expected", to_string(Expected_Num)+'/'+to_string(DisplayHeight)}});
                 }
             }
         }
@@ -9695,11 +9632,11 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
         if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
             ContainerConstraints_IsPresent=true;
     if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
-        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+        Errors.Add(conformance::Mxf_ContainerConstraintsSubDescriptor_Missing);
 
     if (Image.DescriptorKey!=Groups::RGBADescriptor)
     {
-        Errors.Add("File Descriptor is not a RGBA Picture Essence Descriptor");
+        Errors.Add(conformance::Mxf_FileDescriptor_WrongNotRGBA);
         return;
     }
     ImfImage_Generic(Image, Errors);
@@ -9717,7 +9654,7 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
     };
     for (const auto& Item : Absents)
         if (Get(Item.Key))
-            Errors.Add(string(Item.Name)+" is present");
+            Errors.Add(conformance::Mxf_Property_Present, {{"name", Item.Name}});
     const auto Coding_WithoutAlpha=Raw_UL(0x060E2B340401010DLL, 0x0401020203040100LL);
     const auto Coding_WithAlpha=Raw_UL(0x060E2B340401010DLL, 0x0401020203040200LL);
     const vector<property_expected> List=
@@ -9733,21 +9670,22 @@ void File_Mxf::CompliantWith_St20655 (const imf_image& Image, conformance_errors
     const string Layout_WithAlpha("A\xFD" "B\xFDG\xFDR\xFD\0\0\0\0\0\0\0\0", 16);
     const auto PixelLayout=Get(0x3401);
     if (!PixelLayout)
-        Errors.Add("Pixel Layout is missing");
+        Errors.Add(conformance::Mxf_Property_Missing, {{"name", "Pixel Layout"}});
     else if (*PixelLayout!=Layout_WithoutAlpha && *PixelLayout!=Layout_WithAlpha)
-        Errors.Add("Pixel Layout is wrong (actual "+Raw_Hex(*PixelLayout)+", expected "+Raw_Hex(Layout_WithoutAlpha)+" or "+Raw_Hex(Layout_WithAlpha)+')');
+        Errors.Add(conformance::Mxf_Property_Wrong, {{"name", "Pixel Layout"}, {"actual", Raw_Hex(*PixelLayout)}, {"expected", Raw_Hex(Layout_WithoutAlpha)+" or "+Raw_Hex(Layout_WithAlpha)}});
     else
     {
         const auto Coding=Get(0x3201);
         if (Coding && Raw_IsSame(*Coding, *PixelLayout==Layout_WithAlpha?Coding_WithoutAlpha:Coding_WithAlpha))
-            Errors.Add("Picture Essence Coding does not indicate the presence of alpha of the Pixel Layout");
+            Errors.Add(conformance::Mxf_PictureEssenceCoding_MismatchPixelLayoutAlpha);
+
     }
 }
 
 //---------------------------------------------------------------------------
 // Constraints of the Target Frames in PNG (SMPTE ST 2067-50:2018 Annex B) and TIFF (SMPTE ST 2067-50:2018 Annex C), MediaType is empty if the content is not PNG or TIFF
 // Not checked: pixel data, chunks and fields not listed in Tables 22 and 23
-void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& MediaType, std::vector<std::string>& Errors)
+void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& MediaType, conformance_errors& Errors)
 {
     //PNG
     if (Size>=8 && !memcmp(Data, "\x89PNG\r\n\x1A\n", 8))
@@ -9768,23 +9706,23 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
                     if (Offset==8 && Length<13)
                     {
                         IHDR_IsFound=true;
-                        Errors.push_back("IHDR chunk is truncated (actual "+to_string(Length)+" bytes, expected 13)");
+                        Errors.Add(conformance::Mxf_TargetFrameIHDR_Malformed, {{"actual", Length}});
                     }
                     else if (Offset==8)
                     {
                         IHDR_IsFound=true;
                         if (Chunk[8]!=16)
-                            Errors.push_back("bit depth is wrong (actual "+to_string(Chunk[8])+", expected 16)");
+                            Errors.Add(conformance::Mxf_TargetFramePNGItem_Wrong, {{"name", "bit depth"}, {"actual", Chunk[8]}, {"expected", 16}});
                         if (Chunk[9]!=2 && Chunk[9]!=6)
-                            Errors.push_back("colour type is wrong (actual "+to_string(Chunk[9])+", expected 2 or 6)");
+                            Errors.Add(conformance::Mxf_TargetFramePNGItem_Wrong, {{"name", "colour type"}, {"actual", Chunk[9]}, {"expected", "2 or 6"}});
                         if (Chunk[12])
-                            Errors.push_back("interlace method is wrong (actual "+to_string(Chunk[12])+", expected 0)");
+                            Errors.Add(conformance::Mxf_TargetFramePNGItem_Wrong, {{"name", "interlace method"}, {"actual", Chunk[12]}, {"expected", 0}});
                     }
                     break;
-                case 0x504C5445 : Errors.push_back("PLTE chunk is present"); break;
-                case 0x67414D41 : Errors.push_back("gAMA chunk is present"); break;
-                case 0x69434350 : Errors.push_back("iCCP chunk is present"); break;
-                case 0x73524742 : Errors.push_back("sRGB chunk is present"); break;
+                case 0x504C5445 : Errors.Add(conformance::Mxf_TargetFramePNGChunk_Present, {{"chunk", "PLTE"}}); break;
+                case 0x67414D41 : Errors.Add(conformance::Mxf_TargetFramePNGChunk_Present, {{"chunk", "gAMA"}}); break;
+                case 0x69434350 : Errors.Add(conformance::Mxf_TargetFramePNGChunk_Present, {{"chunk", "iCCP"}}); break;
+                case 0x73524742 : Errors.Add(conformance::Mxf_TargetFramePNGChunk_Present, {{"chunk", "sRGB"}}); break;
                 default         : ;
             }
             if (Type==0x49454E44) //IEND
@@ -9792,7 +9730,7 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
             Offset+=12+(size_t)Length;
         }
         if (!IHDR_IsFound)
-            Errors.push_back("IHDR chunk is not the first chunk");
+            Errors.Add(conformance::Mxf_TargetFrameIHDR_WrongPosition);
         return;
     }
 
@@ -9803,23 +9741,23 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
         return;
     MediaType="image/tiff";
     if (IsLittleEndian)
-        Errors.push_back("byte order is not big-endian (actual \"II\", expected \"MM\")");
+        Errors.Add(conformance::Mxf_TargetFrameTIFFByteOrder_Wrong);
     const auto Get2=[&](size_t Pos) -> int32u { return IsBigEndian?BigEndian2int16u(Data+Pos):LittleEndian2int16u(Data+Pos); };
     const auto Get4=[&](size_t Pos) -> int32u { return IsBigEndian?BigEndian2int32u(Data+Pos):LittleEndian2int32u(Data+Pos); };
     const auto IFD=Get4(4);
     if (IFD<8 || IFD>Size || Size-IFD<2)
     {
-        Errors.push_back("Image File Directory is not in the file");
+        Errors.Add(conformance::Mxf_TargetFrameTIFFIFD_WrongPosition);
         return;
     }
     const auto Entries=Get2(IFD);
     if ((Size-IFD-2)/12<Entries || Size-IFD-2-(size_t)Entries*12<4)
     {
-        Errors.push_back("Image File Directory is truncated");
+        Errors.Add(conformance::Mxf_TargetFrameTIFFIFD_Malformed);
         return;
     }
     if (Get4(IFD+2+(size_t)Entries*12))
-        Errors.push_back("file has more than one Image File Directory");
+        Errors.Add(conformance::Mxf_TargetFrameTIFFIFD_Duplicate);
     map<int16u, vector<int64u> > Fields; //First values
     map<int16u, int32u> Fields_Count; //Count of values
     for (int32u i=0; i<Entries; i++)
@@ -9856,7 +9794,7 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
     };
     for (const auto& Item : Mandatory)
         if (Fields.find(Item.Tag)==Fields.end())
-            Errors.push_back(string("TIFF field ")+Item.Name+" is missing");
+            Errors.Add(conformance::Mxf_TargetFrameTIFFField_Missing, {{"name", Item.Name}});
     const auto Value_Get=[&](int16u Tag) -> int64u {
         const auto Field=Fields.find(Tag);
         return Field==Fields.end()?(int64u)-1:Field->second[0];
@@ -9864,7 +9802,7 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
     const auto Test=[&](int16u Tag, const char* Name, int64u Expected) {
         const auto Value=Value_Get(Tag);
         if (Value!=(int64u)-1 && Value!=Expected)
-            Errors.push_back(string("TIFF field ")+Name+" is wrong (actual "+to_string(Value)+", expected "+to_string(Expected)+')');
+            Errors.Add(conformance::Mxf_TargetFrameTIFFField_Wrong, {{"name", Name}, {"actual", Value}, {"expected", Expected}});
     };
     Test(259, "Compression", 1);
     Test(262, "PhotometricInterpretation", 2);
@@ -9872,16 +9810,16 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
     Test(284, "PlanarConfiguration", 1);
     const auto SamplesPerPixel=Value_Get(277);
     if (SamplesPerPixel!=(int64u)-1 && SamplesPerPixel!=3 && SamplesPerPixel!=4)
-        Errors.push_back("TIFF field SamplesPerPixel is wrong (actual "+to_string(SamplesPerPixel)+", expected 3 or 4)");
+        Errors.Add(conformance::Mxf_TargetFrameTIFFField_Wrong, {{"name", "SamplesPerPixel"}, {"actual", SamplesPerPixel}, {"expected", "3 or 4"}});
     const auto BitsPerSample=Fields.find(258);
     if (BitsPerSample!=Fields.end())
     {
         if (SamplesPerPixel!=(int64u)-1 && Fields_Count[258]!=SamplesPerPixel)
-            Errors.push_back("TIFF field BitsPerSample is not repeated SamplesPerPixel times (actual "+to_string(Fields_Count[258])+", expected "+to_string(SamplesPerPixel)+')');
+            Errors.Add(conformance::Mxf_TargetFrameTIFFBitsPerSample_MismatchSamplesPerPixel, {{"actual", Fields_Count[258]}, {"expected", SamplesPerPixel}});
         for (const auto Value : BitsPerSample->second)
             if (Value!=16)
             {
-                Errors.push_back("TIFF field BitsPerSample is wrong (actual "+to_string(Value)+", expected 16)");
+                Errors.Add(conformance::Mxf_TargetFrameTIFFField_Wrong, {{"name", "BitsPerSample"}, {"actual", Value}, {"expected", 16}});
                 break;
             }
     }
@@ -9890,7 +9828,7 @@ void File_Mxf::TargetFrame_Check (const int8u* Data, size_t Size, std::string& M
     if (Length!=(int64u)-1)
         Test(278, "RowsPerStrip", Length);
     if (Fields.find(279)!=Fields.end() && Fields_Count[279]!=1)
-        Errors.push_back("TIFF field StripByteCounts does not indicate one strip (actual "+to_string(Fields_Count[279])+" strips)");
+        Errors.Add(conformance::Mxf_TargetFrameTIFFStripByteCounts_WrongCount, {{"actual", Fields_Count[279]}});
     else if (Width!=(int64u)-1 && Length!=(int64u)-1 && SamplesPerPixel!=(int64u)-1)
         Test(279, "StripByteCounts", Width*Length*2*SamplesPerPixel);
 }
@@ -9913,7 +9851,7 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
     for (const auto& Aces : AcesSubDescriptors)
         ImfImage_MasteringDisplay(SetProperties_Get(Aces, Groups::ACESPictureSubDescriptor), Keys, "ACES Mastering Display", Errors, Warnings);
     if (TargetFrames.size()>500)
-        Errors.Add("Target Frames count is more than 500 (actual "+to_string(TargetFrames.size())+')');
+        Errors.Add(conformance::Mxf_TargetFrameCount_MoreThan500, {{"actual", TargetFrames.size()}});
     int64u Duration=(int64u)-1;
     Raw_UInt_Get(Image.Duration, 8, Duration);
     set<int64u> StreamIDs;
@@ -9935,22 +9873,22 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
         {
             const auto Value=Property_Get(Properties, Item.Key);
             if (!Value)
-                Errors.Add(string(Item.Name)+" of a Target Frame Sub-Descriptor is missing");
+                Errors.Add(conformance::Mxf_TargetFrameSubDescriptorItem_Missing, {{"name", Item.Name}});
             else if (Item.Size && Value->size()!=Item.Size)
-                Errors.Add(string(Item.Name)+" of a Target Frame Sub-Descriptor does not have the expected size (actual "+to_string(Value->size())+", expected "+to_string(Item.Size)+')');
+                Errors.Add(conformance::Mxf_TargetFrameSubDescriptorItem_WrongSize, {{"name", Item.Name}, {"actual", Value->size()}, {"expected", Item.Size}});
             else if ((Item.Key==Elements::TargetFrameTransferCharacteristic || Item.Key==Elements::TargetFrameColorPrimaries) && Value->compare(0, 5, "\x06\x0E\x2B\x34\x04", 5))
-                Errors.Add(string(Item.Name)+" of a Target Frame Sub-Descriptor is not a label (actual "+Raw_Hex(*Value)+')');
+                Errors.Add(conformance::Mxf_TargetFrameSubDescriptorItem_WrongNotLabel, {{"name", Item.Name}, {"actual", Raw_Hex(*Value)}});
         }
         const auto MediaType=Raw_UTF16_Get(Property_Get(Properties, Elements::MediaType));
         if (Property_Get(Properties, Elements::MediaType) && MediaType!="image/tiff" && MediaType!="image/png")
-            Errors.Add("Media Type of a Target Frame Sub-Descriptor is wrong (actual \""+MediaType+"\", expected \"image/tiff\" or \"image/png\")");
+            Errors.Add(conformance::Mxf_TargetFrameMediaType_Wrong, {{"actual", MediaType}});
         int64u Value;
         if (Raw_UInt_Get(Property_Get(Properties, Elements::TargetFrameIndex), 8, Value) && Duration!=(int64u)-1 && Value>=Duration)
-            Errors.Add("Target Frame Index is not in the image essence (actual "+to_string(Value)+", expected < "+to_string(Duration)+')');
+            Errors.Add(conformance::Mxf_TargetFrameIndex_Wrong, {{"actual", Value}, {"expected", Duration}});
         if (Raw_UInt_Get(Property_Get(Properties, Elements::TargetFrameEssenceStreamID), 4, Value))
         {
             if (!StreamIDs.insert(Value).second)
-                Errors.Add("Target Frame Essence Stream ID is the one of another Target Frame Sub-Descriptor (actual "+to_string(Value)+')');
+                Errors.Add(conformance::Mxf_TargetFrameEssenceStreamID_Duplicate, {{"actual", Value}});
             size_t Count=0;
             for (const auto& Entry : RandomIndexPack_Entries)
                 if (Entry.BodySID==Value)
@@ -9960,9 +9898,9 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
                 if (Partition.BodySID==Value && Partition.Status!=0x11)
                     IsGenericStream=false;
             if (!Value || !IsGenericStream || (!Count && !RandomIndexPack_Entries.empty()))
-                Errors.Add("Target Frame Essence Stream ID is not the one of a Generic Stream Partition (actual "+to_string(Value)+')');
+                Errors.Add(conformance::Mxf_TargetFrameEssenceStreamID_Mismatch, {{"actual", Value}});
             else if (Count>1)
-                Errors.Add("Target Frame Essence Stream ID is the one of several partitions (actual "+to_string(Value)+')');
+                Errors.Add(conformance::Mxf_TargetFrameEssenceStreamID_MoreThan1Partition, {{"actual", Value}});
 
             //Content of the Target Frame (7.2), if parsed
             size_t Elem_Count=0;
@@ -9973,21 +9911,24 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
             {
                 if (Elem.second.SID!=Value)
                     continue;
-                const auto Prefix="Target Frame with Stream ID "+to_string(Value);
                 if (Elem_Count>1) //A single KLV packet containing all of the resource data (SMPTE ST 429-5 6.1, from SMPTE ST 2067-50:2018 8.2.1)
                 {
-                    Errors.Add(Prefix+" is in more than one Generic Stream Data Element (actual "+to_string(Elem_Count)+')');
+                    Errors.Add(conformance::Mxf_TargetFrame_MoreThan1DataElement, {{"stream_id", Value}, {"actual", Elem_Count}});
                     break;
                 }
                 if (Elem.second.Image_MediaType.empty())
-                    Errors.Add(Prefix+" is not a TIFF or PNG image");
+                    Errors.Add(conformance::Mxf_TargetFrame_WrongNotTIFFOrPNG, {{"stream_id", Value}});
                 else if ((MediaType=="image/tiff" || MediaType=="image/png") && MediaType!=Elem.second.Image_MediaType)
-                    Errors.Add("Media Type of a Target Frame Sub-Descriptor is not the one of its Target Frame (actual \""+MediaType+"\", expected \""+Elem.second.Image_MediaType+"\")");
+                    Errors.Add(conformance::Mxf_TargetFrameMediaType_Mismatch, {{"actual", MediaType}, {"expected", Elem.second.Image_MediaType}});
                 for (const auto& Error : Elem.second.Image_Errors)
-                    Errors.Add(Prefix+": "+Error);
+                {
+                    auto Args=Error.Args;
+                    Args.insert(Args.begin(), conformance::arg("stream_id", Value)); //The content is checked without its Stream ID
+                    Errors.Add(Error.Id, std::move(Args));
+                }
                 const auto AncillaryResourceID=Property_Get(Properties, Elements::TargetFrameAncillaryResourceID);
                 if (AncillaryResourceID && AncillaryResourceID->size()==16 && Elem.second.Image_ResourceID.size()==16 && *AncillaryResourceID!=Elem.second.Image_ResourceID && *AncillaryResourceID!=Elem.second.Image_ResourceID_FromHash)
-                    Errors.Add("Target Frame Ancillary Resource ID is not the Version 5 UUID of its Target Frame (actual "+Raw_Hex(*AncillaryResourceID)+", expected "+Raw_Hex(Elem.second.Image_ResourceID)+')');
+                    Errors.Add(conformance::Mxf_TargetFrameAncillaryResourceID_Mismatch, {{"actual", Raw_Hex(*AncillaryResourceID)}, {"expected", Raw_Hex(Elem.second.Image_ResourceID)}});
                 break;
             }
         }
@@ -10003,11 +9944,11 @@ bool File_Mxf::CompliantWith_St206750_SubDescriptors (const imf_image& Image, co
                 UID.lo=BigEndian2int64u(AcesInstanceID->data()+8);
             }
             if (AcesSubDescriptors.find(UID)==AcesSubDescriptors.end())
-                Errors.Add("ACES Picture Sub-Descriptor Instance ID of a Target Frame Sub-Descriptor is not the one of an ACES Picture Sub-Descriptor (actual "+Raw_Hex(*AcesInstanceID)+')');
+                Errors.Add(conformance::Mxf_ACESPictureSubDescriptorInstanceID_Mismatch, {{"actual", Raw_Hex(*AcesInstanceID)}});
         }
         const auto ViewingEnvironment=Property_Get(Properties, Elements::TargetFrameViewingEnvironment);
         if (ViewingEnvironment && !Raw_IsSame(*ViewingEnvironment, Raw_UL(0x060E2B340401010DLL, 0x0410010101010000LL)) && !Raw_IsSame(*ViewingEnvironment, Raw_UL(0x060E2B340401010DLL, 0x0410010101020000LL)) && !Raw_IsSame(*ViewingEnvironment, Raw_UL(0x060E2B340401010DLL, 0x0410010101030000LL)))
-            Errors.Add("Target Frame Viewing Environment is wrong (actual "+Raw_Hex(*ViewingEnvironment)+')');
+            Errors.Add(conformance::Mxf_TargetFrameViewingEnvironment_Wrong, {{"actual", Raw_Hex(*ViewingEnvironment)}});
     }
     return !AcesSubDescriptors.empty() || !TargetFrames.empty();
 }
@@ -10026,11 +9967,12 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St206750 (conformance_error
     if (Image.TrackID!=(int32u)-1)
         Errors.StreamID=Warnings.StreamID=to_string(Image.TrackID);
     if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCACESPictures)
-        Errors.Add("Essence is not ACES images");
+        Errors.Add(conformance::Mxf_Essence_WrongNotACES);
     else
     {
         if (Image.EssenceContainer.lo!=(Labels::MXFGCACESPictures|0x0100))
-            Errors.Add("ACES images are not frame-wrapped");
+            Errors.Add(conformance::Mxf_ACESEssenceWrapping_Wrong);
+
         CompliantWith_St20655(Image, Errors);
         if (Image.DescriptorKey==Groups::RGBADescriptor)
             ImfImage_ActiveArea(Image, Errors);
@@ -10060,8 +10002,8 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
             Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-21");
         if (St206721_IsRequested) //Conformance errors and warnings only if this profile is requested
         {
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-21", Errors);
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-21", Warnings, Conformance_Warning);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-21");
+            Fill_Conformance(Warnings, "SMPTE_ST_2067-21");
         }
     }
     //SMPTE ST 2065-5 is declared by the Essence Container label, and the sub-descriptors are defined by SMPTE ST 2067-50: their compliance is mandatory, it is checked without request, but they do not declare a compliance with SMPTE ST 2067-50
@@ -10078,9 +10020,9 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
         CompliantWith_St206750_SubDescriptors(Image, SubDescriptors_Errors, SubDescriptors_Warnings);
         if (St206750_IsRequested && Image_Main_IsPresent)
             continue; //Reported with the profile
-        Fill_Conformance_Specification("MXF AcesPictures", "SMPTE_ST_2065-5", Aces_Errors);
-        Fill_Conformance_Specification("MXF AcesSubDescriptors", "SMPTE_ST_2067-50", SubDescriptors_Errors);
-        Fill_Conformance_Specification("MXF AcesSubDescriptors", "SMPTE_ST_2067-50", SubDescriptors_Warnings, Conformance_Warning);
+        Fill_Conformance(Aces_Errors, "SMPTE_ST_2065-5", Stream_Max, 0, "MXF AcesPictures");
+        Fill_Conformance(SubDescriptors_Errors, "SMPTE_ST_2067-50", Stream_Max, 0, "MXF AcesSubDescriptors");
+        Fill_Conformance(SubDescriptors_Warnings, "SMPTE_ST_2067-50", Stream_Max, 0, "MXF AcesSubDescriptors");
     }
     if (St206750_IsRequested || CompliantWith_St206750_IsCandidate())
     {
@@ -10090,8 +10032,8 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
             Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-50");
         if (St206750_IsRequested) //Conformance errors and warnings only if this profile is requested
         {
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-50", Errors);
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-50", Warnings, Conformance_Warning);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-50");
+            Fill_Conformance(Warnings, "SMPTE_ST_2067-50");
         }
     }
 }
@@ -10143,15 +10085,15 @@ size_t File_Mxf::ConformsToSpecifications_Count (const string& Label)
 
 //---------------------------------------------------------------------------
 // Keys of the essence elements parsed, the Element Count and the Element Number are not tested
-void File_Mxf::ImfPlugin_Elements (const imf_image& Image, const char* Name, int64u Key_Expected, conformance_errors& Errors)
+void File_Mxf::ImfPlugin_Elements (const imf_image& Image, conformance::id Id, int64u Key_Expected, conformance_errors& Errors)
 {
     if (Image.IsInMultipleDescriptor || ContentPackage_Elements.empty()) //Elements of other tracks, or not parsed e.g. encrypted
         return;
     for (const auto Key : ContentPackage_Elements_Keys)
         if ((Key&0xFFFFFFFFFF00FF00LL)!=Key_Expected)
-            Errors.Add(string("Essence element is not ")+Name+" (actual key 060E2B34 010201xx "+Raw_Hex(Raw_UInt(Key>>32, 4))+' '+Raw_Hex(Raw_UInt(Key&0xFFFFFFFF, 4))+')');
+            Errors.Add(Id, {{"actual", "060E2B34 010201xx "+Raw_Hex(Raw_UInt(Key>>32, 4))+' '+Raw_Hex(Raw_UInt(Key&0xFFFFFFFF, 4))}});
     if (Image.TrackNumber && Image.TrackNumber!=(int32u)-1 && find(ContentPackage_Elements.begin(), ContentPackage_Elements.end(), Image.TrackNumber)==ContentPackage_Elements.end())
-        Errors.Add("Track Number is not the one of an essence element (actual "+Raw_Hex(Raw_UInt(Image.TrackNumber, 4))+')');
+        Errors.Add(conformance::Mxf_TrackNumber_MismatchEssenceElement, {{"actual", Raw_Hex(Raw_UInt(Image.TrackNumber, 4))}});
 }
 
 //---------------------------------------------------------------------------
@@ -10161,7 +10103,7 @@ void File_Mxf::ImfPlugin_EditRate (const imf_image& Image, conformance_errors& E
     const auto SampleRate=Property_Get(*Image.Properties, 0x3001);
     if (SampleRate && Image.EditRate && SampleRate->size()==8 && Image.EditRate->size()==8
      && (int64u)BigEndian2int32u(SampleRate->data())*BigEndian2int32u(Image.EditRate->data()+4)!=(int64u)BigEndian2int32u(Image.EditRate->data())*BigEndian2int32u(SampleRate->data()+4))
-        Errors.Add("Sample Rate is not the Edit Rate of the Essence Track (actual "+Raw_Text(*SampleRate, true)+", expected "+Raw_Text(*Image.EditRate, true)+')');
+        Errors.Add(conformance::Mxf_SampleRate_MismatchEditRate, {{"actual", Raw_Text(*SampleRate, true)}, {"expected", Raw_Text(*Image.EditRate, true)}});
 }
 
 //---------------------------------------------------------------------------
@@ -10172,23 +10114,23 @@ void File_Mxf::ImfPlugin_Sound (const imf_image& Image, const char* Name, int64u
 
     //Essence element, a Track Number of 0 is for essence which is not in the file
     if (TrackNumber_Expected && Image.TrackNumber && Image.TrackNumber!=(int32u)-1 && (Image.TrackNumber&0xFF00FF00)!=(int32u)TrackNumber_Expected)
-        Errors.Add(string("Track Number is not the one of a clip-wrapped ")+Name+" Sound Element (actual "+Raw_Hex(Raw_UInt(Image.TrackNumber, 4))+')');
+        Errors.Add(conformance::Mxf_TrackNumber_MismatchClipWrappedSoundElement, {{"name", Name}, {"actual", Raw_Hex(Raw_UInt(Image.TrackNumber, 4))}});
     if (Image.TrackKind && Image.TrackKind!='A')
-        Errors.Add("Essence Track is not a Sound Essence Track");
+        Errors.Add(conformance::Mxf_EssenceTrack_WrongNotSound);
 
     //Descriptor
     const auto ElectroSpatial=Property_Get(Properties, 0x3D05);
     if (ElectroSpatial && *ElectroSpatial!=Raw_UInt(15, 1))
-        Errors.Add("Electro-Spatial Formulation is wrong (actual "+Raw_Text(*ElectroSpatial)+", expected 15)");
+        Errors.Add(conformance::Mxf_Property_Wrong, {{"name", "Electro-Spatial Formulation"}, {"actual", Raw_Text(*ElectroSpatial)}, {"expected", 15}});
     const vector<property_expected> List=
     {
         {0x3D01, "Quantization Bits", {Raw_UInt(24, 4)}, false},
     };
     Properties_Test(Properties, List, Errors);
     if (!Property_Get(Properties, Elements::ReferenceImageEditRate))
-        Warnings.Add("Reference Image Edit Rate is not present");
+        Warnings.Add(conformance::Mxf_ReferenceImageEditRate_Missing);
     if (!Property_Get(Properties, Elements::ReferenceAudioAlignmentLevel))
-        Warnings.Add("Reference Audio Alignment Level is not present");
+        Warnings.Add(conformance::Mxf_ReferenceAudioAlignmentLevel_Missing);
 
     //Labels
     size_t OtherLabels=0;
@@ -10196,7 +10138,7 @@ void File_Mxf::ImfPlugin_Sound (const imf_image& Image, const char* Name, int64u
         if (SetKey_Is(SubDescriptor, Groups::AudioChannelLabelSubDescriptor) || SetKey_Is(SubDescriptor, Groups::SoundfieldGroupLabelSubDescriptor) || SetKey_Is(SubDescriptor, Groups::GroupOfSoundfieldGroupsLabelSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
             OtherLabels++;
     if (OtherLabels)
-        Errors.Add("AudioChannelLabelSubDescriptor, SoundfieldGroupLabelSubDescriptor or GroupOfSoundfieldGroupsLabelSubDescriptor is present (actual "+to_string(OtherLabels)+')');
+        Errors.Add(conformance::Mxf_MCALabelSubDescriptor_Present, {{"actual", OtherLabels}});
 }
 
 //---------------------------------------------------------------------------
@@ -10211,34 +10153,34 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
     //Identification (5.2)
     const auto Conforms=ConformsToSpecifications_Count(Raw_UL(0x060E2B340401010DLL, 0x0101020102000000LL));
     if (Conforms!=1)
-        Errors.Add("Conforms To Specifications does not contain one IMF IAB Track File Level 0 label (actual "+to_string(Conforms)+')');
+        Errors.Add(conformance::Mxf_ConformsToSpecifications_WrongIABLabelCount, {{"actual", Conforms}});
 
     //Descriptor (5.9)
     if (Image.EssenceContainer.lo!=0x0D010301021D0101LL)
-        Errors.Add("Essence Container is not the IMF clip-wrapped IAB one (actual "+Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))+", expected "+Raw_Hex(Raw_UL(0x060E2B340401010DLL, 0x0D010301021D0101LL))+')');
+        Errors.Add(conformance::Mxf_EssenceContainer_WrongNotIABClipWrapped, {{"actual", Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))}, {"expected", Raw_Hex(Raw_UL(0x060E2B340401010DLL, 0x0D010301021D0101LL))}});
     if (Image.DescriptorKey!=Groups::IABEssenceDescriptor)
     {
-        Errors.Add("File Descriptor is not an IAB Essence Descriptor");
+        Errors.Add(conformance::Mxf_FileDescriptor_WrongNotIAB);
         return;
     }
     ImfPlugin_EditRate(Image, Errors);
     ImfPlugin_Sound(Image, "IAB", 0x16000D00, Errors, Warnings);
-    ImfPlugin_Elements(Image, "a clip-wrapped IAB Sound Element", 0x0D01030116000D00LL, Errors);
+    ImfPlugin_Elements(Image, conformance::Mxf_EssenceElement_WrongNotIABClipWrapped, 0x0D01030116000D00LL, Errors);
     const auto Elements_Parsed=Essences.find(Image.TrackNumber);
     if (Image.EssenceContainer.lo==0x0D010301021D0101LL && Elements_Parsed!=Essences.end() && Elements_Parsed->second.Element_Starts.size()>1)
-        Errors.Add("IAB is not contained in a single Sound Element");
+        Errors.Add(conformance::Mxf_IAB_WrongNotSingleSoundElement);
     if (Image.EditRate)
         for (const auto& Segment : IndexTableSegments)
         {
             const auto IndexEditRate=Property_Get(Segment.Properties, 0x3F0B);
             if (IndexEditRate && Mxf_Rational_Normalized(*IndexEditRate)!=Mxf_Rational_Normalized(*Image.EditRate))
             {
-                Errors.Add("Index Edit Rate is not the Edit Rate of the Essence Track (actual "+Text(IndexEditRate, true)+", expected "+Text(Image.EditRate, true)+')');
+                Errors.Add(conformance::Mxf_IndexEditRate_MismatchEssenceTrack, {{"actual", Text(IndexEditRate, true)}, {"expected", Text(Image.EditRate, true)}});
                 break;
             }
         }
     if (Get(0x3005))
-        Errors.Add("Codec is present");
+        Errors.Add(conformance::Mxf_Property_Present, {{"name", "Codec"}});
     const vector<property_expected> List=
     {
         {0x3D06, "Sound Essence Coding", {Raw_UL(0x060E2B3404010105LL, 0x0E09060400000000LL)}, false},
@@ -10258,7 +10200,7 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
             Channels.push_back(&SetProperties_Get(SubDescriptor, Groups::IABChannelSubDescriptor));
     }
     if (Labels.size()!=1)
-        Errors.Add("File Descriptor does not reference one IAB Soundfield Label Sub-Descriptor (actual "+to_string(Labels.size())+')');
+        Errors.Add(conformance::Mxf_IABSoundfieldLabelSubDescriptorCount_Wrong, {{"actual", Labels.size()}});
     for (const auto Label : Labels)
     {
         const vector<property_expected> Label_List=
@@ -10272,31 +10214,31 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
             const char* Name=Key==Elements::MCATagSymbol?"MCATagSymbol":"MCATagName";
             const auto Value=Property_Get(*Label, Key);
             if (!Value)
-                Errors.Add(string(Name)+" is missing");
+                Errors.Add(conformance::Mxf_Property_Missing, {{"name", Name}});
             else if (Raw_UTF16_Get(Value)!="IAB")
-                Errors.Add(string(Name)+" is wrong (actual \""+Raw_UTF16_Get(Value)+"\", expected \"IAB\")");
+                Errors.Add(conformance::Mxf_IABSoundfieldLabelItem_Wrong, {{"name", Name}, {"actual", Raw_UTF16_Get(Value)}});
         }
         if (Property_Get(*Label, Elements::MCAChannelID))
-            Errors.Add("MCAChannelID is present");
+            Errors.Add(conformance::Mxf_Property_Present, {{"name", "MCAChannelID"}});
         if (!Property_Get(*Label, Elements::MCATitle))
-            Warnings.Add("MCATitle is not present");
+            Warnings.Add(conformance::Mxf_Property_MissingRecommended, {{"name", "MCATitle"}});
         if (!Property_Get(*Label, Elements::MCATitleVersion))
-            Warnings.Add("MCATitleVersion is not present");
+            Warnings.Add(conformance::Mxf_Property_MissingRecommended, {{"name", "MCATitleVersion"}});
         if (!Property_Get(*Label, Elements::MCAContent) && !Property_Get(*Label, Elements::MCAAudioContentKind)) //Legacy item is recommended before the 2026 edition
-            Warnings.Add("MCAContent is not present");
+            Warnings.Add(conformance::Mxf_Property_MissingRecommended, {{"name", "MCAContent"}});
         if (!Property_Get(*Label, Elements::MCAUseClass) && !Property_Get(*Label, Elements::MCAAudioElementKind))
-            Warnings.Add("MCAUseClass is not present");
+            Warnings.Add(conformance::Mxf_Property_MissingRecommended, {{"name", "MCAUseClass"}});
         const auto Content_Value=Property_Get(*Label, Elements::MCAContent);
         const auto UseClass_Value=Property_Get(*Label, Elements::MCAUseClass);
         const auto Content=Raw_UTF16_Get(Content_Value);
         const auto UseClass=Raw_UTF16_Get(UseClass_Value);
         const auto Vocabulary=Mca_Vocabulary_Check(Content_Value?&Content:nullptr, UseClass_Value?&UseClass:nullptr); //MCA Content and MCA Use Class set according to SMPTE ST 377-41:2023 if present (5.10.3)
         if (Vocabulary&1)
-            Errors.Add("MCAContent is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+Content+"\")");
+            Errors.Add(conformance::Mxf_IABMCAContent_NotExpected, {{"actual", Content}});
         if (Vocabulary&2)
-            Errors.Add("MCAUseClass is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+UseClass+"\")");
+            Errors.Add(conformance::Mxf_IABMCAUseClass_NotExpected, {{"actual", UseClass}});
         if (Vocabulary&4)
-            Errors.Add("MCAUseClass is not a valid one for the MCAContent in SMPTE ST 377-41 (actual "+Content+'/'+UseClass+')');
+            Errors.Add(conformance::Mxf_IABMCAUseClass_MismatchMCAContent, {{"MCAContent", Content}, {"MCAUseClass", UseClass}});
     }
 
     //IAB Channel Sub-Descriptors (Annex E)
@@ -10323,7 +10265,10 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
         for (size_t i=0; i<3; i++)
             if (!Raw_UInt_Get(Property_Get(*Channel, Items[i].Key), Items[i].Size, Values[i]))
             {
-                Errors.Add(string(Items[i].Name)+" of an IAB Channel Sub-Descriptor is missing or not "+to_string(Items[i].Size)+(Items[i].Size>1?" bytes":" byte"));
+                if (Items[i].Size>1)
+                    Errors.Add(conformance::Mxf_IABChannelSubDescriptorItem_MissingOrWrongSize, {{"name", Items[i].Name}, {"size", Items[i].Size}});
+                else
+                    Errors.Add(conformance::Mxf_IABChannelSubDescriptorItem_MissingOrWrongSize1, {{"name", Items[i].Name}});
                 IsValid=false;
             }
         if (!IsValid)
@@ -10332,7 +10277,7 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
         Item.ChannelID=Values[1];
         Item.AudioDescription=Values[2];
         if ((Values[2]&0x80) && !Property_Get(*Channel, Elements::IABAudioDescriptionText))
-            Errors.Add("IABAudioDescriptionText of an IAB Channel Sub-Descriptor is missing (IABAudioDescription "+to_string(Values[2])+')');
+            Errors.Add(conformance::Mxf_IABAudioDescriptionText_Missing, {{"IABAudioDescription", Values[2]}});
         Channels_List.push_back(Item);
     }
 
@@ -10345,62 +10290,62 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
         if (!Checks.Frame_Count)
             return;
         if (Checks.BitDepth!=24)
-            Errors.Add("IAB bit depth is not 24 (actual "+(Checks.BitDepth?to_string(Checks.BitDepth):string("unknown"))+')');
+            Errors.Add(conformance::Mxf_IABBitDepth_Wrong, {{"actual", Checks.BitDepth?to_string(Checks.BitDepth):string("unknown")}});
         const auto SamplingRate=Get(0x3D03);
         if (SamplingRate && SamplingRate->size()==8 && Checks.SampleRate && (int64u)BigEndian2int32u(SamplingRate->data())!=(int64u)Checks.SampleRate*BigEndian2int32u(SamplingRate->data()+4))
-            Errors.Add("Audio Sampling Rate is not the one of the IAB (actual "+Text(SamplingRate, true)+", expected "+to_string(Checks.SampleRate)+"/1)");
+            Errors.Add(conformance::Mxf_AudioSamplingRate_MismatchIAB, {{"actual", Text(SamplingRate, true)}, {"expected", to_string(Checks.SampleRate)+"/1"}});
         const auto SampleRate=Get(0x3001);
         if (SampleRate && SampleRate->size()==8 && Checks.FrameRate_Num && (int64u)BigEndian2int32u(SampleRate->data())*Checks.FrameRate_Den!=(int64u)Checks.FrameRate_Num*BigEndian2int32u(SampleRate->data()+4))
-            Errors.Add("Sample Rate is not the IAB frame rate (actual "+Text(SampleRate, true)+", expected "+to_string(Checks.FrameRate_Num)+'/'+to_string(Checks.FrameRate_Den)+')');
-        static const struct { bool File_Iab::checks::*Flag; const char* Message; } Flags[]=
+            Errors.Add(conformance::Mxf_SampleRate_MismatchIABFrameRate, {{"actual", Text(SampleRate, true)}, {"expected", to_string(Checks.FrameRate_Num)+'/'+to_string(Checks.FrameRate_Den)}});
+        static const struct { bool File_Iab::checks::*Flag; conformance::id Id; } Flags[]=
         {
-            {&File_Iab::checks::Characteristics_AreNotConstant, "IAB bit depth, frame rate or sample rate is not constant"},
-            {&File_Iab::checks::Dlc_IsPresent, "AudioDataDLC element is present in the IAB"},
-            {&File_Iab::checks::BedRemap_IsPresent, "BedRemap element is present in the IAB"},
-            {&File_Iab::checks::SubElements_ArePresent, "Bed Definition or Object Definition of the IAB has sub-elements"},
-            {&File_Iab::checks::Conditional_IsNotAlways, "IAB has a conditional element with a use case other than 0xFF (Always Use)"},
-            {&File_Iab::checks::MetaID_IsDuplicated, "IAB Frame has several Bed Definitions or Object Definitions with the same MetaID"},
-            {&File_Iab::checks::Beds_AreNotConstant, "Bed Definitions are not the same in all IAB Frames"},
+            {&File_Iab::checks::Characteristics_AreNotConstant, conformance::Mxf_IABCharacteristics_NotConstant},
+            {&File_Iab::checks::Dlc_IsPresent, conformance::Mxf_IABAudioDataDLC_Present},
+            {&File_Iab::checks::BedRemap_IsPresent, conformance::Mxf_IABBedRemap_Present},
+            {&File_Iab::checks::SubElements_ArePresent, conformance::Mxf_IABSubElements_Present},
+            {&File_Iab::checks::Conditional_IsNotAlways, conformance::Mxf_IABConditionalElement_NotPermittedUseCase},
+            {&File_Iab::checks::MetaID_IsDuplicated, conformance::Mxf_IABMetaID_Duplicate},
+            {&File_Iab::checks::Beds_AreNotConstant, conformance::Mxf_IABBedDefinitions_NotConstant},
         };
         for (const auto& Flag : Flags)
             if (Checks.*Flag.Flag)
-                Errors.Add(Flag.Message);
+                Errors.Add(Flag.Id);
         if (Checks.Beds_DescriptionsAreNotConstant) //Since SMPTE ST 2067-201:2026
-            Warnings.Add("Audio descriptions of the Bed Definitions are not the same in all IAB Frames");
+            Warnings.Add(conformance::Mxf_IABBedAudioDescriptions_NotConstant);
         if (Checks.Objects_AreNotConstant) //Since SMPTE ST 2067-201:2026
-            Warnings.Add("Object Definitions with the same MetaID are not the same in all IAB Frames");
+            Warnings.Add(conformance::Mxf_IABObjectDefinitions_NotConstant);
         int64u MaxObjectCount, Duration;
         if (Get(Elements::IABMaxObjectCount))
         {
             if (!Raw_UInt_Get(Get(Elements::IABMaxObjectCount), 2, MaxObjectCount))
-                Errors.Add("IABMaxObjectCount is not 2 bytes");
+                Errors.Add(conformance::Mxf_IABMaxObjectCount_WrongSize);
             else if (MaxObjectCount<Checks.Objects_Max)
-                Errors.Add("IABMaxObjectCount is less than the count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected >= "+to_string(Checks.Objects_Max)+')');
+                Errors.Add(conformance::Mxf_IABMaxObjectCount_LessThanObjects, {{"actual", MaxObjectCount}, {"expected", Checks.Objects_Max}});
             else if (MaxObjectCount>Checks.Objects_Max && Raw_UInt_Get(Image.Duration, 8, Duration) && Checks.Frame_Count==Duration) //Only if all frames are parsed, the item may be used as an upper limit
-                Warnings.Add("IABMaxObjectCount is greater than the maximum count of objects in the IAB (actual "+to_string(MaxObjectCount)+", expected "+to_string(Checks.Objects_Max)+')');
+                Warnings.Add(conformance::Mxf_IABMaxObjectCount_MoreThanObjects, {{"actual", MaxObjectCount}, {"expected", Checks.Objects_Max}});
         }
         set<pair<int64u, int64u> > Channels_Done;
         for (const auto& Item : Channels_List)
         {
             const auto Bed=Checks.Beds.find((int32u)Item.BedMetaID);
             if (Bed==Checks.Beds.end() || find(Bed->second.ChannelIDs.begin(), Bed->second.ChannelIDs.end(), (int32u)Item.ChannelID)==Bed->second.ChannelIDs.end())
-                Errors.Add("IAB Channel Sub-Descriptor is not about a channel of a Bed Definition of the IAB (actual IABBedMetaID "+to_string(Item.BedMetaID)+", IABChannelID "+to_string(Item.ChannelID)+')');
+                Errors.Add(conformance::Mxf_IABChannelSubDescriptor_MismatchBedDefinition, {{"IABBedMetaID", Item.BedMetaID}, {"IABChannelID", Item.ChannelID}});
             else
             {
                 if (!Channels_Done.insert(make_pair(Item.BedMetaID, Item.ChannelID)).second)
-                    Errors.Add("Several IAB Channel Sub-Descriptors are about the same channel (actual IABBedMetaID "+to_string(Item.BedMetaID)+", IABChannelID "+to_string(Item.ChannelID)+')');
+                    Errors.Add(conformance::Mxf_IABChannelSubDescriptor_Duplicate, {{"IABBedMetaID", Item.BedMetaID}, {"IABChannelID", Item.ChannelID}});
                 if (Item.AudioDescription!=Bed->second.AudioDescription)
-                    Errors.Add("IABAudioDescription of an IAB Channel Sub-Descriptor is not the one of the Bed Definition (actual "+to_string(Item.AudioDescription)+", expected "+to_string(Bed->second.AudioDescription)+')');
+                    Errors.Add(conformance::Mxf_IABAudioDescription_MismatchBedDefinition, {{"actual", Item.AudioDescription}, {"expected", Bed->second.AudioDescription}});
                 const auto AudioDescriptionText=Property_Get(*Item.Properties, Elements::IABAudioDescriptionText);
                 if (AudioDescriptionText && AudioDescriptionText->size()<256 && none_of(Bed->second.AudioDescriptionText.begin(), Bed->second.AudioDescriptionText.end(), [](char Value) { return (Value&0x80)!=0; }) && Raw_UTF16_Get(AudioDescriptionText)!=Bed->second.AudioDescriptionText)
-                    Errors.Add("IABAudioDescriptionText of an IAB Channel Sub-Descriptor is not the one of the Bed Definition (actual \""+Raw_UTF16_Get(AudioDescriptionText)+"\", expected \""+Bed->second.AudioDescriptionText+"\")");
+                    Errors.Add(conformance::Mxf_IABAudioDescriptionText_MismatchBedDefinition, {{"actual", Raw_UTF16_Get(AudioDescriptionText)}, {"expected", Bed->second.AudioDescriptionText}});
             }
         }
         size_t Channels_Expected=0;
         for (const auto& Bed : Checks.Beds)
             Channels_Expected+=Bed.second.ChannelIDs.size();
         if (Channels_Done.size()<Channels_Expected)
-            Warnings.Add("IAB Channel Sub-Descriptors are not present for all the channels of the Bed Definitions (actual "+to_string(Channels_Done.size())+", expected "+to_string(Channels_Expected)+')');
+            Warnings.Add(conformance::Mxf_IABChannelSubDescriptors_MissingSome, {{"actual", Channels_Done.size()}, {"expected", Channels_Expected}});
     #endif //defined(MEDIAINFO_IAB_YES)
 }
 
@@ -10420,7 +10365,8 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067201 (bool WithTrackFi
     if (Image.TrackID!=(int32u)-1)
         Errors.StreamID=Warnings.StreamID=to_string(Image.TrackID);
     if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCImmersiveAudio && Image.DescriptorKey!=Groups::IABEssenceDescriptor)
-        Errors.Add("Essence is not IAB");
+        Errors.Add(conformance::Mxf_Essence_WrongNotIAB);
+
     else
         CompliantWith_St2067201_Essence(Image, Errors, Warnings);
     return Errors;
@@ -10433,19 +10379,19 @@ void File_Mxf::CompliantWith_St2067202_Essence (const imf_image& Image, conforma
 {
     const auto& Properties=*Image.Properties;
     if (!Raw_IsSame(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo), Raw_UL(0x060E2B3404010105LL, 0x0E09060701010103LL)))
-        Errors.Add("Essence Container is not the frame-wrapped ISXD one (actual "+Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))+", expected "+Raw_Hex(Raw_UL(0x060E2B3404010105LL, 0x0E09060701010103LL))+')');
+        Errors.Add(conformance::Mxf_EssenceContainer_WrongNotISXD, {{"actual", Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))}, {"expected", Raw_Hex(Raw_UL(0x060E2B3404010105LL, 0x0E09060701010103LL))}});
     if (Image.DescriptorKey!=Groups::ISXDDataEssenceDescriptor)
     {
-        Errors.Add("File Descriptor is not an ISXD Data Essence Descriptor");
+        Errors.Add(conformance::Mxf_FileDescriptor_WrongNotISXD);
         return;
     }
     if (Image.TrackNumber && Image.TrackNumber!=(int32u)-1 && (Image.TrackNumber&0xFF00FF00)!=0x01000100)
-        Errors.Add("Track Number is not the one of a frame-wrapped ISXD Data Element (actual "+Raw_Hex(Raw_UInt(Image.TrackNumber, 4))+')');
-    ImfPlugin_Elements(Image, "an ISXD Data Element", 0x0E09050201000100LL, Errors);
+        Errors.Add(conformance::Mxf_TrackNumber_MismatchISXDDataElement, {{"actual", Raw_Hex(Raw_UInt(Image.TrackNumber, 4))}});
+    ImfPlugin_Elements(Image, conformance::Mxf_EssenceElement_WrongNotISXD, 0x0E09050201000100LL, Errors);
     if (!St2067202_IsRequested && ContentPackage_Elements.size()>1 && all_of(ContentPackage_Elements_Keys.begin(), ContentPackage_Elements_Keys.end(), [](int64u Key) { return (Key&0xFFFFFFFFFF00FF00LL)==0x0E09050201000100LL; })) //Reported with the overall constraints if requested
-        Errors.Add("Data Item does not contain a single ISXD Data Element");
+        Errors.Add(conformance::Mxf_DataItem_WrongNotSingleISXDDataElement);
     if (Image.TrackKind && Image.TrackKind!='D')
-        Errors.Add("Essence Track is not a Data Essence Track");
+        Errors.Add(conformance::Mxf_EssenceTrack_WrongNotData);
     const vector<property_expected> List=
     {
         {0x3E01, "Data Essence Coding", {Raw_UL(0x060E2B3404010105LL, 0x0E09060600000000LL)}, false},
@@ -10453,7 +10399,7 @@ void File_Mxf::CompliantWith_St2067202_Essence (const imf_image& Image, conforma
     Properties_Test(Properties, List, Errors);
     const auto NamespaceURI=Property_Get(Properties, Elements::DolbyNamespaceURI);
     if (!NamespaceURI || NamespaceURI->empty())
-        Errors.Add("NamespaceURI is missing");
+        Errors.Add(conformance::Mxf_Property_Missing, {{"name", "NamespaceURI"}});
 
     //Frame wrapping of SMPTE ST 379-2 (7.1)
     auto ContainerConstraints_IsPresent=false;
@@ -10461,7 +10407,7 @@ void File_Mxf::CompliantWith_St2067202_Essence (const imf_image& Image, conforma
         if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
             ContainerConstraints_IsPresent=true;
     if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
-        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+        Errors.Add(conformance::Mxf_ContainerConstraintsSubDescriptor_Missing);
 
     //Static XML Documents after the essence and index partitions (5.4), from the partitions parsed
     auto GenericStream_IsPresent=false;
@@ -10470,7 +10416,7 @@ void File_Mxf::CompliantWith_St2067202_Essence (const imf_image& Image, conforma
             GenericStream_IsPresent=true;
         else if (GenericStream_IsPresent && Partition.Kind==0x03 && (Partition.BodySID || Partition.IndexByteCount))
         {
-            Warnings.Add("Body Partition is after a Generic Stream Partition"); //Only a warning because the Generic Stream may be another content than Static XML Documents
+            Warnings.Add(conformance::Mxf_BodyPartition_NotRecommendedAfterGenericStream); //Only a warning because the Generic Stream may be another content than Static XML Documents
             break;
         }
 }
@@ -10485,7 +10431,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067202 (bool WithTrackFi
         Errors=St20675.TrackFile_Errors;
         const auto TextBased_IsPresent=any_of(SetKeys.begin(), SetKeys.end(), [](const pair<const int128u, int64u>& Set) { return Set.second==Groups::TextBasedFramework; });
         for (const auto& Warning : St20675.TrackFile_Warnings)
-            if (!TextBased_IsPresent || Warning.Value!="Static Track is present") //Static XML Documents are in a Static Track (5.4)
+            if (!TextBased_IsPresent || Warning.Id!=conformance::Mxf_StaticTrack_Present) //Static XML Documents are in a Static Track (5.4)
                 Warnings.push_back(Warning);
     }
     imf_image Image;
@@ -10494,7 +10440,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067202 (bool WithTrackFi
     if (Image.TrackID!=(int32u)-1)
         Errors.StreamID=Warnings.StreamID=to_string(Image.TrackID);
     if (Image.EssenceContainer.lo!=0x0E09060701010103LL && Image.DescriptorKey!=Groups::ISXDDataEssenceDescriptor)
-        Errors.Add("Essence is not ISXD");
+        Errors.Add(conformance::Mxf_Essence_WrongNotISXD);
     else
         CompliantWith_St2067202_Essence(Image, Errors, Warnings);
     return Errors;
@@ -10511,22 +10457,22 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
         if (SetKey_Is(SubDescriptor, Groups::ContainerConstraintsSubDescriptor)) //Also if another set of the same Header Metadata reuses its Instance UID
             ContainerConstraints_IsPresent=true;
     if (!ContainerConstraints_IsPresent && !Image.IsInMultipleDescriptor) //Else it may be referenced by the Multiple Descriptor
-        Errors.Add("Container Constraints Sub-Descriptor (SMPTE ST 379-2) is missing");
+        Errors.Add(conformance::Mxf_ContainerConstraintsSubDescriptor_Missing);
 
     const auto& Properties=*Image.Properties;
     const auto Get=[&](int64u Key) { return Property_Get(Properties, Key); };
     if (Image.EssenceContainer.lo!=0x0D01030102250100LL && Image.EssenceContainer.lo!=0x0D01030102250200LL)
-        Errors.Add("Essence Container is not frame-wrapped or clip-wrapped MGA (actual "+Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))+')');
+        Errors.Add(conformance::Mxf_EssenceContainer_WrongNotMGA, {{"actual", Raw_Hex(Raw_UL(Image.EssenceContainer.hi, Image.EssenceContainer.lo))}});
     else
     {
         const auto TrackNumber_Expected=(int32u)(Image.EssenceContainer.lo==0x0D01030102250100LL?0x16000E00:0x16000F00);
         if (Image.TrackNumber && Image.TrackNumber!=(int32u)-1 && (Image.TrackNumber&0xFF00FF00)!=TrackNumber_Expected)
-            Errors.Add("Track Number is not the one of the MGA Sound Element of the Essence Container (actual "+Raw_Hex(Raw_UInt(Image.TrackNumber, 4))+')');
-        ImfPlugin_Elements(Image, Image.EssenceContainer.lo==0x0D01030102250100LL?"a frame-wrapped MGA Sound Element":"a clip-wrapped MGA Sound Element", 0x0D01030100000000LL|TrackNumber_Expected, Errors);
+            Errors.Add(conformance::Mxf_TrackNumber_MismatchMGASoundElement, {{"actual", Raw_Hex(Raw_UInt(Image.TrackNumber, 4))}});
+        ImfPlugin_Elements(Image, Image.EssenceContainer.lo==0x0D01030102250100LL?conformance::Mxf_EssenceElement_WrongNotMGAFrameWrapped:conformance::Mxf_EssenceElement_WrongNotMGAClipWrapped, 0x0D01030100000000LL|TrackNumber_Expected, Errors);
     }
     if (Image.DescriptorKey!=Groups::MGASoundEssenceDescriptor)
     {
-        Errors.Add("File Descriptor is not a MGA Sound Essence Descriptor");
+        Errors.Add(conformance::Mxf_FileDescriptor_WrongNotMGA);
         return;
     }
     const vector<property_expected> List=
@@ -10542,10 +10488,10 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
     int64u ChannelCount, QuantizationBits, BlockAlign=0, AverageBytesPerSecond;
     const auto BlockAlign_IsPresent=Raw_UInt_Get(Get(Elements::MGASoundEssenceBlockAlign), 2, BlockAlign);
     if (BlockAlign_IsPresent && Raw_UInt_Get(Get(0x3D07), 4, ChannelCount) && Raw_UInt_Get(Get(0x3D01), 4, QuantizationBits) && ChannelCount && QuantizationBits && ChannelCount<0x10000 && QuantizationBits<0x100 && BlockAlign!=ChannelCount*((QuantizationBits+7)/8))
-        Errors.Add("MGASoundEssenceBlockAlign is not the one of the Channel Count and the Quantization Bits (actual "+to_string(BlockAlign)+", expected "+to_string(ChannelCount*((QuantizationBits+7)/8))+')');
+        Errors.Add(conformance::Mxf_MGASoundEssenceBlockAlign_Mismatch, {{"actual", BlockAlign}, {"expected", ChannelCount*((QuantizationBits+7)/8)}});
     const auto SamplingRate=Get(0x3D03);
     if (BlockAlign_IsPresent && SamplingRate && SamplingRate->size()==8 && BigEndian2int32u(SamplingRate->data()+4)==1 && Raw_UInt_Get(Get(Elements::MGASoundEssenceAverageBytesPerSecond), 4, AverageBytesPerSecond) && AverageBytesPerSecond<BlockAlign*BigEndian2int32u(SamplingRate->data())) //May include the metadata
-        Errors.Add("MGASoundEssenceAverageBytesPerSecond is less than the one of the block alignment and the Audio Sampling Rate (actual "+to_string(AverageBytesPerSecond)+", expected >= "+to_string(BlockAlign*BigEndian2int32u(SamplingRate->data()))+')');
+        Errors.Add(conformance::Mxf_MGASoundEssenceAverageBytesPerSecond_LessThanMinimum, {{"actual", AverageBytesPerSecond}, {"expected", BlockAlign*BigEndian2int32u(SamplingRate->data())}});
 
     //MGA Audio Metadata Sub-Descriptors and S-ADM Audio Metadata Sub-Descriptors
     const auto Payload_Sadm=Raw_UL(0x060E2B340401010DLL, 0x0404021200000000LL);
@@ -10570,39 +10516,39 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
             };
             for (const auto& Item : Items)
                 if (!Property_Get(Metadata, Item.Key))
-                    Errors.Add(string(Item.Name)+" of a MGA Audio Metadata Sub-Descriptor is missing");
+                    Errors.Add(conformance::Mxf_MGAAudioMetadataSubDescriptorItem_Missing, {{"name", Item.Name}});
             int64u Index=0, Identifier=0;
             const auto Identifier_IsPresent=Raw_UInt_Get(Property_Get(Metadata, Elements::MGAAudioMetadataIdentifier), 1, Identifier);
             if (Identifier_IsPresent && (!Identifier || Identifier>3))
-                Errors.Add("MGAAudioMetadataIdentifier is wrong (actual "+to_string(Identifier)+", expected 1 to 3)");
+                Errors.Add(conformance::Mxf_Property_Wrong, {{"name", "MGAAudioMetadataIdentifier"}, {"actual", Identifier}, {"expected", "1 to 3"}});
             if (Raw_UInt_Get(Property_Get(Metadata, Elements::MGAAudioMetadataIndex), 1, Index))
             {
                 if (!Index || Index==0xFF)
-                    Errors.Add("MGAAudioMetadataIndex is wrong (actual "+to_string(Index)+", expected 1 to 254)");
+                    Errors.Add(conformance::Mxf_Property_Wrong, {{"name", "MGAAudioMetadataIndex"}, {"actual", Index}, {"expected", "1 to 254"}});
                 else if (!Sections.emplace(Index, Identifier).second)
-                    Errors.Add("Several MGA Audio Metadata Sub-Descriptors have the same MGAAudioMetadataIndex (actual "+to_string(Index)+')');
+                    Errors.Add(conformance::Mxf_MGAAudioMetadataIndex_Duplicate, {{"actual", Index}});
             }
             const auto Payloads=Property_Get(Metadata, Elements::MGAAudioMetadataPayloadULArray);
             size_t Sadm_Count=0;
             if (Payloads)
             {
                 if (Payloads->size()<8 || BigEndian2int32u(Payloads->data()+4)!=16 || Payloads->size()!=8+(int64u)BigEndian2int32u(Payloads->data())*16)
-                    Errors.Add("MGAAudioMetadataPayloadULArray is not an array of ULs");
+                    Errors.Add(conformance::Mxf_MGAAudioMetadataPayloadULArray_Malformed);
                 else
                 {
                     const auto Count=BigEndian2int32u(Payloads->data());
                     if (Identifier_IsPresent && (Identifier==1?!Count:Count!=1))
-                        Errors.Add("MGAAudioMetadataPayloadULArray does not contain one UL (actual "+to_string(Count)+')');
+                        Errors.Add(conformance::Mxf_MGAAudioMetadataPayloadULArray_WrongCount, {{"actual", Count}});
                     for (size_t i=8; i+16<=Payloads->size(); i+=16)
                         if (Raw_IsSame(Payloads->substr(i, 16), Payload_Sadm))
                             Sadm_Count++;
                     if (Sadm_Count && Identifier_IsPresent && Identifier==3)
-                        Errors.Add("MGAAudioMetadataIdentifier of S-ADM metadata is 3");
+                        Errors.Add(conformance::Mxf_MGAAudioMetadataIdentifier_WrongForSADM);
                 }
             }
             const auto LinkID=Property_Get(Metadata, Elements::MGALinkID);
             if (LinkID && !LinkIDs.emplace(*LinkID, Sadm_Count).second)
-                Errors.Add("Several MGA Audio Metadata Sub-Descriptors have the same MGALinkID");
+                Errors.Add(conformance::Mxf_MGALinkID_Duplicate);
         }
         if (SetKey_Is(SubDescriptor, Groups::SADMAudioMetadataSubDescriptor))
             Sadms.push_back(&SetProperties_Get(SubDescriptor, Groups::SADMAudioMetadataSubDescriptor));
@@ -10612,17 +10558,17 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
             SoundfieldGroups++;
     }
     if (!Metadata_Count)
-        Errors.Add("No MGA Audio Metadata Sub-Descriptor");
+        Errors.Add(conformance::Mxf_MGAAudioMetadataSubDescriptor_Missing);
     if (SoundfieldGroups)
-        Errors.Add("SoundfieldGroupLabelSubDescriptor is present (actual "+to_string(SoundfieldGroups)+')');
+        Errors.Add(conformance::Mxf_SoundfieldGroupLabelSubDescriptor_Present, {{"actual", SoundfieldGroups}});
     map<string, size_t> Sadm_LinkIDs;
     for (const auto Sadm : Sadms)
     {
         const auto LinkID=Property_Get(*Sadm, Elements::SADMMetadataSectionLinkID);
         if (!LinkID)
-            Errors.Add("SADMMetadataSectionLinkID is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", "SADMMetadataSectionLinkID"}});
         else if (LinkIDs.find(*LinkID)==LinkIDs.end())
-            Errors.Add("SADMMetadataSectionLinkID is not the MGALinkID of a MGA Audio Metadata Sub-Descriptor");
+            Errors.Add(conformance::Mxf_SADMMetadataSectionLinkID_Mismatch);
         else
             Sadm_LinkIDs[*LinkID]++;
     }
@@ -10631,15 +10577,15 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
         const auto Sadm=Sadm_LinkIDs.find(LinkID.first);
         const auto Count=Sadm==Sadm_LinkIDs.end()?0:Sadm->second;
         if (Count!=LinkID.second)
-            Errors.Add("S-ADM Audio Metadata Sub-Descriptors are not present once per S-ADM payload of a MGA Audio Metadata Sub-Descriptor (actual "+to_string(Count)+", expected "+to_string(LinkID.second)+')');
+            Errors.Add(conformance::Mxf_SADMAudioMetadataSubDescriptorCount_Mismatch, {{"actual", Count}, {"expected", LinkID.second}});
     }
     for (const auto Label : Labels)
     {
         const auto LinkID=Property_Get(*Label, Elements::MGAMetadataSectionLinkID);
         if (!LinkID)
-            Errors.Add("MGAMetadataSectionLinkID is missing");
+            Errors.Add(conformance::Mxf_Property_Missing, {{"name", "MGAMetadataSectionLinkID"}});
         else if (LinkIDs.find(*LinkID)==LinkIDs.end())
-            Errors.Add("MGAMetadataSectionLinkID is not the MGALinkID of a MGA Audio Metadata Sub-Descriptor");
+            Errors.Add(conformance::Mxf_MGAMetadataSectionLinkID_Mismatch);
     }
 
     //MGA Frames
@@ -10650,8 +10596,8 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
         const auto& Checks=((File_Mga*)Essence->second.Parsers[0])->Checks;
         if (!Checks.Frame_Count)
             return;
-        for (const auto& Error : Checks.Errors)
-            Errors.Add("MGA Frame: "+Error);
+        for (const auto Id : Checks.Errors)
+            Errors.Add(Id);
         const auto Sections_Text=[](const map<int64u, int64u>& List) {
             string Text;
             for (const auto& Section : List)
@@ -10659,24 +10605,24 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
             return Text.empty()?string("none"):Text;
         };
         if (!Sections.empty() && Checks.Sections!=Sections)
-            Errors.Add("MGA Audio Metadata Sub-Descriptors do not match the Audio Metadata sections of the MGA Frames (actual "+Sections_Text(Sections)+", expected "+Sections_Text(Checks.Sections)+", index:identifier)");
+            Errors.Add(conformance::Mxf_MGAAudioMetadataSubDescriptors_MismatchSections, {{"actual", Sections_Text(Sections)}, {"expected", Sections_Text(Checks.Sections)}});
         for (const auto Length : Checks.AudioEssence_Lengths)
         {
             if (!BlockAlign)
                 break;
             if (Length%BlockAlign)
-                Errors.Add("Audio Essence of the MGA Frames is not a multiple of the block alignment (actual "+to_string(Length)+", block alignment "+to_string(BlockAlign)+')');
+                Errors.Add(conformance::Mxf_MGAAudioEssence_WrongNotMultipleOfBlockAlign, {{"actual", Length}, {"block_align", BlockAlign}});
             else if (SamplingRate && SamplingRate->size()==8 && Image.EditRate && Image.EditRate->size()==8)
             {
                 const auto Num=(float64)BigEndian2int32u(SamplingRate->data())*BigEndian2int32u(Image.EditRate->data()+4);
                 const auto Den=(float64)BigEndian2int32u(SamplingRate->data()+4)*BigEndian2int32u(Image.EditRate->data());
                 const auto Samples=Length/BlockAlign;
                 if (Num && Den && fabs(Samples-Num/Den)>=1) //Sample count is not constant with e.g. 60000/1001 edit units per second
-                    Errors.Add("Audio Essence of the MGA Frames is not for the duration of one Edit Unit (actual "+to_string(Samples)+" samples, expected "+Ztring::ToZtring(Num/Den, Num/Den==floor(Num/Den)?0:3).To_UTF8()+')');
+                    Errors.Add(conformance::Mxf_MGAAudioEssence_MismatchEditUnit, {{"actual", Samples}, {"expected", Ztring::ToZtring(Num/Den, Num/Den==floor(Num/Den)?0:3).To_UTF8()}});
             }
         }
         if (Image.EssenceContainer.lo==0x0D01030102250100LL && !Image.IsInMultipleDescriptor && Essence->second.Mga_SeveralFramesPerElement) //Counted per complete element
-            Errors.Add("Several MGA Frames are in an essence element (actual "+to_string(Checks.Frame_Count)+" frames in "+to_string(Essence->second.Element_Count)+" elements)");
+            Errors.Add(conformance::Mxf_MGAFrameCount_MoreThan1PerElement, {{"actual", Checks.Frame_Count}, {"element_count", Essence->second.Element_Count}});
         for (const auto& Payload : Checks.Payloads)
             if (Sections.find(Payload.first)!=Sections.end() && Sections[Payload.first]==2)
                 for (const auto& SubDescriptor : Image.SubDescriptors)
@@ -10689,7 +10635,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
                     if (!Raw_UInt_Get(Property_Get(Metadata, Elements::MGAAudioMetadataIndex), 1, Index) || Index!=Payload.first || !Payloads || Payloads->size()<24)
                         continue;
                     if (Raw_IsSame(Payloads->substr(8, 16), Payload_Sadm)!=(Payload.second==0x12))
-                        Errors.Add("MGAAudioMetadataPayloadULArray is not the payload of the Audio Metadata section (actual "+Raw_Hex(Payloads->substr(8, 16))+", Payload Tag "+to_string(Payload.second)+')');
+                        Errors.Add(conformance::Mxf_MGAAudioMetadataPayloadULArray_MismatchSection, {{"actual", Raw_Hex(Payloads->substr(8, 16))}, {"payload_tag", Payload.second}});
                 }
     #endif //defined(MEDIAINFO_MGA_YES)
 }
@@ -10702,7 +10648,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
     CompliantWith_St2127(Image, Errors);
     const auto& Properties=*Image.Properties;
     if (Image.EssenceContainer.lo!=0x0D01030102250200LL)
-        Errors.Add("MGA is not clip-wrapped");
+        Errors.Add(conformance::Mxf_MGAEssenceWrapping_Wrong);
     if (Image.DescriptorKey!=Groups::MGASoundEssenceDescriptor)
         return;
     ImfPlugin_Sound(Image, "MGA", 0, Errors, Warnings); //Track Number is already checked
@@ -10717,7 +10663,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
     for (const auto& Segment : IndexTableSegments)
         if (any_of(Segment.Flags.begin(), Segment.Flags.end(), [](char Flags) { return !(Flags&0x80); }))
         {
-            Errors.Add("Random Access flag of an index entry is not set");
+            Errors.Add(conformance::Mxf_IndexEntryRandomAccessFlag_Wrong);
             break;
         }
 
@@ -10735,7 +10681,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
             Raw_UInt_Get(Property_Get(Metadata, Elements::MGAAudioMetadataIndex), 1, Index);
             Raw_UInt_Get(Property_Get(Metadata, Elements::MGAAudioMetadataIdentifier), 1, Identifier);
             if (Identifier==1)
-                Errors.Add("Audio Metadata section is an Audio Metadata Pack");
+                Errors.Add(conformance::Mxf_MGAAudioMetadataSection_NotPermittedPack);
             const auto Payloads=Property_Get(Metadata, Elements::MGAAudioMetadataPayloadULArray);
             if (Payloads)
                 for (size_t i=8; i+16<=Payloads->size(); i+=16)
@@ -10743,19 +10689,19 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
                     {
                         Sadm_Count++;
                         if (Index!=1 || Identifier!=2)
-                            Errors.Add("Audio Metadata section with S-ADM is not an Audio Metadata Payload with index 1 (actual index "+to_string(Index)+" and identifier "+to_string(Identifier)+')');
+                            Errors.Add(conformance::Mxf_MGASADMAudioMetadataSection_Wrong, {{"actual", Index}, {"identifier", Identifier}});
                         Sadm_LinkID=Property_Get(Metadata, Elements::MGALinkID);
                     }
         }
         if (SetKey_Is(SubDescriptor, Groups::SADMAudioMetadataSubDescriptor) && !Property_Get(SetProperties_Get(SubDescriptor, Groups::SADMAudioMetadataSubDescriptor), Elements::SADMProfileLevelULBatch))
-            Warnings.Add("SADMProfileLevelULBatch is not present");
+            Warnings.Add(conformance::Mxf_Property_MissingRecommended, {{"name", "SADMProfileLevelULBatch"}});
         if (SetKey_Is(SubDescriptor, Groups::MGASoundfieldGroupLabelSubDescriptor))
             Labels.push_back(&SetProperties_Get(SubDescriptor, Groups::MGASoundfieldGroupLabelSubDescriptor));
     }
     if (Sadm_Count!=1)
-        Errors.Add("Not one Audio Metadata section with S-ADM (actual "+to_string(Sadm_Count)+')');
+        Errors.Add(conformance::Mxf_MGASADMAudioMetadataSectionCount_Wrong, {{"actual", Sadm_Count}});
     if (Labels.empty())
-        Errors.Add("No MGASoundfieldGroupLabelSubDescriptor");
+        Errors.Add(conformance::Mxf_MGASoundfieldGroupLabelSubDescriptor_MissingAny);
     #if defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
         const File_Mga::checks* Checks=nullptr;
         const auto Essence=Essences.find(Image.TrackNumber);
@@ -10773,14 +10719,14 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
         const auto TagSymbol=Raw_UTF16_Get(Property_Get(Label, Elements::MCATagSymbol));
         const auto IsMgaSoundfield=DictionaryID && Raw_IsSame(*DictionaryID, Raw_UL(0x060E2B340401010DLL, 0x0302022200000000LL));
         if (!DictionaryID)
-            Errors.Add("MCALabelDictionaryID of "+Name+" is missing");
+            Errors.Add(conformance::Mxf_MGASoundfieldGroupLabelItem_Missing, {{"item", "MCALabelDictionaryID"}, {"name", Name}});
         if (IsMgaSoundfield?TagSymbol!="MGASf":(TagSymbol.rfind("sg", 0) && (DictionaryID || TagSymbol!="MGASf")))
-            Errors.Add("MCATagSymbol of "+Name+" is wrong (actual \""+TagSymbol+"\", expected "+(IsMgaSoundfield?"\"MGASf\"":"a symbol with the \"sg\" prefix")+')');
+            Errors.Add(IsMgaSoundfield?conformance::Mxf_MGASoundfieldGroupLabelMCATagSymbol_Wrong:conformance::Mxf_MGASoundfieldGroupLabelMCATagSymbol_WrongPrefix, {{"name", Name}, {"actual", TagSymbol}});
         const auto TagName=Property_Get(Label, Elements::MCATagName);
         if (!TagName)
-            Errors.Add("MCATagName of "+Name+" is missing");
+            Errors.Add(conformance::Mxf_MGASoundfieldGroupLabelItem_Missing, {{"item", "MCATagName"}, {"name", Name}});
         else if (IsMgaSoundfield && Raw_UTF16_Get(TagName)!="MGA Soundfield")
-            Errors.Add("MCATagName of "+Name+" is wrong (actual \""+Raw_UTF16_Get(TagName)+"\", expected \"MGA Soundfield\")");
+            Errors.Add(conformance::Mxf_MGASoundfieldGroupLabelMCATagName_Wrong, {{"name", Name}, {"actual", Raw_UTF16_Get(TagName)}});
         static const struct { int64u Key; const char* Name; } Items_Recommended[]=
         {
             {Elements::MCAContent, "MCAContent"},
@@ -10790,22 +10736,22 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
         };
         for (const auto& Item : Items_Recommended)
             if (!Property_Get(Label, Item.Key))
-                Warnings.Add(string(Item.Name)+" of "+Name+" is not present");
+                Warnings.Add(conformance::Mxf_ADMSoundfieldGroupLabelItem_MissingRecommended, {{"item", Item.Name}, {"name", Name}});
         if (Property_Get(Label, Elements::MCAChannelID))
-            Errors.Add("MCAChannelID of "+Name+" is present");
+            Errors.Add(conformance::Mxf_MCAChannelID_Present, {{"name", Name}});
         const auto LinkID=Property_Get(Label, Elements::MGAMetadataSectionLinkID);
         if (LinkID && Sadm_LinkID && *LinkID!=*Sadm_LinkID)
-            Errors.Add("MGAMetadataSectionLinkID of "+Name+" is not the one of the Audio Metadata section with S-ADM");
+            Errors.Add(conformance::Mxf_MGAMetadataSectionLinkID_MismatchSADMSection, {{"name", Name}});
 
         //Operational Mode A (7.2)
         if (!ProgrammeID_Raw)
-            Errors.Add("ADMAudioProgrammeID of "+Name+" is missing (Operational Mode A)");
+            Errors.Add(conformance::Mxf_ADMAudioProgrammeID_Missing, {{"name", Name}});
         else
             Programmes_Labels[ProgrammeID]++;
         if (Property_Get(Label, Elements::ADMAudioContentID))
-            Errors.Add("ADMAudioContentID of "+Name+" is present (Operational Mode A)");
+            Errors.Add(conformance::Mxf_ADMAudioContentID_Present, {{"name", Name}});
         if (Property_Get(Label, Elements::ADMAudioObjectID))
-            Errors.Add("ADMAudioObjectID of "+Name+" is present (Operational Mode A)");
+            Errors.Add(conformance::Mxf_ADMAudioObjectID_Present, {{"name", Name}});
         #if defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
             const auto Title_Raw=Property_Get(Label, Elements::MCATitle);
             if (Checks && Title_Raw)
@@ -10815,9 +10761,9 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
                 {
                     const auto Title=Ztring().From_UTF16BE(Title_Raw->data(), Title_Raw->size()).To_UTF8();
                     if (!Programme->second.Label.empty() && Title!=Programme->second.Label)
-                        Errors.Add("MCATitle of "+Name+" is not the first audioProgrammeLabel of the audioProgramme (actual \""+Title+"\", expected \""+Programme->second.Label+"\", Operational Mode A)");
+                        Errors.Add(conformance::Mxf_MCATitle_MismatchAudioProgrammeLabel, {{"name", Name}, {"actual", Title}, {"expected", Programme->second.Label}});
                     else if (Programme->second.Label.empty() && Title!=Programme->second.Name)
-                        Warnings.Add("MCATitle of "+Name+" is not the audioProgrammeName of the audioProgramme (actual \""+Title+"\", expected \""+Programme->second.Name+"\", Operational Mode A)");
+                        Warnings.Add(conformance::Mxf_MCATitle_MismatchAudioProgrammeName, {{"name", Name}, {"actual", Title}, {"expected", Programme->second.Name}});
                 }
             }
         #endif //defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
@@ -10827,21 +10773,21 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
         {
             for (const auto& FrameType : Checks->Adm_FrameTypes)
                 if (FrameType!="full" && FrameType!="header")
-                    Errors.Add("S-ADM frame of type \""+FrameType+"\" is present");
+                    Errors.Add(conformance::Mxf_SADMFrame_PresentOtherType, {{"frame_type", FrameType}});
             if (Checks->Programmes.empty() && (Checks->Adm_FrameTypes.find("full")!=Checks->Adm_FrameTypes.end() || Checks->Adm_FrameTypes.find("all")!=Checks->Adm_FrameTypes.end())) //Other types may not have all the content
-                Errors.Add("S-ADM metadata does not define an audioProgramme (Operational Mode A)");
+                Errors.Add(conformance::Mxf_SADMMetadataAudioProgramme_Missing);
             for (const auto& Programme : Checks->Programmes)
             {
                 const auto Programme_Labels=Programmes_Labels.find(Programme.first);
                 const auto Count=Programme_Labels==Programmes_Labels.end()?0:Programme_Labels->second;
                 if (Count!=1)
-                    Errors.Add("audioProgramme "+Programme.first+" is not referenced by one MGASoundfieldGroupLabelSubDescriptor (actual "+to_string(Count)+", Operational Mode A)");
+                    Errors.Add(conformance::Mxf_audioProgramme_NotReferencedMGA, {{"programme", Programme.first}, {"actual", Count}});
             }
             int64u Duration;
             if (!Checks->Programmes.empty() && Raw_UInt_Get(Image.Duration, 8, Duration) && Checks->Frame_Count==Duration) //Only if all frames are parsed, other programmes may be in the next frames
                 for (const auto& Programme : Programmes_Labels)
                     if (Checks->Programmes.find(Programme.first)==Checks->Programmes.end())
-                        Errors.Add("ADMAudioProgrammeID of a MGASoundfieldGroupLabelSubDescriptor is not in the S-ADM metadata (actual \""+Programme.first+"\", Operational Mode A)");
+                        Errors.Add(conformance::Mxf_ADMAudioProgrammeID_MissingInSADM, {{"actual", Programme.first}});
         }
     #endif //defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
 }
@@ -10858,7 +10804,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067203 (conformance_erro
     if (Image.TrackID!=(int32u)-1)
         Errors.StreamID=Warnings.StreamID=to_string(Image.TrackID);
     if ((Image.EssenceContainer.lo&0xFFFFFFFFFFFF0000LL)!=Labels::MXFGCMGAAudioMappings && Image.DescriptorKey!=Groups::MGASoundEssenceDescriptor)
-        Errors.Add("Essence is not MGA");
+        Errors.Add(conformance::Mxf_Essence_WrongNotMGA);
     else
         CompliantWith_St2067203_Essence(Image, Errors, Warnings);
     return Errors;
@@ -10897,11 +10843,11 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfPlugins ()
         {
             if (Errors.empty() && Image_IsMain)
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-201");
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-201", Errors);
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-201", Warnings, Conformance_Warning);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-201");
+            Fill_Conformance(Warnings, "SMPTE_ST_2067-201");
         }
         else
-            Fill_Conformance_Specification("MXF IabTrackFile", "SMPTE_ST_2067-201", Errors);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-201", Stream_Max, 0, "MXF IabTrackFile");
     }
 
     //ISXD
@@ -10914,11 +10860,11 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfPlugins ()
         {
             if (Errors.empty() && Image_IsMain)
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-202");
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-202", Errors);
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-202", Warnings, Conformance_Warning);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-202");
+            Fill_Conformance(Warnings, "SMPTE_ST_2067-202");
         }
         else
-            Fill_Conformance_Specification("MXF IsxdTrackFile", "SMPTE_ST_2067-202", Errors);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-202", Stream_Max, 0, "MXF IsxdTrackFile");
     }
 
     //MGA
@@ -10929,7 +10875,7 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfPlugins ()
             if (Image.TrackID!=(int32u)-1)
                 Errors.StreamID=to_string(Image.TrackID);
             CompliantWith_St2127(Image, Errors);
-            Fill_Conformance_Specification("MXF MgaSound", "SMPTE_ST_2127", Errors);
+            Fill_Conformance(Errors, "SMPTE_ST_2127", Stream_Max, 0, "MXF MgaSound");
         }
     if (St2067203_IsRequested || (Image_IsMain && Images.front().EssenceContainer.lo==0x0D01030102250200LL))
     {
@@ -10939,8 +10885,8 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfPlugins ()
             Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-203");
         if (St2067203_IsRequested) //Conformance errors and warnings only if this profile is requested
         {
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-203", Errors);
-            Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-203", Warnings, Conformance_Warning);
+            Fill_Conformance(Errors, "SMPTE_ST_2067-203");
+            Fill_Conformance(Warnings, "SMPTE_ST_2067-203");
         }
     }
 }
@@ -10972,7 +10918,7 @@ void File_Mxf::Streams_Finish_Conformance_References ()
         //Conformance offset is the one of the value
         auto File_Offset_Sav=File_Offset;
         File_Offset=Reference.Offset-(Buffer_Offset+Element_Offset);
-        Fill_Conformance(Reference.Field, Reference.Value, {}, Conformance_Error, StreamKind, StreamPos);
+        Fill_Conformance(Reference.Id, Reference.Args, {}, StreamKind, StreamPos);
         Merge_Conformance(true);
         File_Offset=File_Offset_Sav;
     }
@@ -12850,7 +12796,7 @@ bool File_Mxf::Properties_Test(const properties& Properties, const vector<proper
         };
         if (!Value)
         {
-            if (!Item.AbsentIsAccepted && Errors.Add(string(Item.Name)+" is missing"+(Item.Values.empty()?string():" (expected "+Expected_Text()+')')))
+            if (!Item.AbsentIsAccepted && Errors.Add(Item.Values.empty()?conformance::Mxf_Property_Missing:conformance::Mxf_Property_MissingExpected, {{"name", string(Item.Name)}, {"expected", Item.Values.empty()?string():Expected_Text()}}))
                 return true;
             continue;
         }
@@ -12860,7 +12806,7 @@ bool File_Mxf::Properties_Test(const properties& Properties, const vector<proper
         for (const auto& Expected : Item.Values)
             if (Raw_IsSame(*Value, Expected))
                 IsValid=true;
-        if (!IsValid && Errors.Add(string(Item.Name)+" is wrong (actual "+Text(*Value)+", expected "+Expected_Text()+')'))
+        if (!IsValid && Errors.Add(conformance::Mxf_Property_Wrong, {{"name", string(Item.Name)}, {"actual", Text(*Value)}, {"expected", Expected_Text()}}))
             return true;
     }
     return false;
@@ -12872,9 +12818,9 @@ bool File_Mxf::Properties_TestRange(const properties& Properties, int64u Key, co
     const auto Value=Property_Get(Properties, Key);
     const auto Expected_Text=to_string(Min)+" to "+to_string(Max);
     if (!Value)
-        return Errors.Add(string(Name)+" is missing (expected "+Expected_Text+')');
+        return Errors.Add(conformance::Mxf_Property_MissingExpected, {{"name", string(Name)}, {"expected", Expected_Text}});
     if (Value->size()!=4 || BigEndian2int32u(Value->data())<Min || BigEndian2int32u(Value->data())>Max)
-        return Errors.Add(string(Name)+" is wrong (actual "+Raw_Text(*Value)+", expected "+Expected_Text+')');
+        return Errors.Add(conformance::Mxf_Property_Wrong, {{"name", string(Name)}, {"actual", Raw_Text(*Value)}, {"expected", Expected_Text}});
     return false;
 }
 
@@ -12896,7 +12842,7 @@ bool File_Mxf::Package_Tracks(const package& Package, vector<track_info>& List, 
         const auto TrackProperties=SetProperties.find(TrackUID);
         if (Track==Tracks.end() || TrackProperties==SetProperties.end())
         {
-            if (Errors.Add("Track is missing"))
+            if (Errors.Add(conformance::Mxf_Track_Missing, {}))
                 return true;
             continue;
         }
@@ -12904,7 +12850,7 @@ bool File_Mxf::Package_Tracks(const package& Package, vector<track_info>& List, 
         const auto DataDefinition=Sequence==SetProperties.end()?nullptr:Property_Get(Sequence->second, 0x0201);
         if (!DataDefinition || DataDefinition->size()!=16 || DataDefinition->compare(8, 3, "\x01\x03\x02", 3))
         {
-            if (Errors.Add("Track kind is unknown"))
+            if (Errors.Add(conformance::Mxf_TrackKind_NotExpected, {}))
                 return true;
             continue;
         }
@@ -12923,7 +12869,7 @@ bool File_Mxf::Package_Tracks(const package& Package, vector<track_info>& List, 
             Kind='D';
         else
         {
-            if (Errors.Add("Track kind is not supported"))
+            if (Errors.Add(conformance::Mxf_TrackKind_NotSupported, {}))
                 return true;
             continue;
         }
@@ -13018,8 +12964,8 @@ void File_Mxf::Streams_Finish_CompliantWith ()
             if (Profile_FromContent==(size_t)-1)
             {
                 conformance_errors Infos;
-                Infos.Add("No ARD_ZDF profile is known for this kind of content (actual "+Content+')');
-                Fill_Conformance_Specification("MXF MxfProfile", string(), Infos, Conformance_Information);
+                Infos.Add(conformance::Mxf_ARD_ZDFProfile_NotSupportedContent, {{"actual", Content}});
+                Fill_Conformance(Infos);
             }
         }
     #endif //MEDIAINFO_CONFORMANCE
@@ -13036,7 +12982,7 @@ void File_Mxf::Streams_Finish_CompliantWith ()
             Fill(Stream_General, 0, General_CompliantWith, ProfileName.c_str());
         #if MEDIAINFO_CONFORMANCE
             else if (IsReported)
-                Fill_Conformance_Specification("MXF MxfProfile", ProfileName, Errors);
+                Fill_Conformance(Errors, ProfileName);
         #endif //MEDIAINFO_CONFORMANCE
     }
 
@@ -13048,8 +12994,8 @@ void File_Mxf::Streams_Finish_CompliantWith ()
                 Fill(Stream_General, 0, General_CompliantWith, "SMPTE_ST_2067-204");
             if (St2067204_IsRequested) //Conformance errors and warnings only if this profile is requested
             {
-                Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-204", St2067204_Errors);
-                Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-204", St2067204_Warnings, Conformance_Warning);
+                Fill_Conformance(St2067204_Errors, "SMPTE_ST_2067-204");
+                Fill_Conformance(St2067204_Warnings, "SMPTE_ST_2067-204");
             }
         }
     #endif //MEDIAINFO_CONFORMANCE
@@ -13084,18 +13030,19 @@ void File_Mxf::Streams_Finish_CompliantWith ()
                     else if (Descriptor.second.StreamPos!=(size_t)-1)
                         Labels_Errors.StreamID=Retrieve_Const(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
                     CompliantWith_St20672_Labels(Properties, SubDescriptors_Get(Descriptor.first), Labels_Errors);
-                    Fill_Conformance_Specification("MXF ChannelAssignment", "SMPTE_ST_2067-2", Labels_Errors);
+                    Fill_Conformance(Labels_Errors, "SMPTE_ST_2067-2", Stream_Max, 0, "MXF ChannelAssignment");
+
                 }
             }
             if (St20672_IsRequested) //Conformance errors and warnings only if this profile is requested
             {
-                Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-2", TrackFile_Errors);
-                Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-2", TrackFile_Warnings, Conformance_Warning);
+                Fill_Conformance(TrackFile_Errors, "SMPTE_ST_2067-2");
+                Fill_Conformance(TrackFile_Warnings, "SMPTE_ST_2067-2");
             }
             if (St20675_IsRequested)
             {
-                Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-5", St20675.EssenceComponent_Errors);
-                Fill_Conformance_Specification("MXF MxfProfile", "SMPTE_ST_2067-5", St20675.EssenceComponent_Warnings, Conformance_Warning);
+                Fill_Conformance(St20675.EssenceComponent_Errors, "SMPTE_ST_2067-5");
+                Fill_Conformance(St20675.EssenceComponent_Warnings, "SMPTE_ST_2067-5");
             }
         }
         Streams_Finish_CompliantWith_ImfImage();
@@ -13115,8 +13062,8 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     //Helpers for reporting
     conformance_errors Errors;
     Errors.StopAtFirst=IsCandidateTest || StopAtFirst;
-    const auto Error=[&](const string& Value) { //Returns true if the test must stop
-        return Errors.Add(Value);
+    const auto Error=[&](conformance::id Id, conformance::args Args={}) { //Returns true if the test must stop
+        return Errors.Add(Id, std::move(Args));
     };
     const auto Status_Name=[](int8u Status) -> string { //Partition status
         switch (Status)
@@ -13194,7 +13141,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     {
         const auto VideoEssence=Essences.find(PictureKey);
         if (VideoEssence==Essences.end() || VideoEssence->second.Parsers.size()!=1 || VideoEssence->second.Parsers[0]->Count_Get(Stream_Video)!=1)
-            Error("Video stream is missing");
+            Error(conformance::Mxf_VideoStream_Missing, {});
         else
         {
             Errors.StreamID=VideoEssence->second.TrackID==(int32u)-1?string():to_string(VideoEssence->second.TrackID); //Errors about the video stream
@@ -13258,7 +13205,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                     string Expected; //e.g. "TFF or none"
                     for (const auto& Expected_Value : Item.Values)
                         Expected+=(Expected.empty()?"":" or ")+Value_Text(Expected_Value);
-                    Error("Video bitstream field "+VideoParser->Retrieve_Const(Stream_Video, 0, Item.Field, Info_Name).To_UTF8()+" is wrong (actual "+Value_Text(Value)+", expected "+Expected+')');
+                    Error(conformance::Mxf_VideoBitstreamField_Wrong, {{"name", VideoParser->Retrieve_Const(Stream_Video, 0, Item.Field, Info_Name).To_UTF8()}, {"actual", Value_Text(Value)}, {"expected", Expected}});
                 }
             }
             if (IsIntra)
@@ -13271,7 +13218,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                  || (colour_primaries=="BT.709" && transfer_characteristics=="BT.709" && matrix_coefficients=="BT.709"))
                     Video_TransferCharacteristics=transfer_characteristics;
                 else
-                    Error("Video bitstream colour description is not HDR (HLG or PQ) with BT.2020 or SDR with BT.709 (actual "+Value_Text(colour_primaries)+", "+Value_Text(transfer_characteristics)+", "+Value_Text(matrix_coefficients)+')');
+                    Error(conformance::Mxf_VideoBitstreamColourDescription_Wrong, {{"actual", Value_Text(colour_primaries)}, {"transfer_characteristics", Value_Text(transfer_characteristics)}, {"matrix_coefficients", Value_Text(matrix_coefficients)}});
             }
 
             //Video pictures, only parsed ones
@@ -13280,56 +13227,56 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                 {
                     const auto& Pictures=((File_Avc*)VideoParser)->PicturesInfo;
                     if (!Pictures.Count || Pictures.First_Type!='I')
-                        Error("Video stream does not start with an I picture (actual "+((Pictures.Count && Pictures.First_Type)?string(1, Pictures.First_Type):string("no picture"))+')');
+                        Error(conformance::Mxf_VideoStream_WrongFirstPicture, {{"actual", (Pictures.Count && Pictures.First_Type)?string(1, Pictures.First_Type):string("no picture")}});
                     if (IsAvcIntra)
                     {
                         if (Pictures.GOP_Max>1)
-                            Error("Video picture is not I");
+                            Error(conformance::Mxf_VideoPictureType_WrongNotI, {});
                         if (Pictures.I_WithoutSps || Pictures.I_WithoutPps)
-                            Error("Video SPS or PPS is missing in a picture"); //Mandatory, present in every frame according to the AVC Sub-Descriptor
+                            Error(conformance::Mxf_VideoSPSPPS_MissingInPicture, {}); //Mandatory, present in every frame according to the AVC Sub-Descriptor
 
                         //RP 2027 Class 100 stream structure: access unit delimiter, SPS and PPS in 512 bytes, SEI and padding in 512*18 (1080) or 512*10 (720) bytes, then coded slices with a fixed size
                         const int64u Slices_Offset=512*(Height==1080?19:11);
                         const int64u FrameSize=Slices_Offset+(Height==1080?559104:279040);
                         const auto FrameSize_Actual=VideoEssence->second.Element_Size_Constant;
                         if (FrameSize_Actual!=FrameSize)
-                            Error(FrameSize_Actual==(int64u)-1?"Video frame size is not constant (expected "+to_string(FrameSize)+')':"Video frame size is wrong (actual "+to_string(FrameSize_Actual)+", expected "+to_string(FrameSize)+')');
+                            (FrameSize_Actual==(int64u)-1?Error(conformance::Mxf_VideoFrameSize_NotConstant, {{"expected", FrameSize}}):Error(conformance::Mxf_VideoFrameSize_Wrong, {{"actual", FrameSize_Actual}, {"expected", FrameSize}}));
                         if (Pictures.WithoutAud)
-                            Error("Video access unit delimiter is missing in a picture");
+                            Error(conformance::Mxf_VideoAccessUnitDelimiter_Missing, {});
                         else if (Pictures.FirstSlice_Offset_Min<Slices_Offset || Pictures.FirstSlice_Offset_Max>Slices_Offset+1) //+1 if the 512-byte boundary is the zero_byte of a 4-byte start code
-                            Error("Video slices do not start "+to_string(Slices_Offset)+" bytes after the access unit delimiter (actual "+Range_Text(Pictures.FirstSlice_Offset_Min, Pictures.FirstSlice_Offset_Max)+')');
+                            Error(conformance::Mxf_VideoSlices_WrongPosition, {{"slices_offset", Slices_Offset}, {"actual", Range_Text(Pictures.FirstSlice_Offset_Min, Pictures.FirstSlice_Offset_Max)}});
                         if (Pictures.Sps_Different || Pictures.Pps_Different)
-                            Error("Video SPS or PPS is not the same in all pictures");
+                            Error(conformance::Mxf_VideoSPSPPS_NotConstant, {});
                         if (Pictures.chroma_loc_info_present_flag&2)
-                            Error("Video bitstream field chroma_loc_info_present_flag is wrong (actual "+Bits_Text(Pictures.chroma_loc_info_present_flag)+", expected 0)");
+                            Error(conformance::Mxf_VideoBitstreamField_Wrong, {{"actual", Bits_Text(Pictures.chroma_loc_info_present_flag)}, {"name", "chroma_loc_info_present_flag"}, {"expected", "0"}});
                     }
                     else if (IsIntra)
                     {
                         if (Pictures.SliceCount_Min!=SliceCount || Pictures.SliceCount_Max!=SliceCount)
-                            Error("Video slice count is wrong (actual "+Range_Text(Pictures.SliceCount_Min, Pictures.SliceCount_Max)+", expected "+to_string(SliceCount)+')');
+                            Error(conformance::Mxf_VideoSliceCount_Wrong, {{"actual", Range_Text(Pictures.SliceCount_Min, Pictures.SliceCount_Max)}, {"expected", SliceCount}});
                         if (Pictures.Idr_Count!=Pictures.Count)
-                            Error("Video picture is not IDR");
+                            Error(conformance::Mxf_VideoPictureType_WrongNotIDR, {});
                         if (Pictures.I_WithoutSps || Pictures.I_WithoutPps)
-                            Error("Video SPS or PPS is missing in a picture");
+                            Error(conformance::Mxf_VideoSPSPPS_MissingInPicture, {});
                     }
                     else if (IsXdf)
                     {
                         if (Pictures.SliceCount_Min!=SliceCount || Pictures.SliceCount_Max!=SliceCount)
-                            Error("Video slice count is wrong (actual "+Range_Text(Pictures.SliceCount_Min, Pictures.SliceCount_Max)+", expected "+to_string(SliceCount)+')');
+                            Error(conformance::Mxf_VideoSliceCount_Wrong, {{"actual", Range_Text(Pictures.SliceCount_Min, Pictures.SliceCount_Max)}, {"expected", SliceCount}});
                         if (Pictures.I_WithoutSps || Pictures.I_WithoutPps)
-                            Error("Video SPS or PPS is missing in an I picture");
+                            Error(conformance::Mxf_VideoSPSPPS_MissingInIPicture, {});
                         if (Pictures.I_WithoutBufferingPeriod)
-                            Error("Video buffering_period SEI is missing in an I picture");
+                            Error(conformance::Mxf_VideoBufferingPeriodSEI_Missing, {});
                         if (Pictures.I_WithoutRecoveryPoint)
-                            Error("Video recovery_point SEI is missing in an I picture");
+                            Error(conformance::Mxf_VideoRecoveryPointSEI_Missing, {});
                         if (Pictures.WithoutPicTiming)
-                            Error("Video pic_timing SEI is missing in a picture");
+                            Error(conformance::Mxf_VideoPicTimingSEI_Missing, {});
                         if (Pictures.UserDataUnregistered_WithKlv)
-                            Error("Video user_data_unregistered SEI contains KLV data");
+                            Error(conformance::Mxf_VideoUserDataUnregisteredSEIKLV_Present, {});
                         if (Pictures.GOP_Max>MaxGOPSize)
-                            Error("Video GOP size is wrong (actual "+to_string(Pictures.GOP_Max)+", expected "+to_string(MaxGOPSize)+" or less)");
+                            Error(conformance::Mxf_VideoGOPSize_Wrong, {{"actual", Pictures.GOP_Max}, {"expected", MaxGOPSize}});
                         if (Pictures.BConsecutive_Max>MaxBPictureCount)
-                            Error("Video consecutive B picture count is wrong (actual "+to_string(Pictures.BConsecutive_Max)+", expected "+to_string(MaxBPictureCount)+" or less)");
+                            Error(conformance::Mxf_VideoConsecutiveBPictureCount_Wrong, {{"actual", Pictures.BConsecutive_Max}, {"expected", MaxBPictureCount}});
                     }
                     if (IsXdf)
                     {
@@ -13349,12 +13296,12 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         };
                         for (const auto& Value : Values)
                             if (Value.Values!=(1<<Value.Value))
-                                Error(string("Video bitstream field ")+Value.Name+" is wrong (actual "+Bits_Text(Value.Values)+", expected "+to_string(Value.Value)+')');
+                                Error(conformance::Mxf_VideoBitstreamField_Wrong, {{"name", Value.Name}, {"actual", Bits_Text(Value.Values)}, {"expected", Value.Value}});
                     }
                 }
             #else //defined(MEDIAINFO_AVC_YES)
                 if (IsXdf || IsAvcIntra)
-                    Error("Video stream is not parsed");
+                    Error(conformance::Mxf_VideoStream_NotParsed, {});
             #endif //defined(MEDIAINFO_AVC_YES)
             Errors.StreamID.clear();
         }
@@ -13375,26 +13322,26 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     vector<const partition*> BodyPartitions;
     for (const auto& Partition : Partitions)
     {
-        if (!IsSD && (Partition.MajorVersion!=1 || Partition.MinorVersion!=3) && Error("Partition version is wrong (actual "+to_string(Partition.MajorVersion)+'.'+to_string(Partition.MinorVersion)+", expected 1.3)"))
+        if (!IsSD && (Partition.MajorVersion!=1 || Partition.MinorVersion!=3) && Error(conformance::Mxf_PartitionVersion_Wrong, {{"actual", Partition.MajorVersion}, {"minor_version", Partition.MinorVersion}}))
             return Errors;
-        if (Partition.KAGSize!=KAGSize && Error("KAG size is wrong (actual "+to_string(Partition.KAGSize)+", expected "+to_string(KAGSize)+')'))
+        if (Partition.KAGSize!=KAGSize && Error(conformance::Mxf_KAGSize_Wrong, {{"actual", Partition.KAGSize}, {"expected", KAGSize}}))
             return Errors;
-        if (!IsOP1a(Partition.OperationalPattern.hi, Partition.OperationalPattern.lo) && Error("Partition Operational Pattern is wrong (actual "+Raw_Text(UL(Partition.OperationalPattern.hi, Partition.OperationalPattern.lo))+", expected OP1a with internal essence)"))
+        if (!IsOP1a(Partition.OperationalPattern.hi, Partition.OperationalPattern.lo) && Error(conformance::Mxf_PartitionOperationalPattern_Wrong, {{"actual", Raw_Text(UL(Partition.OperationalPattern.hi, Partition.OperationalPattern.lo))}}))
             return Errors;
         switch (Partition.Kind)
         {
             case 0x02 :
                         if (IsIntra)
                         {
-                            if (Partition.Status!=0x04 && Error("Header Partition status is wrong (actual "+Status_Name(Partition.Status)+", expected Closed Complete)"))
+                            if (Partition.Status!=0x04 && Error(conformance::Mxf_HeaderPartitionStatus_Wrong, {{"actual", Status_Name(Partition.Status)}, {"expected", "Closed Complete"}}))
                                 return Errors;
                         }
                         else if (IsXdf)
                         {
-                            if (Partition.Status!=0x01 && Partition.Status!=0x04 && Error("Header Partition status is wrong (actual "+Status_Name(Partition.Status)+", expected Closed Complete or Open Incomplete)"))
+                            if (Partition.Status!=0x01 && Partition.Status!=0x04 && Error(conformance::Mxf_HeaderPartitionStatus_Wrong, {{"actual", Status_Name(Partition.Status)}, {"expected", "Closed Complete or Open Incomplete"}}))
                                 return Errors;
                         }
-                        else if (Partition.Status!=0x01 && Partition.Status!=0x02 && Partition.Status!=0x04 && Error("Header Partition status is wrong (actual "+Status_Name(Partition.Status)+", expected Closed Complete, Closed Incomplete or Open Incomplete)"))
+                        else if (Partition.Status!=0x01 && Partition.Status!=0x02 && Partition.Status!=0x04 && Error(conformance::Mxf_HeaderPartitionStatus_Wrong, {{"actual", Status_Name(Partition.Status)}, {"expected", "Closed Complete, Closed Incomplete or Open Incomplete"}}))
                             return Errors;
                         if (!Partition.StreamOffset)
                             HeaderPartition=&Partition;
@@ -13402,46 +13349,46 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             case 0x03 :
                         if (Partition.Status==0x11)
                             break; //Generic Stream Partition
-                        if (Partition.Status!=0x04 && Error("Body Partition status is wrong (actual "+Status_Name(Partition.Status)+", expected Closed Complete)"))
+                        if (Partition.Status!=0x04 && Error(conformance::Mxf_BodyPartitionStatus_Wrong, {{"actual", Status_Name(Partition.Status)}}))
                             return Errors;
-                        if (IsOptionalMetadataRequired && Partition.HeaderByteCount && Error("Header Metadata is present in Body Partition"))
+                        if (IsOptionalMetadataRequired && Partition.HeaderByteCount && Error(conformance::Mxf_HeaderMetadata_PresentInBodyPartition, {}))
                             return Errors;
                         BodyPartitions.push_back(&Partition);
                         break;
             case 0x04 :
-                        if (Partition.Status!=0x04 && Error("Footer Partition status is wrong (actual "+Status_Name(Partition.Status)+", expected Closed Complete)"))
+                        if (Partition.Status!=0x04 && Error(conformance::Mxf_FooterPartitionStatus_Wrong, {{"actual", Status_Name(Partition.Status)}}))
                             return Errors;
                         FooterPartition=&Partition;
                         break;
             default   : ;
         }
     }
-    if (!HeaderPartition && Error("Header Partition is missing"))
+    if (!HeaderPartition && Error(conformance::Mxf_HeaderPartition_Missing, {}))
         return Errors;
-    if (!FooterPartition && Error(FooterPartition_IsNotAtRandomIndexPack()?"Footer Partition is not at the offset given by the Random Index Pack":"Footer Partition is missing"))
+    if (!FooterPartition && Error(FooterPartition_IsNotAtRandomIndexPack()?conformance::Mxf_FooterPartition_NotAtRandomIndexPackOffset:conformance::Mxf_FooterPartition_Missing, {}))
         return Errors;
-    if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error("Header Metadata is missing in Footer Partition"))
+    if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error(conformance::Mxf_HeaderMetadata_MissingInFooterPartition, {}))
         return Errors;
-    if (HeaderPartition && IsOptionalMetadataRequired && HeaderPartition->HeaderByteCount<2000000 && Error("Header Metadata size in Header Partition is wrong (actual "+to_string(HeaderPartition->HeaderByteCount)+", expected >= 2000000)"))
+    if (HeaderPartition && IsOptionalMetadataRequired && HeaderPartition->HeaderByteCount<2000000 && Error(conformance::Mxf_HeaderMetadataSize_Wrong, {{"actual", HeaderPartition->HeaderByteCount}}))
         return Errors;
     if (!IsCandidateTest)
     {
         if (!RandomIndexPacks_AlreadyParsed)
-            Error("Random Index Pack is missing");
+            Error(conformance::Mxf_RandomIndexPack_Missing, {});
         if (Partitions_IsAllNeeded()) //Else not all partitions are parsed
             for (const auto& Entry : RandomIndexPack_Entries)
                 if (PartitionPack_AlreadyParsed.find(Entry.ByteOffset)==PartitionPack_AlreadyParsed.end())
-                    Error("Partition is not parsed");
+                    Error(conformance::Mxf_Partition_NotParsed, {});
         const auto RandomIndexPack_Order=RandomIndexPack_Sorted();
         for (const auto& Partition : Partitions)
             if (!RandomIndexPack_Find(RandomIndexPack_Order, Partition.StreamOffset))
-                Error("Random Index Pack does not list all partitions");
+                Error(conformance::Mxf_RandomIndexPackPartitions_Missing, {});
     }
     if (!IsCandidateTest && !IsXdf && !IsSD && HeaderPartition && HeaderPartition->Status==0x04)
     {
         //Optional metadata present in Header Partition and Footer Partition shall have the same value, checked for all metadata only if the Header Partition is Closed Complete (else required or best effort metadata may be updated in the Footer Partition)
         for (const auto& Difference : HeaderMetadata_FooterDifferences())
-            Error("Header Metadata property "+Difference+" is not the same in Header Partition and Footer Partition");
+            Error(conformance::Mxf_FooterHeaderMetadataProperty_Mismatch, {{"difference", Difference}});
     }
     if (HeaderPartition)
     {
@@ -13450,68 +13397,68 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             case ArdZdf_XDF02 :
             case ArdZdf_SDF01 :
                         //Essence and index in Header Partition
-                        if ((!HeaderPartition->BodySID || !HeaderPartition->IndexSID) && Error("Essence or Index Table is not in Header Partition"))
+                        if ((!HeaderPartition->BodySID || !HeaderPartition->IndexSID) && Error(conformance::Mxf_EssenceIndexTable_MissingInHeaderPartition, {}))
                             return Errors;
-                        if (!BodyPartitions.empty() && Error("Body Partition is present"))
+                        if (!BodyPartitions.empty() && Error(conformance::Mxf_BodyPartition_Present, {}))
                             return Errors;
                         break;
             case ArdZdf_HDF02 :
             case ArdZdf_HDF03 :
             case ArdZdf_SDF02 :
                         //Index in Header Partition, essence in one Body Partition
-                        if ((HeaderPartition->BodySID || !HeaderPartition->IndexSID) && Error("Header Partition does not contain only the Index Table"))
+                        if ((HeaderPartition->BodySID || !HeaderPartition->IndexSID) && Error(conformance::Mxf_HeaderPartitionContent_WrongNotIndexTableOnly, {}))
                             return Errors;
-                        if (BodyPartitions_FirstIsParsed && (BodyPartitions.size()!=1 || !BodyPartitions[0]->BodySID || BodyPartitions[0]->IndexSID) && Error("Essence is not in one Body Partition without Index Table"))
+                        if (BodyPartitions_FirstIsParsed && (BodyPartitions.size()!=1 || !BodyPartitions[0]->BodySID || BodyPartitions[0]->IndexSID) && Error(conformance::Mxf_EssenceLocation_WrongNotOneBodyPartition, {}))
                             return Errors;
-                        if (Family==ArdZdf_SDF02 && FooterPartition && !FooterPartition->IndexSID && Error("Index Table is missing in Footer Partition"))
+                        if (Family==ArdZdf_SDF02 && FooterPartition && !FooterPartition->IndexSID && Error(conformance::Mxf_IndexTable_MissingInFooterPartition, {}))
                             return Errors;
                         break;
             case ArdZdf_HDF01 :
                         //Essence in Body Partitions and backward indexing, full Index Table in Footer Partition
-                        if ((HeaderPartition->BodySID || HeaderPartition->IndexSID) && Error("Essence or Index Table is present in Header Partition"))
+                        if ((HeaderPartition->BodySID || HeaderPartition->IndexSID) && Error(conformance::Mxf_EssenceIndexTable_PresentInHeaderPartition, {}))
                             return Errors;
                         if (BodyPartitions.empty())
                         {
-                            if (BodyPartitions_FirstIsParsed && Error("Body Partition is missing"))
+                            if (BodyPartitions_FirstIsParsed && Error(conformance::Mxf_BodyPartition_Missing, {}))
                                 return Errors;
                         }
                         else
                         {
-                            if (BodyPartitions_FirstIsParsed && (!BodyPartitions[0]->BodySID || BodyPartitions[0]->IndexSID) && Error("First Body Partition does not contain only essence"))
+                            if (BodyPartitions_FirstIsParsed && (!BodyPartitions[0]->BodySID || BodyPartitions[0]->IndexSID) && Error(conformance::Mxf_FirstBodyPartitionContent_WrongNotEssenceOnly, {}))
                                 return Errors;
                             for (size_t i=1; i<BodyPartitions.size(); i++)
-                                if (!BodyPartitions[i]->IndexSID && Error("Index Table is missing in Body Partition"))
+                                if (!BodyPartitions[i]->IndexSID && Error(conformance::Mxf_IndexTable_MissingInBodyPartition, {}))
                                     return Errors;
                         }
-                        if (FooterPartition && !FooterPartition->IndexSID && Error("Index Table is missing in Footer Partition"))
+                        if (FooterPartition && !FooterPartition->IndexSID && Error(conformance::Mxf_IndexTable_MissingInFooterPartition, {}))
                             return Errors;
                         break;
             default   : //ArdZdf_XDF01
                         if (HeaderPartition->BodySID) //Single Essence Location Style, essence in Header Partition and forward indexing
                         {
-                            if (!HeaderPartition->IndexSID && Error("Index Table is missing in Header Partition"))
+                            if (!HeaderPartition->IndexSID && Error(conformance::Mxf_IndexTable_MissingInHeaderPartition, {}))
                                 return Errors;
-                            if (!BodyPartitions.empty() && Error("Body Partition is present with essence in Header Partition"))
+                            if (!BodyPartitions.empty() && Error(conformance::Mxf_BodyPartition_PresentWithEssenceInHeader, {}))
                                 return Errors;
                         }
                         else //Multiple Essence Location Style, essence in Body Partitions and backward indexing
                         {
-                            if (HeaderPartition->IndexSID && Error("Index Table is present in Header Partition with essence in Body Partitions"))
+                            if (HeaderPartition->IndexSID && Error(conformance::Mxf_IndexTable_PresentInHeaderWithEssenceInBody, {}))
                                 return Errors;
                             if (BodyPartitions.empty())
                             {
-                                if (BodyPartitions_FirstIsParsed && Error("Body Partition is missing"))
+                                if (BodyPartitions_FirstIsParsed && Error(conformance::Mxf_BodyPartition_Missing, {}))
                                     return Errors;
                             }
                             else
                             {
-                                if (BodyPartitions_FirstIsParsed && (!BodyPartitions[0]->BodySID || BodyPartitions[0]->IndexSID) && Error("First Body Partition does not contain only essence"))
+                                if (BodyPartitions_FirstIsParsed && (!BodyPartitions[0]->BodySID || BodyPartitions[0]->IndexSID) && Error(conformance::Mxf_FirstBodyPartitionContent_WrongNotEssenceOnly, {}))
                                     return Errors;
                                 for (size_t i=1; i<BodyPartitions.size(); i++)
-                                    if (!BodyPartitions[i]->IndexSID && Error("Index Table is missing in Body Partition"))
+                                    if (!BodyPartitions[i]->IndexSID && Error(conformance::Mxf_IndexTable_MissingInBodyPartition, {}))
                                         return Errors;
                                 if (!IsCandidateTest && Partitions_AreAll && (BodyPartitions.size()<2 || BodyPartitions.back()->BodySID))
-                                    Error("Last Index Table Segment is not in a separate Body Partition");
+                                    Error(conformance::Mxf_LastIndexTableSegment_WrongLocation, {});
                             }
                         }
         }
@@ -13520,7 +13467,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     //Index Table Segments, other ones are parsed only after candidate test, all of them only if all partitions are parsed
     set<int64u> IndexDurations; //Non-zero durations, to be compared to the container duration (CBE)
     if (!IsCandidateTest && IndexTableSegments.empty() && Partitions_AreAll) //Else it may be in a partition not parsed
-        Error("Index Table is missing");
+        Error(conformance::Mxf_IndexTable_Missing, {});
     const auto GetIndexProperty=[](const properties& Properties, int16u Tag, int64u UL_Lo) { //Static tag or dynamic tag
         return Property_Get(Properties, Tag, UL_Lo);
     };
@@ -13534,11 +13481,11 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             if (Family==ArdZdf_HDF01 || IsAvcIntra)
             {
                 if (!SingleIndexLocation || SingleIndexLocation->size()!=1 || (IsAvcIntra && (*SingleIndexLocation)[0]!=1))
-                    Error(SingleIndexLocation?"Single Index Location is wrong (actual "+Raw_Text(*SingleIndexLocation)+", expected "+(IsAvcIntra?"1":"a Boolean")+')':string("Single Index Location is missing"));
+                    (SingleIndexLocation?Error(conformance::Mxf_SingleIndexLocation_Wrong, {{"actual", Raw_Text(*SingleIndexLocation)}, {"expected", IsAvcIntra?"1":"a Boolean"}}):Error(conformance::Mxf_SingleIndexLocation_Missing, {}));
                 if (!SingleEssenceLocation || SingleEssenceLocation->size()!=1 || (IsAvcIntra && (*SingleEssenceLocation)[0]!=1))
-                    Error(SingleEssenceLocation?"Single Essence Location is wrong (actual "+Raw_Text(*SingleEssenceLocation)+", expected "+(IsAvcIntra?"1":"a Boolean")+')':string("Single Essence Location is missing"));
+                    (SingleEssenceLocation?Error(conformance::Mxf_SingleEssenceLocation_Wrong, {{"actual", Raw_Text(*SingleEssenceLocation)}, {"expected", IsAvcIntra?"1":"a Boolean"}}):Error(conformance::Mxf_SingleEssenceLocation_Missing, {}));
                 if (!ForwardIndexDirection || ForwardIndexDirection->size()!=1 || (Family==ArdZdf_HDF01 && (*ForwardIndexDirection)[0]))
-                    Error(ForwardIndexDirection?"Forward Index Direction is wrong (actual "+Raw_Text(*ForwardIndexDirection)+", expected "+(Family==ArdZdf_HDF01?"0":"a Boolean")+')':string("Forward Index Direction is missing"));
+                    (ForwardIndexDirection?Error(conformance::Mxf_ForwardIndexDirection_Wrong, {{"actual", Raw_Text(*ForwardIndexDirection)}, {"expected", Family==ArdZdf_HDF01?"0":"a Boolean"}}):Error(conformance::Mxf_ForwardIndexDirection_Missing, {}));
             }
             if (!IsCbe)
                 continue;
@@ -13551,44 +13498,44 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             });
             const auto Duration=Get(Segment.Properties, 0x3F0D);
             if (!Duration || Duration->size()!=8)
-                Error("Index Duration is missing");
+                Error(conformance::Mxf_IndexDuration_Missing, {});
             else if (IsIntra)
             {
                 if (BigEndian2int64u(Duration->data()))
-                    Error("Index Duration is wrong (actual "+Raw_Text(*Duration)+", expected 0)");
+                    Error(conformance::Mxf_IndexDuration_Wrong, {{"actual", Raw_Text(*Duration)}});
             }
             else if (BigEndian2int64u(Duration->data()))
                 IndexDurations.insert(BigEndian2int64u(Duration->data())); //0 or container duration
             const auto DeltaEntryArray=Get(Segment.Properties, 0x3F09);
             if (!DeltaEntryArray || DeltaEntryArray->size()<8)
-                Error("Delta Entry Array is missing");
+                Error(conformance::Mxf_DeltaEntryArray_Missing, {});
             else
             {
                 const auto DeltaEntry_Count=BigEndian2int32u(DeltaEntryArray->data());
                 if (DeltaEntryArray->size()!=8+(size_t)DeltaEntry_Count*6)
-                    Error("Delta Entry Array size is wrong (actual "+to_string(DeltaEntryArray->size())+", expected "+to_string(8+(size_t)DeltaEntry_Count*6)+')');
+                    Error(conformance::Mxf_DeltaEntryArraySize_Wrong, {{"actual", DeltaEntryArray->size()}, {"expected", 8+(size_t)DeltaEntry_Count*6}});
                 else
                 {
                     if (DeltaEntry_Count!=1+ContentPackage_Elements.size()) //System Item and essence elements
-                        Error("Delta Entry Array entry count is wrong (actual "+to_string(DeltaEntry_Count)+", expected "+to_string(1+ContentPackage_Elements.size())+')');
+                        Error(conformance::Mxf_DeltaEntryArrayCount_Wrong, {{"actual", DeltaEntry_Count}, {"expected", 1+ContentPackage_Elements.size()}});
                     if (IsIntra)
                         for (size_t i=0; i<DeltaEntry_Count; i++)
                             if ((*DeltaEntryArray)[8+i*6+1])
-                                Error("Delta Entry Array Slice is wrong (actual "+to_string((int8u)(*DeltaEntryArray)[8+i*6+1])+", expected 0)");
+                                Error(conformance::Mxf_DeltaEntryArraySlice_Wrong, {{"actual", (int8u)(*DeltaEntryArray)[8+i*6+1]}});
                 }
             }
             const auto IndexEntryArray=Get(Segment.Properties, 0x3F0A);
             if (IsIntra)
             {
                 if (!IndexEntryArray)
-                    Error("Index Entry Array is missing (expected present and empty)");
+                    Error(conformance::Mxf_IndexEntryArray_MissingEmptyExpected, {});
                 else if (IndexEntryArray->size()!=8)
-                    Error("Index Entry Array is not empty (actual "+to_string(IndexEntryArray->size())+" bytes, expected 8)");
+                    Error(conformance::Mxf_IndexEntryArray_NotExpectedEntries, {{"actual", IndexEntryArray->size()}});
                 else if (*IndexEntryArray!=string(8, '\0')) //Array header set to 0 and no entries
-                    Error("Index Entry Array header is wrong (actual "+to_string(BigEndian2int32u(IndexEntryArray->data()))+" entries of "+to_string(BigEndian2int32u(IndexEntryArray->data()+4))+" bytes, expected 0 entries of 0 bytes)");
+                    Error(conformance::Mxf_IndexEntryArrayHeader_Wrong, {{"actual", BigEndian2int32u(IndexEntryArray->data())}, {"entry_size", BigEndian2int32u(IndexEntryArray->data()+4)}});
             }
             else if (IsSD && IndexEntryArray)
-                Error("Index Entry Array is present");
+                Error(conformance::Mxf_IndexEntryArray_Present, {});
         }
     if (!IsCandidateTest && IsCbe)
     {
@@ -13598,9 +13545,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         {
             const auto EditUnitByteCount_Segment=Get(Segment.Properties, 0x3F05);
             if (!EditUnitByteCount_Segment || EditUnitByteCount_Segment->size()!=4 || !BigEndian2int32u(EditUnitByteCount_Segment->data()))
-                Error(EditUnitByteCount_Segment?"Edit Unit Byte Count is wrong (actual "+Raw_Text(*EditUnitByteCount_Segment)+", expected non-zero)":string("Edit Unit Byte Count is missing"));
+                (EditUnitByteCount_Segment?Error(conformance::Mxf_EditUnitByteCount_Wrong, {{"actual", Raw_Text(*EditUnitByteCount_Segment)}}):Error(conformance::Mxf_EditUnitByteCount_Missing, {}));
             else if (!EditUnitByteCount.empty() && *EditUnitByteCount_Segment!=EditUnitByteCount)
-                Error("Edit Unit Byte Count is not constant (actual "+Raw_Text(*EditUnitByteCount_Segment)+" and "+Raw_Text(EditUnitByteCount)+')');
+                Error(conformance::Mxf_EditUnitByteCount_NotConstant, {{"actual", Raw_Text(*EditUnitByteCount_Segment)}, {"other", Raw_Text(EditUnitByteCount)}});
             else
                 EditUnitByteCount=*EditUnitByteCount_Segment;
         }
@@ -13609,9 +13556,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         if (!EditUnitByteCount.empty())
         {
             if (SystemItem_Checks.ContentPackage_Size==(int64u)-2)
-                Error("Content Package size is not constant");
+                Error(conformance::Mxf_ContentPackageSize_NotConstant, {});
             else if (SystemItem_Checks.ContentPackage_Size!=(int64u)-1 && SystemItem_Checks.ContentPackage_Size!=BigEndian2int32u(EditUnitByteCount.data()))
-                Error("Content Package size is not the Edit Unit Byte Count (actual "+to_string(SystemItem_Checks.ContentPackage_Size)+", expected "+to_string(BigEndian2int32u(EditUnitByteCount.data()))+')');
+                Error(conformance::Mxf_ContentPackageSize_MismatchEditUnitByteCount, {{"actual", SystemItem_Checks.ContentPackage_Size}, {"expected", BigEndian2int32u(EditUnitByteCount.data())}});
         }
     }
     if (!IsCandidateTest && IsLongGop)
@@ -13629,16 +13576,16 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             const auto Duration=Get(Segment.Properties, 0x3F0D);
             if (!StartPosition || StartPosition->size()!=8 || !Duration || Duration->size()!=8)
             {
-                Error("Index Start Position or Index Duration is missing");
+                Error(conformance::Mxf_IndexStartPositionOrDuration_Missing, {});
                 Segments_AreComplete=false;
                 continue;
             }
             const auto StartPosition_Value=BigEndian2int64u(StartPosition->data());
             const auto Duration_Value=BigEndian2int64u(Duration->data());
             if (!Duration_Value || Duration_Value>IndexTableSegment_Duration)
-                Error("Index Table Segment duration is wrong (actual "+to_string(Duration_Value)+", expected 1 to "+to_string(IndexTableSegment_Duration)+')');
+                Error(conformance::Mxf_IndexTableSegmentDuration_Wrong, {{"actual", Duration_Value}, {"index_table_segment_duration", IndexTableSegment_Duration}});
             if (Family==ArdZdf_XDF01 && StartPosition_Value%IndexTableSegment_Duration)
-                Error("Index Table Segment start position is wrong (actual "+to_string(StartPosition_Value)+", expected a multiple of "+to_string(IndexTableSegment_Duration)+')');
+                Error(conformance::Mxf_IndexTableSegmentStartPosition_Wrong, {{"actual", StartPosition_Value}, {"index_table_segment_duration", IndexTableSegment_Duration}});
             if (!Duration_Value)
             {
                 Segments_AreComplete=false; //Not usable for checking the GOP structure
@@ -13646,32 +13593,32 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             }
             const auto DeltaEntryArray=Get(Segment.Properties, 0x3F09);
             if (!DeltaEntryArray || DeltaEntryArray->size()<8)
-                Error("Delta Entry Array is missing");
+                Error(conformance::Mxf_DeltaEntryArray_Missing, {});
             else
             {
                 const auto DeltaEntry_Count=BigEndian2int32u(DeltaEntryArray->data());
                 if (DeltaEntryArray->size()!=8+(size_t)DeltaEntry_Count*6)
-                    Error("Delta Entry Array size is wrong (actual "+to_string(DeltaEntryArray->size())+", expected "+to_string(8+(size_t)DeltaEntry_Count*6)+')');
+                    Error(conformance::Mxf_DeltaEntryArraySize_Wrong, {{"actual", DeltaEntryArray->size()}, {"expected", 8+(size_t)DeltaEntry_Count*6}});
                 else
                 {
                     if (DeltaEntry_Count!=1+ContentPackage_Elements.size()) //System Item and essence elements
-                        Error("Delta Entry Array entry count is wrong (actual "+to_string(DeltaEntry_Count)+", expected "+to_string(1+ContentPackage_Elements.size())+')');
+                        Error(conformance::Mxf_DeltaEntryArrayCount_Wrong, {{"actual", DeltaEntry_Count}, {"expected", 1+ContentPackage_Elements.size()}});
                     if (Family==ArdZdf_XDF01)
                         for (size_t i=0; i<DeltaEntry_Count; i++)
                             if (((*DeltaEntryArray)[8+i*6]=='\xFF')!=(i==1)) //PosTableIndex is -1 (temporal reordering) for video only, video is after the System Item
-                                Error("Delta Entry Array does not apply temporal reordering to video only");
+                                Error(conformance::Mxf_DeltaEntryArrayTemporalReordering_Wrong, {});
                 }
             }
             const auto IndexEntryArray=Get(Segment.Properties, 0x3F0A);
             if (!IndexEntryArray || IndexEntryArray->size()<8 || BigEndian2int32u(IndexEntryArray->data())!=Duration_Value || Segment.Flags.size()!=Duration_Value)
             {
-                Error(IndexEntryArray?"Index Entry Array is not complete (actual "+to_string(Segment.Flags.size())+" entries, expected "+to_string(Duration_Value)+')':string("Index Entry Array is missing"));
+                (IndexEntryArray?Error(conformance::Mxf_IndexEntryArray_MissingEntries, {{"actual", Segment.Flags.size()}, {"expected", Duration_Value}}):Error(conformance::Mxf_IndexEntryArray_Missing, {}));
                 Segments_AreComplete=false;
                 continue;
             }
             const auto& Segment_PerStartPosition=Segments_PerStartPosition.emplace(StartPosition_Value, &Segment).first->second;
             if (Segment_PerStartPosition->Flags!=Segment.Flags)
-                Error("Index Table Segments with the same start position are not the same");
+                Error(conformance::Mxf_IndexTableSegments_MismatchSameStartPosition, {});
         }
         if (Segments_AreComplete && !Segments_PerStartPosition.empty())
         {
@@ -13681,7 +13628,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             {
                 if (Segment.first!=StartPosition_Expected)
                 {
-                    Error("Index Table Segments are not contiguous (actual start position "+to_string(Segment.first)+", expected "+to_string(StartPosition_Expected)+')');
+                    Error(conformance::Mxf_IndexTableSegments_WrongNotContiguous, {{"actual", Segment.first}, {"expected", StartPosition_Expected}});
                     Segments_AreComplete=false;
                     break;
                 }
@@ -13694,14 +13641,14 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                     if (BodyPartition->BodySID)
                         BodyOffsets.insert(BodyPartition->BodyOffset);
                 if (BodyOffsets.size()!=Segments_PerStartPosition.size())
-                    Error("Count of Index Table Segments is not the count of Body Partitions with essence (actual "+to_string(Segments_PerStartPosition.size())+", expected "+to_string(BodyOffsets.size())+')');
+                    Error(conformance::Mxf_IndexTableSegmentCount_Mismatch, {{"actual", Segments_PerStartPosition.size()}, {"expected", BodyOffsets.size()}});
 
                 //Each Index Table Segment indexes the essence of a Body Partition
                 for (const auto& Segment : Segments_PerStartPosition)
                 {
                     const auto IndexEntryArray=Get(Segment.second->Properties, 0x3F0A);
                     if (IndexEntryArray->size()<8+11 || BodyOffsets.find(BigEndian2int64u(IndexEntryArray->data()+8+3))==BodyOffsets.end()) //Stream Offset of the first entry
-                        Error("Index Table Segment does not start at the essence start of a Body Partition");
+                        Error(conformance::Mxf_IndexTableSegmentStart_Mismatch, {});
                 }
             }
 
@@ -13718,7 +13665,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                 {
                     const auto I=lower_bound(I_Positions.begin(), I_Positions.end(), Segment.first);
                     if (I+1==I_Positions.end() || *(I+1)>Segment.first+Segment.second->Flags.size())
-                        Error("Body Partition duration is less than 1 GOP");
+                        Error(conformance::Mxf_BodyPartitionDuration_LessThan1GOP, {});
                 }
             }
         }
@@ -13735,7 +13682,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                     if (IsI)
                         GOP=1;
                     else if (GOP==(size_t)-1)
-                        Error("Index Table does not start with an I picture");
+                        Error(conformance::Mxf_IndexTable_WrongFirstPicture, {});
                     else
                         GOP++;
                     if (GOP!=(size_t)-1 && GOP>GOP_Max)
@@ -13745,9 +13692,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         BConsecutive_Max=BConsecutive;
                 }
             if (GOP_Max>MaxGOPSize)
-                Error("Index Table GOP size is wrong (actual "+to_string(GOP_Max)+", expected "+to_string(MaxGOPSize)+" or less)");
+                Error(conformance::Mxf_IndexTableGOPSize_Wrong, {{"actual", GOP_Max}, {"expected", MaxGOPSize}});
             if (BConsecutive_Max>MaxBPictureCount)
-                Error("Index Table consecutive B picture count is wrong (actual "+to_string(BConsecutive_Max)+", expected "+to_string(MaxBPictureCount)+" or less)");
+                Error(conformance::Mxf_IndexTableConsecutiveBPictureCount_Wrong, {{"actual", BConsecutive_Max}, {"expected", MaxBPictureCount}});
         }
     }
 
@@ -13756,7 +13703,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     const auto PrefaceProperties=SetProperties.find(Preface_Current);
     if (Preface==Prefaces.end() || PrefaceProperties==SetProperties.end())
     {
-        Error("Preface is missing");
+        Error(conformance::Mxf_Preface_Missing, {});
         return Errors; //Next items depend on the Preface
     }
     if (!IsSD)
@@ -13774,7 +13721,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             return Errors;
     }
     const auto OperationalPattern=Get(PrefaceProperties->second, 0x3B09);
-    if ((!OperationalPattern || OperationalPattern->size()!=16 || !IsOP1a(BigEndian2int64u(OperationalPattern->data()), BigEndian2int64u(OperationalPattern->data()+8))) && Error(OperationalPattern?"Preface Operational Pattern is wrong (actual "+Raw_Text(*OperationalPattern)+", expected OP1a with internal essence)":string("Preface Operational Pattern is missing")))
+    if ((!OperationalPattern || OperationalPattern->size()!=16 || !IsOP1a(BigEndian2int64u(OperationalPattern->data()), BigEndian2int64u(OperationalPattern->data()+8))) && (OperationalPattern?Error(conformance::Mxf_PrefaceOperationalPattern_Wrong, {{"actual", Raw_Text(*OperationalPattern)}}):Error(conformance::Mxf_PrefaceOperationalPattern_Missing, {})))
         return Errors;
 
     //Identification
@@ -13783,7 +13730,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         const auto IdentificationProperties=Preface->second.Identifications.empty()?SetProperties.end():SetProperties.find(Preface->second.Identifications.back());
         if (IdentificationProperties==SetProperties.end())
         {
-            if (Error("Identification is missing"))
+            if (Error(conformance::Mxf_Identification_Missing, {}))
                 return Errors;
         }
         else
@@ -13802,7 +13749,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             })
             {
                 const auto Value=Get(IdentificationProperties->second, Item.Key);
-                if ((!Value || Value->empty()) && Error(string("Identification ")+Item.Name+" is missing"))
+                if ((!Value || Value->empty()) && Error(conformance::Mxf_IdentificationItem_Missing, {{"name", Item.Name}}))
                     return Errors;
             }
         }
@@ -13812,7 +13759,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     const auto ContentStorage=ContentStorages.find(Preface->second.ContentStorage);
     if (ContentStorage==ContentStorages.end())
     {
-        Error("Content Storage is missing");
+        Error(conformance::Mxf_ContentStorage_Missing, {});
         return Errors; //Next items depend on the Content Storage
     }
     const package* MaterialPackage=nullptr;
@@ -13827,7 +13774,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         {
             if (MaterialPackage)
             {
-                if (Error("More than 1 Material Package"))
+                if (Error(conformance::Mxf_MaterialPackageCount_MoreThan1, {}))
                     return Errors;
                 continue;
             }
@@ -13839,7 +13786,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             continue; //Not the file package
         if (SourcePackage)
         {
-            if (Error("More than 1 file Source Package"))
+            if (Error(conformance::Mxf_FileSourcePackageCount_MoreThan1, {}))
                 return Errors;
             continue;
         }
@@ -13848,7 +13795,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     }
     if (!MaterialPackage || !SourcePackage)
     {
-        Error("Material Package or file Source Package is missing");
+        Error(conformance::Mxf_MaterialOrFileSourcePackage_Missing, {});
         return Errors; //Next items depend on the packages
     }
 
@@ -13873,7 +13820,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             Errors.StreamID=Track_StreamID(*Item, Package);
             if (Item->Kind=='M')
             {
-                if (!IsXdf && Error("Descriptive Metadata is present"))
+                if (!IsXdf && Error(conformance::Mxf_DescriptiveMetadata_Present, {}))
                     return true;
                 Item=List.erase(Item);
                 continue;
@@ -13892,12 +13839,12 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                 const auto Track_Origin_Value=Track_Origin?*Track_Origin:UInt(0, 8);
                 if (Track_Origin_Value.size()!=8 || (Track_Origin_Value[0]&0x80))
                 {
-                    if (Error("Track Origin is wrong (actual "+Raw_Text(Track_Origin_Value)+", expected 0 or more)"))
+                    if (Error(conformance::Mxf_TrackOrigin_Wrong, {{"actual", Raw_Text(Track_Origin_Value)}}))
                         return true;
                 }
                 else if (!Origin.empty() && Track_Origin_Value!=Origin)
                 {
-                    if (Error("Track Origin is not the same in all tracks (actual "+Raw_Text(Track_Origin_Value)+" and "+Raw_Text(Origin)+')'))
+                    if (Error(conformance::Mxf_TrackOrigin_NotConstant, {{"actual", Raw_Text(Track_Origin_Value)}, {"other", Raw_Text(Origin)}}))
                         return true;
                 }
                 else
@@ -13915,14 +13862,14 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     const auto Audio_Count=(size_t)count(SourceKinds.begin(), SourceKinds.end(), 'A');
     if (Profile.Audio_Count)
     {
-        if (SourceKinds!="TV"+string(Profile.Audio_Count, 'A') && Error("Source Package tracks are not 1 Timecode, 1 Video and "+to_string(Profile.Audio_Count)+" Audio (actual "+Tracks_Kinds_Description(SourceKinds)+')'))
+        if (SourceKinds!="TV"+string(Profile.Audio_Count, 'A') && Error(conformance::Mxf_SourcePackageTracks_Wrong, {{"audio_count", Profile.Audio_Count}, {"actual", Tracks_Kinds_Description(SourceKinds)}}))
             return Errors;
     }
-    else if (((Audio_Count!=8 && Audio_Count!=16) || (SourceKinds!="TV"+string(Audio_Count, 'A') && SourceKinds!="TV"+string(Audio_Count, 'A')+'D')) && Error("Source Package tracks are not 1 Timecode, 1 Video, 8 or 16 Audio and optionally 1 ANC Data (actual "+Tracks_Kinds_Description(SourceKinds)+')'))
+    else if (((Audio_Count!=8 && Audio_Count!=16) || (SourceKinds!="TV"+string(Audio_Count, 'A') && SourceKinds!="TV"+string(Audio_Count, 'A')+'D')) && Error(conformance::Mxf_SourcePackageTracks_WrongWithOptionalANC, {{"actual", Tracks_Kinds_Description(SourceKinds)}}))
         return Errors;
     if (MaterialKinds!=SourceKinds)
     {
-        if (Error("Material Package tracks are not the Source Package ones"))
+        if (Error(conformance::Mxf_MaterialPackageTracks_MismatchSourcePackage, {}))
             return Errors;
     }
     else
@@ -13939,7 +13886,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                     const auto TimecodeComponent=(Sequence==Components.end() || Sequence->second.StructuralComponents.size()!=1)?Components.end():Components.find(Sequence->second.StructuralComponents[0]);
                     if (TimecodeComponent==Components.end() || !TimecodeComponent->second.MxfTimeCode.IsInit())
                     {
-                        if (Error("Timecode Track does not contain 1 Timecode Component"))
+                        if (Error(conformance::Mxf_TimecodeComponentCount_Wrong, {}))
                             return Errors;
                         continue;
                     }
@@ -13949,7 +13896,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         if (!SDTI_TimeCode_StartTimecode.IsSet())
                         {
                             Errors.StreamID.clear(); //About the System Item
-                            if (Error("Timecode is missing in System Item"))
+                            if (Error(conformance::Mxf_SystemItemTimecode_Missing, {}))
                                 return Errors;
                         }
                         else if (MxfTimeCode.RoundedTimecodeBase && MxfTimeCode.RoundedTimecodeBase<0x8000)
@@ -13958,7 +13905,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                             auto SystemItem_StartTimecode=SDTI_TimeCode_StartTimecode;
                             if (SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown)
                                 SystemItem_StartTimecode.SetFramesMax(StartTimecode.GetFramesMax()); //Frames of the System Item at the Timecode Component rate
-                            if (!(StartTimecode==SystemItem_StartTimecode) && Error("Source Package start timecode is not the System Item one (actual "+StartTimecode.ToString()+", expected "+SystemItem_StartTimecode.ToString()+')'))
+                            if (!(StartTimecode==SystemItem_StartTimecode) && Error(conformance::Mxf_SourcePackageStartTimecode_MismatchSystemItem, {{"actual", StartTimecode.ToString()}, {"expected", SystemItem_StartTimecode.ToString()}}))
                                 return Errors;
                         }
                     }
@@ -13971,18 +13918,18 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             const auto Sequence=Components.find(MaterialTracks[i].Track->second.Sequence);
             if (Sequence==Components.end() || Sequence->second.StructuralComponents.size()!=1)
             {
-                if (Error("Material Package track does not contain 1 Source Clip"))
+                if (Error(conformance::Mxf_MaterialPackageSourceClipCount_Wrong, {}))
                     return Errors;
                 continue;
             }
             const auto SourceClip=Components.find(Sequence->second.StructuralComponents[0]);
-            if ((SourceClip==Components.end() || SourceClip->second.SourceTrackID!=SourceTracks[i].Track->second.TrackID) && Error("Material Package track order is not the Source Package one"))
+            if ((SourceClip==Components.end() || SourceClip->second.SourceTrackID!=SourceTracks[i].Track->second.TrackID) && Error(conformance::Mxf_MaterialPackageTrackOrder_MismatchSourcePackage, {}))
                 return Errors;
         }
     }
 
     //System Item
-    if ((!SDTI_IsPresent || !SDTI_PackageMetadataSet_IsPresent || !ContentPackage_SystemItemIsFirst) && Error("System Item with System Metadata Pack and Package Metadata Set is missing or not first"))
+    if ((!SDTI_IsPresent || !SDTI_PackageMetadataSet_IsPresent || !ContentPackage_SystemItemIsFirst) && Error(conformance::Mxf_SystemMetadataPack_MissingOrNotFirst, {}))
         return Errors;
     const auto ContentPackageRate_Text=[](int16u Value) -> string { //Frame rate from Package Rate and 1.001 Flag, e.g. "50"
         static const int8u Rates[]={24, 25, 30, 48, 50, 60, 72, 75, 90, 96, 100, 120}; //Package Rate 1 to 12
@@ -13991,11 +13938,11 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             return "unknown";
         return (Value&1)?to_string(Rates[Rate-1]*1000)+"/1001":to_string(Rates[Rate-1]);
     };
-    if (SystemItem_Checks.ContentPackageRate!=ContentPackageRate && Error(SystemItem_Checks.ContentPackageRate==(int16u)-2?string("System Item Content Package Rate is not constant"):"System Item Content Package Rate is wrong (actual "+ContentPackageRate_Text(SystemItem_Checks.ContentPackageRate)+", expected "+ContentPackageRate_Text(ContentPackageRate)+')'))
+    if (SystemItem_Checks.ContentPackageRate!=ContentPackageRate && (SystemItem_Checks.ContentPackageRate==(int16u)-2?Error(conformance::Mxf_SystemItemContentPackageRate_NotConstant, {}):Error(conformance::Mxf_SystemItemContentPackageRate_Wrong, {{"actual", ContentPackageRate_Text(SystemItem_Checks.ContentPackageRate)}, {"expected", ContentPackageRate_Text(ContentPackageRate)}})))
         return Errors;
-    if (SystemItem_Checks.TimeCode_IsMissing && Error("Timecode is missing in a System Item"))
+    if (SystemItem_Checks.TimeCode_IsMissing && Error(conformance::Mxf_SystemItemTimecode_MissingInSomeItems, {}))
         return Errors;
-    if (IsXdf && SystemItem_Checks.TimeCode_IsNotContinuous && Error("Timecode is not continuous in System Items"))
+    if (IsXdf && SystemItem_Checks.TimeCode_IsNotContinuous && Error(conformance::Mxf_SystemItemTimecode_WrongNotContinuous, {}))
         return Errors;
 
     //Essence elements and descriptors
@@ -14025,7 +13972,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         const auto DescriptorProperties=Descriptor==Descriptors.end()?SetProperties.end():SetProperties.find(Descriptor->first);
         if (DescriptorProperties==SetProperties.end())
         {
-            if (Error("Essence Descriptor is missing"))
+            if (Error(conformance::Mxf_EssenceDescriptor_Missing, {}))
                 return Errors;
             continue;
         }
@@ -14033,7 +13980,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         {
             case 'V' :
                         {
-                        if (Item.TrackNumber!=PictureKey && Error("Picture Element Key is wrong (actual "+Raw_Hex(UInt(Item.TrackNumber, 4))+", expected "+Raw_Hex(UInt(PictureKey, 4))+')'))
+                        if (Item.TrackNumber!=PictureKey && Error(conformance::Mxf_PictureElementKey_Wrong, {{"actual", Raw_Hex(UInt(Item.TrackNumber, 4))}, {"expected", Raw_Hex(UInt(PictureKey, 4))}}))
                             return Errors;
                         vector<property_expected> Video_Expected;
                         switch (Family)
@@ -14143,9 +14090,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                                 const auto Colour_Name=[&](const string& Value, const string& BT2020, const string& BT709) {
                                     return IsSame(Value, BT2020)?string("BT.2020"):(IsSame(Value, BT709)?string("BT.709"):Raw_Text(Value));
                                 };
-                                if ((!IsSame(*ColorPrimaries, IsHDR?ColorPrimaries_BT2020:ColorPrimaries_BT709) || !IsSame(*CodingEquations, IsHDR?CodingEquations_BT2020:CodingEquations_BT709)) && Error("Transfer Characteristic, Color Primaries and Coding Equations are not HDR (HLG or PQ) with BT.2020 or SDR with BT.709 (actual "+string(TransferCharacteristic_Name)+", "+Colour_Name(*ColorPrimaries, ColorPrimaries_BT2020, ColorPrimaries_BT709)+", "+Colour_Name(*CodingEquations, CodingEquations_BT2020, CodingEquations_BT709)+')'))
+                                if ((!IsSame(*ColorPrimaries, IsHDR?ColorPrimaries_BT2020:ColorPrimaries_BT709) || !IsSame(*CodingEquations, IsHDR?CodingEquations_BT2020:CodingEquations_BT709)) && Error(conformance::Mxf_ColourDescription_Wrong, {{"actual", string(TransferCharacteristic_Name)}, {"color_primaries_bt709", Colour_Name(*ColorPrimaries, ColorPrimaries_BT2020, ColorPrimaries_BT709)}, {"coding_equations_bt709", Colour_Name(*CodingEquations, CodingEquations_BT2020, CodingEquations_BT709)}}))
                                     return Errors;
-                                if (!Video_TransferCharacteristics.empty() && Video_TransferCharacteristics!=TransferCharacteristic_Name && Error("Transfer Characteristic is not the video bitstream one (actual "+string(TransferCharacteristic_Name)+", expected "+Video_TransferCharacteristics+')'))
+                                if (!Video_TransferCharacteristics.empty() && Video_TransferCharacteristics!=TransferCharacteristic_Name && Error(conformance::Mxf_TransferCharacteristic_MismatchVideoBitstream, {{"actual", string(TransferCharacteristic_Name)}, {"expected", Video_TransferCharacteristics}}))
                                     return Errors;
                             }
                         }
@@ -14160,7 +14107,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         }
                         if (AVCSubDescriptorProperties==SetProperties.end())
                         {
-                            if (Error("AVC Sub Descriptor is missing"))
+                            if (Error(conformance::Mxf_AVCSubDescriptor_Missing, {}))
                                 return Errors;
                         }
                         else if (IsAvcIntra)
@@ -14219,7 +14166,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         if (Family==ArdZdf_SDF01)
                         {
                             //1 element with 8 channels
-                            if (Item.TrackNumber!=0x06011000 && Error("Sound Element Key is wrong (actual "+Raw_Hex(UInt(Item.TrackNumber, 4))+", expected 06011000)"))
+                            if (Item.TrackNumber!=0x06011000 && Error(conformance::Mxf_SoundElementKey_Wrong, {{"actual", Raw_Hex(UInt(Item.TrackNumber, 4))}}))
                                 return Errors;
                             if (Test(DescriptorProperties->second, {
                                 {0x3004, "Audio Essence Container", {UL(0x060E2B3404010101LL, 0x0D01030102010101LL)}, false},
@@ -14234,7 +14181,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                             Audio_ContainerDurations.push_back({Errors.StreamID, Get(DescriptorProperties->second, 0x3002)});
                             break;
                         }
-                        if (((Item.TrackNumber&0xFFFFFF00)!=(0x16000300|((int32u)Audio_Count<<16)) || (Audio_ElementNumber_Previous!=(int16u)-1 && (int8u)Item.TrackNumber<=Audio_ElementNumber_Previous)) && Error("Sound Element Key is wrong (actual "+Raw_Hex(UInt(Item.TrackNumber, 4))+", expected "+Raw_Hex(UInt((0x16000300|((int32u)Audio_Count<<16))>>8, 3))+"xx with increasing element numbers)"))
+                        if (((Item.TrackNumber&0xFFFFFF00)!=(0x16000300|((int32u)Audio_Count<<16)) || (Audio_ElementNumber_Previous!=(int16u)-1 && (int8u)Item.TrackNumber<=Audio_ElementNumber_Previous)) && Error(conformance::Mxf_SoundElementKey_WrongElementNumber, {{"actual", Raw_Hex(UInt(Item.TrackNumber, 4))}, {"expected", Raw_Hex(UInt((0x16000300|((int32u)Audio_Count<<16))>>8, 3))}}))
                             return Errors;
                         Audio_ElementNumber_Previous=(int8u)Item.TrackNumber; //Element numbers are increasing
                         if (IsXdf)
@@ -14293,7 +14240,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         const auto FixedChannelStatusData_DolbyE=FixedChannelStatusData_Header+UInt(0x830004, 3)+string(20, '\0')+UInt(0x39, 1);
                         if (!ChannelStatusMode || !FixedChannelStatusData)
                         {
-                            if (Error(ChannelStatusMode?"Fixed Channel Status Data is missing":"Channel Status Mode is missing"))
+                            if ((ChannelStatusMode?Error(conformance::Mxf_FixedChannelStatusData_Missing, {}):Error(conformance::Mxf_ChannelStatusMode_Missing, {})))
                                 return Errors;
                             break;
                         }
@@ -14301,16 +14248,16 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
                         const auto IsDolbyE=SoundEssenceCoding && IsSame(*SoundEssenceCoding, SoundEssenceCoding_DolbyE);
                         if (!((*ChannelStatusMode==ChannelStatusMode_Standard && ((*FixedChannelStatusData==FixedChannelStatusData_PcmStandard && !IsDolbyE) || (*FixedChannelStatusData==FixedChannelStatusData_DolbyE && !IsPcm)))
                            || (*ChannelStatusMode==ChannelStatusMode_Minimum && *FixedChannelStatusData==FixedChannelStatusData_PcmMinimum && !IsDolbyE))
-                         && Error("Fixed Channel Status Data is not the expected one for the Channel Status Mode and the Sound Essence Coding (actual Channel Status Mode "+Raw_Text(*ChannelStatusMode)+" and Fixed Channel Status Data "+Raw_Text(*FixedChannelStatusData)+')'))
+                         && Error(conformance::Mxf_FixedChannelStatusData_Mismatch, {{"channel_status_mode", Raw_Text(*ChannelStatusMode)}, {"fixed_channel_status_data", Raw_Text(*FixedChannelStatusData)}}))
                             return Errors;
                         }
                         break;
             case 'D' :
                         if (!IsXdf)
                             break; //ANC Data is not permitted, already reported with the tracks
-                        if (Item.TrackNumber!=0x17010201 && Error("ANC Data Element Key is wrong (actual "+Raw_Hex(UInt(Item.TrackNumber, 4))+", expected 17010201)"))
+                        if (Item.TrackNumber!=0x17010201 && Error(conformance::Mxf_ANCDataElementKey_Wrong, {{"actual", Raw_Hex(UInt(Item.TrackNumber, 4))}}))
                             return Errors;
-                        if (Anc_ElementSize>=(int64u)-2 && Error("ANC Data Element size is not constant"))
+                        if (Anc_ElementSize>=(int64u)-2 && Error(conformance::Mxf_ANCDataElementSize_NotConstant, {}))
                             return Errors;
                         if (Test(DescriptorProperties->second, {
                             {0x3004, "ANC Data Essence Container", {UL(0x060E2B3404010109LL, 0x0D010301020E0000LL)}, false},
@@ -14322,9 +14269,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         }
     }
     Errors.StreamID.clear();
-    if (TrackNumbers!=ContentPackage_Elements && Error("Essence Elements are not in the order of Source Package tracks"))
+    if (TrackNumbers!=ContentPackage_Elements && Error(conformance::Mxf_EssenceElementOrder_MismatchSourcePackageTracks, {}))
         return Errors;
-    if (SystemItem_Checks.ContentPackage_Elements_IsNotConstant && Error("Essence Elements are not in the same order in all content packages"))
+    if (SystemItem_Checks.ContentPackage_Elements_IsNotConstant && Error(conformance::Mxf_EssenceElementOrder_NotConstant, {}))
         return Errors;
 
     //Container durations
@@ -14333,19 +14280,19 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
         for (const auto& Audio_ContainerDuration : Audio_ContainerDurations)
         {
             Errors.StreamID=Audio_ContainerDuration.first;
-            if (Audio_ContainerDuration.second && *Audio_ContainerDuration.second!=*Video_ContainerDuration && Error("Audio Container Duration is not the video one (actual "+Raw_Text(*Audio_ContainerDuration.second)+", expected "+Raw_Text(*Video_ContainerDuration)+')'))
+            if (Audio_ContainerDuration.second && *Audio_ContainerDuration.second!=*Video_ContainerDuration && Error(conformance::Mxf_AudioContainerDuration_MismatchVideo, {{"actual", Raw_Text(*Audio_ContainerDuration.second)}, {"expected", Raw_Text(*Video_ContainerDuration)}}))
                 return Errors;
         }
         Errors.StreamID.clear();
         if (Video_ContainerDuration->size()==8)
             for (const auto IndexDuration : IndexDurations)
-                if (IndexDuration!=BigEndian2int64u(Video_ContainerDuration->data()) && Error("Index Duration is wrong (actual "+to_string(IndexDuration)+", expected 0 or "+Raw_Text(*Video_ContainerDuration)+')'))
+                if (IndexDuration!=BigEndian2int64u(Video_ContainerDuration->data()) && Error(conformance::Mxf_IndexDuration_WrongVersusContainerDuration, {{"actual", IndexDuration}, {"video_container_duration", Raw_Text(*Video_ContainerDuration)}}))
                     return Errors;
     }
 
     //Other
     if (PrivateMetadata_IsPresent)
-        Error("Private metadata is present");
+        Error(conformance::Mxf_PrivateMetadata_Present, {});
 
     return Errors;
 }
@@ -18781,7 +18728,7 @@ void File_Mxf::PrimerPack()
 
     #if MEDIAINFO_CONFORMANCE
         if (Tag0_IsPresent)
-            HeaderMetadata_Errors.push_back({Offset, "MXF PrimerPack LocalTag", "Local Tag 0000h is used"});
+            HeaderMetadata_Errors.push_back({Offset, conformance::Mxf_LocalTag_NotPermitted, {}});
         if (!Tags_Duplicated.empty())
         {
             string List;
@@ -18791,7 +18738,7 @@ void File_Mxf::PrimerPack()
                     List+=", ";
                 List+=Mxf_LocalTag_Text(Tag);
             }
-            HeaderMetadata_Errors.push_back({Offset, "MXF PrimerPack LocalTag", "Local Tag is present more than once (actual "+List+')'});
+            HeaderMetadata_Errors.push_back({Offset, conformance::Mxf_LocalTag_Duplicate, {{"actual", List}}});
         }
     #endif //MEDIAINFO_CONFORMANCE
 }
@@ -22597,7 +22544,7 @@ void File_Mxf::Identification_ToolkitVersion()
     if (Element_Size-Element_Offset==1)
     {
         int8u t;
-        Get_B1 (t,                                              "Release"); Param_Error("Identification ToolkitVersion is 9 byte long (should be 10)");
+        Get_B1 (t,                                              "Release"); Param_Error("Identification ToolkitVersion is 9 byte long (should be 10)", conformance::Mxf_ToolkitVersion_WrongSize);
         Release=t;
     }
     else
@@ -28252,7 +28199,7 @@ int32u File_Mxf::Vector(int32u ExpectedLength)
 {
     if (Element_Size-Element_Offset<8)
     {
-        Element_Error("Incoherent element size");
+        Element_Error("Incoherent element size", conformance::Mxf_VectorElementSize_LessThanMinimum);
         return (int32u)-1;
     }
 
@@ -28262,13 +28209,13 @@ int32u File_Mxf::Vector(int32u ExpectedLength)
 
     if ((int64u)Count*Length>Element_Size-Element_Offset || (Count && !Length))
     {
-        Param_Error("Incoherent Count*Length");
+        Param_Error("Incoherent Count*Length", conformance::Mxf_VectorCountLength_Mismatch);
         return (int32u)-1;
     }
 
     if (Count && ExpectedLength!=(int32u)-1 && Length!=ExpectedLength)
     {
-        Param_Error("Unexpected item length");
+        Param_Error("Unexpected item length", conformance::Mxf_VectorItemLength_NotExpected);
         return (int32u)-1;
     }
 
@@ -29554,7 +29501,7 @@ size_t File_Mxf::CompareAdmProfiles()
         const auto Profile_Stream = Profile_List_Stream.find(Profile_Container);
         if (Profile_Stream == Profile_List_Stream.end())
         {
-            Adm->Fill_Conformance("Crosscheck AdmProfile", '\"' + Profile_Container + "\" is listed in the container but not found in the ADM content");
+            Adm->Fill_Conformance(conformance::Mxf_AdmProfile_MissingInContent, {{"profile", Profile_Container}});
             Differences++;
         }
         else
@@ -29577,7 +29524,7 @@ size_t File_Mxf::CompareAdmProfiles()
             const auto IsBs2168 = !Profile_Stream.rfind("AdvSS Emission", 0);
             if (IsItu2076Only && !IsBs2168)
                 continue;
-            Adm->Fill_Conformance("Crosscheck AdmProfile", '\"' + Profile_Stream + "\" is not listed in the container but found in the ADM content");
+            Adm->Fill_Conformance(conformance::Mxf_AdmProfile_MissingInContainer, {{"profile", Profile_Stream}});
             if (IsBs2168)
                 Differences++;
         }

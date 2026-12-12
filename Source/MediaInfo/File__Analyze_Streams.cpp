@@ -1997,7 +1997,7 @@ void File__Analyze::Get_DolbyVision_ReferenceProcessingUnit(DV_RPU& data, size_t
     FILLING_BEGIN();
     if (CRC32_Check) {
         if (DolbyVision_Conformance())
-            Fill_Conformance("DolbyVision rpu_data_crc32", "CRC-32 mismatch", {}, Conformance_Error, Stream_Video, 0);
+            Fill_Conformance(conformance::DolbyVision_rpu_data_crc32_Mismatch, {}, {}, Stream_Video, 0);
         return;
     }
     int8u Profile{};
@@ -2494,7 +2494,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
             HDR["HDR_Format_Compatibility"].From_UTF8(DolbyVision_Compatibility[CCID_RPU]);
             if (DolbyVision_Conformance() && (Source==DV_Source_HEVC || Source==DV_Source_AVC))
                 if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch(CCID_RPU, Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics)))
-                    Fill_Conformance("Crosscheck DolbyVision ext_mapping_idc", ("Base layer signal compatibility "+string(DolbyVision_Compatibility[CCID_RPU])+" from Dolby Vision RPU ext_mapping_idc does not match "+(Source==DV_Source_AVC?"AVC":"HEVC")+" VUI transfer_characteristics (actual "+Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics).To_UTF8()+", expected "+Expected+')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
+                    Fill_Conformance(conformance::DolbyVision_ext_mapping_idc_MismatchTransferCharacteristics, {{"compatibility", DolbyVision_Compatibility[CCID_RPU]}, {"format", Source==DV_Source_AVC?"AVC":"HEVC"}, {"actual", Retrieve_Const(Stream_Video, StreamPos, Video_transfer_characteristics)}, {"expected", Expected}}, {}, Stream_Video, StreamPos);
         }
         Fill_HDR_Format(Stream_Video, StreamPos, HDR);
 
@@ -2536,7 +2536,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
 
         // Conformance, same checks as with XML metadata
         if (DolbyVision_Conformance() && Data.Count_CMv40 && !Data.L254_Present)
-            Fill_Conformance("DolbyVision Level254", "Level254 is missing", {}, Conformance_Warning, Stream_Video, StreamPos);
+            Fill_Conformance(conformance::DolbyVision_Level254_Missing, {}, {}, Stream_Video, StreamPos);
     }
 
     // Details, the heading of the group has no value of its own
@@ -2705,7 +2705,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         if (DolbyVision_Conformance())
             for (auto ID : Data.L2_target_display_index)
                 if (ID!=1 && ID!=27 && ID!=28 && ID!=38 && ID!=39 && ID!=48 && ID!=49) // The CM 2.9 targets
-                    Fill_Conformance("DolbyVision TID", ("Level 2 trim target ID "+to_string(ID)+" is not a CM 2.9 target (expected 1, 27, 28, 38, 39, 48 or 49)").c_str(), {}, Conformance_Warning, Stream_Video, StreamPos);
+                    Fill_Conformance(conformance::DolbyVision_Level2TargetID_NotPermitted, {{"actual", ID}}, {}, Stream_Video, StreamPos);
         if (Targets_CM29.empty() && Targets_CM40.empty() && !Data.TargetDisplays.empty())
         {
             // Declared targets without the trims using them (e.g. global data alone), listed without their purpose
@@ -3232,9 +3232,17 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
             map<string, string>::iterator Fill_Temp_Option=Fill_Temp_Options[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8());
             if (Fill_Temp_Option!=Fill_Temp_Options[Fill_Temp_StreamKind].end())
                 Fill_SetOptions(KindOfStream, StreamPos_Last, Fill_Temp_Option->first.c_str(), Fill_Temp_Option->second.c_str());
+            #if MEDIAINFO_CONFORMANCE
+                const auto Fill_Temp_Data=Fill_Temp_Conformance[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8());
+                if (Fill_Temp_Data!=Fill_Temp_Conformance[Fill_Temp_StreamKind].end())
+                    Fill_SetConformance(KindOfStream, StreamPos_Last, Fill_Temp_Data->first.c_str(), Fill_Temp_Data->second, true);
+            #endif //MEDIAINFO_CONFORMANCE
         }
     Fill_Temp[Fill_Temp_StreamKind].clear();
     Fill_Temp_Options[Fill_Temp_StreamKind].clear();
+    #if MEDIAINFO_CONFORMANCE
+        Fill_Temp_Conformance[Fill_Temp_StreamKind].clear();
+    #endif //MEDIAINFO_CONFORMANCE
 
     return StreamPos_Last; //The position in the stream count
 }
@@ -4713,6 +4721,65 @@ void File__Analyze::Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 S
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_CONFORMANCE
+void File__Analyze::Fill_SetConformance(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string& Data, bool Replace)
+{
+    //Integrity
+    if (StreamKind>=Stream_Max || Parameter==NULL || Parameter[0]=='\0' || (Data.empty() && !Replace))
+        return;
+
+    //Field filled before its stream exists
+    if (StreamPos>=(*Stream)[StreamKind].size())
+    {
+        auto& Item=Fill_Temp_Conformance[StreamKind][Parameter];
+        if (Replace || Item.empty())
+            Item=Data;
+        else
+        {
+            Item+='\x1D';
+            Item+=Data;
+        }
+        return;
+    }
+
+    //Structured data is in a column after the public ones, one item per message of the field
+    auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
+    const auto Target=Stream_More_Find(Stream_More_Item, Ztring().From_ISO_8859_1(Parameter));
+    if (Target==(size_t)-1)
+        return;
+    auto& Line=Stream_More_Item[Target];
+    if (Line.size()<=Info_Max)
+    {
+        if (Data.empty())
+            return;
+        Line.resize(Info_Max+1);
+    }
+    auto& Item=Line[Info_Max];
+    if (Replace || Item.empty())
+        Item.From_UTF8(Data);
+    else
+    {
+        Item+=__T('\x1D');
+        Item+=Ztring().From_UTF8(Data);
+    }
+}
+
+//---------------------------------------------------------------------------
+string File__Analyze::Retrieve_Conformance(stream_t StreamKind, size_t StreamPos, const char* Parameter)
+{
+    //Integrity
+    if (StreamKind>=Stream_Max || StreamPos>=(*Stream)[StreamKind].size() || Parameter==NULL)
+        return {};
+
+    const auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
+    const auto Target=Stream_More_Find(Stream_More_Item, Ztring().From_ISO_8859_1(Parameter));
+    if (Target==(size_t)-1 || Stream_More_Item[Target].size()<=Info_Max)
+        return {};
+    return Stream_More_Item[Target][Info_Max].To_UTF8();
+}
+#endif //MEDIAINFO_CONFORMANCE
+
+//---------------------------------------------------------------------------
 const Ztring &File__Analyze::Retrieve_Const (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
 {
     //Integrity
@@ -5008,7 +5075,12 @@ size_t File__Analyze::Merge(MediaInfo_Internal &ToAdd, bool)
                    || Pos==General_File_Created_Date_Local
                    || Pos==General_File_Modified_Date
                    || Pos==General_File_Modified_Date_Local))
+                {
                     Fill((stream_t)StreamKind, StreamPos, Ztring(ToAdd.Get((stream_t)StreamKind, StreamPos, Pos, Info_Name)).To_UTF8().c_str(), ToAdd.Get((stream_t)StreamKind, StreamPos, Pos), true);
+                    #if MEDIAINFO_CONFORMANCE
+                        Merge_Conformance_Data(ToAdd, (stream_t)StreamKind, StreamPos, StreamPos, Pos);
+                    #endif //MEDIAINFO_CONFORMANCE
+                }
             }
 
             Count++;
@@ -5024,10 +5096,29 @@ size_t File__Analyze::Merge(MediaInfo_Internal &ToAdd, stream_t StreamKind, size
     size_t Pos_Count=ToAdd.Count_Get(StreamKind, StreamPos_From);
     for (size_t Pos=General_Inform; Pos<Pos_Count; Pos++)
         if (!ToAdd.Get(StreamKind, StreamPos_From, Pos).empty())
+        {
             Fill(StreamKind, StreamPos_To, Ztring(ToAdd.Get((stream_t)StreamKind, StreamPos_From, Pos, Info_Name)).To_UTF8().c_str(), ToAdd.Get(StreamKind, StreamPos_From, Pos), true);
+            #if MEDIAINFO_CONFORMANCE
+                Merge_Conformance_Data(ToAdd, StreamKind, StreamPos_From, StreamPos_To, Pos);
+            #endif //MEDIAINFO_CONFORMANCE
+        }
 
     return 1;
 }
+
+//---------------------------------------------------------------------------
+#if MEDIAINFO_CONFORMANCE
+void File__Analyze::Merge_Conformance_Data(MediaInfo_Internal &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, size_t Pos)
+{
+    //Structured data of a conformance field, not available with the public functions of the merged file
+    const auto Info_Size=MediaInfoLib::Config.Info_Get(StreamKind).size();
+    if (Pos<Info_Size || (size_t)StreamKind>=ToAdd.Stream_More.size() || StreamPos_From>=ToAdd.Stream_More[StreamKind].size() || Pos-Info_Size>=ToAdd.Stream_More[StreamKind][StreamPos_From].size())
+        return;
+    const auto& Line=ToAdd.Stream_More[StreamKind][StreamPos_From][Pos-Info_Size];
+    if (Line.size()>Info_Max && !Line[Info_Max].empty())
+        Fill_SetConformance(StreamKind, StreamPos_To, Line[Info_Name].To_UTF8().c_str(), Line[Info_Max].To_UTF8(), true);
+}
+#endif //MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
 size_t File__Analyze::Merge(File__Analyze &ToAdd, bool Erase)
@@ -5188,8 +5279,14 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
                 Fill(StreamKind, StreamPos_To, Pos, ToFill_Value, true);
             else
             {
-                Fill(StreamKind, StreamPos_To, ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str(), ToFill_Value, true);
-                Fill_SetOptions(StreamKind, StreamPos_To, ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str(), ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Options).To_UTF8().c_str());
+                const auto Name=ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8();
+                Fill(StreamKind, StreamPos_To, Name.c_str(), ToFill_Value, true);
+                Fill_SetOptions(StreamKind, StreamPos_To, Name.c_str(), ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Options).To_UTF8().c_str());
+                #if MEDIAINFO_CONFORMANCE
+                    const auto& ToAdd_Line=(*ToAdd.Stream_More)[StreamKind][StreamPos_From][Pos-MediaInfoLib::Config.Info_Get(StreamKind).size()];
+                    if (ToAdd_Line.size()>Info_Max && !ToAdd_Line[Info_Max].empty())
+                        Fill_SetConformance(StreamKind, StreamPos_To, Name.c_str(), ToAdd_Line[Info_Max].To_UTF8(), true);
+                #endif //MEDIAINFO_CONFORMANCE
             }
         }
     }
@@ -5504,15 +5601,15 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                     default:;
                 }
                 if (DolbyVision_Conformance() && !Container_Profile_RPU.empty() && !Stream_Profile.empty() && Container_Profile_RPU!=Stream_Profile && Container_Profile!=Stream_Profile) //The stream profile is from the codec (e.g. 20 from MV-HEVC) or the RPU signature
-                    Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", ("Dolby Vision configuration dv_profile does not match Dolby Vision RPU profile (actual " + Container_Profile.To_UTF8() + ", expected " + Stream_Profile.To_UTF8() + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                    Fill_Conformance(conformance::DolbyVision_dv_profile_MismatchRPU, {{"actual", Container_Profile}, {"expected", Stream_Profile}}, {}, Stream_Video, StreamPos_To);
                 const auto& Container_Layers=Container_Values[Video_HDR_Format_Settings-Video_HDR_Format][Container_DolbyVision];
                 const auto& Stream_Layers=Stream_Values[Video_HDR_Format_Settings-Video_HDR_Format][Stream_DolbyVision];
                 if (DolbyVision_Conformance() && !Container_Layers.empty() && !Stream_Layers.empty() && Layers_HasEL(Container_Layers)!=Layers_HasEL(Stream_Layers))
-                    Fill_Conformance("Crosscheck DolbyVisionConfiguration el_present_flag", (string("Dolby Vision configuration el_present_flag does not match the enhancement layer of Dolby Vision RPU (actual ") + (Layers_HasEL(Container_Layers)?'1':'0') + ", expected " + (Layers_HasEL(Stream_Layers)?'1':'0') + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                    Fill_Conformance(conformance::DolbyVision_el_present_flag_MismatchRPU, {{"actual", Layers_HasEL(Container_Layers)?'1':'0'}, {"expected", Layers_HasEL(Stream_Layers)?'1':'0'}}, {}, Stream_Video, StreamPos_To);
                 const auto& Container_Compression=Container_Values[Video_HDR_Format_Compression-Video_HDR_Format][Container_DolbyVision];
                 const auto& Stream_Compression=Stream_Values[Video_HDR_Format_Compression-Video_HDR_Format][Stream_DolbyVision];
                 if (DolbyVision_Conformance() && !Container_Compression.empty() && !Stream_Compression.empty() && Container_Compression!=Stream_Compression)
-                    Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_md_compression", ("Dolby Vision configuration dv_md_compression does not match the metadata compression of Dolby Vision RPU (actual " + Container_Compression.To_UTF8() + ", expected " + Stream_Compression.To_UTF8() + ')').c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                    Fill_Conformance(conformance::DolbyVision_dv_md_compression_MismatchRPU, {{"actual", Container_Compression}, {"expected", Stream_Compression}}, {}, Stream_Video, StreamPos_To);
             #endif //MEDIAINFO_CONFORMANCE
 
             for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
@@ -5580,9 +5677,9 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
             {
                 //Profile 5 VUI is either 1,2,2,2,0 or 1,9,16,15,0, profile 20 VUI is 1,9,16,15,2 with matrix_coeffs 2 tolerated (Dolby Vision Profiles and Levels v1.4) (video_full_range_flag, colour_primaries, transfer_characteristics, matrix_coeffs, chroma_sample_loc_type)
                 if (ToAdd_colour_range==__T("Limited"))
-                    Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", (string("Dolby Vision configuration dv_profile ") + Profile_NoCompatibility + " does not permit HEVC VUI video_full_range_flag (actual 0, expected 1)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                    Fill_Conformance(conformance::DolbyVision_dv_profile_NotPermittedVideoFullRangeFlag, {{"dv_profile", Profile_NoCompatibility}, {"actual", 0}, {"expected", 1}}, {}, Stream_Video, StreamPos_To);
                 if (!ToAdd_matrix_coefficients.empty() && ToAdd_matrix_coefficients!=__T("IPT-PQ-C2"))
-                    Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_profile", (string("Dolby Vision configuration dv_profile ") + Profile_NoCompatibility + " does not permit HEVC VUI matrix_coeffs (actual " + ToAdd_matrix_coefficients.To_UTF8() + ", expected IPT-PQ-C2)").c_str(), {}, Conformance_Error, Stream_Video, StreamPos_To);
+                    Fill_Conformance(conformance::DolbyVision_dv_profile_NotPermittedMatrixCoeffs, {{"dv_profile", Profile_NoCompatibility}, {"actual", ToAdd_matrix_coefficients}, {"expected", "IPT-PQ-C2"}}, {}, Stream_Video, StreamPos_To);
             }
             if (!Container_Compatibility.empty() && DolbyVision_Conformance())
             {
@@ -5590,7 +5687,7 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                 for (size_t i=0; i<DolbyVision_Compatibility_Size; i++)
                     if (DolbyVision_Compatibility[i] && Container_Compatibility==Ztring().From_UTF8(DolbyVision_Compatibility[i]))
                         if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch((int8u)i, ToAdd_transfer_characteristics))
-                            Fill_Conformance("Crosscheck DolbyVisionConfiguration dv_bl_signal_compatibility_id", ("Dolby Vision configuration dv_bl_signal_compatibility_id " + Container_Compatibility.To_UTF8() + " does not match HEVC VUI transfer_characteristics (actual " + ToAdd_transfer_characteristics.To_UTF8() + ", expected " + Expected + ')').c_str(), {}, Conformance_Warning, Stream_Video, StreamPos_To);
+                            Fill_Conformance(conformance::DolbyVision_dv_bl_signal_compatibility_id_MismatchTransferCharacteristics, {{"dv_bl_signal_compatibility_id", Container_Compatibility}, {"actual", ToAdd_transfer_characteristics}, {"expected", Expected}}, {}, Stream_Video, StreamPos_To);
             }
         }
     #else //MEDIAINFO_CONFORMANCE
@@ -6355,7 +6452,7 @@ void File__Analyze::Streams_Finish_Tags()
     if (!Count_Get(Stream_General))
         Stream_Prepare(Stream_General);
 
-    auto Quoted=[](const Ztring& Value)
+    auto Truncated=[](const Ztring& Value)
     {
         string Text=Value.To_UTF8();
         if (Text.size()>64)
@@ -6366,7 +6463,23 @@ void File__Analyze::Streams_Finish_Tags()
             Text.resize(Size);
             Text+="...";
         }
-        return '"'+Text+'"';
+        return Text;
+    };
+    auto Tags_Mismatch_Args=[&Truncated](const string& Format_Name, const string& Name, const string& Expected_Format_Name, const Ztring& Actual, const Ztring& Expected)
+    {
+        //A sub-field ending with a digit gets a "_", the digit is not an index
+        auto SubField=[](string Value)
+        {
+            if (!Value.empty() && Value.back()>='0' && Value.back()<='9')
+                Value+='_';
+            return Value;
+        };
+        conformance::args Args{{"format_field", SubField(Format_Name)}, {"name_field", SubField(Name)}, {"format", Format_Name}, {"name", Name}};
+        if (!Expected_Format_Name.empty())
+            Args.push_back({"expected_format", Expected_Format_Name});
+        Args.push_back({"actual", Truncated(Actual)});
+        Args.push_back({"expected", Truncated(Expected)});
+        return Args;
     };
 
     auto Duration_Seconds=[this]()
@@ -6518,7 +6631,7 @@ void File__Analyze::Streams_Finish_Tags()
             {
                 //The fraction of second of XMP is the one of Exif read as a count of milliseconds, an error of the tool converting Exif to XMP: Exif has priority and XMP is not conform
                 if (!IsSub)
-                    Fill_Conformance(("Crosscheck "+BuildConformanceName(Tags_Format_Names[Tags_Xmp], nullptr, Name)).c_str(), string(Tags_Format_Names[Tags_Xmp])+' '+Item.Name+" does not match "+Tags_Format_Names[Tags_Exif]+' '+Item.Name+" (actual "+Quoted(Current)+", expected "+Quoted(Item.Value)+')');
+                    Fill_Conformance(conformance::Tags_Value_Mismatch, Tags_Mismatch_Args(Tags_Format_Names[Tags_Xmp], Item.Name, Tags_Format_Names[Tags_Exif], Current, Item.Value));
                 Fill(Stream_General, 0, Name, Item.Value, true);
                 Sources[Item.Name]=Item.Format;
                 Item.IsFilled=true;
@@ -6528,7 +6641,7 @@ void File__Analyze::Streams_Finish_Tags()
             {
                 //The camera is written by itself in the TIFF tags, XMP has a copy of them which is sometimes not the same (e.g. a placeholder or a code name): Exif has priority and XMP is not conform
                 if (!IsSub)
-                    Fill_Conformance(("Crosscheck "+BuildConformanceName(Tags_Format_Names[Tags_Xmp], nullptr, Name)).c_str(), string(Tags_Format_Names[Tags_Xmp])+' '+Item.Name+" does not match "+Tags_Format_Names[Tags_Exif]+' '+Item.Name+" (actual "+Quoted(Current)+", expected "+Quoted(Item.Value)+')');
+                    Fill_Conformance(conformance::Tags_Value_Mismatch, Tags_Mismatch_Args(Tags_Format_Names[Tags_Xmp], Item.Name, Tags_Format_Names[Tags_Exif], Current, Item.Value));
                 Fill(Stream_General, 0, Name, Item.Value, true);
                 Sources[Item.Name]=Item.Format;
                 Item.IsFilled=true;
@@ -6550,10 +6663,8 @@ void File__Analyze::Streams_Finish_Tags()
                         {
                             if (!IsSub)
                             {
-                                string Other=Item_IsUtc?(Source==Sources.end()?Retrieve_Const(Stream_General, 0, General_Format).To_UTF8():string(Tags_Format_Names[Source->second])):string(Tags_Format_Names[Format]);
-                                if (!Other.empty())
-                                    Other+=' ';
-                                Fill_Conformance(("Crosscheck "+BuildConformanceName(Tags_Format_Names[Tags_Xmp], nullptr, Name)).c_str(), string(Tags_Format_Names[Tags_Xmp])+' '+Item.Name+" is "+Other+Item.Name+" converted to UTC with an assumed time zone (actual "+Quoted(Item_IsUtc?Item.Value:Current)+", expected "+Quoted(Item_IsUtc?Current:Item.Value)+')');
+                                const string Other=Item_IsUtc?(Source==Sources.end()?Retrieve_Const(Stream_General, 0, General_Format).To_UTF8():string(Tags_Format_Names[Source->second])):string(Tags_Format_Names[Format]);
+                                Fill_Conformance(conformance::Tags_Value_MismatchUtcConversion, Tags_Mismatch_Args(Tags_Format_Names[Tags_Xmp], Item.Name, Other, Item_IsUtc?Item.Value:Current, Item_IsUtc?Current:Item.Value));
                             }
                             Merged.resize(Merged.size()-Zone_Guessed.size());
                         }
@@ -6583,7 +6694,7 @@ void File__Analyze::Streams_Finish_Tags()
                 if (IsMoreRecent || (Format==Tags_Exif && Source!=Sources.end() && Source->second==Tags_Xmp && (Item.Name=="Recorded_Date" || Item.Name=="Mastered_Date")))
                 {
                     if (!IsSub)
-                        Fill_Conformance(("Crosscheck "+BuildConformanceName(Tags_Format_Names[Source->second], nullptr, Name)).c_str(), string(Tags_Format_Names[Source->second])+' '+Item.Name+" does not match "+Tags_Format_Names[Format]+' '+Item.Name+" (actual "+Quoted(Current)+", expected "+Quoted(Item.Value)+')');
+                        Fill_Conformance(conformance::Tags_Value_Mismatch, Tags_Mismatch_Args(Tags_Format_Names[Source->second], Item.Name, Tags_Format_Names[Format], Current, Item.Value));
                     Fill(Stream_General, 0, Name, Item.Value, true);
                     Sources[Item.Name]=Item.Format;
                     Item.IsFilled=true;
@@ -6652,11 +6763,9 @@ void File__Analyze::Streams_Finish_Tags()
             if (IsSub)
                 continue; //Compared by the parser these tags are given to
             const string Format_Name=Tags_Format_Names[Format];
-            string Other=Source==Sources.end()?Retrieve_Const(Stream_General, 0, General_Format).To_UTF8():string(Tags_Format_Names[Source->second]);
-            if (!Other.empty())
-                Other+=' ';
+            const string Other=Source==Sources.end()?Retrieve_Const(Stream_General, 0, General_Format).To_UTF8():string(Tags_Format_Names[Source->second]);
             const bool IsGenre=Item.Name=="Genre"; //Shown with its name when it is a number of the list of ID3v1
-            Fill_Conformance(("Crosscheck "+BuildConformanceName(Format_Name, nullptr, Name)).c_str(), Format_Name+' '+Item.Name+" does not match "+Other+Item.Name+" (actual "+Quoted(IsGenre?Tags_Genre(Item.Value):Item.Value)+", expected "+Quoted(IsGenre?Tags_Genre(Current):Current)+')');
+            Fill_Conformance(conformance::Tags_Value_Mismatch, Tags_Mismatch_Args(Format_Name, Item.Name, Other, IsGenre?Tags_Genre(Item.Value):Item.Value, IsGenre?Tags_Genre(Current):Current));
         }
     }
     if (!Picasa.empty())

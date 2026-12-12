@@ -115,7 +115,8 @@ bool File_Exr::FileHeader_Begin()
     if (CC4(Buffer)!=0x762F3101) //"v/1"+1
     {
         #if MEDIAINFO_CONFORMANCE
-            Header_Error="Magic number of the ACES image is wrong (actual "+std::to_string(LittleEndian2int32u(Buffer))+", expected 20000630)";
+            Header_Error=conformance::Mxf_ACESMagicNumber_Wrong;
+            Header_Error_Args={{"actual", LittleEndian2int32u(Buffer)}};
         #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
@@ -201,7 +202,10 @@ bool File_Exr::Header_Begin()
     {
         #if MEDIAINFO_CONFORMANCE
             if (Frame_Count==1)
-                Header_Error="Length of the name of an attribute of the ACES image header is more than the maximum of the version field (expected <= "+std::to_string(LongName?255:31)+')';
+            {
+                Header_Error=conformance::Mxf_ACESAttributeName_MoreThanMaximum;
+                Header_Error_Args={{"expected", LongName?255:31}};
+            }
         #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;
@@ -226,7 +230,10 @@ bool File_Exr::Header_Begin()
     {
         #if MEDIAINFO_CONFORMANCE
             if (Frame_Count==1)
-                Header_Error="Length of the type name of the attribute "+string((const char*)Buffer+Buffer_Offset, name_End)+" of the ACES image header is more than the maximum of the version field (expected <= "+std::to_string(LongName?255:31)+')';
+            {
+                Header_Error=conformance::Mxf_ACESAttributeTypeName_MoreThanMaximum;
+                Header_Error_Args={{"attribute", string((const char*)Buffer+Buffer_Offset, name_End)}, {"expected", LongName?255:31}};
+            }
         #endif //MEDIAINFO_CONFORMANCE
         Reject();
         return false;

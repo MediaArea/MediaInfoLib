@@ -192,9 +192,7 @@ void File_Aac::Streams_Fill()
                     }
                     return Result;
                 };
-                char objectTypeIndicationString[5];
-                snprintf(objectTypeIndicationString, sizeof(objectTypeIndicationString), "0x%02X", objectTypeIndication);
-                Fill_Conformance("Crosscheck DecoderConfigDescriptor objectTypeIndication", string("MP4 DecoderConfigDescriptor objectTypeIndication ")+objectTypeIndicationString+" does not permit MP4 DecoderSpecificInfo audio object type (actual "+audioObjectTypeString(audioObjectType_Actual)+", expected "+audioObjectTypeString(audioObjectType_Expected)+')');
+                Fill_Conformance(conformance::Aac_objectTypeIndication_NotPermittedAudioObjectType, {{"objectTypeIndication", objectTypeIndication}, {"actual", audioObjectTypeString(audioObjectType_Actual)}, {"expected", audioObjectTypeString(audioObjectType_Expected)}});
             }
             #endif
         }
@@ -358,7 +356,7 @@ void File_Aac::Streams_Finish()
                 audioObjectTypeString += audioObjectTypeTemp;
                 audioObjectTypeString += ')';
             }
-            Fill_Conformance("Crosscheck InitialObjectDescriptor audioProfileLevelIndication", ("MP4 InitialObjectDescriptor audioProfileLevelIndication " + ProfileLevelString + " does not permit MP4 AudioSpecificConfig audioObjectType (actual " + audioObjectTypeString + ')').c_str(), bitset8().set(Usac).set(BaselineUsac).set(xHEAAC));
+            Fill_Conformance(conformance::Aac_ProfileLevel_NotPermittedAudioObjectType, {{"audioProfileLevelIndication", ProfileLevelString}, {"actual", audioObjectTypeString}}, bitset8().set(Usac).set(BaselineUsac).set(xHEAAC), (int64u)-1);
         }
         Streams_Finish_Conformance();
         }
@@ -454,12 +452,6 @@ void File_Aac::FileHeader_Parse_ADIF()
 //***************************************************************************
 // Buffer - Global
 //***************************************************************************
-
-//---------------------------------------------------------------------------
-void File_Aac::Read_Buffer_Init()
-{
-    File_Usac::Read_Buffer_Init();
-}
 
 //---------------------------------------------------------------------------
 void File_Aac::Read_Buffer_Continue()

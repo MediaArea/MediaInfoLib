@@ -755,8 +755,8 @@ string Cpl_Descendant(const XMLElement* Element, const char* Name)
 }
 
 //---------------------------------------------------------------------------
-//Values of items which shall be constant in the EssenceDescriptors (list of distinct values per item, in order of appearance)
-void Cpl_Homogeneous(const set<string>& Ids, const map<string, const XMLElement*>& Elements, const char* const* Names, size_t Names_Size, const char* What, File__Analyze::conformance_errors& Errors)
+//Values of items which shall be constant in the EssenceDescriptors (list of distinct values per item, in order of appearance), Message is the message for the checked EssenceDescriptors
+void Cpl_Homogeneous(const set<string>& Ids, const map<string, const XMLElement*>& Elements, const char* const* Names, size_t Names_Size, conformance::id Message, File__Analyze::conformance_errors& Errors)
 {
     for (size_t i=0; i<Names_Size; i++)
     {
@@ -775,7 +775,7 @@ void Cpl_Homogeneous(const set<string>& Ids, const map<string, const XMLElement*
         string List;
         for (const auto& Value : Values)
             List+=(List.empty()?"":" / ")+(Value.empty()?string("none"):Value);
-        Errors.Add(string(Names[i])+" of the "+What+" is not constant (actual "+List+")");
+        Errors.Add(Message, {{"name", Names[i]}, {"actual", List}});
     }
 }
 
@@ -799,7 +799,7 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
             if (strcmp(LocalName(Item), Label_Name))
             {
                 if (Stack.empty() && Kind==1 && !Labels_Count)
-                    Errors.Add(string("EssenceDescriptor of an ADM Resource does not reference an ")+Label_Name);
+                    Errors.Add(conformance::DcpCpl_AdmEssenceDescriptorLabel_Missing, {{"label", Label_Name}});
                 continue;
             }
             Labels_Count++;
@@ -823,23 +823,28 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
                 const auto TagSymbol=Value("MCATagSymbol")?*Value("MCATagSymbol"):string();
                 const auto TagName=Value("MCATagName");
                 if (!DictionaryID)
-                    Errors.Add(string("MCALabelDictionaryID of ")+Label_Name+" is missing");
+                    Errors.Add(conformance::DcpCpl_LabelItem_Missing, {{"name", "MCALabelDictionaryID"}, {"label", Label_Name}});
                 if (IsMgaSoundfield?TagSymbol!="MGASf":(TagSymbol.rfind("sg", 0) && (DictionaryID || TagSymbol!="MGASf")))
-                    Errors.Add(string("MCATagSymbol of ")+Label_Name+" is wrong (actual \""+TagSymbol+"\", expected "+(IsMgaSoundfield?"\"MGASf\"":"a symbol with the \"sg\" prefix")+")");
+                {
+                    if (IsMgaSoundfield)
+                        Errors.Add(conformance::DcpCpl_LabelItem_Wrong, {{"name", "MCATagSymbol"}, {"label", Label_Name}, {"actual", TagSymbol}, {"expected", "MGASf"}});
+                    else
+                        Errors.Add(conformance::DcpCpl_MCATagSymbol_WrongPrefix, {{"label", Label_Name}, {"actual", TagSymbol}});
+                }
                 if (!TagName)
-                    Errors.Add(string("MCATagName of ")+Label_Name+" is missing");
+                    Errors.Add(conformance::DcpCpl_LabelItem_Missing, {{"name", "MCATagName"}, {"label", Label_Name}});
                 else if (IsMgaSoundfield && *TagName!="MGA Soundfield")
-                    Errors.Add(string("MCATagName of ")+Label_Name+" is wrong (actual \""+*TagName+"\", expected \"MGA Soundfield\")");
+                    Errors.Add(conformance::DcpCpl_LabelItem_Wrong, {{"name", "MCATagName"}, {"label", Label_Name}, {"actual", *TagName}, {"expected", "MGA Soundfield"}});
             }
             if (!Kind && Value("MCAChannelID"))
-                Errors.Add(string("MCAChannelID of ")+Label_Name+" is present"); //SMPTE ST 2067-201
+                Errors.Add(conformance::DcpCpl_MCAChannelID_Present, {{"label", Label_Name}}); //SMPTE ST 2067-201
             if (Kind==1)
             {
                 //ADM Soundfield label (SMPTE ST 2067-204 with SMPTE ST 2131): items present and all with the ADM Soundfield label
                 static const char* const Required[]={"MCALabelDictionaryID", "MCATagSymbol", "MCATagName"};
                 for (const auto Name : Required)
                     if (!Value(Name))
-                        Errors.Add(string(Name)+" of "+Label_Name+" is missing");
+                        Errors.Add(conformance::DcpCpl_LabelItem_Missing, {{"name", Name}, {"label", Label_Name}});
                 const auto DictionaryID=Value("MCALabelDictionaryID");
                 string DictionaryID_Lower;
                 if (DictionaryID)
@@ -851,12 +856,12 @@ void Cpl_SoundLabels(const set<string>& Ids, const map<string, const XMLElement*
                 const auto IsAdmLabel_Name=Value("MCATagName") && *Value("MCATagName")=="ADM";
                 const auto Count=(IsAdmLabel_Dictionary?1:0)+(IsAdmLabel_Symbol?1:0)+(IsAdmLabel_Name?1:0);
                 if (Count && Count<3)
-                    Errors.Add(string(Label_Name)+" uses the ADM Soundfield label only in some of MCALabelDictionaryID, MCATagSymbol and MCATagName (actual "+to_string(Count)+" of 3)");
+                    Errors.Add(conformance::DcpCpl_AdmSoundfieldLabel_WrongPartial, {{"label", Label_Name}, {"actual", Count}});
             }
             static const char* const Recommended[]={"MCATitle", "MCATitleVersion", "MCAContent", "MCAUseClass"};
             for (const auto Name : Recommended)
                 if (!Value(Name))
-                    Warnings.Add(string(Name)+" of "+Label_Name+" is not present");
+                    Warnings.Add(conformance::DcpCpl_LabelItem_MissingRecommended, {{"name", Name}, {"label", Label_Name}});
         }
     }
 }
@@ -934,7 +939,7 @@ void Cpl_Iab(const set<string>& Ids, const map<string, const XMLElement*>& Eleme
         const auto* Descriptor=Element->second;
         if (strcmp(LocalName(Descriptor), "IABEssenceDescriptor"))
         {
-            Errors.Add("EssenceDescriptor of an IAB Resource is not an IABEssenceDescriptor (actual "+string(LocalName(Descriptor))+")");
+            Errors.Add(conformance::DcpCpl_IabEssenceDescriptor_Wrong, {{"actual", LocalName(Descriptor)}});
             continue;
         }
         map<string, string> Values;
@@ -951,18 +956,18 @@ void Cpl_Iab(const set<string>& Ids, const map<string, const XMLElement*>& Eleme
             return Found==Values.end()?nullptr:&Found->second;
         };
         if (!Value("ContainerFormat") || !Cpl_UL_Is(*Value("ContainerFormat"), "060e2b340401010d0d010301021d0101"))
-            Errors.Add("ContainerFormat of an IABEssenceDescriptor is not the IMF clip-wrapped IAB one (actual "+(Value("ContainerFormat")?*Value("ContainerFormat"):string("none"))+")");
+            Errors.Add(conformance::DcpCpl_IabContainerFormat_Wrong, {{"actual", Value("ContainerFormat")?*Value("ContainerFormat"):string("none")}});
         if (!Value("SoundCompression") || !Cpl_UL_Is(*Value("SoundCompression"), "060e2b34040101050e09060400000000"))
-            Errors.Add("SoundCompression of an IABEssenceDescriptor is not the IAB one (actual "+(Value("SoundCompression")?*Value("SoundCompression"):string("none"))+")");
+            Errors.Add(conformance::DcpCpl_IabSoundCompression_Wrong, {{"actual", Value("SoundCompression")?*Value("SoundCompression"):string("none")}});
         if (!Value("QuantizationBits") || *Value("QuantizationBits")!="24")
-            Errors.Add("QuantizationBits of an IABEssenceDescriptor is not 24 (actual "+(Value("QuantizationBits")?*Value("QuantizationBits"):string("none"))+")");
+            Errors.Add(conformance::DcpCpl_IabQuantizationBits_Wrong, {{"actual", Value("QuantizationBits")?*Value("QuantizationBits"):string("none")}});
         const auto ElectroSpatial=Value("ElectrospatialFormulation")?Value("ElectrospatialFormulation"):Value("ElectroSpatialFormulation");
         if (ElectroSpatial && ElectroSpatial->find_first_not_of("0123456789")==string::npos && *ElectroSpatial!="15")
-            Errors.Add("ElectroSpatialFormulation of an IABEssenceDescriptor is not 15 (actual "+*ElectroSpatial+")");
+            Errors.Add(conformance::DcpCpl_IabElectroSpatialFormulation_Wrong, {{"actual", *ElectroSpatial}});
         if (Value("Codec"))
-            Errors.Add("Codec of an IABEssenceDescriptor is present");
+            Errors.Add(conformance::DcpCpl_IabCodec_Present);
         if (!Value("AudioSampleRate"))
-            Errors.Add("AudioSampleRate of an IABEssenceDescriptor is missing");
+            Errors.Add(conformance::DcpCpl_IabAudioSampleRate_Missing);
 
         //Sub-descriptors
         size_t Labels=0, Others=0;
@@ -980,35 +985,35 @@ void Cpl_Iab(const set<string>& Ids, const map<string, const XMLElement*>& Eleme
                     Label[LocalName(Item)]=Cpl_Text(Item);
                 const auto DictionaryID=Label.find("MCALabelDictionaryID");
                 if (DictionaryID==Label.end() || !Cpl_UL_Is(DictionaryID->second, "060e2b340401010d0302022100000000"))
-                    Errors.Add("MCALabelDictionaryID of IABSoundfieldLabelSubDescriptor is not the IAB one (actual "+(DictionaryID==Label.end()?string("none"):DictionaryID->second)+")");
+                    Errors.Add(conformance::DcpCpl_IabMCALabelDictionaryID_Wrong, {{"actual", DictionaryID==Label.end()?string("none"):DictionaryID->second}});
                 for (const auto Name_Item : {"MCATagSymbol", "MCATagName"})
                 {
                     const auto Item=Label.find(Name_Item);
                     if (Item==Label.end())
-                        Errors.Add(string(Name_Item)+" of IABSoundfieldLabelSubDescriptor is missing");
+                        Errors.Add(conformance::DcpCpl_LabelItem_Missing, {{"name", Name_Item}, {"label", "IABSoundfieldLabelSubDescriptor"}});
                     else if (Item->second!="IAB")
-                        Errors.Add(string(Name_Item)+" of IABSoundfieldLabelSubDescriptor is wrong (actual \""+Item->second+"\", expected \"IAB\")");
+                        Errors.Add(conformance::DcpCpl_LabelItem_Wrong, {{"name", Name_Item}, {"label", "IABSoundfieldLabelSubDescriptor"}, {"actual", Item->second}, {"expected", "IAB"}});
                 }
                 if ((Label.find("MCAContent")==Label.end())!=(Label.find("MCAUseClass")==Label.end()))
-                    Errors.Add("MCAContent and MCAUseClass of IABSoundfieldLabelSubDescriptor are not both present"); //SMPTE ST 377-4
+                    Errors.Add(conformance::DcpCpl_IabMCAContentMCAUseClass_MissingOne); //SMPTE ST 377-4
                 #if defined(MEDIAINFO_MXF_YES)
                 {
                     const auto Content=Label.find("MCAContent");
                     const auto UseClass=Label.find("MCAUseClass");
                     const auto Vocabulary=File_Mxf::Mca_Vocabulary_Check(Content==Label.end()?nullptr:&Content->second, UseClass==Label.end()?nullptr:&UseClass->second); //Set according to SMPTE ST 377-41:2023 if present (SMPTE ST 2067-201:2026 5.10.3)
                     if (Vocabulary&1)
-                        Errors.Add("MCAContent of IABSoundfieldLabelSubDescriptor is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+Content->second+"\")");
+                        Errors.Add(conformance::DcpCpl_IabMCAContent_NotExpected, {{"actual", Content->second}});
                     if (Vocabulary&2)
-                        Errors.Add("MCAUseClass of IABSoundfieldLabelSubDescriptor is not in the controlled vocabulary of SMPTE ST 377-41 (actual \""+UseClass->second+"\")");
+                        Errors.Add(conformance::DcpCpl_IabMCAUseClass_NotExpected, {{"actual", UseClass->second}});
                     if (Vocabulary&4)
-                        Errors.Add("MCAUseClass of IABSoundfieldLabelSubDescriptor is not a valid one for the MCAContent in SMPTE ST 377-41 (actual "+Content->second+'/'+UseClass->second+")");
+                        Errors.Add(conformance::DcpCpl_IabMCAUseClass_MismatchMCAContent, {{"actual", Content->second+'/'+UseClass->second}});
                 }
                 #endif //defined(MEDIAINFO_MXF_YES)
             }
         if (Labels!=1)
-            Errors.Add("IABEssenceDescriptor does not reference one IABSoundfieldLabelSubDescriptor (actual "+to_string(Labels)+")");
+            Errors.Add(conformance::DcpCpl_IabSoundfieldLabel_WrongCount, {{"actual", Labels}});
         if (Others)
-            Errors.Add("AudioChannelLabelSubDescriptor, SoundfieldGroupLabelSubDescriptor or GroupOfSoundfieldGroupsLabelSubDescriptor is present in an IABEssenceDescriptor (actual "+to_string(Others)+")");
+            Errors.Add(conformance::DcpCpl_IabOtherLabel_Present, {{"actual", Others}});
     }
 }
 
@@ -1216,7 +1221,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                                         Resource.EditRate_IsPresent=true;
                                         Resource.EditRate=Cpl_Rational(Cpl_Text(Resource_Item));
                                         if (!Resource.EditRate.IsValid())
-                                            Errors.Add("EditRate of a Resource is not a valid rational (actual \""+Cpl_Text(Resource_Item)+"\")");
+                                            Errors.Add(conformance::DcpCpl_ResourceEditRate_Malformed, {{"actual", Cpl_Text(Resource_Item)}});
                                     }
                                     else if (!strcmp(Resource_Item_Name, "IntrinsicDuration"))
                                     {
@@ -1285,30 +1290,31 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             const auto Id=Cpl_Uuid(Item);
             const auto Id_AssetMap=Cpl_AssetMap_Id(File_Name);
             if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
-                Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+                Errors.Add(conformance::DcpCpl_Id_MismatchAssetMap, {{"actual", Id}, {"expected", Id_AssetMap}});
             break;
         }
 
     //Sequence of the XML Schema (SMPTE ST 2067-3)
     {
         static const char* const Root_Items[]={"Id", "?Annotation", "IssueDate", "?Issuer", "?Creator", "?ContentOriginator", "ContentTitle", "?ContentKind", "?ContentVersionList", "?EssenceDescriptorList", "?CompositionTimecode", "EditRate", "?TotalRunningTime", "?LocaleList", "?ExtensionProperties", "SegmentList", "?Signer"}; //Same in all editions, Signature is in another namespace
-        vector<string> Schema_Errors;
-        Xml_Sequence_Check(Root, NameSpace, Root_Items, sizeof(Root_Items)/sizeof(*Root_Items), "CompositionPlaylist", Schema_Errors);
+        vector<xml_sequence_error> Schema_Errors;
+        Xml_Sequence_Check(Root, NameSpace, Root_Items, sizeof(Root_Items)/sizeof(*Root_Items), Schema_Errors);
+        static const conformance::id Schema_Ids[]={conformance::DcpCpl_Element_NotExpected, conformance::DcpCpl_Element_WrongPosition, conformance::DcpCpl_Element_Missing}; //In the order of xml_sequence_problem
         for (const auto& Error : Schema_Errors)
-            Errors.Add(Error);
+            Errors.Add(Schema_Ids[Error.Problem], {{"name", Error.Name}, {"parent", "CompositionPlaylist"}});
     }
 
     //Composition (6.1)
     if (!EditRate_IsPresent)
-        Errors.Add("EditRate is missing");
+        Errors.Add(conformance::DcpCpl_EditRate_Missing);
     else if (!EditRate.IsValid())
-        Errors.Add("EditRate is not a valid rational (actual \""+EditRate_Text+"\")");
+        Errors.Add(conformance::DcpCpl_EditRate_Malformed, {{"actual", EditRate_Text}});
     for (const auto& Id : EssenceDescriptors_Duplicates)
-        Errors.Add("Several EssenceDescriptor elements have the same Id (actual "+Id+")");
+        Errors.Add(conformance::DcpCpl_EssenceDescriptorId_Duplicate, {{"actual", Id}});
     if (Signer_IsPresent && !Signature_IsPresent)
-        Errors.Add("Signature is missing (Signer is present)");
+        Errors.Add(conformance::DcpCpl_Signature_Missing);
     if (!Signer_IsPresent && Signature_IsPresent)
-        Errors.Add("Signer is missing (Signature is present)");
+        Errors.Add(conformance::DcpCpl_Signer_Missing);
 
     //Segments (6.9, 7.2), Sequences (6.10, 7.3), Resources (6.11, 6.12, 7.4)
     bool IsCoreConstraints=ApplicationIdentification_Count!=0;
@@ -1326,7 +1332,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     for (const auto& Segment : Segments)
     {
         if (!Segment.Id.empty() && !Segment_Ids.insert(Segment.Id).second)
-            Errors.Add("Several Segments have the same Id (actual "+Segment.Id+")");
+            Errors.Add(conformance::DcpCpl_SegmentId_Duplicate, {{"actual", Segment.Id}});
         set<string> Segment_TrackIds;
         bool Segment_Duration_IsKnown=EditRate.IsValid();
         vector<string> Segment_Durations;
@@ -1344,20 +1350,20 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                     MainAudio_TrackIds.insert(Sequence.TrackId);
             }
             if (!Sequence.IsCoreConstraints && (!Sequence.NameSpace.rfind("http://www.smpte-ra.org/schemas/2067-2/", 0) || !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-2/", 0)))
-                Errors.Add("Namespace of a Sequence is not the one of an edition of SMPTE ST 2067-2 (actual "+Sequence.NameSpace+")");
+                Errors.Add(conformance::DcpCpl_SequenceNamespace_Wrong, {{"actual", Sequence.NameSpace}});
             const auto IsIsxd=Sequence.Name=="ISXDSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-202/", 0);
             const auto IsAdm=Sequence.Name=="ADMAudioSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-204/", 0);
             const auto IsIab=Sequence.Name=="IABSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-201/", 0);
             if (Sequence.Name=="MGASADMSignalSequence" && !Sequence.NameSpace.rfind("http://www.smpte-ra.org/ns/2067-203/", 0) && !Sequence.TrackId.empty())
                 Mga_TrackIds.insert(Sequence.TrackId);
             if (Sequence.TrackId.empty())
-                Errors.Add("TrackId of a Sequence is missing");
+                Errors.Add(conformance::DcpCpl_TrackId_Missing);
             else if (!Segment_TrackIds.insert(Sequence.TrackId).second)
-                Errors.Add("Several Sequences of a Segment have the same TrackId (actual "+Sequence.TrackId+")");
+                Errors.Add(conformance::DcpCpl_TrackId_Duplicate, {{"actual", Sequence.TrackId}});
             if (!Sequence.ResourceList_IsPresent)
-                Errors.Add("ResourceList of a Sequence is missing");
+                Errors.Add(conformance::DcpCpl_ResourceList_Missing);
             else if (Sequence.Resources.empty())
-                Errors.Add("ResourceList of a Sequence does not contain a Resource");
+                Errors.Add(conformance::DcpCpl_ResourceList_Empty);
             const auto IsMainImage=Sequence.IsCoreConstraints && Sequence.Name=="MainImageSequence";
             if (IsMainImage && !Sequence.TrackId.empty())
                 MainImage_TrackIds.insert(Sequence.TrackId);
@@ -1366,22 +1372,22 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             for (const auto& Resource : Sequence.Resources)
             {
                 if (!Resource.IsValid)
-                    Errors.Add("Integer value of a Resource is not valid (IntrinsicDuration, EntryPoint, SourceDuration or RepeatCount)");
+                    Errors.Add(conformance::DcpCpl_ResourceInteger_Malformed);
                 if (!Resource.IntrinsicDuration_IsPresent)
-                    Errors.Add("IntrinsicDuration of a Resource is missing");
+                    Errors.Add(conformance::DcpCpl_IntrinsicDuration_Missing);
                 else if (Resource.IsValid && Resource.EntryPoint>Resource.IntrinsicDuration)
-                    Errors.Add("EntryPoint is greater than IntrinsicDuration (actual "+to_string(Resource.EntryPoint)+", expected <= "+to_string(Resource.IntrinsicDuration)+")");
+                    Errors.Add(conformance::DcpCpl_EntryPoint_MoreThanIntrinsicDuration, {{"actual", Resource.EntryPoint}, {"expected", Resource.IntrinsicDuration}});
                 else if (Resource.IsValid && Resource.SourceDuration_IsPresent && Resource.SourceDuration>Resource.IntrinsicDuration-Resource.EntryPoint)
-                    Errors.Add("SourceDuration is greater than IntrinsicDuration minus EntryPoint (actual "+to_string(Resource.SourceDuration)+", expected <= "+to_string(Resource.IntrinsicDuration-Resource.EntryPoint)+")");
+                    Errors.Add(conformance::DcpCpl_SourceDuration_MoreThanAvailable, {{"actual", Resource.SourceDuration}, {"expected", Resource.IntrinsicDuration-Resource.EntryPoint}});
                 if (Resource.IsTrackFile)
                 {
                     if (Resource.SourceEncoding.empty())
-                        Errors.Add("SourceEncoding of a Track File Resource is missing");
+                        Errors.Add(conformance::DcpCpl_SourceEncoding_Missing);
                     else
                     {
                         const auto EssenceDescriptor=EssenceDescriptors.find(Resource.SourceEncoding);
                         if (EssenceDescriptor==EssenceDescriptors.end())
-                            Errors.Add("SourceEncoding does not reference an EssenceDescriptor (actual "+Resource.SourceEncoding+")");
+                            Errors.Add(conformance::DcpCpl_SourceEncoding_Mismatch, {{"actual", Resource.SourceEncoding}});
                         else
                         {
                             EssenceDescriptor->second++;
@@ -1390,28 +1396,33 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                                 Isxd_EssenceDescriptors_PerTrack[Sequence.TrackId].insert(Resource.SourceEncoding);
                                 const auto& Content=EssenceDescriptors_Content[Resource.SourceEncoding];
                                 if (Content.first!="ISXDDataEssenceDescriptor")
-                                    Errors_Isxd.Add("EssenceDescriptor of an ISXD Resource is not an ISXDDataEssenceDescriptor (actual "+(Content.first.empty()?string("none"):Content.first)+")");
+                                    Errors_Isxd.Add(conformance::DcpCpl_IsxdEssenceDescriptor_Wrong, {{"actual", Content.first.empty()?string("none"):Content.first}});
                                 else if (Content.second.find("ContainerConstraintsSubDescriptor")==Content.second.end())
-                                    Errors_Isxd.Add("ISXDDataEssenceDescriptor of an ISXD Resource does not have a ContainerConstraintsSubDescriptor");
+                                    Errors_Isxd.Add(conformance::DcpCpl_IsxdContainerConstraintsSubDescriptor_Missing);
                             }
                         }
                     }
                     if (Resource.TrackFileId.empty())
-                        Errors.Add("TrackFileId of a Track File Resource is missing");
+                        Errors.Add(conformance::DcpCpl_TrackFileId_Missing);
                     if (Hash_IsChecked && Resource.Hash_IsPresent && !Resource.HashAlgorithm_IsPresent)
-                        Errors.Add("HashAlgorithm is missing (Hash is present)");
+                        Errors.Add(conformance::DcpCpl_HashAlgorithm_Missing);
                     if (Hash_IsChecked && !Resource.Hash_IsPresent && Resource.HashAlgorithm_IsPresent)
-                        Errors.Add("HashAlgorithm is present without Hash");
+                        Errors.Add(conformance::DcpCpl_HashAlgorithm_PresentWithoutHash);
                 }
                 if (Resource.Marker_IsPresent && Resource.IsValid && Resource.IntrinsicDuration_IsPresent && Resource.IntrinsicDuration<Resource.Marker_Offset_Max)
-                    Errors.Add("IntrinsicDuration of a Marker Resource is less than the Offset of a Marker (actual "+to_string(Resource.IntrinsicDuration)+", expected >= "+to_string(Resource.Marker_Offset_Max)+")");
+                    Errors.Add(conformance::DcpCpl_IntrinsicDuration_LessThanMarkerOffset, {{"actual", Resource.IntrinsicDuration}, {"expected", Resource.Marker_Offset_Max}});
                 else if (Resource.Marker_IsPresent && Resource.IsValid && Resource.IntrinsicDuration_IsPresent && Resource.EntryPoint<=Resource.IntrinsicDuration && Resource.Marker_Offset_Min!=(int64u)-1)
                 {
                     //Playable region (SMPTE ST 2067-3 4.12, 6.11.4, 6.11.5): a Marker outside is not reproduced
                     const auto SourceDuration=Resource.SourceDuration_IsPresent?Resource.SourceDuration:(Resource.IntrinsicDuration-Resource.EntryPoint);
                     const auto Offset=Resource.Marker_Offset_Min<Resource.EntryPoint?Resource.Marker_Offset_Min:Resource.Marker_Offset_Max;
                     if (Offset<Resource.EntryPoint || Offset-Resource.EntryPoint>=SourceDuration)
-                        Warnings.Add("Offset of a Marker is not in the playable region of its Resource (actual "+to_string(Offset)+", "+(SourceDuration?("expected "+to_string(Resource.EntryPoint)+" to "+to_string(Resource.EntryPoint+SourceDuration-1)):string("empty playable region"))+")");
+                    {
+                        if (SourceDuration)
+                            Warnings.Add(conformance::DcpCpl_MarkerOffset_WrongOutsidePlayableRegion, {{"actual", Offset}, {"expected_min", Resource.EntryPoint}, {"expected_max", Resource.EntryPoint+SourceDuration-1}});
+                        else
+                            Warnings.Add(conformance::DcpCpl_MarkerOffset_WrongEmptyPlayableRegion, {{"actual", Offset}});
+                    }
                 }
                 if (IsMainImage && !Resource.SourceEncoding.empty())
                     MainImage_EssenceDescriptors.insert(Resource.SourceEncoding);
@@ -1444,20 +1455,20 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                         Rate48.Num=48000; Rate48.Den=1;
                         Rate96.Num=96000; Rate96.Den=1;
                         if (Rate.IsValid() && !(Rate==Rate48) && !(Rate==Rate96))
-                            (IsMga?Errors_Mga:Errors_Adm).Add("AudioSampleRate of "+string(IsMga?"a MGA Sound Essence Descriptor":"the EssenceDescriptor of an ADM Resource")+" is not 48000/1 or 96000/1 (actual "+Rate.ToString()+")");
+                            (IsMga?Errors_Mga:Errors_Adm).Add(IsMga?conformance::DcpCpl_MgaAudioSampleRate_Wrong:conformance::DcpCpl_AdmAudioSampleRate_Wrong, {{"actual", Rate.ToString()}});
 
                         //Edit Rate of the Resource, the one of the Essence Track (SMPTE ST 2067-204 6.3.2)
                         Rate_Text=Cpl_Descendant(Element->second, "SampleRate");
                         replace(Rate_Text.begin(), Rate_Text.end(), '/', ' ');
                         const auto SampleRate=Cpl_Rational(Rate_Text);
                         if (IsAdm && SampleRate.IsValid() && Resource_EditRate.IsValid() && !(SampleRate==Resource_EditRate))
-                            Errors_Adm.Add("EditRate of an ADM Resource is not the Sample Rate of its EssenceDescriptor (actual "+Resource_EditRate.ToString()+", expected "+SampleRate.ToString()+")");
+                            Errors_Adm.Add(conformance::DcpCpl_AdmEditRate_MismatchSampleRate, {{"actual", Resource_EditRate.ToString()}, {"expected", SampleRate.ToString()}});
                     }
                 }
                 if (IsIab && EditRate.IsValid() && Resource_EditRate.IsValid() && (Resource_EditRate.Num*EditRate.Den)%(Resource_EditRate.Den*EditRate.Num))
-                    Errors_Iab.Add("EditRate of an IAB Resource is not an integer multiple of the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected a multiple of "+EditRate.ToString()+")"); //SMPTE ST 2067-201 6.2.1, the Edit Rate of the Composition is the one of the Main Image Virtual Track
+                    Errors_Iab.Add(conformance::DcpCpl_IabEditRate_MismatchMainImage, {{"actual", Resource_EditRate.ToString()}, {"expected", EditRate.ToString()}}); //SMPTE ST 2067-201 6.2.1, the Edit Rate of the Composition is the one of the Main Image Virtual Track
                 if (IsIsxd && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
-                    Errors_Isxd.Add("EditRate of an ISXD Resource is not the Edit Rate of the Main Image Virtual Track (actual "+Resource_EditRate.ToString()+", expected "+EditRate.ToString()+")");
+                    Errors_Isxd.Add(conformance::DcpCpl_IsxdEditRate_MismatchMainImage, {{"actual", Resource_EditRate.ToString()}, {"expected", EditRate.ToString()}});
                 if (Sequence.IsCoreConstraints && (IsMainImage || Sequence.Name=="MainAudioSequence") && Resource_EditRate.IsValid())
                 {
                     //Edit Rate of the Resources (6.3.1, 6.3.2): Sample Rate of the picture (not for interlaced content, depending on the application) or audio sampling rate
@@ -1468,11 +1479,11 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
                         replace(Rate_Text.begin(), Rate_Text.end(), '/', ' ');
                         const auto Rate=Cpl_Rational(Rate_Text);
                         if (Rate.IsValid() && !(Rate==Resource_EditRate))
-                            Errors_Core.Add("EditRate of a Resource is not the "+string(IsMainImage?"Sample Rate":"Audio Sample Rate")+" of its EssenceDescriptor (actual "+Resource_EditRate.ToString()+", expected "+Rate.ToString()+")");
+                            Errors_Core.Add(IsMainImage?conformance::DcpCpl_ResourceEditRate_MismatchSampleRate:conformance::DcpCpl_ResourceEditRate_MismatchAudioSampleRate, {{"actual", Resource_EditRate.ToString()}, {"expected", Rate.ToString()}});
                     }
                 }
                 if (IsMainImage && EditRate.IsValid() && Resource_EditRate.IsValid() && !(Resource_EditRate==EditRate))
-                    Errors_Core.Add("EditRate is not the Edit Rate of the Main Image Virtual Track (actual "+EditRate.ToString()+", expected "+Resource_EditRate.ToString()+")");
+                    Errors_Core.Add(conformance::DcpCpl_EditRate_MismatchMainImage, {{"actual", EditRate.ToString()}, {"expected", Resource_EditRate.ToString()}});
                 if (!Duration_IsKnown || !Resource.IsValid || !Resource.IntrinsicDuration_IsPresent || !Resource_EditRate.IsValid() || Resource.EntryPoint>Resource.IntrinsicDuration || Resource.RepeatCount>>16)
                 {
                     Duration_IsKnown=false;
@@ -1489,7 +1500,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             }
             if (Duration_Den!=1)
             {
-                Errors.Add("Duration of a Sequence is not an integer count of Composition Edit Units (actual "+to_string(Duration_Num)+'/'+to_string(Duration_Den)+")");
+                Errors.Add(conformance::DcpCpl_SequenceDuration_WrongNotInteger, {{"actual", to_string(Duration_Num)+'/'+to_string(Duration_Den)}});
                 Segment_Duration_IsKnown=false;
                 continue;
             }
@@ -1504,29 +1515,42 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             string List;
             for (const auto& Duration : Segment_Durations)
                 List+=(List.empty()?"":" / ")+Duration;
-            Errors.Add("Sequences of a Segment do not have the same duration (actual "+List+")");
+            Errors.Add(conformance::DcpCpl_SequenceDuration_NotConstant, {{"actual", List}});
         }
         else if (Segment_Duration_IsKnown && !Segment_Duration)
-            Errors_Core.Add("Duration of a Segment is less than the duration of one frame of the Main Image Virtual Track");
+            Errors_Core.Add(conformance::DcpCpl_SegmentDuration_LessThanOneFrame);
         for (const auto& TrackId : Segment_TrackIds)
             TrackIds[TrackId]++;
     }
     for (const auto& TrackId : TrackIds)
         if (TrackId.second!=Segments.size())
-            Errors.Add("Virtual Track is not present in all Segments (actual "+to_string(TrackId.second)+" of "+to_string(Segments.size())+" Segments, TrackId "+TrackId.first+")");
+            Errors.Add(conformance::DcpCpl_VirtualTrack_MissingInSegments, {{"actual", TrackId.second}, {"segment_count", Segments.size()}, {"track_id", TrackId.first}});
     for (const auto& EssenceDescriptor : EssenceDescriptors)
         if (!EssenceDescriptor.second)
-            Errors.Add("EssenceDescriptor is not referenced by a Track File Resource (actual Id "+EssenceDescriptor.first+")");
+            Errors.Add(conformance::DcpCpl_EssenceDescriptor_NotReferenced, {{"actual", EssenceDescriptor.first}});
 
     //Composition constraints of IMF (SMPTE ST 2067-2 6)
     if (IsCoreConstraints)
     {
         if (ApplicationIdentification_Count!=1)
         {
-            string OtherNameSpaces; //An element in another namespace is not the one of SMPTE ST 2067-2
+            //An element in another namespace is not the one of SMPTE ST 2067-2: count and namespace of the first other namespace, the next ones as text
+            conformance::args Args;
+            Args.emplace_back("actual", ApplicationIdentification_Count);
+            string OtherNameSpaces_More;
             for (const auto& Item : ApplicationIdentification_OtherNameSpaces)
-                OtherNameSpaces+=", "+to_string(Item.second)+" in the namespace "+Item.first;
-            Errors_Core.Add("ExtensionProperties does not contain one ApplicationIdentification element (actual "+to_string(ApplicationIdentification_Count)+OtherNameSpaces+")");
+            {
+                if (Args.size()==1)
+                {
+                    Args.emplace_back("other_count", Item.second);
+                    Args.emplace_back("other_namespace", Item.first);
+                }
+                else
+                    OtherNameSpaces_More+=(OtherNameSpaces_More.empty()?"":", ")+to_string(Item.second)+" in the namespace "+Item.first;
+            }
+            if (!OtherNameSpaces_More.empty())
+                Args.emplace_back("other_namespaces_more", OtherNameSpaces_More);
+            Errors_Core.Add(conformance::DcpCpl_ApplicationIdentification_WrongCount, std::move(Args));
         }
 
         //Application ID values (6.1): unknown values, values looking like misspelled SMPTE values
@@ -1567,26 +1591,26 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             if (IsKnown)
                 continue;
             if (!Id.rfind("http://www.smpte-ra.org/", 0))
-                Warnings_Core.Add("ApplicationIdentification is not an Application ID value of a SMPTE document (actual "+Id+")");
+                Warnings_Core.Add(conformance::DcpCpl_ApplicationIdentification_NotExpectedSmpte, {{"actual", Id}});
             else
             {
                 auto Id_Lower=Id;
                 for (auto& Char : Id_Lower)
                     Char=(char)tolower((unsigned char)Char);
                 if (Id_Lower.find("smpte")!=string::npos)
-                    Warnings_Core.Add("ApplicationIdentification is not an Application ID value of a SMPTE document, its domain may be misspelled (actual "+Id+", expected a value beginning with http://www.smpte-ra.org/)");
+                    Warnings_Core.Add(conformance::DcpCpl_ApplicationIdentification_NotExpectedSmpteMisspelled, {{"actual", Id}});
                 else
-                    Infos_Core.Add("ApplicationIdentification is not a known Application ID value (actual "+Id+")");
+                    Infos_Core.Add(conformance::DcpCpl_ApplicationIdentification_NotExpected, {{"actual", Id}});
             }
         }
         if (MainImage_TrackIds.size()!=1)
-            Errors_Core.Add("Composition does not contain one Main Image Virtual Track (actual "+to_string(MainImage_TrackIds.size())+")");
+            Errors_Core.Add(conformance::DcpCpl_MainImageVirtualTrack_WrongCount, {{"actual", MainImage_TrackIds.size()}});
         if (Core_IsBefore2020 && !Core_Is2020 && MainAudio_TrackIds.empty()) //One or more Audio Virtual Tracks in SMPTE ST 2067-2:2013 and SMPTE ST 2067-2:2016, zero or more since SMPTE ST 2067-2:2020
-            Errors_Core.Add("Composition does not contain an Audio Virtual Track");
+            Errors_Core.Add(conformance::DcpCpl_AudioVirtualTrack_Missing);
 
         //Homogeneous audio essence (6.2.1)
         static const char* const Audio_Names[]={"QuantizationBits", "AudioSampleRate"};
-        Cpl_Homogeneous(MainAudio_EssenceDescriptors, EssenceDescriptors_Element, Audio_Names, sizeof(Audio_Names)/sizeof(*Audio_Names), "EssenceDescriptors of the Audio Virtual Tracks", Errors_Core);
+        Cpl_Homogeneous(MainAudio_EssenceDescriptors, EssenceDescriptors_Element, Audio_Names, sizeof(Audio_Names)/sizeof(*Audio_Names), conformance::DcpCpl_EssenceDescriptorItem_NotConstantAudio, Errors_Core);
     }
     else
         Errors_Core.clear();
@@ -1597,7 +1621,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     {
         //Homogeneous image essence (8.2): characteristics of the frame (6) and JPEG 2000 encoding constraints (6.5.2)
         static const char* const Image_Names[]={"StoredWidth", "StoredHeight", "FrameLayout", "SampleRate", "ColorPrimaries", "TransferCharacteristic", "CodingEquations", "ComponentDepth", "HorizontalSubsampling", "VerticalSubsampling", "BlackRefLevel", "WhiteRefLevel", "ColorRange", "ComponentMinRef", "ComponentMaxRef", "PictureCompression", "Rsiz"};
-        Cpl_Homogeneous(MainImage_EssenceDescriptors, EssenceDescriptors_Element, Image_Names, sizeof(Image_Names)/sizeof(*Image_Names), "EssenceDescriptors of the Main Image Virtual Track", Errors_App2E);
+        Cpl_Homogeneous(MainImage_EssenceDescriptors, EssenceDescriptors_Element, Image_Names, sizeof(Image_Names)/sizeof(*Image_Names), conformance::DcpCpl_EssenceDescriptorItem_NotConstantMainImage, Errors_App2E);
 
         //HTJ2K, since SMPTE ST 2067-21:2023 (not in the editions with the Application Identification of SMPTE ST 2067-21:2014, 2016 and 2020)
         auto Ht_IsPermitted=false;
@@ -1620,7 +1644,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             {
                 const auto Element=EssenceDescriptors_Element.find(Id);
                 if (Element!=EssenceDescriptors_Element.end() && Cpl_UL_Is(Cpl_Descendant(Element->second, "PictureCompression"), "060e2b340401010d0401020203010801"))
-                    Errors_App2E.Add("Picture Essence Coding is HTJ2K, which is not permitted by the editions of the Application Identification (actual "+Editions+", expected http://www.smpte-ra.org/ns/2067-21/2021 or a later edition)");
+                    Errors_App2E.Add(conformance::DcpCpl_PictureEssenceCoding_NotPermittedHtj2k, {{"actual", Editions}});
             }
     }
     #if defined(MEDIAINFO_MXF_YES)
@@ -1647,17 +1671,17 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     for (const auto& Track : Isxd_EssenceDescriptors_PerTrack) //Same NamespaceURI for the ISXD Track Files of an ISXD Virtual Track (SMPTE ST 2067-202 6)
     {
         static const char* const Isxd_Names[]={"NamespaceURI"};
-        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Isxd_Names, 1, "EssenceDescriptors of an ISXD Virtual Track", Errors_Isxd);
+        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Isxd_Names, 1, conformance::DcpCpl_EssenceDescriptorItem_NotConstantIsxd, Errors_Isxd);
     }
     for (const auto& Track : Adm_EssenceDescriptors_PerTrack) //Homogeneous essence of an ADM Audio Virtual Track (SMPTE ST 2067-204 6.3.3: audio sampling rate, Edit Rate)
     {
         static const char* const Adm_Names[]={"AudioSampleRate", "SampleRate"};
-        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Adm_Names, sizeof(Adm_Names)/sizeof(*Adm_Names), "EssenceDescriptors of an ADM Audio Virtual Track", Errors_Adm);
+        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Adm_Names, sizeof(Adm_Names)/sizeof(*Adm_Names), conformance::DcpCpl_EssenceDescriptorItem_NotConstantAdm, Errors_Adm);
     }
     for (const auto& Track : Iab_EssenceDescriptors_PerTrack) //Homogeneous essence of an IAB Virtual Track (SMPTE ST 2067-201 6.2.2: BitDepth, FrameRate, SampleRate)
     {
         static const char* const Iab_Names[]={"QuantizationBits", "SampleRate", "AudioSampleRate"};
-        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Iab_Names, sizeof(Iab_Names)/sizeof(*Iab_Names), "EssenceDescriptors of an IAB Virtual Track", Errors_Iab);
+        Cpl_Homogeneous(Track.second, EssenceDescriptors_Element, Iab_Names, sizeof(Iab_Names)/sizeof(*Iab_Names), conformance::DcpCpl_EssenceDescriptorItem_NotConstantIab, Errors_Iab);
     }
     Cpl_SoundLabels(Mga_EssenceDescriptors, EssenceDescriptors_Element, "MGASoundfieldGroupLabelSubDescriptor", 2, Errors_MgaLabels, Warnings_MgaLabels);
     Errors_Mga.insert(Errors_Mga.end(), Errors_MgaLabels.begin(), Errors_MgaLabels.end());
@@ -1668,7 +1692,7 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             continue;
         const auto QuantizationBits=Cpl_Descendant(Element->second, "QuantizationBits");
         if (QuantizationBits!="24")
-            Errors_Mga.Add("QuantizationBits of a MGA Sound Essence Descriptor is not 24 (actual "+(QuantizationBits.empty()?string("none"):QuantizationBits)+")");
+            Errors_Mga.Add(conformance::DcpCpl_MgaQuantizationBits_Wrong, {{"actual", QuantizationBits.empty()?string("none"):QuantizationBits}});
     }
 
     //MGA S-ADM Virtual Track Parameter Sets (SMPTE ST 2067-203 6.3.4)
@@ -1676,13 +1700,13 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
     for (const auto& ParameterSet : Mga_ParameterSets)
     {
         if (!ParameterSet.Id.empty() && !Mga_ParameterSet_Ids.insert(ParameterSet.Id).second)
-            Errors_Mga.Add("Several MGASADMVirtualTrackParameterSet elements have the same Id (actual "+ParameterSet.Id+")");
+            Errors_Mga.Add(conformance::DcpCpl_MgaParameterSetId_Duplicate, {{"actual", ParameterSet.Id}});
         if (Mga_TrackIds.find(ParameterSet.TrackId)==Mga_TrackIds.end())
-            Errors_Mga.Add("TrackId of a MGASADMVirtualTrackParameterSet is not the one of a MGA S-ADM Virtual Track (actual "+ParameterSet.TrackId+")");
+            Errors_Mga.Add(conformance::DcpCpl_MgaParameterSetTrackId_Mismatch, {{"actual", ParameterSet.TrackId}});
         if (ParameterSet.OperationalMode.empty())
-            Errors_Mga.Add("MGASADMOperationalMode of a MGASADMVirtualTrackParameterSet is missing");
+            Errors_Mga.Add(conformance::DcpCpl_MGASADMOperationalMode_Missing);
         else if (ParameterSet.OperationalMode!="http://www.smpte-ra.org/ns/2067-203/2022#Operational-Mode-A") //Only Operational Mode A is defined (7)
-            Errors_Mga.Add("MGASADMOperationalMode of a MGASADMVirtualTrackParameterSet is not a known Operational Mode (actual "+ParameterSet.OperationalMode+")");
+            Errors_Mga.Add(conformance::DcpCpl_MGASADMOperationalMode_NotExpected, {{"actual", ParameterSet.OperationalMode}});
     }
     for (const auto& TrackId : Mga_TrackIds)
     {
@@ -1691,45 +1715,26 @@ void File_DcpCpl::Conformance_Composition(const XMLElement* Root, const char* Na
             if (ParameterSet.TrackId==TrackId)
                 Count++;
         if (Count!=1)
-            Errors_Mga.Add("ExtensionProperties does not contain one MGASADMVirtualTrackParameterSet for a MGA S-ADM Virtual Track (actual "+to_string(Count)+", TrackId "+TrackId+")");
+            Errors_Mga.Add(conformance::DcpCpl_MgaParameterSet_WrongCount, {{"actual", Count}, {"track_id", TrackId}});
     }
 
     //Filling
-    const auto File_Offset_Save=File_Offset;
-    File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
-    for (const auto& Error : Errors)
-        Fill_Conformance("CPL", Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings)
-        Fill_Conformance("CPL", Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    for (const auto& Error : Errors_Core)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings_Core)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    for (const auto& Info : Infos_Core)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-2: "+Info.Value, {}, Conformance_Information, Stream_General, 0);
-    for (const auto& Error : Errors_App2E)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings_App2E)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-21: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    for (const auto& Error : Errors_App5)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-50: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings_App5)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-50: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    for (const auto& Error : Errors_Adm)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-204: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings_Adm)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-204: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    for (const auto& Error : Errors_Iab)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-201: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings_Iab)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-201: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    for (const auto& Error : Errors_Isxd)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-202: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Error : Errors_Mga)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-203: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings_MgaLabels)
-        Fill_Conformance("CPL", "SMPTE_ST_2067-203: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    File_Offset=File_Offset_Save;
+    Fill_Conformance(Errors, {}, Stream_General, 0);
+    Fill_Conformance(Warnings, {}, Stream_General, 0);
+    Fill_Conformance(Errors_Core, "SMPTE_ST_2067-2", Stream_General, 0);
+    Fill_Conformance(Warnings_Core, "SMPTE_ST_2067-2", Stream_General, 0);
+    Fill_Conformance(Infos_Core, "SMPTE_ST_2067-2", Stream_General, 0);
+    Fill_Conformance(Errors_App2E, "SMPTE_ST_2067-21", Stream_General, 0, "CPL"); //With the messages of the MXF parser about the EssenceDescriptors, in the field of the Composition Playlist
+    Fill_Conformance(Warnings_App2E, "SMPTE_ST_2067-21", Stream_General, 0, "CPL");
+    Fill_Conformance(Errors_App5, "SMPTE_ST_2067-50", Stream_General, 0, "CPL");
+    Fill_Conformance(Warnings_App5, "SMPTE_ST_2067-50", Stream_General, 0, "CPL");
+    Fill_Conformance(Errors_Adm, "SMPTE_ST_2067-204", Stream_General, 0);
+    Fill_Conformance(Warnings_Adm, "SMPTE_ST_2067-204", Stream_General, 0);
+    Fill_Conformance(Errors_Iab, "SMPTE_ST_2067-201", Stream_General, 0);
+    Fill_Conformance(Warnings_Iab, "SMPTE_ST_2067-201", Stream_General, 0);
+    Fill_Conformance(Errors_Isxd, "SMPTE_ST_2067-202", Stream_General, 0);
+    Fill_Conformance(Errors_Mga, "SMPTE_ST_2067-203", Stream_General, 0);
+    Fill_Conformance(Warnings_MgaLabels, "SMPTE_ST_2067-203", Stream_General, 0);
 }
 
 //---------------------------------------------------------------------------
@@ -1766,7 +1771,7 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
             const auto Id=Cpl_Uuid(Item);
             const auto Id_AssetMap=Cpl_AssetMap_Id(File_Name);
             if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
-                Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+                Errors.Add(conformance::DcpCpl_OplId_MismatchAssetMap, {{"actual", Id}, {"expected", Id_AssetMap}});
         }
         else if (!strcmp(Item_Name, "IssueDate"))
             IssueDate_IsPresent=true;
@@ -1784,7 +1789,7 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                     continue;
                 Aliases.push_back({Cpl_Text(Alias), Alias->Attribute("handle")?Alias->Attribute("handle"):string()});
                 if (!Alias->Attribute("handle"))
-                    Errors.Add("handle attribute of an Alias is missing");
+                    Errors.Add(conformance::DcpCpl_OplAliasHandle_Missing);
             }
         }
         else if (!strcmp(Item_Name, "MacroList"))
@@ -1829,17 +1834,17 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
 
     //Required elements (5.2)
     if (!Id_IsPresent)
-        Errors.Add("Id is missing");
+        Errors.Add(conformance::DcpCpl_OplId_Missing);
     if (!IssueDate_IsPresent)
-        Errors.Add("IssueDate is missing");
+        Errors.Add(conformance::DcpCpl_OplIssueDate_Missing);
     if (!CompositionPlaylistId_IsPresent)
-        Errors.Add("CompositionPlaylistId is missing");
+        Errors.Add(conformance::DcpCpl_OplCompositionPlaylistId_Missing);
     if (!AliasList_IsPresent)
-        Errors.Add("AliasList is missing");
+        Errors.Add(conformance::DcpCpl_OplAliasList_Missing);
     if (!MacroList_IsPresent)
-        Errors.Add("MacroList is missing");
+        Errors.Add(conformance::DcpCpl_OplMacroList_Missing);
     else if (Macros.empty())
-        Errors.Add("MacroList does not contain a Macro");
+        Errors.Add(conformance::DcpCpl_OplMacroList_Empty);
 
     //Preset Macro and Simple OPL (Annex B)
     size_t Presets=0;
@@ -1848,20 +1853,20 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
         {
             Presets++;
             if (Macro.Presets!=1)
-                Errors.Add("Preset Macro does not contain one Preset element (actual "+to_string(Macro.Presets)+")");
+                Errors.Add(conformance::DcpCpl_OplPreset_WrongCount, {{"actual", Macro.Presets}});
         }
     if (Presets && Macros.size()>1)
-        Errors.Add("MacroList with a Preset Macro contains other Macros (actual "+to_string(Macros.size())+" Macros)");
+        Errors.Add(conformance::DcpCpl_OplPresetMacro_NotPermittedWithOtherMacros, {{"actual", Macros.size()}});
 
     //Handles are unique (8.1)
     set<string> Names;
     for (const auto& Macro : Macros)
         if (!Names.insert(Macro.Name).second)
-            Errors.Add("Several Macros have the same Name (actual "+Macro.Name+")");
+            Errors.Add(conformance::DcpCpl_OplMacroName_Duplicate, {{"actual", Macro.Name}});
     Names.clear();
     for (const auto& Alias : Aliases)
         if (!Names.insert(Alias.Name).second)
-            Errors.Add("Several Aliases have the same value (actual "+Alias.Name+")");
+            Errors.Add(conformance::DcpCpl_OplAlias_Duplicate, {{"actual", Alias.Name}});
 
     //Virtual Tracks of the Composition Playlist
     set<string> TrackIds;
@@ -1902,21 +1907,30 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
             }
         }
         if (!Cpl_IsFound)
-            Warnings.Add("Composition Playlist of CompositionPlaylistId is not next to the Output Profile List, Virtual Tracks are not checked (actual "+CompositionPlaylistId+")");
+            Warnings.Add(conformance::DcpCpl_OplCompositionPlaylist_Missing, {{"actual", CompositionPlaylistId}});
     }
 
     //Handles of Aliases and of the inputs of the Macros (8.2, 7: Macros are executed in order)
-    std::function<void(const string&, size_t, const string&, size_t)> Handle_Test;
-    Handle_Test=[&](const string& Handle, size_t Macro_Limit, const string& Context, size_t Depth) {
+    std::function<void(const string&, size_t, const string*, size_t)> Handle_Test;
+    Handle_Test=[&](const string& Handle, size_t Macro_Limit, const string* Macro_Name, size_t Depth) { //Macro_Name: Macro for the Handle of one of its inputs, nullptr for the Handle of an Alias
         {
+            const auto Handle_Error=[&](conformance::id Alias_Message, conformance::id MacroInput_Message) {
+                if (Macro_Name)
+                    Errors.Add(MacroInput_Message, {{"macro_name", *Macro_Name}, {"actual", Handle}});
+                else
+                    Errors.Add(Alias_Message, {{"actual", Handle}});
+            };
             if (Handle.empty())
             {
-                Errors.Add("Handle of "+Context+" is empty");
+                if (Macro_Name)
+                    Errors.Add(conformance::DcpCpl_OplMacroInputHandle_Empty, {{"macro_name", *Macro_Name}});
+                else
+                    Errors.Add(conformance::DcpCpl_OplAliasHandle_Empty);
                 return;
             }
             if (Handle[0]=='/' || Handle.find_first_of("?#")!=string::npos || Handle.find(':')<Handle.find('/'))
             {
-                Errors.Add("Handle of "+Context+" is not a relative-path reference (actual "+Handle+")");
+                Handle_Error(conformance::DcpCpl_OplAliasHandle_WrongNotRelative, conformance::DcpCpl_OplMacroInputHandle_WrongNotRelative);
                 return;
             }
             if (Handle=="cpl")
@@ -1929,7 +1943,7 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                     if (Character>='A' && Character<='Z')
                         Character+='a'-'A';
                 if (Cpl_IsFound && TrackIds.find(TrackId)==TrackIds.end())
-                    Errors.Add("Handle of "+Context+" is not the one of a Virtual Track of the Composition Playlist (actual "+Handle+")");
+                    Handle_Error(conformance::DcpCpl_OplAliasHandle_MismatchVirtualTrack, conformance::DcpCpl_OplMacroInputHandle_MismatchVirtualTrack);
                 return;
             }
             if (!Handle.rfind("macros/", 0))
@@ -1942,11 +1956,11 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                 while (Pos<Macros.size() && Macros[Pos].Name!=Name)
                     Pos++;
                 if (Pos==Macros.size())
-                    Errors.Add("Handle of "+Context+" is not the one of a Macro (actual "+Handle+")");
+                    Handle_Error(conformance::DcpCpl_OplAliasHandle_MismatchMacro, conformance::DcpCpl_OplMacroInputHandle_MismatchMacro);
                 else if (IsOutput && Macros[Pos].IsPreset)
-                    Errors.Add("Handle of "+Context+" is the output of a Preset Macro, which does not expose outputs (actual "+Handle+")"); //Annex B
+                    Handle_Error(conformance::DcpCpl_OplAliasHandle_NotPermittedPresetMacroOutput, conformance::DcpCpl_OplMacroInputHandle_NotPermittedPresetMacroOutput); //Annex B
                 else if (IsOutput && Pos>=Macro_Limit)
-                    Errors.Add("Handle of "+Context+" is the output of a Macro which is not before (actual "+Handle+")");
+                    Handle_Error(conformance::DcpCpl_OplAliasHandle_NotPermittedLaterMacroOutput, conformance::DcpCpl_OplMacroInputHandle_NotPermittedLaterMacroOutput);
                 return;
             }
             if (!Handle.rfind("alias/", 0))
@@ -1957,28 +1971,23 @@ void File_DcpCpl::Conformance_OutputProfileList(const XMLElement* Root, const ch
                     if (Alias.Name==Name)
                         Found=&Alias;
                 if (!Found)
-                    Errors.Add("Handle of "+Context+" is not the one of an Alias (actual "+Handle+")");
+                    Handle_Error(conformance::DcpCpl_OplAliasHandle_MismatchAlias, conformance::DcpCpl_OplMacroInputHandle_MismatchAlias);
                 else if (Depth<16)
-                    Handle_Test(Found->Handle, Macro_Limit, Context, Depth+1);
+                    Handle_Test(Found->Handle, Macro_Limit, Macro_Name, Depth+1);
                 return;
             }
         }
     };
     for (const auto& Alias : Aliases)
         if (!Alias.Handle.empty())
-            Handle_Test(Alias.Handle, Macros.size(), "an Alias", 0);
+            Handle_Test(Alias.Handle, Macros.size(), nullptr, 0);
     for (size_t i=0; i<Macros.size(); i++)
         for (const auto& Input : Macros[i].Inputs)
-            Handle_Test(Input, i, "an input of the "+Macros[i].Name+" Macro", 0);
+            Handle_Test(Input, i, &Macros[i].Name, 0);
 
     //Filling
-    const auto File_Offset_Save=File_Offset;
-    File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
-    for (const auto& Error : Errors)
-        Fill_Conformance("OPL", Error.Value, {}, Conformance_Error, Stream_General, 0);
-    for (const auto& Warning : Warnings)
-        Fill_Conformance("OPL", Warning.Value, {}, Conformance_Information, Stream_General, 0);
-    File_Offset=File_Offset_Save;
+    Fill_Conformance(Errors, {}, Stream_General, 0);
+    Fill_Conformance(Warnings, {}, Stream_General, 0);
 }
 #endif //MEDIAINFO_CONFORMANCE
 

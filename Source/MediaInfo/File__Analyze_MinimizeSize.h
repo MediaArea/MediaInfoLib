@@ -359,8 +359,10 @@ protected :
     #define Element_Info1C(_CONDITION,_A) noop()
     #define Element_Info_From_Milliseconds(_A) noop()
     #define Element_Parser(_A) {}
-    void Element_Error (const char* Name);
-    void Param_Error (const char* Name);
+    inline void Element_Error (const char*) {}
+    void Element_Error (const char* Name, conformance::id Id); //Filled as a conformance message
+    inline void Param_Error (const char*) {}
+    void Param_Error (const char* Name, conformance::id Id); //Filled as a conformance message
 
     //Elements - End
     inline void Element_End () {Element_End_Common_Flush();}
@@ -1336,6 +1338,9 @@ public :
     void Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const Ztring& Value, int16u Scale, const Ztring& Source=Ztring()); //Personal rating
     vector<fill_temp_item> Fill_Temp[Stream_Max+1]; // +1 because Fill_Temp[Stream_Max] is used when StreamKind is unknown
     map<string, string> Fill_Temp_Options[Stream_Max+1]; // +1 because Fill_Temp[Stream_Max] is used when StreamKind is unknown
+    #if MEDIAINFO_CONFORMANCE
+    map<string, string> Fill_Temp_Conformance[Stream_Max+1]; // Structured data of the conformance fields filled before their stream exists
+    #endif //MEDIAINFO_CONFORMANCE
     struct stream_more_index // Positions of unknown parameters per name, in order to avoid scanning all of them for each new value
     {
         const ZtringListList*   List=nullptr;
@@ -1737,40 +1742,54 @@ public :
         void                Hash_ReadUpToFileEnd();
     #endif //MEDIAINFO_HASH
 
-    //Errors found when testing the compliance with a specification (e.g. a profile or an edition of a standard)
+    //Conformance messages: a parser gives the identifier of a message and the values of its arguments, the catalog (MediaInfo_Conformance_List.h) has its level, its field and its text
+    //Messages found when testing the compliance with a specification (e.g. a profile or an edition of a standard), filled later
     struct conformance_error
     {
-        string  Value;
-        string  StreamID; //ID of the stream the error is about, empty if it is about the whole file
+        conformance::id     Id;
+        conformance::args   Args;
+        string              Value; //Text of the message (empty if conformance is disabled)
+        string              StreamID; //ID of the stream the error is about, empty if it is about the whole file
+        size_t              Key_Size; //Size of the part of the text before the actual value
     };
     struct conformance_errors : vector<conformance_error>
     {
         bool StopAtFirst=false; //Only the first error is needed, e.g. when testing if a file is a candidate before parsing more data
         string StreamID; //ID of the stream the next errors are about, empty if they are about the whole file
-        bool Add(const string& Value); //Adds the error about StreamID if it is not already present for this stream (ignoring the values from " (actual "), returns true if the test must stop
+        bool Add(conformance::id Id, conformance::args Args={}); //Adds the error about StreamID if it is not already present for this stream (ignoring the actual and expected values), returns true if the test must stop
     };
+    static const int64u Conformance_Offset_Parser=(int64u)-2; //The message is at the position of the parser (frame, time and offset)
+    void                Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos, conformance::id Id, const conformance::args& Args = {}, bool Replace = false); //Conformance field filled directly, without the conformance message list (no location); without conformance support, only for the CONFORMANCE_MESSAGE_ALWAYS messages
 
     #if MEDIAINFO_CONFORMANCE
         void*               Conformance_Data;
-        void                Fill_Conformance(const char* Field, const char* Value, uint8_t Flags = {}, conformance_type Level = Conformance_Error, stream_t StreamKind = Stream_Max, size_t StreamPos = 0);
-        void                Fill_Conformance(const char* Field, const string& Value, uint8_t Flags = {}, conformance_type Level = Conformance_Error, stream_t StreamKind = Stream_Max, size_t StreamPos = 0) { Fill_Conformance(Field, Value.c_str(), Flags, Level, StreamKind, StreamPos); }
-        void                Fill_Conformance_Specification(const char* Field, const string& Specification, const conformance_errors& Errors, conformance_type Level = Conformance_Error); //Errors are about the whole stream, without offset
+        bitset8             ConformanceFlags; //Profiles the stream is checked against, a message filled with flags is kept only if one of them is set here
+        void                Fill_Conformance(conformance::id Id, conformance::args Args = {}, bitset8 Flags = {}, stream_t StreamKind = Stream_Max, size_t StreamPos = 0, int64u Offset = Conformance_Offset_Parser); //Flags: profiles the message is for, all if none; stream: last stream if Stream_Max; Offset: offset of the item the message is about instead of the position of the parser (no frame or time), (int64u)-1 if the message is about the whole stream
+        void                Fill_Conformance(const conformance_errors& Errors, const string& Specification = {}, stream_t StreamKind = Stream_Max, size_t StreamPos = 0, const char* Field = nullptr); //Messages about a whole stream, with the specification they come from; stream of the messages without stream ID or with an unknown one; Field: field instead of the fields of the catalog, when the same checks are reported at another place
+        void                Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos, const string& Field, const string& Text, const string& Data, bool ReplaceYes = false); //Field of a message with its text and its structured data, "Yes" in its empty parent fields; ReplaceYes: the text replaces the "Yes" of a field which is also a parent field
+        void                Fill_SetConformance(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string& Data, bool Replace = false); //Structured data of a conformance field, added to the current data if not Replace (empty with Replace: no more data)
+        string              Retrieve_Conformance(stream_t StreamKind, size_t StreamPos, const char* Parameter); //Structured data of a conformance field
+        void                Merge_Conformance_Data(MediaInfo_Internal &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, size_t Pos); //Structured data of a conformance field of a merged file
         void                Clear_Conformance();
         void                Merge_Conformance(bool FromConfig = false);
         void                Merge_Conformance(File__Analyze& Sub); //Items found by a sub-parser parsing a part of the current element
         void                Streams_Finish_Conformance(stream_t StreamKind = Stream_Max, size_t StreamPos = (size_t)-1);
         void                Conformance_Stream_Move(stream_t StreamKind, size_t StreamPos, size_t StreamPos_Target); //Items about a stream moved to another stream (e.g. merged streams)
         void                Conformance_Stream_Erase(stream_t StreamKind, size_t StreamPos); //Positions of the items about the next streams after the stream is erased
+        void                Conformance_Data_Init();
+        void                Conformance_Position_Update();
+        virtual void        Conformance_Position_Adjust(int64u& /*Frame_Count*/, int64u& /*Frame_Count_NotParsedIncluded*/, int64u& /*SubFramePos*/) {} //For a parser knowing more about the position of its messages than the common computing, e.g. the position inside the frame (index of a frame carried by the frame)
+        std::shared_ptr<void> Conformance_Pending_Get(); //Messages not merged yet, for setting them back after a part of the stream is parsed again or rejected
+        void                Conformance_Pending_Set(const std::shared_ptr<void>& Pending);
         virtual string      CreateElementName();
-        string              BuildConformanceName(const string& ParserName, const char* Prefix, const char* Suffix);
+        string              Conformance_Prefix(const char* Prefix); //Prefix, or parser name if no prefix, with "_" if ending with a digit
         void                IsTruncated(int64u ExpectedSize = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr);
         void                DurationIssue(int64u ActualDuration, int64u ExpectedDuration = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr);
         void                RanOutOfData(const char* Prefix = nullptr);
         void                SynchLost(const char* Prefix = nullptr, int64u CountOfBytes = 0, bool AreZero = false, int64u Offset = (int64u)-1); //Offset of the first lost byte, by default CountOfBytes before the current position
     #else //MEDIAINFO_CONFORMANCE
-        void                Fill_Conformance(const char* /*Field*/, const char* /*Value*/, uint8_t /*Flags*/ = {}, conformance_type /*Level*/ = Conformance_Error, stream_t /*StreamKind*/ = Stream_Max, size_t /*StreamPos*/ = 0) {}
-        void                Fill_Conformance(const char* Field, const string& Value, uint8_t Flags = {}, conformance_type Level = Conformance_Error, stream_t StreamKind = Stream_Max, size_t StreamPos = 0) { Fill_Conformance(Field, Value.c_str(), Flags, Level, StreamKind, StreamPos); }
-        void                Fill_Conformance_Specification(const char* /*Field*/, const string& /*Specification*/, const conformance_errors& /*Errors*/, conformance_type /*Level*/ = Conformance_Error) {}
+        void                Fill_Conformance(conformance::id, const conformance::args& = {}, bitset8 = {}, stream_t = Stream_Max, size_t = 0, int64u = Conformance_Offset_Parser) {}
+        void                Fill_Conformance(const conformance_errors&, const string& = {}, stream_t = Stream_Max, size_t = 0, const char* = nullptr) {}
         void                Clear_Conformance() {}
         void                Merge_Conformance(bool /*FromConfig*/ = false) {}
         void                Merge_Conformance(File__Analyze&) {}
@@ -1778,7 +1797,7 @@ public :
         void                Conformance_Stream_Move(stream_t, size_t, size_t) {}
         void                Conformance_Stream_Erase(stream_t, size_t) {}
         string              CreateElementName() { return {}; }
-        string              BuildConformanceName(const string& /*ParserName*/, const char* /*Prefix*/, const char* /*Suffix*/) { return {}; }
+        string              Conformance_Prefix(const char*) { return {}; }
         void                IsTruncated(int64u /*ExpectedSize*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* = nullptr) {}
         void                DurationIssue(int64u /*ActualDuration*/, int64u /*ExpectedDuration*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* /*Prefix*/ = nullptr) {}
         void                RanOutOfData(const char* = nullptr) { Trusted_IsNot(); }

@@ -71,12 +71,12 @@ namespace MediaInfoLib
 #define IncoherencyMessage "Incoherency between enums and message strings"
 
 #if MEDIAINFO_CONFORMANCE
-static const char* ADM_Atmos_1_0 = " (additional constraint from Dolby Atmos Master ADM Profile v1.0)";
-static const char* ADM_Atmos_1_1 = " (additional constraint from Dolby Atmos Master ADM Profile v1.1)";
-static const char* ADM_AdvSSE_1 = " (additional constraint from AdvSS Emission v1)";
-static const char* ADM_DolbyE_1_2 = " (additional constraint from Dolby E Profile for emission v1.2)";
-static const char* ADM_Ebu3392 = " (additional constraint from EBU Tech 3392)";
-static const char* ADM_Ebu3393 = " (additional constraint from EBU Tech 3393)";
+static const char* ADM_Atmos_1_0 = "Dolby Atmos Master ADM Profile v1.0";
+static const char* ADM_Atmos_1_1 = "Dolby Atmos Master ADM Profile v1.1";
+static const char* ADM_AdvSSE_1 = "AdvSS Emission v1";
+static const char* ADM_DolbyE_1_2 = "Dolby E Profile for emission v1.2";
+static const char* ADM_Ebu3392 = "EBU Tech 3392";
+static const char* ADM_Ebu3393 = "EBU Tech 3393";
 
 static const uint8_t Version_Max = 3;
 #endif //MEDIAINFO_CONFORMANCE
@@ -2479,17 +2479,6 @@ enum class E {
     Permitted,
     Size
 };
-#if MEDIAINFO_CONFORMANCE
-static const char* E_Strings[] = {
-    "is not present",
-    "is present",
-    "count {} is not permitted, max is 1",
-    "value \"{}\" is malformed",
-    "value \"{}\" is not permitted",
-};
-static_assert(sizeof(E_Strings) / sizeof(E_Strings[0]) == (size_t)E::Size, "");
-#endif //MEDIAINFO_CONFORMANCE
-
 enum class e {
     Magic, // 0
     ErrorType,
@@ -2498,41 +2487,73 @@ enum class e {
     Max
 };
 
+//---------------------------------------------------------------------------
+// An error is a conformance message (identifier and arguments) at a path (":item0:element:")
+// The path is the field of the message in the catalog, after the path of the item the error is added to
+// Errors about the presence or the value of an attribute or of an element have a compact path instead (first byte 0, see the "e" enum), their message is known when they are filled
+struct adm_error {
+    string              Path;
+    conformance::id     Id = conformance::None;
+    conformance::args   Args;
+};
+static adm_error Adm_Message(conformance::id Id, conformance::args Args) {
+    adm_error Error;
+    Error.Path = ':';
+    Error.Id = Id;
+    Error.Args = std::move(Args);
+    #if MEDIAINFO_CONFORMANCE
+    for (const auto C : conformance::Field_Get(Id, Error.Args)) {
+        Error.Path += C == ' ' ? ':' : C;
+    }
+    if (Error.Path.size() > 1) {
+        Error.Path += ':';
+    }
+    #endif //MEDIAINFO_CONFORMANCE
+    return Error;
+}
+static adm_error operator+(string Path, adm_error Error) { // Path computed by the caller instead of the field of the catalog
+    Error.Path = std::move(Path);
+    return Error;
+}
+
 struct Item_Struct {
     vector<string> Attributes;
     bitset<64> Attributes_Present;
     vector<vector<string> > Elements;
-    vector<string> Errors[error_Type_Max][source_Max];
+    vector<adm_error> Errors[error_Type_Max][source_Max];
 
-    void AddError(error_Type Type, const string& NewValue, source Source = Source_ADM)
+    void AddError(error_Type Type, adm_error NewValue, source Source = Source_ADM)
     {
         auto& Error = Errors[Type][Source];
         if (Error.size() < 9) {
-            Error.push_back(NewValue);
+            Error.push_back(std::move(NewValue));
         }
         else if (Error.size() == 9) {
-            if (!NewValue.empty() && NewValue[0] == ':') {
-                auto Space = NewValue.find(' ');
-                auto End = NewValue.rfind(':', Space);
-                if (End != string::npos) {
-                    Error.push_back(NewValue.substr(0, End + 1) + "[...]");
+            if (!NewValue.Path.empty() && NewValue.Path[0] == ':') {
+                //More errors are not listed, only their place
+                if (NewValue.Path.size() < 5 || NewValue.Path.compare(NewValue.Path.size() - 5, 5, "[...]")) { //Not if it is already a place with more errors
+                    NewValue.Path += "[...]";
                 }
+                NewValue.Id = conformance::None;
+                NewValue.Args.clear();
+                Error.push_back(std::move(NewValue));
             }
         }
     }
-    void AddError(error_Type Error_Type, item Item_Type, size_t i, const string& NewValue, source Source = Source_ADM) {
-        AddError(Error_Type, ':' + CraftName(item_Infos[Item_Type].Name) + (i != (size_t)-1 ? to_string(i) : "") + NewValue, Source);
+    void AddError(error_Type Error_Type, item Item_Type, size_t i, adm_error NewValue, source Source = Source_ADM) {
+        NewValue.Path.insert(0, ':' + CraftName(item_Infos[Item_Type].Name) + (i != (size_t)-1 ? to_string(i) : ""));
+        AddError(Error_Type, std::move(NewValue), Source);
     }
-    void AddError(error_Type Error_Type, size_t Item_Type, size_t i, const string& NewValue, source Source = Source_ADM) {
-        AddError(Error_Type, (item)Item_Type, i, NewValue, Source);
+    void AddError(error_Type Error_Type, size_t Item_Type, size_t i, adm_error NewValue, source Source = Source_ADM) {
+        AddError(Error_Type, (item)Item_Type, i, std::move(NewValue), Source);
     }
     void AddError(error_Type Error_Type, int8u AttEle, E Error_Value, int8u Opt0, source Source = Source_ADM) {
-        string NewValue;
-        NewValue.resize((size_t)e::Max);
-        NewValue[(size_t)e::ErrorType] = (char)Error_Value;
-        NewValue[(size_t)e::AttEle] = (char)AttEle;
-        NewValue[(size_t)e::Opt0] = (char)Opt0;
-        AddError(Error_Type, NewValue, Source);
+        adm_error NewValue;
+        NewValue.Path.resize((size_t)e::Max);
+        NewValue.Path[(size_t)e::ErrorType] = (char)Error_Value;
+        NewValue.Path[(size_t)e::AttEle] = (char)AttEle;
+        NewValue.Path[(size_t)e::Opt0] = (char)Opt0;
+        AddError(Error_Type, std::move(NewValue), Source);
     }
     void AddError(error_Type Error_Type, int8u AttEle, E Error_Value, file_adm_private* File_Adm_Private, const string& Opt0, source Source = Source_ADM);
 };
@@ -2606,7 +2627,6 @@ static void Apply_SubStreams(File__Analyze& F, const string& P_And_LinkedTo, Ite
             auto LinkedTo_Pos = P_And_LinkedTo.find(" LinkedTo_TrackUID_Pos");
             auto HasTransport = !F.Retrieve_Const(Stream_Audio, 0, "Transport0").empty();
             if (!NoError && HasTransport && LinkedTo_Pos != string::npos) { // TODO: better way to avoid common definitions
-                string Message;
                 if (LinkedTo_Pos) {
                     auto Sub_Pos = P_And_LinkedTo.rfind(' ', LinkedTo_Pos - 1);
                     if (Sub_Pos != string::npos) {
@@ -2617,10 +2637,7 @@ static void Apply_SubStreams(File__Analyze& F, const string& P_And_LinkedTo, Ite
                             Target_Found = Start == Not0; // Fake: ID 00000000 means not available, we don't raise an error for them
                         }
                         if (!Target_Found) {
-                            Message += ":transportTrackFormat:audioTrack:audioTrackUIDRef:\"";
-                            Message += ID;
-                            Message += "\" is referenced but its description is missing";
-                            Source.Errors[Warning][Source_ADM].push_back(Message);
+                            Source.Errors[Warning][Source_ADM].push_back(Adm_Message(conformance::Adm_audioTrackUIDRef_MissingDescription, {{"id", ID}}));
                         }
                     }
                 }
@@ -2645,10 +2662,10 @@ void CheckInt(const string& Value, size_t Min, size_t Max, Item_Struct& Item, co
     char* End;
     auto Value_Int = strtoul(Value.c_str(), &End, 10);
     if (to_string(Value_Int) != Value) {
-        Item.AddError(Error, string(1, ':') + Name + ':' + Name + " attribute value \"" + Value + "\" is malformed", Source);
+        Item.AddError(Error, Adm_Message(conformance::Adm_AttributeNumber_Malformed, {{"name", Name}, {"actual", Value}}), Source);
     }
     else if (Min <= Max && (Value_Int < Min || Value_Int > Max)) {
-        Item.AddError(Error, string(1, ':') + Name + ':' + Name + " attribute value \"" + Value + "\" is not permitted, permitted value is " + to_string(Min) + (Min != Max ? (" to " + to_string(Max)) : string()), Source);
+        Item.AddError(Error, Adm_Message(Min != Max ? conformance::Adm_AttributeNumber_NotPermittedRange : conformance::Adm_AttributeNumber_NotPermitted, {{"name", Name}, {"actual", Value}, {"min", Min}, {"max", Max}}), Source);
     }
 }
 
@@ -2659,10 +2676,10 @@ void CheckInt(const vector<string>& Values, size_t Min, size_t Max, Item_Struct&
         char* End;
         auto Value_Int = strtoul(Value.c_str(), &End, 10);
         if (to_string(Value_Int) != Value) {
-            Item.AddError(Error, string(1, ':') + Name + ':' + Name + " element value \"" + Value + "\" is malformed", Source);
+            Item.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_Malformed, {{"name", Name}, {"actual", Value}}), Source);
         }
         else if (Min <= Max && (Value_Int < Min || Value_Int > Max)) {
-            Item.AddError(Error, string(1, ':') + Name + ':' + Name + " element value \"" + Value + "\" is not permitted, permitted value is " + to_string(Min) + (Min != Max ? (" to " + to_string(Max)) : string()), Source);
+            Item.AddError(Error, Adm_Message(Min != Max ? conformance::Adm_ElementNumber_NotPermittedRange : conformance::Adm_ElementNumber_NotPermitted, {{"name", Name}, {"actual", Value}, {"min", Min}, {"max", Max}}), Source);
         }
     }
 }
@@ -2674,7 +2691,7 @@ void CheckInt(const vector<string>& Values, const int8u* List, Item_Struct& Item
         char* End;
         auto Value_Int = strtoul(Value.c_str(), &End, 10);
         if (to_string(Value_Int) != Value) {
-            Item.AddError(Error, string(1, ':') + Name + ':' + Name + " element value \"" + Value + "\" is malformed", Source);
+            Item.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_Malformed, {{"name", Name}, {"actual", Value}}), Source);
             return;
         }
         auto IsValid = false;
@@ -2692,11 +2709,10 @@ void CheckInt(const vector<string>& Values, const int8u* List, Item_Struct& Item
             string ListString;
             for (size_t i = 0; i < Size; i++) {
                 ListString += to_string(List[i]);
-                ListString += ", ";
+                ListString += " or ";
             }
-            ListString.pop_back();
-            ListString.pop_back();
-            Item.AddError(Error, string(1, ':') + Name + ':' + Name + " element value \"" + Value + "\" is not permitted, permitted values are " + ListString, Source);
+            ListString.resize(ListString.size() - 4);
+            Item.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_NotPermittedList, {{"name", Name}, {"actual", Value}, {"expected", ListString}}), Source);
         }
     }
 }
@@ -2912,12 +2928,12 @@ public:
 
     void Check_Attributes_NotPartOfSpecs(size_t Type, size_t Pos, const tfsxml_string& b, Item_Struct& Content, const char* SubElement = nullptr)
     {
-        Content.AddError(Warning, ':' + CraftName(item_Infos[Type].Name) + to_string(Pos) + (SubElement ? (string(":") + SubElement) : "") + ":GeneralCompliance:\"" + tfsxml_decode(b) + "\" attribute is not part of specs");
+        Content.AddError(Warning, Adm_Message(conformance::Adm_Attribute_NotExpected, {{"item", CraftName(item_Infos[Type].Name)}, {"pos", Pos}, {"x", (SubElement ? (string(":") + SubElement) : "")}, {"name", tfsxml_decode(b)}}));
     }
 
     void Check_Elements_NotPartOfSpecs(size_t Type, size_t Pos, const tfsxml_string& b, Item_Struct& Content)
     {
-        Content.AddError(Warning, ':' + CraftName(item_Infos[Type].Name) + to_string(Pos) + ":GeneralCompliance:\"" + tfsxml_decode(b) + "\" element is not part of specs");
+        Content.AddError(Warning, Adm_Message(conformance::Adm_Element_NotExpected, {{"item", CraftName(item_Infos[Type].Name)}, {"pos", Pos}, {"name", tfsxml_decode(b)}}));
     }
 
 //private:
@@ -3094,18 +3110,21 @@ static void MoveErrors (file_adm_private* File_Adm_Private, item Up_Type) {
                 auto& Item = Sources[k];
                 for (size_t Error_Type = 0; Error_Type < error_Type_Max; Error_Type++) {
                     for (size_t Source = 0; Source < source_Max; Source++) {
-                        for (const auto& Error : Item.Errors[Error_Type][Source]) {
-                            if (!Error[0]) {
-                                Up.AddError((error_Type)Error_Type, Error + (char)Up_Info.LinkedItem + (char)(k - k_Start), (source)Source);
+                        for (auto& Error : Item.Errors[Error_Type][Source]) {
+                            if (!Error.Path[0]) {
+                                Error.Path += (char)Up_Info.LinkedItem;
+                                Error.Path += (char)(k - k_Start);
                             }
                             else {
+                                //The element and its index are added if the path does not start with them
                                 string Intermediate;
                                 string Intermediate2 = ':' + CraftName(Up_Info.Name);
-                                if (Error.rfind(Intermediate2, 0) || (Error.size() > Intermediate2.size() && !isdigit(Error[Intermediate2.size()]))) {
+                                if (Error.Path.rfind(Intermediate2, 0) || Error.Path.size() <= Intermediate2.size() || !isdigit(Error.Path[Intermediate2.size()])) {
                                     Intermediate = Intermediate2 + to_string(k - k_Start);
                                 }
-                                Up.AddError((error_Type)Error_Type, ':' + CraftName(item_Infos[Up_Type].Name) + to_string(i) + Intermediate + Error, (source)Source);
+                                Error.Path.insert(0, ':' + CraftName(item_Infos[Up_Type].Name) + to_string(i) + Intermediate);
                             }
+                            Up.AddError((error_Type)Error_Type, std::move(Error), (source)Source);
                         }
                         Item.Errors[Error_Type][Source].clear();
                     }
@@ -3176,35 +3195,31 @@ static bool CheckErrors_ID(file_adm_private* /*File_Adm_Private*/, const string&
             }
             Message += ':';
         }
-        Message += '"';
-        Message += ID;
-        Message += '"';
-        Message += " is not a valid form (";
+        string Form;
         if (BeginSize) {
-            Message.append(ID_Start.ID_Begin, BeginSize);
+            Form.append(ID_Start.ID_Begin, BeginSize);
         }
-        Message += '_';
+        Form += '_';
         if (!Middle.empty()) {
-            Message += Middle;
+            Form += Middle;
         }
         if (!Middle.empty() && !End.empty()) {
-            Message += '_';
+            Form += '_';
         }
         if (!End.empty()) {
-            Message += End;
+            Form += End;
         }
-        Message += " form, ";
+        string Digits;
         if (!Middle.empty()) {
-            Message += Middle;
+            Digits += Middle;
         }
         if (!Middle.empty() && !End.empty()) {
-            Message += " and ";
+            Digits += " and ";
         }
         if (!End.empty()) {
-            Message += End;
+            Digits += End;
         }
-        Message += " being hexadecimal digits)";
-        Items->back().Errors[Error][Source_ADM].push_back(Message);
+        Items->back().Errors[Error][Source_ADM].push_back(Message + Adm_Message(conformance::Adm_ID_MalformedForm, {{"actual", ID}, {"form", Form}, {"digits", Digits}}));
     }
     return true;
 }
@@ -3220,7 +3235,7 @@ static void CheckErrors_ID_Additions(file_adm_private* File_Adm_Private, item it
         if (Flags[item_info::Flags_ID_YX]) {
             auto xxxx = ID.substr(strlen(item_Infos[item_Type].ID_Begin) + 5, 4);
             if (xxxx[0] == '0' || xxxx == "1000") {
-                Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[item_Type].Name, true) + "ID:" + CraftName(item_Infos[item_Type].Name, true) + "ID attribute xxxx value \"" + xxxx + "\" is not permitted, permitted values are \"1001\" to \"FFFF\"", Source_Atmos_1_0);
+                Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_IDxxxx_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name, true)}, {"actual", xxxx}}), Source_Atmos_1_0);
             }
         }
         if (Flags[item_info::Flags_ID_W]) {
@@ -3243,18 +3258,18 @@ static void CheckErrors_ID_Additions(file_adm_private* File_Adm_Private, item it
             auto min_int = strtoul(min, nullptr, 16);
             auto max_int = strtoul(max, nullptr, 16);
             if ((!i || i - 1 < max_int - min_int) && (wwww_int <= 0x1000 || wwww_int < min_int || wwww_int > max_int)) {
-                Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[item_Type].Name, true) + "ID:" + CraftName(item_Infos[item_Type].Name, true) + "ID attribute wwww value \"" + wwww + "\" is not permitted" + (min_int == 0x100b ? " due to the Objects typed object" : "") + ", permitted values are \"" + min + "\" to \"" + max + "\"", Source_Atmos_1_0);
+                Item.AddError(Error, item_Type, i, Adm_Message(min_int == 0x100b ? conformance::Adm_IDwwww_NotPermittedForObjects : conformance::Adm_IDwwww_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name, true)}, {"actual", wwww}, {"min", min}, {"max", max}}), Source_Atmos_1_0);
             }
         }
         if (Flags[item_info::Flags_ID_Z1] && !Flags[item_info::Flags_ID_Z2]) {
             if (ID[12] != '0' || ID[13] != '1') { // zz != 01
-                Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[item_Type].Name, true) + "ID:" + CraftName(item_Infos[item_Type].Name, true) + "ID attribute zz value \"" + ID.substr(12, 2) + "\" is not permitted, permitted value is \"01\"", Source_Atmos_1_0);
+                Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_IDzz_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name, true)}, {"actual", ID.substr(12, 2)}}), Source_Atmos_1_0);
             }
         }
         if (Flags[item_info::Flags_ID_V]) {
             auto vvvvvvvv = ID.substr(strlen(item_Infos[item_Type].ID_Begin) + 1, 8);
             if (vvvvvvvv == "00000000") {
-                Item.AddError(Error, item_Type, i, ":" + (item_Type == item_audioTrackUID ? "U" : ("" + CraftName(item_Infos[item_Type].Name, true))) + "ID:" + (item_Type == item_audioTrackUID ? "U" : ("" + CraftName(item_Infos[item_Type].Name))) + "ID attribute vvvvvvvv value \"" + vvvvvvvv + "\" is not permitted, permitted values are \"00000001\" to \"FFFFFFFF\"", Source_Atmos_1_0);
+                Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_IDvvvvvvvv_NotPermitted, {{"x", (item_Type == item_audioTrackUID ? "U" : ("" + CraftName(item_Infos[item_Type].Name, true)))}, {"name", item_Type == item_audioTrackUID ? "U" : ("" + CraftName(item_Infos[item_Type].Name))}, {"actual", vvvvvvvv}}), Source_Atmos_1_0);
             }
         }
     }
@@ -3281,18 +3296,18 @@ static void CheckErrors_formatLabelDefinition(file_adm_private* File_Adm_Private
 
     if (Label_Present) {
         if (Label.size() != 4 || !IsHexaDigit(Label, 0, 4)) {
-            Item.AddError(Error, item_Type, i, ':' + LabelName + ':' + LabelName + " attribute value \"" + Label + "\" is not a valid form (yyyy form, yyyy being hexadecimal digits)");
+            Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_Label_Malformed, {{"label", LabelName},{"actual", Label}}));
         }
         else {
             formatLabel_Int = strtoul(Label.c_str(), nullptr, 16);
             if (formatLabel_Int && formatLabel_Int > List_Size) {
-                Item.AddError(Warning, item_Type, i, ':' + LabelName + ':' + LabelName + " attribute value \"" + Label + "\" is not a known value");
+                Item.AddError(Warning, item_Type, i, Adm_Message(conformance::Adm_Label_NotExpected, {{"label", LabelName},{"actual", Label}}));
             }
             else if (Definition_Present && List && formatLabel_Int && formatLabel_Int <= List_Size && Definition != List[formatLabel_Int - 1]) {
-                Item.AddError(Error, item_Type, i, ':' + DefinitionName + ':' + DefinitionName + " attribute value \"" + Definition + "\" shall be \"" + List[formatLabel_Int - 1] + "\" in order to match the term corresponding to " + LabelName + " attribute value \"" + Label + "\"");
+                Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_Definition_MismatchLabel, {{"definition", DefinitionName}, {"label", LabelName},{"actual", Definition}, {"expected", List[formatLabel_Int - 1]}, {"label_value", Label}}));
             }
             if (IsAtmos && ((Style == Style_Format && formatLabel_Int != 1) || (Style == Style_Type && formatLabel_Int != 1 && formatLabel_Int != 3))) {
-                Item.AddError(Error, item_Type, i, ':' + LabelName + ':' + LabelName + " attribute value \"" + Label + "\" is not permitted, permitted value" + (Style == Style_Type ? "s are \"0001\" or \"0003\"" : " is \"0001\""), Source_Atmos_1_0);
+                Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_Label_NotPermitted, Style == Style_Type ? conformance::args{{"label", LabelName}, {"actual", Label}, {"expected1", "0001"}, {"expected2", "0003"}} : conformance::args{{"label", LabelName}, {"actual", Label}, {"expected", "0001"}}), Source_Atmos_1_0);
             }
         }
     }
@@ -3307,17 +3322,17 @@ static void CheckErrors_formatLabelDefinition(file_adm_private* File_Adm_Private
                     formatLabel_Int = j;
                 }
                 else if (formatLabel_Int != j) {
-                    Item.AddError(Error, item_Type, i, ':' + LabelName + ':' + LabelName + " attribute value \"" + Label + "\" shall be \"" + Hex2String(j, 4) + "\" in order to match the term corresponding to " + DefinitionName + " attribute value \"" + Definition + "\"");
+                    Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_Label_MismatchDefinition, {{"label", LabelName}, {"definition", DefinitionName},{"actual", Label}, {"expected", Hex2String(j, 4)}, {"definition_value", Definition}}));
                 }
                 IsKnown = true;
                 break;
             }
         }
         if (!IsKnown) {
-            Item.AddError(Warning, item_Type, i, ':' + DefinitionName + ':' + DefinitionName + " attribute value \"" + Definition + "\" is not a known value");
+            Item.AddError(Warning, item_Type, i, Adm_Message(conformance::Adm_Definition_NotExpected, {{"definition", DefinitionName},{"actual", Definition}}));
         }
         if (IsAtmos && ((Style == Style_Format && Definition != List[0]) || (Style == Style_Type && Definition != List[0] && Definition != List[2]))) {
-            Item.AddError(Error, item_Type, i, ':' + DefinitionName + ':' + DefinitionName + " attribute value \"" + Definition + "\" is not permitted, permitted value" + (Style == Style_Type ? (string("s are \"") + List[0] + "\" or \"" + List[2] + '\"') : (string(" is \"") + List[0] + '\"')), Source_Atmos_1_0);
+            Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_Definition_NotPermitted, Style == Style_Type ? conformance::args{{"definition", DefinitionName}, {"actual", Definition}, {"expected1", List[0]}, {"expected2", List[2]}} : conformance::args{{"definition", DefinitionName}, {"actual", Definition}, {"expected", List[0]}}), Source_Atmos_1_0);
         }
     }
 
@@ -3326,7 +3341,7 @@ static void CheckErrors_formatLabelDefinition(file_adm_private* File_Adm_Private
         if (item_Infos[item_Type].ID_Flags[item_info::Flags_ID_YX] && !CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_Type])) {
             const auto Item_ID_yyyy = Item_ID.substr(strlen(item_Infos[item_Type].ID_Begin) + 1, 4);
             if ((Label_Present && Item_ID_yyyy != Label) || (Definition_Present && formatLabel_Int != strtoul(Item_ID_yyyy.c_str(), nullptr, 16))) {
-                Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[item_Type].Name, true) + "ID:" + CraftName(item_Infos[item_Type].Name, true) + "ID attribute yyyy value \"" + Item_ID_yyyy + "\" does not match " + (Label_Present ? (LabelName + " \"" + Label) : (DefinitionName + " \"" + Definition)) + '\"');
+                Item.AddError(Error, item_Type, i, Adm_Message(Label_Present ? conformance::Adm_IDyyyy_MismatchLabel : conformance::Adm_IDyyyy_MismatchDefinition, {{"name", CraftName(item_Infos[item_Type].Name, true)}, {"actual", Item_ID_yyyy}, {"label", LabelName}, {"label_value", Label}, {"definition", DefinitionName}, {"definition_value", Definition}}));
             }
         }
     }
@@ -3354,7 +3369,7 @@ static void CheckErrors_Attributes(file_adm_private* File_Adm_Private, item Item
         const auto Count = Attributes_Counts[j];
         auto Count_Max1 = Count ? 1 : Count;
         if (Count > 1) {
-            Item.AddError(Error, ':' + CraftName(item_Infos[Item_Type].Name) + to_string(i) + ":" + CraftName(Attribute_Infos[j].Name) + ":" + string(Attribute_Infos[j].Name) + " attribute shall be unique");
+            Item.AddError(Error, Adm_Message(conformance::Adm_Attribute_Duplicate, {{"item", CraftName(item_Infos[Item_Type].Name)}, {"i", i}, {"attribute", CraftName(Attribute_Infos[j].Name)}, {"name", string(Attribute_Infos[j].Name)}}));
         }
         if (!Count_Max1 || Info.Flags[Atmos1] || (/*File_Adm_Private->Schema != Schema_ebuCore_2014 ||*/ strcmp(Info.Name, "typeLabel") && strcmp(Info.Name, "typeDefinition"))) {
             // Handling generic errors from arrays
@@ -3371,13 +3386,13 @@ static void CheckErrors_Attributes(file_adm_private* File_Adm_Private, item Item
             if (Attribute.size() > 64) {
                 auto Attribute_Unicode = Ztring().From_UTF8(Attribute).To_Unicode();
                 if (Attribute_Unicode.size() > 64) {
-                    Item.AddError(Warning, Item_Type, i, ':' + string(Info.Name) + ':' + string(Info.Name) + " attribute value \"" + Attribute + "\" is long");
+                    Item.AddError(Warning, Item_Type, i, Adm_Message(conformance::Adm_AttributeValue_NotRecommendedLength, {{"name", string(Info.Name)}, {"actual", Attribute}}));
                 }
             }
             else if (Attribute.empty()) {
                 const auto& Attribute_Present = Item.Attributes_Present[j];
                 if (Attribute_Present) {
-                    Item.AddError(Warning, Item_Type, i, ':' + string(Info.Name) + ':' + string(Info.Name) + " attribute is present but empty");
+                    Item.AddError(Warning, Item_Type, i, Adm_Message(conformance::Adm_Attribute_Empty, {{"name", string(Info.Name)}}));
                 }
             }
         }
@@ -3424,7 +3439,7 @@ static void CheckErrors_Elements(file_adm_private* File_Adm_Private, item Item_T
             if (Elem.size() > 64) {
                 auto Elem_Unicode = Ztring().From_UTF8(Elem).To_Unicode();
                 if (Elem_Unicode.size() > 64) {
-                    Item.AddError(Warning, Item_Type, i, ':' + string(Info.Name) + ':' + string(Info.Name) + " element value \"" + Elem + "\" is long");
+                    Item.AddError(Warning, Item_Type, i, Adm_Message(conformance::Adm_ElementValue_NotRecommendedLength, {{"name", string(Info.Name)}, {"actual", Elem}}));
                 }
             }
             else if (Elem.empty() && Item_Type) {
@@ -3438,7 +3453,7 @@ static void CheckErrors_Elements(file_adm_private* File_Adm_Private, item Item_T
                 #undef ITEM_ELEM
                     break;
                 default:
-                    Item.AddError(Warning, Item_Type, i, ':' + string(Info.Name) + ':' + string(Info.Name) + " element is present but empty");
+                    Item.AddError(Warning, Item_Type, i, Adm_Message(conformance::Adm_Element_Empty, {{"name", string(Info.Name)}}));
                 }
             }
         }
@@ -3461,7 +3476,7 @@ static void CheckErrors_Element_Target(file_adm_private* File_Adm_Private, item 
                 const auto Item_ID_yyyyxxxx = Item_ID.substr(3, 8);
                 const auto TargetIDRef_yyyyxxxx = TargetIDRef.substr(3, 8);
                 if (Item_ID_yyyyxxxx != TargetIDRef_yyyyxxxx) {
-                    Item.AddError(IsAtmos ? Error : Warning, item_Type, i, ':' + CraftName(item_Infos[Target_Type].Name) + "IDRef:" + CraftName(item_Infos[Target_Type].Name) + "IDRef subelement with yyyyxxxx value \"" + TargetIDRef_yyyyxxxx + "\" not same as " + CraftName(item_Infos[item_Type].Name, true) + "ID attribute yyyyxxxx value \"" + Item_ID_yyyyxxxx + "\"" + (IsAtmos ? ADM_Atmos_1_0 : ""));
+                    Item.AddError(IsAtmos ? Error : Warning, item_Type, i, Adm_Message(conformance::Adm_IDRefyyyyxxxx_MismatchID, {{"name", CraftName(item_Infos[Target_Type].Name)}, {"actual", TargetIDRef_yyyyxxxx}, {"target", CraftName(item_Infos[item_Type].Name, true)}, {"expected", Item_ID_yyyyxxxx}}), IsAtmos ? Source_Atmos_1_0 : Source_ADM);
                 }
             }
         }
@@ -3484,7 +3499,7 @@ static void CheckErrors_Element_Target(file_adm_private* File_Adm_Private, item 
         if (Ref_Int < 0x1000) {
             if (Ref_Int > item_Infos[Target_Type].MaxKnown && Ref_Int_NotKnown.find(Ref_Int) == Ref_Int_NotKnown.end()) {
                 Ref_Int_NotKnown.insert(Ref_Int);
-                Item.AddError(Warning, item_Type, i, ":" + CraftName(item_Infos[Target_Type].Name) + "IDRef:" + CraftName(item_Infos[Target_Type].Name) + "IDRef value \"" + TargetIDRef + "\" is not a known value");
+                Item.AddError(Warning, item_Type, i, Adm_Message(conformance::Adm_IDRef_NotExpected, {{"name", CraftName(item_Infos[Target_Type].Name)}, {"actual", TargetIDRef}}));
             }
         }
         else {
@@ -3526,7 +3541,7 @@ static void CheckErrors_Element_Target(file_adm_private* File_Adm_Private, item 
                 }
             }
             if (!Target_Found) {
-                Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[Target_Type].Name) + "IDRef:" + CraftName(item_Infos[Target_Type].Name) + "IDRef value \"" + TargetIDRef + "\" shall match the " + CraftName(item_Infos[Target_Type].Name, true) + "ID attribute of an " + CraftName(item_Infos[Target_Type].Name) + " element");
+                Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_IDRef_Mismatch, {{"name", CraftName(item_Infos[Target_Type].Name)}, {"actual", TargetIDRef}, {"target", CraftName(item_Infos[Target_Type].Name, true)}, {"target_element", CraftName(item_Infos[Target_Type].Name)}}));
             }
         }
     }
@@ -3635,7 +3650,7 @@ void loudnessMetadata_Check(file_adm_private* File_Adm_Private, item Item_Type) 
     size_t j = Programme.Elements[Item_Type == item_audioProgramme ? (size_t)audioProgramme_loudnessMetadata : (size_t)audioContent_loudnessMetadata].size() - 1;
 
     if (loudnessMetadata.Elements[loudnessMetadata_integratedLoudness].empty() && loudnessMetadata.Elements[loudnessMetadata_dialogueLoudness].empty())
-        Programme.AddError(Error, string(":") + item_Infos[Item_Type].Name + to_string(i) + ":loudnessMetadata" + to_string(j) + ":integratedLoudness is not present", Source_AdvSSE_1);
+        Programme.AddError(Error, Adm_Message(conformance::Adm_integratedLoudness_Missing, {{"name", item_Infos[Item_Type].Name}, {"i", i}, {"j", j}}), Source_AdvSSE_1);
 
     MoveErrors(File_Adm_Private, item_loudnessMetadata);
 }
@@ -3656,10 +3671,10 @@ void screenWidth_Check(file_adm_private* File_Adm_Private) {
         char* End;
         auto Value = strtof(Element.c_str(), &End);
         if ((size_t)(End - Element.c_str()) != Element.size()) {
-            screenWidth.AddError(Error, ":X:X attribute value \"" + Element + "\" is malformed");
+            screenWidth.AddError(Error, Adm_Message(conformance::Adm_X_Malformed, {{"actual", Element}}));
         }
         else if (Value < 0 || Value > 2) {
-            screenWidth.AddError(Error, ":X:X attribute value \"" + Element + "\" is not permitted, permitted values are [0 - 2]");
+            screenWidth.AddError(Error, Adm_Message(conformance::Adm_X_NotPermitted, {{"actual", Element}}));
         }
     }
 }
@@ -3693,7 +3708,7 @@ void audioProgramme_Check(file_adm_private* File_Adm_Private) {
                     || Name[11] != ' '
                     || Name[12] != '('
                     || Name[Name.size() - 1] != ')'))) {
-            Programme.AddError(Error, string(1, ':') + item_Infos[item_audioProgramme].Attribute_Infos[audioProgramme_audioProgrammeName].Name + ':' + item_Infos[item_audioProgramme].Attribute_Infos[audioProgramme_audioProgrammeName].Name + " attribute value \"" + Name + "\" is not in the form \"Programme n\" or \"Programme n (description)\" (n = 1 to 4)", Source_DolbyE_1_2);
+            Programme.AddError(Error, Adm_Message(conformance::Adm_ProgrammeName_Malformed, {{"name", item_Infos[item_audioProgramme].Attribute_Infos[audioProgramme_audioProgrammeName].Name}, {"actual", Name}}), Source_DolbyE_1_2);
         }
     }
 
@@ -3720,7 +3735,7 @@ void audioContent_Check(file_adm_private* File_Adm_Private) {
             || Name.rfind("Content ", 0) != 0
             || Name[8] < '1'
             || Name[8] > '4') {
-            Content.AddError(Error, string(1, ':') + item_Infos[item_audioContent].Attribute_Infos[audioContent_audioContentName].Name + ':' + item_Infos[item_audioContent].Attribute_Infos[audioContent_audioContentName].Name + " attribute value \"" + Name + "\" is not in the form \"Content n\" (n = 1 to 4)", Source_DolbyE_1_2);
+            Content.AddError(Error, Adm_Message(conformance::Adm_ContentName_Malformed, {{"name", item_Infos[item_audioContent].Attribute_Infos[audioContent_audioContentName].Name}, {"actual", Name}}), Source_DolbyE_1_2);
         }
     }
 
@@ -3733,7 +3748,7 @@ void audioContent_Check(file_adm_private* File_Adm_Private) {
                 const auto ID_wwww = ID.substr(4);
                 const auto audioObjectIDRef_wwww = audioObjectIDRef.substr(3);
                 if (ID_wwww != audioObjectIDRef_wwww) {
-                    Content.AddError(Error, ":audioContent" + to_string(i) + ":audioObjectIDRef:audioObjectIDRef wwww value " + audioObjectIDRef_wwww + " is not same as audioContentID wwww value " + ID_wwww, Source_AdvSSE_1);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_audioObjectIDRefwwww_MismatchAudioContentID, {{"i", i}, {"actual", audioObjectIDRef_wwww}, {"expected", ID_wwww}}), Source_AdvSSE_1);
                 }
             }
         }
@@ -3745,7 +3760,7 @@ void audioContent_Check(file_adm_private* File_Adm_Private) {
     for (size_t k = audioContentLabel_Start; k < ContentLabels.size(); k++) {
         const auto& language = ContentLabels[k].Attributes[audioContentLabel_language];
         if (PreviousLanguages.find(language) != PreviousLanguages.end()) {
-            ContentLabels[k].AddError(Error, item_audioContentLabel, k - audioContentLabel_Start, ":language:language attribute value \"" + language + "\" shall be unique");
+            ContentLabels[k].AddError(Error, item_audioContentLabel, k - audioContentLabel_Start, Adm_Message(conformance::Adm_language_Duplicate, {{"actual", language}}));
         }
         else {
             PreviousLanguages.insert(language);
@@ -3786,7 +3801,7 @@ void audioObject_Check(file_adm_private* File_Adm_Private) {
             || Name.rfind("Object ", 0) != 0
             || Name[7] < '1'
             || Name[7] > '4') {
-            Object.AddError(Error, string(1, ':') + item_Infos[item_audioObject].Attribute_Infos[audioObject_audioObjectName].Name + ':' + item_Infos[item_audioObject].Attribute_Infos[audioObject_audioObjectName].Name + " attribute value \"" + Name + "\" is not in the form \"Object n\" (n = 1 to 4)", Source_DolbyE_1_2);
+            Object.AddError(Error, Adm_Message(conformance::Adm_ObjectName_Malformed, {{"name", item_Infos[item_audioObject].Attribute_Infos[audioObject_audioObjectName].Name}, {"actual", Name}}), Source_DolbyE_1_2);
         }
     }
 }
@@ -3907,22 +3922,32 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
     const auto& Elements = BlockFormat.Elements;
     static const source Both[] = { Source_Ebu3392, Source_Ebu3393 };
 
-    auto AddError = [&](const string& Sub, const string& Message, source Source) {
-        BlockFormat.AddError(Error, ':' + Sub + ':' + Message, Source);
+    auto AddError = [&](conformance::id Id, conformance::args Args, source Source) {
+        BlockFormat.AddError(Error, Adm_Message(Id, std::move(Args)), Source);
     };
-    auto AddError_Both = [&](const string& Sub, const string& Message) {
+    auto AddError_Both = [&](conformance::id Id, const conformance::args& Args) {
         for (const auto Source : Both) {
-            AddError(Sub, Message, Source);
+            AddError(Id, Args, Source);
         }
     };
     auto CheckCount = [&](size_t Element, size_t Min, size_t Max, source Source) {
         const auto Count = Elements[Element].size();
         const string Name = item_Infos[item_audioBlockFormat].Element_Infos[Element].Name;
         if (Count < Min) {
-            AddError(Name, Name + (Count ? (" subelement count " + to_string(Count) + " is not permitted, min is " + to_string(Min)) : string(" element is not present")), Source);
+            if (Count) {
+                AddError(conformance::Adm_SubelementCount_LessThanMinimum, {{"path", ""}, {"name", Name}, {"actual", Count}, {"expected", Min}}, Source);
+            }
+            else {
+                AddError(conformance::Adm_Element_Missing, {{"path", ""}, {"name", Name}}, Source);
+            }
         }
         else if (Count > Max) {
-            AddError(Name, Name + (Max ? (" subelement count " + to_string(Count) + " is not permitted, max is " + to_string(Max)) : string(" element is present")), Source);
+            if (Max) {
+                AddError(conformance::Adm_SubelementCount_MoreThanMaximum, {{"path", ""}, {"name", Name}, {"actual", Count}, {"expected", Max}}, Source);
+            }
+            else {
+                AddError(conformance::Adm_Element_Present, {{"path", ""}, {"name", Name}}, Source);
+            }
         }
     };
     auto CheckCount_Both = [&](size_t Element, size_t Min, size_t Max) {
@@ -3937,7 +3962,7 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
     if (ID.size() == 20 && ID[11] == '_' && IsHexaDigit(ID, 12, 8)) {
         const auto ID_z = (int64s)strtoul(ID.substr(12, 8).c_str(), nullptr, 16);
         if (BlockFormat_Pos && ID_z_Previous >= 0 && ID_z != ID_z_Previous + 1) {
-            AddError_Both("audioBlockFormatID", "audioBlockFormatID attribute zzzzzzzz value \"" + ID.substr(12) + "\" does not follow the previous audioBlockFormat value");
+            AddError_Both(conformance::Adm_audioBlockFormatIDzzzzzzzz_MismatchPrevious, {{"actual", ID.substr(12)}});
         }
         ID_z_Previous = ID_z;
     }
@@ -3947,21 +3972,21 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
 
     // rtime and duration
     if (!BlockFormat_Pos && rtime.IsValid() && rtime.ToSeconds()) {
-        AddError_Both("rtime", "rtime attribute value is not 0 for the first audioBlockFormat");
+        AddError_Both(conformance::Adm_rtime_WrongInFirstBlock, {});
     }
     double duration_Seconds = -1;
     if (duration.IsValid()) {
         duration_Seconds = duration.ToSeconds();
         if (!duration_Seconds && BlockFormat_Pos) {
-            AddError_Both("duration", "duration attribute value 0 is permitted only for the first audioBlockFormat");
+            AddError_Both(conformance::Adm_duration_NotPermitted0, {});
         }
         else if (duration_Seconds && duration_Seconds < 0.001) {
-            AddError("duration", "duration attribute value is less than the minimum block duration of 1 ms", Source_Ebu3393);
+            AddError(conformance::Adm_duration_LessThanMinimum, {}, Source_Ebu3393);
         }
     }
     auto& LastBlockFormatEnd = File_Adm_Private->Ebu_LastBlockFormatEnd;
     if (BlockFormat_Pos && LastBlockFormatEnd.IsValid() && rtime.IsValid() && LastBlockFormatEnd != rtime) {
-        AddError_Both("rtime", "rtime attribute value does not match the rtime + duration of the previous audioBlockFormat");
+        AddError_Both(conformance::Adm_rtime_MismatchPreviousBlockEnd, {});
     }
     LastBlockFormatEnd = (rtime.IsValid() && duration.IsValid()) ? (rtime + duration) : TimeCode();
     if (Type == Type_Objects) {
@@ -3969,9 +3994,9 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
         for (const auto Timing : Timings) {
             if (!BlockFormat.Attributes_Present[Timing]) {
                 const string Name = item_Infos[item_audioBlockFormat].Attribute_Infos[Timing].Name;
-                AddError(Name, Name + " attribute is not present", Source_Ebu3392);
+                AddError(conformance::Adm_Attribute_Missing, {{"path", ""}, {"name", Name}}, Source_Ebu3392);
                 if (BlockFormat_Pos) { // Dynamic audioChannelFormat, first audioBlockFormat is checked with the audioChannelFormat
-                    AddError(Name, Name + " attribute is not present", Source_Ebu3393);
+                    AddError(conformance::Adm_Attribute_Missing, {{"path", ""}, {"name", Name}}, Source_Ebu3393);
                 }
             }
         }
@@ -3985,7 +4010,7 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
             char* End;
             const auto Value = strtod(interpolationLength.c_str(), &End);
             if (!*End && Value > duration_Seconds) {
-                AddError_Both("jumpPosition", "jumpPosition interpolationLength attribute value \"" + interpolationLength + "\" is greater than the audioBlockFormat duration");
+                AddError_Both(conformance::Adm_interpolationLength_MoreThanDuration, {{"actual", interpolationLength}});
             }
         }
     }
@@ -4022,10 +4047,10 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
             const auto IsHorizontal = Coordinate == Azimuth || Coordinate == X;
             const auto IsVertical = Coordinate == Elevation || Coordinate == Z;
             if (Bound != Bound_None || !(IsHorizontal || IsVertical)) {
-                AddError("position", "position@coordinate=\"" + Coordinate_Name + "\"" + (Bound != Bound_None ? string(" with bound") : string()) + " screenEdgeLock attribute is present", Source_Ebu3392);
+                AddError(Bound != Bound_None ? conformance::Adm_screenEdgeLock_PresentWithBound : conformance::Adm_screenEdgeLock_Present, {{"coordinate", Coordinate_Name}}, Source_Ebu3392);
             }
             else if ((IsHorizontal && screenEdgeLock != "left" && screenEdgeLock != "right") || (IsVertical && screenEdgeLock != "top" && screenEdgeLock != "bottom")) {
-                AddError("position", "position@coordinate=\"" + Coordinate_Name + "\" screenEdgeLock attribute value \"" + screenEdgeLock + "\" is not permitted, permitted values are " + (IsHorizontal ? "\"left\" or \"right\"" : "\"top\" or \"bottom\""), Source_Ebu3392);
+                AddError(conformance::Adm_screenEdgeLock_NotPermitted, {{"coordinate", Coordinate_Name}, {"actual", screenEdgeLock}, {"expected1", IsHorizontal ? "left" : "top"}, {"expected2", IsHorizontal ? "right" : "bottom"}}, Source_Ebu3392);
             }
         }
     }
@@ -4039,15 +4064,24 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
         }
     }
     if (HasPolar && HasCartesian) {
-        AddError_Both("position", "position elements mix polar and Cartesian coordinates");
+        AddError_Both(conformance::Adm_position_NotPermittedMixedCoordinates, {});
     }
     auto CheckPosition = [&](size_t Coordinate, size_t Bound, size_t Min, size_t Max, source Source) {
         const auto Count = Coordinate_Counts[Coordinate][Bound];
         if (Count >= Min && Count <= Max) {
             return;
         }
-        const auto Name = string("position@coordinate=\"") + Coordinate_Names[Coordinate] + '\"' + (Bound == Bound_Min ? "@bound=\"min\"" : (Bound == Bound_Max ? "@bound=\"max\"" : ""));
-        AddError("position", Name + (Count ? (" element count " + to_string(Count) + " is not permitted, " + (Count < Min ? "min" : "max") + " is " + to_string(Count < Min ? Min : Max)) : string(" element is not present")), Source);
+        conformance::args Args{{"coordinate", Coordinate_Names[Coordinate]}};
+        if (Bound == Bound_Min || Bound == Bound_Max) {
+            Args.emplace_back("bound", Bound == Bound_Min ? "min" : "max");
+        }
+        if (!Count) {
+            AddError(conformance::Adm_positionCoordinate_Missing, std::move(Args), Source);
+            return;
+        }
+        Args.emplace_back("actual", Count);
+        Args.emplace_back("expected", Count < Min ? Min : Max);
+        AddError(Count < Min ? conformance::Adm_positionCoordinateCount_LessThanMinimum : conformance::Adm_positionCoordinateCount_MoreThanMaximum, std::move(Args), Source);
     };
     if ((Type == Type_DirectSpeakers || Type == Type_Objects) && !(HasPolar && HasCartesian)) {
         const auto First = HasCartesian ? X : Azimuth;
@@ -4071,15 +4105,15 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
             CheckPosition(Coordinate, Bound_Max, 0, 1, Source_Ebu3392);
         }
         if (HasBound) {
-            AddError("position", "position bound attribute is present", Source_Ebu3393);
+            AddError(conformance::Adm_positionBound_Present, {}, Source_Ebu3393);
         }
         if (ScreenEdgeLock_Count > 2) {
-            AddError("position", "position screenEdgeLock attribute count " + to_string(ScreenEdgeLock_Count) + " is not permitted, max is 2", Source_Ebu3393);
+            AddError(conformance::Adm_screenEdgeLockCount_MoreThan2, {{"actual", ScreenEdgeLock_Count}}, Source_Ebu3393);
         }
         CheckCount(audioBlockFormat_speakerLabel, 1, 1, Source_Ebu3393);
         for (const auto& speakerLabel : Elements[audioBlockFormat_speakerLabel]) {
             if (HasCartesian ? !Ebu_IsBS2388SpeakerLabel(speakerLabel) : !Ebu_IsBS2051SpeakerLabel(speakerLabel)) {
-                BlockFormat.AddError(Warning, ":speakerLabel:speakerLabel element value \"" + speakerLabel + "\" does not use the " + (HasCartesian ? "ITU-R BS.2388 speaker label style (e.g. U_FL)" : "ITU-R BS.2051 speaker label style (e.g. M+030)"), Source_Ebu3393);
+                BlockFormat.AddError(Warning, Adm_Message(conformance::Adm_speakerLabel_NotRecommendedStyle, {{"actual", speakerLabel}, {"style", HasCartesian ? "ITU-R BS.2388" : "ITU-R BS.2051"}, {"example", HasCartesian ? "U_FL" : "M+030"}}), Source_Ebu3393);
             }
         }
         if (!HasCartesian && Coordinate_Counts[Azimuth][Bound_None] == 1 && Coordinate_Counts[Elevation][Bound_None] == 1) {
@@ -4111,7 +4145,7 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
                         }
                     }
                     if (!Found) {
-                        BlockFormat.AddError(Warning, ":speakerLabel:speakerLabel element with ITU-R BS.2051 SP Label \"" + SP_Label + "\" or its URI is not present", Source_Ebu3392);
+                        BlockFormat.AddError(Warning, Adm_Message(conformance::Adm_speakerLabel_MissingSPLabel, {{"expected", SP_Label}}), Source_Ebu3392);
                     }
                 }
             }
@@ -4119,7 +4153,7 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
         if (HasCartesian) {
             CheckCount(audioBlockFormat_cartesian, 1, 1, Source_Ebu3393);
             if (Elements[audioBlockFormat_cartesian].size() == 1 && Elements[audioBlockFormat_cartesian][0] != "1") {
-                AddError("cartesian", "cartesian element value \"" + Elements[audioBlockFormat_cartesian][0] + "\" is not permitted, permitted value is 1", Source_Ebu3393);
+                AddError(conformance::Adm_cartesian_NotPermittedForCartesianPosition, {{"actual", Elements[audioBlockFormat_cartesian][0]}}, Source_Ebu3393);
             }
         }
         break;
@@ -4127,7 +4161,7 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
         CheckCount(audioBlockFormat_outputChannelFormatIDRef, 1, 1, Source_Ebu3392);
         for (const auto& IDRef : Elements[audioBlockFormat_outputChannelFormatIDRef]) {
             if (IDRef.size() < 7 || IDRef.compare(0, 7, "AC_0001")) {
-                AddError("outputChannelFormatIDRef", "outputChannelFormatIDRef value \"" + IDRef + "\" is not permitted, only typeLabel 0001 is permitted", Source_Ebu3392);
+                AddError(conformance::Adm_IDRef_NotPermittedTypeLabel, {{"path", ""}, {"name", "outputChannelFormatIDRef"}, {"actual", IDRef}}, Source_Ebu3392);
             }
         }
         CheckCount(audioBlockFormat_outputChannelFormatIDRef, 0, 1, Source_Ebu3393);
@@ -4145,12 +4179,12 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
         if (Elements[audioBlockFormat_zoneExclusion].size() == 1 && !Items[item_zoneExclusion].Items.empty()) {
             const auto Zone_Count = Items[item_zoneExclusion].Items.back().Elements[zoneExclusion_zone].size();
             if (Zone_Count > 4) {
-                AddError("zoneExclusion", "zone subelement count " + to_string(Zone_Count) + " is not permitted, max is 4", Source_Ebu3393);
+                AddError(conformance::Adm_zoneCount_MoreThan4, {{"actual", Zone_Count}}, Source_Ebu3393);
             }
         }
         for (const auto& importance : Elements[audioBlockFormat_importance]) {
             if (importance != "10") {
-                AddError("importance", "importance element value \"" + importance + "\" is not permitted, importance element should not be used or set to 10", Source_Ebu3392);
+                AddError(conformance::Adm_importance_NotPermittedNot10, {{"actual", importance}}, Source_Ebu3392);
             }
         }
         break;
@@ -4201,7 +4235,7 @@ static void Ebu_audioBlockFormat_Check(file_adm_private* File_Adm_Private, type 
     }
     else if (importance != Info.importance && !Info.ImportanceVaries) {
         Info.ImportanceVaries = true;
-        BlockFormat.AddError(Warning, ":importance:importance element value \"" + importance + "\" varies within the audioChannelFormat, previous value is \"" + Info.importance + "\"", Source_Ebu3393);
+        BlockFormat.AddError(Warning, Adm_Message(conformance::Adm_importance_NotConstant, {{"actual", importance}, {"previous", Info.importance}}), Source_Ebu3393);
     }
 }
 
@@ -4219,7 +4253,7 @@ static void Ebu_coefficient_Check(Item_Struct& Coefficient) {
         char* End;
         const auto Value = strtod(delay.c_str(), &End);
         if (!*End && (Value < 0 || Value > 1000)) {
-            Coefficient.AddError(Error, ":delay:delay attribute value \"" + delay + "\" is not permitted, permitted values are [0 - 1000]", Source_Ebu3392);
+            Coefficient.AddError(Error, Adm_Message(conformance::Adm_delay_NotPermitted, {{"actual", delay}}), Source_Ebu3392);
         }
     }
 
@@ -4256,10 +4290,10 @@ static void Ebu_audioChannelFormat_Check(file_adm_private* File_Adm_Private) {
     for (const auto Timing : Timings) {
         const string Name = item_Infos[item_audioBlockFormat].Attribute_Infos[Timing].Name;
         if (BlockFormat_Count == 1 && FirstBlockFormat.Attributes_Present[Timing]) {
-            ChannelFormat.AddError(Error, item_audioChannelFormat, i, ":audioBlockFormat0:" + Name + ':' + Name + " attribute is present but this audioChannelFormat is static", Source_Ebu3393);
+            ChannelFormat.AddError(Error, item_audioChannelFormat, i, Adm_Message(conformance::Adm_TimingAttribute_PresentInStaticChannelFormat, {{"name", Name}}), Source_Ebu3393);
         }
         if (BlockFormat_Count > 1 && IsObjects && !FirstBlockFormat.Attributes_Present[Timing]) {
-            ChannelFormat.AddError(Error, item_audioChannelFormat, i, ":audioBlockFormat0:" + Name + ':' + Name + " attribute is not present", Source_Ebu3393);
+            ChannelFormat.AddError(Error, item_audioChannelFormat, i, Adm_Message(conformance::Adm_Attribute_Missing, {{"path", "audioBlockFormat0"}, {"name", Name}}), Source_Ebu3393);
         }
     }
 }
@@ -4309,12 +4343,12 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                         HasFrameStart = true;
                     }
                     if (Element_Pos == audioBlockFormat_rtime && frameFormat_start_TC.IsValid() && frameFormat_start_TC != Start_TC) {
-                        BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + ':' + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + " attribute value does not match the frameFormat start attribute value", Source_AdvSSE_1);
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_AttributeValue_MismatchFrameFormatStart, {{"name", item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name}}), Source_AdvSSE_1);
                     }
                 }
                 static const TimeCode Zero_TC(0, 0, 0, 0, 0);
                 if (!HasFrameStart && Start_TC != Zero_TC) {
-                    BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + ':' + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + " attribute value is not 0", Source_AdvSSE_1);
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_AttributeValue_WrongNot0, {{"name", item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name}}), Source_AdvSSE_1);
                 }
             }
             return Start_TC;
@@ -4336,7 +4370,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
             if (Duration_TC.IsValid()) {
                 const auto Duration_ms = Duration_TC.ToMilliseconds();
                 if (Duration_ms && Duration_ms < 5) {
-                    BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + ':' + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + " attribute value is not permitted, permitted values are 0 or > 5 ms", Source_AdvSSE_1);
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_AttributeValue_NotPermittedDuration, {{"name", item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name}}), Source_AdvSSE_1);
                 }
             }
             return Duration_TC;
@@ -4348,7 +4382,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
     };
     auto CheckTimeOffset = [&](size_t Element_Pos, TimeCode& LastBlockFormatEnd, const TimeCode& Start, const TimeCode& Duration) {
         if (audioBlockFormat_Count != 1 && LastBlockFormatEnd.IsValid() && Start.IsValid() && LastBlockFormatEnd != Start) {
-            BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + ':' + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + " attribute value does not match the previous audioBlockFormat", Source_AdvSSE_1);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_AttributeValue_MismatchPreviousBlock, {{"name", item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name}}), Source_AdvSSE_1);
         }
         if (Start.IsValid() && Duration.IsValid()) {
             LastBlockFormatEnd = Start + Duration;
@@ -4379,7 +4413,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
     for (size_t k = 0; k < channelLocks.size(); k++) {
         const auto& channelLock = channelLocks[k];
         if (channelLock != "0" && channelLock != "1") {
-            BlockFormat.AddError(Error, ":channelLock" + to_string(k) + ":GeneralCompliance:channelLock element value " + channelLock + " is not permitted, permitted value are \"0\" or \"1\"");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_channelLock_NotPermitted, {{"k", k}, {"actual", channelLock}}));
         }
     }
 
@@ -4389,13 +4423,13 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         char* End;
         auto Value = strtof(Element.c_str(), &End);
         if ((size_t)(End - Element.c_str()) != Element.size()) {
-            BlockFormat.AddError(Error, ":diffuse" + to_string(k) + ":GeneralCompliance:diffuse element value \"" + Element + "\" is malformed");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_diffuse_Malformed, {{"k", k}, {"actual", Element}}));
         }
         else if (Value < 0 || Value > 1) {
-            BlockFormat.AddError(Error, ":diffuse" + to_string(k) + ":GeneralCompliance:diffuse element value \"" + Element + "\" is not permitted, permitted values are [0 - 1]");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_diffuse_NotPermittedRange, {{"k", k}, {"actual", Element}}));
         }
         else if (Value != 0 && Value != 1) {
-            BlockFormat.AddError(Error, ":diffuse" + to_string(k) + ":GeneralCompliance:diffuse element value \"" + Element + "\" is not permitted, permitted values are 0 or 1", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_diffuse_NotPermitted, {{"k", k}, {"actual", Element}}), Source_Atmos_1_0);
         }
     }
 
@@ -4407,7 +4441,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         char* End;
         auto Value = strtof(Element.c_str(), &End);
         if ((size_t)(End - Element.c_str()) != Element.size()) {
-            BlockFormat.AddError(Error, ":gain:gain attribute value \"" + Element + "\" is malformed");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_gainAttribute_Malformed, {{"actual", Element}}));
         }
         else if (Value){
             Gains_Not0 = Element;
@@ -4421,17 +4455,17 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         char* End;
         auto Value = strtof(Element.c_str(), &End);
         if ((size_t)(End - Element.c_str()) != Element.size()) {
-            BlockFormat.AddError(Error, ":importance:importance element value \"" + Element + "\" is malformed");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_importance_Malformed, {{"actual", Element}}));
         }
         else if (Value < 0 || Value > 10) {
-            BlockFormat.AddError(Error, ":importance:importance element value \"" + Element + "\" is not permitted, permitted values are [0 - 10]");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_importance_NotPermitted, {{"actual", Element}}));
         }
         else if (Value == 0) {
             if (BlockFormat.Elements[audioBlockFormat_gain].empty()) {
-                BlockFormat.AddError(Error, ":gain element is not present", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_gain_Missing, {}), Source_Atmos_1_0);
             }
             else {
-                BlockFormat.AddError(Error, ":gain" + to_string(Gains_Not0_Pos) + ":gain element value \"" + Gains_Not0 + "\" is not permitted, permitted value is 0 due to importance element value not 0", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_gain_NotPermittedWithImportance, {{"index", Gains_Not0_Pos}, {"actual", Gains_Not0}}), Source_Atmos_1_0);
             }
         }
     }
@@ -4440,14 +4474,14 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
     for (size_t k = 0; k < jumpPositions.size(); k++) {
         const auto& jumpPosition = jumpPositions[k];
         if (jumpPosition != "0" && jumpPosition != "1") {
-            BlockFormat.AddError(Error, ":jumpPosition" + to_string(k) + ":GeneralCompliance:jumpPosition element value " + jumpPosition + " is not permitted, permitted value are \"0\" or  \"1\"");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_jumpPosition_NotPermitted, {{"k", k}, {"actual", jumpPosition}}));
         }
     }
     switch (jumpPositions.size()) {
     case 0:
         switch (Type) {
         case Type_Objects:
-            BlockFormat.AddError(Error, ":jumpPosition:jumpPosition element is not present", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_jumpPosition_Missing, {}), Source_Atmos_1_0);
             break;
         default:;
         }
@@ -4455,7 +4489,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
     default:
         switch (Type) {
         case Type_DirectSpeakers:
-            BlockFormat.AddError(Error, ":GeneralCompliance:jumpPosition subelement count " + to_string(jumpPositions.size()) + " is not permitted, max is 1", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_jumpPositionCount_MoreThan1, {{"actual", jumpPositions.size()}}), Source_Atmos_1_0);
             break;
         default:;
         }
@@ -4470,17 +4504,17 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 char* End;
                 auto Value = strtof(interpolationLength.c_str(), &End);
                 if ((size_t)(End - interpolationLength.c_str()) != interpolationLength.size()) {
-                    BlockFormat.AddError(Error, ":jumpPosition0:interpolationLength:interpolationLength attribute value \"" + interpolationLength + "\" is malformed");
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_interpolationLength_Malformed, {{"actual", interpolationLength}}));
                 }
                 else {
                     float ValidValue = j ? 0.005208 : 0;
                     if (Value != ValidValue) {
-                        BlockFormat.AddError(Error, ":jumpPosition0:interpolationLength:interpolationLength attribute value \"" + interpolationLength + "\" is not permitted, permitted value is " + (j ? "0.005208" : "0"), Source_Atmos_1_0);
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_interpolationLength_NotPermitted, {{"actual", interpolationLength}, {"expected", j ? "0.005208" : "0"}}), Source_Atmos_1_0);
                     }
                 }
             }
             else {
-                BlockFormat.AddError(Error, ":jumpPosition0:interpolationLength attribute is not present", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_interpolationLength_Missing, {}), Source_Atmos_1_0);
             }
             break;
         }
@@ -4491,18 +4525,18 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
 
     if (Type == Type_DirectSpeakers) {
         if (BlockFormat.Attributes_Present[audioBlockFormat_rtime]) {
-            BlockFormat.AddError(Error, ":rtime:rtime attribute is present", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_rtime_Present, {}), Source_Atmos_1_0);
         }
         if (BlockFormat.Attributes_Present[audioBlockFormat_duration]) {
-            BlockFormat.AddError(Error, ":duration:duration attribute is present", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_duration_Present, {}), Source_Atmos_1_0);
         }
     }
     if (Type == Type_Objects) {
         if (!BlockFormat.Attributes_Present[audioBlockFormat_rtime]) {
-            BlockFormat.AddError(Error, ":rtime:rtime attribute is not present", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_rtime_Missing, {}), Source_Atmos_1_0);
         }
         if (!BlockFormat.Attributes_Present[audioBlockFormat_duration]) {
-            BlockFormat.AddError(Error, ":duration:duration attribute is not present", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_duration_Missing, {}), Source_Atmos_1_0);
         }
     }
 
@@ -4529,7 +4563,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 Found = ID_Block_yyyyxxxx_Up == ID_yyyyxxxx_Up;
             }
             if (!Found) {
-                ChannelFormat.AddError(File_Adm_Private->IsAtmos ? Error : Warning, ":audioChannelFormat" + to_string(i) + ":audioBlockFormat" + to_string(j) + ":audioBlockFormatID:audioBlockFormatID attribute with yyyyxxxx value \"" + ID_Block_yyyyxxxx + "\" not same as audioChannelFormatID attribute yyyyxxxx value \"" + ID_yyyyxxxx + "\"", File_Adm_Private->IsAtmos ? Source_Atmos_1_0 : Source_ADM);
+                ChannelFormat.AddError(File_Adm_Private->IsAtmos ? Error : Warning, Adm_Message(conformance::Adm_audioBlockFormatIDyyyyxxxx_Mismatch, {{"i", i}, {"j", j}, {"actual", ID_Block_yyyyxxxx}, {"expected", ID_yyyyxxxx}}), File_Adm_Private->IsAtmos ? Source_Atmos_1_0 : Source_ADM);
             }
         }
         const auto ID_Block_zzzzzzzz = ID_Block.substr(12, 8);
@@ -4537,7 +4571,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         auto ID_Block_zzzzzzzz_Expected = j + HasNoInit;
         if ((HasNoInit || !j) && ID_Block_zzzzzzzz_Int != ID_Block_zzzzzzzz_Expected) {
             const auto ID_Block_Expected = ID_Block.substr(0, 12) + Hex2String(ID_Block_zzzzzzzz_Expected, 8);
-            BlockFormat.AddError(Error, ":audioBlockFormatID:audioBlockFormatID attribute value \"" + ID_Block + "\" shall be \"" + ID_Block_Expected + "\" in order to match the audioBlockFormat index");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_audioBlockFormatID_MismatchIndex, {{"actual", ID_Block}, {"expected", ID_Block_Expected}}));
         }
     }
 
@@ -4553,7 +4587,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 }
             }
             if (!IsInList) {
-                BlockFormat.AddError(Error, string(":GeneralConformance:") + item_Infos[item_audioBlockFormat].Element_Infos[l].Name + " subelement is present");
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_BlockFormatSubelement_Present, {{"name", item_Infos[item_audioBlockFormat].Element_Infos[l].Name}}));
             }
         }
         };
@@ -4563,17 +4597,17 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         const audioBlockFormat_Element BlockFormat_DirectSpeakers_List[] = { audioBlockFormat_cartesian, audioBlockFormat_speakerLabel, audioBlockFormat_position }; // TODO: cartesian is not in specs but lot of files have it
         List_Check((audioBlockFormat_Element*)&BlockFormat_DirectSpeakers_List, sizeof(BlockFormat_DirectSpeakers_List) / sizeof(*BlockFormat_DirectSpeakers_List));
         if (BlockFormat.Elements[audioBlockFormat_speakerLabel].empty()) {
-            BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Element_Infos[audioBlockFormat_speakerLabel].Name + ':' + item_Infos[item_audioBlockFormat].Element_Infos[audioBlockFormat_speakerLabel].Name + " element is not present");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_BlockFormatElement_Missing, {{"name", item_Infos[item_audioBlockFormat].Element_Infos[audioBlockFormat_speakerLabel].Name}}));
         }
         else {
             const auto& speakerLabel = BlockFormat.Elements[audioBlockFormat_speakerLabel].back();
             speakerLabel_ChannelAssignment = Atmos_audioChannelFormat_Pos(speakerLabel, true);
             if (speakerLabel_ChannelAssignment == (atmos_audioChannelFormatName)-1) {
-                BlockFormat.AddError(Error, ":speakerLabel:speakerLabel element value " + speakerLabel + " is not permitted", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_speakerLabel_NotPermitted, {{"actual", speakerLabel}}), Source_Atmos_1_0);
             }
             else {
                 if (ChannelAssignment != (atmos_audioChannelFormatName)-1 && speakerLabel_ChannelAssignment != ChannelAssignment) {
-                    BlockFormat.AddError(Error, ":speakerLabel:speakerLabel element value " + speakerLabel + " is not permitted, permitted value is " + Atmos_audioChannelFormat_Content[ChannelAssignment].SpeakerLabel + "", Source_Atmos_1_0);
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_speakerLabel_NotPermittedExpected, {{"actual", speakerLabel}, {"expected", Atmos_audioChannelFormat_Content[ChannelAssignment].SpeakerLabel}}), Source_Atmos_1_0);
                 }
             }
         }
@@ -4591,15 +4625,15 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         char* End;
         is_cartesian = strtoul(cartesian.c_str(), &End, 10);
         if (to_string(is_cartesian) != cartesian) {
-            BlockFormat.AddError(Error, ":cartesian:cartesian element value \"" + cartesian + "\" is malformed");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_cartesian_Malformed, {{"actual", cartesian}}));
             is_cartesian = (unsigned long)-1;
         }
         else if (is_cartesian > 1) {
-            BlockFormat.AddError(Error, ":cartesian:cartesian element value \"" + cartesian + "\" is not permitted, permitted values are 0 or 1");
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_cartesian_NotPermitted, {{"actual", cartesian}}));
         }
         else {
             if (!is_cartesian) {
-                BlockFormat.AddError(Error, ":cartesian:cartesian element value is not 1", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_cartesian_Wrong, {}), Source_Atmos_1_0);
             }
         }
     }
@@ -4613,7 +4647,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 if (Position.Attributes[position_coordinate].size() == 1 && Position.Attributes[position_coordinate][0] >= 'X' && Position.Attributes[position_coordinate][0] <= 'Z') {
                     auto Pos = Position.Attributes[position_coordinate][0] - 'X';
                     if (HasXYZ[Pos]) {
-                        BlockFormat.AddError(Error, ":coordinate:coordinate@position=\"" + Position.Attributes[position_coordinate] + "\" element is not unique");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionCoordinate_Duplicate, {{"position_coordinate", Position.Attributes[position_coordinate]}}));
                     }
                     else {
                         HasXYZ.set(Pos);
@@ -4624,7 +4658,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 }
                 if (Pos < 3) {
                     if (HasAED[Pos]) {
-                        BlockFormat.AddError(Error, ":coordinate:coordinate@position=\"" + Position.Attributes[position_coordinate] + "\" element is not unique");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionCoordinate_Duplicate, {{"position_coordinate", Position.Attributes[position_coordinate]}}));
                     }
                     else {
                         HasAED.set(Pos);
@@ -4634,10 +4668,10 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         }
         if (HasXYZ.count() > HasAED.count()) {
             if (Type == Type_Objects) {
-                BlockFormat.AddError(Error, ":cartesian:cartesian element is not present");
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_cartesian_Missing, {}));
             }
             else {
-                BlockFormat.AddError(Error, ":cartesian:cartesian element is not present", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_cartesian_Missing, {}), Source_Atmos_1_0);
             }
 
             is_cartesian = 1;
@@ -4651,7 +4685,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
 
         if (Type == Type_Objects) {
             if (is_cartesian == 0) {
-                BlockFormat.AddError(Error, ":position:position element use polar attributes", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_position_NotPermittedPolar, {}), Source_Atmos_1_0);
             }
         }
     }
@@ -4667,7 +4701,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 }
                 if (Pos < 3) {
                     if (HasAED[Pos]) {
-                        BlockFormat.AddError(Error, ":coordinate:coordinate@position=\"" + Position.Attributes[position_coordinate] + "\" element is not unique");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionCoordinate_Duplicate, {{"position_coordinate", Position.Attributes[position_coordinate]}}));
                     }
                     else {
                         HasAED.set(Pos);
@@ -4676,20 +4710,20 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                     char* End;
                     auto Value = strtof(Element.c_str(), &End);
                     if ((size_t)(End - Element.c_str()) != Element.size()) {
-                        BlockFormat.AddError(Error, ":position" + to_string(k) + ":GeneralCompliance:position element value \"" + BlockFormat.Elements[audioBlockFormat_position][k] + "\" is malformed");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_position_Malformed, {{"k", k}, {"actual", BlockFormat.Elements[audioBlockFormat_position][k]}}));
                     }
                     else if (Value < Cartesian_0_Limits[Pos][0] || Value > Cartesian_0_Limits[Pos][1]) {
-                        BlockFormat.AddError(Error, ":position" + to_string(k) + ":GeneralCompliance:position element value \"" + BlockFormat.Elements[audioBlockFormat_position][k] + "\" is not permitted, permitted values are [" + to_string(Cartesian_0_Limits[Pos][0]) + " - " + to_string(Cartesian_0_Limits[Pos][1]) + "]");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_position_NotPermitted, {{"k", k}, {"actual", BlockFormat.Elements[audioBlockFormat_position][k]}, {"min", to_string(Cartesian_0_Limits[Pos][0])}, {"max", to_string(Cartesian_0_Limits[Pos][1])}}));
                     }
                 }
                 else {
-                    BlockFormat.AddError(Error, ":position" + to_string(k) + ":coordinate:coordinate attribute \"" + Position.Attributes[position_coordinate] + "\" is present");
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_coordinate_Present, {{"k", k}, {"position_coordinate", Position.Attributes[position_coordinate]}}));
                 }
             }
         }
         for (size_t k = 0; k < 2; k++) {
             if (!HasAED[k]) {
-                BlockFormat.AddError(Error, ":position" + to_string(k) + ":coordinate:coordinate==\"" + Cartesian_0_Names[k] + "\" element is not present");
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_coordinate_Missing, {{"k", k}, {"coordinate", Cartesian_0_Names[k]}}));
             }
         }
 
@@ -4713,7 +4747,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 if (Position.Attributes[position_coordinate].size() == 1 && Position.Attributes[position_coordinate][0] >= 'X' && Position.Attributes[position_coordinate][0] <= 'Z') {
                     auto Pos = Position.Attributes[position_coordinate][0] - 'X';
                     if (HasXYZ[Pos]) {
-                        BlockFormat.AddError(Error, ":coordinate:coordinate@position=\"" + Position.Attributes[position_coordinate] + "\" element is not unique");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionCoordinate_Duplicate, {{"position_coordinate", Position.Attributes[position_coordinate]}}));
                     }
                     HasXYZ.set(Pos);
                     const auto& Element = BlockFormat.Elements[audioBlockFormat_position][k];
@@ -4721,30 +4755,30 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                     Values[Pos] = strtof(Element.c_str(), &End);
                     if ((size_t)(End - Element.c_str()) != Element.size()) {
                         ValuesAreNok = true;
-                        BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Element_Infos[k].Name + ':' + item_Infos[item_audioBlockFormat].Element_Infos[k].Name + " element value \"" + Element + "\" is malformed");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_Malformed, {{"name", item_Infos[item_audioBlockFormat].Element_Infos[k].Name}, {"actual", Element}}));
                     }
                     else if (Values[Pos] < -1 || Values[Pos] > 1) {
                         ValuesAreNok = true;
-                        BlockFormat.AddError(Error, ":position" + to_string(k) + ":coordinate:coordinate=\"" + Position.Attributes[position_coordinate] + "\" element value \"" + BlockFormat.Elements[audioBlockFormat_position][k] + "\" is not permitted, permitted values are [-1,1]");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_coordinateValue_NotPermitted, {{"k", k}, {"coordinate", Position.Attributes[position_coordinate]}, {"actual", BlockFormat.Elements[audioBlockFormat_position][k]}}));
                     }
                 }
                 else {
-                    BlockFormat.AddError(Error, ":position" + to_string(k) + ":coordinate:coordinate attribute \"" + Position.Attributes[position_coordinate] + "\" is present");
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_coordinate_Present, {{"k", k}, {"position_coordinate", Position.Attributes[position_coordinate]}}));
                 }
             }
         }
         for (size_t l = 0; l < 2; l++) {
             if (!HasXYZ[l]) {
-                BlockFormat.AddError(Error, ":position:coordinate:coordinate==\"" + string(1, 'X' + l) + "\" element is not present");
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_coordinate_MissingXYZ, {{"coordinate", string(1, 'X' + l)}}));
             }
         }
         if (!ValuesAreNok && speakerLabel_ChannelAssignment != (atmos_audioChannelFormatName)-1) {
             auto position_ChannelAssignment = Atmos_audioChannelFormat_Pos(Values[0], Values[1], Values[2], speakerLabel_ChannelAssignment);
             if (position_ChannelAssignment == (atmos_audioChannelFormatName)-1) {
-                BlockFormat.AddError(Error, ":position:position@coordinate=\"X\" \"Y\" \"Z\" element value \"" + Ztring::ToZtring(Values[0], Values[0] != floor(Values[0]) ? 5 : 0).To_UTF8() + "\" \"" + Ztring::ToZtring(Values[1], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8() + "\" \"" + Ztring::ToZtring(Values[2], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8() + "\" is not valid", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionXYZ_NotPermitted, {{"x", Ztring::ToZtring(Values[0], Values[0] != floor(Values[0]) ? 5 : 0).To_UTF8()}, {"y", Ztring::ToZtring(Values[1], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}, {"z", Ztring::ToZtring(Values[2], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}}), Source_Atmos_1_0);
             }
             else if (position_ChannelAssignment != speakerLabel_ChannelAssignment) {
-                BlockFormat.AddError(Error, ":position:position@coordinate=\"X\" \"Y\" \"Z\" element value \"" + Ztring::ToZtring(Values[0], Values[0] != floor(Values[0]) ? 5 : 0).To_UTF8() + "\" \"" + Ztring::ToZtring(Values[1], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8() + "\" \"" + Ztring::ToZtring(Values[2], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8() + "\" so \"" + Atmos_audioChannelFormat_Content[position_ChannelAssignment].SpeakerLabel + "\" does not match corresponding speakerLabel element value \"" + Atmos_audioChannelFormat_Content[speakerLabel_ChannelAssignment].SpeakerLabel + "\"", Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionXYZ_MismatchSpeakerLabel, {{"x", Ztring::ToZtring(Values[0], Values[0] != floor(Values[0]) ? 5 : 0).To_UTF8()}, {"y", Ztring::ToZtring(Values[1], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}, {"z", Ztring::ToZtring(Values[2], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}, {"position_label", Atmos_audioChannelFormat_Content[position_ChannelAssignment].SpeakerLabel}, {"speakerLabel", Atmos_audioChannelFormat_Content[speakerLabel_ChannelAssignment].SpeakerLabel}}), Source_Atmos_1_0);
             }
         }
 
@@ -4772,22 +4806,22 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                 }
                 else if (Element != Value_Ref && !AreNotSame) {
                     AreNotSame = true;
-                    BlockFormat.AddError(Error, ":GeneralCompliance:width/height/depth element values are not same", Source_Atmos_1_0);
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_widthHeightDepth_Mismatch, {}), Source_Atmos_1_0);
                 }
                 auto Max = (is_cartesian || k == audioBlockFormat_depth) ? 1 : 360;
                 char* End;
                 auto Value = strtof(Element.c_str(), &End);
                 if ((size_t)(End - Element.c_str()) < Element.size()) {
-                    BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Element_Infos[k].Name + ':' + item_Infos[item_audioBlockFormat].Element_Infos[k].Name + " element value \"" + Element + "\" is malformed");
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_Malformed, {{"name", item_Infos[item_audioBlockFormat].Element_Infos[k].Name}, {"actual", Element}}));
                 }
                 else if (Value < 0 || Value > Max) {
-                    BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Element_Infos[k].Name + ':' + item_Infos[item_audioBlockFormat].Element_Infos[k].Name + " element value \"" + Element + "\" is not permitted, permitted values are [0," + to_string(Max) + "]");
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_BlockFormatElementValue_NotPermitted, {{"name", item_Infos[item_audioBlockFormat].Element_Infos[k].Name}, {"actual", Element}, {"max", Max}}));
                 }
                 Count++;
             }
         }
         if (Count && Count != 3) {
-            BlockFormat.AddError(Error, ":GeneralCompliance:width/height/depth element values are not all present", Source_Atmos_1_0);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_widthHeightDepth_MissingOne, {}), Source_Atmos_1_0);
         }
     }
 
@@ -4802,7 +4836,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
             break;
         default:
             if (is_cartesian != (size_t)(File_Adm_Private->CartesianAlreadyNotCoherent - cartesian_0)) {
-                BlockFormat.AddError(Error, ":cartesian:cartesian element values are not consistant between audioBlockFormat elements", Source_AdvSSE_1);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_cartesian_NotConstant, {}), Source_AdvSSE_1);
                 File_Adm_Private->CartesianAlreadyNotCoherent = cartesian_alreadyincoherent;
             }
         }
@@ -4860,7 +4894,7 @@ void gain_Check(file_adm_private* File_Adm_Private) {
     else if (Unit >= 0) {
         static const double Linear_10dB = 3.1622776601683793319988935444327; // 10 ^ ( dB / 20)
         if ((Unit == 0 && Float > Linear_10dB) || (Unit == 1 && Float > 10)) {
-            BlockFormat.AddError(Error, ":gain:gain element value \"" + Value + "\" is not permitted", Source_AdvSSE_1);
+            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_gain_NotPermitted, {{"actual", Value}}), Source_AdvSSE_1);
         }
     }
 }
@@ -4903,13 +4937,13 @@ void coefficient_Check(file_adm_private* File_Adm_Private) {
         else if (Unit >= 0) {
             static const int Linear_20dB = 10; // 10 ^ ( dB / 20)
             if ((Unit == 0 && Float > Linear_20dB) || (Unit == 1 && Float > 20)) {
-                Coefficient.AddError(Error, ":gain:gain attribute value \"" + Value + "\" is not permitted", Source_AdvSSE_1);
+                Coefficient.AddError(Error, Adm_Message(conformance::Adm_gainAttribute_NotPermitted, {{"actual", Value}}), Source_AdvSSE_1);
             }
         }
     }
 
     if (!File_Adm_Private->coefficients_Unique.insert(coefficient).second) {
-        Matrix.AddError(Error, item_matrix, 0, ":coefficient" + to_string(Matrix_Coefficients.size() - 1) + ":coefficient value \"" + coefficient + "\" shall be unique");
+        Matrix.AddError(Error, item_matrix, 0, Adm_Message(conformance::Adm_coefficient_Duplicate, {{"matrix_coefficients", Matrix_Coefficients.size() - 1}, {"actual", coefficient}}));
     }
     else {
         File_Adm_Private->coefficients.push_back(coefficient);
@@ -4927,11 +4961,11 @@ void matrix_Check(file_adm_private* File_Adm_Private) {
     auto& Matrix = Items[item_matrix].Items.back();
     const auto Coefficient_Count = Matrix.Elements[matrix_coefficient].size();
     if (!Coefficient_Count) {
-        Matrix.AddError(Error, ":coefficient:coefficient element is not present", Source_Ebu3392);
-        Matrix.AddError(Error, ":coefficient:coefficient element is not present", Source_Ebu3393);
+        Matrix.AddError(Error, Adm_Message(conformance::Adm_Element_Missing, {{"path", ""}, {"name", "coefficient"}}), Source_Ebu3392);
+        Matrix.AddError(Error, Adm_Message(conformance::Adm_Element_Missing, {{"path", ""}, {"name", "coefficient"}}), Source_Ebu3393);
     }
     else if (Coefficient_Count > 32) {
-        Matrix.AddError(Error, ":coefficient:coefficient subelement count " + to_string(Coefficient_Count) + " is not permitted, max is 32", Source_Ebu3393);
+        Matrix.AddError(Error, Adm_Message(conformance::Adm_SubelementCount_MoreThanMaximum, {{"path", ""}, {"name", "coefficient"}, {"actual", Coefficient_Count}, {"expected", 32}}), Source_Ebu3393);
     }
 
     while (File_Adm_Private->ChannelFormat_Matrix_coefficients.size() < ChannelFormats.size()) {
@@ -4971,7 +5005,7 @@ void objectDivergence_Check(file_adm_private* File_Adm_Private) {
             objectDivergence.AddError(Error, 0x80 | (int8u)objectDivergence_azimuthRange, E::Form, File_Adm_Private, Element);
         }
         else if (Value < 0 || Value > 1) {
-            objectDivergence.AddError(Error, ":azimuthRange" + to_string(k) + ":GeneralCompliance:azimuthRange attribute value \"" + Element + "\" is not permitted, permitted values are [0,180]");
+            objectDivergence.AddError(Error, Adm_Message(conformance::Adm_azimuthRange_NotPermitted, {{"k", k}, {"actual", Element}}));
         }
     }
 
@@ -4984,7 +5018,7 @@ void objectDivergence_Check(file_adm_private* File_Adm_Private) {
             objectDivergence.AddError(Error, 0x80 | (int8u)objectDivergence_positionRange, E::Form, File_Adm_Private, Element);
         }
         else if (Value < 0 || Value > 1) {
-            objectDivergence.AddError(Error, ":positionRange" + to_string(k) + ":GeneralCompliance:positionRange attribute value \"" + Element + "\" is not permitted, permitted values are [0,1]");
+            objectDivergence.AddError(Error, Adm_Message(conformance::Adm_positionRange_NotPermitted, {{"k", k}, {"actual", Element}}));
         }
     }
 
@@ -4995,7 +5029,7 @@ void objectDivergence_Check(file_adm_private* File_Adm_Private) {
         BlockFormat.AddError(Error, (char)audioBlockFormat_objectDivergence, E::Form, File_Adm_Private, Element);
     }
     else if (Value < 0 || Value > 1) {
-        BlockFormat.AddError(Error, ":objectDivergence" + to_string(k) + ":GeneralCompliance:objectDivergence element value \"" + Element + "\" is not permitted, permitted values are [0,1]");
+        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_objectDivergence_NotPermitted, {{"k", k}, {"actual", Element}}));
     }
 }
 
@@ -5056,25 +5090,25 @@ void zoneExclusion_Check(file_adm_private* File_Adm_Private) {
                         if ((size_t)(End - Attribute.c_str()) != Attribute.size()) {
                             ValuesAreNok = true;
                             const auto& Info = item_Infos[item_zone].Attribute_Infos[m];
-                            BlockFormat.AddError(Error, ":zoneExclusion" + to_string(k) + ":zone" + to_string(l) + ':' + Info.Name + ':' + Info.Name + " attribute value \"" + Attribute + "\" is malformed");
+                            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_ZoneAttributeValue_Malformed, {{"k", k}, {"l", l}, {"name", Info.Name}, {"actual", Attribute}}));
                         }
                         else if (Values.Values[m] < -1 || Values.Values[m] > 1) {
                             ValuesAreNok = true;
                             const auto& Info = item_Infos[item_zone].Attribute_Infos[m];
-                            BlockFormat.AddError(Error, ":zoneExclusion" + to_string(k) + ":zone" + to_string(l) + ':' + Info.Name + ':' + Info.Name + " attribute value \"" + Attribute + "\" is not permitted, permitted values are [-1,1]");
+                            BlockFormat.AddError(Error, Adm_Message(conformance::Adm_ZoneAttributeValue_NotPermitted, {{"k", k}, {"l", l}, {"name", Info.Name}, {"actual", Attribute}}));
                         }
                     }
                 }
                 for (size_t m = 0; m < 6; m++) {
                     if (!HasXYZ[m]) {
                         const auto& Info = item_Infos[item_zone].Attribute_Infos[m];
-                        BlockFormat.AddError(Error, ":zoneExclusion" + to_string(k) + ":zone" + to_string(l) + ':' + Info.Name + ':' + Info.Name + " attribute is not present");
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_ZoneAttribute_Missing, {{"k", k}, {"l", l}, {"name", Info.Name}}));
                     }
                 }
                 if (!ValuesAreNok) {
                     auto position_Channezone_PoslAssignment = Atmos_zone_Pos(Values.Name, Values.Values);
                     if (position_Channezone_PoslAssignment == (size_t)-1) {
-                        BlockFormat.AddError(Error, ":zoneExclusion" + to_string(k) + ":zone" + to_string(l) + ":GeneralCompliance:zone@minX maxX minY maxY minZ maxZ attributes and element value \"" + Zone.Attributes[zone_minX] + "\" \"" + Zone.Attributes[zone_maxX] + "\" \"" + Zone.Attributes[zone_minY] + "\" \"" + Zone.Attributes[zone_maxY] + "\" \"" + Zone.Attributes[zone_minZ] + "\" \"" + Zone.Attributes[zone_maxZ] + "\" \"" + ZoneExclusion.Elements[zoneExclusion_zone][l] + "\" is not valid", Source_Atmos_1_0);
+                        BlockFormat.AddError(Error, Adm_Message(conformance::Adm_Zone_NotPermitted, {{"k", k}, {"l", l}, {"zone_minX", Zone.Attributes[zone_minX]}, {"zone_maxX", Zone.Attributes[zone_maxX]}, {"zone_minY", Zone.Attributes[zone_minY]}, {"zone_maxY", Zone.Attributes[zone_maxY]}, {"zone_minZ", Zone.Attributes[zone_minZ]}, {"zone_maxZ", Zone.Attributes[zone_maxZ]}, {"value", ZoneExclusion.Elements[zoneExclusion_zone][l]}}), Source_Atmos_1_0);
                     }
                 }
             }
@@ -5105,7 +5139,7 @@ void audioChannelFormat_Check(file_adm_private* File_Adm_Private) {
                 TimeCode frameFormat_start_TC = frameFormat.Attributes[frameFormat_start];
                 TimeCode frameFormat_duration_TC = frameFormat.Attributes[frameFormat_duration];
                 if ((IsLocal || frameFormat_start_TC.IsValid()) && frameFormat_duration_TC.IsValid() && (IsLocal ? frameFormat_duration_TC : (frameFormat_start_TC + frameFormat_duration_TC)) != LastBlockFormatEnd) {
-                    BlockFormat.AddError(Error, string(1, ':') + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + ':' + item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name + " attribute value does not match the frameFormat " + (IsLocal ? "duration" : "start+duration") + " attribute value", Source_AdvSSE_1);
+                    BlockFormat.AddError(Error, Adm_Message(conformance::Adm_AttributeValue_MismatchFrameFormatEnd, {{"name", item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name}, {"frameFormat_attribute", IsLocal ? "duration" : "start+duration"}}), Source_AdvSSE_1);
                 }
             }
         };
@@ -5139,7 +5173,7 @@ void profileList_Check(file_adm_private* File_Adm_Private) {
             if (Profile2.Attributes[profile_profileName] == Profile.Attributes[profile_profileName]
                 && Profile2.Attributes[profile_profileVersion] == Profile.Attributes[profile_profileVersion]
                 && Profile2.Attributes[profile_profileLevel] == Profile.Attributes[profile_profileLevel]) {
-                ProfileList.AddError(Error, ":profileList" + to_string(i) + ":profile" + to_string(j) + ":GeneralCompliance:profile attributes are identical to a previous profile element", Source_AdvSSE_1);
+                ProfileList.AddError(Error, Adm_Message(conformance::Adm_profile_Duplicate, {{"i", i}, {"j", j}}), Source_AdvSSE_1);
                 break;
             }
         }
@@ -5172,7 +5206,7 @@ void dolbyE_Check(file_adm_private* File_Adm_Private) {
         TimeCode TC(Value);
         if (!TC.IsValid()) {
             const auto Name = dolbyE_Elements[dolbyE_smpteTimeCode].Name;
-            dolbyE.AddError(Error, string(1, ':') + Name + ':' + Name + " element value \"" + Value + "\" is malformed", Source_DolbyE_1_2);
+            dolbyE.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_Malformed, {{"name", Name}, {"actual", Value}}), Source_DolbyE_1_2);
         }
     }
 
@@ -5202,7 +5236,7 @@ void ac3Program_Check(file_adm_private* File_Adm_Private) {
         const auto& Value = ac3Program.Elements[ac3Program_programDescriptionText][i];
         if (Value.size() > 32) {
             const auto Name = ac3Program_Elements[ac3Program_programDescriptionText].Name;
-            ac3Program.AddError(Error, string(1, ':') + Name + ':' + Name + " element value \"" + Value + "\" length is more than 32", Source_DolbyE_1_2);
+            ac3Program.AddError(Error, Adm_Message(conformance::Adm_ElementValueLength_MoreThan32, {{"name", Name}, {"length", Value.size()}, {"actual", Value}}), Source_DolbyE_1_2);
         }
     }
     
@@ -5440,7 +5474,7 @@ void transportTrackFormat_Check(file_adm_private* File_Adm_Private) {
         if (TransportTrackFormat.Attributes_Present[transportTrackFormat_numTracks]) {
             const auto& numTracks = TransportTrackFormat.Attributes[transportTrackFormat_numTracks];
             if (numTracks != numIDs) {
-                TransportTrackFormat.AddError(Error, ":transportTrackFormat" + to_string(i) + ":numIDs:numIDs attribute value \"" + numIDs + "\" is not same as numTracks attribute value \"" + numTracks + "\"", Source_AdvSSE_1);
+                TransportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_numIDs_MismatchNumTracks, {{"i", i}, {"actual", numIDs}, {"expected", numTracks}}), Source_AdvSSE_1);
             }
         }
     }
@@ -5455,17 +5489,17 @@ void transportTrackFormat_Check(file_adm_private* File_Adm_Private) {
         if (Track.Attributes_Present[audioTrack_trackID]) {
             const auto& ID = Track.Attributes[audioTrack_trackID];
             if (PreviousIDs.find(ID) != PreviousIDs.end()) {
-                Track.AddError(Error, item_audioTrack, j, ':' + CraftName(item_Infos[item_audioTrack].Name, true) + "ID:" + CraftName(item_Infos[item_audioTrack].Name, true) + "ID value \"" + ID + "\" shall be unique");
+                Track.AddError(Error, item_audioTrack, j, Adm_Message(conformance::Adm_ID_Duplicate, {{"name", CraftName(item_Infos[item_audioTrack].Name, true)}, {"actual", ID}}));
             }
             else {
                 PreviousIDs.insert(ID);
                 char* End;
                 auto ID_Int = strtoul(ID.c_str(), &End, 10);
                 if (to_string(ID_Int) != ID) {
-                    Track.AddError(Error, item_audioTrack, j, ':' + CraftName(item_Infos[item_audioTrack].Name, true) + "ID:" + CraftName(item_Infos[item_audioTrack].Name, true) + "ID attribute value \"" + ID + "\" is malformed");
+                    Track.AddError(Error, item_audioTrack, j, Adm_Message(conformance::Adm_ID_Malformed, {{"name", CraftName(item_Infos[item_audioTrack].Name, true)}, {"actual", ID}}));
                 }
                 else if (!ID_Int) {
-                    Track.AddError(Error, item_audioTrack, j, ':' + CraftName(item_Infos[item_audioTrack].Name, true) + "ID:" + CraftName(item_Infos[item_audioTrack].Name, true) + "ID attribute value \"" + ID + "\" is not permitted, permitted values are [1...]");
+                    Track.AddError(Error, item_audioTrack, j, Adm_Message(conformance::Adm_ID_NotPermitted, {{"name", CraftName(item_Infos[item_audioTrack].Name, true)}, {"actual", ID}}));
                 }
             }
         }
@@ -5477,11 +5511,11 @@ void transportTrackFormat_Check(file_adm_private* File_Adm_Private) {
                 auto& TransportTrackFormat = TransportTrackFormats.back();
                 const auto& Track_Items = TransportTrackFormat.Elements[transportTrackFormat_audioTrack];
                 const auto Tracks_Pos = Tracks.size() - Track_Items.size();
-                Track.AddError(Error, item_audioTrack, i - Tracks_Pos, ":audioTrackUIDRef:audioTrackUIDRef element value \"ATU_00000000\" is not permitted");
+                Track.AddError(Error, item_audioTrack, i - Tracks_Pos, Adm_Message(conformance::Adm_audioTrackUIDRef_NotPermitted0, {}));
             }
             else {
                 if (PreviousaudioTrackUIDRef_Itemss.find(ID) != PreviousaudioTrackUIDRef_Itemss.end()) {
-                    Track.AddError(Error, item_audioTrack, j, ':' + CraftName(item_Infos[item_audioTrack].Name, true) + "ID:" + CraftName(item_Infos[item_audioTrack].Name, true) + "ID value \"" + ID + "\" shall be unique");
+                    Track.AddError(Error, item_audioTrack, j, Adm_Message(conformance::Adm_ID_Duplicate, {{"name", CraftName(item_Infos[item_audioTrack].Name, true)}, {"actual", ID}}));
                 }
                 else {
                     PreviousaudioTrackUIDRef_Itemss.insert(ID);
@@ -6540,7 +6574,7 @@ int file_adm_private::frameHeader()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_CONFORMANCE
-static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type, size_t i, const char* Name, vector<string>* Errors_Field, vector<string>* Errors_Value, bool WarningError, size_t* Error_Count_Per_Type, bool IsAdvSSE, bool IsDolbyE, bool IsEbu3392, bool IsEbu3393)
+static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type, size_t i, const char* Name, vector<string>* Errors_Field, vector<string>* Errors_Value, vector<string>* Errors_Data, bool WarningError, size_t* Error_Count_Per_Type, bool IsAdvSSE, bool IsDolbyE, bool IsEbu3392, bool IsEbu3393)
 {
     const bool IsAtmos = File_Adm_Private->IsAtmos;
     for (size_t k = 0; k < error_Type_Max; k++) {
@@ -6556,7 +6590,16 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
         if (!Item.Items[i].Errors[k][l].empty()) {
             for (size_t j = 0; j < Item.Items[i].Errors[k][l].size(); j++) {
                 string Field = Name ? string(Name) : string();
-                string Value = Item.Items[i].Errors[k][l][j];
+                const auto& Item_Error = Item.Items[i].Errors[k][l][j];
+                string Value = Item_Error.Path; // Path then text
+                auto Message_Id = Item_Error.Id;
+                auto Message_Args = Item_Error.Args;
+                if (Message_Id) {
+                    Value += conformance::Text_Get(Message_Id, Message_Args);
+                }
+                else if (!Value.empty() && Value[0] && Value.size() >= 5 && !Value.compare(Value.size() - 5, 5, "[...]")) {
+                    Message_Id = conformance::Adm_Messages_MoreThanLimit;
+                }
                 if (!Value.empty() && Value[0] == '!') {
                     auto End = Value.find('!', 1);
                     if (End != string::npos)
@@ -6607,37 +6650,56 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                         }
                         const auto& item_Info = item_Infos[item_Type2];
                         const auto Info_Name = IsAttribute ? item_Info.Attribute_Infos[Element_Pos].Name : item_Info.Element_Infos[Element_Pos].Name;
-                        Field += Info_Name;
-                        Value = Info_Name;
-                        Value += ' ';
-                        if (ErrorType == 2) {
-                            Value += "sub";
+
+                        //Message of the catalog for this kind of error, its field is the path then the name of the attribute or element
+                        if (!Field.empty()) {
+                            Field.pop_back();
                         }
-                        Value += IsAttribute ? "attribute" : "element";
-                        Value += ' ';
-                        Value += E_Strings[(int8u)ErrorType];
-                        auto Pos = Value.find("{}");
-                        if (Pos != string::npos) {
-                            Value.erase(Pos, 2);
-                            switch ((E)ErrorType) {
-                            case E::Form:
-                            case E::Permitted:
-                                if ((size_t)Opt0 < File_Adm_Private->Errors_Tips[k][l].size()) {
-                                    Value.insert(Pos, File_Adm_Private->Errors_Tips[k][l][Opt0]);
-                                }
-                                break;
-                            default:
-                                Value.insert(Pos, to_string(Opt0));
-                            }
+                        Message_Args = {{"path", Field}, {"name", Info_Name}};
+                        const auto& Tips = File_Adm_Private->Errors_Tips[k][l];
+                        switch ((E)ErrorType) {
+                        case E::Present0: Message_Id = IsAttribute ? conformance::Adm_Attribute_Missing : conformance::Adm_Element_Missing; break;
+                        case E::Present1: Message_Id = IsAttribute ? conformance::Adm_Attribute_Present : conformance::Adm_Element_Present; break;
+                        case E::Present2:
+                            Message_Id = IsAttribute ? conformance::Adm_SubattributeCount_MoreThan1 : conformance::Adm_SubelementCount_MoreThan1;
+                            Message_Args.emplace_back("actual", (int8u)Opt0);
+                            break;
+                        case E::Form:
+                            Message_Id = IsAttribute ? conformance::Adm_AttributeValue_Malformed : conformance::Adm_ElementValue_Malformed;
+                            Message_Args.emplace_back("actual", (int8u)Opt0 < Tips.size() ? Tips[(int8u)Opt0] : string());
+                            break;
+                        case E::Permitted:
+                            Message_Id = IsAttribute ? conformance::Adm_AttributeValue_NotPermitted : conformance::Adm_ElementValue_NotPermitted;
+                            Message_Args.emplace_back("actual", (int8u)Opt0 < Tips.size() ? Tips[(int8u)Opt0] : string());
+                            break;
+                        default:;
+                        }
+                        if (Message_Id) {
+                            Field = conformance::Field_Get(Message_Id, Message_Args);
+                            Value = conformance::Text_Get(Message_Id, Message_Args);
                         }
                     }
                     Errors_Field[ErrorType].push_back(Field);
-                    Errors_Value[ErrorType].push_back(Value + Source_Strings[l]);
+                    Errors_Value[ErrorType].push_back(Value);
+                    conformance::Text_AdditionalConstraint_Add(Errors_Value[ErrorType].back(), Source_Strings[l]);
+                    string Data;
+                    if (Message_Id) {
+                        conformance::data Message_Data;
+                        conformance::Data_Set(Message_Data, Message_Id, Message_Args);
+                        Message_Data.Text = Value;
+                        Message_Data.AdditionalConstraint = Source_Strings[l];
+                        Data = conformance::Data_Serialize(Message_Data);
+                    }
+                    Errors_Data[ErrorType].push_back(Data);
                 }
                 else if (Error_Count_Per_Type[ErrorType] == 9)
                 {
                     Errors_Field[ErrorType].push_back(Field);
                     Errors_Value[ErrorType].push_back("[...]");
+                    conformance::data Message_Data;
+                    Message_Data.Name = conformance::Message_Get(conformance::Adm_Messages_MoreThanLimit).Name;
+                    Message_Data.Text = Errors_Value[ErrorType].back();
+                    Errors_Data[ErrorType].push_back(conformance::Data_Serialize(Message_Data));
                 }
             }
         }
@@ -6865,9 +6927,13 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
     const auto IsComplete = !File_Adm_Private->IsPartial && !Items[item_audioFormatExtended].Items.empty();
 
     // Helpers
-    auto AddError = [&](item Item_Type, size_t i, const string& Sub, const string& Message) {
-        const auto Name = item_Infos[Item_Type].Name ? (CraftName(item_Infos[Item_Type].Name) + to_string(i)) : string("audioFormatExtended");
-        Items[Item_Type].Items[i].AddError(Error, ':' + Name + ':' + Sub + ':' + Message, Source);
+    // The path of the item is the "path" argument of the messages
+    auto AddMessage = [&](error_Type Type, item Item_Type, size_t i, conformance::id Id, conformance::args Args) {
+        Args.emplace(Args.begin(), "path", item_Infos[Item_Type].Name ? (CraftName(item_Infos[Item_Type].Name) + to_string(i)) : string("audioFormatExtended"));
+        Items[Item_Type].Items[i].AddError(Type, Adm_Message(Id, std::move(Args)), Source);
+    };
+    auto AddError = [&](item Item_Type, size_t i, conformance::id Id, conformance::args Args) {
+        AddMessage(Error, Item_Type, i, Id, std::move(Args));
     };
     auto ElementName = [&](item Item_Type, size_t Element) {
         return string(item_Infos[Item_Type].Element_Infos[Element].Name);
@@ -6879,16 +6945,25 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         const auto Count = Items[Item_Type].Items[i].Elements[Element].size();
         const auto Name = ElementName(Item_Type, Element);
         if (Count < Min) {
-            AddError(Item_Type, i, Name, Name + (Count ? (" subelement count " + to_string(Count) + " is not permitted, min is " + to_string(Min)) : string(" element is not present")));
+            if (Count) {
+                AddError(Item_Type, i, conformance::Adm_SubelementCount_LessThanMinimum, {{"name", Name}, {"actual", Count}, {"expected", Min}});
+            }
+            else {
+                AddError(Item_Type, i, conformance::Adm_Element_Missing, {{"name", Name}});
+            }
         }
         else if (Count > Max) {
-            AddError(Item_Type, i, Name, Name + (Max ? (" subelement count " + to_string(Count) + " is not permitted, max is " + to_string(Max)) : string(" element is present")));
+            if (Max) {
+                AddError(Item_Type, i, conformance::Adm_SubelementCount_MoreThanMaximum, {{"name", Name}, {"actual", Count}, {"expected", Max}});
+            }
+            else {
+                AddError(Item_Type, i, conformance::Adm_Element_Present, {{"name", Name}});
+            }
         }
     };
     auto CheckAttributePresence = [&](item Item_Type, size_t i, size_t Attribute, bool Expected) {
         if (Items[Item_Type].Items[i].Attributes_Present[Attribute] != Expected) {
-            const auto Name = AttributeName(Item_Type, Attribute);
-            AddError(Item_Type, i, Name, Name + (Expected ? " attribute is not present" : " attribute is present"));
+            AddError(Item_Type, i, Expected ? conformance::Adm_Attribute_Missing : conformance::Adm_Attribute_Present, {{"name", AttributeName(Item_Type, Attribute)}});
         }
     };
     auto CheckNameLength = [&](item Item_Type, size_t i) {
@@ -6898,14 +6973,12 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         const auto& Name = Items[Item_Type].Items[i].Attributes[1]; // Name is always the second attribute
         const auto Length = Ebu_Utf8Length(Name);
         if (Length > Limits.nameLength) {
-            const auto AttName = AttributeName(Item_Type, 1);
-            AddError(Item_Type, i, AttName, AttName + " attribute length " + to_string(Length) + " is not permitted, max is " + to_string(Limits.nameLength));
+            AddError(Item_Type, i, conformance::Adm_AttributeLength_MoreThanMaximum, {{"name", AttributeName(Item_Type, 1)}, {"actual", Length}, {"expected", Limits.nameLength}});
         }
     };
-    auto CheckCount = [&](item Item_Type, const vector<size_t>& Positions, int32u Max, const char* Precision) {
+    auto CheckCount = [&](item Item_Type, const vector<size_t>& Positions, int32u Max, bool WithoutCommonDefinitions) {
         if (Max && Positions.size() > Max) {
-            const auto Name = CraftName(item_Infos[Item_Type].Name);
-            AddError(Item_Type, Positions[Max], "GeneralCompliance", Name + " element count" + Precision + ' ' + to_string(Positions.size()) + " is not permitted, max is " + to_string(Max));
+            Items[Item_Type].Items[Positions[Max]].AddError(Error, Adm_Message(WithoutCommonDefinitions ? conformance::Adm_ElementCount_MoreThanMaximumWithoutCommonDefinitions : conformance::Adm_ElementCount_MoreThanMaximum, {{"item_Type", Positions[Max]}, {"name", CraftName(item_Infos[Item_Type].Name)}, {"actual", Positions.size()}, {"expected", Max}}), Source);
         }
     };
     auto AllPositions = [&](item Item_Type) {
@@ -6942,23 +7015,23 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
     const auto TrackFormats_NonCommon = NonCommonPositions(item_audioTrackFormat);
 
     // Element counts
-    CheckCount(item_audioProgramme, AllPositions(item_audioProgramme), Limits.audioProgrammeCount, "");
-    CheckCount(item_audioContent, AllPositions(item_audioContent), Limits.audioContentCount, "");
-    CheckCount(item_audioObject, AllPositions(item_audioObject), Limits.audioObjectCount, "");
-    CheckCount(item_audioTrackUID, AllPositions(item_audioTrackUID), Limits.audioTrackUIDCount, "");
-    CheckCount(item_audioPackFormat, PackFormats_NonCommon, Limits.audioPackFormatCount, " (without common definitions)");
-    CheckCount(item_audioChannelFormat, ChannelFormats_NonCommon, Limits.audioChannelFormatCount, " (without common definitions)");
+    CheckCount(item_audioProgramme, AllPositions(item_audioProgramme), Limits.audioProgrammeCount, false);
+    CheckCount(item_audioContent, AllPositions(item_audioContent), Limits.audioContentCount, false);
+    CheckCount(item_audioObject, AllPositions(item_audioObject), Limits.audioObjectCount, false);
+    CheckCount(item_audioTrackUID, AllPositions(item_audioTrackUID), Limits.audioTrackUIDCount, false);
+    CheckCount(item_audioPackFormat, PackFormats_NonCommon, Limits.audioPackFormatCount, true);
+    CheckCount(item_audioChannelFormat, ChannelFormats_NonCommon, Limits.audioChannelFormatCount, true);
     if (Is3392) {
-        CheckCount(item_audioStreamFormat, StreamFormats_NonCommon, Limits.audioChannelFormatCount, " (without common definitions)");
-        CheckCount(item_audioTrackFormat, TrackFormats_NonCommon, Limits.audioChannelFormatCount, " (without common definitions)");
+        CheckCount(item_audioStreamFormat, StreamFormats_NonCommon, Limits.audioChannelFormatCount, true);
+        CheckCount(item_audioTrackFormat, TrackFormats_NonCommon, Limits.audioChannelFormatCount, true);
     }
     else {
         // audioTrackUID references audioChannelFormat directly when writing
         if (!StreamFormats.empty()) {
-            AddError(item_audioStreamFormat, 0, "GeneralCompliance", "audioStreamFormat element is present");
+            AddError(item_audioStreamFormat, 0, conformance::Adm_Item_Present, {{"name", "audioStreamFormat"}});
         }
         if (!TrackFormats.empty()) {
-            AddError(item_audioTrackFormat, 0, "GeneralCompliance", "audioTrackFormat element is present");
+            AddError(item_audioTrackFormat, 0, conformance::Adm_Item_Present, {{"name", "audioTrackFormat"}});
         }
     }
 
@@ -6967,13 +7040,17 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         static const item Mandatory[] = { item_audioProgramme, item_audioContent, item_audioObject, item_audioTrackUID };
         for (const auto Item_Type : Mandatory) {
             if (Items[Item_Type].Items.empty()) {
-                const auto Name = CraftName(item_Infos[Item_Type].Name);
-                AddError(item_audioFormatExtended, 0, Name, Name + " element is not present");
+                AddError(item_audioFormatExtended, 0, conformance::Adm_Element_Missing, {{"name", CraftName(item_Infos[Item_Type].Name)}});
             }
         }
         const auto Version = File_Adm_Private->Version;
         if (Is3392 ? (Version != 1) : (Version != 2 && Version != 3)) {
-            AddError(item_audioFormatExtended, 0, "version", string("version attribute value is not permitted, permitted value") + (Is3392 ? " is \"ITU-R_BS.2076-1\"" : "s are \"ITU-R_BS.2076-2\" or \"ITU-R_BS.2076-3\""));
+            if (Is3392) {
+                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, {{"expected", "ITU-R_BS.2076-1"}});
+            }
+            else {
+                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, {{"expected1", "ITU-R_BS.2076-2"}, {"expected2", "ITU-R_BS.2076-3"}});
+            }
         }
     }
 
@@ -7044,13 +7121,13 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             if (Limits.concurrentAudioObjectCount) {
                 const auto Count = Ebu_MaxConcurrent(Intervals, Ones);
                 if (Count > Limits.concurrentAudioObjectCount) {
-                    AddError(item_audioObject, FirstObject, "GeneralCompliance", "concurrent audioObject count " + to_string(Count) + " is not permitted, max is " + to_string(Limits.concurrentAudioObjectCount));
+                    AddError(item_audioObject, FirstObject, conformance::Adm_ConcurrentAudioObjectCount_MoreThanMaximum, {{"actual", Count}, {"expected", Limits.concurrentAudioObjectCount}});
                 }
             }
             if (Limits.concurrentAudioTrackUIDCount) {
                 const auto Count = Ebu_MaxConcurrent(Intervals, TrackCounts);
                 if (Count > Limits.concurrentAudioTrackUIDCount) {
-                    AddError(item_audioObject, FirstObject, "GeneralCompliance", "concurrent audioTrackUIDRef count " + to_string(Count) + " is not permitted, max is " + to_string(Limits.concurrentAudioTrackUIDCount));
+                    AddError(item_audioObject, FirstObject, conformance::Adm_ConcurrentAudioTrackUIDRefCount_MoreThanMaximum, {{"actual", Count}, {"expected", Limits.concurrentAudioTrackUIDCount}});
                 }
             }
         }
@@ -7114,17 +7191,17 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 Complementary_Intervals.push_back(Object_Intervals[j]);
             }
         }
-        auto CheckProgrammeCount = [&](const vector<pair<double, double> >& Intervals, int32u Max, const char* Name) {
+        auto CheckProgrammeCount = [&](const vector<pair<double, double> >& Intervals, int32u Max, conformance::id Id, conformance::id Id_Concurrent) {
             if (!Max) {
                 return;
             }
             const auto Count = Limits.PerProgrammeCountsAreConcurrent ? Ebu_MaxConcurrent(Intervals, vector<size_t>(Intervals.size(), 1)) : Intervals.size();
             if (Count > Max) {
-                AddError(item_audioProgramme, i, "GeneralCompliance", string(Limits.PerProgrammeCountsAreConcurrent ? "concurrent " : "") + Name + " count " + to_string(Count) + " is not permitted, max is " + to_string(Max));
+                AddError(item_audioProgramme, i, Limits.PerProgrammeCountsAreConcurrent ? Id_Concurrent : Id, {{"actual", Count}, {"expected", Max}});
             }
         };
-        CheckProgrammeCount(Interactive_Intervals, Limits.interactiveObjectsCount, "interactive audioObject");
-        CheckProgrammeCount(Complementary_Intervals, Limits.complementaryGroupsCount, "audioObject with audioComplementaryObjectIDRef");
+        CheckProgrammeCount(Interactive_Intervals, Limits.interactiveObjectsCount, conformance::Adm_InteractiveAudioObjectCount_MoreThanMaximum, conformance::Adm_ConcurrentInteractiveAudioObjectCount_MoreThanMaximum);
+        CheckProgrammeCount(Complementary_Intervals, Limits.complementaryGroupsCount, conformance::Adm_ComplementaryAudioObjectCount_MoreThanMaximum, conformance::Adm_ConcurrentComplementaryAudioObjectCount_MoreThanMaximum);
     }
     if (Is3393 && Programmes_WithTime && Programmes.size() > 1) {
         for (size_t i = 0; i < Programmes.size(); i++) {
@@ -7144,16 +7221,16 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             }
             CheckAttributePresence(item_loudnessMetadata, i, loudnessMetadata_loudnessMethod, true);
             if (LoudnessMetadata.Attributes_Present[loudnessMetadata_loudnessMethod] && loudnessMethod != "ITU-R BS.1770-4") {
-                AddError(item_loudnessMetadata, i, "loudnessMethod", "loudnessMethod attribute value \"" + loudnessMethod + "\" is not permitted, permitted value is \"ITU-R BS.1770-4\"");
+                AddError(item_loudnessMetadata, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "loudnessMethod"}, {"actual", loudnessMethod}, {"expected", "ITU-R BS.1770-4"}});
             }
             CheckAttributePresence(item_loudnessMetadata, i, loudnessMetadata_loudnessRecType, true);
             const auto& loudnessRecType = LoudnessMetadata.Attributes[loudnessMetadata_loudnessRecType];
             if (LoudnessMetadata.Attributes_Present[loudnessMetadata_loudnessRecType] && loudnessRecType != "EBU R128") {
-                AddError(item_loudnessMetadata, i, "loudnessRecType", "loudnessRecType attribute value \"" + loudnessRecType + "\" is not permitted, permitted value is \"EBU R128\"");
+                AddError(item_loudnessMetadata, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "loudnessRecType"}, {"actual", loudnessRecType}, {"expected", "EBU R128"}});
             }
             const auto& loudnessCorrectionType = LoudnessMetadata.Attributes[loudnessMetadata_loudnessCorrectionType];
             if (LoudnessMetadata.Attributes_Present[loudnessMetadata_loudnessCorrectionType] && loudnessCorrectionType != "file-based" && loudnessCorrectionType != "real-time") {
-                AddError(item_loudnessMetadata, i, "loudnessCorrectionType", "loudnessCorrectionType attribute value \"" + loudnessCorrectionType + "\" is not permitted, permitted values are \"file-based\" or \"real-time\"");
+                AddError(item_loudnessMetadata, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "loudnessCorrectionType"}, {"actual", loudnessCorrectionType}, {"expected1", "file-based"}, {"expected2", "real-time"}});
             }
             CheckElementCount(item_loudnessMetadata, i, loudnessMetadata_integratedLoudness, 1, 1);
             CheckElementCount(item_loudnessMetadata, i, loudnessMetadata_maxTruePeak, 1, 1);
@@ -7162,7 +7239,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         else {
             CheckAttributePresence(item_loudnessMetadata, i, loudnessMetadata_loudnessMethod, true);
             if (LoudnessMetadata.Attributes_Present[loudnessMetadata_loudnessMethod] && loudnessMethod.rfind("ITU-R BS.1770-", 0)) {
-                AddError(item_loudnessMetadata, i, "loudnessMethod", "loudnessMethod attribute value \"" + loudnessMethod + "\" is not permitted, permitted value is \"ITU-R BS.1770-X\"");
+                AddError(item_loudnessMetadata, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "loudnessMethod"}, {"actual", loudnessMethod}, {"expected", "ITU-R BS.1770-X"}});
             }
             CheckElementCount(item_loudnessMetadata, i, loudnessMetadata_integratedLoudness, 1, 1);
         }
@@ -7186,7 +7263,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckAttributePresence(item_renderer, i, renderer_uri, true);
             const auto& uri = Renderers[i].Attributes[renderer_uri];
             if (Renderers[i].Attributes_Present[renderer_uri] && uri != "urn:itu:bs:2127:0:itu_adm_renderer") {
-                AddError(item_renderer, i, "uri", "uri attribute value \"" + uri + "\" is not permitted, permitted value is \"urn:itu:bs:2127:0:itu_adm_renderer\"");
+                AddError(item_renderer, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "uri"}, {"actual", uri}, {"expected", "urn:itu:bs:2127:0:itu_adm_renderer"}});
             }
         }
         for (size_t i = 0; i < Items[item_authoringInformation].Items.size(); i++) {
@@ -7209,7 +7286,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckElementCount(item_audioContent, i, audioContent_alternativeValueSetIDRef, 0, 4);
         }
         if (IsComplete && !Content_ReferencedCount[i]) {
-            AddError(item_audioContent, i, "GeneralCompliance", "this audioContent is not referenced by any audioProgramme");
+            AddError(item_audioContent, i, conformance::Adm_audioContent_NotReferenced, {});
         }
     }
 
@@ -7255,14 +7332,14 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         const auto HasObjects = !Object.Elements[audioObject_audioObjectIDRef].empty();
         const auto HasTrackUIDs = !Object.Elements[audioObject_audioTrackUIDRef].empty();
         if (HasPackFormat && HasObjects) {
-            AddError(item_audioObject, i, "GeneralCompliance", "this audioObject references both audioPackFormat and audioObject");
+            AddError(item_audioObject, i, conformance::Adm_audioObject_NotPermittedBothReferences, {});
         }
         else if (!HasPackFormat && !HasObjects) {
-            AddError(item_audioObject, i, "GeneralCompliance", "this audioObject references neither audioPackFormat nor audioObject");
+            AddError(item_audioObject, i, conformance::Adm_audioObject_MissingReference, {});
         }
         if (HasObjects) {
             if (HasTrackUIDs) {
-                AddError(item_audioObject, i, "audioTrackUIDRef", "audioTrackUIDRef element is present but this audioObject references audioObject");
+                AddError(item_audioObject, i, conformance::Adm_audioTrackUIDRef_PresentWithAudioObjectIDRef, {});
             }
             if (Is3392) {
                 CheckAttributePresence(item_audioObject, i, audioObject_start, false);
@@ -7280,7 +7357,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 const auto TrackCount = PackFormats[Found->second].Elements[audioPackFormat_audioChannelFormatIDRef].size();
                 const auto TrackUIDCount = Object.Elements[audioObject_audioTrackUIDRef].size();
                 if (TrackUIDCount != TrackCount) {
-                    AddError(item_audioObject, i, "audioTrackUIDRef", "audioTrackUIDRef element count " + to_string(TrackUIDCount) + " is not same as audioChannelFormatIDRef count " + to_string(TrackCount) + " of audioPackFormat \"" + IDRef + "\"");
+                    AddError(item_audioObject, i, conformance::Adm_audioTrackUIDRefCount_MismatchPackFormat, {{"actual", TrackUIDCount}, {"expected", TrackCount}, {"audioPackFormatIDRef", IDRef}});
                 }
             }
         }
@@ -7289,7 +7366,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         }
         else {
             if (Object.Attributes_Present[audioObject_start] != Object.Attributes_Present[audioObject_duration]) {
-                AddError(item_audioObject, i, "GeneralCompliance", "start and duration attributes are not both present or both absent");
+                AddError(item_audioObject, i, conformance::Adm_audioObjectStartDuration_MissingOne, {});
             }
             CheckAttributePresence(item_audioObject, i, audioObject_importance, true);
             CheckAttributePresence(item_audioObject, i, audioObject_interact, true);
@@ -7301,21 +7378,21 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckElementCount(item_audioObject, i, audioObject_mute, 0, 1);
             CheckElementCount(item_audioObject, i, audioObject_alternativeValueSet, 0, 16);
             if (!Object.Elements[audioObject_mute].empty() && Object.Attributes[audioObject_interact] != "1") {
-                AddError(item_audioObject, i, "mute", "mute element is present but interact attribute is not 1");
+                AddError(item_audioObject, i, conformance::Adm_mute_PresentWithoutInteract, {});
             }
         }
         if (IsComplete && !Object_ReferencedCount[i]) {
-            AddError(item_audioObject, i, "GeneralCompliance", "this audioObject is not referenced by any audioContent or audioObject");
+            AddError(item_audioObject, i, conformance::Adm_audioObject_NotReferenced, {});
         }
         if (Object_InLoop[i]) {
-            AddError(item_audioObject, i, "audioObjectIDRef", "audioObjectIDRef references back to this audioObject");
+            AddError(item_audioObject, i, conformance::Adm_audioObjectIDRef_NotPermittedLoop, {});
         }
         else if (Limits.audioObjectNestingLevel && Object_Depths[i] > Limits.audioObjectNestingLevel) {
-            AddError(item_audioObject, i, "audioObjectIDRef", "audioObject nesting level " + to_string(Object_Depths[i]) + " is not permitted, max is " + to_string(Limits.audioObjectNestingLevel));
+            AddError(item_audioObject, i, conformance::Adm_audioObjectNestingLevel_MoreThanMaximum, {{"actual", Object_Depths[i]}, {"expected", Limits.audioObjectNestingLevel}});
         }
         const auto Membership = ComplementaryMemberships.find(i);
         if (Membership != ComplementaryMemberships.end() && Membership->second > 1) {
-            AddError(item_audioObject, i, "audioComplementaryObjectIDRef", "this audioObject is member of " + to_string(Membership->second) + " complementary groups");
+            AddError(item_audioObject, i, conformance::Adm_audioObject_NotPermittedComplementaryGroupCount, {{"count", Membership->second}});
         }
     }
 
@@ -7341,15 +7418,15 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         else {
             const auto& typeLabel = Item.Attributes[typeLabel_Pos];
             if (Item.Attributes_Present[typeLabel_Pos] && (Type < 1 || Type > Type_Max || typeLabel.size() != 4 || !IsHexaDigit(typeLabel, 0, 4))) {
-                AddError(Item_Type, i, "typeLabel", "typeLabel attribute value \"" + typeLabel + "\" is not permitted, custom typeLabel is not permitted");
+                AddError(Item_Type, i, conformance::Adm_TypeAttribute_NotPermittedCustom, {{"name", "typeLabel"}, {"actual", typeLabel}});
             }
             const auto& typeDefinition = Item.Attributes[typeDefinition_Pos];
             if (Item.Attributes_Present[typeDefinition_Pos] && find(begin(typeDefinition_List), end(typeDefinition_List), typeDefinition) == end(typeDefinition_List)) {
-                AddError(Item_Type, i, "typeDefinition", "typeDefinition attribute value \"" + typeDefinition + "\" is not permitted, custom typeDefinition is not permitted");
+                AddError(Item_Type, i, conformance::Adm_TypeAttribute_NotPermittedCustom, {{"name", "typeDefinition"}, {"actual", typeDefinition}});
             }
         }
         if (Types && Type > 0 && Type < 8 && !(Types & (1 << Type))) {
-            AddError(Item_Type, i, "typeLabel", "typeLabel attribute value \"" + Item.Attributes[typeLabel_Pos] + "\" is not permitted by the profile type combination");
+            AddError(Item_Type, i, conformance::Adm_typeLabel_NotPermittedInProfileTypes, {{"actual", Item.Attributes[typeLabel_Pos]}});
         }
     };
 
@@ -7364,8 +7441,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             for (const auto& IDRef : PackFormat.Elements[Element]) {
                 const auto RefType = Ebu_TypeFromID(IDRef);
                 if (Type && RefType && RefType != Type) {
-                    const auto Name = ElementName(item_audioPackFormat, Element);
-                    AddError(item_audioPackFormat, i, Name, Name + " value \"" + IDRef + "\" has not the same typeLabel as this audioPackFormat");
+                    AddError(item_audioPackFormat, i, conformance::Adm_IDRef_MismatchTypeLabel, {{"name", ElementName(item_audioPackFormat, Element)}, {"actual", IDRef}});
                 }
             }
         }
@@ -7381,8 +7457,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 for (const auto Element : DirectSpeakersOnly) {
                     for (const auto& IDRef : PackFormat.Elements[Element]) {
                         if (Ebu_TypeFromID(IDRef) != 1) {
-                            const auto Name = ElementName(item_audioPackFormat, Element);
-                            AddError(item_audioPackFormat, i, Name, Name + " value \"" + IDRef + "\" is not permitted, only typeLabel 0001 is permitted");
+                            AddError(item_audioPackFormat, i, conformance::Adm_IDRef_NotPermittedTypeLabel, {{"name", ElementName(item_audioPackFormat, Element)}, {"actual", IDRef}});
                         }
                     }
                 }
@@ -7401,10 +7476,10 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckElementCount(item_audioPackFormat, i, audioPackFormat_screenRef, 0, Max);
         }
         if (PackFormat_InLoop[i]) {
-            AddError(item_audioPackFormat, i, "audioPackFormatIDRef", "audioPackFormatIDRef references back to this audioPackFormat");
+            AddError(item_audioPackFormat, i, conformance::Adm_audioPackFormatIDRef_NotPermittedLoop, {});
         }
         else if (Limits.audioPackFormatNestingLevel && PackFormat_Depths[i] > Limits.audioPackFormatNestingLevel) {
-            AddError(item_audioPackFormat, i, "audioPackFormatIDRef", "audioPackFormat nesting level " + to_string(PackFormat_Depths[i]) + " is not permitted, max is " + to_string(Limits.audioPackFormatNestingLevel));
+            AddError(item_audioPackFormat, i, conformance::Adm_audioPackFormatNestingLevel_MoreThanMaximum, {{"actual", PackFormat_Depths[i]}, {"expected", Limits.audioPackFormatNestingLevel}});
         }
     }
 
@@ -7427,10 +7502,10 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         const auto IsStatic = Type == 1 || Type == 4 || Type == 5 || (Is3392 && Type == 2);
         const auto BlockFormat_Name = ElementName(item_audioChannelFormat, audioChannelFormat_audioBlockFormat);
         if (!BlockFormat_Count) {
-            AddError(item_audioChannelFormat, i, BlockFormat_Name, BlockFormat_Name + " element is not present");
+            AddError(item_audioChannelFormat, i, conformance::Adm_Element_Missing, {{"name", BlockFormat_Name}});
         }
         else if (IsStatic && BlockFormat_Count > 1) {
-            AddError(item_audioChannelFormat, i, BlockFormat_Name, BlockFormat_Name + " subelement count " + to_string(BlockFormat_Count) + " is not permitted, max is 1");
+            AddError(item_audioChannelFormat, i, conformance::Adm_SubelementCount_MoreThan1, {{"name", BlockFormat_Name}, {"actual", BlockFormat_Count}});
         }
         if (Is3393) {
             CheckElementCount(item_audioChannelFormat, i, audioChannelFormat_frequency, 0, 2);
@@ -7438,7 +7513,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         if (Is3392 && Type == 3) { // Objects
             const auto Found = ChannelFormat_ReferencedCount.find(ChannelFormat.Attributes[audioChannelFormat_audioChannelFormatID]);
             if (Found != ChannelFormat_ReferencedCount.end() && Found->second > 1) {
-                AddError(item_audioChannelFormat, i, "GeneralCompliance", "this audioChannelFormat is referenced by " + to_string(Found->second) + " audioPackFormat");
+                ChannelFormats[i].AddError(Error, Adm_Message(conformance::Adm_audioChannelFormat_NotPermittedReferenceCount, {{"i", i}, {"count", Found->second}}), Source);
             }
         }
     }
@@ -7473,7 +7548,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                     continue;
                 }
                 if (!OrderDegrees.emplace(Orders[0], Degrees[0]).second) {
-                    AddError(item_audioPackFormat, i, "audioChannelFormatIDRef", "audioChannelFormatIDRef value \"" + IDRef + "\" has the same order " + Orders[0] + " and degree " + Degrees[0] + " as another audioChannelFormat of this audioPackFormat");
+                    AddError(item_audioPackFormat, i, conformance::Adm_audioChannelFormatIDRef_DuplicateOrderDegree, {{"actual", IDRef}, {"order", Orders[0]}, {"degree", Degrees[0]}});
                 }
             }
         }
@@ -7487,7 +7562,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckAttributePresence(item_audioStreamFormat, i, audioStreamFormat_formatLabel, true);
             const auto& formatLabel = StreamFormat.Attributes[audioStreamFormat_formatLabel];
             if (StreamFormat.Attributes_Present[audioStreamFormat_formatLabel] && formatLabel != "0001") {
-                AddError(item_audioStreamFormat, i, "formatLabel", "formatLabel attribute value \"" + formatLabel + "\" is not permitted, permitted value is \"0001\"");
+                AddError(item_audioStreamFormat, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "formatLabel"}, {"actual", formatLabel}, {"expected", "0001"}});
             }
             CheckAttributePresence(item_audioStreamFormat, i, audioStreamFormat_formatDefinition, false);
             CheckElementCount(item_audioStreamFormat, i, audioStreamFormat_audioChannelFormatIDRef, 1, 1);
@@ -7499,12 +7574,12 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckNameLength(item_audioTrackFormat, i);
             const auto& ID = TrackFormat.Attributes[audioTrackFormat_audioTrackFormatID];
             if (ID.size() == 14 && ID.compare(12, 2, "01")) {
-                AddError(item_audioTrackFormat, i, "audioTrackFormatID", "audioTrackFormatID attribute zz value \"" + ID.substr(12) + "\" is not permitted, permitted value is \"01\"");
+                TrackFormats[i].AddError(Error, item_audioTrackFormat, i, Adm_Message(conformance::Adm_IDzz_NotPermitted, {{"name", "audioTrackFormat"}, {"actual", ID.substr(12)}}), Source);
             }
             CheckAttributePresence(item_audioTrackFormat, i, audioTrackFormat_formatLabel, true);
             const auto& formatLabel = TrackFormat.Attributes[audioTrackFormat_formatLabel];
             if (TrackFormat.Attributes_Present[audioTrackFormat_formatLabel] && formatLabel != "0001") {
-                AddError(item_audioTrackFormat, i, "formatLabel", "formatLabel attribute value \"" + formatLabel + "\" is not permitted, permitted value is \"0001\"");
+                AddError(item_audioTrackFormat, i, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "formatLabel"}, {"actual", formatLabel}, {"expected", "0001"}});
             }
             CheckAttributePresence(item_audioTrackFormat, i, audioTrackFormat_formatDefinition, false);
             CheckElementCount(item_audioTrackFormat, i, audioTrackFormat_audioStreamFormatIDRef, 1, 1);
@@ -7526,28 +7601,28 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 }
                 Found = true;
                 if (Profile.Attributes[profile_profileVersion] != "1.0") {
-                    AddError(item_profile_audioFormatExtended, Profile_Pos, "profileVersion", "profileVersion attribute value \"" + Profile.Attributes[profile_profileVersion] + "\" is not permitted, permitted value is \"1.0\"");
+                    AddError(item_profile_audioFormatExtended, Profile_Pos, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "profileVersion"}, {"actual", Profile.Attributes[profile_profileVersion]}, {"expected", "1.0"}});
                 }
                 if (Profile.Attributes[profile_profileLevel] != "1") {
-                    AddError(item_profile_audioFormatExtended, Profile_Pos, "profileLevel", "profileLevel attribute value \"" + Profile.Attributes[profile_profileLevel] + "\" is not permitted, permitted value is \"1\"");
+                    AddError(item_profile_audioFormatExtended, Profile_Pos, conformance::Adm_AttributeValue_NotPermittedExpected, {{"name", "profileLevel"}, {"actual", Profile.Attributes[profile_profileLevel]}, {"expected", "1"}});
                 }
                 if (ProfileValues[j] != "EBU Tech 3393") {
-                    AddError(item_profile_audioFormatExtended, Profile_Pos, "GeneralCompliance", "profile element value \"" + ProfileValues[j] + "\" is not permitted, permitted value is \"EBU Tech 3393\"");
+                    AddError(item_profile_audioFormatExtended, Profile_Pos, conformance::Adm_profile_NotPermittedExpected, {{"actual", ProfileValues[j]}, {"expected", "EBU Tech 3393"}});
                 }
             }
         }
         if (!Found) {
-            AddError(item_audioFormatExtended, 0, "profileList", "profileList element with \"EBU Production Profile\" profile is not present");
+            AddError(item_audioFormatExtended, 0, conformance::Adm_profileList_MissingProfile, {{"profile", "EBU Production Profile"}});
         }
 
         auto& TagLists = Items[item_tagList].Items;
         auto& TagGroups = Items[item_tagGroup].Items;
         auto& Tags = Items[item_tag].Items;
         if (TagLists.empty()) {
-            AddError(item_audioFormatExtended, 0, "tagList", "tagList element is not present");
+            AddError(item_audioFormatExtended, 0, conformance::Adm_Element_Missing, {{"name", "tagList"}});
         }
         else if (TagLists.size() > 1) {
-            AddError(item_audioFormatExtended, 0, "tagList", "tagList subelement count " + to_string(TagLists.size()) + " is not permitted, max is 1");
+            AddError(item_audioFormatExtended, 0, conformance::Adm_SubelementCount_MoreThan1, {{"name", "tagList"}, {"actual", TagLists.size()}});
         }
         size_t Tag_Pos = 0;
         size_t TagGroups_Layer = 0;
@@ -7557,7 +7632,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             CheckElementCount(item_tagGroup, i, tagGroup_tag, 1, 1);
             CheckElementCount(item_tagGroup, i, tagGroup_audioProgrammeIDRef, 0, 1);
             if (TagGroup.Elements[tagGroup_audioProgrammeIDRef].empty() && TagGroup.Elements[tagGroup_audioContentIDRef].empty() && TagGroup.Elements[tagGroup_audioObjectIDRef].empty()) {
-                AddError(item_tagGroup, i, "GeneralCompliance", "this tagGroup references neither audioProgramme nor audioContent nor audioObject");
+                AddError(item_tagGroup, i, conformance::Adm_tagGroup_MissingReference, {});
             }
             bool IsLayer = false;
             const auto& TagValues = TagGroup.Elements[tagGroup_tag];
@@ -7568,29 +7643,28 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                     IsLayer = true;
                     const auto& Value = TagValues[j];
                     if (Value.empty() || Value.find_first_not_of("0123456789") != string::npos) {
-                        AddError(item_tagGroup, i, "tag", "tag element value \"" + Value + "\" is not permitted, Layer number shall be an integer");
+                        AddError(item_tagGroup, i, conformance::Adm_tag_NotPermittedLayerNumber, {{"actual", Value}});
                     }
                 }
             }
             (IsLayer ? TagGroups_Layer : TagGroups_Other)++;
         }
         if (!TagLists.empty() && !TagGroups_Layer) {
-            AddError(item_tagList, 0, "tagGroup", "tagGroup element with Layer tag is not present");
+            AddError(item_tagList, 0, conformance::Adm_tagGroup_MissingLayer, {});
         }
         if (TagGroups_Layer > 8) {
-            AddError(item_tagList, 0, "tagGroup", "tagGroup with Layer tag count " + to_string(TagGroups_Layer) + " is not permitted, max is 8");
+            AddError(item_tagList, 0, conformance::Adm_LayerTagGroupCount_MoreThan8, {{"actual", TagGroups_Layer}});
         }
         if (TagGroups_Other > 8) {
-            AddError(item_tagList, 0, "tagGroup", "tagGroup without Layer tag count " + to_string(TagGroups_Other) + " is not permitted, max is 8");
+            AddError(item_tagList, 0, conformance::Adm_OtherTagGroupCount_MoreThan8, {{"actual", TagGroups_Other}});
         }
     }
 
     //***********************************************************************
     // Recommendations, as warnings
     //***********************************************************************
-    auto AddWarning = [&](item Item_Type, size_t i, const string& Sub, const string& Message) {
-        const auto Name = item_Infos[Item_Type].Name ? (CraftName(item_Infos[Item_Type].Name) + to_string(i)) : string("audioFormatExtended");
-        Items[Item_Type].Items[i].AddError(Warning, ':' + Name + ':' + Sub + ':' + Message, Source);
+    auto AddWarning = [&](item Item_Type, size_t i, conformance::id Id, conformance::args Args) {
+        AddMessage(Warning, Item_Type, i, Id, std::move(Args));
     };
     const auto ChannelFormatMap = MakeMap(item_audioChannelFormat);
     const auto& ChannelFormat_Infos = File_Adm_Private->Ebu_ChannelFormat_Infos;
@@ -7740,25 +7814,25 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
 
         if (Is3392) {
             if (!loudnessMetadatas.empty() && (PackTypes.size() > 1 || (PackTypes.size() == 1 && *PackTypes.begin() != 1))) {
-                AddWarning(item_audioProgramme, i, "loudnessMetadata", "loudnessMetadata element is present but this audioProgramme does not contain only DirectSpeakers content");
+                AddWarning(item_audioProgramme, i, conformance::Adm_loudnessMetadata_NotRecommendedContent, {});
             }
             if (Duration >= 0 && Duration < 120) {
                 for (const auto k : loudnessMetadatas) {
                     if (!LoudnessMetadatas[k].Elements[loudnessMetadata_loudnessRange].empty()) {
-                        AddWarning(item_audioProgramme, i, "loudnessMetadata", "loudnessRange element is present but the audioProgramme duration is under 2 minutes");
+                        AddWarning(item_audioProgramme, i, conformance::Adm_loudnessRange_NotRecommendedShortProgramme, {});
                     }
                     if (LoudnessMetadatas[k].Elements[loudnessMetadata_maxShortTerm].empty()) {
-                        AddWarning(item_audioProgramme, i, "loudnessMetadata", "maxShortTerm element is not present but the audioProgramme duration is under 2 minutes");
+                        AddWarning(item_audioProgramme, i, conformance::Adm_maxShortTerm_MissingShortProgramme, {});
                     }
                 }
             }
             if (UsesScreen && Programme.Elements[audioProgramme_audioProgrammeReferenceScreen].empty()) {
-                AddWarning(item_audioProgramme, i, "audioProgrammeReferenceScreen", "audioProgrammeReferenceScreen element is not present but screen-related parameters are used");
+                AddWarning(item_audioProgramme, i, conformance::Adm_audioProgrammeReferenceScreen_Missing, {});
             }
         }
         else {
             if (Coordinates == 3) {
-                AddWarning(item_audioProgramme, i, "GeneralCompliance", "polar and Cartesian coordinates are mixed in this audioProgramme");
+                AddWarning(item_audioProgramme, i, conformance::Adm_audioProgrammeCoordinates_NotRecommendedMixed, {});
             }
             else if (Coordinates) {
                 // renderer coordinateMode should match the coordinate system used in the audioProgramme
@@ -7771,7 +7845,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                     }
                     const auto& coordinateMode = Renderers[k].Attributes[renderer_coordinateMode];
                     if (coordinateMode != Expected) {
-                        AddWarning(item_renderer, k, "coordinateMode", "coordinateMode attribute value \"" + coordinateMode + "\" does not match the coordinate system used in audioProgramme \"" + Programme.Attributes[audioProgramme_audioProgrammeID] + "\" (" + Expected + ")");
+                        AddWarning(item_renderer, k, conformance::Adm_coordinateMode_MismatchProgramme, {{"actual", coordinateMode}, {"audioProgrammeID", Programme.Attributes[audioProgramme_audioProgrammeID]}, {"expected", Expected}});
                     }
                 }
             }
@@ -7779,7 +7853,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 for (const auto k : loudnessMetadatas) {
                     const auto& loudnessMethod = LoudnessMetadatas[k].Attributes[loudnessMetadata_loudnessMethod];
                     if (!loudnessMethod.rfind("ITU-R BS.1770-", 0) && strtoul(loudnessMethod.c_str() + 14, nullptr, 10) >= 5 && LoudnessMetadatas[k].Elements[loudnessMetadata_renderer].empty()) {
-                        AddWarning(item_audioProgramme, i, "authoringInformation", "renderer element is not present but Objects are used with " + loudnessMethod + " loudness");
+                        AddWarning(item_audioProgramme, i, conformance::Adm_renderer_MissingForObjectsLoudness, {{"loudnessMethod", loudnessMethod}});
                     }
                 }
             }
@@ -7794,7 +7868,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             Programme_Duration_First = Programme_Durations[i];
         }
         else if (Programme_Durations[i] != Programme_Duration_First) {
-            AddWarning(item_audioProgramme, i, "GeneralCompliance", "this audioProgramme does not have the same length as the other audioProgramme elements");
+            AddWarning(item_audioProgramme, i, conformance::Adm_audioProgrammeLength_NotConstant, {});
         }
     }
 
@@ -7810,28 +7884,28 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             }
             const auto IsTimeLimited = Object.Attributes_Present[audioObject_start] || Object.Attributes_Present[audioObject_duration];
             if (IsTimeLimited && !Object.Elements[audioObject_audioObjectIDRef].empty()) {
-                AddWarning(item_audioObject, i, "audioObjectIDRef", "audioObjectIDRef element is present but this audioObject is time-limited");
+                AddWarning(item_audioObject, i, conformance::Adm_audioObjectIDRef_NotRecommendedTimeLimited, {});
             }
             if (Object.Attributes_Present[audioObject_duration]) {
                 const auto Duration = Ebu_Time(Object.Attributes[audioObject_duration]);
                 if (Duration >= 0 && Duration < 0.1) {
-                    AddWarning(item_audioObject, i, "duration", "duration attribute value is less than the minimum duration of 100 ms");
+                    AddWarning(item_audioObject, i, conformance::Adm_audioObjectDuration_LessThanMinimum, {});
                 }
             }
             if (!Object.Elements[audioObject_audioComplementaryObjectIDRef].empty()) {
                 if (Object.Attributes[audioObject_interact] != "1") {
-                    AddWarning(item_audioObject, i, "interact", "interact attribute value is not 1 but this audioObject contains audioComplementaryObjectIDRef");
+                    AddWarning(item_audioObject, i, conformance::Adm_interact_NotRecommendedComplementaryLeader, {});
                 }
                 for (const auto& IDRef : Object.Elements[audioObject_audioComplementaryObjectIDRef]) {
                     const auto Found = ObjectMap.find(IDRef);
                     if (Found != ObjectMap.end() && Objects[Found->second].Attributes[audioObject_interact] != "1") {
-                        AddWarning(item_audioObject, Found->second, "interact", "interact attribute value is not 1 but this audioObject is in a complementary group");
+                        AddWarning(item_audioObject, Found->second, conformance::Adm_interact_NotRecommendedComplementaryMember, {});
                     }
                 }
             }
         }
         if (Importance_Count > 1 && Importance_Values.size() == 1) {
-            AddWarning(item_audioObject, 0, "importance", "importance attribute has the same value for all audioObject elements, no prioritisation is possible");
+            AddWarning(item_audioObject, 0, conformance::Adm_audioObjectImportance_NotRecommendedConstant, {});
         }
 
         // audioObject dialogue should not contradict audioContent dialogue
@@ -7847,7 +7921,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 }
                 const auto& Object = Objects[Found->second];
                 if (Object.Attributes_Present[audioObject_dialogue] && Object.Attributes[audioObject_dialogue] != Dialogues[0]) {
-                    AddWarning(item_audioObject, Found->second, "dialogue", "dialogue attribute value \"" + Object.Attributes[audioObject_dialogue] + "\" contradicts the dialogue element value \"" + Dialogues[0] + "\" of audioContent \"" + Content.Attributes[audioContent_audioContentID] + "\"");
+                    AddWarning(item_audioObject, Found->second, conformance::Adm_dialogue_MismatchAudioContent, {{"actual", Object.Attributes[audioObject_dialogue]}, {"expected", Dialogues[0]}, {"audioContentID", Content.Attributes[audioContent_audioContentID]}});
                 }
             }
         }
@@ -7865,7 +7939,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             const auto& speakerLabel = ChannelFormat_Infos[i].speakerLabel;
             const auto Inserted = speakerLabels.emplace(speakerLabel, i);
             if (!Inserted.second) {
-                AddWarning(item_audioChannelFormat, i, "speakerLabel", "speakerLabel value \"" + speakerLabel + "\" is also used by audioChannelFormat \"" + ChannelFormats[Inserted.first->second].Attributes[audioChannelFormat_audioChannelFormatID] + "\"");
+                AddWarning(item_audioChannelFormat, i, conformance::Adm_speakerLabel_Duplicate, {{"actual", speakerLabel}, {"audioChannelFormatID", ChannelFormats[Inserted.first->second].Attributes[audioChannelFormat_audioChannelFormatID]}});
             }
         }
 
@@ -7911,10 +7985,10 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
             const auto TagGroup_Pos = Layer.TagGroup_Pos;
             if (Previous) {
                 if (Layer.Objects.size() >= Previous->Objects.size()) {
-                    AddWarning(item_tagGroup, TagGroup_Pos, "GeneralCompliance", "Layer " + to_string(Number) + " audioObject count " + to_string(Layer.Objects.size()) + " is not less than Layer " + to_string(Previous_Number) + " audioObject count " + to_string(Previous->Objects.size()));
+                    AddWarning(item_tagGroup, TagGroup_Pos, conformance::Adm_LayerAudioObjectCount_NotRecommendedNotLess, {{"layer", Number}, {"actual", Layer.Objects.size()}, {"previous_layer", Previous_Number}, {"expected", Previous->Objects.size()}});
                 }
                 if (Layers.begin()->second.Objects.size() < 4 && Previous == &Layers.begin()->second) {
-                    AddWarning(item_tagGroup, TagGroup_Pos, "GeneralCompliance", "Layer " + to_string(Number) + " is present but the first Layer has less than 4 audioObject elements");
+                    AddWarning(item_tagGroup, TagGroup_Pos, conformance::Adm_Layer_NotRecommendedSmallFirstLayer, {{"layer", Number}});
                 }
                 for (const auto& ID : Layer.Objects) {
                     const auto Found = ObjectMap.find(ID);
@@ -7923,21 +7997,21 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                     }
                     const auto& IDRefs = Objects[Found->second].Elements[audioObject_audioObjectIDRef];
                     if (IDRefs.size() > 3) {
-                        AddWarning(item_audioObject, Found->second, "audioObjectIDRef", "audioObjectIDRef element count " + to_string(IDRefs.size()) + " is more than 3 audioObject elements of the Layer below");
+                        AddWarning(item_audioObject, Found->second, conformance::Adm_LayerAudioObjectIDRefCount_MoreThan3, {{"actual", IDRefs.size()}});
                     }
                     for (const auto& IDRef : IDRefs) {
                         if (Number != Previous_Number + 1 || !Previous->Objects.count(IDRef)) {
-                            AddWarning(item_audioObject, Found->second, "audioObjectIDRef", "audioObjectIDRef value \"" + IDRef + "\" is not in the Layer directly below");
+                            AddWarning(item_audioObject, Found->second, conformance::Adm_audioObjectIDRef_NotRecommendedLayer, {{"actual", IDRef}});
                         }
                     }
                     const auto References = Object_ContentReferences.find(ID);
                     if (References == Object_ContentReferences.end() || References->second != 1) {
-                        AddWarning(item_audioObject, Found->second, "GeneralCompliance", "this Layer " + to_string(Number) + " audioObject is not referenced by a single audioContent");
+                        AddWarning(item_audioObject, Found->second, conformance::Adm_LayerAudioObject_NotRecommendedReferenceCount, {{"layer", Number}});
                     }
                 }
             }
             if (Layer.Programmes.empty()) {
-                AddWarning(item_tagGroup, TagGroup_Pos, "audioProgrammeIDRef", "Layer " + to_string(Number) + " has no audioProgramme");
+                AddWarning(item_tagGroup, TagGroup_Pos, conformance::Adm_LayerAudioProgramme_Missing, {{"layer", Number}});
             }
             for (const auto& ID : Layer.Programmes) {
                 size_t Programme_Pos = 0;
@@ -7950,7 +8024,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
                 const auto& ContentIDRefs = Programmes[Programme_Pos].Elements[audioProgramme_audioContentIDRef];
                 for (const auto& Content : Layer.Contents) {
                     if (find(ContentIDRefs.begin(), ContentIDRefs.end(), Content) == ContentIDRefs.end()) {
-                        AddWarning(item_audioProgramme, Programme_Pos, "audioContentIDRef", "Layer " + to_string(Number) + " audioContent \"" + Content + "\" is not referenced by this Layer audioProgramme");
+                        AddWarning(item_audioProgramme, Programme_Pos, conformance::Adm_LayerAudioContent_NotReferenced, {{"layer", Number}, {"audioContentID", Content}});
                     }
                 }
             }
@@ -8104,7 +8178,7 @@ void File_Adm::Streams_Fill()
                 IsAdvSSE_Versions.push_back(strtoul(Profile_Item.Attributes[profile_profileVersion].c_str(), nullptr, 10));
                 IsAdvSSE_Levels.push_back(strtoul(Profile_Item.Attributes[profile_profileLevel].c_str(), nullptr, 10));
                 if (IsAdvSSE_Levels.back() > 2 && (Profile == "ITU-R BS.[ADM-NGA-EMISSION]-0")) {
-                    Profiles.back().AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + to_string(i) + ":profileLevel:profileLevel attribute value " + Profile_Item.Attributes[profile_profileLevel] + " is not permitted, max is 2", Source_AdvSSE_1);
+                    Profiles.back().AddError(Error, Adm_Message(conformance::Adm_profileLevel_MoreThan2, {{"name", CraftName(item_Infos[item_profile].Name)}, {"i", i}, {"actual", Profile_Item.Attributes[profile_profileLevel]}}), Source_AdvSSE_1);
                 }
             }
             else if (Profile_Item.Attributes[profile_profileName] == "Dolby E ADM and S-ADM Profile for emission"
@@ -8112,13 +8186,13 @@ void File_Adm::Streams_Fill()
                 ProfileInfo.Strings[0] = "Dolby E Emission";
                 IsDolbyE = true;
                 if (ProfileList_Item.Elements[profileList_profile][j] != "Dolby E ADM and S-ADM Profile for emission") {
-                    Profile_Item.AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + to_string(j) + ":profile element value \"" + ProfileList_Item.Elements[profileList_profile][i] + "\" is not permitted", Source_DolbyE_1_2);
+                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profile_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", ProfileList_Item.Elements[profileList_profile][i]}}), Source_DolbyE_1_2);
                 }
                 if (Profile_Item.Attributes[profile_profileName] != "Dolby E ADM and S-ADM Profile for emission") {
-                    Profile_Item.AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + to_string(j) + ":profileName attribute value \"" + Profile_Item.Attributes[profile_profileName] + "\" is not permitted", Source_DolbyE_1_2);
+                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profileName_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", Profile_Item.Attributes[profile_profileName]}}), Source_DolbyE_1_2);
                 }
                 if (!Profile_Item.Attributes[profile_profileLevel].empty() && Profile_Item.Attributes[profile_profileLevel] != "1") {
-                    Profile_Item.AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + to_string(j) + ":profileLevel:profileLevel attribute value " + Profile_Item.Attributes[profile_profileLevel] + " is not permitted, permitted value is 1", Source_DolbyE_1_2);
+                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profileLevel_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", Profile_Item.Attributes[profile_profileLevel]}}), Source_DolbyE_1_2);
                 }
             }
             else {
@@ -8159,14 +8233,14 @@ void File_Adm::Streams_Fill()
                 }
             }
             if (!Found) {
-                Profiles_audioFormatExtended[i].AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + to_string(i) + ":No profile \"" + Profile1.Attributes[profile_profileName] + "\" found in frameHeader", Source_DolbyE_1_2);
+                Profiles_audioFormatExtended[i].AddError(Error, Adm_Message(conformance::Adm_profile_MissingInFrameHeader, {{"name", CraftName(item_Infos[item_profile].Name)}, {"i", i}, {"profile", Profile1.Attributes[profile_profileName]}}), Source_DolbyE_1_2);
             }
         }
         auto Checked = Profiles_frameHeader_Checked.begin();
         for (size_t j = 0; j < Profiles_frameHeader.size(); j++) {
             auto Profile_frameHeader = Profiles_frameHeader[j];
             if (Checked == Profiles_frameHeader_Checked.end() || j != *Checked) {
-                Profile_frameHeader.AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + to_string(j) + ":No profile \"" + Profile_frameHeader.Attributes[profile_profileName] + "\" found in audioFormatExtended", Source_DolbyE_1_2);
+                Profile_frameHeader.AddError(Error, Adm_Message(conformance::Adm_profile_MissingInAudioFormatExtended, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"profile", Profile_frameHeader.Attributes[profile_profileName]}}), Source_DolbyE_1_2);
             }
             else {
                 ++Checked;
@@ -8174,7 +8248,7 @@ void File_Adm::Streams_Fill()
         }
     }
     if (IsDolbyE && !IsAdvSSE) {
-        Profiles.back().AddError(Error, ':' + CraftName(item_Infos[item_profile].Name) + ":Dolby E Emission profile requires AdvSS Emission profile", Source_DolbyE_1_2);
+        Profiles.back().AddError(Error, Adm_Message(conformance::Adm_AdvSSEmissionProfile_Missing, {{"name", CraftName(item_Infos[item_profile].Name)}}), Source_DolbyE_1_2);
     }
     if (!profileInfos.empty())
     {
@@ -8352,6 +8426,7 @@ void File_Adm::Streams_Fill()
     #if MEDIAINFO_CONFORMANCE
     vector<string> Errors_Field[error_Type_Max];
     vector<string> Errors_Value[error_Type_Max];
+    vector<string> Errors_Data[error_Type_Max]; //Structured data of the messages
     MediaInfo_Config::adm_profile Config_AdmProfile=MediaInfoLib::Config.AdmProfile();
     bool WarningError=MediaInfoLib::Config.WarningError();
     #endif
@@ -8735,30 +8810,30 @@ void File_Adm::Streams_Fill()
                 };
                 Level--;
                 if (Level < sizeof(MaxCounts) / sizeof(MaxCounts[0]) && item_Type < sizeof(MaxCounts[0]) / sizeof(MaxCounts[0][0]) && MaxCounts[Level][item_Type] && Items.size() > MaxCounts[Level][item_Type]) {
-                    Items[MaxCounts[Level][item_Type]].AddError(Error, ':' + CraftName(item_Infos[item_Type].Name) + to_string(MaxCounts[Level][item_Type]) + ":GeneralCompliance:" + CraftName(item_Infos[item_Type].Name) + " element count " + to_string(Items.size()) + " is not permitted, max is " + to_string(MaxCounts[Level][item_Type]) + "", Source_AdvSSE_1);
+                    Items[MaxCounts[Level][item_Type]].AddError(Error, Adm_Message(conformance::Adm_ElementCount_MoreThanMaximum, {{"item_Type", MaxCounts[Level][item_Type]}, {"name", CraftName(item_Infos[item_Type].Name)}, {"actual", Items.size()}, {"expected", MaxCounts[Level][item_Type]}}), Source_AdvSSE_1);
                 }
             }
         }
         if (IsAtmos) {
             static const int8u MaxCounts[] = { 0, 0, 1, 123, 123, 123, 128, 128, 128, 128 };
             if (item_Type < sizeof(MaxCounts) / sizeof(MaxCounts[0]) && MaxCounts[item_Type] && Items.size() > MaxCounts[item_Type]) {
-                Items[MaxCounts[item_Type]].AddError(Error, ':' + CraftName(item_Infos[item_Type].Name) + to_string(MaxCounts[item_Type]) + ":GeneralCompliance:" + CraftName(item_Infos[item_Type].Name) + " element count " + to_string(Items.size()) + " is not permitted, max is " + to_string(MaxCounts[item_Type]) + "", Source_Atmos_1_0);
+                Items[MaxCounts[item_Type]].AddError(Error, Adm_Message(conformance::Adm_ElementCount_MoreThanMaximum, {{"item_Type", MaxCounts[item_Type]}, {"name", CraftName(item_Infos[item_Type].Name)}, {"actual", Items.size()}, {"expected", MaxCounts[item_Type]}}), Source_Atmos_1_0);
             }
         }
         if (IsDolbyE) {
             static const int8u MinCounts[] = { 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2 };
             if (item_Type < sizeof(MinCounts) / sizeof(MinCounts[0]) && MinCounts[item_Type] && !Items.empty() && Items.size() < MinCounts[item_Type]) {
-                Items[Items.size() - 1].AddError(Error, ':' + CraftName(item_Infos[item_Type].Name) + to_string(MinCounts[item_Type] - 1) + ":GeneralCompliance:" + CraftName(item_Infos[item_Type].Name) + " element count " + to_string(Items.size()) + " is not permitted, min is " + to_string(MinCounts[item_Type]) + "", Source_DolbyE_1_2);
+                Items[Items.size() - 1].AddError(Error, Adm_Message(conformance::Adm_ElementCount_LessThanMinimum, {{"item_Type", MinCounts[item_Type] - 1}, {"name", CraftName(item_Infos[item_Type].Name)}, {"actual", Items.size()}, {"expected", MinCounts[item_Type]}}), Source_DolbyE_1_2);
             }
             static const int8u MaxCounts[] = { 0, 0, 4, 4, 4, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 8 };
             if (item_Type < sizeof(MaxCounts) / sizeof(MaxCounts[0]) && MaxCounts[item_Type] && Items.size() > MaxCounts[item_Type]) {
-                Items[MaxCounts[item_Type]].AddError(Error, ':' + CraftName(item_Infos[item_Type].Name) + to_string(MaxCounts[item_Type]) + ":GeneralCompliance:" + CraftName(item_Infos[item_Type].Name) + " element count " + to_string(Items.size()) + " is not permitted, max is " + to_string(MaxCounts[item_Type]) + "", Source_DolbyE_1_2);
+                Items[MaxCounts[item_Type]].AddError(Error, Adm_Message(conformance::Adm_ElementCount_MoreThanMaximum, {{"item_Type", MaxCounts[item_Type]}, {"name", CraftName(item_Infos[item_Type].Name)}, {"actual", Items.size()}, {"expected", MaxCounts[item_Type]}}), Source_DolbyE_1_2);
             }
             if (item_Type == item_audioObject) {
                 for (auto& Object : Items) {
                     auto TrackUIDRef_Count = Object.Elements[audioObject_audioTrackUIDRef].size();
                     if (TrackUIDRef_Count <= 1 || TrackUIDRef_Count > 6) {
-                        Object.AddError(Error, ':' + CraftName(item_Infos[item_Type].Name) + to_string(MaxCounts[item_Type]) + ":GeneralCompliance:" + "audioTrackUIDRef" + " element count " + to_string(TrackUIDRef_Count) + " is not permitted, min is 2 and max is 6", Source_DolbyE_1_2);
+                        Object.AddError(Error, Adm_Message(conformance::Adm_audioTrackUIDRefCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", MaxCounts[item_Type]}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
                     }
                 }
             }
@@ -8766,7 +8841,7 @@ void File_Adm::Streams_Fill()
                 for (auto& transportTrackFormat : Items) {
                     auto TrackUIDRef_Count = transportTrackFormat.Elements[transportTrackFormat_audioTrack].size();
                     if (TrackUIDRef_Count <= 1 || TrackUIDRef_Count > 8) {
-                        transportTrackFormat.AddError(Error, ':' + CraftName(item_Infos[item_Type].Name) + to_string(MaxCounts[item_Type]) + ":GeneralCompliance:" + "audioTrack" + " element count " + to_string(TrackUIDRef_Count) + " is not permitted, min is 2 and max is 8", Source_DolbyE_1_2);
+                        transportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_audioTrackCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", MaxCounts[item_Type]}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
                     }
                 }
             }
@@ -8779,7 +8854,7 @@ void File_Adm::Streams_Fill()
                         auto& Elements = Item.Elements[j];
                         if (!Elements.empty()) {
                             if (ChoiceCount) {
-                                Items[0].AddError(Error, ':' + CraftName(item_Infos[item_metadataSegment].Name) + to_string(i) + ":GeneralCompliance:" + "only one of encodeParameters, ac3Program, dolbyE is permitted", Source_DolbyE_1_2);
+                                Items[0].AddError(Error, Adm_Message(conformance::Adm_metadataSegmentKind_NotPermittedSeveral, {{"name", CraftName(item_Infos[item_metadataSegment].Name)}, {"i", i}}), Source_DolbyE_1_2);
                                 break;
                             }
                             ChoiceCount = true;
@@ -8787,11 +8862,11 @@ void File_Adm::Streams_Fill()
                             case metadataSegment_encodeParameters:
                             case metadataSegment_ac3Program:
                                 if (Elements.size() > 8) {
-                                    Items[0].AddError(Error, ':' + CraftName(item_Infos[item_metadataSegment].Name) + to_string(i) + ":GeneralCompliance:" + metadataSegment_Elements[j].Name + " element count " + to_string(Elements.size()) + " is not permitted, max is 8", Source_DolbyE_1_2);
+                                    Items[0].AddError(Error, Adm_Message(conformance::Adm_ElementCount_MoreThan8, {{"item", CraftName(item_Infos[item_metadataSegment].Name)}, {"i", i}, {"name", metadataSegment_Elements[j].Name}, {"actual", Elements.size()}}), Source_DolbyE_1_2);
                                 }
                             }
                             if (metadataSegmentPerElement[j]) {
-                                Items[0].AddError(Error, ':' + CraftName(item_Infos[item_metadataSegment].Name) + to_string(i) + ":GeneralCompliance:" + "only one metadataSegment element with encodeParameters, ac3Program, dolbyE is permitted", Source_DolbyE_1_2);
+                                Items[0].AddError(Error, Adm_Message(conformance::Adm_metadataSegment_NotPermittedSeveral, {{"name", CraftName(item_Infos[item_metadataSegment].Name)}, {"i", i}}), Source_DolbyE_1_2);
                             }
                             metadataSegmentPerElement[j] = true;
                         }
@@ -8801,7 +8876,7 @@ void File_Adm::Streams_Fill()
                     if (!metadataSegmentPerElement[j]) {
                         if (Items.empty())
                             Items.resize(1);
-                        Items[0].AddError(Error, ':' + CraftName(item_Infos[item_metadataSegment].Name) + ":GeneralCompliance:" + metadataSegment_Elements[j].Name + " is missing", Source_DolbyE_1_2);
+                        Items[0].AddError(Error, Adm_Message(conformance::Adm_Item_Missing, {{"item", CraftName(item_Infos[item_metadataSegment].Name)}, {"name", metadataSegment_Elements[j].Name}}), Source_DolbyE_1_2);
                     }
                 }
             }
@@ -8813,10 +8888,10 @@ void File_Adm::Streams_Fill()
             if (item_Infos[item_Type].ID_Pos != (int8u)-1) {
                 const auto& ID = Item.Attributes[item_Infos[item_Type].ID_Pos];
                 if (PreviousIDs.find(ID) != PreviousIDs.end()) {
-                    Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[item_Type].Name, true) + "ID:" + CraftName(item_Infos[item_Type].Name, true) + "ID value \"" + ID + "\" shall be unique");
+                    Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_ID_Duplicate, {{"name", CraftName(item_Infos[item_Type].Name, true)}, {"actual", ID}}));
                 }
                 else if (PreviousIDs_Forbidden.find(ID) != PreviousIDs_Forbidden.end()) {
-                    Item.AddError(Error, item_Type, i, ':' + CraftName(item_Infos[item_Type].Name, true) + "ID:" + CraftName(item_Infos[item_Type].Name, true) + "ID value \"" + ID + "\" is not permitted due to the ID of the DirectSpeakers typed object", Source_Atmos_1_0);
+                    Item.AddError(Error, item_Type, i, Adm_Message(conformance::Adm_ID_NotPermittedForDirectSpeakers, {{"name", CraftName(item_Infos[item_Type].Name, true)}, {"actual", ID}}), Source_Atmos_1_0);
                 }
                 else {
                     PreviousIDs.insert(ID);
@@ -8856,7 +8931,7 @@ void File_Adm::Streams_Fill()
         for (auto Version : IsAdvSSE_Versions) {
             if (Version == 1) {
                 if (File_Adm_Private->Version != 3 && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty()) {
-                    Root[0].AddError(Error, ":GeneralCompliance:ADM version " + to_string(File_Adm_Private->Version) + " is not permitted, permitted version is 3", Source_AdvSSE_1);
+                    Root[0].AddError(Error, Adm_Message(conformance::Adm_Version_NotPermitted, {{"actual", File_Adm_Private->Version}}), Source_AdvSSE_1);
                 }
             }
         }
@@ -8864,6 +8939,7 @@ void File_Adm::Streams_Fill()
 
     // Errors - audioProgramme
     float32 Programme0_duration = 0;
+    string Programme0_duration_String;
     for (size_t i = 0; i < Programmes.size(); i++) {
         auto& Programme = Programmes[i];
         const auto& start = Programme.Attributes[audioProgramme_start];
@@ -8878,6 +8954,7 @@ void File_Adm::Streams_Fill()
             duration = end_TC.ToSeconds();
             if (!i) {
                 Programme0_duration = duration;
+                Programme0_duration_String = start_TC.IsValid() && start_TC.ToSeconds() ? end_TC.ToString() : end;
             }
         }
         else {
@@ -8900,7 +8977,7 @@ void File_Adm::Streams_Fill()
                             }
                             if (Programme.Elements[j].size() > MaxCount) {
                                 const auto ElementName = item_Infos[item_audioProgramme].Element_Infos[j].Name;
-                                Programme.AddError(Error, ":audioProgramme" + to_string(i) + ':' + ElementName + ':' + ElementName + " element count " + to_string(Programme.Elements[j].size()) + " is not permitted, max is " + to_string(MaxCount), Source_AdvSSE_1);
+                                Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeElementCount_MoreThanMaximum, {{"i", i}, {"name", ElementName}, {"actual", Programme.Elements[j].size()}, {"expected", MaxCount}}), Source_AdvSSE_1);
                             }
                         }
                     }
@@ -8909,10 +8986,10 @@ void File_Adm::Streams_Fill()
         }
         if (IsAtmos) {
             if (Container_Duration && duration && (duration <= Container_Duration * 0.998 || duration >= Container_Duration * 1.002)) {
-                Programme.AddError(Error, ":audioProgramme" + to_string(i) + ":end:start attribute value \"" + start + "\" and end attribute value \"" + end + "\" don't match content duration " + Ztring::ToZtring(Container_Duration, 3).To_UTF8() + " s", Source_Atmos_1_0);
+                Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeDuration_MismatchContent, {{"i", i}, {"start", start}, {"end", end}, {"container_duration", Ztring::ToZtring(Container_Duration, 3).To_UTF8()}}), Source_Atmos_1_0);
             }
             if (Programme.Elements[audioProgramme_audioContentIDRef].size() > 123) {
-                Programme.AddError(Error, ":audioProgramme" + to_string(i) + ":audioContentIDRef:audioContentIDRef element count " + to_string(Programme.Elements[audioProgramme_audioContentIDRef].size()) + " is not permitted, max is 123", Source_Atmos_1_0);
+                Programme.AddError(Error, Adm_Message(conformance::Adm_audioContentIDRefCount_MoreThan123, {{"i", i}, {"actual", Programme.Elements[audioProgramme_audioContentIDRef].size()}}), Source_Atmos_1_0);
             }
         }
         if (IsDolbyE) {
@@ -8921,7 +8998,7 @@ void File_Adm::Streams_Fill()
                 auto audioProgrammeID_wwww = audioProgrammeID.substr(4, 4);
                 auto Value = strtoul(audioProgrammeID_wwww.c_str(), nullptr, 16);
                 if (Value != 0x1001 + i) {
-                    Programme.AddError(Error, ":audioProgramme" + to_string(i) + ":audioProgrammeID:audioProgrammeID attribute wwww value \"" + audioProgrammeID_wwww + "\" is not permitted, permitted value is \"" + Ztring().From_CC2(0x1001 + i).To_UTF8() + '\"', Source_DolbyE_1_2);
+                    Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeIDwwww_NotPermitted, {{"i", i}, {"actual", audioProgrammeID_wwww}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_DolbyE_1_2);
                 }
             }
         }
@@ -8938,11 +9015,11 @@ void File_Adm::Streams_Fill()
             auto dialogues_Copy = dialogues;
             if (IsAtmos) {
                 if (dialogue != "2") {
-                    Content.AddError(Error, ":audioObject" + to_string(i) + ":dialogue" + to_string(j) + ":dialogue element value \"" + dialogue + "\" is not permitted, permitted value is \"2\"", Source_Atmos_1_0);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_dialogue_NotPermitted, {{"i", i}, {"j", j}, {"actual", dialogue}}), Source_Atmos_1_0);
                 }
                 auto kind = File_Adm_Private->Items[item_dialogue].Items[dialogue_Pos].Attributes[dialogue_mixedContentKind];
                 if (kind != "0") {
-                    Content.AddError(Error, ":audioObject" + to_string(i) + ":dialogue" + to_string(j) + ":dialogue@mixedContentKind attribute value \"" + kind + "\" is not permitted, permitted value is \"0\"", Source_Atmos_1_0);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_mixedContentKind_NotPermitted, {{"i", i}, {"j", j}, {"actual", kind}}), Source_Atmos_1_0);
                 }
             }
             dialogue_Pos++;
@@ -8964,7 +9041,7 @@ void File_Adm::Streams_Fill()
                             }
                             if (Content.Elements[j].size() > MaxCount) {
                                 const auto ElementName = item_Infos[item_audioContent].Element_Infos[j].Name;
-                                Content.AddError(Error, ":audioContent" + to_string(i) + ':' + ElementName + ':' + ElementName + " element count " + to_string(Content.Elements[j].size()) + " is not permitted, max is " + to_string(MaxCount), Source_AdvSSE_1);
+                                Content.AddError(Error, Adm_Message(conformance::Adm_audioContentElementCount_MoreThanMaximum, {{"i", i}, {"name", ElementName}, {"actual", Content.Elements[j].size()}, {"expected", MaxCount}}), Source_AdvSSE_1);
                             }
                         }
                     }
@@ -8976,8 +9053,8 @@ void File_Adm::Streams_Fill()
             if (!CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_audioContent])) {
                 auto Value = strtoul(Item_ID.c_str() + 4, nullptr, 16);
                 if (Value != 0x1001 + i) {
-                    Content.AddError(Error, ":audioContent" + to_string(i) + ":audioContentID:audioContentID attribute wwww value \"" + Item_ID.substr(4) + "\" is not permitted, permitted value is \"" + Ztring().From_CC2(0x1001 + i).To_UTF8() + "\"", Source_Atmos_1_0);
-                    Content.AddError(Error, ":audioContent" + to_string(i) + ":audioContentID:audioContentID attribute wwww value \"" + Item_ID.substr(4) + "\" is not permitted, permitted value is \"" + Ztring().From_CC2(0x1001 + i).To_UTF8() + "\"", Source_DolbyE_1_2);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_audioContentIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_Atmos_1_0);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_audioContentIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_DolbyE_1_2);
                 }
             }
         }
@@ -8994,7 +9071,7 @@ void File_Adm::Streams_Fill()
             if (!ChannelFormatIDRefs.empty()) {
                 auto ChannelFormatIDRefs_Size = ChannelFormatIDRefs.size();
                 if ((Type == Type_DirectSpeakers && ChannelFormatIDRefs_Size > 10) || (Type == Type_Objects && ChannelFormatIDRefs_Size > 1)) {
-                    Object.AddError(Error, ":audioObject" + to_string(i) + ":audioTrackUIDRef:audioTrackUIDRef element count " + to_string(ChannelFormatIDRefs_Size) + " is not permitted, max is " + to_string(Type == Type_DirectSpeakers ? 10 : 1) + "", Source_Atmos_1_0);
+                    Object.AddError(Error, Adm_Message(conformance::Adm_audioTrackUIDRefCount_MoreThanMaximum, {{"i", i}, {"actual", ChannelFormatIDRefs_Size}, {"expected", Type == Type_DirectSpeakers ? 10 : 1}}), Source_Atmos_1_0);
                 }
             }
         }
@@ -9002,7 +9079,7 @@ void File_Adm::Streams_Fill()
         const auto& startTime = Object.Attributes[audioObject_startTime];
         const auto RealStart = start.empty() ? &startTime : &start;
         if (!start.empty() && !startTime.empty() && start != startTime) {
-            Object.AddError(Warning, ":audioObject" + to_string(i) + ":start:startTime attribute should be same as start attribute");
+            Object.AddError(Warning, Adm_Message(conformance::Adm_startTime_MismatchStart, {{"i", i}}));
         }
         static const size_t MaxCount_Size = audioObject_alternativeValueSet + 1;
         for (auto Level : IsAdvSSE_Levels) {
@@ -9021,7 +9098,7 @@ void File_Adm::Streams_Fill()
                             }
                             if (Object.Elements[j].size() > MaxCount) {
                                 const auto ElementName = item_Infos[item_audioObject].Element_Infos[j].Name;
-                                Object.AddError(Error, ":audioObject" + to_string(i) + ':' + ElementName + ':' + ElementName + " element count " + to_string(Object.Elements[j].size()) + " is not permitted, max is " + to_string(MaxCount), Source_AdvSSE_1);
+                                Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectElementCount_MoreThanMaximum, {{"i", i}, {"name", ElementName}, {"actual", Object.Elements[j].size()}, {"expected", MaxCount}}), Source_AdvSSE_1);
                             }
                         }
                     }
@@ -9033,21 +9110,21 @@ void File_Adm::Streams_Fill()
                 const auto& alternativeValueSets = Object.Elements[audioObject_alternativeValueSet];
                 const auto& positionOffsets = Object.Elements[audioObject_positionOffset];
                 for (size_t j = 0; j < positionOffsets.size(); j++) {
-                    Object.AddError(Error, ":audioObject" + to_string(i) + ":positionOffset:positionOffset element is present but this is not a top-level audioObject", Source_AdvSSE_1);
+                    Object.AddError(Error, Adm_Message(conformance::Adm_positionOffset_NotPermittedNotTopLevel, {{"i", i}}), Source_AdvSSE_1);
                 }
                 for (size_t j = 0; j < alternativeValueSets.size(); j++) {
-                    Object.AddError(Error, ":audioObject" + to_string(i) + ":alternativeValueSet:alternativeValueSet element is present but this is not a top-level audioObject", Source_AdvSSE_1);
+                    Object.AddError(Error, Adm_Message(conformance::Adm_alternativeValueSet_NotPermittedNotTopLevel, {{"i", i}}), Source_AdvSSE_1);
                 }
             }
         }
         if (IsAtmos) {
             if (!Object.Attributes_Present[audioObject_start] && !Object.Attributes_Present[audioObject_startTime]) {
-                Object.AddError(Error, ":audioObject" + to_string(i) + ":start:start attribute is not present", Source_Atmos_1_0);
+                Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectStart_Missing, {{"i", i}}), Source_Atmos_1_0);
             }
             if (RealStart->empty()) {
             }
             else if (*RealStart != "00:00:00.00000") {
-                Object.AddError(Error, ":audioObject" + to_string(i) + ":start:start attribute value \"" + *RealStart + "\" is not permitted, permitted value is \"00:00:00.00000\"", Source_Atmos_1_0);
+                Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectStart_NotPermitted, {{"i", i}, {"actual", *RealStart}}), Source_Atmos_1_0);
             }
             if (Programme0_duration && Object.Attributes_Present[audioObject_duration]) {
                 const auto& duration = Object.Attributes[audioObject_duration];
@@ -9055,23 +9132,23 @@ void File_Adm::Streams_Fill()
                 if (duration_TC.IsValid()) {
                     const auto& Object_duration = duration_TC.ToSeconds();
                     if (Object_duration && (Object_duration <= Programme0_duration * 0.998 || Object_duration >= Programme0_duration * 1.002)) {
-                        Object.AddError(Error, ":audioObject" + to_string(i) + ":duration:duration attribute value \"" + duration + "\" doesn't match programme start attribute value \"" + Programmes[0].Attributes[audioProgramme_start] + "\" and end attribute value \"" + Programmes[0].Attributes[audioProgramme_end] + "\"", Source_Atmos_1_0);
+                        Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectDuration_MismatchProgramme, {{"i", i}, {"duration", duration}, {"expected", Programme0_duration_String}}), Source_Atmos_1_0);
                     }
                 }
             }
             const auto& interact = Object.Attributes[audioObject_interact];
             if (!interact.empty() && interact != "0") {
-                Object.AddError(Error, ":audioObject" + to_string(i) + ":interact:interact attribute value \"" + interact + "\" is not permitted, permitted value is \"0\"", Source_Atmos_1_0);
+                Object.AddError(Error, Adm_Message(conformance::Adm_interact_NotPermitted, {{"i", i}, {"actual", interact}}), Source_Atmos_1_0);
             }
             const auto& disableDucking = Object.Attributes[audioObject_disableDucking];
             if (!disableDucking.empty() && disableDucking != "1") {
-                Object.AddError(Error, ":audioObject" + to_string(i) + ":disableDucking:disableDucking attribute value \"" + disableDucking + "\" is not permitted, permitted value is \"1\"", Source_Atmos_1_0);
+                Object.AddError(Error, Adm_Message(conformance::Adm_disableDucking_NotPermitted, {{"i", i}, {"actual", disableDucking}}), Source_Atmos_1_0);
             }
         }
         if (IsDolbyE) {
             const auto& interact = Object.Attributes[audioObject_interact];
             if (!interact.empty() && interact != "0") {
-                Object.AddError(Error, ":audioObject" + to_string(i) + ":interact:interact attribute value \"" + interact + "\" is not permitted, permitted value is \"0\"", Source_DolbyE_1_2);
+                Object.AddError(Error, Adm_Message(conformance::Adm_interact_NotPermitted, {{"i", i}, {"actual", interact}}), Source_DolbyE_1_2);
             }
         }
         for (const auto& audioPackFormatIDRef : Object.Elements[audioObject_audioPackFormatIDRef]) {
@@ -9093,13 +9170,13 @@ void File_Adm::Streams_Fill()
             if (!CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_audioObject])) {
                 auto Value = strtoul(Item_ID.c_str() + 3, nullptr, 16);
                 if (Value != 0x1001 + i) {
-                    Object.AddError(Error, ":audioObject" + to_string(i) + ":audioObjectID:audioObjectID attribute wwww value \"" + Item_ID.substr(3) + "\" is not permitted, permitted value is \"" + Ztring().From_CC2(0x1001 + i).To_UTF8() + "\"", Source_DolbyE_1_2);
+                    Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(3)}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_DolbyE_1_2);
                 }
             }
         }
     }
     if (Object_Objects_Count > 118) {
-        Objects[0].AddError(Error, ":audioObject:audioObject pointing to audioChannelFormat@typeDefinition==\"Objects\" element count " + to_string(Object_Objects_Count) + " is not permitted, max is 118", Source_Atmos_1_0);
+        Objects[0].AddError(Error, Adm_Message(conformance::Adm_ObjectsAudioObjectCount_MoreThan118, {{"actual", Object_Objects_Count}}), Source_Atmos_1_0);
     }
 
     // Errors - audioPackFormat
@@ -9112,7 +9189,7 @@ void File_Adm::Streams_Fill()
             if (!ChannelFormatIDRefs.empty()) {
                 auto ChannelFormatIDRefs_Size = ChannelFormatIDRefs.size();
                 if ((Type == Type_DirectSpeakers && ChannelFormatIDRefs_Size > 10) || (Type == Type_Objects && ChannelFormatIDRefs_Size > 1)) {
-                    PackFormat.AddError(Error, ":audioPackFormat" + to_string(i) + ":audioChannelFormatIDRef:audioChannelFormatIDRef subelement count " + to_string(ChannelFormatIDRefs_Size) + " is not permitted, max is " + to_string(Type == Type_DirectSpeakers ? 10 : 1) + "", Source_Atmos_1_0);
+                    PackFormat.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefCount_MoreThanMaximum, {{"i", i}, {"actual", ChannelFormatIDRefs_Size}, {"expected", Type == Type_DirectSpeakers ? 10 : 1}}), Source_Atmos_1_0);
                 }
                 if (Type == Type_DirectSpeakers) {
                     vector<atmos_audioChannelFormatName> List;
@@ -9135,7 +9212,7 @@ void File_Adm::Streams_Fill()
                             }
                             List_Strings_Flat += Item;
                         }
-                        PackFormat.AddError(Error, ":audioPackFormat" + to_string(i) + ":audioChannelFormatIDRef:audioChannelFormatIDRef order \"" + List_Strings_Flat + "\" is not permitted", Source_Atmos_1_0);
+                        PackFormat.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefOrder_NotPermitted, {{"i", i}, {"actual", List_Strings_Flat}}), Source_Atmos_1_0);
                     }
                 }
             }
@@ -9165,7 +9242,7 @@ void File_Adm::Streams_Fill()
                             for (size_t l = 0; l < coefficients.List.size(); l++) {
                                 const auto& coefficient = coefficients.List[l];
                                 if (audioChannelFormatIDRefs.find(coefficient) == audioChannelFormatIDRefs.end()) {
-                                    ChannelFormat.AddError(Error, ":audioChannelFormat" + to_string(j) + ":audioBlockFormat" + to_string(coefficients.BlockPos) + ":matrix" + to_string(0) + ":coefficient" + to_string(l) + ":coefficient value \"" + coefficient + "\" is not in corresponding inputPackFormatIDRef \"" + inputPackFormatIDRef + '\"', Source_AdvSSE_1);
+                                    ChannelFormat.AddError(Error, Adm_Message(conformance::Adm_coefficient_MissingInInputPackFormat, {{"j", j}, {"block_pos", coefficients.BlockPos}, {"x", 0}, {"l", l}, {"coefficient", coefficient}, {"inputPackFormatIDRef", inputPackFormatIDRef}}), Source_AdvSSE_1);
                                 }
                             }
                         }
@@ -9205,11 +9282,11 @@ void File_Adm::Streams_Fill()
                                 const auto& outputChannelFormatIDRef = outputChannelFormatIDRefs.List[l];
                                 if (audioChannelFormatIDRefs.find(outputChannelFormatIDRef) == audioChannelFormatIDRefs.end()) {
                                     if (CommonDefIsInvalid) {
-                                        ChannelFormat.AddError(Information, ":audioChannelFormat" + to_string(j) + ":audioBlockFormat" + to_string(outputChannelFormatIDRefs.BlockPos) + ":outputChannelFormatIDRef" + to_string(0) + ":outputChannelFormatIDRef value \"" + outputPackFormatIDRef.substr(7) + "\" is not allocated in ITU-R BS.2094-1");
+                                        ChannelFormat.AddError(Information, Adm_Message(conformance::Adm_outputChannelFormatIDRef_NotExpected, {{"j", j}, {"block_pos", outputChannelFormatIDRefs.BlockPos}, {"x", 0}, {"actual", outputPackFormatIDRef.substr(7)}}));
                                         break;
                                     }
                                     else {
-                                        ChannelFormat.AddError(Error, ":audioChannelFormat" + to_string(j) + ":audioBlockFormat" + to_string(outputChannelFormatIDRefs.BlockPos) + ":matrix" + to_string(0) + ":outputChannelFormatIDRef" + to_string(l) + ":Value \"" + outputChannelFormatIDRef + "\" is not in corresponding outputPackFormatIDRef \"" + outputPackFormatIDRef + '\"', Source_AdvSSE_1);
+                                        ChannelFormat.AddError(Error, Adm_Message(conformance::Adm_outputChannelFormatIDRef_MissingInOutputPackFormat, {{"j", j}, {"block_pos", outputChannelFormatIDRefs.BlockPos}, {"x", 0}, {"l", l}, {"outputChannelFormatIDRef", outputChannelFormatIDRef}, {"outputPackFormatIDRef", outputPackFormatIDRef}}), Source_AdvSSE_1);
                                     }
                                 }
                             }
@@ -9236,7 +9313,7 @@ void File_Adm::Streams_Fill()
                     break;
                 }
                 if (!inputPackFormatIDRefs.empty() && !outputPackFormatIDRefs.empty() && inputPackFormatIDRefs[0] == outputPackFormatIDRefs[0]) {
-                    PackFormat.AddError(Error, ":audioPackFormat" + to_string(i) + ":outputPackFormatIDRef0:outputPackFormatIDRef is same as inputPackFormatIDRef", Source_AdvSSE_1);
+                    PackFormat.AddError(Error, Adm_Message(conformance::Adm_outputPackFormatIDRef_DuplicateOfInput, {{"i", i}}), Source_AdvSSE_1);
                 }
                 if (!inputPackFormatIDRefs.empty() && !CheckErrors_ID(File_Adm_Private, inputPackFormatIDRefs[0], item_Infos[item_audioPackFormat])) {
                     auto Value = strtoul(inputPackFormatIDRefs[0].c_str() + 3, nullptr, 16);
@@ -9257,7 +9334,7 @@ void File_Adm::Streams_Fill()
                             }
                         }
                         if (IsNotValid) {
-                            PackFormat.AddError(Error, ":audioPackFormat" + to_string(i) + ":inputPackFormatIDRef0:inputPackFormatIDRef " + inputPackFormatIDRefs[0] + " is not permitted", Source_AdvSSE_1);
+                            PackFormat.AddError(Error, Adm_Message(conformance::Adm_inputPackFormatIDRef_NotPermitted, {{"i", i}, {"inputPackFormatIDRefs", inputPackFormatIDRefs[0]}}), Source_AdvSSE_1);
                         }
                     }
                 }
@@ -9280,7 +9357,7 @@ void File_Adm::Streams_Fill()
                             }
                         }
                         if (IsNotValid) {
-                            PackFormat.AddError(Error, ":audioPackFormat" + to_string(i) + ":outputPackFormatIDRef0:outputPackFormatIDRef " + outputPackFormatIDRefs[0] + " is not permitted", Source_AdvSSE_1);
+                            PackFormat.AddError(Error, Adm_Message(conformance::Adm_outputPackFormatIDRef_NotPermitted, {{"i", i}, {"outputPackFormatIDRefs", outputPackFormatIDRefs[0]}}), Source_AdvSSE_1);
                         }
                     }
                 }
@@ -9311,16 +9388,16 @@ void File_Adm::Streams_Fill()
                     }
                 }
                 if (!Found) {
-                    PackFormat.AddError(Error, ":audioPackFormat" + to_string(i) + ":GeneralCompliance:this audioPackFormat is not referenced by any audioObject", Source_AdvSSE_1);
+                    PackFormat.AddError(Error, Adm_Message(conformance::Adm_audioPackFormat_NotReferenced, {{"i", i}}), Source_AdvSSE_1);
                 }
             }
             if (PackFormat.Elements[audioPackFormat_audioChannelFormatIDRef].size() > 24) {
-                PackFormat.AddError(Error, ":audioPackFormat:audioChannelFormatIDRef24:audioChannelFormatIDRef element count " + to_string(PackFormat.Elements[audioPackFormat_audioChannelFormatIDRef].size()) + " is not permitted, max is 24", Source_AdvSSE_1);
+                PackFormat.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefCount_MoreThan24, {{"actual", PackFormat.Elements[audioPackFormat_audioChannelFormatIDRef].size()}}), Source_AdvSSE_1);
             }
         }
     }
     if (PackFormat_Objects_Count > 118) {
-        PackFormats[0].AddError(Error, ":audioPackFormat0:GeneralCompliance:audioPackFormat@typeDefinition==\"Objects\" element count " + to_string(PackFormat_Objects_Count) + " is not permitted, max is 118", Source_Atmos_1_0);
+        PackFormats[0].AddError(Error, Adm_Message(conformance::Adm_ObjectsAudioPackFormatCount_MoreThan118, {{"actual", PackFormat_Objects_Count}}), Source_Atmos_1_0);
     }
 
     // Errors - audioChannelFormat
@@ -9354,7 +9431,7 @@ void File_Adm::Streams_Fill()
                 }
             }
             if (Found != 1) {
-                ChannelFormat.AddError(Error, ":audioChannelFormat" + to_string(i) + ":GeneralCompliance:this audioChannelFormat is referenced by " + to_string(Found) + " audioPackFormat", Source_AdvSSE_1);
+                ChannelFormat.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormat_NotPermittedReferenceCount, {{"i", i}, {"count", Found}}), Source_AdvSSE_1);
             }
         }
 
@@ -9365,7 +9442,7 @@ void File_Adm::Streams_Fill()
                     const auto& ChannelFormatName = ChannelFormat.Attributes[audioChannelFormat_audioChannelFormatName];
                     ChannelAssignment = Atmos_audioChannelFormat_Pos(ChannelFormatName);
                     if (ChannelAssignment == (atmos_audioChannelFormatName)-1) {
-                        ChannelFormat.AddError(Error, ":audioChannelFormat" + to_string(i) + ":audioChannelFormatName:audioChannelFormatName \"" + ChannelFormatName + "\" is not permitted", Source_Atmos_1_0);
+                        ChannelFormat.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatName_NotPermitted, {{"i", i}, {"actual", ChannelFormatName}}), Source_Atmos_1_0);
                     }
                 }
                 auto BlockFormats_Size = ChannelFormat.Elements[audioChannelFormat_audioBlockFormat].size();
@@ -9373,12 +9450,12 @@ void File_Adm::Streams_Fill()
                     BlockFormats_Size += File_Adm_Private->ChannelFormat_BlockFormat_ReduceCount[i];
                 }
                 if (BlockFormats_Size != 1) {
-                    ChannelFormat.AddError(Error, ":audioChannelFormat" + to_string(i) + ":audioBlockFormat1:GeneralCompliance:audioBlockFormat subelement count " + to_string(BlockFormats_Size) + " is not permitted, max is 1", Source_Atmos_1_0);
+                    ChannelFormat.AddError(Error, Adm_Message(conformance::Adm_audioBlockFormatCount_MoreThan1, {{"i", i}, {"actual", BlockFormats_Size}}), Source_Atmos_1_0);
                 }
             }
 
             if (!ChannelFormat.Elements[audioChannelFormat_frequency].empty()) {
-                ChannelFormat.AddError(Warning, ":audioChannelFormat" + to_string(i) + ":frequency:frequency element should not be present", Source_Atmos_1_0);
+                ChannelFormat.AddError(Warning, Adm_Message(conformance::Adm_frequency_NotRecommended, {{"i", i}}), Source_Atmos_1_0);
             }
         }
     }
@@ -9393,10 +9470,10 @@ void File_Adm::Streams_Fill()
             char* End;
             auto Value = strtof(Element.c_str(), &End);
             if ((size_t)(End - Element.c_str()) < Element.size()) {
-                TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":sampleRate:sampleRate attribute value \"" + Element + "\" is malformed");
+                TrackUID.AddError(Error, Adm_Message(conformance::Adm_sampleRate_Malformed, {{"i", i}, {"actual", Element}}));
             }
             else if (IsAtmos && Value != 48000 && Value != 96000) {
-                TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":sampleRate:sampleRate attribute value \"" + Element + "\" is not permitted", Source_Atmos_1_0);
+                TrackUID.AddError(Error, Adm_Message(conformance::Adm_sampleRate_NotPermitted, {{"i", i}, {"actual", Element}}), Source_Atmos_1_0);
             }
         }
 
@@ -9405,10 +9482,10 @@ void File_Adm::Streams_Fill()
             char* End;
             auto Value = strtof(Element.c_str(), &End);
             if ((size_t)(End - Element.c_str()) < Element.size()) {
-                TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":bitDepth:bitDepth attribute value \"" + Element + "\" is malformed");
+                TrackUID.AddError(Error, Adm_Message(conformance::Adm_bitDepth_Malformed, {{"i", i}, {"actual", Element}}));
             }
             else if (IsAtmos && Value != 24) {
-                TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":bitDepth:bitDepth attribute value \"" + Element + "\" is not permitted", Source_Atmos_1_1);
+                TrackUID.AddError(Error, Adm_Message(conformance::Adm_bitDepth_NotPermitted, {{"i", i}, {"actual", Element}}), Source_Atmos_1_1);
             }
         }
 
@@ -9420,7 +9497,7 @@ void File_Adm::Streams_Fill()
                 //TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":GeneralCompliance:this audioTrackUID is not used", Source_AdvSSE_1);
             }
             else if (Found->second > 1) {
-                TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":GeneralCompliance:this audioTrackUID is used " + to_string(Found->second) + " times", Source_AdvSSE_1);
+                TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioTrackUID_NotPermittedUseCount, {{"i", i}, {"count", Found->second}}), Source_AdvSSE_1);
             }
             if (!IsNotUsed) {
                 const auto& audioChannelFormatIDRefs = TrackUID.Elements[audioTrackUID_audioChannelFormatIDRef];
@@ -9434,13 +9511,13 @@ void File_Adm::Streams_Fill()
                         case 3:
                             break;
                         default:
-                            TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":audioChannelFormatIDRef:audioChannelFormatIDRef attribute xxxx value \"" + audioChannelFormatIDRef_xxxx + "\" is not permitted, permitted values are \"0001\" or \"0003\"", Source_AdvSSE_1);
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefxxxx_NotPermittedEither, {{"i", i}, {"actual", audioChannelFormatIDRef_xxxx}}), Source_AdvSSE_1);
                         }
                         if (audioChannelFormatIDRef[7] == '0') {
                             auto audioChannelFormatIDRef_yyyy = audioChannelFormatIDRef.substr(7, 4);
                             Value = strtoul(audioChannelFormatIDRef_yyyy.c_str(), nullptr, 16);
                             if (Value > 0x0028) {
-                                TrackUID.AddError(Information, ":audioTrackUID" + to_string(i) + ":audioChannelFormatIDRef:audioChannelFormatIDRef attribute yyyy value \"" + audioChannelFormatIDRef_yyyy + "\" is not allocated in ITU-R BS.2094-1");
+                                TrackUID.AddError(Information, Adm_Message(conformance::Adm_audioChannelFormatIDRefyyyy_NotExpected, {{"i", i}, {"actual", audioChannelFormatIDRef_yyyy}}));
                             }
                         }
                     }
@@ -9456,7 +9533,7 @@ void File_Adm::Streams_Fill()
                         case 3:
                             break;
                         default:
-                            TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":audioPackFormatIDRef:audioPackFormatIDRef attribute xxxx value \"" + audioPackFormatIDRef_xxxx + "\" is not permitted, permitted values are \"0001\" or \"0003\"", Source_AdvSSE_1);
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_xxxx}}), Source_AdvSSE_1);
                         }
                     }
                 }
@@ -9469,7 +9546,7 @@ void File_Adm::Streams_Fill()
                 char* End;
                 auto Value = strtoul(Item_ID.c_str() + 8, &End, 16);
                 if (Value != 0x00000001 + i) {
-                    TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":UID:UID attribute vvvvvvvv value \"" + Item_ID.substr(4) + "\" is not permitted, permitted value is \"0000" + Ztring().From_CC2(0x0001 + i).To_UTF8() + "\"", Source_Atmos_1_0);
+                    TrackUID.AddError(Error, Adm_Message(conformance::Adm_UIDvvvvvvvv_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", Ztring().From_CC2(0x0001 + i).To_UTF8()}}), Source_Atmos_1_0);
                 }
             }
         }
@@ -9479,7 +9556,7 @@ void File_Adm::Streams_Fill()
             if (!CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_audioTrackUID])) {
                 auto Value = strtoul(Item_ID.c_str() + 4, nullptr, 16);
                 if (Value != 0x00000001 + i) {
-                    TrackUID.AddError(Error, ":TrackUID" + to_string(i) + ":UID:UID attribute vvvvvvvv value \"" + Item_ID.substr(4) + "\" is not permitted, permitted value is \"0000" + Ztring().From_CC2(0x0001 + i).To_UTF8() + '\"', Source_DolbyE_1_2);
+                    TrackUID.AddError(Error, Adm_Message(conformance::Adm_UIDvvvvvvvv_NotPermittedDolbyE, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", Ztring().From_CC2(0x0001 + i).To_UTF8()}}), Source_DolbyE_1_2);
                 }
             }
             const auto& audioChannelFormatIDRefs = TrackUID.Elements[audioTrackUID_audioChannelFormatIDRef];
@@ -9496,12 +9573,12 @@ void File_Adm::Streams_Fill()
                             Value_yyyy -= 0x0800;
                         }
                         if (!Value_yyyy || Value_yyyy > 6) {
-                            TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":audioChannelFormatIDRef:audioChannelFormatIDRef attribute yyyy value \"" + audioChannelFormatIDRef_yyyy + "\" is not permitted, permitted value is \"" + Ztring().From_CC2(0x0001 + i).To_UTF8() + "\" or \"" + Ztring().From_CC2(0x0801 + i).To_UTF8() + "\"", Source_DolbyE_1_2);
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefyyyy_NotPermitted, {{"i", i}, {"actual", audioChannelFormatIDRef_yyyy}, {"expected", Ztring().From_CC2(0x0001 + i).To_UTF8()}, {"expected_2", Ztring().From_CC2(0x0801 + i).To_UTF8()}}), Source_DolbyE_1_2);
                         }
                         break;
                     }
                     case 3:
-                        TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":audioChannelFormatIDRef:audioChannelFormatIDRef attribute xxxx value \"" + audioChannelFormatIDRef_xxxx + "\" is not permitted, permitted value is \"0001\"", Source_DolbyE_1_2);
+                        TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioChannelFormatIDRef_xxxx}}), Source_DolbyE_1_2);
                         break;
                     }
                 }
@@ -9520,12 +9597,12 @@ void File_Adm::Streams_Fill()
                             Value_yyyy -= 0x0800;
                         }
                         if (Value_yyyy - 2 >= 2) {
-                            TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":audioPackFormatIDRef:audioPackFormatIDRef attribute yyyy value \"" + audioPackFormatIDRef_yyyy + "\" is not permitted, permitted value is \"" + Ztring().From_CC2(0x0001 + i).To_UTF8() + "\" or \"" + Ztring().From_CC2(0x0801 + i).To_UTF8() + "\"", Source_DolbyE_1_2);
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefyyyy_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_yyyy}, {"expected", Ztring().From_CC2(0x0001 + i).To_UTF8()}, {"expected_2", Ztring().From_CC2(0x0801 + i).To_UTF8()}}), Source_DolbyE_1_2);
                         }
                         break;
                     }
                     case 3:
-                        TrackUID.AddError(Error, ":audioTrackUID" + to_string(i) + ":audioPackFormatIDRef:audioPackFormatIDRef attribute xxxx value \"" + audioPackFormatIDRef_xxxx + "\" is not permitted, permitted values are \"0001\" or \"0003\"", Source_DolbyE_1_2);
+                        TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_xxxx}}), Source_DolbyE_1_2);
                         break;
                     }
                 }
@@ -9542,7 +9619,7 @@ void File_Adm::Streams_Fill()
             if (to_string(numIDs_Int) != numIDs) {
             }
             else if (numIDs_Int < TrackUIDs.size()) {
-                TransportTrackFormat.AddError(Error, ":transportTrackFormat" + to_string(i) + ":numIDs:numIDs attribute value " + numIDs + " is less than audioTrackUID element count " + to_string(TrackUIDs.size()), Source_AdvSSE_1);
+                TransportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_numIDs_LessThanAudioTrackUIDCount, {{"i", i}, {"numIDs", numIDs}, {"count", TrackUIDs.size()}}), Source_AdvSSE_1);
             }
         }
     }   
@@ -9591,7 +9668,7 @@ void File_Adm::Streams_Fill()
     for (size_t t = 0; t < item_Max; t++) {
         size_t Error_Count_Per_Type[error_Type_Max] = {};
         for (size_t i = 0; i < File_Adm_Private->Items[t].Items.size(); i++) {
-            FillErrors(File_Adm_Private, (item)t, i, item_Infos[t].Name, &Errors_Field[0], &Errors_Value[0], WarningError, &Error_Count_Per_Type[0], IsAdvSSE, IsDolbyE, IsEbu3392, IsEbu3393);
+            FillErrors(File_Adm_Private, (item)t, i, item_Infos[t].Name, &Errors_Field[0], &Errors_Value[0], &Errors_Data[0], WarningError, &Error_Count_Per_Type[0], IsAdvSSE, IsDolbyE, IsEbu3392, IsEbu3393);
         }
     }
 
@@ -9602,25 +9679,7 @@ void File_Adm::Streams_Fill()
             Fill(StreamKind_Last, StreamPos_Last, FieldPrefix.c_str(), Errors_Field[k].size());
             FieldPrefix += ' ';
             for (size_t i = 0; i < Errors_Field[k].size(); i++) {
-                size_t Space = 0;
-                for (;;)
-                {
-                    Space = Errors_Field[k][i].find(' ', Space + 1);
-                    if (Space == string::npos) {
-                        break;
-                    }
-                    const auto Field = FieldPrefix + Errors_Field[k][i].substr(0, Space);
-                    const auto& Value = Retrieve_Const(StreamKind_Last, StreamPos_Last, Field.c_str());
-                    if (Value.empty()) {
-                        Fill(StreamKind_Last, StreamPos_Last, Field.c_str(), "Yes");
-                    }
-                }
-                const auto Field = FieldPrefix + Errors_Field[k][i];
-                const auto& Value = Retrieve_Const(StreamKind_Last, StreamPos_Last, Field.c_str());
-                if (Value == __T("Yes")) {
-                    Clear(StreamKind_Last, StreamPos_Last, Field.c_str());
-                }
-                Fill(StreamKind_Last, StreamPos_Last, Field.c_str(), Errors_Value[k][i]);
+                Fill_Conformance_Text(StreamKind_Last, StreamPos_Last, FieldPrefix + Errors_Field[k][i], Errors_Value[k][i], i < Errors_Data[k].size() ? Errors_Data[k][i] : string(), true);
             }
         }
     }

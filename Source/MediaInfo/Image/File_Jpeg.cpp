@@ -1550,7 +1550,7 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
                 if (Value.empty() || Other_Value.empty() || IsSame(Value, Other_Value))
                     continue;
                 const auto Name = string(Field + 8); // Without "GainMap_"
-                Fill_Conformance(("Crosscheck GainMap " + Name).c_str(), Other_Format.To_UTF8() + " gain map " + Name + " does not match " + Reference_Format.To_UTF8() + " gain map " + Name + " (actual " + Other_Value.To_UTF8() + ", expected " + Value.To_UTF8() + ')', {}, Conformance_Error, StreamKind, StreamPos);
+                Fill_Conformance(conformance::Jpeg_GainMap_Mismatch, {{"name", Name}, {"actual_format", Other_Format}, {"expected_format", Reference_Format}, {"actual", Other_Value}, {"expected", Value}}, {}, StreamKind, StreamPos);
             }
         }
     }

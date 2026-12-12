@@ -1960,7 +1960,7 @@ void File_Hevc::seq_parameter_set()
     Get_UE (   sps_seq_parameter_set_id,                        "sps_seq_parameter_set_id");
     if (sps_seq_parameter_set_id>=16)
     {
-        Param_Error("sps_seq_parameter_set_id");
+        Param_Error("sps_seq_parameter_set_id", conformance::Hevc_sps_seq_parameter_set_id_MoreThan15);
         Skip_BS(Data_BS_Remain(),                               "Data");
         BS_End();
         return;

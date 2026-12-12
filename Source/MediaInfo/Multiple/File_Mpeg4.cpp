@@ -1660,7 +1660,7 @@ void File_Mpeg4::Streams_Finish()
                         Fill((stream_t)i, j, General_ID, IDs.Read(), true);
                         Fill((stream_t)i, j, "ConformanceErrors", "Yes", Unlimited, true, true);
                         Fill((stream_t)i, j, "ConformanceErrors tkhd", "Yes", Unlimited, true, true);
-                        Fill((stream_t)i, j, "ConformanceErrors tkhd track_ID", ("track_ID "+RealID.To_UTF8()+" is already used by another track"));
+                        Fill_Conformance_Field((stream_t)i, j, conformance::Mpeg4_track_ID_Duplicate, {{"actual", RealID}});
                     }
                 }
             }
@@ -1674,7 +1674,7 @@ void File_Mpeg4::Streams_Finish()
                 if (BitDepth && BitDepth!=Temp->second.pixi_BitDepth)
                 {
                     pixi_Errors.StreamID=Retrieve_Const(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
-                    pixi_Errors.Add("MP4 pixi bits_per_channel does not match the bit depth of the stream (actual "+std::to_string(Temp->second.pixi_BitDepth)+", expected "+std::to_string(BitDepth)+')');
+                    pixi_Errors.Add(conformance::Mpeg4_bits_per_channel_MismatchBitDepth, {{"actual", Temp->second.pixi_BitDepth}, {"expected", BitDepth}});
                 }
             }
 
@@ -1682,7 +1682,7 @@ void File_Mpeg4::Streams_Finish()
             if (PresentationTime_Duplicates)
             {
                 ctts_Errors.StreamID=Retrieve_Const(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
-                ctts_Errors.Add("MP4 ctts gives samples the presentation time of another sample (count "+std::to_string(PresentationTime_Duplicates)+')');
+                ctts_Errors.Add(conformance::Mpeg4_PresentationTime_Duplicate, {{"count", PresentationTime_Duplicates}});
             }
         #endif //MEDIAINFO_CONFORMANCE
 
@@ -1729,8 +1729,8 @@ void File_Mpeg4::Streams_Finish()
     }
     Streams_Finish_Grid(Image_StreamPos, Grids);
     #if MEDIAINFO_CONFORMANCE
-        Fill_Conformance_Specification("Crosscheck pixi bits_per_channel", string(), pixi_Errors);
-        Fill_Conformance_Specification("ctts sample_offset", string(), ctts_Errors);
+        Fill_Conformance(pixi_Errors);
+        Fill_Conformance(ctts_Errors);
     #endif //MEDIAINFO_CONFORMANCE
     if (Vendor!=0x00000000 && Vendor!=0xFFFFFFFF)
     {
@@ -3437,13 +3437,14 @@ string File_Mpeg4::CreateElementName()
     }
     string Result;
     for (size_t i = 1; i < Element_Level; i++) {
-        Result += Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
-        if (Result.empty()) {
-            Result = "0x20202020"; // Full of spaces
+        auto Name = Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
+        if (Name.empty()) {
+            Name = "0x" + Ztring().From_Number(Element[i].Code, 16).To_UTF8(); // Only spaces, with or without trailing zeros
         }
-        else if (Result.back() >= '0' && Result.back() <= '9') {
-            Result += '_';
+        if (Name.back() >= '0' && Name.back() <= '9') {
+            Name += '_';
         }
+        Result += Name;
         Result += ' ';
     }
     if (!Result.empty())
