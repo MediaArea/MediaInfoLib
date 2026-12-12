@@ -122,6 +122,14 @@ typedef void (*gvc_Module_gvFinalize)(GVC_t*); static gvc_Module_gvFinalize gvFi
 typedef graph_t* (*cgraph_Module_agmemread)(const char*); static cgraph_Module_agmemread agmemread=NULL;
 typedef int (*cgraph_Module_agclose)(graph_t*); static cgraph_Module_agclose agclose=NULL;
 
+// Optional, for loading plugins when Graphviz config file is missing
+#if !defined(_WIN32) && !defined(WIN32) && !defined(MEDIAINFO_GLIBC)
+    #define MEDIAINFO_GRAPHVIZ_PLUGINS_WITHOUTCONFIG
+    typedef struct { const char* name; void* address; } lt_symlist_t;
+    typedef GVC_t* (*gvc_Module_gvContextPlugins)(const lt_symlist_t*, int); static gvc_Module_gvContextPlugins gvContextPlugins=NULL;
+    typedef char* (*gvc_Module_gvconfig_libdir)(GVC_t*); static gvc_Module_gvconfig_libdir gvconfig_libdir=NULL;
+#endif
+
 }
 
 #endif
