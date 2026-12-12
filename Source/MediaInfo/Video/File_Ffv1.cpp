@@ -1024,7 +1024,13 @@ void File_Ffv1::Parameters()
     }
     if (version==2 || version>3)
     {
-        Param_Error(version==2?"FFV1-HEADER-version-EXPERIMENTAL:1":"FFV1-HEADER-version-LATERVERSION:1", version==2?conformance::Ffv1_version_NotSupportedExperimental:conformance::Ffv1_version_NotSupportedLater);
+        if (version==2)
+            Param_Error("FFV1-HEADER-version-EXPERIMENTAL:1", conformance::Ffv1_version_NotSupportedExperimental);
+        else
+        {
+            Param_Error("FFV1-HEADER-version-LATERVERSION:1");
+            Fill_Conformance(conformance::Ffv1_version_NotSupportedLater, {{"actual", version}});
+        }
         if (version==2 || version>4)
         {
             Accept();

@@ -2709,10 +2709,9 @@ void CheckInt(const vector<string>& Values, const int8u* List, Item_Struct& Item
             string ListString;
             for (size_t i = 0; i < Size; i++) {
                 ListString += to_string(List[i]);
-                ListString += ", ";
+                ListString += " or ";
             }
-            ListString.pop_back();
-            ListString.pop_back();
+            ListString.resize(ListString.size() - 4);
             Item.AddError(Error, Adm_Message(conformance::Adm_ElementNumber_NotPermittedList, {{"name", Name}, {"actual", Value}, {"expected", ListString}}), Source);
         }
     }
@@ -5237,7 +5236,7 @@ void ac3Program_Check(file_adm_private* File_Adm_Private) {
         const auto& Value = ac3Program.Elements[ac3Program_programDescriptionText][i];
         if (Value.size() > 32) {
             const auto Name = ac3Program_Elements[ac3Program_programDescriptionText].Name;
-            ac3Program.AddError(Error, Adm_Message(conformance::Adm_ElementValueLength_MoreThan32, {{"name", Name}, {"actual", Value}}), Source_DolbyE_1_2);
+            ac3Program.AddError(Error, Adm_Message(conformance::Adm_ElementValueLength_MoreThan32, {{"name", Name}, {"length", Value.size()}, {"actual", Value}}), Source_DolbyE_1_2);
         }
     }
     
@@ -8948,6 +8947,7 @@ void File_Adm::Streams_Fill()
 
     // Errors - audioProgramme
     float32 Programme0_duration = 0;
+    string Programme0_duration_String;
     for (size_t i = 0; i < Programmes.size(); i++) {
         auto& Programme = Programmes[i];
         const auto& start = Programme.Attributes[audioProgramme_start];
@@ -8962,6 +8962,7 @@ void File_Adm::Streams_Fill()
             duration = end_TC.ToSeconds();
             if (!i) {
                 Programme0_duration = duration;
+                Programme0_duration_String = start_TC.IsValid() && start_TC.ToSeconds() ? end_TC.ToString() : end;
             }
         }
         else {
@@ -9139,7 +9140,7 @@ void File_Adm::Streams_Fill()
                 if (duration_TC.IsValid()) {
                     const auto& Object_duration = duration_TC.ToSeconds();
                     if (Object_duration && (Object_duration <= Programme0_duration * 0.998 || Object_duration >= Programme0_duration * 1.002)) {
-                        Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectDuration_MismatchProgramme, {{"i", i}, {"duration", duration}, {"audioProgramme_start", Programmes[0].Attributes[audioProgramme_start]}, {"audioProgramme_end", Programmes[0].Attributes[audioProgramme_end]}}), Source_Atmos_1_0);
+                        Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectDuration_MismatchProgramme, {{"i", i}, {"duration", duration}, {"expected", Programme0_duration_String}}), Source_Atmos_1_0);
                     }
                 }
             }

@@ -2075,7 +2075,20 @@ void File_Usac::UsacConfig(size_t BitsNotIncluded)
     Get_S1 (5, C.channelConfigurationIndex,                     "channelConfigurationIndex"); Param_Info1C(C.channelConfigurationIndex, Aac_ChannelLayout_GetString(C.channelConfigurationIndex));
     #if MEDIAINFO_CONFORMANCE
         if (channelConfiguration && C.channelConfigurationIndex && C.channelConfigurationIndex != channelConfiguration)
-            Fill_Conformance(conformance::Usac_channelConfiguration_MismatchChannelConfigurationIndex, {{"actual", channelConfiguration}, {"actual_channel_layout", Aac_ChannelLayout_GetString(channelConfiguration, false, true)}, {"expected", C.channelConfigurationIndex}, {"expected_channel_layout", Aac_ChannelLayout_GetString(C.channelConfigurationIndex, false, true)}});
+        {
+            const auto ChannelLayout = [](int8u Value) {
+                const auto Tip = Aac_ChannelLayout_GetString(Value, false, true); // " (L R)", empty if not known
+                return Tip.size() > 3 ? Tip.substr(2, Tip.size() - 3) : string();
+            };
+            conformance::args Args = {{"actual", channelConfiguration}, {"expected", C.channelConfigurationIndex}};
+            const auto Actual_ChannelLayout = ChannelLayout(channelConfiguration);
+            if (!Actual_ChannelLayout.empty())
+                Args.emplace_back("actual_channel_layout", Actual_ChannelLayout);
+            const auto Expected_ChannelLayout = ChannelLayout(C.channelConfigurationIndex);
+            if (!Expected_ChannelLayout.empty())
+                Args.emplace_back("expected_channel_layout", Expected_ChannelLayout);
+            Fill_Conformance(conformance::Usac_channelConfiguration_MismatchChannelConfigurationIndex, Args);
+        }
     #endif
     if (!C.channelConfigurationIndex)
     {
@@ -2225,7 +2238,7 @@ void File_Usac::UsacConfig(size_t BitsNotIncluded)
             if (!IsParsingRaw)
             {
                 Clear_Conformance();
-                Fill_Conformance(conformance::Usac_Bitstream_MalformedUsacConfig, {{"element", "UsacConfig"}});
+                Fill_Conformance(conformance::Usac_Bitstream_Malformed, {{"element", "UsacConfig"}});
                 Merge_Conformance();
             }
         #endif
