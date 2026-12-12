@@ -646,7 +646,7 @@ void File_Aac::AudioSpecificConfig (size_t End)
         Frequency_b=0;
     #if MEDIAINFO_CONFORMANCE
         if (ConformanceFlags && SamplingRate && Frequency_b!=SamplingRate) //TODO: handling of AAC implicit SBR
-            Fill_Conformance("Crosscheck AudioSampleEntry samplerate", ("MP4 AudioSampleEntry samplerate does not match MP4 AudioSpecificConfig samplingFrequency (actual " + to_string(SamplingRate) + ", expected " + to_string(Frequency_b) + ')').c_str());
+            Fill_Conformance(conformance::Aac_AudioSampleEntrySamplerate_MismatchSamplingFrequency, {{"actual", SamplingRate}, {"expected", Frequency_b}});
     #endif
     Get_S1 (4, channelConfiguration,                            "channelConfiguration"); Param_Info1(Aac_ChannelConfiguration[channelConfiguration]);
     if (audioObjectType==5 || audioObjectType==29)
@@ -1093,7 +1093,7 @@ void File_Aac::StreamMuxConfig()
                             Skip_S1(1,                          "HVXCframeLengthTableIndex[streamID[prog][lay]]");
                             break;
                     default :
-                            Fill_Conformance("LATM StreamMuxConfig frameLengthType", "LATM StreamMuxConfig frameLengthType "+std::to_string(frameLengthType[streamID[prog][lay]])+" is reserved");
+                            Fill_Conformance(conformance::Aac_frameLengthType_Reserved, {{"frameLengthType", frameLengthType[streamID[prog][lay]]}});
                             Skip_BS(Data_BS_Remain(),           "(Unknown)");
                             StreamMuxConfig_IsUnknown=true; //The next fields depend on this value
                 }
@@ -1214,7 +1214,7 @@ bool File_Aac::PayloadLengthInfo()
             Get_S1(4,streamIndx,                                "streamIndx");
             if (streamIndx>=streamCnt)
             {
-                Fill_Conformance("LATM PayloadLengthInfo streamIndx", "LATM PayloadLengthInfo streamIndx is not the index of a stream of StreamMuxConfig (actual "+std::to_string(streamIndx)+", expected <"+std::to_string(streamCnt)+')');
+                Fill_Conformance(conformance::Aac_streamIndx_MoreThanStreamCount, {{"actual", streamIndx}, {"expected", streamCnt}});
                 Skip_BS(Data_BS_Remain(),                       "(Invalid stream index)");
                 Element_End0();
                 return false;

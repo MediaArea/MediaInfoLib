@@ -43,7 +43,8 @@ public :
     std::vector<header_attribute> Header_Attributes; //Attributes of the header of the first image, in their order
     int32u              Header_Version=0; //Version field of the first image
     bool                Header_IsComplete=false; //The null byte at the end of the header of the first image is parsed
-    std::string         Header_Error; //Why the header is not parsed until its end, if known
+    conformance::id     Header_Error=conformance::None; //Why the header is not parsed until its end, if known
+    conformance::args   Header_Error_Args;
     #endif //MEDIAINFO_CONFORMANCE
 
     //Constructor/Destructor

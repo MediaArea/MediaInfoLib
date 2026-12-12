@@ -1594,11 +1594,23 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
         const auto& Options=Source.Retrieve_Const(Stream_General, 0, Pos, Info_Options);
         const auto Name_UTF8=Name.To_UTF8();
         const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        const auto IsNew=Current.empty();
+        auto IsAdded=false;
         if (Name.find(__T(' '))==string::npos)
             Value.From_Number(Current.To_int64u()+Value.To_int64u()); //Count of items
         else if (!Current.empty() && Current!=Value)
+        {
             Value=Current+__T(" / ")+Value;
+            IsAdded=true;
+        }
         MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Value, true);
+        if (IsNew || IsAdded)
+        {
+            //Structured data of the messages, kept only if each message of the field has one
+            const auto Data=Source.Retrieve_Const(Stream_General, 0, Pos, (info_t)Info_Max).To_UTF8();
+            const auto Replace=IsNew || Data.empty() || MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).empty();
+            MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), IsNew?Data:(Replace?string():Data), Replace);
+        }
         if (!Options.empty())
             MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
     }
@@ -1642,6 +1654,8 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
         const auto Name_UTF8=Name.To_UTF8();
         const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
         Ztring NewValue;
+        vector<conformance::data> Datas; //Structured data of the messages, kept only if each message of the field has one
+        auto HasMessages=false;
         if (Name.find(__T(' '))==string::npos) //Count of items, updated after the messages
         {
             if (!Current.empty())
@@ -1660,21 +1674,38 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             if (Current.empty())
                 Items.clear();
             NewValue=Current;
-            for (const auto& Item : Split(Value))
+            Datas=conformance::Data_Parse(MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()));
+            if (Datas.size()!=Items.size())
+                Datas.clear();
+            const auto Source_Items=Split(Value);
+            const auto Source_Datas=conformance::Data_Parse(Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, (info_t)Info_Max).To_UTF8());
+            for (size_t Source_Pos=0; Source_Pos<Source_Items.size(); Source_Pos++)
             {
+                const auto& Item=Source_Items[Source_Pos];
                 if (find(Items.begin(), Items.end(), Item)!=Items.end())
                     continue;
                 if (!NewValue.empty())
                     NewValue+=__T(" / ");
                 NewValue+=Item;
+                if (Datas.size()==Items.size() && Source_Datas.size()==Source_Items.size())
+                    Datas.push_back(Source_Datas[Source_Pos]);
                 Items.push_back(Item);
                 Added[Level]++;
             }
             if (NewValue==Current)
                 continue;
+            if (Datas.size()!=Items.size())
+                Datas.clear();
+            HasMessages=true;
         }
         const auto IsNew=Current.empty();
         MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), NewValue, true);
+        if (HasMessages)
+        {
+            MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), string(), true);
+            for (const auto& Data : Datas)
+                MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), conformance::Data_Serialize(Data));
+        }
         const auto& Options=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
         if (IsNew && !Options.empty())
             MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());

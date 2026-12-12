@@ -105,6 +105,7 @@ protected :
     void Streams_Finish_Conformance_MCA (); //SMPTE ST 377-4 and SMPTE ST 377-41, MCA Label Sub-Descriptors
     void Streams_Finish_Conformance_RiffChunks (); //SMPTE ST 2131
     void Streams_Finish_Conformance_References ();
+    void Fill_Conformance_AtOffset (int64u Offset, conformance::id Id, conformance::args Args={}) { Fill_Conformance(Id, std::move(Args), {}, Stream_Max, 0, Offset); } //Message about the item at this offset, no offset if (int64u)-1, no frame or time
     #endif //MEDIAINFO_CONFORMANCE
     void Streams_Finish_Track (const int128u TrackUID);
     void Streams_Finish_Track_ForTimeCode (const int128u TrackUID, bool IsSourcePackage);
@@ -1310,10 +1311,10 @@ protected :
     #if MEDIAINFO_CONFORMANCE
     struct conformance_reference
     {
-        int64u      Offset;
-        const char* Field;
-        string      Value;
-        int32u      TrackID;
+        int64u              Offset;
+        conformance::id     Id;
+        conformance::args   Args;
+        int32u              TrackID;
     };
     std::vector<conformance_reference> Conformance_References;
     #endif //MEDIAINFO_CONFORMANCE
@@ -1499,8 +1500,8 @@ protected :
 
     //Parsers
     #if MEDIAINFO_CONFORMANCE
-    static void    Aces_Header_Check(const File__Analyze& Parser, std::vector<std::string>& Errors);
-    static void    TargetFrame_Check(const int8u* Data, size_t Size, std::string& MediaType, std::vector<std::string>& Errors);
+    static void    Aces_Header_Check(const File__Analyze& Parser, conformance_errors& Errors);
+    static void    TargetFrame_Check(const int8u* Data, size_t Size, std::string& MediaType, conformance_errors& Errors);
     #endif //MEDIAINFO_CONFORMANCE
     void           ChooseParser__FromCodingScheme(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssenceContainer(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1810,7 +1811,7 @@ protected :
         bool ImfEssences_Get (std::vector<imf_image>& Images, char Kind='V'); //Essence of the Top-Level File Package, else all the File Descriptors in use and returns false
         size_t ConformsToSpecifications_Count (const std::string& Label);
         bool ImfImage_Track (imf_image& Image, const package& Package, char Kind, int32u LinkedTrackID, bool TrackID_IsRequired); //Items of the Essence Track, returns false if there is not exactly one track with this TrackID in case it is required
-        void ImfPlugin_Elements (const imf_image& Image, const char* Name, int64u Key_Expected, conformance_errors& Errors);
+        void ImfPlugin_Elements (const imf_image& Image, conformance::id Id, int64u Key_Expected, conformance_errors& Errors);
         void ImfPlugin_EditRate (const imf_image& Image, conformance_errors& Errors);
         void ImfPlugin_Sound (const imf_image& Image, const char* Name, int64u TrackNumber_Expected, conformance_errors& Errors, conformance_errors& Warnings);
         void CompliantWith_St2067201_Essence (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
@@ -1869,8 +1870,8 @@ protected :
         struct headermetadata_error
         {
             int64u                  Offset;
-            const char*             Field;
-            std::string             Value;
+            conformance::id         Id;
+            conformance::args       Args;
         };
         std::vector<headermetadata_error> HeaderMetadata_Errors; //Errors found while parsing
         std::map<int128u, int64u>   SetKeys; //Key is InstanceUID of a Header Metadata Set (including dark sets), value is the low part of the set key
@@ -1963,7 +1964,7 @@ protected :
             std::string Format; //Format of the content, empty if unknown
             std::string SHA1; //SHA-1 digest of the content, empty if not computed
             std::string Image_MediaType; //Media type of a PNG or TIFF content, for Target Frames
-            std::vector<std::string> Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames
+            conformance_errors Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames, without the Stream ID
             std::string Image_ResourceID; //Version 5 UUID of a PNG or TIFF content with the content as name (SMPTE ST 2067-50 Ancillary Resource ID as written by the reference implementation), empty if not computed
             std::string Image_ResourceID_FromHash; //Version 5 UUID of a PNG or TIFF content with the SHA-1 hash of the content as name (literal reading of SMPTE ST 2067-50:2018 8.2.5.4), empty if not computed
         #endif //MEDIAINFO_CONFORMANCE

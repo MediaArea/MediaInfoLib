@@ -156,7 +156,7 @@ void File_Mga::Data_Parse()
         std::map<int64u, int64u> Sections;
         int8u Index_Expected=1;
         if (SectionCount<2 && !Checks.IsStopped)
-            Checks.Errors.insert("Section Count is less than 2");
+            Checks.Errors.insert(conformance::Mxf_MGAFrameSectionCount_LessThan2);
     #endif //MEDIAINFO_CONFORMANCE
 
     //Parsing
@@ -195,27 +195,27 @@ void File_Mga::Data_Parse()
             else if (!i)
             {
                 if (Index || Identifier)
-                    Checks.Errors.insert("first section is not the Audio Essence one");
+                    Checks.Errors.insert(conformance::Mxf_MGAFrameFirstSection_Wrong);
                 if (Checks.AudioEssence_Lengths.size()<16)
                     Checks.AudioEssence_Lengths.insert(Length);
             }
             else if (Index==0xFF || Identifier==0xFF)
             {
                 if (Index!=Identifier || i+1!=SectionCount)
-                    Checks.Errors.insert("fill section is not valid or not the last section");
+                    Checks.Errors.insert(conformance::Mxf_MGAFrameFillSection_Wrong);
                 else if (Index==0xFF)
                 {
                     const auto Fill_Begin=Buffer+Buffer_Offset+(size_t)Element_Offset;
                     if (any_of(Fill_Begin, Fill_Begin+Length, [](int8u Value) { return Value!=0; }))
-                        Checks.Errors.insert("fill section contains bytes which are not 0");
+                        Checks.Errors.insert(conformance::Mxf_MGAFrameFillSection_WrongBytes);
                 }
             }
             else
             {
                 if (Index!=Index_Expected++)
-                    Checks.Errors.insert("indexes of the Audio Metadata sections are not incremented from 1");
+                    Checks.Errors.insert(conformance::Mxf_MGAFrameAudioMetadataSectionIndex_Wrong);
                 if (!Identifier || Identifier>3)
-                    Checks.Errors.insert("Identifier of an Audio Metadata section is not 1 to 3");
+                    Checks.Errors.insert(conformance::Mxf_MGAFrameAudioMetadataSectionIdentifier_Wrong);
                 Sections[Index]=Identifier;
                 if (Identifier==2 && Length)
                 {
@@ -246,11 +246,11 @@ void File_Mga::Data_Parse()
             if (!Checks.IsStopped)
             {
                 if (Sections.empty())
-                    Checks.Errors.insert("no Audio Metadata section");
+                    Checks.Errors.insert(conformance::Mxf_MGAFrameAudioMetadataSection_Missing);
                 if (!Checks.Frame_Count)
                     Checks.Sections=Sections;
                 else if (Checks.Sections.size()!=Sections.size())
-                    Checks.Errors.insert("count of Audio Metadata sections is not constant");
+                    Checks.Errors.insert(conformance::Mxf_MGAFrameAudioMetadataSectionCount_NotConstant);
                 Checks.Frame_Count++;
             }
         #endif //MEDIAINFO_CONFORMANCE
@@ -312,9 +312,9 @@ void File_Mga::SerialAudioDefinitionModelMetadataPayload(int64u Length)
         if (!Checks.IsStopped && Trusted_Get())
         {
             if (Version)
-                Checks.Errors.insert("Version of the S-ADM payload is not 0");
+                Checks.Errors.insert(conformance::Mxf_MGAFrameSADMPayloadVersion_Wrong);
             if (Format>1)
-                Checks.Errors.insert("Format of the S-ADM payload is not 0 or 1");
+                Checks.Errors.insert(conformance::Mxf_MGAFrameSADMPayloadFormat_Wrong);
         }
     #endif //MEDIAINFO_CONFORMANCE
     if (Format>1)
