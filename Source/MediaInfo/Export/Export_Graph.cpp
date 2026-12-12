@@ -346,7 +346,15 @@ bool Export_Graph::Load()
     #if defined(MEDIAINFO_GRAPHVIZ_YES) && defined(MEDIAINFO_GRAPHVIZ_DLL_RUNTIME)
         if (!gvc_Module)
         {
-            DLOPEN(gvc_Module, GVCDLL_NAME)
+            #if defined (_WIN32) || defined (WIN32)
+                DLOPEN(gvc_Module, GVCDLL_NAME)
+            #else
+                static const char* const gvc_Names[]={GVCDLL_NAMES};
+                for (size_t Pos=0; !gvc_Module && Pos<sizeof(gvc_Names)/sizeof(*gvc_Names); Pos++)
+                {
+                    DLOPEN(gvc_Module, gvc_Names[Pos])
+                }
+            #endif
             if (!gvc_Module)
                 return false;
 
@@ -369,7 +377,15 @@ bool Export_Graph::Load()
 
         if (!cgraph_Module)
         {
-            DLOPEN(cgraph_Module, CGRAPHDLL_NAME)
+            #if defined (_WIN32) || defined (WIN32)
+                DLOPEN(cgraph_Module, CGRAPHDLL_NAME)
+            #else
+                static const char* const cgraph_Names[]={CGRAPHDLL_NAMES};
+                for (size_t Pos=0; !cgraph_Module && Pos<sizeof(cgraph_Names)/sizeof(*cgraph_Names); Pos++)
+                {
+                    DLOPEN(cgraph_Module, cgraph_Names[Pos])
+                }
+            #endif
             if (!cgraph_Module)
             {
                 DLCLOSE(gvc_Module);
