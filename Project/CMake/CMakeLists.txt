@@ -16,12 +16,15 @@ endif()
 set(MediaInfoLib_SOVERSION 0)
 
 if (NOT WIN32)
+  option(BUILD_BROTLI "Build bundled Brotli" OFF)
   option(BUILD_ZLIB "Build bundled zlib" OFF)
   option(BUILD_ZENLIB "Build bundled ZenLib" OFF)
 else()
+  option(BUILD_BROTLI "Build bundled Brotli" ON)
   option(BUILD_ZLIB "Build bundled zlib" ON)
   option(BUILD_ZENLIB "Build bundled ZenLib" ON)
 endif()
+option(ENABLE_BROTLI "Use Brotli for Brotli-compressed boxes (used if found or bundled)" ON)
 
 set(LIB_SUFFIX "" CACHE STRING "Define suffix of directory name (32/64)" )
 set(BIN_INSTALL_DIR "${CMAKE_INSTALL_PREFIX}/bin" CACHE STRING "Directory where binary will install")
@@ -84,6 +87,23 @@ else()
     target_compile_options(ZLIB::ZLIBSTATIC PRIVATE -fPIC)
   endif()
   set(ZLIB_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/../../../zlib ${CMAKE_CURRENT_BINARY_DIR}/zlib)
+endif()
+
+if (ENABLE_BROTLI AND NOT BUILD_BROTLI)
+  find_package(Brotli)
+elseif (ENABLE_BROTLI)
+  set(_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
+  set(BUILD_SHARED_LIBS OFF)
+  add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../brotli ${CMAKE_CURRENT_BINARY_DIR}/brotli)
+  set(BUILD_SHARED_LIBS ${_BUILD_SHARED_LIBS})
+  set(BROTLI_LIBRARIES brotlicommon brotlidec)
+  unset(_BUILD_SHARED_LIBS)
+  if(UNIX AND BUILD_SHARED_LIBS)
+    target_compile_options(brotlicommon PRIVATE -fPIC)
+    target_compile_options(brotlidec PRIVATE -fPIC)
+  endif()
+  set(BROTLI_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/../../../brotli ${CMAKE_CURRENT_BINARY_DIR}/brotli)
+  set(BROTLI_FOUND TRUE)
 endif()
 
 if(VCPKG_TARGET_TRIPLET)
@@ -248,6 +268,7 @@ set(MediaInfoLib_SRCS
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_Ico.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_GainMap.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_Jpeg.cpp
+  ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_JpegXL.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_Pcx.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_Png.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Image/File_Psd.cpp
@@ -434,6 +455,15 @@ else()
   set(CURL_LIB " -lcurl")
 endif()
 
+# Brotli-compressed boxes
+if(BROTLI_FOUND)
+  target_compile_definitions(mediainfo PRIVATE MEDIAINFO_BROTLI_YES)
+  if(NOT BUILD_BROTLI)
+    set(BROTLI_PC " libbrotlidec")
+    set(BROTLI_LIB " -lbrotlidec -lbrotlicommon")
+  endif()
+endif()
+
 # enable Graphviz runtime
 target_compile_definitions(mediainfo PRIVATE MEDIAINFO_GRAPHVIZ_DLL_RUNTIME)
 
@@ -451,7 +481,7 @@ if(BUILD_ZENLIB)
   target_include_directories(mediainfo PRIVATE ${ZLIB_INCLUDE_DIRS})
 endif()
 
-target_link_libraries(mediainfo ${ZenLib_LIBRARY} ${ZLIB_LIBRARIES})
+target_link_libraries(mediainfo ${ZenLib_LIBRARY} ${ZLIB_LIBRARIES} ${BROTLI_LIBRARIES})
 
 if(MSVC AND BUILD_SHARED_LIBS)
   install(FILES $<TARGET_PDB_FILE:mediainfo> DESTINATION ${BIN_INSTALL_DIR} OPTIONAL)
@@ -482,6 +512,10 @@ if(MEDIAINFO_BUILD_TESTS)
   set(MEDIAINFO_LANGUAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../MediaInfo/Source/Resource/Plugin/Language"
       CACHE PATH "MediaInfo CSV catalogs for count localization integration tests")
   add_test(NAME count_localization COMMAND count_localization "${MEDIAINFO_LANGUAGE_DIR}")
+endif()
+
+if (ENABLE_BROTLI AND BUILD_BROTLI)
+  install(TARGETS brotlicommon brotlidec EXPORT mediainfo-export)
 endif()
 
 install(TARGETS mediainfo EXPORT mediainfo-export

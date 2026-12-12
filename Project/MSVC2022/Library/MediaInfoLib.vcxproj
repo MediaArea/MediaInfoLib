@@ -357,6 +357,16 @@
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
     </ClCompile>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <!-- Brotli (Brotli-compressed boxes): used when the brotli folder is next to MediaInfoLib (no ARM 32-bit project); -p:MediaInfoLib_Brotli=false to not use it -->
+    <MediaInfoLib_Brotli Condition="'$(MediaInfoLib_Brotli)'=='' and '$(Platform)'!='ARM' and Exists('$(MSBuildThisFileDirectory)..\..\..\..\brotli\Project\MSVC2022\brotlidec.vcxproj')">true</MediaInfoLib_Brotli>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(MediaInfoLib_Brotli)'=='true'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);../../../../brotli/c/include</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>MEDIAINFO_BROTLI_YES;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Source\MediaInfo\Audio\File_Aac_GeneralAudio.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Audio\File_Aac_GeneralAudio_Sbr.cpp" />
@@ -575,6 +585,7 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_Gif.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_Ico.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_Jpeg.cpp" />
+    <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_JpegXL.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_Png.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_Rle.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Image\File_Tiff.cpp" />
@@ -933,6 +944,7 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_Gif.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_Ico.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_Jpeg.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_JpegXL.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_Png.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_Rle.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Image\File_Tiff.h" />
@@ -1065,6 +1077,14 @@
     </ProjectReference>
     <ProjectReference Include="..\..\..\..\zlib\contrib\vstudio\vc17\zlibstat.vcxproj">
       <Project>{745dec58-ebb3-47a9-a9b8-4c6627c01bf8}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MediaInfoLib_Brotli)'=='true'">
+    <ProjectReference Include="..\..\..\..\brotli\Project\MSVC2022\brotlicommon.vcxproj">
+      <Project>{a2c733d0-0511-3374-ab76-169fafc276bc}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\..\brotli\Project\MSVC2022\brotlidec.vcxproj">
+      <Project>{abd0c651-f2d8-3560-9313-6df99d388406}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

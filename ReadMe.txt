@@ -32,6 +32,7 @@ Examples for using the MediaInfo library are given under those folders :
 MediaInfo library needs only 2 extra libraries to compile properly :
 - zenlib.lib
 - zlib.lib
+and optionally brotlicommon.lib and brotlidec.lib (Brotli-compressed boxes, MEDIAINFO_BROTLI_YES)
 
 You can enable or disable format support with Compilation macro defines :
 MEDIAINFO_XXX_NO or MEDIAINFO_XXX_YES (if both are defined, NO is choosen)

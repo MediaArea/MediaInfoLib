@@ -29,6 +29,13 @@ win32 {
 INCLUDEPATH += ../../../zlib/include
 }
 
+# Brotli (Brotli-compressed boxes): used when pkg-config finds it, CONFIG+=no_brotli to not use it
+!no_brotli:packagesExist(libbrotlidec) {
+    CONFIG += link_pkgconfig
+    PKGCONFIG += libbrotlidec
+    DEFINES += MEDIAINFO_BROTLI_YES
+}
+
 !win32-msvc* {
 QMAKE_CXXFLAGS_WARN_ON += -Wno-unused-parameter \
 -Wno-ignored-qualifiers \
@@ -133,6 +140,7 @@ HEADERS += \
         ../../Source/MediaInfo/Image/File_Ico.h \
         ../../Source/MediaInfo/Image/File_GainMap.h \
         ../../Source/MediaInfo/Image/File_Jpeg.h \
+        ../../Source/MediaInfo/Image/File_JpegXL.h \
         ../../Source/MediaInfo/Image/File_Pcx.h \
         ../../Source/MediaInfo/Image/File_Png.h \
         ../../Source/MediaInfo/Image/File_Psd.h \
@@ -389,6 +397,7 @@ SOURCES += \
         ../../Source/MediaInfo/Image/File_Ico.cpp \
         ../../Source/MediaInfo/Image/File_GainMap.cpp \
         ../../Source/MediaInfo/Image/File_Jpeg.cpp \
+        ../../Source/MediaInfo/Image/File_JpegXL.cpp \
         ../../Source/MediaInfo/Image/File_Pcx.cpp \
         ../../Source/MediaInfo/Image/File_Png.cpp \
         ../../Source/MediaInfo/Image/File_Psd.cpp \
