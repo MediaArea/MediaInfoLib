@@ -2,7 +2,8 @@ plugins {
     id("com.android.library")
 }
 
-val consolidateHeaders by tasks.registering(Copy::class) {
+val consolidateHeaders = tasks.register<Copy>("consolidateHeaders") {
+    description = "Consolidates the C++ headers."
     from("../../../Source/MediaInfo") {
         include(
             "MediaInfo.h",
