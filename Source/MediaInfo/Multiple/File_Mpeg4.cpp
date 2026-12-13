@@ -438,6 +438,10 @@ void File_Mpeg4::Streams_Accept_jp2(bool IsJp2)
 //---------------------------------------------------------------------------
 void File_Mpeg4::Streams_Finish()
 {
+    #if defined(MEDIAINFO_JPEGXL_YES)
+        if (JpegXL_IsPresent)
+            JpegXL_Finish();
+    #endif
     #if MEDIAINFO_DEMUX
                 //Handling of multiple frames in one block
         streams::iterator Stream_Temp = Streams.find((int32u)Element_Code);

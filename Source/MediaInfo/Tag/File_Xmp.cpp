@@ -555,6 +555,21 @@ void File_Xmp::hdrgm(const string& name, const string& value, const int count)
         GainMap.BaseRenditionIsHDR = value == "True" || value == "true" || value == "1";
         return;
     }
+    if (name == "hdrgm:BaseRendition") { // Variant used by the first version of the specification
+        GainMap.BaseRenditionIsHDR = value == "HDR";
+        return;
+    }
+    if (!count && value.find(',') != string::npos) { // Variant used by the first version of the specification, one value per channel separated by commas
+        size_t Begin = 0;
+        for (int ch = 0; ch < 3; ++ch) {
+            const auto End = value.find(',', Begin);
+            hdrgm(name, value.substr(Begin, End == string::npos ? string::npos : End - Begin), ch);
+            if (End == string::npos)
+                break;
+            Begin = End + 1;
+        }
+        return;
+    }
     auto Value = Ztring().From_UTF8(value).To_float32();
     if (name == "hdrgm:HDRCapacityMin") {
         GainMap.HDRCapacityMin = Value;
