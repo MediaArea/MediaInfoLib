@@ -32,11 +32,13 @@ extern "C"
         #define CGRAPHDLL_NAME L"cgraph.dll"
     #endif
 #elif defined(__APPLE__) && defined(__MACH__)
-    #define GVCDLL_NAME "libgvc.6.dylib"
-    #define CGRAPHDLL_NAME "libcgraph.6.dylib"
+    // Newest first (e.g. Graphviz 14 has libgvc 7 and libcgraph 8)
+    #define GVCDLL_NAMES "libgvc.7.dylib", "libgvc.6.dylib"
+    #define CGRAPHDLL_NAMES "libcgraph.8.dylib", "libcgraph.7.dylib", "libcgraph.6.dylib"
 #else
-    #define GVCDLL_NAME "libgvc.so.6"
-    #define CGRAPHDLL_NAME "libcgraph.so.6"
+    // Newest first (e.g. Graphviz 14 has libgvc 7 and libcgraph 8)
+    #define GVCDLL_NAMES "libgvc.so.7", "libgvc.so.6"
+    #define CGRAPHDLL_NAMES "libcgraph.so.8", "libcgraph.so.7", "libcgraph.so.6"
 #endif //!defined(_WIN32) || defined (WIN32)
 
 #ifdef MEDIAINFO_GLIBC
@@ -50,8 +52,27 @@ extern "C"
     static HMODULE cgraph_Module=NULL;
 #else
     #include <dlfcn.h>
+    #include <string.h>
     static void* gvc_Module=NULL;
     static void* cgraph_Module=NULL;
+    static void* Library_Open(const char* Name)
+    {
+        static const char* const Dirs[]={"", "./", "/usr/local/lib/", "/usr/local/lib64/", "/usr/lib/", "/usr/lib64/", "/opt/homebrew/lib/"};
+        for (size_t Pos=0; Pos<sizeof(Dirs)/sizeof(*Dirs); Pos++)
+        {
+            char Path[256];
+            size_t Dir_Size=strlen(Dirs[Pos]);
+            size_t Name_Size=strlen(Name);
+            if (Dir_Size+Name_Size>=sizeof(Path))
+                continue;
+            memcpy(Path, Dirs[Pos], Dir_Size);
+            memcpy(Path+Dir_Size, Name, Name_Size+1);
+            void* Module=dlopen(Path, RTLD_LAZY);
+            if (Module)
+                return Module;
+        }
+        return NULL;
+    }
 #endif
 
 #ifdef MEDIAINFO_GLIBC
@@ -80,17 +101,7 @@ extern "C"
         _Name=(_Module##_##_Name)dlsym(_Module, #_Name); \
         if (_Name==NULL) Error=true;
     #define DLOPEN(_Module, _Name) \
-        _Module=dlopen(_Name, RTLD_LAZY); \
-        if (!_Module) \
-            _Module=dlopen("./" _Name, RTLD_LAZY); \
-        if (!_Module) \
-            _Module=dlopen("/usr/local/lib/" _Name, RTLD_LAZY); \
-        if (!_Module) \
-            _Module=dlopen("/usr/local/lib64/" _Name, RTLD_LAZY); \
-        if (!_Module) \
-            _Module=dlopen("/usr/lib/" _Name, RTLD_LAZY); \
-        if (!_Module) \
-            _Module=dlopen("/usr/lib64/" _Name, RTLD_LAZY);
+        _Module=Library_Open(_Name);
     #define DLCLOSE(_Module) \
         dlclose(_Module);
 #endif //MEDIAINFO_GLIBC
@@ -110,6 +121,14 @@ typedef void (*gvc_Module_gvFreeRenderData)(char*); static gvc_Module_gvFreeRend
 typedef void (*gvc_Module_gvFinalize)(GVC_t*); static gvc_Module_gvFinalize gvFinalize=NULL;
 typedef graph_t* (*cgraph_Module_agmemread)(const char*); static cgraph_Module_agmemread agmemread=NULL;
 typedef int (*cgraph_Module_agclose)(graph_t*); static cgraph_Module_agclose agclose=NULL;
+
+// Optional, for loading plugins when Graphviz config file is missing
+#if !defined(_WIN32) && !defined(WIN32) && !defined(MEDIAINFO_GLIBC)
+    #define MEDIAINFO_GRAPHVIZ_PLUGINS_WITHOUTCONFIG
+    typedef struct { const char* name; void* address; } lt_symlist_t;
+    typedef GVC_t* (*gvc_Module_gvContextPlugins)(const lt_symlist_t*, int); static gvc_Module_gvContextPlugins gvContextPlugins=NULL;
+    typedef char* (*gvc_Module_gvconfig_libdir)(GVC_t*); static gvc_Module_gvconfig_libdir gvconfig_libdir=NULL;
+#endif
 
 }
 
