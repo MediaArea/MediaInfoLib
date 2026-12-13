@@ -17425,7 +17425,10 @@ void File_Mxf::Data_Parse()
                         #endif //defined(MEDIAINFO_VBI_YES)
                         #if defined(MEDIAINFO_ANCILLARY_YES)
                             if ((*Parser)->ParserName=="Ancillary")
+                            {
                                 ((File_Ancillary*)(*Parser))->LineNumber=LineNumber;
+                                ((File_Ancillary*)(*Parser))->WrappingType=WrappingType;
+                            }
                             if ((*Parser)->ParserName=="Ancillary" && (((File_Ancillary*)(*Parser))->FrameRate==0 || ((File_Ancillary*)(*Parser))->AspectRatio==0))
                             {
                                 //Configuring with video info
