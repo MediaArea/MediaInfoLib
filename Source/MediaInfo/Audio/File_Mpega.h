@@ -26,6 +26,10 @@ public :
     //In
     int64u Frame_Count_Valid;
     bool   CalculateDelay;
+    #if MEDIAINFO_CONFORMANCE
+        int32u DecoderSpecificInfo_Header; //MPEG Audio frame header from MP4 DecoderSpecificInfo, 0 if absent
+        int16u DecoderSpecificInfo_main_data_begin_Max; //(int16u)-1 if absent
+    #endif
 
     //Constructor/Destructor
     File_Mpega();

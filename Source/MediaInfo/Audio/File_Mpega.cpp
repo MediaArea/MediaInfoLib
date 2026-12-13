@@ -311,6 +311,10 @@ File_Mpega::File_Mpega()
     Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
     CalculateDelay=false;
+    #if MEDIAINFO_CONFORMANCE
+        DecoderSpecificInfo_Header=0;
+        DecoderSpecificInfo_main_data_begin_Max=(int16u)-1;
+    #endif
 
     //Temp - BitStream info
     ID=0;
@@ -1165,6 +1169,35 @@ void File_Mpega::Header_Parse()
     Header_Fill_Size(Size);
     Header_Fill_Code(0, "frame");
 
+    //Crosscheck with the MP4 DecoderSpecificInfo
+    #if MEDIAINFO_CONFORMANCE
+        if (DecoderSpecificInfo_Header)
+        {
+            static const char* const Mode_Names[4]={"Stereo", "Joint stereo", "Dual channel", "Single channel"};
+            auto Crosscheck=[&](const char* Name, int8u Actual, int8u Expected, const char* const* Names)
+            {
+                if (Actual==Expected)
+                    return;
+                auto ValueString=[&](int8u Value)
+                {
+                    auto Result=std::to_string(Value);
+                    if (Names && *Names[Value])
+                    {
+                        Result+=" (";
+                        Result+=Names[Value];
+                        Result+=')';
+                    }
+                    return Result;
+                };
+                Fill_Conformance((std::string("Crosscheck DecoderSpecificInfo ")+Name).c_str(), std::string("MPEG Audio frame header ")+Name+" does not match MP4 DecoderSpecificInfo "+Name+" (actual "+ValueString(Actual)+", expected "+ValueString(Expected)+')');
+            };
+            Crosscheck("ID", ID, (int8u)((DecoderSpecificInfo_Header>>19)&0x3), Mpega_Format_Profile_Version);
+            Crosscheck("layer", layer, (int8u)((DecoderSpecificInfo_Header>>17)&0x3), Mpega_Format_Profile_Layer);
+            Crosscheck("sampling_frequency", sampling_frequency, (int8u)((DecoderSpecificInfo_Header>>10)&0x3), nullptr);
+            Crosscheck("mode", mode, (int8u)((DecoderSpecificInfo_Header>>6)&0x3), Mode_Names);
+        }
+    #endif
+
     //Filling error detection
     sampling_frequency_Count[sampling_frequency]++;
     mode_Count[mode]++;
@@ -1368,6 +1401,10 @@ void File_Mpega::audio_data_Layer3()
     Get_S2 (mpeg1?9:8, main_data_end,                               "main_data_end");
     if ((int32u)main_data_end>Reservoir_Max)
         Reservoir_Max=main_data_end;
+    #if MEDIAINFO_CONFORMANCE
+        if (main_data_end>DecoderSpecificInfo_main_data_begin_Max)
+            Fill_Conformance("Crosscheck DecoderSpecificInfo main_data_begin", "MPEG Audio main_data_begin is more than the MP4 DecoderSpecificInfo maximum (expected <="+std::to_string(DecoderSpecificInfo_main_data_begin_Max)+')');
+    #endif
     Reservoir+=main_data_end;
     if (mpeg1) //MPEG-1
     {
