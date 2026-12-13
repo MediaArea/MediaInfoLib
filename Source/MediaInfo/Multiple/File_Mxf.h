@@ -91,6 +91,7 @@ protected :
     void Streams_Finish_Preface_ForTimeCode (const int128u PrefaceUID);
     void Streams_Finish_ContentStorage (const int128u ContentStorageUID);
     void Streams_Finish_ContentStorage_ForTimeCode (const int128u ContentStorageUID);
+    void TimeCodeForDelay_Select (bool SetDTS);
     void Streams_Finish_ContentStorage_ForAS11 (const int128u ContentStorageUID);
     void Streams_Finish_Arri ();
     void Streams_Finish_Package (const int128u PackageUID);
@@ -1578,6 +1579,7 @@ protected :
     int64u RandomIndexPacks_MaxOffset;
     mxftimecode MxfTimeCodeForDelay;
     int64u MxfTimeCodeForDelay_PreCharge; //The delay is the one of the content, after the precharge
+    bool MxfTimeCodeForDelay_IsSelected; //Selected from the packages, time code components parsed later (e.g. in the Footer Partition) do not replace it
     mxftimecode MxfTimeCodeMaterial;
     float64 DTS_Delay; //In seconds
     TimeCode            SDTI_TimeCode_StartTimecode;
