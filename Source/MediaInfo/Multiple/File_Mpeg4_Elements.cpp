@@ -902,12 +902,14 @@ namespace Elements
     const int64u idsc=0x69647363;
     const int64u jbrd=0x6A627264;
     const int64u jp2c=0x6A703263;
+    const int64u jhgm=0x6A68676D;
     const int64u jp2h=0x6A703268;
     const int64u jp2h_colr=0x636F6C72;
     const int64u jp2h_ihdr=0x69686472;
     const int64u jp2h_ricc=0x72696363;
     const int64u JXL_=0x4A584C20;
     const int64u jxlc=0x6A786C63;
+    const int64u jxll=0x6A786C6C;
     const int64u jxlp=0x6A786C70;
     const int64u mdat=0x6D646174;
     const int64u meta=0x6D657461;
@@ -1341,6 +1343,7 @@ void File_Mpeg4::Data_Parse()
     ATOM(idat)
     ATOM(idsc)
     ATOM(jbrd)
+    ATOM(jhgm)
     ATOM(jp2c)
     LIST(jp2h)
         ATOM_BEGIN
@@ -1350,6 +1353,7 @@ void File_Mpeg4::Data_Parse()
         ATOM_END
     ATOM(JXL_)
     ATOM(jxlc)
+    ATOM(jxll)
     ATOM(jxlp)
     LIST(mdat)
         ATOM_DEFAULT_ALONE(mdat_xxxx)
@@ -2149,7 +2153,63 @@ void File_Mpeg4::ftyp()
 void File_Mpeg4::hrgm()
 {
     Element_Name("HDR Gain Map");
+
+    //Parsing
+    #if defined(MEDIAINFO_JPEGXL_YES)
+    if (JpegXL_IsPresent && Element_Size >= 2) {
+        int16u signature;
+        Peek_B2(signature);
+        if (signature == 0xFF0A) { //JPEG XL codestream
+            JpegXL_GainMap_Parse();
+            return;
+        }
+    }
+    #endif
     Skip_XX(Element_Size,                                       "Data");
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::jhgm()
+{
+    Element_Name("JPEG XL Gain Map");
+
+    //Parsing
+    int8u jhgm_version;
+    Get_B1 (jhgm_version,                                       "jhgm_version");
+    if (jhgm_version) {
+        Skip_XX(Element_Size - Element_Offset,                  "Data");
+        return;
+    }
+    int32u alt_icc_size;
+    int16u gain_map_metadata_size;
+    int8u color_encoding_size;
+    Get_B2 (gain_map_metadata_size,                             "gain_map_metadata_size");
+    if (Element_Offset + gain_map_metadata_size > Element_Size) {
+        Trusted_IsNot("Size is wrong");
+        return;
+    }
+    if (gain_map_metadata_size) {
+        Element_Begin1("gain_map_metadata");
+        auto MI = new File_GainMap;
+        JpegXL_GainMap_Metadata.reset(MI);
+        Open_Buffer_Init(MI);
+        Open_Buffer_Continue(MI, gain_map_metadata_size);
+        Open_Buffer_Finalize(MI);
+        Element_End0();
+    }
+    Get_B1 (color_encoding_size,                                "color_encoding_size");
+    Skip_XX(color_encoding_size,                                "color_encoding");
+    Get_B4 (alt_icc_size,                                       "alt_icc_size");
+    if (Element_Offset + alt_icc_size > Element_Size) {
+        Trusted_IsNot("Size is wrong");
+        return;
+    }
+    Skip_XX(alt_icc_size,                                       "alt_icc");
+    #if defined(MEDIAINFO_JPEGXL_YES)
+        JpegXL_GainMap_Parse();
+    #else
+        Skip_XX(Element_Size - Element_Offset,                  "gain_map");
+    #endif
 }
 
 //---------------------------------------------------------------------------
@@ -2344,8 +2404,10 @@ void File_Mpeg4::JXL_()
     int32u signature;
     Get_B4(signature,                                           "Signature");
     FILLING_BEGIN_PRECISE()
-        if (signature == 0x0D0A870A)
+        if (signature == 0x0D0A870A) {
             Fill(Stream_General, 0, General_Format, "JPEG XL");
+            JpegXL_IsPresent = true;
+        }
     FILLING_END()
 }
 
@@ -2353,14 +2415,24 @@ void File_Mpeg4::JXL_()
 void File_Mpeg4::jxlc()
 {
     Element_Name("JPEG XL Codestream box");
-    
-    #ifdef MEDIAINFO_JPEGXL_YES
-        File_JpegXL MI;
-        Open_Buffer_Init(&MI);
-        Open_Buffer_Continue(&MI);
-        Open_Buffer_Finalize(&MI);
-        Merge(MI, Stream_Image, 0, 0);
-    #endif
+
+    //Parsing
+    if (JpegXL_Codestream_Parser || !JpegXL_Codestream_Parse(true))
+        Skip_XX(Element_Size,                                   "Codestream");
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::jxll()
+{
+    Element_Name("JPEG XL Level box");
+
+    //Parsing
+    int8u level;
+    Get_B1 (level,                                              "level");
+
+    FILLING_BEGIN();
+        JpegXL_Level = level;
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -2368,17 +2440,100 @@ void File_Mpeg4::jxlp()
 {
     Element_Name("JPEG XL Partial Codestream box");
 
+    //Parsing
     int32u index;
-    Get_B4(index,                                               "index");
-    if (index == 0) { // TODO: Concat all jxlp into one codestream
-        #ifdef MEDIAINFO_JPEGXL_YES
-            File_JpegXL MI;
-            Open_Buffer_Init(&MI);
-            Open_Buffer_Continue(&MI);
-            Open_Buffer_Finalize(&MI);
-            Merge(MI, Stream_Image, 0, 0);
-        #endif
+    Get_B4 (index,                                              "index");
+    Param_Info1C(index >> 31, "Last");
+
+    //The codestream is the concatenation of the partial codestreams
+    if (!JpegXL_Codestream_Parse(index >> 31))
+        Skip_XX(Element_Size - Element_Offset,                  "Partial codestream");
+}
+
+//---------------------------------------------------------------------------
+bool File_Mpeg4::JpegXL_Codestream_Parse(bool IsLast)
+{
+    #if defined(MEDIAINFO_JPEGXL_YES)
+        if (!JpegXL_Codestream_Parser) {
+            auto MI = new File_JpegXL;
+            MI->Codestream_IsPartial = true;
+            JpegXL_Codestream_Parser.reset(MI);
+            Open_Buffer_Init(MI);
+        }
+        auto MI = static_cast<File_JpegXL*>(JpegXL_Codestream_Parser.get());
+        if (MI->Status[IsFinished])
+            return false;
+        if (IsLast)
+            MI->Codestream_IsPartial = false;
+        Open_Buffer_Continue(MI, (size_t)(Element_Size - Element_Offset));
+        return true;
+    #else
+        (void)IsLast;
+        return false;
+    #endif
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::JpegXL_GainMap_Parse()
+{
+    #if defined(MEDIAINFO_JPEGXL_YES)
+        Element_Begin1("gain_map");
+        auto MI = new File_JpegXL;
+        JpegXL_GainMap.reset(MI);
+        Open_Buffer_Init(MI);
+        Open_Buffer_Continue(MI);
+        Open_Buffer_Finalize(MI);
+        Element_End0();
+    #endif
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::JpegXL_Finish()
+{
+    #if defined(MEDIAINFO_JPEGXL_YES)
+    if (JpegXL_Codestream_Parser) {
+        auto MI = static_cast<File_JpegXL*>(JpegXL_Codestream_Parser.get());
+        if (!MI->Status[IsFinished] && MI->Codestream_IsPartial) {
+            //Truncated file, last partial codestream missing
+            MI->Codestream_IsPartial = false;
+            MI->Open_Buffer_Continue((const int8u*)nullptr, 0);
+        }
+        Open_Buffer_Finalize(MI);
+        for (const auto StreamKind : { Stream_Video, Stream_Image })
+            for (size_t StreamPos = 0; StreamPos < MI->Count_Get(StreamKind); StreamPos++)
+                Merge(*MI, StreamKind, StreamPos, StreamPos);
+        JpegXL_Codestream_Parser.reset();
     }
+    #endif
+
+    if (JpegXL_Level) {
+        for (const auto StreamKind : { Stream_Image, Stream_Video })
+            if (Count_Get(StreamKind)) {
+                Fill(StreamKind, 0, "Format_Level", JpegXL_Level);
+                break;
+            }
+    }
+
+    //Gain map image after the main image, with its metadata (ISO 21496-1 first, else Adobe XMP)
+    if (JpegXL_GainMap && JpegXL_GainMap->Count_Get(Stream_Image)) {
+        File__Analyze* Metadata = nullptr;
+        if (JpegXL_GainMap_Metadata && JpegXL_GainMap_Metadata->Count_Get(Stream_Image))
+            Metadata = JpegXL_GainMap_Metadata.get();
+        else if (JpegXL_GainMap_Xmp && JpegXL_GainMap_Xmp->Count_Get(Stream_Image))
+            Metadata = JpegXL_GainMap_Xmp.get();
+        const auto StreamPos = Count_Get(Stream_Image);
+        Merge(*JpegXL_GainMap, Stream_Image, 0, StreamPos);
+        Fill(Stream_Image, StreamPos, Image_Type, "Gain map");
+        if (Metadata) {
+            const auto Main_StreamKind = Count_Get(Stream_Video) ? Stream_Video : Stream_Image;
+            if (Main_StreamKind != Stream_Image || StreamPos)
+                Fill(Main_StreamKind, 0, "GainMap_Format", Metadata->Retrieve_Const(Stream_Image, 0, "GainMap_Format"));
+            Merge(*Metadata, Stream_Image, 0, StreamPos);
+        }
+    }
+    JpegXL_GainMap.reset();
+    JpegXL_GainMap_Metadata.reset();
+    JpegXL_GainMap_Xmp.reset();
 }
 
 //---------------------------------------------------------------------------
@@ -13646,7 +13801,10 @@ void File_Mpeg4::xml_()
 
     //Parsing
     #if defined(MEDIAINFO_XMP_YES)
-    File_Xmp MI{};
+    std::unique_ptr<File_Xmp> MI_Pointer(new File_Xmp);
+    auto& MI = *MI_Pointer;
+    if (JpegXL_IsPresent)
+        MI.GainMap_StreamKind = Stream_Image; //Adobe gain map metadata
     Open_Buffer_Init(&MI);
     auto Element_Offset_Sav = Element_Offset;
     Open_Buffer_Continue(&MI);
@@ -13654,6 +13812,8 @@ void File_Mpeg4::xml_()
     Open_Buffer_Finalize(&MI);
     Element_Show(); //TODO: why is it needed?
     Merge(MI, Stream_General, 0, 0, false);
+    if (JpegXL_IsPresent && MI.Count_Get(Stream_Image))
+        JpegXL_GainMap_Xmp.reset(MI_Pointer.release()); //Merged in the gain map image when the file is finished
     #endif
     Skip_UTF8(Element_Size - Element_Offset,                    "XMP metadata");
 }

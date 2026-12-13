@@ -104,12 +104,14 @@ private :
     void idat();
     void idsc();
     void jbrd();
+    void jhgm();
     void jp2c();
     void jp2h();
     void jp2h_colr();
     void jp2h_ihdr();
     void JXL_();
     void jxlc();
+    void jxll();
     void jxlp();
     void jp2h_ricc() {jp2h_colr(); }
     void mdat();
@@ -486,6 +488,9 @@ private :
     void Descriptors();
     void TimeCode_Associate(int32u TrackID);
     void AddCodecConfigurationBoxInfo();
+    bool JpegXL_Codestream_Parse(bool IsLast);
+    void JpegXL_GainMap_Parse();
+    void JpegXL_Finish();
     int8u PixelInformation(int32u Flags);
 
     //Temp
@@ -543,6 +548,12 @@ private :
     size_t                                  meta_iprp_ipco_Buffer_Size; //Used as property_index if no buffer
     int16u                                  channelcount;
     int8u                                   Version_Temp; //Used when box version must be provided to nested boxes
+    bool                                    JpegXL_IsPresent{}; //JPEG XL container
+    int8u                                   JpegXL_Level{}; //0 if not present
+    std::unique_ptr<File__Analyze>          JpegXL_Codestream_Parser; //Codestream, possibly split in jxlp boxes
+    std::unique_ptr<File__Analyze>          JpegXL_GainMap; //Gain map image, shown after the main image
+    std::unique_ptr<File__Analyze>          JpegXL_GainMap_Metadata; //ISO 21496-1 gain map metadata
+    std::unique_ptr<File__Analyze>          JpegXL_GainMap_Xmp; //Adobe XMP gain map metadata
 
     struct mdat_Pos_Type
     {
