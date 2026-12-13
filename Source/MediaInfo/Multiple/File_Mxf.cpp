@@ -2244,6 +2244,7 @@ File_Mxf::File_Mxf()
     PartitionMetadata_FooterPartition=(int64u)-1;
     PartitionMetadata_BodySID=0;
     RandomIndexPacks_MaxOffset=(int64u)-1;
+    MxfTimeCodeForDelay_IsSelected=false;
     DTS_Delay=0;
     SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown=false;
     SDTI_TimeCode_RepetitionCount=0;
@@ -2886,6 +2887,7 @@ void File_Mxf::Streams_Finish()
     StreamKind_Last=Stream_Max;
     StreamPos_Last=(size_t)-1;
 
+    TimeCodeForDelay_Select(false); //With the last metadata, e.g. from the Footer Partition
     Streams_Finish_Preface(Preface_Current);
 
     //OperationalPattern
@@ -11001,6 +11003,63 @@ void File_Mxf::Streams_Finish_ContentStorage_ForTimeCode (const int128u ContentS
         if (Package!=Packages.end() && Package->second.IsSourcePackage)
             Streams_Finish_Package_ForTimeCode(ContentStorage->second.Packages[Pos]);
     }
+
+    TimeCodeForDelay_Select(true);
+}
+
+//---------------------------------------------------------------------------
+// Time code of the first frame, from the first component of the first time code track of the package
+// Other time code tracks may be for other purposes (e.g. original time codes) and next components are for next frames
+void File_Mxf::TimeCodeForDelay_Select(bool SetDTS)
+{
+    if (Config->File_IsReferenced_Get())
+        return;
+    const auto Preface=Prefaces.find(Preface_Current);
+    if (Preface==Prefaces.end())
+        return;
+    const auto ContentStorage=ContentStorages.find(Preface->second.ContentStorage);
+    if (ContentStorage==ContentStorages.end())
+        return;
+
+    for (const auto& PackageUID : ContentStorage->second.Packages)
+    {
+        const auto Package=Packages.find(PackageUID);
+        if (Package==Packages.end() || Package->second.IsSourcePackage==TimeCodeFromMaterialPackage)
+            continue;
+        for (const auto& TrackUID : Package->second.Tracks)
+        {
+            const auto Track=Tracks.find(TrackUID);
+            if (Track==Tracks.end())
+                continue;
+            const auto Sequence=Components.find(Track->second.Sequence);
+            if (Sequence==Components.end() || Sequence->second.StructuralComponents.empty())
+                continue;
+            const auto Component=Components.find(Sequence->second.StructuralComponents[0]);
+            if (Component==Components.end() || Component->second.MxfTimeCode.StartTimecode==(int64u)-1 || !Component->second.MxfTimeCode.RoundedTimecodeBase)
+                continue;
+
+            //Note: Origin is not part of the StartTimecode for the first frame in the source package, see Streams_Finish_Component_ForTimeCode()
+            const auto Origin=Track->second.Origin;
+            MxfTimeCodeForDelay=Component->second.MxfTimeCode;
+            MxfTimeCodeForDelay.InstanceUID=Component->first; //Not known when Start Timecode is before Instance ID in the set, needed for the edit rate of the track
+            MxfTimeCodeForDelay_PreCharge=(Origin>0 && (int64u)Origin<Component->second.Duration)?((int64u)Origin):0;
+            MxfTimeCodeForDelay_IsSelected=true; //With several packages, the last one is used
+            if (SetDTS)
+            {
+                DTS_Delay=((float64)MxfTimeCodeForDelay.StartTimecode)/MxfTimeCodeForDelay.RoundedTimecodeBase;
+                if (MxfTimeCodeForDelay.DropFrame)
+                {
+                    DTS_Delay*=1001;
+                    DTS_Delay/=1000;
+                }
+                FrameInfo.DTS=float64_int64s(DTS_Delay*1000000000);
+                #if MEDIAINFO_DEMUX
+                    Config->Demux_Offset_DTS_FromStream=FrameInfo.DTS;
+                #endif //MEDIAINFO_DEMUX
+            }
+            break;
+        }
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -14678,23 +14737,6 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
                 TC_Source.Set1001fps(Is1001);
                 Fill(Stream_Other, StreamPos_Last, "Source_TimeCode_FirstFrame", TC_Source.ToString().c_str());
                 Fill_PreChargeRollOut(Stream_Other, StreamPos_Last, PreCharge, 0);
-            }
-
-            if (Component2->second.MxfTimeCode.RoundedTimecodeBase && ((!TimeCodeFromMaterialPackage && IsSourcePackage) || (TimeCodeFromMaterialPackage && !IsSourcePackage)))
-            {
-                MxfTimeCodeForDelay=Component2->second.MxfTimeCode;
-                MxfTimeCodeForDelay_PreCharge=PreCharge;
-
-                DTS_Delay=((float64)MxfTimeCodeForDelay.StartTimecode)/MxfTimeCodeForDelay.RoundedTimecodeBase;
-                if (MxfTimeCodeForDelay.DropFrame)
-                {
-                    DTS_Delay*=1001;
-                    DTS_Delay/=1000;
-                }
-                FrameInfo.DTS=float64_int64s(DTS_Delay*1000000000);
-                #if MEDIAINFO_DEMUX
-                    Config->Demux_Offset_DTS_FromStream=FrameInfo.DTS;
-                #endif //MEDIAINFO_DEMUX
             }
 
             if (!IsSourcePackage)
@@ -20141,7 +20183,7 @@ void File_Mxf::StereoscopicPictureSubDescriptor()
 //---------------------------------------------------------------------------
 void File_Mxf::TimecodeGroup()
 {
-    if (Element_Offset==4)
+    if (Element_Offset==4 && !MxfTimeCodeForDelay_IsSelected)
     {
         MxfTimeCodeForDelay=mxftimecode();
         MxfTimeCodeForDelay_PreCharge=0;
@@ -24350,7 +24392,7 @@ void File_Mxf::TimecodeGroup_StartTimecode()
     Get_B8 (Data,                                                "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
-        if (Data!=(int64u)-1)
+        if (Data!=(int64u)-1 && !MxfTimeCodeForDelay_IsSelected)
         {
             MxfTimeCodeForDelay.InstanceUID=InstanceUID;
             MxfTimeCodeForDelay.StartTimecode=Data;
@@ -24382,7 +24424,7 @@ void File_Mxf::TimecodeGroup_RoundedTimecodeBase()
     int16u Data;
     Get_B2 (Data,                                                "Data"); Element_Info1(Data);
 
-    if (Data && Data!=(int16u)-1)
+    if (Data && Data!=(int16u)-1 && !MxfTimeCodeForDelay_IsSelected)
     {
         MxfTimeCodeForDelay.RoundedTimecodeBase=Data;
         if (MxfTimeCodeForDelay.StartTimecode!=(int64u)-1)
@@ -24410,7 +24452,7 @@ void File_Mxf::TimecodeGroup_DropFrame()
     int8u Data;
     Get_B1 (Data,                                                "Data"); Element_Info1(Data);
 
-    if (Data!=(int8u)-1 && Data)
+    if (Data!=(int8u)-1 && Data && !MxfTimeCodeForDelay_IsSelected)
     {
         MxfTimeCodeForDelay.DropFrame=true;
         if (DTS_Delay)
