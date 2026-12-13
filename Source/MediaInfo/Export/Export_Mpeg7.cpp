@@ -145,6 +145,20 @@ static bool Mpeg7_TimeToISO_Isvalid(const Ztring& TimePoint)
 }
 
 //---------------------------------------------------------------------------
+//File with a File Type box, or a QuickTime image or archive (all "MPEG-4" before the names by brand)
+static bool Mpeg7_IsMpeg4(MediaInfo_Internal &MI)
+{
+    const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
+    if (Format==__T("MP4") || Format==__T("Motion JPEG 2000"))
+        return true;
+    if (Format==__T("QuickTime"))
+        return !MI.Get(Stream_General, 0, General_CodecID).empty();
+    if (Format==__T("HEIF"))
+        return MI.Get(Stream_General, 0, General_Format_Profile)==__T("HEIF Sequence");
+    return false;
+}
+
+//---------------------------------------------------------------------------
 const Char* Mpeg7_Type(MediaInfo_Internal &MI) //TO ADAPT
 {
     if (MI.Count_Get(Stream_Image)>1)
@@ -165,7 +179,7 @@ const Char* Mpeg7_Type(MediaInfo_Internal &MI) //TO ADAPT
 
     //Not known
     const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
-    if (Format==__T("AVI") || Format==__T("DV") || Format==__T("MPEG-4") || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
+    if (Format==__T("AVI") || Format==__T("DV") || Mpeg7_IsMpeg4(MI) || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
         return __T("Video");
     if (Format==__T("MPEG Audio") || Format==__T("Wave"))
         return __T("Audio");
@@ -198,7 +212,7 @@ int32u Mpeg7_ContentCS_termID(MediaInfo_Internal &MI, size_t)
 
     //Not known
     const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
-    if (Format==__T("AVI") || Format==__T("DV") || Format==__T("MPEG-4") || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
+    if (Format==__T("AVI") || Format==__T("DV") || Mpeg7_IsMpeg4(MI) || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
         return 40200;
     if (Format==__T("MPEG Audio") || Format==__T("Wave"))
         return 10000;
@@ -233,11 +247,10 @@ int32u Mpeg7_FileFormatCS_termID_MediaInfo(MediaInfo_Internal &MI)
 {
     const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
 
-    if (Format==__T("MPEG-4"))
+    if (Mpeg7_IsMpeg4(MI))
     {
-        const Ztring &Format_Profile=MI.Get(Stream_General, 0, General_Format_Profile);
         int32u termID;
-        if (Format_Profile==__T("QuickTime"))
+        if (MI.Get(Stream_General, 0, General_CodecID)==__T("qt  "))
             termID=160000;
         else
             termID=50000;
@@ -351,7 +364,7 @@ int32u Mpeg7_FileFormatCS_termID(MediaInfo_Internal &MI, size_t)
         return 30200;
     if (Format==__T("PNG"))
         return 150000;
-    if (Format==__T("QuickTime"))
+    if (Format==__T("QuickTime") && !Mpeg7_IsMpeg4(MI))
         return 160000;
     if (Format==__T("TIFF"))
         return 180000;

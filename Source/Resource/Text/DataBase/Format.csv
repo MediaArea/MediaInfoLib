@@ -27,9 +27,10 @@ LXF;;;M;Lxf;;lxf;video/lxf;;
 Matroska;;;M;Mk;;mkv mk3d mka mks;;https://matroska.org/downloads/windows.html;
 MMT/TLV;;;M;Tlv;MMT (MPEG Media Transport) over TLV, ARIB STD-B32/B60;mmts;;;
 TLV;;;M;Tlv;Type Length Value, ITU-R BT.1869, ARIB STD-B32;tlv;;;
+Motion JPEG 2000;;;M;Mpeg4;;mj2 mjp2;video/mj2;;
 MPEG-PS;;;M;MpegPs;;mpeg mpg m2p vob vro pss evo;video/MP2P;;
 MPEG-TS;;;M;MpegTs;;ts m2t m2s m4t m4s tmf ts tp trp ty;video/MP2T;;
-MPEG-4;;;M;Mpeg4;;braw mov mp4 m4v m4a m4b m4p m4r 3ga 3gpa 3gpp 3gp 3gpp2 3g2 k3g jpm jpx mqv ismv isma ismt cmfv cmfa cmft f4a f4b f4v;video/mp4;;
+MP4;;;M;Mpeg4;;mp4 m4v m4a m4b m4p m4r aax ismv isma ismt uvu 3gp 3gpp 3ga 3gpa 3g2 3gpp2 k3g cmfv cmfa cmft cmfm f4v f4p f4a f4b f4f;video/mp4;;
 MTV;;;M;Other;Chinese hack of MPEG-1 layer 3;mtv;;http://en.wikipedia.org/wiki/Chinese_MP4/MTV_Player;
 MXF;;;M;Mxf;;mxf;application/mxf;;
 NSV;;;M;Nsv;Nullsoft Streaming Video;nsv;;http://winamp.com;
@@ -37,7 +38,7 @@ NUT;;;M;Nut;;nut;;
 Ogg;;;M;Ogg;;oga ogg ogm ogv ogx opus spx;;https://en.wikipedia.org/wiki/Ogg;
 PMP;;;M;Pmp;Playstation Portable;pmp;;;
 PTX;;;M;Ptx;;ptx;;;
-QuickTime;;;M;Mpeg4;Original Apple specifications;braw mov qt;video/quicktime;http://www.apple.com/quicktime/download/standalone.html;
+QuickTime;;;M;Mpeg4;Original Apple specifications;braw mov qt mqv qti qtif;video/quicktime;http://www.apple.com/quicktime/download/standalone.html;
 RealMedia;;;M;Rm;;rm rmvb ra;application/vnd.rn-realmedia;;
 RIFF-MMP;;;M;Riff;RIFF Multimedia Movie;;;;
 ShockWave;;;M;Swf;;swf;application/x-shockwave;http://www.macromedia.com/go/getflashplayer;
@@ -147,7 +148,7 @@ GIF;;;I;Gif;Graphics Interchange Format;gif gis;image/gif;;Lossless
 ICO;;;I;Ico;;ico;image/vnd.microsoft.icon;;Lossless
 JNG;;;I;Jng;JPEG Network Graphic;jng;;;Lossy
 JPEG;;;I;Jpeg;;h3d jpeg jpg jpe jps mpo;image/jpeg;;Lossy
-JPEG 2000;;;I;Jpeg;;jp2 jph j2c j2k jhc;image/jp2;http://www.morgan-multimedia.com/JPEG 2000/;
+JPEG 2000;;;I;Jpeg;;jp2 jph jpx jpf jpm j2c j2k jhc;image/jp2;http://www.morgan-multimedia.com/JPEG 2000/;
 JPEG XL;;;I;JpegXL;;jxl;image/jxl;https://jpeg.org/jpegxl/;
 LZ77;;;I;;;;;;
 MNG;;;I;Mng;Multiple-Image Network Graphic;mng;;;Lossless

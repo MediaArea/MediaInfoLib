@@ -1443,7 +1443,7 @@ void File_Jpeg::Streams_Accept_PerImage(const seek_item& Item)
         {
             if (Format == "mp4") {
                 Format.clear();
-                MuxingMode = "MPEG-4";
+                MuxingMode = "MP4";
             }
             if (Format == "quicktime") {
                 Format.clear();

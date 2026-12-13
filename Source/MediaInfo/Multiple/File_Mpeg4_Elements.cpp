@@ -2119,6 +2119,19 @@ void File_Mpeg4::ftyp()
             }
         CodecID_Fill(Ztring().From_CC4(MajorBrand), Stream_General, 0, InfoCodecID_Format_Mpeg4);
         if (Retrieve_Const(Stream_General, 0, General_Format).empty())
+        {
+            //Unknown major brand, the format is the one of the first known compatible brand
+            for (size_t Pos=1; Pos<ftyps.size(); Pos++)
+            {
+                const Ztring& Format=MediaInfoLib::Config.CodecID_Get(Stream_General, InfoCodecID_Format_Mpeg4, Ztring().From_CC4(ftyps[Pos]), InfoCodecID_Format);
+                if (!Format.empty())
+                {
+                    Fill(Stream_General, 0, General_Format, Format);
+                    break;
+                }
+            }
+        }
+        if (Retrieve_Const(Stream_General, 0, General_Format).empty())
             Fill(Stream_General, 0, General_Format, Ztring().From_CC4(MajorBrand));
         Ztring CodecID_String=Ztring().From_CC4(MajorBrand);
         if (MajorBrand==Elements::ftyp_qt)
@@ -2225,7 +2238,7 @@ void File_Mpeg4::idat()
         {
             Accept("QTI");
 
-            Fill(Stream_General, 0, General_Format, "MPEG-4");
+            Fill(Stream_General, 0, General_Format, "QuickTime");
             CodecID_Fill(__T("QTI"), Stream_General, 0, InfoCodecID_Format_Mpeg4);
         }
     FILLING_END();
@@ -2244,7 +2257,7 @@ void File_Mpeg4::idsc()
         {
             Accept("QTI");
 
-            Fill(Stream_General, 0, General_Format, "MPEG-4");
+            Fill(Stream_General, 0, General_Format, "QuickTime");
             CodecID_Fill(__T("QTI"), Stream_General, 0, InfoCodecID_Format_Mpeg4);
         }
     FILLING_END();
@@ -2299,6 +2312,13 @@ void File_Mpeg4::jp2c()
             Accept("MPEG-4");
 
             Fill(Stream_General, 0, General_Format, "JPEG 2000", Unlimited, true, true);
+            switch (MajorBrand) //RFC 3745 and ISO/IEC 15444-15 media types
+            {
+                case 0x6A706820 : Fill(Stream_General, 0, General_InternetMediaType, "image/jph", Unlimited, true, true); break; //"jph "
+                case 0x6A706D20 : Fill(Stream_General, 0, General_InternetMediaType, "image/jpm", Unlimited, true, true); break; //"jpm "
+                case 0x6A707820 : Fill(Stream_General, 0, General_InternetMediaType, "image/jpx", Unlimited, true, true); break; //"jpx "
+                default         : ;
+            }
             Fill(Stream_General, 0, General_Format_Profile, "MPEG-4");
 
             Finish(&MI);
@@ -2547,7 +2567,7 @@ void File_Mpeg4::mdat()
     {
         Data_Accept("MPEG-4");
 
-        Fill(Stream_General, 0, General_Format, "QuickTime");
+        Fill(Stream_General, 0, General_Format, IsFragmented?"MP4":"QuickTime"); //Movie fragments are not in QuickTime specifications
     }
     Element_Name("Data");
 
@@ -13582,7 +13602,7 @@ void File_Mpeg4::pckg()
     FILLING_BEGIN();
         Accept("QTCA");
 
-        Fill(Stream_General, 0, General_Format, "MPEG-4");
+        Fill(Stream_General, 0, General_Format, "QuickTime");
         CodecID_Fill(__T("QTCA"), Stream_General, 0, InfoCodecID_Format_Mpeg4);
     FILLING_END();
 }
