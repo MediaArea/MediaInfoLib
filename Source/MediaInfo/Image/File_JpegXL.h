@@ -91,7 +91,7 @@ private :
     void SizeHeader(int32u& width, int32u& height);
     void PreviewHeader(int32u& width, int32u& height);
     void BitDepth(bool& float_sample, int32u& bits_per_sample);
-    void CustomXY(const char* Name);
+    void CustomXY(int32s& x, int32s& y, const char* Name);
     void Extensions();
     int32u BlendingInfo(bool is_partial);
     void RestorationFilter(bool is_modular);
