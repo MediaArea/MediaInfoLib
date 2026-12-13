@@ -33,7 +33,7 @@ rm -fr "$releasedir"/MediaInfo_DLL_Android
 rm -f "$releasedir"/MediaInfo_DLL_*_Android.zip
 
 #-----------------------------------------------------------------------
-# Brotli (Brotli-compressed boxes): bundled copy when the brotli folder is next to MediaInfoLib
+# Brotli (Brotli-compressed boxes)
 brotli_option=""
 if [ -d "$releasedir"/../../brotli ] ; then
     brotli_option="-DBUILD_BROTLI=1"
