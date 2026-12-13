@@ -213,7 +213,12 @@ static void Pango_Fontconfig_Setup()
         wchar_t LocalAppData[MAX_PATH+1];
         DWORD LocalAppData_Size=GetEnvironmentVariableW(L"LOCALAPPDATA", LocalAppData, MAX_PATH+1);
         if (LocalAppData_Size && LocalAppData_Size<=MAX_PATH)
-            Config+="<dir>"+XML_Encode(Ztring(LocalAppData)+__T("\\Microsoft\\Windows\\Fonts")).To_UTF8()+"</dir>"; // Fonts installed for the current user
+        {
+            Ztring UserFonts;
+            UserFonts.From_Unicode(LocalAppData);
+            UserFonts+=__T("\\Microsoft\\Windows\\Fonts");
+            Config+="<dir>"+XML_Encode(UserFonts).To_UTF8()+"</dir>"; // Fonts installed for the current user
+        }
         Config+=
             "<cachedir>LOCAL_APPDATA_FONTCONFIG_CACHE</cachedir>"
             "<alias binding=\"same\"><family>serif</family><prefer><family>Times New Roman</family></prefer></alias>"
