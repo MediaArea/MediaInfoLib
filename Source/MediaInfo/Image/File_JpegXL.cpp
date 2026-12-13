@@ -41,6 +41,7 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+Ztring MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
 
 //***************************************************************************
 // Constants
@@ -138,15 +139,24 @@ static const char* JpegXL_BlendMode(int32u mode)
 #endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-// Code points of ISO/IEC 23091-2 (same values for the transfer functions), 0 if no equivalent
-static int8u JpegXL_colour_primaries(int32u primaries, int32u white_point)
+// Chromaticities in millionths, red, green, blue then white point
+static bool JpegXL_Chromaticities(int32u primaries, int32u white_point, int32s Values[8])
 {
     switch (primaries) {
-    case  1: return white_point == 1 ? 1 : 0;
-    case  9: return white_point == 1 ? 9 : 0;
-    case 11: return white_point == 1 ? 12 : (white_point == 11 ? 11 : 0);
-    default: return 0;
+    case  1: { static const int32s V[6] = { 640000, 330000, 300000, 600000, 150000,  60000 }; std::copy(V, V + 6, Values); break; } //sRGB
+    case  2: break; //Custom, already in Values
+    case  9: { static const int32s V[6] = { 708000, 292000, 170000, 797000, 131000,  46000 }; std::copy(V, V + 6, Values); break; } //BT.2100
+    case 11: { static const int32s V[6] = { 680000, 320000, 265000, 690000, 150000,  60000 }; std::copy(V, V + 6, Values); break; } //P3
+    default: return false;
     }
+    switch (white_point) {
+    case  1: Values[6] = 312700; Values[7] = 329000; break; //D65
+    case  2: break; //Custom, already in Values
+    case 10: Values[6] = 333333; Values[7] = 333333; break; //E
+    case 11: Values[6] = 314000; Values[7] = 351000; break; //DCI
+    default: return false;
+    }
+    return true;
 }
 
 #if MEDIAINFO_TRACE
@@ -1330,7 +1340,8 @@ void File_JpegXL::FileHeader_Parse()
     bool colour_all_default{ true }, want_icc{}, have_gamma{};
     int8u orientation{ 1 };
     int32u bits_per_sample{ 8 }, alpha_count{};
-    int32u colour_space{ 0 }, white_point{ 1 }, primaries{ 1 }, transfer_function{ 13 };
+    int32u colour_space{ 0 }, white_point{ 1 }, primaries{ 1 }, transfer_function{ 13 }, gamma{};
+    int32s Chromaticities[8]{};
     Get_TB(all_default,                                             "all_default");
     if (!all_default) {
         Get_TB(extra_fields,                                        "extra_fields");
@@ -1414,20 +1425,19 @@ void File_JpegXL::FileHeader_Parse()
                 if (colour_space != 2) {
                     Get_JxlEnum(white_point,                        "white_point"); Param_Info1(JpegXL_WhitePoint(white_point));
                     if (white_point == 2)
-                        CustomXY(                                   "white");
+                        CustomXY(Chromaticities[6], Chromaticities[7], "white");
                 }
                 if (colour_space != 1 && colour_space != 2) {
                     Get_JxlEnum(primaries,                          "primaries"); Param_Info1(JpegXL_Primaries(primaries));
                     if (primaries == 2) {
-                        CustomXY(                                   "red");
-                        CustomXY(                                   "green");
-                        CustomXY(                                   "blue");
+                        CustomXY(Chromaticities[0], Chromaticities[1], "red");
+                        CustomXY(Chromaticities[2], Chromaticities[3], "green");
+                        CustomXY(Chromaticities[4], Chromaticities[5], "blue");
                     }
                 }
                 if (colour_space != 2) {
                     Get_TB(have_gamma,                              "have_gamma");
                     if (have_gamma) {
-                        int32u gamma;
                         Get_T4(24, gamma,                           "gamma"); Param_Info1((float32)gamma / 10000000);
                     }
                     else {
@@ -1513,16 +1523,25 @@ void File_JpegXL::FileHeader_Parse()
     if (!ColorSpace.empty() && alpha_count)
         ColorSpace += 'A';
     Fill(StreamKind, 0, Fill_Parameter(StreamKind, Generic_ColorSpace), ColorSpace);
-    if (!want_icc && !have_gamma && colour_space != 2) {
-        const auto colour_primaries = colour_space == 1 ? 0 : JpegXL_colour_primaries(primaries, white_point);
-        const auto transfer_characteristics = Mpegv_transfer_characteristics((int8u)transfer_function);
-        if (colour_primaries || *transfer_characteristics) {
+    if (!want_icc && colour_space != 2) {
+        Ztring colour_primaries;
+        if (colour_space != 1 && JpegXL_Chromaticities(primaries, white_point, Chromaticities)) {
+            int16u Values[8]; //Green, blue, red, white, in 1/50000
+            static const int8u Order[8] = { 2, 3, 4, 5, 0, 1, 6, 7 };
+            for (int8u i = 0; i < 8; i++)
+                Values[i] = (int16u)std::min(std::max((Chromaticities[Order[i]] + 10) / 20, 0), 0xFFFF);
+            colour_primaries = MasteringDisplayColorVolume_Values_Compute(Values);
+        }
+        const auto transfer_characteristics = have_gamma ? "" : Mpegv_transfer_characteristics((int8u)transfer_function);
+        if (!colour_primaries.empty() || *transfer_characteristics) {
             Fill(StreamKind, 0, "colour_description_present", "Yes");
-            if (colour_primaries)
-                Fill(StreamKind, 0, "colour_primaries", Mpegv_colour_primaries(colour_primaries));
+            if (!colour_primaries.empty())
+                Fill(StreamKind, 0, "colour_primaries", colour_primaries);
             if (*transfer_characteristics)
                 Fill(StreamKind, 0, "transfer_characteristics", transfer_characteristics);
         }
+        if (have_gamma)
+            Fill(StreamKind, 0, "Gamma", gamma / 10000000.0);
     }
     #if MEDIAINFO_ADVANCED && defined(MEDIAINFO_ICC_YES)
     if (!ICC.empty()) {
@@ -1968,16 +1987,19 @@ void File_JpegXL::BitDepth(bool& float_sample, int32u& bits_per_sample)
 }
 
 //---------------------------------------------------------------------------
-void File_JpegXL::CustomXY(const char* Name)
+void File_JpegXL::CustomXY(int32s& x, int32s& y, const char* Name)
 {
     #if !MEDIAINFO_TRACE
         (void)Name;
     #endif //MEDIAINFO_TRACE
     Element_Begin1(Name);
-    Info_Jxl(B(19), B(19, 524288), B(20, 1048576), B(21, 2097152), x, "x");
-    Param_Info1(((x & 1) ? -(int32s)((x + 1) >> 1) : (int32s)(x >> 1)) / 1000000.0);
-    Info_Jxl(B(19), B(19, 524288), B(20, 1048576), B(21, 2097152), y, "y");
-    Param_Info1(((y & 1) ? -(int32s)((y + 1) >> 1) : (int32s)(y >> 1)) / 1000000.0);
+    int32u x_Packed, y_Packed;
+    Get_Jxl(B(19), B(19, 524288), B(20, 1048576), B(21, 2097152), x_Packed, "x");
+    x = (x_Packed & 1) ? -(int32s)((x_Packed + 1) >> 1) : (int32s)(x_Packed >> 1);
+    Param_Info1(x / 1000000.0);
+    Get_Jxl(B(19), B(19, 524288), B(20, 1048576), B(21, 2097152), y_Packed, "y");
+    y = (y_Packed & 1) ? -(int32s)((y_Packed + 1) >> 1) : (int32s)(y_Packed >> 1);
+    Param_Info1(y / 1000000.0);
     Element_End0();
 }
 
