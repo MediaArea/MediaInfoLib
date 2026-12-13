@@ -25,15 +25,13 @@ rm -f "${release_directory}/${artifact}.tar.bz2"
 rm -f "${release_directory}/${artifact}.tar.xz"
 
 #-----------------------------------------------------------------------
-# Build Brotli (static, both architectures, so the library does not depend on a Brotli of the build machine)
+# Build Brotli (bundled in the archive; static, both architectures, so the
+# library does not depend on a Brotli of the build machine)
 mkdir "${release_directory}/build"
-pushd "${release_directory}/build"
-    git clone --depth=1 https://github.com/MediaArea/brotli.git
-    cmake -S brotli -B brotli/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBROTLI_BUILD_TOOLS=OFF -DBROTLI_DISABLE_TESTS=ON \
-          -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET="${macosx_version_min}" \
-          -DCMAKE_INSTALL_PREFIX="${release_directory}/build/output" -DCMAKE_INSTALL_LIBDIR=lib
-    cmake --build brotli/build --target install
-popd
+cmake -S "${release_directory}/../../brotli" -B "${release_directory}/build/brotli" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBROTLI_BUILD_TOOLS=OFF -DBROTLI_DISABLE_TESTS=ON \
+      -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET="${macosx_version_min}" \
+      -DCMAKE_INSTALL_PREFIX="${release_directory}/build/output" -DCMAKE_INSTALL_LIBDIR=lib
+cmake --build "${release_directory}/build/brotli" --target install
 
 #-----------------------------------------------------------------------
 # Build

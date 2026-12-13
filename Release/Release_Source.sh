@@ -32,6 +32,18 @@ pushd "${temp_directory}"
 popd
 
 #-----------------------------------------------------------------------
+# Dependencies for the AllInclusive/FromSource archives
+pushd "${temp_directory}"
+    git clone --depth 1 https://github.com/MediaArea/brotli brotli
+
+    # Brotli: C sources, project files and man pages only
+    find brotli -mindepth 1 -maxdepth 1 ! -name c ! -name Project ! -name CMakeLists.txt ! -name LICENSE ! -name README.md ! -name docs ! -name scripts ! -name tests -exec rm -rf {} +
+    rm -rf brotli/tests/testdata
+
+    git clone --depth 1 https://github.com/MediaArea/zlib zlib
+popd
+
+#-----------------------------------------------------------------------
 # Unix sources archive
 pushd "${temp_directory}"
     mkdir MediaInfo_DLL_GNU_FromSource
@@ -39,6 +51,7 @@ pushd "${temp_directory}"
         mkdir MediaInfoLib
         cp -r "${release_directory}/.." MediaInfoLib
         cp -r "${release_directory}/../../ZenLib" ZenLib
+        cp -r "${temp_directory}/brotli" brotli
 
         # Script preparation
         mv MediaInfoLib/Project/GNU/Library/AddThisToRoot_DLL_compile.sh SO_Compile.sh
@@ -88,9 +101,6 @@ popd
 #-----------------------------------------------------------------------
 # All inclusive archive (Windows)
 pushd "${temp_directory}"
-    git clone --depth 1 https://github.com/MediaArea/zlib zlib
-    git clone --depth 1 https://github.com/MediaArea/brotli brotli
-
     mkdir libmediainfo_AllInclusive
     pushd libmediainfo_AllInclusive
         mkdir MediaInfoLib
@@ -102,10 +112,6 @@ pushd "${temp_directory}"
         # zlib project files from MediaInfoLib
         mv MediaInfoLib/Project/zlib/projects zlib
         rm -rf zlib/.git zlib/examples zlib/doc
-
-        # Brotli: C sources and project files only
-        find brotli -mindepth 1 -maxdepth 1 ! -name c ! -name Project ! -name CMakeLists.txt ! -name LICENSE ! -name README.md ! -name scripts ! -name tests -exec rm -rf {} +
-        rm -rf brotli/tests/testdata
 
         # Remove what is not wanted
         rm -rf MediaInfoLib/.git*
