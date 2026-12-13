@@ -137,6 +137,117 @@ static int gvRenderData_dispatch(GVC_t* gvc, graph_t* g, const char* format, cha
     return ret;
 }
 
+#if defined(MEDIAINFO_GRAPHVIZ_DLL_RUNTIME) && (defined(_WIN32) || defined(WIN32)) && !defined(WINDOWS_UWP)
+// Pango on Windows uses by default its Win32 font backend, which has no font fallback:
+// characters not in the selected font are shown as boxes. Its fontconfig backend has fallback,
+// but fontconfig complains on stderr if it finds no config file, so a minimal config is provided
+// from memory in that case.
+template<typename T> static T Library_Function_Get(HMODULE Module, const char* Name)
+{
+    return reinterpret_cast<T>(reinterpret_cast<void(*)()>(GetProcAddress(Module, Name))); // Through void(*)() for avoiding function cast type warnings
+}
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+    #define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
+#endif
+typedef void FcConfig;
+typedef FcConfig* (*Fc_FcConfigCreate)();
+typedef int (*Fc_FcConfigParseAndLoadFromMemory)(FcConfig*, const unsigned char*, int);
+typedef int (*Fc_FcConfigBuildFonts)(FcConfig*);
+typedef int (*Fc_FcConfigSetCurrent)(FcConfig*);
+typedef void (*Fc_FcConfigDestroy)(FcConfig*);
+static void Pango_Fontconfig_Setup()
+{
+    // Already configured by the user
+    if (GetEnvironmentVariableW(L"PANGOCAIRO_BACKEND", NULL, 0))
+        return;
+
+    HMODULE Fc_Module=LoadLibraryW(L"fontconfig-1.dll");
+    if (!Fc_Module)
+        return; // No fontconfig, Win32 backend kept
+
+    // Config file location from the user or fontconfig default config file location (etc\fonts\fonts.conf in the DLL directory or its parent if bin or lib)
+    bool HasConfig=GetEnvironmentVariableW(L"FONTCONFIG_FILE", NULL, 0) || GetEnvironmentVariableW(L"FONTCONFIG_PATH", NULL, 0);
+    if (!HasConfig)
+    {
+        wchar_t Path[MAX_PATH+1];
+        DWORD Path_Size=GetModuleFileNameW(Fc_Module, Path, MAX_PATH);
+        if (Path_Size && Path_Size<MAX_PATH)
+        {
+            Path[Path_Size]=L'\0';
+            wstring Dir(Path);
+            Dir.resize(Dir.find_last_of(L"\\/")+1);
+            size_t Dir_Name=Dir.find_last_of(L"\\/", Dir.size()-2);
+            if (Dir_Name!=wstring::npos)
+            {
+                wstring Name=Dir.substr(Dir_Name+1, Dir.size()-Dir_Name-2);
+                if (!_wcsicmp(Name.c_str(), L"bin") || !_wcsicmp(Name.c_str(), L"lib"))
+                    Dir.resize(Dir_Name+1);
+            }
+            HasConfig=GetFileAttributesW((Dir+L"etc\\fonts\\fonts.conf").c_str())!=INVALID_FILE_ATTRIBUTES;
+        }
+    }
+
+    if (!HasConfig)
+    {
+        Fc_FcConfigCreate FcConfigCreate=Library_Function_Get<Fc_FcConfigCreate>(Fc_Module, "FcConfigCreate");
+        Fc_FcConfigParseAndLoadFromMemory FcConfigParseAndLoadFromMemory=Library_Function_Get<Fc_FcConfigParseAndLoadFromMemory>(Fc_Module, "FcConfigParseAndLoadFromMemory");
+        Fc_FcConfigBuildFonts FcConfigBuildFonts=Library_Function_Get<Fc_FcConfigBuildFonts>(Fc_Module, "FcConfigBuildFonts");
+        Fc_FcConfigSetCurrent FcConfigSetCurrent=Library_Function_Get<Fc_FcConfigSetCurrent>(Fc_Module, "FcConfigSetCurrent");
+        Fc_FcConfigDestroy FcConfigDestroy=Library_Function_Get<Fc_FcConfigDestroy>(Fc_Module, "FcConfigDestroy");
+        bool FcConfigSetCurrent_References=GetProcAddress(Fc_Module, "FcConfigReference")!=NULL; // fontconfig 2.13.91+
+        if (!FcConfigCreate || !FcConfigParseAndLoadFromMemory || !FcConfigBuildFonts || !FcConfigSetCurrent || !FcConfigDestroy)
+        {
+            FreeLibrary(Fc_Module);
+            return; // Too old fontconfig, Win32 backend kept
+        }
+
+        string Config=
+            "<?xml version=\"1.0\"?>"
+            "<fontconfig>"
+            "<dir>WINDOWSFONTDIR</dir>";
+        wchar_t LocalAppData[MAX_PATH+1];
+        DWORD LocalAppData_Size=GetEnvironmentVariableW(L"LOCALAPPDATA", LocalAppData, MAX_PATH+1);
+        if (LocalAppData_Size && LocalAppData_Size<=MAX_PATH)
+            Config+="<dir>"+XML_Encode(Ztring(LocalAppData)+__T("\\Microsoft\\Windows\\Fonts")).To_UTF8()+"</dir>"; // Fonts installed for the current user
+        Config+=
+            "<cachedir>LOCAL_APPDATA_FONTCONFIG_CACHE</cachedir>"
+            "<alias binding=\"same\"><family>serif</family><prefer><family>Times New Roman</family></prefer></alias>"
+            "<alias binding=\"same\"><family>sans-serif</family><prefer><family>Arial</family></prefer></alias>"
+            "<alias binding=\"same\"><family>monospace</family><prefer><family>Courier New</family></prefer></alias>"
+            "<alias binding=\"same\"><family>Times</family><prefer><family>Times New Roman</family></prefer></alias>"
+            "<alias binding=\"same\"><family>Helvetica</family><prefer><family>Arial</family></prefer></alias>"
+            "<alias binding=\"same\"><family>Courier</family><prefer><family>Courier New</family></prefer></alias>"
+            "</fontconfig>";
+
+        FcConfig* Fc_Config=FcConfigCreate();
+        if (!Fc_Config)
+        {
+            FreeLibrary(Fc_Module);
+            return;
+        }
+        if (!FcConfigParseAndLoadFromMemory(Fc_Config, (const unsigned char*)Config.c_str(), 1)
+         || !FcConfigBuildFonts(Fc_Config)
+         || !FcConfigSetCurrent(Fc_Config))
+        {
+            FcConfigDestroy(Fc_Config);
+            FreeLibrary(Fc_Module);
+            return;
+        }
+        if (FcConfigSetCurrent_References)
+            FcConfigDestroy(Fc_Config); // Reference kept by fontconfig as the current config
+        // Fc_Module is not freed, it is now used by the current config
+    }
+
+    // Pango reads the C runtime environment, the one of the shared Universal CRT, which may not be ours (static C runtime)
+    typedef int (*Crt__wputenv_s)(const wchar_t*, const wchar_t*);
+    HMODULE Crt_Module=LoadLibraryExW(L"ucrtbase.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    Crt__wputenv_s Crt_wputenv_s=Crt_Module?Library_Function_Get<Crt__wputenv_s>(Crt_Module, "_wputenv_s"):NULL;
+    if (!Crt_wputenv_s || Crt_wputenv_s(L"PANGOCAIRO_BACKEND", L"fc"))
+        SetEnvironmentVariableW(L"PANGOCAIRO_BACKEND", L"fc");
+    // Crt_Module is not freed, it is used by Pango
+}
+#endif
+
 Ztring Dot2Svg(const Ztring& Dot)
 {
     Ztring ToReturn;
@@ -151,6 +262,11 @@ Ztring Dot2Svg(const Ztring& Dot)
 
     if (Dot.empty())
        return ToReturn;
+
+    #if defined(MEDIAINFO_GRAPHVIZ_DLL_RUNTIME) && (defined(_WIN32) || defined(WIN32)) && !defined(WINDOWS_UWP)
+        static const bool Pango_Fontconfig_IsSetup=(Pango_Fontconfig_Setup(), true); // Once per process, before the first Pango font map creation
+        (void)Pango_Fontconfig_IsSetup;
+    #endif
 
     Context=gvContext();
     if (!Context)
