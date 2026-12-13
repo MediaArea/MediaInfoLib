@@ -2341,6 +2341,7 @@ File_Mxf::File_Mxf()
 
     //Precharge and rollout
     IndexStartPositionIndexDuration_Max=0;
+    IndexSID_Track=0;
     IndexEditRate=0;
     MxfTimeCodeForDelay_PreCharge=0;
 
@@ -3798,8 +3799,10 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
                     {
                         Fill(Kind, Main, "Source_Duration", Source_Duration_Sum, 0, true);
                         Clear(Kind, Main, "Source_FrameCount");
-                        Clear(Kind, Main, "PreCharge");
+                        Clear(Kind, Main, "PreCharge"); //Clip ends are in the middle of the playlist
+                        Clear(Kind, Main, "PreCharge/String");
                         Clear(Kind, Main, "RollOut");
+                        Clear(Kind, Main, "RollOut/String");
                     }
                 }
                 if (Kind==Stream_Video)
@@ -11193,7 +11196,9 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
     Streams_Finish_Essence(Essence_Key(TrackUID), TrackUID);
 
     //Sequence
+    IndexSID_Track=IndexSID_FromTrack(TrackUID);
     Streams_Finish_Component(Track->second.Sequence, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.TrackID, Track->second.Origin, StreamCount_BeforeEssence);
+    IndexSID_Track=0;
 
     //Stream size from the size of frame wrapped video elements, if constant
     const auto Essence=Essences.find(Essence_Key(TrackUID));
@@ -14457,20 +14462,37 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
         //Precharge (essence before the origin of the track) and rollout (essence after its duration, seen in the index tables) are not content
         int64u PreCharge=(Origin>0 && (int64u)Origin<FrameCount)?((int64u)Origin):0;
         int64u RollOut=0;
-        set<int64u> IndexSIDs; //Index Streams with index entries, the end of the indexed essence is known only with one (e.g. one per body of the source packages of an OP2b file)
+        set<int64u> IndexSIDs; //Index Streams with index entries (e.g. one per body of the source packages of an OP2b file)
+        int64u IndexEnd_Track=0; //End of the index entries of the index stream of the track
+        float64 IndexEditRate_Track=0;
         for (const auto& Segment : IndexTableSegments)
         {
-            int64u IndexSID, IndexDuration;
-            if (Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F06), 4, IndexSID)
-             && Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F0D), 8, IndexDuration) && IndexDuration)
-                IndexSIDs.insert(IndexSID);
+            int64u IndexSID, IndexDuration, IndexStartPosition;
+            if (!Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F06), 4, IndexSID)
+             || !Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F0D), 8, IndexDuration) || !IndexDuration)
+                continue;
+            IndexSIDs.insert(IndexSID);
+            if (IndexSID!=IndexSID_Track || !Raw_UInt_Get(Property_Get(Segment.Properties, 0x3F0C), 8, IndexStartPosition) || IndexStartPosition==(int64u)-1)
+                continue;
+            if (IndexEnd_Track<IndexStartPosition+IndexDuration)
+                IndexEnd_Track=IndexStartPosition+IndexDuration;
+            const auto Rate=Property_Get(Segment.Properties, 0x3F0B);
+            if (Rate && Rate->size()==8 && BigEndian2int32u(Rate->data()+4))
+            {
+                const auto Rate_Value=((float64)BigEndian2int32u(Rate->data()))/BigEndian2int32u(Rate->data()+4);
+                IndexEditRate_Track=(IndexEditRate_Track && IndexEditRate_Track!=Rate_Value)?DBL_MAX:Rate_Value; //Not supported if not the same everywhere
+            }
         }
-        if (IndexEditRate && IndexEditRate!=DBL_MAX && IndexSIDs.size()<=1)
+        int64u FrameCount_Index=0;
+        if (IndexSIDs.size()<=1)
         {
-            const auto FrameCount_Index=(int64u)float64_int64s(IndexStartPositionIndexDuration_Max/IndexEditRate*EditRate);
-            if (FrameCount_Index>Component->second.Duration)
-                RollOut=FrameCount_Index-Component->second.Duration;
+            if (IndexEditRate && IndexEditRate!=DBL_MAX)
+                FrameCount_Index=(int64u)float64_int64s(IndexStartPositionIndexDuration_Max/IndexEditRate*EditRate);
         }
+        else if (IndexEnd_Track && IndexEditRate_Track && IndexEditRate_Track!=DBL_MAX) //Several index streams, the one of the track
+            FrameCount_Index=(int64u)float64_int64s(IndexEnd_Track/IndexEditRate_Track*EditRate);
+        if (FrameCount_Index>Component->second.Duration)
+            RollOut=FrameCount_Index-Component->second.Duration;
         int64u FrameCount_Source=FrameCount+RollOut;
         FrameCount-=PreCharge;
         if (StreamKind_Last==Stream_Video || Config->File_EditRate)
@@ -21659,7 +21681,12 @@ void File_Mxf::EssenceData_LinkedPackageUID()
 void File_Mxf::EssenceData_IndexSID()
 {
     //Parsing
-    Info_B4(Data,                                               "Data"); Element_Info1(Data);
+    int32u Data;
+    Get_B4 (Data,                                               "Data"); Element_Info1(Data);
+
+    FILLING_BEGIN();
+        EssenceDatas[InstanceUID].IndexSID=Data;
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -29067,6 +29094,29 @@ bool File_Mxf::EssenceDatas_HasTrackNumber(int32u BodySID, int32u TrackNumber)
                     return true;
             }
     return false;
+}
+
+//---------------------------------------------------------------------------
+int32u File_Mxf::IndexSID_FromTrack(const int128u& TrackUID)
+{
+    //Index stream of the body of the essence of the track, from the essence container data of its package
+    const auto Essence=Essences.find(Essence_Key(TrackUID));
+    const auto BodySID=Essence==Essences.end()?0:Essence->second.BodySID;
+    int32u IndexSID=0;
+    for (const auto& Package : Packages)
+    {
+        if (!Package.second.IsSourcePackage || std::find(Package.second.Tracks.begin(), Package.second.Tracks.end(), TrackUID)==Package.second.Tracks.end())
+            continue;
+        for (const auto& EssenceData : EssenceDatas)
+        {
+            if (!EssenceData.second.IndexSID || !(EssenceData.second.PackageUID.hi.hi==Package.second.PackageUID.hi.hi && EssenceData.second.PackageUID.hi.lo==Package.second.PackageUID.hi.lo && EssenceData.second.PackageUID.lo.hi==Package.second.PackageUID.lo.hi && EssenceData.second.PackageUID.lo.lo==Package.second.PackageUID.lo.lo))
+                continue;
+            if (BodySID && EssenceData.second.BodySID==BodySID)
+                return EssenceData.second.IndexSID; //Index stream of the body of the essence
+            IndexSID=IndexSID?(int32u)-1:EssenceData.second.IndexSID; //Several ones without the body of the essence: unknown
+        }
+    }
+    return IndexSID==(int32u)-1?0:IndexSID;
 }
 
 //---------------------------------------------------------------------------
