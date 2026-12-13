@@ -85,6 +85,9 @@ private :
     //Elements
     void picture_start();
     void slice_start();
+    #if defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
+    void slice_start_Vbi();
+    #endif //defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
     #if MEDIAINFO_MACROBLOCKS
     void slice_start_macroblock();
     void slice_start_macroblock_motion_vectors(bool s);
@@ -218,6 +221,12 @@ private :
     #if defined(MEDIAINFO_AFDBARDATA_YES)
         File__Analyze*              AfdBarData_Parser;
     #endif //defined(MEDIAINFO_GXF_YES) && defined(MEDIAINFO_AFDBARDATA_YES)
+    #if defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
+        File__Analyze*              Vbi_Parser;
+        int32u                      Vbi_Rows_Detected; //Bit per row of the picture
+        int8u                       Vbi_Frame_Count;
+        int8u                       Vbi_intra_quantiser_matrix[64]; //In natural order
+    #endif //defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
 
     //Temp
     Ztring Library;
@@ -271,6 +280,12 @@ private :
     int8u  picture_structure;
     int8u  vbv_buffer_size_extension;
     int8u  intra_dc_precision;
+    int8u  f_code[2][2];
+    bool   frame_pred_frame_dct;
+    bool   concealment_motion_vectors;
+    bool   q_scale_type;
+    bool   intra_vlc_format;
+    bool   alternate_scan;
     bool   load_intra_quantiser_matrix;
     bool   load_non_intra_quantiser_matrix;
     bool   progressive_sequence;
@@ -314,12 +329,8 @@ private :
         int8u   block_count; //Computed from chroma_format
         int8u   macroblock_type; //Temp
         int8u   spatial_temporal_weight_code_table_index;
-        int8u   f_code[2][2];
         bool    Macroblocks_Parse;
         bool    sequence_scalable_extension_Present;
-        bool    frame_pred_frame_dct;
-        bool    concealment_motion_vectors;
-        bool    intra_vlc_format;
         vlc_fast macroblock_address_increment_Vlc;
         vlc_fast dct_dc_size_luminance;
         vlc_fast dct_dc_size_chrominance;
