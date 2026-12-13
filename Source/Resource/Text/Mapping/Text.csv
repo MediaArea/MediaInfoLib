@@ -1,14 +1,18 @@
-MIXML;MPEG-7;EBUCore;PBCore
-ID;;textTrack@trackId;essenceTrackIdentifier
-Format;Format (Extended only);captioningFormatName;essenceTrackEncoding
-Format_Version;Format (Extended only);;essenceTrackEncoding@version
-Format_Profile;Format (Extended only);;
-Duration;;;essenceTrackDuration
-BitRate_Mode;;bitRateMode;
-BitRate;;bitRate;essenceTrackDataRate
-BitRate_Maximum;;bitRateMax;
-FrameRate;;;essenceTrackFrameRate
-Delay;;;essenceTrackTimeStart
-Title;;trackName;
-Language;Classification/CaptionLanguage;;
-Encryption;Encryption (Extended only);;
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
+ID;;textTrack@trackId;essenceTrackIdentifier;ec:hasIdentifier / ec:Identifier / ec:identifierValue
+Format;Format (Extended only);captioningFormatName;essenceTrackEncoding;ec:hasDataFormat / ec:CaptioningFormat / skos:prefLabel
+Format_Version;Format (Extended only);;essenceTrackEncoding@version;ec:hasDataFormat / ec:CaptioningFormat / ec:hasFormatVersionId / ec:Identifier / ec:identifierValue
+Format_Profile;Format (Extended only);;;
+Duration;;;essenceTrackDuration;
+BitRate_Mode;;bitRateMode;;
+BitRate;;bitRate;essenceTrackDataRate;
+BitRate_Maximum;;bitRateMax;;
+FrameRate;;;essenceTrackFrameRate;
+Delay;;;essenceTrackTimeStart;
+Title;;trackName;;ec:name
+Language;Classification/CaptionLanguage;;;ec:hasLanguage / ec:Language / skos:notation
+Encryption;Encryption (Extended only);;;
+Format_Commercial_IfAny;;;;ec:hasCodec / ec:Codec / ec:name
+MuxingMode;;;;"""Ancillary data / ..."": ec:AncillaryData, ec:hasAncillaryDataFormat / ec:AncillaryDataFormat / skos:prefLabel, ec:DID, ec:SDID; before it (""VANC field 1 / Ancillary data / ...""): ec:hasWrappingType / ec:WrappingType / skos:prefLabel, skos:notation (SMPTE ST 436 code)"
+InternetMediaType;;;;ec:hasMimeType / ec:MimeType / skos:notation
+CodecID;;;;ec:hasCodec / ec:Codec / ec:hasIdentifier / ec:Identifier / ec:identifierValue

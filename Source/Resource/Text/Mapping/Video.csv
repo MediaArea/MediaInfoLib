@@ -1,32 +1,54 @@
-MIXML;MPEG-7;EBUCore;PBCore
-ID;;videoTrack@trackId;essenceTrackIdentifier
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
+ID;;videoTrack@trackId;essenceTrackIdentifier;ec:hasIdentifier / ec:Identifier / ec:identifierValue
 Format;Format;"videoFormat@videoFormatName,
-videoEncoding@typeLabel";essenceTrackEncoding
+videoEncoding@typeLabel";essenceTrackEncoding;ec:hasVideoEncodingFormat / ec:VideoEncodingFormat / skos:prefLabel, EBU VideoCompressionCodeCS term in ec:hasFormatId
 Format_Version;Format;"videoFormat@@videoFormatVersionId,
-videoEncoding@typeLabel";essenceTrackEncoding@version
-Format_Profile;Format;videoEncoding@typeLabel;
-Format_Level;Format;videoEncoding@typeLabel;
-MultiView_Count;;flag_3D;
-Format_Settings_GOP;CodingHints@intraFrameDistance @anchorFrameDistance;;
-CodecID;;codec/codecIdentifier;essenceTrackEncoding
-Duration;;;essenceTrackDuration
-BitRate_Mode;;bitRateMode;
-BitRate;;bitRate;essenceTrackDataRate
-BitRate_Maximum;;bitRateMax;
-Width;Frame@width;width;essenceTrackFrameSize (custom text)
-Height;Frame@height;height;essenceTrackFrameSize (custom text)
-PixelAspectRatio;Pixel@aspectRatio;;essenceTrackAspectRatio
-DisplayAspectRatio;Frame@aspectRatio;aspectRatio;
-FrameRate_Mode;Frame@variableRate (Extended only);;
-FrameRate;Frame@rate;frameRate;essenceTrackFrameRate
-Standard;;;essenceTrackStandard
+videoEncoding@typeLabel";essenceTrackEncoding@version;ec:hasVideoEncodingFormat / ec:VideoEncodingFormat / ec:hasFormatVersionId / ec:Identifier / ec:identifierValue
+Format_Profile;Format;videoEncoding@typeLabel;;ec:videoEncodingProfile
+Format_Level;Format;videoEncoding@typeLabel;;ec:videoEncodingLevel
+MultiView_Count;;flag_3D;;mi:flag_3D
+Format_Settings_GOP;CodingHints@intraFrameDistance @anchorFrameDistance;;;mi:GOP, ec:iFrameSize (N)
+CodecID;;codec/codecIdentifier;essenceTrackEncoding;ec:hasVideoCodec / ec:VideoCodec / ec:hasIdentifier / ec:Identifier / ec:identifierValue
+Duration;;;essenceTrackDuration;ec:hasDuration / ec:NormalPlayTime / ec:isoDuration
+BitRate_Mode;;bitRateMode;;ec:videoBitRateMode (constant, variable)
+BitRate;;bitRate;essenceTrackDataRate;ec:videoBitRate
+BitRate_Maximum;;bitRateMax;;ec:videoBitRateMax
+Width;Frame@width;width;essenceTrackFrameSize (custom text);ec:frameWidth (if no Width_Original)
+Height;Frame@height;height;essenceTrackFrameSize (custom text);ec:frameHeight (if no Height_Original)
+PixelAspectRatio;Pixel@aspectRatio;;essenceTrackAspectRatio;
+DisplayAspectRatio;Frame@aspectRatio;aspectRatio;;ec:aspectRatio, ec:hasImageFormat / ec:ImageFormat / skos:prefLabel (ratio from DisplayAspectRatio/String, 16x9)
+FrameRate_Mode;Frame@variableRate (Extended only);;;
+FrameRate;Frame@rate;frameRate;essenceTrackFrameRate;ec:frameRate (if no FrameRate_Num)
+Standard;;;essenceTrackStandard;ec:hasStandard / ec:Standard / skos:prefLabel
 ChromaSubsampling;"Format@colorDomain (for color vs gray)
-Format/ColorSampling";;
-BitDepth;Pixel@bitsPer;sampleSize;essenceTrackBitDepth
-ScanType;Format@structure;scanningFormat;
-ScanOrder;MediaFormat/System;scanningOrder;
-Delay;;;essenceTrackTimeStart
-Gop_OpenClosed;CodingHints@openGOP (Extended only);;
-Gop_OpenClosed_FirstFrame;CodingHints@openFirstGOP (Extended only);;
-Title;;trackName;
-Encryption;Encryption (Extended only);;
+Format/ColorSampling";;;mi:ChromaSubsampling
+BitDepth;Pixel@bitsPer;sampleSize;essenceTrackBitDepth;ec:bitDepth
+ScanType;Format@structure;scanningFormat;;ec:scanningFormat (progressive, interlaced), mi:MBAFF (AVC)
+ScanOrder;MediaFormat/System;scanningOrder;;mi:scanningOrder (top, bottom, pulldown)
+Delay;;;essenceTrackTimeStart;
+Gop_OpenClosed;CodingHints@openGOP (Extended only);;;
+Gop_OpenClosed_FirstFrame;CodingHints@openFirstGOP (Extended only);;;
+Title;;trackName;;ec:name
+Encryption;Encryption (Extended only);;;
+StreamKindPos;;;;ec:videoTrackNumber (also with one video stream)
+Format_Commercial_IfAny;;;;ec:hasVideoCodec / ec:VideoCodec / ec:name
+Format_Settings_CABAC;;;;mi:CABAC (AVC)
+InternetMediaType;;;;ec:hasMimeType / ec:MimeType / skos:notation
+Width_Original;;;;ec:frameWidth
+Height_Original;;;;ec:frameHeight, mi:lines
+ActiveFormatDescription;;;;ec:hasDisplayAspectRatio / ec:ActiveFormatDescriptorCode / skos:notation
+ActiveFormatDescription/String;;;;ec:hasDisplayAspectRatio / ec:ActiveFormatDescriptorCode / skos:prefLabel
+FrameRate_Num;;;;ec:frameRate (numerator)
+FrameRate_Den;;;;ec:frameRate (denominator)
+FrameCount;;;;ec:hasDuration / ec:EditUnitCount / ec:editUnitNumbering
+ColorSpace;;;;ec:hasColourSpace / ec:ColourSpace / skos:prefLabel
+Compression_Mode;;;;mi:Compression_Mode
+StreamSize;;;;mi:StreamSize
+Encoded_Library/String;;;;mi:WritingLibrary
+Default;;;;mi:Default
+Forced;;;;mi:Forced
+colour_range;;;;mi:colour_range
+colour_primaries;;;;mi:colour_primaries
+transfer_characteristics;;;;mi:transfer_characteristics
+matrix_coefficients;;;;mi:matrix_coefficients
+MD5;;;;mi:md5 (sub-property of ec:hashValue)

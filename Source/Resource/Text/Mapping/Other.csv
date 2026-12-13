@@ -1,0 +1,8 @@
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
+ID;;;;"ec:hasIdentifier / ec:Identifier / ec:identifierValue (time code: without -Material/-Source, in ec:hasTrackPurpose); ec:lineNumber (ancillary data ""LineN"")"
+Type;;;;"""Time code"": ec:hasTimecodeTrack / ec:TimecodeTrack; ""Metadata"": ec:hasMetadataTrack / ec:MetadataTrack"
+Format;;;;"ec:hasFormat / ec:Format (time code), ec:DataFormat (metadata); ec:hasDataFormat / ec:DataFormat (ancillary data) / skos:prefLabel"
+MuxingMode;;;;"""Ancillary data / ..."": ec:AncillaryData, ec:hasAncillaryDataFormat / ec:AncillaryDataFormat / skos:prefLabel, ec:DID, ec:SDID; before it (""VANC field 1 / Ancillary data / ...""): ec:hasWrappingType / ec:WrappingType / skos:prefLabel, skos:notation (SMPTE ST 436 code)"
+Title;;;;ec:name
+TimeCode_FirstFrame;;;;ec:hasStart / ec:TimeCode / ec:timecodeExpression
+TimeCode_Stripped;;;;mi:Stripped
