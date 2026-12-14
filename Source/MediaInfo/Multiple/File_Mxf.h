@@ -902,10 +902,12 @@ protected :
     {
         int256u PackageUID;
         int32u  BodySID;
+        int32u  IndexSID;
 
         essencedata()
         {
             BodySID=0;
+            IndexSID=0;
         }
     };
     typedef std::map<int128u, essencedata> essencedatas; //Key is InstanceUID of the essence container data
@@ -1999,6 +2001,8 @@ protected :
         
     //Rollout, end of the essence according to the index tables
     int64u IndexStartPositionIndexDuration_Max;
+    int32u IndexSID_Track; //Index stream of the essence of the track being finished, 0 if unknown
+    int32u IndexSID_FromTrack(const int128u& TrackUID);
     int64u IndexStartPosition_Current;
     int64u IndexDuration_Current;
     float64 IndexEditRate;
