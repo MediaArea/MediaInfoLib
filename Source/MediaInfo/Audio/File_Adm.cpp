@@ -9504,20 +9504,20 @@ void File_Adm::Streams_Fill()
                 for (size_t j = 0; j < audioChannelFormatIDRefs.size(); j++) {
                     const auto& audioChannelFormatIDRef = audioChannelFormatIDRefs[j];
                     if (!CheckErrors_ID(File_Adm_Private, audioChannelFormatIDRef, item_Infos[item_audioChannelFormat])) {
-                        auto audioChannelFormatIDRef_xxxx = audioChannelFormatIDRef.substr(3, 4);
-                        auto Value = strtoul(audioChannelFormatIDRef_xxxx.c_str(), nullptr, 16);
+                        auto audioChannelFormatIDRef_yyyy = audioChannelFormatIDRef.substr(3, 4);
+                        auto Value = strtoul(audioChannelFormatIDRef_yyyy.c_str(), nullptr, 16);
                         switch (Value) {
                         case 1:
                         case 3:
                             break;
                         default:
-                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefxxxx_NotPermittedEither, {{"i", i}, {"actual", audioChannelFormatIDRef_xxxx}}), Source_AdvSSE_1);
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefyyyy_NotPermittedEither, {{"i", i}, {"actual", audioChannelFormatIDRef_yyyy}}), Source_AdvSSE_1);
                         }
                         if (audioChannelFormatIDRef[7] == '0') {
-                            auto audioChannelFormatIDRef_yyyy = audioChannelFormatIDRef.substr(7, 4);
-                            Value = strtoul(audioChannelFormatIDRef_yyyy.c_str(), nullptr, 16);
+                            auto audioChannelFormatIDRef_xxxx = audioChannelFormatIDRef.substr(7, 4);
+                            Value = strtoul(audioChannelFormatIDRef_xxxx.c_str(), nullptr, 16);
                             if (Value > 0x0028) {
-                                TrackUID.AddError(Information, Adm_Message(conformance::Adm_audioChannelFormatIDRefyyyy_NotExpected, {{"i", i}, {"actual", audioChannelFormatIDRef_yyyy}}));
+                                TrackUID.AddError(Information, Adm_Message(conformance::Adm_audioChannelFormatIDRefxxxx_NotExpected, {{"i", i}, {"actual", audioChannelFormatIDRef_xxxx}}));
                             }
                         }
                     }
@@ -9526,14 +9526,14 @@ void File_Adm::Streams_Fill()
                 for (size_t j = 0; j < audioPackFormatIDRefs.size(); j++) {
                     const auto& audioPackFormatIDRef = audioPackFormatIDRefs[j];
                     if (!CheckErrors_ID(File_Adm_Private, audioPackFormatIDRef, item_Infos[item_audioPackFormat])) {
-                        auto audioPackFormatIDRef_xxxx = audioPackFormatIDRef.substr(3, 4);
-                        auto Value = strtoul(audioPackFormatIDRef_xxxx.c_str(), nullptr, 16);
+                        auto audioPackFormatIDRef_yyyy = audioPackFormatIDRef.substr(3, 4);
+                        auto Value = strtoul(audioPackFormatIDRef_yyyy.c_str(), nullptr, 16);
                         switch (Value) {
                         case 1:
                         case 3:
                             break;
                         default:
-                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_xxxx}}), Source_AdvSSE_1);
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefyyyy_NotPermittedEither, {{"i", i}, {"actual", audioPackFormatIDRef_yyyy}}), Source_AdvSSE_1);
                         }
                     }
                 }
@@ -9563,22 +9563,22 @@ void File_Adm::Streams_Fill()
             for (size_t j = 0; j < audioChannelFormatIDRefs.size(); j++) {
                 const auto& audioChannelFormatIDRef = audioChannelFormatIDRefs[j];
                 if (!CheckErrors_ID(File_Adm_Private, audioChannelFormatIDRef, item_Infos[item_audioChannelFormat])) {
-                    auto audioChannelFormatIDRef_xxxx = audioChannelFormatIDRef.substr(3, 4);
-                    auto Value = strtoul(audioChannelFormatIDRef_xxxx.c_str(), nullptr, 16);
+                    auto audioChannelFormatIDRef_yyyy = audioChannelFormatIDRef.substr(3, 4);
+                    auto Value = strtoul(audioChannelFormatIDRef_yyyy.c_str(), nullptr, 16);
                     switch (Value) {
                     case 1: {
-                        auto audioChannelFormatIDRef_yyyy = audioChannelFormatIDRef.substr(7, 4);
-                        auto Value_yyyy = strtoul(audioChannelFormatIDRef_yyyy.c_str(), nullptr, 16);
-                        if (Value_yyyy & 0x0800) {
-                            Value_yyyy -= 0x0800;
+                        auto audioChannelFormatIDRef_xxxx = audioChannelFormatIDRef.substr(7, 4);
+                        auto Value_xxxx = strtoul(audioChannelFormatIDRef_xxxx.c_str(), nullptr, 16);
+                        if (Value_xxxx & 0x0800) {
+                            Value_xxxx -= 0x0800;
                         }
-                        if (!Value_yyyy || Value_yyyy > 6) {
-                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefyyyy_NotPermitted, {{"i", i}, {"actual", audioChannelFormatIDRef_yyyy}, {"expected", Ztring().From_CC2(0x0001 + i).To_UTF8()}, {"expected_2", Ztring().From_CC2(0x0801 + i).To_UTF8()}}), Source_DolbyE_1_2);
+                        if (!Value_xxxx || Value_xxxx > 6) {
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioChannelFormatIDRef_xxxx}}), Source_DolbyE_1_2);
                         }
                         break;
                     }
                     case 3:
-                        TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioChannelFormatIDRef_xxxx}}), Source_DolbyE_1_2);
+                        TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioChannelFormatIDRefyyyy_NotPermitted, {{"i", i}, {"actual", audioChannelFormatIDRef_yyyy}}), Source_DolbyE_1_2);
                         break;
                     }
                 }
@@ -9587,22 +9587,22 @@ void File_Adm::Streams_Fill()
             for (size_t j = 0; j < audioPackFormatIDRefs.size(); j++) {
                 const auto& audioPackFormatIDRef = audioPackFormatIDRefs[j];
                 if (!CheckErrors_ID(File_Adm_Private, audioPackFormatIDRef, item_Infos[item_audioPackFormat])) {
-                    auto audioPackFormatIDRef_xxxx = audioPackFormatIDRef.substr(3, 4);
-                    auto Value = strtoul(audioPackFormatIDRef_xxxx.c_str(), nullptr, 16);
+                    auto audioPackFormatIDRef_yyyy = audioPackFormatIDRef.substr(3, 4);
+                    auto Value = strtoul(audioPackFormatIDRef_yyyy.c_str(), nullptr, 16);
                     switch (Value) {
                     case 1: {
-                        auto audioPackFormatIDRef_yyyy = audioPackFormatIDRef.substr(7, 4);
-                        auto Value_yyyy = strtoul(audioPackFormatIDRef_yyyy.c_str(), nullptr, 16);
-                        if (Value_yyyy & 0x0800) {
-                            Value_yyyy -= 0x0800;
+                        auto audioPackFormatIDRef_xxxx = audioPackFormatIDRef.substr(7, 4);
+                        auto Value_xxxx = strtoul(audioPackFormatIDRef_xxxx.c_str(), nullptr, 16);
+                        if (Value_xxxx & 0x0800) {
+                            Value_xxxx -= 0x0800;
                         }
-                        if (Value_yyyy - 2 >= 2) {
-                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefyyyy_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_yyyy}, {"expected", Ztring().From_CC2(0x0001 + i).To_UTF8()}, {"expected_2", Ztring().From_CC2(0x0801 + i).To_UTF8()}}), Source_DolbyE_1_2);
+                        if (Value_xxxx - 2 >= 2) {
+                            TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_xxxx}}), Source_DolbyE_1_2);
                         }
                         break;
                     }
                     case 3:
-                        TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefxxxx_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_xxxx}}), Source_DolbyE_1_2);
+                        TrackUID.AddError(Error, Adm_Message(conformance::Adm_audioPackFormatIDRefyyyy_NotPermitted, {{"i", i}, {"actual", audioPackFormatIDRef_yyyy}}), Source_DolbyE_1_2);
                         break;
                     }
                 }
