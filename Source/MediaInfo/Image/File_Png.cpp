@@ -209,6 +209,35 @@ void File_Png::Streams_Accept()
 //---------------------------------------------------------------------------
 void File_Png::Streams_Finish()
 {
+    //Color description, cICP then iCCP then sRGB
+    if (cICP_IsPresent && Count_Get(StreamKind))
+    {
+        const auto ColourPrimaries=cICP_Values[0];
+        const auto TransferFunction=cICP_Values[1];
+        const auto MatrixCoefficients=cICP_Values[2];
+        const auto VideoFullRangeFlag=cICP_Values[3];
+        Fill(StreamKind, 0, "colour_description_present", "Yes", Unlimited, true, true);
+        auto colour_primaries=Mpegv_colour_primaries(ColourPrimaries);
+        Fill(StreamKind, 0, "colour_primaries", (*colour_primaries)?colour_primaries:std::to_string(ColourPrimaries).c_str(), Unlimited, true, true);
+        auto transfer_characteristics=Mpegv_transfer_characteristics(TransferFunction);
+        Fill(StreamKind, 0, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str(), Unlimited, true, true);
+        auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
+        Fill(StreamKind, 0, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str(), Unlimited, true, true);
+        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
+        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve_Const(StreamKind, 0, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
+            Fill(StreamKind, 0, "ColorSpace", ColorSpace, true);
+        Fill(StreamKind, 0, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1), Unlimited, true, true);
+    }
+    else if (sRGB_IsPresent && Count_Get(StreamKind))
+    {
+        if (Retrieve_Const(StreamKind, 0, "colour_primaries").empty())
+            Fill(StreamKind, 0, "colour_primaries", Mpegv_colour_primaries(1));
+        if (Retrieve_Const(StreamKind, 0, "transfer_characteristics").empty())
+            Fill(StreamKind, 0, "transfer_characteristics", Mpegv_transfer_characteristics(13));
+        if (Retrieve_Const(StreamKind, 0, "matrix_coefficients").empty())
+            Fill(StreamKind, 0, "matrix_coefficients", Mpegv_matrix_coefficients(0));
+    }
+
     if (isAPNG) {
         Fill(StreamKind, 0, Video_Duration, duration * 1000);
         Fill(StreamKind, 0, Video_FrameCount, framecount);
@@ -613,17 +642,14 @@ void File_Png::cICP()
     Get_B1 (VideoFullRangeFlag,                                 "Video Full Range Flag"); Param_Info1(Mk_Video_Colour_Range(VideoFullRangeFlag + 1));
 
     FILLING_BEGIN()
-        Fill(StreamKind_Last, StreamPos_Last, "colour_description_present", "Yes");
-        auto colour_primaries=Mpegv_colour_primaries(ColourPrimaries);
-        Fill(StreamKind_Last, StreamPos_Last, "colour_primaries", (*colour_primaries)?colour_primaries:std::to_string(ColourPrimaries).c_str());
-        auto transfer_characteristics=Mpegv_transfer_characteristics(TransferFunction);
-        Fill(StreamKind_Last, StreamPos_Last, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str());
-        auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
-        Fill(StreamKind_Last, StreamPos_Last, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str());
-        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve_Const(StreamKind_Last, StreamPos_Last, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
-            Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients));
-        Fill(StreamKind_Last, StreamPos_Last, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1));
+        if (!cICP_IsPresent) //Using only the first one
+        {
+            cICP_IsPresent=true;
+            cICP_Values[0]=ColourPrimaries;
+            cICP_Values[1]=TransferFunction;
+            cICP_Values[2]=MatrixCoefficients;
+            cICP_Values[3]=VideoFullRangeFlag;
+        }
     FILLING_END()
 
     Data_Common();
@@ -913,9 +939,7 @@ void File_Png::sRGB()
     Get_B1(rendering_intent,                                    "Rendering intent"); Param_Info1(Png_sRGB_Rendering_intent(rendering_intent));
 
     FILLING_BEGIN()
-        Fill(StreamKind_Last, 0, "colour_primaries", Mpegv_colour_primaries(1));
-        Fill(StreamKind_Last, 0, "transfer_characteristics", Mpegv_transfer_characteristics(13));
-        Fill(StreamKind_Last, 0, "matrix_coefficients", Mpegv_matrix_coefficients(0));
+        sRGB_IsPresent=true;
     FILLING_END()
 
     Data_Common();
