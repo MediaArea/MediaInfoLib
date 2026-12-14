@@ -334,7 +334,7 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
     const auto IsDraft=!strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/20XX/PKL");
     const auto IsImf=IsDraft || !strcmp(NameSpace, "http://www.smpte-ra.org/schemas/2067-2/2016/PKL");
     if (IsDraft)
-        Errors_Imf.Add("Namespace is not the one of a published edition (actual "+string(NameSpace)+")");
+        Errors_Imf.Add(conformance::DcpPkl_Namespace_WrongNotPublished, {{"actual", NameSpace}});
     //Id of this file in the Asset Map (SMPTE ST 429-9), not searched without file name (e.g. stdin) or in a build which can not open files
     if (RelatedFiles_CanBeSearched(File_Name))
     {
@@ -371,7 +371,7 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                 {
                     const auto Id=Dcp_Lower(Dcp_Text(Item));
                     if (!Id_AssetMap.empty() && Id_AssetMap!=Id)
-                        Errors.Add("Id is not the one of this file in the Asset Map (actual "+Id+", expected "+Id_AssetMap+")");
+                        Errors.Add(conformance::DcpPkl_Id_MismatchAssetMap, {{"actual", Id}, {"expected", Id_AssetMap}});
                     break;
                 }
         }
@@ -385,7 +385,7 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
         if (!Item_NameSpace || strcmp(Item_NameSpace, NameSpace))
             continue;
         if (!strcmp(Item_Name, "GroupId"))
-            Warnings_Imf.Add("GroupId is present");
+            Warnings_Imf.Add(conformance::DcpPkl_GroupId_Present);
         if (strcmp(Item_Name, "AssetList"))
             continue;
         for (const auto* Asset=Item->FirstChildElement(); Asset; Asset=Asset->NextSiblingElement())
@@ -414,18 +414,18 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                     Type_IsPresent=true;
             }
             if (Id.empty())
-                Errors.Add("Id of an Asset is missing");
+                Errors.Add(conformance::DcpPkl_AssetId_Missing);
             else if (!Ids.insert(Id).second)
-                Errors.Add("Several Assets have the same Id (actual "+Id+")");
+                Errors.Add(conformance::DcpPkl_AssetId_Duplicate, {{"actual", Id}});
             if (!Hash_IsPresent)
-                Errors.Add("Hash of an Asset is missing (Id "+Id+")");
+                Errors.Add(conformance::DcpPkl_AssetHash_Missing, {{"id", Id}});
             if (!Type_IsPresent)
-                Errors.Add("Type of an Asset is missing (Id "+Id+")");
+                Errors.Add(conformance::DcpPkl_AssetType_Missing, {{"id", Id}});
             const auto Size_IsValid=!Size.empty() && Size.size()<=19 && Size.find_first_not_of("0123456789")==string::npos;
             if (!Size_IsPresent)
-                Errors.Add("Size of an Asset is missing (Id "+Id+")");
+                Errors.Add(conformance::DcpPkl_AssetSize_Missing, {{"id", Id}});
             else if (!Size_IsValid)
-                Errors.Add("Size of an Asset is not a valid integer (actual \""+Size+"\")");
+                Errors.Add(conformance::DcpPkl_AssetSize_Malformed, {{"actual", Size}});
 
             //Location of the asset
             const File_DcpPkl::stream* Stream_Found=nullptr;
@@ -436,13 +436,13 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                 continue;
             if (Stream_Found->ChunkList.empty())
             {
-                Warnings_Imf.Add("Asset is not in the Asset Map (actual Id "+Id+")");
+                Warnings_Imf.Add(conformance::DcpPkl_Asset_MissingInAssetMap, {{"actual", Id}});
                 continue;
             }
             const auto FullPath=Dcp_FullPath(File_Name, Stream_Found->ChunkList[0].Path);
             if (!File::Exists(FullPath))
             {
-                Errors.Add("File of an Asset is missing (actual "+Stream_Found->ChunkList[0].Path+", Id "+Id+")");
+                Errors.Add(conformance::DcpPkl_AssetFile_Missing, {{"actual", Stream_Found->ChunkList[0].Path}, {"id", Id}});
                 continue;
             }
             //Id of the asset (SMPTE ST 429-8, SMPTE ST 2067-2 7.3.1), for XML documents (e.g. Composition Playlist, Output Profile List)
@@ -456,12 +456,12 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                         {
                             const auto Asset_Id=Dcp_Lower(Dcp_Text(Item));
                             if (Asset_Id!=Id)
-                                Errors.Add("Id of an Asset is not the Id of its document (actual "+Id+", expected "+Asset_Id+")");
+                                Errors.Add(conformance::DcpPkl_AssetId_MismatchDocument, {{"actual", Id}, {"expected", Asset_Id}});
                             break;
                         }
             }
             if (Size_IsValid && Size!=std::to_string(File::Size_Get(FullPath)))
-                Errors.Add("Size of an Asset is not the size of its file (actual "+Size+", expected "+std::to_string(File::Size_Get(FullPath))+")");
+                Errors.Add(conformance::DcpPkl_AssetSize_MismatchFile, {{"actual", Size}, {"expected", File::Size_Get(FullPath)}});
 
             #if MEDIAINFO_SHA1 || MEDIAINFO_SHA2
                 //Hash value, Base64 of the digest of the file (SMPTE ST 429-8 SHA-1, SMPTE ST 2067-2 HashAlgorithm), the whole file is read so only with a parse speed of 1
@@ -490,7 +490,7 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
                             Digest+=(char)strtol(Digest_Hex.substr(i, 2).c_str(), nullptr, 16);
                         const auto Expected=Base64::encode(Digest);
                         if (Hash!=Expected)
-                            Errors.Add("Hash of an Asset is not the one of its file (actual "+Hash+", expected "+Expected+", Id "+Id+")");
+                            Errors.Add(conformance::DcpPkl_AssetHash_MismatchFile, {{"actual", Hash}, {"expected", Expected}, {"id", Id}});
                     }
                 }
             #endif //MEDIAINFO_SHA1 || MEDIAINFO_SHA2
@@ -498,17 +498,11 @@ void File_DcpPkl::Conformance_PackingList(const XMLElement* PackingList, const c
     }
 
     //Filling
-    const auto File_Offset_Save=File_Offset;
-    File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
-    for (const auto& Error : Errors)
-        Fill_Conformance("PKL", Error.Value, {}, Conformance_Error, Stream_General, 0);
+    Fill_Conformance(Errors, {}, Stream_General, 0);
     if (IsImf)
-        for (const auto& Error : Errors_Imf)
-            Fill_Conformance("PKL", "SMPTE_ST_2067-2: "+Error.Value, {}, Conformance_Error, Stream_General, 0);
+        Fill_Conformance(Errors_Imf, "SMPTE_ST_2067-2", Stream_General, 0);
     if (IsImf)
-        for (const auto& Warning : Warnings_Imf)
-            Fill_Conformance("PKL", "SMPTE_ST_2067-2: "+Warning.Value, {}, Conformance_Warning, Stream_General, 0);
-    File_Offset=File_Offset_Save;
+        Fill_Conformance(Warnings_Imf, "SMPTE_ST_2067-2", Stream_General, 0);
 }
 #endif //MEDIAINFO_CONFORMANCE
 

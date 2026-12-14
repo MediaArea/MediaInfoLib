@@ -6011,7 +6011,7 @@ void File_Ac3::dec3_Crosscheck()
         if (acmod_Max[Pos][0]!=(int8u)-1)
             num_ind_sub=Pos;
     if (num_ind_sub+1!=dec3_substreams.size())
-        Fill_Conformance("Crosscheck EC3SpecificBox num_ind_sub", "MP4 EC3SpecificBox num_ind_sub does not match the substreamid of the last independent substream (actual "+to_string(dec3_substreams.size()-1)+", expected "+to_string(num_ind_sub)+')', {}, Conformance_Error, Stream_Audio, 0);
+        Fill_Conformance(conformance::Ac3_num_ind_sub_MismatchSubstreamid, {{"actual", dec3_substreams.size()-1}, {"expected", num_ind_sub}}, {}, Stream_Audio, 0);
 
     //data_rate is the one of all the substreams, the maximum one if it is variable
     int64u BitRate=0;
@@ -6028,7 +6028,7 @@ void File_Ac3::dec3_Crosscheck()
     else if (frmsizecod/2<19)
         BitRate=AC3_BitRate[frmsizecod/2]*1000/(bsid_Max==9?2:1);
     if (dec3_data_rate<BitRate/1000)
-        Fill_Conformance("Crosscheck EC3SpecificBox data_rate", "MP4 EC3SpecificBox data_rate is lower than the bit rate of the frames (actual "+to_string(dec3_data_rate)+", expected >="+to_string(BitRate/1000)+')', {}, Conformance_Error, Stream_Audio, 0);
+        Fill_Conformance(conformance::Ac3_data_rate_LessThanBitRate, {{"actual", dec3_data_rate}, {"expected", BitRate/1000}}, {}, Stream_Audio, 0);
 
     for (size_t Pos=0; Pos<dec3_substreams.size(); Pos++)
     {
@@ -6041,7 +6041,7 @@ void File_Ac3::dec3_Crosscheck()
         auto Crosscheck=[&](const char* Name, int16u Actual, int16u Expected, const char* Frame_Name)
         {
             if (Actual!=Expected)
-                Fill_Conformance((string("Crosscheck EC3SpecificBox ")+Name).c_str(), string("MP4 EC3SpecificBox ")+Name+" does not match "+Format+' '+Frame_Name+" (actual "+to_string(Actual)+", expected "+to_string(Expected)+')', {}, Conformance_Error, Stream_Audio, StreamPos);
+                Fill_Conformance(conformance::Ac3_EC3SpecificBox_MismatchFrame, {{"name", Name}, {"format", Format}, {"frame_item", Frame_Name}, {"actual", Actual}, {"expected", Expected}}, {}, Stream_Audio, StreamPos);
         };
         Crosscheck("fscod", Substream.fscod, fscod_Program[Pos], "fscod");
         Crosscheck("bsid", Substream.bsid, bsid_Program[Pos], "bsid");

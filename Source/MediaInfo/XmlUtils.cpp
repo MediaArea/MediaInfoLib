@@ -94,7 +94,7 @@ bool MatchQName(const XMLElement* Elem, const char* Name, const char* NameSpace)
 
 //---------------------------------------------------------------------------
 
-void Xml_Sequence_Check(const XMLElement* Parent, const char* NameSpace, const char* const* Items, size_t Items_Size, const char* Context, std::vector<std::string>& Errors)
+void Xml_Sequence_Check(const XMLElement* Parent, const char* NameSpace, const char* const* Items, size_t Items_Size, std::vector<xml_sequence_error>& Errors)
 {
     std::vector<size_t> Counts(Items_Size);
     size_t Pos=0; // Current position in the sequence
@@ -119,12 +119,12 @@ void Xml_Sequence_Check(const XMLElement* Parent, const char* NameSpace, const c
         }
         if (Found==(size_t)-1)
         {
-            Errors.push_back(std::string(Child_Name)+" is not an element of "+Context);
+            Errors.push_back({Xml_Sequence_NotExpected, Child_Name});
             continue;
         }
         const bool IsRepeatable=Items[Found][strlen(Items[Found])-1]=='*';
         if (Found<Pos || (Found==Pos && Counts[Found] && !IsRepeatable))
-            Errors.push_back(std::string(Child_Name)+" of "+Context+" is not at its place in the sequence of the XML Schema");
+            Errors.push_back({Xml_Sequence_WrongPosition, Child_Name});
         else
             Pos=Found;
         Counts[Found]++;
@@ -135,7 +135,7 @@ void Xml_Sequence_Check(const XMLElement* Parent, const char* NameSpace, const c
             std::string Name(Items[i]);
             if (!Name.empty() && Name.back()=='*')
                 Name.pop_back();
-            Errors.push_back(Name+" of "+Context+" is missing");
+            Errors.push_back({Xml_Sequence_Missing, Name});
         }
 }
 

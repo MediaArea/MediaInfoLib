@@ -363,7 +363,7 @@ void File_Aac::ALSSpecificConfig(size_t Start, size_t End)
         }
         Skip_BS(Unknown_Size,                                   "Unknown");
         #if MEDIAINFO_CONFORMANCE
-            Fill_Conformance("ALSSpecificConfig als_id", "als_id is not right after fillBits");
+            Fill_Conformance(conformance::Aac_als_id_WrongPosition);
         #endif
     }
 

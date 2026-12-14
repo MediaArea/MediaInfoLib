@@ -264,30 +264,30 @@ void File_Nsv::FileHeader_Parse()
     //A table of contents with sizes not permitted is not used, the rest of the header is if it does not go past the end of the file
     struct
     {
-        const char* Field;
+        conformance::id Id;
         int8u       Field_Offset;
         int32u      Value;
         const char* Problem;
-        const char* Expected_Prefix;
+        bool        HasExpected;
         int32u      Expected;
     } NotValid{};
     if (header_size<28)
-        NotValid={"NSV header_size", 4, header_size, "header_size is less than the minimal size", ">=", 28};
+        NotValid={conformance::Nsv_header_size_LessThanMinimum, 4, header_size, "header_size is less than the minimal size", true, 28};
     else if (header_size==(int32u)-1)
-        NotValid={"NSV header_size", 4, header_size, "header_size is not permitted", nullptr, 0};
+        NotValid={conformance::Nsv_header_size_NotPermitted, 4, header_size, "header_size is not permitted", false, 0};
     else if (file_size<header_size)
-        NotValid={"NSV file_size", 8, file_size, "file_size is less than header_size", ">=", header_size};
+        NotValid={conformance::Nsv_file_size_LessThanHeaderSize, 8, file_size, "file_size is less than header_size", true, header_size};
     else if (metadata_len>header_size-28)
-        NotValid={"NSV metadata_len", 16, metadata_len, "metadata_len is more than what the header can contain", "<=", header_size-28};
+        NotValid={conformance::Nsv_metadata_len_MoreThanHeader, 16, metadata_len, "metadata_len is more than what the header can contain", true, header_size-28};
     else if (toc_size>toc_alloc)
-        NotValid={"NSV toc_size", 24, toc_size, "toc_size is more than toc_alloc", "<=", toc_alloc};
+        NotValid={conformance::Nsv_toc_size_MoreThanTocAlloc, 24, toc_size, "toc_size is more than toc_alloc", true, toc_alloc};
     else
     {
         const auto toc_alloc_Max=(header_size-28-metadata_len)/4;
         if (toc_alloc>toc_alloc_Max)
-            NotValid={"NSV toc_alloc", 20, toc_alloc, "toc_alloc is more than what the header can contain", "<=", toc_alloc_Max};
+            NotValid={conformance::Nsv_toc_alloc_MoreThanHeader, 20, toc_alloc, "toc_alloc is more than what the header can contain", true, toc_alloc_Max};
     }
-    if (NotValid.Field)
+    if (NotValid.Problem)
     {
         const auto OnlyToc_IsNotValid=NotValid.Field_Offset>=20 && (File_Size==(int64u)-1 || header_size<=File_Size-(File_Offset+Buffer_Offset)); //toc_alloc or toc_size
         Element_Info1(OnlyToc_IsNotValid?"TOC not valid":"Not valid");
@@ -297,17 +297,10 @@ void File_Nsv::FileHeader_Parse()
             {
                 const auto Element_Offset_Save=Element_Offset;
                 Element_Offset=NotValid.Field_Offset; //Offset of the field in the conformance error
-                string Message(NotValid.Problem);
-                Message+=" (actual ";
-                Message+=to_string(NotValid.Value);
-                if (NotValid.Expected_Prefix)
-                {
-                    Message+=", expected ";
-                    Message+=NotValid.Expected_Prefix;
-                    Message+=to_string(NotValid.Expected);
-                }
-                Message+=')';
-                Fill_Conformance(NotValid.Field, Message);
+                conformance::args Args{{"actual", NotValid.Value}};
+                if (NotValid.HasExpected)
+                    Args.push_back({"expected", NotValid.Expected});
+                Fill_Conformance(NotValid.Id, std::move(Args));
                 Merge_Conformance();
                 Element_Offset=Element_Offset_Save;
             }
@@ -399,7 +392,7 @@ void File_Nsv::FileHeader_Parse()
                                     {
                                         const auto Element_Offset_Save=Element_Offset;
                                         Element_Offset=Start_Offset; //Offset of the value in the conformance error
-                                        Fill_Conformance("NSV Aspect", "Aspect is not a number from 0.1 to 10 (actual \""+Value+"\")");
+                                        Fill_Conformance(conformance::Nsv_Aspect_Wrong, {{"actual", Value}});
                                         Merge_Conformance();
                                         Element_Offset=Element_Offset_Save;
                                     }

@@ -34,7 +34,7 @@ public :
         std::set<int64u> AudioEssence_Lengths; //Distinct lengths of the Audio Essence sections, limited to the first ones
         std::map<int64u, int64u> Sections; //Audio Metadata sections of the first frame, key is the index, value is the identifier
         std::map<int64u, int64u> Payloads; //First Payload Tag of the Audio Metadata Payload sections, key is the index
-        std::set<std::string> Errors;
+        std::set<conformance::id> Errors;
         struct programme
         {
             std::string Name;
