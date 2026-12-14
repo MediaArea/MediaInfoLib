@@ -2785,6 +2785,9 @@ void File_Mxf::Streams_Finish()
             for (essences::iterator Essence=Essences.begin(); Essence!=Essences.end(); ++Essence)
                 for (parsers::iterator Parser=Essence->second.Parsers.begin(); Parser!=Essence->second.Parsers.end(); ++Parser)
                 {
+                    size_t Count_Before[Stream_Max];
+                    for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
+                        Count_Before[StreamKind]=Count_Get((stream_t)StreamKind);
                     Merge(*(*Parser));
 
                     Ztring LawRating=(*Parser)->Retrieve(Stream_General, 0, General_LawRating);
@@ -2794,8 +2797,11 @@ void File_Mxf::Streams_Finish()
                     if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
                         Fill(Stream_General, 0, General_Title, Title);
 
-                    if (IsSub && StreamKind_Last!=Stream_Max && Retrieve(StreamKind_Last, StreamPos_Last, "MuxingMode").empty())
-                        Fill(StreamKind_Last, StreamPos_Last, "MuxingMode", "MXF");
+                    if (IsSub)
+                        for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
+                            for (size_t StreamPos=Count_Before[StreamKind]; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
+                                if (Retrieve((stream_t)StreamKind, StreamPos, "MuxingMode").empty())
+                                    Fill((stream_t)StreamKind, StreamPos, "MuxingMode", "MXF");
                 }
         }
         else
