@@ -1690,7 +1690,7 @@ void File_Exif::Streams_Finish()
             case IFD0::Orientation: {
                 Parameter = (size_t)-1;
                 const auto Orientation = Item.second.Read().To_int16u();
-                if (Orientation <= 8)
+                if (Orientation <= 8 && !IgnoreOrientation)
                     Fill_Orientation(Stream_Image, 0, (int8u)Orientation);
                 break;
             }

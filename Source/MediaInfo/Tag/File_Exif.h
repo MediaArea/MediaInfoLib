@@ -46,6 +46,7 @@ class File_Exif : public File__Analyze
 public:
     //In
     bool FromHeif = false;
+    bool IgnoreOrientation = false; //e.g. JPEG XL, the orientation is in the codestream
     mp_entries* MPEntries = nullptr;
 
     //Out
