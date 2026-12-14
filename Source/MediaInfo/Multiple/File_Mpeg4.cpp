@@ -1555,7 +1555,7 @@ void File_Mpeg4::Streams_Finish()
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_)==__T("2")
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelLayout).empty()
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelPositions).empty()
-            && Retrieve(Stream_General, 0, General_Format_Profile)==__T("QuickTime"))
+            && Retrieve(Stream_General, 0, General_CodecID)==__T("qt  "))
         {
             Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, Mpeg4_chan(101));
             Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, Mpeg4_chan_Layout(101));
@@ -1764,8 +1764,15 @@ void File_Mpeg4::Streams_Finish()
 
     if (File_Size_Total!=File_Size)
         Fill(Stream_General, 0, General_FileSize, File_Size_Total, 10, true);
-    if (Count_Get(Stream_Video)==0 && Count_Get(Stream_Audio)>0)
-        Fill(Stream_General, 0, General_InternetMediaType, "audio/mp4", Unlimited, true, true);
+    {
+        //Internet media type, 3GPP and 3GPP2 have their own (RFC 3839, RFC 4393)
+        const bool IsAudioOnly=Count_Get(Stream_Video)==0 && Count_Get(Stream_Audio)>0;
+        const Ztring& Format_Profile=Retrieve_Const(Stream_General, 0, General_Format_Profile);
+        if (Retrieve_Const(Stream_General, 0, General_Format)==__T("MP4") && Format_Profile.rfind(__T("3GPP"), 0)==0)
+            Fill(Stream_General, 0, General_InternetMediaType, Ztring(IsAudioOnly?__T("audio/"):__T("video/"))+(Format_Profile.rfind(__T("3GPP2"), 0)==0?__T("3gpp2"):__T("3gpp")), true);
+        else if (IsAudioOnly)
+            Fill(Stream_General, 0, General_InternetMediaType, "audio/mp4", Unlimited, true, true);
+    }
 
     //Parsing sequence files
     #ifdef MEDIAINFO_REFERENCES_YES

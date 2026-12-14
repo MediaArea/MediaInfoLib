@@ -206,7 +206,10 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     InfoMap &FormatList=MediaInfoLib::Config.Format_Get();
     InfoMap::iterator Format=FormatList.end();
     if (!MI->Config.File_ForceParser_Get().empty())
-        Format=FormatList.find(MI->Config.File_ForceParser_Get());
+    {
+        const Ztring ForceParser=MI->Config.File_ForceParser_Get();
+        Format=FormatList.find(ForceParser==__T("MPEG-4")?Ztring(__T("MP4")):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
+    }
     if (Format==FormatList.end())
     {
         Format=FormatList.begin();

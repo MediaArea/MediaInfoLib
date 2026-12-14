@@ -1,78 +1,97 @@
-M4V ;MPEG-4;;;;
-isom;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
-iso2;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
-iso4;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
-iso5;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
-iso6;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
-mp41;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media / Version 1
-mp42;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media / Version 2
-avc1;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;JVT
-3gp1;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 1
-3gp2;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 2
-3gp3;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 3
-3gp4;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 4
-3gp5;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 5
-3gp6;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 6 Basic
-3gp6;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 6 Progressive Download
-3gp6;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 6 Streaming Servers
-3gp7;MPEG-4;;;http://www.3gpp.org/;3GPP Media Release 7 Streaming Servers
-3g2a;MPEG-4;;;http://www.3gpp2.org/;3GPP2 Media
-3ge6;MPEG-4;;;http://www.3gpp.org/;3GPP Release 6 MBMS Extended Presentation
-3ge7;MPEG-4;;;http://www.3gpp.org/;3GPP Release 7 MBMS Extended Presentation
-3gg6;MPEG-4;;;http://www.3gpp.org/;3GPP Release 6 General
-3gp8;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;
-3gp9;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;
-CAQV;MPEG-4;;;http://world.casio.com/;Casio
-cmfc;MPEG-4;Common Media Application Format;;;CMAF
-dby1;MPEG-4;Dolby Extensions;;
-FACE;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Facebook
-isml;MPEG-4;IIS Smooth Streaming file format;;http://www.apple.com/quicktime/download/standalone.html;ISML
-JP20;MPEG-4;;;http://gpac.sourceforge.net/;JPEG 2000
-JPM ;MPEG-4;;;http://www.iso.org/;JPEG 2000 Compound Image
-JPX ;MPEG-4;;;http://www.iso.org/;JPEG 2000 w/ extensions
-KDDI;MPEG-4;;;http://www.3gpp2.org/;3GPP2 EZMovie for KDDI 3G Cellphones
-avci;HEIF;;;
-avcs;MPEG-4;;;;HEIF Sequence
-avif;HEIF;;;
-avis;MPEG-4;;;;HEIF Sequence
-heic;HEIF;;;
-heim;HEIF;;;
-heis;HEIF;;;
-heix;HEIF;;;
-mif1;HEIF;;;
-mif2;HEIF;;;
-mif3;HEIF;;;
-msf1;MPEG-4;;;;HEIF Sequence
-vvic;HEIF;;;
-vvis;MPEG-4;;;;HEIF Sequence
-MJ2S;MPEG-4;;;http://www.iso.org/;Motion JPEG 2000 Simple Profile
-MJP2;MPEG-4;;;http://www.iso.org/;Motion JPEG 2000 General Profile
-MQT ;MPEG-4;;;http://www.sony.com/;Sony/Mobile QuickTime
-MSNV;MPEG-4;;;http://www.sony.com/;Sony PSP
-ndas;MPEG-4;;;http://www.nerodigital.com;Nero Digital AAC Audio
-ndsc;MPEG-4;;;http://www.nerodigital.com;Nero Digital Cinema Profile
-ndsh;MPEG-4;;;http://www.nerodigital.com;Nero Digital HDTV Profile
-ndsm;MPEG-4;;;http://www.nerodigital.com;Nero Digital Mobile Profile
-ndsp;MPEG-4;;;http://www.nerodigital.com;Nero Digital Portable Profile
-ndss;MPEG-4;;;http://www.nerodigital.com;Nero Digital Standard Profile
-ndxc;MPEG-4;;;http://www.nerodigital.com;Nero Digital AVC Cinema Profile
-ndxh;MPEG-4;;;http://www.nerodigital.com;Nero Digital AVC HDTV Profile
-ndxm;MPEG-4;;;http://www.nerodigital.com;Nero Digital AVC Mobile Profile
-ndxp;MPEG-4;;;http://www.nerodigital.com;Nero Digital AVC Portable Profile
-ndxs;MPEG-4;;;http://www.nerodigital.com;Nero Digital AVC Standard Profile
-mmp4;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Mobile version
-mp71;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;ISO 14496-12 MPEG-7 meta data
-mp7b;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;ISO 14496-12 MPEG-7 meta data
-piff;MPEG-4;Protected Interoperable File Format;;http://www.apple.com/quicktime/download/standalone.html;PIFF
-qt  ;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;QuickTime
-SDV ;MPEG-4;;;http://www.sdcard.org/;SD Memory Card Video
-M4A ;MPEG-4;;;http://www.apple.com/itunes/;Apple audio with iTunes info
-M4B ;MPEG-4;;;http://www.apple.com/itunes/;Apple audio with iTunes position
-M4P ;MPEG-4;;;http://www.apple.com/itunes/;AES encrypted audio
-M4VP;MPEG-4;;;http://www.apple.com/iphone/;Apple iPhone
-iphE;MPEG-4;;;http://www.apple.com/iphone/;Apple iPhone (Cellular)
-M4VH;MPEG-4;;;http://www.apple.com/appletv/;Apple TV
-QTCA;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Quicktime compressed archive
-caqv;MPEG-4;;;;Casio Digital Camera
-QTI ;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;QuickTime Image
-f4v ;MPEG-4;;;http://www.apple.com/quicktime/download/standalone.html;Adobe Flash
+M4V ;MP4;;;;
+isom;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
+iso2;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
+iso3;MP4;;;;Base Media
+iso4;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
+iso5;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
+iso6;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media
+iso7;MP4;;;;Base Media
+iso8;MP4;;;;Base Media
+iso9;MP4;;;;Base Media
+isoa;MP4;;;;Base Media
+isob;MP4;;;;Base Media
+isoc;MP4;;;;Base Media
+mp41;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media / Version 1
+mp42;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media / Version 2
+avc1;MP4;;;http://www.apple.com/quicktime/download/standalone.html;JVT
+3gp1;MP4;;;http://www.3gpp.org/;3GPP Media Release 1
+3gp2;MP4;;;http://www.3gpp.org/;3GPP Media Release 2
+3gp3;MP4;;;http://www.3gpp.org/;3GPP Media Release 3
+3gp4;MP4;;;http://www.3gpp.org/;3GPP Media Release 4
+3gp5;MP4;;;http://www.3gpp.org/;3GPP Media Release 5
+3gp6;MP4;;;http://www.3gpp.org/;3GPP Media Release 6 Basic
+3gr6;MP4;;;http://www.3gpp.org/;3GPP Media Release 6 Progressive Download
+3gs6;MP4;;;http://www.3gpp.org/;3GPP Media Release 6 Streaming Servers
+3gp7;MP4;;;http://www.3gpp.org/;3GPP Media Release 7 Streaming Servers
+3g2a;MP4;;;http://www.3gpp2.org/;3GPP2 Media
+3g2b;MP4;;;http://www.3gpp2.org/;3GPP2 Media
+3g2c;MP4;;;http://www.3gpp2.org/;3GPP2 Media
+3ge6;MP4;;;http://www.3gpp.org/;3GPP Release 6 MBMS Extended Presentation
+3ge7;MP4;;;http://www.3gpp.org/;3GPP Release 7 MBMS Extended Presentation
+3gg6;MP4;;;http://www.3gpp.org/;3GPP Release 6 General
+3gp8;MP4;;;http://www.3gpp.org/;3GPP Media Release 8
+3gp9;MP4;;;http://www.3gpp.org/;3GPP Media Release 9
+CAQV;QuickTime;;;http://world.casio.com/;Casio
+ccff;MP4;;;;Common File Format
+cmfc;MP4;Common Media Application Format;;;CMAF
+cmf2;MP4;Common Media Application Format;;;CMAF
+cmff;MP4;Common Media Application Format;;;CMAF Fragment
+cmfl;MP4;Common Media Application Format;;;CMAF Chunk
+cmfs;MP4;Common Media Application Format;;;CMAF Segment
+dash;MP4;;;;DASH
+dby1;MP4;Dolby Extensions;;;
+FACE;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Facebook
+isml;MP4;IIS Smooth Streaming file format;;http://www.apple.com/quicktime/download/standalone.html;ISML
+JP20;JPEG 2000;;;http://gpac.sourceforge.net/;
+JPM ;JPEG 2000;;;http://www.iso.org/;JPEG 2000 Compound Image
+JPX ;JPEG 2000;;;http://www.iso.org/;JPEG 2000 w/ extensions
+KDDI;MP4;;;http://www.3gpp2.org/;3GPP2 EZMovie for KDDI 3G Cellphones
+avci;HEIF;;;;
+avcs;HEIF;;;;HEIF Sequence
+avif;HEIF;;;;
+avis;HEIF;;;;HEIF Sequence
+heic;HEIF;;;;
+heim;HEIF;;;;
+heis;HEIF;;;;
+heix;HEIF;;;;
+mif1;HEIF;;;;
+mif2;HEIF;;;;
+mif3;HEIF;;;;
+msf1;HEIF;;;;HEIF Sequence
+vvic;HEIF;;;;
+vvis;HEIF;;;;HEIF Sequence
+MJ2S;Motion JPEG 2000;;;http://www.iso.org/;Motion JPEG 2000 Simple Profile
+MJP2;Motion JPEG 2000;;;http://www.iso.org/;Motion JPEG 2000 General Profile
+MQT ;QuickTime;;;http://www.sony.com/;Sony/Mobile QuickTime
+MSNV;MP4;;;http://www.sony.com/;Sony PSP
+ndas;MP4;;;http://www.nerodigital.com;Nero Digital AAC Audio
+ndsc;MP4;;;http://www.nerodigital.com;Nero Digital Cinema Profile
+ndsh;MP4;;;http://www.nerodigital.com;Nero Digital HDTV Profile
+ndsm;MP4;;;http://www.nerodigital.com;Nero Digital Mobile Profile
+ndsp;MP4;;;http://www.nerodigital.com;Nero Digital Portable Profile
+ndss;MP4;;;http://www.nerodigital.com;Nero Digital Standard Profile
+ndxc;MP4;;;http://www.nerodigital.com;Nero Digital AVC Cinema Profile
+ndxh;MP4;;;http://www.nerodigital.com;Nero Digital AVC HDTV Profile
+ndxm;MP4;;;http://www.nerodigital.com;Nero Digital AVC Mobile Profile
+ndxp;MP4;;;http://www.nerodigital.com;Nero Digital AVC Portable Profile
+ndxs;MP4;;;http://www.nerodigital.com;Nero Digital AVC Standard Profile
+mmp4;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Mobile version
+mp71;MP4;;;http://www.apple.com/quicktime/download/standalone.html;ISO 14496-12 MPEG-7 meta data
+mp7b;MP4;;;http://www.apple.com/quicktime/download/standalone.html;ISO 14496-12 MPEG-7 meta data
+piff;MP4;Protected Interoperable File Format;;http://www.apple.com/quicktime/download/standalone.html;PIFF
+qt  ;QuickTime;;;http://www.apple.com/quicktime/download/standalone.html;
+SDV ;MP4;;;http://www.sdcard.org/;SD Memory Card Video
+M4A ;MP4;;;http://www.apple.com/itunes/;Apple audio with iTunes info
+M4B ;MP4;;;http://www.apple.com/itunes/;Apple audio with iTunes position
+M4P ;MP4;;;http://www.apple.com/itunes/;AES encrypted audio
+M4VP;MP4;;;http://www.apple.com/iphone/;Apple iPhone
+iphE;MP4;;;http://www.apple.com/iphone/;Apple iPhone (Cellular)
+M4VH;MP4;;;http://www.apple.com/appletv/;Apple TV
+QTCA;QuickTime;;;http://www.apple.com/quicktime/download/standalone.html;Quicktime compressed archive
+caqv;QuickTime;;;;Casio Digital Camera
+QTI ;QuickTime;;;http://www.apple.com/quicktime/download/standalone.html;QuickTime Image
+XAVC;MP4;;;;XAVC
+f4v ;MP4;;;;F4V
+f4p ;MP4;;;;F4P
+f4a ;MP4;;;;F4A
+f4b ;MP4;;;;F4B
