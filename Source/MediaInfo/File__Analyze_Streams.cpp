@@ -627,27 +627,45 @@ void File__Analyze::Attachment(const char* MuxingMode, const Ztring& Description
 }
 
 //---------------------------------------------------------------------------
-// Display aspect ratio with its usual name (e.g. 16:9, 2.39:1)
+// Display aspect ratio with its usual name (e.g. 16:9, 2.39:1, portrait 9:16, 1:2.39)
 static Ztring DisplayAspectRatio_String(float DAR)
 {
+    //Portrait: name of the inverted ratio, mirrored
+    bool IsPortrait=DAR>0 && DAR<1;
+    float DAR_Landscape=IsPortrait?(1/DAR):DAR;
+
     Ztring DARS;
-         if (DAR>=(float)1.23 && DAR<(float)1.27)   DARS=__T("5:4");
-    else if (DAR>=(float)1.30 && DAR<(float)1.37)   DARS=__T("4:3");
-    else if (DAR>=(float)1.45 && DAR<(float)1.55)   DARS=__T("3:2");
-    else if (DAR>=(float)1.55 && DAR<(float)1.65)   DARS=__T("16:10");
-    else if (DAR>=(float)1.65 && DAR<(float)1.70)   DARS=__T("5:3");
-    else if (DAR>=(float)1.74 && DAR<(float)1.82)   DARS=__T("16:9");
-    else if (DAR>=(float)1.82 && DAR<(float)1.88)   DARS=__T("1.85:1");
-    else if (DAR>=(float)2.15 && DAR<(float)2.22)   DARS=__T("2.2:1");
-    else if (DAR>=(float)2.23 && DAR<(float)2.30)   DARS=__T("2.25:1");
-    else if (DAR>=(float)2.30 && DAR<(float)2.37)   DARS=__T("2.35:1");
-    else if (DAR>=(float)2.37 && DAR<(float)2.395)  DARS=__T("2.39:1");
-    else if (DAR>=(float)2.395 && DAR<(float)2.45)  DARS=__T("2.40:1");
-    else if (DAR>=(float)0.54 && DAR<(float)0.58)   DARS=__T("9:16");
-    else                                            DARS.From_Number(DAR);
+         if (DAR_Landscape>=(float)1.23 && DAR_Landscape<(float)1.27)   DARS=__T("5:4");
+    else if (DAR_Landscape>=(float)1.30 && DAR_Landscape<(float)1.37)   DARS=__T("4:3");
+    else if (DAR_Landscape>=(float)1.45 && DAR_Landscape<(float)1.55)   DARS=__T("3:2");
+    else if (DAR_Landscape>=(float)1.55 && DAR_Landscape<(float)1.65)   DARS=__T("16:10");
+    else if (DAR_Landscape>=(float)1.65 && DAR_Landscape<(float)1.70)   DARS=__T("5:3");
+    else if (DAR_Landscape>=(float)1.74 && DAR_Landscape<(float)1.82)   DARS=__T("16:9");
+    else if (DAR_Landscape>=(float)1.82 && DAR_Landscape<(float)1.88)   DARS=__T("1.85:1");
+    else if (DAR_Landscape>=(float)2.15 && DAR_Landscape<(float)2.22)   DARS=__T("2.2:1");
+    else if (DAR_Landscape>=(float)2.23 && DAR_Landscape<(float)2.30)   DARS=__T("2.25:1");
+    else if (DAR_Landscape>=(float)2.30 && DAR_Landscape<(float)2.37)   DARS=__T("2.35:1");
+    else if (DAR_Landscape>=(float)2.37 && DAR_Landscape<(float)2.395)  DARS=__T("2.39:1");
+    else if (DAR_Landscape>=(float)2.395 && DAR_Landscape<(float)2.45)  DARS=__T("2.40:1");
+    else
+    {
+        DARS.From_Number(DAR);
+        IsPortrait=false;
+    }
       DARS.FindAndReplace(__T("."), MediaInfoLib::Config.Language_Get(__T("  Config_Text_FloatSeparator")));
     if (MediaInfoLib::Config.Language_Get(__T("  Language_ISO639"))==__T("fr") &&   DARS.find(__T(":1"))==string::npos)
           DARS.FindAndReplace(__T(":"), __T("/"));
+    if (IsPortrait)
+    {
+        size_t Separator_Pos=DARS.find_first_of(__T(":/"));
+        if (Separator_Pos!=string::npos)
+        {
+            Ztring Mirrored=DARS.substr(Separator_Pos+1);
+            Mirrored+=DARS[Separator_Pos];
+            Mirrored+=DARS.substr(0, Separator_Pos);
+            DARS=Mirrored;
+        }
+    }
     return DARS;
 }
 

@@ -82,7 +82,7 @@ Active_Height;; pixel;N YIY;;;Height of frame, not considering black bars
 Active_Height/String;;;Y NT;;;Height of frame, not considering black bars, in pixels, presented in SI unit digit spacing style, with measurement (e.g. 1 080 pixels)
 Active_DisplayAspectRatio;;;N YFY;;;The proportional relationship between the active width and active height of a frame (e.g. 4:3)
 Active_DisplayAspectRatio/String;;;Y NT;;;The proportional relationship between the active width and active height of a frame (e.g. 4:3)
-Rotation;;;N YTY;;;Rotation of the image, derived from the Exif orientation, in degrees, clockwise, above -180 and up to 180
+Rotation;;;N YTY;;;Rotation of the image, derived from the Exif orientation, in degrees, clockwise, above -180 and up to 180. From 45 to 135 degrees, clockwise or counterclockwise, the dimensions and aspect ratios are the ones after the rotation
 Rotation/String;;;Y NT;;;Rotation of the image, derived from the Exif orientation, in degrees, clockwise, above -180 and up to 180
 Mirror;;;Y YTY;;;Mirroring of the image, applied after the rotation (Horizontal: left and right exchanged, Vertical: top and bottom exchanged)
 ColorSpace;;;Y YTY;;;Color profile of the image (e.g. YUV)
