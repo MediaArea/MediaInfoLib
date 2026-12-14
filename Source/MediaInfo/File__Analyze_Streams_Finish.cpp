@@ -44,6 +44,7 @@
     #endif //WINDOWS
 #endif //MEDIAINFO_FIXITY
 #include <algorithm>
+#include <cmath>
 using namespace ZenLib;
 using namespace std;
 //---------------------------------------------------------------------------
@@ -2502,6 +2503,16 @@ void File__Analyze::Streams_Finish_Global()
     Streams_Finish_StreamOnly();
     Streams_Finish_StreamOnly_General_Curate(0);
 
+    //Picture rotated by about a quarter turn: dimensions as displayed
+    //Done once, by the top level parser, after the merge of sub-parsers and referenced files
+    if (!Config->File_IsReferenced_Get())
+    {
+        for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Video); StreamPos++)
+            Streams_Finish_Rotation(Stream_Video, StreamPos);
+        for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Image); StreamPos++)
+            Streams_Finish_Rotation(Stream_Image, StreamPos);
+    }
+
     Config->File_ExpandSubs_Update((void**)(&Stream_More));
     Stream_More_Index.List=nullptr; // Names may be modified
 
@@ -2875,6 +2886,149 @@ bool File__Analyze::FixFile(int64u FileOffsetForWriting, const int8u* ToWrite, c
     return true;
 }
 #endif //MEDIAINFO_FIXITY
+
+//---------------------------------------------------------------------------
+// Simplest fraction rounded to the decimal value (e.g. 16/15 for 1.067), so its inverse is the one computed from the exact value
+static float64 Ratio_Simplest(const Ztring& Value)
+{
+    auto Ratio=Value.To_float64();
+    auto Dot=Value.find(__T('.'));
+    if (Ratio<=0 || Dot==string::npos)
+        return Ratio;
+    auto Margin=0.5/std::pow(10.0, (float64)(Value.size()-Dot-1));
+    int64u Low_Num=0, Low_Den=1, High_Num=1, High_Den=0; // Stern-Brocot tree
+    for (int i=0; i<1000; i++)
+    {
+        auto Num=Low_Num+High_Num;
+        auto Den=Low_Den+High_Den;
+        auto Candidate=((float64)Num)/Den;
+        if (Candidate<Ratio-Margin)
+        {
+            Low_Num=Num;
+            Low_Den=Den;
+        }
+        else if (Candidate>=Ratio+Margin)
+        {
+            High_Num=Num;
+            High_Den=Den;
+        }
+        else
+            return Candidate;
+    }
+    return Ratio;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPos)
+{
+    static const size_t NoField=(size_t)-1;
+    struct rotation_fields
+    {
+        size_t Rotation;
+        size_t Width;
+        size_t Height;
+        size_t Width_Original;
+        size_t Height_Original;
+        size_t Width_Offset;
+        size_t Height_Offset;
+        size_t Swapped[4][2]; // Other width and height pairs
+        size_t Inverted[7]; // Pixel aspect ratios first, a missing display aspect ratio is computed from them
+    };
+    static const rotation_fields Fields_Video=
+    {
+        Video_Rotation, Video_Width, Video_Height, Video_Width_Original, Video_Height_Original, Video_Width_Offset, Video_Height_Offset,
+        {
+            {Video_Width_CleanAperture, Video_Height_CleanAperture},
+            {Video_Stored_Width, Video_Stored_Height},
+            {Video_Sampled_Width, Video_Sampled_Height},
+            {Video_Active_Width, Video_Active_Height},
+        },
+        {
+            Video_PixelAspectRatio, Video_PixelAspectRatio_Original, Video_PixelAspectRatio_CleanAperture,
+            Video_DisplayAspectRatio, Video_DisplayAspectRatio_Original, Video_DisplayAspectRatio_CleanAperture, Video_Active_DisplayAspectRatio,
+        },
+    };
+    static const rotation_fields Fields_Image=
+    {
+        Image_Rotation, Image_Width, Image_Height, Image_Width_Original, Image_Height_Original, Image_Width_Offset, Image_Height_Offset,
+        {
+            {Image_Active_Width, Image_Active_Height},
+            {NoField, NoField},
+            {NoField, NoField},
+            {NoField, NoField},
+        },
+        {
+            Image_PixelAspectRatio, Image_PixelAspectRatio_Original,
+            Image_DisplayAspectRatio, Image_DisplayAspectRatio_Original, Image_Active_DisplayAspectRatio,
+            NoField, NoField,
+        },
+    };
+    if (StreamKind!=Stream_Video && StreamKind!=Stream_Image)
+        return;
+    const auto& Fields=StreamKind==Stream_Video?Fields_Video:Fields_Image;
+
+    //Rotation between 45 and 135 degrees, clockwise or counterclockwise
+    auto Rotation=Retrieve_Const(StreamKind, StreamPos, Fields.Rotation).To_float64();
+    if (std::fabs(Rotation)<45 || std::fabs(Rotation)>135)
+        return;
+
+    //New values, all read before any change as filling the width or height may fill the sampled ones
+    std::vector<std::pair<size_t, Ztring> > Values;
+    auto Swap=[&](size_t Field_Width, size_t Field_Height)
+    {
+        if (Field_Width==NoField)
+            return;
+        Values.emplace_back(Field_Width, Retrieve_Const(StreamKind, StreamPos, Field_Height));
+        Values.emplace_back(Field_Height, Retrieve_Const(StreamKind, StreamPos, Field_Width));
+    };
+
+    //Offsets of the displayed area: the top left corner of the rotated picture is the bottom left (clockwise) or top right (counterclockwise) corner of the stored picture
+    const auto Width_Offset=Retrieve_Const(StreamKind, StreamPos, Fields.Width_Offset);
+    const auto Height_Offset=Retrieve_Const(StreamKind, StreamPos, Fields.Height_Offset);
+    Ztring Width_Offset_New, Height_Offset_New;
+    if (!Width_Offset.empty() || !Height_Offset.empty())
+    {
+        auto Width=Retrieve_Const(StreamKind, StreamPos, Fields.Width).To_int64s();
+        auto Height=Retrieve_Const(StreamKind, StreamPos, Fields.Height).To_int64s();
+        const auto& Width_Original_S=Retrieve_Const(StreamKind, StreamPos, Fields.Width_Original);
+        const auto& Height_Original_S=Retrieve_Const(StreamKind, StreamPos, Fields.Height_Original);
+        auto Width_Original=Width_Original_S.empty()?Width:Width_Original_S.To_int64s();
+        auto Height_Original=Height_Original_S.empty()?Height:Height_Original_S.To_int64s();
+        auto Left=Width_Offset.To_int64s();
+        auto Top=Height_Offset.To_int64s();
+        auto Left_New=Rotation>0?(Height_Original-Top-Height):Top;
+        auto Top_New=Rotation>0?Left:(Width_Original-Left-Width);
+        if (!Height_Offset.empty())
+            Width_Offset_New.From_Number(Left_New>=0?Left_New:Top);
+        if (!Width_Offset.empty())
+            Height_Offset_New.From_Number(Top_New>=0?Top_New:Left);
+    }
+
+    //Dimensions
+    Swap(Fields.Width, Fields.Height);
+    Swap(Fields.Width_Original, Fields.Height_Original);
+    Values.emplace_back(Fields.Width_Offset, Width_Offset_New);
+    Values.emplace_back(Fields.Height_Offset, Height_Offset_New);
+    for (const auto& Pair : Fields.Swapped)
+        Swap(Pair[0], Pair[1]);
+    for (const auto& Value : Values)
+    {
+        if (Value.second.empty())
+            Clear(StreamKind, StreamPos, Value.first);
+        else
+            Fill(StreamKind, StreamPos, Value.first, Value.second, true);
+    }
+
+    //Aspect ratios
+    for (const auto Field : Fields.Inverted)
+    {
+        if (Field==NoField)
+            continue;
+        auto Ratio=Ratio_Simplest(Retrieve_Const(StreamKind, StreamPos, Field));
+        if (Ratio>0)
+            Fill(StreamKind, StreamPos, Field, 1/Ratio, 3, true);
+    }
+}
 
 //---------------------------------------------------------------------------
 void File__Analyze::Streams_Finish_StreamOnly()
