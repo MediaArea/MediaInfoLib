@@ -54,6 +54,9 @@
 #include "MediaInfo/File__Analyze.h"
 #include "ThirdParty/base64/base64.h"
 #include "MediaInfo/OutputHelpers.h"
+#if defined(MEDIAINFO_JSON_YES) && MEDIAINFO_COMPRESS
+    #include "zlib.h"
+#endif //defined(MEDIAINFO_JSON_YES) && MEDIAINFO_COMPRESS
 
 //---------------------------------------------------------------------------
 #include <ctime>
@@ -162,6 +165,43 @@ static void ResizeToDisplayWidth(std::wstring& Name, size_t Size)
 std::string URL_Encoded_Encode(const std::string& URL);
 extern MediaInfo_Config Config;
 extern const Char* MediaInfo_Version;
+//---------------------------------------------------------------------------
+
+//---------------------------------------------------------------------------
+// Report for the MoreInfo page: raw deflate (RFC 1951) then base64url (RFC 4648) without padding
+// Empty if the compression failed
+#if defined(MEDIAINFO_JSON_YES) && MEDIAINFO_COMPRESS
+static std::string MoreInfo_Compress(const std::string& Report)
+{
+    z_stream Stream;
+    memset(&Stream, 0, sizeof(Stream));
+    if (deflateInit2(&Stream, Z_BEST_COMPRESSION, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY)!=Z_OK)
+        return {};
+    uLong Compressed_Size=deflateBound(&Stream, (uLong)Report.size());
+    std::string Compressed(Compressed_Size, '\0');
+    Stream.next_in=(Bytef*)Report.data();
+    Stream.avail_in=(uInt)Report.size();
+    Stream.next_out=(Bytef*)&Compressed[0];
+    Stream.avail_out=(uInt)Compressed_Size;
+    int Result=deflate(&Stream, Z_FINISH);
+    Compressed.resize(Stream.total_out);
+    deflateEnd(&Stream);
+    if (Result!=Z_STREAM_END)
+        return {};
+
+    std::string ToReturn=Base64::encode(Compressed);
+    for (auto& Item : ToReturn)
+    {
+        if (Item=='+')
+            Item='-';
+        else if (Item=='/')
+            Item='_';
+    }
+    auto End=ToReturn.find_last_not_of('=');
+    ToReturn.resize(End==std::string::npos?0:(End+1));
+    return ToReturn;
+}
+#endif //defined(MEDIAINFO_JSON_YES) && MEDIAINFO_COMPRESS
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -703,11 +743,8 @@ Ztring MediaInfo_Internal::Inform()
             {
                 Ztring A=Get((stream_t)StreamKind, StreamPos, __T("StreamKind"));
 
-                if (!Conformance_JSON)
-                {
-                    Node_Current->Add_Attribute("type", A);
-                    if (!B.empty()) Node_Current->Add_Attribute("typeorder", B);
-                }
+                Node_Current->Add_Attribute("type", A); // Also in the conformance report, the item of a message depends on the kind of the track
+                if (!B.empty() && !Conformance_JSON) Node_Current->Add_Attribute("typeorder", B);
                 Node* Track=new Node();
                 Track->RawContent=Inform((stream_t)StreamKind, StreamPos, false).To_UTF8();
                 Node_Current->Childs.push_back(Track);
@@ -836,7 +873,17 @@ Ztring MediaInfo_Internal::Inform()
 
     #if defined(MEDIAINFO_JSON_YES)
     if (MediaInfoLib::Config.Inform_Get()==__T("JSON_URL") || MediaInfoLib::Config.Inform_Get()==__T("Conformance_JSON"))
-        Retour.From_UTF8("https://mediaarea.net/MoreInfo?mi="+URL_Encoded_Encode(Retour.To_UTF8()));
+    {
+        // Fragment form: not sent to the server by the browser, the page posts it, so no URL length limit
+        std::string Report=Retour.To_UTF8();
+        #if MEDIAINFO_COMPRESS
+        std::string Report_Compressed=MoreInfo_Compress(Report);
+        if (!Report_Compressed.empty())
+            Retour.From_UTF8("https://mediaarea.net/MoreInfo#miz="+Report_Compressed);
+        else
+        #endif //MEDIAINFO_COMPRESS
+            Retour.From_UTF8("https://mediaarea.net/MoreInfo#mi="+URL_Encoded_Encode(Report));
+    }
     #endif //defined(MEDIAINFO_JSON_YES)
 
     return Retour;
