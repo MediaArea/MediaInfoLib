@@ -448,15 +448,7 @@ dnl
 
 if test "$with_brotli" != "no"; then
 	PKG_CHECK_MODULES([BROTLI], [libbrotlidec libbrotlicommon], [
-		with_brotli="system"
-		AC_DEFINE(MEDIAINFO_BROTLI_YES)
-		LIBS="$LIBS $BROTLI_LIBS"
-		CFLAGS="$CFLAGS $BROTLI_CFLAGS"
-		CPPFLAGS="$CPPFLAGS $BROTLI_CFLAGS"
-		MediaInfoLib_LIBS="$MediaInfoLib_LIBS $BROTLI_LIBS"
-		MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static $BROTLI_LIBS"
-		Brotli_Require=" libbrotlidec"
-		Brotli_Lib=" $BROTLI_LIBS"
+		with_brotli_found="yes"
 	], [
 		if test "$with_brotli" = "yes"; then
 			AC_MSG_ERROR([brotli is not found, please install development package of brotli (libbrotli-dev or brotli-devel)])
@@ -993,6 +985,40 @@ if test "x$with_iphoneos_version_min" != xno ; then
 	CXXFLAGS="-miphoneos-version-min=$with_iphoneos_version_min $CXXFLAGS"
 	CFLAGS="-miphoneos-version-min=$with_iphoneos_version_min $CFLAGS"
 	LDFLAGS="-miphoneos-version-min=$with_iphoneos_version_min $LDFLAGS"
+fi
+
+dnl -------------------------------------------------------------------------
+dnl brotli (after the architecture flags, the library found by pkg-config
+dnl must be linkable for all requested architectures)
+dnl
+if test "$with_brotli_found" = "yes"; then
+	AC_MSG_CHECKING([whether brotli can be linked])
+	brotli_save_CFLAGS="$CFLAGS"
+	brotli_save_LIBS="$LIBS"
+	CFLAGS="$CFLAGS $BROTLI_CFLAGS"
+	LIBS="$BROTLI_LIBS $LIBS"
+	AC_LANG_PUSH([C])
+	AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <brotli/decode.h>]], [[BrotliDecoderDestroyInstance(BrotliDecoderCreateInstance(0, 0, 0));]])], [brotli_link="yes"], [brotli_link="no"])
+	AC_LANG_POP([C])
+	CFLAGS="$brotli_save_CFLAGS"
+	LIBS="$brotli_save_LIBS"
+	AC_MSG_RESULT([$brotli_link])
+	if test "$brotli_link" = "yes"; then
+		with_brotli="system"
+		AC_DEFINE(MEDIAINFO_BROTLI_YES)
+		LIBS="$LIBS $BROTLI_LIBS"
+		CFLAGS="$CFLAGS $BROTLI_CFLAGS"
+		CPPFLAGS="$CPPFLAGS $BROTLI_CFLAGS"
+		MediaInfoLib_LIBS="$MediaInfoLib_LIBS $BROTLI_LIBS"
+		MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static $BROTLI_LIBS"
+		Brotli_Require=" libbrotlidec"
+		Brotli_Lib=" $BROTLI_LIBS"
+	else
+		if test "$with_brotli" = "yes"; then
+			AC_MSG_ERROR([brotli is found but can not be linked (e.g. not built for all requested architectures)])
+		fi
+		with_brotli="no"
+	fi
 fi
 
 dnl #########################################################################
