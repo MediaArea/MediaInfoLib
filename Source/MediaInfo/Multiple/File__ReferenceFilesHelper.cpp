@@ -87,6 +87,7 @@ std::string URL_Encoded_Encode(const std::string& URL)
 #include "MediaInfo/Multiple/File__ReferenceFilesHelper.h"
 #include "MediaInfo/MediaInfo_Internal.h"
 #include "ZenLib/File.h"
+#include "ZenLib/Dir.h"
 #include "ZenLib/FileName.h"
 #include "ZenLib/Format/Http/Http_Utils.h"
 #if defined(MEDIAINFO_LIBCURL_YES)
@@ -232,6 +233,44 @@ static Ztring File__ReferenceFilesHelper_NameStart(const Ztring& File_Path, cons
     #endif //__WINDOWS__
     return Ztring();
 }
+
+//---------------------------------------------------------------------------
+// Listed name with "/" as path separator, the same name on every platform: "\" is a path separator on Windows and in the names written
+// by Windows tools (e.g. "sub\a.wav" is "sub/a.wav")
+// On Windows, "\" found by File__ReferenceFilesHelper_PathSeparator_RFind, not the second byte of a character of a multibyte code page
+static Ztring File__ReferenceFilesHelper_Slashes(const Ztring& Name)
+{
+    Ztring ToReturn(Name);
+    size_t Size=ToReturn.size();
+    for (;;)
+    {
+        const size_t Pos=File__ReferenceFilesHelper_PathSeparator_RFind(ToReturn.substr(0, Size));
+        if (Pos==string::npos)
+            break;
+        ToReturn[Pos]=__T('/');
+        Size=Pos;
+    }
+    return ToReturn;
+}
+
+#ifndef __WINDOWS__
+//---------------------------------------------------------------------------
+// Outside Windows, "\" is a character of the name of a listed file which exists with it (e.g. a file named "a\b.wav" in the folder of the
+// file which lists it), so the name is kept as listed; also in a "file:" URI, as opened (see ParseReferences())
+static bool File__ReferenceFilesHelper_HasBackslashInName(const Ztring& File_Path, const Ztring& Name)
+{
+    Ztring LocalName(Name);
+    if (!LocalName.compare(0, 5, __T("file:")))
+    {
+        LocalName.erase(0, !LocalName.compare(0, 17, __T("file://localhost/"))?16:(!LocalName.compare(0, 7, __T("file://"))?7:5));
+        LocalName=ZenLib::Format::Http::URL_Encoded_Decode(LocalName);
+    }
+    if (LocalName.find(__T("://"))!=string::npos)
+        return false;
+    const Ztring AbsoluteName=File__ReferenceFilesHelper_NameStart(File_Path, LocalName)+LocalName;
+    return File::Exists(AbsoluteName) || Dir::Exists(AbsoluteName);
+}
+#endif //__WINDOWS__
 
 //---------------------------------------------------------------------------
 // Name of an opened file of a sequence (also given to its resources), from the folder of the file which references it, see
@@ -808,6 +847,17 @@ void File__ReferenceFilesHelper::ParseReferences()
         Sequences_Current=0;
         while (Sequences_Current<Sequences.size())
         {
+            for (size_t Pos=0; Pos<Sequences[Sequences_Current]->FileNames.size(); Pos++) //Listed names with "/" as path separator, for Source and for opening
+            {
+                Ztring& Name=Sequences[Sequences_Current]->FileNames[Pos];
+                if (Name.find(__T('\\'))==string::npos)
+                    continue;
+                #ifndef __WINDOWS__
+                    if (IsSearched && File__ReferenceFilesHelper_HasBackslashInName(File_Path, Name))
+                        continue;
+                #endif //__WINDOWS__
+                Name=File__ReferenceFilesHelper_Slashes(Name);
+            }
             ZtringList Names=Sequences[Sequences_Current]->FileNames;
             ZtringList AbsoluteNames; AbsoluteNames.Separator_Set(0, ",");
             ZtringList FromFolderNames;
