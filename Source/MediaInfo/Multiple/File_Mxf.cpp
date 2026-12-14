@@ -3404,7 +3404,7 @@ void File_Mxf::Streams_Finish()
                         else if (IntrinsicDuration!=(int64u)-1 && Raw_UInt_Get(Property_Get(SetProperties_Get(Track.Track->second.Sequence), 0x0202), 8, Duration) && Duration!=(int64u)-1 && Duration!=IntrinsicDuration)
                         {
                             Cpl_Errors.Add(conformance::Mxf_EssenceTrackDuration_MismatchCompositionPlaylist, {{"actual", Duration}, {"expected", IntrinsicDuration}});
-                            Fill_Conformance(Cpl_Errors, "SMPTE_ST_2067-3", Stream_General, 0);
+                            Fill_Conformance(Cpl_Errors, {}, Stream_General, 0); //Composition Playlist specification, not an additional constraint
                         }
                         break;
 
@@ -4862,7 +4862,7 @@ void File_Mxf::Streams_Finish_Conformance_OperationalPattern ()
         if (Is2009 && ItemComplexity>1 && Components_Max==1 && SourceClips_Min==1 && Durations_TopLevel && Durations.size()>1 && !Durations_Different)
             Fill_Conformance_OP(conformance::Mxf_OPItemComplexity_MoreThanNeeded, {{"actual", Name}, {"expected", OP_Name(1, PackageComplexity)}});
         if (PackageComplexity==1 && SourcePackages_AtOnce_Max>1)
-            Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_LessThanNeededFilePackages, {{"name", Name}, {"actual", SourcePackages_AtOnce_IsKnown?"":"at least "}, {"source_packages_at_once_max", SourcePackages_AtOnce_Max}});
+            Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_LessThanNeededFilePackages, {{"name", Name}, {"actual", (SourcePackages_AtOnce_IsKnown?"":">=")+to_string(SourcePackages_AtOnce_Max)}});
         if (PackageComplexity!=3 && MaterialPackages.size()>1)
             Fill_Conformance_OP(conformance::Mxf_OPPackageComplexity_LessThanNeededMaterialPackages, {{"name", Name}, {"actual", MaterialPackages.size()}});
         if (Is2009 && PackageComplexity==3 && MaterialPackages.size()==1)
@@ -7166,7 +7166,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
             EssencePartitions.push_back(&Partition);
     }
     if (!KAGSizes.empty())
-        Error(conformance::Mxf_KAGSize_WrongNot1, {{"actual", *KAGSizes.begin()}, {"expected", "1"}});
+        Error(conformance::Mxf_KAGSize_Wrong, {{"actual", *KAGSizes.begin()}, {"expected", "1"}});
     if ((!HeaderPartition || HeaderPartition->Status!=0x04) && (!FooterPartition || FooterPartition->Status!=0x04))
         Error(conformance::Mxf_HeaderFooterPartitionStatus_Wrong, {});
     if (!FooterPartition)
@@ -10022,7 +10022,7 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfImage ()
         CompliantWith_St206750_SubDescriptors(Image, SubDescriptors_Errors, SubDescriptors_Warnings);
         if (St206750_IsRequested && Image_Main_IsPresent)
             continue; //Reported with the profile
-        Fill_Conformance(Aces_Errors, "SMPTE_ST_2065-5", Stream_Max, 0, "MXF AcesPictures");
+        Fill_Conformance(Aces_Errors, {}, Stream_Max, 0, "MXF AcesPictures"); //Mapping of ACES in MXF, not an additional constraint
         Fill_Conformance(SubDescriptors_Errors, "SMPTE_ST_2067-50", Stream_Max, 0, "MXF AcesSubDescriptors");
         Fill_Conformance(SubDescriptors_Warnings, "SMPTE_ST_2067-50", Stream_Max, 0, "MXF AcesSubDescriptors");
     }
@@ -10603,7 +10603,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
         const auto Sections_Text=[](const map<int64u, int64u>& List) {
             string Text;
             for (const auto& Section : List)
-                Text+=(Text.empty()?"":", ")+to_string(Section.first)+':'+to_string(Section.second);
+                Text+=(Text.empty()?"":" ")+to_string(Section.first)+':'+to_string(Section.second);
             return Text.empty()?string("none"):Text;
         };
         if (!Sections.empty() && Checks.Sections!=Sections)
@@ -10877,7 +10877,7 @@ void File_Mxf::Streams_Finish_CompliantWith_ImfPlugins ()
             if (Image.TrackID!=(int32u)-1)
                 Errors.StreamID=to_string(Image.TrackID);
             CompliantWith_St2127(Image, Errors);
-            Fill_Conformance(Errors, "SMPTE_ST_2127", Stream_Max, 0, "MXF MgaSound");
+            Fill_Conformance(Errors, {}, Stream_Max, 0, "MXF MgaSound"); //Mapping of MGA in MXF, not an additional constraint
         }
     if (St2067203_IsRequested || (Image_IsMain && Images.front().EssenceContainer.lo==0x0D01030102250200LL))
     {
@@ -12950,7 +12950,7 @@ string File_Mxf::Tracks_Kinds_Description(const string& Kinds)
         while (j<Kinds.size() && Kinds[j]==Kinds[i])
             j++;
         if (!Result.empty())
-            Result+=", ";
+            Result+=" + ";
         Result+=to_string(j-i)+' ';
         switch (Kinds[i])
         {
