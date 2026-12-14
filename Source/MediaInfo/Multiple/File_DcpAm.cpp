@@ -335,7 +335,7 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
     {
         const Ztring Name(ZenLib::FileName(File_Name).Name_Get()+__T('.')+ZenLib::FileName(File_Name).Extension_Get());
         if (Name!=__T("ASSETMAP.xml"))
-            Errors.Add("File name is not ASSETMAP.xml (actual "+Name.To_UTF8()+")");
+            Errors.Add(conformance::DcpAm_FileName_Wrong, {{"actual", Name}});
     }
 
     bool VolumeCount_IsPresent=false;
@@ -351,7 +351,7 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
             VolumeCount_IsPresent=true;
             const auto VolumeCount=Dcp_Text(Item);
             if (VolumeCount!="1")
-                Errors.Add("VolumeCount is not 1 (actual "+VolumeCount+")");
+                Errors.Add(conformance::DcpAm_VolumeCount_Wrong, {{"actual", VolumeCount}});
         }
         if (strcmp(Item_Name, "AssetList"))
             continue;
@@ -367,7 +367,7 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
                 if (MatchQName(Asset_Item, "Id", NameSpace))
                     Id=Dcp_Lower(Dcp_Text(Asset_Item));
                 if (MatchQName(Asset_Item, "Chunk", NameSpace))
-                    Errors.Add("Chunk is not in a ChunkList (Id "+Id+")");
+                    Errors.Add(conformance::DcpAm_Chunk_WrongPosition, {{"id", Id}});
                 if (!MatchQName(Asset_Item, "ChunkList", NameSpace))
                     continue;
                 for (const auto* Chunk=Asset_Item->FirstChildElement(); Chunk; Chunk=Chunk->NextSiblingElement())
@@ -393,32 +393,32 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
                 }
             }
             if (!Id.empty() && !Ids.insert(Id).second)
-                Errors.Add("Several Assets have the same Id (actual "+Id+")");
+                Errors.Add(conformance::DcpAm_AssetId_Duplicate, {{"actual", Id}});
             if (Chunk_Count!=1)
-                Errors.Add("ChunkList does not contain one Chunk (actual "+std::to_string(Chunk_Count)+", Id "+Id+")");
+                Errors.Add(conformance::DcpAm_ChunkList_WrongChunkCount, {{"actual", Chunk_Count}, {"id", Id}});
             if (!Chunk_Count)
                 continue;
             if (!VolumeIndex.empty() && VolumeIndex!="1")
-                Errors.Add("VolumeIndex is not 1 (actual "+VolumeIndex+")");
+                Errors.Add(conformance::DcpAm_VolumeIndex_Wrong, {{"actual", VolumeIndex}});
             if (!Offset.empty() && Offset!="0")
-                Errors.Add("Offset is not 0 (actual "+Offset+")");
+                Errors.Add(conformance::DcpAm_Offset_Wrong, {{"actual", Offset}});
 
             //Path (A.3)
             if (Path.empty())
             {
-                Errors.Add("Path is missing (Id "+Id+")");
+                Errors.Add(conformance::DcpAm_Path_Missing, {{"id", Id}});
                 continue;
             }
             if (!Paths.insert(Dcp_Lower(Path)).second)
-                Errors.Add("Several Assets have the same Path (actual "+Path+")");
+                Errors.Add(conformance::DcpAm_Path_Duplicate, {{"actual", Path}});
             if (Path.find_first_of("?#")!=string::npos)
-                Errors.Add("Path contains a query or a fragment (actual "+Path+")");
+                Errors.Add(conformance::DcpAm_Path_NotPermittedQueryOrFragment, {{"actual", Path}});
             if (Path[0]=='/' || Path.find(':')!=string::npos)
-                Errors.Add("Path is not a relative-path reference (actual "+Path+")");
+                Errors.Add(conformance::DcpAm_Path_WrongNotRelative, {{"actual", Path}});
             if (Path.size()>100)
-                Errors.Add("Path is longer than 100 characters (actual "+std::to_string(Path.size())+")");
+                Errors.Add(conformance::DcpAm_PathLength_MoreThanMaximum, {{"actual", Path.size()}});
             if (Path.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./")!=string::npos)
-                Errors.Add("Path contains characters other than a-z, A-Z, 0-9, dash, underscore and period (actual "+Path+")");
+                Errors.Add(conformance::DcpAm_Path_NotPermittedCharacters, {{"actual", Path}});
             size_t Segment_Count=0;
             int Depth=0;
             bool IsOutside=false;
@@ -430,7 +430,7 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
                 const auto Segment=Path.substr(Begin, End-Begin);
                 Segment_Count++;
                 if (Segment.size()>100)
-                    Errors.Add("Path segment is longer than 100 characters (actual "+std::to_string(Segment.size())+")");
+                    Errors.Add(conformance::DcpAm_PathSegmentLength_MoreThanMaximum, {{"actual", Segment.size()}});
                 if (Segment=="..")
                     IsOutside|=--Depth<0;
                 else if (!Segment.empty() && Segment!=".")
@@ -438,9 +438,9 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
                 Begin=End+1;
             }
             if (Segment_Count>10)
-                Errors.Add("Path has more than 10 segments (actual "+std::to_string(Segment_Count)+")");
+                Errors.Add(conformance::DcpAm_PathSegmentCount_MoreThanMaximum, {{"actual", Segment_Count}});
             if (IsOutside)
-                Errors.Add("Path is outside the directory of the Asset Map (actual "+Path+")");
+                Errors.Add(conformance::DcpAm_Path_NotPermittedOutsideDirectory, {{"actual", Path}});
 
             //File, not searched without file name (e.g. stdin) or in a build which can not open files
             if (!RelatedFiles_CanBeSearched(File_Name))
@@ -456,25 +456,21 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
                         {
                             const auto Document_Id=Dcp_Lower(Dcp_Text(Asset_Item));
                             if (Document_Id!=Id)
-                                Errors.Add("Id of an Asset is not the Id of its document (actual "+Id+", expected "+Document_Id+")");
+                                Errors.Add(conformance::DcpAm_AssetId_MismatchDocument, {{"actual", Id}, {"expected", Document_Id}});
                             break;
                         }
             }
             if (!File::Exists(FullPath))
-                Errors.Add("File of an Asset is missing (actual "+Path+", Id "+Id+")");
+                Errors.Add(conformance::DcpAm_AssetFile_Missing, {{"actual", Path}, {"id", Id}});
             else if (Length_IsPresent && Length!=std::to_string(File::Size_Get(FullPath)))
-                Errors.Add("Length is not the size of the file (actual "+Length+", expected "+std::to_string(File::Size_Get(FullPath))+")");
+                Errors.Add(conformance::DcpAm_Length_MismatchFileSize, {{"actual", Length}, {"expected", File::Size_Get(FullPath)}});
         }
     }
     if (!VolumeCount_IsPresent)
-        Errors.Add("VolumeCount is missing");
+        Errors.Add(conformance::DcpAm_VolumeCount_Missing);
 
     //Filling
-    const auto File_Offset_Save=File_Offset;
-    File_Offset=(int64u)-1-(Buffer_Offset+Element_Offset); //Errors are about the whole file, no offset is provided
-    for (const auto& Error : Errors)
-        Fill_Conformance("AM", Error.Value, {}, Conformance_Error, Stream_General, 0);
-    File_Offset=File_Offset_Save;
+    Fill_Conformance(Errors, {}, Stream_General, 0);
 }
 #endif //MEDIAINFO_CONFORMANCE
 

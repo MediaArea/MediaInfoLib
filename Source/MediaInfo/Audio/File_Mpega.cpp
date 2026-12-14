@@ -1189,7 +1189,7 @@ void File_Mpega::Header_Parse()
                     }
                     return Result;
                 };
-                Fill_Conformance((std::string("Crosscheck DecoderSpecificInfo ")+Name).c_str(), std::string("MPEG Audio frame header ")+Name+" does not match MP4 DecoderSpecificInfo "+Name+" (actual "+ValueString(Actual)+", expected "+ValueString(Expected)+')');
+                Fill_Conformance(conformance::Mpega_FrameHeader_MismatchDecoderSpecificInfo, {{"name", Name}, {"actual", ValueString(Actual)}, {"expected", ValueString(Expected)}});
             };
             Crosscheck("ID", ID, (int8u)((DecoderSpecificInfo_Header>>19)&0x3), Mpega_Format_Profile_Version);
             Crosscheck("layer", layer, (int8u)((DecoderSpecificInfo_Header>>17)&0x3), Mpega_Format_Profile_Layer);
@@ -1277,7 +1277,7 @@ void File_Mpega::Data_Parse()
     auto RealFrameSize = Header_Size + Element_Size;
     if (padding_bit && FrameSize - RealFrameSize == 1)
     {
-        Fill_Conformance(BuildConformanceName(ParserName, "MPEG-Audio", "PaddingBit").c_str(), string("Padding bit is wrong") + (!IsSub && File_Offset + Buffer_Offset + Element_Size == File_Size ? " at end of the file" : "") + " (actual 1, expected 0)", {}, Conformance_Warning);
+        Fill_Conformance(!IsSub && File_Offset + Buffer_Offset + Element_Size == File_Size ? conformance::Mpega_PaddingBit_WrongAtEnd : conformance::Mpega_PaddingBit_Wrong, {{"prefix", Conformance_Prefix("MPEG-Audio")}});
     }
     else if (RealFrameSize < FrameSize)
     {
@@ -1403,7 +1403,7 @@ void File_Mpega::audio_data_Layer3()
         Reservoir_Max=main_data_end;
     #if MEDIAINFO_CONFORMANCE
         if (main_data_end>DecoderSpecificInfo_main_data_begin_Max)
-            Fill_Conformance("Crosscheck DecoderSpecificInfo main_data_begin", "MPEG Audio main_data_begin is more than the MP4 DecoderSpecificInfo maximum (expected <="+std::to_string(DecoderSpecificInfo_main_data_begin_Max)+')');
+            Fill_Conformance(conformance::Mpega_main_data_begin_MoreThanDecoderSpecificInfo, {{"actual", main_data_end}, {"expected", DecoderSpecificInfo_main_data_begin_Max}});
     #endif
     Reservoir+=main_data_end;
     if (mpeg1) //MPEG-1

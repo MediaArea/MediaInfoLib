@@ -1182,21 +1182,19 @@ void File_Mpeg4_Descriptors::Descriptor_05_MpegAudio()
 
         #if MEDIAINFO_CONFORMANCE
             if (!IsValid)
-                Fill_Conformance("DecoderSpecificInfo header", "MP4 DecoderSpecificInfo is not a valid MPEG Audio frame header");
+                Fill_Conformance(conformance::Mpega_DecoderSpecificInfo_Malformed);
             else
             {
                 const int8u ID_Expected=ObjectTypeId==0x6B?3:2;
                 if (ID!=ID_Expected)
                 {
-                    char objectTypeIndicationString[5];
-                    snprintf(objectTypeIndicationString, sizeof(objectTypeIndicationString), "0x%02X", ObjectTypeId);
-                    Fill_Conformance("Crosscheck DecoderConfigDescriptor objectTypeIndication", string("MP4 DecoderConfigDescriptor objectTypeIndication ")+objectTypeIndicationString+" does not permit MP4 DecoderSpecificInfo ID (actual "+to_string(ID)+" ("+Mpega_Format_Profile_Version[ID]+"), expected "+to_string(ID_Expected)+" ("+Mpega_Format_Profile_Version[ID_Expected]+"))");
+                    Fill_Conformance(conformance::Mpega_objectTypeIndication_NotPermittedID, {{"objectTypeIndication", ObjectTypeId}, {"actual", to_string(ID)+" ("+Mpega_Format_Profile_Version[ID]+')'}, {"expected", to_string(ID_Expected)+" ("+Mpega_Format_Profile_Version[ID_Expected]+')'}});
                 }
             }
             if (!main_data_begin_Max_IsPresent)
-                Fill_Conformance("DecoderSpecificInfo main_data_begin", "MP4 DecoderSpecificInfo main_data_begin maximum is missing");
+                Fill_Conformance(conformance::Mpega_DecoderSpecificInfo_main_data_begin_Missing);
             else if (layer!=1 && main_data_begin_Max)
-                Fill_Conformance("DecoderSpecificInfo main_data_begin", "MP4 DecoderSpecificInfo main_data_begin maximum is not 0 for Layer 1 or 2 (actual "+to_string(main_data_begin_Max)+')');
+                Fill_Conformance(conformance::Mpega_DecoderSpecificInfo_main_data_begin_NotPermitted, {{"actual", main_data_begin_Max}});
             if (IsValid)
             {
                 ((File_Mpega*)Parser)->DecoderSpecificInfo_Header=header;
