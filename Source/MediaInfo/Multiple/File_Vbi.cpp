@@ -91,9 +91,12 @@ void File_Vbi::Streams_Finish()
                 Fill((stream_t)StreamKind, StreamPos, General_ID, ID_String, true);
                 if (Stream.second.Type) {
                     Fill((stream_t)StreamKind, StreamPos, "MuxingMode", "VBI");
-                    if (Stream.first < 263 && Stream.second.Type == VbiType_Vitc) {
+                    if (Stream.second.Type == VbiType_Vitc) {
+                        Fill(Stream_Other, StreamPos, Other_Type, "Time code");
                         Fill(Stream_Other, StreamPos, Other_Format, "SMPTE TC"); // TODO: in timecode parser directly
                         Fill(Stream_Other, StreamPos, Other_BitRate_Mode, "CBR"); // TODO: in timecode parser directly
+                    }
+                    if (Stream.first < 263 && Stream.second.Type == VbiType_Vitc) {
                         auto Field2 = Streams.find(ID + 263); // NTSC
                         if (Field2 == Streams.end() || Field2->second.Type != Stream.second.Type) {
                             Field2 = Streams.find(ID + 313); //PAL
