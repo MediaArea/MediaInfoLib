@@ -1,24 +1,40 @@
-MIXML;MPEG-7;EBUCore;PBCore
-ID;;audioTrack@trackId;essenceTrackIdentifier
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
+ID;;audioTrack@trackId;essenceTrackIdentifier;ec:hasIdentifier / ec:Identifier / ec:identifierValue
 Format;Format;"audioFormat@audioFormatName,
-audioEncoding@typeLabel";essenceTrackEncoding
+audioEncoding@typeLabel";essenceTrackEncoding;ec:hasAudioEncodingFormat / ec:AudioEncodingFormat / skos:prefLabel, EBU AudioCompressionCodeCS term in ec:hasFormatId
 Format_Version;Format;"audioFormat@@audioFormatVersionId,
-audioEncoding@typeLabel";essenceTrackEncoding@version
-Format_Profile;Format;audioEncoding@typeLabel;
-Format_Level;Format;audioEncoding@typeLabel;
-Format_Settings_Emphasis;Emphasis;;
-CodecID;;codec/codecIdentifier;
-Duration;;;essenceTrackDuration
-BitRate_Mode;;bitRateMode;
-BitRate;;bitRate;essenceTrackDataRate
-BitRate_Maximum;;bitRateMax;
-Channel(s);AudioChannels;channels;
+audioEncoding@typeLabel";essenceTrackEncoding@version;ec:hasAudioEncodingFormat / ec:AudioEncodingFormat / ec:hasFormatVersionId / ec:Identifier / ec:identifierValue
+Format_Profile;Format;audioEncoding@typeLabel;;"ec:audioEncodingProfile, ec:sampleType ""float"" (PCM ""Float"")"
+Format_Level;Format;audioEncoding@typeLabel;;ec:audioEncodingLevel
+Format_Settings_Emphasis;Emphasis;;;
+CodecID;;codec/codecIdentifier;;ec:hasAudioCodec / ec:AudioCodec / ec:hasIdentifier / ec:Identifier / ec:identifierValue
+Duration;;;essenceTrackDuration;ec:hasDuration / ec:NormalPlayTime / ec:isoDuration
+BitRate_Mode;;bitRateMode;;ec:audioBitRateMode (constant, variable)
+BitRate;;bitRate;essenceTrackDataRate;ec:audioBitRate
+BitRate_Maximum;;bitRateMax;;ec:audioBitRateMax
+Channel(s);AudioChannels;channels;;ec:totalNumberOfAudioChannels
 ChannelLayout;"AudioChannels@front @side @surround @back @lfe,
-Presentation";audioTrackConfiguration;instantiationChannelConfiguration
-SamplingRate;Sample@rate;samplingRate;essenceTrackSamplingRate
-FrameRate;;;essenceTrackFrameRate
-BitDepth;Sample@bitsPer;sampleSize;essenceTrackBitDepth
-Delay;;;essenceTrackTimeStart
-Title;;trackName;
-Language;Classification/Language;trackLanguage;
-Encryption;Encryption (Extended only);;
+Presentation";audioTrackConfiguration;instantiationChannelConfiguration;mi:ChannelLayout
+SamplingRate;Sample@rate;samplingRate;essenceTrackSamplingRate;ec:sampleRate
+FrameRate;;;essenceTrackFrameRate;
+BitDepth;Sample@bitsPer;sampleSize;essenceTrackBitDepth;ec:sampleSize
+Delay;;;essenceTrackTimeStart;
+Title;;trackName;;ec:name
+Language;Classification/Language;trackLanguage;;ec:hasLanguage / ec:Language / skos:notation
+Encryption;Encryption (Extended only);;;
+StreamKindPos;;;;ec:audioTrackNumber (also with one audio stream)
+Format_Commercial_IfAny;;;;ec:hasAudioCodec / ec:AudioCodec / ec:name
+Format_Settings_Endianness;;;;mi:Endianness
+Format_Settings_Sign;;;;ec:sampleType (signed integer, unsigned integer)
+Format_Settings_Wrapping;;;;mi:Wrapping
+InternetMediaType;;;;ec:hasMimeType / ec:MimeType / skos:notation
+ChannelPositions;;;;mi:ChannelPositions
+SamplingCount;;;;ec:hasDuration / ec:EditUnitCount / ec:editUnitNumbering
+StreamSize;;;;mi:StreamSize
+MD5;;;;mi:md5 (sub-property of ec:hashValue)
+MD5_Unencoded;;;;mi:md5Unencoded
+LoudnessValue;;;;ec:instantiates / ec:AudioProgramme / ec:loudnessIntegratedLoudness
+LoudnessRange;;;;ec:instantiates / ec:AudioProgramme / ec:loudnessRange
+MaxTruePeakLevel;;;;ec:instantiates / ec:AudioProgramme / ec:loudnessMaxTruepeak
+MaxMomentaryLoudness;;;;ec:instantiates / ec:AudioProgramme / ec:loudnessMaxMomentary
+MaxShortTermLoudness;;;;ec:instantiates / ec:AudioProgramme / ec:loudnessMaxShortTerm

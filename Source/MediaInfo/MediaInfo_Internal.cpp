@@ -22,6 +22,9 @@
 #include "MediaInfo/File__Analyze.h"
 #include "MediaInfo/File__MultipleParsing.h"
 #include "MediaInfo/OutputHelpers.h"
+#if defined(MEDIAINFO_EBUCORE_YES)
+    #include "MediaInfo/Export/Export_EbuCorePlus.h"
+#endif //defined(MEDIAINFO_EBUCORE_YES)
 #if defined(MEDIAINFO_FILE_YES)
 #include "ZenLib/File.h"
 #endif //defined(MEDIAINFO_DIRECTORY_YES)
@@ -2912,6 +2915,14 @@ Ztring MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
     }
     else
     #endif //defined(MEDIAINFO_XML_YES)
+    #if defined(MEDIAINFO_EBUCORE_YES)
+    if (Export_EbuCorePlus_IsRequested())
+    {
+        //One JSON-LD document for all files
+        Result=Export_EbuCorePlus().Transform(Info);
+    }
+    else
+    #endif //defined(MEDIAINFO_EBUCORE_YES)
     #if defined(MEDIAINFO_JSON_YES)
     if (MediaInfoLib::Config.Inform_Get()==__T("JSON"))
     {

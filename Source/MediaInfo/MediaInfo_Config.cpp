@@ -335,6 +335,7 @@ static output_formats_item OutputFormats[] =
     { "EBUCore_1.8_ps_JSON",    "EBUCore 1.8 (JSON; acq. metadata: parameter then segment)",    "text/json",        },
     { "EBUCore_1.8_sp_JSON",    "EBUCore 1.8 (JSON; acq. metadata: segment then parameter)",    "text/json",        },
     { "EBUCore_1.6",            "EBUCore 1.6",                                                  "text/xml",         },
+    { "EBUCore+",               "EBUCore+ 2.0 (beta)",                                          "application/ld+json", },
     { "FIMS_1.3",               "FIMS 1.3",                                                     "text/xml",         },
     { "MPEG-7_Strict",          "MPEG-7 (Strict)",                                              "text/xml",         },
     { "MPEG-7_Relaxed",         "MPEG-7 (Relaxed)",                                             "text/xml",         },

@@ -1,46 +1,65 @@
-MIXML;MPEG-7;EBUCore;PBCore
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
 creatingLibrary;DescriptionMetadata/Instrument/Tool/Name;"ebuCoreMain writingLibraryName,
-ebuCoreMain writingLibraryVersion";
-;DescriptionMetadata/CreationTime;dateLastModified, timeLastModified;
-;Content/Name;;instantiationMediaType
-ID;;containerFormatId;
+ebuCoreMain writingLibraryVersion";;
+;DescriptionMetadata/CreationTime;dateLastModified, timeLastModified;;
+;Content/Name;;instantiationMediaType;
+ID;;containerFormatId;;ec:hasIdentifier / ec:Identifier / ec:identifierValue (if no UniqueID)
 CompleteName;DescriptionMetadata/PrivateIdentifiert (Name+Extension only);"fileName (Name+Extension only),
-locator";instantiationIdentifier (Name+Extension only)
-Format;MediaFormat/FileFormat;containerFormatName;instantiationStandard
-Format_Version;;containerFormatVersionId;
-InternetMediaType;;;instantiationDigital
-CodecID;;codecIdentifier/identifier;
-CodecID_Description;;codecIdentifier/name;
-FileSize;MediaFormat/FileSize;fileSize;instantiationFileSize
-Duration;MediaTime/MediaDuration;duration/normalPlayTime;instantiationDuration
-OverallBitRate_Mode;MediaFormat/BitRate variable;;
-OverallBitRate;MediaFormat/BitRate;;instantiationDataRate
-Delay;MediaTime/MediaTimePoint;;
-Title;Creation/Title@type=songTitle;;
-Album;Creation/Title@type=albumTitle;;
-Part;Creation/Title@type=songTitle;;
-Part/Position;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:PART;;
-Part/Position_Total;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:PART;;
-Track/Position;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:TRACK;;
-Track/Position_Total;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:TRACK;;
-Performer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PERFORMER;;
-Composer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:COMPOSER;;
-Director;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PRODUCER;;
-ProductionDesigner;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PRODUCTION-DESIGNER;;
-CostumeDesigner;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:COSTUME-SUPERVISOR;;
-WrittenBy;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:AUTHOR;;
-Producer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PRODUCER;;
-ExecutiveProducer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:EXECUTIVE-PRODUCER;;
-DistributedBy;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:DISTRIBUTOR;;
-Publisher;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PUBLISHER;;
-Label;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:RECORD-LABEL;;
-Recorded_Date;Creation/CreationCoordinates/Date;dateCreated;instantiationDate
-Encoded_Date;Creation/CreationCoordinates/Date;dateModified;instantiationDate
-Encoded_Application;Creation/CreationTool/Tool/Name;;
-Encoded_Library;Creation/CreationTool/Tool/Name;;
-ISRC;"DescriptionMetadata/PublicIdentifier@type=""ISRC""";;
-ISAN;"DescriptionMetadata/PublicIdentifier@type=""ISAN""";;
-UMID;"DescriptionMetadata/PublicIdentifier@type=""UMID""";;
-Owner;;;instantiationRights/rightsSummary
-Producer_Reference;"DescriptionMetadata/PublicIdentifier@type=""OriginatorReference""";;
-IsTruncated;MediaFormat/IsTruncated (Extended only);;
+locator";instantiationIdentifier (Name+Extension only);ec:fileName (Name+Extension only), ec:hasLocator / ec:Locator / ec:locatorTargetInformation
+Format;MediaFormat/FileFormat;containerFormatName;instantiationStandard;ec:hasFormat / ec:ContainerFormat / skos:prefLabel
+Format_Version;;containerFormatVersionId;;ec:hasFormat / ec:ContainerFormat / ec:hasFormatVersionId / ec:Identifier / ec:identifierValue
+InternetMediaType;;;instantiationDigital;ec:hasMimeType / ec:MimeType / skos:notation
+CodecID;;codecIdentifier/identifier;;ec:hasContainerCodec / ec:ContainerCodec / ec:hasIdentifier / ec:Identifier / ec:identifierValue
+CodecID_Description;;codecIdentifier/name;;
+FileSize;MediaFormat/FileSize;fileSize;instantiationFileSize;ec:fileSize
+Duration;MediaTime/MediaDuration;duration/normalPlayTime;instantiationDuration;ec:hasDuration / ec:NormalPlayTime / ec:isoDuration
+OverallBitRate_Mode;MediaFormat/BitRate variable;;;
+OverallBitRate;MediaFormat/BitRate;;instantiationDataRate;ec:bitRateOverall
+Delay;MediaTime/MediaTimePoint;;;
+Title;Creation/Title@type=songTitle;;;
+Album;Creation/Title@type=albumTitle;;;
+Part;Creation/Title@type=songTitle;;;
+Part/Position;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:PART;;;
+Part/Position_Total;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:PART;;;
+Track/Position;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:TRACK;;;
+Track/Position_Total;Creation/Title@type=urn:x-mpeg7-mediainfo:cs:TitleTypeCS:2009:TRACK;;;
+Performer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PERFORMER;;;
+Composer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:COMPOSER;;;
+Director;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PRODUCER;;;
+ProductionDesigner;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PRODUCTION-DESIGNER;;;
+CostumeDesigner;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:COSTUME-SUPERVISOR;;;
+WrittenBy;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:AUTHOR;;;
+Producer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PRODUCER;;;
+ExecutiveProducer;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:EXECUTIVE-PRODUCER;;;
+DistributedBy;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:DISTRIBUTOR;;;
+Publisher;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:PUBLISHER;;;
+Label;Creation/Creator/Role@type=urn:mpeg:mpeg7:cs:RoleCS:2001:RECORD-LABEL;;;
+Recorded_Date;Creation/CreationCoordinates/Date;dateCreated;instantiationDate;
+Encoded_Date;Creation/CreationCoordinates/Date;dateModified;instantiationDate;ec:hasDateCreated / time:Instant
+Encoded_Application;Creation/CreationTool/Tool/Name;;;mi:WritingApplication
+Encoded_Library;Creation/CreationTool/Tool/Name;;;
+ISRC;"DescriptionMetadata/PublicIdentifier@type=""ISRC""";;;
+ISAN;"DescriptionMetadata/PublicIdentifier@type=""ISAN""";;;
+UMID;"DescriptionMetadata/PublicIdentifier@type=""UMID""";;;
+Owner;;;instantiationRights/rightsSummary;ec:instantiates / ec:hasRights / ec:Rights / ec:hasRightsHolder / ec:Agent / ec:name
+Producer_Reference;"DescriptionMetadata/PublicIdentifier@type=""OriginatorReference""";;;
+IsTruncated;MediaFormat/IsTruncated (Extended only);;;
+UniqueID;;;;ec:hasIdentifier / ec:Identifier / ec:identifierValue
+FileName;;;;ec:fileName (with FileExtension)
+FileExtension;;;;ec:fileName (with FileName)
+Format_Profile;;;;ec:encodingProfile
+Format_Settings;;;;mi:FormatSettings
+Format_Commercial_IfAny;;;;ec:hasContainerCodec / ec:ContainerCodec / ec:name
+VideoCount;;;;ec:totalNumberOfVideoTracks
+AudioCount;;;;ec:totalNumberOfAudioTracks
+ErrorDetectionType;;;;mi:ErrorDetectionType
+Attachments;;;;mi:Attachments
+Encoded_Library/String;;;;mi:WritingLibrary
+Encoded_Hardware/String;;;;ec:hasProductionDevice / ec:ProductionDevice / ec:name
+Tagged_Date;;;;ec:hasDateModified / time:Instant
+Copyright;;;;ec:instantiates / ec:hasCopyright / ec:Copyright / ec:rightsExpression
+Copyright/Url;;;;ec:instantiates / ec:hasCopyright / ec:Copyright / ec:rightsLink
+Producer_Copyright;;;;"ec:instantiates / ec:hasCopyright / ec:Copyright / ec:rightsExpression (ec:hasObjectType ""producer copyright"")"
+TermsOfUse;;;;ec:instantiates / ec:hasLicensing / ec:Licensing / ec:rightsExpression
+LawRating;;;;ec:instantiates / ec:hasRating / ec:AudienceRating / ec:ratingValue
+LawRating_Reason;;;;ec:instantiates / ec:hasRating / ec:AudienceRating / ec:description

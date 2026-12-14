@@ -1,0 +1,4 @@
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
+Chapters_Pos_Begin;;;;ec:hasMediaFragment / ec:MediaFragment, one per chapter: ec:hasStart / ec:NormalPlayTime / ec:isoDuration (chapter time), ec:name (chapter text, language-tagged)
+Chapters_Pos_End;;;;ec:hasMediaFragment (end of the chapter list)
+Delay;;;;added to the chapter times

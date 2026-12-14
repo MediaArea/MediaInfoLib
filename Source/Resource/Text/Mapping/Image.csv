@@ -1,0 +1,20 @@
+MIXML;MPEG-7;EBUCore;PBCore;EBUCore+
+ID;;;;ec:hasIdentifier / ec:Identifier / ec:identifierValue
+Type;;;;ec:hasTrackPurpose / ec:TrackPurpose / skos:prefLabel
+Format;;;;ec:hasTrack / ec:Picture / ec:hasEncodingFormat / ec:EncodingFormat / skos:prefLabel
+Format_Version;;;;ec:hasEncodingFormat / ec:EncodingFormat / ec:hasFormatVersionId / ec:Identifier / ec:identifierValue
+Format_Profile;;;;ec:encodingProfile
+Format_Commercial_IfAny;;;;ec:hasImageCodec / ec:ImageCodec / ec:name
+InternetMediaType;;;;ec:hasMimeType / ec:MimeType / skos:notation
+CodecID;;;;ec:hasImageCodec / ec:ImageCodec / ec:hasIdentifier / ec:Identifier / ec:identifierValue
+Width;;;;ec:frameWidth
+Height;;;;ec:frameHeight
+DisplayAspectRatio;;;;ec:aspectRatio, ec:hasImageFormat / ec:ImageFormat / skos:prefLabel (ratio from DisplayAspectRatio/String, 16x9)
+ColorSpace;;;;ec:hasColourSpace / ec:ColourSpace / skos:prefLabel
+ChromaSubsampling;;;;mi:ChromaSubsampling
+BitDepth;;;;ec:bitDepth
+Compression_Mode;;;;mi:Compression_Mode
+StreamSize;;;;mi:StreamSize
+Title;;;;ec:name
+Language;;;;ec:hasLanguage / ec:Language / skos:notation
+MD5;;;;mi:md5 (sub-property of ec:hashValue)

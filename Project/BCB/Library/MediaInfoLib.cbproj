@@ -324,6 +324,10 @@
             <DependentOn>..\..\..\Source\MediaInfo\Export\Export_EbuCore.h</DependentOn>
             <BuildOrder>40</BuildOrder>
         </CppCompile>
+        <CppCompile Include="..\..\..\Source\MediaInfo\Export\Export_EbuCorePlus.cpp">
+            <DependentOn>..\..\..\Source\MediaInfo\Export\Export_EbuCorePlus.h</DependentOn>
+            <BuildOrder>251</BuildOrder>
+        </CppCompile>
         <CppCompile Include="..\..\..\Source\MediaInfo\Export\Export_Fims.cpp">
             <DependentOn>..\..\..\Source\MediaInfo\Export\Export_Fims.h</DependentOn>
             <BuildOrder>207</BuildOrder>
