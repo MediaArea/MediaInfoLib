@@ -2243,6 +2243,14 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
         MI_Temp->Config.File_Names_RootDirectory=File__ReferenceFilesHelper_FolderPath(File__ReferenceFilesHelper_FileName(MI)); //The start of the opened names
         if (MI_Temp->Config.File_Names_RootDirectory.empty())
             MI_Temp->Config.File_Names_RootDirectory=Ztring(__T("."))+PathSeparator; //Not at the start of the names from the folder of a file without folder
+        for (size_t Pos=0; Pos<Sequences[Sequences_Current]->FileNames_FromFolder.size(); Pos++) //Relative names of the events as listed, as Source (see File__ReferenceFilesHelper_FromFolder)
+        {
+            const Ztring& FromFolder=Sequences[Sequences_Current]->FileNames_FromFolder[Pos];
+            if (Pos<Sequences[Sequences_Current]->FileNames.size())
+                MI_Temp->Config.File_Names_FromFolder[Sequences[Sequences_Current]->FileNames[Pos]]=FromFolder;
+            if (Pos<Sequences[Sequences_Current]->Resources.size() && !Sequences[Sequences_Current]->Resources[Pos]->FileNames.empty())
+                MI_Temp->Config.File_Names_FromFolder[Sequences[Sequences_Current]->Resources[Pos]->FileNames[0]]=FromFolder;
+        }
         if (!Config->File_TestContinuousFileNames_Get() || Sequences[Sequences_Current]->FileNames.size()>1)
             MI_Temp->Option(__T("File_TestContinuousFileNames"), __T("0"));
         if (!Config->File_TestDirectory_Get())

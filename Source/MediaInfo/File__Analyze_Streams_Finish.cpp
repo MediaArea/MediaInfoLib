@@ -2749,6 +2749,11 @@ static void PotentialAudioNames_Scenario1(const Ztring& DpxName, Ztring& Contain
         return;
 
     ContainerDirName=FileName::FromFolder_Get(DpxName, Ztring(), 1);
+    if (ContainerDirName.size()>Name_Pos) //".." and a path separator added after the folders of the name (e.g. a name without folder)
+    {
+        ContainerDirName.resize(Name_Pos);
+        ContainerDirName+=__T("../"); //Built by MediaInfo, the same name on every platform
+    }
     List.push_back(ContainerDirName+TitleDpx+__T(".wav"));
 }
 void File__Analyze::TestDirectory()
@@ -2803,10 +2808,7 @@ void File__Analyze::TestDirectory()
         Fill(Stream_Video, 0, Video_MuxingMode, VideoMuxingMode);
 
         if (ContainerDirName.empty())
-        {
-            ContainerDirName=__T(".");
-            ContainerDirName+=PathSeparator;
-        }
+            ContainerDirName=__T("./"); //Built by MediaInfo, the same name on every platform
         Fill(Stream_General, 0, General_CompleteName, ContainerDirName, true);
         Fill(Stream_General, 0, General_FileSize, File_Size, 10, true);
         Fill(Stream_General, 0, General_Format, "Directory", Unlimited, true, true);
