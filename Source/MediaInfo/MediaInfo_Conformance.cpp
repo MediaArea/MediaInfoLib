@@ -124,8 +124,73 @@ static std::string To_String(const arg& Arg, const std::string& Spec)
 }
 
 //---------------------------------------------------------------------------
+// Value shown as text: not a number, a list of numbers, a time, a hexadecimal code or a UL (e.g. "8 16", "00:00:01.000 UTC", "060E2B34.04010101"),
+// not "none" (no value in the file)
+static bool Value_IsText(const std::string& Value)
+{
+    if (Value.empty())
+        return true;
+    if (Value.front()=='"' || Value=="none")
+        return false; //Already quoted, or not a value of the file
+    size_t i=0;
+    while (i<Value.size())
+    {
+        //Token, "UTC" after a time
+        if (!Value.compare(i, 3, "UTC") && i)
+        {
+            i+=3;
+            continue;
+        }
+        if (Value[i]=='+' || Value[i]=='-')
+            i++;
+        if (i>=Value.size() || Value[i]<'0' || Value[i]>'9')
+            return true;
+        for (; i<Value.size() && Value[i]!=' '; i++)
+        {
+            const auto C=Value[i];
+            if (!((C>='0' && C<='9') || (C>='A' && C<='F') || (C>='a' && C<='f') || C=='.' || C==':' || C=='/' || C=='x' || C=='h' || C=='+' || C=='-'))
+                return true;
+        }
+        while (i<Value.size() && Value[i]==' ')
+            i++;
+    }
+    return false;
+}
+
+//---------------------------------------------------------------------------
+// Text values between double quotes, each one when the values of a list are separated by " or " (e.g. "1 or 2", "\"A\" or \"B\"")
+static std::string Value_Quote(const std::string& Value, bool IsList)
+{
+    static const char Or[]=" or ";
+    std::string Result;
+    size_t Begin=0;
+    for (;;)
+    {
+        auto End=IsList?Value.find(Or, Begin):std::string::npos;
+        const auto Part=Value.substr(Begin, End==std::string::npos?std::string::npos:End-Begin);
+        if (Value_IsText(Part))
+            Result+='"'+Part+'"';
+        else
+            Result+=Part;
+        if (End==std::string::npos)
+            break;
+        Result+=Or;
+        Begin=End+sizeof(Or)-1;
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
 // Part of a template, returns false if an argument is missing
-static bool Format(const char* Template, const char* Template_End, const args& Args, std::string& Result)
+// Quotes of the values of a detail (actual and expected values)
+enum quotes
+{
+    Quotes_AsIs,
+    Quotes_Add,         // Text values given without format specification and without quotes in the template are between double quotes
+    Quotes_Add_List,    // Same, each value of a list
+    Quotes_Remove,      // Quotes of the template around a value are removed
+};
+static bool Format(const char* Template, const char* Template_End, const args& Args, std::string& Result, quotes Quotes=Quotes_AsIs)
 {
     bool IsComplete=true;
     for (auto C=Template; C<Template_End; C++)
@@ -137,7 +202,7 @@ static bool Format(const char* Template, const char* Template_End, const args& A
             if (End)
             {
                 std::string Part;
-                if (Format(C+2, End, Args, Part))
+                if (Format(C+2, End, Args, Part, Quotes))
                     Result+=Part;
                 C=End;
                 continue;
@@ -171,14 +236,24 @@ static bool Format(const char* Template, const char* Template_End, const args& A
                     Arg=&Item;
                     break;
                 }
+            const auto IsQuoted=C>Template && C[-1]=='"' && End+1<Template_End && End[1]=='"'; //Text even if it looks like a number
             if (Arg)
-                Result+=To_String(*Arg, Spec);
+            {
+                auto Value=To_String(*Arg, Spec);
+                if ((Quotes==Quotes_Add || Quotes==Quotes_Add_List) && !IsQuoted && Spec.empty() && Arg->Type==arg::Type_String)
+                    Value=Value_Quote(Value, Quotes==Quotes_Add_List);
+                if (Quotes==Quotes_Remove && IsQuoted)
+                    Result.pop_back();
+                Result+=Value;
+            }
             else
             {
                 Result.append(C, End+1); //Missing argument, the template is kept as is
                 IsComplete=false;
             }
             C=End;
+            if (Arg && Quotes==Quotes_Remove && IsQuoted)
+                C++;
             continue;
         }
         if (*C=='}' && C+1<Template_End && C[1]=='}')
@@ -217,9 +292,135 @@ std::string Field_Get(id Id, const args& Args)
 }
 
 //---------------------------------------------------------------------------
-std::string Text_Get(id Id, const args& Args)
+// Presentation of the details of a text: "Sentence (label value, label value)"
+static const char Details_Begin[]=" (";
+static const char Details_Separator[]=", ";
+static const char Details_End=')';
+static const char Detail_Label_End=' ';
+static const char Label_Actual[]="actual";
+static const char Label_Expected[]="expected";
+
+//---------------------------------------------------------------------------
+// Parts of a text template, the arguments are kept as is if Args is null
+static text Text_Parts_Get(const char* Template, const args* Args, bool Quote)
 {
-    return Format(Message_Get(Id).Text, Args);
+    text Result;
+    if (!Template)
+        return Result;
+    const auto Template_End=Template+std::strlen(Template);
+    const auto Part_Get=[&](const char* Begin, const char* End, std::string& Part, quotes Quotes)
+    {
+        if (Args)
+            return Format(Begin, End, *Args, Part, Quotes);
+        Part.assign(Begin, End);
+        return true;
+    };
+
+    auto Part_End=(const char*)std::memchr(Template, '|', Template_End-Template);
+    if (!Part_End)
+        Part_End=Template_End;
+    Part_Get(Template, Part_End, Result.Sentence, Quotes_AsIs);
+    while (Part_End<Template_End)
+    {
+        auto Part_Begin=Part_End+1;
+        Part_End=(const char*)std::memchr(Part_Begin, '|', Template_End-Part_Begin);
+        if (!Part_End)
+            Part_End=Template_End;
+
+        //Label, before ": "
+        text::detail Detail;
+        auto Label_End=Part_Begin;
+        while (Label_End<Part_End && ((*Label_End>='A' && *Label_End<='Z') || (*Label_End>='a' && *Label_End<='z') || (*Label_End>='0' && *Label_End<='9') || *Label_End==' ' || *Label_End=='_'))
+            Label_End++;
+        if (Label_End>Part_Begin && Label_End+1<Part_End && Label_End[0]==':' && Label_End[1]==' ')
+        {
+            Detail.Label.assign(Part_Begin, Label_End);
+            Part_Begin=Label_End+2;
+        }
+
+        const auto IsActual=Detail.Label==Label_Actual;
+        if (Part_Get(Part_Begin, Part_End, Detail.Value, IsActual || Detail.Label==Label_Expected?(Quote?(IsActual?Quotes_Add:Quotes_Add_List):Quotes_Remove):Quotes_AsIs))
+            Result.Details.push_back(std::move(Detail));
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+std::string text::To_String(size_t* Key_Size) const
+{
+    auto Result=Sentence;
+    auto Actual_Pos=std::string::npos;
+    for (const auto& Detail : Details)
+    {
+        if (Actual_Pos==std::string::npos && Detail.Label==Label_Actual)
+            Actual_Pos=Result.size();
+        Result+=&Detail==&Details.front()?Details_Begin:Details_Separator;
+        if (!Detail.Label.empty())
+        {
+            Result+=Detail.Label;
+            Result+=Detail_Label_End;
+        }
+        Result+=Detail.Value;
+    }
+    if (!Details.empty())
+        Result+=Details_End;
+    if (Key_Size)
+        *Key_Size=Actual_Pos==std::string::npos?Result.size():Actual_Pos;
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+std::string text::Value_Get(const char* Label) const
+{
+    std::string Result;
+    for (const auto& Detail : Details)
+        if (Detail.Label==Label)
+        {
+            if (!Result.empty())
+                Result+=Details_Separator;
+            Result+=Detail.Value;
+        }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+text Text_Parts_Get(id Id, const args& Args, bool Quote)
+{
+    return Text_Parts_Get(Message_Get(Id).Text, &Args, Quote);
+}
+
+//---------------------------------------------------------------------------
+std::string Text_Get(id Id, const args& Args, size_t* Key_Size)
+{
+    return Text_Parts_Get(Id, Args).To_String(Key_Size);
+}
+
+//---------------------------------------------------------------------------
+void Text_Detail_Add(std::string& Text, const std::string& Detail)
+{
+    if (!Text.empty() && Text.back()==Details_End)
+    {
+        Text.pop_back();
+        Text+=Details_Separator;
+    }
+    else
+        Text+=Details_Begin;
+    Text+=Detail;
+    Text+=Details_End;
+}
+
+//---------------------------------------------------------------------------
+void Text_AdditionalConstraint_Add(std::string& Text, const std::string& Specification)
+{
+    if (!Specification.empty())
+        Text_Detail_Add(Text, "additional constraint from "+Specification);
+}
+
+//---------------------------------------------------------------------------
+void Text_StreamID_Add(std::string& Text, const std::string& StreamID)
+{
+    if (!StreamID.empty())
+        Text_Detail_Add(Text, "ID "+StreamID);
 }
 
 #if MEDIAINFO_CONFORMANCE
@@ -228,13 +429,26 @@ std::string Text_Get(id Id, const args& Args)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-// Serialized form: name, then items starting with "\x1E" and a letter: 't' + text, 'a' + argument name + "\x1F" + argument value for each argument,
-// 's' + specification, 'c' + specification of the additional constraint, 'i' + stream ID,
+// Serialized form: name, then items starting with "\x1E" and a letter: 't' + text, 'v' + actual value, 'e' + expected value,
+// 'a' + argument name + "\x1F" + argument value for each argument, 'c' + specification of the additional constraint, 'i' + stream ID,
 // 'l' + the values of a location separated by "\x1F" for each location, 'm' if some locations are not listed
 // Messages sharing a field are separated by "\x1D"
 static const char Separator_Message='\x1D';
 static const char Separator_Item='\x1E';
 static const char Separator_Value='\x1F';
+
+//---------------------------------------------------------------------------
+void Data_Set(data& Data, id Id, const args& Args)
+{
+    const auto Parts=Text_Parts_Get(Id, Args);
+    const auto Parts_Unquoted=Text_Parts_Get(Id, Args, false); //Values without the quotes of the text
+    Data.Name=Message_Get(Id).Name;
+    Data.Text=Parts.To_String();
+    Data.Actual=Parts_Unquoted.Value_Get(Label_Actual);
+    Data.Expected=Parts_Unquoted.Value_Get(Label_Expected);
+    for (const auto& Arg : Args)
+        Data.Args.emplace_back(Arg.Name, Arg.To_String());
+}
 
 //---------------------------------------------------------------------------
 static void Data_Append(std::string& Result, const std::string& Value)
@@ -268,14 +482,6 @@ std::string Data_Serialize(const data& Data)
     Result+=Separator_Item;
     Result+='t';
     Data_Append(Result, Data.Text);
-    for (const auto& Arg : Data.Args)
-    {
-        Result+=Separator_Item;
-        Result+='a';
-        Data_Append(Result, Arg.first);
-        Result+=Separator_Value;
-        Data_Append(Result, Arg.second);
-    }
     const auto Append=[&](char Kind, const std::string& Value)
     {
         if (Value.empty())
@@ -284,7 +490,16 @@ std::string Data_Serialize(const data& Data)
         Result+=Kind;
         Data_Append(Result, Value);
     };
-    Append('s', Data.Specification);
+    Append('v', Data.Actual);
+    Append('e', Data.Expected);
+    for (const auto& Arg : Data.Args)
+    {
+        Result+=Separator_Item;
+        Result+='a';
+        Data_Append(Result, Arg.first);
+        Result+=Separator_Value;
+        Data_Append(Result, Arg.second);
+    }
     Append('c', Data.AdditionalConstraint);
     Append('i', Data.StreamID);
     for (const auto& Location : Data.Locations)
@@ -343,8 +558,11 @@ static bool Data_Parse_One(const std::string& Serialized, data& Data)
                     Values.resize(2);
                     Data.Args.emplace_back(Values[0], Values[1]);
                     break;
-                case 's':
-                    Data.Specification=Values[0];
+                case 'v':
+                    Data.Actual=Values[0];
+                    break;
+                case 'e':
+                    Data.Expected=Values[0];
                     break;
                 case 'c':
                     Data.AdditionalConstraint=Values[0];
@@ -442,7 +660,7 @@ std::string Catalog_Get()
         Result+=',';
         Csv_Append(Result, Message.Field);
         Result+=',';
-        Csv_Append(Result, Message.Text);
+        Csv_Append(Result, Text_Parts_Get(Message.Text, nullptr, false).To_String().c_str());
         Result+='\n';
     }
     return Result;

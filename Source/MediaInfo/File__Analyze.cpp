@@ -182,7 +182,7 @@ struct field_value
     size_t StreamPos = (size_t)-1;
     conformance::id Id = conformance::None;
     conformance::args Args;
-    string Specification;
+    string AdditionalConstraint;
     string StreamID;
     struct frame_pos
     {
@@ -239,7 +239,7 @@ struct conformance_data
     bool                            CheckIf(const bitset8 Flags) { return !Flags || (A->ConformanceFlags & Flags); }
 
     void                            Fill_Conformance(conformance::id Id, conformance::args&& Args, bitset8 Flags, stream_t StreamKind, size_t StreamPos);
-    void                            Fill_Conformance(conformance::id Id, conformance::args&& Args, string&& Field, string&& Value, bitset8 Flags, conformance_type Level, stream_t StreamKind, size_t StreamPos, const string& Specification = {}, const string& StreamID = {}); //Field and text already rendered, level of the catalog if Conformance_Max
+    void                            Fill_Conformance(conformance::id Id, conformance::args&& Args, string&& Field, string&& Value, bitset8 Flags, conformance_type Level, stream_t StreamKind, size_t StreamPos, const string& AdditionalConstraint = {}, const string& StreamID = {}); //Field and text already rendered, level of the catalog if Conformance_Max
     void                            Clear_Conformance();
     void                            Merge_Conformance(bool FromConfig = false);
     void                            Streams_Finish_Conformance();
@@ -260,7 +260,7 @@ void conformance_data::Fill_Conformance(conformance::id Id, conformance::args&& 
     auto Value = conformance::Text_Get(Id, Args);
     Fill_Conformance(Id, std::move(Args), std::move(Field), std::move(Value), Flags, Conformance_Max, StreamKind, StreamPos);
 }
-void conformance_data::Fill_Conformance(conformance::id Id, conformance::args&& Args, string&& Field, string&& Value, bitset8 Flags, conformance_type Level, stream_t StreamKind, size_t StreamPos, const string& Specification, const string& StreamID)
+void conformance_data::Fill_Conformance(conformance::id Id, conformance::args&& Args, string&& Field, string&& Value, bitset8 Flags, conformance_type Level, stream_t StreamKind, size_t StreamPos, const string& AdditionalConstraint, const string& StreamID)
 {
     if (Level == Conformance_Max)
         Level = conformance::Message_Get(Id).Level;
@@ -275,7 +275,7 @@ void conformance_data::Fill_Conformance(conformance::id Id, conformance::args&& 
         return;
     FieldValue.Id = Id;
     FieldValue.Args = std::move(Args);
-    FieldValue.Specification = Specification;
+    FieldValue.AdditionalConstraint = AdditionalConstraint;
     FieldValue.StreamID = StreamID;
     Conformance.emplace_back(std::move(FieldValue));
 }
@@ -456,7 +456,6 @@ void conformance_data::Streams_Finish_Conformance()
                     continue;
                 }
                 string Extra;
-                bool RemoveOneValueCharacter = false;
                 conformance::data Data;
                 if (!ConformanceError.FramePoss.empty())
                 {
@@ -615,15 +614,6 @@ void conformance_data::Streams_Finish_Conformance()
                         Offsets.pop_back();
                     }
                     if (Frames_HasContent + Times_HasContent + Offsets_HasContent) {
-                        if (ConformanceError.Value.back() == ')') {
-                            RemoveOneValueCharacter = true;
-                            Extra = ',';
-                            Extra += ' ';
-                        }
-                        else {
-                            Extra = ' ';
-                            Extra += '(';
-                        }
                         if (IsConfAndFrames) {
                             Extra += "conf & ";
                         }
@@ -652,7 +642,6 @@ void conformance_data::Streams_Finish_Conformance()
                             Extra += "offset ";
                             Extra += Offsets;
                         }
-                        Extra += ')';
                     }
                     else {
                         // Locations are not shown
@@ -661,16 +650,12 @@ void conformance_data::Streams_Finish_Conformance()
                     }
                 }
                 auto Value = ConformanceError.Value;
-                if (RemoveOneValueCharacter)
-                    Value.pop_back();
-                Value += Extra;
+                if (!Extra.empty())
+                    conformance::Text_Detail_Add(Value, Extra);
                 string Data_Serialized;
                 if (ConformanceError.Id) {
-                    Data.Name = conformance::Message_Get(ConformanceError.Id).Name;
-                    Data.Text = conformance::Text_Get(ConformanceError.Id, ConformanceError.Args);
-                    for (const auto& Arg : ConformanceError.Args)
-                        Data.Args.emplace_back(Arg.Name, Arg.To_String());
-                    Data.Specification = ConformanceError.Specification;
+                    conformance::Data_Set(Data, ConformanceError.Id, ConformanceError.Args);
+                    Data.AdditionalConstraint = ConformanceError.AdditionalConstraint;
                     Data.StreamID = ConformanceError.StreamID;
                     Data_Serialized = conformance::Data_Serialize(Data);
                 }
@@ -5387,25 +5372,30 @@ bool File__Analyze::conformance_errors::Add(conformance::id Id, conformance::arg
 {
     #if MEDIAINFO_CONFORMANCE
         //Errors differing only by their actual and expected values are listed once per stream, with the first values
-        auto Value=conformance::Text_Get(Id, Args);
-        const auto Key_Size=min(Value.find(" (actual "), Value.size());
+        size_t Key_Size;
+        auto Value=conformance::Text_Get(Id, Args, &Key_Size);
         for (const auto& Item : *this)
-            if (Item.StreamID==StreamID && !Item.Value.compare(0, Key_Size, Value, 0, Key_Size) && min(Item.Value.find(" (actual "), Item.Value.size())==Key_Size) //Start compared first, " (actual " is searched in the stored error only if it is the same
+            if (Item.StreamID==StreamID && Item.Key_Size==Key_Size && !Item.Value.compare(0, Key_Size, Value, 0, Key_Size))
                 return StopAtFirst;
-        push_back({Id, std::move(Args), std::move(Value), StreamID});
+        push_back({Id, std::move(Args), std::move(Value), StreamID, Key_Size});
     #else //MEDIAINFO_CONFORMANCE
         //Only the presence of errors is used
-        push_back({Id, std::move(Args), string(), StreamID});
+        push_back({Id, std::move(Args), string(), StreamID, 0});
     #endif //MEDIAINFO_CONFORMANCE
     return StopAtFirst;
 }
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_CONFORMANCE
-void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const string& Specification, stream_t StreamKind_Default, size_t StreamPos_Default, const char* Field)
+void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const string& Profile, stream_t StreamKind_Default, size_t StreamPos_Default, const char* Field)
 {
     if (Errors.empty())
         return;
+
+    //Name of the specification adding the constraints, as in the text of the messages (e.g. "SMPTE_ST_2067-2" is "SMPTE ST 2067-2")
+    auto AdditionalConstraint=Profile;
+    if (!AdditionalConstraint.rfind("SMPTE_", 0))
+        replace(AdditionalConstraint.begin(), AdditionalConstraint.end(), '_', ' ');
 
     //Errors are about a whole stream, no offset is provided
     Merge_Conformance(true); //Errors not merged yet keep their position
@@ -5433,13 +5423,13 @@ void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const str
                     }
                 }
         }
-        //Text with the specification, and with the ID if its stream is not found
-        auto Value=Specification.empty()?Error.Value:(Specification+": "+Error.Value);
+        //Text with the specification adding the constraint, and with the ID if its stream is not found
+        auto Value=Error.Value;
+        conformance::Text_AdditionalConstraint_Add(Value, AdditionalConstraint);
         const auto StreamID=StreamFound?string():Error.StreamID;
-        if (!StreamID.empty())
-            Value+=" (ID "+StreamID+')';
+        conformance::Text_StreamID_Add(Value, StreamID);
         Conformance_Position_Update();
-        ((conformance_data*)Conformance_Data)->Fill_Conformance(Error.Id, conformance::args(Error.Args), Field?string(Field):conformance::Field_Get(Error.Id, Error.Args), std::move(Value), {}, Conformance_Max, StreamKind, StreamPos, Specification, StreamID);
+        ((conformance_data*)Conformance_Data)->Fill_Conformance(Error.Id, conformance::args(Error.Args), Field?string(Field):conformance::Field_Get(Error.Id, Error.Args), std::move(Value), {}, Conformance_Max, StreamKind, StreamPos, AdditionalConstraint, StreamID);
     }
     Merge_Conformance(true);
     File_Offset=File_Offset_Save;
@@ -5485,10 +5475,7 @@ void File__Analyze::Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos
     Fill(StreamKind, StreamPos, Field.c_str(), Text, true, Replace);
     #if MEDIAINFO_CONFORMANCE
         conformance::data Data;
-        Data.Name = Message.Name;
-        Data.Text = Text;
-        for (const auto& Arg : Args)
-            Data.Args.emplace_back(Arg.Name, Arg.To_String());
+        conformance::Data_Set(Data, Id, Args);
         Fill_SetConformance(StreamKind, StreamPos, Field.c_str(), conformance::Data_Serialize(Data), IsNew);
     #endif //MEDIAINFO_CONFORMANCE
 }
@@ -5577,7 +5564,7 @@ void File__Analyze::Merge_Conformance(File__Analyze& Sub)
             const auto Items_Size = Items.size();
             const auto File_Offset_Min = FieldValue.FramePoss[0].File_Offset_Min;
             ((conformance_data*)Conformance_Data)->SubFramePos = FieldValue.FramePoss[0].SubFramePos_Min;
-            ((conformance_data*)Conformance_Data)->Fill_Conformance(FieldValue.Id, std::move(FieldValue.Args), std::move(FieldValue.Field), std::move(FieldValue.Value), FieldValue.Flags, (conformance_type)Level, FieldValue.StreamKind, FieldValue.StreamPos, FieldValue.Specification, FieldValue.StreamID);
+            ((conformance_data*)Conformance_Data)->Fill_Conformance(FieldValue.Id, std::move(FieldValue.Args), std::move(FieldValue.Field), std::move(FieldValue.Value), FieldValue.Flags, (conformance_type)Level, FieldValue.StreamKind, FieldValue.StreamPos, FieldValue.AdditionalConstraint, FieldValue.StreamID);
             if (Items.size() > Items_Size) {
                 Items.back().FramePoss[0].File_Offset_Min = File_Offset_Min; //Position in the sub-parser, frame of this parser
             }

@@ -1751,12 +1751,13 @@ public :
         conformance::args   Args;
         string              Value; //Text of the message (empty if conformance is disabled)
         string              StreamID; //ID of the stream the error is about, empty if it is about the whole file
+        size_t              Key_Size; //Size of the part of the text before the actual value
     };
     struct conformance_errors : vector<conformance_error>
     {
         bool StopAtFirst=false; //Only the first error is needed, e.g. when testing if a file is a candidate before parsing more data
         string StreamID; //ID of the stream the next errors are about, empty if they are about the whole file
-        bool Add(conformance::id Id, conformance::args Args={}); //Adds the error about StreamID if it is not already present for this stream (ignoring the values from " (actual "), returns true if the test must stop
+        bool Add(conformance::id Id, conformance::args Args={}); //Adds the error about StreamID if it is not already present for this stream (ignoring the actual and expected values), returns true if the test must stop
     };
     static const int64u Conformance_Offset_Parser=(int64u)-2; //The message is at the position of the parser (frame, time and offset)
     void                Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos, conformance::id Id, const conformance::args& Args = {}, bool Replace = false); //Conformance field filled directly, without the conformance message list (no location); without conformance support, only for the CONFORMANCE_MESSAGE_ALWAYS messages
@@ -1765,7 +1766,7 @@ public :
         void*               Conformance_Data;
         bitset8             ConformanceFlags; //Profiles the stream is checked against, a message filled with flags is kept only if one of them is set here
         void                Fill_Conformance(conformance::id Id, conformance::args Args = {}, bitset8 Flags = {}, stream_t StreamKind = Stream_Max, size_t StreamPos = 0, int64u Offset = Conformance_Offset_Parser); //Flags: profiles the message is for, all if none; stream: last stream if Stream_Max; Offset: offset of the item the message is about instead of the position of the parser (no frame or time), (int64u)-1 if the message is about the whole stream
-        void                Fill_Conformance(const conformance_errors& Errors, const string& Specification = {}, stream_t StreamKind = Stream_Max, size_t StreamPos = 0, const char* Field = nullptr); //Messages about a whole stream, with the specification they come from; stream of the messages without stream ID or with an unknown one; Field: field instead of the fields of the catalog, when the same checks are reported at another place
+        void                Fill_Conformance(const conformance_errors& Errors, const string& Profile = {}, stream_t StreamKind = Stream_Max, size_t StreamPos = 0, const char* Field = nullptr); //Messages about a whole stream; Profile: specification adding these constraints to the ones of the format (e.g. "SMPTE_ST_2067-2"), empty for the specification of the format; stream of the messages without stream ID or with an unknown one; Field: field instead of the fields of the catalog, when the same checks are reported at another place
         void                Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos, const string& Field, const string& Text, const string& Data, bool ReplaceYes = false); //Field of a message with its text and its structured data, "Yes" in its empty parent fields; ReplaceYes: the text replaces the "Yes" of a field which is also a parent field
         void                Fill_SetConformance(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string& Data, bool Replace = false); //Structured data of a conformance field, added to the current data if not Replace (empty with Replace: no more data)
         string              Retrieve_Conformance(stream_t StreamKind, size_t StreamPos, const char* Parameter); //Structured data of a conformance field
