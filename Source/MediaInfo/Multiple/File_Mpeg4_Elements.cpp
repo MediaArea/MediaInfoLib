@@ -2034,6 +2034,7 @@ void File_Mpeg4::Exif()
     #if defined(MEDIAINFO_EXIF_YES)
     File_Exif MI{};
     MI.FromHeif = true;
+    MI.IgnoreOrientation = JpegXL_IsPresent; //Orientation in the codestream only
     Open_Buffer_Init(&MI);
     Open_Buffer_Continue(&MI);
     Open_Buffer_Finalize(&MI);
