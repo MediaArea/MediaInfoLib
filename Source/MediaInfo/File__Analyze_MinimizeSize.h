@@ -1774,6 +1774,7 @@ public :
         void                Clear_Conformance();
         void                Merge_Conformance(bool FromConfig = false);
         void                Merge_Conformance(File__Analyze& Sub); //Items found by a sub-parser parsing a part of the current element
+        void                DolbyVision_Metadata_Check(File__Analyze& Video, size_t Video_Pos, File__Analyze& Metadata, size_t Metadata_Pos, size_t StreamPos); //Dolby Vision metadata (XML) compared with the video it describes, messages in the video stream StreamPos
         void                Streams_Finish_Conformance(stream_t StreamKind = Stream_Max, size_t StreamPos = (size_t)-1);
         void                Conformance_Stream_Move(stream_t StreamKind, size_t StreamPos, size_t StreamPos_Target); //Items about a stream moved to another stream (e.g. merged streams)
         void                Conformance_Stream_Erase(stream_t StreamKind, size_t StreamPos); //Positions of the items about the next streams after the stream is erased
@@ -1794,6 +1795,7 @@ public :
         void                Clear_Conformance() {}
         void                Merge_Conformance(bool /*FromConfig*/ = false) {}
         void                Merge_Conformance(File__Analyze&) {}
+        void                DolbyVision_Metadata_Check(File__Analyze&, size_t, File__Analyze&, size_t, size_t) {}
         void                Streams_Finish_Conformance(stream_t = Stream_Max, size_t = (size_t)-1) {}
         void                Conformance_Stream_Move(stream_t, size_t, size_t) {}
         void                Conformance_Stream_Erase(stream_t, size_t) {}

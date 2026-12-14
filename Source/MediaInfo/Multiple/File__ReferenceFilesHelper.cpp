@@ -1179,6 +1179,23 @@ void File__ReferenceFilesHelper::ParseReferences()
         #endif //MEDIAINFO_DEMUX
     }
 
+    //Side-car Dolby Vision metadata (stream with only Dolby Vision metadata) checked against the only video stream with an image format
+    if (!DolbyVision_Metadata_Checked && Sequences_Current>=Sequences.size())
+    {
+        DolbyVision_Metadata_Checked=true;
+        size_t Video_Pos=(size_t)-1, Video_Count=0;
+        for (size_t Pos=0; Pos<MI->Count_Get(Stream_Video); Pos++)
+            if (!MI->Retrieve_Const(Stream_Video, Pos, Video_Format).empty())
+            {
+                Video_Pos=Pos;
+                Video_Count++;
+            }
+        if (Video_Count==1)
+            for (size_t Pos=0; Pos<MI->Count_Get(Stream_Video); Pos++)
+                if (MI->Retrieve_Const(Stream_Video, Pos, Video_Format).empty())
+                    MI->DolbyVision_Metadata_Check(*MI, Video_Pos, *MI, Pos, Pos);
+    }
+
     //File size handling
     FileSize_Compute();
     if (MI->Config->File_Size!=MI->File_Size
