@@ -116,6 +116,9 @@ private :
     int32u Signature{};
     std::unique_ptr<File__Analyze> GainMap_Parser;
     bool IDATseen{};
+    bool sRGB_IsPresent{};
+    bool cICP_IsPresent{};
+    int8u cICP_Values[4]{};
     bool isAPNG{};
     int32u framecount{};
     float64 duration{};
