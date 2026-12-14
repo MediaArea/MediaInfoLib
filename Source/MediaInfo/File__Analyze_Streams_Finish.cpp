@@ -2797,9 +2797,9 @@ void File__Analyze::TestDirectory()
         Ztring VideoFileName_Last=Retrieve(Stream_General, 0, General_CompleteName_Last);
         Ztring VideoMuxingMode=Retrieve_Const(Stream_General, 0, General_Format);
         if (!VideoFileName.empty())
-            Fill(Stream_Video, 0, "Source", FileName::FolderName_Get(VideoFileName)+PathSeparator+FileName::FullName_Get(VideoFileName));
+            Fill(Stream_Video, 0, "Source", FileName::FolderName_Get(VideoFileName)+__T('/')+FileName::FullName_Get(VideoFileName)); //"/" on every platform
         if (!VideoFileName_Last.empty())
-            Fill(Stream_Video, 0, "Source_Last", FileName::FolderName_Get(VideoFileName_Last)+PathSeparator+FileName::FullName_Get(VideoFileName_Last));
+            Fill(Stream_Video, 0, "Source_Last", FileName::FolderName_Get(VideoFileName_Last)+__T('/')+FileName::FullName_Get(VideoFileName_Last));
         Fill(Stream_Video, 0, Video_MuxingMode, VideoMuxingMode);
 
         if (ContainerDirName.empty())

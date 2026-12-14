@@ -704,8 +704,7 @@ void File_Bdmv::BDMV()
         Merge(MI);
 
         //Names of the streams from the disc folder, the playlist gives them from the PLAYLIST folder (e.g. "../STREAM/00000.m2ts")
-        Ztring Up(__T(".."));
-        Up+=PathSeparator;
+        const Ztring Up(__T("../"));
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             {
@@ -788,7 +787,7 @@ void File_Bdmv::Clpi_ProgramInfo()
                 Merge(MI);
                 for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                     for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                        Fill((stream_t)StreamKind, StreamPos, "Source", Ztring(__T(".."))+PathSeparator+M2TS_File); //From the CLIPINF folder, also from the PLAYLIST folder
+                        Fill((stream_t)StreamKind, StreamPos, "Source", __T("../STREAM/")+file+__T(".m2ts")); //From the CLIPINF folder, also from the PLAYLIST folder, with "/" on every platform
             }
         }
 
@@ -1527,7 +1526,7 @@ void File_Bdmv::Mpls_PlayList_SubPlayItem(int8u SubPath_type, int16u Pos)
                         if (!BitRate.empty())
                             Fill(Stream_Video, Pos, Video_BitRate, Ztring::ToZtring(BitRate.To_int32u()+MI.Get(Stream_Video, 0, Video_BitRate).To_int32u())+__T(" / ")+BitRate, true);
                         if (!Source.empty())
-                            Fill(Stream_Video, Pos, "Source", Ztring(__T(".."))+PathSeparator+__T("STREAM")+PathSeparator+Clip_Information_file_name+__T(".m2ts / ")+Source, true);
+                            Fill(Stream_Video, Pos, "Source", __T("../STREAM/")+Clip_Information_file_name+__T(".m2ts / ")+Source, true);
                     }
                 }
             }

@@ -271,8 +271,7 @@ static Ztring File__ReferenceFilesHelper_ReferencedSourcePath(const sequence* Se
     Folder.erase(0, Parent.size());
     if (!Folder.empty() && Folder!=__T(".") && Folder!=__T(".."))
         return Parent;
-    Path+=__T("..");
-    Path+=PathSeparator;
+    Path+=__T("../"); //"/" as in the names built by MediaInfo, the same name on every platform
     return Path;
 }
 
@@ -838,7 +837,9 @@ void File__ReferenceFilesHelper::ParseReferences()
                     IsUrlEncoded=true;
                 }
                 Ztring AbsoluteName=File__ReferenceFilesHelper_NameStart(File_Path, Names[Pos]);
-                const size_t Name_Pos=AbsoluteName.size();
+                #if defined(MEDIAINFO_LIBCURL_YES)
+                    const size_t Name_Pos=AbsoluteName.size();
+                #endif //MEDIAINFO_LIBCURL_YES
                 AbsoluteName+=Names[Pos];
                 #ifdef __WINDOWS__
                     if (AbsoluteName.find(__T("://"))==string::npos)
@@ -846,7 +847,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                     else
                         AbsoluteName.FindAndReplace(__T("\\"), __T("/"), 0, Ztring_Recursive); //Names[Pos] normalization with protocol (so "/" in all cases)
                 #endif //__WINDOWS__
-                FromFolderNames.push_back(AbsoluteName.substr(Name_Pos));
+                FromFolderNames.push_back(Names[Pos]); //As listed, the same name on every platform
                 #if defined(MEDIAINFO_LIBCURL_YES)
                     if (IsEncodedUrl && File__ReferenceFilesHelper_IsRelative(Names[Pos]))
                         AbsoluteName=File_Path_Encoded+File__ReferenceFilesHelper_UrlEncode(AbsoluteName.substr(Name_Pos));
@@ -864,12 +865,11 @@ void File__ReferenceFilesHelper::ParseReferences()
                     Names[Pos]=ZenLib::Format::Http::URL_Encoded_Decode(Names[Pos]);
                     IsUrlEncoded=true;
                     Ztring AbsoluteName=File__ReferenceFilesHelper_NameStart(File_Path, Names[Pos]);
-                    const size_t Name_Pos=AbsoluteName.size();
                     AbsoluteName+=Names[Pos];
                     #ifdef __WINDOWS__
                         AbsoluteName.FindAndReplace(__T("/"), __T("\\"), 0, Ztring_Recursive); //Names[Pos] normalization
                     #endif //__WINDOWS__
-                    FromFolderNames.push_back(AbsoluteName.substr(Name_Pos));
+                    FromFolderNames.push_back(Names[Pos]); //As listed, the same name on every platform
                     AbsoluteNames.push_back(FileName::ExtendedLength_Get(AbsoluteName)); //The system does not apply "." and ".." to an extended-length name
                 }
 
@@ -907,7 +907,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                                     else
                                         AbsoluteName.FindAndReplace(__T("\\"), __T("/"), 0, Ztring_Recursive); //Names[Pos] normalization with protocol (so "/" in all cases)
                                 #endif //__WINDOWS__
-                                FromFolderNames.push_back(AbsoluteName.substr(File_Path.size()));
+                                FromFolderNames.push_back(Names[Pos]); //As listed, the same name on every platform
                                 AbsoluteNames.push_back(FileName::ExtendedLength_Get(AbsoluteName)); //The system does not apply "." and ".." to an extended-length name
                             }
 
@@ -943,7 +943,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                                             #ifdef __WINDOWS__
                                                 AbsoluteName.FindAndReplace(__T("/"), __T("\\"), 0, Ztring_Recursive); //Names[Pos] normalization
                                             #endif //__WINDOWS__
-                                            FromFolderNames.push_back(AbsoluteName.substr(File_Path.size()));
+                                            FromFolderNames.push_back(Names[Pos]); //As listed, the same name on every platform
                                             AbsoluteNames.push_back(FileName::ExtendedLength_Get(AbsoluteName)); //The system does not apply "." and ".." to an extended-length name
                                         }
                                 }
