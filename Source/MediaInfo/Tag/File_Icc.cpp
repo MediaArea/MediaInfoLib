@@ -962,7 +962,7 @@ void File_Icc::Skip_XYZ(int32u Size, const char* Name)
         Skip_s15Fixed16Number("Z");
         Element_End0();
     #else //MEDIAINFO_TRACE
-        Element_Offset+=12;
+        Skip_XX(12,                                             Name);
     #endif //MEDIAINFO_TRACE
 }
 

@@ -2870,16 +2870,19 @@ void File_Mk::Rawcooked_InData(bool, bool UseMask)
 //---------------------------------------------------------------------------
 void File_Mk::RawcookedBlock()
 {
-    if (Trace_Activated)
+    if (!Trace_Activated)
     {
-        Element_Info1(Ztring().From_Number(RawcookedTrack_Data.FramePos));
-        RawcookedTrack_Data.FramePos++;
-        if (RawcookedTrack_Data.FramePos>10)
-        {
-            Trace_Activated_Save=true;
-            Trace_Activated=false;
-            Skip_XX(Element_Size,                               "");
-        }
+        Skip_XX(Element_Size,                                   "Data"); //Content is used only for the trace
+        return;
+    }
+
+    Element_Info1(Ztring().From_Number(RawcookedTrack_Data.FramePos));
+    RawcookedTrack_Data.FramePos++;
+    if (RawcookedTrack_Data.FramePos>10)
+    {
+        Trace_Activated_Save=true;
+        Trace_Activated=false;
+        Skip_XX(Element_Size,                               "");
     }
 }
 
@@ -2899,6 +2902,11 @@ void File_Mk::RawcookedBlock_FileHash()
 //---------------------------------------------------------------------------
 void File_Mk::RawcookedSegment()
 {
+    if (!Trace_Activated)
+    {
+        Skip_XX(Element_Size,                                   "Data"); //Content is used only for the trace
+        return;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -2916,6 +2924,12 @@ void File_Mk::RawcookedSegment_LibraryVersion()
 //---------------------------------------------------------------------------
 void File_Mk::RawcookedTrack()
 {
+    if (!Trace_Activated)
+    {
+        Skip_XX(Element_Size,                                   "Data"); //Content is used only for the trace
+        return;
+    }
+
     if (RawcookedTrack_Data.FramePos>10)
     {
         Element_Level--;

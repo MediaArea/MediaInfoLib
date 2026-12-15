@@ -706,7 +706,7 @@ void File_N19::Data_Parse()
             LineCount=0;
         }
     }
-#if MEDIAINFO_TRACE
+    #if MEDIAINFO_TRACE || MEDIAINFO_DEMUX
         for (size_t i = 0; i < TF.size(); ++i)
         {
             auto Value=TF[i];
@@ -726,29 +726,10 @@ void File_N19::Data_Parse()
             }
         }
         Param_Info1(TF);
-    #endif //MEDIAINFO_TRACE
+    #endif //MEDIAINFO_TRACE || MEDIAINFO_DEMUX
 
     FILLING_BEGIN();
         #if MEDIAINFO_DEMUX
-            for (size_t i = 0; i < TF.size(); ++i)
-            {
-                auto Value=TF[i];
-                switch (Value)
-                {
-                    case (decltype(Value))0x8A:  //EOL
-                                TF[i] = EOL[0];
-                                {
-                                    size_t j = 1;
-                                    while (EOL[j] != __T('\0'))
-                                        TF.insert(++i, 1, EOL[j++]);
-                                };
-                                break;
-                    default:
-                        if ((unsigned)Value<0x20 || ((unsigned)Value>=0x7F && (unsigned)Value<0xA0))
-                            TF.erase(i--, 1);
-                }
-            }
-
             Frame_Count_NotParsedIncluded=Frame_Count;
 
             int8u Row_Pos=0;
