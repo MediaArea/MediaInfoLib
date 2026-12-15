@@ -7287,17 +7287,20 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
 
     //Parsing
     int64u Total=0;
-    int32u Count;
-    Skip_C4(                                                    "grouping_type");
+    int32u grouping_type, Count;
+    Get_C4 (grouping_type,                                      "grouping_type");
     if (Version==1)
         Skip_C4(                                                "grouping_type_parameter");
     Get_B4 (Count,                                              "entry_count");
     auto& Stream=Streams[moov_trak_tkhd_TrackID];
     #if MEDIAINFO_CONFORMANCE
-        Streams[moov_trak_tkhd_TrackID].sbgp_IsPresent=true;
+        auto IsProl=grouping_type==0x70726F6C; //prol
+        if (IsProl)
+            Stream.sbgp_IsPresent=true;
         auto& sbgp=Stream.sbgp;
     #else
         (void)Stream;
+        (void)grouping_type;
     #endif
     Loop_CheckValue(Count, 8, "entry_count");
     for (int32u Pos=0; Pos<Count; Pos++)
@@ -7308,7 +7311,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
         Get_B4 (sample_count,                                   "sample_count"); Element_Info1(sample_count);
         Get_B4 (group_description_index,                        "group_description_index"); Element_Info1(group_description_index);
         #if MEDIAINFO_CONFORMANCE
-            if (group_description_index&0xFFFF)
+            if (IsProl && group_description_index&0xFFFF)
                 sbgp.push_back({Stream.FramePos_Offset+Total, Stream.FramePos_Offset+Total+sample_count, group_description_index&0xFFFF});
         #endif
         Total+=sample_count;
@@ -7328,6 +7331,10 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sgpd()
     //Parsing
     int32u grouping_type, Count, default_length{};
     Get_C4 (grouping_type,                                      "grouping_type");
+    #if MEDIAINFO_CONFORMANCE
+        if (grouping_type==0x726F6C6C) //roll
+            Streams[moov_trak_tkhd_TrackID].sgpd_roll_IsPresent=true;
+    #endif
     if (Version==1)
         Get_B4 (default_length,                                 "default_length");
     if (Version>=2)
@@ -7360,7 +7367,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sgpd()
                         if (roll_distance>=0x8000)
                             Param_Info1((int16s)roll_distance);
                         #if MEDIAINFO_CONFORMANCE
-                            Streams[moov_trak_tkhd_TrackID].sgpd_prol.push_back({(int16s)roll_distance});
+                            if (grouping_type==0x70726F6C) //prol
+                                Streams[moov_trak_tkhd_TrackID].sgpd_prol.push_back({(int16s)roll_distance});
                         #endif
                         break;
                         }
@@ -8282,6 +8290,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
                 Parser->roll_distance_Values=&Stream.sgpd_prol;
                 Parser->roll_distance_FramePos=&Stream.sbgp;
                 Parser->roll_distance_FramePos_IsPresent=&Stream.sbgp_IsPresent;
+                Parser->sgpd_roll_IsPresent=&Stream.sgpd_roll_IsPresent;
             #endif
             Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
         }

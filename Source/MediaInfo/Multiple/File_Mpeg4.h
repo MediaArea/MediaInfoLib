@@ -627,6 +627,7 @@ private :
             #if MEDIAINFO_CONFORMANCE
                 bool            stss_IsPresent;
                 bool            sbgp_IsPresent;
+                bool            sgpd_roll_IsPresent;
                 std::vector<sgpd_prol_struct> sgpd_prol;
                 std::vector<sbgp_struct> sbgp;
                 size_t          FirstOutputtedDecodedSample;
@@ -737,6 +738,7 @@ private :
         #if MEDIAINFO_CONFORMANCE
             bool&               stss_IsPresent;
             bool&               sbgp_IsPresent;
+            bool&               sgpd_roll_IsPresent;
             std::vector<sgpd_prol_struct>& sgpd_prol;
             std::vector<sbgp_struct>& sbgp;
             int8u               default_sample_is_non_sync_sample_PresenceAndValue;
@@ -750,6 +752,7 @@ private :
             #if MEDIAINFO_CONFORMANCE
                 , stss_IsPresent(Shared->stss_IsPresent)
                 , sbgp_IsPresent(Shared->sbgp_IsPresent)
+                , sgpd_roll_IsPresent(Shared->sgpd_roll_IsPresent)
                 , sgpd_prol(Shared->sgpd_prol)
                 , sbgp(Shared->sbgp)
                 , FirstOutputtedDecodedSample(Shared->FirstOutputtedDecodedSample)
@@ -835,6 +838,7 @@ private :
             #if MEDIAINFO_CONFORMANCE
                 stss_IsPresent=false;
                 sbgp_IsPresent=false;
+                sgpd_roll_IsPresent=false;
                 default_sample_is_non_sync_sample_PresenceAndValue=0;
                 FirstOutputtedDecodedSample=0;
             #endif
