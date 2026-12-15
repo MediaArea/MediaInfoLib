@@ -7010,13 +7010,25 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                 FrameRateS=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate));
             float64 FrameRateF=FrameRateS.To_float64();
             int64s FrameRateI=float64_int64s(FrameRateF);
+            float64 FrameRateExact=Video_FrameRate_Rounded(FrameRateF);
+            if (StreamKind!=Stream_Audio)
+            {
+                const Ztring FrameRate_Num=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Num));
+                const Ztring FrameRate_Den=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Den));
+                if (!FrameRate_Num.empty() && !FrameRate_Den.empty())
+                {
+                    const float64 Num=FrameRate_Num.To_float64(), Den=FrameRate_Den.To_float64();
+                    if (Num>0 && Den>0)
+                        FrameRateExact=Num/Den;
+                }
+            }
             Ztring FrameCountS;
             if (Parameter==Fill_Parameter(StreamKind, Generic_Duration))
                 FrameCountS=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameCount));
             if (FrameCountS.empty() || StreamKind==Stream_Text || (StreamKind==Stream_Audio && Retrieve(Stream_Audio, StreamPos, Stream_Audio)!=__T("PCM")))
             {
                 //FrameCount is not based on frame rate
-                FrameCountS.From_Number(List[Pos].To_float32()*Video_FrameRate_Rounded(FrameRateF)/1000, 0);
+                FrameCountS.From_Number(List[Pos].To_float64()*FrameRateExact/1000, 0);
             }
             if (!FrameRateS.empty() && !FrameCountS.empty() && FrameRateI && FrameRateI<256)
             {

@@ -13,7 +13,8 @@ TESTS = \
     ffmpeg.sh \
     unicode.sh \
     filename.sh \
-    longpath.sh
+    longpath.sh \
+    delay_string4.sh
 
 check_PROGRAMS = mil_analyze mil_filename mil_longpath
 mil_analyze_SOURCES = \
