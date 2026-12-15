@@ -357,6 +357,10 @@ public :
           Ztring      Conformance_Output_Set (const Ztring &Value);
           bool        Conformance_Structured_Get ();
     #endif //MEDIAINFO_CONFORMANCE
+    #if defined(MEDIAINFO_EBUQC_YES)
+          void        Conformance_EbuQcCards_Set (bool NewValue);
+          bool        Conformance_EbuQcCards_Get ();
+    #endif //defined(MEDIAINFO_EBUQC_YES)
     #if MEDIAINFO_ADVANCED
           void        Collection_Trigger_Set (const Ztring& Value);
           int64s      Collection_Trigger_Get();
@@ -560,6 +564,9 @@ private :
         int64u      Conformance_Limit;
         bool        Conformance_Structured;
     #endif //MEDIAINFO_CONFORMANCE
+    #if defined(MEDIAINFO_EBUQC_YES)
+        bool        Conformance_EbuQcCards;
+    #endif //defined(MEDIAINFO_EBUQC_YES)
     #if MEDIAINFO_ADVANCED
         int64s      Collection_Trigger;
         display_if  Collection_Display;

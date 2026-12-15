@@ -9,9 +9,10 @@
 // EBU QC items of the conformance messages
 //
 // Item of the EBU QC Catalogue (https://qc.ebu.io) a conformance message is
-// reported in. Used by the EBU QC output (Export_EbuQc.cpp) and by the
-// catalog of the messages ("Info_Conformance" option, "EBUQC" column), so
-// tools listing the messages report them in the same items as the library.
+// reported in. Used by the EBU QC output and the cards of the HTML output
+// (Export_EbuQc.cpp) and by the catalog of the messages ("Info_Conformance"
+// option, "EBUQC" column), so tools listing the messages report them in the
+// same items as the library.
 // No include guard, the file is included with different definitions of
 // EBUQC_PLACE and EBUQC_MESSAGE.
 //

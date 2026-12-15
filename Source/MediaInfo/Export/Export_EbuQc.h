@@ -29,6 +29,10 @@ public :
     ~Export_EbuQc ();
 
     ZenLib::Ztring Transform(MediaInfo_Internal &MI);
+
+    //Cards of the EBU QC items in the HTML output (Conformance_EbuQcCards option)
+    static const char* Html_Style();
+    static ZenLib::Ztring Html_Cards(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, size_t Pos);
 };
 
 } //NameSpace
