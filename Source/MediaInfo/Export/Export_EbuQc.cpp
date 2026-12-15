@@ -413,9 +413,7 @@ static bool Message_IsMore(const ebuqc_message& Message)
 {
     if (!Message.HasData)
         return false;
-    static const char Suffix[]="_Messages_MoreThanLimit";
-    const auto& Name=Message.Data.Name;
-    return Name.size()>=sizeof(Suffix)-1 && !Name.compare(Name.size()-(sizeof(Suffix)-1), sizeof(Suffix)-1, Suffix);
+    return Message.Data.Name.find("_Messages_MoreThanLimit")!=string::npos; //With a qualifier for the level, if any
 }
 #else //MEDIAINFO_CONFORMANCE
 static bool Message_IsMore(const ebuqc_message&)

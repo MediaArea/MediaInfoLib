@@ -192,6 +192,8 @@ CONFORMANCE_MESSAGE(General_Synchronization_LostAtEnd,                          
 CONFORMANCE_MESSAGE(General_Synchronization_LostZeroedBytesAtEnd,                   Conformance_Information,    "{prefix} GeneralCompliance",               "Bitstream synchronization is lost, zeroed bytes at the end|byte count: {count}|{count_percent}%")
 CONFORMANCE_MESSAGE_ALWAYS(General_FileExtension_NotExpected,       Conformance_Warning,        "GeneralCompliance",                        "File name extension is not expected for this file format|actual: {actual:s}|expected: one of {expected:s}")
 CONFORMANCE_MESSAGE(General_Messages_MoreThanLimit,                 Conformance_Error,          "GeneralCompliance",                        "[More conformance errors...]")
+CONFORMANCE_MESSAGE(General_Messages_MoreThanLimitWarning,          Conformance_Warning,        "GeneralCompliance",                        "[More conformance warnings...]")
+CONFORMANCE_MESSAGE(General_Messages_MoreThanLimitInformation,      Conformance_Information,    "GeneralCompliance",                        "[More conformance infos...]")
 
 //***************************************************************************
 // ITU-T T.35 (HEVC, AVC, AV2, Matroska...)
