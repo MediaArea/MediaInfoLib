@@ -3331,10 +3331,8 @@ bool File_Usac::loudnessInfo(bool FromAlbum, bool V1)
         Get_S1 ( 4, measurementSystem,                          "measurementSystem"); Param_Info1C(measurementSystem<measurementSystems_Size, measurementSystems[measurementSystem]);
         Get_S1 ( 2, reliability,                                "reliability"); Param_Info1(reliabilities[reliability]);
             #if MEDIAINFO_CONFORMANCE
-            if (measurementSystem == 4)
+            if (measurementSystem >= 7 && measurementSystem <= 11)
                 Fill_Conformance(measurementSystem < measurementSystems_Size ? conformance::Usac_measurementSystem_ReservedNamed : conformance::Usac_measurementSystem_Reserved, {{"measurementSystem", measurementSystem}, {"name", measurementSystem < measurementSystems_Size ? measurementSystems[measurementSystem] : ""}});
-            if (reliability == 1)
-                Fill_Conformance(conformance::Usac_reliability_Reserved, {{"reliability", reliability}, {"name", reliabilities[reliability]}});
         #endif
     }
     #if MEDIAINFO_CONFORMANCE
