@@ -78,7 +78,6 @@ EBUQC_MESSAGE(Adm_AdvSSEmissionProfile_Missing,                             "018
 
 //---------------------------------------------------------------------------
 // ADM Version: version of the ADM metadata
-EBUQC_MESSAGE(Adm_Version_NotPermitted,                                     "0198F", "", "")
 EBUQC_MESSAGE(Adm_version_NotPermitted,                                     "0198F", "", "")
 
 //---------------------------------------------------------------------------

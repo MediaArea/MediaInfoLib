@@ -6790,6 +6790,18 @@ static const ebu_profile_limits Ebu3392_Limits[] = {
 static const ebu_profile_limits Ebu3393_Limits =
     { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128, 128, true  };
 
+// Arguments of Adm_version_NotPermitted, with the value of the version attribute of audioFormatExtended if present
+static conformance::args Version_Args(const file_adm_private* File_Adm_Private, conformance::args Args) {
+    auto Actual = File_Adm_Private->Version_String;
+    if (Actual.empty() && File_Adm_Private->Version) {
+        Actual = "ITU-R_BS.2076-" + to_string(File_Adm_Private->Version);
+    }
+    if (!Actual.empty()) {
+        Args.emplace_back("actual", std::move(Actual));
+    }
+    return Args;
+}
+
 static int Ebu_TypeFromID(const string& ID) {
     // XX_yyyyxxxx[...], yyyy is the typeLabel
     if (ID.size() < 7 || ID[2] != '_' || !IsHexaDigit(ID, 3, 4)) {
@@ -7063,10 +7075,10 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         const auto Version = File_Adm_Private->Version;
         if (Is3392 ? (Version != 1) : (Version != 2 && Version != 3)) {
             if (Is3392) {
-                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, {{"expected", "ITU-R_BS.2076-1"}});
+                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, Version_Args(File_Adm_Private, {{"expected", "ITU-R_BS.2076-1"}}));
             }
             else {
-                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, {{"expected1", "ITU-R_BS.2076-2"}, {"expected2", "ITU-R_BS.2076-3"}});
+                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, Version_Args(File_Adm_Private, {{"expected1", "ITU-R_BS.2076-2"}, {"expected2", "ITU-R_BS.2076-3"}}));
             }
         }
     }
@@ -8959,7 +8971,7 @@ void File_Adm::Streams_Fill()
         for (auto Version : IsAdvSSE_Versions) {
             if (Version == 1) {
                 if (File_Adm_Private->Version != 3 && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty()) {
-                    Root[0].AddError(Error, Adm_Message(conformance::Adm_Version_NotPermitted, {{"actual", File_Adm_Private->Version}}), Source_AdvSSE_1);
+                    File_Adm_Private->Items[item_audioFormatExtended].Items[0].AddError(Error, Adm_Message(conformance::Adm_version_NotPermitted, Version_Args(File_Adm_Private, {{"path", "audioFormatExtended"}, {"expected", "ITU-R_BS.2076-3"}})), Source_AdvSSE_1);
                 }
             }
         }
