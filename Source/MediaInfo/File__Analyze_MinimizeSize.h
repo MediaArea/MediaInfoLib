@@ -328,14 +328,14 @@ protected :
     //Data - Helpers
     void Data_Accept        (const char* ParserName_Char)                       {Accept(ParserName_Char);}
     void Data_Accept        ()                                                  {Accept();}
-    void Data_Reject        (const char*)                                       {Reject();}
-    void Data_Reject        ()                                                  {Reject();}
-    void Data_Finish        (const char*)                                       {ForceFinish();}
-    void Data_Finish        ()                                                  {ForceFinish();}
-    void Data_GoTo          (int64u GoTo_, const char*)                         {GoTo(GoTo_);}
-    void Data_GoTo          (int64u GoTo_)                                      {GoTo(GoTo_);}
-    void Data_GoToFromEnd   (int64u GoToFromEnd_, const char*)                  {GoToFromEnd(GoToFromEnd_);}
-    void Data_GoToFromEnd   (int64u GoToFromEnd_)                               {GoToFromEnd(GoToFromEnd_);}
+    void Data_Reject        (const char*)                                       {Data_Reject();}
+    void Data_Reject        ();
+    void Data_Finish        (const char*)                                       {Data_Finish();}
+    void Data_Finish        ();
+    void Data_GoTo          (int64u GoTo_, const char*)                         {Data_GoTo(GoTo_);}
+    void Data_GoTo          (int64u GoTo_);
+    void Data_GoToFromEnd   (int64u GoToFromEnd_, const char*)                  {Data_GoToFromEnd(GoToFromEnd_);}
+    void Data_GoToFromEnd   (int64u GoToFromEnd_);
 
     //***************************************************************************
     // Elements
@@ -346,8 +346,8 @@ protected :
     #define Element_Begin0() Element_Begin()
     void Element_Begin_Named ();
     #define Element_Begin1(_NAME) Element_Begin_Named()
-    #define Element_Trace_Begin0() noop()
-    #define Element_Trace_Begin1(_NAME) noop()
+    #define Element_Trace_Begin0() Element_Begin()
+    #define Element_Trace_Begin1(_NAME) Element_Begin_Named()
 
     //Elements - Name
     #define Element_Name(_A) noop()
@@ -368,8 +368,8 @@ protected :
     inline void Element_End () {Element_End_Common_Flush();}
     #define Element_End0() Element_End()
     #define Element_End1(_NAME) Element_End()
-    #define Element_Trace_End0() noop()
-    #define Element_Trace_End1(_NAME) noop()
+    #define Element_Trace_End0() Element_End()
+    #define Element_Trace_End1(_NAME) Element_End()
 
     //Elements - Preparation of element from external app
     void Element_Prepare (int64u Size);
@@ -805,7 +805,7 @@ public :
     void Skip_UTF16B(int64u Bytes,                    const char*) {if (Element_Offset+Bytes>Element_Size) {Trusted_IsNot(); return;} Element_Offset+=(size_t)Bytes;}
     void Skip_UTF16L(int64u Bytes,                    const char*) {if (Element_Offset+Bytes>Element_Size) {Trusted_IsNot(); return;} Element_Offset+=(size_t)Bytes;}
     #define Info_Local(_BYTES, _INFO, _NAME)  Ztring _INFO; Get_Local (_BYTES, _INFO, _NAME)
-    #define Info_ISO_6937_2(_BYTES, _INFO, _NAME)  Ztring _INFO; Info_ISO_6937_2(_BYTES, _INFO, _NAME)
+    #define Info_ISO_6937_2(_BYTES, _INFO, _NAME)  Ztring _INFO; Get_ISO_6937_2 (_BYTES, _INFO, _NAME)
     #define Info_UTF8(_BYTES, _INFO, _NAME)   Ztring _INFO; Get_UTF8  (_BYTES, _INFO, _NAME)
     #define Info_UTF16B(_BYTES, _INFO, _NAME) Ztring _INFO; Get_UTF16B(_BYTES, _INFO, _NAME)
     #define Info_UTF16L(_BYTES, _INFO, _NAME) Ztring _INFO; Get_UTF16L(_BYTES, _INFO, _NAME)
@@ -1052,7 +1052,7 @@ public :
 
     void Get_BS_ (int8u  Bits, int32u  &Info);
     void Get_SB_ (             bool    &Info);
-    bool Get_SB_ ()                                              {return BS->GetB();}
+    bool Get_SB_ ()                                              {bool Temp; Get_SB_(Temp); return Temp;}
     void Get_S1_ (int8u  Bits, int8u   &Info);
     void Get_S2_ (int8u  Bits, int16u  &Info);
     void Get_S3_ (int8u  Bits, int32u  &Info);
@@ -1073,7 +1073,7 @@ public :
     #define Get_S8(Bits, Info, Name) Get_S8_(Bits, Info)
     void Peek_BS(int8u  Bits, int32u  &Info);
     void Peek_SB(              bool    &Info);
-    bool Peek_SB()                                              {return BS->PeekB();}
+    bool Peek_SB()                                              {bool Temp; Peek_SB(Temp); return Temp;}
     void Peek_S1(int8u  Bits, int8u   &Info);
     void Peek_S2(int8u  Bits, int16u  &Info);
     void Peek_S3(int8u  Bits, int32u  &Info);
@@ -1603,6 +1603,9 @@ private :
     //***************************************************************************
     // Elements
     //***************************************************************************
+
+    //Data
+    bool   Data_Parse_IsRunning;    //Levels of the element being parsed must not be ended by ForceFinish()
 
     //Element
 public: //TO CHANGE

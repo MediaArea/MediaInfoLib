@@ -104,7 +104,7 @@ void File__Analyze::BS_Begin()
     else
         BS_Size=0;
 
-    BS->Attach(Buffer+Buffer_Offset+(size_t)Element_Offset, BS_Size);
+    BS->Attach(Buffer+Buffer_Offset+(size_t)(BS_Size?Element_Offset:0), BS_Size);
 }
 
 //---------------------------------------------------------------------------
