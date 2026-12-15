@@ -1188,10 +1188,12 @@ void File_Mpeg4_Descriptors::Descriptor_05_MpegAudio()
                 Fill_Conformance(conformance::Mpega_DecoderSpecificInfo_Malformed);
             else
             {
-                const int8u ID_Expected=ObjectTypeId==0x6B?3:2;
-                if (ID!=ID_Expected)
+                if (ID!=3 && (ObjectTypeId==0x6B || ID!=2)) //ISO/IEC 13818-3 (0x69) has also streams with the ISO/IEC 11172-3 ID (e.g. with the multichannel extension)
                 {
-                    Fill_Conformance(conformance::Mpega_objectTypeIndication_NotPermittedID, {{"objectTypeIndication", ObjectTypeId}, {"actual", to_string(ID)+" ("+Mpega_Format_Profile_Version[ID]+')'}, {"expected", to_string(ID_Expected)+" ("+Mpega_Format_Profile_Version[ID_Expected]+')'}});
+                    string Expected=string("3 (")+Mpega_Format_Profile_Version[3]+')';
+                    if (ObjectTypeId!=0x6B)
+                        Expected.insert(0, string("2 (")+Mpega_Format_Profile_Version[2]+") or ");
+                    Fill_Conformance(conformance::Mpega_objectTypeIndication_NotPermittedID, {{"objectTypeIndication", ObjectTypeId}, {"actual", to_string(ID)+" ("+Mpega_Format_Profile_Version[ID]+')'}, {"expected", Expected}});
                 }
             }
             if (!main_data_begin_Max_IsPresent)
