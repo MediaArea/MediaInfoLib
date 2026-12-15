@@ -10747,7 +10747,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
         };
         for (const auto& Item : Items_Recommended)
             if (!Property_Get(Label, Item.Key))
-                Warnings.Add(conformance::Mxf_ADMSoundfieldGroupLabelItem_MissingRecommended, {{"item", Item.Name}, {"name", Name}});
+                Warnings.Add(conformance::Mxf_MGASoundfieldGroupLabelItem_MissingRecommended, {{"item", Item.Name}, {"name", Name}});
         if (Property_Get(Label, Elements::MCAChannelID))
             Errors.Add(conformance::Mxf_MCAChannelID_Present, {{"name", Name}});
         const auto LinkID=Property_Get(Label, Elements::MGAMetadataSectionLinkID);
