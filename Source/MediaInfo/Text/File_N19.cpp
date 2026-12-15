@@ -121,7 +121,7 @@ static float64 N19_DiskFormatCode_FrameRate_IsDropFrame(int8u DFC)
 static float64 N19_DiskFormatCode_FrameRate_FromRounded(int8u DFC)
 {
     if (N19_DiskFormatCode_FrameRate_IsDropFrame(DFC))
-        return DFC*((float64)24000/(float64)1001);
+        return (DFC+1)*1000/(float64)1001;
     else
         return DFC;
 }
