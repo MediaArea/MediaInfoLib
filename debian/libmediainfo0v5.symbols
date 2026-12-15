@@ -120,4 +120,4 @@ libmediainfo.so.0 libmediainfo0v5 #MINVER#
  (c++)"MediaInfoLib::MediaInfo::~MediaInfo()@Base" 0.7.52
  (optional|c++|regex)"^(std|__gnu_cxx)::" 0.7.52
  (optional|c++|regex)"^[a-z ]+for (std|__gnu_cxx)::" 24.12
- (optional|c++|regex)"^(bool|void|MediaInfoLib::File_Mxf::indextable\*|(unsigned )?(int|short|(long )?long)\*) (std|__gnu_cxx)::" 0.7.52
+ (optional|c++|regex)"^(MediaInfoLib::File_Mxf::indextable\*|[a-z ]+[*&]*) (std|__gnu_cxx)::" 0.7.52
