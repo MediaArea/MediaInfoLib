@@ -23,7 +23,11 @@
 // Audio streams with ADM metadata have also the ADM items of the catalogue:
 // ADM Profile & Level (profiles checked by MediaInfo), ADM Version, ADM
 // Programme Count, and the other element counts when a profile limit is not
-// met (the messages about them give the count and the limit).
+// met (the messages about them give the count and the limit). These items are
+// used as a check only when there is a message about them: without message the
+// expected value is not known (e.g. MediaInfo does not know the limits of all
+// the profiles), so they are used as a report, with the value but without
+// result.
 // Each ItemResult has the Outputs of the EBU QC Catalogue for this Item
 // (errors as a string list, one per line) and one vendor specific Output
 // per message ("-PRIVATE-MediaInfo-<message identifier>"), with
@@ -485,6 +489,7 @@ struct ebuqc_test
     vector<pair<string, string> > Inputs;  // Inputs and Outputs of the catalogue not in ebuqc_item (name, value)
     vector<pair<string, string> > Outputs;
     vector<ebuqc_message> Messages;
+    bool            IsReport=false; // Report mode: value without expected value nor result
 };
 
 //---------------------------------------------------------------------------
@@ -628,7 +633,7 @@ static void Item_Add(Node* Items, const ebuqc_test& Test)
     Node_Item->Add_Child("EBUQCName", string(Item.EBUQCName));
     Node_Item->Add_Child("EBUQCVersion", string(Item.EBUQCVersion));
     Node_Item->Add_Child("InstanceId", Test.InstanceId);
-    Node_Item->Add_Child("UsedAs", string("check"));
+    Node_Item->Add_Child("UsedAs", string(Test.IsReport?"report":"check"));
     if (!Test.Track.empty())
         Node_Item->Add_Child("Track", Test.Track);
     Node_Item->Add_Child("Scopes");
@@ -669,7 +674,8 @@ static bool ItemResult_Add(Node* ItemResults, const ebuqc_test& Test)
     Node_ItemResult->Add_Child("InstanceId", Test.InstanceId);
     Node_ItemResult->Add_Child("AnalysisMethodUsed", string(Item.AnalysisMethod));
     Node_ItemResult->Add_Child("ExecutionStatus", string("complete"));
-    Node_ItemResult->Add_Child("CheckResult", string(IsValid?"true":"false"));
+    if (!Test.IsReport)
+        Node_ItemResult->Add_Child("CheckResult", string(IsValid?"true":"false"));
     string Description;
     static const char* const Count_Names[][2]={ { "error", "errors" }, { "warning", "warnings" }, { "information message", "information messages" } };
     for (size_t Level=0; Level<Conformance_Max; Level++)
@@ -681,7 +687,7 @@ static bool ItemResult_Add(Node* ItemResults, const ebuqc_test& Test)
             if (HasMore[Level])
                 Description+=" (and more, not listed)";
         }
-    Node_ItemResult->Add_Child("ResultDescription", Description.empty()?string("No conformance message"):Description);
+    Node_ItemResult->Add_Child("ResultDescription", Test.IsReport?string("Value read, not checked"):(Description.empty()?string("No conformance message"):Description));
     if (!Test.Messages.empty())
         Node_ItemResult->Add_Child("MaxSeverity", string(MaxSeverity));
     Node_ItemResult->Add_Child("DetectionMethod", string("automatic"));
@@ -812,7 +818,8 @@ static string Adm_Version_Get(MediaInfo_Internal &MI, size_t StreamPos)
 
 //---------------------------------------------------------------------------
 // ADM metadata of an audio stream: Inputs and Outputs of the ADM items of the catalogue for its profiles, its version
-// and its element counts, in the tests having the messages about them (see Messages_Route())
+// and its element counts, in the tests having the messages about them (see Messages_Route()). Without message the value
+// is only reported, no Input: nothing says that MediaInfo has a constraint for it
 static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Version, const string& Track, vector<ebuqc_test>& Tests)
 {
     //Profiles
@@ -832,12 +839,15 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
     //Profile & Level, when there is a profile (the profiles signaled are the ones the stream is checked against)
     if (auto Test_Profile=Test_Get(Tests, Item_AdmProfileLevel, Track, !Profiles.empty()))
     {
-        Test_Profile->Inputs.emplace_back("ProfilesAndLevelsExpected", Profiles.empty()?string("ADM_ITU2076"):Profiles);
+        Test_Profile->IsReport=Test_Profile->Messages.empty();
+        if (!Test_Profile->IsReport)
+            Test_Profile->Inputs.emplace_back("ProfilesAndLevelsExpected", Profiles.empty()?string("ADM_ITU2076"):Profiles);
         Test_Profile->Outputs.emplace_back("ProfilesAndLevels", Profiles);
     }
 
-    //Version, the expected one is the read one if the version constraints are met
+    //Version, the expected one is in the messages, or is the read one if they do not have it
     auto& Test_Version=*Test_Get(Tests, Item_AdmVersion, Track, true);
+    Test_Version.IsReport=Test_Version.Messages.empty();
     vector<string> Versions_Expected;
     for (const auto& Message : Test_Version.Messages)
     {
@@ -861,7 +871,8 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
                 Versions+='\n';
             Versions+=Version_Expected;
         }
-    Test_Version.Inputs.emplace_back("ADMVersionExpected", Versions);
+    if (!Test_Version.IsReport)
+        Test_Version.Inputs.emplace_back("ADMVersionExpected", Versions);
     Test_Version.Outputs.emplace_back("ADMVersion", Version);
 
     //Counts, when a limit is not met (the count and the limit are known from the message) and the programme count when there is a profile
@@ -888,6 +899,7 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
         }
         if (!Test_Count)
             continue;
+        Test_Count->IsReport=Test_Count->Messages.empty();
         const string Name(Count.Name);
         if (!Min.empty())
             Test_Count->Inputs.emplace_back(Name+"CountMinExpected", Min);
