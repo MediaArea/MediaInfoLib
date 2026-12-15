@@ -652,10 +652,67 @@ static const ebuqc_line EbuQc_Lines[]=
 {
     #define EBUQC_PLACE(_Stream, _Format, _Item)
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value) {_Id, _Item, _Argument, _Value},
+    #define EBUQC_RELATED_FORMAT(_Format, _Item)
+    #define EBUQC_RELATED(_Id, _Item)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED
+    #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
     #undef EBUQC_PLACE
 };
+
+//---------------------------------------------------------------------------
+// EBU QC items related to the messages, by format (start of the identifier) and by message
+struct ebuqc_related_format
+{
+    const char*         Format;
+    const char*         Item;
+};
+static const ebuqc_related_format EbuQc_RelatedFormats[]=
+{
+    #define EBUQC_PLACE(_Stream, _Format, _Item)
+    #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value)
+    #define EBUQC_RELATED_FORMAT(_Format, _Item) {_Format, _Item},
+    #define EBUQC_RELATED(_Id, _Item)
+    #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED
+    #undef EBUQC_RELATED_FORMAT
+    #undef EBUQC_MESSAGE
+    #undef EBUQC_PLACE
+};
+struct ebuqc_related
+{
+    id                  Id;
+    const char*         Item;
+};
+static const ebuqc_related EbuQc_Related[]=
+{
+    #define EBUQC_PLACE(_Stream, _Format, _Item)
+    #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value)
+    #define EBUQC_RELATED_FORMAT(_Format, _Item)
+    #define EBUQC_RELATED(_Id, _Item) {_Id, _Item},
+    #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED
+    #undef EBUQC_RELATED_FORMAT
+    #undef EBUQC_MESSAGE
+    #undef EBUQC_PLACE
+};
+
+//---------------------------------------------------------------------------
+std::vector<const char*> EbuQc_Related_Get(const std::string& Name)
+{
+    std::vector<const char*> Result;
+    for (const auto& Line : EbuQc_RelatedFormats)
+    {
+        const auto Format_Size=std::strlen(Line.Format);
+        if (Name.size()>Format_Size && Name[Format_Size]=='_' && !Name.compare(0, Format_Size, Line.Format))
+            Result.push_back(Line.Item);
+    }
+    for (const auto& Line : EbuQc_Related)
+        if (Name==Messages[Line.Id].Name)
+            Result.push_back(Line.Item);
+    return Result;
+}
 
 //---------------------------------------------------------------------------
 // "Item" for all the arguments, "Argument=Value:Item" for each value of an argument, nothing for the item of the place
@@ -691,7 +748,7 @@ std::string Catalog_Get()
     };
     static_assert(sizeof(Level_Names)/sizeof(Level_Names[0])==Conformance_Max, "");
 
-    std::string Result("Identifier,Level,Field,Text,EBUQC\n");
+    std::string Result("Identifier,Level,Field,Text,EBUQC,EBUQCRelated\n");
     for (size_t i=None+1; i<Max; i++)
     {
         const auto& Message=Messages[i];
@@ -704,6 +761,15 @@ std::string Catalog_Get()
         Csv_Append(Result, Text_Parts_Get(Message.Text, nullptr, false).To_String().c_str());
         Result+=',';
         Csv_Append(Result, EbuQc_Get((id)i).c_str());
+        Result+=',';
+        std::string Related;
+        for (const auto Item : EbuQc_Related_Get(Message.Name))
+        {
+            if (!Related.empty())
+                Related+=' ';
+            Related+=Item;
+        }
+        Csv_Append(Result, Related.c_str());
         Result+='\n';
     }
     return Result;
