@@ -596,6 +596,8 @@ private :
             bool   full_range_flag;
         };
         nclc* Nclc;
+        bool                    Icc_IsPresent;
+        bool                    Icc_Gamma_IsPresent;
         stream_t                StreamKind;
         size_t                  StreamPos;
         int32u                  hdlr_Type;
@@ -762,6 +764,8 @@ private :
             MI=NULL;
             TimeCode=NULL;
             Nclc=NULL;
+            Icc_IsPresent=false;
+            Icc_Gamma_IsPresent=false;
             StreamKind=Stream_Max;
             StreamPos=(size_t)-1;
             hdlr_Type=0x00000000;
