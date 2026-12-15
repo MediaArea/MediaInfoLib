@@ -3979,6 +3979,7 @@ void File_Riff::WAVE_axml()
         delete Adm_chna; Adm_chna=NULL;
     }
     Adm->Container_Duration = Retrieve_Const(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
+    Adm->Container_TrackCount = Retrieve_Const(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
     Adm->MuxingMode=(Element_Code==Elements::WAVE_bxml)?'b':'a';
     Adm->MuxingMode+="xml";
     Kind=Kind_Axml;
@@ -4699,6 +4700,7 @@ void File_Riff::WAVE_sxml()
                     delete Adm_chna; Adm_chna=NULL;
                 }
                 Adm->Container_Duration=Retrieve_Const(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
+                Adm->Container_TrackCount=Retrieve_Const(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
                 Adm->MuxingMode="sxml";
                 if (fmtType==1)
                 {

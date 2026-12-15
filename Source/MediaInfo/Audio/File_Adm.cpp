@@ -6761,17 +6761,18 @@ struct ebu_profile_limits {
     int32u audioPackFormatNestingLevel;  // Without common definitions
     int32u audioChannelFormatCount;      // Without common definitions, same limit for audioStreamFormat and audioTrackFormat
     int32u nameLength;
+    int32u trackCount;                   // In the audio file, recommendation
     bool   PerProgrammeCountsAreConcurrent;
 };
 // 0 means unbounded
 static const ebu_profile_limits Ebu3392_Limits[] = {
-    {  4,   4,   8,   4,  1,  4, 2,  32,   0,  16, 1,   32,  32, false }, // Level 1
-    { 16,  16,  64,  20,  4, 16, 2, 128,   0,  64, 2,  128,  32, false }, // Level 2
-    { 32, 128, 512, 128, 16, 64, 4, 512,   0, 256, 4,  512,  32, false }, // Level 3
-    {  0,   0,   0,   0,  0,  0, 0,   0,   0,   0, 0,    0,   0, false }, // Level 4
+    {  4,   4,   8,   4,  1,  4, 2,  32,   0,  16, 1,   32,  32,  32, false }, // Level 1
+    { 16,  16,  64,  20,  4, 16, 2, 128,   0,  64, 2,  128,  32,  64, false }, // Level 2
+    { 32, 128, 512, 128, 16, 64, 4, 512,   0, 256, 4,  512,  32, 128, false }, // Level 3
+    {  0,   0,   0,   0,  0,  0, 0,   0,   0,   0, 0,    0,   0,   0, false }, // Level 4
 };
 static const ebu_profile_limits Ebu3393_Limits =
-    { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128, true  };
+    { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128,   0, true  };
 
 static int Ebu_TypeFromID(const string& ID) {
     // XX_yyyyxxxx[...], yyyy is the typeLabel
@@ -6913,7 +6914,7 @@ static void Ebu_Depths(const vector<vector<size_t> >& Children, vector<size_t>& 
     }
 }
 
-static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limits& Limits, int8u Types, bool Is3393, source Source) {
+static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limits& Limits, int8u Types, bool Is3393, source Source, size_t Container_TrackCount) {
     auto& Items = File_Adm_Private->Items;
     auto& Programmes = Items[item_audioProgramme].Items;
     auto& Contents = Items[item_audioContent].Items;
@@ -7666,6 +7667,17 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
     auto AddWarning = [&](item Item_Type, size_t i, conformance::id Id, conformance::args Args) {
         AddMessage(Warning, Item_Type, i, Id, std::move(Args));
     };
+
+    // Tracks in the audio file
+    if (Limits.trackCount && !Items[item_audioFormatExtended].Items.empty()) {
+        auto TrackCount = Container_TrackCount;
+        if (!TrackCount && File_Adm_Private->chna_Streams.empty()) {
+            TrackCount = Items[item_audioTrack].Items.size(); // Up to the last track with an audioTrackUID
+        }
+        if (TrackCount > Limits.trackCount) {
+            AddWarning(item_audioFormatExtended, 0, conformance::Adm_TrackCount_NotRecommendedMoreThanMaximum, {{"actual", TrackCount}, {"expected", Limits.trackCount}});
+        }
+    }
     const auto ChannelFormatMap = MakeMap(item_audioChannelFormat);
     const auto& ChannelFormat_Infos = File_Adm_Private->Ebu_ChannelFormat_Infos;
 
@@ -9628,10 +9640,10 @@ void File_Adm::Streams_Fill()
     const auto IsEbu3392 = Config_AdmProfile.Ebu3392 >= 1 && Config_AdmProfile.Ebu3392 <= sizeof(Ebu3392_Limits) / sizeof(Ebu3392_Limits[0]);
     const auto IsEbu3393 = Config_AdmProfile.Ebu3393 == 1 || IsEbu3393_InFile;
     if (IsEbu3392) {
-        Ebu_Check(File_Adm_Private, Ebu3392_Limits[Config_AdmProfile.Ebu3392 - 1], Config_AdmProfile.Ebu3392_Types, false, Source_Ebu3392);
+        Ebu_Check(File_Adm_Private, Ebu3392_Limits[Config_AdmProfile.Ebu3392 - 1], Config_AdmProfile.Ebu3392_Types, false, Source_Ebu3392, Container_TrackCount);
     }
     if (IsEbu3393) {
-        Ebu_Check(File_Adm_Private, Ebu3393_Limits, 0, true, Source_Ebu3393);
+        Ebu_Check(File_Adm_Private, Ebu3393_Limits, 0, true, Source_Ebu3393, Container_TrackCount);
     }
     if ((IsEbu3392 || IsEbu3393) && !File_Adm_Private->IsPartial && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty() && File_Adm_Private->Version <= Version_Max) {
         // Profiles are based on the ADM format, content with errors about the ADM format itself is not compliant with them

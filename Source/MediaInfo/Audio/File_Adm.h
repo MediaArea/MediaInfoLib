@@ -35,6 +35,7 @@ public :
     //In
     string MuxingMode;
     float Container_Duration = {};
+    int32u Container_TrackCount = 0;
     int64u TotalSize = 0;
     void chna_Add(int32u Index, const string& TrackUID);
     void chna_Stream(int32u Index, const string& StreamID, int32u Channel); //Index of chna_Add is the channel of a stream of the container
