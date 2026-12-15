@@ -56,6 +56,7 @@ public:
     bool                            FilesForStorage;
     bool                            HasMainFile;
     bool                            HasMainFile_Filled;
+    bool                            DolbyVision_Metadata_Checked=false;
 
     //Streams management
     bool ParseReference_Init();

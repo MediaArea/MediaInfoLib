@@ -2320,6 +2320,75 @@ void File__Analyze::DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Po
     }
 }
 
+//---------------------------------------------------------------------------
+#if MEDIAINFO_CONFORMANCE
+void File__Analyze::DolbyVision_Metadata_Check(File__Analyze& Video, size_t Video_Pos, File__Analyze& Metadata, size_t Metadata_Pos, size_t StreamPos)
+{
+    if (!DolbyVision_Conformance() || Metadata.Retrieve_Const(Stream_Video, Metadata_Pos, Video_HDR_Format).find(__T("Dolby Vision Metadata"))==string::npos)
+        return;
+
+    //Values about the image, not about its coding: the metadata describes the mastering signal (RGB) and the video may be coded differently (e.g. YUV),
+    //so color space, matrix coefficients, chroma subsampling and bit depth are not compared, and color range only with the same color space
+    struct item
+    {
+        const char*         Name;
+        const char*         Text;
+        float64             Tolerance; //0 for the same text, else maximum difference between the numbers (relative if negative)
+        conformance::id     Id;
+    };
+    static const item Items[]=
+    {
+        { "FrameRate"                       , "frame rate"                          , -0.0005, conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "FrameCount"                      , "frame count"                         , 0      , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "DisplayAspectRatio"              , "aspect ratio"                        , 0.01   , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "colour_primaries"                , "color primaries"                     , 0      , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "transfer_characteristics"        , "transfer characteristics"            , 0      , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "colour_range"                    , "color range"                         , 0      , conformance::DolbyVision_MetadataLightLevelOrRange_MismatchVideo },
+        { "MasteringDisplay_ColorPrimaries" , "mastering display color primaries"   , 0      , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "MasteringDisplay_Luminance_Min"  , "mastering display minimum luminance" , -0.01  , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "MasteringDisplay_Luminance_Max"  , "mastering display maximum luminance" , -0.01  , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "MaxCLL"                          , "MaxCLL"                              , 1      , conformance::DolbyVision_MetadataLightLevelOrRange_MismatchVideo },
+        { "MaxFALL"                         , "MaxFALL"                             , 1      , conformance::DolbyVision_MetadataLightLevelOrRange_MismatchVideo },
+        { "DolbyVision CMVersion"           , "CM version"                          , 0      , conformance::DolbyVision_MetadataValue_MismatchVideo }, //Dolby Vision metadata also in the video
+        { "DolbyVision MasteringDisplay_ID" , "mastering display ID"                , 0      , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "DolbyVision MaxCLL_Level6"       , "Level 6 MaxCLL"                      , 0.01   , conformance::DolbyVision_MetadataValue_MismatchVideo },
+        { "DolbyVision MaxFALL_Level6"      , "Level 6 MaxFALL"                     , 0.01   , conformance::DolbyVision_MetadataValue_MismatchVideo },
+    };
+    const auto& ColorSpace_Video=Video.Retrieve_Const(Stream_Video, Video_Pos, Video_ColorSpace);
+    const auto& ColorSpace_Metadata=Metadata.Retrieve_Const(Stream_Video, Metadata_Pos, Video_ColorSpace);
+    const auto Video_HasLevel6=!Video.Retrieve_Const(Stream_Video, Video_Pos, "DolbyVision MaxCLL_Level6").empty();
+
+    for (const auto& Item : Items)
+    {
+        if (!strcmp(Item.Name, "colour_range") && (ColorSpace_Video.empty() || ColorSpace_Video!=ColorSpace_Metadata))
+            continue;
+        if (Video_HasLevel6 && (!strcmp(Item.Name, "MaxCLL") || !strcmp(Item.Name, "MaxFALL")))
+            continue; //Compared with Level 6 of the Dolby Vision metadata in the video
+        const auto& Video_Value=Video.Retrieve_Const(Stream_Video, Video_Pos, Item.Name);
+        const auto& Metadata_Value=Metadata.Retrieve_Const(Stream_Video, Metadata_Pos, Item.Name);
+        if (Video_Value.empty() || Metadata_Value.empty())
+            continue;
+        bool IsSame;
+        if (Item.Tolerance)
+        {
+            const auto Video_Number=Video_Value.To_float64();
+            const auto Metadata_Number=Metadata_Value.To_float64();
+            const auto Tolerance=Item.Tolerance>0?Item.Tolerance:(-Item.Tolerance*Video_Number);
+            IsSame=Metadata_Number>=Video_Number-Tolerance && Metadata_Number<=Video_Number+Tolerance;
+        }
+        else
+            IsSame=Video_Value==Metadata_Value;
+        if (!IsSame)
+        {
+            string Name(strncmp(Item.Name, "DolbyVision ", 12)?Item.Name:(Item.Name+12));
+            if (Name.back()>='0' && Name.back()<='9')
+                Name+='_';
+            Fill_Conformance(Item.Id, {{"name", Name}, {"item", Item.Text}, {"actual", Metadata_Value}, {"expected", Video_Value}}, {}, Stream_Video, StreamPos, (int64u)-1); //About the whole stream
+        }
+    }
+}
+#endif //MEDIAINFO_CONFORMANCE
+
 #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------

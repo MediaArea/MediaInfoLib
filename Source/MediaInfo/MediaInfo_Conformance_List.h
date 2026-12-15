@@ -1159,6 +1159,8 @@ CONFORMANCE_MESSAGE(DolbyVision_dv_profile_NotPermittedVideoFullRangeFlag,      
 CONFORMANCE_MESSAGE(DolbyVision_dv_profile_NotPermittedMatrixCoeffs,                Conformance_Error,          "Crosscheck DolbyVisionConfiguration dv_profile", "Dolby Vision configuration dv_profile does not permit HEVC VUI matrix_coeffs|actual: {actual}|expected: {expected}|dv_profile: {dv_profile}")
 CONFORMANCE_MESSAGE(DolbyVision_dv_bl_signal_compatibility_id_MismatchTransferCharacteristics, Conformance_Warning,        "Crosscheck DolbyVisionConfiguration dv_bl_signal_compatibility_id", "Dolby Vision configuration dv_bl_signal_compatibility_id does not match HEVC VUI transfer_characteristics|actual: {actual}|expected: {expected}|dv_bl_signal_compatibility_id: {dv_bl_signal_compatibility_id}")
 CONFORMANCE_MESSAGE(DolbyVision_ext_mapping_idc_MismatchTransferCharacteristics,    Conformance_Warning,        "Crosscheck DolbyVision ext_mapping_idc",   "Base layer signal compatibility from Dolby Vision RPU ext_mapping_idc does not match {format} VUI transfer_characteristics|actual: {actual}|expected: {expected}|compatibility: {compatibility}")
+CONFORMANCE_MESSAGE(DolbyVision_MetadataValue_MismatchVideo,                        Conformance_Error,          "Crosscheck DolbyVisionMetadata {name}",    "Dolby Vision metadata does not match the video {item}|actual: {actual}|expected: {expected}")
+CONFORMANCE_MESSAGE(DolbyVision_MetadataLightLevelOrRange_MismatchVideo,            Conformance_Warning,        "Crosscheck DolbyVisionMetadata {name}",    "Dolby Vision metadata does not match the video {item}|actual: {actual}|expected: {expected}")
 
 //***************************************************************************
 // AAC (File_Aac.cpp)

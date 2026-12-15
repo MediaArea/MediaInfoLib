@@ -809,7 +809,11 @@ void File_Mpeg4::Streams_Finish()
                 for (TrackID = Temp->second.Meta.begin(); TrackID != Temp->second.Meta.end(); ++TrackID)
                 {
                     if (Streams[*TrackID].Parsers.size()==1)
+                    {
+                        if (StreamKind_Last==Stream_Video && Streams[*TrackID].Parsers[0]->Count_Get(Stream_Video))
+                            DolbyVision_Metadata_Check(*this, StreamPos_Last, *Streams[*TrackID].Parsers[0], 0, StreamPos_Last);
                         Merge(*Streams[*TrackID].Parsers[0], Stream_Video, 0, StreamPos_Last);
+                    }
                     if (TempString.size()) TempString.append(__T(","));
                     TempString.append(Ztring().From_Number(*TrackID));
                 }
