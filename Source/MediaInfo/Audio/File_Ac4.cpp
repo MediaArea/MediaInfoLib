@@ -1218,7 +1218,8 @@ void File_Ac4::Streams_Fill()
             BitstreamLevel = min(Presentation.mdcompat == 4 ? 4 : 3, BitstreamLevel);
         }
     }
-    Fill(Stream_Audio, 0, "BitstreamLevel", BitstreamLevel);
+    if (numPresentations)
+        Fill(Stream_Audio, 0, "BitstreamLevel", BitstreamLevel);
 
     for (size_t p=0; p<Presentations.size(); p++)
     {
