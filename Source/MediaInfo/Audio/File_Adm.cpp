@@ -8870,18 +8870,20 @@ void File_Adm::Streams_Fill()
                 Items[MaxCounts[item_Type]].AddError(Error, Adm_Message(conformance::Adm_ElementCount_MoreThanMaximum, {{"item_Type", MaxCounts[item_Type]}, {"name", CraftName(item_Infos[item_Type].Name)}, {"actual", Items.size()}, {"expected", MaxCounts[item_Type]}}), Source_DolbyE_1_2);
             }
             if (item_Type == item_audioObject) {
-                for (auto& Object : Items) {
+                for (size_t i = 0; i < Items.size(); i++) {
+                    auto& Object = Items[i];
                     auto TrackUIDRef_Count = Object.Elements[audioObject_audioTrackUIDRef].size();
                     if (TrackUIDRef_Count <= 1 || TrackUIDRef_Count > 6) {
-                        Object.AddError(Error, Adm_Message(conformance::Adm_audioTrackUIDRefCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", MaxCounts[item_Type]}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
+                        Object.AddError(Error, Adm_Message(conformance::Adm_audioTrackUIDRefCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", i}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
                     }
                 }
             }
             if (item_Type == item_transportTrackFormat) {
-                for (auto& transportTrackFormat : Items) {
-                    auto TrackUIDRef_Count = transportTrackFormat.Elements[transportTrackFormat_audioTrack].size();
-                    if (TrackUIDRef_Count <= 1 || TrackUIDRef_Count > 8) {
-                        transportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_audioTrackCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", MaxCounts[item_Type]}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
+                for (size_t i = 0; i < Items.size(); i++) {
+                    auto& transportTrackFormat = Items[i];
+                    auto Track_Count = transportTrackFormat.Elements[transportTrackFormat_audioTrack].size();
+                    if (Track_Count != 1) {
+                        transportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_audioTrackCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", i}, {"actual", Track_Count}}), Source_DolbyE_1_2);
                     }
                 }
             }
