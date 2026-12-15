@@ -114,7 +114,7 @@ static const size_t IFO_Height[4][8]=
  };
 
 static const float64 IFO_FrameRate[]=
-{29.970, 25.000};
+{30000.0/1001, 25.000};
 
 static const char*  IFO_Format_A[]=
 {

@@ -1748,7 +1748,7 @@ void File_DvDif::video_source()
             Frame_Count++;
             if (Frame_Count_NotParsedIncluded!=(int64u)-1)
                 Frame_Count_NotParsedIncluded++;
-            FrameInfo.DUR=float64_int64s(((float64)1000000000)/(DSF?25.000:29.970));
+            FrameInfo.DUR=float64_int64s(((float64)1000000000)/(DSF?25.000:(30000.0/1001)));
             if (FrameInfo.DTS!=(int64u)-1)
                 FrameInfo.DTS+=FrameInfo.DUR;
             if (FrameInfo.PTS!=(int64u)-1)
