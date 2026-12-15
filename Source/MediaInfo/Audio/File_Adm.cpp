@@ -6772,7 +6772,7 @@ static const ebu_profile_limits Ebu3392_Limits[] = {
     {  0,   0,   0,   0,  0,  0, 0,   0,   0,   0, 0,    0,   0,   0, false }, // Level 4
 };
 static const ebu_profile_limits Ebu3393_Limits =
-    { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128,   0, true  };
+    { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128, 128, true  };
 
 static int Ebu_TypeFromID(const string& ID) {
     // XX_yyyyxxxx[...], yyyy is the typeLabel
