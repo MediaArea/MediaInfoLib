@@ -187,7 +187,10 @@ void                    Data_Set(data& Data, id Id, const args& Args); // Identi
 std::string             Data_Serialize(const data& Data);
 std::vector<data>       Data_Parse(const std::string& Serialized); // Several messages may share a field
 
-// Catalog as text (one line per message: identifier, level, field, text), for the "Info_Conformance" option
+// EBU QC items related to a message (identifier as text), see MediaInfo_Conformance_EbuQc.h
+std::vector<const char*> EbuQc_Related_Get(const std::string& Name);
+
+// Catalog as text (one line per message: identifier, level, field, text, EBU QC items), for the "Info_Conformance" option
 std::string             Catalog_Get();
 #endif //MEDIAINFO_CONFORMANCE
 

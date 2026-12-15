@@ -33,6 +33,9 @@
 // per message ("-PRIVATE-MediaInfo-<message identifier>"), with
 // its level as Severity (1 information, 2 warning, 3 error) and its
 // details as child Outputs, the locations having a time having a Locator.
+// The items having the same subject as a message but not the ones it is
+// reported in (e.g. because they need a value expected by the user) are in
+// its details ("RelatedItems", one per line), they have no result.
 // Start and End of the Locators are in seconds with 3 decimals, as computed
 // by MediaInfo for the conformance messages (time stamps of the stream,
 // e.g. including the delay of a time code, so not always relative to the
@@ -179,7 +182,11 @@ static const ebuqc_place EbuQc_Places[] =
 {
     #define EBUQC_PLACE(_Stream, _Format, _Item) { Stream_##_Stream, _Format, _Item },
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value)
+    #define EBUQC_RELATED_FORMAT(_Format, _Item)
+    #define EBUQC_RELATED(_Id, _Item)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED
+    #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
     #undef EBUQC_PLACE
 };
@@ -224,7 +231,11 @@ static const ebuqc_message_item EbuQc_MessageItems[] =
 {
     #define EBUQC_PLACE(_Stream, _Format, _Item)
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value) { conformance::_Id, #_Id, _Item, _Argument, _Value },
+    #define EBUQC_RELATED_FORMAT(_Format, _Item)
+    #define EBUQC_RELATED(_Id, _Item)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED
+    #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
     #undef EBUQC_PLACE
 };
@@ -518,7 +529,7 @@ static void Output_Add(Node* Parent, const string& Name, const string& Value)
 }
 
 //---------------------------------------------------------------------------
-static void Message_Outputs(Node* Outputs, const ebuqc_message& Message, map<string, size_t>& Names)
+static void Message_Outputs(Node* Outputs, const ebuqc_message& Message, const string& EBUQCID, map<string, size_t>& Names)
 {
     //Name, from the message identifier. Outputs with the same name must have different positions (Track here), a number is added to the
     //name of the next messages with the same identifier in the same stream (e.g. same message with other arguments)
@@ -566,6 +577,15 @@ static void Message_Outputs(Node* Outputs, const ebuqc_message& Message, map<str
         }
         Detail_Add("AdditionalConstraint", Data.AdditionalConstraint);
         Detail_Add("StreamID", Data.StreamID);
+        string Related;
+        for (const auto Item : conformance::EbuQc_Related_Get(Data.Name))
+            if (Item!=EBUQCID)
+            {
+                if (!Related.empty())
+                    Related+='\n';
+                Related+=Item;
+            }
+        Detail_Add("RelatedItems", Related);
 
         //Locations with a time: one Output per time range; others: one Output with all of them
         struct location_timed
@@ -619,6 +639,8 @@ static void Message_Outputs(Node* Outputs, const ebuqc_message& Message, map<str
             Detail_Add("MoreLocations", "true");
     }
     else
+    #else //MEDIAINFO_CONFORMANCE
+        (void)EBUQCID; // Only for the messages with data
     #endif //MEDIAINFO_CONFORMANCE
         Detail_Add("Text", Message.Text);
 }
@@ -733,7 +755,7 @@ static bool ItemResult_Add(Node* ItemResults, const ebuqc_test& Test)
     //Vendor specific outputs, one per message
     map<string, size_t> Names;
     for (const auto& Message : Test.Messages)
-        Message_Outputs(Outputs, Message, Names);
+        Message_Outputs(Outputs, Message, Item.EBUQCID, Names);
 
     return IsValid;
 }
