@@ -688,7 +688,13 @@ Ztring MediaInfo_Internal::Inform()
             "        max-width: 90vw;\n"
             "        max-height: 90vh;\n"
             "        cursor: pointer;\n"
-            "      }\n"
+            "      }\n");
+    #if defined(MEDIAINFO_EBUQC_YES)
+    if (HTML && MediaInfoLib::Config.Conformance_EbuQcCards_Get())
+        Retour+=Ztring().From_UTF8(Export_EbuQc::Html_Style());
+    #endif //defined(MEDIAINFO_EBUQC_YES)
+    if (HTML)
+        Retour+=__T(
             "    </style>\n"
             "  </head>\n"
             "  <body>\n");
@@ -963,6 +969,9 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
 
         #if defined(MEDIAINFO_HTML_YES)
         bool HTML=MediaInfoLib::Config.Inform_Get()==__T("HTML")?true:false;
+        #if defined(MEDIAINFO_EBUQC_YES)
+        const bool EbuQcCards=HTML && MediaInfoLib::Config.Conformance_EbuQcCards_Get();
+        #endif //defined(MEDIAINFO_EBUQC_YES)
         #endif //defined(MEDIAINFO_HTML_YES)
         #if defined(MEDIAINFO_XML_YES)
         XML=MediaInfoLib::Config.Inform_Get()==__T("OLDXML")?true:false;
@@ -1216,7 +1225,15 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
                     Valeur.FindAndReplace(__T("<"), __T("&lt;"), 0, Ztring_Recursive);
                     Valeur.FindAndReplace(__T(">"), __T("&gt;"), 0, Ztring_Recursive);
                     Valeur.FindAndReplace(__T("  "), __T(" &nbsp;"), 0, Ztring_Recursive);
-                    Retour+=Valeur;
+                    #if defined(MEDIAINFO_EBUQC_YES)
+                    Ztring Cards;
+                    if (EbuQcCards)
+                        Cards=Export_EbuQc::Html_Cards(*this, StreamKind, StreamPos, Champ_Pos);
+                    if (!Cards.empty())
+                        Retour+=__T("\n          <div class=\"EbuQc\">\n            <div>")+Valeur+__T("</div>\n")+Cards+__T("          </div>\n        ");
+                    else
+                    #endif //defined(MEDIAINFO_EBUQC_YES)
+                        Retour+=Valeur;
                     Retour+=__T("</td>\n      </tr>");
 
                     #if MEDIAINFO_ADVANCED

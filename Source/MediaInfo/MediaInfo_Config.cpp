@@ -492,6 +492,9 @@ void MediaInfo_Config::Init(bool Force)
         Conformance_Limit=32;
         Conformance_Structured=false;
     #endif //MEDIAINFO_CONFORMANCE
+    #if defined(MEDIAINFO_EBUQC_YES)
+        Conformance_EbuQcCards=false;
+    #endif //defined(MEDIAINFO_EBUQC_YES)
     #if MEDIAINFO_ADVANCED
         Collection_Trigger=-2;
         Collection_Display=display_if::Needed;
@@ -1512,6 +1515,23 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
         #else // MEDIAINFO_CONFORMANCE
             return __T("conformance features are disabled due to compilation options");
         #endif // MEDIAINFO_CONFORMANCE
+    }
+    if (Option_Lower==__T("conformance_ebuqccards"))
+    {
+        #if defined(MEDIAINFO_EBUQC_YES)
+            Conformance_EbuQcCards_Set(Value.To_int8u()?true:false);
+            return Ztring();
+        #else // defined(MEDIAINFO_EBUQC_YES)
+            return __T("EBU QC features are disabled due to compilation options");
+        #endif // defined(MEDIAINFO_EBUQC_YES)
+    }
+    if (Option_Lower==__T("conformance_ebuqccards_get"))
+    {
+        #if defined(MEDIAINFO_EBUQC_YES)
+            return Conformance_EbuQcCards_Get()?__T("1"):__T("0");
+        #else // defined(MEDIAINFO_EBUQC_YES)
+            return __T("EBU QC features are disabled due to compilation options");
+        #endif // defined(MEDIAINFO_EBUQC_YES)
     }
     if (Option_Lower==__T("info_conformance"))
     {
@@ -3618,6 +3638,21 @@ bool MediaInfo_Config::Conformance_Structured_Get()
     return Conformance_Structured;
 }
 #endif // MEDIAINFO_CONFORMANCE
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_EBUQC_YES)
+void MediaInfo_Config::Conformance_EbuQcCards_Set(bool NewValue)
+{
+    CriticalSectionLocker CSL(CS);
+    Conformance_EbuQcCards=NewValue;
+}
+
+bool MediaInfo_Config::Conformance_EbuQcCards_Get()
+{
+    CriticalSectionLocker CSL(CS);
+    return Conformance_EbuQcCards;
+}
+#endif // defined(MEDIAINFO_EBUQC_YES)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED

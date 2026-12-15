@@ -35,6 +35,10 @@
 // start of the playback): TimingExtensionMediaPlaybackEditUnits, which
 // would mean a count from the start of the playback, is not used.
 //
+// With the Conformance_EbuQcCards option, the HTML output shows next to each
+// conformance message the picture of the card of its item drawn by
+// qc.ebu.io (picture, title and 4 lines), linked to the page of the item.
+//
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 //---------------------------------------------------------------------------
@@ -187,6 +191,18 @@ static ebuqc_item_id Place_Item_Get(stream_t StreamKind, const string& Format)
                 return Item;
         }
     return Item_WrapperFormatStructure; //Not expected, each stream kind has a line for any format
+}
+
+//---------------------------------------------------------------------------
+// Item of the place of the messages of a stream, the messages of the other and menu streams are in the item of the file
+static ebuqc_item_id Place_Item_Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos)
+{
+    if (StreamKind==Stream_Other || StreamKind==Stream_Menu)
+    {
+        StreamKind=Stream_General;
+        StreamPos=0;
+    }
+    return Place_Item_Get(StreamKind, MI.Get(StreamKind, StreamPos, __T("Format")).To_UTF8());
 }
 
 #if MEDIAINFO_CONFORMANCE
@@ -404,16 +420,17 @@ static string Track_Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t Stre
 class ebuqc_messages_reader
 {
 public:
-    static void Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, vector<ebuqc_message>& Messages, const string& Track=string());
+    static void Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, vector<ebuqc_message>& Messages, const string& Track=string(), size_t Pos_Begin=0, size_t Pos_End=(size_t)-1);
 };
 
-void ebuqc_messages_reader::Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, vector<ebuqc_message>& Messages, const string& Track)
+// Messages of the fields of a stream, or of the fields from Pos_Begin to Pos_End (excluded)
+void ebuqc_messages_reader::Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, vector<ebuqc_message>& Messages, const string& Track, size_t Pos_Begin, size_t Pos_End)
 {
     const auto Count=MI.Count_Get(StreamKind, StreamPos);
     #if MEDIAINFO_CONFORMANCE
         const auto Count_Static=MediaInfoLib::Config.Info_Get(StreamKind).size();
     #endif //MEDIAINFO_CONFORMANCE
-    for (size_t Pos=0; Pos<Count; Pos++)
+    for (size_t Pos=Pos_Begin; Pos<Count && Pos<Pos_End; Pos++)
     {
         const auto Name=MI.Get(StreamKind, StreamPos, Pos, Info_Name).To_UTF8();
         size_t Level=0;
@@ -736,15 +753,21 @@ static bool Item_IsAdm(ebuqc_item_id Item)
 }
 
 //---------------------------------------------------------------------------
-// Item of a message, Item_Max for the item of its place
-static ebuqc_item_id Message_Item_Get(const ebuqc_message& Message)
+// Item of a message, Place_Item (the item of its place) if it has none. ADM items are used only for a stream with ADM
+// metadata (their Inputs and Outputs come from it), the messages are in the item of their place else.
+static ebuqc_item_id Message_Item_Get(const ebuqc_message& Message, ebuqc_item_id Place_Item, bool Adm)
 {
     if (!Message.HasData)
-        return Item_Max;
+        return Place_Item;
     for (const auto& Line : EbuQc_MessageItems)
         if (Message.Data.Name==Line.Name && (!*Line.Argument || Arg_Get(Message.Data, Line.Argument)==Line.Value))
-            return Item_Find(Line.Item);
-    return Item_Max;
+        {
+            const auto Item=Item_Find(Line.Item);
+            if (Item==Item_Max || (!Adm && Item_IsAdm(Item)))
+                return Place_Item;
+            return Item;
+        }
+    return Place_Item;
 }
 
 //---------------------------------------------------------------------------
@@ -763,16 +786,14 @@ static ebuqc_test* Test_Get(vector<ebuqc_test>& Tests, ebuqc_item_id Item, const
 }
 
 //---------------------------------------------------------------------------
-// Messages having an item different from the one of their place are moved to a test of this item, for the same track.
-// ADM items are used only for a stream with ADM metadata (their Inputs and Outputs come from it), the messages stay
-// in the item of their place else.
+// Messages having an item different from the one of their place are moved to a test of this item, for the same track
 static void Messages_Route(ebuqc_test& Test, vector<ebuqc_test>& Tests, bool Adm)
 {
     vector<ebuqc_message> Messages;
     for (auto& Message : Test.Messages)
     {
-        const auto Item=Message_Item_Get(Message);
-        if (Item==Item_Max || Item==Test.Item || (!Adm && Item_IsAdm(Item)))
+        const auto Item=Message_Item_Get(Message, Test.Item, Adm);
+        if (Item==Test.Item)
             Messages.push_back(std::move(Message));
         else
             Test_Get(Tests, Item, Test.Track, true)->Messages.push_back(std::move(Message));
@@ -1014,6 +1035,77 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
         ToReturn.FindAndReplace(__T("\n"), MediaInfoLib::Config.LineSeparator_Get(), 0, Ztring_Recursive);
 
     return ToReturn;
+}
+
+//***************************************************************************
+// HTML cards
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+// Style of the cards, in the head of the HTML output: the cards next to the text of the message
+const char* Export_EbuQc::Html_Style()
+{
+    return
+        "      .EbuQc { display: flex; justify-content: space-between; align-items: center; gap: 8px; }\n"
+        "      .EbuQcCard { flex: none; }\n"
+        "      .EbuQcCard img { display: block; }\n";
+}
+
+//---------------------------------------------------------------------------
+static string Html_Escape(const char* Value)
+{
+    string Result;
+    for (; *Value; Value++)
+        switch (*Value)
+        {
+            case '&': Result+="&amp;"; break;
+            case '<': Result+="&lt;"; break;
+            case '>': Result+="&gt;"; break;
+            case '"': Result+="&quot;"; break;
+            default : Result+=*Value;
+        }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+// Cards of the items of the messages of a field, the items of the EBU QC output, one card per item; empty if the field
+// is not a conformance message. A card is the picture of the card of the version of the item used drawn by qc.ebu.io
+// (278x386 pixels, shown at 180x250), linked to the page of this version.
+Ztring Export_EbuQc::Html_Cards(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, size_t Pos)
+{
+    vector<ebuqc_message> Messages;
+    ebuqc_messages_reader::Get(MI, StreamKind, StreamPos, Messages, string(), Pos, Pos+1);
+    if (Messages.empty())
+        return Ztring();
+
+    //Items
+    vector<ebuqc_item_id> Items;
+    const auto Place_Item=Place_Item_Get(MI, StreamKind, StreamPos);
+    #if MEDIAINFO_CONFORMANCE
+        const auto Adm=StreamKind==Stream_Audio && !Adm_Version_Get(MI, StreamPos).empty();
+        for (const auto& Message : Messages)
+        {
+            const auto Item=Message_Item_Get(Message, Place_Item, Adm);
+            if (find(Items.begin(), Items.end(), Item)==Items.end())
+                Items.push_back(Item);
+        }
+    #else //MEDIAINFO_CONFORMANCE
+        Items.push_back(Place_Item); //Text only messages, in the item of their place
+    #endif //MEDIAINFO_CONFORMANCE
+
+    //Cards
+    string Result;
+    for (const auto Item : Items)
+    {
+        const auto& Item_Info=EbuQc_Items[Item];
+        string Version(Item_Info.EBUQCVersion); //"4.0" in the URL of a version is "4-0-0"
+        if (count(Version.begin(), Version.end(), '.')==1)
+            Version+=".0";
+        replace(Version.begin(), Version.end(), '.', '-');
+        const auto Url=string("https://qc.ebu.io/items/")+Item_Info.EBUQCID+"/versions/"+Version+'/';
+        Result+="            <a class=\"EbuQcCard\" href=\""+Url+"\"><img src=\""+Url+"image/card/small/\" width=\"180\" height=\"250\" alt=\""+Item_Info.EBUQCID+" v"+Item_Info.EBUQCVersion+' '+Html_Escape(Item_Info.EBUQCName)+"\"></a>\n";
+    }
+    return Ztring().From_UTF8(Result);
 }
 
 //***************************************************************************
