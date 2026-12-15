@@ -9639,26 +9639,21 @@ void File_Adm::Streams_Fill()
     // Errors - EBU profiles
     const auto IsEbu3392 = Config_AdmProfile.Ebu3392 >= 1 && Config_AdmProfile.Ebu3392 <= sizeof(Ebu3392_Limits) / sizeof(Ebu3392_Limits[0]);
     const auto IsEbu3393 = Config_AdmProfile.Ebu3393 == 1 || IsEbu3393_InFile;
-    if (IsEbu3392) {
-        Ebu_Check(File_Adm_Private, Ebu3392_Limits[Config_AdmProfile.Ebu3392 - 1], Config_AdmProfile.Ebu3392_Types, false, Source_Ebu3392, Container_TrackCount);
-    }
-    if (IsEbu3393) {
-        Ebu_Check(File_Adm_Private, Ebu3393_Limits, 0, true, Source_Ebu3393, Container_TrackCount);
-    }
-    if ((IsEbu3392 || IsEbu3393) && !File_Adm_Private->IsPartial && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty() && File_Adm_Private->Version <= Version_Max) {
-        // Profiles are based on the ADM format, content with errors about the ADM format itself is not compliant with them
-        auto HasErrors = [&](source Source) {
-            for (size_t t = 0; t < item_Max; t++) {
-                for (const auto& Item : File_Adm_Private->Items[t].Items) {
-                    if (!Item.Errors[Error][Source].empty()) {
-                        return true;
-                    }
+    // Profiles are based on the ADM format, content with errors about the ADM format itself is not compliant with them
+    auto HasErrors = [&](source Source) {
+        for (size_t t = 0; t < item_Max; t++) {
+            for (const auto& Item : File_Adm_Private->Items[t].Items) {
+                if (!Item.Errors[Error][Source].empty()) {
+                    return true;
                 }
             }
-            return false;
-        };
-        const auto HasErrors_Adm = HasErrors(Source_ADM);
-        if (IsEbu3392 && !HasErrors_Adm && !HasErrors(Source_Ebu3392)) {
+        }
+        return false;
+    };
+    const auto CanBeCompliant = !File_Adm_Private->IsPartial && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty() && File_Adm_Private->Version <= Version_Max && !HasErrors(Source_ADM);
+    if (IsEbu3392) {
+        Ebu_Check(File_Adm_Private, Ebu3392_Limits[Config_AdmProfile.Ebu3392 - 1], Config_AdmProfile.Ebu3392_Types, false, Source_Ebu3392, Container_TrackCount);
+        if (CanBeCompliant && !HasErrors(Source_Ebu3392)) {
             auto Name = "urn:ebu:tech:3392:1.0:" + to_string(Config_AdmProfile.Ebu3392);
             if (Config_AdmProfile.Ebu3392_Types) {
                 static const char TypeLetters[] = "dmohb"; // Ordered by typeLabel value
@@ -9671,7 +9666,26 @@ void File_Adm::Streams_Fill()
             }
             Fill(Stream_General, 0, General_CompliantWith, Name);
         }
-        if (IsEbu3393 && !HasErrors_Adm && !HasErrors(Source_Ebu3393)) {
+    }
+    else if (CanBeCompliant && !HasErrors(Source_Ebu3392)) {
+        // Not requested, the lowest level the content is compliant with is listed and the messages are not shown
+        for (size_t Level = 0; Level < sizeof(Ebu3392_Limits) / sizeof(Ebu3392_Limits[0]); Level++) {
+            Ebu_Check(File_Adm_Private, Ebu3392_Limits[Level], 0, false, Source_Ebu3392, Container_TrackCount);
+            if (!HasErrors(Source_Ebu3392)) {
+                Fill(Stream_General, 0, General_CompliantWith, "urn:ebu:tech:3392:1.0:" + to_string(Level + 1));
+                break;
+            }
+            for (size_t t = 0; t < item_Max; t++) {
+                for (auto& Item : File_Adm_Private->Items[t].Items) {
+                    Item.Errors[Error][Source_Ebu3392].clear();
+                    Item.Errors[Warning][Source_Ebu3392].clear();
+                }
+            }
+        }
+    }
+    if (IsEbu3393) {
+        Ebu_Check(File_Adm_Private, Ebu3393_Limits, 0, true, Source_Ebu3393, Container_TrackCount);
+        if (Config_AdmProfile.Ebu3393 == 1 && CanBeCompliant && !HasErrors(Source_Ebu3393)) { // Not listed when only declared by the content, it is already in the ADM profile field
             Fill(Stream_General, 0, General_CompliantWith, "urn:ebu:tech:3393:1.0:1");
         }
     }
