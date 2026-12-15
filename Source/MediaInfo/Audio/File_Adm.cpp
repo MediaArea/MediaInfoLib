@@ -2538,6 +2538,13 @@ struct Item_Struct {
                 NewValue.Args.clear();
                 Error.push_back(std::move(NewValue));
             }
+            else if (!NewValue.Path.empty() && !NewValue.Path[(size_t)e::Magic]) {
+                //More errors about attributes or elements are not listed, the item is their place
+                NewValue.Path = "[...]";
+                NewValue.Id = conformance::None;
+                NewValue.Args.clear();
+                Error.push_back(std::move(NewValue));
+            }
         }
     }
     void AddError(error_Type Error_Type, item Item_Type, size_t i, adm_error NewValue, source Source = Source_ADM) {
@@ -3121,6 +3128,9 @@ static void MoveErrors (file_adm_private* File_Adm_Private, item Up_Type) {
                                 string Intermediate2 = ':' + CraftName(Up_Info.Name);
                                 if (Error.Path.rfind(Intermediate2, 0) || Error.Path.size() <= Intermediate2.size() || !isdigit(Error.Path[Intermediate2.size()])) {
                                     Intermediate = Intermediate2 + to_string(k - k_Start);
+                                }
+                                if (Error.Path[0] != ':') { // "[...]" of the item, it becomes a path
+                                    Intermediate += ':';
                                 }
                                 Error.Path.insert(0, ':' + CraftName(item_Infos[Up_Type].Name) + to_string(i) + Intermediate);
                             }
@@ -6599,6 +6609,9 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 }
                 else if (!Value.empty() && Value[0] && Value.size() >= 5 && !Value.compare(Value.size() - 5, 5, "[...]")) {
                     Message_Id = conformance::Adm_Messages_MoreThanLimit;
+                    if (Value.size() == 5) { // More errors about attributes or elements, the place is the item
+                        Field = item_Infos[item_Type].Name ? (CraftName(item_Infos[item_Type].Name) + to_string(i)) : string("GeneralCompliance");
+                    }
                 }
                 if (!Value.empty() && Value[0] == '!') {
                     auto End = Value.find('!', 1);
@@ -6692,8 +6705,11 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                     }
                     Errors_Data[ErrorType].push_back(Data);
                 }
-                else if (Error_Count_Per_Type[ErrorType] == 9)
+                else if (Error_Count_Per_Type[ErrorType] == 256)
                 {
+                    if (!Value.empty() && !Value[0]) { // Error about an attribute or element, the place is the type of item
+                        Field = item_Infos[item_Type].Name ? CraftName(item_Infos[item_Type].Name) : string("GeneralCompliance");
+                    }
                     Errors_Field[ErrorType].push_back(Field);
                     Errors_Value[ErrorType].push_back("[...]");
                     conformance::data Message_Data;
