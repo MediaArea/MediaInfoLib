@@ -111,6 +111,7 @@ HEADERS += \
         ../../Source/MediaInfo/Duplicate/File__Duplicate_MpegTs.h \
         ../../Source/MediaInfo/Export/Export_EbuCore.h \
         ../../Source/MediaInfo/Export/Export_EbuCorePlus.h \
+        ../../Source/MediaInfo/Export/Export_EbuQc.h \
         ../../Source/MediaInfo/Export/Export_Niso.h \
         ../../Source/MediaInfo/Export/Export_Graph.h \
         ../../Source/MediaInfo/Export/Export_Graph_gvc_Include.h \
@@ -369,6 +370,7 @@ SOURCES += \
         ../../Source/MediaInfo/Duplicate/File__Duplicate_MpegTs.cpp \
         ../../Source/MediaInfo/Export/Export_EbuCore.cpp \
         ../../Source/MediaInfo/Export/Export_EbuCorePlus.cpp \
+        ../../Source/MediaInfo/Export/Export_EbuQc.cpp \
         ../../Source/MediaInfo/Export/Export_Niso.cpp \
         ../../Source/MediaInfo/Export/Export_Graph.cpp \
         ../../Source/MediaInfo/Export/Export_Fims.cpp \

@@ -640,6 +640,47 @@ static void Csv_Append(std::string& Result, const char* Value)
 }
 
 //---------------------------------------------------------------------------
+// EBU QC items of the messages
+struct ebuqc_line
+{
+    id                  Id;
+    const char*         Item;
+    const char*         Argument;
+    const char*         Value;
+};
+static const ebuqc_line EbuQc_Lines[]=
+{
+    #define EBUQC_PLACE(_Stream, _Format, _Item)
+    #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value) {_Id, _Item, _Argument, _Value},
+    #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_MESSAGE
+    #undef EBUQC_PLACE
+};
+
+//---------------------------------------------------------------------------
+// "Item" for all the arguments, "Argument=Value:Item" for each value of an argument, nothing for the item of the place
+static std::string EbuQc_Get(id Id)
+{
+    std::string Result;
+    for (const auto& Line : EbuQc_Lines)
+    {
+        if (Line.Id!=Id)
+            continue;
+        if (!Result.empty())
+            Result+=' ';
+        if (*Line.Argument)
+        {
+            Result+=Line.Argument;
+            Result+='=';
+            Result+=Line.Value;
+            Result+=':';
+        }
+        Result+=Line.Item;
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
 std::string Catalog_Get()
 {
     static const char* Level_Names[]=
@@ -650,7 +691,7 @@ std::string Catalog_Get()
     };
     static_assert(sizeof(Level_Names)/sizeof(Level_Names[0])==Conformance_Max, "");
 
-    std::string Result("Identifier,Level,Field,Text\n");
+    std::string Result("Identifier,Level,Field,Text,EBUQC\n");
     for (size_t i=None+1; i<Max; i++)
     {
         const auto& Message=Messages[i];
@@ -661,6 +702,8 @@ std::string Catalog_Get()
         Csv_Append(Result, Message.Field);
         Result+=',';
         Csv_Append(Result, Text_Parts_Get(Message.Text, nullptr, false).To_String().c_str());
+        Result+=',';
+        Csv_Append(Result, EbuQc_Get((id)i).c_str());
         Result+='\n';
     }
     return Result;
