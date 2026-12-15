@@ -197,7 +197,7 @@ CONFORMANCE_MESSAGE(General_Messages_MoreThanLimit,                 Conformance_
 // ITU-T T.35 (HEVC, AVC, AV2, Matroska...)
 //***************************************************************************
 
-CONFORMANCE_MESSAGE_ALWAYS(T35_SmpteSt209410_Malformed,                             Conformance_Error,          "SMPTE_ST_2049_CVT Coherency",              "Bitstream is malformed, parsing ran out of data before the end of the syntax")
+CONFORMANCE_MESSAGE_ALWAYS(T35_SmpteSt209410_Malformed,                             Conformance_Error,          "SMPTE_ST_2094_CVT Coherency",              "Bitstream is malformed, parsing ran out of data before the end of the syntax")
 
 //***************************************************************************
 // MPEG-4
