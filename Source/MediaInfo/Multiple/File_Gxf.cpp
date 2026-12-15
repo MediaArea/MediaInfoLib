@@ -427,6 +427,8 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     }
 
                 Merge(*Temp.Parsers[0], Stream_Video, 0, StreamPos_Last);
+                if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate).empty() && Gxf_FrameRate(Temp.FrameRate_Code))
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Gxf_FrameRate(Temp.FrameRate_Code));
                 Fill(Stream_Video, StreamPos_Last, Video_CodecID, Temp.MediaType);
 
                 Fill(Stream_Video, StreamPos_Last, Video_ID, StreamID, 10, true);
