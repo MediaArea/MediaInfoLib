@@ -1562,7 +1562,7 @@ CONFORMANCE_MESSAGE(Adm_UIDvvvvvvvv_NotPermittedDolbyE,                         
 CONFORMANCE_MESSAGE(Adm_audioChannelFormatIDRefxxxx_NotPermitted,                   Conformance_Error,          "audioTrackUID{i} audioChannelFormatIDRef", "audioChannelFormatIDRef attribute xxxx value is not permitted|actual: \"{actual}\"|expected: [0001..0006] or [0801..0806]")
 CONFORMANCE_MESSAGE(Adm_audioChannelFormatIDRefyyyy_NotPermitted,                   Conformance_Error,          "audioTrackUID{i} audioChannelFormatIDRef", "audioChannelFormatIDRef attribute yyyy value is not permitted|actual: \"{actual}\"|expected: 0001")
 CONFORMANCE_MESSAGE(Adm_audioPackFormatIDRefxxxx_NotPermitted,                      Conformance_Error,          "audioTrackUID{i} audioPackFormatIDRef",    "audioPackFormatIDRef attribute xxxx value is not permitted|actual: \"{actual}\"|expected: 0002 or 0003 or 0802 or 0803")
-CONFORMANCE_MESSAGE(Adm_numIDs_LessThanAudioTrackUIDCount,                          Conformance_Error,          "transportTrackFormat{i} numIDs",           "numIDs attribute value is less than audioTrackUID element count|actual: \"{numIDs}\"|expected: >={count}")
+CONFORMANCE_MESSAGE(Adm_numIDs_MoreThanAudioTrackUIDCount,                          Conformance_Error,          "transportTrackFormat{i} numIDs",           "numIDs attribute value is more than audioTrackUID element count|actual: \"{numIDs}\"|expected: <={count}")
 
 //***************************************************************************
 // ADM (generic checks of attributes and elements, other messages)

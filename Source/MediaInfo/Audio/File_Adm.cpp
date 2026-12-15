@@ -9658,8 +9658,8 @@ void File_Adm::Streams_Fill()
             auto numIDs_Int = strtoul(numIDs.c_str(), nullptr, 10);
             if (to_string(numIDs_Int) != numIDs) {
             }
-            else if (numIDs_Int < TrackUIDs.size()) {
-                TransportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_numIDs_LessThanAudioTrackUIDCount, {{"i", i}, {"numIDs", numIDs}, {"count", TrackUIDs.size()}}), Source_AdvSSE_1);
+            else if (numIDs_Int > TrackUIDs.size()) {
+                TransportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_numIDs_MoreThanAudioTrackUIDCount, {{"i", i}, {"numIDs", numIDs}, {"count", TrackUIDs.size()}}), Source_AdvSSE_1);
             }
         }
     }   
