@@ -47,8 +47,9 @@ std::string URL_Encoded_Encode(const std::string& URL)
     std::string Result;
     for (std::string::size_type Pos=0; Pos<URL.size(); Pos++)
     {
-        auto Char=URL[Pos];
+        auto Char=(unsigned char)URL[Pos]; //Not char, which may be signed
         if (Char<=0x2C
+         || Char>=0x7F
          || Char==0x2E
          || Char==0x2F
          || Char==0x3A
