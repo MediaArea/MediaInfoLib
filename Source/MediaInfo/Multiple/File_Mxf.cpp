@@ -7179,7 +7179,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
     if ((!HeaderPartition || HeaderPartition->Status!=0x04) && (!FooterPartition || FooterPartition->Status!=0x04))
         Error(conformance::Mxf_HeaderFooterPartitionStatus_Wrong, {});
     if (!FooterPartition)
-        Error(FooterPartition_IsNotAtRandomIndexPack()?conformance::Mxf_FooterPartition_NotAtRandomIndexPackOffset:conformance::Mxf_FooterPartition_Missing, {});
+        Error(FooterPartition_IsNotAtRandomIndexPack()?conformance::Mxf_FooterPartition_MissingAtRandomIndexPackOffset:conformance::Mxf_FooterPartition_Missing, {});
     else if (FooterPartition->HeaderByteCount && FooterPartition->Status!=0x04)
         Error(conformance::Mxf_FooterPartitionStatus_WrongWithHeaderMetadata, {});
     if (!RandomIndexPacks_AlreadyParsed)
@@ -13435,7 +13435,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
     }
     if (!HeaderPartition && Error(conformance::Mxf_HeaderPartition_Missing, {}))
         return Errors;
-    if (!FooterPartition && Error(FooterPartition_IsNotAtRandomIndexPack()?conformance::Mxf_FooterPartition_NotAtRandomIndexPackOffset:conformance::Mxf_FooterPartition_Missing, {}))
+    if (!FooterPartition && Error(FooterPartition_IsNotAtRandomIndexPack()?conformance::Mxf_FooterPartition_MissingAtRandomIndexPackOffset:conformance::Mxf_FooterPartition_Missing, {}))
         return Errors;
     if (HeaderPartition && FooterPartition && HeaderPartition->Status!=0x04 && !FooterPartition->HeaderByteCount && Error(conformance::Mxf_HeaderMetadata_MissingInFooterPartition, {}))
         return Errors;
