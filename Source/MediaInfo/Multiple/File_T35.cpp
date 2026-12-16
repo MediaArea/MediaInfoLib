@@ -111,10 +111,10 @@ void File_T35::Read_Buffer_Continue()
     {
         Picture_Fill(*Picture_Output);
         #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
-            if (!Picture_Output->GA94_03.empty())
+            for (const auto& Message : Picture_Output->GA94_03)
             {
                 Element_Begin1("Reordered DTVCC Transport");
-                GA94_03_Parse(Picture_Output->GA94_03.data(), Picture_Output->GA94_03.size());
+                GA94_03_Parse(Message.data(), Message.size());
                 Element_End0();
             }
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
@@ -284,7 +284,7 @@ void File_T35::GA94_03(const int8u* Data, size_t Size)
 {
     GA94_03_IsPresent=true;
     if (Pictures_Reordered)
-        Picture().GA94_03.assign(Data, Data+Size);
+        Picture().GA94_03.emplace_back(Data, Data+Size);
     else
         GA94_03_Parse(Data, Size);
 }

@@ -1226,7 +1226,19 @@ void File_Hevc::Header_Parse()
 //---------------------------------------------------------------------------
 bool File_Hevc::Header_Parser_QuickSearch_IsSearched(const int8u* Header)
 {
-    return Streams[(Header[0]&0x7E)>>1].Searching_Payload;
+    const auto nal_unit_type=(Header[0]&0x7E)>>1;
+    if (Streams[nal_unit_type].Searching_Payload)
+        return true;
+
+    #if defined(MEDIAINFO_T35_YES)
+        if (nal_unit_type<32 && T35_Parser && T35_Parser->Picture_Decoded)
+        {
+            //Picture not parsed (e.g. before the first picture parameter set), the content of the messages of its access unit is not for the next picture parsed
+            T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
+            T35_Parser->Picture_Decoded.reset();
+        }
+    #endif //defined(MEDIAINFO_T35_YES)
+    return false;
 }
 
 //---------------------------------------------------------------------------
@@ -2853,7 +2865,8 @@ void File_Hevc::T35_Pictures_Output(int32u seq_parameter_set_id)
                         Element_Code=0x4741393400000003LL;
                         int8u Demux_Level_Save=Demux_Level;
                         Demux_Level=8; //Ancillary
-                        Demux(GA94_03.data(), GA94_03.size(), ContentType_MainStream);
+                        for (const auto& Message : GA94_03)
+                            Demux(Message.data(), Message.size(), ContentType_MainStream);
                         Demux_Level=Demux_Level_Save;
                         Element_Code=Element_Code_Old;
                     }
