@@ -949,6 +949,7 @@ namespace Elements
     const int64u moof=0x6D6F6F66;
     const int64u moof_mfhd=0x6D666864;
     const int64u moof_traf=0x74726166;
+    const int64u moof_traf_csgp=0x63736770;
     const int64u moof_traf_sbgp=0x73626770;
     const int64u moof_traf_sgpd=0x73677064;
     const int64u moof_traf_sdtp=0x73647470;
@@ -1042,6 +1043,7 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl=0x7374626C;
     const int64u moov_trak_mdia_minf_stbl_co64=0x636F3634;
     const int64u moov_trak_mdia_minf_stbl_cslg=0x63736C67;
+    const int64u moov_trak_mdia_minf_stbl_csgp=0x63736770;
     const int64u moov_trak_mdia_minf_stbl_ctts=0x63747473;
     const int64u moov_trak_mdia_minf_stbl_sbgp=0x73626770;
     const int64u moov_trak_mdia_minf_stbl_sdtp=0x73647470;
@@ -1410,6 +1412,7 @@ void File_Mpeg4::Data_Parse()
         ATOM(moof_mfhd)
         LIST(moof_traf)
             ATOM_BEGIN
+            ATOM(moof_traf_csgp)
             ATOM(moof_traf_sbgp)
             ATOM(moof_traf_sgpd)
             ATOM(moof_traf_sdtp)
@@ -1516,6 +1519,7 @@ void File_Mpeg4::Data_Parse()
                         ATOM_BEGIN
                         ATOM(moov_trak_mdia_minf_stbl_co64)
                         ATOM(moov_trak_mdia_minf_stbl_cslg)
+                        ATOM(moov_trak_mdia_minf_stbl_csgp)
                         ATOM(moov_trak_mdia_minf_stbl_ctts)
                         ATOM(moov_trak_mdia_minf_stbl_sgpd)
                         ATOM(moov_trak_mdia_minf_stbl_sdtp)
@@ -7259,6 +7263,107 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_ctts()
 }
 
 //---------------------------------------------------------------------------
+void File_Mpeg4::moov_trak_mdia_minf_stbl_csgp()
+{
+    NAME_VERSION_FLAG("Compact Sample to Group", 0);
+
+    //Parsing
+    static const int8u FieldSizes[4]={4, 8, 16, 32};
+    bool index_msb_indicates_fragment_local_description, grouping_type_parameter_present;
+    int8u pattern_size_code, count_size_code, index_size_code;
+    Get_Flags (Flags,    7, index_msb_indicates_fragment_local_description, "index_msb_indicates_fragment_local_description");
+    Get_Flags (Flags,    6, grouping_type_parameter_present,    "grouping_type_parameter_present");
+    Get_FlagsM((Flags>>4)&0x3, pattern_size_code,               "pattern_size_code");
+    Get_FlagsM((Flags>>2)&0x3, count_size_code,                 "count_size_code");
+    Get_FlagsM( Flags    &0x3, index_size_code,                 "index_size_code");
+    auto pattern_size=FieldSizes[pattern_size_code];
+    auto count_size=FieldSizes[count_size_code];
+    auto index_size=FieldSizes[index_size_code];
+    int32u grouping_type, pattern_count;
+    Get_C4 (grouping_type,                                      "grouping_type");
+    if (grouping_type_parameter_present)
+        Skip_C4(                                                "grouping_type_parameter");
+    Get_B4 (pattern_count,                                      "pattern_count");
+    auto& Stream=Streams[moov_trak_tkhd_TrackID];
+    #if MEDIAINFO_CONFORMANCE
+        auto IsProl=grouping_type==0x70726F6C; //prol
+        auto IsRoll=grouping_type==0x726F6C6C; //roll
+        if (IsProl)
+            Stream.sbgp_IsPresent=true;
+        auto& sbgp=Stream.sbgp;
+    #else
+        (void)Stream;
+        (void)grouping_type;
+    #endif
+    BS_Begin();
+    Loop_CheckValue_BS(pattern_count, pattern_size+count_size, "pattern_count");
+    struct pattern
+    {
+        int32u                  pattern_length;
+        int32u                  sample_count;
+    };
+    std::vector<pattern> Patterns;
+    Patterns.reserve(pattern_count);
+    int64u totalPatternLength=0;
+    for (int32u Pos=0; Pos<pattern_count; Pos++)
+    {
+        Element_Begin1("pattern");
+        int32u pattern_length, sample_count;
+        Get_S4 (pattern_size, pattern_length,                   "pattern_length"); Element_Info1(pattern_length);
+        Get_S4 (count_size, sample_count,                       "sample_count"); Element_Info1(sample_count);
+        Patterns.push_back({pattern_length, sample_count});
+        totalPatternLength+=pattern_length;
+        Element_End0();
+    }
+    if (totalPatternLength>Data_BS_Remain()/index_size)
+    {
+        BS_End();
+        Trusted_IsNot("pattern_length");
+        return;
+    }
+    int64u Total=0;
+    for (const auto& Pattern : Patterns)
+    {
+        Element_Begin1("sample_group_description_indexes");
+        Element_Info1(Total);
+        #if MEDIAINFO_CONFORMANCE
+            int64u RunStart=0;
+            int32u RunIndex=0;
+        #endif
+        for (int64u Pos=0; Pos<=Pattern.pattern_length; Pos++)
+        {
+            int32u sample_group_description_index=0;
+            if (Pos<Pattern.pattern_length)
+            {
+                Get_S4 (index_size, sample_group_description_index, "sample_group_description_index");
+                if (index_msb_indicates_fragment_local_description)
+                    sample_group_description_index&=~(((int32u)1)<<(index_size-1));
+            }
+            #if MEDIAINFO_CONFORMANCE
+                if (sample_group_description_index==RunIndex)
+                    continue;
+                if (RunIndex && RunStart<Pattern.sample_count) //A run of samples in the group ends here, 0 means that the samples are not in a group of this type
+                {
+                    if (IsProl)
+                        sbgp.push_back({Stream.FramePos_Offset+Total+RunStart, Stream.FramePos_Offset+Total+Pattern.sample_count, RunIndex, Pattern.pattern_length, (int32u)(Pos-RunStart)});
+                    if (IsRoll)
+                        Stream.sbgp_roll_IsPresent=true;
+                }
+                RunStart=Pos;
+                RunIndex=sample_group_description_index;
+            #endif
+        }
+        Total+=Pattern.sample_count;
+        Element_End0();
+    }
+    BS_End();
+    Element_Info2(Total, " samples");
+    #if !MEDIAINFO_TRACE && !MEDIAINFO_CONFORMANCE
+        (void)Total;
+    #endif
+}
+
+//---------------------------------------------------------------------------
 void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
 {
     NAME_VERSION_FLAG("Sample to Group", 1);
@@ -7291,7 +7396,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
         Get_B4 (group_description_index,                        "group_description_index"); Element_Info1(group_description_index);
         #if MEDIAINFO_CONFORMANCE
             if (IsProl && group_description_index&0xFFFF)
-                sbgp.push_back({Stream.FramePos_Offset+Total, Stream.FramePos_Offset+Total+sample_count, group_description_index&0xFFFF});
+                sbgp.push_back({Stream.FramePos_Offset+Total, Stream.FramePos_Offset+Total+sample_count, group_description_index&0xFFFF, 0, 0});
             if (IsRoll && sample_count && group_description_index&0xFFFF) //0 means that the samples are not in a group of this type
                 Stream.sbgp_roll_IsPresent=true;
         #endif

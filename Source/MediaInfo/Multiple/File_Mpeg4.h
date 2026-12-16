@@ -44,6 +44,8 @@ struct sbgp_struct
     int64u                      FirstSample;
     int64u                      LastSample;
     int32u                      group_description_index;
+    int32u                      PatternLength; //csgp: the run repeats every PatternLength samples until LastSample, 0 if no repetition
+    int32u                      RunLength; //csgp: count of samples of the run in each repetition
 };
 
 //***************************************************************************
@@ -165,6 +167,7 @@ private :
     void moof();
     void moof_mfhd();
     void moof_traf();
+    void moof_traf_csgp() { moov_trak_mdia_minf_stbl_csgp(); }
     void moof_traf_sbgp() { moov_trak_mdia_minf_stbl_sbgp(); }
     void moof_traf_sgpd() { moov_trak_mdia_minf_stbl_sgpd(); }
     void moof_traf_sdtp();
@@ -236,6 +239,7 @@ private :
     void moov_trak_mdia_minf_stbl();
     void moov_trak_mdia_minf_stbl_cslg();
     void moov_trak_mdia_minf_stbl_co64();
+    void moov_trak_mdia_minf_stbl_csgp();
     void moov_trak_mdia_minf_stbl_ctts();
     void moov_trak_mdia_minf_stbl_sbgp();
     void moov_trak_mdia_minf_stbl_sdtp();
