@@ -392,8 +392,13 @@ void conformance_data::Merge_Conformance(bool FromConfig)
             }
             else {
                 if (Conformance_Total.size() == Limit) {
+                    static const conformance::id TooMany_Ids[Conformance_Max] = {
+                        conformance::General_Messages_MoreThanLimit,
+                        conformance::General_Messages_MoreThanLimitWarning,
+                        conformance::General_Messages_MoreThanLimitInformation,
+                    };
                     field_value TooMany;
-                    TooMany.Id = conformance::General_Messages_MoreThanLimit;
+                    TooMany.Id = TooMany_Ids[Level];
                     TooMany.Field = conformance::Field_Get(TooMany.Id, TooMany.Args);
                     TooMany.Value = conformance::Text_Get(TooMany.Id, TooMany.Args);
                     Conformance_Total.push_back(TooMany);

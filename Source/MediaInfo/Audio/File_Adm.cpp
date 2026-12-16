@@ -2538,6 +2538,13 @@ struct Item_Struct {
                 NewValue.Args.clear();
                 Error.push_back(std::move(NewValue));
             }
+            else if (!NewValue.Path.empty() && !NewValue.Path[(size_t)e::Magic]) {
+                //More errors about attributes or elements are not listed, the item is their place
+                NewValue.Path = "[...]";
+                NewValue.Id = conformance::None;
+                NewValue.Args.clear();
+                Error.push_back(std::move(NewValue));
+            }
         }
     }
     void AddError(error_Type Error_Type, item Item_Type, size_t i, adm_error NewValue, source Source = Source_ADM) {
@@ -3121,6 +3128,9 @@ static void MoveErrors (file_adm_private* File_Adm_Private, item Up_Type) {
                                 string Intermediate2 = ':' + CraftName(Up_Info.Name);
                                 if (Error.Path.rfind(Intermediate2, 0) || Error.Path.size() <= Intermediate2.size() || !isdigit(Error.Path[Intermediate2.size()])) {
                                     Intermediate = Intermediate2 + to_string(k - k_Start);
+                                }
+                                if (Error.Path[0] != ':') { // "[...]" of the item, it becomes a path
+                                    Intermediate += ':';
                                 }
                                 Error.Path.insert(0, ':' + CraftName(item_Infos[Up_Type].Name) + to_string(i) + Intermediate);
                             }
@@ -6599,6 +6609,9 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 }
                 else if (!Value.empty() && Value[0] && Value.size() >= 5 && !Value.compare(Value.size() - 5, 5, "[...]")) {
                     Message_Id = conformance::Adm_Messages_MoreThanLimit;
+                    if (Value.size() == 5) { // More errors about attributes or elements, the place is the item
+                        Field = item_Infos[item_Type].Name ? (CraftName(item_Infos[item_Type].Name) + to_string(i)) : string("GeneralCompliance");
+                    }
                 }
                 if (!Value.empty() && Value[0] == '!') {
                     auto End = Value.find('!', 1);
@@ -6692,8 +6705,11 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                     }
                     Errors_Data[ErrorType].push_back(Data);
                 }
-                else if (Error_Count_Per_Type[ErrorType] == 9)
+                else if (Error_Count_Per_Type[ErrorType] == 256)
                 {
+                    if (!Value.empty() && !Value[0]) { // Error about an attribute or element, the place is the type of item
+                        Field = item_Infos[item_Type].Name ? CraftName(item_Infos[item_Type].Name) : string("GeneralCompliance");
+                    }
                     Errors_Field[ErrorType].push_back(Field);
                     Errors_Value[ErrorType].push_back("[...]");
                     conformance::data Message_Data;
@@ -6772,7 +6788,19 @@ static const ebu_profile_limits Ebu3392_Limits[] = {
     {  0,   0,   0,   0,  0,  0, 0,   0,   0,   0, 0,    0,   0,   0, false }, // Level 4
 };
 static const ebu_profile_limits Ebu3393_Limits =
-    { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128,   0, true  };
+    { 32, 128,   0, 128, 32, 32, 6,   0, 128, 256, 5, 1024, 128, 128, true  };
+
+// Arguments of Adm_version_NotPermitted, with the value of the version attribute of audioFormatExtended if present
+static conformance::args Version_Args(const file_adm_private* File_Adm_Private, conformance::args Args) {
+    auto Actual = File_Adm_Private->Version_String;
+    if (Actual.empty() && File_Adm_Private->Version) {
+        Actual = "ITU-R_BS.2076-" + to_string(File_Adm_Private->Version);
+    }
+    if (!Actual.empty()) {
+        Args.emplace_back("actual", std::move(Actual));
+    }
+    return Args;
+}
 
 static int Ebu_TypeFromID(const string& ID) {
     // XX_yyyyxxxx[...], yyyy is the typeLabel
@@ -7047,10 +7075,10 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
         const auto Version = File_Adm_Private->Version;
         if (Is3392 ? (Version != 1) : (Version != 2 && Version != 3)) {
             if (Is3392) {
-                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, {{"expected", "ITU-R_BS.2076-1"}});
+                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, Version_Args(File_Adm_Private, {{"expected", "ITU-R_BS.2076-1"}}));
             }
             else {
-                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, {{"expected1", "ITU-R_BS.2076-2"}, {"expected2", "ITU-R_BS.2076-3"}});
+                AddError(item_audioFormatExtended, 0, conformance::Adm_version_NotPermitted, Version_Args(File_Adm_Private, {{"expected1", "ITU-R_BS.2076-2"}, {"expected2", "ITU-R_BS.2076-3"}}));
             }
         }
     }
@@ -8842,18 +8870,20 @@ void File_Adm::Streams_Fill()
                 Items[MaxCounts[item_Type]].AddError(Error, Adm_Message(conformance::Adm_ElementCount_MoreThanMaximum, {{"item_Type", MaxCounts[item_Type]}, {"name", CraftName(item_Infos[item_Type].Name)}, {"actual", Items.size()}, {"expected", MaxCounts[item_Type]}}), Source_DolbyE_1_2);
             }
             if (item_Type == item_audioObject) {
-                for (auto& Object : Items) {
+                for (size_t i = 0; i < Items.size(); i++) {
+                    auto& Object = Items[i];
                     auto TrackUIDRef_Count = Object.Elements[audioObject_audioTrackUIDRef].size();
                     if (TrackUIDRef_Count <= 1 || TrackUIDRef_Count > 6) {
-                        Object.AddError(Error, Adm_Message(conformance::Adm_audioTrackUIDRefCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", MaxCounts[item_Type]}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
+                        Object.AddError(Error, Adm_Message(conformance::Adm_audioTrackUIDRefCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", i}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
                     }
                 }
             }
             if (item_Type == item_transportTrackFormat) {
-                for (auto& transportTrackFormat : Items) {
-                    auto TrackUIDRef_Count = transportTrackFormat.Elements[transportTrackFormat_audioTrack].size();
-                    if (TrackUIDRef_Count <= 1 || TrackUIDRef_Count > 8) {
-                        transportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_audioTrackCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", MaxCounts[item_Type]}, {"actual", TrackUIDRef_Count}}), Source_DolbyE_1_2);
+                for (size_t i = 0; i < Items.size(); i++) {
+                    auto& transportTrackFormat = Items[i];
+                    auto Track_Count = transportTrackFormat.Elements[transportTrackFormat_audioTrack].size();
+                    if (Track_Count != 1) {
+                        transportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_audioTrackCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", i}, {"actual", Track_Count}}), Source_DolbyE_1_2);
                     }
                 }
             }
@@ -8943,7 +8973,7 @@ void File_Adm::Streams_Fill()
         for (auto Version : IsAdvSSE_Versions) {
             if (Version == 1) {
                 if (File_Adm_Private->Version != 3 && !File_Adm_Private->Items[item_audioFormatExtended].Items.empty()) {
-                    Root[0].AddError(Error, Adm_Message(conformance::Adm_Version_NotPermitted, {{"actual", File_Adm_Private->Version}}), Source_AdvSSE_1);
+                    File_Adm_Private->Items[item_audioFormatExtended].Items[0].AddError(Error, Adm_Message(conformance::Adm_version_NotPermitted, Version_Args(File_Adm_Private, {{"path", "audioFormatExtended"}, {"expected", "ITU-R_BS.2076-3"}})), Source_AdvSSE_1);
                 }
             }
         }
@@ -9630,8 +9660,8 @@ void File_Adm::Streams_Fill()
             auto numIDs_Int = strtoul(numIDs.c_str(), nullptr, 10);
             if (to_string(numIDs_Int) != numIDs) {
             }
-            else if (numIDs_Int < TrackUIDs.size()) {
-                TransportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_numIDs_LessThanAudioTrackUIDCount, {{"i", i}, {"numIDs", numIDs}, {"count", TrackUIDs.size()}}), Source_AdvSSE_1);
+            else if (numIDs_Int > TrackUIDs.size()) {
+                TransportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_numIDs_MoreThanAudioTrackUIDCount, {{"i", i}, {"numIDs", numIDs}, {"count", TrackUIDs.size()}}), Source_AdvSSE_1);
             }
         }
     }   

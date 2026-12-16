@@ -78,7 +78,6 @@ EBUQC_MESSAGE(Adm_AdvSSEmissionProfile_Missing,                             "018
 
 //---------------------------------------------------------------------------
 // ADM Version: version of the ADM metadata
-EBUQC_MESSAGE(Adm_Version_NotPermitted,                                     "0198F", "", "")
 EBUQC_MESSAGE(Adm_version_NotPermitted,                                     "0198F", "", "")
 
 //---------------------------------------------------------------------------
@@ -137,18 +136,132 @@ EBUQC_RELATED_FORMAT("Nsv",                                                 "002
 // Related items: items of the subject of a message, other than the item of its format
 
 // Audio Bit Depth
+EBUQC_RELATED(Mxf_IABBitDepth_Wrong,                                        "0003F")
+
+// Audio Bit Depth
+EBUQC_RELATED(DcpCpl_IabQuantizationBits_Wrong,                             "0003W")
+EBUQC_RELATED(DcpCpl_MgaQuantizationBits_Wrong,                             "0003W")
 EBUQC_RELATED(Mxf_QuantizationBits_Wrong,                                   "0003W")
+
+// Audio Channel Count
+EBUQC_RELATED(Adm_TrackCount_NotRecommendedMoreThanMaximum,                 "0004F")
+
+// Audio Channel Count
+EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_Mismatch,             "0004W")
+
+// Audio Coding Syntax
+EBUQC_RELATED(Mxf_IABCharacteristics_NotConstant,                           "0006F")
+EBUQC_RELATED(Mxf_IABAudioDataDLC_Present,                                  "0006F")
+EBUQC_RELATED(Mxf_IABBedRemap_Present,                                      "0006F")
+EBUQC_RELATED(Mxf_IABSubElements_Present,                                   "0006F")
+EBUQC_RELATED(Mxf_IABConditionalElement_NotPermittedUseCase,                "0006F")
+EBUQC_RELATED(Mxf_IABMetaID_Duplicate,                                      "0006F")
+EBUQC_RELATED(Mxf_IABBedDefinitions_NotConstant,                            "0006F")
+EBUQC_RELATED(Mxf_IABBedAudioDescriptions_NotConstant,                      "0006F")
+EBUQC_RELATED(Mxf_IABObjectDefinitions_NotConstant,                         "0006F")
+EBUQC_RELATED(Mxf_MGAFrameSADMPayloadFormat_Wrong,                          "0006F")
+EBUQC_RELATED(Mxf_MGAFrameAudioMetadataSectionIdentifier_Wrong,             "0006F")
+EBUQC_RELATED(Mxf_MGAFrameSectionCount_LessThan2,                           "0006F")
+EBUQC_RELATED(Mxf_MGAFrameSADMPayloadVersion_Wrong,                         "0006F")
+EBUQC_RELATED(Mxf_MGAFrameAudioMetadataSectionCount_NotConstant,            "0006F")
+EBUQC_RELATED(Mxf_MGAFrameFillSection_WrongBytes,                           "0006F")
+EBUQC_RELATED(Mxf_MGAFrameFillSection_Wrong,                                "0006F")
+EBUQC_RELATED(Mxf_MGAFrameFirstSection_Wrong,                               "0006F")
+EBUQC_RELATED(Mxf_MGAFrameAudioMetadataSectionIndex_Wrong,                  "0006F")
+EBUQC_RELATED(Mxf_MGAFrameAudioMetadataSection_Missing,                     "0006F")
+EBUQC_RELATED(Mxf_MGAFrameCount_MoreThan1PerElement,                        "0006F")
+
+// Audio Duration
+EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0009W")
+
+// Audio Duration
+EBUQC_RELATED(General_Duration_LessThanExpected,                            "0009X")
 
 // KLV structure validity
 EBUQC_RELATED(Mxf_BERLength_NotPermittedUnspecified,                        "0011W")
 EBUQC_RELATED(Mxf_BERLength_MoreThan9Bytes,                                 "0011W")
+EBUQC_RELATED(Mxf_OPAtomRunIn_Present,                                      "0011W")
+EBUQC_RELATED(Mxf_HeaderPartition_WrongPosition,                            "0011W")
 
 // Audio Sample Rate
+EBUQC_RELATED(DcpCpl_ResourceEditRate_MismatchAudioSampleRate,              "0013W")
+EBUQC_RELATED(DcpCpl_AdmAudioSampleRate_Wrong,                              "0013W")
+EBUQC_RELATED(DcpCpl_IabAudioSampleRate_Missing,                            "0013W")
+EBUQC_RELATED(DcpCpl_MgaAudioSampleRate_Wrong,                              "0013W")
 EBUQC_RELATED(Mxf_AudioSamplingRate_Wrong,                                  "0013W")
 EBUQC_RELATED(Mxf_AudioSamplingRate_MismatchIAB,                            "0013W")
+EBUQC_RELATED(Mxf_SampleRate_MismatchAudioSamplingRate,                     "0013W")
+EBUQC_RELATED(Mxf_EssenceTrackEditRate_MismatchEither,                      "0013W")
+EBUQC_RELATED(Mxf_MGAAudioEssence_MismatchEditUnit,                         "0013W")
+EBUQC_RELATED(Aac_AudioSampleEntrySamplerate_MismatchSamplingFrequency,     "0013W")
 
 // Audio Sample Rate
 EBUQC_RELATED(Aac_AudioSampleEntrySamplerate_MismatchSamplingFrequency,     "0013X")
+EBUQC_RELATED(Mxf_AudioSamplingRate_MismatchIAB,                            "0013X")
+
+// Identification Set
+EBUQC_RELATED(Mxf_GenerationUID_Mismatch,                                   "0017W")
+EBUQC_RELATED(Mxf_Identification_Missing,                                   "0017W")
+EBUQC_RELATED(Mxf_IdentificationItem_Missing,                               "0017W")
+EBUQC_RELATED(Mxf_ToolkitVersion_WrongSize,                                 "0017W")
+
+// Essence Mapping
+EBUQC_RELATED(DcpCpl_IabEssenceDescriptor_Wrong,                            "0019W")
+EBUQC_RELATED(DcpCpl_IabContainerFormat_Wrong,                              "0019W")
+EBUQC_RELATED(DcpCpl_IsxdEssenceDescriptor_Wrong,                           "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotWaveClipWrapped,                 "0019W")
+EBUQC_RELATED(Mxf_PCMFileDescriptor_Wrong,                                  "0019W")
+EBUQC_RELATED(Mxf_VBIFileDescriptor_Wrong,                                  "0019W")
+EBUQC_RELATED(Mxf_ANCFileDescriptor_Wrong,                                  "0019W")
+EBUQC_RELATED(Mxf_PictureEssenceWrapping_Wrong,                             "0019W")
+EBUQC_RELATED(Mxf_AudioEssenceWrapping_Wrong,                               "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotTimedText,                       "0019W")
+EBUQC_RELATED(Mxf_AncillaryDataTrackFileDescriptor_Wrong,                   "0019W")
+EBUQC_RELATED(Mxf_FileDescriptor_WrongNotCDCIOrRGBA,                        "0019W")
+EBUQC_RELATED(Mxf_Essence_WrongNotACES,                                     "0019W")
+EBUQC_RELATED(Mxf_FileDescriptor_WrongNotRGBA,                              "0019W")
+EBUQC_RELATED(Mxf_ACESEssenceWrapping_Wrong,                                "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotJPEG2000,                        "0019W")
+EBUQC_RELATED(Mxf_Essence_WrongNotJPEG2000,                                 "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotACES,                            "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotIABClipWrapped,                  "0019W")
+EBUQC_RELATED(Mxf_FileDescriptor_WrongNotIAB,                               "0019W")
+EBUQC_RELATED(Mxf_Essence_WrongNotIAB,                                      "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotISXD,                            "0019W")
+EBUQC_RELATED(Mxf_FileDescriptor_WrongNotISXD,                              "0019W")
+EBUQC_RELATED(Mxf_Essence_WrongNotISXD,                                     "0019W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotMGA,                             "0019W")
+EBUQC_RELATED(Mxf_FileDescriptor_WrongNotMGA,                               "0019W")
+EBUQC_RELATED(Mxf_MGAEssenceWrapping_Wrong,                                 "0019W")
+EBUQC_RELATED(Mxf_Essence_WrongNotMGA,                                      "0019W")
+
+// Generic Container
+EBUQC_RELATED(DcpCpl_IabContainerFormat_Wrong,                              "0022W")
+EBUQC_RELATED(Mxf_OPQualifiersExternalEssence_Mismatch,                     "0022W")
+EBUQC_RELATED(Mxf_OPAtomEssenceContainer_MoreThan1Partition,                "0022W")
+EBUQC_RELATED(Mxf_PartitionPackBodySID_WrongInFooter,                       "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotWaveClipWrapped,                 "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotGenericContainer,                "0022W")
+EBUQC_RELATED(Mxf_PictureEssenceWrapping_Wrong,                             "0022W")
+EBUQC_RELATED(Mxf_AudioEssenceWrapping_Wrong,                               "0022W")
+EBUQC_RELATED(Mxf_EssenceContainerElementKindCount_Wrong,                   "0022W")
+EBUQC_RELATED(Mxf_ClipWrappedEssencePartitionCount_Wrong,                   "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotTimedText,                       "0022W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_MissingInHeaderPartition,               "0022W")
+EBUQC_RELATED(Mxf_HeaderPartitionContent_WrongNotIndexTableOnly,            "0022W")
+EBUQC_RELATED(Mxf_EssenceLocation_WrongNotOneBodyPartition,                 "0022W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_PresentInHeaderPartition,               "0022W")
+EBUQC_RELATED(Mxf_FirstBodyPartitionContent_WrongNotEssenceOnly,            "0022W")
+EBUQC_RELATED(Mxf_SystemMetadataPack_MissingOrNotFirst,                     "0022W")
+EBUQC_RELATED(Mxf_EssenceElementOrder_MismatchSourcePackageTracks,          "0022W")
+EBUQC_RELATED(Mxf_EssenceElementOrder_NotConstant,                          "0022W")
+EBUQC_RELATED(Mxf_ACESEssenceWrapping_Wrong,                                "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotJPEG2000,                        "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotACES,                            "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotIABClipWrapped,                  "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotISXD,                            "0022W")
+EBUQC_RELATED(Mxf_EssenceContainer_WrongNotMGA,                             "0022W")
+EBUQC_RELATED(Mxf_MGAEssenceWrapping_Wrong,                                 "0022W")
 
 // Operational Pattern
 EBUQC_RELATED(Mxf_OPItemComplexity_LessThanNeeded,                          "0025W")
@@ -184,6 +297,10 @@ EBUQC_RELATED(Mxf_OPAtomSeveralEssenceTracks_Mismatch,                      "002
 EBUQC_RELATED(Mxf_OPAtomOneEssenceTrack_Mismatch,                           "0025W")
 EBUQC_RELATED(Mxf_OperationalPattern_Wrong,                                 "0025W")
 EBUQC_RELATED(Mxf_OperationalPatternQualifiers_Wrong,                       "0025W")
+EBUQC_RELATED(Mxf_PartitionPackOperationalPattern_Mismatch,                 "0025W")
+EBUQC_RELATED(Mxf_PartitionOperationalPattern_Wrong,                        "0025W")
+EBUQC_RELATED(Mxf_PrefaceOperationalPattern_Wrong,                          "0025W")
+EBUQC_RELATED(Mxf_PrefaceOperationalPattern_Missing,                        "0025W")
 
 // Timecode
 EBUQC_RELATED(Mxf_HeaderTimecode_MismatchFooter,                            "0026W")
@@ -194,36 +311,80 @@ EBUQC_RELATED(Mxf_SystemItemTimecode_MissingInSomeItems,                    "002
 EBUQC_RELATED(Mxf_SystemItemTimecode_WrongNotContinuous,                    "0026W")
 EBUQC_RELATED(Gxf_TimeAddress_Wrong,                                        "0026W")
 EBUQC_RELATED(Gxf_TimeAddressFrames_MoreThanFrameRate,                      "0026W")
+EBUQC_RELATED(Gxf_DropFrameFlag_NotExpected,                                "0026W")
+EBUQC_RELATED(Gxf_BlockAdditional_WrongSize,                                "0026W")
 
 // Material Package Tracks
 EBUQC_RELATED(Mxf_OPPackageComplexity_LessThanNeededMaterialPackages,       "0029W")
 EBUQC_RELATED(Mxf_OPPackageComplexity_MoreThanNeededMaterialPackages,       "0029W")
 EBUQC_RELATED(Mxf_OPAtomMaterialPackage_Duplicate,                          "0029W")
+EBUQC_RELATED(Mxf_OPAtomSeveralEssenceTracks_Mismatch,                      "0029W")
+EBUQC_RELATED(Mxf_OPAtomOneEssenceTrack_Mismatch,                           "0029W")
 EBUQC_RELATED(Mxf_MaterialPackageCount_Wrong,                               "0029W")
 EBUQC_RELATED(Mxf_MaterialPackageCount_MoreThan1,                           "0029W")
 EBUQC_RELATED(Mxf_MaterialPackageTracks_MismatchSourcePackage,              "0029W")
-EBUQC_RELATED(Mxf_MaterialPackageSourceClipCount_Wrong,                     "0029W")
 EBUQC_RELATED(Mxf_MaterialPackageTrackOrder_MismatchSourcePackage,          "0029W")
 
 // Source Package Tracks
 EBUQC_RELATED(Mxf_SourcePackageID_Mismatch,                                 "0030W")
+EBUQC_RELATED(Mxf_SourceClipSourceTrackID_Mismatch,                         "0030W")
+EBUQC_RELATED(Mxf_OPPackageComplexity_LessThanNeededFilePackages,           "0030W")
+EBUQC_RELATED(Mxf_OPPackageComplexity_MoreThanNeededFilePackages,           "0030W")
+EBUQC_RELATED(Mxf_OPQualifiersMultiTrack_Mismatch,                          "0030W")
+EBUQC_RELATED(Mxf_OPQualifiersUniTrack_Mismatch,                            "0030W")
+EBUQC_RELATED(Mxf_OPAtomTopLevelFilePackageCount_Wrong,                     "0030W")
+EBUQC_RELATED(Mxf_OPAtomEssenceTrackCount_MoreThan1,                        "0030W")
+EBUQC_RELATED(Mxf_Essence_WrongNotSingleSoundTrack,                         "0030W")
+EBUQC_RELATED(Mxf_TopLevelFilePackageCount_Wrong,                           "0030W")
 EBUQC_RELATED(Mxf_FileSourcePackageCount_MoreThan1,                         "0030W")
 EBUQC_RELATED(Mxf_MaterialOrFileSourcePackage_Missing,                      "0030W")
 EBUQC_RELATED(Mxf_SourcePackageTracks_Wrong,                                "0030W")
 EBUQC_RELATED(Mxf_SourcePackageTracks_WrongWithOptionalANC,                 "0030W")
 EBUQC_RELATED(Mxf_MaterialPackageTracks_MismatchSourcePackage,              "0030W")
-EBUQC_RELATED(Mxf_SourcePackageStartTimecode_MismatchSystemItem,            "0030W")
 EBUQC_RELATED(Mxf_MaterialPackageTrackOrder_MismatchSourcePackage,          "0030W")
 EBUQC_RELATED(Mxf_EssenceElementOrder_MismatchSourcePackageTracks,          "0030W")
+EBUQC_RELATED(Mxf_EssenceTrack_WrongNotSound,                               "0030W")
+EBUQC_RELATED(Mxf_EssenceTrack_WrongNotData,                                "0030W")
 
 // Video Bit Depth
+EBUQC_RELATED(Mxf_Jp2kComponentBitDepth_Wrong,                              "0032F")
+EBUQC_RELATED(Mxf_Jp2kComponentBitDepth_NotConstant,                        "0032F")
+
+// Video Bit Depth
+EBUQC_RELATED(Mpeg4_bits_per_channel_MismatchBitDepth,                      "0032W")
 EBUQC_RELATED(Mxf_ComponentDepth_MismatchJPEG2000,                          "0032W")
+EBUQC_RELATED(Mxf_BitDepth_NotSupportedBroadcastContribution,               "0032W")
+
+// Video Bit Depth
+EBUQC_RELATED(Mpeg4_bits_per_channel_MismatchBitDepth,                      "0032X")
+
+// Video Chroma Sub-Sampling
+EBUQC_RELATED(Mxf_Jp2kComponentSubsampling_Wrong,                           "0034F")
+EBUQC_RELATED(Mxf_ACESChannelSampling_Wrong,                                "0034F")
+
+// Video Codec Profile & Level
+EBUQC_RELATED(Mxf_PictureEssenceCoding_MismatchRsiz,                        "0035W")
+EBUQC_RELATED(Mxf_IMFProfileMainlevel_NotPermitted,                         "0035W")
+EBUQC_RELATED(Mxf_IMFProfileSublevel_WrongNot0,                             "0035W")
+EBUQC_RELATED(Mxf_IMFProfileSublevel_Wrong0,                                "0035W")
 
 // Video Coding Syntax
 EBUQC_RELATED(Mxf_VideoBitstreamField_Wrong,                                "0036F")
 EBUQC_RELATED(Mxf_VideoBitstreamColourDescription_Wrong,                    "0036F")
+EBUQC_RELATED(Mxf_VideoStream_WrongFirstPicture,                            "0036F")
+EBUQC_RELATED(Mxf_VideoSPSPPS_MissingInPicture,                             "0036F")
+EBUQC_RELATED(Mxf_VideoFrameSize_NotConstant,                               "0036F")
+EBUQC_RELATED(Mxf_VideoFrameSize_Wrong,                                     "0036F")
+EBUQC_RELATED(Mxf_VideoAccessUnitDelimiter_Missing,                         "0036F")
+EBUQC_RELATED(Mxf_VideoSlices_WrongPosition,                                "0036F")
+EBUQC_RELATED(Mxf_VideoSPSPPS_NotConstant,                                  "0036F")
+EBUQC_RELATED(Mxf_VideoSliceCount_Wrong,                                    "0036F")
+EBUQC_RELATED(Mxf_VideoPictureType_WrongNotIDR,                             "0036F")
+EBUQC_RELATED(Mxf_VideoSPSPPS_MissingInIPicture,                            "0036F")
+EBUQC_RELATED(Mxf_VideoBufferingPeriodSEI_Missing,                          "0036F")
+EBUQC_RELATED(Mxf_VideoRecoveryPointSEI_Missing,                            "0036F")
 EBUQC_RELATED(Mxf_VideoPicTimingSEI_Missing,                                "0036F")
-EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0036F")
+EBUQC_RELATED(Mxf_VideoUserDataUnregisteredSEIKLV_Present,                  "0036F")
 EBUQC_RELATED(Mxf_Jp2kOrigin_Wrong,                                         "0036F")
 EBUQC_RELATED(Mxf_Jp2kTileCount_Wrong,                                      "0036F")
 EBUQC_RELATED(Mxf_Jp2kTileLayout_Wrong,                                     "0036F")
@@ -283,71 +444,132 @@ EBUQC_RELATED(Mxf_Jp2kCodestreamCount_MoreThan1PerElement,                  "003
 EBUQC_RELATED(Mxf_Jp2kMarkerSegment_NotConstant,                            "0036F")
 EBUQC_RELATED(Mxf_Jp2kTLM_MissingInSomeCodestreams,                         "0036F")
 EBUQC_RELATED(Mxf_Jp2kMarkerSegment_PresentInSomeCodestreams,               "0036F")
+EBUQC_RELATED(Mxf_ACESMagicNumber_Wrong,                                    "0036F")
+EBUQC_RELATED(Mxf_ACESAttributeName_MoreThanMaximum,                        "0036F")
+EBUQC_RELATED(Mxf_ACESAttributeTypeName_MoreThanMaximum,                    "0036F")
+EBUQC_RELATED(Mxf_ACESVersion_Wrong,                                        "0036F")
+EBUQC_RELATED(Mxf_ACESAttribute_Duplicate,                                  "0036F")
+EBUQC_RELATED(Mxf_ACESHeaderSize_MoreThanMaximum,                           "0036F")
+EBUQC_RELATED(Mxf_ACESAttribute_Missing,                                    "0036F")
+EBUQC_RELATED(Mxf_ACESAttributeType_Wrong,                                  "0036F")
+EBUQC_RELATED(Mxf_ACESAttributeSize_Wrong,                                  "0036F")
+EBUQC_RELATED(Mxf_ACESAttributeValue_Wrong,                                 "0036F")
+EBUQC_RELATED(Mxf_ACESAttributeValue_WrongNotPositive,                      "0036F")
+EBUQC_RELATED(Mxf_ACESChromaticities_Wrong,                                 "0036F")
+EBUQC_RELATED(Mxf_ACESChannels_Malformed,                                   "0036F")
+EBUQC_RELATED(Mxf_ACESChannelPixelType_Wrong,                               "0036F")
+EBUQC_RELATED(Mxf_ACESChannelPLinear_Wrong,                                 "0036F")
+EBUQC_RELATED(Mxf_ACESChannelSampling_Wrong,                                "0036F")
+EBUQC_RELATED(Mxf_ACESChannels_Wrong,                                       "0036F")
+EBUQC_RELATED(Mxf_ACESMultiView_PresentWithMonoscopic,                      "0036F")
+EBUQC_RELATED(Mxf_ACESMultiView_MissingWithStereoscopic,                    "0036F")
+
+// Video Duration
+EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0040W")
+EBUQC_RELATED(Mxf_IndexDuration_WrongVersusContainerDuration,               "0040W")
+
+// Video Frame Rate
+EBUQC_RELATED(DcpCpl_ResourceEditRate_MismatchSampleRate,                   "0042W")
+
+// Display Frame Size
+EBUQC_RELATED(Mxf_ActiveArea_WrongNotInDisplay,                             "0043W")
+
+// GOP Length - Structure
+EBUQC_RELATED(Mxf_VideoPictureType_WrongNotI,                               "0046F")
+EBUQC_RELATED(Mxf_VideoGOPSize_Wrong,                                       "0046F")
+EBUQC_RELATED(Mxf_VideoConsecutiveBPictureCount_Wrong,                      "0046F")
+
+// GOP Length - Structure
+EBUQC_RELATED(Mxf_IndexTableGOPSize_Wrong,                                  "0046W")
+EBUQC_RELATED(Mxf_IndexTableConsecutiveBPictureCount_Wrong,                 "0046W")
+
+// Scanning Type
+EBUQC_RELATED(Mxf_FrameLayout_Wrong,                                        "0048W")
+EBUQC_RELATED(Mxf_FrameLayout_MismatchWrapping,                             "0048W")
+
+// Origin Values
+EBUQC_RELATED(Mxf_TrackOrigin_NotConstantEssenceTracks,                     "0054W")
+EBUQC_RELATED(Mxf_TopLevelFilePackageTrackOrigin_Wrong,                     "0054W")
+EBUQC_RELATED(Mxf_TrackOrigin_Wrong,                                        "0054W")
+EBUQC_RELATED(Mxf_TrackOrigin_NotConstant,                                  "0054W")
+
+// Pixel Aspect Ratio
+EBUQC_RELATED(Nsv_Aspect_Wrong,                                             "0055W")
 
 // UMID Validity
 EBUQC_RELATED(Mxf_TopLevelFilePackageUID_Wrong,                             "0058W")
 
 // Partition Status
-EBUQC_RELATED(Mxf_PartitionPackVersion_NotSupported,                        "0063W")
-EBUQC_RELATED(Mxf_HeaderPartition_Duplicate,                                "0063W")
-EBUQC_RELATED(Mxf_FooterPartition_Duplicate,                                "0063W")
-EBUQC_RELATED(Mxf_Partition_NotExpectedAfterFooter,                         "0063W")
-EBUQC_RELATED(Mxf_PartitionPackVersion_MismatchHeaderPartition,             "0063W")
-EBUQC_RELATED(Mxf_PartitionPackThisPartition_Mismatch,                      "0063W")
-EBUQC_RELATED(Mxf_PartitionPackPreviousPartition_WrongInHeader,             "0063W")
-EBUQC_RELATED(Mxf_PartitionPackPreviousPartition_Mismatch,                  "0063W")
-EBUQC_RELATED(Mxf_PartitionPackPreviousPartition_MismatchRandomIndexPack,   "0063W")
-EBUQC_RELATED(Mxf_PartitionPackFooterPartition_MismatchInFooter,            "0063W")
-EBUQC_RELATED(Mxf_PartitionPackFooterPartition_Mismatch,                    "0063W")
 EBUQC_RELATED(Mxf_PartitionKind_Wrong,                                      "0063W")
-EBUQC_RELATED(Mxf_PartitionPackFooterPartition_WrongWithoutFooter,          "0063W")
-EBUQC_RELATED(Mxf_PartitionPackHeaderByteCount_Wrong,                       "0063W")
 EBUQC_RELATED(Mxf_FooterPartitionStatus_NotPermittedOpen,                   "0063W")
-EBUQC_RELATED(Mxf_PartitionPackBodySID_WrongInFooter,                       "0063W")
-EBUQC_RELATED(Mxf_PartitionPackBodyOffset_WrongInFooter,                    "0063W")
-EBUQC_RELATED(Mxf_PartitionPackIndexSID_WrongWithoutIndex,                  "0063W")
-EBUQC_RELATED(Mxf_PartitionPackIndexSID_WrongWithIndex,                     "0063W")
-EBUQC_RELATED(Mxf_PartitionPackIndexSID_DuplicateOfBodySID,                 "0063W")
-EBUQC_RELATED(Mxf_PartitionPackKAGSize_NotConstant,                         "0063W")
-EBUQC_RELATED(Mxf_PartitionEnd_WrongNotOnKAG,                               "0063W")
-EBUQC_RELATED(Mxf_PartitionPackOperationalPattern_Mismatch,                 "0063W")
+EBUQC_RELATED(Mxf_OPAtomHeaderPartitionStatus_Wrong,                        "0063W")
+EBUQC_RELATED(Mxf_HeaderFooterPartitionStatus_Wrong,                        "0063W")
+EBUQC_RELATED(Mxf_FooterPartitionStatus_WrongWithHeaderMetadata,            "0063W")
+EBUQC_RELATED(Mxf_HeaderPartitionStatus_Wrong,                              "0063W")
+EBUQC_RELATED(Mxf_BodyPartitionStatus_Wrong,                                "0063W")
+EBUQC_RELATED(Mxf_FooterPartitionStatus_Wrong,                              "0063W")
 
 // Index Table Location
-EBUQC_RELATED(Mxf_IndexDuration_NotPermitted0,                              "0064W")
-EBUQC_RELATED(Mxf_IndexTableSegmentItem_NotConstant,                        "0064W")
-EBUQC_RELATED(Mxf_IndexEditRate_Mismatch,                                   "0064W")
+EBUQC_RELATED(Mxf_OPAtomIndexTable_WrongLocation,                           "0064W")
+EBUQC_RELATED(Mxf_OPAtomPartition_MoreThan1DataStream,                      "0064W")
+EBUQC_RELATED(Mxf_PartitionPackIndexSID_WrongWithoutIndex,                  "0064W")
+EBUQC_RELATED(Mxf_PartitionPackIndexSID_WrongWithIndex,                     "0064W")
 EBUQC_RELATED(Mxf_IndexTableSegmentIndexSID_Mismatch,                       "0064W")
 EBUQC_RELATED(Mxf_RIFFChunkGenericStream_NotPermittedIndexed,               "0064W")
 EBUQC_RELATED(Mxf_IndexTable_Missing,                                       "0064W")
-EBUQC_RELATED(Mxf_IndexTable_MissingEditUnits,                              "0064W")
 EBUQC_RELATED(Mxf_IndexTableSegment_WrongPosition,                          "0064W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_MissingInHeaderPartition,               "0064W")
+EBUQC_RELATED(Mxf_HeaderPartitionContent_WrongNotIndexTableOnly,            "0064W")
+EBUQC_RELATED(Mxf_EssenceLocation_WrongNotOneBodyPartition,                 "0064W")
 EBUQC_RELATED(Mxf_IndexTable_MissingInFooterPartition,                      "0064W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_PresentInHeaderPartition,               "0064W")
+EBUQC_RELATED(Mxf_FirstBodyPartitionContent_WrongNotEssenceOnly,            "0064W")
 EBUQC_RELATED(Mxf_IndexTable_MissingInBodyPartition,                        "0064W")
 EBUQC_RELATED(Mxf_IndexTable_MissingInHeaderPartition,                      "0064W")
 EBUQC_RELATED(Mxf_IndexTable_PresentInHeaderWithEssenceInBody,              "0064W")
-EBUQC_RELATED(Mxf_IndexEntryArray_MissingEmptyExpected,                     "0064W")
-EBUQC_RELATED(Mxf_IndexEntryArray_NotExpectedEntries,                       "0064W")
-EBUQC_RELATED(Mxf_IndexEntryArrayHeader_Wrong,                              "0064W")
-EBUQC_RELATED(Mxf_IndexEntryArray_Present,                                  "0064W")
-EBUQC_RELATED(Mxf_IndexTableSegmentDuration_Wrong,                          "0064W")
-EBUQC_RELATED(Mxf_IndexTableSegmentStartPosition_Wrong,                     "0064W")
-EBUQC_RELATED(Mxf_IndexEntryArray_MissingEntries,                           "0064W")
-EBUQC_RELATED(Mxf_IndexEntryArray_Missing,                                  "0064W")
-EBUQC_RELATED(Mxf_IndexTableSegments_MismatchSameStartPosition,             "0064W")
-EBUQC_RELATED(Mxf_IndexTableSegments_WrongNotContiguous,                    "0064W")
+EBUQC_RELATED(Mxf_LastIndexTableSegment_WrongLocation,                      "0064W")
 EBUQC_RELATED(Mxf_IndexTableSegmentCount_Mismatch,                          "0064W")
 EBUQC_RELATED(Mxf_IndexTableSegmentStart_Mismatch,                          "0064W")
-EBUQC_RELATED(Mxf_IndexTable_WrongFirstPicture,                             "0064W")
-EBUQC_RELATED(Mxf_IndexTableGOPSize_Wrong,                                  "0064W")
-EBUQC_RELATED(Mxf_IndexTableConsecutiveBPictureCount_Wrong,                 "0064W")
-EBUQC_RELATED(Mxf_IndexEntryRandomAccessFlag_Wrong,                         "0064W")
+
+// Body Partition Count
+EBUQC_RELATED(Mxf_BodyPartition_Present,                                    "0065W")
+EBUQC_RELATED(Mxf_EssenceLocation_WrongNotOneBodyPartition,                 "0065W")
+EBUQC_RELATED(Mxf_BodyPartition_Missing,                                    "0065W")
+EBUQC_RELATED(Mxf_BodyPartition_PresentWithEssenceInHeader,                 "0065W")
 
 // Display Aspect Ratio
 EBUQC_RELATED(Mxf_AspectRatio_Wrong,                                        "0069W")
 EBUQC_RELATED(Mxf_AspectRatio_MismatchACESHeader,                           "0069W")
+EBUQC_RELATED(Mxf_ImageAspectRatio_Missing,                                 "0069W")
+
+// Display Aspect Ratio
+EBUQC_RELATED(Mxf_AspectRatio_MismatchACESHeader,                           "0069X")
+
+// Stored Frame Size
+EBUQC_RELATED(Mxf_StoredSize_MismatchJPEG2000,                              "0070W")
+EBUQC_RELATED(Mxf_ImageFrame_WrongForHTJ2K,                                 "0070W")
+EBUQC_RELATED(Mxf_ImageFrame_MoreThanBroadcastContribution,                 "0070W")
+EBUQC_RELATED(Mxf_ImageFrame_WrongForIMFProfile,                            "0070W")
+
+// Audio / Video Duration Match
+EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0082W")
 
 // Colourimetry Characteristics
+EBUQC_RELATED(Mxf_VideoBitstreamColourDescription_Wrong,                    "0083F")
+EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0083F")
+EBUQC_RELATED(Mxf_ACESChromaticities_Wrong,                                 "0083F")
+
+// Colourimetry Characteristics
+EBUQC_RELATED(Mxf_ColourDescription_Wrong,                                  "0083W")
+EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0083W")
+EBUQC_RELATED(Mxf_ColorSystem_Wrong,                                        "0083W")
 EBUQC_RELATED(Mxf_CodingEquations_MismatchColorSystem,                      "0083W")
+
+// Colourimetry Characteristics
+EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0083X")
+
+// Audio Metadata BWF
+EBUQC_RELATED(Riff_BroadcastMetadata_Mismatch,                              "0089F")
 
 // Audio Language ID
 EBUQC_RELATED(Mxf_RFC5646SpokenLanguage_Missing,                            "0094W")
@@ -356,22 +578,39 @@ EBUQC_RELATED(Mxf_RFC5646AdditionalSpokenLanguages_Missing,                 "009
 EBUQC_RELATED(Mxf_RFC5646AdditionalSpokenLanguages_MissingSets,             "0094W")
 
 // Descriptive Metadata
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_NotReferenced,       "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelRIFFChunk_NotReferenced,           "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelMCATagSymbol_Wrong,                "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelMCATagName_Wrong,                  "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelItem_MismatchADMMetadata,          "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_Missing,             "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_MissingAny,          "0097W")
 EBUQC_RELATED(Mxf_DescriptiveMetadata_Present,                              "0097W")
-EBUQC_RELATED(Mxf_MGAMetadataSectionLinkID_MismatchSADMSection,             "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelItem_Missing,                      "0097W")
-EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelItem_MissingRecommended,           "0097W")
+
+// Audio Codec
+EBUQC_RELATED(DcpCpl_IabSoundCompression_Wrong,                             "0104W")
 
 // Video Codec
+EBUQC_RELATED(DcpCpl_PictureEssenceCoding_NotPermittedHtj2k,                "0105W")
 EBUQC_RELATED(Mxf_PictureEssenceCoding_WrongNotJPEG2000Profile,             "0105W")
 EBUQC_RELATED(Mxf_PictureEssenceCoding_MismatchRsiz,                        "0105W")
 EBUQC_RELATED(Mxf_PictureEssenceCoding_MismatchPixelLayoutAlpha,            "0105W")
+
+// Index Table Frame Offset
+EBUQC_RELATED(Mxf_IndexTable_MissingEditUnits,                              "0113W")
+EBUQC_RELATED(Mxf_IndexEntryArray_MissingEntries,                           "0113W")
+EBUQC_RELATED(Mxf_IndexEntryArray_Missing,                                  "0113W")
+
+// Dark Metadata
+EBUQC_RELATED(Mxf_PrivateMetadata_Present,                                  "0114W")
+
+// Package Duration
+EBUQC_RELATED(Mxf_SequenceDuration_Mismatch,                                "0115W")
+EBUQC_RELATED(Mxf_OPTrackDuration_Mismatch,                                 "0115W")
+EBUQC_RELATED(Mxf_EssenceTrackDuration_MismatchCompositionPlaylist,         "0115W")
+
+// Essence Location
+EBUQC_RELATED(Mxf_OPAtomEssenceContainer_MoreThan1Partition,                "0116W")
+EBUQC_RELATED(Mxf_PartitionPackBodySID_WrongInFooter,                       "0116W")
+EBUQC_RELATED(Mxf_ClipWrappedEssencePartitionCount_Wrong,                   "0116W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_MissingInHeaderPartition,               "0116W")
+EBUQC_RELATED(Mxf_HeaderPartitionContent_WrongNotIndexTableOnly,            "0116W")
+EBUQC_RELATED(Mxf_EssenceLocation_WrongNotOneBodyPartition,                 "0116W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_PresentInHeaderPartition,               "0116W")
+EBUQC_RELATED(Mxf_FirstBodyPartitionContent_WrongNotEssenceOnly,            "0116W")
 
 // Random Index Pack
 EBUQC_RELATED(Mxf_RandomIndexPackLength_Mismatch,                           "0118W")
@@ -379,60 +618,131 @@ EBUQC_RELATED(Mxf_RandomIndexPackByteOffset_WrongOrder,                     "011
 EBUQC_RELATED(Mxf_RandomIndexPack_MissingPartition,                         "0118W")
 EBUQC_RELATED(Mxf_RandomIndexPackByteOffset_WrongNoKLV,                     "0118W")
 EBUQC_RELATED(Mxf_RandomIndexPackBodySID_Mismatch,                          "0118W")
+EBUQC_RELATED(Mxf_PartitionPackPreviousPartition_MismatchRandomIndexPack,   "0118W")
+EBUQC_RELATED(Mxf_FooterPartition_MissingAtRandomIndexPackOffset,           "0118W")
+EBUQC_RELATED(Mxf_RandomIndexPack_Missing,                                  "0118W")
+EBUQC_RELATED(Mxf_RandomIndexPackPartitions_Missing,                        "0118W")
 
 // Fixed Channel Status Data
 EBUQC_RELATED(Mxf_FixedChannelStatusData_Missing,                           "0146W")
 EBUQC_RELATED(Mxf_FixedChannelStatusData_Mismatch,                          "0146W")
 
+// Body Partition Duration
+EBUQC_RELATED(Mxf_BodyPartitionSpacing_Wrong,                               "0150W")
+EBUQC_RELATED(Mxf_BodyPartitionSpacing_NotConstant,                         "0150W")
+EBUQC_RELATED(Mxf_BodyPartitionDuration_LessThan1GOP,                       "0150W")
+
 // KAG Size
 EBUQC_RELATED(Mxf_PartitionPackKAGSize_NotConstant,                         "0151W")
+EBUQC_RELATED(Mxf_PartitionEnd_WrongNotOnKAG,                               "0151W")
 EBUQC_RELATED(Mxf_KAGSize_Wrong,                                            "0151W")
 
 // System Item
 EBUQC_RELATED(Mxf_SystemItem_Present,                                       "0152W")
 EBUQC_RELATED(Mxf_SystemItemTimecode_Missing,                               "0152W")
 EBUQC_RELATED(Mxf_SourcePackageStartTimecode_MismatchSystemItem,            "0152W")
+EBUQC_RELATED(Mxf_SystemMetadataPack_MissingOrNotFirst,                     "0152W")
 EBUQC_RELATED(Mxf_SystemItemContentPackageRate_NotConstant,                 "0152W")
 EBUQC_RELATED(Mxf_SystemItemContentPackageRate_Wrong,                       "0152W")
 EBUQC_RELATED(Mxf_SystemItemTimecode_MissingInSomeItems,                    "0152W")
 EBUQC_RELATED(Mxf_SystemItemTimecode_WrongNotContinuous,                    "0152W")
 
+// Index Table Repetition
+EBUQC_RELATED(Mxf_IndexTable_MissingInFooterPartition,                      "0153W")
+
+// Index Segment Location
+EBUQC_RELATED(Mxf_OPAtomIndexTable_WrongLocation,                           "0154W")
+EBUQC_RELATED(Mxf_IndexTableSegment_WrongPosition,                          "0154W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_MissingInHeaderPartition,               "0154W")
+EBUQC_RELATED(Mxf_HeaderPartitionContent_WrongNotIndexTableOnly,            "0154W")
+EBUQC_RELATED(Mxf_EssenceLocation_WrongNotOneBodyPartition,                 "0154W")
+EBUQC_RELATED(Mxf_IndexTable_MissingInFooterPartition,                      "0154W")
+EBUQC_RELATED(Mxf_EssenceIndexTable_PresentInHeaderPartition,               "0154W")
+EBUQC_RELATED(Mxf_FirstBodyPartitionContent_WrongNotEssenceOnly,            "0154W")
+EBUQC_RELATED(Mxf_IndexTable_MissingInBodyPartition,                        "0154W")
+EBUQC_RELATED(Mxf_IndexTable_MissingInHeaderPartition,                      "0154W")
+EBUQC_RELATED(Mxf_IndexTable_PresentInHeaderWithEssenceInBody,              "0154W")
+EBUQC_RELATED(Mxf_LastIndexTableSegment_WrongLocation,                      "0154W")
+
+// Header Metadata Location
+EBUQC_RELATED(Mxf_OPAtomHeaderMetadata_WrongLocation,                       "0155W")
+EBUQC_RELATED(Mxf_PartitionPackHeaderByteCount_Wrong,                       "0155W")
+EBUQC_RELATED(Mxf_HeaderMetadata_PresentInBodyPartition,                    "0155W")
+EBUQC_RELATED(Mxf_HeaderMetadata_MissingInFooterPartition,                  "0155W")
+
 // Essence Descriptors
-EBUQC_RELATED(Mxf_FileDescriptorEssenceContainer_MissingInPreface,          "0157W")
+EBUQC_RELATED(DcpCpl_AdmEssenceDescriptorLabel_Missing,                     "0157W")
+EBUQC_RELATED(DcpCpl_IabEssenceDescriptor_Wrong,                            "0157W")
+EBUQC_RELATED(DcpCpl_IabSoundfieldLabel_WrongCount,                         "0157W")
+EBUQC_RELATED(DcpCpl_IabOtherLabel_Present,                                 "0157W")
+EBUQC_RELATED(DcpCpl_IsxdEssenceDescriptor_Wrong,                           "0157W")
+EBUQC_RELATED(DcpCpl_IsxdContainerConstraintsSubDescriptor_Missing,         "0157W")
+EBUQC_RELATED(Mxf_OPAtomDescriptor_NotPermittedMultipleDescriptor,          "0157W")
+EBUQC_RELATED(Mxf_MCALabelSubDescriptor_NotReferenced,                      "0157W")
+EBUQC_RELATED(Mxf_MCALabelSubDescriptor_NotReferencedSets,                  "0157W")
+EBUQC_RELATED(Mxf_RIFFChunkDefinitionSubDescriptor_NotReferenced,           "0157W")
+EBUQC_RELATED(Mxf_RIFFChunkReferencesSubDescriptor_NotReferenced,           "0157W")
+EBUQC_RELATED(Mxf_RIFFChunkReferencesSubDescriptor_Duplicate,               "0157W")
+EBUQC_RELATED(Mxf_ADM_CHNASubDescriptor_NotReferenced,                      "0157W")
+EBUQC_RELATED(Mxf_ADM_CHNASubDescriptor_Duplicate,                          "0157W")
+EBUQC_RELATED(Mxf_ADMAudioMetadataSubDescriptor_Duplicate,                  "0157W")
+EBUQC_RELATED(Mxf_ADMAudioMetadataSubDescriptor_NotReferenced,              "0157W")
 EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_NotReferenced,       "0157W")
 EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_Missing,             "0157W")
+EBUQC_RELATED(Mxf_ADM_CHNASubDescriptorCount_Wrong,                         "0157W")
+EBUQC_RELATED(Mxf_RIFFChunkReferencesSubDescriptorCount_Wrong,              "0157W")
+EBUQC_RELATED(Mxf_axmlRIFFChunkADMAudioMetadataSubDescriptor_Missing,       "0157W")
+EBUQC_RELATED(Mxf_MCALabelSubDescriptor_Present,                            "0157W")
 EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_MissingAny,          "0157W")
+EBUQC_RELATED(Mxf_audioProgramme_NotReferenced,                             "0157W")
 EBUQC_RELATED(Mxf_TopLevelFilePackageFileDescriptor_Missing,                "0157W")
 EBUQC_RELATED(Mxf_FileDescriptor_NotPermittedMultipleDescriptor,            "0157W")
-EBUQC_RELATED(Mxf_PrefaceEssenceContainer_MismatchFileDescriptor,           "0157W")
 EBUQC_RELATED(Mxf_PCMFileDescriptor_Wrong,                                  "0157W")
 EBUQC_RELATED(Mxf_VBIFileDescriptor_Wrong,                                  "0157W")
 EBUQC_RELATED(Mxf_ANCFileDescriptor_Wrong,                                  "0157W")
-EBUQC_RELATED(Mxf_FileDescriptorEssenceContainer_Missing,                   "0157W")
 EBUQC_RELATED(Mxf_AncillaryDataTrackFileDescriptor_Wrong,                   "0157W")
+EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_Mismatch,             "0157W")
 EBUQC_RELATED(Mxf_SoundfieldGroupLabelSubDescriptorCount_Wrong,             "0157W")
-EBUQC_RELATED(Mxf_SoundfieldGroupLabelSubDescriptorMCALinkID_Missing,       "0157W")
 EBUQC_RELATED(Mxf_GroupOfSoundfieldGroupsLabelSubDescriptorCount_MoreThan1, "0157W")
+EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_WrongForChannel,      "0157W")
 EBUQC_RELATED(Mxf_EssenceDescriptor_Missing,                                "0157W")
+EBUQC_RELATED(Mxf_AVCSubDescriptor_Missing,                                 "0157W")
 EBUQC_RELATED(Mxf_FileDescriptor_WrongNotCDCIOrRGBA,                        "0157W")
+EBUQC_RELATED(Mxf_ContainerConstraintsSubDescriptor_Missing,                "0157W")
 EBUQC_RELATED(Mxf_FileDescriptor_WrongNotRGBA,                              "0157W")
 EBUQC_RELATED(Mxf_JPEG2000PictureSubDescriptorCount_Wrong,                  "0157W")
-EBUQC_RELATED(Mxf_JPEG2000PictureSubDescriptorItem_Missing,                 "0157W")
-EBUQC_RELATED(Mxf_JPEG2000PictureSubDescriptorItem_Wrong,                   "0157W")
-EBUQC_RELATED(Mxf_JPEG2000PictureSubDescriptorCsiz_Wrong,                   "0157W")
-EBUQC_RELATED(Mxf_JPEG2000PictureSubDescriptorItem_MismatchCodestream,      "0157W")
 EBUQC_RELATED(Mxf_ACESPictureSubDescriptorInstanceID_Mismatch,              "0157W")
 EBUQC_RELATED(Mxf_FileDescriptor_WrongNotIAB,                               "0157W")
 EBUQC_RELATED(Mxf_IABSoundfieldLabelSubDescriptorCount_Wrong,               "0157W")
+EBUQC_RELATED(Mxf_IABChannelSubDescriptor_Duplicate,                        "0157W")
+EBUQC_RELATED(Mxf_IABChannelSubDescriptors_MissingSome,                     "0157W")
+EBUQC_RELATED(Mxf_Essence_WrongNotIAB,                                      "0157W")
 EBUQC_RELATED(Mxf_FileDescriptor_WrongNotISXD,                              "0157W")
+EBUQC_RELATED(Mxf_Essence_WrongNotISXD,                                     "0157W")
 EBUQC_RELATED(Mxf_FileDescriptor_WrongNotMGA,                               "0157W")
+EBUQC_RELATED(Mxf_MGAAudioMetadataSubDescriptor_Missing,                    "0157W")
 EBUQC_RELATED(Mxf_SoundfieldGroupLabelSubDescriptor_Present,                "0157W")
+EBUQC_RELATED(Mxf_SADMAudioMetadataSubDescriptorCount_Mismatch,             "0157W")
 EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelSubDescriptor_MissingAny,          "0157W")
+EBUQC_RELATED(Mxf_audioProgramme_NotReferencedMGA,                          "0157W")
+EBUQC_RELATED(Mxf_Essence_WrongNotMGA,                                      "0157W")
 
 // Video Line Map
 EBUQC_RELATED(Mxf_VideoLineMap_Missing,                                     "0159W")
 
 // Channel Assignment
+EBUQC_RELATED(DcpCpl_LabelItem_Missing,                                     "0160W")
+EBUQC_RELATED(DcpCpl_LabelItem_MissingRecommended,                          "0160W")
+EBUQC_RELATED(DcpCpl_LabelItem_Wrong,                                       "0160W")
+EBUQC_RELATED(DcpCpl_MCATagSymbol_WrongPrefix,                              "0160W")
+EBUQC_RELATED(DcpCpl_MCAChannelID_Present,                                  "0160W")
+EBUQC_RELATED(DcpCpl_AdmEssenceDescriptorLabel_Missing,                     "0160W")
+EBUQC_RELATED(DcpCpl_AdmSoundfieldLabel_WrongPartial,                       "0160W")
+EBUQC_RELATED(DcpCpl_IabMCALabelDictionaryID_Wrong,                         "0160W")
+EBUQC_RELATED(DcpCpl_IabMCAContentMCAUseClass_MissingOne,                   "0160W")
+EBUQC_RELATED(DcpCpl_IabMCAContent_NotExpected,                             "0160W")
+EBUQC_RELATED(DcpCpl_IabMCAUseClass_NotExpected,                            "0160W")
+EBUQC_RELATED(DcpCpl_IabMCAUseClass_MismatchMCAContent,                     "0160W")
 EBUQC_RELATED(Mxf_MCAItem_WrongSize,                                        "0160W")
 EBUQC_RELATED(Mxf_GroupOfSoundfieldGroupsLinkID_Malformed,                  "0160W")
 EBUQC_RELATED(Mxf_GroupOfSoundfieldGroupsLinkID_MalformedSets,              "0160W")
@@ -467,75 +777,245 @@ EBUQC_RELATED(Mxf_MCAUseClass_MismatchMCAContent,                           "016
 EBUQC_RELATED(Mxf_MCAPartitionNumber_WrongForFL,                            "0160W")
 EBUQC_RELATED(Mxf_MCAChannelID_Duplicate,                                   "0160W")
 EBUQC_RELATED(Mxf_MCAChannelID_Mismatch,                                    "0160W")
+EBUQC_RELATED(Mxf_NumLocalChannels_Missing,                                 "0160W")
+EBUQC_RELATED(Mxf_NumADMAudioTrackUIDs_Missing,                             "0160W")
+EBUQC_RELATED(Mxf_ADMChannelMappingsArray_Missing,                          "0160W")
+EBUQC_RELATED(Mxf_ADMChannelMappingsArray_Empty,                            "0160W")
+EBUQC_RELATED(Mxf_ADMChannelMapping_Missing,                                "0160W")
+EBUQC_RELATED(Mxf_LocalChannelID_Missing,                                   "0160W")
+EBUQC_RELATED(Mxf_LocalChannelID_Mismatch,                                  "0160W")
+EBUQC_RELATED(Mxf_ADMAudioTrackUID_Missing,                                 "0160W")
+EBUQC_RELATED(Mxf_ADMAudioTrackUID_Duplicate,                               "0160W")
+EBUQC_RELATED(Mxf_ADMAudioTrackUID_Malformed,                               "0160W")
+EBUQC_RELATED(Mxf_ADMAudioTrackChannelFormatID_Missing,                     "0160W")
+EBUQC_RELATED(Mxf_ADMAudioTrackChannelFormatID_Malformed,                   "0160W")
+EBUQC_RELATED(Mxf_ADMAudioPackFormatID_Empty,                               "0160W")
+EBUQC_RELATED(Mxf_ADMAudioPackFormatID_Malformed,                           "0160W")
+EBUQC_RELATED(Mxf_ADMAudioTrackChannelFormatID_MismatchADMMetadata,         "0160W")
+EBUQC_RELATED(Mxf_ADMAudioPackFormatID_MismatchADMMetadata,                 "0160W")
+EBUQC_RELATED(Mxf_NumADMAudioTrackUIDs_Mismatch,                            "0160W")
+EBUQC_RELATED(Mxf_NumLocalChannels_Mismatch,                                "0160W")
+EBUQC_RELATED(Mxf_SoundfieldGroupMCALabelDictionaryID_NotExpected,          "0160W")
+EBUQC_RELATED(Mxf_GroupOfSoundfieldGroupsMCALabelDictionaryID_NotExpected,  "0160W")
+EBUQC_RELATED(Mxf_MCATagSymbol_MismatchVocabulary,                          "0160W")
+EBUQC_RELATED(Mxf_MCATagName_MismatchVocabulary,                            "0160W")
+EBUQC_RELATED(Mxf_RIFFChunkStreamID_link2_Missing,                          "0160W")
+EBUQC_RELATED(Mxf_RIFFChunkStreamID_link2_Mismatch,                         "0160W")
+EBUQC_RELATED(Mxf_RIFFChunkStreamID_link2_MismatchADMAudioMetadata,         "0160W")
 EBUQC_RELATED(Mxf_ChannelAssignment_MismatchADMContentLabel,                "0160W")
 EBUQC_RELATED(Mxf_ChannelAssignment_MismatchSt20672Label,                   "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_NotReferenced,       "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelRIFFChunk_NotReferenced,           "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelMCATagSymbol_Wrong,                "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelMCATagName_Wrong,                  "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelItem_MismatchADMMetadata,          "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_Missing,             "0160W")
+EBUQC_RELATED(Mxf_RIFFChunkADM_NotReferenced,                               "0160W")
+EBUQC_RELATED(Mxf_MCALabelSubDescriptor_Present,                            "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelSubDescriptor_MissingAny,          "0160W")
+EBUQC_RELATED(Mxf_MCAChannelID_Present,                                     "0160W")
+EBUQC_RELATED(Mxf_ADMAudioProgrammeID_ST2131_Missing,                       "0160W")
+EBUQC_RELATED(Mxf_ADMAudioContentID_ST2131_Present,                         "0160W")
+EBUQC_RELATED(Mxf_ADMAudioObjectID_ST2131_Present,                          "0160W")
+EBUQC_RELATED(Mxf_MCATitle_MismatchAudioProgrammeLabel,                     "0160W")
+EBUQC_RELATED(Mxf_MCATitle_MismatchAudioProgrammeName,                      "0160W")
+EBUQC_RELATED(Mxf_audioProgramme_NotReferenced,                             "0160W")
+EBUQC_RELATED(Mxf_audioTrackUID_MissingChannelMapping,                      "0160W")
+EBUQC_RELATED(Mxf_St3774Compliance_Wrong,                                   "0160W")
+EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_Mismatch,             "0160W")
+EBUQC_RELATED(Mxf_SoundfieldGroupLabelSubDescriptorCount_Wrong,             "0160W")
+EBUQC_RELATED(Mxf_SoundfieldGroupLabelSubDescriptorMCALinkID_Missing,       "0160W")
+EBUQC_RELATED(Mxf_GroupOfSoundfieldGroupsLabelSubDescriptorCount_MoreThan1, "0160W")
+EBUQC_RELATED(Mxf_AudioChannelLabelSoundfieldGroupLinkID_Missing,           "0160W")
+EBUQC_RELATED(Mxf_AudioChannelLabelSoundfieldGroupLinkID_Mismatch,          "0160W")
+EBUQC_RELATED(Mxf_AudioChannelLabelMCATagName_Missing,                      "0160W")
+EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_WrongForChannel,      "0160W")
+EBUQC_RELATED(Mxf_LabelSubDescriptorItem_Missing,                           "0160W")
+EBUQC_RELATED(Mxf_IABSoundfieldLabelSubDescriptorCount_Wrong,               "0160W")
+EBUQC_RELATED(Mxf_IABSoundfieldLabelItem_Wrong,                             "0160W")
+EBUQC_RELATED(Mxf_IABMCAContent_NotExpected,                                "0160W")
+EBUQC_RELATED(Mxf_IABMCAUseClass_NotExpected,                               "0160W")
+EBUQC_RELATED(Mxf_IABMCAUseClass_MismatchMCAContent,                        "0160W")
+EBUQC_RELATED(Mxf_SoundfieldGroupLabelSubDescriptor_Present,                "0160W")
+EBUQC_RELATED(Mxf_MGAMetadataSectionLinkID_Mismatch,                        "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelItem_Missing,                      "0160W")
+EBUQC_RELATED(Mxf_ADMSoundfieldGroupLabelItem_MissingRecommended,           "0160W")
+EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelSubDescriptor_MissingAny,          "0160W")
+EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelItem_Missing,                      "0160W")
+EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelItem_MissingRecommended,           "0160W")
+EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelMCATagSymbol_Wrong,                "0160W")
+EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelMCATagSymbol_WrongPrefix,          "0160W")
+EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelMCATagName_Wrong,                  "0160W")
+EBUQC_RELATED(Mxf_MGAMetadataSectionLinkID_MismatchSADMSection,             "0160W")
+EBUQC_RELATED(Mxf_ADMAudioProgrammeID_Missing,                              "0160W")
+EBUQC_RELATED(Mxf_ADMAudioContentID_Present,                                "0160W")
+EBUQC_RELATED(Mxf_ADMAudioObjectID_Present,                                 "0160W")
+EBUQC_RELATED(Mxf_audioProgramme_NotReferencedMGA,                          "0160W")
+EBUQC_RELATED(Mxf_ADMAudioProgrammeID_MissingInSADM,                        "0160W")
+
+// Essence Offset Positions
+EBUQC_RELATED(Mxf_DisplayF2Offset_PresentWithProgressive,                   "0161W")
+
+// Audio Channels per Track
+EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_Mismatch,             "0164W")
+
+// Picture Element Key
+EBUQC_RELATED(Mxf_PictureElementKey_Wrong,                                  "0165W")
+EBUQC_RELATED(Mxf_TrackNumber_MismatchACESPictureElement,                   "0165W")
+
+// Sound Element Key
+EBUQC_RELATED(Mxf_SoundElementKey_Wrong,                                    "0166W")
+EBUQC_RELATED(Mxf_SoundElementKey_WrongElementNumber,                       "0166W")
+EBUQC_RELATED(Mxf_EssenceElement_WrongNotIABClipWrapped,                    "0166W")
+EBUQC_RELATED(Mxf_EssenceElement_WrongNotMGAFrameWrapped,                   "0166W")
+EBUQC_RELATED(Mxf_EssenceElement_WrongNotMGAClipWrapped,                    "0166W")
+EBUQC_RELATED(Mxf_TrackNumber_MismatchClipWrappedSoundElement,              "0166W")
+EBUQC_RELATED(Mxf_TrackNumber_MismatchMGASoundElement,                      "0166W")
+
+// KAG Size Measured
+EBUQC_RELATED(Mxf_PartitionEnd_WrongNotOnKAG,                               "0169W")
+
+// ADM Profile & Level
+EBUQC_RELATED(Mxf_AdmProfile_MissingInContent,                              "0180F")
+EBUQC_RELATED(Mxf_AdmProfile_MissingInContainer,                            "0180F")
+EBUQC_RELATED(Mxf_ADMProfileLevelULBatch_MismatchADMContent,                "0180F")
 
 // ADM Profile & Level
 EBUQC_RELATED(Mxf_AdmProfile_MissingInContent,                              "0180W")
 EBUQC_RELATED(Mxf_AdmProfile_MissingInContainer,                            "0180W")
+EBUQC_RELATED(Mxf_ADMProfileLevelULBatch_Missing,                           "0180W")
+EBUQC_RELATED(Mxf_ADMProfileLevelULBatch_MismatchADMContent,                "0180W")
+
+// ADM Programme Count
+EBUQC_RELATED(Mxf_ADMMetadataAudioProgramme_Missing,                        "0181F")
+EBUQC_RELATED(Mxf_SADMMetadataAudioProgramme_Missing,                       "0181F")
 
 // Index Edit Rate
 EBUQC_RELATED(Mxf_IndexEditRate_Mismatch,                                   "0201W")
 EBUQC_RELATED(Mxf_IndexEditRate_MismatchEssenceTrack,                       "0201W")
 
+// Index Start Position
+EBUQC_RELATED(Mxf_IndexStartPositionOrDuration_Missing,                     "0202W")
+EBUQC_RELATED(Mxf_IndexTableSegmentStartPosition_Wrong,                     "0202W")
+EBUQC_RELATED(Mxf_IndexTableSegments_WrongNotContiguous,                    "0202W")
+
 // Edit Rate
 EBUQC_RELATED(Mxf_TrackEditRate_NotConstant,                                "0211W")
+EBUQC_RELATED(Mxf_IndexEditRate_Mismatch,                                   "0211W")
+EBUQC_RELATED(Mxf_EssenceTrackEditRate_Mismatch,                            "0211W")
+EBUQC_RELATED(Mxf_EssenceTrackEditRate_MismatchEither,                      "0211W")
+EBUQC_RELATED(Mxf_EssenceTrackEditRate_MismatchCompositionPlaylist,         "0211W")
+EBUQC_RELATED(Mxf_SampleRate_MismatchEditRate,                              "0211W")
+EBUQC_RELATED(Mxf_IndexEditRate_MismatchEssenceTrack,                       "0211W")
+EBUQC_RELATED(Mxf_MGAAudioEssence_MismatchEditUnit,                         "0211W")
 
 // Essence Container Labels
-EBUQC_RELATED(Mxf_OP1aEssenceContainer_Duplicate,                           "0212W")
+EBUQC_RELATED(DcpCpl_IabContainerFormat_Wrong,                              "0212W")
 EBUQC_RELATED(Mxf_FileDescriptorEssenceContainer_MissingInPreface,          "0212W")
-EBUQC_RELATED(Mxf_OPAtomEssenceContainerCount_Wrong,                        "0212W")
-EBUQC_RELATED(Mxf_OPAtomEssenceContainer_MoreThan1Partition,                "0212W")
 EBUQC_RELATED(Mxf_OPAtomPrefaceEssenceContainers_WrongCount,                "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotWaveClipWrapped,                 "0212W")
-EBUQC_RELATED(Mxf_EssenceContainerDataCount_Wrong,                          "0212W")
-EBUQC_RELATED(Mxf_EssenceContainerDataBodySID_Missing,                      "0212W")
-EBUQC_RELATED(Mxf_EssenceContainerDataIndexSID_Missing,                     "0212W")
-EBUQC_RELATED(Mxf_EssenceContainerDataIndexSID_DuplicateOfBodySID,          "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotGenericContainer,                "0212W")
 EBUQC_RELATED(Mxf_PrefaceEssenceContainersCount_Wrong,                      "0212W")
 EBUQC_RELATED(Mxf_PrefaceEssenceContainer_MismatchFileDescriptor,           "0212W")
 EBUQC_RELATED(Mxf_FileDescriptorEssenceContainer_Missing,                   "0212W")
-EBUQC_RELATED(Mxf_EssenceContainerElementKindCount_Wrong,                   "0212W")
+EBUQC_RELATED(Mxf_PictureEssenceWrapping_Wrong,                             "0212W")
+EBUQC_RELATED(Mxf_AudioEssenceWrapping_Wrong,                               "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotTimedText,                       "0212W")
+EBUQC_RELATED(Mxf_Essence_WrongNotACES,                                     "0212W")
+EBUQC_RELATED(Mxf_ACESEssenceWrapping_Wrong,                                "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotJPEG2000,                        "0212W")
+EBUQC_RELATED(Mxf_FrameLayout_MismatchWrapping,                             "0212W")
+EBUQC_RELATED(Mxf_Essence_WrongNotJPEG2000,                                 "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotACES,                            "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotIABClipWrapped,                  "0212W")
+EBUQC_RELATED(Mxf_Essence_WrongNotIAB,                                      "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotISXD,                            "0212W")
+EBUQC_RELATED(Mxf_Essence_WrongNotISXD,                                     "0212W")
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotMGA,                             "0212W")
+EBUQC_RELATED(Mxf_MGAEssenceWrapping_Wrong,                                 "0212W")
+EBUQC_RELATED(Mxf_Essence_WrongNotMGA,                                      "0212W")
 
 // Frame Layout
 EBUQC_RELATED(Mxf_FrameLayout_Wrong,                                        "0214W")
 EBUQC_RELATED(Mxf_FrameLayout_MismatchWrapping,                             "0214W")
 
 // Transfer Characteristic
+EBUQC_RELATED(Mxf_ColourDescription_Wrong,                                  "0215W")
 EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0215W")
+EBUQC_RELATED(Mxf_ColorSystem_Wrong,                                        "0215W")
+
+// Black Ref Level
+EBUQC_RELATED(Mxf_ComponentMinMaxRef_Wrong,                                 "0219W")
+
+// White Ref Level
+EBUQC_RELATED(Mxf_ComponentMinMaxRef_Wrong,                                 "0220W")
+
+// Sound Essence Coding
+EBUQC_RELATED(DcpCpl_IabSoundCompression_Wrong,                             "0230W")
+
+// Block Alignment
+EBUQC_RELATED(Mxf_MGASoundEssenceBlockAlign_Mismatch,                       "0234W")
+EBUQC_RELATED(Mxf_MGAAudioEssence_WrongNotMultipleOfBlockAlign,             "0234W")
+
+// Average Bytes per Second
+EBUQC_RELATED(Mxf_MGASoundEssenceAverageBytesPerSecond_LessThanMinimum,     "0235W")
 
 // Channel Status Mode
 EBUQC_RELATED(Mxf_ChannelStatusMode_Missing,                                "0236W")
+EBUQC_RELATED(Mxf_FixedChannelStatusData_Mismatch,                          "0236W")
+
+// MXF Version
+EBUQC_RELATED(Mxf_PartitionPackVersion_NotSupported,                        "0252W")
+EBUQC_RELATED(Mxf_PartitionPackVersion_MismatchHeaderPartition,             "0252W")
+EBUQC_RELATED(Mxf_PrefaceVersion_Mismatch,                                  "0252W")
+EBUQC_RELATED(Mxf_PartitionVersion_Wrong,                                   "0252W")
+
+// Operational Pattern Measured
+EBUQC_RELATED(Mxf_OPItemComplexity_LessThanNeeded,                          "0274W")
+EBUQC_RELATED(Mxf_OPItemComplexity_MoreThanNeeded,                          "0274W")
+EBUQC_RELATED(Mxf_OPPackageComplexity_LessThanNeededFilePackages,           "0274W")
+EBUQC_RELATED(Mxf_OPPackageComplexity_LessThanNeededMaterialPackages,       "0274W")
+EBUQC_RELATED(Mxf_OPPackageComplexity_MoreThanNeededMaterialPackages,       "0274W")
+EBUQC_RELATED(Mxf_OPPackageComplexity_MoreThanNeededFilePackages,           "0274W")
+EBUQC_RELATED(Mxf_OPQualifiersExternalEssence_Mismatch,                     "0274W")
+EBUQC_RELATED(Mxf_OPQualifiersMultiTrack_Mismatch,                          "0274W")
+EBUQC_RELATED(Mxf_OPQualifiersUniTrack_Mismatch,                            "0274W")
+EBUQC_RELATED(Mxf_OP1aEssenceContainer_Duplicate,                           "0274W")
+EBUQC_RELATED(Mxf_OPTrackDuration_Mismatch,                                 "0274W")
+EBUQC_RELATED(Mxf_OPAtomTopLevelFilePackageCount_Wrong,                     "0274W")
+EBUQC_RELATED(Mxf_OPAtomEssenceTrackCount_MoreThan1,                        "0274W")
+EBUQC_RELATED(Mxf_OPAtomEssenceContainerCount_Wrong,                        "0274W")
+EBUQC_RELATED(Mxf_OPAtomMaterialPackage_Duplicate,                          "0274W")
+EBUQC_RELATED(Mxf_OPAtomSeveralSourceClips_Mismatch,                        "0274W")
+EBUQC_RELATED(Mxf_OPAtomOneSourceClip_Mismatch,                             "0274W")
+EBUQC_RELATED(Mxf_OPAtomSeveralEssenceTracks_Mismatch,                      "0274W")
+EBUQC_RELATED(Mxf_OPAtomOneEssenceTrack_Mismatch,                           "0274W")
+EBUQC_RELATED(Mxf_MaterialPackageSourceClipCount_Wrong,                     "0274W")
+
+// Assets Availability
+EBUQC_RELATED(DcpAm_AssetFile_Missing,                                      "0403W")
+EBUQC_RELATED(DcpPkl_AssetFile_Missing,                                     "0403W")
 
 // IMF Application
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_WrongCount,                  "0408W")
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_NotExpectedSmpte,            "0408W")
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_NotExpectedSmpteMisspelled,  "0408W")
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_NotExpected,                 "0408W")
+EBUQC_RELATED(DcpCpl_PictureEssenceCoding_NotPermittedHtj2k,                "0408W")
 
 // IMF Essence Descriptors
-EBUQC_RELATED(DcpCpl_EssenceDescriptorId_Duplicate,                         "0409W")
 EBUQC_RELATED(DcpCpl_SourceEncoding_Missing,                                "0409W")
 EBUQC_RELATED(DcpCpl_SourceEncoding_Mismatch,                               "0409W")
-EBUQC_RELATED(DcpCpl_EssenceDescriptor_NotReferenced,                       "0409W")
-EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantAudio,                "0409W")
-EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,            "0409W")
-EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantAdm,                  "0409W")
-EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantIab,                  "0409W")
-EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantIsxd,                 "0409W")
 
 // PKL Asset Map Alignment Crosscheck
 EBUQC_RELATED(DcpPkl_Id_MismatchAssetMap,                                   "0410X")
 EBUQC_RELATED(DcpPkl_Asset_MissingInAssetMap,                               "0410X")
-EBUQC_RELATED(DcpCpl_Id_MismatchAssetMap,                                   "0410X")
-EBUQC_RELATED(DcpCpl_OplId_MismatchAssetMap,                                "0410X")
+
+// PKL Media Asset Availability Crosscheck
+EBUQC_RELATED(DcpPkl_Asset_MissingInAssetMap,                               "0411W")
+
+// PKL Asset Unique IDs
+EBUQC_RELATED(DcpPkl_AssetId_Duplicate,                                     "0415W")
 
 // PKL Size
 EBUQC_RELATED(DcpPkl_AssetSize_Missing,                                     "0417W")
@@ -546,13 +1026,42 @@ EBUQC_RELATED(DcpPkl_AssetSize_MismatchFile,                                "041
 EBUQC_RELATED(DcpPkl_AssetHash_Missing,                                     "0418W")
 EBUQC_RELATED(DcpPkl_AssetHash_MismatchFile,                                "0418W")
 
+// CPL Edit Rate Crosscheck
+EBUQC_RELATED(DcpCpl_ResourceEditRate_MismatchSampleRate,                   "0421X")
+EBUQC_RELATED(DcpCpl_ResourceEditRate_MismatchAudioSampleRate,              "0421X")
+EBUQC_RELATED(DcpCpl_AdmEditRate_MismatchSampleRate,                        "0421X")
+EBUQC_RELATED(Mxf_EssenceTrackEditRate_MismatchCompositionPlaylist,         "0421X")
+
+// CPL Intrinsic Duration Crosscheck
+EBUQC_RELATED(Mxf_EssenceTrackDuration_MismatchCompositionPlaylist,         "0422X")
+
+// CPL Entry Point Validation Crosscheck
+EBUQC_RELATED(DcpCpl_EntryPoint_MoreThanIntrinsicDuration,                  "0423X")
+
+// CPL Source Duration Validation Crosscheck
+EBUQC_RELATED(DcpCpl_SourceDuration_MoreThanAvailable,                      "0424X")
+
+// CPL Virtual Audio Track Check
+EBUQC_RELATED(DcpCpl_AudioVirtualTrack_Missing,                             "0442W")
+
 // CPL Application Identifier Check
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_WrongCount,                  "0443W")
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_NotExpectedSmpte,            "0443W")
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_NotExpectedSmpteMisspelled,  "0443W")
 EBUQC_RELATED(DcpCpl_ApplicationIdentification_NotExpected,                 "0443W")
+EBUQC_RELATED(DcpCpl_PictureEssenceCoding_NotPermittedHtj2k,                "0443W")
 
 // CPL Edit Rate
 EBUQC_RELATED(DcpCpl_EditRate_Missing,                                      "0447W")
 EBUQC_RELATED(DcpCpl_EditRate_Malformed,                                    "0447W")
 EBUQC_RELATED(DcpCpl_EditRate_MismatchMainImage,                            "0447W")
+
+// CPL Homogeneous Audio Essence Crosscheck
+EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantAudio,                "0452X")
+EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantAdm,                  "0452X")
+
+// CPL Homogeneous Video Essence Crosscheck
+EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,            "0453X")
+
+// CPL Validate Segment Duration Crosscheck
+EBUQC_RELATED(DcpCpl_SequenceDuration_NotConstant,                          "0454X")

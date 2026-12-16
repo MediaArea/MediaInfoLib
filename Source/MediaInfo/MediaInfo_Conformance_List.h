@@ -192,12 +192,14 @@ CONFORMANCE_MESSAGE(General_Synchronization_LostAtEnd,                          
 CONFORMANCE_MESSAGE(General_Synchronization_LostZeroedBytesAtEnd,                   Conformance_Information,    "{prefix} GeneralCompliance",               "Bitstream synchronization is lost, zeroed bytes at the end|byte count: {count}|{count_percent}%")
 CONFORMANCE_MESSAGE_ALWAYS(General_FileExtension_NotExpected,       Conformance_Warning,        "GeneralCompliance",                        "File name extension is not expected for this file format|actual: {actual:s}|expected: one of {expected:s}")
 CONFORMANCE_MESSAGE(General_Messages_MoreThanLimit,                 Conformance_Error,          "GeneralCompliance",                        "[More conformance errors...]")
+CONFORMANCE_MESSAGE(General_Messages_MoreThanLimitWarning,          Conformance_Warning,        "GeneralCompliance",                        "[More conformance warnings...]")
+CONFORMANCE_MESSAGE(General_Messages_MoreThanLimitInformation,      Conformance_Information,    "GeneralCompliance",                        "[More conformance infos...]")
 
 //***************************************************************************
 // ITU-T T.35 (HEVC, AVC, AV2, Matroska...)
 //***************************************************************************
 
-CONFORMANCE_MESSAGE_ALWAYS(T35_SmpteSt209410_Malformed,                             Conformance_Error,          "SMPTE_ST_2049_CVT Coherency",              "Bitstream is malformed, parsing ran out of data before the end of the syntax")
+CONFORMANCE_MESSAGE_ALWAYS(T35_SmpteSt209410_Malformed,                             Conformance_Error,          "SMPTE_ST_2094_CVT Coherency",              "Bitstream is malformed, parsing ran out of data before the end of the syntax")
 
 //***************************************************************************
 // MPEG-4
@@ -654,7 +656,7 @@ CONFORMANCE_MESSAGE(Mxf_HeaderPartition_WrongPosition,                          
 CONFORMANCE_MESSAGE(Mxf_PartitionDataKindCount_Wrong,                               Conformance_Error,          "MXF MxfProfile",                           "Partition does not contain one kind of data|actual: {actual} in the Partition at offset {offset}")
 CONFORMANCE_MESSAGE(Mxf_HeaderFooterPartitionStatus_Wrong,                          Conformance_Error,          "MXF MxfProfile",                           "Header Partition and Footer Partition status is not permitted|expected: \"Closed Complete\"")
 CONFORMANCE_MESSAGE(Mxf_FooterPartition_Missing,                                    Conformance_Error,          "MXF MxfProfile",                           "Footer Partition is not present")
-CONFORMANCE_MESSAGE(Mxf_FooterPartition_NotAtRandomIndexPackOffset,                 Conformance_Error,          "MXF MxfProfile",                           "Footer Partition is not at the offset given by the Random Index Pack")
+CONFORMANCE_MESSAGE(Mxf_FooterPartition_MissingAtRandomIndexPackOffset,             Conformance_Error,          "MXF MxfProfile",                           "Footer Partition is not present at the offset given by the Random Index Pack")
 CONFORMANCE_MESSAGE(Mxf_FooterPartitionStatus_WrongWithHeaderMetadata,              Conformance_Error,          "MXF MxfProfile",                           "Status of the Footer Partition with Header Metadata is not permitted|expected: \"Closed Complete\"")
 CONFORMANCE_MESSAGE(Mxf_RandomIndexPack_Missing,                                    Conformance_Error,          "MXF MxfProfile",                           "Random Index Pack is not present")
 CONFORMANCE_MESSAGE(Mxf_ClipWrappedEssencePartitionCount_Wrong,                     Conformance_Error,          "MXF MxfProfile",                           "Partition count of the clip-wrapped essence is not permitted|actual: {actual}|expected: 1")
@@ -1060,6 +1062,7 @@ CONFORMANCE_MESSAGE(Mxf_MGASADMAudioMetadataSection_Wrong,                      
 CONFORMANCE_MESSAGE(Mxf_MGASADMAudioMetadataSectionCount_Wrong,                     Conformance_Error,          "MXF MxfProfile",                           "Not one Audio Metadata section with S-ADM|actual: {actual}")
 CONFORMANCE_MESSAGE(Mxf_MGASoundfieldGroupLabelSubDescriptor_MissingAny,            Conformance_Error,          "MXF MxfProfile",                           "No MGASoundfieldGroupLabelSubDescriptor")
 CONFORMANCE_MESSAGE(Mxf_MGASoundfieldGroupLabelItem_Missing,                        Conformance_Error,          "MXF MxfProfile",                           "{item} of {name} is not present")
+CONFORMANCE_MESSAGE(Mxf_MGASoundfieldGroupLabelItem_MissingRecommended,             Conformance_Warning,        "MXF MxfProfile",                           "{item} of {name} is not present")
 CONFORMANCE_MESSAGE(Mxf_MGASoundfieldGroupLabelMCATagSymbol_Wrong,                  Conformance_Error,          "MXF MxfProfile",                           "MCATagSymbol of {name} is not permitted|actual: {actual}|expected: \"MGASf\"")
 CONFORMANCE_MESSAGE(Mxf_MGASoundfieldGroupLabelMCATagSymbol_WrongPrefix,            Conformance_Error,          "MXF MxfProfile",                           "MCATagSymbol of {name} is not permitted|actual: {actual}|expected: a symbol with the \"sg\" prefix")
 CONFORMANCE_MESSAGE(Mxf_MGASoundfieldGroupLabelMCATagName_Wrong,                    Conformance_Error,          "MXF MxfProfile",                           "MCATagName of {name} is not permitted|actual: {actual}|expected: \"MGA Soundfield\"")
@@ -1109,7 +1112,7 @@ CONFORMANCE_MESSAGE(DolbyVision_Content_NotPermitted,                           
 CONFORMANCE_MESSAGE(DolbyVision_Content_NotPermittedWithName,                       Conformance_Error,          "DolbyVision Schema",                       "{path} content is not permitted with name \"{name}\"|actual: {actual}|expected: no content|count: {count}")
 CONFORMANCE_MESSAGE(DolbyVision_Value_NotPermitted,                                 Conformance_Error,          "DolbyVision Schema",                       "{path} value is not permitted|actual: {actual}|expected: {expected}|count: {count}")
 CONFORMANCE_MESSAGE(DolbyVision_Attribute_NotExpected,                              Conformance_Error,          "DolbyVision Schema",                       "{path} attribute is not part of the specifications|count: {count}")
-CONFORMANCE_MESSAGE(DolbyVision_AttributeValue_NotPermitted,                        Conformance_Error,          "DolbyVision Schema",                       "{path} value is not permitted|actual: {actual}|expected: {expected}|count: {count}")
+CONFORMANCE_MESSAGE(DolbyVision_AttributeValue_NotPermitted,                        Conformance_Error,          "DolbyVision Schema",                       "{path} fixed attribute value is not permitted|actual: {actual}|expected: {expected}|count: {count}")
 CONFORMANCE_MESSAGE(DolbyVision_Attribute_Missing,                                  Conformance_Error,          "DolbyVision Schema",                       "{path}@{name} attribute is not present|count: {count}")
 CONFORMANCE_MESSAGE(DolbyVision_ChildElements_NotPermitted,                         Conformance_Error,          "DolbyVision Schema",                       "{path} child elements are not permitted|count: {count}")
 CONFORMANCE_MESSAGE(DolbyVision_Element_NotExpected,                                Conformance_Error,          "DolbyVision Schema",                       "{path} element is not part of the specifications|count: {count}")
@@ -1300,7 +1303,6 @@ CONFORMANCE_MESSAGE(Usac_numOutChannels_MismatchBaseChannelCount,               
 CONFORMANCE_MESSAGE(Usac_fill_byte_NotExpected,                                     Conformance_Warning,        "UsacConfigExtension fill_byte",            "fill_byte is not expected|actual: {actual}|expected: 0b10100101")
 CONFORMANCE_MESSAGE(Usac_measurementSystem_Reserved,                                Conformance_Warning,        "loudnessInfo measurementSystem",           "measurementSystem is reserved|actual: {measurementSystem}")
 CONFORMANCE_MESSAGE(Usac_measurementSystem_ReservedNamed,                           Conformance_Warning,        "loudnessInfo measurementSystem",           "measurementSystem is reserved|actual: {measurementSystem}|meaning: {name}")
-CONFORMANCE_MESSAGE(Usac_reliability_Reserved,                                      Conformance_Warning,        "loudnessInfo reliability",                 "reliability is reserved|actual: {reliability}|meaning: {name}")
 CONFORMANCE_MESSAGE(Usac_PeakLevel_Missing,                                         Conformance_Warning,        "loudnessInfo GeneralCompliance",           "samplePeakLevel and truePeakLevel are not present")
 CONFORMANCE_MESSAGE(Usac_methodDefinition_DuplicateNotRecommended,                  Conformance_Warning,        "loudnessInfo methodDefinition",            "{name} is present more than once, only 1 instance is recommended")
 CONFORMANCE_MESSAGE(Usac_loudnessInfo_DuplicateNotRecommended,                      Conformance_Warning,        "loudnessInfo GeneralCompliance",           "{name} is present more than once, only 1 instance is recommended")
@@ -1505,13 +1507,12 @@ CONFORMANCE_MESSAGE(Adm_AdvSSEmissionProfile_Missing,                           
 CONFORMANCE_MESSAGE(Adm_ElementCount_MoreThanMaximum,                               Conformance_Error,          "{name}{item_Type} GeneralCompliance",      "{name} element count is not permitted|actual: {actual}|expected: <={expected}")
 CONFORMANCE_MESSAGE(Adm_ElementCount_LessThanMinimum,                               Conformance_Error,          "{name}{item_Type} GeneralCompliance",      "{name} element count is not permitted|actual: {actual}|expected: >={expected}")
 CONFORMANCE_MESSAGE(Adm_audioTrackUIDRefCount_NotPermitted,                         Conformance_Error,          "{name}{item_Type} GeneralCompliance",      "audioTrackUIDRef element count is not permitted|actual: {actual}|expected: [2..6]")
-CONFORMANCE_MESSAGE(Adm_audioTrackCount_NotPermitted,                               Conformance_Error,          "{name}{item_Type} GeneralCompliance",      "audioTrack element count is not permitted|actual: {actual}|expected: [2..8]")
+CONFORMANCE_MESSAGE(Adm_audioTrackCount_NotPermitted,                               Conformance_Error,          "{name}{item_Type} GeneralCompliance",      "audioTrack element count is not permitted|actual: {actual}|expected: 1")
 CONFORMANCE_MESSAGE(Adm_metadataSegmentKind_NotPermittedSeveral,                    Conformance_Error,          "{name}{i} GeneralCompliance",              "More than one of encodeParameters, ac3Program, dolbyE is not permitted")
 CONFORMANCE_MESSAGE(Adm_ElementCount_MoreThan8,                                     Conformance_Error,          "{item}{i} GeneralCompliance",              "{name} element count is not permitted|actual: {actual}|expected: <=8")
 CONFORMANCE_MESSAGE(Adm_metadataSegment_NotPermittedSeveral,                        Conformance_Error,          "{name}{i} GeneralCompliance",              "More than one metadataSegment element with encodeParameters, ac3Program, dolbyE is not permitted")
 CONFORMANCE_MESSAGE(Adm_Item_Missing,                                               Conformance_Error,          "{item} GeneralCompliance",                 "{name} is not present")
 CONFORMANCE_MESSAGE(Adm_ID_NotPermittedForDirectSpeakers,                           Conformance_Error,          "{name}ID",                                 "{name}ID value is not permitted due to the ID of the DirectSpeakers typed object|actual: \"{actual}\"")
-CONFORMANCE_MESSAGE(Adm_Version_NotPermitted,                                       Conformance_Error,          "GeneralCompliance",                        "ADM version is not permitted|actual: {actual}|expected: 3")
 CONFORMANCE_MESSAGE(Adm_audioProgrammeElementCount_MoreThanMaximum,                 Conformance_Error,          "audioProgramme{i} {name}",                 "{name} element count is not permitted|actual: {actual}|expected: <={expected}")
 CONFORMANCE_MESSAGE(Adm_audioProgrammeDuration_MismatchContent,                     Conformance_Error,          "audioProgramme{i} end",                    "start attribute value and end attribute value do not match content duration|start: \"{start}\"|end: \"{end}\"|content seconds: {container_duration}")
 CONFORMANCE_MESSAGE(Adm_audioContentIDRefCount_MoreThan123,                         Conformance_Error,          "audioProgramme{i} audioContentIDRef",      "audioContentIDRef element count is not permitted|actual: {actual}|expected: <=123")
@@ -1561,7 +1562,7 @@ CONFORMANCE_MESSAGE(Adm_UIDvvvvvvvv_NotPermittedDolbyE,                         
 CONFORMANCE_MESSAGE(Adm_audioChannelFormatIDRefxxxx_NotPermitted,                   Conformance_Error,          "audioTrackUID{i} audioChannelFormatIDRef", "audioChannelFormatIDRef attribute xxxx value is not permitted|actual: \"{actual}\"|expected: [0001..0006] or [0801..0806]")
 CONFORMANCE_MESSAGE(Adm_audioChannelFormatIDRefyyyy_NotPermitted,                   Conformance_Error,          "audioTrackUID{i} audioChannelFormatIDRef", "audioChannelFormatIDRef attribute yyyy value is not permitted|actual: \"{actual}\"|expected: 0001")
 CONFORMANCE_MESSAGE(Adm_audioPackFormatIDRefxxxx_NotPermitted,                      Conformance_Error,          "audioTrackUID{i} audioPackFormatIDRef",    "audioPackFormatIDRef attribute xxxx value is not permitted|actual: \"{actual}\"|expected: 0002 or 0003 or 0802 or 0803")
-CONFORMANCE_MESSAGE(Adm_numIDs_LessThanAudioTrackUIDCount,                          Conformance_Error,          "transportTrackFormat{i} numIDs",           "numIDs attribute value is less than audioTrackUID element count|actual: \"{numIDs}\"|expected: >={count}")
+CONFORMANCE_MESSAGE(Adm_numIDs_MoreThanAudioTrackUIDCount,                          Conformance_Error,          "transportTrackFormat{i} numIDs",           "numIDs attribute value is more than audioTrackUID element count|actual: \"{numIDs}\"|expected: <={count}")
 
 //***************************************************************************
 // ADM (generic checks of attributes and elements, other messages)
@@ -1617,7 +1618,7 @@ CONFORMANCE_MESSAGE(Adm_zoneCount_MoreThan4,                                    
 CONFORMANCE_MESSAGE(Adm_importance_NotPermittedNot10,                               Conformance_Error,          "importance",                               "importance element value is not permitted|actual: \"{actual}\"|expected: 10 or no importance element")
 CONFORMANCE_MESSAGE(Adm_importance_NotConstant,                                     Conformance_Warning,        "importance",                               "importance element value is not constant in the audioChannelFormat|actual: \"{actual}\"|previous: \"{previous}\"")
 CONFORMANCE_MESSAGE(Adm_delay_NotPermitted,                                         Conformance_Error,          "delay",                                    "delay attribute value is not permitted|actual: \"{actual}\"|expected: [0..1000]")
-CONFORMANCE_MESSAGE(Adm_version_NotPermitted,                                       Conformance_Error,          "{path} version",                           "version attribute value is not permitted|expected: \"{expected}\"|expected: \"{expected1}\" or \"{expected2}\"")
+CONFORMANCE_MESSAGE(Adm_version_NotPermitted,                                       Conformance_Error,          "{path} version",                           "version attribute value is not permitted|actual: \"{actual}\"|expected: \"{expected}\"|expected: \"{expected1}\" or \"{expected2}\"")
 CONFORMANCE_MESSAGE(Adm_ConcurrentAudioObjectCount_MoreThanMaximum,                 Conformance_Error,          "{path} GeneralCompliance",                 "Concurrent audioObject count is not permitted|actual: {actual}|expected: <={expected}")
 CONFORMANCE_MESSAGE(Adm_ConcurrentAudioTrackUIDRefCount_MoreThanMaximum,            Conformance_Error,          "{path} GeneralCompliance",                 "Concurrent audioTrackUIDRef count is not permitted|actual: {actual}|expected: <={expected}")
 CONFORMANCE_MESSAGE(Adm_InteractiveAudioObjectCount_MoreThanMaximum,                Conformance_Error,          "{path} GeneralCompliance",                 "Interactive audioObject count is not permitted|actual: {actual}|expected: <={expected}")
