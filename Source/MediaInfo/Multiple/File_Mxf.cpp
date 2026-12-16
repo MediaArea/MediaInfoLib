@@ -14640,7 +14640,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
                     const Ztring FrameRate_Num_FromStream=Retrieve(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num));
                     const Ztring FrameRate_Den_FromStream=Retrieve(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den));
                     Fill(StreamKind_Last, StreamPos_Last_Temp, "FrameRate_Original", FrameRate_FromStream);
-                    Fill(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate), FrameRate_FromContainer, true);
+                    Fill(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate), EditRate, 3, true); //With FrameRate_Num and FrameRate_Den
                     if (StreamKind_Last==Stream_Video)
                     {
                         if (FrameRate_Original_WasEmpty && !FrameRate_Num_FromStream.empty() && !FrameRate_Den_FromStream.empty())

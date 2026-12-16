@@ -146,7 +146,7 @@ bool File_P2_Clip::FileHeader_Begin()
                             if (ChildElement)
                             {
                                 Ztring FrameRateS=Ztring(ChildElement->GetText());
-                                        if (FrameRateS.find(__T("23.97"))==0)
+                                        if (FrameRateS.find(__T("23.97"))==0 || FrameRateS.find(__T("23.98"))==0)
                                     FrameRate=((float64)24)*1000/1001;
                                 else if (FrameRateS.find(__T("29.97"))==0)
                                     FrameRate=((float64)30)*1000/1001;
