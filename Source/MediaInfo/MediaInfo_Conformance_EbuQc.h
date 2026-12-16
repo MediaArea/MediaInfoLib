@@ -14,7 +14,8 @@
 // option, "EBUQC" and "EBUQCRelated" columns), so tools listing the messages
 // report them in the same items as the library.
 // No include guard, the file is included with different definitions of
-// EBUQC_PLACE, EBUQC_MESSAGE, EBUQC_RELATED_FORMAT and EBUQC_RELATED.
+// EBUQC_PLACE, EBUQC_MESSAGE, EBUQC_RELATED_FORMAT, EBUQC_RELATED and
+// EBUQC_RELATED_ARG.
 //
 // EBUQC_PLACE(Stream, Format, Item): item of the place of a message, used
 // for a message without EBUQC_MESSAGE line or whose argument value is not
@@ -26,8 +27,9 @@
 // EBUQC_MESSAGE(Identifier, Item, Argument, Value): item of a message, for
 // all its arguments if Argument is empty, else when its argument Argument
 // has the value Value. In the catalog of the messages, the "EBUQC" column
-// has the item, or "Argument=Value:Item" entries separated by spaces, or
-// nothing for the item of the place.
+// has the item, or "Argument=Value:Item" entries separated by spaces (the
+// value between double quotes if it has a space, a value has no double
+// quote), or nothing for the item of the place.
 // A message is listed here only when the catalogue has an item for exactly
 // what it checks, with the Inputs and Outputs of this item filled by the EBU
 // QC output: the identifiers are listed one by one (no prefix rule), a new
@@ -41,10 +43,18 @@
 // the message is reported in is not changed. In the catalog of the messages,
 // the "EBUQCRelated" column has the items separated by spaces.
 //
-// EBUQC_RELATED_FORMAT(Format, Item): same for all the messages of a format,
-// Format is the start of their identifiers (before the first "_"). It is the
-// item of the place of most of these messages, but a message about the file
-// may be in an audio or video stream (e.g. MXF descriptors).
+// EBUQC_RELATED_ARG(Identifier, Item, Argument, Value): same as
+// EBUQC_RELATED, only when the argument Argument of the message has the
+// value Value (not empty), for the messages whose subject is the value of an
+// argument (e.g. Mxf_Property_Missing, whose "name" is the MXF property). In
+// the catalog of the messages, the "EBUQCRelated" column has an
+// "Argument=Value:Item" entry for it, as the "EBUQC" column.
+//
+// EBUQC_RELATED_FORMAT(Format, Item): same as EBUQC_RELATED for all the
+// messages of a format, Format is the start of their identifiers (before the
+// first "_"). It is the item of the place of most of these messages, but a
+// message about the file may be in an audio or video stream (e.g. MXF
+// descriptors).
 //
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
@@ -135,6 +145,12 @@ EBUQC_RELATED_FORMAT("Nsv",                                                 "002
 //---------------------------------------------------------------------------
 // Related items: items of the subject of a message, other than the item of its format
 
+// Active Format Description
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0001W", "name", "Active Format Descriptor")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0001W", "name", "Active Format Descriptor")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0001W", "name", "ActiveFormatDescriptor")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0001W", "name", "ActiveFormatDescriptor")
+
 // Audio Bit Depth
 EBUQC_RELATED(Mxf_IABBitDepth_Wrong,                                        "0003F")
 
@@ -142,12 +158,19 @@ EBUQC_RELATED(Mxf_IABBitDepth_Wrong,                                        "000
 EBUQC_RELATED(DcpCpl_IabQuantizationBits_Wrong,                             "0003W")
 EBUQC_RELATED(DcpCpl_MgaQuantizationBits_Wrong,                             "0003W")
 EBUQC_RELATED(Mxf_QuantizationBits_Wrong,                                   "0003W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantAudio,            "0003W", "name", "QuantizationBits")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantIab,              "0003W", "name", "QuantizationBits")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0003W", "name", "Quantization Bits")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0003W", "name", "Quantization Bits")
 
 // Audio Channel Count
 EBUQC_RELATED(Adm_TrackCount_NotRecommendedMoreThanMaximum,                 "0004F")
 
 // Audio Channel Count
 EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_Mismatch,             "0004W")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0004W", "name", "Channel Count")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0004W", "name", "Channel Count")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0004W", "name", "Channel Count")
 
 // Audio Coding Syntax
 EBUQC_RELATED(Mxf_IABCharacteristics_NotConstant,                           "0006F")
@@ -173,6 +196,7 @@ EBUQC_RELATED(Mxf_MGAFrameCount_MoreThan1PerElement,                        "000
 
 // Audio Duration
 EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0009W")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0009W", "name", "Audio Container Duration")
 
 // Audio Duration
 EBUQC_RELATED(General_Duration_LessThanExpected,                            "0009X")
@@ -194,6 +218,13 @@ EBUQC_RELATED(Mxf_SampleRate_MismatchAudioSamplingRate,                     "001
 EBUQC_RELATED(Mxf_EssenceTrackEditRate_MismatchEither,                      "0013W")
 EBUQC_RELATED(Mxf_MGAAudioEssence_MismatchEditUnit,                         "0013W")
 EBUQC_RELATED(Aac_AudioSampleEntrySamplerate_MismatchSamplingFrequency,     "0013W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantAdm,              "0013W", "name", "AudioSampleRate")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantAudio,            "0013W", "name", "AudioSampleRate")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantIab,              "0013W", "name", "AudioSampleRate")
+EBUQC_RELATED_ARG(Mxf_EssenceTrackEditRate_Mismatch,                        "0013W", "essence_rate_name", "Audio Sampling Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0013W", "name", "Audio Sampling Rate")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0013W", "name", "Audio Sampling Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0013W", "name", "Audio Sampling Rate")
 
 // Audio Sample Rate
 EBUQC_RELATED(Aac_AudioSampleEntrySamplerate_MismatchSamplingFrequency,     "0013X")
@@ -204,6 +235,21 @@ EBUQC_RELATED(Mxf_GenerationUID_Mismatch,                                   "001
 EBUQC_RELATED(Mxf_Identification_Missing,                                   "0017W")
 EBUQC_RELATED(Mxf_IdentificationItem_Missing,                               "0017W")
 EBUQC_RELATED(Mxf_ToolkitVersion_WrongSize,                                 "0017W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "CompanyName")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "CompanyName")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "Identifications")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "Identifications")
+EBUQC_RELATED_ARG(Mxf_StrongReference_MissingSet,                           "0017W", "name", "Identifications of the Preface")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "ModificationDate")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "ModificationDate")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "ProductName")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "ProductName")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "ProductUID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "ProductUID")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "ThisGenerationUID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "ThisGenerationUID")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0017W", "name", "VersionString")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0017W", "name", "VersionString")
 
 // Essence Mapping
 EBUQC_RELATED(DcpCpl_IabEssenceDescriptor_Wrong,                            "0019W")
@@ -263,6 +309,10 @@ EBUQC_RELATED(Mxf_EssenceContainer_WrongNotISXD,                            "002
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotMGA,                             "0022W")
 EBUQC_RELATED(Mxf_MGAEssenceWrapping_Wrong,                                 "0022W")
 
+// Modification Date
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0024W", "name", "LastModifiedDate")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0024W", "name", "LastModifiedDate")
+
 // Operational Pattern
 EBUQC_RELATED(Mxf_OPItemComplexity_LessThanNeeded,                          "0025W")
 EBUQC_RELATED(Mxf_OPItemComplexity_MoreThanNeeded,                          "0025W")
@@ -301,6 +351,8 @@ EBUQC_RELATED(Mxf_PartitionPackOperationalPattern_Mismatch,                 "002
 EBUQC_RELATED(Mxf_PartitionOperationalPattern_Wrong,                        "0025W")
 EBUQC_RELATED(Mxf_PrefaceOperationalPattern_Wrong,                          "0025W")
 EBUQC_RELATED(Mxf_PrefaceOperationalPattern_Missing,                        "0025W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0025W", "name", "OperationalPattern")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0025W", "name", "OperationalPattern")
 
 // Timecode
 EBUQC_RELATED(Mxf_HeaderTimecode_MismatchFooter,                            "0026W")
@@ -313,6 +365,12 @@ EBUQC_RELATED(Gxf_TimeAddress_Wrong,                                        "002
 EBUQC_RELATED(Gxf_TimeAddressFrames_MoreThanFrameRate,                      "0026W")
 EBUQC_RELATED(Gxf_DropFrameFlag_NotExpected,                                "0026W")
 EBUQC_RELATED(Gxf_BlockAdditional_WrongSize,                                "0026W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0026W", "name", "DropFrame")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0026W", "name", "DropFrame")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0026W", "name", "RoundedTimecodeBase")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0026W", "name", "RoundedTimecodeBase")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0026W", "name", "StartTimecode")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0026W", "name", "StartTimecode")
 
 // Material Package Tracks
 EBUQC_RELATED(Mxf_OPPackageComplexity_LessThanNeededMaterialPackages,       "0029W")
@@ -324,6 +382,7 @@ EBUQC_RELATED(Mxf_MaterialPackageCount_Wrong,                               "002
 EBUQC_RELATED(Mxf_MaterialPackageCount_MoreThan1,                           "0029W")
 EBUQC_RELATED(Mxf_MaterialPackageTracks_MismatchSourcePackage,              "0029W")
 EBUQC_RELATED(Mxf_MaterialPackageTrackOrder_MismatchSourcePackage,          "0029W")
+EBUQC_RELATED_ARG(Mxf_PackageEssenceTrackCount_Wrong,                       "0029W", "package_name", "Material Package")
 
 // Source Package Tracks
 EBUQC_RELATED(Mxf_SourcePackageID_Mismatch,                                 "0030W")
@@ -345,15 +404,28 @@ EBUQC_RELATED(Mxf_MaterialPackageTrackOrder_MismatchSourcePackage,          "003
 EBUQC_RELATED(Mxf_EssenceElementOrder_MismatchSourcePackageTracks,          "0030W")
 EBUQC_RELATED(Mxf_EssenceTrack_WrongNotSound,                               "0030W")
 EBUQC_RELATED(Mxf_EssenceTrack_WrongNotData,                                "0030W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0030W", "name", "SourcePackageID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0030W", "name", "SourcePackageID")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0030W", "name", "SourceTrackID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0030W", "name", "SourceTrackID")
+EBUQC_RELATED_ARG(Mxf_PackageEssenceTrackCount_Wrong,                       "0030W", "package_name", "Top-Level File Package")
 
 // Video Bit Depth
 EBUQC_RELATED(Mxf_Jp2kComponentBitDepth_Wrong,                              "0032F")
 EBUQC_RELATED(Mxf_Jp2kComponentBitDepth_NotConstant,                        "0032F")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0032F", "name", "BitDepth")
 
 // Video Bit Depth
 EBUQC_RELATED(Mpeg4_bits_per_channel_MismatchBitDepth,                      "0032W")
 EBUQC_RELATED(Mxf_ComponentDepth_MismatchJPEG2000,                          "0032W")
 EBUQC_RELATED(Mxf_BitDepth_NotSupportedBroadcastContribution,               "0032W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0032W", "name", "ComponentDepth")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0032W", "characteristics", "bit depth")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0032W", "name", "Component Depth")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0032W", "name", "Component Depth")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0032W", "name", "Component Depth")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0032W", "name", "ComponentDepth")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0032W", "name", "ComponentDepth")
 
 // Video Bit Depth
 EBUQC_RELATED(Mpeg4_bits_per_channel_MismatchBitDepth,                      "0032X")
@@ -361,12 +433,47 @@ EBUQC_RELATED(Mpeg4_bits_per_channel_MismatchBitDepth,                      "003
 // Video Chroma Sub-Sampling
 EBUQC_RELATED(Mxf_Jp2kComponentSubsampling_Wrong,                           "0034F")
 EBUQC_RELATED(Mxf_ACESChannelSampling_Wrong,                                "0034F")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0034F", "name", "chroma_loc_info_present_flag")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0034F", "name", "ChromaSubsampling")
+
+// Video Chroma Sub-Sampling
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0034W", "name", "HorizontalSubsampling")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0034W", "name", "VerticalSubsampling")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0034W", "name", "Horizontal Subsampling")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0034W", "name", "Horizontal Subsampling")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0034W", "name", "Horizontal Subsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0034W", "name", "HorizontalSubsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0034W", "name", "HorizontalSubsampling")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0034W", "characteristics", "sampling")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0034W", "name", "Vertical Subsampling")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0034W", "name", "Vertical Subsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0034W", "name", "VerticalSubsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0034W", "name", "VerticalSubsampling")
+
+// Video Codec Profile & Level
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0035F", "name", "Format_Profile")
 
 // Video Codec Profile & Level
 EBUQC_RELATED(Mxf_PictureEssenceCoding_MismatchRsiz,                        "0035W")
 EBUQC_RELATED(Mxf_IMFProfileMainlevel_NotPermitted,                         "0035W")
 EBUQC_RELATED(Mxf_IMFProfileSublevel_WrongNot0,                             "0035W")
 EBUQC_RELATED(Mxf_IMFProfileSublevel_Wrong0,                                "0035W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0035W", "name", "Rsiz")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0035W", "name", "AVC Level")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0035W", "name", "AVC Level")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0035W", "name", "AVC Profile")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0035W", "name", "AVC Profile")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0035W", "name", "AVC Profile Constraint")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0035W", "name", "AVC Profile Constraint")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0035W", "name", "MPEG Profile And Level")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0035W", "name", "MPEG Profile And Level")
+EBUQC_RELATED_ARG(Mxf_JPEG2000PictureSubDescriptorItem_MismatchCodestream,  "0035W", "name", "Rsiz")
+EBUQC_RELATED_ARG(Mxf_JPEG2000PictureSubDescriptorItem_Missing,             "0035W", "name", "Rsiz")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0035W", "name", "Rsiz")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0035W", "name", "Rsiz")
+
+// Video Codec Profile & Level
+EBUQC_RELATED_ARG(Mxf_JPEG2000PictureSubDescriptorItem_MismatchCodestream,  "0035X", "name", "Rsiz")
 
 // Video Coding Syntax
 EBUQC_RELATED(Mxf_VideoBitstreamField_Wrong,                                "0036F")
@@ -467,37 +574,112 @@ EBUQC_RELATED(Mxf_ACESMultiView_MissingWithStereoscopic,                    "003
 // Video Duration
 EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0040W")
 EBUQC_RELATED(Mxf_IndexDuration_WrongVersusContainerDuration,               "0040W")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0040W", "name", "Video Container Duration")
+
+// Video Field Order
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0041F", "name", "ScanOrder")
+
+// Video Field Order
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0041W", "name", "Field Dominance")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0041W", "name", "Field Dominance")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0041W", "name", "Field Dominance")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0041W", "name", "FieldDominance")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0041W", "name", "FieldDominance")
+
+// Video Frame Rate
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0042F", "name", "FrameRate")
 
 // Video Frame Rate
 EBUQC_RELATED(DcpCpl_ResourceEditRate_MismatchSampleRate,                   "0042W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0042W", "name", "SampleRate")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0042W", "characteristics", "frame rate")
+EBUQC_RELATED_ARG(Mxf_EssenceTrackEditRate_Mismatch,                        "0042W", "essence_rate_name", "frame rate from the Sample Rate of the File Descriptor")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0042W", "name", "SampleRate")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0042W", "name", "SampleRate")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0042W", "name", "Video Sample Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0042W", "name", "Video Sample Rate")
 
 // Display Frame Size
 EBUQC_RELATED(Mxf_ActiveArea_WrongNotInDisplay,                             "0043W")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0043W", "name", "Display Height")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeaderDefault,             "0043W", "name", "Display Height")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0043W", "name", "Display Height")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0043W", "name", "Display Height")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0043W", "name", "Display Height")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0043W", "name", "Display Width")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeaderDefault,             "0043W", "name", "Display Width")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0043W", "name", "Display Width")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0043W", "name", "Display Width")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0043W", "name", "Display Width")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0043W", "name", "DisplayHeight")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0043W", "name", "DisplayHeight")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0043W", "name", "DisplayWidth")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0043W", "name", "DisplayWidth")
+
+// Closed GOP Status
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0045W", "name", "MPEG Closed GOP Indicator")
 
 // GOP Length - Structure
 EBUQC_RELATED(Mxf_VideoPictureType_WrongNotI,                               "0046F")
 EBUQC_RELATED(Mxf_VideoGOPSize_Wrong,                                       "0046F")
 EBUQC_RELATED(Mxf_VideoConsecutiveBPictureCount_Wrong,                      "0046F")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0046F", "name", "Format_Settings_GOP")
 
 // GOP Length - Structure
 EBUQC_RELATED(Mxf_IndexTableGOPSize_Wrong,                                  "0046W")
 EBUQC_RELATED(Mxf_IndexTableConsecutiveBPictureCount_Wrong,                 "0046W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0046W", "name", "AVC Maximum B Picture Count")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0046W", "name", "AVC Maximum B Picture Count")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0046W", "name", "AVC Maximum GOP Size")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0046W", "name", "AVC Maximum GOP Size")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0046W", "name", "MPEG Maximum B Picture Count")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0046W", "name", "MPEG Maximum B Picture Count")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0046W", "name", "MPEG Maximum GOP Size")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0046W", "name", "MPEG Maximum GOP Size")
+
+// Scanning Type
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0048F", "name", "ScanType")
 
 // Scanning Type
 EBUQC_RELATED(Mxf_FrameLayout_Wrong,                                        "0048W")
 EBUQC_RELATED(Mxf_FrameLayout_MismatchWrapping,                             "0048W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0048W", "name", "FrameLayout")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0048W", "name", "AVC Coded Content Kind")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0048W", "name", "AVC Coded Content Kind")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0048W", "name", "AVC Coded Content Kind")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0048W", "name", "Frame Layout")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0048W", "name", "Frame Layout")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0048W", "characteristics", "frame structure")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0048W", "name", "FrameLayout")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0048W", "name", "FrameLayout")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0048W", "name", "MPEG Coded Content Scanning Kind")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0048W", "name", "MPEG Coded Content Scanning Kind")
 
 // Origin Values
 EBUQC_RELATED(Mxf_TrackOrigin_NotConstantEssenceTracks,                     "0054W")
 EBUQC_RELATED(Mxf_TopLevelFilePackageTrackOrigin_Wrong,                     "0054W")
 EBUQC_RELATED(Mxf_TrackOrigin_Wrong,                                        "0054W")
 EBUQC_RELATED(Mxf_TrackOrigin_NotConstant,                                  "0054W")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0054W", "name", "Material Package Track Origin")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0054W", "name", "Origin")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0054W", "name", "Origin")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0054W", "name", "Track Origin")
+
+// Pixel Aspect Ratio
+EBUQC_RELATED_ARG(Mxf_ACESAttributeSize_Wrong,                              "0055F", "attribute", "pixelAspectRatio")
+EBUQC_RELATED_ARG(Mxf_ACESAttributeType_Wrong,                              "0055F", "attribute", "pixelAspectRatio")
+EBUQC_RELATED_ARG(Mxf_ACESAttributeValue_WrongNotPositive,                  "0055F", "attribute", "pixelAspectRatio")
+EBUQC_RELATED_ARG(Mxf_ACESAttribute_Duplicate,                              "0055F", "attribute", "pixelAspectRatio")
+EBUQC_RELATED_ARG(Mxf_ACESAttribute_Missing,                                "0055F", "attribute", "pixelAspectRatio")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0055F", "name", "PixelAspectRatio")
 
 // Pixel Aspect Ratio
 EBUQC_RELATED(Nsv_Aspect_Wrong,                                             "0055W")
 
 // UMID Validity
 EBUQC_RELATED(Mxf_TopLevelFilePackageUID_Wrong,                             "0058W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0058W", "name", "PackageUID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0058W", "name", "PackageUID")
 
 // Partition Status
 EBUQC_RELATED(Mxf_PartitionKind_Wrong,                                      "0063W")
@@ -541,15 +723,48 @@ EBUQC_RELATED(Mxf_BodyPartition_PresentWithEssenceInHeader,                 "006
 EBUQC_RELATED(Mxf_AspectRatio_Wrong,                                        "0069W")
 EBUQC_RELATED(Mxf_AspectRatio_MismatchACESHeader,                           "0069W")
 EBUQC_RELATED(Mxf_ImageAspectRatio_Missing,                                 "0069W")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0069W", "name", "Aspect Ratio")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0069W", "name", "Aspect Ratio")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0069W", "name", "Aspect Ratio")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0069W", "name", "ImageAspectRatio")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0069W", "name", "ImageAspectRatio")
 
 // Display Aspect Ratio
 EBUQC_RELATED(Mxf_AspectRatio_MismatchACESHeader,                           "0069X")
+
+// Stored Frame Size
+EBUQC_RELATED_ARG(Mxf_ACESAttributeSize_Wrong,                              "0070F", "attribute", "dataWindow")
+EBUQC_RELATED_ARG(Mxf_ACESAttributeType_Wrong,                              "0070F", "attribute", "dataWindow")
+EBUQC_RELATED_ARG(Mxf_ACESAttribute_Duplicate,                              "0070F", "attribute", "dataWindow")
+EBUQC_RELATED_ARG(Mxf_ACESAttribute_Missing,                                "0070F", "attribute", "dataWindow")
 
 // Stored Frame Size
 EBUQC_RELATED(Mxf_StoredSize_MismatchJPEG2000,                              "0070W")
 EBUQC_RELATED(Mxf_ImageFrame_WrongForHTJ2K,                                 "0070W")
 EBUQC_RELATED(Mxf_ImageFrame_MoreThanBroadcastContribution,                 "0070W")
 EBUQC_RELATED(Mxf_ImageFrame_WrongForIMFProfile,                            "0070W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0070W", "name", "StoredHeight")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0070W", "name", "StoredWidth")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0070W", "characteristics", "frame size")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0070W", "name", "Stored Height")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0070W", "name", "Stored Height")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0070W", "name", "Stored Height")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0070W", "name", "Stored Height")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0070W", "name", "Stored Height")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0070W", "name", "Stored size")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0070W", "name", "Stored Width")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0070W", "name", "Stored Width")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0070W", "name", "Stored Width")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0070W", "name", "Stored Width")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0070W", "name", "Stored Width")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0070W", "name", "StoredHeight")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0070W", "name", "StoredHeight")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0070W", "name", "StoredWidth")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0070W", "name", "StoredWidth")
+
+// Stored Frame Size
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0070X", "name", "Stored Height")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0070X", "name", "Stored Width")
 
 // Audio / Video Duration Match
 EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0082W")
@@ -558,12 +773,38 @@ EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "008
 EBUQC_RELATED(Mxf_VideoBitstreamColourDescription_Wrong,                    "0083F")
 EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0083F")
 EBUQC_RELATED(Mxf_ACESChromaticities_Wrong,                                 "0083F")
+EBUQC_RELATED_ARG(Mxf_ACESAttributeSize_Wrong,                              "0083F", "attribute", "chromaticities")
+EBUQC_RELATED_ARG(Mxf_ACESAttributeType_Wrong,                              "0083F", "attribute", "chromaticities")
+EBUQC_RELATED_ARG(Mxf_ACESAttribute_Duplicate,                              "0083F", "attribute", "chromaticities")
+EBUQC_RELATED_ARG(Mxf_ACESAttribute_Missing,                                "0083F", "attribute", "chromaticities")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0083F", "name", "colour_primaries")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0083F", "name", "matrix_coefficients")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0083F", "name", "transfer_characteristics")
 
 // Colourimetry Characteristics
 EBUQC_RELATED(Mxf_ColourDescription_Wrong,                                  "0083W")
 EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0083W")
 EBUQC_RELATED(Mxf_ColorSystem_Wrong,                                        "0083W")
 EBUQC_RELATED(Mxf_CodingEquations_MismatchColorSystem,                      "0083W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0083W", "name", "CodingEquations")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0083W", "name", "ColorPrimaries")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0083W", "name", "TransferCharacteristic")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0083W", "name", "Coding Equations")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0083W", "name", "Coding Equations")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0083W", "name", "Coding Equations")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0083W", "name", "CodingEquations")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0083W", "name", "CodingEquations")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0083W", "name", "Color Primaries")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0083W", "name", "Color Primaries")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0083W", "name", "Color Primaries")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0083W", "characteristics", "colorimetry")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0083W", "name", "ColorPrimaries")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0083W", "name", "ColorPrimaries")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0083W", "name", "Transfer Characteristic")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0083W", "name", "Transfer Characteristic")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0083W", "name", "Transfer Characteristic")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0083W", "name", "TransferCharacteristic")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0083W", "name", "TransferCharacteristic")
 
 // Colourimetry Characteristics
 EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0083X")
@@ -579,15 +820,30 @@ EBUQC_RELATED(Mxf_RFC5646AdditionalSpokenLanguages_MissingSets,             "009
 
 // Descriptive Metadata
 EBUQC_RELATED(Mxf_DescriptiveMetadata_Present,                              "0097W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0097W", "name", "DMSchemes")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0097W", "name", "DMSchemes")
 
 // Audio Codec
 EBUQC_RELATED(DcpCpl_IabSoundCompression_Wrong,                             "0104W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0104W", "name", "Sound Essence Coding")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0104W", "name", "Sound Essence Coding")
+
+// Video Codec
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0105F", "name", "Format")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0105F", "name", "Format_Commercial_IfAny")
+EBUQC_RELATED_ARG(Mxf_VideoBitstreamField_Wrong,                            "0105F", "name", "Format_Version")
 
 // Video Codec
 EBUQC_RELATED(DcpCpl_PictureEssenceCoding_NotPermittedHtj2k,                "0105W")
 EBUQC_RELATED(Mxf_PictureEssenceCoding_WrongNotJPEG2000Profile,             "0105W")
 EBUQC_RELATED(Mxf_PictureEssenceCoding_MismatchRsiz,                        "0105W")
 EBUQC_RELATED(Mxf_PictureEssenceCoding_MismatchPixelLayoutAlpha,            "0105W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0105W", "name", "PictureCompression")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0105W", "name", "Picture Essence Coding")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0105W", "name", "Picture Essence Coding")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0105W", "name", "Picture Essence Coding")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0105W", "name", "PictureCompression")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0105W", "name", "PictureCompression")
 
 // Index Table Frame Offset
 EBUQC_RELATED(Mxf_IndexTable_MissingEditUnits,                              "0113W")
@@ -626,6 +882,8 @@ EBUQC_RELATED(Mxf_RandomIndexPackPartitions_Missing,                        "011
 // Fixed Channel Status Data
 EBUQC_RELATED(Mxf_FixedChannelStatusData_Missing,                           "0146W")
 EBUQC_RELATED(Mxf_FixedChannelStatusData_Mismatch,                          "0146W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0146W", "name", "Fixed Channel Status Data")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0146W", "name", "Fixed Channel Status Data")
 
 // Body Partition Duration
 EBUQC_RELATED(Mxf_BodyPartitionSpacing_Wrong,                               "0150W")
@@ -726,9 +984,24 @@ EBUQC_RELATED(Mxf_SADMAudioMetadataSubDescriptorCount_Mismatch,             "015
 EBUQC_RELATED(Mxf_MGASoundfieldGroupLabelSubDescriptor_MissingAny,          "0157W")
 EBUQC_RELATED(Mxf_audioProgramme_NotReferencedMGA,                          "0157W")
 EBUQC_RELATED(Mxf_Essence_WrongNotMGA,                                      "0157W")
+EBUQC_RELATED_ARG(Mxf_StrongReference_MissingSet,                           "0157W", "name", "Descriptor of a Source Package")
+EBUQC_RELATED_ARG(Mxf_StrongReference_MissingSet,                           "0157W", "name", "FileDescriptors of a Multiple Descriptor")
+EBUQC_RELATED_ARG(Mxf_StrongReference_MissingSet,                           "0157W", "name", "SubDescriptors of a Descriptor")
+
+// Video Bit Rate
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0158W", "name", "AVC Average Bitrate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0158W", "name", "AVC Average Bitrate")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0158W", "name", "AVC Maximum Bitrate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0158W", "name", "AVC Maximum Bitrate")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0158W", "name", "MPEG Bit Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0158W", "name", "MPEG Bit Rate")
 
 // Video Line Map
 EBUQC_RELATED(Mxf_VideoLineMap_Missing,                                     "0159W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0159W", "name", "Video Line Map")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0159W", "name", "Video Line Map")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0159W", "name", "VideoLineMap")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0159W", "name", "VideoLineMap")
 
 // Channel Assignment
 EBUQC_RELATED(DcpCpl_LabelItem_Missing,                                     "0160W")
@@ -852,12 +1125,82 @@ EBUQC_RELATED(Mxf_ADMAudioContentID_Present,                                "016
 EBUQC_RELATED(Mxf_ADMAudioObjectID_Present,                                 "0160W")
 EBUQC_RELATED(Mxf_audioProgramme_NotReferencedMGA,                          "0160W")
 EBUQC_RELATED(Mxf_ADMAudioProgrammeID_MissingInSADM,                        "0160W")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0160W", "name", "MCAChannelID")
+EBUQC_RELATED_ARG(Mxf_Property_MissingRecommended,                          "0160W", "name", "MCAContent")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0160W", "name", "MCALabelDictionaryID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0160W", "name", "MCALabelDictionaryID")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0160W", "name", "MCALabelDictionaryID")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0160W", "name", "MCALabelDictionaryID")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0160W", "name", "MCALinkID")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0160W", "name", "MCALinkID")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0160W", "name", "MCALinkID")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0160W", "name", "MCATagName")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0160W", "name", "MCATagSymbol")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0160W", "name", "MCATagSymbol")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0160W", "name", "MCATagSymbol")
+EBUQC_RELATED_ARG(Mxf_Property_MissingRecommended,                          "0160W", "name", "MCATitle")
+EBUQC_RELATED_ARG(Mxf_Property_MissingRecommended,                          "0160W", "name", "MCATitleVersion")
+EBUQC_RELATED_ARG(Mxf_Property_MissingRecommended,                          "0160W", "name", "MCAUseClass")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0160W", "name", "MGAMetadataSectionLinkID")
 
 // Essence Offset Positions
 EBUQC_RELATED(Mxf_DisplayF2Offset_PresentWithProgressive,                   "0161W")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0161W", "name", "Display F2 Offset")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0161W", "name", "Display F2 Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0161W", "name", "Display F2 Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0161W", "name", "Display F2 Offset")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0161W", "name", "Display X Offset")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeaderDefault,             "0161W", "name", "Display X Offset")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0161W", "name", "Display X Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0161W", "name", "Display X Offset")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0161W", "name", "Display X Offset")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeader,                    "0161W", "name", "Display Y Offset")
+EBUQC_RELATED_ARG(Mxf_ACESDescriptorItem_MismatchHeaderDefault,             "0161W", "name", "Display Y Offset")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0161W", "name", "Display Y Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0161W", "name", "Display Y Offset")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0161W", "name", "Display Y Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0161W", "name", "DisplayF2Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0161W", "name", "DisplayF2Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0161W", "name", "DisplayXOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0161W", "name", "DisplayXOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0161W", "name", "DisplayYOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0161W", "name", "DisplayYOffset")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0161W", "name", "Sampled X Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0161W", "name", "Sampled X Offset")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0161W", "name", "Sampled Y Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0161W", "name", "Sampled Y Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0161W", "name", "SampledXOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0161W", "name", "SampledXOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0161W", "name", "SampledYOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0161W", "name", "SampledYOffset")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0161W", "name", "Stored F2 Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0161W", "name", "Stored F2 Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0161W", "name", "Stored F2 Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0161W", "name", "StoredF2Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0161W", "name", "StoredF2Offset")
+
+// Signal Standard
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0162W", "name", "Signal Standard")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0162W", "name", "Signal Standard")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0162W", "name", "SignalStandard")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0162W", "name", "SignalStandard")
+
+// Sampled Frame Size
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0163W", "name", "Sampled Height")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0163W", "name", "Sampled Height")
+EBUQC_RELATED_ARG(Mxf_Property_WrongSize,                                   "0163W", "name", "Sampled size")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0163W", "name", "Sampled Width")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0163W", "name", "Sampled Width")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0163W", "name", "SampledHeight")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0163W", "name", "SampledHeight")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0163W", "name", "SampledWidth")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0163W", "name", "SampledWidth")
 
 // Audio Channels per Track
 EBUQC_RELATED(Mxf_AudioChannelLabelSubDescriptorCount_Mismatch,             "0164W")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0164W", "name", "Channel Count")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0164W", "name", "Channel Count")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0164W", "name", "Channel Count")
 
 // Picture Element Key
 EBUQC_RELATED(Mxf_PictureElementKey_Wrong,                                  "0165W")
@@ -890,14 +1233,23 @@ EBUQC_RELATED(Mxf_ADMProfileLevelULBatch_MismatchADMContent,                "018
 EBUQC_RELATED(Mxf_ADMMetadataAudioProgramme_Missing,                        "0181F")
 EBUQC_RELATED(Mxf_SADMMetadataAudioProgramme_Missing,                       "0181F")
 
+// RIP Presence
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0200W", "name", "Is RIP Present")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0200W", "name", "Is RIP Present")
+
 // Index Edit Rate
 EBUQC_RELATED(Mxf_IndexEditRate_Mismatch,                                   "0201W")
 EBUQC_RELATED(Mxf_IndexEditRate_MismatchEssenceTrack,                       "0201W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0201W", "name", "Index Edit Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0201W", "name", "Index Edit Rate")
+EBUQC_RELATED_ARG(Mxf_IndexTableSegmentItem_NotConstant,                    "0201W", "name", "IndexEditRate")
 
 // Index Start Position
 EBUQC_RELATED(Mxf_IndexStartPositionOrDuration_Missing,                     "0202W")
 EBUQC_RELATED(Mxf_IndexTableSegmentStartPosition_Wrong,                     "0202W")
 EBUQC_RELATED(Mxf_IndexTableSegments_WrongNotContiguous,                    "0202W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0202W", "name", "Index Start Position")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0202W", "name", "Index Start Position")
 
 // Edit Rate
 EBUQC_RELATED(Mxf_TrackEditRate_NotConstant,                                "0211W")
@@ -908,6 +1260,12 @@ EBUQC_RELATED(Mxf_EssenceTrackEditRate_MismatchCompositionPlaylist,         "021
 EBUQC_RELATED(Mxf_SampleRate_MismatchEditRate,                              "0211W")
 EBUQC_RELATED(Mxf_IndexEditRate_MismatchEssenceTrack,                       "0211W")
 EBUQC_RELATED(Mxf_MGAAudioEssence_MismatchEditUnit,                         "0211W")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0211W", "name", "EditRate")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0211W", "name", "EditRate")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0211W", "name", "Material Package Track Edit Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0211W", "name", "Material Package Track Edit Rate")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0211W", "name", "Track Edit Rate")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0211W", "name", "Track Edit Rate")
 
 // Essence Container Labels
 EBUQC_RELATED(DcpCpl_IabContainerFormat_Wrong,                              "0212W")
@@ -934,41 +1292,184 @@ EBUQC_RELATED(Mxf_Essence_WrongNotISXD,                                     "021
 EBUQC_RELATED(Mxf_EssenceContainer_WrongNotMGA,                             "0212W")
 EBUQC_RELATED(Mxf_MGAEssenceWrapping_Wrong,                                 "0212W")
 EBUQC_RELATED(Mxf_Essence_WrongNotMGA,                                      "0212W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0212W", "name", "ANC Data Essence Container")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0212W", "name", "ANC Data Essence Container")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0212W", "name", "Audio Essence Container")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0212W", "name", "Audio Essence Container")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0212W", "name", "ContainerFormat")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0212W", "name", "ContainerFormat")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0212W", "name", "EssenceContainers")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0212W", "name", "EssenceContainers")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0212W", "name", "Video Essence Container")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0212W", "name", "Video Essence Container")
 
 // Frame Layout
 EBUQC_RELATED(Mxf_FrameLayout_Wrong,                                        "0214W")
 EBUQC_RELATED(Mxf_FrameLayout_MismatchWrapping,                             "0214W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0214W", "name", "FrameLayout")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0214W", "name", "Frame Layout")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0214W", "name", "Frame Layout")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0214W", "characteristics", "frame structure")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0214W", "name", "FrameLayout")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0214W", "name", "FrameLayout")
 
 // Transfer Characteristic
 EBUQC_RELATED(Mxf_ColourDescription_Wrong,                                  "0215W")
 EBUQC_RELATED(Mxf_TransferCharacteristic_MismatchVideoBitstream,            "0215W")
 EBUQC_RELATED(Mxf_ColorSystem_Wrong,                                        "0215W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0215W", "name", "TransferCharacteristic")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0215W", "characteristics", "colorimetry")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0215W", "name", "Transfer Characteristic")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0215W", "name", "Transfer Characteristic")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0215W", "name", "Transfer Characteristic")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0215W", "name", "TransferCharacteristic")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0215W", "name", "TransferCharacteristic")
+
+// Image Start Offset
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0216W", "name", "Image Start Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0216W", "name", "Image Start Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0216W", "name", "Image Start Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0216W", "name", "ImageStartOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0216W", "name", "ImageStartOffset")
+
+// Colour Siting
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0217W", "name", "Color Siting")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0217W", "name", "Color Siting")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0217W", "name", "ColorSiting")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0217W", "name", "ColorSiting")
+
+// Padding Bits
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0218W", "name", "Padding Bits")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0218W", "name", "Padding Bits")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0218W", "name", "Padding Bits")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0218W", "name", "PaddingBits")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0218W", "name", "PaddingBits")
 
 // Black Ref Level
 EBUQC_RELATED(Mxf_ComponentMinMaxRef_Wrong,                                 "0219W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0219W", "name", "BlackRefLevel")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0219W", "name", "ComponentMinRef")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0219W", "name", "Black Ref Level")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0219W", "name", "Black Ref Level")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0219W", "name", "Black Ref Level")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0219W", "name", "BlackRefLevel")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0219W", "name", "BlackRefLevel")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0219W", "name", "Component Min Ref")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0219W", "name", "Component Min Ref")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0219W", "name", "ComponentMinRef")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0219W", "name", "ComponentMinRef")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0219W", "characteristics", "quantization")
 
 // White Ref Level
 EBUQC_RELATED(Mxf_ComponentMinMaxRef_Wrong,                                 "0220W")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0220W", "name", "ComponentMaxRef")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0220W", "name", "WhiteRefLevel")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0220W", "name", "Component Max Ref")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0220W", "name", "Component Max Ref")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0220W", "name", "ComponentMaxRef")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0220W", "name", "ComponentMaxRef")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0220W", "characteristics", "quantization")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0220W", "name", "White Ref Level")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0220W", "name", "White Ref Level")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0220W", "name", "White Ref Level")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0220W", "name", "WhiteRefLevel")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0220W", "name", "WhiteRefLevel")
+
+// Colour Range
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0221W", "name", "ColorRange")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0221W", "name", "Color Range")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0221W", "name", "Color Range")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0221W", "name", "Color Range")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0221W", "name", "ColorRange")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0221W", "name", "ColorRange")
+
+// Horizontal Subsampling
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0222W", "name", "HorizontalSubsampling")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0222W", "name", "Horizontal Subsampling")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0222W", "name", "Horizontal Subsampling")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0222W", "name", "Horizontal Subsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0222W", "name", "HorizontalSubsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0222W", "name", "HorizontalSubsampling")
+EBUQC_RELATED_ARG(Mxf_FrameCharacteristics_NotPermitted,                    "0222W", "characteristics", "sampling")
+
+// Vertical Subsampling
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0223W", "name", "VerticalSubsampling")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0223W", "name", "Vertical Subsampling")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0223W", "name", "Vertical Subsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0223W", "name", "VerticalSubsampling")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0223W", "name", "VerticalSubsampling")
+
+// Identical GOP Indicator
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0224W", "name", "AVC Identical GOP Indicator")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0224W", "name", "AVC Identical GOP Indicator")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0224W", "name", "MPEG Identical GOP Indicator")
+
+// Constant B Picture Flag
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0225W", "name", "MPEG Constant B Picture Flag")
+
+// Coded Content Scanning Kind
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0226W", "name", "AVC Coded Content Kind")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0226W", "name", "AVC Coded Content Kind")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0226W", "name", "AVC Coded Content Kind")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0226W", "name", "MPEG Coded Content Scanning Kind")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0226W", "name", "MPEG Coded Content Scanning Kind")
+
+// Low Delay Indicator
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0227W", "name", "MPEG Low Delay Indicator")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0227W", "name", "MPEG Low Delay Indicator")
 
 // Sound Essence Coding
 EBUQC_RELATED(DcpCpl_IabSoundCompression_Wrong,                             "0230W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0230W", "name", "Sound Essence Coding")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0230W", "name", "Sound Essence Coding")
+
+// Locked/Unlocked
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0231W", "name", "Locked")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0231W", "name", "Locked")
 
 // Block Alignment
 EBUQC_RELATED(Mxf_MGASoundEssenceBlockAlign_Mismatch,                       "0234W")
 EBUQC_RELATED(Mxf_MGAAudioEssence_WrongNotMultipleOfBlockAlign,             "0234W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0234W", "name", "Block Align")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0234W", "name", "Block Align")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0234W", "name", "MGASoundEssenceBlockAlign")
 
 // Average Bytes per Second
 EBUQC_RELATED(Mxf_MGASoundEssenceAverageBytesPerSecond_LessThanMinimum,     "0235W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0235W", "name", "Average Bytes Per Second")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0235W", "name", "Average Bytes Per Second")
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0235W", "name", "MGASoundEssenceAverageBytesPerSecond")
 
 // Channel Status Mode
 EBUQC_RELATED(Mxf_ChannelStatusMode_Missing,                                "0236W")
 EBUQC_RELATED(Mxf_FixedChannelStatusData_Mismatch,                          "0236W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0236W", "name", "Channel Status Mode")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0236W", "name", "Channel Status Mode")
+
+// Image End Offset
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0237W", "name", "Image End Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0237W", "name", "Image End Offset")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0237W", "name", "Image End Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0237W", "name", "ImageEndOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0237W", "name", "ImageEndOffset")
+
+// Image Alignment Offset
+EBUQC_RELATED_ARG(Mxf_Property_Present,                                     "0242W", "name", "Image Alignment Offset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0242W", "name", "ImageAlignmentOffset")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0242W", "name", "ImageAlignmentOffset")
+
+// Single Sequence
+EBUQC_RELATED_ARG(Mxf_Property_Missing,                                     "0243W", "name", "MPEG Single Sequence Flag")
 
 // MXF Version
 EBUQC_RELATED(Mxf_PartitionPackVersion_NotSupported,                        "0252W")
 EBUQC_RELATED(Mxf_PartitionPackVersion_MismatchHeaderPartition,             "0252W")
 EBUQC_RELATED(Mxf_PrefaceVersion_Mismatch,                                  "0252W")
 EBUQC_RELATED(Mxf_PartitionVersion_Wrong,                                   "0252W")
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0252W", "name", "Preface Version")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0252W", "name", "Preface Version")
+EBUQC_RELATED_ARG(Mxf_Item_Missing,                                         "0252W", "name", "Version")
+EBUQC_RELATED_ARG(Mxf_Item_MissingSets,                                     "0252W", "name", "Version")
 
 // Operational Pattern Measured
 EBUQC_RELATED(Mxf_OPItemComplexity_LessThanNeeded,                          "0274W")
@@ -991,6 +1492,13 @@ EBUQC_RELATED(Mxf_OPAtomOneSourceClip_Mismatch,                             "027
 EBUQC_RELATED(Mxf_OPAtomSeveralEssenceTracks_Mismatch,                      "0274W")
 EBUQC_RELATED(Mxf_OPAtomOneEssenceTrack_Mismatch,                           "0274W")
 EBUQC_RELATED(Mxf_MaterialPackageSourceClipCount_Wrong,                     "0274W")
+
+// AVC Decoding Delay
+EBUQC_RELATED_ARG(Mxf_Property_MissingExpected,                             "0275W", "name", "AVC Decoding Delay")
+EBUQC_RELATED_ARG(Mxf_Property_Wrong,                                       "0275W", "name", "AVC Decoding Delay")
+
+// S-ADM Profile & Level
+EBUQC_RELATED_ARG(Mxf_Property_MissingRecommended,                          "0333W", "name", "SADMProfileLevelULBatch")
 
 // Assets Availability
 EBUQC_RELATED(DcpAm_AssetFile_Missing,                                      "0403W")
@@ -1041,6 +1549,12 @@ EBUQC_RELATED(DcpCpl_EntryPoint_MoreThanIntrinsicDuration,                  "042
 // CPL Source Duration Validation Crosscheck
 EBUQC_RELATED(DcpCpl_SourceDuration_MoreThanAvailable,                      "0424X")
 
+// CPL Content Title Check
+EBUQC_RELATED_ARG(DcpCpl_Element_Missing,                                   "0435W", "name", "ContentTitle")
+
+// CPL Number of Segments Check
+EBUQC_RELATED_ARG(DcpCpl_Element_Missing,                                   "0441W", "name", "SegmentList")
+
 // CPL Virtual Audio Track Check
 EBUQC_RELATED(DcpCpl_AudioVirtualTrack_Missing,                             "0442W")
 
@@ -1055,10 +1569,23 @@ EBUQC_RELATED(DcpCpl_PictureEssenceCoding_NotPermittedHtj2k,                "044
 EBUQC_RELATED(DcpCpl_EditRate_Missing,                                      "0447W")
 EBUQC_RELATED(DcpCpl_EditRate_Malformed,                                    "0447W")
 EBUQC_RELATED(DcpCpl_EditRate_MismatchMainImage,                            "0447W")
+EBUQC_RELATED_ARG(DcpCpl_Element_Missing,                                   "0447W", "name", "EditRate")
+
+// CPL Black Reference Level Crosscheck
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0448X", "name", "BlackRefLevel")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0448X", "name", "BlackRefLevel")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0448X", "name", "BlackRefLevel")
+
+// CPL White Reference Level Crosscheck
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,        "0449X", "name", "WhiteRefLevel")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_Duplicate,                             "0449X", "name", "WhiteRefLevel")
+EBUQC_RELATED_ARG(Mxf_RegXmlProperty_NotParsed,                             "0449X", "name", "WhiteRefLevel")
 
 // CPL Homogeneous Audio Essence Crosscheck
 EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantAudio,                "0452X")
-EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantAdm,                  "0452X")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantAdm,              "0452X", "name", "AudioSampleRate")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantIab,              "0452X", "name", "AudioSampleRate")
+EBUQC_RELATED_ARG(DcpCpl_EssenceDescriptorItem_NotConstantIab,              "0452X", "name", "QuantizationBits")
 
 // CPL Homogeneous Video Essence Crosscheck
 EBUQC_RELATED(DcpCpl_EssenceDescriptorItem_NotConstantMainImage,            "0453X")
