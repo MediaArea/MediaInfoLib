@@ -1122,15 +1122,40 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
                         if (Space!=(size_t)-1)
                             SubName.erase(0, Space+1);
                         size_t NumbersPos=SubName.find_last_not_of("0123456789");
+                        size_t Number=(size_t)-1;
                         if (NumbersPos!=(size_t)-1)
+                        {
+                            if (XML_0_7_78 && NumbersPos+1<SubName.size() && SubName.size()-NumbersPos<=6)
+                                Number=Ztring().From_UTF8(SubName.substr(NumbersPos+1)).To_int32u();
                             SubName.resize(NumbersPos+1);
+                        }
                         if (XML_0_7_78 || JSON)
                             SubName=Xml_Name_Escape_0_7_78(Ztring().From_UTF8(SubName)).To_UTF8();
                         else
                             SubName=Xml_Name_Escape(Ztring().From_UTF8(SubName)).To_UTF8();
                         bool IsArray=NumbersPos!=(size_t)-1;
-                        Node* Node_Sub=new Node(SubName.c_str(), IsArray);
-                        Fields_Current->push_back(Node_Sub);
+                        Node* Node_Sub=NULL;
+                        if (Number!=(size_t)-1)
+                        {
+                            //Elements of the same name in the order of their number, an empty element for each missing number, so the position gives the number
+                            size_t Count=0;
+                            for (size_t Pos=0; Pos<Fields_Current->size(); Pos++)
+                            {
+                                Node* Sibling=(*Fields_Current)[Pos];
+                                if (Sibling->Name!=SubName || !Sibling->Value.empty())
+                                    continue;
+                                if (Count==Number && Sibling->Childs.empty())
+                                    Node_Sub=Sibling;
+                                Count++;
+                            }
+                            for (; Count<Number; Count++)
+                                Fields_Current->push_back(new Node(SubName.c_str(), IsArray));
+                        }
+                        if (!Node_Sub)
+                        {
+                            Node_Sub=new Node(SubName.c_str(), IsArray);
+                            Fields_Current->push_back(Node_Sub);
+                        }
                         Nested.resize(Nested.size()+1);
                         nested& LastNested=Nested[Nested.size()-1];
                         LastNested.Name=Nom;

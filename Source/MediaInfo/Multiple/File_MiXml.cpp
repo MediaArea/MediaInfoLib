@@ -365,21 +365,29 @@ bool File_MiXml::FileHeader_Begin()
                                                 // Nested elements
                                                 if (!Extra->GetText())
                                                 {
+                                                    // Number of a repeated element: its position among the elements of the same name, empty elements (missing numbers) included
+                                                    string Path(LastNested->Name + Extra->Name());
+                                                    auto Number = Nested_Pos[Path]++;
+                                                    if (!Extra->FirstChildElement())
+                                                    {
+                                                        AdvanceExtra();
+                                                        continue;
+                                                    }
+                                                    bool IsRepeated = Number != 0;
+                                                    for (auto Next = Extra->NextSiblingElement(Extra->Name()); Next && !IsRepeated; Next = Next->NextSiblingElement(Extra->Name()))
+                                                        IsRepeated = !Next->GetText();
                                                     LastNested->Target = Extra;
                                                     Nested.resize(Nested.size() + 1);
                                                     LastNested = &Nested[Nested.size() - 1];
-                                                    LastNested->Name = Extra->Name();
+                                                    LastNested->Name = std::move(Path);
                                                     Extra = Extra->FirstChildElement();
-                                                    if (Nested.size() >= 2)
-                                                        LastNested->Name.insert(0, Nested[Nested.size() - 2].Name);
-                                                    if (Extra && !strcmp(Extra->Name(), "Pos") && Extra->GetText())
+                                                    if (!strcmp(Extra->Name(), "Pos") && Extra->GetText())
                                                         LastNested->Name += Extra->GetText();
+                                                    else if (IsRepeated)
+                                                        LastNested->Name += std::to_string(Number);
                                                     Fill(StreamKind_Last, StreamPos_Last, LastNested->Name.c_str(), "Yes", Unlimited, true, true);
                                                     LastNested->Name += ' ';
                                                     LastNested->Target = NULL;
-                                                    Nested_Pos[LastNested->Name]++;
-                                                    if (!Extra)
-                                                        AdvanceExtra();
                                                     continue;
                                                 }
 
