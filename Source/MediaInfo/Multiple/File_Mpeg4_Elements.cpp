@@ -12611,7 +12611,8 @@ void File_Mpeg4::moov_udta_chpl()
             Value.From_ISO_8859_1(ValueS.c_str()); //Trying ISO 8859-1...
 
         FILLING_BEGIN();
-            Fill(Stream_Menu, StreamPos_Last, Ztring().Duration_From_Milliseconds(Time/10000).To_UTF8().c_str(), Value);
+            Ztring Start=Ztring().Duration_From_Milliseconds(Time/10000);
+            Fill(Stream_Menu, StreamPos_Last, Start.To_UTF8().c_str(), Value.empty()?Start:Value);
         FILLING_END();
     }
     Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_End, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
