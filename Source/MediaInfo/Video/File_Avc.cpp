@@ -1906,8 +1906,20 @@ bool File_Avc::PartialFrames_HeadIsEnough(const int8u* Head, size_t Head_Size, i
 //---------------------------------------------------------------------------
 bool File_Avc::Header_Parser_QuickSearch_IsSearched(const int8u* Header)
 {
-    const auto& Item=Streams[Header[0]&0x1F];
-    return Item.Searching_Payload || Item.ShouldDuplicate;
+    const auto nal_unit_type=Header[0]&0x1F;
+    const auto& Item=Streams[nal_unit_type];
+    if (Item.Searching_Payload || Item.ShouldDuplicate)
+        return true;
+
+    #if defined(MEDIAINFO_T35_YES)
+        if (nal_unit_type>=1 && nal_unit_type<=5 && T35_Parser && T35_Parser->Picture_Decoded)
+        {
+            //Picture not parsed (e.g. before the first picture parameter set), the content of the messages of its access unit is not for the next picture parsed
+            T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
+            T35_Parser->Picture_Decoded.reset();
+        }
+    #endif //defined(MEDIAINFO_T35_YES)
+    return false;
 }
 
 //---------------------------------------------------------------------------
@@ -2634,6 +2646,14 @@ void File_Avc::slice_header()
 
         if (first_mb_in_slice==0)
         {
+            #if defined(MEDIAINFO_T35_YES)
+                if (T35_Parser && T35_Parser->Picture_Decoded)
+                {
+                    //Picture without temporal reference (e.g. picture order count type 1), the content of the messages of its access unit is not for the next picture parsed
+                    T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
+                    T35_Parser->Picture_Decoded.reset();
+                }
+            #endif //defined(MEDIAINFO_T35_YES)
             #if MEDIAINFO_ADVANCED2
                 if (PTS_Begin_Segment==(int64u)-1 && File_Offset>=Config->File_Current_Offset)
                 {
@@ -3475,7 +3495,8 @@ void File_Avc::T35_Pictures_Output(int32u seq_parameter_set_id)
                         Element_Code=0x4741393400000003LL;
                         int8u Demux_Level_Save=Demux_Level;
                         Demux_Level=8; //Ancillary
-                        Demux(GA94_03.data(), GA94_03.size(), ContentType_MainStream);
+                        for (const auto& Message : GA94_03)
+                            Demux(Message.data(), Message.size(), ContentType_MainStream);
                         Demux_Level=Demux_Level_Save;
                         Element_Code=Element_Code_Old;
                     }

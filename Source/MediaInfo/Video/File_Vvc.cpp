@@ -602,7 +602,19 @@ void File_Vvc::Header_Parse()
 //---------------------------------------------------------------------------
 bool File_Vvc::Header_Parser_QuickSearch_IsSearched(const int8u* Header)
 {
-    return Streams[Header[1]>>3].Searching_Payload;
+    const auto nal_unit_type=Header[1]>>3;
+    if (Streams[nal_unit_type].Searching_Payload)
+        return true;
+
+    #if defined(MEDIAINFO_T35_YES)
+        if (nal_unit_type<12 && T35_Parser && T35_Parser->Picture_Decoded)
+        {
+            //Picture not parsed (e.g. before the first picture parameter set), the content of the messages of its access unit is not for the next picture parsed
+            T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
+            T35_Parser->Picture_Decoded.reset();
+        }
+    #endif //defined(MEDIAINFO_T35_YES)
+    return false;
 }
 
 //---------------------------------------------------------------------------
