@@ -1263,10 +1263,14 @@ void File_Mk::Streams_Finish()
                         FrameRate_Between.resize(i+2);
                 }
 
-                if (FrameRate_Between.size()>=40)
-                    FrameRate_Between.resize(FrameRate_Between.size()-FrameRate_Between.size()/10); //We remove the last ones, in order to ignore skipped frames (bug of the muxer?)
-                else if (FrameRate_Between.size()>=7)
-                    FrameRate_Between.resize(FrameRate_Between.size()-4); //We remove the last ones, in order to ignore skipped frames (bug of the muxer?)
+                size_t FrameRate_Between_Kept=FrameRate_Between.size();
+                if (FrameRate_Between_Kept>=40)
+                    FrameRate_Between_Kept-=FrameRate_Between_Kept/10; //We remove the last ones, in order to ignore skipped frames (bug of the muxer?)
+                else if (FrameRate_Between_Kept>=7)
+                    FrameRate_Between_Kept-=4; //We remove the last ones, in order to ignore skipped frames (bug of the muxer?)
+                while (FrameRate_Between_Kept<FrameRate_Between.size() && FrameRate_Between[FrameRate_Between_Kept]==FrameRate_Between[FrameRate_Between_Kept-1])
+                    FrameRate_Between_Kept++; //Same duration as a kept one so not from skipped frames, removing only some of them would bias the average when time codes are rounded (e.g. 41 and 42 ms at 23.976 fps)
+                FrameRate_Between.resize(FrameRate_Between_Kept);
                 if (FrameRate_Between.size()>2
                  && FrameRate_Between[0]*0.9<FrameRate_Between[FrameRate_Between.size()-1]
                  && FrameRate_Between[0]*1.1>FrameRate_Between[FrameRate_Between.size()-1]
