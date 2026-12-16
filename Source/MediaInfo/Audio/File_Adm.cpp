@@ -2539,7 +2539,7 @@ struct Item_Struct {
                 Error.push_back(std::move(NewValue));
             }
             else if (!NewValue.Path.empty() && !NewValue.Path[(size_t)e::Magic]) {
-                //More errors about attributes or elements are not listed, the item is their place
+                //More errors about attributes or elements are not listed, the general compliance of the item is their place
                 NewValue.Path = "[...]";
                 NewValue.Id = conformance::None;
                 NewValue.Args.clear();
@@ -3129,8 +3129,8 @@ static void MoveErrors (file_adm_private* File_Adm_Private, item Up_Type) {
                                 if (Error.Path.rfind(Intermediate2, 0) || Error.Path.size() <= Intermediate2.size() || !isdigit(Error.Path[Intermediate2.size()])) {
                                     Intermediate = Intermediate2 + to_string(k - k_Start);
                                 }
-                                if (Error.Path[0] != ':') { // "[...]" of the item, it becomes a path
-                                    Intermediate += ':';
+                                if (Error.Path[0] != ':') { // "[...]" of the item, it becomes a path to the general compliance of the item
+                                    Intermediate += ":GeneralCompliance:";
                                 }
                                 Error.Path.insert(0, ':' + CraftName(item_Infos[Up_Type].Name) + to_string(i) + Intermediate);
                             }
@@ -5514,14 +5514,9 @@ void transportTrackFormat_Check(file_adm_private* File_Adm_Private) {
             }
         }
         const auto& audioTrackUIDRef_Items = Track.Elements[audioTrack_audioTrackUIDRef];
-        for (size_t j = 0; j < audioTrackUIDRef_Items.size(); j++) {
-            auto& ID = audioTrackUIDRef_Items[j];
+        for (const auto& ID : audioTrackUIDRef_Items) {
             if (ID == "ATU_00000000") {
-                auto& TransportTrackFormats = Items[item_transportTrackFormat].Items;
-                auto& TransportTrackFormat = TransportTrackFormats.back();
-                const auto& Track_Items = TransportTrackFormat.Elements[transportTrackFormat_audioTrack];
-                const auto Tracks_Pos = Tracks.size() - Track_Items.size();
-                Track.AddError(Error, item_audioTrack, i - Tracks_Pos, Adm_Message(conformance::Adm_audioTrackUIDRef_NotPermitted0, {}));
+                Track.AddError(Error, item_audioTrack, j, Adm_Message(conformance::Adm_audioTrackUIDRef_NotPermitted0, {}));
             }
             else {
                 if (PreviousaudioTrackUIDRef_Itemss.find(ID) != PreviousaudioTrackUIDRef_Itemss.end()) {
@@ -6609,8 +6604,8 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 }
                 else if (!Value.empty() && Value[0] && Value.size() >= 5 && !Value.compare(Value.size() - 5, 5, "[...]")) {
                     Message_Id = conformance::Adm_Messages_MoreThanLimit;
-                    if (Value.size() == 5) { // More errors about attributes or elements, the place is the item
-                        Field = item_Infos[item_Type].Name ? (CraftName(item_Infos[item_Type].Name) + to_string(i)) : string("GeneralCompliance");
+                    if (Value.size() == 5) { // More errors about attributes or elements, the place is the general compliance of the item
+                        Field = item_Infos[item_Type].Name ? (CraftName(item_Infos[item_Type].Name) + to_string(i) + " GeneralCompliance") : string("GeneralCompliance");
                     }
                 }
                 if (!Value.empty() && Value[0] == '!') {
