@@ -3507,12 +3507,7 @@ void File_Usac::UsacFrame(size_t BitsNotIncluded)
             {
                 auto ContainerSaysImmediate = (Immediate_FramePos_IsPresent && !*Immediate_FramePos_IsPresent) || find(Immediate_FramePos->begin(), Immediate_FramePos->end(), Frame_Count_NotParsedIncluded) != Immediate_FramePos->end();
                 auto ContainerSaysNonImmediate = find(roll_distance_FramePos->begin(), roll_distance_FramePos->end(), Frame_Count_NotParsedIncluded) != roll_distance_FramePos->end();
-                if (usacIndependencyFlag)
-                {
-                    if (!ContainerSaysImmediate && !ContainerSaysNonImmediate && roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent)
-                        Fill_Conformance(conformance::Usac_usacIndependencyFlag_MismatchStssSbgp, {});
-                }
-                else
+                if (!usacIndependencyFlag) //Signaling of independent frames is optional
                 {
                     if (ContainerSaysImmediate)
                         Fill_Conformance(conformance::Usac_usacIndependencyFlag_MismatchStss, {});
@@ -3671,11 +3666,9 @@ void File_Usac::UsacFrame(size_t BitsNotIncluded)
                     }
                     else
                     {
-                        //NonImmediate
+                        //NonImmediate, its signaling is optional
                         if (ContainerSaysImmediate)
                             Fill_Conformance(conformance::Usac_AudioPreRoll_MissingWithStss, {});
-                        if (!ContainerSaysNonImmediate && roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent)
-                            Fill_Conformance(conformance::Usac_AudioPreRoll_MissingWithoutSbgp, {});
                     }
                 }
             }
