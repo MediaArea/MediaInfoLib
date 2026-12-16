@@ -1176,9 +1176,39 @@ void File_Id3v2::WXXX()
 }
 
 //---------------------------------------------------------------------------
+// Olympus voice recorder date, "YYMMDDhhmmss" in local time
+static Ztring Id3v2_Olympus_Date(const string& Value)
+{
+    if (Value.size()!=12)
+        return Ztring();
+    for (const auto Digit : Value)
+        if (Digit<'0' || Digit>'9')
+            return Ztring();
+    return Ztring().From_UTF8("20"+Value.substr(0, 2)+'-'+Value.substr(2, 2)+'-'+Value.substr(4, 2)+' '+Value.substr(6, 2)+':'+Value.substr(8, 2)+':'+Value.substr(10, 2));
+}
+
+//---------------------------------------------------------------------------
+// Olympus voice recorder duration, "hhmmss", in milliseconds (0 if invalid)
+static int64u Id3v2_Olympus_Duration(const string& Value)
+{
+    if (Value.size()!=6)
+        return 0;
+    for (const auto Digit : Value)
+        if (Digit<'0' || Digit>'9')
+            return 0;
+    const auto Hours=(int64u)((Value[0]-'0')*10+(Value[1]-'0'));
+    const auto Minutes=(int64u)((Value[2]-'0')*10+(Value[3]-'0'));
+    const auto Seconds=(int64u)((Value[4]-'0')*10+(Value[5]-'0'));
+    if (Minutes>=60 || Seconds>=60)
+        return 0;
+    return ((Hours*60+Minutes)*60+Seconds)*1000;
+}
+
+//---------------------------------------------------------------------------
 void File_Id3v2::XOLY()
 {
-    string Model;
+    //Parsing (same layout as the header of DSS files)
+    string Model, StartTime, EndTime, Duration;
     Skip_C4(                                                    "Format?");
     Skip_L2(                                                    "(Unknown)");
     Skip_L2(                                                    "(Unknown)");
@@ -1190,15 +1220,23 @@ void File_Id3v2::XOLY()
     Skip_L2(                                                    "(Unknown)");
     Skip_L2(                                                    "(Unknown)");
     Skip_L2(                                                    "(Unknown)");
-    Skip_String(12,                                             "Start time");
-    Skip_String(12,                                             "End time");
-    Skip_String( 6,                                             "Duration");
+    Get_String(12, StartTime,                                   "Start time");
+    Get_String(12, EndTime,                                     "End time");
+    Get_String( 6, Duration,                                    "Duration");
     Skip_XX(Element_Size-Element_Offset,                        "(Unknown)");
 
     FILLING_BEGIN();
         Fill(Stream_General, 0, General_Encoded_Hardware_CompanyName, "Olympus");
         Fill(Stream_General, 0, General_Encoded_Hardware_Model, Model);
-        Fill(Stream_Audio, 0, Audio_Duration, "10000");
+        const auto Recorded_Date=Id3v2_Olympus_Date(StartTime);
+        if (!Recorded_Date.empty())
+            Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date);
+        const auto Encoded_Date=Id3v2_Olympus_Date(EndTime);
+        if (!Encoded_Date.empty())
+            Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date);
+        const auto Duration_Ms=Id3v2_Olympus_Duration(Duration);
+        if (Duration_Ms) //Duration noted by the recorder, compared by the MPEG Audio parser with the duration of its frames
+            Fill(Stream_Audio, 0, Audio_Duration, Duration_Ms);
     FILLING_END();
 }
 
