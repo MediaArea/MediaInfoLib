@@ -257,6 +257,7 @@ void File_Eia608::Read_Buffer_Unsynched()
                 }
             }
             Stream.Synched=false;
+            Stream.IsDisplayed=false;
             Stream.Duration_End=FLT_MAX;
             Stream.Duration_End_Command=FLT_MAX;
             Stream.Duration_End_Command_WasJustUpdated=false;
@@ -1345,12 +1346,22 @@ void File_Eia608::HasChanged()
     size_t StreamPos=TextMode*2+DataChannelMode;
     if (StreamPos>=Streams.size() || Streams[StreamPos]==NULL || !Streams[StreamPos]->Synched)
         return; //Not synched
+    stream& Stream=*Streams[StreamPos];
+    bool IsDisplayed=false;
+    for (const auto& Line : Stream.CC_Displayed)
+        for (const auto& Character : Line)
+            if (Character.Value)
+                IsDisplayed=true;
     if (FrameInfo.DTS!=(int64u)-1)
     {
-        if (!HasJumped && Streams[StreamPos]->Duration_Start==FLT_MAX)
-            Streams[StreamPos]->Duration_Start=FrameInfo.DTS/1000000.0;
-        Streams[StreamPos]->Duration_End=(FrameInfo.DTS)/1000000.0;
+        if (!HasJumped && Stream.Duration_Start==FLT_MAX)
+            Stream.Duration_Start=FrameInfo.DTS/1000000.0;
+        if (IsDisplayed) // Displayed up to the end of this frame
+            Stream.Duration_End=(FrameInfo.DTS+(FrameInfo.DUR!=(int64u)-1?FrameInfo.DUR:0))/1000000.0;
+        else if (Stream.IsDisplayed || Stream.Duration_End==FLT_MAX) // Erased at the start of this frame
+            Stream.Duration_End=FrameInfo.DTS/1000000.0;
     }
+    Stream.IsDisplayed=IsDisplayed;
     #if MEDIAINFO_EVENTS
             if (StreamPos<Streams.size() && Streams[StreamPos])
             EVENT_BEGIN (Eia608, CC_Content, 0)
