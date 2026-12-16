@@ -120,12 +120,15 @@ EBUQC_RELATED_FORMAT("Ac3",                                                 "000
 EBUQC_RELATED_FORMAT("Mpega",                                               "0006F") // Audio Coding Syntax
 EBUQC_RELATED_FORMAT("DtsUhd",                                              "0006F") // Audio Coding Syntax
 EBUQC_RELATED_FORMAT("SmpteSt0337",                                         "0006F") // Audio Coding Syntax
+EBUQC_RELATED_FORMAT("Pcm",                                                 "0006F") // Audio Coding Syntax
 EBUQC_RELATED_FORMAT("Ffv1",                                                "0036F") // Video Coding Syntax
 EBUQC_RELATED_FORMAT("Avc",                                                 "0036F") // Video Coding Syntax
 EBUQC_RELATED_FORMAT("Hevc",                                                "0036F") // Video Coding Syntax
 EBUQC_RELATED_FORMAT("Av2",                                                 "0036F") // Video Coding Syntax
 EBUQC_RELATED_FORMAT("Dirac",                                               "0036F") // Video Coding Syntax
 EBUQC_RELATED_FORMAT("Jpeg",                                                "0036F") // Video Coding Syntax
+EBUQC_RELATED_FORMAT("DolbyVision",                                         "0036F") // Video Coding Syntax, metadata of the video stream
+EBUQC_RELATED_FORMAT("T35",                                                 "0036F") // Video Coding Syntax, metadata of the video stream
 EBUQC_RELATED_FORMAT("Mpeg4",                                               "0020W") // Wrapper Format Structure
 EBUQC_RELATED_FORMAT("Mk",                                                  "0020W") // Wrapper Format Structure
 EBUQC_RELATED_FORMAT("Riff",                                                "0020W") // Wrapper Format Structure
