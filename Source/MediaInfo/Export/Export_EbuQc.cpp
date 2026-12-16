@@ -184,7 +184,9 @@ static const ebuqc_place EbuQc_Places[] =
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value)
     #define EBUQC_RELATED_FORMAT(_Format, _Item)
     #define EBUQC_RELATED(_Id, _Item)
+    #define EBUQC_RELATED_ARG(_Id, _Item, _Argument, _Value)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED_ARG
     #undef EBUQC_RELATED
     #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
@@ -233,7 +235,9 @@ static const ebuqc_message_item EbuQc_MessageItems[] =
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value) { conformance::_Id, #_Id, _Item, _Argument, _Value },
     #define EBUQC_RELATED_FORMAT(_Format, _Item)
     #define EBUQC_RELATED(_Id, _Item)
+    #define EBUQC_RELATED_ARG(_Id, _Item, _Argument, _Value)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED_ARG
     #undef EBUQC_RELATED
     #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
@@ -576,7 +580,7 @@ static void Message_Outputs(Node* Outputs, const ebuqc_message& Message, const s
         Detail_Add("AdditionalConstraint", Data.AdditionalConstraint);
         Detail_Add("StreamID", Data.StreamID);
         string Related;
-        for (const auto Item : conformance::EbuQc_Related_Get(Data.Name))
+        for (const auto Item : conformance::EbuQc_Related_Get(Data.Name, Data.Args))
             if (Item!=EBUQCID)
             {
                 if (!Related.empty())

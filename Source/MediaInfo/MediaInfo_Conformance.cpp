@@ -645,7 +645,7 @@ struct ebuqc_line
 {
     id                  Id;
     const char*         Item;
-    const char*         Argument;
+    const char*         Argument;   // Empty for all the arguments
     const char*         Value;
 };
 static const ebuqc_line EbuQc_Lines[]=
@@ -654,7 +654,9 @@ static const ebuqc_line EbuQc_Lines[]=
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value) {_Id, _Item, _Argument, _Value},
     #define EBUQC_RELATED_FORMAT(_Format, _Item)
     #define EBUQC_RELATED(_Id, _Item)
+    #define EBUQC_RELATED_ARG(_Id, _Item, _Argument, _Value)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED_ARG
     #undef EBUQC_RELATED
     #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
@@ -674,24 +676,23 @@ static const ebuqc_related_format EbuQc_RelatedFormats[]=
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value)
     #define EBUQC_RELATED_FORMAT(_Format, _Item) {_Format, _Item},
     #define EBUQC_RELATED(_Id, _Item)
+    #define EBUQC_RELATED_ARG(_Id, _Item, _Argument, _Value)
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED_ARG
     #undef EBUQC_RELATED
     #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
     #undef EBUQC_PLACE
 };
-struct ebuqc_related
-{
-    id                  Id;
-    const char*         Item;
-};
-static const ebuqc_related EbuQc_Related[]=
+static const ebuqc_line EbuQc_Related[]=
 {
     #define EBUQC_PLACE(_Stream, _Format, _Item)
     #define EBUQC_MESSAGE(_Id, _Item, _Argument, _Value)
     #define EBUQC_RELATED_FORMAT(_Format, _Item)
-    #define EBUQC_RELATED(_Id, _Item) {_Id, _Item},
+    #define EBUQC_RELATED(_Id, _Item) {_Id, _Item, "", ""},
+    #define EBUQC_RELATED_ARG(_Id, _Item, _Argument, _Value) {_Id, _Item, _Argument, _Value},
     #include "MediaInfo/MediaInfo_Conformance_EbuQc.h"
+    #undef EBUQC_RELATED_ARG
     #undef EBUQC_RELATED
     #undef EBUQC_RELATED_FORMAT
     #undef EBUQC_MESSAGE
@@ -699,19 +700,67 @@ static const ebuqc_related EbuQc_Related[]=
 };
 
 //---------------------------------------------------------------------------
-std::vector<const char*> EbuQc_Related_Get(const std::string& Name)
+static bool EbuQc_RelatedFormat_Is(const std::string& Name, const char* Format)
+{
+    const auto Format_Size=std::strlen(Format);
+    return Name.size()>Format_Size && Name[Format_Size]=='_' && !Name.compare(0, Format_Size, Format);
+}
+
+//---------------------------------------------------------------------------
+std::vector<const char*> EbuQc_Related_Get(const std::string& Name, const std::vector<std::pair<std::string, std::string> >& Args)
 {
     std::vector<const char*> Result;
-    for (const auto& Line : EbuQc_RelatedFormats)
+    const auto Add=[&](const char* Item)
     {
-        const auto Format_Size=std::strlen(Line.Format);
-        if (Name.size()>Format_Size && Name[Format_Size]=='_' && !Name.compare(0, Format_Size, Line.Format))
-            Result.push_back(Line.Item);
-    }
+        for (const auto Item2 : Result)
+            if (!std::strcmp(Item, Item2))
+                return;
+        Result.push_back(Item);
+    };
+    for (const auto& Line : EbuQc_RelatedFormats)
+        if (EbuQc_RelatedFormat_Is(Name, Line.Format))
+            Add(Line.Item);
     for (const auto& Line : EbuQc_Related)
-        if (Name==Messages[Line.Id].Name)
-            Result.push_back(Line.Item);
+    {
+        if (Name!=Messages[Line.Id].Name)
+            continue;
+        if (*Line.Argument)
+        {
+            auto IsValue=false;
+            for (const auto& Arg : Args)
+                if (Arg.first==Line.Argument)
+                {
+                    IsValue=Arg.second==Line.Value;
+                    break;
+                }
+            if (!IsValue)
+                continue; // Item for another value of the argument, or the message has not this argument
+        }
+        Add(Line.Item);
+    }
     return Result;
+}
+
+//---------------------------------------------------------------------------
+// Catalog entry of an item: "Item" for all the arguments, "Argument=Value:Item" for a value of an argument, the value
+// between double quotes if it has a space (e.g. a name of an MXF property), entries separated by a space
+static void EbuQc_Entry_Append(std::string& Result, const char* Item, const char* Argument, const char* Value)
+{
+    if (!Result.empty())
+        Result+=' ';
+    if (*Argument)
+    {
+        const auto Quoted=std::strchr(Value, ' ')!=nullptr;
+        Result+=Argument;
+        Result+='=';
+        if (Quoted)
+            Result+='"';
+        Result+=Value;
+        if (Quoted)
+            Result+='"';
+        Result+=':';
+    }
+    Result+=Item;
 }
 
 //---------------------------------------------------------------------------
@@ -720,20 +769,23 @@ static std::string EbuQc_Get(id Id)
 {
     std::string Result;
     for (const auto& Line : EbuQc_Lines)
-    {
-        if (Line.Id!=Id)
-            continue;
-        if (!Result.empty())
-            Result+=' ';
-        if (*Line.Argument)
-        {
-            Result+=Line.Argument;
-            Result+='=';
-            Result+=Line.Value;
-            Result+=':';
-        }
-        Result+=Line.Item;
-    }
+        if (Line.Id==Id)
+            EbuQc_Entry_Append(Result, Line.Item, Line.Argument, Line.Value);
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+// Items related to a message, "Argument=Value:Item" for the ones of a value of an argument
+static std::string EbuQc_Related_Text(id Id)
+{
+    const std::string Name(Messages[Id].Name);
+    std::string Result;
+    for (const auto& Line : EbuQc_RelatedFormats)
+        if (EbuQc_RelatedFormat_Is(Name, Line.Format))
+            EbuQc_Entry_Append(Result, Line.Item, "", "");
+    for (const auto& Line : EbuQc_Related)
+        if (Line.Id==Id)
+            EbuQc_Entry_Append(Result, Line.Item, Line.Argument, Line.Value);
     return Result;
 }
 
@@ -762,14 +814,7 @@ std::string Catalog_Get()
         Result+=',';
         Csv_Append(Result, EbuQc_Get((id)i).c_str());
         Result+=',';
-        std::string Related;
-        for (const auto Item : EbuQc_Related_Get(Message.Name))
-        {
-            if (!Related.empty())
-                Related+=' ';
-            Related+=Item;
-        }
-        Csv_Append(Result, Related.c_str());
+        Csv_Append(Result, EbuQc_Related_Text((id)i).c_str());
         Result+='\n';
     }
     return Result;
