@@ -1127,7 +1127,7 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
                         size_t Number=(size_t)-1;
                         if (NumbersPos!=(size_t)-1)
                         {
-                            if (XML_0_7_78 && NumbersPos+1<SubName.size() && SubName.size()-NumbersPos<=6)
+                            if ((XML_0_7_78 || JSON) && NumbersPos+1<SubName.size() && SubName.size()-NumbersPos<=6)
                                 Number=Ztring().From_UTF8(SubName.substr(NumbersPos+1)).To_int32u();
                             SubName.resize(NumbersPos+1);
                         }
