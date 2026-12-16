@@ -123,6 +123,7 @@ private :
         int8u   Attribute_Current;
         size_t  RollUpLines;
         bool    Synched;
+        bool    IsDisplayed;
 
         //Stats
         int64u  Count_PopOn;
@@ -148,6 +149,7 @@ private :
             Attribute_Current=0;
             RollUpLines=0;
             Synched=false;
+            IsDisplayed=false;
 
             //Stats
             Count_PopOn=0;
