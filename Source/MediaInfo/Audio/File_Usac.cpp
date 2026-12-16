@@ -55,10 +55,12 @@ struct sbgp_struct
     int64u                      FirstSample;
     int64u                      LastSample;
     int32u                      group_description_index;
+    int32u                      PatternLength;
+    int32u                      RunLength;
 
     bool operator==(int64u SamplePos) const
     {
-        return SamplePos>=FirstSample && SamplePos<LastSample;
+        return SamplePos>=FirstSample && SamplePos<LastSample && (!PatternLength || (SamplePos-FirstSample)%PatternLength<RunLength);
     }
 };
 
