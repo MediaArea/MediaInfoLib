@@ -4421,14 +4421,17 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 
         if (Value && Value>=-2147483648.0 && Value<=2147483647.0) // Else not a frame rate (e.g. NaN), and out of the range of the conversions below
         {
-            if (float64_int64s(Value) - Value*1.001000 > -0.000002
-             && float64_int64s(Value) - Value*1.001000 < +0.000002) // Detection of precise 1.001 (e.g. 24000/1001) taking into account precision of 64-bit float
+            const auto Value_Rounded=float64_int64s(Value); // If 0, the value is close to 0 and both 1.001 detections would match it
+            if (Value_Rounded
+             && Value_Rounded - Value*1.001000 > -0.000002
+             && Value_Rounded - Value*1.001000 < +0.000002) // Detection of precise 1.001 (e.g. 24000/1001) taking into account precision of 64-bit float
             {
                 Fill(StreamKind, StreamPos, FrameRate_Num, Value*1001,  0, Replace);
                 Fill(StreamKind, StreamPos, FrameRate_Den,       1001, 10, Replace);
             }
-            if (float64_int64s(Value) - Value*1.001001 > -0.000002
-             && float64_int64s(Value) - Value*1.001001 < +0.000002) // Detection of rounded 1.001 (e.g. 23976/1000) taking into account precision of 64-bit float
+            else if (Value_Rounded
+                  && Value_Rounded - Value*1.001001 > -0.000002
+                  && Value_Rounded - Value*1.001001 < +0.000002) // Detection of rounded 1.001 (e.g. 23976/1000) taking into account precision of 64-bit float
             {
                 Fill(StreamKind, StreamPos, FrameRate_Num,  Value*1000,  0, Replace);
                 Fill(StreamKind, StreamPos, FrameRate_Den,        1000, 10, Replace);
