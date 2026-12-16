@@ -334,10 +334,19 @@ void File_MpegPs::Streams_Fill()
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)
                  && !(FrameRate_Container>=FrameRate_Original*0.9 && FrameRate_Container<=FrameRate_Original*1.1))
                 {
+                    const Ztring FrameRate_Num_Original=Retrieve_Const(Stream_Video, 0, Video_FrameRate_Num);
+                    const Ztring FrameRate_Den_Original=Retrieve_Const(Stream_Video, 0, Video_FrameRate_Den);
                     Clear(Stream_Video, 0, Video_FrameRate); //Or automatic filling thinks current FrameRate is the container FrameRate (usaly Conatainer FrameRate is filled first, not here)
                     Fill(Stream_Video, 0, Video_FrameRate, FrameRate_Container, 3, true);
                     if (FrameRate_Original)
+                    {
                         Fill(Stream_Video, 0, Video_FrameRate_Original, FrameRate_Original);
+                        if (!FrameRate_Num_Original.empty() && !FrameRate_Den_Original.empty())
+                        {
+                            Fill(Stream_Video, 0, Video_FrameRate_Original_Num, FrameRate_Num_Original, true);
+                            Fill(Stream_Video, 0, Video_FrameRate_Original_Den, FrameRate_Den_Original, true);
+                        }
+                    }
                 }
             }
         }

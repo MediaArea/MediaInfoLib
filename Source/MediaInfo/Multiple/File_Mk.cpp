@@ -1538,6 +1538,8 @@ void File_Mk::Streams_Finish()
             {
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate));
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate);
+                Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Num);
+                Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Den);
             }
 
             //Crop

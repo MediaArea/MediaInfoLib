@@ -12101,9 +12101,26 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                 }
             Ztring SampleRate_Container; SampleRate_Container.From_Number(SampleRate); //TODO: fill frame rate before the merge with raw stream information
             const Ztring &SampleRate_RawStream=Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate);
-            if (!SampleRate_RawStream.empty() && SampleRate_Container!=SampleRate_RawStream)
+            const bool FrameRate_IsOriginal=!SampleRate_RawStream.empty() && SampleRate_Container!=SampleRate_RawStream;
+            const bool FrameRate_Original_WasEmpty=Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate_Original).empty();
+            const Ztring FrameRate_Num_RawStream=Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate_Num);
+            const Ztring FrameRate_Den_RawStream=Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate_Den);
+            if (FrameRate_IsOriginal)
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, SampleRate_RawStream);
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate, SampleRate, 3, true);
+            if (FrameRate_IsOriginal)
+            {
+                if (FrameRate_Original_WasEmpty && !FrameRate_Num_RawStream.empty() && !FrameRate_Den_RawStream.empty())
+                {
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original_Num, FrameRate_Num_RawStream, true);
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original_Den, FrameRate_Den_RawStream, true);
+                }
+                else //Several original frame rates
+                {
+                    Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Original_Num);
+                    Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Original_Den);
+                }
+            }
         }
         if (StreamKind_Last==Stream_Video)
             ColorLevels_Compute(Descriptor, true, Retrieve(Stream_Video, StreamPos_Last, Video_BitDepth).To_int32u());
@@ -14619,8 +14636,24 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
                 for (;;)
                 {
                     //Merge was already done, we need to do here Container/Stream coherency test. TODO: merge of code
+                    const bool FrameRate_Original_WasEmpty=Retrieve_Const(StreamKind_Last, StreamPos_Last_Temp, "FrameRate_Original").empty();
+                    const Ztring FrameRate_Num_FromStream=Retrieve(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num));
+                    const Ztring FrameRate_Den_FromStream=Retrieve(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den));
                     Fill(StreamKind_Last, StreamPos_Last_Temp, "FrameRate_Original", FrameRate_FromStream);
                     Fill(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate), FrameRate_FromContainer, true);
+                    if (StreamKind_Last==Stream_Video)
+                    {
+                        if (FrameRate_Original_WasEmpty && !FrameRate_Num_FromStream.empty() && !FrameRate_Den_FromStream.empty())
+                        {
+                            Fill(Stream_Video, StreamPos_Last_Temp, Video_FrameRate_Original_Num, FrameRate_Num_FromStream, true);
+                            Fill(Stream_Video, StreamPos_Last_Temp, Video_FrameRate_Original_Den, FrameRate_Den_FromStream, true);
+                        }
+                        else //Several original frame rates
+                        {
+                            Clear(Stream_Video, StreamPos_Last_Temp, Video_FrameRate_Original_Num);
+                            Clear(Stream_Video, StreamPos_Last_Temp, Video_FrameRate_Original_Den);
+                        }
+                    }
                     if (ID.empty() || !StreamPos_Last_Temp)
                         break;
                     StreamPos_Last_Temp--;

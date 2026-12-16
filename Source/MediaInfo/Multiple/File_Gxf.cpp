@@ -167,13 +167,13 @@ double Gxf_FrameRate(int32u Content)
     switch (Content)
     {
         case 1 : return 60.000;
-        case 2 : return 59.940;
+        case 2 : return 60000.0/1001;
         case 3 : return 50.000;
         case 4 : return 30.000;
-        case 5 : return 29.970;
+        case 5 : return 30000.0/1001;
         case 6 : return 25.000;
         case 7 : return 24.000;
-        case 8 : return 23.976;
+        case 8 : return 24000.0/1001;
         default: return  0.000;
     }
 }
@@ -427,6 +427,8 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     }
 
                 Merge(*Temp.Parsers[0], Stream_Video, 0, StreamPos_Last);
+                if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate).empty() && Gxf_FrameRate(Temp.FrameRate_Code))
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Gxf_FrameRate(Temp.FrameRate_Code));
                 Fill(Stream_Video, StreamPos_Last, Video_CodecID, Temp.MediaType);
 
                 Fill(Stream_Video, StreamPos_Last, Video_ID, StreamID, 10, true);
