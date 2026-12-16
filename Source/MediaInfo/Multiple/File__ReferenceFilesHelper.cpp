@@ -192,6 +192,40 @@ static bool File__ReferenceFilesHelper_IsRelative(const Ztring& Name)
     return FileName::Root_Get(Name).empty() && Name.find(__T("://"))==string::npos;
 }
 
+//---------------------------------------------------------------------------
+// URL with the "." and ".." segments of its path applied as the resolution of a reference does (RFC 3986 section 5.2.4), other names as
+// they are: libcurl applies them only since 7.42.0 and servers such as object storages look for the path as it is
+static Ztring File__ReferenceFilesHelper_DotSegments_Apply(const Ztring& Name)
+{
+    size_t Path_Begin=Name.find(__T("://"));
+    if (Path_Begin==string::npos)
+        return Name;
+    Path_Begin=Name.find_first_of(__T("/?#"), Path_Begin+3);
+    if (Path_Begin==string::npos || Name[Path_Begin]!=__T('/'))
+        return Name;
+    size_t Path_End=Name.find_first_of(__T("?#"), Path_Begin);
+    if (Path_End==string::npos)
+        Path_End=Name.size();
+    Ztring ToReturn(Name, 0, Path_Begin);
+    for (size_t Pos=Path_Begin; Pos<Path_End;) //Pos is on the "/" before a segment
+    {
+        size_t Segment_End=Name.find(__T('/'), Pos+1);
+        if (Segment_End>Path_End)
+            Segment_End=Path_End;
+        const bool IsDot=Segment_End==Pos+2 && Name[Pos+1]==__T('.');
+        const bool IsDotDot=Segment_End==Pos+3 && Name[Pos+1]==__T('.') && Name[Pos+2]==__T('.');
+        if (IsDotDot && ToReturn.size()>Path_Begin)
+            ToReturn.resize(ToReturn.rfind(__T('/'))); //Without the last segment
+        if (!IsDot && !IsDotDot)
+            ToReturn.append(Name, Pos, Segment_End-Pos);
+        else if (Segment_End==Path_End)
+            ToReturn+=__T('/'); //The path ends with a folder
+        Pos=Segment_End;
+    }
+    ToReturn.append(Name, Path_End, string::npos);
+    return ToReturn;
+}
+
 #if defined(MEDIAINFO_LIBCURL_YES)
 //---------------------------------------------------------------------------
 // File name percent-encoded for an URL, the path separators being kept
@@ -903,7 +937,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                     if (IsEncodedUrl && File__ReferenceFilesHelper_IsRelative(Names[Pos]))
                         AbsoluteName=File_Path_Encoded+File__ReferenceFilesHelper_UrlEncode(AbsoluteName.substr(Name_Pos));
                 #endif //MEDIAINFO_LIBCURL_YES
-                AbsoluteNames.push_back(FileName::ExtendedLength_Get(AbsoluteName)); //The system does not apply "." and ".." to an extended-length name
+                AbsoluteNames.push_back(FileName::ExtendedLength_Get(File__ReferenceFilesHelper_DotSegments_Apply(AbsoluteName))); //The system does not apply "." and ".." to an extended-length name
             }
             if (!IsSearched || AbsoluteNames.empty() || !(AbsoluteNames[0].find(__T("://"))!=string::npos || File::Exists(AbsoluteNames[0])))
             {
@@ -2233,14 +2267,15 @@ void File__ReferenceFilesHelper::List_Compute()
 #endif //MEDIAINFO_ADVANCED || MEDIAINFO_HASH
 
 //---------------------------------------------------------------------------
-// Real names of the file and of the files which reference it, without the DXW built in memory for the side-car files of the opened file
+// Real names of the file and of the files which reference it, without the DXW built in memory for the side-car files of the opened file;
+// the dot segments of an URL are applied as for the referenced names, an URL typed with dot segments being compared with them
 const ZtringList& File__ReferenceFilesHelper::Names_Referencing()
 {
     if (File_Names_Referencing.empty())
     {
         File_Names_Referencing=Config->File_Names_Referencing;
         if (!Config->File_IsSideCarDxw)
-            File_Names_Referencing.push_back(File::RealName_Get(File__ReferenceFilesHelper_FileName(MI)));
+            File_Names_Referencing.push_back(File__ReferenceFilesHelper_DotSegments_Apply(File::RealName_Get(File__ReferenceFilesHelper_FileName(MI))));
     }
     return File_Names_Referencing;
 }
