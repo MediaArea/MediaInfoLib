@@ -79,7 +79,7 @@ bool File_SequenceInfo::FileHeader_Begin()
             if (!Base.empty())
             {
                 //Names from the folder of the file, as the other names of references
-                Ztring ToAdd=Ztring(1, PathSeparator)+Base;
+                Ztring ToAdd=__T('/')+Base; //"/" on every platform, as Source
                 Ztring DirectoryBase=Base;
                 DirectoryBase+=__T('_');
 

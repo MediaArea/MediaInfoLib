@@ -318,6 +318,7 @@ public :
     void          Event_SubFile_Start(const Ztring &FileName_Absolute);
     void          Event_SubFile_Missing(const Ztring &FileName_Relative);
     void          Event_SubFile_Missing_Absolute(const Ztring &FileName_Absolute);
+    Ztring        Event_SubFile_Relative(const Ztring &FileName_Absolute);
     #endif //MEDIAINFO_EVENTS
 
     void          Demux_Rate_Set (float64 NewValue);
@@ -465,6 +466,7 @@ public :
     bool          Config_PerPackage_IsOwned; //Else it is the one of the referencing file
     bool          Events_TimestampShift_Disabled;
     Ztring        File_Names_RootDirectory; //Folder of the referencing file with its path separator, removed from the names of the events
+    std::map<Ztring, Ztring> File_Names_FromFolder; //Names of the events for the opened names of the listed files, as listed (as Source)
     #endif //MEDIAINFO_EVENTS
     #if MEDIAINFO_DEMUX
     bool          Demux_EventWasSent;

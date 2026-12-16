@@ -183,8 +183,7 @@ bool File_P2_Clip::FileHeader_Begin()
                                 if (P2_Clip_IsInClipFolder(File_Name))
                                 {
                                     Ztring file=File_Name.substr(File_Name.size()-10, 6);
-                                    Ztring MXF_File=__T("..");
-                                    MXF_File+=PathSeparator;
+                                    Ztring MXF_File=__T("../"); //"/" on every platform, as Source
 
                                     Ztring Path=FileName::FromFolder_Get(File_Name, __T("."), 1);
                                     ZtringList Dirs=Dir::GetAllFileNames(Path, Dir::Include_Dirs);
@@ -206,7 +205,7 @@ bool File_P2_Clip::FileHeader_Begin()
                                     if (!Exists)
                                         MXF_File+=__T("VIDEO");
 
-                                    MXF_File+=PathSeparator;
+                                    MXF_File+=__T('/');
                                     MXF_File+=file;
 
                                     Dirs=Dir::GetAllFileNames(FileName::FromFolder_Get(File_Name, MXF_File+__T(".MXF")), Dir::Include_Files);
@@ -240,8 +239,7 @@ bool File_P2_Clip::FileHeader_Begin()
                                 if (P2_Clip_IsInClipFolder(File_Name))
                                 {
                                     Ztring file=File_Name.substr(File_Name.size()-10, 6);
-                                    Ztring MXF_File=__T("..");
-                                    MXF_File+=PathSeparator;
+                                    Ztring MXF_File=__T("../"); //"/" on every platform, as Source
 
                                     Ztring Path=FileName::FromFolder_Get(File_Name, __T("."), 1);
                                     ZtringList Dirs=Dir::GetAllFileNames(Path, Dir::Include_Dirs);
@@ -263,7 +261,7 @@ bool File_P2_Clip::FileHeader_Begin()
                                     if (!Exists)
                                         MXF_File+=__T("AUDIO");
 
-                                    MXF_File+=PathSeparator;
+                                    MXF_File+=__T('/');
                                     MXF_File+=file;
                                     Ztring Pos=Ztring::ToZtring(Audio_Count);
                                     if (Pos.size()<2)

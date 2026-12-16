@@ -553,7 +553,7 @@ void File_Iso9660::Manage_MasterFiles()
         if (Level1.Name==__T("VIDEO_TS") && Level1.Flags&0x2) // Directory
             for (auto& Level2 : Records[Level1.Location])
                 if (Level2.Name.size()>=4 && Level2.Name.find(__T(".IFO"), Level2.Name.size()-4)!=string::npos && !(Level2.Flags & 0x2))
-                    MI_MasterFileInfos[Level1.Name+PathSeparator+Level2.Name]=&Level2;
+                    MI_MasterFileInfos[Level1.Name+__T('/')+Level2.Name]=&Level2; //Names in the image, "/" on every platform
 
     if (Manage_File(MI_MasterFileInfos))
         ForceFinish(); // Nothing else to do
@@ -610,7 +610,7 @@ void File_Iso9660::Manage_DataFiles()
     for (const auto& MI_Item : MI_MasterFiles)
     {
         Ztring MI_FileName=MI_Item.first;
-        if (MI_FileName.size()>=5 && MI_FileName.find(__T("0.IFO"), MI_FileName.size()-5)!=string::npos && MI_FileName.rfind(Ztring(__T("VIDEO_TS"))+PathSeparator, 0)!=string::npos)
+        if (MI_FileName.size()>=5 && MI_FileName.find(__T("0.IFO"), MI_FileName.size()-5)!=string::npos && MI_FileName.rfind(__T("VIDEO_TS/"), 0)!=string::npos)
         {
             auto FileSize=MI_MasterFiles.begin()->second->Get(Stream_General, 0, General_FileSize);
             MI_FileName.erase(0, 9);
@@ -621,7 +621,7 @@ void File_Iso9660::Manage_DataFiles()
                     for (auto& Level2 : Records[Level1.Location])
                         if (Level2.Name.size()>=4 && Level2.Name.rfind(MI_FileName, 0)!=string::npos && !(Level2.Flags & 0x2))
                             if (Level2.Name==MI_FileName+__T("1.VOB"))
-                                MI_DataFileInfos[Level1.Name+PathSeparator+Level2.Name]=&Level2;
+                                MI_DataFileInfos[Level1.Name+__T('/')+Level2.Name]=&Level2; //Names in the image, "/" on every platform
         }
     }
  

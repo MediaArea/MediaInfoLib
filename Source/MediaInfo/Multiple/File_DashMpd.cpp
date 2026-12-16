@@ -118,6 +118,24 @@ static Ztring DashMpd_codecid_CodecID (const char* codecid)
 }
 
 //---------------------------------------------------------------------------
+// Segment file found from the folder of SourceName: as listed, also with "/" as path separator outside Windows, as the names given to
+// File__ReferenceFilesHelper (e.g. "video\1\seg-1.m4f" written by a Windows tool)
+static bool DashMpd_Segment_Exists (const Ztring& SourceName, const Ztring& File_Name)
+{
+    if (File::Exists(FileName::FromFolder_Get(SourceName, File_Name)))
+        return true;
+    #ifndef __WINDOWS__
+        if (File_Name.find(__T('\\'))!=string::npos)
+        {
+            Ztring Name(File_Name);
+            Name.FindAndReplace(__T("\\"), __T("/"), 0, Ztring_Recursive);
+            return File::Exists(FileName::FromFolder_Get(SourceName, Name));
+        }
+    #endif //__WINDOWS__
+    return false;
+}
+
+//---------------------------------------------------------------------------
 static void DashMpd_codecs_Fill (const char* codecs, sequence* Sequence)
 {
     Sequence->Infos["CodecID"]=DashMpd_codecid_CodecID(codecs);
@@ -408,7 +426,7 @@ void template_generic::Decode(int64u& Names_Remaining_Total)
                         Media_Name_Temp.insert(Time_Pos, Index);
 
                     Ztring File_Name=BaseURL+Media_Name_Temp;
-                    if (!RelatedFiles_CanBeSearched(SourceName) || !File::Exists(FileName::FromFolder_Get(SourceName, File_Name)))
+                    if (!RelatedFiles_CanBeSearched(SourceName) || !DashMpd_Segment_Exists(SourceName, File_Name))
                         break;
                     Sequence->AddFileName(File_Name);
                     Index_Pos_Temp++;

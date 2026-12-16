@@ -3419,8 +3419,14 @@ void MediaInfo_Config_MediaInfo::Event_Accepted (File__Analyze* Source)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_MediaInfo::Event_SubFile_Start(const Ztring &FileName_Absolute)
+// Relative name of a referenced file in the events, the same name on every platform: as listed (as Source) for a listed file, else the opened
+// name without the folder of the referencing file and with "/" as path separator (e.g. the next files of a sequence of files)
+Ztring MediaInfo_Config_MediaInfo::Event_SubFile_Relative(const Ztring &FileName_Absolute)
 {
+    const auto FromFolder=File_Names_FromFolder.find(FileName_Absolute);
+    if (FromFolder!=File_Names_FromFolder.end())
+        return FromFolder->second;
+
     Ztring FileName_Relative;
     if (File_Names_RootDirectory.empty())
     {
@@ -3437,8 +3443,20 @@ void MediaInfo_Config_MediaInfo::Event_SubFile_Start(const Ztring &FileName_Abso
         const Ztring& Root=File_Names_RootDirectory; //With its path separator
         FileName_Relative=FileName_Absolute;
         if (FileName_Relative.find(Root)==0)
+        {
             FileName_Relative.erase(0, Root.size());
+            #ifdef WINDOWS
+                FileName_Relative.FindAndReplace(__T("\\"), __T("/"), 0, Ztring_Recursive);
+            #endif //WINDOWS
+        }
     }
+    return FileName_Relative;
+}
+
+//---------------------------------------------------------------------------
+void MediaInfo_Config_MediaInfo::Event_SubFile_Start(const Ztring &FileName_Absolute)
+{
+    const Ztring FileName_Relative=Event_SubFile_Relative(FileName_Absolute);
 
     struct MediaInfo_Event_General_SubFile_Start_0 Event;
     memset(&Event, 0xFF, sizeof(struct MediaInfo_Event_Generic));
@@ -3480,24 +3498,7 @@ void MediaInfo_Config_MediaInfo::Event_SubFile_Missing(const Ztring &FileName_Re
 //---------------------------------------------------------------------------
 void MediaInfo_Config_MediaInfo::Event_SubFile_Missing_Absolute(const Ztring &FileName_Absolute)
 {
-    Ztring FileName_Relative;
-    if (File_Names_RootDirectory.empty())
-    {
-        FileName FN(FileName::FullName_Get(FileName_Absolute)); //Without the folder and the drive
-        FileName_Relative=FN.Name_Get();
-        if (!FN.Extension_Get().empty())
-        {
-            FileName_Relative+=__T('.');
-            FileName_Relative+=FN.Extension_Get();
-        }
-    }
-    else
-    {
-        const Ztring& Root=File_Names_RootDirectory; //With its path separator
-        FileName_Relative=FileName_Absolute;
-        if (FileName_Relative.find(Root)==0)
-            FileName_Relative.erase(0, Root.size());
-    }
+    const Ztring FileName_Relative=Event_SubFile_Relative(FileName_Absolute);
 
     struct MediaInfo_Event_General_SubFile_Missing_0 Event;
     memset(&Event, 0xFF, sizeof(struct MediaInfo_Event_Generic));

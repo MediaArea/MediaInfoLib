@@ -6976,7 +6976,7 @@ void File_Mpeg4::moov_trak_mdia_minf_dinf_dref_alis()
             if (!Directory_Name.empty())
             {
                 Streams[moov_trak_tkhd_TrackID].File_Name+=Directory_Name;
-                Streams[moov_trak_tkhd_TrackID].File_Name+=ZenLib::PathSeparator;
+                Streams[moov_trak_tkhd_TrackID].File_Name+=__T('/'); //"/" on every platform, as Source
             }
             Streams[moov_trak_tkhd_TrackID].File_Name+=file_name_string;
         }
