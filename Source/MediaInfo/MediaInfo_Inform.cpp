@@ -26,6 +26,7 @@
 #include "ZenLib/Utils.h"
 #include <algorithm>
 #include <cstring>
+#include <map>
 #if defined(MEDIAINFO_EBUCORE_YES)
     #include "MediaInfo/Export/Export_EbuCore.h"
     #include "MediaInfo/Export/Export_EbuCorePlus.h"
@@ -1014,6 +1015,7 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
         std::vector<Node*>* Fields_Current=&Fields;
         std::vector<Node*>* Extra=NULL;
         std::vector<nested> Nested;
+        std::map<std::pair<std::vector<Node*>*, std::string>, std::vector<Node*> > Nested_Elements;
         bool ExpandSub=Config.File_ExpandSubs_Get();
         if ((XML_0_7_78 || JSON) && ExpandSub)
             Config.File_ExpandSubs_Set(false);
@@ -1134,27 +1136,24 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
                         else
                             SubName=Xml_Name_Escape(Ztring().From_UTF8(SubName)).To_UTF8();
                         bool IsArray=NumbersPos!=(size_t)-1;
+                        //Elements of the same name in the order of their number, an empty element for each missing number, so the position gives the number (messages of the same name, e.g. about all the elements, are not counted)
+                        std::vector<Node*>& Elements=Nested_Elements[std::make_pair(Fields_Current, SubName)];
                         Node* Node_Sub=NULL;
                         if (Number!=(size_t)-1)
                         {
-                            //Elements of the same name in the order of their number, an empty element for each missing number, so the position gives the number
-                            size_t Count=0;
-                            for (size_t Pos=0; Pos<Fields_Current->size(); Pos++)
+                            if (Number<Elements.size() && Elements[Number]->Childs.empty())
+                                Node_Sub=Elements[Number];
+                            while (Elements.size()<Number)
                             {
-                                Node* Sibling=(*Fields_Current)[Pos];
-                                if (Sibling->Name!=SubName || !Sibling->Value.empty())
-                                    continue;
-                                if (Count==Number && Sibling->Childs.empty())
-                                    Node_Sub=Sibling;
-                                Count++;
-                            }
-                            for (; Count<Number; Count++)
                                 Fields_Current->push_back(new Node(SubName.c_str(), IsArray));
+                                Elements.push_back(Fields_Current->back());
+                            }
                         }
                         if (!Node_Sub)
                         {
                             Node_Sub=new Node(SubName.c_str(), IsArray);
                             Fields_Current->push_back(Node_Sub);
+                            Elements.push_back(Node_Sub);
                         }
                         Nested.resize(Nested.size()+1);
                         nested& LastNested=Nested[Nested.size()-1];
