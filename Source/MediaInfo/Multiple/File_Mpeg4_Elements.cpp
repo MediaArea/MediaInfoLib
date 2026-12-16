@@ -7295,6 +7295,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
     auto& Stream=Streams[moov_trak_tkhd_TrackID];
     #if MEDIAINFO_CONFORMANCE
         auto IsProl=grouping_type==0x70726F6C; //prol
+        auto IsRoll=grouping_type==0x726F6C6C; //roll
         if (IsProl)
             Stream.sbgp_IsPresent=true;
         auto& sbgp=Stream.sbgp;
@@ -7313,6 +7314,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
         #if MEDIAINFO_CONFORMANCE
             if (IsProl && group_description_index&0xFFFF)
                 sbgp.push_back({Stream.FramePos_Offset+Total, Stream.FramePos_Offset+Total+sample_count, group_description_index&0xFFFF});
+            if (IsRoll && sample_count && group_description_index&0xFFFF) //0 means that the samples are not in a group of this type
+                Stream.sbgp_roll_IsPresent=true;
         #endif
         Total+=sample_count;
         Element_End0();
@@ -7331,10 +7334,6 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sgpd()
     //Parsing
     int32u grouping_type, Count, default_length{};
     Get_C4 (grouping_type,                                      "grouping_type");
-    #if MEDIAINFO_CONFORMANCE
-        if (grouping_type==0x726F6C6C) //roll
-            Streams[moov_trak_tkhd_TrackID].sgpd_roll_IsPresent=true;
-    #endif
     if (Version==1)
         Get_B4 (default_length,                                 "default_length");
     if (Version>=2)
@@ -8290,7 +8289,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
                 Parser->roll_distance_Values=&Stream.sgpd_prol;
                 Parser->roll_distance_FramePos=&Stream.sbgp;
                 Parser->roll_distance_FramePos_IsPresent=&Stream.sbgp_IsPresent;
-                Parser->sgpd_roll_IsPresent=&Stream.sgpd_roll_IsPresent;
+                Parser->sbgp_roll_IsPresent=&Stream.sbgp_roll_IsPresent;
             #endif
             Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
         }

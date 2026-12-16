@@ -208,7 +208,7 @@ public :
     const std::vector<sgpd_prol_struct>* roll_distance_Values;
     const std::vector<sbgp_struct>* roll_distance_FramePos;
     const bool*                     roll_distance_FramePos_IsPresent;
-    const bool*                     sgpd_roll_IsPresent;
+    const bool*                     sbgp_roll_IsPresent;
     void SetProfileLevel(int8u AudioProfileLevelIndication);
     void Fill_Conformance(conformance::id Id, conformance::args Args={}, bitset8 Flags={}, int64u Offset=Conformance_Offset_Parser) { File__Analyze::Fill_Conformance(Id, std::move(Args), Flags, Stream_Audio, 0, Offset); } //Messages are in the audio stream
     void Conformance_Position_Adjust(int64u& Frame_Count_, int64u& Frame_Count_NotParsedIncluded_, int64u& SubFramePos) override; //Frame being parsed and index of the frame carried by AudioPreRoll

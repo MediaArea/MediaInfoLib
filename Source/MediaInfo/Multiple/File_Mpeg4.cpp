@@ -3674,7 +3674,7 @@ void File_Mpeg4::Descriptors()
         MI.sbgp=&Stream.sbgp;
         MI.sbgp_IsPresent=&Stream.sbgp_IsPresent;
         MI.sgpd_prol=&Stream.sgpd_prol;
-        MI.sgpd_roll_IsPresent=&Stream.sgpd_roll_IsPresent;
+        MI.sbgp_roll_IsPresent=&Stream.sbgp_roll_IsPresent;
         MI.stts=&Stream.stts;
         MI.FirstOutputtedDecodedSample=&Stream.FirstOutputtedDecodedSample;
     #endif
