@@ -1469,7 +1469,7 @@ File_Usac::File_Usac()
         roll_distance_Values=nullptr;
         roll_distance_FramePos=nullptr;
         roll_distance_FramePos_IsPresent=nullptr;
-        sgpd_roll_IsPresent=nullptr;
+        sbgp_roll_IsPresent=nullptr;
     #endif
 }
 
@@ -3475,8 +3475,11 @@ void File_Usac::streamId()
 void File_Usac::UsacFrame(size_t BitsNotIncluded)
 {
     #if MEDIAINFO_CONFORMANCE
-        if (sgpd_roll_IsPresent && *sgpd_roll_IsPresent && !Frame_Count_NotParsedIncluded && IsParsingRaw<=1)
+        if (sbgp_roll_IsPresent && *sbgp_roll_IsPresent && IsParsingRaw<=1)
+        {
             Fill_Conformance(conformance::Usac_sgpd_NotPermittedRoll, {}, {}, (int64u)-1);
+            sbgp_roll_IsPresent=nullptr; //Only once, the group may be used only from a later fragment
+        }
         if (roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent && roll_distance_Values && roll_distance_FramePos && roll_distance_Values && !roll_distance_Values->empty())
         {
             if (find(roll_distance_FramePos->begin(), roll_distance_FramePos->end(), Frame_Count_NotParsedIncluded) != roll_distance_FramePos->end())

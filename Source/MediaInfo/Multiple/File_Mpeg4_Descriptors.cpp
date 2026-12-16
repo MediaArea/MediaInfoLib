@@ -473,7 +473,7 @@ File_Mpeg4_Descriptors::File_Mpeg4_Descriptors()
         sgpd_prol=nullptr;
         sbgp=nullptr;
         sbgp_IsPresent=nullptr;
-        sgpd_roll_IsPresent=nullptr;
+        sbgp_roll_IsPresent=nullptr;
         sgpd_prol_roll_distance=nullptr;
     #endif
 }
@@ -941,7 +941,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
                                 ((File_Aac*)Parser)->roll_distance_Values=sgpd_prol;
                                 ((File_Aac*)Parser)->roll_distance_FramePos=sbgp;
                                 ((File_Aac*)Parser)->roll_distance_FramePos_IsPresent=sbgp_IsPresent;
-                                ((File_Aac*)Parser)->sgpd_roll_IsPresent=sgpd_roll_IsPresent;
+                                ((File_Aac*)Parser)->sbgp_roll_IsPresent=sbgp_roll_IsPresent;
                                 ((File_Aac*)Parser)->SamplingRate=SamplingRate;
                                 {
                                     auto const ES_ID_Info=ES_ID_Infos.find(TrackID!=(int32u)-1?TrackID:ES_ID);
@@ -1052,7 +1052,7 @@ void File_Mpeg4_Descriptors::Descriptor_05()
                                         ((File_Aac*)Parser)->roll_distance_Values=sgpd_prol;
                                         ((File_Aac*)Parser)->roll_distance_FramePos=sbgp;
                                         ((File_Aac*)Parser)->roll_distance_FramePos_IsPresent=sbgp_IsPresent;
-                                        ((File_Aac*)Parser)->sgpd_roll_IsPresent=sgpd_roll_IsPresent;
+                                        ((File_Aac*)Parser)->sbgp_roll_IsPresent=sbgp_roll_IsPresent;
                                         ((File_Aac*)Parser)->SamplingRate=SamplingRate;
                                     #endif
                                 #endif
