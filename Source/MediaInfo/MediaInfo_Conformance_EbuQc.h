@@ -554,6 +554,9 @@ EBUQC_RELATED(Mxf_ImageFrame_WrongForHTJ2K,                                 "007
 EBUQC_RELATED(Mxf_ImageFrame_MoreThanBroadcastContribution,                 "0070W")
 EBUQC_RELATED(Mxf_ImageFrame_WrongForIMFProfile,                            "0070W")
 
+// Audio Silence
+EBUQC_RELATED(Pcm_Silence_Present,                                          "0078B")
+
 // Audio / Video Duration Match
 EBUQC_RELATED(Mxf_AudioContainerDuration_MismatchVideo,                     "0082W")
 
