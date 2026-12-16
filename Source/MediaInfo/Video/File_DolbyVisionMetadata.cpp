@@ -623,10 +623,10 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
 
     if (IsV6 && Version_IsSupported(Version) && Is(Root, "DolbyLabsMDF"))
         DV.CMVersion.From_UTF8("4.0");
+    if (!Version.empty() && (MDF_Output || (!IsWholeStream && atoi(Version.c_str()) == 2))) // Version 2.x has no Level 254, also for the global or frame data
+        DV.CMVersion.From_UTF8(Version[0] == '2' ? "2.9" : "4.0");
     if (MDF_Output)
     {
-        if (!Version.empty())
-            DV.CMVersion.From_UTF8(Version[0] == '2' ? "2.9" : "4.0");
         if (MDF_Revision_Last && !Track_Pos)
         {
             const char* CompanyName = nullptr;
