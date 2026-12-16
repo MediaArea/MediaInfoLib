@@ -8877,7 +8877,7 @@ void File_Adm::Streams_Fill()
                 for (size_t i = 0; i < Items.size(); i++) {
                     auto& transportTrackFormat = Items[i];
                     auto Track_Count = transportTrackFormat.Elements[transportTrackFormat_audioTrack].size();
-                    if (Track_Count != 1) {
+                    if (Track_Count <= 1 || Track_Count > 8) {
                         transportTrackFormat.AddError(Error, Adm_Message(conformance::Adm_audioTrackCount_NotPermitted, {{"name", CraftName(item_Infos[item_Type].Name)}, {"item_Type", i}, {"actual", Track_Count}}), Source_DolbyE_1_2);
                     }
                 }
