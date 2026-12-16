@@ -10,7 +10,7 @@ arch=('i686' 'x86_64')
 url="http://mediaarea.net"
 license=('BSD-2-Clause')
 makedepends=('libtool' 'automake' 'autoconf' 'python')
-depends=( 'curl' 'libmms' 'libzen>=0.4.41' 'brotli')
+depends=( 'curl' 'libmms' 'libzen>=0.4.42' 'brotli')
 source=(libmediainfo_${pkgver}.tar.xz)
 sha256sums=('SKIP')
 
