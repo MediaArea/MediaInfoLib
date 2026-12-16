@@ -1201,7 +1201,7 @@ void File_Mk::Streams_Finish()
         if (Temp->second.Parser)
         {
             Fill(Temp->second.Parser);
-            if (Config->ParseSpeed<=1.0)
+            if (Config->ParseSpeed<1.0)
                 Temp->second.Parser->Open_Buffer_Unsynch();
         }
 
@@ -1470,7 +1470,7 @@ void File_Mk::Streams_Finish()
                         size_t Pos=Count_Get(Stream_Audio)-1;
                         Merge(*Temp->second.Parser, Stream_Audio, Audio_Pos, StreamPos_Last);
                         Fill(Stream_Audio, Pos, Audio_MuxingMode, "DV");
-                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration));
+                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                         Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
                         Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
                         Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
@@ -1503,7 +1503,7 @@ void File_Mk::Streams_Finish()
                             Clear(Stream_Text, StreamPos_Last, Text_Duration); //It is the duration of the parsed block additions only
                         Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
                         const Ztring& Duration_Video=Retrieve_Const(Stream_Video, Temp->second.StreamPos, Video_Duration);
-                        Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve_Const(Stream_General, 0, General_Duration):Duration_Video); //Without statistics tags, the video duration comes later from the general one
+                        Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve_Const(Stream_General, 0, General_Duration):Duration_Video, true); //Without statistics tags, the video duration comes later from the general one
                         Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
                         Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
                         Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay), true);
