@@ -54,7 +54,9 @@
 // messages of a format, Format is the start of their identifiers (before the
 // first "_"). It is the item of the place of most of these messages, but a
 // message about the file may be in an audio or video stream (e.g. MXF
-// descriptors).
+// descriptors). A format whose messages are mostly in another place has no
+// such line, its related items are listed by message with EBUQC_RELATED
+// (e.g. MPEG-4, whose messages are in the stream of their track).
 //
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
@@ -139,7 +141,6 @@ EBUQC_RELATED_FORMAT("Dirac",                                               "003
 EBUQC_RELATED_FORMAT("Jpeg",                                                "0036F") // Video Coding Syntax
 EBUQC_RELATED_FORMAT("DolbyVision",                                         "0036F") // Video Coding Syntax, metadata of the video stream
 EBUQC_RELATED_FORMAT("T35",                                                 "0036F") // Video Coding Syntax, metadata of the video stream
-EBUQC_RELATED_FORMAT("Mpeg4",                                               "0020W") // Wrapper Format Structure
 EBUQC_RELATED_FORMAT("Mk",                                                  "0020W") // Wrapper Format Structure
 EBUQC_RELATED_FORMAT("Riff",                                                "0020W") // Wrapper Format Structure
 EBUQC_RELATED_FORMAT("Gxf",                                                 "0020W") // Wrapper Format Structure
@@ -283,6 +284,11 @@ EBUQC_RELATED(Mxf_EssenceContainer_WrongNotMGA,                             "001
 EBUQC_RELATED(Mxf_FileDescriptor_WrongNotMGA,                               "0019W")
 EBUQC_RELATED(Mxf_MGAEssenceWrapping_Wrong,                                 "0019W")
 EBUQC_RELATED(Mxf_Essence_WrongNotMGA,                                      "0019W")
+
+// Wrapper Format Structure
+EBUQC_RELATED(Mpeg4_track_ID_Duplicate,                                     "0020W")
+EBUQC_RELATED(Mpeg4_bits_per_channel_MismatchBitDepth,                      "0020W")
+EBUQC_RELATED(Mpeg4_PresentationTime_Duplicate,                             "0020W")
 
 // Generic Container
 EBUQC_RELATED(DcpCpl_IabContainerFormat_Wrong,                              "0022W")
