@@ -321,9 +321,9 @@ void File_Gxf::Streams_Finish()
     if (Material_Fields_First_IsValid && Material_Fields_Last_IsValid && Material_Fields_Last-Material_Fields_First)
     {
         int64u FrameCount=(Material_Fields_Last+1-Material_Fields_First)/Material_Fields_FieldsPerFrame;
-        Fill(Stream_Video, 0, Video_FrameCount, FrameCount);
+        Fill(Stream_Video, 0, Video_FrameCount, FrameCount, 10, true);
         if (Gxf_FrameRate(Streams[0x00].FrameRate_Code))
-            Fill(Stream_Video, 0, Video_Duration, ((float64)FrameCount)/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0); //In milliseconds
+            Fill(Stream_Video, 0, Video_Duration, ((float64)FrameCount)/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0, true); //In milliseconds
 
         //We trust more the MPEG Video bitrate thant the rest
         //TODO: Chech why there is incohenrency (mainly about Material File size info in the sample)
@@ -378,7 +378,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
     {
         StreamKind_Last=Stream_Max;
         StreamPos_Last=(size_t)-1;
-        if (Config->ParseSpeed<=1.0)
+        if (Config->ParseSpeed<1.0)
         {
             Fill(Temp.Parsers[0]);
             Temp.Parsers[0]->Open_Buffer_Unsynch();
