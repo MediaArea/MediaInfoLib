@@ -358,13 +358,16 @@ void File_Riff::Streams_Finish ()
             Temp->second.Parsers[0]->ShouldContinueParsing=false;
 
             //Hack - Before
-            Ztring StreamSize, Codec_Temp;
+            Ztring StreamSize, Codec_Temp, Duration_Temp;
             if (StreamKind_Last==Stream_Video)
+            {
                 Codec_Temp=Retrieve(Stream_Video, StreamPos_Last, Video_Codec); //We want to keep the 4CC of AVI
+                Duration_Temp=Retrieve(Stream_Video, StreamPos_Last, Video_Duration); //We want to keep the duration of AVI, it includes the frames without data
+            }
             StreamSize=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)); //We want to keep the 4CC of AVI
 
             //Merging
-            if (Config->ParseSpeed<=1.0)
+            if (Config->ParseSpeed<1.0)
             {
                 Fill(Temp->second.Parsers[0]);
                 Temp->second.Parsers[0]->Open_Buffer_Unsynch();
@@ -395,6 +398,8 @@ void File_Riff::Streams_Finish ()
                 {
                     Ztring Temp_ID=ID;
                     Merge(*Temp->second.Parsers[0], StreamKind_Last, Pos, StreamPos_Base+Pos);
+                    if (!Duration_Temp.empty())
+                        Fill(Stream_Video, StreamPos_Last, Video_Duration, Duration_Temp, true);
                     if (!Retrieve(StreamKind_Last, StreamPos_Last, General_ID).empty())
                     {
                         if (!Temp_ID.empty())
@@ -429,7 +434,7 @@ void File_Riff::Streams_Finish ()
                             Stream_Prepare(Stream_Text);
                             Temp->second.Parsers[0]->Finish();
                             Merge(*Temp->second.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
-                            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve(Stream_Video, StreamPos_Video, Video_Duration));
+                            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve(Stream_Video, StreamPos_Video, Video_Duration), true);
                             Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
                             Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID)+__T("-")+ID, true);
                             Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String)+__T("-")+ID, true);
@@ -554,7 +559,7 @@ void File_Riff::Streams_Finish ()
                         size_t Pos=Count_Get(Stream_Audio)-1;
                         Merge(*Temp->second.Parsers[0], Stream_Audio, Audio_Pos, StreamPos_Last);
                         Fill(Stream_Audio, Pos, Audio_MuxingMode, "DV");
-                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration));
+                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                         Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
                         Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
                         Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
