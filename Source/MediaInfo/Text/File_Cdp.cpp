@@ -506,6 +506,8 @@ void File_Cdp::ccdata_section()
                         Streams[Parser_Pos]->Parser->FrameInfo.PCR=FrameInfo.PCR;
                         Streams[Parser_Pos]->Parser->FrameInfo.PTS=FrameInfo.PTS;
                         Streams[Parser_Pos]->Parser->FrameInfo.DTS=FrameInfo.DTS;
+                        if (FrameInfo.DUR!=(int64u)-1)
+                            Streams[Parser_Pos]->Parser->FrameInfo.DUR=FrameInfo.DUR;
                     }
                     if (Parser_Pos==2)
                     {
