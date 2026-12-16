@@ -89,10 +89,17 @@ size_t MediaInfoList_Internal::Open(const String &File_Name, const fileoptions_t
     ZtringList List;
     #if defined(MEDIAINFO_DIRECTORY_YES)
     ZtringList Listed;
-    if (Dir::Exists(File_Name))
+    bool IsDirectory=Dir::Exists(File_Name);
+    bool HasWildcards=File_Name.find(__T("://"))==string::npos && (FileName::FullName_RFind(File_Name, __T('*'))!=string::npos || FileName::FullName_RFind(File_Name, __T('?'))!=string::npos); //Wildcards as Dir::GetAllFileNames() expands them, * and ? of the last path component ("?" of an URL starts its query)
+    #if defined(MEDIAINFO_FILE_YES)
+        if (HasWildcards && File::Exists(File_Name))
+            HasWildcards=false; //A file named with * or ? (not possible on Windows) is opened as it is, not filtered as listed names are
+    #endif //defined(MEDIAINFO_FILE_YES)
+    if (IsDirectory || HasWildcards)
+        Listed=Dir::GetAllFileNames(File_Name, (Options&FileOption_NoRecursive)?Dir::Include_Files:((Dir::dirlist_t)(Dir::Include_Files|Dir::Parse_SubDirs))); //Also the names which are not parsed, e.g. the files of a directory which is parsed as a whole
+    if (IsDirectory || !Listed.empty()) //A name with wildcards which matches nothing is opened as it is, e.g. for "File not found"
     {
-        List=Dir::GetAllFileNames(File_Name, (Options&FileOption_NoRecursive)?Dir::Include_Files:((Dir::dirlist_t)(Dir::Include_Files|Dir::Parse_SubDirs)));
-        Listed=List; //Also the names which are not parsed, e.g. the files of a directory which is parsed as a whole
+        List=Listed;
         sort(List.begin(), List.end());
 
         #if MEDIAINFO_ADVANCED
