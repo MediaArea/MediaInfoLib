@@ -1096,6 +1096,7 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclc=0x6E636C63;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclx=0x6E636C78;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof=0x70726F66;
+    const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_colr_rICC=0x72494343;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_cuvv=0x63757676;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_d263=0x64323633;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_dac3=0x64616333;
@@ -3656,7 +3657,7 @@ void File_Mpeg4::meta_iprp_ipco_clli()
 void File_Mpeg4::meta_iprp_ipco_colr()
 {
     #if defined(MEDIAINFO_ICC_YES)
-        if (Element_Size>4 && BigEndian2int32u(Buffer+Buffer_Offset)==Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof)
+        if (Element_Size>4 && (BigEndian2int32u(Buffer+Buffer_Offset)==Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof || BigEndian2int32u(Buffer+Buffer_Offset)==Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_rICC))
         {
             //ICC profile, parsed once for all the items using it
             Element_Name("Color Parameter");
@@ -3668,7 +3669,13 @@ void File_Mpeg4::meta_iprp_ipco_colr()
             Open_Buffer_Continue(&ICC_Parser);
             Open_Buffer_Finalize(&ICC_Parser);
             FILLING_BEGIN_IPCO();
-                Merge(ICC_Parser, Stream_Video, 0, StreamPos_Last);
+                auto& Item=Streams[moov_trak_tkhd_TrackID];
+                if (!Item.Icc_IsPresent) //Using only the first one met
+                {
+                    Item.Icc_IsPresent=true;
+                    Item.Icc_Gamma_IsPresent=ICC_Parser.Count_Get(Stream_Video) && !ICC_Parser.Retrieve_Const(Stream_Video, 0, "Gamma").empty();
+                    Merge(ICC_Parser, Stream_Video, 0, StreamPos_Last);
+                }
             FILLING_END_IPCO();
             return;
         }
@@ -9829,7 +9836,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_colr()
         case Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_clcn: moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclc(true); break;
         case Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclc: moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclc(); break;
         case Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclx: moov_trak_mdia_minf_stbl_stsd_xxxx_colr_nclc(false, true); break;
-        case Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof: moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof(); break;
+        case Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof:
+        case Elements::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_rICC: moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof(); break;
         default                                                    : Skip_XX(Element_Size-Element_Offset, "Unknown");
     }
 }
@@ -9887,7 +9895,13 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof()
         Open_Buffer_Init(&ICC_Parser);
         Open_Buffer_Continue(&ICC_Parser);
         Open_Buffer_Finalize(&ICC_Parser);
-        Merge(ICC_Parser, StreamKind_Last, 0, StreamPos_Last);
+        auto& Item=Streams[moov_trak_tkhd_TrackID];
+        if (!Item.Icc_IsPresent) //Using only the first one met
+        {
+            Item.Icc_IsPresent=true;
+            Item.Icc_Gamma_IsPresent=ICC_Parser.Count_Get(StreamKind_Last) && !ICC_Parser.Retrieve_Const(StreamKind_Last, 0, "Gamma").empty();
+            Merge(ICC_Parser, StreamKind_Last, 0, StreamPos_Last);
+        }
     #else
         Skip_XX(Element_Size-Element_Offset,                    "ICC profile");
     #endif

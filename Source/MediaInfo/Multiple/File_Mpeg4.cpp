@@ -587,19 +587,31 @@ void File_Mpeg4::Streams_Finish()
         if (StreamKind_Last==Stream_Video && Temp->second.Nclc)
         {
             const auto& Nclc=*Temp->second.Nclc;
-            Fill(Stream_Video, StreamPos_Last, Video_colour_description_present, "Yes");
-            Fill(Stream_Video, StreamPos_Last, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(Nclc.colour_primaries), Nclc.colour_primaries).c_str());
-            Fill(Stream_Video, StreamPos_Last, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(Nclc.transfer_characteristics), Nclc.transfer_characteristics).c_str());
+            auto Nclc_Fill=[&](video Parameter, const string& Value, bool Icc_HasPrecedence, bool Nclc_HasPrecedence)
+            {
+                if (Value.empty())
+                    return;
+                const auto& Previous=Retrieve_Const(Stream_Video, StreamPos_Last, Parameter);
+                if (Icc_HasPrecedence || Previous==Ztring().From_UTF8(Value))
+                    return;
+                Fill(Stream_Video, StreamPos_Last, Parameter, Value, true, Nclc_HasPrecedence);
+            };
+            const auto Icc_IsPresent=Temp->second.Icc_IsPresent;
             const char* matrix_coefficients_String;
             if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_CodecID)==__T("avs3"))
                 matrix_coefficients_String=Avs3V_matrix_coefficients(Nclc.matrix_coefficients);
             else
                 matrix_coefficients_String=Mpegv_matrix_coefficients(Nclc.matrix_coefficients);
-            Fill(Stream_Video, StreamPos_Last, Video_matrix_coefficients, Mpegv_colour_description(matrix_coefficients_String, Nclc.matrix_coefficients).c_str());
+
+            //Color primaries and transfer characteristics from the ICC profile have precedence, matrix coefficients and range are about the coded samples so the ones from the ICC profile are replaced
+            Nclc_Fill(Video_colour_description_present, "Yes", false, false);
+            Nclc_Fill(Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(Nclc.colour_primaries), Nclc.colour_primaries), Icc_IsPresent && !Retrieve_Const(Stream_Video, StreamPos_Last, Video_colour_primaries).empty(), false);
+            Nclc_Fill(Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(Nclc.transfer_characteristics), Nclc.transfer_characteristics), Icc_IsPresent && (Temp->second.Icc_Gamma_IsPresent || !Retrieve_Const(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty()), false);
+            Nclc_Fill(Video_matrix_coefficients, Mpegv_colour_description(matrix_coefficients_String, Nclc.matrix_coefficients), false, Icc_IsPresent);
             if (Nclc.matrix_coefficients!=2)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(Nclc.matrix_coefficients), Unlimited, true, true);
             if (Nclc.HasFlags)
-                Fill(Stream_Video, StreamPos_Last, Video_colour_range, Nclc.full_range_flag?"Full":"Limited");
+                Nclc_Fill(Video_colour_range, Nclc.full_range_flag?"Full":"Limited", false, Icc_IsPresent);
         }
 
         //if (Temp->second.stsz_StreamSize)
