@@ -897,15 +897,11 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
     const auto vui_parameters = seq_parameter_set_Item->vui_parameters;
     if (vui_parameters)
     {
-        if (vui_parameters->flags[timing_info_present_flag])
+        //fixed_frame_rate_flag equal to 0 only means that no constraint is signaled (e.g. default x264 output), not that the frame rate varies
+        if (vui_parameters->flags[timing_info_present_flag] && vui_parameters->flags[fixed_frame_rate_flag] && vui_parameters->time_scale && vui_parameters->num_units_in_tick)
         {
-            if (!vui_parameters->flags[fixed_frame_rate_flag])
-                Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Mode, "VFR");
-            else if (vui_parameters->time_scale && vui_parameters->num_units_in_tick)
-            {
-                FrameRate = (float32)vui_parameters->time_scale / vui_parameters->num_units_in_tick / (seq_parameter_set_Item->frame_mbs_only_flag ? 2 : ((seq_parameter_set_Item->pic_order_cnt_type == 2 && Structure_Frame / 2 > Structure_Field) ? 1 : 2)) / FrameRate_Divider;
-                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate);
-            }
+            FrameRate = (float32)vui_parameters->time_scale / vui_parameters->num_units_in_tick / (seq_parameter_set_Item->frame_mbs_only_flag ? 2 : ((seq_parameter_set_Item->pic_order_cnt_type == 2 && Structure_Frame / 2 > Structure_Field) ? 1 : 2)) / FrameRate_Divider;
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate);
         }
 
         if (vui_parameters->sar_width && vui_parameters->sar_height)
