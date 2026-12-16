@@ -3332,8 +3332,6 @@ void File_Hevc::Dolby_Vision_enhancement_layer()
 {
     DV_RPU_data.Count_EL++;
 
-#if MEDIAINFO_TRACE
-
     Element_Name("Dolby Vision Enhancement Layer (EL)");
 
     Element_Begin0();
@@ -3412,8 +3410,6 @@ void File_Hevc::Dolby_Vision_enhancement_layer()
     }
     Skip_XX(Element_Size - Element_Offset,                      "Data");
     Element_End0();
-
-#endif // MEDIAINFO_TRACE
 }
 
 //***************************************************************************

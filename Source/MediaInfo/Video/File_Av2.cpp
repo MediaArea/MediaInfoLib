@@ -1985,7 +1985,7 @@ void File_Av2::metadata_banding_hints()
         BS_End();
     } else
 #endif //MEDIAINFO_TRACE
-        Skip_XX(Element_Size,                                   "Data");
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
 }
 
 //---------------------------------------------------------------------------
@@ -2001,7 +2001,7 @@ void File_Av2::metadata_icc_profile()
     Open_Buffer_Finalize(&ICC_Parser);
     Merge(ICC_Parser, Stream_Video, 0, 0);
 #else
-    Skip_XX(Element_Size,                                       "icc_profile_data_payload_bytes");
+    Skip_XX(Element_Size-Element_Offset,                        "icc_profile_data_payload_bytes");
 #endif
     Element_End0();
 }

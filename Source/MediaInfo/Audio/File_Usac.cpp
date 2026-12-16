@@ -2052,8 +2052,10 @@ void File_Usac::UsacConfig(size_t BitsNotIncluded)
             }
         #endif
     }
-    #if !MEDIAINFO_CONFORMANCE && MEDIAINFO_TRACE
+    #if !MEDIAINFO_CONFORMANCE
+        #if MEDIAINFO_TRACE
         if (!Trace_Activated)
+        #endif //MEDIAINFO_TRACE
             Finish();
     #endif
     C.IFrameParsed=false;

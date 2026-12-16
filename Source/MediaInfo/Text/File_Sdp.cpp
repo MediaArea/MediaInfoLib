@@ -193,7 +193,7 @@ void File_Sdp::Header_Parse()
             Info_S1(2, Reserved,                                "Reserved");
             Info_S1(5, Line,                                    "Line Number");
             BS_End();
-            FieldLines[Pos]=((Field?1:0)<<7) |(Reserved<<5) | Line; //Removing field information ((Field?1:0)<<7) |
+            FieldLines[Pos]=((Field?1:0)<<7) |(Reserved<<5) | Line;
             if (FieldLines[Pos])
             {
                 Element_Info1(Field?2:1);
@@ -204,7 +204,6 @@ void File_Sdp::Header_Parse()
             Element_End0();
         #else //MEDIAINFO_TRACE
             Get_B1(FieldLines[Pos],                             "Field/Line");
-            FieldLines[Pos]&=0x7F; //Removing field information
         #endif //MEDIAINFO_TRACE
     }
 

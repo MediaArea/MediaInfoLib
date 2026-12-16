@@ -1400,7 +1400,6 @@ void File_DvDif::Audio()
 //---------------------------------------------------------------------------
 void File_DvDif::Video()
 {
-    #if MEDIAINFO_TRACE
     //Present?
     if (TF2)
     {
@@ -1416,7 +1415,6 @@ void File_DvDif::Video()
     Skip_S1(4,                                                  "QNO");
     BS_End();
     Skip_XX(Element_Size-Element_Offset,                        "Unknown");
-    #endif //MEDIAINFO_TRACE
 
     FILLING_BEGIN();
         if (DBN==134 && video_source_stype!=(int8u)-1)

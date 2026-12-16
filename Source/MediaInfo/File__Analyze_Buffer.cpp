@@ -913,8 +913,8 @@ void File__Analyze::Get_D16(int128u &Info, const char* Name)
 {
     INTEGRITY_SIZE_ATLEAST_INT(32);
     //Info=LittleEndian2int128u(Buffer+Buffer_Offset+(size_t)Element_Offset);
-    Info.hi=LittleEndian2int64u(Buffer+Buffer_Offset+(size_t)Element_Offset);
-    Info.lo=LittleEndian2int64u(Buffer+Buffer_Offset+(size_t)Element_Offset+8);
+    Info.lo=LittleEndian2int64u(Buffer+Buffer_Offset+(size_t)Element_Offset);
+    Info.hi=LittleEndian2int64u(Buffer+Buffer_Offset+(size_t)Element_Offset+8);
     if (Trace_Activated) Param(Name, Info);
     Element_Offset+=32;
 }
@@ -940,7 +940,7 @@ void File__Analyze::Get_DF8(float64 &Info, const char* Name)
 //---------------------------------------------------------------------------
 void File__Analyze::Peek_D1(int8u  &Info)
 {
-    INTEGRITY_SIZE_ATLEAST_INT(8);
+    INTEGRITY_SIZE_ATLEAST_INT(2);
     Info=LittleEndian2int8u(Buffer+Buffer_Offset+(size_t)Element_Offset);
 }
 
@@ -1038,7 +1038,7 @@ void File__Analyze::Skip_D5(const char* Name)
 {
     INTEGRITY_SIZE_ATLEAST(10);
     if (Trace_Activated) Param(Name, LittleEndian2int40u(Buffer+Buffer_Offset+(size_t)Element_Offset));
-    Element_Offset+=5;
+    Element_Offset+=10;
 }
 
 //---------------------------------------------------------------------------

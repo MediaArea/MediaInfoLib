@@ -4127,10 +4127,8 @@ void File_MpegPs::xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count)
                 TS_Set(Temp.Parsers[Pos]);
             }
 
-            #if MEDIAINFO_TRACE
-                if (Temp.Parsers.size()>1)
-                    Element_Begin1("Test");
-            #endif //MEDIAINFO_TRACE
+            if (Temp.Parsers.size()>1)
+                Element_Begin1("Test");
             #if MEDIAINFO_IBIUSAGE
                 Temp.Parsers[Pos]->Ibi_SynchronizationOffset_Current=Ibi_SynchronizationOffset_Current;
             #endif //MEDIAINFO_IBIUSAGE
@@ -4155,10 +4153,8 @@ void File_MpegPs::xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count)
                 SizeToAnalyze*=4; //Normally 4 seconds, now 16 seconds
                 MustExtendParsingDuration=true;
             }
-            #if MEDIAINFO_TRACE
-                if (Temp.Parsers.size()>1)
-                    Element_End0();
-            #endif //MEDIAINFO_TRACE
+            if (Temp.Parsers.size()>1)
+                Element_End0();
 
             if (Temp.Parsers.size()>1)
             {

@@ -822,9 +822,7 @@ File__Analyze::File__Analyze ()
     Element_Level_Base=0;
     Element_Level=0;
     Element_Level_Overflow=0;
-    #if MEDIAINFO_TRACE
-        Data_Parse_IsRunning=false;
-    #endif //MEDIAINFO_TRACE
+    Data_Parse_IsRunning=false;
 
     //BitStream
     BS=new BitStream_Fast_Mixed;
@@ -1368,9 +1366,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
         if (File_GoTo==File_Size)
         {
             File_GoTo=(int64u)-1;
-            #if MEDIAINFO_TRACE
-                Element[Element_Level].WaitForMoreData=false; //We must finalize the details, as Buffer_Clear() does for a jump elsewhere
-            #endif //MEDIAINFO_TRACE
+            Element[Element_Level].WaitForMoreData=false; //We must finalize the details, as Buffer_Clear() does for a jump elsewhere
             ForceFinish();
         }
     }
@@ -1393,14 +1389,10 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     {
         if (Buffer_Offset>Buffer_Size)
             File_GoTo=File_Offset+Buffer_Offset;
-        #if MEDIAINFO_TRACE
-            bool IsComplete=Element[Element_Level].IsComplete;
-        #endif //MEDIAINFO_TRACE
+        bool IsComplete=Element[Element_Level].IsComplete;
         Buffer_Clear();
-        #if MEDIAINFO_TRACE
-            if (File_GoTo==(int64u)-1)
-                Element[Element_Level].IsComplete=IsComplete; //The data continues in the next buffer, no jump to finalize the details for
-        #endif //MEDIAINFO_TRACE
+        if (File_GoTo==(int64u)-1)
+            Element[Element_Level].IsComplete=IsComplete; //The data continues in the next buffer, no jump to finalize the details for
         return;
     }
 
@@ -2042,9 +2034,7 @@ void File__Analyze::Open_Buffer_Finalize (bool NoBufferModification)
     #endif //MEDIAINFO_TRACE
     while (Element_Level>0)
     {
-        #if MEDIAINFO_TRACE
-            Element[Element_Level].WaitForMoreData=false; //No more data, the elements not ended are shown with what is parsed in them
-        #endif //MEDIAINFO_TRACE
+        Element[Element_Level].WaitForMoreData=false; //No more data, the elements not ended are shown with what is parsed in them
         Element_End0();
     }
     #if MEDIAINFO_TRACE
@@ -2368,10 +2358,8 @@ void File__Analyze::Buffer_Clear()
     Offsets_Pos=(size_t)-1;
 
     //Details
-    #if MEDIAINFO_TRACE
-        Element[Element_Level].WaitForMoreData=false; //We must finalize the details
-        Element[Element_Level].IsComplete=true; //We must finalize the details
-    #endif //MEDIAINFO_TRACE
+    Element[Element_Level].WaitForMoreData=false; //We must finalize the details
+    Element[Element_Level].IsComplete=true; //We must finalize the details
 
 }
 
@@ -3382,14 +3370,10 @@ bool File__Analyze::Data_Manage()
     {
         Element_Code=Elem.Code;
         //size_t Element_Level_Save=Element_Level;
-        #if MEDIAINFO_TRACE
-            bool Data_Parse_IsRunning_Save=Data_Parse_IsRunning;
-            Data_Parse_IsRunning=true;
-        #endif //MEDIAINFO_TRACE
+        bool Data_Parse_IsRunning_Save=Data_Parse_IsRunning;
+        Data_Parse_IsRunning=true;
         Data_Parse();
-        #if MEDIAINFO_TRACE
-            Data_Parse_IsRunning=Data_Parse_IsRunning_Save;
-        #endif //MEDIAINFO_TRACE
+        Data_Parse_IsRunning=Data_Parse_IsRunning_Save;
         BS->Attach(NULL, 0); //Clear it
         BT->Attach(NULL, 0); //Clear it
         //Element_Level=Element_Level_Save;
@@ -3429,11 +3413,9 @@ bool File__Analyze::Data_Manage()
     {
         if (!Element_WantNextLevel)
             Element_End0(); //Element
-        #if MEDIAINFO_TRACE
-            if (Status[IsFinished] && !ShouldContinueParsing)
-                while (Element_Level>0)
-                    Element_End0(); //Levels not ended by ForceFinish() during Data_Parse()
-        #endif //MEDIAINFO_TRACE
+        if (Status[IsFinished] && !ShouldContinueParsing)
+            while (Element_Level>0)
+                Element_End0(); //Levels not ended by ForceFinish() during Data_Parse()
         if (!Element_WantNextLevel && Element_Offset<Element_Size)
             Buffer_Offset+=(size_t)Element_Size;
         else
@@ -3542,70 +3524,92 @@ void File__Analyze::Data_Accept (const char* ParserName)
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 void File__Analyze::Data_Finish (const char*)
+#else //MEDIAINFO_TRACE
+void File__Analyze::Data_Finish ()
+#endif //MEDIAINFO_TRACE
 {
     if (ShouldContinueParsing)
         return;
 
     Finish();
 }
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 void File__Analyze::Data_Reject (const char* ParserName)
+#else //MEDIAINFO_TRACE
+void File__Analyze::Data_Reject ()
+#endif //MEDIAINFO_TRACE
 {
     Status[IsAccepted]=false;
     Status[IsFinished]=true;
     Clear();
 
-    if (ParserName)// && File_Offset+Buffer_Offset+Element_Size<File_Size)
-        Info(std::string(ParserName)+", rejected");
+    #if MEDIAINFO_TRACE
+        if (ParserName)// && File_Offset+Buffer_Offset+Element_Size<File_Size)
+            Info(std::string(ParserName)+", rejected");
+    #endif //MEDIAINFO_TRACE
 }
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 void File__Analyze::Data_GoTo (int64u GoTo_, const char* ParserName)
+#else //MEDIAINFO_TRACE
+void File__Analyze::Data_GoTo (int64u GoTo_)
+#endif //MEDIAINFO_TRACE
 {
     Element_Show();
 
     if (ShouldContinueParsing)
     {
-        if (ParserName)
-            Info(std::string(ParserName)+", wants to go to somewhere, but should continue parsing");
+        #if MEDIAINFO_TRACE
+            if (ParserName)
+                Info(std::string(ParserName)+", wants to go to somewhere, but should continue parsing");
+        #endif //MEDIAINFO_TRACE
         return;
     }
 
     if (IsSub)
     {
-        if (ParserName)
-            Info(std::string(ParserName)+", wants to go to somewhere, but is sub, waiting data");
+        #if MEDIAINFO_TRACE
+            if (ParserName)
+                Info(std::string(ParserName)+", wants to go to somewhere, but is sub, waiting data");
+        #endif //MEDIAINFO_TRACE
         return;
     }
 
-    if (ParserName)
-        Info(std::string(ParserName)+", jumping to offset "+Ztring::ToZtring(GoTo_, 16).To_UTF8());
+    #if MEDIAINFO_TRACE
+        if (ParserName)
+            Info(std::string(ParserName)+", jumping to offset "+Ztring::ToZtring(GoTo_, 16).To_UTF8());
+    #endif //MEDIAINFO_TRACE
     GoTo(GoTo_);
 }
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
 void File__Analyze::Data_GoToFromEnd (int64u GoToFromEnd, const char* ParserName)
+#else //MEDIAINFO_TRACE
+void File__Analyze::Data_GoToFromEnd (int64u GoToFromEnd)
+#endif //MEDIAINFO_TRACE
 {
     if (IsSub && Config->ParseSpeed>=1)
         return;
 
     if (GoToFromEnd>File_Size)
     {
-        if (ParserName)
-            Info(std::string(ParserName)+", wants to go to somewhere, but not valid");
+        #if MEDIAINFO_TRACE
+            if (ParserName)
+                Info(std::string(ParserName)+", wants to go to somewhere, but not valid");
+        #endif //MEDIAINFO_TRACE
         return;
     }
 
-    Data_GoTo(File_Size-GoToFromEnd, ParserName);
+    #if MEDIAINFO_TRACE
+        Data_GoTo(File_Size-GoToFromEnd, ParserName);
+    #else //MEDIAINFO_TRACE
+        Data_GoTo(File_Size-GoToFromEnd);
+    #endif //MEDIAINFO_TRACE
 }
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 void File__Analyze::Loop_CheckValue(int64u& Value, int64u RemainingSize, int64u MinBlockSize, const char* Name)
@@ -4474,12 +4478,10 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
     if (File_Size_Real!=(int64u)-1)
         File_Size=File_Size_Real;
 
-    #if MEDIAINFO_TRACE
-        Element_Show(); //If Element_Level is >0, we must show what is in the details buffer
-        if (!Data_Parse_IsRunning) //Else the parser continues the element and Data_Manage() ends the levels after it
-            while (Element_Level>0)
-                Element_End0(); //This is Finish, must flush
-    #endif //MEDIAINFO_TRACE
+    Element_Show(); //If Element_Level is >0, we must show what is in the details buffer
+    if (!Data_Parse_IsRunning) //Else the parser continues the element and Data_Manage() ends the levels after it
+        while (Element_Level>0)
+            Element_End0(); //This is Finish, must flush
 
     if (ParserName.empty() && ParserName_Char)
         ParserName = ParserName_Char;
@@ -4955,15 +4957,9 @@ bool File__Analyze::Element_IsOK ()
     if (BS && BS->EmulationPrevention_Get())
     {
         BS->Sync(); //Emulation prevention bytes a skip went over: a skip beyond the readable bits underruns here
-        #if MEDIAINFO_TRACE
-            if (BS->BufferUnderRun()) //The size checks count the emulation_prevention_three_byte, a read may underrun after them
-                Trusted_IsNot("Size is wrong");
-        #endif //MEDIAINFO_TRACE
+        if (BS->BufferUnderRun()) //The size checks count the emulation_prevention_three_byte, a read may underrun after them
+            Trusted_IsNot("Size is wrong");
     }
-    #if !MEDIAINFO_TRACE
-        if (BS && BS->BufferUnderRun())
-            Trusted_IsNot();
-    #endif //MEDIAINFO_TRACE
 
     auto& Elem = Element[Element_Level];
     return !Elem.WaitForMoreData && !Elem.UnTrusted;

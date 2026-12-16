@@ -1388,8 +1388,16 @@ void File_Iamf::ia_audio_frame(bool audio_substream_id_in_bitstream)
 
     Element_Begin1("audio_frame");
         #if MEDIAINFO_TRACE
-            const auto& codec_id = codecs[substreams[substream_id]];
-            if (codec_id && Trace_Activated) {
+            int32u codec_id = 0;
+            if (Trace_Activated) {
+                const auto substream = substreams.find(substream_id); //An audio frame does not declare a substream
+                if (substream != substreams.end()) {
+                    const auto codec = codecs.find(substream->second);
+                    if (codec != codecs.end())
+                        codec_id = codec->second;
+                }
+            }
+            if (codec_id) {
                 switch (codec_id) {
                     case CodecIDs::Opus: {
                     #if defined(MEDIAINFO_OPUS_YES)
