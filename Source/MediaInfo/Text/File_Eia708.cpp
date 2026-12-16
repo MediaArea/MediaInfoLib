@@ -41,6 +41,22 @@ static int8u Columns_Count(float64 AspectRatio)
     return Columns<64?(int8u)Columns:64;
 }
 
+//---------------------------------------------------------------------------
+// C0 and C1 codes, without NUL, the codes for the extended sets and the undefined codes
+static bool IsCommand(int8u Code)
+{
+    switch (Code)
+    {
+        case 0x03 : //ETX
+        case 0x08 : //BS
+        case 0x0C : //FF
+        case 0x0D : //CR
+        case 0x0E : //HCR
+                    return true;
+        default   : return Code>=0x80 && Code<0xA0 && (Code<0x93 || Code>0x96);
+    }
+}
+
 //***************************************************************************
 // Constructor/Destructor
 //***************************************************************************
@@ -67,6 +83,7 @@ File_Eia708::File_Eia708()
     //Temp
     StandAloneCommand=false;
     HasContent=false;
+    HasJumped=false;
 }
 
 //---------------------------------------------------------------------------
@@ -151,13 +168,25 @@ void File_Eia708::Streams_Finish()
     for (size_t Pos=1; Pos<Streams.size(); Pos++)
     {
         stream* Stream=Streams[Pos];
-        if (Stream && Stream->HasContent)
+        if (Stream)
         {
             size_t StreamPos_Last=Count_Get(Stream_Text);
             for (size_t i=0; i<StreamPos_Last; i++)
             {
                 if (Retrieve(Stream_Text, i, Text_ID).To_int32u()==Pos)
                 {
+                    if (Stream->Duration_Start!=DBL_MAX && Stream->Duration_End!=DBL_MAX)
+                        Fill(Stream_Text, i, Text_Duration_Start2End, Stream->Duration_End-Stream->Duration_Start);
+                    if (Stream->Duration_Start_Command!=DBL_MAX)
+                        Fill(Stream_Text, i, Text_Duration_Start_Command, Stream->Duration_Start_Command);
+                    if (Stream->Duration_Start!=DBL_MAX)
+                        Fill(Stream_Text, i, Text_Duration_Start, Stream->Duration_Start);
+                    if (Stream->Duration_End!=DBL_MAX)
+                        Fill(Stream_Text, i, Text_Duration_End, Stream->Duration_End);
+                    if (Stream->Duration_End_Command!=DBL_MAX)
+                        Fill(Stream_Text, i, Text_Duration_End_Command, Stream->Duration_End_Command);
+                    if (!Stream->HasContent)
+                        break;
                     Fill(Stream_Text, i, Text_Events_Total, Stream->Events_Total);
                     if (Stream->Events_Total) {
                         Fill(Stream_Text, i, Text_Lines_Count, Stream->LineCount);
@@ -270,7 +299,13 @@ void File_Eia708::Read_Buffer_Unsynched()
                     Streams[service_number]->Minimal.CC[Pos_Y][Pos_X].Attribute=0;
                 }
             }
+
+            Streams[service_number]->IsDisplayed=false;
+            Streams[service_number]->Duration_End=DBL_MAX;
+            Streams[service_number]->Duration_End_Command=DBL_MAX;
         }
+
+    HasJumped=true;
 
     #if MEDIAINFO_EVENTS
         for (service_number=1; service_number<Streams.size(); service_number++)
@@ -341,6 +376,7 @@ void File_Eia708::Service()
     {
         int8u cc_data_1;
         Get_B1(cc_data_1,                                   "cc_data");
+        const auto HasWindow_Before=HasWindow();
         switch (cc_data_1)
         {
             //CEA-708-D, Section 7.1.4 (C0)
@@ -697,6 +733,10 @@ void File_Eia708::Service()
             case 0xFF : Character_Fill(L'\xFF'  ); break;
             default   : Illegal(1, cc_data_1);
         }
+
+        // Commands, from the first window definition (the ones before it have no effect)
+        if (IsCommand(cc_data_1) && FrameInfo.DTS!=(int64u)-1 && (HasWindow_Before || HasWindow()))
+            Command_Fill();
     }
 }
 
@@ -1555,6 +1595,24 @@ void File_Eia708::Window_HasChanged()
 }
 
 //---------------------------------------------------------------------------
+void File_Eia708::Command_Fill()
+{
+    stream& Stream=*Streams[service_number];
+    if (!HasJumped && Stream.Duration_Start_Command==DBL_MAX)
+        Stream.Duration_Start_Command=FrameInfo.DTS/1000000.0;
+    Stream.Duration_End_Command=(FrameInfo.DTS+(FrameInfo.DUR!=(int64u)-1?FrameInfo.DUR:0))/1000000.0;
+}
+
+//---------------------------------------------------------------------------
+bool File_Eia708::HasWindow()
+{
+    for (const auto Window : Streams[service_number]->Windows)
+        if (Window)
+            return true;
+    return false;
+}
+
+//---------------------------------------------------------------------------
 void File_Eia708::HasChanged(bool IsReset)
 {
     // Count lines and characters for stats
@@ -1587,6 +1645,24 @@ void File_Eia708::HasChanged(bool IsReset)
         Stream->LineCount+=LinesPerFrame;
         if (Stream->MaxCountOfLinesPerFrame<LinesPerFrame)
             Stream->MaxCountOfLinesPerFrame=LinesPerFrame;
+
+        if (!IsReset)
+        {
+            const auto IsDisplayed=LinesPerFrame!=0;
+            if (FrameInfo.DTS!=(int64u)-1)
+            {
+                Command_Fill();
+                if (IsDisplayed) // Displayed up to the end of this frame
+                {
+                    if (!HasJumped && Stream->Duration_Start==DBL_MAX)
+                        Stream->Duration_Start=FrameInfo.DTS/1000000.0;
+                    Stream->Duration_End=(FrameInfo.DTS+(FrameInfo.DUR!=(int64u)-1?FrameInfo.DUR:0))/1000000.0;
+                }
+                else if (Stream->IsDisplayed) // Erased at the start of this frame
+                    Stream->Duration_End=FrameInfo.DTS/1000000.0;
+            }
+            Stream->IsDisplayed=IsDisplayed;
+        }
     }
 
     #if MEDIAINFO_EVENTS
