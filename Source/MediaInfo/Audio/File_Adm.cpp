@@ -5514,14 +5514,9 @@ void transportTrackFormat_Check(file_adm_private* File_Adm_Private) {
             }
         }
         const auto& audioTrackUIDRef_Items = Track.Elements[audioTrack_audioTrackUIDRef];
-        for (size_t j = 0; j < audioTrackUIDRef_Items.size(); j++) {
-            auto& ID = audioTrackUIDRef_Items[j];
+        for (const auto& ID : audioTrackUIDRef_Items) {
             if (ID == "ATU_00000000") {
-                auto& TransportTrackFormats = Items[item_transportTrackFormat].Items;
-                auto& TransportTrackFormat = TransportTrackFormats.back();
-                const auto& Track_Items = TransportTrackFormat.Elements[transportTrackFormat_audioTrack];
-                const auto Tracks_Pos = Tracks.size() - Track_Items.size();
-                Track.AddError(Error, item_audioTrack, i - Tracks_Pos, Adm_Message(conformance::Adm_audioTrackUIDRef_NotPermitted0, {}));
+                Track.AddError(Error, item_audioTrack, j, Adm_Message(conformance::Adm_audioTrackUIDRef_NotPermitted0, {}));
             }
             else {
                 if (PreviousaudioTrackUIDRef_Itemss.find(ID) != PreviousaudioTrackUIDRef_Itemss.end()) {
