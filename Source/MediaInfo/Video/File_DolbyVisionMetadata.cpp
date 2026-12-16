@@ -2919,7 +2919,6 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
     // Same checks as with version 4.x, with the version 6.x structure
     std::set<string> Target_IDs;
     std::set<string> TIDs;
-    std::vector<std::pair<int64u, int64u>> Shots;
     typedef std::pair<string, std::vector<float64>> display_definition; // Gamut name and luminance
     const auto Definition_Get = [](XMLElement* Item) {
         display_definition Definition;
@@ -2935,6 +2934,7 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
     std::vector<std::pair<XMLElement*, string>> Displays; // SDRDefinition and AnchorTarget elements with their ID
     for (XMLElement* Track = Child(Root, "Track"); Track; Track = Next(Track, "Track"))
     {
+        std::vector<std::pair<int64u, int64u>> Shots; // Per track, several tracks (e.g. Home and Cinema) describe the same frames
         const char* Type = Track->Attribute("type");
         if (Type && !strcmp(Type, "DynamicDolbyVision"))
         if (XMLElement* UniversalData = Child(Track, "UniversalData"))
@@ -2945,6 +2945,7 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                     if (Values.size() == 2)
                         Shots.emplace_back(Value_Integer<int64u>(Values[0]), Value_Integer<int64u>(Values[1]));
                 }
+        Conformance_Shots(Shots);
         for (XMLElement* Channel = Child(Track, "Channel"); Channel; Channel = Next(Channel, "Channel"))
             for (XMLElement* Item = Channel->FirstChildElement(); Item; Item = Item->NextSiblingElement())
             {
@@ -2969,9 +2970,6 @@ void File_DolbyVisionMetadata::Conformance_V6(XMLElement* Root)
                             TIDs.insert(Text);
             }
     }
-
-    // Shots
-    Conformance_Shots(Shots);
 
     // The anchor target and the SDR definition are the L10 target with the same ID (only the transfer function of the SDR definition may differ)
     for (const auto& Display : Displays)
