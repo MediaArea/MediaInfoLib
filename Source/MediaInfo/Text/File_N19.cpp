@@ -106,7 +106,7 @@ static int8u N19_DiskFormatCode_FrameRate_Rounded(int64u DFC64)
         return 99;
     return (DFC0-'0')*10+DFC1-'0';
 }
-static float64 N19_DiskFormatCode_FrameRate_IsDropFrame(int8u DFC)
+static bool N19_DiskFormatCode_FrameRate_Is1001(int8u DFC)
 {
     switch (DFC)
     {
@@ -118,9 +118,19 @@ static float64 N19_DiskFormatCode_FrameRate_IsDropFrame(int8u DFC)
         default :   return false;
     }
 }
+static bool N19_DiskFormatCode_FrameRate_IsDropFrame(int8u DFC)
+{
+    switch (DFC)
+    {
+        case 29 :
+        case 59 :
+                    return true;
+        default :   return false;
+    }
+}
 static float64 N19_DiskFormatCode_FrameRate_FromRounded(int8u DFC)
 {
-    if (N19_DiskFormatCode_FrameRate_IsDropFrame(DFC))
+    if (N19_DiskFormatCode_FrameRate_Is1001(DFC))
         return (DFC+1)*1000/(float64)1001;
     else
         return DFC;
@@ -304,11 +314,11 @@ static TimeCode N19_HHMMSSFF_TC(int32u V, int8u FrameRate)
     if (MM>=60
      || SS>=61)
         return {};
-    auto DropFrame=N19_DiskFormatCode_FrameRate_IsDropFrame(FrameRate);
+    auto Is1001=N19_DiskFormatCode_FrameRate_Is1001(FrameRate);
     auto FrameMax=FrameRate;
-    if (!DropFrame)
+    if (!Is1001)
         FrameMax--;
-    TimeCode TC(HH, MM, SS, FF, FrameMax, TimeCode::DropFrame(DropFrame));
+    TimeCode TC(HH, MM, SS, FF, FrameMax, TimeCode::DropFrame(N19_DiskFormatCode_FrameRate_IsDropFrame(FrameRate)).FPS1001(Is1001));
     return TC;
 }
 
@@ -332,16 +342,16 @@ static TimeCode N19_HHMMSSFF_TC(int64u V, int8u FrameRate)
      || V6<'0' || V6>'9'
      || V7<'0' || V7>'9')
         return {};
-    auto DropFrame=N19_DiskFormatCode_FrameRate_IsDropFrame(FrameRate);
+    auto Is1001=N19_DiskFormatCode_FrameRate_Is1001(FrameRate);
     auto FrameMax=FrameRate;
-    if (!DropFrame)
+    if (!Is1001)
         FrameMax--;
     TimeCode TC((V0-'0')*10+V1-'0',
                 (V2-'0')*10+V3-'0',
                 (V4-'0')*10+V5-'0',
                 (V6-'0')*10+V7-'0',
                 FrameMax,
-                TimeCode::DropFrame(DropFrame));
+                TimeCode::DropFrame(N19_DiskFormatCode_FrameRate_IsDropFrame(FrameRate)).FPS1001(Is1001));
     return TC;
 }
 
