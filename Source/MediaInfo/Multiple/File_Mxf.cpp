@@ -16652,11 +16652,7 @@ void File_Mxf::Header_Parse()
                 Buffer_PaddingBytes+=Element_Offset+Length; //Not counted as content in the parsing limit
                 IsTooBig=false;
             }
-            else if (!IsNeeded && (IsTooBig || IsParsed) && !IsSub
-                #if MEDIAINFO_HASH
-                 && !Hash
-                #endif //MEDIAINFO_HASH
-            )
+            else if (!IsNeeded && (IsTooBig || IsParsed) && !IsSub)
             {
                 //No need of this element, jumping after it
                 Buffer_PaddingBytes+=Element_Offset+Length; //Not counted as content in the parsing limit
@@ -16722,10 +16718,6 @@ void File_Mxf::Header_Parse()
                       && Config->File_Names.size()<=1 && Config->File_Partial_Begin_Get().empty(); //File reader not stopping before the end of the content
             if (CanJump && !IsParsingEnd && IsParsingMiddle_MaxOffset==(int64u)-1 && Config->ParseSpeed<1.0 && Data_End+128*1024>=Buffer_PaddingBytes+(Config->ParseSpeed<=0?0x1000000:0x4000000))
                 CanJump=false; //Content near the first pass limit is read, the limit is tested with the buffer offset
-            #if MEDIAINFO_HASH
-                if (Hash)
-                    CanJump=false; //All the content is read for the hash
-            #endif //MEDIAINFO_HASH
             #if MEDIAINFO_TRACE
                 if (Config_Trace_Level!=0)
                     CanJump=false; //All the content is shown in the trace
@@ -28868,14 +28860,11 @@ bool File_Mxf::BookMark_Needed()
 //---------------------------------------------------------------------------
 bool File_Mxf::Partitions_IsAllNeeded()
 {
-    //Partitions to parse are not filtered with full parsing, if the Index Tables are needed (seek, demux), if a hash is computed, or if the parsing does not jump
+    //Partitions to parse are not filtered with full parsing, if the Index Tables are needed (seek, demux), or if the parsing does not jump
     return Config->ParseSpeed>=1.0 || Config->File_Mxf_ParseIndex_Get() || IsSub || (!Config->File_IsSeekable_Get() && !Config->File_IsForwardOnly)
         #if MEDIAINFO_DEMUX
             || Config_Demux
         #endif //MEDIAINFO_DEMUX
-        #if MEDIAINFO_HASH
-            || Config->File_Hash_Get().to_ulong()
-        #endif //MEDIAINFO_HASH
         ;
 }
 

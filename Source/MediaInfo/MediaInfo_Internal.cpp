@@ -1921,7 +1921,7 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
     }
 
     #if MEDIAINFO_HASH
-        if (Info->Status[File__Analyze::IsFinished] && Info->Hash_ParseUpTo==(int64u)-1)
+        if (Info->Status[File__Analyze::IsFinished] && Info->Hash_Only_Offset!=(int64u)-1)
         {
             std::bitset<32> Status=Info->Status;
             Status[File__Analyze::IsFinished]=false; //The remaining content is read for the hash
@@ -1939,6 +1939,11 @@ int64u MediaInfo_Internal::Open_Buffer_Continue_GoTo_Get ()
     CriticalSectionLocker CSL(CS);
     if (Info==NULL)
         return (int64u)-1;
+
+    #if MEDIAINFO_HASH
+        if (Info->Hash_Only_Offset!=(int64u)-1) //The content is read for the hash only, from the offset of the hash
+            return (Info->Hash_Offset>=Info->Hash_Only_Offset && Info->Hash_Offset<Info->Hash_Only_Offset+0x10000)?(int64u)-1:Info->Hash_Offset;
+    #endif //MEDIAINFO_HASH
 
     if (Info->File_GoTo==(int64u)-1
      || (Info->File_GoTo>=Info->File_Offset && Info->File_GoTo<Info->File_Offset+0x10000)) //If jump is tiny, this is not worth the performance cost due to seek

@@ -1350,17 +1350,7 @@ bool File_Riff::BookMark_Needed()
 
     Stream_Structure_Temp=Stream_Structure.begin();
     if (!Stream_Structure.empty())
-    {
-        #if MEDIAINFO_HASH
-            if (Config->File_Hash_Get().to_ulong())
-            {
-                GoTo(0);
-                Hash_ParseUpTo=Stream_Structure_Temp->first;
-            }
-            else
-        #endif //MEDIAINFO_HASH
-                GoTo(Stream_Structure_Temp->first);
-    }
+        GoTo(Stream_Structure_Temp->first);
     NeedOldIndex=false;
     SecondPass=true;
     Index_Pos.clear(); //We didn't succeed to find theses indexes :(

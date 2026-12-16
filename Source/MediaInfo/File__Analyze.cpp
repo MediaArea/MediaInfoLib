@@ -856,7 +856,7 @@ File__Analyze::File__Analyze ()
     #if MEDIAINFO_HASH
         Hash=NULL;
         Hash_Offset=0;
-        Hash_ParseUpTo=0;
+        Hash_Only_Offset=(int64u)-1;
     #endif //MEDIAINFO_HASH
 
     #if MEDIAINFO_CONFORMANCE
@@ -1140,6 +1140,40 @@ element_details::Element_Node* File__Analyze::Trace_Node_Find(size_t Level, int6
 //---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 {
+    #if MEDIAINFO_HASH
+        if (Hash_Only_Offset!=(int64u)-1 && !Config->IsFinishing)
+        {
+            //Nothing more to parse, the content is read for the hash only and the parser stays as it is
+            if (Hash && Hash_Offset>=Hash_Only_Offset && Hash_Offset-Hash_Only_Offset<ToAdd_Size)
+            {
+                size_t ToAdd_ToHashSize=ToAdd_Size-(size_t)(Hash_Offset-Hash_Only_Offset);
+                Hash->Update(ToAdd+ToAdd_Size-ToAdd_ToHashSize, ToAdd_ToHashSize);
+                Hash_Offset+=ToAdd_ToHashSize;
+            }
+            Hash_Only_Offset+=ToAdd_Size;
+            Hash_Fill();
+            if (!Hash)
+                Hash_Only_Offset=(int64u)-1;
+            return;
+        }
+        Hash_Only_Offset=(int64u)-1;
+        const int64u Reader_Offset=File_Offset+Buffer_Size+ToAdd_Size; //Offset of the next data from the reader
+    #endif //MEDIAINFO_HASH
+
+    Open_Buffer_Continue_Parse(ToAdd, ToAdd_Size);
+
+    #if MEDIAINFO_HASH
+        if (Hash)
+        {
+            Hash_Fill();
+            Hash_ReadUpToFileEnd(Reader_Offset);
+        }
+    #endif //MEDIAINFO_HASH
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd_Size)
+{
     //Deleyed events
     #if MEDIAINFO_DEMUX
         if (Config->Events_Delayed_CurrentSource)
@@ -1240,31 +1274,6 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
         }
     #endif //MEDIAINFO_AES
 
-    #if MEDIAINFO_HASH
-        //Hash parsing only
-        if (Hash_ParseUpTo>File_Offset+Buffer_Size+ToAdd_Size)
-        {
-            File_Offset+=ToAdd_Size;
-            if (Hash_ParseUpTo>File_Size)
-            {
-                //Nothing is parsed up to the end of the file
-                Hash_Fill();
-                if (!Hash && Hash_ParseUpTo==(int64u)-1)
-                {
-                    Hash_ParseUpTo=0;
-                    if (Status[IsFinished])
-                        Buffer_Clear();
-                }
-            }
-            return; //No need of this piece of data
-        }
-        if (Hash_ParseUpTo>=File_Offset && Hash_ParseUpTo<=File_Offset+ToAdd_Size)
-        {
-            Buffer_Offset+=(size_t)(Hash_ParseUpTo-File_Offset);
-            Hash_ParseUpTo=0;
-        }
-    #endif //MEDIAINFO_HASH
-
     //Integrity
     if (Status[IsFinished])
         return;
@@ -1344,23 +1353,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 
     //Hash
     #if MEDIAINFO_HASH
-        if (Hash_ParseUpTo>File_Size)
-            Hash_ParseUpTo=File_Size;
-
         Hash_Fill();
-
-        if (Hash && File_GoTo==(int64u)-1 && Buffer_Offset>=Buffer_Size && Hash_Offset>File_Offset+Buffer_Size && Buffer_Offset<Buffer_Size+16*1024*1024)
-        {
-            //We need the next data
-            Hash_ParseUpTo=File_Offset+Buffer_Offset;
-            Buffer_Offset=Buffer_Size;
-        }
-        else if (Hash && File_GoTo>Hash_Offset && (File_GoTo<Hash_Offset + 16 * 1024 * 1024 || (File_GoTo>File_Size && File_GoTo!=(int64u)-1))) //Also a jump after the end of the file, nothing is parsed there
-        {
-            //We need the next data
-            Hash_ParseUpTo=File_GoTo;
-            File_GoTo=Hash_Offset;
-        }
     #endif //MEDIAINFO_HASH
 
     //Should parse again?
@@ -1380,15 +1373,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
             #endif //MEDIAINFO_TRACE
             ForceFinish();
         }
-        #if MEDIAINFO_HASH
-            if (File_GoTo==(int64u)-1)
-                Hash_ReadUpToFileEnd(); //End of the file and no other part of the file to parse
-        #endif //MEDIAINFO_HASH
     }
-    #if MEDIAINFO_HASH
-        if (Status[IsFinished])
-            Hash_ReadUpToFileEnd();
-    #endif //MEDIAINFO_HASH
 
     //Demand to go elsewhere
     if (File_GoTo!=(int64u)-1)
@@ -1404,18 +1389,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 
         return;
     }
-    #if MEDIAINFO_HASH
-        if (Hash_ParseUpTo)
-        {
-            Buffer_Clear();
-            return;
-        }
-    #endif //MEDIAINFO_HASH
-    if (Buffer_Offset>=Buffer_Size
-        #if MEDIAINFO_HASH
-            && Hash==NULL
-        #endif //MEDIAINFO_HASH
-            )
+    if (Buffer_Offset>=Buffer_Size)
     {
         if (Buffer_Offset>Buffer_Size)
             File_GoTo=File_Offset+Buffer_Offset;
@@ -1574,15 +1548,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
     //Is it OK?
     if (Buffer_Size>Buffer_MaximumSize)
     {
-        #if MEDIAINFO_HASH
-            if (Config->File_Hash_Get().to_ulong() && Hash && Status[IsAccepted])
-            {
-                Buffer_Clear();
-                Hash_ParseUpTo=File_Size;
-            }
-            else
-        #endif //MEDIAINFO_HASH
-                ForceFinish();
+        ForceFinish();
         return;
     }
 }
@@ -1612,21 +1578,28 @@ void File__Analyze::Hash_Fill ()
 #endif //MEDIAINFO_HASH
 
 //---------------------------------------------------------------------------
-// Nothing more to parse (parsing finished or end of the file): the content not yet in the hash is read for the hash only
+// When the reader has nothing more for the parser (parsing finished, end of the file, jump to the end of the file or after it), the content
+// not yet in the hash is read for the hash only, the parser stays as it is; Hash_Only_Offset is the offset of the next data from the reader
 #if MEDIAINFO_HASH
-void File__Analyze::Hash_ReadUpToFileEnd ()
+void File__Analyze::Hash_ReadUpToFileEnd (int64u Reader_Offset)
 {
     if (!Hash || IsSub || Config->IsFinishing || !Status[IsAccepted] || File_Size==(int64u)-1 || Hash_Offset>=File_Size
+     || Config->File_IsGrowing
+     #if MEDIAINFO_DEMUX
+        || Config->Demux_EventWasSent
+     #endif //MEDIAINFO_DEMUX
      || Config->File_Names.size()>1) //Sequence of files: only the files parsed are in the list of hashes
         return;
 
-    if (Hash_Offset==File_Offset+Buffer_Size)
-        File_GoTo=(int64u)-1;
-    else if (Config->File_IsSeekable_Get())
-        File_GoTo=Hash_Offset; //Content skipped by a jump
-    else
-        return;
-    Hash_ParseUpTo=(int64u)-1;
+    if (!Status[IsFinished])
+    {
+        const bool IsSeek=File_GoTo!=(int64u)-1 && Config->File_IsSeekable_Get() && !(File_GoTo>=File_Offset && File_GoTo<File_Offset+0x10000); //Same as in MediaInfo_Internal::Open_Buffer_Continue_GoTo_Get()
+        if (IsSeek?(File_GoTo<File_Size):(Reader_Offset<File_Size))
+            return; //More data for the parser
+    }
+    if (Hash_Offset!=Reader_Offset && !Config->File_IsSeekable_Get())
+        return; //Content skipped by a jump
+    Hash_Only_Offset=Reader_Offset;
 }
 #endif //MEDIAINFO_HASH
 
@@ -1828,13 +1801,6 @@ bool File__Analyze::Open_Buffer_Continue_Loop ()
     Buffer_TotalBytes+=Buffer_Offset;
 
     //Handling of File_GoTo with already buffered data
-    #if MEDIAINFO_HASH
-        if (File_GoTo==(int64u)-1 && Hash_ParseUpTo && Hash_ParseUpTo>=File_Offset && Hash_ParseUpTo<File_Offset+Buffer_Size)
-        {
-            File_GoTo=Hash_ParseUpTo;
-            Hash_ParseUpTo=0;
-        }
-    #endif //MEDIAINFO_HASH
     if (File_GoTo!=(int64u)-1 && File_GoTo>=File_Offset && File_GoTo<File_Offset+Buffer_Size)
     {
         if (Buffer_Temp_Size==0) //If there was no copy
@@ -1923,6 +1889,14 @@ void File__Analyze::Open_Buffer_Position_Set (int64u File_Offset_)
 {
     if (File_Offset_==(int64u)-1)
         return;
+
+    #if MEDIAINFO_HASH
+        if (Hash_Only_Offset!=(int64u)-1)
+        {
+            Hash_Only_Offset=File_Offset_; //Seek of the read for the hash only
+            return;
+        }
+    #endif //MEDIAINFO_HASH
 
     File_Offset=File_Offset_-Buffer_Temp_Size;
     File_GoTo=(int64u)-1;
@@ -2366,11 +2340,7 @@ void File__Analyze::Buffer_Clear()
     BS->Attach(NULL, 0);
     BT->Attach(NULL, 0);
     delete[] Buffer_Temp; Buffer_Temp=NULL;
-    if (!Status[IsFinished]
-        #if MEDIAINFO_HASH
-            || Hash_ParseUpTo==(int64u)-1 //The content after the buffer is read for the hash
-        #endif //MEDIAINFO_HASH
-        )
+    if (!Status[IsFinished])
         File_Offset+=Buffer_Size;
     else
     {
@@ -3455,11 +3425,7 @@ bool File__Analyze::Data_Manage()
     }
 
     //If no need of more
-    if (File_GoTo!=(int64u)-1 || (Status[IsFinished] && !ShouldContinueParsing)
-        #if MEDIAINFO_HASH
-            || Hash_ParseUpTo
-        #endif //MEDIAINFO_HASH
-        )
+    if (File_GoTo!=(int64u)-1 || (Status[IsFinished] && !ShouldContinueParsing))
     {
         if (!Element_WantNextLevel)
             Element_End0(); //Element
@@ -3485,11 +3451,7 @@ bool File__Analyze::Data_Manage()
 
     //Next element
     if (!Element_WantNextLevel
-        && Buffer_Size // If the buffer is cleared after Open_Buffer_Unsynch(), Elem.Next is no more relevant
-        #if MEDIAINFO_HASH
-            && Hash==NULL
-        #endif //MEDIAINFO_HASH
-            )
+        && Buffer_Size) // If the buffer is cleared after Open_Buffer_Unsynch(), Elem.Next is no more relevant
     {
         if (Elem.Next>=File_Offset && Elem.Next<=File_Offset+Buffer_Size)
         {

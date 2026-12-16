@@ -2830,19 +2830,6 @@ void File_Mpeg4::stream::SplitAudio(File_Mpeg4::stream& Video, int32u moov_mvhd_
 //---------------------------------------------------------------------------
 bool File_Mpeg4::BookMark_Needed()
 {
-    #if MEDIAINFO_HASH
-        if (!mdat_MustParse && !mdat_Pos_NormalParsing && Config->File_Hash_Get().to_ulong() && FirstMdatPos<FirstMoovPos)
-        {
-            Element_Show();
-            while (Element_Level>0)
-                Element_End0();
-            mdat_Pos_NormalParsing=true;
-            GoTo(0);
-            IsSecondPass=true;
-            return false;
-        }
-    #endif //MEDIAINFO_HASH
-
     if (!mdat_MustParse || File_GoTo!=(int64u)-1 || Config->ParseSpeed<0)
     {
         mdat_FirstPass_Resume_Jump();
