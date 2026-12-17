@@ -1,6 +1,45 @@
 I changed some elements in the interface.
 No break in binary compatibily (no crash), but some details.
 
+26.10 --> 26.12
+---------------
+- MPEG-4: General Format is the common name of the brand ("MP4", "QuickTime", "HEIF", "Motion JPEG 2000") instead of "MPEG-4", "QuickTime" is no more in Format_Profile
+- Dirac: VC-2 streams have "VC-2" as Format instead of "Dirac"
+- AIFF-C: Format of compressed streams (A-law, u-law, ADPCM...) is no more "PCM"
+- Rotation: clockwise angle above -180 and up to 180 for all formats (e.g. "-90" instead of "270")
+- Rotation: if it is a quarter turn, Width, Height and the related dimensions are swapped and the aspect ratios are inverted, they are as displayed and no more as stored
+- DisplayAspectRatio/String: portrait names mirror the landscape ones (e.g. "3:4", "2:3")
+- E-AC-3: each program (independent substream) is in its own audio stream, instead of lists of values in a single audio stream
+- E-AC-3, TrueHD: ChannelPositions uses the same names as for DTS (e.g. "High", "HiSide", "Wide")
+- AAC: HE-AAC and HE-AACv2 names are used only if the base is AAC LC
+- MXF: Delay is from the time code of the first frame
+- MXF: time code of a tape package is at the position of the content of the file, instead of the start of the tape
+- MXF: wrapping type of ancillary data added at the beginning of MuxingMode (e.g. "VANC field 1 / Ancillary data / CDP")
+- MP4/MOV: Delay includes the presentation time of the first displayed sample
+- MP4/MOV: FrameRate_Minimum and FrameRate_Maximum are from the presentation times
+- AVC: FrameRate_Mode is no more "VFR" only because fixed_frame_rate_flag is 0 (e.g. default output of x264)
+- FrameRate_Original: not filled if it is the same frame rate in another form (e.g. 29970/1000 and 30000/1001)
+- FrameCount: not filled if the parsing finished before the end of the file, instead of the count of parsed frames
+- Colour description: reserved values are shown as numbers instead of being ignored
+- Dolby Vision: HDR_Format is filled from the RPU if there is no configuration in the container
+- XMP: author is in Performer (was in Producer), as for the other formats
+- XMP: list of keywords (dc:subject) is in Keywords (was in Subject)
+- XMP: date of creation of the content is in Recorded_Date (was in Encoded_Date)
+- Tags: if a file has several tag formats, the priority is the same for all containers: tags of the container, then ID3v2, APE, Lyrics3, ID3v1 (audio) or XMP, Exif, IPTC, Photoshop (image)
+- Matroska: tags of chapters, editions and attachments are no more in the General stream
+- Vorbis comments: Rating is displayed as for ID3v2 (e.g. "2 stars (40/100)") instead of the stored value
+- Sony cameras (MP4, XDCAM): camera is in Encoded_Hardware instead of Encoded_Application
+- Source, Source_List, Source_Original: "/" is the path separator on every platform
+- FileExtension_Invalid: no more in the default text output, still in the full text output and in the XML and JSON outputs
+- Source_FrameCount: no more in the default XML and JSON outputs for audio and text streams, use --Full=1 for old behavior
+- XML and JSON outputs: elements with a number are in the order of their number, with an empty element for each missing number
+- JSON output: all elements of the same name are in one array, also if they are not next to each other
+- Conformance: wording of most messages changed
+- Conformance: AdmProfile, Mp4Profile and UsacProfile options replaced by a single Profile option; old names are still accepted, but repeating an option now adds the profiles instead of replacing them
+- Conformance_Limit option: values other than 0 had no effect, the count of messages is now limited
+- MediaInfoList Open(): returns the count of files opened by the call, instead of the size of the list
+- CLI: exit code is 1 if a file could not be opened
+
 25.04 --> 25.05
 ---------------
 - Cover_Type "Cover (front)" changed to "Cover"
