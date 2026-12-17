@@ -80,13 +80,22 @@ File_VorbisCom::File_VorbisCom()
 //---------------------------------------------------------------------------
 void File_VorbisCom::Streams_Fill()
 {
+    // An explicit composer takes precedence over the legacy ARTIST/PERFORMER convention.
+    const bool HasComposer=!Retrieve(StreamKind_Common, 0, "Composer").empty();
     if (!Performers.empty())
     {
-        Artists.Separator_Set(0, __T(" / "));
-        Fill(StreamKind_Common,   0, "Performer", Performers.Read());
+        ZtringList DisplayPerformers=Performers;
+        if (HasComposer)
+        {
+            for (const auto& Artist : Artists)
+                if (DisplayPerformers.Find(Artist)==Error)
+                    DisplayPerformers.push_back(Artist);
+        }
+        DisplayPerformers.Separator_Set(0, __T(" / "));
+        Fill(StreamKind_Common,   0, "Performer", DisplayPerformers.Read());
     }
 
-    if (!Artists.empty() && Artists!=Performers)
+    if (!Artists.empty() && (Performers.empty() || (!HasComposer && Artists!=Performers)))
     {
         Artists.Separator_Set(0, __T(" / "));
         Fill(StreamKind_Common,   0, Performers.empty()?"Performer":"Composer", Artists.Read());
@@ -101,7 +110,7 @@ void File_VorbisCom::Streams_Fill()
     if (!AlbumArtists.empty())
     {
         AlbumArtists.Separator_Set(0, __T(" / "));
-        Fill(StreamKind_Common,   0, (Performers==Artists || Performers.empty())?"Album/Performer":"Album/Composer", AlbumArtists.Read());
+        Fill(StreamKind_Common,   0, (HasComposer || Performers==Artists || Performers.empty())?"Album/Performer":"Album/Composer", AlbumArtists.Read());
     }
 
     if (!Encoded_Date.empty() && !Encoded_Time.empty())
