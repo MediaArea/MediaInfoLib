@@ -4545,12 +4545,7 @@ void File_Riff::WAVE_fact()
                 {
                     int64u Duration_FromBitRate = Size * 8 * 1000 / BitRate;
                     if (Duration_FromBitRate > Duration*1.02 || Duration_FromBitRate < Duration*0.98)
-                    {
-                        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format) == __T("PCM"))
-                            IsOK = false;
-                        else
-                            Clear(Stream_Audio, StreamPos_Last, Audio_BitRate); // Bit rate is often not precise or wrong for non PCM
-                    }
+                        IsOK = false;
                 }
             }
 
