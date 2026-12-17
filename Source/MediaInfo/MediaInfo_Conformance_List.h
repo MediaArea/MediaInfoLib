@@ -206,6 +206,7 @@ CONFORMANCE_MESSAGE_ALWAYS(T35_SmpteSt209410_Malformed,                         
 //***************************************************************************
 
 CONFORMANCE_MESSAGE_ALWAYS(Mpeg4_track_ID_Duplicate,                                Conformance_Error,          "tkhd track_ID",                            "track_ID is not unique|actual: {actual}")
+CONFORMANCE_MESSAGE(Mpeg4_ElementSize_Wrong,                                        Conformance_Error,          "{element} GeneralCompliance",              "Element byte size is wrong, the next element begins before its end|actual: {actual}|expected: {expected}")
 CONFORMANCE_MESSAGE(Mpeg4_bits_per_channel_MismatchBitDepth,                        Conformance_Error,          "Crosscheck pixi bits_per_channel",         "MP4 pixi bits_per_channel does not match the bit depth of the stream|actual: {actual}|expected: {expected}")
 CONFORMANCE_MESSAGE(Mpeg4_PresentationTime_Duplicate,                               Conformance_Error,          "ctts sample_offset",                       "MP4 ctts gives samples the presentation time of another sample|count: {count}")
 
