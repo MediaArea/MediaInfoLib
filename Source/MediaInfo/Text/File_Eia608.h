@@ -171,6 +171,7 @@ private :
         int64u HasContent() { return Count_PopOn + Count_RollUp + Count_PaintOn; }
     };
     std::vector<stream*> Streams;
+    void Command_Fill(stream& Stream);
 
     int8u cc_data_1_Old;
     int8u cc_data_2_Old;

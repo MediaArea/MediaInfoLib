@@ -1530,6 +1530,8 @@ void File_Eia708::Character_Fill(wchar_t Character)
     window* Window=Streams[service_number]->Windows[WindowID];
     if (Window==NULL)
         return; //Must wait for the corresponding DFx
+    if (FrameInfo.DTS!=(int64u)-1)
+        Command_Fill();
 
     int8u x=Window->Minimal.x;
     int8u y=Window->Minimal.y;
@@ -1651,7 +1653,6 @@ void File_Eia708::HasChanged(bool IsReset)
             const auto IsDisplayed=LinesPerFrame!=0;
             if (FrameInfo.DTS!=(int64u)-1)
             {
-                Command_Fill();
                 if (IsDisplayed) // Displayed up to the end of this frame
                 {
                     if (!HasJumped && Stream->Duration_Start==DBL_MAX)
