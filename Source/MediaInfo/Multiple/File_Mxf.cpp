@@ -3464,8 +3464,8 @@ void File_Mxf::Streams_Finish()
         const auto& TimeCodeInfo = Components.find(TimecodeCache.first);
         if (TimeCodeInfo == Components.end() || !TimeCodeInfo->second.MxfTimeCode.RoundedTimecodeBase)
             continue;
-        TimeCode TC0((int64_t)(TimecodeCache.second.Values[0].Value + Config->File_IgnoreEditsBefore), TimeCodeInfo->second.MxfTimeCode.RoundedTimecodeBase - 1, TimeCode::DropFrame(TimeCodeInfo->second.MxfTimeCode.DropFrame).FPS1001(TimeCodeInfo->second.MxfTimeCode.DropFrame));
-        TimeCode TC1((int64_t)(TimecodeCache.second.Values[1].Value + Config->File_IgnoreEditsBefore), TimeCodeInfo->second.MxfTimeCode.RoundedTimecodeBase - 1, TimeCode::DropFrame(TimeCodeInfo->second.MxfTimeCode.DropFrame).FPS1001(TimeCodeInfo->second.MxfTimeCode.DropFrame));
+        TimeCode TC0((int64_t)(TimecodeCache.second.Values[0].Value + TimecodeCache.second.Position + Config->File_IgnoreEditsBefore), TimeCodeInfo->second.MxfTimeCode.RoundedTimecodeBase - 1, TimeCode::DropFrame(TimeCodeInfo->second.MxfTimeCode.DropFrame).FPS1001(TimeCodeInfo->second.MxfTimeCode.DropFrame));
+        TimeCode TC1((int64_t)(TimecodeCache.second.Values[1].Value + TimecodeCache.second.Position + Config->File_IgnoreEditsBefore), TimeCodeInfo->second.MxfTimeCode.RoundedTimecodeBase - 1, TimeCode::DropFrame(TimeCodeInfo->second.MxfTimeCode.DropFrame).FPS1001(TimeCodeInfo->second.MxfTimeCode.DropFrame));
         TimeCode TC1_Content=TC1;
         TC1_Content+=(int64_t)TimecodeCache.second.PreCharge;
         Fill(Stream_Other, TimecodeCache.second.StreamPos, Other_TimeCode_FirstFrame, TC1_Content.ToString(), true, true);
@@ -10989,15 +10989,19 @@ void File_Mxf::TimeCodeForDelay_Select(bool SetDTS)
             const auto Sequence=Components.find(Track->second.Sequence);
             if (Sequence==Components.end() || Sequence->second.StructuralComponents.empty())
                 continue;
-            const auto Component=Components.find(Sequence->second.StructuralComponents[0]);
+            const auto Reference=TimeCode_Reference(Package->second, Sequence->second, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.Origin);
+            const auto IsReferenced=Reference.Pos!=(size_t)-1;
+            const auto Component=Components.find(Sequence->second.StructuralComponents[IsReferenced?Reference.Pos:0]);
             if (Component==Components.end() || Component->second.MxfTimeCode.StartTimecode==(int64u)-1 || !Component->second.MxfTimeCode.RoundedTimecodeBase)
                 continue;
 
             //Note: Origin is not part of the StartTimecode for the first frame in the source package, see Streams_Finish_Component_ForTimeCode()
-            const auto Origin=Track->second.Origin;
+            const auto Origin=IsReferenced?Reference.Origin:Track->second.Origin;
+            const auto Duration=IsReferenced?Reference.Duration:Component->second.Duration;
             MxfTimeCodeForDelay=Component->second.MxfTimeCode;
+            MxfTimeCodeForDelay.StartTimecode+=Reference.Position;
             MxfTimeCodeForDelay.InstanceUID=Component->first; //Not known when Start Timecode is before Instance ID in the set, needed for the edit rate of the track
-            MxfTimeCodeForDelay_PreCharge=(Origin>0 && (int64u)Origin<Component->second.Duration)?((int64u)Origin):0;
+            MxfTimeCodeForDelay_PreCharge=(Origin>0 && (int64u)Origin<Duration)?((int64u)Origin):0;
             MxfTimeCodeForDelay_IsSelected=true; //With several packages, the last one is used
             if (SetDTS)
             {
@@ -11015,6 +11019,113 @@ void File_Mxf::TimeCodeForDelay_Select(bool SetDTS)
             break;
         }
     }
+}
+
+//---------------------------------------------------------------------------
+int64u File_Mxf::TimeCode_ComponentDuration(const int128u& ComponentUID) const
+{
+    const auto Component=Components.find(ComponentUID);
+    if (Component!=Components.end())
+        return Component->second.Duration;
+    const auto DescriptiveMarker=DescriptiveMarkers.find(ComponentUID); //Fillers are stored there
+    if (DescriptiveMarker!=DescriptiveMarkers.end())
+        return DescriptiveMarker->second.Duration;
+    return (int64u)-1;
+}
+
+//---------------------------------------------------------------------------
+// The essence of the file is at the start position of the Source Clip referencing a lower-level Source Package, in the timeline of this package
+// Positions are added up to the top-level package, with the origins of the referenced tracks
+File_Mxf::timecode_reference File_Mxf::TimeCode_Reference(const package& Package, const component& Sequence, float64 EditRate, int64s Origin) const
+{
+    if (!Package.IsSourcePackage || !EditRate || Sequence.StructuralComponents.empty())
+        return timecode_reference();
+    const auto First=Components.find(Sequence.StructuralComponents[0]);
+    if (First==Components.end() || First->second.MxfTimeCode.StartTimecode==(int64u)-1)
+        return timecode_reference(); //Not a time code track
+
+    //Source Clips of the Source Packages, the first one by referenced package
+    struct source_clip
+    {
+        const package* Package;
+        const track* Track;
+        const component* Clip;
+    };
+    std::map<std::pair<int128u, int128u>, source_clip> SourceClips;
+    for (const auto& Referencing : Packages)
+    {
+        if (!Referencing.second.IsSourcePackage)
+            continue;
+        for (const auto& TrackUID : Referencing.second.Tracks)
+        {
+            const auto Track=Tracks.find(TrackUID);
+            if (Track==Tracks.end())
+                continue;
+            auto Clip=Components.find(Track->second.Sequence);
+            if (Clip!=Components.end() && !Clip->second.StructuralComponents.empty())
+                Clip=Components.find(Clip->second.StructuralComponents[0]);
+            if (Clip==Components.end() || Clip->second.StartPosition==(int64u)-1 || (Mxf_IsSame(Clip->second.SourcePackageID.hi, Referencing.second.PackageUID.hi) && Mxf_IsSame(Clip->second.SourcePackageID.lo, Referencing.second.PackageUID.lo)))
+                continue;
+            SourceClips.emplace(std::make_pair(Clip->second.SourcePackageID.hi, Clip->second.SourcePackageID.lo), source_clip{&Referencing.second, &Track->second, &Clip->second});
+        }
+    }
+
+    //Position in the time code track, from the top-level package
+    const auto Exact_Max=(float64)((int64u)1<<53); //Integers above it are not all stored in a float64
+    timecode_reference Reference;
+    float64 Position=0;
+    float64 Origin_Referenced=(float64)Origin;
+    auto Referenced=&Package;
+    for (size_t Level=0;; Level++)
+    {
+        const auto SourceClip=SourceClips.find(std::make_pair(Referenced->PackageUID.hi, Referenced->PackageUID.lo));
+        if (SourceClip==SourceClips.end())
+            break;
+        if (Level>=Packages.size()) //Packages referencing each other
+            return timecode_reference();
+        const auto& Track=*SourceClip->second.Track;
+        const auto& Clip=*SourceClip->second.Clip;
+        const auto Track_EditRate=Track.EditRate_Real?Track.EditRate_Real:Track.EditRate;
+        if (!Track_EditRate)
+            return timecode_reference();
+        const auto Ratio=EditRate/Track_EditRate;
+        const auto Duration=(float64)Clip.Duration*Ratio;
+        Position+=Origin_Referenced+(float64)Clip.StartPosition*Ratio;
+        Origin_Referenced=(float64)Track.Origin*Ratio;
+        Reference.Duration=(Clip.Duration==(int64u)-1 || Duration>=Exact_Max)?(int64u)-1:(int64u)float64_int64s(Duration);
+        Referenced=SourceClip->second.Package;
+    }
+    if (Referenced==&Package || Position<0 || Position>=Exact_Max)
+        return timecode_reference();
+    Reference.Origin=float64_int64s(Origin_Referenced);
+
+    //Time code component at this position
+    auto Position_InComponent=(int64u)float64_int64s(Position);
+    for (size_t Pos=0; Pos<Sequence.StructuralComponents.size(); Pos++)
+    {
+        const auto Component=Components.find(Sequence.StructuralComponents[Pos]);
+        const auto Component_Duration=TimeCode_ComponentDuration(Sequence.StructuralComponents[Pos]);
+        const auto IsInComponent=Component_Duration==(int64u)-1 || Position_InComponent<Component_Duration;
+        if (Component==Components.end() || Component->second.MxfTimeCode.StartTimecode==(int64u)-1)
+        {
+            if (IsInComponent)
+                break; //No time code at this position
+        }
+        else if (IsInComponent || Pos+1==Sequence.StructuralComponents.size())
+        {
+            Reference.Pos=Pos;
+            Reference.Position=Position_InComponent;
+            if (Reference.Duration!=(int64u)-1 && Component_Duration!=(int64u)-1 && IsInComponent && Reference.Duration>Component_Duration-Position_InComponent)
+            {
+                //The essence continues after this component
+                Reference.Duration_Next=Reference.Duration-(Component_Duration-Position_InComponent);
+                Reference.Duration=Component_Duration-Position_InComponent;
+            }
+            return Reference;
+        }
+        Position_InComponent-=Component_Duration;
+    }
+    return timecode_reference();
 }
 
 //---------------------------------------------------------------------------
@@ -11177,7 +11288,7 @@ void File_Mxf::Streams_Finish_Package_ForTimeCode (const int128u PackageUID)
         return;
 
     for (size_t Pos=0; Pos<Package->second.Tracks.size(); Pos++)
-        Streams_Finish_Track_ForTimeCode(Package->second.Tracks[Pos], Package->second.IsSourcePackage);
+        Streams_Finish_Track_ForTimeCode(Package->second.Tracks[Pos], PackageUID);
 }
 
 //---------------------------------------------------------------------------
@@ -11234,7 +11345,7 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Track_ForTimeCode(const int128u TrackUID, bool IsSourcePackage)
+void File_Mxf::Streams_Finish_Track_ForTimeCode(const int128u TrackUID, const int128u PackageUID)
 {
     tracks::iterator Track=Tracks.find(TrackUID);
     if (Track==Tracks.end() || Track->second.Stream_Finish_Done)
@@ -11244,7 +11355,7 @@ void File_Mxf::Streams_Finish_Track_ForTimeCode(const int128u TrackUID, bool IsS
     StreamPos_Last=(size_t)-1;
 
     //Sequence
-    Streams_Finish_Component_ForTimeCode(Track->second.Sequence, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.TrackID, Track->second.Origin, IsSourcePackage, Track->second.TrackName);
+    Streams_Finish_Component_ForTimeCode(Track->second.Sequence, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.TrackID, Track->second.Origin, PackageUID, Track->second.TrackName);
 }
 
 //---------------------------------------------------------------------------
@@ -14666,28 +14777,50 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, float64 /*EditRate*/, int32u TrackID, int64s Origin, bool IsSourcePackage, const Ztring& TrackName)
+void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const Ztring& TrackName)
 {
     components::iterator Component=Components.find(ComponentUID);
-    if (Component==Components.end())
+    packages::iterator Package=Packages.find(PackageUID);
+    if (Component==Components.end() || Package==Packages.end())
         return;
+    const auto IsSourcePackage=Package->second.IsSourcePackage;
+    auto Reference=TimeCode_Reference(Package->second, Component->second, EditRate, Origin);
+    const auto IsReferenced=Reference.Pos!=(size_t)-1;
+    if (IsReferenced)
+        Origin=Reference.Origin;
 
     //For the sequence, searching Structural componenents
     for (size_t Pos=0; Pos<Component->second.StructuralComponents.size(); Pos++)
     {
+        if (IsReferenced && Pos<Reference.Pos)
+            continue; //Before the essence in the timeline of the lower-level package
+        if (IsReferenced && Pos>Reference.Pos)
+        {
+            if (!Reference.Duration_Next)
+                break; //After the essence in the timeline of the lower-level package
+            Reference.Position=0;
+            Reference.Duration=TimeCode_ComponentDuration(Component->second.StructuralComponents[Pos]);
+            if (Reference.Duration>Reference.Duration_Next)
+                Reference.Duration=Reference.Duration_Next;
+            Reference.Duration_Next-=Reference.Duration;
+            Origin=0; //Precharge is at the start of the essence
+        }
         components::iterator Component2=Components.find(Component->second.StructuralComponents[Pos]);
         if (Component2!=Components.end() && Component2->second.MxfTimeCode.StartTimecode!=(int64u)-1 && !Config->File_IsReferenced_Get())
         {
+            const auto StartTimecode=Component2->second.MxfTimeCode.StartTimecode+Reference.Position;
+            const auto Duration=IsReferenced?Reference.Duration:Component2->second.Duration;
+
             //Note: Origin is not part of the StartTimecode for the first frame in the source package. From specs: "For a Timecode Track with a single Timecode Component and with origin N, where N greater than 0, the timecode value at the Zero Point of the Track equals the start timecode of the Timecode Component incremented by N units."
-            const int64u PreCharge=(Origin>0 && (int64u)Origin<Component2->second.Duration)?((int64u)Origin):0;
-            TimeCode TC=(Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(Component2->second.MxfTimeCode.StartTimecode+PreCharge+Config->File_IgnoreEditsBefore), Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
+            const int64u PreCharge=(Origin>0 && (int64u)Origin<Duration)?((int64u)Origin):0;
+            TimeCode TC=(Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(StartTimecode+PreCharge+Config->File_IgnoreEditsBefore), Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
             bool IsHybridTimeCode=false;
             if (Component->second.StructuralComponents.size()==2 && !Pos)
             {
                 components::iterator Component_TC2=Components.find(Component->second.StructuralComponents[1]);
                 if (Component_TC2!=Components.end() && Component_TC2->second.MxfTimeCode.StartTimecode!=(int64u)-1)
                 {
-                    TimeCode TC2=(Component_TC2->second.MxfTimeCode.RoundedTimecodeBase && Component_TC2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(Component_TC2->second.MxfTimeCode.StartTimecode+PreCharge+Config->File_IgnoreEditsBefore), Component_TC2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
+                    TimeCode TC2=(Component_TC2->second.MxfTimeCode.RoundedTimecodeBase && Component_TC2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(Component_TC2->second.MxfTimeCode.StartTimecode+Reference.Position+PreCharge+Config->File_IgnoreEditsBefore), Component_TC2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
                     if (TC2.ToFrames()-TC.ToFrames()==2)
                     {
                         ++TC;
@@ -14711,9 +14844,9 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
                         if (Component2->second.MxfTimeCode.DropFrame)
                             TimeCode_Dump.Attributes_First+=+"000/1001";
                         TimeCode_Dump.Attributes_First+='\"';
-                        TimeCode_Dump.FrameCount=Component2->second.Duration;
+                        TimeCode_Dump.FrameCount=Duration;
                         if (Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)
-                            TimeCode_Dump.Attributes_Last+=" start_tc=\""+TimeCode((int64_t)Component2->second.MxfTimeCode.StartTimecode, Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)).ToString() + '\"';
+                            TimeCode_Dump.Attributes_Last+=" start_tc=\""+TimeCode((int64_t)StartTimecode, Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)).ToString() + '\"';
                     }
                 }
             #endif //MEDIAINFO_ADVANCED
@@ -14725,14 +14858,15 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
             auto& TimecodeCache=TimecodeCaches[Component2->first];
             TimecodeCache.StreamPos=StreamPos_Last;
             TimecodeCache.PreCharge=PreCharge;
-            if (Component2->second.Duration && Component2->second.Duration!=(int64u)-1)
+            TimecodeCache.Position=Reference.Position;
+            if (Duration && Duration!=(int64u)-1)
             {
-                Fill(Stream_Other, StreamPos_Last, Other_FrameCount, Component2->second.Duration-PreCharge);
+                Fill(Stream_Other, StreamPos_Last, Other_FrameCount, Duration-PreCharge);
                 if (PreCharge)
-                    Fill(Stream_Other, StreamPos_Last, "Source_FrameCount", Component2->second.Duration);
+                    Fill(Stream_Other, StreamPos_Last, "Source_FrameCount", Duration);
                 if (TC.GetFramesMax())
                 {
-                    TC+=(int64_t)(Component2->second.Duration-PreCharge-1); //Last frame of the component
+                    TC+=(int64_t)(Duration-PreCharge-1); //Last frame of the component
                     Fill(Stream_Other, StreamPos_Last, Other_TimeCode_LastFrame, TC.ToString().c_str());
                 }
             }
@@ -14741,7 +14875,7 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
             Fill(Stream_Other, StreamPos_Last, Other_Title, TrackName);
             if (PreCharge)
             {
-                TimeCode TC_Source=(Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(Component2->second.MxfTimeCode.StartTimecode+Config->File_IgnoreEditsBefore), Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
+                TimeCode TC_Source=(Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(StartTimecode+Config->File_IgnoreEditsBefore), Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
                 TC_Source.Set1001fps(Is1001);
                 Fill(Stream_Other, StreamPos_Last, "Source_TimeCode_FirstFrame", TC_Source.ToString().c_str());
                 Fill_PreChargeRollOut(Stream_Other, StreamPos_Last, PreCharge, 0);
@@ -24092,7 +24226,12 @@ void File_Mxf::SourceClip_SourceTrackID()
 void File_Mxf::SourceClip_StartPosition()
 {
     //Parsing
-    Info_B8(Data,                                               "StartPosition"); Element_Info1(Data); //units of edit rate
+    int64u Data;
+    Get_B8 (Data,                                               "StartPosition"); Element_Info1(Data); //units of edit rate
+
+    FILLING_BEGIN();
+        Components[InstanceUID].StartPosition=Data;
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------

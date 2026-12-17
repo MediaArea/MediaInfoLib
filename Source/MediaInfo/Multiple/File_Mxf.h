@@ -109,7 +109,7 @@ protected :
     void Fill_Conformance_AtOffset (int64u Offset, conformance::id Id, conformance::args Args={}) { Fill_Conformance(Id, std::move(Args), {}, Stream_Max, 0, Offset); } //Message about the item at this offset, no offset if (int64u)-1, no frame or time
     #endif //MEDIAINFO_CONFORMANCE
     void Streams_Finish_Track (const int128u TrackUID);
-    void Streams_Finish_Track_ForTimeCode (const int128u TrackUID, bool IsSourcePackage);
+    void Streams_Finish_Track_ForTimeCode (const int128u TrackUID, const int128u PackageUID);
     void Streams_Finish_Track_ForAS11 (const int128u TrackUID);
     void Streams_Finish_Playlists (const int128u ContentStorageUID);
     void Streams_Finish_Essence (int64u EssenceUID, int128u TrackUID);
@@ -118,7 +118,7 @@ protected :
     void Streams_Finish_Locator (const int128u DescriptorUID, const int128u LocatorUID);
     void Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int64u PreCharge, int64u RollOut);
     void Streams_Finish_Component (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence);
-    void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, bool IsSourcePackage, const Ztring& TrackName);
+    void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const Ztring& TrackName);
     void Streams_Finish_Component_ForAS11 (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin);
     void Streams_Finish_Identification (const int128u IdentificationUID);
     void Streams_Finish_CommercialNames ();
@@ -1240,6 +1240,7 @@ protected :
     struct component
     {
         int64u Duration;
+        int64u StartPosition; //In edit units of the track of the Source Clip
         int256u SourcePackageID; //Sequence from SourcePackage only
         int32u  SourceTrackID;
         #if MEDIAINFO_CONFORMANCE
@@ -1254,6 +1255,7 @@ protected :
         component()
         {
             Duration=(int64u)-1;
+            StartPosition=(int64u)-1;
             SourceTrackID=(int32u)-1;
             #if MEDIAINFO_ADVANCED
                 IsTruncated=false;
@@ -1267,6 +1269,8 @@ protected :
         {
             if (New.Duration!=(int64u)-1)
                 Duration=New.Duration;
+            if (New.StartPosition!=(int64u)-1)
+                StartPosition=New.StartPosition;
             if (New.SourcePackageID.hi || New.SourcePackageID.lo)
                 SourcePackageID=New.SourcePackageID;
             if (New.SourceTrackID!=(int32u)-1)
@@ -1290,6 +1294,18 @@ protected :
     typedef std::map<int128u, component> components; //Key is InstanceUID of the component
     components Components;
 
+    //Time code track of a lower-level Source Package (e.g. a tape), at the position of the essence of the file in the timeline of the package
+    struct timecode_reference
+    {
+        size_t Pos=(size_t)-1; //Of the time code component in the sequence, (size_t)-1 if the package is not referenced by a Source Clip of another Source Package
+        int64u Position=0; //In the time code component
+        int64u Duration=(int64u)-1; //Of the essence in the time code component
+        int64u Duration_Next=0; //Of the essence in the next time code components
+        int64s Origin=0; //Of the track of the essence (precharge)
+    };
+    int64u TimeCode_ComponentDuration(const int128u& ComponentUID) const; //Time code component or filler in the sequence of a time code track, (int64u)-1 if unknown
+    timecode_reference TimeCode_Reference(const package& Package, const component& Sequence, float64 EditRate, int64s Origin) const;
+
     //Timecode comparison
     struct timecodecache
     {
@@ -1306,6 +1322,7 @@ protected :
         std::vector<value> Values;
         size_t StreamPos = (size_t)-1;
         int64u PreCharge = 0; //Origin of the track, the first time code of the content is after it
+        int64u Position = 0; //Of the essence of the file in the time code component, see TimeCode_Reference()
     };
     typedef std::map<int128u, timecodecache> timecodecaches; //Key is InstanceUID of the timecode
     timecodecaches TimecodeCaches;
