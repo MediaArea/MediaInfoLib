@@ -1,6 +1,6 @@
-%global libmediainfo_version      26.10
+%global libmediainfo_version      26.12
 %global libmediainfo_version_major      26
-%global libmediainfo_version_minor      10
+%global libmediainfo_version_minor      12
 %global libzen_version            0.4.42
 %global libzen_version_major      0
 %global libzen_version_minor      4
