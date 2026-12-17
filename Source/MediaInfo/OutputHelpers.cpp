@@ -18,6 +18,7 @@
 #include "MediaInfo/File__Analyse_Automatic.h"
 #include "ZenLib/FileName.h"
 #include <ctime>
+#include <map>
 
 using namespace std;
 using namespace ZenLib;
@@ -280,6 +281,18 @@ string To_JSON_Elements(Node& Cur_Node, const int& Level, bool Indent, bool Carr
 {
     string Result;
 
+    //Elements of the same name are in one array, also when they are not next to each other (the names of a JSON object are unique) or when the first one is not repeated (e.g. a message about all the elements, before them)
+    map<string, vector<size_t> > Names;
+    size_t Remaining=0;
+    for (size_t Pos=0; Pos<Cur_Node.Childs.size(); Pos++)
+    {
+        if (!Cur_Node.Childs[Pos])
+            continue;
+        if (Cur_Node.Childs[Pos]->RawContent.empty())
+            Names[Cur_Node.Childs[Pos]->Name].push_back(Pos);
+        Remaining++;
+    }
+
     for (size_t Pos=0; Pos<Cur_Node.Childs.size(); Pos++)
     {
         if (!Cur_Node.Childs[Pos])
@@ -293,6 +306,7 @@ string To_JSON_Elements(Node& Cur_Node, const int& Level, bool Indent, bool Carr
 
             delete Cur_Node.Childs[Pos];
             Cur_Node.Childs[Pos]=NULL;
+            Remaining--;
 
             continue;
         }
@@ -302,7 +316,8 @@ string To_JSON_Elements(Node& Cur_Node, const int& Level, bool Indent, bool Carr
 
         Result+=(Carriage_Returns?("\n"+(Indent?string(Level, '\t'):string())):string())+"\""+Cur_Node.Childs[Pos]->Name+(Carriage_Returns?"\": ":"\":");
 
-        bool Multiple=Cur_Node.Childs[Pos]->Multiple;
+        const vector<size_t>& Same=Names[Cur_Node.Childs[Pos]->Name];
+        bool Multiple=Cur_Node.Childs[Pos]->Multiple || Same.size()>1;
         if (Multiple)
         {
             Result+='[';
@@ -310,49 +325,46 @@ string To_JSON_Elements(Node& Cur_Node, const int& Level, bool Indent, bool Carr
                 Result+='\n';
         }
 
-        string Name=Cur_Node.Childs[Pos]->Name;
-        for (size_t Pos2=Pos; Pos2<Cur_Node.Childs.size() && Cur_Node.Childs[Pos2]->Name==Name; Pos2++)
+        for (size_t i=0; i<Same.size(); i++)
         {
-            if (!Cur_Node.Childs[Pos2])
-                continue;
-
-            if (Cur_Node.Childs[Pos2]->Attrs.empty() && Cur_Node.Childs[Pos2]->Childs.empty() && !Cur_Node.Childs[Pos2]->Multiple)
+            Node* Child=Cur_Node.Childs[Same[i]];
+            if (Child->Attrs.empty() && Child->Childs.empty() && !Child->Multiple)
             {
-                if (Cur_Node.Childs[Pos2]->Value.empty())
+                if (Child->Value.empty())
                     Result+="null";
                 else
-                    Result+="\""+JSON_Encode(Cur_Node.Childs[Pos2]->Value)+"\"";
+                    Result+="\""+JSON_Encode(Child->Value)+"\"";
             }
             else
             {
                 Result+=(Indent?string(Level+1, '\t'):string())+"{";
-                Result+=To_JSON_Attributes(*Cur_Node.Childs[Pos2], Level+2, Indent, Carriage_Returns);
-                Result+=To_JSON_Elements(*Cur_Node.Childs[Pos2], Level+2, Indent, Carriage_Returns);
+                Result+=To_JSON_Attributes(*Child, Level+2, Indent, Carriage_Returns);
+                Result+=To_JSON_Elements(*Child, Level+2, Indent, Carriage_Returns);
                 if (Carriage_Returns)
                     Result+='\n';
 
-                if(!Cur_Node.Childs[Pos2]->Value.empty())
+                if(!Child->Value.empty())
                 {
-                    Result+=(Indent?string(Level+2, '\t'):string())+(Carriage_Returns?"\"#value\": \"":"\"#value\":\"")+JSON_Encode(Cur_Node.Childs[Pos2]->Value)+'\"';
+                    Result+=(Indent?string(Level+2, '\t'):string())+(Carriage_Returns?"\"#value\": \"":"\"#value\":\"")+JSON_Encode(Child->Value)+'\"';
                     if (Carriage_Returns)
                         Result+='\n';
                 }
                 Result+=(Indent?string(Level+1, '\t'):string())+"}";
             }
-            if (Pos2<Cur_Node.Childs.size()-1 && Cur_Node.Childs[Pos2]->Name==Cur_Node.Childs[Pos2+1]->Name)
+            if (i+1<Same.size())
                 Result+=",";
 
             if (Multiple && Carriage_Returns)
                 Result+='\n';
 
-            delete Cur_Node.Childs[Pos2];
-            Cur_Node.Childs[Pos2]=NULL;
-            Pos=Pos2;
+            delete Child;
+            Cur_Node.Childs[Same[i]]=NULL;
+            Remaining--;
         }
         if (Multiple)
             Result+=(Indent?string(Level, '\t'):string())+"]";
 
-        if (Pos<Cur_Node.Childs.size()-1 || !Cur_Node.Value.empty())
+        if (Remaining || !Cur_Node.Value.empty())
             Result+=",";
     }
     Cur_Node.Childs.clear(); //Free memory
