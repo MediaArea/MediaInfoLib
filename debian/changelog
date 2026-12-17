@@ -1,3 +1,10 @@
+libmediainfo (26.12-1) stable; urgency=medium
+
+  * Update to version 26.12
+  * See History_DLL.txt for more info
+
+ -- MediaArea CI <info@mediaarea.net>  Thu, 17 Dec 2026 12:23:10 +0000
+
 libmediainfo (26.10-1) experimental; urgency=medium
 
   * Upstream version 26.10
