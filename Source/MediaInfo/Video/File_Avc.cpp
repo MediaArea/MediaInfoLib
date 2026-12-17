@@ -5002,8 +5002,7 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
     }
 
     //Creating all GOP values
-    std::vector<Ztring> GOPs;
-    size_t GOP_BFrames_Max=0;
+    std::vector<std::pair<size_t, size_t> > GOPs; //M (0 if no P-frame) and N, both 0 if the GOP is irregular
     size_t I_Pos1=PictureTypes.find('I');
     while (I_Pos1!=std::string::npos)
     {
@@ -5021,33 +5020,47 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
             while (P_Position<I_Pos2);
             if (P_Positions.size()>1 && P_Positions[0]>I_Pos1+1 && P_Positions[P_Positions.size()-1]==I_Pos2-1)
                 P_Positions.resize(P_Positions.size()-1); //Removing last P-Frame for next test, this is often a terminating P-Frame replacing a B-Frame
-            Ztring GOP;
+            size_t M=0;
             bool IsOK=true;
             if (!P_Positions.empty())
             {
-                size_t Delta=P_Positions[0]-I_Pos1;
+                M=P_Positions[0]-I_Pos1;
                 for (size_t Pos=1; Pos<P_Positions.size(); Pos++)
-                    if (P_Positions[Pos]-P_Positions[Pos-1]!=Delta)
+                    if (P_Positions[Pos]-P_Positions[Pos-1]!=M)
                     {
                         IsOK=false;
                         break;
                     }
-                if (IsOK)
-                {
-                    GOP+=__T("M=")+Ztring::ToZtring(P_Positions[0]-I_Pos1)+__T(", ");
-                    if (P_Positions[0]-I_Pos1>GOP_BFrames_Max)
-                        GOP_BFrames_Max=P_Positions[0]-I_Pos1;
-                }
             }
             if (IsOK)
-            {
-                GOP+=__T("N=")+Ztring::ToZtring(I_Pos2-I_Pos1);
-                GOPs.push_back(GOP);
-            }
+                GOPs.push_back(std::make_pair(M, I_Pos2-I_Pos1));
             else
-                GOPs.push_back(Ztring()); //There is a problem, blank
+                GOPs.push_back(std::make_pair((size_t)0, (size_t)0)); //There is a problem, blank
         }
         I_Pos1=I_Pos2;
+    }
+
+    //Merging the GOPs split by an extra I-frame (e.g. at a scene cut) which keeps the cadence of the most frequent GOP
+    std::map<std::pair<size_t, size_t>, size_t> GOPs_Count;
+    std::pair<size_t, size_t> GOP_Main;
+    size_t GOP_Main_Count=0;
+    for (size_t Pos=0; Pos<GOPs.size(); Pos++)
+        if (GOPs[Pos].second && ++GOPs_Count[GOPs[Pos]]>GOP_Main_Count)
+        {
+            GOP_Main=GOPs[Pos];
+            GOP_Main_Count=GOPs_Count[GOPs[Pos]];
+        }
+    for (size_t Pos=0; GOP_Main_Count && Pos<GOPs.size(); Pos++)
+    {
+        size_t N=0;
+        size_t End=Pos;
+        while (End<GOPs.size() && N<GOP_Main.second && GOPs[End].second && (!GOPs[End].first || GOPs[End].first==GOP_Main.first))
+            N+=GOPs[End++].second;
+        if (End-Pos>1 && N==GOP_Main.second)
+        {
+            GOPs[Pos]=GOP_Main;
+            GOPs.erase(GOPs.begin()+Pos+1, GOPs.begin()+End);
+        }
     }
 
     //Some clean up
@@ -5066,8 +5079,14 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
                 IsOK=false;
                 break;
             }
-        if (IsOK)
-            return GOPs[0].To_UTF8();
+        if (IsOK && GOPs[0].second)
+        {
+            string GOP;
+            if (GOPs[0].first)
+                GOP+="M="+std::to_string(GOPs[0].first)+", ";
+            GOP+="N="+std::to_string(GOPs[0].second);
+            return GOP;
+        }
     }
 
     return string();
