@@ -762,11 +762,17 @@ void File_Eia608::PreambleAddressCode(int8u cc_data_1, int8u cc_data_2)
     //Underline
     if (cc_data_2&0x01)
         Streams[StreamPos]->Attribute_Current|=Attribute_Underline;
+
+    Command_Fill(*Streams[StreamPos]);
 }
 
 //---------------------------------------------------------------------------
 void File_Eia608::Special_10(int8u cc_data_2)
 {
+    size_t StreamPos=TextMode*2+DataChannelMode;
+    if (StreamPos>=Streams.size() || Streams[StreamPos]==NULL || !Streams[StreamPos]->Synched)
+        return; //Not synched
+
     switch (cc_data_2)
     {
         //CEA-608-E, Section 6.2
@@ -786,8 +792,10 @@ void File_Eia608::Special_10(int8u cc_data_2)
         case 0x2D : break;  //
         case 0x2E : break;  //
         case 0x2F : break;  //
-        default   : Illegal(0x10, cc_data_2);
+        default   : Illegal(0x10, cc_data_2); return;
     }
+
+    Command_Fill(*Streams[StreamPos]);
 }
 
 //---------------------------------------------------------------------------
@@ -844,8 +852,10 @@ void File_Eia608::Special_11(int8u cc_data_2)
         case 0x3D : Character_Fill(L'\u00EE'); break;  //i circumflex
         case 0x3E : Character_Fill(L'\u00F4'); break;  //o circumflex
         case 0x3F : Character_Fill(L'\u00FB'); break;  //u circumflex
-        default   : Illegal(0x11, cc_data_2);
+        default   : Illegal(0x11, cc_data_2); return;
     }
+
+    Command_Fill(*Streams[StreamPos]);
 }
 
 //---------------------------------------------------------------------------
@@ -893,8 +903,10 @@ void File_Eia608::Special_12(int8u cc_data_2)
         case 0x3D : Character_Fill(L'\u00D9'); break;  //U with circumflex accent
         case 0x3E : Character_Fill(L'\u00AB'); break;  //opening guillemets
         case 0x3F : Character_Fill(L'\u00BB'); break;  //closing guillemets
-        default   : Illegal(0x12, cc_data_2);
+        default   : Illegal(0x12, cc_data_2); return;
     }
+
+    Command_Fill(*Streams[StreamPos]);
 }
 
 //---------------------------------------------------------------------------
@@ -942,8 +954,10 @@ void File_Eia608::Special_13(int8u cc_data_2)
         case 0x3D : Character_Fill(L'\u23A4'); break;  //upper right corner
         case 0x3E : Character_Fill(L'\u23A3'); break;  //lower left corner
         case 0x3F : Character_Fill(L'\u23A6'); break;  //lower right corner
-        default   : Illegal(0x13, cc_data_2);
+        default   : Illegal(0x13, cc_data_2); return;
     }
+
+    Command_Fill(*Streams[StreamPos]);
 }
 
 //---------------------------------------------------------------------------
@@ -982,9 +996,6 @@ void File_Eia608::Special_14(int8u cc_data_2)
                         }
                     }
                     Streams[StreamPos]->Synched=true;
-                    if (!HasJumped && Streams[StreamPos]->Duration_Start_Command==FLT_MAX && FrameInfo.DTS!=(int64u)-1)
-                        Streams[StreamPos]->Duration_Start_Command=FrameInfo.DTS/1000000.0;
-
                     break;
         case 0x2F : //EOC - end of Caption
                     TextMode=false;
@@ -1127,13 +1138,10 @@ void File_Eia608::Special_14(int8u cc_data_2)
                     }
                     }
                     break; //EOC - End of Caption
-        default   : Illegal(0x14, cc_data_2);
+        default   : Illegal(0x14, cc_data_2); return;
     }
-    if (FrameInfo.DTS!=(int64u)-1)
-    {
-        Stream.Duration_End_Command=(FrameInfo.DTS+(FrameInfo.DUR!=(int64u)-1?FrameInfo.DUR:0))/1000000.0;
-        Stream.Duration_End_Command_WasJustUpdated=true;
-    }
+
+    Command_Fill(Stream);
 }
 
 //---------------------------------------------------------------------------
@@ -1165,8 +1173,10 @@ void File_Eia608::Special_17(int8u cc_data_2)
         case 0x2D : break;  //Background Transparent
         case 0x2E : break;  //Foreground Black
         case 0x2F : break;  //Foreground Black Underline
-        default   : Illegal(0x17, cc_data_2);
+        default   : Illegal(0x17, cc_data_2); return;
     }
+
+    Command_Fill(*Streams[StreamPos]);
 }
 
 //---------------------------------------------------------------------------
@@ -1281,6 +1291,7 @@ void File_Eia608::Character_Fill(wchar_t Character)
     if (StreamPos>=Streams.size() || Streams[StreamPos]==NULL || !Streams[StreamPos]->Synched)
         return; //Not synched
     stream& Stream=*Streams[StreamPos];
+    Command_Fill(Stream);
     if (!Stream.InBack)
     {
         Stream.Count_CurrentHasContent=true;
@@ -1338,6 +1349,17 @@ void File_Eia608::Character_Fill(wchar_t Character)
         HasChanged();
 
     HasContent=true;
+}
+
+//---------------------------------------------------------------------------
+void File_Eia608::Command_Fill(stream& Stream)
+{
+    if (FrameInfo.DTS==(int64u)-1)
+        return;
+    if (!HasJumped && Stream.Duration_Start_Command==FLT_MAX)
+        Stream.Duration_Start_Command=FrameInfo.DTS/1000000.0;
+    Stream.Duration_End_Command=(FrameInfo.DTS+(FrameInfo.DUR!=(int64u)-1?FrameInfo.DUR:0))/1000000.0;
+    Stream.Duration_End_Command_WasJustUpdated=true;
 }
 
 //---------------------------------------------------------------------------
