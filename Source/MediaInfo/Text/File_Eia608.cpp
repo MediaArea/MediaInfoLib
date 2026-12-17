@@ -1372,15 +1372,17 @@ void File_Eia608::HasChanged()
     bool IsDisplayed=false;
     for (const auto& Line : Stream.CC_Displayed)
         for (const auto& Character : Line)
-            if (Character.Value)
+            if (Character.Value && Character.Value!=L' ')
                 IsDisplayed=true;
     if (FrameInfo.DTS!=(int64u)-1)
     {
-        if (!HasJumped && Stream.Duration_Start==FLT_MAX)
-            Stream.Duration_Start=FrameInfo.DTS/1000000.0;
         if (IsDisplayed) // Displayed up to the end of this frame
+        {
+            if (!HasJumped && Stream.Duration_Start==FLT_MAX)
+                Stream.Duration_Start=FrameInfo.DTS/1000000.0;
             Stream.Duration_End=(FrameInfo.DTS+(FrameInfo.DUR!=(int64u)-1?FrameInfo.DUR:0))/1000000.0;
-        else if (Stream.IsDisplayed || Stream.Duration_End==FLT_MAX) // Erased at the start of this frame
+        }
+        else if (Stream.IsDisplayed) // Erased at the start of this frame
             Stream.Duration_End=FrameInfo.DTS/1000000.0;
     }
     Stream.IsDisplayed=IsDisplayed;
