@@ -350,6 +350,9 @@ File_Mpeg4::File_Mpeg4()
     FirstMdatPos=(int64u)-1;
     LastMdatPos=0;
     FirstMoovPos=(int64u)-1;
+    TopLevel_Pos=(int64u)-1;
+    TopLevel_Size=0;
+    TopLevel_Name=0;
     mdat_FirstPass_Resume=(int64u)-1;
     mdat_SamplesParsedEarly=false;
     Adpcm_SizesAreFixed=false;
@@ -2461,8 +2464,51 @@ void File_Mpeg4::Read_Buffer_Init()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+static bool Mpeg4_TopLevel_IsCoherent(const int8u* Header, int64u Pos, int64u File_Size)
+{
+    switch (BigEndian2int32u(Header+4))
+    {
+        case 0x66726565: //free
+        case 0x66747970: //ftyp
+        case 0x6D646174: //mdat
+        case 0x6D657461: //meta
+        case 0x6D667261: //mfra
+        case 0x6D6F6F66: //moof
+        case 0x6D6F6F76: //moov
+        case 0x7064696E: //pdin
+        case 0x73696478: //sidx
+        case 0x736B6970: //skip
+        case 0x75647461: //udta
+        case 0x75756964: //uuid
+        case 0x77696465: //wide
+            break;
+        default:
+            return false;
+    }
+    int32u Size=BigEndian2int32u(Header);
+    return Size<=1 || (Size>=8 && Pos+Size<=File_Size);
+}
+
+//---------------------------------------------------------------------------
 bool File_Mpeg4::Header_Begin()
 {
+    //Top level element beginning before the end of the previous one, which has a wrong size
+    if (Element_Level==0 && !IsParsing_mdat && Config->File_Sizes.size()<=1 && TopLevel_Size>16 && File_Offset+Buffer_Offset==TopLevel_Pos+TopLevel_Size && TopLevel_Pos+TopLevel_Size<File_Size && Buffer_Offset+8<=Buffer_Size)
+    {
+        int32u Size=BigEndian2int32u(Buffer+Buffer_Offset);
+        if ((Size>1 && Size<8) || (Size>=8 && File_Offset+Buffer_Offset+Size>File_Size))
+        {
+            for (size_t Back=1; Back<8 && Back<=Buffer_Offset; Back++)
+                if (Mpeg4_TopLevel_IsCoherent(Buffer+Buffer_Offset-Back, File_Offset+Buffer_Offset-Back, File_Size))
+                {
+                    Fill_Conformance(conformance::Mpeg4_ElementSize_Wrong, {{"element", Ztring().From_CC4(TopLevel_Name).To_UTF8()}, {"actual", TopLevel_Size}, {"expected", TopLevel_Size-Back}}, {}, Stream_General, 0, TopLevel_Pos);
+                    Buffer_Offset-=Back;
+                    TopLevel_Size=0;
+                    break;
+                }
+        }
+    }
+
     #if MEDIAINFO_DEMUX
         //Handling of multiple frames in one block
         if (IsParsing_mdat)
@@ -2611,6 +2657,13 @@ void File_Mpeg4::Header_Parse()
     {
         Accept("MPEG-4");
         Fill(Stream_General, 0, General_Format, "QuickTime");
+    }
+
+    if (Element_Level==2)
+    {
+        TopLevel_Pos=File_Offset+Buffer_Offset;
+        TopLevel_Size=Size;
+        TopLevel_Name=Name;
     }
 
     //Filling

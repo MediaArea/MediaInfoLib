@@ -522,6 +522,9 @@ private :
     int64u                                  FirstMdatPos;
     int64u                                  LastMdatPos; //This is the position of the byte after the last byte of mdat
     int64u                                  FirstMoovPos;
+    int64u                                  TopLevel_Pos; //Last top level element
+    int64u                                  TopLevel_Size;
+    int32u                                  TopLevel_Name;
     int64u                                  mdat_FirstPass_Resume; //Position where the first pass resumes after the samples parsed before its end
     bool                                    mdat_SamplesParsedEarly;
     bool                                    Adpcm_SizesAreFixed; //BookMark_Needed() may be called twice before the second pass
