@@ -4583,8 +4583,8 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         const auto& Luminance_Original = Retrieve(Stream_Video, Pos, Video_MasteringDisplay_Luminance_Original);
         if (Luminance_Original_Min.empty() && Luminance_Original_Max.empty() && !Luminance_Original.empty())
         {
-            Fill(Stream_Video, Pos, Video_MasteringDisplay_Luminance_Original_Min, Luminance.SubString(__T("min: "), __T(" ")));
-            Fill(Stream_Video, Pos, Video_MasteringDisplay_Luminance_Original_Max, Luminance.SubString(__T("max: "), __T(" ")));
+            Fill(Stream_Video, Pos, Video_MasteringDisplay_Luminance_Original_Min, Luminance_Original.SubString(__T("min: "), __T(" ")));
+            Fill(Stream_Video, Pos, Video_MasteringDisplay_Luminance_Original_Max, Luminance_Original.SubString(__T("max: "), __T(" ")));
         }
     }
 
