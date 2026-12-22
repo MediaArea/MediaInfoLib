@@ -863,7 +863,7 @@ void File_Aac::AudioSpecificConfig (size_t End)
 //---------------------------------------------------------------------------
 void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u audioObjectType_, bool sbrData, bool psData, bool sbrPresentFlag, bool psPresentFlag)
 {
-    if (!Frequency_b && sampling_frequency_) //Only if not yet set
+    if (!Frequency_b && sampling_frequency_>0 && sampling_frequency_<=0xFFFFFF) //Only if not yet set and if valid (samplingFrequency of AudioSpecificConfig is 24-bit)
     {
         Frequency_b=sampling_frequency_;
         sampling_frequency_index=Aac_AudioSpecificConfig_sampling_frequency_index((int32u)Frequency_b);
