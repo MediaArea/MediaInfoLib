@@ -131,10 +131,10 @@ private :
 
     int32u numElements;
 
-    int16u numAudioChannels;
-    int16u numAudioObjects;
-    int16u numSAOCTransportChannels;
-    int16u numHOATransportChannels;
+    int32u numAudioChannels;
+    int32u numAudioObjects;
+    int32u numSAOCTransportChannels;
+    int32u numHOATransportChannels;
 
     int8u bsNumSignalGroups;
 

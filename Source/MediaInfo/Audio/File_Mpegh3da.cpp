@@ -1055,7 +1055,13 @@ void File_Mpegh3da::mpegh3daSingleChannelElementConfig(int8u sbrRatioIndex)
 //---------------------------------------------------------------------------
 void File_Mpegh3da::mpegh3daChannelPairElementConfig(int8u sbrRatioIndex)
 {
-    int32u nBits=floor(log2(numAudioChannels+numAudioObjects+numHOATransportChannels+numSAOCTransportChannels-1))+1;
+    int32u numSignals=numAudioChannels+numAudioObjects+numHOATransportChannels+numSAOCTransportChannels;
+    if (numSignals<2)
+    {
+        Trusted_IsNot("Channel pair element with less than 2 signals");
+        return;
+    }
+    int32u nBits=floor(log2(numSignals-1))+1;
     int8u stereoConfigIndex=0;
     int8u qceIndex;
     Element_Begin1("mpegh3daChannelPairElementConfig");
