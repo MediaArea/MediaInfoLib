@@ -1083,10 +1083,10 @@ void File_Mk::Streams_Finish()
 
                                     Item->second.erase(Item2);
                                 }
-                                if (Back == TagsList.end())
-                                    break;
                                 TempTag.clear();
                             }
+                            if (Back == TagsList.end())
+                                break;
                         }
                         else
                             TempTag+=*Back;
