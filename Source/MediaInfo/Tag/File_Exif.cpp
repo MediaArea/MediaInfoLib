@@ -2913,6 +2913,10 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             switch (IfdItem.Tag) {
             case IFDMPF::MPEntry:
             {
+                if (!MPEntries->empty()) {
+                    Trusted_IsNot("MP Entry already present");
+                    break;
+                }
                 auto Mpf=Infos.find(Kind_MPF);
                 if (Mpf==Infos.end())
                     break;
@@ -2936,6 +2940,10 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             }
             case IFDMPF::ImageUIDList:
             {
+                if (MPF_ImageUIDList_IsParsed) {
+                    Trusted_IsNot("Individual Image Unique ID list already present");
+                    break;
+                }
                 auto Mpf=Infos.find(Kind_MPF);
                 if (Mpf==Infos.end())
                     break;
@@ -2949,6 +2957,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
                     Get_String(33, Data,                        "Individual Image Unique ID"); Element_Info1(Data.c_str());
                     Info.push_back(Ztring().From_UTF8(Data.c_str()));
                 }
+                MPF_ImageUIDList_IsParsed = true;
                 break;
             }
             }

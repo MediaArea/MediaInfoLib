@@ -88,6 +88,7 @@ protected :
     std::map<int8u, infos> Infos; // Key is the kind of IFD
     std::map<int32u, int8u> IFD_Offsets; // Value is the kind of IFD
     std::set<int32u> MPF_IFD_Offsets; // MPF IFDs are chained to MPF IFDs
+    bool MPF_ImageUIDList_IsParsed = false;
     std::unique_ptr<File__Analyze> ICC_Parser;
     int64u ExpectedFileSize = 0;
     int64s OffsetFromContainer = 0;
