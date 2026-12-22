@@ -1512,6 +1512,11 @@ void File_Ffv1::plane(int32u pos)
 
     for (size_t y = 0; y < current_slice->h; y++)
     {
+        if (!coder_type && !BS->Remain())
+            BS->Skip(1); // A line has at least 1 bit, it is an underrun
+        if (coder_type ? RC->Underrun() : BS->BufferUnderRun())
+            break; // No more slice data, the content is reported as malformed
+
         #if MEDIAINFO_TRACE_FFV1CONTENT
             Element_Begin1("Line");
             Element_Info1(y);
@@ -1560,6 +1565,11 @@ void File_Ffv1::rgb()
 
     for (size_t y = 0; y < current_slice->h; y++)
     {
+        if (!coder_type && !BS->Remain())
+            BS->Skip(1); // A line has at least 1 bit, it is an underrun
+        if (coder_type ? RC->Underrun() : BS->BufferUnderRun())
+            break; // No more slice data, the content is reported as malformed
+
         #if MEDIAINFO_TRACE_FFV1CONTENT
             Element_Begin1("Line");
             Element_Info1(y);
@@ -1810,11 +1820,14 @@ void File_Ffv1::line(int pos, pixel_t *sample[2])
         Context_RC = current_slice->plane_states[pos];
         const size_t Context_RC_Size = Context_RC ? current_slice->plane_states_size[pos] : 0; // No states e.g. if there was no keyframe
 
-        while (s0c<s0e)
+        while (s0c<s0e && !RC->Underrun())
         {
             int32s context = Is5 ? get_context_5(quant_table, s1c, s0c) : get_context_3(quant_table, s1c, s0c);
             if ((size_t)(context >= 0 ? context : -context) >= Context_RC_Size) // e.g. no keyframe or quant table with more contexts than at the keyframe
+            {
+                RC->ForceUnderrun(); // The rest of the slice can not be decoded, we indicate that it is NOK
                 return;
+            }
 
             int32s Value = predict(s1c, s0c, is_overflow_16bit);
             #if MEDIAINFO_TRACE_FFV1CONTENT
@@ -1842,7 +1855,7 @@ void File_Ffv1::line(int pos, pixel_t *sample[2])
         Context_GR_Size = Context_GR ? current_slice->contexts_size[pos] : 0; // No contexts e.g. if there was no keyframe
         x = 0;
 
-        while (s0c < s0e)
+        while (s0c < s0e && !BS->BufferUnderRun())
         {
             int32s context = Is5 ? get_context_5(quant_table, s1c, s0c) : get_context_3(quant_table, s1c, s0c);
 
