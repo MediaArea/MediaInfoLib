@@ -2618,6 +2618,10 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD)
         Trusted_IsNot("MPF IFD offset already used");
         IFDOffset = 0;
     }
+    if (KindOfIFD == Kind_MPF && IFDOffset && MPF_IFD_Offsets.size() > 2) { // Only the MP Index IFD and the MP Attribute IFD (CIPA DC-007)
+        Trusted_IsNot("MPF IFD after the MP Attribute IFD");
+        IFDOffset = 0;
+    }
     if (KindOfIFD != (int8u)-1 && IFDOffset)
         IFD_Offsets[IFDOffset] = KindOfIFD;
 }
