@@ -2920,6 +2920,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
                 if (NumberOfImages==Mpf->second.end())
                     break;
                 int32u num_imgs{ NumberOfImages->second.Read().To_int32u() };
+                Loop_CheckValue(num_imgs, 16, "NumberOfImages");
                 for (int32u i = 0; i < num_imgs; ++i) {
                     Element_Begin1(("MP Entry " + std::to_string(i + 1)).c_str());
                     mp_entry entry{};
@@ -2942,6 +2943,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
                 if (NumberOfImages==Mpf->second.end())
                     break;
                 int32u num_imgs{ NumberOfImages->second.Read().To_int32u() };
+                Loop_CheckValue(num_imgs, 33, "NumberOfImages");
                 for (int32u i = 0; i < num_imgs; ++i) {
                     string Data;
                     Get_String(33, Data,                        "Individual Image Unique ID"); Element_Info1(Data.c_str());
