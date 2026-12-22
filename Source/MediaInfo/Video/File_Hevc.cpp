@@ -3004,6 +3004,7 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
                 }
             }
             Element_End0();
+            Data_Pos=Options_Pos_Before; //Options are the last part, a " - " inside them is not a separator of parts
         }
         else
         {

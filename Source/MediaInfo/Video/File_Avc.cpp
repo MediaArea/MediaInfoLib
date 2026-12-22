@@ -3607,6 +3607,7 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
             }
             while (Options_Pos_Before!=Data.size());
             Element_End0();
+            Data_Pos=Options_Pos_Before; //Options are the last part, a " - " inside them is not a separator of parts
         }
         else
         {
