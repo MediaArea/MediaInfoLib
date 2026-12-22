@@ -135,6 +135,8 @@ private :
     size_t Streams_Pos2;
     size_t Directory_Pos;
     size_t Chain_Count=0; //Count of sectors in the current chain
+    size_t Streams_Sectors_Count=0; //Count of sectors in the chains of all streams
+    size_t Streams_MiniSectors_Count=0; //Count of mini sectors in the chains of all streams
 
     //Descriptor
     /*

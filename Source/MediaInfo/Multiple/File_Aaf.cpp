@@ -257,7 +257,7 @@ void File_Aaf::Data_Parse()
     if (Pointers_Pos<Pointers.size())
     {
         bool IsChainEnd=Pointers[Pointers_Pos]>=0xFFFFFFF0;
-        if (!IsChainEnd && ++Chain_Count>Pointers.size())
+        if (!IsChainEnd && (++Chain_Count>Pointers.size() || Chain_Count>(File_Size>>SectorShift)))
         {
             Trusted_IsNot("FAT chain not valid"); //Loop in the chain
             IsChainEnd=true;
@@ -388,6 +388,8 @@ void File_Aaf::Directory_Entry()
             Pointers_Pos=Pointers[Pointers_Pos];
         }
     }
+    else if (mse==2 && Size>File_Size)
+        Trusted_IsNot("Stream size not valid");
     else if (mse==2 && Size) //If stream
     {
         Param_Info1("StreamOffset");
@@ -399,10 +401,16 @@ void File_Aaf::Directory_Entry()
         int32u Pointers_Pos=SectStart;
         bool isMini=Size<MiniSectorCutoff;
         int32u ChainCount=0;
-        int32u MaxChainPos=Size>>(isMini?MiniSectorShift:SectorShift);
+        int64u MaxChainPos=Size>>(isMini?MiniSectorShift:SectorShift);
         auto& PointersRef=(isMini?MiniPointers:Pointers);
+        auto& SectorsCountRef=(isMini?Streams_MiniSectors_Count:Streams_Sectors_Count);
         while (Pointers_Pos < PointersRef.size() && Pointers_Pos != 0xFFFFFFFE && ChainCount <= MaxChainPos)
         {
+            if (SectorsCountRef>=PointersRef.size() || SectorsCountRef>=(File_Size>>(isMini?MiniSectorShift:SectorShift)))
+            {
+                Trusted_IsNot(isMini?"MiniFAT chain not valid":"FAT chain not valid"); //Loop in the chain or sector in several chains
+                break;
+            }
             int32u StreamOffset;
             if (isMini) //MiniFAT
             {
@@ -420,6 +428,7 @@ void File_Aaf::Directory_Entry()
             Param_Info1(StreamOffset);
             Pointers_Pos=PointersRef[Pointers_Pos];
             ChainCount++;
+            SectorsCountRef++;
         }
         Streams.push_back(Stream);
     }
