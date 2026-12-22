@@ -976,7 +976,7 @@ void File_Aac::AudioMuxElement()
         if (!useSameStreamMux)
             StreamMuxConfig();
     }
-    if (sampling_frequency_index==(int8u)-1) //No previous config
+    if (sampling_frequency_index==(int8u)-1 || !streamCnt) //No previous config, an AudioSpecificConfig from the container is not a StreamMuxConfig
     {
         CanFill=false;
         Skip_BS(Data_BS_Remain(),                               "(Waiting for configuration)");
@@ -1062,6 +1062,7 @@ void File_Aac::StreamMuxConfig()
                         if (ascLen>Data_BS_Remain())
                         {
                             Trusted_IsNot("ascLen is too large");
+                            StreamMuxConfig_IsUnknown=true; //The configuration is not complete
                             Element_End0();
                             return;
                         }
