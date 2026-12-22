@@ -947,6 +947,12 @@ void File_Dvdv::VTS_PTT_SRPT ()
         Skip_B2(                                                "Count of elements");
         Skip_B2(                                                "Unknown");
         Get_B4 (Element_RealSize,                               "End address");
+        if (Element_RealSize>=Element_Size)
+        {
+            Trusted_IsNot("End address is after the end of the table");
+            Element_End0();
+            return;
+        }
         Element_RealSize++; //Last byte
     Element_End0();
     Element_Begin1("Extra data");
