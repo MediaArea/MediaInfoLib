@@ -943,7 +943,7 @@ void File_Mpegh3da::BufferInfo()
     if (mhas_buffer_fullness_present)
     {
         int32u mhas_buffer_fullness;
-        escapedValue(mhas_buffer_fullness, 15, 39, 71,          "mhas_buffer_fullness");
+        escapedValue(mhas_buffer_fullness, 15, 24, 32,          "mhas_buffer_fullness");
     }
     BS_End();
 }
