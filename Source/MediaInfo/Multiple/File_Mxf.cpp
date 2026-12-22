@@ -23921,7 +23921,7 @@ void File_Mxf::PartitionMetadata()
         {
             case 0x01 :
             case 0x03 :
-                        if (Config->ParseSpeed>=1.0)
+                        if (Config->ParseSpeed>=1.0 && !IsSub)
                         {
                             Config->File_IsGrowing=true;
                             HeaderPartition_IsOpen=true;
