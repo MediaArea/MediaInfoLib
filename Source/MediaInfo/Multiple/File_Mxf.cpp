@@ -28688,7 +28688,8 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
             Partitions_Pos=0;
             while (Partitions_Pos<Partitions.size() && Partitions[Partitions_Pos].StreamOffset!=PartitionMetadata_PreviousPartition)
                 Partitions_Pos++;
-            if (Partitions_Pos==Partitions.size())
+            const auto IsSearched=!IsSub && Config->File_IsSeekable_Get() && PartitionMetadata_PreviousPartition!=(int64u)-1 && Partitions_GoTo.find(PartitionMetadata_PreviousPartition)!=Partitions_GoTo.end(); //A previous partition the parsing jumped to is not searched again, even if there is no partition pack there. No jump for a sub-parser, without seek or without previous partition
+            if (Partitions_Pos==Partitions.size() && !IsSearched)
                 GoTo_NextPartition(PartitionMetadata_PreviousPartition);
             else
                 GoToEnd();
