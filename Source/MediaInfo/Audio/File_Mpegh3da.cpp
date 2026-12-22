@@ -744,7 +744,7 @@ void File_Mpegh3da::mpegh3daConfig()
 {
     Element_Begin1("mpegh3daConfig");
     BS_Begin();
-    int8u usacSamplingFrequencyIndex;
+    int8u usacSamplingFrequencyIndex, coreSbrFrameLengthIndex_Temp;
     Get_S1(8, mpegh3daProfileLevelIndication, "mpegh3daProfileLevelIndication"); Param_Info1(Mpegh3da_Profile_Get(mpegh3daProfileLevelIndication));
     Get_S1 (5, usacSamplingFrequencyIndex,                      "usacSamplingFrequencyIndex");
     if (usacSamplingFrequencyIndex==0x1f)
@@ -756,14 +756,15 @@ void File_Mpegh3da::mpegh3daConfig()
         else
             usacSamplingFrequency=0;
     }
-    Get_S1 (3, coreSbrFrameLengthIndex,                         "coreSbrFrameLengthIndex");
-    if (coreSbrFrameLengthIndex>=coreSbrFrameLengthIndex_Mapping_Size)
+    Get_S1 (3, coreSbrFrameLengthIndex_Temp,                    "coreSbrFrameLengthIndex");
+    if (coreSbrFrameLengthIndex_Temp>=coreSbrFrameLengthIndex_Mapping_Size)
     {
         Trusted_IsNot("Invalid frame length index");
         BS_End();
         Element_End0();
         return;
     }
+    coreSbrFrameLengthIndex=coreSbrFrameLengthIndex_Temp;
     Skip_SB(                                                    "cfg_reserved");
     Skip_SB(                                                    "receiverDelayCompensation");
     SpeakerConfig3d(referenceLayout);
