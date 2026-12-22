@@ -195,8 +195,10 @@ void File_Aaf::Read_Buffer_Continue()
     Element_End();
 
     //Coherency check
-    if (SectorShift >= 32 || MiniSectorShift > SectorShift) {
-        Reject("Aaf");
+    if ((SectorShift!=9 && SectorShift!=12) || MiniSectorShift!=6)
+    {
+        Trusted_IsNot("Sector shift not valid");
+        ForceFinish();
         return;
     }
 
