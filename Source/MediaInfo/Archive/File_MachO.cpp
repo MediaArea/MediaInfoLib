@@ -216,8 +216,8 @@ void File_MachO::Data_Parse() {
     case 0xCAFEBABE: // 32-bit Universal fat binary
     case 0xCAFEBABF: // 64-bit Universal fat binary
         if (File_Offset + Buffer_Offset != 0) {
-            Reject();
-            return;
+            Trusted_IsNot("Universal binary inside a universal binary");
+            break;
         }
         Get_B4 (nfat_arch,                                      "nfat_arch");
         if (!nfat_arch || nfat_arch > (File_Size - 4) / (magic == 0xCAFEBABE ? 12 : 24)) {
@@ -244,7 +244,7 @@ void File_MachO::Data_Parse() {
                 Get_B4 (binary.align,                           "align"); Param_Info1(Power2_WithUnits(binary.align));
                 Skip_B4(                                        "reserved");
             }
-            if (binary.align >= (magic == 0xCAFEBABE ? 32U : 64U) || binary.size < (magic == 0xCAFEBABE ? 28 : 32) || offset > File_Size || binary.size > File_Size - offset || Universal_Positions.find(offset) != Universal_Positions.end()) {
+            if (binary.align >= (magic == 0xCAFEBABE ? 32U : 64U) || binary.size < (magic == 0xCAFEBABE ? 28 : 32) || offset < 8 + (int64u)nfat_arch * (magic == 0xCAFEBABE ? 20 : 32) || offset > File_Size || binary.size > File_Size - offset || Universal_Positions.find(offset) != Universal_Positions.end()) {
                 Reject();
                 Element_End0();
                 Element_End0();
