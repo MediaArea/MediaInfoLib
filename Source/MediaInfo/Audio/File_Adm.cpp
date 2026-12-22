@@ -6640,7 +6640,7 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 if (Error_Count_Per_Type[ErrorType] < 256)
                 {
 
-                    if (!Value.empty() && !Value[0]) {
+                    if (!Item_Error.Path.empty() && !Item_Error.Path[(size_t)e::Magic]) {
                         const auto ErrorType = Value[(size_t)e::ErrorType];
                         const auto Opt0 = Value[(size_t)e::Opt0];
                         const auto Element_Pos = Value[(size_t)e::AttEle] & 0x7F;
@@ -6702,7 +6702,7 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 }
                 else if (Error_Count_Per_Type[ErrorType] == 256)
                 {
-                    if (!Value.empty() && !Value[0]) { // Error about an attribute or element, the place is the type of item
+                    if (!Item_Error.Path.empty() && !Item_Error.Path[(size_t)e::Magic]) { // Error about an attribute or element, the place is the type of item
                         Field = item_Infos[item_Type].Name ? CraftName(item_Infos[item_Type].Name) : string("GeneralCompliance");
                     }
                     Errors_Field[ErrorType].push_back(Field);
