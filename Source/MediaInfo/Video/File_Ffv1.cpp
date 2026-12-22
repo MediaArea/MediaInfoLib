@@ -505,7 +505,7 @@ File_Ffv1::~File_Ffv1()
     {
         if (!plane_states[i])
             continue;
-        for (size_t j = 0; j < context_count[i]; ++j)
+        for (size_t j = 0; j < plane_states_maxsizes[i]; ++j)
             delete[] plane_states[i][j];
         delete[] plane_states[i];
         plane_states[i] = NULL;
@@ -2054,9 +2054,6 @@ void File_Ffv1::copy_plane_states_to_slice(int8u plane_count)
 //---------------------------------------------------------------------------
 void File_Ffv1::plane_states_clean(states_context_plane states[MAX_QUANT_TABLES])
 {
-    if (!coder_type)
-        return;
-
     for (size_t i = 0; i < MAX_QUANT_TABLES && states[i]; ++i)
     {
         for (size_t j = 0; states[i][j]; ++j)
