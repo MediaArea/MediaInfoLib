@@ -1335,7 +1335,7 @@ void File_Mpegh3da::ObjectMetadataConfig()
 
     TEST_SB_SKIP("hasScreenRelativeObjects");
         size_t num_objects=num_objects_Get();
-        for (int16u Pos=0; Pos<num_objects; Pos++)
+        for (size_t Pos=0; Pos<num_objects; Pos++)
         {
             Skip_SB(                                            "isScreenRelativeObject");
         }
@@ -1462,7 +1462,7 @@ void File_Mpegh3da::EnhancedObjectMetadataConfig()
     TEST_SB_END();
 
     size_t num_objects=num_objects_Get();
-    for (int8u Pos=0; Pos<num_objects; Pos++)
+    for (size_t Pos=0; Pos<num_objects; Pos++)
     {
         TEST_SB_SKIP(                                           "hasDivergence");
             Skip_S1(6,                                          "divergenceAzimuthRange");
