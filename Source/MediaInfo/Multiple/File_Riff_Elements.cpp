@@ -4358,7 +4358,12 @@ void File_Riff::WAVE_chna()
             delete Adm_Current; //Adm_Current=NULL
         }
         else
+        {
+            delete Adm_chna;
             Adm_chna=Adm_Current;
+        }
+    FILLING_ELSE();
+        delete Adm_Current;
     FILLING_END();
     #else //defined(MEDIAINFO_ADM_YES)
     Skip_XX(Element_Size,                                       "Data");
