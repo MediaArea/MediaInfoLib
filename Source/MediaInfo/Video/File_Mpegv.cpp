@@ -1960,6 +1960,18 @@ File_Mpegv::~File_Mpegv()
             delete[] dct_coefficients_0.BitsToSkip; //dct_coefficients_0.Size=NULL;
             delete[] dct_coefficients_1.Array; //dct_coefficients_1.Array=NULL;
             delete[] dct_coefficients_1.BitsToSkip; //dct_coefficients_1.Size=NULL;
+            delete[] macroblock_type_I.Array; //macroblock_type_I.Array=NULL;
+            delete[] macroblock_type_I.BitsToSkip; //macroblock_type_I.Size=NULL;
+            delete[] macroblock_type_P.Array; //macroblock_type_P.Array=NULL;
+            delete[] macroblock_type_P.BitsToSkip; //macroblock_type_P.Size=NULL;
+            delete[] macroblock_type_B.Array; //macroblock_type_B.Array=NULL;
+            delete[] macroblock_type_B.BitsToSkip; //macroblock_type_B.Size=NULL;
+            delete[] motion_code.Array; //motion_code.Array=NULL;
+            delete[] motion_code.BitsToSkip; //motion_code.Size=NULL;
+            delete[] dmvector.Array; //dmvector.Array=NULL;
+            delete[] dmvector.BitsToSkip; //dmvector.Size=NULL;
+            delete[] coded_block_pattern.Array; //coded_block_pattern.Array=NULL;
+            delete[] coded_block_pattern.BitsToSkip; //coded_block_pattern.Size=NULL;
         }
     #endif //MEDIAINFO_MACROBLOCKS
 }
