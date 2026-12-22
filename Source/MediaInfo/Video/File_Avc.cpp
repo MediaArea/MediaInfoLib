@@ -4344,6 +4344,8 @@ void File_Avc::subset_seq_parameter_set()
         Streams[0x1C].Searching_Payload=true; //Dolby Vision RPU (unspecified NAL unit type 28)
         if (Streams[0x0F].ShouldDuplicate)
             Streams[0x0B].ShouldDuplicate=true; //end_of_stream
+    FILLING_ELSE();
+        delete Data_Item_New;
     FILLING_END();
 }
 
