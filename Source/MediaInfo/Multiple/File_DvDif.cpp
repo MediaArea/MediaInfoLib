@@ -346,6 +346,7 @@ File_DvDif::File_DvDif()
     //Temp
     FrameSize_Theory=0;
     Synched_Test_Reset();
+    DSF=false;
     DSF_IsValid=false;
     APT=0xFF; //Impossible
     video_source_stype=0xFF;
