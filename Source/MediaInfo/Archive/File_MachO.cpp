@@ -101,8 +101,7 @@ string Power2_WithUnits(int32u Offset) {
         return std::to_string(Offset) + " B";
     }
     if (Quotient > 8) {
-        Quotient = 8;
-        Remainder = Offset / 80;
+        return "2^" + std::to_string(Offset) + " B";
     }
     return std::to_string(1 << Remainder) + ' ' + Unit_Letters[Quotient - 1] + "iB";
 }
@@ -245,7 +244,7 @@ void File_MachO::Data_Parse() {
                 Get_B4 (binary.align,                           "align"); Param_Info1(Power2_WithUnits(binary.align));
                 Skip_B4(                                        "reserved");
             }
-            if (binary.align >= 64 || binary.size < (magic == 0xCAFEBABE ? 28 : 32) || offset > File_Size || binary.size > File_Size - offset || Universal_Positions.find(offset) != Universal_Positions.end()) {
+            if (binary.align >= (magic == 0xCAFEBABE ? 32U : 64U) || binary.size < (magic == 0xCAFEBABE ? 28 : 32) || offset > File_Size || binary.size > File_Size - offset || Universal_Positions.find(offset) != Universal_Positions.end()) {
                 Reject();
                 Element_End0();
                 Element_End0();
@@ -280,7 +279,7 @@ void File_MachO::Data_Parse() {
             Fill(Stream_Other, StreamPos_Last, Other_Format_Profile, MachO_filetype(filetype));
             Fill(Stream_Other, StreamPos_Last, Other_Format_Profile, MachO_cputype(Universal_Current->second.cputype));
             Fill(Stream_Other, StreamPos_Last, Other_StreamSize, Universal_Current->second.size);
-            Fill(Stream_Other, StreamPos_Last, "Alignment", 1 << Universal_Current->second.align);
+            Fill(Stream_Other, StreamPos_Last, "Alignment", (int64u)1 << Universal_Current->second.align);
             Fill_SetOptions(Stream_Other, StreamPos_Last, "Alignment", "N NIY");
             Fill(Stream_Other, StreamPos_Last, "Alignment/String", Power2_WithUnits(Universal_Current->second.align));
             Fill_SetOptions(Stream_Other, StreamPos_Last, "Alignment/String", "Y NTN");
