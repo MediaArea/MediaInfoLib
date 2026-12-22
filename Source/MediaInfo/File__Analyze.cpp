@@ -285,8 +285,7 @@ void conformance_data::Fill_Conformance(conformance::id Id, conformance::args&& 
 static string Conformance_Seconds(int64u Time)
 {
     auto Value = (int64_t)Time;
-    Value += Value >= 0 ? 500000 : -500000;
-    Value /= 1000000;
+    Value = Value / 1000000 + (Value % 1000000) / 500000; //Rounded from the remainder, adding the half before the division overflows near the limits
     string Result;
     if (Value < 0) {
         Result += '-';
@@ -557,26 +556,14 @@ void conformance_data::Streams_Finish_Conformance()
                                     Times += '[';
                                 }
                                 auto PTS = (int64_t)FramePos.PTS_Min;
-                                if (PTS >= 0) {
-                                    PTS += 500000;
-                                }
-                                else {
-                                    PTS -= 500000;
-                                }
-                                PTS /= 1000000;
+                                PTS = PTS / 1000000 + (PTS % 1000000) / 500000;
                                 TimeCode TC(PTS, 999, TimeCode::Timed());
                                 Times += TC.ToString();
                                 if (FramePos.PTS_Max != (int64u)-1) {
                                     Times += '.';
                                     Times += '.';
                                     auto PTS = (int64_t)FramePos.PTS_Max;
-                                    if (PTS >= 0) {
-                                        PTS += 500000;
-                                    }
-                                    else {
-                                        PTS -= 500000;
-                                    }
-                                    PTS /= 1000000;
+                                    PTS = PTS / 1000000 + (PTS % 1000000) / 500000;
                                     TimeCode TC(PTS, 999, TimeCode::Timed());
                                     Times += TC.ToString();
                                     Times += ']';
