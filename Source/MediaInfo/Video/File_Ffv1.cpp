@@ -1003,6 +1003,8 @@ void File_Ffv1::Parameters()
 {
     Element_Begin1("Parameters");
 
+    Parameters_IsValid=false; //Values of a previous header are overwritten during the parsing
+
     //Parsing
     states States, States2[states_size];
     memset(States, 128, states_size);
