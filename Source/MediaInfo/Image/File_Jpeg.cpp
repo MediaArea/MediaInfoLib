@@ -2534,10 +2534,10 @@ void File_Jpeg::COC()
 void File_Jpeg::Jp2k_SPcod(bool PrecinctUsed, int8u& Transformation)
 {
     //Parsing
-    int8u Style2, Levels;
+    int8u Style2, Levels, DimX, DimY;
     Get_B1 (Levels,                                             "Number of decomposition levels");
-    Info_B1(DimX,                                               "Code-blocks dimensions X (2^(n+2))"); Param_Info2(1<<(DimX+2), " pixels");
-    Info_B1(DimY,                                               "Code-blocks dimensions Y (2^(n+2))"); Param_Info2(1<<(DimY+2), " pixels");
+    Get_B1 (DimX,                                               "Code-blocks dimensions X (2^(n+2))"); Param_Info2(1<<((DimX&0xF)+2), " pixels");
+    Get_B1 (DimY,                                               "Code-blocks dimensions Y (2^(n+2))"); Param_Info2(1<<((DimY&0xF)+2), " pixels");
     Get_B1 (Style2,                                             "Style of the code-block coding passes");
         Skip_Flags(Style2, 0,                                   "Selective arithmetic coding bypass");
         Skip_Flags(Style2, 1,                                   "MQ states for all contexts");
@@ -2546,6 +2546,11 @@ void File_Jpeg::Jp2k_SPcod(bool PrecinctUsed, int8u& Transformation)
         Skip_Flags(Style2, 4,                                   "Error resilience info is embedded on MQ termination");
         Skip_Flags(Style2, 5,                                   "Segmentation marker is to be inserted at the end of each normalization coding pass");
     Get_B1 (Transformation,                                     "Transformation");
+    if ((DimX&0xF)+(DimY&0xF)>8) //Exponents (the 4 LSBs + 2) are up to 10 and their sum is up to 12
+    {
+        Trusted_IsNot("Invalid code-blocks dimensions");
+        return;
+    }
     if (PrecinctUsed)
     {
         BS_Begin();
