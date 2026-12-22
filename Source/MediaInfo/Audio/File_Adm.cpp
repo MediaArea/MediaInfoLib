@@ -8221,7 +8221,7 @@ void File_Adm::Streams_Fill()
                 ProfileInfo.Strings[0] = "Dolby E Emission";
                 IsDolbyE = true;
                 if (ProfileList_Item.Elements[profileList_profile][j] != "Dolby E ADM and S-ADM Profile for emission") {
-                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profile_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", ProfileList_Item.Elements[profileList_profile][i]}}), Source_DolbyE_1_2);
+                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profile_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", ProfileList_Item.Elements[profileList_profile][j]}}), Source_DolbyE_1_2);
                 }
                 if (Profile_Item.Attributes[profile_profileName] != "Dolby E ADM and S-ADM Profile for emission") {
                     Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profileName_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", Profile_Item.Attributes[profile_profileName]}}), Source_DolbyE_1_2);
