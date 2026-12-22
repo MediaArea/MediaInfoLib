@@ -25,7 +25,6 @@
 #include "MediaInfo/File__Analyse_Automatic.h"
 #include "MediaInfo/OutputHelpers.h"
 #include <ctime>
-#include <cmath>
 
 using namespace std;
 
@@ -75,18 +74,19 @@ void ComputeSamplingFrequency(Node* Parent, Ztring& Value)
     if (Value.size()>0 && Value[Value.size()-1]==__T('.'))
         Value.resize(Value.size()-1);
 
-    int32u SamplingFrequencyDenominator=0;
+    Ztring SamplingFrequencyDenominator;
     size_t Dot=Value.find(__T('.'));
     if (Dot!=std::string::npos)
     {
         Value.erase(Dot, 1);
-        SamplingFrequencyDenominator=(int32u)std::pow((double)10, (double)Value.size()-Dot);
+        SamplingFrequencyDenominator.assign(1, __T('1'));
+        SamplingFrequencyDenominator.append(Value.size()-Dot, __T('0'));
     }
 
     Parent->Add_Child("mix:numerator", Value);
 
-    if (SamplingFrequencyDenominator)
-        Parent->Add_Child("mix:denominator", Ztring().From_Number(SamplingFrequencyDenominator));
+    if (!SamplingFrequencyDenominator.empty())
+        Parent->Add_Child("mix:denominator", SamplingFrequencyDenominator);
 }
 
 //***************************************************************************
