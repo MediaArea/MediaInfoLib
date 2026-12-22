@@ -1115,6 +1115,14 @@ void File_Ffv1::Parameters()
     Get_RB (States, alpha_plane,                                "alpha_plane");
     if (version>1)
     {
+        if (slices) //Allocated for the slice count of the previous header
+        {
+            for (size_t y = 0; y < num_v_slices; ++y)
+                for (size_t x = 0; x < num_h_slices; ++x)
+                    plane_states_clean(slices[x + y * num_h_slices].plane_states);
+            delete[] slices;
+            slices = NULL;
+        }
         Get_RU (States, num_h_slices,                           "num_h_slices_minus1");
         if (Width && num_h_slices>=Width)
         {
