@@ -1410,7 +1410,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
         */
 
         #ifdef MEDIAINFO_SMPTEST0337_YES
-        if (!(Pos%2 && Audios[Pos-1].Parsers.size()<=1)) //If the first half-stream was already rejected, don't try this one
+        if (!(Pos%2 && !Audios[Pos-1].IsChannelGrouping)) //If the first half-stream was already rejected, don't try this one
         {
             File_ChannelGrouping* Parser=new File_ChannelGrouping;
             if (Pos%2 && !Audios[Pos-1].Parsers.empty())
@@ -1427,6 +1427,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
             Parser->Endianness='L';
 
             Audios[Pos].Parsers.push_back(Parser);
+            Audios[Pos].IsChannelGrouping=true;
         }
         #endif //MEDIAINFO_SMPTEST0337_YES
         #ifdef MEDIAINFO_SMPTEST0337_YES
@@ -1579,12 +1580,16 @@ void File_Lxf::Audio_Stream(size_t Pos)
         {
             if (!Audios[Pos].Parsers[Pos2]->Status[IsAccepted] && Audios[Pos].Parsers[Pos2]->Status[IsFinished])
             {
+                if (!Pos2)
+                    Audios[Pos].IsChannelGrouping=false; //The channel grouping parser, when present, is the first one
                 delete static_cast<MediaInfoLib::File__Analyze*>(*(Audios[Pos].Parsers.begin()+Pos2));
                 Audios[Pos].Parsers.erase(Audios[Pos].Parsers.begin()+Pos2);
                 Pos2--;
             }
             else if (Audios[Pos].Parsers.size()>1 && Audios[Pos].Parsers[Pos2]->Status[IsAccepted])
             {
+                if (Pos2)
+                    Audios[Pos].IsChannelGrouping=false;
                 File__Analyze* Parser=Audios[Pos].Parsers[Pos2];
                 for (size_t Pos3=0; Pos3<Audios[Pos].Parsers.size(); Pos3++)
                 {
