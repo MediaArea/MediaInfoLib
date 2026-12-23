@@ -723,10 +723,11 @@ elif test -e /usr/bin/curl-config; then
 		LIBS="$LIBS $(/usr/bin/curl-config --libs)"
 	else
 		using_libcurl="system"
-		LIBS="$LIBS $(${PKG_CONFIG:-pkg-config} --libs libcurl)"
+		LIBS="$LIBS $(/usr/bin/curl-config --libs)"
 		MediaInfoLib_LIBS="$MediaInfoLib_LIBS $(/usr/bin/curl-config --libs)"
 		MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static $(/usr/bin/curl-config --libs)"
 	fi
+	Curl_Lib=" $(/usr/bin/curl-config --libs)"
 elif test -e ../../../../Shared/Project/curl/Compile.sh; then
 	cd ../../../../Shared/Project/curl
 	chmod u+x Compile.sh
