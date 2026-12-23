@@ -299,6 +299,9 @@ std::string File_Mpeg4_sv3d_ProjectionType(int8u Value)
 #if defined(MEDIAINFO_ADPCM_YES)
     #include "MediaInfo/Audio/File_Adpcm.h"
 #endif
+#if defined(MEDIAINFO_DTS_YES)
+    #include "MediaInfo/Audio/File_Dts.h"
+#endif
 #if defined(MEDIAINFO_FLAC_YES)
     #include "MediaInfo/Audio/File_Flac.h"
 #endif
@@ -8510,6 +8513,14 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
             #if MEDIAINFO_DEMUX
                 Streams[moov_trak_tkhd_TrackID].Demux_Level=4; //Intermediate
             #endif //MEDIAINFO_DEMUX
+        }
+        #endif
+        #if defined(MEDIAINFO_DTS_YES)
+        if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)==__T("DTS"))
+        {
+            //Creating the parser
+            File_Dts* Parser=new File_Dts;
+            Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
         }
         #endif
         #if defined(MEDIAINFO_FLAC_YES)
