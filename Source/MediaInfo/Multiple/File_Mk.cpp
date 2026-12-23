@@ -2573,6 +2573,23 @@ void File_Mk::Data_Parse()
             Element_End0();
         Probe_Start(Probe_CueClusterPos<Probe_WindowEnd?Probe_CueClusterPos:Probe_WindowBegin, Segment_Cues_End);
     }
+
+    //End of the content parsed after a jump, the elements listed by a SeekHead found after the jump but located before it (e.g. mkvpropedit moving the SeekHead after the elements it appends at the end) are parsed now
+    const auto Position=File_Offset+Buffer_Offset+Element_Offset;
+    if (Segment_Seeks_RunBegin!=(int64u)-1 && !Probe_IsRunning && File_GoTo==(int64u)-1 && (Position==Segment_Offset_End || Position==Segment_Seeks_ParsedFrom))
+    {
+        Segment_Seeks_ParsedFrom=Segment_Seeks_RunBegin;
+        Segment_Seeks_RunBegin=(int64u)-1;
+        for (const auto& Seek : Segment_Seeks)
+            if (Seek.SeekID!=Elements::Segment_Cluster && Seek.SeekPosition>Segment_Seeks_JumpFrom && Seek.SeekPosition<Segment_Seeks_ParsedFrom && Seek.SeekPosition<Segment_Seeks_RunBegin)
+                Segment_Seeks_RunBegin=Seek.SeekPosition;
+        if (Segment_Seeks_RunBegin!=(int64u)-1 || Position!=Segment_Offset_End)
+        {
+            while (Element_Level>(size_t)(Element_Offset==Element_Size?2:1))
+                Element_End0();
+            JumpTo(Segment_Seeks_RunBegin!=(int64u)-1?Segment_Seeks_RunBegin:Segment_Offset_End);
+        }
+    }
 }
 
 //***************************************************************************
@@ -2959,6 +2976,7 @@ void File_Mk::Segment()
     Segment_Offset_End=File_Offset+Buffer_Offset+Element_TotalSize_Get();
     Segment_Tracks_Count=0;
     Segment_Tracks_SeekBack_Attempted=false;
+    Segment_Seeks.clear();
 
     #if MEDIAINFO_TRACE
         Trace_Segment_Cluster_Count=0;
@@ -3557,6 +3575,11 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
                     GoToAfter=Segment_Seeks[Pos].SeekPosition;
                     break;
                 }
+            if (GoToAfter!=(int64u)-1)
+            {
+                Segment_Seeks_JumpFrom=File_Offset+Buffer_Offset+Element_Size;
+                Segment_Seeks_RunBegin=GoToAfter;
+            }
             if (!Probe_Decide(GoToAfter))
             {
                 if (GoToAfter!=(int64u)-1)
@@ -3842,8 +3865,6 @@ void File_Mk::Segment_Info_WritingApp()
 //---------------------------------------------------------------------------
 void File_Mk::Segment_SeekHead()
 {
-    Segment_Seeks.clear();
-
     #if MEDIAINFO_TRACE
         Trace_Segment_SeekHead_Seek_Count=0;
     #endif // MEDIAINFO_TRACE

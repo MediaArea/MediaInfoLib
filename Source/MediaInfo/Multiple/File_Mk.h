@@ -626,6 +626,9 @@ private :
         }
     };
     std::vector<seek>   Segment_Seeks;
+    int64u              Segment_Seeks_JumpFrom{(int64u)-1}; //End of the content parsed before the jump after the first pass
+    int64u              Segment_Seeks_RunBegin{(int64u)-1}; //Start of the content parsed sequentially since the last jump
+    int64u              Segment_Seeks_ParsedFrom{(int64u)-1}; //Start of the content already parsed up to the end of the segment
     int64u              Segment_Cluster_First{(int64u)-1};
     int64u              Segment_Cluster_End{(int64u)-1};
     int64u              Segment_Cues_End{};
