@@ -1269,7 +1269,7 @@ void MediaInfo_Config_DefaultLanguage (Translation &Info)
     "streamIdentifier;Stream identifier\n"
     "StreamKind;Kind of stream\n"
     "StreamKindID;Stream identifier\n"
-    "StreamKindPos;Stream identifier\n"
+    "StreamKindPos;Stream number\n"
     "StreamSize;Stream size\n"
     "StreamSize_Demuxed;Stream size when demuxed\n"
     "StreamSize_Encoded;Encoded stream size\n"
