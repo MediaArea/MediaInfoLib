@@ -515,6 +515,7 @@ void File_Aaf::StreamElement_Parse()
     }
     else
         Skip_XX(Element_Size,                                   "Data");
+    Loop_CheckValue(Count, 6, "Count"); //Key, flags and size
     vector<int16u> Sizes;
     vector<int16u> Keys;
     for (int16u Pos=0; Pos<Count; Pos++)
