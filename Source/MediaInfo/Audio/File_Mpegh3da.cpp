@@ -767,8 +767,16 @@ void File_Mpegh3da::mpegh3daConfig()
     coreSbrFrameLengthIndex=coreSbrFrameLengthIndex_Temp;
     Skip_SB(                                                    "cfg_reserved");
     Skip_SB(                                                    "receiverDelayCompensation");
+    referenceLayout=speaker_layout();
     SpeakerConfig3d(referenceLayout);
     FrameworkConfig3d();
+    // Not before SpeakerConfig3d(), which may fill the stream with the content of the previous configuration
+    mpegh3daCompatibleProfileLevelSet.clear();
+    for (size_t Pos=0; Pos<4; Pos++)
+    {
+        Mpegh3da_drcInstructionsUniDrc_Data[Pos].clear();
+        Mpegh3da_loudnessInfo_Data[Pos].clear();
+    }
     mpegh3daDecoderConfig();
     TEST_SB_SKIP(                                               "usacConfigExtensionPresent");
         mpegh3daConfigExtension();
@@ -956,6 +964,7 @@ void File_Mpegh3da::FrameworkConfig3d()
     numAudioObjects=0;
     numSAOCTransportChannels=0;
     numHOATransportChannels=0;
+    SignalGroups.clear();
 
     Element_Begin1("FrameworkConfig3d");
     Element_Begin1("Signals3d");
@@ -1219,7 +1228,7 @@ void File_Mpegh3da::mpegh3daUniDrcConfig()
     Get_S1 (7, C.baseChannelCount,                              "baseChannelCount");
     Element_End0();
     if (!drcCoefficientsUniDrcCount)
-        Fill(Stream_Audio, 0, "TEMP_drcCoefficientsUniDrcCount", drcCoefficientsUniDrcCount); //TEMP
+        Fill(Stream_Audio, 0, "TEMP_drcCoefficientsUniDrcCount", drcCoefficientsUniDrcCount, 10, true); //TEMP
 
     for (int8u Pos=0; Pos<drcCoefficientsUniDrcCount; Pos++)
         drcCoefficientsUniDrc(); // in File_USAC.cpp
