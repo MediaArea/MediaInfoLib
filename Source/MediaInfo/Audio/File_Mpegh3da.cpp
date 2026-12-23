@@ -1006,6 +1006,8 @@ void File_Mpegh3da::FrameworkConfig3d()
 void File_Mpegh3da::mpegh3daDecoderConfig()
 {
     Elements.clear();
+    numElements_SceCpe=0;
+    numElements_Cpe=0;
 
     Element_Begin1("mpegh3daDecoderConfig");
     escapedValue(numElements, 4, 8, 16,                         "numElements");
@@ -1025,10 +1027,13 @@ void File_Mpegh3da::mpegh3daDecoderConfig()
         case ID_USAC_SCE:
             mpegh3daSingleChannelElementConfig(coreSbrFrameLengthIndex_Mapping[coreSbrFrameLengthIndex].sbrRatioIndex);
             Elements.push_back(usac_element(ID_USAC_SCE));
+            numElements_SceCpe++;
             break;
         case ID_USAC_CPE:
             mpegh3daChannelPairElementConfig(coreSbrFrameLengthIndex_Mapping[coreSbrFrameLengthIndex].sbrRatioIndex);
             Elements.push_back(usac_element(ID_USAC_CPE));
+            numElements_SceCpe++;
+            numElements_Cpe++;
             break;
         case ID_USAC_LFE:
             Elements.push_back(usac_element(ID_USAC_LFE));
@@ -1435,11 +1440,10 @@ void File_Mpegh3da::MCTConfig()
 void File_Mpegh3da::TccConfig()
 {
     Element_Begin1("TccConfig");
-    for(int32u Pos=0; Pos<numElements; Pos++)
-    {
-        if(Elements.size()>Pos && (Elements[Pos].Type==ID_USAC_SCE || Elements[Pos].Type==ID_USAC_CPE))
-            Skip_S1(2,                                       "tccMode");
-    }
+    int32u tccMode_Count=numElements_SceCpe;
+    Loop_CheckValue_BS(tccMode_Count, 2, "tccMode");
+    for(int32u Pos=0; Pos<tccMode_Count; Pos++)
+        Skip_S1(2,                                              "tccMode");
     Element_End0();
 }
 
@@ -1587,18 +1591,16 @@ void File_Mpegh3da::ICGConfig()
 {
     Element_Begin1("ICGConfig");
     TEST_SB_SKIP(                                               "ICPresent");
-        for (int32u Pos=0; Pos<numElements; Pos++)
-        {
-            if (Elements.size()>Pos && Elements[Pos].Type==ID_USAC_CPE)
-                Skip_SB(                                        "ICinCPE");
-        }
+        int32u ICinCPE_Count=numElements_Cpe;
+        Loop_CheckValue_BS(ICinCPE_Count, 1, "ICinCPE");
+        for (int32u Pos=0; Pos<ICinCPE_Count; Pos++)
+            Skip_SB(                                            "ICinCPE");
 
         TEST_SB_SKIP(                                           "ICGPreAppliedPresent");
-            for (int32u Pos=0; Pos<numElements; Pos++)
-            {
-                if (Elements.size()>Pos && Elements[Pos].Type==ID_USAC_CPE)
-                    Skip_SB(                                     "ICGPreAppliedCPE");
-            }
+            int32u ICGPreAppliedCPE_Count=numElements_Cpe;
+            Loop_CheckValue_BS(ICGPreAppliedCPE_Count, 1, "ICGPreAppliedCPE");
+            for (int32u Pos=0; Pos<ICGPreAppliedCPE_Count; Pos++)
+                Skip_SB(                                        "ICGPreAppliedCPE");
         TEST_SB_END();
     TEST_SB_END();
     Element_End0();
@@ -2139,10 +2141,7 @@ void File_Mpegh3da::mhaC()
 //---------------------------------------------------------------------------
 size_t File_Mpegh3da::num_objects_Get()
 {
-    size_t num_signals_InElements=0;
-    for (size_t i=0; i<Elements.size(); i++)
-        if (Elements[i].Type==ID_USAC_SCE || Elements[i].Type==ID_USAC_CPE)
-            num_signals_InElements++;
+    size_t num_signals_InElements=numElements_SceCpe;
     size_t num_signals_InSignals=0;
     for (size_t i=0; i<SignalGroups.size(); i++)
     {
