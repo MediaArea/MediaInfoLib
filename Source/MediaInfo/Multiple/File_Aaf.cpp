@@ -504,9 +504,17 @@ void File_Aaf::StreamElement_Parse()
     //Parsing
     Element_Info1(Streams[Streams_Pos]->Directory_Pos);
     Element_Info1(Streams[Streams_Pos]->Name);
-    int16u Count;
-    Skip_L2(                                                    "0x204C?");
-    Get_L2 (Count,                                              "Count");
+    int8u ByteOrder=0;
+    if (Streams[Streams_Pos]->Name==__T("properties")) //The other streams (indexes of sets and vectors, referenced properties, data) have another layout
+        Peek_L1(ByteOrder);
+    int16u Count=0;
+    if (ByteOrder==0x4C) //Little endian, the big endian form (0x42) is not parsed
+    {
+        Skip_L2(                                                "0x204C?");
+        Get_L2 (Count,                                          "Count");
+    }
+    else
+        Skip_XX(Element_Size,                                   "Data");
     vector<int16u> Sizes;
     vector<int16u> Keys;
     for (int16u Pos=0; Pos<Count; Pos++)
