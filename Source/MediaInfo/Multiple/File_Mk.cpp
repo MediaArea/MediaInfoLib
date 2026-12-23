@@ -3539,7 +3539,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
     Frame_Count++;
     if (Probe_IsRunning && !Probe_Stream_Count)
         Probe_End(); //Enough content from the probe of the middle of the file
-    if (!Status[IsFilled] && (Stream_Count==0 || Frame_Count>(Config->ParseSpeed?512:3)*Stream.size()))
+    if (!Status[IsFilled] && Laces_Pos+1>=Laces.size() && (Stream_Count==0 || Frame_Count>(Config->ParseSpeed?512:3)*Stream.size())) //At the end of a laced block: without a jump the next laces must still be parsed, and the parser gets all the frames of the block
     {
         #if MEDIAINFO_ADVANCED
             if (Config->TimeCode_Dumps && Config->ParseSpeed<1.0 && File_Offset+Buffer_Offset+Element_Size<Segment_Offset_End)
@@ -3565,8 +3565,6 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
                     JumpTo(Segment_Offset_End);
             }
         }
-
-        Laces.clear();
     }
 
     Laces_Pos++;
