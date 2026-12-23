@@ -208,6 +208,45 @@ void File_Flac::Header_Parse()
     Get_S1 (7, BLOCK_TYPE,                                      "BLOCK_TYPE");
     BS_End();
     Get_B3 (Length,                                             "Length");
+
+    //Some files have a PICTURE block length smaller than the picture it contains, the next block is then after the picture
+    if (BLOCK_TYPE==Flac::PICTURE && !IsSub && Length>=32 && File_Offset+Buffer_Offset+Element_Offset+Length<=File_Size)
+    {
+        if (Buffer_Offset+Element_Offset+Length>Buffer_Size)
+        {
+            Element_WaitForMoreData();
+            return;
+        }
+        const int8u* Picture=Buffer+Buffer_Offset+(size_t)Element_Offset;
+        int64u Fields_Size=32+(int64u)BigEndian2int32u(Picture+4); //Up to the MIME type
+        if (Fields_Size<=Length)
+            Fields_Size+=BigEndian2int32u(Picture+Fields_Size-24); //Up to the description
+        if (Fields_Size<=Length)
+        {
+            int64u Picture_Size=Fields_Size+BigEndian2int32u(Picture+Fields_Size-4);
+            if (Picture_Size>Length && File_Offset+Buffer_Offset+Element_Offset+Picture_Size+2<=File_Size && Element_Offset+Picture_Size+2<=Buffer_MaximumSize)
+            {
+                if (Buffer_Offset+Element_Offset+Picture_Size+2>Buffer_Size)
+                {
+                    Element_WaitForMoreData();
+                    return;
+                }
+                auto IsNextHeader=[&](int64u Offset) -> bool
+                {
+                    if (Last_metadata_block)
+                        return (BigEndian2int16u(Picture+(size_t)Offset)&0xFFFE)==0xFFF8;
+                    int8u Next_BLOCK_TYPE=Picture[(size_t)Offset]&0x7F;
+                    return Next_BLOCK_TYPE && Next_BLOCK_TYPE<=Flac::PICTURE;
+                };
+                if (!IsNextHeader(Length) && IsNextHeader(Picture_Size))
+                {
+                    Param_Info2(Picture_Size, " bytes (picture size)");
+                    Fill_Conformance(conformance::Flac_Length_LessThanPictureSize, {{"actual", Length}, {"expected", Picture_Size}});
+                    Length=(int32u)Picture_Size;
+                }
+            }
+        }
+    }
     }
 
     //Filling
@@ -405,7 +444,11 @@ void File_Flac::PICTURE()
     Skip_B4(                                                    "Number of colors used");
     Get_B4 (Data_Size,                                          "Data size");
     if (Element_Offset+Data_Size>Element_Size)
-        return; //There is a problem
+    {
+        Fill_Conformance(conformance::Flac_DataSize_MoreThanBlock, {{"actual", Data_Size}, {"expected", Element_Size-Element_Offset}});
+        Trusted_IsNot("Data size is larger than the block");
+        return;
+    }
     auto Element_Size_Save=Element_Size;
     Element_Size=Element_Offset+Data_Size;
 
