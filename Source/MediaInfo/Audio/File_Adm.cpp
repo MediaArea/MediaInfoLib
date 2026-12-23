@@ -2521,6 +2521,7 @@ struct Item_Struct {
     bitset<64> Attributes_Present;
     vector<vector<string> > Elements;
     vector<adm_error> Errors[error_Type_Max][source_Max];
+    bool IsFromElement = false; // audioTrack: from an audioTrack element, not added for a track index without audioTrack
 
     void AddError(error_Type Type, adm_error NewValue, source Source = Source_ADM)
     {
@@ -5467,7 +5468,8 @@ void frameFormat_Check(file_adm_private* File_Adm_Private) {
 }
 
 //---------------------------------------------------------------------------
-void audioTrack_Check(file_adm_private* /*File_Adm_Private*/) {
+void audioTrack_Check(file_adm_private* File_Adm_Private) {
+    File_Adm_Private->Items[item_audioTrack].Items.back().IsFromElement = true;
 }
 
 //---------------------------------------------------------------------------
@@ -8121,11 +8123,6 @@ void File_Adm::Streams_Fill()
             Ztring Summary = Ztring().From_UTF8(File_Adm_Private->Items[item_##NAME].Items[i].Attributes[NAME##_##ATTRIBUTE]); \
             string P = Apply_Init(*this, item_Infos[item_##NAME].Name, i, File_Adm_Private->Items[item_##NAME], Summary); \
 
-    #define FILL_START_SUB(NAME,ATTRIBUTE,FIELD) \
-        for (size_t i = 0; i < File_Adm_Private->Items[item_##NAME].Items.size(); i++) { \
-            Ztring Summary = Ztring().From_UTF8(File_Adm_Private->Items[item_##NAME].Items[i].Attributes[NAME##_##ATTRIBUTE]); \
-            string P = Apply_Init(*this, FIELD, i, File_Adm_Private->Items[item_##NAME], Summary); \
-
     #define FILL_START_SUB_OFFSET(NAME,ELEMENT__,OFFSET) \
         auto OFFSET##_Previous = OFFSET; \
         OFFSET += File_Adm_Private->Items[item_##NAME].Items[i].Elements[NAME##_##ELEMENT__].size(); \
@@ -8773,13 +8770,23 @@ void File_Adm::Streams_Fill()
     else if (!File_Adm_Private->Items[item_audioTrack].Items.empty())
     {
         Fill(Stream_Audio, 0, "Transport0", "Yes");
-        FILL_START_SUB(audioTrack, formatDefinition, "Transport0 TrackIndex")
-            FILL_E(audioTrack, audioTrackUIDRef, nullptr);
-            if (Full)
-                LINK(audioTrack, "TrackUID", audioTrackUIDRef, audioTrackUID);
+        auto IsFound = false;
+        for (size_t i = 0; i < Tracks.size(); i++) {
+            if (!Tracks[i].Elements[audioTrack_audioTrackUIDRef].empty() || Tracks[i].IsFromElement) {
+                IsFound = true;
+                const auto P = Apply_Init(*this, "Transport0 TrackIndex", i, File_Adm_Private->Items[item_audioTrack], Ztring().From_UTF8(Tracks[i].Attributes[audioTrack_formatDefinition]));
+                FILL_E(audioTrack, audioTrackUIDRef, nullptr);
+                if (Full)
+                    LINK(audioTrack, "TrackUID", audioTrackUIDRef, audioTrackUID);
+            }
             if (!File_Adm_Private->Items[item_transportTrackFormat].Items.empty() && i + 1 >= File_Adm_Private->Items[item_transportTrackFormat].Items.front().Elements[transportTrackFormat_audioTrack].size()) {
                 break; // TODO: support 2 transport
             }
+        }
+        if (!IsFound) {
+            // In the text output, the transport is named with its number ("Transport #1") only when another field of the transport follows
+            Fill(Stream_Audio, 0, "Transport0 Pos", 0);
+            Fill_SetOptions(Stream_Audio, 0, "Transport0 Pos", "N NIY");
         }
     }
 
