@@ -691,6 +691,7 @@ private :
     void Segment_Tracks_TrackEntry_Video_Colour_MasteringMetadata_Primary(int8u i);
     void Segment_Tracks_TrackEntry_Video_Colour_MasteringMetadata_Luminance(int8u i);
     void JumpTo(int64u GoTo);
+    bool Stream_IsWaitingForLateTrack() const;
     bool Probe_Decide(int64u GoToAfter);
     void Probe_Start(int64u ByteStart, int64u GoToAfter);
     void Probe_End();
