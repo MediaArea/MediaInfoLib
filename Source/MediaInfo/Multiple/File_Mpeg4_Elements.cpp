@@ -6471,7 +6471,9 @@ void File_Mpeg4::moov_trak_mdia_hdlr()
             int8u Size;
             Peek_B1(Size);
             bool IsMacStyle;
-            if (Size<0x20 || Element_Offset+1+Size==Element_Size || Element_Offset+1+Size==Pos || (Pos+1<Element_Size && Element_Offset+2+Size==Pos))
+            if (Size>=0x20 && Size<0x7F && Pos+1==Element_Size && !IsQt())
+                IsMacStyle=false; //ISO style fully filling the box, a printable ASCII first character may match the QuickTime style tests by chance
+            else if (Size<0x20 || Element_Offset+1+Size==Element_Size || Element_Offset+1+Size==Pos || (Pos+1<Element_Size && Element_Offset+2+Size==Pos))
             {
                 IsMacStyle=true;
                 if (Element_Offset+Size==Element_Size)
