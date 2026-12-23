@@ -198,7 +198,7 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
     #endif //MEDIAINFO_TRACE
 
     //Parsing
-    int32u Width, Height, CompressionMethod, Palette;
+    int32u Width, Height, CompressionMethod;
     int16u BitsPerPixel;
     Skip_L4(                                                    "Size");
     Get_L4 (Width,                                              "Width");
@@ -209,14 +209,13 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
     Skip_L4(                                                    "Image size");
     Skip_L4(                                                    "Horizontal resolution");
     Skip_L4(                                                    "Vertical resolution");
-    Get_L4 (Palette,                                            "Number of colors in the color palette");
+    Skip_L4(                                                    "Number of colors in the color palette");
     Skip_L4(                                                    "Number of important colors used");
 
     FILLING_BEGIN();
-        bool IsGray=false;
         bool IsRGB=false;
         bool IsAlpha=false;
-        if (Palette)
+        if (BitsPerPixel && BitsPerPixel<=8) //Pixels are palette indexes, a number of colours of 0 meaning 2^BitsPerPixel; above, the palette only helps the display
         {
             BitsPerPixel=8; //It is a palette
             IsRGB=true;
@@ -229,7 +228,7 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
         {
             switch (BitsPerPixel)
             {
-                case  8: IsGray=true; break;
+                case 16:
                 case 24: IsRGB=true; break;
                 case 32: IsRGB=true; IsAlpha=true; break;
             }
@@ -257,8 +256,6 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
         string ColorSpace;
         if (IsRGB)
             ColorSpace+="RGB";
-        if (IsGray)
-            ColorSpace+="Y";
         if (IsAlpha)
             ColorSpace+="A";
         Fill(Stream_Image, 0, Image_ColorSpace, ColorSpace);
