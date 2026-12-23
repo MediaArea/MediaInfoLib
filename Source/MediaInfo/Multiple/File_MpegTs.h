@@ -127,6 +127,7 @@ private :
     void Streams_Update_Programs();
     void Streams_Update_Programs_Reset();
     void Streams_Update_Programs_PerStream(size_t StreamID);
+    void Streams_Update_Programs_StreamOrder(size_t StreamID, stream_t StreamKind, size_t StreamPos);
     void Streams_Update_Programs_DolbyVision_Pairs();
     void Streams_Update_Programs_DolbyVision_EL(size_t StreamID, size_t StreamPos);
     void Streams_Update_EPG();
