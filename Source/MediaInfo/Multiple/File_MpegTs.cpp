@@ -1109,24 +1109,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 Fill((stream_t)StreamKind, StreamPos, General_MenuID_String, Decimal_Hexa(Temp->program_numbers[Pos]), Pos==0);
             }
 
-            //StreamOrder
-            Clear((stream_t)StreamKind, StreamPos, General_StreamOrder);
-            for (size_t program_FromStream=0; program_FromStream<Temp->program_numbers.size(); ++program_FromStream)
-            {
-                int16u program_number=Temp->program_numbers[program_FromStream];
-                std::vector<int16u> &programs_List=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].programs_List;
-                size_t programs_List_Pos=0;
-                for (; programs_List_Pos<programs_List.size(); ++programs_List_Pos)
-                    if (programs_List[programs_List_Pos]==program_number)
-                        break;
-                if (programs_List_Pos<programs_List.size())
-                {
-                    complete_stream::transport_stream::program &Program=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[program_number];
-                    for (size_t elementary_PID_Pos=0; elementary_PID_Pos<Program.elementary_PIDs.size(); ++elementary_PID_Pos)
-                        if (Program.elementary_PIDs[elementary_PID_Pos]==StreamID)
-                            Fill((stream_t)StreamKind, StreamPos, General_StreamOrder,  Ztring::ToZtring(programs_List_Pos)+__T('-')+Ztring::ToZtring(elementary_PID_Pos));
-                }
-            }
+            Streams_Update_Programs_StreamOrder(StreamID, (stream_t)StreamKind, StreamPos);
 
             //Special cases
             if ((stream_t)StreamKind==Stream_Video && Temp->Parser && Temp->Parser->Count_Get(Stream_Text))
@@ -1193,6 +1176,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 Fill(StreamKind_Last, StreamPos_Last, General_MenuID, Temp->program_numbers[Pos], 10, Pos==0);
                 Fill(StreamKind_Last, StreamPos_Last, General_MenuID_String, Decimal_Hexa(Temp->program_numbers[Pos]), Pos==0);
             }
+            Streams_Update_Programs_StreamOrder(StreamID, StreamKind_Last, StreamPos_Last);
         }
         else
         {
@@ -1230,6 +1214,29 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
     MergeGeneral(Temp, General_Encoded_Application);
     MergeGeneral(Temp, General_Encoded_Application_CompanyName);
     MergeGeneral(Temp, General_Encoded_Application_Name);
+}
+
+//---------------------------------------------------------------------------
+void File_MpegTs::Streams_Update_Programs_StreamOrder(size_t StreamID, stream_t StreamKind, size_t StreamPos)
+{
+    complete_stream::stream* Temp=Complete_Stream->Streams[StreamID];
+    Clear(StreamKind, StreamPos, General_StreamOrder);
+    for (size_t program_FromStream=0; program_FromStream<Temp->program_numbers.size(); ++program_FromStream)
+    {
+        int16u program_number=Temp->program_numbers[program_FromStream];
+        std::vector<int16u> &programs_List=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].programs_List;
+        size_t programs_List_Pos=0;
+        for (; programs_List_Pos<programs_List.size(); ++programs_List_Pos)
+            if (programs_List[programs_List_Pos]==program_number)
+                break;
+        if (programs_List_Pos<programs_List.size())
+        {
+            complete_stream::transport_stream::program &Program=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[program_number];
+            for (size_t elementary_PID_Pos=0; elementary_PID_Pos<Program.elementary_PIDs.size(); ++elementary_PID_Pos)
+                if (Program.elementary_PIDs[elementary_PID_Pos]==StreamID)
+                    Fill(StreamKind, StreamPos, General_StreamOrder, Ztring::ToZtring(programs_List_Pos)+__T('-')+Ztring::ToZtring(elementary_PID_Pos));
+        }
+    }
 }
 
 //---------------------------------------------------------------------------
