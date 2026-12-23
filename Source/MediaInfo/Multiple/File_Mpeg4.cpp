@@ -1564,6 +1564,10 @@ void File_Mpeg4::Streams_Finish()
             Fill(Stream_Video, StreamPos_Last, "Width_CleanAperture", Temp->second.CleanAperture_Width, 0, true);
             Fill(Stream_Video, StreamPos_Last, "Height_CleanAperture", Temp->second.CleanAperture_Height, 0, true);
             Fill(Stream_Video, StreamPos_Last, "PixelAspectRatio_CleanAperture", Temp->second.CleanAperture_PixelAspectRatio, 3, true);
+            const auto Width=Retrieve_Const(Stream_Video, StreamPos_Last, Video_Width_CleanAperture).To_float32();
+            const auto Height=Retrieve_Const(Stream_Video, StreamPos_Last, Video_Height_CleanAperture).To_float32();
+            if (Width && Height && Retrieve_Const(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_CleanAperture).To_float32())
+                Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio_CleanAperture, Width*Temp->second.CleanAperture_PixelAspectRatio/Height, 3, true); //More precise than from the rounded PAR
         }
 
         //Special case: QuickTime files and Stereo streams, there is a default value in QuickTime player, a QuickTime "standard"?

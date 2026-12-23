@@ -10905,6 +10905,10 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_pasp()
             float32 PixelAspectRatio=(float32)hSpacing/vSpacing;
             Clear(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio);
             Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
+            const auto Width=Retrieve_Const(Stream_Video, StreamPos_Last, Video_Width).To_float32();
+            const auto Height=Retrieve_Const(Stream_Video, StreamPos_Last, Video_Height).To_float32();
+            if (Width && Height && Retrieve_Const(Stream_Video, StreamPos_Last, Video_PixelAspectRatio).To_float32())
+                Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise than from the rounded PAR
             Streams[moov_trak_tkhd_TrackID].CleanAperture_PixelAspectRatio=PixelAspectRatio; //This is the PAR of the clean aperture
         }
     FILLING_END();
