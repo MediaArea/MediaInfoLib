@@ -6993,12 +6993,9 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
             if (DurationString1.size()>0)
                 DurationString1+=__T(" ");
             DurationString1+=Ztring::ToZtring(MM)+MediaInfoLib::Config.Language_Get(__T("mn"));
-            if (DurationString2.size()<5)
-            {
-                if (DurationString2.size()>0)
-                    DurationString2+=__T(" ");
-                DurationString2+=Ztring::ToZtring(MM)+MediaInfoLib::Config.Language_Get(__T("mn"));
-            }
+            if (DurationString2.size()>0)
+                DurationString2+=__T(" ");
+            DurationString2+=Ztring::ToZtring(MM)+MediaInfoLib::Config.Language_Get(__T("mn"));
             if (MM<10)
                 DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MM)+__T(":");
             else
