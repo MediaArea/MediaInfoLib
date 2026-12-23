@@ -1229,6 +1229,7 @@ File_Ac3::File_Ac3()
 
     //Temp
     Frame_Count_HD=0;
+    HD_AccessUnit_Next=(int64u)-1;
     addbsi_Buffer=NULL;
     addbsi_Buffer_Size=0;
     fscod=0;
@@ -1272,6 +1273,8 @@ File_Ac3::File_Ac3()
     HD_MajorSync_Parsed=false;
     Core_IsPresent=false;
     HD_IsPresent=false;
+    HD_AccessUnit_Skipped=false;
+    HD_IsPresent_BetweenCores=false;
     HD_HasAtmos=false;
     TimeStamp_IsPresent=false;
     TimeStamp_IsParsing=false;
@@ -1471,15 +1474,24 @@ void File_Ac3::Streams_Fill()
             Fill(Stream_Audio, 0, Audio_SamplingRate, AC3_SamplingRate[fscod]/Divider);
         if (frmsizecod/2<19)
         {
-            if (Frame_Count_HD)
-                Fill(Stream_Audio, 0, Audio_BitRate, "Unknown");
             int32u BitRate=AC3_BitRate[frmsizecod/2]*1000;
-            int32u TimeStamp_BitRate=0;
-            if (TimeStamp_Count && (TimeStamp_Count==Frame_Count || TimeStamp_Count>Frame_Count/2)) // In case of corrupted stream, check that there is a minimal count of timestamps
-                TimeStamp_BitRate+=float32_int32s(AC3_SamplingRate[fscod]/Divider/12.0f); // 12 = 1536 samples per frame / 128 bits per timestamp frame
-            Fill(Stream_Audio, 0, Audio_BitRate, BitRate/Divider);
-            if (TimeStamp_BitRate)
-                Fill(Stream_Audio, 0, Audio_BitRate_Encoded, BitRate/Divider+TimeStamp_BitRate);
+            if (Frame_Count_HD || HD_IsPresent_BetweenCores) //The core bit rate is not the bit rate of the whole stream
+            {
+                if (MediaInfoLib::Config.LegacyStreamDisplay_Get())
+                {
+                    Fill(Stream_Audio, 0, Audio_BitRate, "Unknown");
+                    Fill(Stream_Audio, 0, Audio_BitRate, BitRate/Divider);
+                }
+            }
+            else
+            {
+                int32u TimeStamp_BitRate=0;
+                if (TimeStamp_Count && (TimeStamp_Count==Frame_Count || TimeStamp_Count>Frame_Count/2)) // In case of corrupted stream, check that there is a minimal count of timestamps
+                    TimeStamp_BitRate+=float32_int32s(AC3_SamplingRate[fscod]/Divider/12.0f); // 12 = 1536 samples per frame / 128 bits per timestamp frame
+                Fill(Stream_Audio, 0, Audio_BitRate, BitRate/Divider);
+                if (TimeStamp_BitRate)
+                    Fill(Stream_Audio, 0, Audio_BitRate_Encoded, BitRate/Divider+TimeStamp_BitRate);
+            }
             if (CalculateDelay && Buffer_TotalBytes_FirstSynched>100 && BitRate>0)
             {
                 Fill(Stream_Audio, 0, Audio_Delay, (float)Buffer_TotalBytes_FirstSynched*8*1000/BitRate, 0);
@@ -1931,6 +1943,10 @@ void File_Ac3::Streams_Finish()
     const bool IsEac3=bsid_Max>0x0A && bsid_Max<=0x10 && numblkscod!=(int8u)-1;
     if (!IsSub)
     {
+        //The generic frame count is the count of HD access units, as without core and as below, not a mix of access units and core frames
+        if (Frame_Count_HD && Frame_Count_NotParsedIncluded!=(int64u)-1 && Frame_Count_NotParsedIncluded>=Frame_Count-Frame_Count_HD)
+            Frame_Count_NotParsedIncluded-=Frame_Count-Frame_Count_HD;
+
         int64u Frame_Count_ForDuration=0;
         if (Config->ParseSpeed>=1)
         {
@@ -1976,12 +1992,12 @@ void File_Ac3::Streams_Finish()
                         int64u SamplingCount=Frame_Count_HD*FrameDuration;
                         Fill(Stream_Audio, 0, Audio_Duration, SamplingCount/(((float64)HD_SamplingRate)/1000), 0);
                         Fill(Stream_Audio, 0, Audio_SamplingCount, SamplingCount);
-                        Fill(Stream_Audio, 0, Audio_BitRate, (File_Size-File_Offset_FirstSynched)/(SamplingCount/(((float64)HD_SamplingRate)/1000))*8, 0);
+                        Fill(Stream_Audio, 0, Audio_BitRate, ((float64)(File_Size-File_Offset_FirstSynched))*8*HD_SamplingRate/SamplingCount, 0);
                     }
                     Fill(Stream_Audio, 0, Audio_FrameCount, Frame_Count_HD);
                 }
             }
-            if (Core_IsPresent)
+            else if (Core_IsPresent) //With the HD part, the core frames are not the frames of the stream
             {
                 if (IsEac3)
                 {
@@ -2204,6 +2220,7 @@ void File_Ac3::Streams_Finish_PerProgram(size_t StreamPos, int8u Program)
 void File_Ac3::Read_Buffer_Unsynched()
 {
     delete[] Save_Buffer; Save_Buffer=NULL;
+    HD_AccessUnit_Next=(int64u)-1;
 
     if (File_GoTo==0)
         Synched_Init();
@@ -2245,6 +2262,22 @@ bool File_Ac3::Synchronize()
     if (MustParse_dac3 || MustParse_dec3)
         return true;
 
+    //Before the first major sync, TrueHD/MLP access units are not synchronization points, but their chain tells if they are between core frames
+    while (HD_AccessUnit_Next!=(int64u)-1 && HD_AccessUnit_Next>=Buffer_TotalBytes+Buffer_Offset && HD_AccessUnit_Next+2<=Buffer_TotalBytes+Buffer_Size)
+    {
+        const int16u AccessUnit_Header=BigEndian2int16u(Buffer+(size_t)(HD_AccessUnit_Next-Buffer_TotalBytes));
+        if (AccessUnit_Header==0x0B77)
+            break; //Next core frame
+        const int16u AccessUnit_Size=(AccessUnit_Header&0x0FFF)*2;
+        if (AccessUnit_Size<4)
+        {
+            HD_AccessUnit_Next=(int64u)-1; //Not an access unit
+            break;
+        }
+        HD_AccessUnit_Next+=AccessUnit_Size;
+        HD_AccessUnit_Skipped=true;
+    }
+
     //Synchronizing
     while (Buffer_Offset+8<=Buffer_Size)
     {
@@ -2267,6 +2300,8 @@ bool File_Ac3::Synchronize()
                 Buffer_Offset=0;
             return false;
         }
+        if (HD_AccessUnit_Next!=(int64u)-1 && HD_AccessUnit_Next>=Buffer_TotalBytes+Buffer_Offset && HD_AccessUnit_Next<Buffer_TotalBytes+Buffer_Size)
+            return false; //The size of the next access unit is not complete
 
         if (Buffer_Offset+7==Buffer_Size && CC3(Buffer+Buffer_Offset+4)!=0xF8726F && CC2(Buffer+Buffer_Offset)!=0x0B77 && CC2(Buffer+Buffer_Offset)!=0x770B)
             Buffer_Offset++;
@@ -2670,6 +2705,9 @@ void File_Ac3::Data_Parse()
 //---------------------------------------------------------------------------
 void File_Ac3::Core()
 {
+    if (!Save_Buffer && HD_AccessUnit_Skipped && HD_AccessUnit_Next==Buffer_TotalBytes+Buffer_Offset)
+        HD_IsPresent_BetweenCores=true;
+
     while (Element_Offset<Element_Size)
     {
         if (substreams_Count)
@@ -2681,6 +2719,9 @@ void File_Ac3::Core()
         if (substreams_Count)
             Element_End0();
     }
+
+    HD_AccessUnit_Next=(!Save_Buffer && !HD_MajorSync_Parsed)?(Buffer_TotalBytes+Buffer_Offset+Element_Size):(int64u)-1;
+    HD_AccessUnit_Skipped=false;
 
     if (acmod_Max[0][0]==(int8u)-1)
         return; //Waiting for the first sync frame
@@ -2718,7 +2759,7 @@ void File_Ac3::Core()
         //Filling
         if (!Status[IsAccepted])
             Accept("AC-3");
-        if (!Status[IsFilled] && Frame_Count>=Frame_Count_Valid)
+        if (!Status[IsFilled] && Frame_Count>=Frame_Count_Valid && (Frame_Count>1 || File_Offset+Buffer_Offset+Element_Size==File_Size) && (Frame_Count_HD || !HD_IsPresent_BetweenCores)) //HD access units of the stream may be in the next packets of the container (e.g. Blu-ray TrueHD) and are not counted before the first major sync, so the core frames alone are not enough to know what to fill
         {
             Fill("AC-3");
 
@@ -5786,6 +5827,7 @@ void File_Ac3::HD()
         if (Frame_Count==0)
             PTS_Begin=FrameInfo.PTS;
         Frame_Count++;
+        Frame_Count_HD++;
         Frame_Count_InThisBlock++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
             Frame_Count_NotParsedIncluded++;
