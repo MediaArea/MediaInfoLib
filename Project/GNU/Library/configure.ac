@@ -678,7 +678,7 @@ if test -d $with_libcurl; then
 		MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static $(${PKG_CONFIG:-pkg-config} --libs --static $libcurlpcfile)"
 	else
 		using_libcurl="custom"
-		LIBS="$LIBS $with_libcurl/lib $(${PKG_CONFIG:-pkg-config} --libs $libcurlpcfile)"
+		LIBS="$LIBS -L$with_libcurl/lib $(${PKG_CONFIG:-pkg-config} --libs $libcurlpcfile)"
 		MediaInfoLib_LIBS="$MediaInfoLib_LIBS $(${PKG_CONFIG:-pkg-config} --libs $libcurlpcfile)"
 	fi
 elif test "$with_libcurl" = "no"; then
