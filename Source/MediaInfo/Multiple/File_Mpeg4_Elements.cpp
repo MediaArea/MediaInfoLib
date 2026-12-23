@@ -10269,13 +10269,13 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_ddts()
         #if defined(MEDIAINFO_DTS_YES)
         if (ChannelLayout)
         {
-            Fill(Stream_Audio, 0, Audio_ChannelPositions, DTS_HD_SpeakerActivityMask(ChannelLayout).c_str());
-            Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, DTS_HD_SpeakerActivityMask2(ChannelLayout).c_str());
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, DTS_HD_SpeakerActivityMask(ChannelLayout).c_str());
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, DTS_HD_SpeakerActivityMask2(ChannelLayout).c_str());
         }
-        if (CoreLayout && CoreLayout<16)
+        else if (CoreLayout && CoreLayout<16)
         {
-            Fill(Stream_Audio, 0, Audio_ChannelPositions, (string(DTS_ChannelPositions[CoreLayout])+(CoreLFEPresent?", LFE":"")).c_str());
-            Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, (string(DTS_ChannelPositions2[CoreLayout])+(CoreLFEPresent?".1":"")).c_str());
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, (string(DTS_ChannelPositions[CoreLayout])+(CoreLFEPresent?", LFE":"")).c_str());
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, (string(DTS_ChannelPositions2[CoreLayout])+(CoreLFEPresent?".1":"")).c_str());
         }
         #endif //defined(MEDIAINFO_DTS_YES)
     FILLING_END();
