@@ -106,6 +106,7 @@ private :
         int64u Size;
         int8u* Buffer;
         size_t Buffer_MaxSize;
+        size_t Buffer_Size; //Count of bytes copied from the start of the stream
         vector<int32u> StreamOffsets;
 
         stream(const Ztring& Name_, size_t Directory_Pos_, int64u Size_)
@@ -115,7 +116,8 @@ private :
             ChildSID((int32u)-1),
             Size(Size_),
             Buffer(NULL),
-            Buffer_MaxSize(0)
+            Buffer_MaxSize(0),
+            Buffer_Size(0)
         {
         }
 

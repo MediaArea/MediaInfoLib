@@ -462,6 +462,8 @@ void File_Aaf::StreamElement()
         if (Offset>=(int64u)Streams[Streams_Pos]->Buffer_MaxSize || Element_Size>(int64u)Streams[Streams_Pos]->Buffer_MaxSize-Offset)
             return; // Write would exceed stream end
         memcpy(Streams[Streams_Pos]->Buffer+Offset, Buffer+Buffer_Offset, (size_t)Element_Size);
+        if (Offset==Streams[Streams_Pos]->Buffer_Size)
+            Streams[Streams_Pos]->Buffer_Size+=(size_t)Element_Size; //Not after a sector cut by the end of the file
     }
 
     //Next Element
@@ -495,6 +497,8 @@ void File_Aaf::StreamElement_Parse()
     {
         //We must change the buffer for keeping out
         Element_Size=Streams[Streams_Pos]->Size;
+        if (Element_Size>Streams[Streams_Pos]->Buffer_Size)
+            Element_Size=Streams[Streams_Pos]->Buffer_Size; //Chain of sectors shorter than the stream or sector cut by the end of the file
         File_Offset=Streams[Streams_Pos]->StreamOffsets[0];
         Buffer_Offset=0;
         Buffer=Streams[Streams_Pos]->Buffer;
@@ -557,6 +561,8 @@ void File_Aaf::StreamElement_Parse()
         }
         Element_End0();
     }
+    if (Element_Size<Streams[Streams_Pos]->Size)
+        Trusted_IsNot("Stream not complete");
 
     //
     if (Streams[Streams_Pos]->Buffer)
