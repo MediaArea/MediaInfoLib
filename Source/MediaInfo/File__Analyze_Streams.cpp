@@ -7034,29 +7034,22 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
             DurationString3+=__T("00.");
         }
 
-        //Milliseconds
-        if (MS>0 || Sec>0 || MM>0 || HH>0)
+        //Milliseconds (always present, so a duration of 0 is not an empty string)
+        if (DurationString1.size()>0)
+            DurationString1+=__T(" ");
+        DurationString1+=Ztring::ToZtring(MS)+MediaInfoLib::Config.Language_Get(__T("ms"));
+        if (HH==0 && MM==0)
         {
-            if (DurationString1.size()>0)
-                DurationString1+=__T(" ");
-            DurationString1+=Ztring::ToZtring(MS)+MediaInfoLib::Config.Language_Get(__T("ms"));
-            if (HH==0 && MM==0)
-            {
-                if (DurationString2.size()>0)
-                    DurationString2+=__T(" ");
-                DurationString2+=Ztring::ToZtring(MS)+MediaInfoLib::Config.Language_Get(__T("ms"));
-            }
-            if (MS<10)
-                DurationString3+=Ztring(__T("00"))+Ztring::ToZtring(MS);
-            else if (MS<100)
-                DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MS);
-            else
-                DurationString3+=Ztring::ToZtring(MS);
+            if (DurationString2.size()>0)
+                DurationString2+=__T(" ");
+            DurationString2+=Ztring::ToZtring(MS)+MediaInfoLib::Config.Language_Get(__T("ms"));
         }
+        if (MS<10)
+            DurationString3+=Ztring(__T("00"))+Ztring::ToZtring(MS);
+        else if (MS<100)
+            DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MS);
         else
-        {
-            DurationString3+=__T("000");
-        }
+            DurationString3+=Ztring::ToZtring(MS);
 
         if (Negative)
         {
