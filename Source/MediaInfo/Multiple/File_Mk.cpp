@@ -900,6 +900,22 @@ static Ztring Mk_Language_Normalized(const Ztring& Language)
 }
 
 //---------------------------------------------------------------------------
+// DefaultDuration is in whole nanoseconds, so 1/1.001 frame rates are not exact (e.g. 16683333 for 60000/1001), and the
+// rounding error at high frame rates is above the tolerance of the 1.001 detection when the frame rate is filled
+static float64 Mk_FrameRate_FromDefaultDuration(int64u DefaultDuration)
+{
+    const float64 FrameRate=((float64)1000000000)/DefaultDuration;
+    static const float64 Multipliers[]={1.000000, 1.001000, 1.001001};
+    for (const auto Multiplier : Multipliers)
+    {
+        const auto FrameRate_Int=float64_int64s(FrameRate*Multiplier);
+        if (FrameRate_Int && std::fabs(1000000000*Multiplier/FrameRate_Int-DefaultDuration)<1)
+            return FrameRate_Int/Multiplier;
+    }
+    return FrameRate;
+}
+
+//---------------------------------------------------------------------------
 void File_Mk::Streams_Finish()
 {
     Segment_Tags_Tag_Targets_Remap();
@@ -1119,7 +1135,7 @@ void File_Mk::Streams_Finish()
                             // Duration from tags not reliable, checking TrackDefaultDuration
                             if (CanBe1000 == CanBe1001 && Temp->second.TrackDefaultDuration)
                             {
-                                const float64 Duration_Default=((float64)1000000000)/Temp->second.TrackDefaultDuration;
+                                const float64 Duration_Default=Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration);
                                 if (float64_int64s(Duration_Default) - Duration_Default*1.001000 > -0.000002
                                  && float64_int64s(Duration_Default) - Duration_Default*1.001000 < +0.000002) // Detection of precise 1.001 (e.g. 24000/1001) taking into account precision of 32-bit float
                                 {
@@ -1276,17 +1292,19 @@ void File_Mk::Streams_Finish()
                  && FrameRate_Between[0]*1.1>FrameRate_Between[FrameRate_Between.size()-1]
                  && TimecodeScale)
                 {
-                    float Time=0;
+                    float64 Time=0;
                     for (size_t i=0; i<FrameRate_Between.size(); i++)
                         Time += FrameRate_Between[i];
                     Time /= FrameRate_Between.size();
 
+                    float64 FrameRate_FromCluster=0;
                     if (Temp->second.TrackDefaultDuration && Time>=Temp->second.TrackDefaultDuration/TimecodeScale*0.95 && Time<=Temp->second.TrackDefaultDuration/TimecodeScale*1.05)
-                        Time=(float)Temp->second.TrackDefaultDuration/TimecodeScale; //TrackDefaultDuration is maybe more precise than the time code
+                        FrameRate_FromCluster=Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration); //TrackDefaultDuration is maybe more precise than the time code
+                    else if (Time)
+                        FrameRate_FromCluster=1000000000/Time/TimecodeScale;
 
-                    if (Time)
+                    if (FrameRate_FromCluster)
                     {
-                        float32 FrameRate_FromCluster=1000000000/Time/TimecodeScale;
                         if (Temp->second.Parser)
                         {
                             float32 FrameRate_FromParser=Temp->second.Parser->Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).To_float32();
@@ -1319,9 +1337,8 @@ void File_Mk::Streams_Finish()
              && Temp->second.TrackDefaultDuration!=41999999 // Seen in some 24 fps stream, not the one for all frames
                 )
             {
-                float32 FrameRate_FromCluster=1000000000/(float32)Temp->second.TrackDefaultDuration;
                 if (Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).empty())
-                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate_FromCluster);
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration));
             }
 
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Mode, IsVfr?"VFR":"CFR");
