@@ -1450,8 +1450,10 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
         Buffer_Offset=(size_t)((int64u)-1-File_Offset);
     if (Buffer_Offset)
     {
-        if (Buffer_Offset>=FrameInfo.Buffer_Offset_End && FrameInfo_Next.DTS!=(int64u)-1)
+        if (Buffer_Offset>=FrameInfo.Buffer_Offset_End && (FrameInfo_Next.DTS!=(int64u)-1 || FrameInfo_Next.PTS!=(int64u)-1))
         {
+            if (FrameInfo_Next.DTS==(int64u)-1)
+                FrameInfo_Next.DTS=FrameInfo.DTS; //Only PTS from the container, the DTS computed by the parser goes on
             FrameInfo=FrameInfo_Next;
             FrameInfo_Next=frame_info();
         }
@@ -1719,7 +1721,7 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
         Sub->FrameInfo.Buffer_Offset_End=Sub->Buffer_Offset+Sub->Buffer_Size+ToAdd_Size;
     else if (Sub->FrameInfo_Previous.DTS!=(int64u)-1 || Sub->FrameInfo_Previous.PTS!=(int64u)-1)
         Sub->FrameInfo_Previous.Buffer_Offset_End=Sub->Buffer_Offset+Sub->Buffer_Size+ToAdd_Size;
-    if (Sub->FrameInfo_Previous.DTS!=(int64u)-1)
+    if (Sub->FrameInfo_Previous.DTS!=(int64u)-1 || Sub->FrameInfo_Previous.PTS!=(int64u)-1)
     {
         Sub->FrameInfo_Next=Sub->FrameInfo;
         Sub->FrameInfo=Sub->FrameInfo_Previous;
@@ -2982,8 +2984,10 @@ bool File__Analyze::Synchro_Manage_Test()
                     return false;
             }
         #endif //MEDIAINFO_DEMUX
-        if (Buffer_Offset>=FrameInfo.Buffer_Offset_End && FrameInfo_Next.DTS!=(int64u)-1)
+        if (Buffer_Offset>=FrameInfo.Buffer_Offset_End && (FrameInfo_Next.DTS!=(int64u)-1 || FrameInfo_Next.PTS!=(int64u)-1))
         {
+            if (FrameInfo_Next.DTS==(int64u)-1)
+                FrameInfo_Next.DTS=FrameInfo.DTS; //Only PTS from the container, the DTS computed by the parser goes on
             FrameInfo=FrameInfo_Next;
             FrameInfo_Next=frame_info();
         }
@@ -3391,8 +3395,10 @@ bool File__Analyze::Data_Manage()
                 Field_Count_Previous=Field_Count;
         }
 
-        if (Buffer_Offset+(Element_WantNextLevel?Element_Offset:Element_Size)>=FrameInfo.Buffer_Offset_End && FrameInfo_Next.DTS!=(int64u)-1)
+        if (Buffer_Offset+(Element_WantNextLevel?Element_Offset:Element_Size)>=FrameInfo.Buffer_Offset_End && (FrameInfo_Next.DTS!=(int64u)-1 || FrameInfo_Next.PTS!=(int64u)-1))
         {
+            if (FrameInfo_Next.DTS==(int64u)-1)
+                FrameInfo_Next.DTS=FrameInfo.DTS; //Only PTS from the container, the DTS computed by the parser goes on
             FrameInfo=FrameInfo_Next;
             FrameInfo_Next=frame_info();
             Frame_Count_InThisBlock=0;
