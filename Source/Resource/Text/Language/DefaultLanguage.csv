@@ -1240,7 +1240,7 @@ StreamID;Stream ID
 streamIdentifier;Stream identifier
 StreamKind;Kind of stream
 StreamKindID;Stream identifier
-StreamKindPos;Stream identifier
+StreamKindPos;Stream number
 StreamSize;Stream size
 StreamSize_Demuxed;Stream size when demuxed
 StreamSize_Encoded;Encoded stream size
