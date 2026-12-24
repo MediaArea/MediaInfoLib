@@ -2515,7 +2515,7 @@ Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
 
     if (Value.find(__T(" / "))==string::npos)
     {
-        if (Value.size()<7 || Value.find(__T("/String"))+7!=Value.size())
+        if (Language_Raw || Value.size()<7 || Value.find(__T("/String"))+7!=Value.size())
             return Language.Get(Value);
         Ztring Temp(Value);
         Temp.resize(Value.size()-7);
