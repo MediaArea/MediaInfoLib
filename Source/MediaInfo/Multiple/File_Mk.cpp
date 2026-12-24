@@ -3256,7 +3256,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
         const size_t Trace_Block_Count=streamItem.Trace_Segment_Cluster_Block_Count; //Copy, a finish during the parsing of the block deletes the streams
     #endif // MEDIAINFO_TRACE
     streamItem.PacketCount++;
-    if (streamItem.Searching_Payload || streamItem.Searching_TimeStamps || streamItem.Searching_TimeStamp_Start || !streamItem.BlockAdditions.empty())
+    if (streamItem.Searching_Payload || streamItem.Searching_TimeStamps || streamItem.Searching_TimeStamp_Start || streamItem.TimeCode_Start==(int64u)-1 || !streamItem.BlockAdditions.empty()) //First time stamp also of tracks without parser (e.g. subtitles), for their delay
     {
         //Parsing
         int16u TimeCodeU;
@@ -3539,7 +3539,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
     Frame_Count++;
     if (Probe_IsRunning && !Probe_Stream_Count)
         Probe_End(); //Enough content from the probe of the middle of the file
-    if (!Status[IsFilled] && (Stream_Count==0 || Frame_Count>(Config->ParseSpeed?512:3)*Stream.size()))
+    if (!Status[IsFilled] && Laces_Pos+1>=Laces.size() && (Stream_Count==0 || Frame_Count>(Config->ParseSpeed?512:3)*Stream.size()) && !Stream_IsWaitingForLateTrack()) //At the end of a laced block: without a jump the next laces must still be parsed, and the parser gets all the frames of the block
     {
         #if MEDIAINFO_ADVANCED
             if (Config->TimeCode_Dumps && Config->ParseSpeed<1.0 && File_Offset+Buffer_Offset+Element_Size<Segment_Offset_End)
@@ -3565,8 +3565,6 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
                     JumpTo(Segment_Offset_End);
             }
         }
-
-        Laces.clear();
     }
 
     Laces_Pos++;
@@ -6213,6 +6211,29 @@ void File_Mk::JumpTo (int64u GoToValue)
         return;
     }
     GoTo(GoToValue);
+}
+
+//---------------------------------------------------------------------------
+bool File_Mk::Stream_IsWaitingForLateTrack() const
+{
+    //A track starting later (e.g. delayed with mkvmerge, or subtitles) gets no block during the quick scan if the other tracks have many blocks per second (e.g. TrueHD)
+    //Every track is waited for until its first block, and a track with a payload parser until its parser accepts the stream (some parsers need several frames),
+    //up to 30 seconds after the first block of the file so a track without block or with an unrecognized payload does not make the whole file parsed
+    if (!Config->ParseSpeed || !TimecodeScale)
+        return false;
+    int64u TimeCode_First=(int64u)-1;
+    bool IsWaiting=false;
+    for (const auto& Item : Stream)
+    {
+        if (Item.first==(int64u)-1)
+            continue; //Track entry without track number, no block refers to it
+        const auto& Stream_Item=Item.second;
+        if (Stream_Item.TimeCode_Start<TimeCode_First)
+            TimeCode_First=Stream_Item.TimeCode_Start;
+        if (!Stream_Item.PacketCount || (Stream_Item.Searching_Payload && Stream_Item.Parser && !Stream_Item.Parser->Status[IsAccepted]))
+            IsWaiting=true;
+    }
+    return IsWaiting && TimeCode_First!=(int64u)-1 && Segment_Cluster_TimeCode_Value<TimeCode_First+30000000000ULL/TimecodeScale;
 }
 
 //---------------------------------------------------------------------------
