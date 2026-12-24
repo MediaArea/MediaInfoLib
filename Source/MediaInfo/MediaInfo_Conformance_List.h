@@ -1217,6 +1217,13 @@ CONFORMANCE_MESSAGE(Avc_AVCLevelIndication_LessThanLevelIdc,                    
 CONFORMANCE_MESSAGE(Dirac_SequenceHeaderValue_NotPermitted0,                        Conformance_Error,          "sequence_header {name}",                   "{name} is not permitted|actual: 0")
 
 //***************************************************************************
+// FLAC
+//***************************************************************************
+
+CONFORMANCE_MESSAGE(Flac_Length_LessThanPictureSize,                                Conformance_Error,          "PICTURE Length",                           "Length is less than the picture size|actual: {actual}|expected: {expected}")
+CONFORMANCE_MESSAGE(Flac_DataSize_MoreThanBlock,                                    Conformance_Error,          "PICTURE DataSize",                         "Data size is more than what the block can contain|actual: {actual}|expected: <={expected}")
+
+//***************************************************************************
 // GXF (time code)
 //***************************************************************************
 
