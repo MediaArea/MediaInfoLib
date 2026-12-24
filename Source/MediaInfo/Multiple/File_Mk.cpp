@@ -3276,11 +3276,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
                 FILLING_END();
             }
             if (streamItem.Searching_TimeStamps)
-            {
                 streamItem.TimeCodes.push_back(Segment_Cluster_TimeCode_Value+TimeCode);
-                if (streamItem.TimeCodes.size()>128)
-                    streamItem.Searching_TimeStamps=false;
-            }
             Segment_Cluster_BlockGroup_Block_TimeCode=Segment_Cluster_TimeCode_Value+TimeCode; //The block additions are about a frame of the track
             if (!streamItem.BlockAdditions.empty() && (streamItem.TimeCode_Last==(int64u)-1 || streamItem.TimeCode_Last<Segment_Cluster_BlockGroup_Block_TimeCode))
                 streamItem.TimeCode_Last=Segment_Cluster_BlockGroup_Block_TimeCode; //The last one is the one with the highest time stamp
