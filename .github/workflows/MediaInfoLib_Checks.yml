@@ -18,6 +18,8 @@ jobs:
         os: [ubuntu-26.04, ubuntu-26.04-arm, macos-26, windows-latest]
         environement: [gcc, utf8, minified, minimal, minimal-with-xml, cmake, cmake-dll]
         exclude:
+          # macOS jobs disabled: not enough macOS runners at GitHub (remove this entry for enabling them again)
+          - os: macos-26
           # 2 macOS jobs (the scarcest runners): with and without Unicode, curl and graphviz linked with Unicode
           - os: macos-26
             environement: minified
