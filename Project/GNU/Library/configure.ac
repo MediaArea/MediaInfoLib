@@ -678,7 +678,7 @@ if test -d $with_libcurl; then
 		MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static $(${PKG_CONFIG:-pkg-config} --libs --static $libcurlpcfile)"
 	else
 		using_libcurl="custom"
-		LIBS="$LIBS $with_libcurl/lib $(${PKG_CONFIG:-pkg-config} --libs $libcurlpcfile)"
+		LIBS="$LIBS -L$with_libcurl/lib $(${PKG_CONFIG:-pkg-config} --libs $libcurlpcfile)"
 		MediaInfoLib_LIBS="$MediaInfoLib_LIBS $(${PKG_CONFIG:-pkg-config} --libs $libcurlpcfile)"
 	fi
 elif test "$with_libcurl" = "no"; then
@@ -723,10 +723,11 @@ elif test -e /usr/bin/curl-config; then
 		LIBS="$LIBS $(/usr/bin/curl-config --libs)"
 	else
 		using_libcurl="system"
-		LIBS="$LIBS $(${PKG_CONFIG:-pkg-config} --libs libcurl)"
+		LIBS="$LIBS $(/usr/bin/curl-config --libs)"
 		MediaInfoLib_LIBS="$MediaInfoLib_LIBS $(/usr/bin/curl-config --libs)"
 		MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static $(/usr/bin/curl-config --libs)"
 	fi
+	Curl_Lib=" $(/usr/bin/curl-config --libs)"
 elif test -e ../../../../Shared/Project/curl/Compile.sh; then
 	cd ../../../../Shared/Project/curl
 	chmod u+x Compile.sh
