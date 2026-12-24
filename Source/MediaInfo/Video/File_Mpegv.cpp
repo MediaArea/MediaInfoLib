@@ -3010,6 +3010,85 @@ bool File_Mpegv::Header_Parser_QuickSearch()
 }
 
 //---------------------------------------------------------------------------
+// Size after the start code of an MPEG-PS pack header, system header or PES packet with a valid header, else 0
+static size_t Mpegv_MpegPs_Element_Size(int8u start_code, const int8u* Buffer, size_t Size)
+{
+    switch (start_code)
+    {
+        case 0xB9 : //MPEG_program_end_code, nothing to check
+                    return 0;
+        case 0xBA : //pack_header
+                    if (Size>=10 && (Buffer[0]&0xC4)==0x44) //MPEG-2
+                    {
+                        if (!(Buffer[2]&0x04) || !(Buffer[4]&0x04) || !(Buffer[5]&0x01) || (Buffer[8]&0x03)!=0x03)
+                            return 0;
+                        return 10+(Buffer[9]&0x07);
+                    }
+                    if (Size>=8 && (Buffer[0]&0xF1)==0x21) //MPEG-1
+                    {
+                        if (!(Buffer[2]&0x01) || !(Buffer[4]&0x01) || !(Buffer[5]&0x80) || !(Buffer[7]&0x01))
+                            return 0;
+                        return 8;
+                    }
+                    return 0;
+        case 0xBB : //system_header
+                    {
+                    if (Size<8)
+                        return 0;
+                    size_t header_length=BigEndian2int16u(Buffer);
+                    if (header_length<6 || !(Buffer[2]&0x80) || !(Buffer[4]&0x01) || !(Buffer[6]&0x20))
+                        return 0;
+                    return 2+header_length;
+                    }
+        default   : ;
+    }
+
+    //PES packet
+    if (Size<2)
+        return 0;
+    size_t PES_packet_length=BigEndian2int16u(Buffer);
+    if (!PES_packet_length) //Permitted only in transport streams
+        return 0;
+    switch (start_code)
+    {
+        case 0xBC : //program_stream_map
+        case 0xBE : //padding_stream
+        case 0xBF : //private_stream_2
+        case 0xF0 : //ECM
+        case 0xF1 : //EMM
+        case 0xF2 : //DSMCC
+        case 0xF8 : //H.222.1 type E
+        case 0xFF : //program_stream_directory
+                    return 2+PES_packet_length; //No PES header
+        default   : ;
+    }
+    if (Size>=5 && (Buffer[2]&0xC0)==0x80) //MPEG-2
+    {
+        if (3+(size_t)Buffer[4]>PES_packet_length || 5+(size_t)Buffer[4]>Size)
+            return 0;
+        return 2+PES_packet_length;
+    }
+    size_t Pos=2; //MPEG-1
+    while (Pos<Size && Pos<2+16 && Buffer[Pos]==0xFF) //stuffing_byte
+        Pos++;
+    if (Pos+2<=Size && (Buffer[Pos]&0xC0)==0x40) //STD_buffer
+        Pos+=2;
+    if (Pos>=Size)
+        return 0;
+    if (Buffer[Pos]==0x0F)
+        Pos++;
+    else if ((Buffer[Pos]&0xF1)==0x21) //PTS
+        Pos+=5;
+    else if ((Buffer[Pos]&0xF1)==0x31) //PTS and DTS
+        Pos+=10;
+    else
+        return 0;
+    if (Pos>Size || Pos-2>PES_packet_length)
+        return 0;
+    return 2+PES_packet_length;
+}
+
+//---------------------------------------------------------------------------
 void File_Mpegv::Data_Parse()
 {
     //Parsing
@@ -3028,6 +3107,23 @@ void File_Mpegv::Data_Parse()
         default:
             if (Element_Code>=0x01
              && Element_Code<=0xAF) slice_start();
+            else if (!IsSub && !Status[IsAccepted])
+            {
+                //A valid MPEG-PS element followed by another one before the first frame means a program or PES stream, other system start codes may be junk in an elementary stream
+                size_t MpegPs_Size=Mpegv_MpegPs_Element_Size((int8u)Element_Code, Buffer+Buffer_Offset, (size_t)Element_Size);
+                size_t MpegPs_End=Buffer_Offset+MpegPs_Size;
+                bool MpegPs_IsCoherent;
+                if (MpegPs_End+4<=Buffer_Size)
+                    MpegPs_IsCoherent=BigEndian2int24u(Buffer+MpegPs_End)==0x000001 && Buffer[MpegPs_End+3]>=0xB9;
+                else if (File_Offset+Buffer_Size<File_Size)
+                    MpegPs_IsCoherent=true; //Next element not yet available, the header is enough
+                else
+                    MpegPs_IsCoherent=MpegPs_End==Buffer_Size; //Element ending with the file
+                if (MpegPs_Size && MpegPs_IsCoherent)
+                    Reject("MPEG Video");
+                else
+                    Trusted_IsNot("Unattended element");
+            }
             else
                 Trusted_IsNot("Unattended element");
     }
