@@ -1080,9 +1080,9 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_apvC=0x61707643;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_ARES=0x41524553;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_AORD=0x414F5244;
+    const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_au2C=0x61753243;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_av1C=0x61763143;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_av2C=0x61763243;
-    const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_av2c=0x61763263;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_avcC=0x61766343;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_avcE=0x61766345;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_bitr=0x62697472;
@@ -1568,9 +1568,9 @@ void File_Mpeg4::Data_Parse()
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_apvC)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_ARES)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_AORD)
+                                ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_au2C)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_av1C)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_av2C)
-                                ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_av2c)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_avcC)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_avcE)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_bitr)
@@ -9477,7 +9477,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_av2C()
 }
 
 //---------------------------------------------------------------------------
-void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_av2c()
+void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_au2C()
 {
     Element_Name("InBandAV2CodecConfigurationBox");
     AddCodecConfigurationBoxInfo();

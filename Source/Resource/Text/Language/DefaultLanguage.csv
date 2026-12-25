@@ -1323,6 +1323,7 @@ TrimMode5i;Trim mode for 7.1.2
 TrimMode6i;Trim mode for 2.1.4
 TrimMode7i;Trim mode for 5.1.4
 TrimMode8i;Trim mode for 7.1.4
+TrimVersion;Trim version
 TruePeakLevel;True peak level
 TruePeakLevel_Album;True peak level (album)
 Type;Type
