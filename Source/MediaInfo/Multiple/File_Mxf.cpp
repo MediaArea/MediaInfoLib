@@ -15930,6 +15930,9 @@ bool File_Mxf::DetectDuration ()
     Partitions=((File_Mxf*)MI.Info)->Partitions;
     std::sort(Partitions.begin(), Partitions.end());
     Partitions_Changed(0);
+    Partitions_Pos=upper_bound(Partitions.begin(), Partitions.end(), File_Offset+Buffer_Offset, [](int64u Offset, const partition& Item) {return Offset<Item.StreamOffset;})-Partitions.begin(); //Partitions of the other parsing are not always the ones already parsed here
+    if (Partitions_Pos)
+        Partitions_Pos--; //This is the previous item
     IndexTables=((File_Mxf*)MI.Info)->IndexTables;
     std::sort(IndexTables.begin(), IndexTables.end());
     IndexTables_Lookup_Rebuild();
