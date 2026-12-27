@@ -1125,7 +1125,7 @@ void File_DvDif::Errors_Stats_Update()
             if (AbstBf_Current_Weighted.abst[j].size()>1 && !AbstBf_Current_Weighted.StoredValues.empty())
             {
                 //Difficult to trust one value other another one, we use the smallest trustable stored value
-                for (set<int32s>::iterator StoredValue=AbstBf_Current_Weighted.StoredValues.begin(); ; ++StoredValue)
+                for (set<int32s>::iterator StoredValue=AbstBf_Current_Weighted.StoredValues.begin(); StoredValue!=AbstBf_Current_Weighted.StoredValues.end(); ++StoredValue)
                     if (abst<=*StoredValue)
                     {
                         abst=*StoredValue;
