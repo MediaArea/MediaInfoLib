@@ -3277,10 +3277,10 @@ void File_Mxf::Streams_Finish()
             bool Adm_HasNumberOfDynamicObjects=!Retrieve_Const(Stream_Audio, Adm_StreamPos, "NumberOfDynamicObjects").empty(); //Beds and dynamic objects are in ADM only for Dolby Atmos
             for (size_t i=Start; i<End; i++)
             {
-                const auto& Field_Name=S[Stream_Audio][0][i][Info_Name];
+                const auto Field_Name=S[Stream_Audio][0][i][Info_Name].To_Ztring();
                 if (!Adm_HasNumberOfDynamicObjects && (Field_Name==__T("NumberOfDynamicObjects") || Field_Name==__T("NumberOfBeds") || Field_Name.rfind(__T("BedChannel"), 0)==0))
                     continue;
-                const auto& Field_Text_Iab=S[Stream_Audio][0][i][Info_Text];
+                const auto Field_Text_Iab=S[Stream_Audio][0][i][Info_Text].To_Ztring();
                 const auto& Field_Text_Adm=Retrieve_Const(Stream_Audio, Adm_StreamPos, Field_Name.To_UTF8().c_str());
                 if ((Field_Text_Iab==__T("Yes") && Field_Text_Adm.empty())
                  || (Field_Text_Iab!=__T("Yes") && Field_Text_Iab!=Field_Text_Adm && ((Field_Name.find(__T(" ChannelLayout"))==string::npos && Field_Name!=__T("BedChannelConfiguration"))
@@ -11507,8 +11507,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         {
             Clear(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Sign);
         }
-        ZtringList StreamSave; StreamSave.Write((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last].Read());
-        ZtringListList StreamMoreSave; StreamMoreSave.Write((*Stream_More)[StreamKind_Last][StreamPos_Last].Read());
+        ZtringList StreamSave; StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last]).Read());
+        ZtringListList StreamMoreSave; StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[StreamKind_Last][StreamPos_Last]).Read());
 
         //Erasing former streams data
         stream_t NewKind=StreamKind_Last;

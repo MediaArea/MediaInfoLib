@@ -31,6 +31,7 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/MediaInfo_Config.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
+#include "MediaInfo/Variant.h"
 #include "ZenLib/Thread.h"
 #if defined (MEDIAINFO_DEBUG_CONFIG) || defined (MEDIAINFO_DEBUG_BUFFER) || defined (MEDIAINFO_DEBUG_OUTPUT)
     #include <ZenLib/File.h>
@@ -149,8 +150,8 @@ private :
     bool Info_IsMultipleParsing;
 
     //Config
-    std::vector<std::vector<ZtringList> > Stream;
-    std::vector<std::vector<ZtringListList> > Stream_More;
+    std::vector<std::vector<Variant> > Stream;
+    std::vector<std::vector<Variant> > Stream_More;
     string Details;
     #if MEDIAINFO_ADVANCED
         string Inform_Cache;

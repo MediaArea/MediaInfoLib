@@ -5996,7 +5996,7 @@ void File__Analyze::Ibi_Stream_Finish ()
                     {
                         ZtringList Line;
                         Line.push_back(Source[Pos][Info_Name]);
-                        Line.push_back((*Stream)[StreamKind][StreamPos][Pos]);
+                        Line.push_back((*Stream)[StreamKind][StreamPos][Pos].To_Ztring());
                         Content.push_back(Line);
                     }
                 }
@@ -6004,7 +6004,7 @@ void File__Analyze::Ibi_Stream_Finish ()
                 //Additional
                 for (size_t Pos=0; Pos<(*Stream_More)[StreamKind][StreamPos].size(); ++Pos)
                 {
-                    ZtringList Line=(*Stream_More)[StreamKind][StreamPos][Pos];
+                    ZtringList Line=Stream_Texts((*Stream_More)[StreamKind][StreamPos][Pos]);
                     Line.resize(Info_Options+1);
                     Content.push_back(Line);
                 }

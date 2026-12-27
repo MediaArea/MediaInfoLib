@@ -741,6 +741,7 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Text\File_Teletext.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Text\File_TimedText.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Text\File_Ttml.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\Variant.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Video\File_Apv.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Video\File_Av1.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Video\File_Av2.h" />

@@ -1830,15 +1830,17 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
     auto& Items=(*MI->Stream_More)[StreamKind_Last][StreamPos_To];
     static const Char* const Levels[3]={__T("ConformanceErrors"), __T("ConformanceWarnings"), __T("ConformanceInfos")};
     vector<size_t> Positions;
+    vector<Ztring> Names; //Names of the items at these positions
     for (size_t Pos=0; Pos<Items.size(); Pos++)
     {
-        if (Items[Pos].empty())
+        if (!Items[Pos].size())
             continue;
-        const auto& Name=Items[Pos][Info_Name];
+        const auto Name=Items[Pos][Info_Name].To_Ztring();
         for (const auto Level : Levels)
             if (!Name.rfind(Level, 0) && (Name.size()==Ztring(Level).size() || Name[Ztring(Level).size()]==__T(' ')))
             {
                 Positions.push_back(Pos);
+                Names.push_back(Name);
                 break;
             }
     }
@@ -1855,7 +1857,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
             size_t First=0;
             while (First<Positions.size())
             {
-                const auto& Other=Items[Positions[First]][Info_Name];
+                const auto& Other=Names[First];
                 if (!Other.rfind(Prefix, 0) && (Other.size()==Prefix.size() || Other[Prefix.size()]==__T(' ')))
                     break;
                 First++;
@@ -1868,7 +1870,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
     };
     vector<pair<vector<size_t>, size_t> > Ranks;
     for (size_t i=0; i<Positions.size(); i++)
-        Ranks.emplace_back(Rank_Get(Items[Positions[i]][Info_Name]), i);
+        Ranks.emplace_back(Rank_Get(Names[i]), i);
     stable_sort(Ranks.begin(), Ranks.end());
     auto IsSame=true;
     for (size_t i=0; i<Ranks.size(); i++)
@@ -1878,12 +1880,13 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
         return;
 
     //Items moved together at the place of the first one
-    vector<ZtringList> Sorted;
+    vector<Variant> Sorted;
     for (const auto& Rank : Ranks)
         Sorted.push_back(Items[Positions[Rank.second]]);
     for (size_t i=Positions.size(); i-->0;)
-        Items.erase(Items.begin()+Positions[i]);
-    Items.insert(Items.begin()+Positions[0], Sorted.begin(), Sorted.end());
+        Items.erase(Positions[i]);
+    for (size_t i=0; i<Sorted.size(); i++)
+        Items.insert(Positions[0]+i, std::move(Sorted[i]));
 }
 #endif //MEDIAINFO_CONFORMANCE
 

@@ -18,6 +18,7 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/MediaInfo_Config.h"
+#include "MediaInfo/File__Base.h"
 #include "ThirdParty/TimeCode/TimeCode.h"
 #include "ZenLib/ZtringListListF.h"
 #if MEDIAINFO_EVENTS
@@ -395,7 +396,7 @@ static void Event_TimestampShift_Delayed_Free(int8u* Data_Content, size_t Data_S
 MediaInfo_Config_MediaInfo::~MediaInfo_Config_MediaInfo()
 {
     delete[] File_Buffer; //File_Buffer=NULL;
-    delete (std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Backup; //File_ExpandSubs_Backup=NULL
+    delete (std::vector<std::vector<Variant> >*)File_ExpandSubs_Backup; //File_ExpandSubs_Backup=NULL
 
     #if MEDIAINFO_EVENTS
         for (events_delayed::iterator Event=Events_Delayed.begin(); Event!=Events_Delayed.end(); ++Event)
@@ -1620,18 +1621,18 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Set (bool NewValue)
             if (File_ExpandSubs_Source)
             {
                 //Config has the backup, Source has the expanded one
-                std::vector<std::vector<ZtringListList> >* Stream_More=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Source;
-                std::vector<std::vector<ZtringListList> >* Backup=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Backup;
+                std::vector<std::vector<Variant> >* Stream_More=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Source;
+                std::vector<std::vector<Variant> >* Backup=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Backup;
                 *Stream_More=*Backup;
                 Backup->clear();
             }
-            delete (std::vector<std::vector<ZtringListList> > *)File_ExpandSubs_Backup;
+            delete (std::vector<std::vector<Variant> > *)File_ExpandSubs_Backup;
             File_ExpandSubs_Backup=NULL;
         }
         else
         {
             //We want the expanded subs
-            File_ExpandSubs_Backup=new std::vector<std::vector<ZtringListList> >;
+            File_ExpandSubs_Backup=new std::vector<std::vector<Variant> >;
         }
     }
 
@@ -1651,20 +1652,27 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
         File_ExpandSubs_Source=*Source;
     if (!File_ExpandSubs_Source)
         return;
-    std::vector<std::vector<ZtringListList> >* Stream_More=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Source;
-    std::vector<std::vector<ZtringListList> >* Backup=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Backup;
+    std::vector<std::vector<Variant> >* Source_More=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Source;
+    std::vector<std::vector<Variant> >* Backup=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Backup;
 
     //Reset if needed
     if (File_ExpandSubs_Backup && !Backup->empty())
     {
-        *Stream_More=*Backup;
+        *Source_More=*Backup;
         Backup->clear();
     }
     
     if (File_ExpandSubs_Backup)
     {
         //Backup
-        *Backup=*Stream_More;
+        *Backup=*Source_More;
+
+        //Texts of the lines, they are expanded then stored again
+        std::vector<std::vector<ZtringListList> > Texts(Source_More->size());
+        for (size_t StreamKind=0; StreamKind<Source_More->size(); StreamKind++)
+            for (const Variant& Lines : (*Source_More)[StreamKind])
+                Texts[StreamKind].push_back(File__Base::Stream_More_Texts(Lines));
+        std::vector<std::vector<ZtringListList> >* Stream_More=&Texts;
 
         //Sub-elements
         //for (set<string>::iterator File_ExpandSubs_Item=File_ExpandSubs_Items.begin(); File_ExpandSubs_Item!=File_ExpandSubs_Items.end(); ++File_ExpandSubs_Item)
@@ -1830,20 +1838,29 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                     (*Stream_More)[StreamKind][StreamPos]=Temp;
                 }
         }
+
+        //Values from the texts
+        for (size_t StreamKind=0; StreamKind<Source_More->size(); StreamKind++)
+            for (size_t StreamPos=0; StreamPos<(*Source_More)[StreamKind].size(); StreamPos++)
+                (*Source_More)[StreamKind][StreamPos]=File__Base::Stream_More_From(Texts[StreamKind][StreamPos]);
     }
 
     //Sub-elements
     for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; StreamKind++)
-        for (size_t StreamPos=0; StreamPos<(*Stream_More)[StreamKind].size(); StreamPos++)
+        for (size_t StreamPos=0; StreamPos<(*Source_More)[StreamKind].size(); StreamPos++)
         {
-            const ZtringListList& Track=(*Stream_More)[StreamKind][StreamPos];
-            for (size_t Pos=0; Pos<Track.size(); Pos++)
+            Variant& Track=(*Source_More)[StreamKind][StreamPos];
+            const size_t Track_Size=Track.size();
+            std::vector<Ztring> Track_Names; //Names of the lines
+            Track_Names.reserve(Track_Size);
+            for (size_t Pos=0; Pos<Track_Size; Pos++)
+                Track_Names.push_back(Track[Pos][Info_Name].To_Ztring());
+            for (size_t Pos=0; Pos<Track_Size; Pos++)
             {
-                const ZtringList& Field=Track[Pos];
-                if (Field.size()>Info_Name_Text)
+                if (Track[Pos].size()>Info_Name_Text)
                 {
                     // Text
-                    Ztring Name=Field[Info_Name];
+                    Ztring Name=Track_Names[Pos];
                     size_t Spaces=0;
                     size_t i=0;
                     bool Nested=false;
@@ -1860,25 +1877,24 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                     //if (Spaces)
                     {
                         size_t j;
-                        if (i>=2 && Pos && i-2==Track[Pos-1][Info_Name].size())
+                        if (i>=2 && Pos && i-2==Track_Names[Pos-1].size())
                             j=2;
                         else
                             j=1;
                         size_t PosPrevious=Pos;
                         if (PosPrevious)
                             PosPrevious--;
-                        while (PosPrevious && Track[PosPrevious][Info_Name][0]==__T(' ')) // avoid injected lines
+                        while (PosPrevious && Track_Names[PosPrevious][0]==__T(' ')) // avoid injected lines
                             PosPrevious--;
-                        if (!Nested && Pos && i>j && Name[i-j]==' ' && Track[PosPrevious][Info_Name].size()>= i-j && (Track[PosPrevious][Info_Name].size()==i-j || Track[PosPrevious][Info_Name][i-j]==' ') && Name.substr(0, i-j) == Track[PosPrevious][Info_Name].substr(0, i-j))
+                        if (!Nested && Pos && i>j && Name[i-j]==' ' && Track_Names[PosPrevious].size()>= i-j && (Track_Names[PosPrevious].size()==i-j || Track_Names[PosPrevious][i-j]==' ') && Name.substr(0, i-j) == Track_Names[PosPrevious].substr(0, i-j))
                             Nested=true;
                         if (Nested)
                             Name.erase(0, i);
                         ZtringList Names;
                         vector<size_t> Numbers;
-                        if (!Name.empty() && Pos+1<Track.size())
+                        if (!Name.empty() && Pos+1<Track_Size)
                         {
-                            const ZtringList& Field1=Track[Pos+1];
-                            const Ztring& Name1=Field1[Info_Name];
+                            const Ztring& Name1=Track_Names[Pos+1];
                             size_t Name1_SpacePos=i+Name.size();
                             if (Name1_SpacePos<Name1.size() && Name1[Name1_SpacePos]==__T(' ') && Name==Name1.substr(i, Name.size()))
                             {
@@ -1921,7 +1937,7 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                         }
                         Names.Separator_Set(0, __T(" "));
                         Names.Quote_Set(__T(""));
-                        (*Stream_More)[StreamKind][StreamPos][Pos][Info_Name_Text]=Names.Read();
+                        Track(Pos)(Info_Name_Text)=Variant(Names.Read());
                     }
                 }
             }

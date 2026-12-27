@@ -1417,6 +1417,9 @@
     <ClInclude Include="..\..\..\Source\ThirdParty\TimeCode\TimeCode.h">
       <Filter>ThirdParty\TimeCode</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\Source\MediaInfo\Variant.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\XmlUtils.h">
       <Filter>Header Files</Filter>
     </ClInclude>

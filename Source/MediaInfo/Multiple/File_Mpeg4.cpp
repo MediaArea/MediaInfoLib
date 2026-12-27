@@ -1163,8 +1163,8 @@ void File_Mpeg4::Streams_Finish()
                     ZtringListList StreamMoreSave;
                     if (StreamKind_Last!=Stream_Max)
                     {
-                        StreamSave.Write((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last].Read());
-                        StreamMoreSave.Write((*Stream_More)[StreamKind_Last][StreamPos_Last].Read());
+                        StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last]).Read());
+                        StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[StreamKind_Last][StreamPos_Last]).Read());
                     }
 
                     //Erasing former streams data
@@ -1279,8 +1279,8 @@ void File_Mpeg4::Streams_Finish()
                         ID = Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
                         if (StreamKind_Last != Stream_Max)
                         {
-                            StreamSave.Write((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last].Read());
-                            StreamMoreSave.Write((*Stream_More)[StreamKind_Last][StreamPos_Last].Read());
+                            StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last]).Read());
+                            StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[StreamKind_Last][StreamPos_Last]).Read());
                         }
                     }
                     for (size_t Parser_StreamPos=0; Parser_StreamPos<New_Count; Parser_StreamPos++)

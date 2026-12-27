@@ -1343,23 +1343,23 @@ public :
     #endif //MEDIAINFO_CONFORMANCE
     struct stream_more_index // Positions of unknown parameters per name, in order to avoid scanning all of them for each new value
     {
-        const ZtringListList*   List=nullptr;
-        const ZtringList*       Data=nullptr;
+        const Variant*          List=nullptr;
+        const Variant*          Data=nullptr;
         size_t                  Size=0;
         map<Ztring, size_t>     Positions; // Value is the index in Lines
         vector<size_t>          Lines; // Position of the line, contiguous for quick update when a line is inserted
     };
     stream_more_index Stream_More_Index;
-    size_t Stream_More_Find(const ZtringListList& List, const Ztring& Name);
-    void Stream_More_Index_Insert(const ZtringListList& List, size_t Pos);
-    void Stream_More_Index_Erase(const ZtringListList& List, size_t Pos, const Ztring& Name);
+    size_t Stream_More_Find(const Variant& List, const Ztring& Name);
+    void Stream_More_Index_Insert(const Variant& List, size_t Pos);
+    void Stream_More_Index_Erase(const Variant& List, size_t Pos, const Ztring& Name);
     bool Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, const Ztring& Name);
     void Fill_Flush ();
     static size_t Fill_Parameter(stream_t StreamKind, generic StreamPos);
 
-    const Ztring &Retrieve_Const (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
+    Ztring Retrieve_Const (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
-    const Ztring &Retrieve_Const (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
+    Ztring Retrieve_Const (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
 
     void Clear (stream_t StreamKind, size_t StreamPos, size_t Parameter);

@@ -370,14 +370,14 @@ void File_MpegTs::Streams_Update()
         {
             //Fields from the PCR filled again after the other ones (e.g. from the EPG, filled during the parsing), as by a single update; removed before the EPG which keeps the position of its fields
             static const char* const Fields[]={"OverallBitRate_Precision_Min", "OverallBitRate_Precision_Max", "PCR_Distance_Average", "PCR_Distance_Min", "PCR_Distance_Max", "PCR_Invalid_Count"};
-            ZtringListList& More=(*Stream_More)[Stream_General][0];
+            Variant& More=(*Stream_More)[Stream_General][0];
             bool IsRemoved=false;
             for (size_t i=0; i<sizeof(Fields)/sizeof(*Fields); i++)
             {
                 size_t Pos=Stream_More_Find(More, Ztring().From_UTF8(Fields[i]));
                 if (Pos!=Error)
                 {
-                    More.erase(More.begin()+Pos);
+                    More.erase(Pos);
                     IsRemoved=true;
                 }
             }
@@ -953,7 +953,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 string First=Info->first;
                 if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve_Const((stream_t)Stream_Audio, StreamPos, Audio_Format)==__T("AC-4"))
                 {
-                    const ZtringListList& More=(*Stream_More)[Stream_Audio][StreamPos];
+                    const Variant& More=(*Stream_More)[Stream_Audio][StreamPos];
                     size_t Count=More.size();
                     map<int32u, int32u> ID_Mappings;
                     int32u First_ID=Ztring().From_UTF8(First.substr(12)).To_int32u();

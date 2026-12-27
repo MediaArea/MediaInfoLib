@@ -1419,8 +1419,8 @@ void File_Mk::Streams_Finish()
                 Clear(Stream_Audio, StreamPos_Last, Audio_StreamSize);
                 Clear(Stream_Audio, StreamPos_Last, Audio_StreamSize_Encoded);
                 Track_ID=Retrieve(Stream_Audio, StreamPos_Last, Audio_ID);
-                StreamSave.Write((*File__Analyze::Stream)[Stream_Audio][StreamPos_Last].Read());
-                StreamMoreSave.Write((*Stream_More)[Stream_Audio][StreamPos_Last].Read());
+                StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[Stream_Audio][StreamPos_Last]).Read());
+                StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[Stream_Audio][StreamPos_Last]).Read());
             }
 
             Merge(*Temp->second.Parser, StreamKind_Last, 0, StreamPos_Last);
