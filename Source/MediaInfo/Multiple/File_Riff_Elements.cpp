@@ -933,11 +933,14 @@ void File_Riff::AIFF_COMM()
     if (sampleRate)
         Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((float64)numSampleFrames)*(SamplesPerFrame?SamplesPerFrame:1)/sampleRate*1000, 0);
 
+    #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES) || MEDIAINFO_DEMUX
+    const bool sampleRate_IsInRange=sampleRate>=0 && sampleRate<4294967296.0; //Else not convertible to a 32-bit integer
+    #endif
     #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES)
     if (Codec.empty() || Format==__T("PCM")) //AIFF, or AIFF-C with a PCM compression type
     {
         stream& StreamItem=Stream[Stream_ID];
-        Parser_Pcm(StreamItem, numChannels, sampleSize, sampleSize, sampleRate, (Codec.empty() || Codec==__T("NONE"))?'B':'\0');
+        Parser_Pcm(StreamItem, numChannels, sampleSize, sampleSize, sampleRate_IsInRange?(int32u)sampleRate:0, (Codec.empty() || Codec==__T("NONE"))?'B':'\0');
     }
     #endif
     #if defined(MEDIAINFO_ADPCM_YES)
@@ -957,7 +960,7 @@ void File_Riff::AIFF_COMM()
         if (ComputedBlockAlign<0x10000)
         {
             BlockAlign=(int16u)ComputedBlockAlign;
-            AvgBytesPerSec=(int32u)float64_int64s(ComputedBlockAlign*sampleRate);
+            AvgBytesPerSec=sampleRate_IsInRange?(int32u)float64_int64s(ComputedBlockAlign*sampleRate):0;
         }
     #endif //MEDIAINFO_DEMUX
 
