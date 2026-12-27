@@ -55,8 +55,7 @@ struct profilelevel_struct
 };
 inline bool operator == (const profilelevel_struct& a, const profilelevel_struct& b)
 {
-    static_assert(sizeof(profilelevel_struct) == 2, "");
-    return *((int16u*)&a) == *((int16u*)&b);
+    return a.profile == b.profile && a.level == b.level;
 }
 
 struct stts_struct;
