@@ -3449,6 +3449,8 @@ struct File__Analyze::fill_value
         }
         return *Text;
     }
+    bool empty() const {return !Number && Text->empty();}
+    Variant Stored() const {return Number?*Number:Variant::From_Text(*Text);}
 };
 
 //---------------------------------------------------------------------------
@@ -4592,12 +4594,12 @@ void File__Analyze::Fill_Measure(stream_t StreamKind, size_t StreamPos, const ch
 
 //---------------------------------------------------------------------------
 // Line of an extra parameter with a value
-static Variant Stream_More_Line(const Ztring& Name, const Ztring& Value, const Ztring& Name_Text)
+static Variant Stream_More_Line(const Ztring& Name, Variant Value, const Ztring& Name_Text)
 {
     Variant Line;
     Line.resize(max(max(Info_Name, Info_Text),max(Info_Options,Info_Name_Text))+1);
     Line(Info_Name)=Variant(Name);
-    Line(Info_Text)=Variant::From_Text(Value);
+    Line(Info_Text)=std::move(Value);
     Line(Info_Options)=Variant("Y NT");
     Line(Info_Name_Text)=Variant(Name_Text);
     return Line;
@@ -4687,10 +4689,40 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
         return;
     }
 
+    //Handling of unknown parameters
+    fill_value Value_More(Value);
+    Fill_More(StreamKind, StreamPos, Parameter, Parameter_Local, Value_More, Replace);
+}
+
+//---------------------------------------------------------------------------
+// Number stored without its text if nothing needs this text
+void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Number, bool Replace)
+{
+    //Cases where the value is kept for later, or where it is stored as a text
+    if ((Number.Type()!=Variant::Type_Int && Number.Type()!=Variant::Type_Decimal)
+     || Number.Memory() //Out of the value itself: an integer of 19 digits or more is a text when it is read from a text
+     || Parameter==NULL
+     || Parameter[0]=='\0'
+     || StreamKind>=Stream_Max
+     || StreamPos>=(*Stream)[StreamKind].size())
+        return Fill(StreamKind, StreamPos, Parameter, Number.To_Ztring(), Replace);
+
+    const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
+    const size_t Pos=MediaInfoLib::Config.Info_Get(StreamKind).Find(Parameter_Local);
+    if (Pos!=Error)
+        return Fill_Number(StreamKind, StreamPos, Pos, Number, Replace);
+
+    fill_value Value(Number);
+    Fill_More(StreamKind, StreamPos, Parameter, Parameter_Local, Value, Replace);
+}
+
+//---------------------------------------------------------------------------
+// Value of an extra parameter
+void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring& Parameter_Local, fill_value& Value, bool Replace)
+{
     if (StreamKind==Stream_Other && !strcmp(Parameter, "Codec"))
         return; // "Codec" does not exist in "Other"
 
-    //Handling of unknown parameters
     Variant& Stream_More_Item = (*Stream_More)[StreamKind][StreamPos];
     const Ztring Parameter_ISO = Ztring().From_ISO_8859_1(Parameter);
     if (Value.empty())
@@ -4732,7 +4764,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
             }
             if (LastFound!=(size_t)-1)
             {
-                Stream_More_Item.insert(LastFound+1, Stream_More_Line(Parameter_ISO, Value, MediaInfoLib::Config.Language_Get(Parameter_Local)));
+                Stream_More_Item.insert(LastFound+1, Stream_More_Line(Parameter_ISO, Value.Stored(), MediaInfoLib::Config.Language_Get(Parameter_Local)));
                 Stream_More_Index_Insert(Stream_More_Item, LastFound+1);
                 return;
             }
@@ -4742,7 +4774,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
         if (Target==(size_t)-1)
         {
             size_t Pos=Stream_More_Item.size();
-            Stream_More_Item.push_back(Stream_More_Line(Parameter_ISO, Value, MediaInfoLib::Config.Language_Get(Parameter_Local)));
+            Stream_More_Item.push_back(Stream_More_Line(Parameter_ISO, Value.Stored(), MediaInfoLib::Config.Language_Get(Parameter_Local)));
             Stream_More_Index_Insert(Stream_More_Item, Pos);
         }
         else
@@ -4750,13 +4782,13 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
             Variant& Item=Stream_More_Item(Target)(Info_Text);
             if (Item.empty() || Replace)
             {
-                Item=Variant::From_Text(Value);
+                Item=Value.Stored();
             }
             else
             {
                 Ztring Text=Item.To_Ztring();
                 Text+=MediaInfoLib::Config.TagSeparator_Get();
-                Text+=Value;
+                Text+=Value();
                 Item=Variant::From_Text(Text);
             }
         }
