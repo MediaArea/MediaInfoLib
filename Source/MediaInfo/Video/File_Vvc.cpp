@@ -286,7 +286,7 @@ void File_Vvc::Streams_Fill()
 void File_Vvc::Streams_Fill_Profile(const profile_tier_level_struct& p)
 {
     bool LegacyStreamDisplay=MediaInfoLib::Config.LegacyStreamDisplay_Get();
-    if (!LegacyStreamDisplay && !Retrieve_Const(Stream_Video, 0, Video_Format_Profile).empty())
+    if (!LegacyStreamDisplay && !Retrieve_Const_Value(Stream_Video, 0, Video_Format_Profile).empty())
         return;
 
     const auto Profile=Vvc_profile_level_tier_string(p.profile_idc, p.level_idc, p.tier_flag);

@@ -111,9 +111,9 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                         Ztring Recorded_Date_Temp=Retrieve(Stream_General, 0, General_Recorded_Date);
                         Ztring Tagged_Date_Temp=Retrieve(Stream_General, 0, General_Tagged_Date);
                         Merge(MI);
-                        if (Retrieve_Const(Stream_General, 0, General_Recorded_Date).empty())
+                        if (Retrieve_Const_Value(Stream_General, 0, General_Recorded_Date).empty())
                             Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date_Temp);
-                        if (Retrieve_Const(Stream_General, 0, General_Tagged_Date).empty())
+                        if (Retrieve_Const_Value(Stream_General, 0, General_Tagged_Date).empty())
                             Fill(Stream_General, 0, General_Tagged_Date, Tagged_Date_Temp);
                         Fill(Stream_Video, StreamPos_Last, "Source", FileName::FullName_Get(MXF_File)); //From the folder of the file, the essence is next to it
                         File_Size_Total+=Ztring(MI.Get(Stream_General, 0, General_FileSize)).To_int64u();

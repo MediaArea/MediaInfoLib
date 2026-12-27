@@ -245,7 +245,7 @@ void File_Riff::Streams_Finish ()
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
             Ztring Title=(*Ancillary)->Retrieve(Stream_General, 0, General_Title);
-            if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+            if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
                 Fill(Stream_General, 0, General_Title, Title);
             return;
         }
@@ -395,7 +395,7 @@ void File_Riff::Streams_Finish ()
                 {
                     Ztring Temp_ID=ID;
                     Merge(*Temp->second.Parsers[0], StreamKind_Last, Pos, StreamPos_Base+Pos);
-                    if (!Retrieve(StreamKind_Last, StreamPos_Last, General_ID).empty())
+                    if (!Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).empty())
                     {
                         if (!Temp_ID.empty())
                             Temp_ID+=__T('-');
@@ -447,9 +447,9 @@ void File_Riff::Streams_Finish ()
                 {
                     for (size_t Pos=0; Pos<Temp->second.Parsers[0]->Count_Get(Stream_Audio); Pos++)
                     {
-                        if (Retrieve(Stream_Audio, StreamPos_Base+Pos, Audio_CodecID).empty())
+                        if (Retrieve_Value(Stream_Audio, StreamPos_Base+Pos, Audio_CodecID).empty())
                             Fill(Stream_Audio, StreamPos_Base+Pos, Audio_CodecID, Retrieve(Stream_Audio, StreamPos_Base, Audio_CodecID));
-                        if (Retrieve(Stream_Audio, StreamPos_Base+Pos, Audio_Duration).empty())
+                        if (Retrieve_Value(Stream_Audio, StreamPos_Base+Pos, Audio_Duration).empty())
                             Fill(Stream_Audio, StreamPos_Base+Pos, Audio_Duration, Retrieve(Stream_Audio, StreamPos_Base, Audio_Duration));
                         if (Pos)
                             Fill(Stream_Audio, StreamPos_Base+Pos, Audio_StreamSize_Encoded, 0, 10, true);
@@ -464,14 +464,14 @@ void File_Riff::Streams_Finish ()
 
             //Hacks - After
             if (!Temp->second.Parsers.empty() && Temp->second.Parsers[0]->Count_Get(StreamKind_Last)==1)
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded)).empty()?Generic_StreamSize:Generic_StreamSize_Encoded), StreamSize, true);
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded)).empty()?Generic_StreamSize:Generic_StreamSize_Encoded), StreamSize, true);
             if (StreamKind_Last==Stream_Video)
             {
                 if (!Codec_Temp.empty())
                     Fill(Stream_Video, StreamPos_Last, Video_Codec, Codec_Temp, true);
 
                 //120 fps hack
-                const Ztring &FrameRate=Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate);
+                const Variant FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
                 if (FrameRate.To_int32u()==120)
                 {
                     float32 FrameRateF=FrameRate.To_float32();
@@ -542,7 +542,7 @@ void File_Riff::Streams_Finish ()
                                                    || Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("DV")
                                                    || Retrieve(Stream_Video, StreamPos_Last, Video_Codec)==__T("DV")))
                 {
-                    if (Retrieve(Stream_General, 0, General_Recorded_Date).empty())
+                    if (Retrieve_Value(Stream_General, 0, General_Recorded_Date).empty())
                         Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Recorded_Date));
 
                     //Video and Audio are together
@@ -572,7 +572,7 @@ void File_Riff::Streams_Finish ()
         //Duration
         if (Temp->second.PacketCount>0)
         {
-            if (StreamKind_Last==Stream_Video) // && Retrieve(Stream_Video, StreamPos_Last, Video_Duration).empty())
+            if (StreamKind_Last==Stream_Video) // && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Duration).empty())
             {
                 //Duration in case it is missing from header (malformed header...)
                 if (Temp->second.indx_Duration && Temp->second.Rate)
@@ -645,7 +645,7 @@ void File_Riff::Streams_Finish ()
                         Interleave_Duration_String+=Retrieve(Stream_Audio, StreamPos_Last, "Interleave_Duration");
                         Interleave_Duration_String+=__T(" ");
                         Interleave_Duration_String+=MediaInfoLib::Config.Language_Get(__T("ms"));
-                        if (!Retrieve(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames").empty())
+                        if (!Retrieve_Value(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames").empty())
                         {
                             Interleave_Duration_String+=__T(" (");
                             Interleave_Duration_String+=MediaInfoLib::Config.Language_Get(Retrieve(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames"), __T(" video frames"));
@@ -682,7 +682,7 @@ void File_Riff::Streams_Finish ()
                     float64 Duration_Video=(avih_TotalFrame && avih_FrameRate)?(((float64)avih_TotalFrame)*1000/avih_FrameRate):0;
                     if (Temp->second.Scale!=1 && float64_int64s(Duration_Header/Duration_Source)==Temp->second.Scale)
                         Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration_Source, 0, true); //Found 1 stream with Scale not being right
-                    else if (Duration_Video && Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty()
+                    else if (Duration_Video && Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty()
                           && (Duration_Header<Duration_Video*0.90 || Duration_Header>Duration_Video*1.10)
                           && Duration_Source>Duration_Video*0.90 && Duration_Source<Duration_Video*1.10)
                         Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration_Source, 0, true); //Header far from the video duration while the stream size matches it, same rule as the strh duration
@@ -694,8 +694,8 @@ void File_Riff::Streams_Finish ()
 
         if (StreamKind_Last==Stream_Audio && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("MPEG Audio"))
         {
-            Ztring Delay = Retrieve(Stream_Audio, StreamPos_Last, Audio_Delay);
-            Ztring Delay_Original = Retrieve(Stream_Audio, StreamPos_Last, Audio_Delay_Original);
+            const Variant Delay = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay);
+            const Variant Delay_Original = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay_Original);
             if (!Delay.empty() && !Delay_Original.empty())
             {
                 Fill(Stream_Audio, StreamPos_Last, Audio_Delay, Delay.To_float64()+ Delay_Original.To_float64(), 0, true);
@@ -714,7 +714,7 @@ void File_Riff::Streams_Finish ()
     if (Count_Get(Stream_Video))
     {
         //ODML
-        if (dmlh_TotalFrame!=0 && Retrieve(Stream_Video, 0, Video_Duration).empty())
+        if (dmlh_TotalFrame!=0 && Retrieve_Value(Stream_Video, 0, Video_Duration).empty())
             for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Video); StreamPos++)
                 Fill(Stream_Video, StreamPos, Video_FrameCount, dmlh_TotalFrame, 10, true);
     }
@@ -747,7 +747,7 @@ void File_Riff::Streams_Finish ()
     if (Count_Get(Stream_Video)==1)
     {
         Streams_Finish_StreamOnly();
-             if (!Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny).empty())
+             if (!Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny).empty())
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
             Fill(Stream_General, 0, General_Format_Commercial, __T("AVI ")+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));

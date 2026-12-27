@@ -525,7 +525,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
     if (BinauralRenderModes.empty())
         return;
 
-    auto TransportEmpty = In.Retrieve_Const(Stream_Audio, 0, "Transport0").empty();
+    auto TransportEmpty = In.Retrieve_Const_Value(Stream_Audio, 0, "Transport0").empty();
     ZtringList TrackUID_Pos;
     TrackUID_Pos.Separator_Set(0, " + ");
     static const auto BinauralRenderMode_String=" BinauralRenderMode";
@@ -547,7 +547,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         for (const auto& Pos : TrackUID_Pos)
         {
             string Name=TrackUID_String+Pos.To_UTF8();
-            if (In.Retrieve_Const(Stream_Audio, 0, Name.c_str()).empty())
+            if (In.Retrieve_Const_Value(Stream_Audio, 0, Name.c_str()).empty())
                 In.Fill(Stream_Audio, 0, Name.c_str(), "Yes");
             Name+=BinauralRenderMode_String;
             In.Fill(Stream_Audio, 0, Name.c_str(), BinauralRenderMode);
@@ -562,7 +562,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         ZtringList LinkedToList;
         LinkedToList.Separator_Set(0, " + ");
         LinkedToList.Write(LinkedTos);
-        if (In.Retrieve_Const(Stream_Audio, 0, Name.c_str()).empty())
+        if (In.Retrieve_Const_Value(Stream_Audio, 0, Name.c_str()).empty())
             In.Fill(Stream_Audio, 0, Name.c_str(), "Yes");
         Name+=BinauralRenderMode_String;
         ZtringList BinauralRenderModes;

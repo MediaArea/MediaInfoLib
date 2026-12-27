@@ -2617,10 +2617,10 @@ void File_Riff::AVI__JUNK()
         Fill(Stream_General, 0, General_Format, "DivX", Unlimited, true, true);
     }
     //MPlayer
-    else if (CC8(Buffer+Buffer_Offset)==CC8("[= MPlay") && Retrieve(Stream_General, 0, General_Encoded_Library).empty())
+    else if (CC8(Buffer+Buffer_Offset)==CC8("[= MPlay") && Retrieve_Value(Stream_General, 0, General_Encoded_Library).empty())
         Fill(Stream_General, 0, General_Encoded_Library, "MPlayer");
     //Scenalyzer
-    else if (CC8(Buffer+Buffer_Offset)==CC8("scenalyz") && Retrieve(Stream_General, 0, General_Encoded_Library).empty())
+    else if (CC8(Buffer+Buffer_Offset)==CC8("scenalyz") && Retrieve_Value(Stream_General, 0, General_Encoded_Library).empty())
         Fill(Stream_General, 0, General_Encoded_Library, "Scenalyzer");
     //FFMpeg broken files detection
     else if (CC8(Buffer+Buffer_Offset)==CC8("odmldmlh"))
@@ -2638,7 +2638,7 @@ void File_Riff::AVI__JUNK()
         }
     }
     //Other libraries?
-    else if (CC1(Buffer+Buffer_Offset)>=CC1("A") && CC1(Buffer+Buffer_Offset)<=CC1("z") && Retrieve(Stream_General, 0, General_Encoded_Library).empty())
+    else if (CC1(Buffer+Buffer_Offset)>=CC1("A") && CC1(Buffer+Buffer_Offset)<=CC1("z") && Retrieve_Value(Stream_General, 0, General_Encoded_Library).empty())
         Fill(Stream_General, 0, General_Encoded_Library, (const char*)(Buffer+Buffer_Offset), (size_t)Element_Size);
 
     Skip_XX(Element_Size,                                       "Data");
@@ -3535,7 +3535,7 @@ void File_Riff::rcrd()
     Element_Name("Ancillary media packets");
 
     //Filling
-    if (Retrieve(Stream_General, 0, General_Format).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Format).empty())
         Fill(Stream_General, 0, General_Format, "Ancillary media packets"); //GXF, RDD14-2007
 
     //Clearing old data
@@ -4411,7 +4411,7 @@ void File_Riff::WAVE_data()
     FILLING_BEGIN();
         int64u StreamSize=Buffer_DataToParse_End?((Buffer_DataToParse_End>File_Size?File_Size:Buffer_DataToParse_End)-Buffer_DataToParse_Begin):(Element_TotalSize_Get()-Alignement_ExtraByte-Element_Offset); //Without the header of the chunk already parsed (offset and blockSize of AIFF SSND)
         Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, StreamSize, 10, true);
-        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && BlockAlign && (Kind!=Kind_Aiff || Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty())) //AIFF numSampleFrames has the priority, SSND may have padding
+        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && BlockAlign && (Kind!=Kind_Aiff || Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty())) //AIFF numSampleFrames has the priority, SSND may have padding
             Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, StreamSize/BlockAlign, 10, true);
         float64 Duration=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Duration).To_float64();
         float64 BitRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
@@ -4499,13 +4499,13 @@ void File_Riff::WAVE_ds64()
         if (dataSize && dataSize<File_Size)
         {
             WAVE_data_Size=dataSize;
-            if (Retrieve(Stream_Audio, StreamPos_Last, Audio_StreamSize).empty()) // Not the priority
+            if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_StreamSize).empty()) // Not the priority
                 Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, WAVE_data_Size);
         }
         if (sampleCount && sampleCount<File_Size)
         {
             WAVE_fact_samplesCount=sampleCount;
-            if (WAVE_fact_samplesCount && WAVE_fact_samplesCount<File_Size && Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty()) // Not the priority
+            if (WAVE_fact_samplesCount && WAVE_fact_samplesCount<File_Size && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty()) // Not the priority
                 Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, WAVE_fact_samplesCount);
         }
         if (WAVE_data_Size && WAVE_data_Size<File_Size && WAVE_fact_samplesCount && WAVE_fact_samplesCount<File_Size)

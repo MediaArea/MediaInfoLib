@@ -342,7 +342,7 @@ void File_T35::GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingM
         if (!LawRating.empty())
             Target->Fill(Stream_General, 0, General_LawRating, LawRating, true);
         Ztring Title=GA94_03_Parser->Retrieve(Stream_General, 0, General_Title);
-        if (!Title.empty() && Target->Retrieve(Stream_General, 0, General_Title).empty())
+        if (!Title.empty() && Target->Retrieve_Value(Stream_General, 0, General_Title).empty())
             Target->Fill(Stream_General, 0, General_Title, Title);
 
         for (size_t Pos=0; Pos<Target->Count_Get(Stream_Text); Pos++)

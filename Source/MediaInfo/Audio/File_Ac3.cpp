@@ -1460,7 +1460,7 @@ void File_Ac3::Streams_Fill()
     {
         if (Count_Get(Stream_Audio)==0)
             Stream_Prepare(Stream_Audio);
-        if (Retrieve(Stream_Audio, 0, Audio_Format).empty() || MediaInfoLib::Config.LegacyStreamDisplay_Get())
+        if (Retrieve_Value(Stream_Audio, 0, Audio_Format).empty() || MediaInfoLib::Config.LegacyStreamDisplay_Get())
         {
             Fill(Stream_Audio, 0, Audio_Format, "AC-3");
             Fill(Stream_Audio, 0, Audio_Codec, "AC3");
@@ -1489,7 +1489,7 @@ void File_Ac3::Streams_Fill()
 
         Fill(Stream_Audio, 0, Audio_ServiceKind, AC3_Mode[AC3_Mode_Pos(bsmod_Max[0][0], acmod_Max[0][0])]);
         Fill(Stream_Audio, 0, Audio_ServiceKind_String, AC3_Mode_String[AC3_Mode_Pos(bsmod_Max[0][0], acmod_Max[0][0])]);
-        if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() || Retrieve(Stream_Audio, 0, Audio_ChannelLayout).empty()) && acmod_Max[0][0]!=(int8u)-1)
+        if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() || Retrieve_Value(Stream_Audio, 0, Audio_ChannelLayout).empty()) && acmod_Max[0][0]!=(int8u)-1)
         {
             int8u Channels=AC3_Channels[acmod_Max[0][0]];
             Ztring ChannelPositions; ChannelPositions.From_UTF8(AC3_ChannelPositions[acmod_Max[0][0]]);
@@ -1507,14 +1507,14 @@ void File_Ac3::Streams_Fill()
                 Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions);
             if (ChannelPositions2!=Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2))
                 Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, ChannelPositions2);
-            if (Retrieve(Stream_Audio, 0, Audio_ChannelLayout).empty())
+            if (Retrieve_Value(Stream_Audio, 0, Audio_ChannelLayout).empty())
                 Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout);
         }
-        if (!Retrieve(Stream_Audio, 0, Audio_Format_Profile).empty())
+        if (!Retrieve_Value(Stream_Audio, 0, Audio_Format_Profile).empty())
             Fill(Stream_Audio, 0, Audio_Format_Profile, "AC-3");
-        if (!Retrieve(Stream_Audio, 0, Audio_Codec_Profile).empty())
+        if (!Retrieve_Value(Stream_Audio, 0, Audio_Codec_Profile).empty())
             Fill(Stream_Audio, 0, Audio_Codec_Profile, "AC-3");
-        if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() && __T("CBR")!=Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)) || Retrieve(Stream_Audio, 0, Audio_BitRate_Mode).empty())
+        if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() && __T("CBR")!=Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)) || Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode).empty())
             Fill(Stream_Audio, 0, Audio_BitRate_Mode, "CBR");
     }
 
@@ -1598,11 +1598,11 @@ void File_Ac3::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
 {
-    const bool Channels_AlreadyFilled=StreamPos<Count_Get(Stream_Audio) && !Retrieve_Const(Stream_Audio, StreamPos, Audio_Channel_s_).empty(); //By another format of the stream
-    const bool ChannelLayout_AlreadyFilled=StreamPos<Count_Get(Stream_Audio) && !Retrieve_Const(Stream_Audio, StreamPos, Audio_ChannelLayout).empty();
+    const bool Channels_AlreadyFilled=StreamPos<Count_Get(Stream_Audio) && !Retrieve_Const_Value(Stream_Audio, StreamPos, Audio_Channel_s_).empty(); //By another format of the stream
+    const bool ChannelLayout_AlreadyFilled=StreamPos<Count_Get(Stream_Audio) && !Retrieve_Const_Value(Stream_Audio, StreamPos, Audio_ChannelLayout).empty();
     if (StreamPos>=Count_Get(Stream_Audio))
         Stream_Prepare(Stream_Audio);
-    if (Retrieve(Stream_Audio, StreamPos, Audio_Format).empty())
+    if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format).empty())
     {
         const bool IsAc3=!Program && (Formats[0] || bsid_Max<=0x09); //AC-3 syncframes are in the first program only, without frame the AC-3 core is from the E-AC-3 specific box
         Fill(Stream_Audio, StreamPos, Audio_Format, IsAc3?"AC-3":"E-AC-3");
@@ -1662,9 +1662,9 @@ void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
             Fill(Stream_Audio, StreamPos, Audio_ChannelLayout, AC3_chanmap_ChannelLayout(chanmap_Final, ChannelLayout));
         }
     }
-    if (!Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).empty())
+    if (!Retrieve_Value(Stream_Audio, StreamPos, Audio_Format_Profile).empty())
         Fill(Stream_Audio, StreamPos, Audio_Format_Profile, Retrieve(Stream_Audio, StreamPos, Audio_Format));
-    if (!Retrieve(Stream_Audio, StreamPos, Audio_Codec_Profile).empty())
+    if (!Retrieve_Value(Stream_Audio, StreamPos, Audio_Codec_Profile).empty())
         Fill(Stream_Audio, StreamPos, Audio_Codec_Profile, Retrieve(Stream_Audio, StreamPos, Audio_Format));
     Fill(Stream_Audio, StreamPos, Audio_ServiceKind, AC3_Mode[AC3_Mode_Pos(bsmod_Max[Program][0], acmod_Max[Program][0])]);
     Fill(Stream_Audio, StreamPos, Audio_ServiceKind_String, AC3_Mode_String[AC3_Mode_Pos(bsmod_Max[Program][0], acmod_Max[Program][0])]);
@@ -2003,7 +2003,7 @@ void File_Ac3::Streams_Finish()
                             int64u SamplingCount=Frame_Count_Program*SamplesPerFrame;
                             Fill(Stream_Audio, StreamPos, Audio_SamplingCount, SamplingCount);
                             Fill(Stream_Audio, StreamPos, Audio_Duration, ((float64)SamplingCount)*1000/SamplingRate, 0);
-                            if (Frame_First_Program && Frame_First_Program!=(int64u)-1 && Retrieve_Const(Stream_Audio, StreamPos, Audio_Delay).empty())
+                            if (Frame_First_Program && Frame_First_Program!=(int64u)-1 && Retrieve_Const_Value(Stream_Audio, StreamPos, Audio_Delay).empty())
                             {
                                 Fill(Stream_Audio, StreamPos, Audio_Delay, ((float64)Frame_First_Program)*SamplesPerFrame*1000/SamplingRate, 0);
                                 Fill(Stream_Audio, StreamPos, Audio_Delay_Source, "Stream");
@@ -2045,8 +2045,8 @@ void File_Ac3::Streams_Finish()
             int64u BitRate_Total=0;
             for (size_t StreamPos=0; StreamPos<Programs_StreamCount; StreamPos++)
             {
-                const Ztring& BitRate_Encoded=Retrieve_Const(Stream_Audio, StreamPos, Audio_BitRate_Encoded);
-                BitRate_Total+=(BitRate_Encoded.empty()?Retrieve_Const(Stream_Audio, StreamPos, Audio_BitRate):BitRate_Encoded).To_int64u();
+                const Variant BitRate_Encoded=Retrieve_Const_Value(Stream_Audio, StreamPos, Audio_BitRate_Encoded);
+                BitRate_Total+=(BitRate_Encoded.empty()?Retrieve_Const_Value(Stream_Audio, StreamPos, Audio_BitRate):BitRate_Encoded).To_int64u();
             }
             if (BitRate_Total && File_Size!=(int64u)-1 && File_Size>File_Offset_FirstSynched)
             {

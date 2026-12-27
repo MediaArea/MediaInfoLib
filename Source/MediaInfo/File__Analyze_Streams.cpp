@@ -1092,7 +1092,7 @@ void File__Analyze::dvcC(bool has_dependency_pid, std::map<std::string, Ztring>*
             }
             if (dv_profile == 5) {
                 // VUI information is optional for a profile 5 bitstream.
-                if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_colour_primaries).empty() && Retrieve_Const(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty() && Retrieve_Const(Stream_Video, StreamPos_Last, Video_matrix_coefficients).empty()) {
+                if (Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_colour_primaries).empty() && Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty() && Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_matrix_coefficients).empty()) {
                     Fill(Stream_Video, StreamPos_Last, Video_colour_primaries, Mpegv_colour_primaries(9));
                     Fill(Stream_Video, StreamPos_Last, Video_transfer_characteristics, Mpegv_transfer_characteristics(16));
                     Fill(Stream_Video, StreamPos_Last, Video_matrix_coefficients, Mpegv_matrix_coefficients(15));
@@ -2356,7 +2356,7 @@ void File__Analyze::DolbyVision_Metadata_Check(File__Analyze& Video, size_t Vide
     };
     const auto& ColorSpace_Video=Video.Retrieve_Const(Stream_Video, Video_Pos, Video_ColorSpace);
     const auto& ColorSpace_Metadata=Metadata.Retrieve_Const(Stream_Video, Metadata_Pos, Video_ColorSpace);
-    const auto Video_HasLevel6=!Video.Retrieve_Const(Stream_Video, Video_Pos, "DolbyVision MaxCLL_Level6").empty();
+    const auto Video_HasLevel6=!Video.Retrieve_Const_Value(Stream_Video, Video_Pos, "DolbyVision MaxCLL_Level6").empty();
 
     for (const auto& Item : Items)
     {
@@ -2602,7 +2602,7 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         MasteringDisplay_Fill(Video_MasteringDisplay_Luminance, MasteringDisplay_Luminance);
 
         // Active area
-        if (Data.L5_Present && (Data.L5_First[0] || Data.L5_First[1] || Data.L5_First[2] || Data.L5_First[3]) && Retrieve_Const(Stream_Video, StreamPos, Video_Active_Width).empty() && Retrieve_Const(Stream_Video, StreamPos, Video_Active_Height).empty())
+        if (Data.L5_Present && (Data.L5_First[0] || Data.L5_First[1] || Data.L5_First[2] || Data.L5_First[3]) && Retrieve_Const_Value(Stream_Video, StreamPos, Video_Active_Width).empty() && Retrieve_Const_Value(Stream_Video, StreamPos, Video_Active_Height).empty())
         {
             auto Width=Retrieve_Const_Value(Stream_Video, StreamPos, Video_Width).To_int64u();
             auto Height=Retrieve_Const_Value(Stream_Video, StreamPos, Video_Height).To_int64u();
@@ -3275,7 +3275,7 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
                     Fill (Stream_General, 0, General_FileName, FileName_Modified.substr(FileName_Modified_PathSeparatorOffset+1));
             }
         }
-        if (Retrieve(Stream_General, 0, General_FileExtension).empty())
+        if (Retrieve_Value(Stream_General, 0, General_FileExtension).empty())
             Fill(Stream_General, 0, General_FileNameExtension, Retrieve(Stream_General, 0, General_FileName));
         else
             Fill(Stream_General, 0, General_FileNameExtension, Retrieve(Stream_General, 0, General_FileName)+__T('.')+Retrieve(Stream_General, 0, General_FileExtension));
@@ -3313,7 +3313,7 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
         {
             Fill(StreamKind_Last, StreamPos_Last, Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8().c_str(), Fill_Temp[Fill_Temp_StreamKind][Pos].Value);
             #if MEDIAINFO_DEMUX
-                if (!Retrieve(KindOfStream, StreamPos_Last, "Demux_InitBytes").empty())
+                if (!Retrieve_Value(KindOfStream, StreamPos_Last, "Demux_InitBytes").empty())
                     Fill_SetOptions(KindOfStream, StreamPos_Last, "Demux_InitBytes", "N NT");
             #endif //MEDIAINFO_DEMUX
             map<string, string>::iterator Fill_Temp_Option=Fill_Temp_Options[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8());
@@ -3778,7 +3778,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
                         if (ID2==ID)
                         {
                             size_t Parameter3=Fill_Parameter((stream_t)StreamKind2, Parameter2);
-                            if (Parameter3!=(size_t)-1 && (Replace || (StreamKind2==StreamKind && StreamPos2==StreamPos) || Retrieve_Const((stream_t)StreamKind2, StreamPos2, Parameter3).empty())) //Without replacement, the other streams keep their value (e.g. a stream of another package with the same ID)
+                            if (Parameter3!=(size_t)-1 && (Replace || (StreamKind2==StreamKind && StreamPos2==StreamPos) || Retrieve_Const_Value((stream_t)StreamKind2, StreamPos2, Parameter3).empty())) //Without replacement, the other streams keep their value (e.g. a stream of another package with the same ID)
                                 Fill((stream_t)StreamKind2, StreamPos2, Parameter3, Value, Replace);
                         }
                     }
@@ -4011,7 +4011,7 @@ void File__Analyze::Fill_Source (stream_t StreamKind, size_t StreamPos, size_t P
     if (StreamKind==Stream_Video && StreamSource>=0 && StreamSource<StreamSource_Max)
     {
         auto ShowSource_Offset=ShowSource_IsInList((video)Parameter);
-        if (ShowSource_Offset && Retrieve_Const(Stream_Video, StreamPos, Parameter+ShowSource_Offset).empty())
+        if (ShowSource_Offset && Retrieve_Const_Value(Stream_Video, StreamPos, Parameter+ShowSource_Offset).empty())
             Fill(Stream_Video, StreamPos, Parameter+ShowSource_Offset, SourceValue[StreamSource]);
     }
 }
@@ -4047,7 +4047,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                             {
                                 case Audio_SamplesPerFrame:
                                 case Audio_SamplingRate:
-                                    if (Retrieve(Stream_Audio, StreamPos, Audio_FrameRate).empty())
+                                    if (Retrieve_Value(Stream_Audio, StreamPos, Audio_FrameRate).empty())
                                     {
                                         // Using the lowest valid ones (e.g. AAC doubles sampling rate but the legacy sampling rate is the real frame)
                                         float64 SamplesPerFrame=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplesPerFrame));
@@ -4103,7 +4103,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
     if (!IsSub)
     {
         //General Format
-        if (Parameter==Fill_Parameter(StreamKind, Generic_Format) && Retrieve(Stream_General, 0, General_Format).empty() && !Value().empty() && Count_Get(Stream_Video)+Count_Get(Stream_Audio)+Count_Get(Stream_Text)+Count_Get(Stream_Other)+Count_Get(Stream_Image)==1)
+        if (Parameter==Fill_Parameter(StreamKind, Generic_Format) && Retrieve_Value(Stream_General, 0, General_Format).empty() && !Value().empty() && Count_Get(Stream_Video)+Count_Get(Stream_Audio)+Count_Get(Stream_Text)+Count_Get(Stream_Other)+Count_Get(Stream_Image)==1)
             Fill(Stream_General, 0, General_Format, Value()); //If not already filled, we are filling with the stream format
 
         //ID
@@ -4220,7 +4220,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         if (StreamKind==Stream_Video && StreamPos==0 && Parameter==Video_Delay)
         {
             for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
-                if (!Retrieve(Stream_Audio, Pos, Audio_Delay).empty())
+                if (!Retrieve_Value(Stream_Audio, Pos, Audio_Delay).empty())
                 {
                     Fill(Stream_Audio, Pos, Audio_Video_Delay, Retrieve_Value(Stream_Audio, Pos, Audio_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Audio, Pos, Audio_Video_Delay).To_int64u()==0)
@@ -4229,7 +4229,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                                 Item->clear();
                 }
             for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
-                if (!Retrieve(Stream_Text, Pos, Text_Delay).empty())
+                if (!Retrieve_Value(Stream_Text, Pos, Text_Delay).empty())
                 {
                     Fill(Stream_Text, Pos, Text_Video_Delay, Retrieve_Value(Stream_Text, Pos, Text_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Text, Pos, Text_Video_Delay).To_int64u()==0)
@@ -4238,7 +4238,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                                 Item->clear();
                 }
         }
-        if (StreamKind==Stream_Audio && Parameter==Audio_Delay && Count_Get(Stream_Video) && !Retrieve(Stream_Audio, StreamPos, Audio_Delay).empty() && !Retrieve(Stream_Video, 0, Video_Delay).empty())
+        if (StreamKind==Stream_Audio && Parameter==Audio_Delay && Count_Get(Stream_Video) && !Retrieve_Value(Stream_Audio, StreamPos, Audio_Delay).empty() && !Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
         {
             if (Replace)
                 Clear(Stream_Audio, StreamPos, Audio_Video_Delay);
@@ -4253,7 +4253,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                             Item->clear();
             }
         }
-        if (StreamKind==Stream_Text && Parameter==Text_Delay && Count_Get(Stream_Video) && !Retrieve(Stream_Text, StreamPos, Text_Delay).empty() && !Retrieve(Stream_Video, 0, Video_Delay).empty())
+        if (StreamKind==Stream_Text && Parameter==Text_Delay && Count_Get(Stream_Video) && !Retrieve_Value(Stream_Text, StreamPos, Text_Delay).empty() && !Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
         {
             Ztring MuxingMode_MoreInfo=Get(Stream_Text, StreamPos, "MuxingMode_MoreInfo");
             Ztring StreamID=MuxingMode_MoreInfo.SubString(__T("Muxed in Video #"), Ztring());
@@ -4266,7 +4266,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                     if (Variant* Item=(*Stream)[Stream_Text][StreamPos].Find(Pos))
                         Item->clear();
         }
-        if (StreamKind==Stream_Other && Parameter==Other_Delay && Count_Get(Stream_Video) && !Retrieve(Stream_Other, StreamPos, Other_Delay).empty() && !Retrieve(Stream_Video, 0, Video_Delay).empty())
+        if (StreamKind==Stream_Other && Parameter==Other_Delay && Count_Get(Stream_Video) && !Retrieve_Value(Stream_Other, StreamPos, Other_Delay).empty() && !Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
         {
             if (Replace)
                 Clear(Stream_Other, StreamPos, Other_Video_Delay);
@@ -4286,7 +4286,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         if (StreamKind==Stream_Video && StreamPos==0 && Parameter==Video_Delay)
         {
             for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
-                if (!Retrieve(Stream_Audio, Pos, Audio_Delay).empty())
+                if (!Retrieve_Value(Stream_Audio, Pos, Audio_Delay).empty())
                 {
                     Fill(Stream_Audio, Pos, Audio_Video0_Delay, Retrieve_Value(Stream_Audio, Pos, Audio_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Audio, Pos, Audio_Video0_Delay).To_int64u()==0)
@@ -4295,7 +4295,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                                 Item->clear();
                 }
             for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
-                if (!Retrieve(Stream_Text, Pos, Text_Delay).empty())
+                if (!Retrieve_Value(Stream_Text, Pos, Text_Delay).empty())
                 {
                     Fill(Stream_Text, Pos, Text_Video0_Delay, Retrieve_Value(Stream_Text, Pos, Text_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Text, Pos, Text_Video0_Delay).To_int64u()==0)
@@ -4304,7 +4304,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                                 Item->clear();
                 }
         }
-        if (StreamKind==Stream_Audio && Parameter==Audio_Delay && Count_Get(Stream_Video) && !Retrieve(Stream_Audio, StreamPos, Audio_Delay).empty() && !Retrieve(Stream_Video, 0, Video_Delay).empty())
+        if (StreamKind==Stream_Audio && Parameter==Audio_Delay && Count_Get(Stream_Video) && !Retrieve_Value(Stream_Audio, StreamPos, Audio_Delay).empty() && !Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
         {
             if (Replace)
                 Clear(Stream_Audio, StreamPos, Audio_Video0_Delay);
@@ -4319,7 +4319,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                             Item->clear();
             }
         }
-        if (StreamKind==Stream_Text && Parameter==Text_Delay && Count_Get(Stream_Video) && !Retrieve(Stream_Text, StreamPos, Text_Delay).empty() && !Retrieve(Stream_Video, 0, Video_Delay).empty())
+        if (StreamKind==Stream_Text && Parameter==Text_Delay && Count_Get(Stream_Video) && !Retrieve_Value(Stream_Text, StreamPos, Text_Delay).empty() && !Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
         {
             Ztring MuxingMode_MoreInfo=Get(Stream_Text, StreamPos, "MuxingMode_MoreInfo");
             Ztring StreamID=MuxingMode_MoreInfo.SubString(__T("Muxed in Video #"), Ztring());
@@ -4332,7 +4332,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                     if (Variant* Item=(*Stream)[Stream_Text][StreamPos].Find(Pos))
                         Item->clear();
         }
-        if (StreamKind==Stream_Other && Parameter==Text_Delay && Count_Get(Stream_Video) && !Retrieve(Stream_Other, StreamPos, Text_Delay).empty() && !Retrieve(Stream_Video, 0, Video_Delay).empty())
+        if (StreamKind==Stream_Other && Parameter==Text_Delay && Count_Get(Stream_Video) && !Retrieve_Value(Stream_Other, StreamPos, Text_Delay).empty() && !Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
         {
             Ztring MuxingMode_MoreInfo=Get(Stream_Other, StreamPos, "MuxingMode_MoreInfo");
             Ztring StreamID=MuxingMode_MoreInfo.SubString(__T("Muxed in Video #"), Ztring());
@@ -4508,7 +4508,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
 
         //Well known framerate values
         if (StreamKind==Stream_Video && (Parameter==Video_FrameRate || Parameter==Video_FrameRate_Nominal || Parameter==Video_FrameRate_Original)
-         && Retrieve(Stream_Video, StreamPos, Video_FrameRate_Original_Num).empty()) // Ignoring when there is a num/den with discrepency between container and raw stream
+         && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Original_Num).empty()) // Ignoring when there is a num/den with discrepency between container and raw stream
         {
             Video_FrameRate_Rounding(Stream_Video, StreamPos, Parameter);
             if (Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal)==Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate))
@@ -5582,7 +5582,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         Clear(StreamKind, StreamPos_To, "Delay_DropFrame");
         Fill(StreamKind, StreamPos_To, "Delay_Original_Source", Retrieve(StreamKind, StreamPos_To, "Delay_Source"), true);
         Clear(StreamKind, StreamPos_To, "Delay_Source");
-        if (!ToAdd.Retrieve(StreamKind, StreamPos_To, "Format").empty()) //Exception: MPEG-4 TimeCode, settings are in the MPEG-4 header
+        if (!ToAdd.Retrieve_Value(StreamKind, StreamPos_To, "Format").empty()) //Exception: MPEG-4 TimeCode, settings are in the MPEG-4 header
         {
             Fill(StreamKind, StreamPos_To, "Delay_Original_Settings", Retrieve(StreamKind, StreamPos_To, "Delay_Settings"), true);
             Clear(StreamKind, StreamPos_To, "Delay_Settings");
@@ -5614,9 +5614,9 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             auto ShowSource_Offset=ShowSource_IsInList((video)Pos);
             auto Pos1=Pos+ShowSource_Offset;
             const Ztring &ToFill_FromContainer=Get(StreamKind, StreamPos_To, Pos);
-            if (!ToAdd.Retrieve_Const(StreamKind, StreamPos_From, Pos1).empty())
+            if (!ToAdd.Retrieve_Const_Value(StreamKind, StreamPos_From, Pos1).empty())
             {
-                if (!Retrieve_Const(StreamKind, StreamPos_To, Pos1).empty())
+                if (!Retrieve_Const_Value(StreamKind, StreamPos_To, Pos1).empty())
                 {
                     if (ToFill_Value==ToFill_FromContainer)
                     {
@@ -5689,7 +5689,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         }
         if (!FrameRate_Temp.empty())
         {
-            const Ztring& FramesPerContainerBlock=Retrieve(Stream_Video, StreamPos_To, "FramesPerContainerBlock");
+            const Variant FramesPerContainerBlock=Retrieve_Value(Stream_Video, StreamPos_To, "FramesPerContainerBlock");
             if (!FramesPerContainerBlock.empty())
                 FrameRate_Temp.From_Number(FrameRate_Temp.To_float64()*FramesPerContainerBlock.To_float64());
         }
@@ -5731,7 +5731,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Fill(Stream_Video, StreamPos_To, Video_ScanType_Original, (*Stream)[Stream_Video][StreamPos_To][Video_ScanType].To_Ztring(), true);
             Fill(Stream_Video, StreamPos_To, Video_ScanType, ScanType_Temp, true);
         }
-        if (Retrieve(Stream_Video, StreamPos_To, Video_ScanType_Original)!=__T("Progressive") && ((!ScanOrder_Temp.empty() && ScanOrder_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_ScanOrder)) || !Retrieve(Stream_Video, StreamPos_To, Video_ScanType_Original).empty()))
+        if (Retrieve(Stream_Video, StreamPos_To, Video_ScanType_Original)!=__T("Progressive") && ((!ScanOrder_Temp.empty() && ScanOrder_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_ScanOrder)) || !Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType_Original).empty()))
         {
             Fill(Stream_Video, StreamPos_To, Video_ScanOrder_Original, (*Stream)[Stream_Video][StreamPos_To][Video_ScanOrder].To_Ztring(), true);
             if (ScanOrder_Temp.empty())
@@ -5752,7 +5752,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             HDR_ToAdd[i-Video_HDR_Format]=ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, i);
         Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_colour_range), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_matrix_coefficients), ToAdd.Retrieve_Const(Stream_Video, StreamPos_From, Video_transfer_characteristics));
     }
-    if (StreamKind==Stream_Image && !HDR_Temp[0].empty() && !ToAdd.Retrieve_Const(Stream_Image, StreamPos_From, Image_HDR_Format).empty())
+    if (StreamKind==Stream_Image && !HDR_Temp[0].empty() && !ToAdd.Retrieve_Const_Value(Stream_Image, StreamPos_From, Image_HDR_Format).empty())
     {
         //The HDR formats of the image are kept, the ones of the added stream (e.g. from an ICC profile) are added before them, as the dynamic metadata of a PNG haTM chunk is before the static metadata of a PNG mDCV chunk whatever the order of the chunks
         std::map<std::string, Ztring> HDR_ToAdd;
@@ -5818,7 +5818,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     {
         if (!FrameRate_Temp.empty())
         {
-            const Ztring& FramesPerContainerBlock=Retrieve(Stream_Text, StreamPos_To, "FramesPerContainerBlock");
+            const Variant FramesPerContainerBlock=Retrieve_Value(Stream_Text, StreamPos_To, "FramesPerContainerBlock");
             if (!FramesPerContainerBlock.empty())
                 FrameRate_Temp.From_Number(FrameRate_Temp.To_float64()*FramesPerContainerBlock.To_float64());
         }
@@ -6940,10 +6940,10 @@ void File__Analyze::Streams_Finish_Tags()
             //A title may be the name of a track or of a movie, it is then from the same tags
             bool WasEmpty[Titles_Size];
             for (size_t Pos=0; Pos<Titles_Size; Pos++)
-                WasEmpty[Pos]=Retrieve_Const(Stream_General, 0, Titles[Pos]).empty();
+                WasEmpty[Pos]=Retrieve_Const_Value(Stream_General, 0, Titles[Pos]).empty();
             Tags();
             for (size_t Pos=0; Format && Pos<Titles_Size; Pos++)
-                if (WasEmpty[Pos] && !Retrieve_Const(Stream_General, 0, Titles[Pos]).empty())
+                if (WasEmpty[Pos] && !Retrieve_Const_Value(Stream_General, 0, Titles[Pos]).empty())
                     Sources[MediaInfoLib::Config.Info_Get(Stream_General, Titles[Pos], Info_Name).To_UTF8()]=(tags_format)(Format-1);
         }
         for (tags_item& Item : Tags_ToMerge)
@@ -6962,7 +6962,7 @@ void File__Analyze::Streams_Finish_Tags()
                 {
                     const string Parent=Item.Name.substr(0, Separator);
                     const auto Parent_Source=Sources.find(Parent);
-                    if (!Retrieve_Const(Stream_General, 0, Parent.c_str()).empty() && (Parent_Source==Sources.end() || Parent_Source->second!=Format))
+                    if (!Retrieve_Const_Value(Stream_General, 0, Parent.c_str()).empty() && (Parent_Source==Sources.end() || Parent_Source->second!=Format))
                         continue;
                 }
             }
@@ -7157,45 +7157,45 @@ void File__Analyze::Tags()
         return;
 
     //-Movie/Album
-    if (!Retrieve(Stream_General, 0, General_Title).empty() && Retrieve(Stream_General, 0, General_Movie).empty() && Retrieve(Stream_General, 0, General_Track).empty())
+    if (!Retrieve_Value(Stream_General, 0, General_Title).empty() && Retrieve_Value(Stream_General, 0, General_Movie).empty() && Retrieve_Value(Stream_General, 0, General_Track).empty())
     {
-        if (Count_Get(Stream_Video) && Retrieve(Stream_General, 0, General_Collection).empty())
+        if (Count_Get(Stream_Video) && Retrieve_Value(Stream_General, 0, General_Collection).empty())
             Fill(Stream_General, 0, General_Movie, Retrieve(Stream_General, 0, General_Title));
         else if (Count_Get(Stream_Audio))
             Fill(Stream_General, 0, General_Track, Retrieve(Stream_General, 0, General_Title));
     }
-    if (!Retrieve(Stream_General, 0, General_Title_More).empty() && Retrieve(Stream_General, 0, General_Movie_More).empty() && Retrieve(Stream_General, 0, General_Track_More).empty())
+    if (!Retrieve_Value(Stream_General, 0, General_Title_More).empty() && Retrieve_Value(Stream_General, 0, General_Movie_More).empty() && Retrieve_Value(Stream_General, 0, General_Track_More).empty())
     {
-        if (Count_Get(Stream_Video) && Retrieve(Stream_General, 0, General_Collection).empty())
+        if (Count_Get(Stream_Video) && Retrieve_Value(Stream_General, 0, General_Collection).empty())
             Fill(Stream_General, 0, General_Movie_More, Retrieve(Stream_General, 0, General_Title_More));
         else if (Count_Get(Stream_Audio))
             Fill(Stream_General, 0, General_Track_More, Retrieve(Stream_General, 0, General_Title_More));
     }
-    if (!Retrieve(Stream_General, 0, General_Title_Url).empty() && Retrieve(Stream_General, 0, General_Movie_Url).empty() && Retrieve(Stream_General, 0, General_Track_Url).empty())
+    if (!Retrieve_Value(Stream_General, 0, General_Title_Url).empty() && Retrieve_Value(Stream_General, 0, General_Movie_Url).empty() && Retrieve_Value(Stream_General, 0, General_Track_Url).empty())
     {
-        if (Count_Get(Stream_Video) && Retrieve(Stream_General, 0, General_Collection).empty())
+        if (Count_Get(Stream_Video) && Retrieve_Value(Stream_General, 0, General_Collection).empty())
             Fill(Stream_General, 0, General_Movie_Url, Retrieve(Stream_General, 0, General_Title_Url));
         else if (Count_Get(Stream_Audio))
             Fill(Stream_General, 0, General_Track_Url, Retrieve(Stream_General, 0, General_Title_Url));
     }
-    if (!Retrieve(Stream_General, 0, General_Country).empty() && Retrieve(Stream_General, 0, General_Movie_Country).empty())
+    if (!Retrieve_Value(Stream_General, 0, General_Country).empty() && Retrieve_Value(Stream_General, 0, General_Movie_Country).empty())
     {
-        if (Count_Get(Stream_Video) && Retrieve(Stream_General, 0, General_Collection).empty())
+        if (Count_Get(Stream_Video) && Retrieve_Value(Stream_General, 0, General_Collection).empty())
             Fill(Stream_General, 0, General_Movie_Country, Retrieve(Stream_General, 0, General_Country));
     }
 
     //-Title
-    if (Retrieve(Stream_General, 0, General_Title).empty() && !Retrieve(Stream_General, 0, General_Movie).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Title).empty() && !Retrieve_Value(Stream_General, 0, General_Movie).empty())
         Fill(Stream_General, 0, General_Title, Retrieve(Stream_General, 0, General_Movie));
-    if (Retrieve(Stream_General, 0, General_Title).empty() && !Retrieve(Stream_General, 0, General_Track).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Title).empty() && !Retrieve_Value(Stream_General, 0, General_Track).empty())
         Fill(Stream_General, 0, General_Title, Retrieve(Stream_General, 0, General_Track));
-    if (Retrieve(Stream_General, 0, General_Title_More).empty() && !Retrieve(Stream_General, 0, General_Movie_More).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Title_More).empty() && !Retrieve_Value(Stream_General, 0, General_Movie_More).empty())
         Fill(Stream_General, 0, General_Title_More, Retrieve(Stream_General, 0, General_Movie_More));
-    if (Retrieve(Stream_General, 0, General_Title_More).empty() && !Retrieve(Stream_General, 0, General_Track_More).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Title_More).empty() && !Retrieve_Value(Stream_General, 0, General_Track_More).empty())
         Fill(Stream_General, 0, General_Title_More, Retrieve(Stream_General, 0, General_Track_More));
-    if (Retrieve(Stream_General, 0, General_Title_Url).empty() && !Retrieve(Stream_General, 0, General_Movie_Url).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Title_Url).empty() && !Retrieve_Value(Stream_General, 0, General_Movie_Url).empty())
         Fill(Stream_General, 0, General_Title_Url, Retrieve(Stream_General, 0, General_Movie_Url));
-    if (Retrieve(Stream_General, 0, General_Title_Url).empty() && !Retrieve(Stream_General, 0, General_Track_Url).empty())
+    if (Retrieve_Value(Stream_General, 0, General_Title_Url).empty() && !Retrieve_Value(Stream_General, 0, General_Track_Url).empty())
         Fill(Stream_General, 0, General_Title_Url, Retrieve(Stream_General, 0, General_Track_Url));
 
     //-Genre
@@ -7212,7 +7212,7 @@ void File__Analyze::Tags()
 //Duration
 void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, size_t Parameter)
 {
-    if (Retrieve(StreamKind, StreamPos, Parameter).empty()
+    if (Retrieve_Value(StreamKind, StreamPos, Parameter).empty()
      || (StreamKind==Stream_Audio && (Parameter==Audio_Interleave_Duration || Parameter==Audio_Interleave_Preload))) //Exception: string is built also from frame rate, already computed. TODO: check behavior with MIXML input
         return;
 
@@ -7362,8 +7362,8 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
             float64 FrameRateExact=Video_FrameRate_Rounded(FrameRateF);
             if (StreamKind!=Stream_Audio)
             {
-                const Ztring FrameRate_Num=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Num));
-                const Ztring FrameRate_Den=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Den));
+                const Variant FrameRate_Num=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Num));
+                const Variant FrameRate_Den=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Den));
                 if (!FrameRate_Num.empty() && !FrameRate_Den.empty())
                 {
                     const float64 Num=FrameRate_Num.To_float64(), Den=FrameRate_Den.To_float64();
@@ -7557,7 +7557,7 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
 //FileSize
 void File__Analyze::FileSize_FileSize123(stream_t StreamKind, size_t StreamPos, size_t Parameter)
 {
-    if (Retrieve(StreamKind, StreamPos, Parameter).empty())
+    if (Retrieve_Value(StreamKind, StreamPos, Parameter).empty())
         return;
 
     float F1=(float)Retrieve_Value(StreamKind, StreamPos, Parameter).To_int64s(); //Video C++ 6 patch, should be int64u
@@ -7639,7 +7639,7 @@ void File__Analyze::FileSize_FileSize123(stream_t StreamKind, size_t StreamPos, 
 //FileSize
 void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t Parameter)
 {
-    if (Retrieve(StreamKind, StreamPos, Parameter).empty())
+    if (Retrieve_Value(StreamKind, StreamPos, Parameter).empty())
         return;
 
     //Clearing old data
@@ -7788,16 +7788,16 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
         }
         if (StreamKind==Stream_Video
          && Parameter==Video_FrameRate_Original
-         && !Retrieve(StreamKind, StreamPos, Video_FrameRate_Original).empty()
-         && !Retrieve(StreamKind, StreamPos, Video_FrameRate_Original_Num).empty()
-         && !Retrieve(StreamKind, StreamPos, Video_FrameRate_Original_Den).empty()
+         && !Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original).empty()
+         && !Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original_Num).empty()
+         && !Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original_Den).empty()
          && Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original_Den).To_int32u()!=1)
             List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve(StreamKind, StreamPos, Video_FrameRate_Original)+__T(" (")+Retrieve(StreamKind, StreamPos, Video_FrameRate_Original_Num)+__T("/")+Retrieve(StreamKind, StreamPos, Video_FrameRate_Original_Den)+__T(")"), __T(" fps"));
         if (StreamKind==Stream_Text
          && Parameter==Text_FrameRate_Original
-         && !Retrieve(StreamKind, StreamPos, Text_FrameRate_Original).empty()
-         && !Retrieve(StreamKind, StreamPos, Text_FrameRate_Original_Num).empty()
-         && !Retrieve(StreamKind, StreamPos, Text_FrameRate_Original_Den).empty()
+         && !Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original).empty()
+         && !Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original_Num).empty()
+         && !Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original_Den).empty()
          && Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original_Den).To_int32u()!=1)
             List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve(StreamKind, StreamPos, Text_FrameRate_Original)+__T(" (")+Retrieve(StreamKind, StreamPos, Text_FrameRate_Original_Num)+__T("/")+Retrieve(StreamKind, StreamPos, Text_FrameRate_Original_Den)+__T(")"), __T(" fps"));
 
@@ -7861,9 +7861,9 @@ void File__Analyze::CodecID_Fill(const Ztring &Value, stream_t StreamKind, size_
     Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Profile), MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_Profile), true);
     Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_ColorSpace), MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_ColorSpace), true);
     Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_ChromaSubsampling), MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_ChromaSubsampling), true);
-    if (Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_BitDepth)).empty() && !MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_BitDepth).empty())
+    if (Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_BitDepth)).empty() && !MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_BitDepth).empty())
         Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_BitDepth), MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_BitDepth), true);
-    if (Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Compression_Mode)).empty())
+    if (Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Compression_Mode)).empty())
         Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Compression_Mode), MediaInfoLib::Config.CodecID_Get(StreamKind_CodecID, Format, Value, InfoCodecID_Compression_Mode), true);
 
     //Specific cases
@@ -7874,10 +7874,10 @@ void File__Analyze::CodecID_Fill(const Ztring &Value, stream_t StreamKind, size_
 //---------------------------------------------------------------------------
 void File__Analyze::PixelAspectRatio_Fill(const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t /*Parameter_PixelAspectRatio*/, size_t Parameter_DisplayAspectRatio)
 {
-    if (Value.empty() || !Retrieve(StreamKind, StreamPos, Parameter_DisplayAspectRatio).empty())
+    if (Value.empty() || !Retrieve_Value(StreamKind, StreamPos, Parameter_DisplayAspectRatio).empty())
         return;
 
-    if (Retrieve(StreamKind, StreamPos, Parameter_DisplayAspectRatio).empty())
+    if (Retrieve_Value(StreamKind, StreamPos, Parameter_DisplayAspectRatio).empty())
     {
         //TODO: trash this crazy test after PAR is in num/den format.
         float32 PAR=Value.To_float32();
@@ -7932,7 +7932,7 @@ void File__Analyze::DisplayAspectRatio_Fill(const fill_value& Value, stream_t St
 
     float DAR=Value.To_float32();
 
-    if (Retrieve(StreamKind, StreamPos, Parameter_PixelAspectRatio).empty())
+    if (Retrieve_Value(StreamKind, StreamPos, Parameter_PixelAspectRatio).empty())
     {
         float Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width).To_float32();
         float Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height).To_float32();

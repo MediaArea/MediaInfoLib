@@ -195,7 +195,7 @@ void File_Tiff::Streams_Finish()
     if (Infos.find(0) != Infos.end() && Infos[0].find(0xC612) != Infos[0].end()) {
         Fill(Stream_General, 0, General_Format, "DNG");
     }
-    if (Retrieve_Const(Stream_General, 0, General_Format).empty()) {
+    if (Retrieve_Const_Value(Stream_General, 0, General_Format).empty()) {
         Fill(Stream_General, 0, General_Format, "TIFF");
     }
 

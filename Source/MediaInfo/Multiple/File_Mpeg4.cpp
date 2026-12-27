@@ -496,7 +496,7 @@ void File_Mpeg4::Streams_Finish()
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
                 Ztring Title=Stream->second.Parsers[Pos]->Retrieve(Stream_General, 0, General_Title);
-                if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+                if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
                     Fill(Stream_General, 0, General_Title, Title);
             }
 
@@ -561,7 +561,7 @@ void File_Mpeg4::Streams_Finish()
             static const int8u Orientations[2][4]={{1, 6, 3, 8}, {2, 5, 4, 7}}; //Exif orientation
             Fill_Orientation(Stream_Video, StreamPos_Last, Orientations[Mirror][Rotation], Temp->second.irot_Found);
         }
-        if (Temp->second.hdlr_SubType && (StreamPos_Last==(size_t)-1 || Retrieve_Const(Stream_Other, StreamPos_Last, Other_Type).empty()))
+        if (Temp->second.hdlr_SubType && (StreamPos_Last==(size_t)-1 || Retrieve_Const_Value(Stream_Other, StreamPos_Last, Other_Type).empty()))
         {
             bool ShowSubType=false;
             if (StreamKind_Last==Stream_Other)
@@ -579,11 +579,11 @@ void File_Mpeg4::Streams_Finish()
             if (ShowSubType)
                 Fill(Stream_Other, StreamPos_Last, Other_Type, Ztring().From_CC4(Temp->second.hdlr_SubType));
         }
-        if (StreamKind_Last == Stream_Video && !DisplayAspectRatio.empty() && Retrieve_Const(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio).empty())
+        if (StreamKind_Last == Stream_Video && !DisplayAspectRatio.empty() && Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio).empty())
         {
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, DisplayAspectRatio);
         }
-        if (StreamKind_Last==Stream_Video && !FrameRate_Real.empty() && Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate_Real).empty())
+        if (StreamKind_Last==Stream_Video && !FrameRate_Real.empty() && Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_FrameRate_Real).empty())
         {
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Real, FrameRate_Real);
         }
@@ -608,8 +608,8 @@ void File_Mpeg4::Streams_Finish()
 
             //Color primaries and transfer characteristics from the ICC profile have precedence, matrix coefficients and range are about the coded samples so the ones from the ICC profile are replaced
             Nclc_Fill(Video_colour_description_present, "Yes", false, false);
-            Nclc_Fill(Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(Nclc.colour_primaries), Nclc.colour_primaries), Icc_IsPresent && !Retrieve_Const(Stream_Video, StreamPos_Last, Video_colour_primaries).empty(), false);
-            Nclc_Fill(Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(Nclc.transfer_characteristics), Nclc.transfer_characteristics), Icc_IsPresent && (Temp->second.Icc_Gamma_IsPresent || !Retrieve_Const(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty()), false);
+            Nclc_Fill(Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(Nclc.colour_primaries), Nclc.colour_primaries), Icc_IsPresent && !Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_colour_primaries).empty(), false);
+            Nclc_Fill(Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(Nclc.transfer_characteristics), Nclc.transfer_characteristics), Icc_IsPresent && (Temp->second.Icc_Gamma_IsPresent || !Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty()), false);
             Nclc_Fill(Video_matrix_coefficients, Mpegv_colour_description(matrix_coefficients_String, Nclc.matrix_coefficients), false, Icc_IsPresent);
             if (Nclc.matrix_coefficients!=2)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(Nclc.matrix_coefficients), Unlimited, true, true);
@@ -661,7 +661,7 @@ void File_Mpeg4::Streams_Finish()
             {
                 if (Temp->second.IsEnabled)
                 {
-                    if (!Retrieve(StreamKind_Last, StreamPos_Last, "AlternateGroup").empty()) // Redundant information if there is not alternate group
+                    if (!Retrieve_Value(StreamKind_Last, StreamPos_Last, "AlternateGroup").empty()) // Redundant information if there is not alternate group
                         Fill(StreamKind_Last, StreamPos_Last, "Default", "Yes");
                 }
                 else
@@ -951,21 +951,21 @@ void File_Mpeg4::Streams_Finish()
                     int64u StreamSize=0;
                     for (size_t stsz_Pos=0; stsz_Pos<FrameCount; stsz_Pos++)
                         StreamSize+=Temp->second.stsz_Total[stsz_Pos];
-                    bool HasEncodedBitRate=!Retrieve(StreamKind_Last, StreamPos_Last, "BitRate_Encoded").empty();
+                    bool HasEncodedBitRate=!Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate_Encoded").empty();
                     Fill(StreamKind_Last, StreamPos_Last, HasEncodedBitRate?"StreamSize_Encoded":"StreamSize", StreamSize);
                 }
             }
             else
             {
                 //Normal
-                if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration)).empty())
+                if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration)).empty())
                     Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_stts*1000, 0);
                 Fill(StreamKind_Last, StreamPos_Last, "Duration_FirstFrame", Duration_stts_FirstFrame);
                 Fill(StreamKind_Last, StreamPos_Last, "Duration_LastFrame", Duration_stts_LastFrame);
                 if ((Temp->second.stts.size()!=1 || Temp->second.mdhd_TimeScale<100 || Temp->second.stts[0].SampleDuration!=1) && !Temp->second.IsPcm)
-                    if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount)).empty() && Temp->second.stts_FrameCount)
+                    if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount)).empty() && Temp->second.stts_FrameCount)
                         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount), Temp->second.stts_FrameCount);
-                bool HasPadding=(Temp->second.Parsers.size()==1 && !Temp->second.Parsers[0]->Retrieve(StreamKind_Last, StreamPos_Last, "BitRate_Encoded").empty()) || (Temp->second.Parsers.size()==1 && Temp->second.Parsers[0]->Buffer_TotalBytes && ((float32)Temp->second.Parsers[0]->Buffer_PaddingBytes)/Temp->second.Parsers[0]->Buffer_TotalBytes>0.02);
+                bool HasPadding=(Temp->second.Parsers.size()==1 && !Temp->second.Parsers[0]->Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate_Encoded").empty()) || (Temp->second.Parsers.size()==1 && Temp->second.Parsers[0]->Buffer_TotalBytes && ((float32)Temp->second.Parsers[0]->Buffer_PaddingBytes)/Temp->second.Parsers[0]->Buffer_TotalBytes>0.02);
                 if (Temp->second.stsz_StreamSize)
                     Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, HasPadding?Generic_StreamSize_Encoded:Generic_StreamSize), Temp->second.stsz_StreamSize);
             }
@@ -1017,10 +1017,10 @@ void File_Mpeg4::Streams_Finish()
         }
         if (IsSupported && Temp->second.mdhd_TimeScale && PresentationTime_First!=INT64_MAX && PresentationTime_First>MediaTime)
             Start+=((float64)(PresentationTime_First-MediaTime))/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
-        if (Delay && !Retrieve(StreamKind_Last, StreamPos_Last, "Source_Duration").empty())
+        if (Delay && !Retrieve_Value(StreamKind_Last, StreamPos_Last, "Source_Duration").empty())
         {
             Delay+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //TODO: use TimeCode value directly instead of the rounded value
-            if (!Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)).empty() && Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source))!=__T("Container"))
+            if (!Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)).empty() && Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source))!=__T("Container"))
             {
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)));
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Source), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)));
@@ -1220,7 +1220,7 @@ void File_Mpeg4::Streams_Finish()
                     {
                         Stream_Prepare(NewKind, NewPos1+StreamPos);
                         for (size_t Pos=0; Pos<StreamSave.size(); Pos++)
-                            if (Pos!=General_ID && Pos!=General_StreamKindPos && Retrieve(StreamKind_Last, StreamPos_Last, Pos).empty()) //The position is the one of the new stream
+                            if (Pos!=General_ID && Pos!=General_StreamKindPos && Retrieve_Value(StreamKind_Last, StreamPos_Last, Pos).empty()) //The position is the one of the new stream
                                 Fill(StreamKind_Last, StreamPos_Last, Pos, StreamSave[Pos]);
                         for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
                         {
@@ -1253,7 +1253,7 @@ void File_Mpeg4::Streams_Finish()
                     if (!LawRating.empty())
                         Fill(Stream_General, 0, General_LawRating, LawRating, true);
                     Ztring Title=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
-                    if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+                    if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
                         Fill(Stream_General, 0, General_Title, Title);
                 }
                 else
@@ -1319,7 +1319,7 @@ void File_Mpeg4::Streams_Finish()
                             {
                                 if (StreamKind_Last==Stream_Audio && Pos==Audio_Channel_s_)
                                     continue;
-                                if (Retrieve(StreamKind_Last, StreamPos_Last, Pos).empty())
+                                if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Pos).empty())
                                     Fill(StreamKind_Last, StreamPos_Last, Pos, StreamSave[Pos]);
                             }
                             for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
@@ -1332,10 +1332,10 @@ void File_Mpeg4::Streams_Finish()
                     if (!LawRating.empty())
                         Fill(Stream_General, 0, General_LawRating, LawRating, true);
                     Ztring Title=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
-                    if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+                    if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
                         Fill(Stream_General, 0, General_Title, Title);
                     Ztring Recorded_Date=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Recorded_Date);
-                    if (!Recorded_Date.empty() && Retrieve(Stream_General, 0, General_Recorded_Date).empty())
+                    if (!Recorded_Date.empty() && Retrieve_Value(Stream_General, 0, General_Recorded_Date).empty())
                         Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date); //TODO: something more generic (which General field from substream should be used for the 
                 }
 
@@ -1505,7 +1505,7 @@ void File_Mpeg4::Streams_Finish()
             }
             if (StreamKind_Last==Stream_Audio
              && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)!=__T("PCM")
-             && !Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original).empty())
+             && !Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original).empty())
             {
                 Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original);
                 Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 6, 10, true); //The PCM channel count is fake
@@ -1525,7 +1525,7 @@ void File_Mpeg4::Streams_Finish()
                     Stream_Prepare(Stream_Audio);
                     size_t Pos=Count_Get(Stream_Audio)-1;
                     Merge(*Temp->second.MI->Info, Stream_Audio, Audio_Pos, StreamPos_Last);
-                    if (Retrieve(Stream_Audio, Pos, Audio_MuxingMode).empty())
+                    if (Retrieve_Value(Stream_Audio, Pos, Audio_MuxingMode).empty())
                         Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format), true);
                     else
                         Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format)+__T(" / ")+Retrieve(Stream_Audio, Pos, Audio_MuxingMode), true);
@@ -1546,7 +1546,7 @@ void File_Mpeg4::Streams_Finish()
                     Stream_Prepare(Stream_Text);
                     size_t Pos=Count_Get(Stream_Text)-1;
                     Merge(*Temp->second.MI->Info, Stream_Text, Text_Pos, StreamPos_Last);
-                    if (Retrieve(Stream_Text, Pos, Text_MuxingMode).empty())
+                    if (Retrieve_Value(Stream_Text, Pos, Text_MuxingMode).empty())
                         Fill(Stream_Text, Pos, Text_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format), true);
                     else
                         Fill(Stream_Text, Pos, Text_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format)+__T(" / ")+Retrieve(Stream_Text, Pos, Text_MuxingMode), true);
@@ -1572,8 +1572,8 @@ void File_Mpeg4::Streams_Finish()
         //Special case: QuickTime files and Stereo streams, there is a default value in QuickTime player, a QuickTime "standard"?
         if (StreamKind_Last==Stream_Audio
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_)==__T("2")
-            && Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelLayout).empty()
-            && Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelPositions).empty()
+            && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ChannelLayout).empty()
+            && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ChannelPositions).empty()
             && Retrieve(Stream_General, 0, General_CodecID)==__T("qt  "))
         {
             Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, Mpeg4_chan(101));
@@ -1581,7 +1581,7 @@ void File_Mpeg4::Streams_Finish()
         }
 
         //Bitrate Mode
-        if (StreamKind_Last!=Stream_Menu && Retrieve(StreamKind_Last, StreamPos_Last, "BitRate_Mode").empty())
+        if (StreamKind_Last!=Stream_Menu && Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate_Mode").empty())
         {
             if (Temp->second.stss.empty() && Temp->second.stss.size()!=Temp->second.stsz_Total.size() && !IsFragmented)
             {
@@ -1623,9 +1623,9 @@ void File_Mpeg4::Streams_Finish()
         {
             if (ES_ID_Info->first==Temp->first && ES_ID_Info->second.StreamKind==Temp->second.StreamKind)
             {
-                if (Retrieve_Const(StreamKind_Last, StreamPos_Last, "Format_Profile").empty())
+                if (Retrieve_Const_Value(StreamKind_Last, StreamPos_Last, "Format_Profile").empty())
                     Fill(StreamKind_Last, StreamPos_Last, "Format_Profile", ES_ID_Info->second.ProfileLevelString);
-                else if (StreamKind_Last==Stream_Audio && Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_Format).find(__T("AAC"))!=string::npos && Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_Format_Level).empty())
+                else if (StreamKind_Last==Stream_Audio && Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_Format).find(__T("AAC"))!=string::npos && Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_Format_Level).empty())
                 {
                     //Legacy issue with AAC, "Format_Profile" was used for something else, cheating with "Format_Level" for storing profile+level
                     Fill(Stream_Audio, StreamPos_Last, Audio_Format_Level, ES_ID_Info->second.ProfileLevelString);
@@ -1961,7 +1961,7 @@ void File_Mpeg4::Streams_Finish_Grid(const std::map<int32u, size_t>& Image_Strea
                     IsTileSpecific=true;
                     break;
                 }
-            if (IsTileSpecific || !Retrieve_Const(Stream_Image, Grid_StreamPos, Name.c_str()).empty())
+            if (IsTileSpecific || !Retrieve_Const_Value(Stream_Image, Grid_StreamPos, Name.c_str()).empty())
                 continue;
             Fill(Stream_Image, Grid_StreamPos, Name.c_str(), Value);
             Fill_SetOptions(Stream_Image, Grid_StreamPos, Name.c_str(), Retrieve_Const(Stream_Image, FirstTile_StreamPos, i, Info_Options).To_UTF8().c_str());
@@ -2017,7 +2017,7 @@ void File_Mpeg4::Streams_Finish_CommercialNames()
                 Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR", Unlimited, true, true);
             }
         }
-             if (!Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny).empty())
+             if (!Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny).empty())
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
             Fill(Stream_General, 0, General_Format_Commercial, Retrieve(Stream_General, 0, General_Format)+__T(' ')+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
@@ -3747,10 +3747,10 @@ void File_Mpeg4::Descriptors()
 
     //Object type without known format: the format of the sample entry is not the one of the stream, the Codec ID is shown instead
     //(not for the format of another kind of stream, e.g. video in an audio sample entry: the format of the sample entry is kept)
-    if (!MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty()
+    if (!MI.Retrieve_Const_Value(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty()
      && (MI.ObjectTypeId_StreamKind==Stream_Max || MI.ObjectTypeId_StreamKind==StreamKind_Last)
      && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID))!=__T("FF") //No object type specified
-     && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
+     && MI.Retrieve_Const_Value(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
         Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format));
 
     //Special case: AAC

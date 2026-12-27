@@ -230,11 +230,11 @@ void File_Png::Streams_Finish()
     }
     else if (sRGB_IsPresent && Count_Get(StreamKind))
     {
-        if (Retrieve_Const(StreamKind, 0, "colour_primaries").empty())
+        if (Retrieve_Const_Value(StreamKind, 0, "colour_primaries").empty())
             Fill(StreamKind, 0, "colour_primaries", Mpegv_colour_primaries(1));
-        if (Retrieve_Const(StreamKind, 0, "transfer_characteristics").empty())
+        if (Retrieve_Const_Value(StreamKind, 0, "transfer_characteristics").empty())
             Fill(StreamKind, 0, "transfer_characteristics", Mpegv_transfer_characteristics(13));
-        if (Retrieve_Const(StreamKind, 0, "matrix_coefficients").empty())
+        if (Retrieve_Const_Value(StreamKind, 0, "matrix_coefficients").empty())
             Fill(StreamKind, 0, "matrix_coefficients", Mpegv_matrix_coefficients(0));
     }
 
@@ -469,7 +469,7 @@ void File_Png::JDAT()
         Open_Buffer_Continue(&MI);
         Open_Buffer_Finalize(&MI);
         Merge(MI, StreamKind, 0, 0);
-        const auto& StreamSize = Retrieve_Const(StreamKind, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
+        const Variant StreamSize = Retrieve_Const_Value(StreamKind, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
         if (StreamSize.empty()) {
             Data_Size = (int64u)-1;
         }
@@ -498,7 +498,7 @@ void File_Png::IHDR()
     Get_B1 (Interlace_method,                                   "Interlace method");
 
     FILLING_BEGIN_PRECISE();
-        if (Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty()) //From the image header, also if the image data is not reached
+        if (Retrieve_Const_Value(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty()) //From the image header, also if the image data is not reached
         {
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "PNG");
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "PNG");
@@ -528,7 +528,7 @@ void File_Png::IHDR()
                     break;
             }
             Fill(StreamKind_Last, 0, "BitDepth", Bit_depth);
-            if (Retrieve_Const(StreamKind_Last, 0, "PixelAspectRatio").empty())
+            if (Retrieve_Const_Value(StreamKind_Last, 0, "PixelAspectRatio").empty())
                 Fill(StreamKind_Last, 0, "PixelAspectRatio", 1.0, 3);
             switch (Compression_method)
             {

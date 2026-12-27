@@ -1781,7 +1781,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, int64u File_Offs
             if (!Config.File_Sizes.empty())
                 Config.File_Sizes[Config.File_Sizes.size()-1]=File_Size_;
 
-            if (Info && !Info->Retrieve(Stream_General, 0, General_FileSize).empty())
+            if (Info && !Info->Retrieve_Value(Stream_General, 0, General_FileSize).empty())
                 Info->Fill(Stream_General, 0, General_FileSize, File_Size_, 10, true); //TODO: avoid multiple tests of file size field, refactor it in order to have a single place for file size info
         }
     }
@@ -2370,9 +2370,9 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
         return Get(Stream_General, StreamPos, __T("OverallBitRate_Maximum/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("AFD"))
         return Get(StreamKind, StreamPos, __T("ActiveFormatDescription"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve(StreamKind, StreamPos, "Encoded_Application/String").empty())
+    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve_Value(StreamKind, StreamPos, "Encoded_Application/String").empty())
         return Get(StreamKind, StreamPos, __T("Encoded_Application/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve(StreamKind, StreamPos, "Encoded_Library/String").empty())
+    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve_Value(StreamKind, StreamPos, "Encoded_Library/String").empty())
         return Get(StreamKind, StreamPos, __T("Encoded_Library/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("Encoded_Library/String") && !MediaInfoLib::Config.ReadByHuman_Get())
     {

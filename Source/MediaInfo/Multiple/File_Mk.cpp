@@ -907,7 +907,7 @@ void File_Mk::Streams_Finish()
     if (Duration!=0 && TimecodeScale!=0)
         Fill(Stream_General, 0, General_Duration, Duration*int64u_float64(TimecodeScale)/1000000.0, 0);
 
-    if (Retrieve(Stream_General, 0, General_IsStreamable).empty())
+    if (Retrieve_Value(Stream_General, 0, General_IsStreamable).empty())
         Fill(Stream_General, 0, General_IsStreamable, "Yes");
 
     //Tags (General)
@@ -1178,7 +1178,7 @@ void File_Mk::Streams_Finish()
                             }
                         }
                     }
-                    if (Tag->first!=__T("BPS") && (Tag->first!=__T("Language") || Retrieve(StreamKind_Last, StreamPos_Last, "Language").empty())) // Prioritize Tracks block over tags
+                    if (Tag->first!=__T("BPS") && (Tag->first!=__T("Language") || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Language").empty())) // Prioritize Tracks block over tags
                         Fill(StreamKind_Last, StreamPos_Last, Tag->first.To_UTF8().c_str(), Tag->second);
                 }
             }
@@ -1313,14 +1313,14 @@ void File_Mk::Streams_Finish()
             }
 
             // In case there are not enough frames for computing frame rate, trying to rely on TrackDefaultDuration as a fallback
-            if (!IsVfr && !RelyOnParser && Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).empty() && Temp->second.TrackDefaultDuration
+            if (!IsVfr && !RelyOnParser && Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).empty() && Temp->second.TrackDefaultDuration
              && Temp->second.TrackDefaultDuration!=32999999 // Seen in some 30 fps stream, not the one for all frames
              && Temp->second.TrackDefaultDuration!=41999998 // Seen in some 24 fps stream, not the one for all frames
              && Temp->second.TrackDefaultDuration!=41999999 // Seen in some 24 fps stream, not the one for all frames
                 )
             {
                 float32 FrameRate_FromCluster=1000000000/(float32)Temp->second.TrackDefaultDuration;
-                if (Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).empty())
+                if (Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).empty())
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate_FromCluster);
             }
 
@@ -1439,7 +1439,7 @@ void File_Mk::Streams_Finish()
 
                     //Content of the track
                     for (size_t Pos=0; Pos<StreamSave.size(); Pos++)
-                        if (Pos!=General_ID && Retrieve(Stream_Audio, StreamPos, Pos).empty())
+                        if (Pos!=General_ID && Retrieve_Value(Stream_Audio, StreamPos, Pos).empty())
                             Fill(Stream_Audio, StreamPos, Pos, StreamSave[Pos]);
                     for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
                     {
@@ -1462,7 +1462,7 @@ void File_Mk::Streams_Finish()
             #if defined(MEDIAINFO_DVDIF_YES)
                 if (StreamKind_Last==Stream_Video && Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("DV"))
                 {
-                    if (Retrieve(Stream_General, 0, General_Recorded_Date).empty())
+                    if (Retrieve_Value(Stream_General, 0, General_Recorded_Date).empty())
                         Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parser->Retrieve(Stream_General, 0, General_Recorded_Date));
 
                     //Video and Audio are together
@@ -1538,7 +1538,7 @@ void File_Mk::Streams_Finish()
             }
 
             //VFR
-            if (Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate_Mode)==__T("VFR") && Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate_Original).empty())
+            if (Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate_Mode)==__T("VFR") && Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate_Original).empty())
             {
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate));
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate);
@@ -1628,7 +1628,7 @@ void File_Mk::Streams_Finish()
             }
         }
 
-        if (Temp->second.FrameRate!=0 && Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).empty())
+        if (Temp->second.FrameRate!=0 && Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).empty())
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Temp->second.FrameRate, 3);
 
         //Flags, for each stream of the track
@@ -4355,7 +4355,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Audio()
     if (StreamKind_Last==Stream_Max)
         Stream_Prepare(Stream_Audio);
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 1);
-    if (Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_SamplingRate).empty())
+    if (Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).empty())
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, 8000);
     Audio_Manage();
 }
@@ -4628,7 +4628,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate()
         Skip_XX(Element_Size,                                   "Data (not parsed)");  
         return; //First element has the priority
     }
-    if (TrackNumber==(int64u)-1 || TrackType==(int64u)-1 || Retrieve(Stream[TrackNumber].StreamKind, Stream[TrackNumber].StreamPos, "CodecID").empty())
+    if (TrackNumber==(int64u)-1 || TrackType==(int64u)-1 || Retrieve_Value(Stream[TrackNumber].StreamKind, Stream[TrackNumber].StreamPos, "CodecID").empty())
     {
         //Codec not already known, saving CodecPrivate
         if (CodecPrivate)
@@ -5764,7 +5764,7 @@ void File_Mk::CodecID_Manage()
     if (TrackType==(int64u)-1 || TrackNumber==(int64u)-1 || CodecID.empty() || Stream[TrackNumber].Parser)
         return; //Not ready (or not needed)
 
-    if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty())
+    if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty())
     {
         CodecID_Fill(CodecID, StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Matroska);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), CodecID);
@@ -6085,7 +6085,7 @@ void File_Mk::CodecID_Manage()
 //---------------------------------------------------------------------------
 void File_Mk::CodecPrivate_Manage()
 {
-    if (CodecPrivate==NULL || TrackNumber==(int64u)-1 || TrackType==(int64u)-1 || Retrieve(Stream[TrackNumber].StreamKind, Stream[TrackNumber].StreamPos, "CodecID").empty())
+    if (CodecPrivate==NULL || TrackNumber==(int64u)-1 || TrackType==(int64u)-1 || Retrieve_Value(Stream[TrackNumber].StreamKind, Stream[TrackNumber].StreamPos, "CodecID").empty())
         return; //Not ready (or not needed)
 
     //Codec Private is already here, so we can parse it now

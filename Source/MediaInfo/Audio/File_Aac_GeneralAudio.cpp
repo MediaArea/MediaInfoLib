@@ -3247,7 +3247,7 @@ void File_Aac::raw_data_block(size_t BitsNotIncluded)
         Skip_S1((Data_BS_Remain()-BitsNotIncluded)%8,           "byte_alignment");
     if (Element_IsOK() && Data_BS_Remain()<BitsNotIncluded)
         Trusted_IsNot("Too big");
-    if ((!HasEnd || (ChannelCount_Temp && ChannelPos_Temp!=ChannelCount_Temp)) && Retrieve_Const(Stream_Audio, 0, "Errors").empty()
+    if ((!HasEnd || (ChannelCount_Temp && ChannelPos_Temp!=ChannelCount_Temp)) && Retrieve_Const_Value(Stream_Audio, 0, "Errors").empty()
      && !Frame_IsCut && !Element_IsWaitingForMoreData()) //Not for a frame cut by the end of the file or of the buffer, its end is not there
     {
         if (!HasEnd)

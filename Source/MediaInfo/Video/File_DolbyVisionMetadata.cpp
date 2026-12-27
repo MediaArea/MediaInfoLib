@@ -893,9 +893,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                 Value_Add(DV.MasteringDisplay_Name, Ztring().From_UTF8(Name_Text));
                         Ztring colour_primaries, luminance;
                         Get_MasteringDisplayColorVolume(colour_primaries, luminance, Mastering);
-                        if (!colour_primaries.empty() && Retrieve_Const(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries).empty())
+                        if (!colour_primaries.empty() && Retrieve_Const_Value(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries).empty())
                             Fill(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries, colour_primaries);
-                        if (!luminance.empty() && Retrieve_Const(Stream_Video, Video_Pos, Video_MasteringDisplay_Luminance).empty())
+                        if (!luminance.empty() && Retrieve_Const_Value(Stream_Video, Video_Pos, Video_MasteringDisplay_Luminance).empty())
                             Fill(Stream_Video, Video_Pos, Video_MasteringDisplay_Luminance, luminance);
                     }
                     if (Is(Item, "L0"))

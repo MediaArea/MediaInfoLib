@@ -2123,7 +2123,7 @@ void File_Mpeg4::ftyp()
                 default : ;
             }
         CodecID_Fill(Ztring().From_CC4(MajorBrand), Stream_General, 0, InfoCodecID_Format_Mpeg4);
-        if (Retrieve_Const(Stream_General, 0, General_Format).empty())
+        if (Retrieve_Const_Value(Stream_General, 0, General_Format).empty())
         {
             //Unknown major brand, the format is the one of the first known compatible brand
             for (size_t Pos=1; Pos<ftyps.size(); Pos++)
@@ -2136,7 +2136,7 @@ void File_Mpeg4::ftyp()
                 }
             }
         }
-        if (Retrieve_Const(Stream_General, 0, General_Format).empty())
+        if (Retrieve_Const_Value(Stream_General, 0, General_Format).empty())
             Fill(Stream_General, 0, General_Format, Ztring().From_CC4(MajorBrand));
         Ztring CodecID_String=Ztring().From_CC4(MajorBrand);
         if (MajorBrand==Elements::ftyp_qt)
@@ -2585,7 +2585,7 @@ void File_Mpeg4::mdat()
     }
 
     //Sizes
-    if (Retrieve(Stream_General, 0, General_HeaderSize).empty())
+    if (Retrieve_Value(Stream_General, 0, General_HeaderSize).empty())
     {
         Fill(Stream_General, 0, General_HeaderSize, File_Offset+Buffer_Offset-Header_Size);
         Fill(Stream_General, 0, General_DataSize, Element_TotalSize_Get()+Header_Size);
@@ -3680,7 +3680,7 @@ void File_Mpeg4::meta_iprp_ipco_colr()
                 if (!Item.Icc_IsPresent) //Using only the first one met
                 {
                     Item.Icc_IsPresent=true;
-                    Item.Icc_Gamma_IsPresent=ICC_Parser.Count_Get(Stream_Video) && !ICC_Parser.Retrieve_Const(Stream_Video, 0, "Gamma").empty();
+                    Item.Icc_Gamma_IsPresent=ICC_Parser.Count_Get(Stream_Video) && !ICC_Parser.Retrieve_Const_Value(Stream_Video, 0, "Gamma").empty();
                     Merge(ICC_Parser, Stream_Video, 0, StreamPos_Last);
                 }
             FILLING_END_IPCO();
@@ -5748,7 +5748,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     {
                         Fill(Stream_General, 0, "UniversalAdID_Registry", Value);
                         Fill_SetOptions(Stream_General, 0, "UniversalAdID_Registry", "N NTY");
-                        if (!Retrieve(Stream_General, 0, "UniversalAdID_Value").empty())
+                        if (!Retrieve_Value(Stream_General, 0, "UniversalAdID_Value").empty())
                         {
                             Fill(Stream_General, 0, "UniversalAdID/String", Value+__T(" (")+Retrieve(Stream_General, 0, "UniversalAdID_Registry")+__T(")"), true);
                             Fill_SetOptions(Stream_General, 0, "UniversalAdID/String", "Y NTN");
@@ -5758,7 +5758,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     {
                         Fill(Stream_General, 0, "UniversalAdID_Value", Value);
                         Fill_SetOptions(Stream_General, 0, "UniversalAdID_Value", "N NTY");
-                        if (!Retrieve(Stream_General, 0, "UniversalAdID_Registry").empty())
+                        if (!Retrieve_Value(Stream_General, 0, "UniversalAdID_Registry").empty())
                         {
                             Fill(Stream_General, 0, "UniversalAdID/String", Value+__T(" (")+Retrieve(Stream_General, 0, "UniversalAdID_Registry")+__T(")"), true);
                             Fill_SetOptions(Stream_General, 0, "UniversalAdID/String", "Y NTN");
@@ -6505,7 +6505,7 @@ void File_Mpeg4::moov_trak_mdia_hdlr()
     }
 
     FILLING_BEGIN();
-        if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty()) Fill(StreamKind_Last, StreamPos_Last, "Title",    Title);
+        if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty()) Fill(StreamKind_Last, StreamPos_Last, "Title",    Title);
 
         switch (SubType)
         {
@@ -6711,7 +6711,7 @@ void File_Mpeg4::moov_trak_mdia_mdhd()
     Skip_B2(                                                    "Quality");
 
     FILLING_BEGIN();
-        if (Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Language)).empty()) //elng has priority
+        if (Retrieve_Const_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Language)).empty()) //elng has priority
             Fill(StreamKind_Last, StreamPos_Last, "Language", Language_Get(Language));
         Streams[moov_trak_tkhd_TrackID].mdhd_Duration=Duration;
         Streams[moov_trak_tkhd_TrackID].mdhd_TimeScale=TimeScale;
@@ -8182,7 +8182,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx()
         if (Element_IsWaitingForMoreData())
             return;
 
-        if (Streams[moov_trak_tkhd_TrackID].Parsers.size()==1 && !Retrieve(StreamKind_Last, StreamPos_Last, "Encryption").empty())
+        if (Streams[moov_trak_tkhd_TrackID].Parsers.size()==1 && !Retrieve_Value(StreamKind_Last, StreamPos_Last, "Encryption").empty())
         {
             Finish(Streams[moov_trak_tkhd_TrackID].Parsers[0]);
         }
@@ -8642,7 +8642,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
 
         if (Channels)
             Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels, 10, true);
-        if (SampleSize!=0 && Element_Code!=0x6D703461 && (Element_Code&0xFFFF0000)!=0x6D730000 && Retrieve(Stream_Audio, StreamPos_Last, Audio_BitDepth).empty()) //if not mp4a, and not ms*
+        if (SampleSize!=0 && Element_Code!=0x6D703461 && (Element_Code&0xFFFF0000)!=0x6D730000 && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).empty()) //if not mp4a, and not ms*
             Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, SampleSize, 10, true);
         if (SampleRate)
             Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SampleRate, 10, true);
@@ -10015,7 +10015,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof()
         if (!Item.Icc_IsPresent) //Using only the first one met
         {
             Item.Icc_IsPresent=true;
-            Item.Icc_Gamma_IsPresent=ICC_Parser.Count_Get(StreamKind_Last) && !ICC_Parser.Retrieve_Const(StreamKind_Last, 0, "Gamma").empty();
+            Item.Icc_Gamma_IsPresent=ICC_Parser.Count_Get(StreamKind_Last) && !ICC_Parser.Retrieve_Const_Value(StreamKind_Last, 0, "Gamma").empty();
             Merge(ICC_Parser, StreamKind_Last, 0, StreamPos_Last);
         }
     #else
@@ -10524,7 +10524,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_esds()
 
     FILLING_BEGIN();
         Descriptors();
-        if (Streams[moov_trak_tkhd_TrackID].Parsers.size()==1 && !Retrieve(StreamKind_Last, StreamPos_Last, "Encryption").empty())
+        if (Streams[moov_trak_tkhd_TrackID].Parsers.size()==1 && !Retrieve_Value(StreamKind_Last, StreamPos_Last, "Encryption").empty())
         {
             Finish(Streams[moov_trak_tkhd_TrackID].Parsers[0]);
         }
@@ -11902,7 +11902,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsz()
         Stream->second.stsz_Sample_Size=Sample_Size;
         Stream->second.stsz_Sample_Count=Sample_Count;
 
-        if (Sample_Count>1 && Retrieve(StreamKind_Last, StreamPos_Last, "BitRate_Mode").empty())
+        if (Sample_Count>1 && Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate_Mode").empty())
             Fill(StreamKind_Last, StreamPos_Last, "BitRate_Mode", "CBR");
 
     }
@@ -13509,7 +13509,7 @@ void File_Mpeg4::moov_udta_xxxx()
                     {
                         if (moov_trak_tkhd_TrackID==(int32u)-1)
                         {
-                            if (Retrieve(Stream_General, 0, Parameter.c_str()).empty())
+                            if (Retrieve_Value(Stream_General, 0, Parameter.c_str()).empty())
                                 Fill(Stream_General, 0, Parameter.c_str(), Value);
                         }
                         else
@@ -13546,7 +13546,7 @@ void File_Mpeg4::moov_udta_xxxx()
                     FILLING_BEGIN();
                         if (moov_trak_tkhd_TrackID==(int32u)-1)
                         {
-                            if (Retrieve(Stream_General, 0, Parameter.c_str()).empty())
+                            if (Retrieve_Value(Stream_General, 0, Parameter.c_str()).empty())
                                 Fill(Stream_General, 0, Parameter.c_str(), Value);
                         }
                         else
@@ -13573,7 +13573,7 @@ void File_Mpeg4::moov_udta_xxxx()
                     FILLING_BEGIN();
                         if (moov_trak_tkhd_TrackID==(int32u)-1)
                         {
-                            if (Retrieve(Stream_General, 0, Parameter.c_str()).empty())
+                            if (Retrieve_Value(Stream_General, 0, Parameter.c_str()).empty())
                                 Fill(Stream_General, 0, Parameter.c_str(), Value);
                         }
                         else if (Value.empty())

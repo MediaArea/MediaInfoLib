@@ -2000,7 +2000,7 @@ void File_Mpegv::Streams_Update()
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
                 Ztring Title=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve(Stream_General, 0, General_Title);
-                if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+                if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
                     Fill(Stream_General, 0, General_Title, Title);
 
                 if (IsNewStream)
@@ -2304,7 +2304,7 @@ void File_Mpegv::Streams_Fill()
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
             Ztring Title=GA94_06_Parser->Retrieve(Stream_General, 0, General_Title);
-            if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+            if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
                 Fill(Stream_General, 0, General_Title, Title);
         }
     #endif //defined(MEDIAINFO_AFDBARDATA_YES)

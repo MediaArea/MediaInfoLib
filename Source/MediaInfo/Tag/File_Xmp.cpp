@@ -440,7 +440,7 @@ bool File_Xmp::FileHeader_Begin()
     }
 
     //Keywords: dc:subject is a list of keywords, the same keywords as pdf:Keywords when it is there, whatever the order of the elements
-    if (!Subject.empty() && Retrieve_Const(Stream_General, 0, General_Keywords).empty())
+    if (!Subject.empty() && Retrieve_Const_Value(Stream_General, 0, General_Keywords).empty())
         Fill(Stream_General, 0, General_Keywords, Subject);
 
     //Leaf: the model is followed by the serial number and the camera, e.g. "Leaf Aptus 75(LI400146   )/Large Format"
@@ -704,11 +704,11 @@ void File_Xmp::GainMap_Fill()
 //---------------------------------------------------------------------------
 void File_Xmp::pdf(const string& name, const string& value)
 {
-    if (name == "pdf:Description" && Retrieve_Const(Stream_General, 0, General_Description).empty())
+    if (name == "pdf:Description" && Retrieve_Const_Value(Stream_General, 0, General_Description).empty())
         Fill(Stream_General, 0, General_Description, value);
-    if (name == "pdf:Keywords" && Retrieve_Const(Stream_General, 0, General_Keywords).empty() && value.find_first_not_of(" ,;") != string::npos) //Not only separators, e.g. ", " written by some tools for no keyword
+    if (name == "pdf:Keywords" && Retrieve_Const_Value(Stream_General, 0, General_Keywords).empty() && value.find_first_not_of(" ,;") != string::npos) //Not only separators, e.g. ", " written by some tools for no keyword
         Fill(Stream_General, 0, General_Keywords, value);
-    if (name == "pdf:Producer" && Retrieve_Const(Stream_General, 0, General_Encoded_Library).empty())
+    if (name == "pdf:Producer" && Retrieve_Const_Value(Stream_General, 0, General_Encoded_Library).empty())
         Fill(Stream_General, 0, General_Encoded_Library, value);
 }
 
