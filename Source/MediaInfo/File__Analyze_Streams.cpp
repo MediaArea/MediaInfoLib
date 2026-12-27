@@ -3455,6 +3455,28 @@ struct File__Analyze::fill_value
     int64u  To_int64u() const {return Number?Number->To_int64u():Text->To_int64u();}
     float32 To_float32() const {return Number?Number->To_float32():Text->To_float32();}
     bool operator==(const Char* S) const {return Number?*Number==S:!Text->compare(S);}
+
+    //One more value in a field, which has at least one value
+    void Add_To(Variant& Item)
+    {
+        const Ztring Separator=MediaInfoLib::Config.TagSeparator_Get();
+        if (Separator!=__T(" / "))
+        {
+            //The text of a list is always with the default separator
+            Ztring Whole=Item.To_Ztring();
+            Whole+=Separator;
+            Whole+=operator()();
+            Item=Variant::From_Text(Whole);
+            return;
+        }
+        if (Item.Type()!=Variant::Type_List)
+        {
+            Variant List=Variant::List();
+            List.push_back(std::move(Item));
+            Item=std::move(List);
+        }
+        Item.push_back(Stored());
+    }
 };
 
 //---------------------------------------------------------------------------
@@ -3466,6 +3488,14 @@ static std::vector<Variant> Values_Split(const Variant& Value)
     {
         ToReturn.push_back(Value);
         return ToReturn;
+    }
+    if (Value.Type()==Variant::Type_List)
+    {
+        for (size_t Pos=0; Pos<Value.size() && Value[Pos].IsNumber(); Pos++)
+            ToReturn.push_back(Value[Pos]);
+        if (ToReturn.size()==Value.size())
+            return ToReturn;
+        ToReturn.clear(); //An item which is a text may have several values
     }
     ZtringList List;
     List.Separator_Set(0, __T(" / "));
@@ -3909,10 +3939,10 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 
     auto StreamKind_MaxParameterPos=MediaInfoLib::Config.Info_Get(StreamKind).size();
     Variant* Target_Item=Parameter>StreamKind_MaxParameterPos?&(*Stream_More)[StreamKind][StreamPos](Parameter-StreamKind_MaxParameterPos)(Info_Text):&(*Stream)[StreamKind][StreamPos](Parameter);
-    Ztring Target=Target_Item->To_Ztring(); //Text of the current value
     bool Compare=Fill_IsCompared(StreamKind, Parameter);
     if (Compare)
     {
+        const Ztring Target=Target_Item->To_Ztring(); //Text of the current value
         Ztring Value2(Value);
         Value2.Trim(__T('\n'));
         Value2.Trim(__T('\r'));
@@ -3931,22 +3961,18 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
     }
     Ztring Format_Previous;
     if (Replace && Parameter==Fill_Parameter(StreamKind, Generic_Format))
-        Format_Previous=Target;
-    if (Target.empty() || Replace)
-        Target=Value; //First value
+        Format_Previous=Target_Item->To_Ztring();
+    fill_value Value_After(Value);
+    if (Target_Item->empty() || Replace)
+        *Target_Item=Value_After.Stored(); //First value
     else if (!Compare)
-    {
-        Target+=MediaInfoLib::Config.TagSeparator_Get();
-        Target+=Value;
-    }
-    *Target_Item=Variant::From_Text(Target);
+        Value_After.Add_To(*Target_Item);
     Status[IsUpdated]=true;
 
     //Inform_HideEnvironment: a date filled after Stream_Prepare kept the file system ones apart (e.g. read in a MediaInfo XML file) is no longer from the file system, even with the same value
     if (!IsSub && StreamKind==Stream_General && !StreamPos && Parameter>=General_File_Created_Date && Parameter<=General_File_Modified_Date_Local)
         Config->File_Environment_Date_Clear(Parameter-General_File_Created_Date);
 
-    fill_value Value_After(Value);
     Fill_After(StreamKind, StreamPos, Parameter, Value_After, Replace, Format_Previous);
 }
 
@@ -3973,19 +3999,14 @@ void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, size_t P
         return;
     Fill_Source(StreamKind, StreamPos, Parameter);
 
+    fill_value Value(Number);
     Variant& Target_Item=(*Stream)[StreamKind][StreamPos](Parameter);
     if (Target_Item.empty() || Replace)
         Target_Item=Number; //First value
     else
-    {
-        Ztring Target=Target_Item.To_Ztring();
-        Target+=MediaInfoLib::Config.TagSeparator_Get();
-        Target+=Number.To_Ztring();
-        Target_Item=Variant::From_Text(Target);
-    }
+        Value.Add_To(Target_Item);
     Status[IsUpdated]=true;
 
-    fill_value Value(Number);
     Fill_After(StreamKind, StreamPos, Parameter, Value, Replace, Ztring());
 }
 
@@ -4787,16 +4808,9 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
         {
             Variant& Item=Stream_More_Item(Target)(Info_Text);
             if (Item.empty() || Replace)
-            {
                 Item=Value.Stored();
-            }
             else
-            {
-                Ztring Text=Item.To_Ztring();
-                Text+=MediaInfoLib::Config.TagSeparator_Get();
-                Text+=Value();
-                Item=Variant::From_Text(Text);
-            }
+                Value.Add_To(Item);
         }
     }
     Fill(StreamKind, StreamPos, (size_t)General_Count, Count_Get(StreamKind, StreamPos), 10, true);

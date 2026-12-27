@@ -435,6 +435,7 @@ private:
     };
     int64u Integer_Get(integer Kind) const;
     static int64u Integer_FromText(const char* S, size_t Size, integer Kind);
+    bool List_IsEqual(const Variant& v) const;
     const Variant* Front() const; //First item of a list or of a table which holds something, NULL if there is none
     static list_block* List_New(size_t Capacity);
     list_block* List_Make(size_t Capacity);
@@ -1928,22 +1929,12 @@ inline bool Variant::operator==(const Variant& v) const
 {
     if (W==v.W)
         return true; //Same content in the word or same block
-    if (Tag()!=v.Tag())
-        return false;
+    if (Tag()!=v.Tag() || Tag()==Tag_List)
+        return (Tag()==Tag_List || v.Tag()==Tag_List) && List_IsEqual(v);
     switch (Tag())
     {
         case Tag_String:
             return String_Block()->Size==v.String_Block()->Size && !memcmp(String_Data(String_Block()), String_Data(v.String_Block()), String_Block()->Size);
-        case Tag_List:
-            {
-            size_t Size=size();
-            if (Size!=v.size())
-                return false;
-            for (size_t Pos=0; Pos<Size; Pos++)
-                if (!((*this)[Pos]==v[Pos]))
-                    return false;
-            return true;
-            }
         case Tag_Object:
             {
             const object_block* A=Object_Block();
@@ -1968,6 +1959,27 @@ inline bool Variant::operator==(const Variant& v) const
         default:
             return false; //In the word
     }
+}
+
+//---------------------------------------------------------------------------
+// At least one of the values is a list. A list is also equal to its text, and to a list of the same values split in another way
+inline bool Variant::List_IsEqual(const Variant& v) const
+{
+    if (IsTable() || v.IsTable())
+        return false;
+    if (Tag()==v.Tag() && size()==v.size())
+    {
+        size_t Pos=0;
+        for (; Pos<size(); Pos++)
+            if (!((*this)[Pos]==v[Pos]))
+                break;
+        if (Pos==size())
+            return true;
+    }
+    std::string A, B;
+    Append(A);
+    v.Append(B);
+    return A==B;
 }
 
 //***************************************************************************
