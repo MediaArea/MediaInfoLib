@@ -157,7 +157,7 @@ void File_Mpeg4_TimeCode::Streams_Finish()
             {
                 float64 FrameCountF=(float64)FirstEditDuration/mvhd_Duration_TimeScale*FrameRate_WithDF*FrameMultiplier;
                 FrameCount=(int64u)float64_int64s(FrameCountF);
-                if (FrameCountF-FrameCount>0.01) // TODO: avoid rouding issues and better way to manage partial frames
+                if (FrameCountF-FrameCount>0.01 && FrameCount!=numeric_limits<int64s>::max()) // TODO: avoid rouding issues and better way to manage partial frames
                     FrameCount++;
             }
             else
@@ -167,12 +167,12 @@ void File_Mpeg4_TimeCode::Streams_Finish()
         {
             float64 FrameCountF=(float64)tkhd_Duration/mvhd_Duration_TimeScale*FrameRate_WithDF*FrameMultiplier;
             FrameCount=(int64u)float64_int64s(FrameCountF);
-            if (FrameCountF-FrameCount>0.01) // TODO: avoid rouding issues and better way to manage partial frames
+            if (FrameCountF-FrameCount>0.01 && FrameCount!=numeric_limits<int64s>::max()) // TODO: avoid rouding issues and better way to manage partial frames
                 FrameCount++;
         }
         else
             FrameCount=0;
-        if (FrameCount)
+        if (FrameCount>0) //Negative with a 64-bit media duration of 2^63 or more
             Fill(Stream_Other, StreamPos_Last, Other_FrameCount, FrameCount);
 
         //Stripped if no time code sample could be removed, discontinuities and samples not in the file (e.g. truncated file) are not taken into account, unknown if all parsed samples after the first one are discontinuities
@@ -198,7 +198,7 @@ void File_Mpeg4_TimeCode::Streams_Finish()
         const auto IsLastSampleParsed=LastUsedOffset==(int64u)-1 || LastUsedOffset_IsParsed; //Time code of the last frame is unknown if the last time code sample is not parsed (e.g. beyond the end of a truncated file)
         if (Frame_Count==1)
         {
-            if (FrameCount && IsLastSampleParsed)
+            if (FrameCount>0 && IsLastSampleParsed && TC.ToFrames()<=numeric_limits<int64s>::max()-(FrameCount-1)) //Unknown if it is not in the range of 64-bit frame counts
                 Fill(Stream_Other, StreamPos_Last, Other_TimeCode_LastFrame, (TC+(FrameCount-1)).ToString().c_str());
         }
         else
