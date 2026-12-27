@@ -3224,7 +3224,6 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
     Fill(StreamKind_Last, StreamPos_Last, General_StreamKind, MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text));
     Fill(StreamKind_Last, StreamPos_Last, General_StreamKind_String, MediaInfoLib::Config.Language_Get(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text)), true);
     size_t Count=Count_Get(StreamKind_Last);
-    Stream_Count_Update(StreamKind_Last);
     for (size_t Pos=Count==2?0:StreamPos_Last; Pos<Count; Pos++) //Only the shifted streams, or all streams if the position is no longer alone
     {
         Fill(StreamKind_Last, Pos, General_StreamKindID, Pos, 10, true);
@@ -3375,7 +3374,6 @@ size_t File__Analyze::Stream_Erase (stream_t KindOfStream, size_t StreamPos)
 
     //Filling basic info
     size_t Count=Count_Get(KindOfStream);
-    Stream_Count_Update(KindOfStream);
     for (size_t Pos=Count==1?0:StreamPos; Pos<Count; Pos++) //Only the shifted streams, or all streams if the position is no longer needed
     {
         Fill(KindOfStream, Pos, General_StreamKindID, Pos, 10, true);
@@ -3389,19 +3387,6 @@ size_t File__Analyze::Stream_Erase (stream_t KindOfStream, size_t StreamPos)
     StreamPos_Last=(size_t)-1;
 
     return (*Stream)[KindOfStream].size()-1; //The position in the stream count
-}
-
-//---------------------------------------------------------------------------
-void File__Analyze::Stream_Count_Update(stream_t KindOfStream)
-{
-    //Count of streams is in all streams of this kind, the value is set directly because Fill() is too slow for files with thousands of streams
-    auto& Streams=(*Stream)[KindOfStream];
-    if (Streams.empty())
-        return;
-    const Variant Count(Streams.size());
-    for (auto& Stream_Item : Streams)
-        Stream_Item(General_StreamCount)=Count;
-    Status[IsUpdated]=true;
 }
 
 
