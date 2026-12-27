@@ -315,7 +315,7 @@ void File_Dvdv::Streams_Finish()
                     if (!Languages[StreamKind-Stream_Audio][StreamPos].empty())
                         Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language), Languages[StreamKind-Stream_Audio][StreamPos], true);
         }
-        auto FileSize=Retrieve_Const(Stream_General, 0, General_FileSize).To_int64u();
+        auto FileSize=Retrieve_Const_Value(Stream_General, 0, General_FileSize).To_int64u();
         FileSize+=MI.Get(Stream_General, 0, General_FileSize).To_int64u();
         Fill(Stream_General, 0, General_FileSize, FileSize, 10, true);
         VOB_File=FileName::FullName_Get(VOB_File);
@@ -338,7 +338,7 @@ void File_Dvdv::Streams_Finish()
         MaxDuration=0;
         for (size_t Pos=0; Pos<Count_Get(Stream_Menu); Pos++)
         {
-            int64u Duration=Retrieve_Const(Stream_Menu, Pos, Menu_Duration).To_int64u();
+            int64u Duration=Retrieve_Const_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
             if (MaxDuration<Duration)
                 MaxDuration=Duration;
         }
@@ -346,7 +346,7 @@ void File_Dvdv::Streams_Finish()
     }
     for (size_t Pos=0; Pos<Count_Get(Stream_Menu);)
     {
-        int64u Duration=Retrieve_Const(Stream_Menu, Pos, Menu_Duration).To_int64u();
+        int64u Duration=Retrieve_Const_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
         if (Duration>=MaxDuration)
             Pos++;
         else

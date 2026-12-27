@@ -554,7 +554,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         }
     }
 
-    int64u NumberOfObjects=In.Retrieve_Const(Stream_Audio, 0, "NumberOfObjects").To_int64u();
+    int64u NumberOfObjects=In.Retrieve_Const_Value(Stream_Audio, 0, "NumberOfObjects").To_int64u();
     for (size_t i=0; i<NumberOfObjects; i++)
     {
         string Name="Object"+Ztring::ToZtring(i).To_UTF8();

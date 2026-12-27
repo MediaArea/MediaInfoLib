@@ -285,7 +285,7 @@ void File_SmpteSt0337::Streams_Fill()
 
         if (Parser->Count_Get(Stream_Audio))
         {
-            FrameRate=Retrieve(Stream_Audio, 0, Audio_FrameRate).To_float64();
+            FrameRate=Retrieve_Value(Stream_Audio, 0, Audio_FrameRate).To_float64();
             float64 FrameRate_Int=float64_int64s(FrameRate);
             if (FrameRate>=FrameRate_Int/1.0015 && FrameRate<=FrameRate_Int/1.0005)
                 FrameRate=FrameRate_Int/1.001;

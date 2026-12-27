@@ -567,12 +567,12 @@ void File_Flv::Streams_Fill()
     //Delay
     if (Stream[Stream_Video].Delay!=(int32u)-1)
     {
-        Fill(Stream_Video, 0, Video_Delay, Stream[Stream_Video].Delay+Retrieve(Stream_Video, 0, Video_Delay).To_int32u(), 10, true);
+        Fill(Stream_Video, 0, Video_Delay, Stream[Stream_Video].Delay+Retrieve_Value(Stream_Video, 0, Video_Delay).To_int32u(), 10, true);
         Fill(Stream_Video, 0, Video_Delay_Source, "Container");
     }
     if (Stream[Stream_Audio].Delay!=(int32u)-1)
     {
-        Fill(Stream_Audio, 0, Audio_Delay, Stream[Stream_Audio].Delay+Retrieve(Stream_Audio, 0, Audio_Delay).To_int32u(), 10, true);
+        Fill(Stream_Audio, 0, Audio_Delay, Stream[Stream_Audio].Delay+Retrieve_Value(Stream_Audio, 0, Audio_Delay).To_int32u(), 10, true);
         Fill(Stream_Audio, 0, Audio_Delay_Source, "Container");
     }
 
@@ -593,7 +593,7 @@ void File_Flv::Streams_Finish()
     Streams_Finish_PerStream(Stream_Audio);
 
     /*
-    float64 FrameRate=Retrieve(Stream_Video, 0, Video_FrameRate).To_float64();
+    float64 FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float64();
     if (LastFrame_Time!=(int32u)-1 && FirstFrame_Time!=(int32u)-1)
         Duration_Final=LastFrame_Time-FirstFrame_Time+((LastFrame_Type==9 && FrameRate)?((int64u)(1000/FrameRate)):0);
     if (Duration_Final)
@@ -606,12 +606,12 @@ void File_Flv::Streams_Finish()
         //Integrity
         if (Count_Get(Stream_Video) && File_Size!=(int64u)-1 && !Retrieve(Stream_Video, 0, Video_BitRate).empty() && !Retrieve(Stream_Video, 0, Video_Duration).empty())
         {
-            int64u BitRate_Video_Meta=Retrieve(Stream_Video, 0, Video_BitRate).To_int64u();
-            int64u Duration=Retrieve(Stream_Video, 0, Video_Duration).To_int64u();
+            int64u BitRate_Video_Meta=Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u();
+            int64u Duration=Retrieve_Value(Stream_Video, 0, Video_Duration).To_int64u();
             int64u BitRate_Video_Duration=File_Size*8*1000/Duration;
             if (Count_Get(Stream_Audio) && !Retrieve(Stream_Audio, 0, Audio_BitRate).empty())
             {
-                int64u BitRate_Audio=Retrieve(Stream_Audio, 0, Audio_BitRate).To_int64u();
+                int64u BitRate_Audio=Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
                 if (BitRate_Audio<BitRate_Video_Duration)
                     BitRate_Video_Duration-=BitRate_Audio;
                 else if (BitRate_Audio)
@@ -1800,7 +1800,7 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 #endif //MEDIAINFO_TRACE
                 if (StreamKind==Stream_Video && ToFill=="FrameRate")
                 {
-                    if (Retrieve(Stream_Video, 0, Video_FrameRate).To_float32()<1000 && Value>=1000)
+                    if (Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float32()<1000 && Value>=1000)
                         ToFill.clear(); //Such incoherency was found in 1 file (e.g. 30 then 30000)
                 }
                 if (!ToFill.empty())

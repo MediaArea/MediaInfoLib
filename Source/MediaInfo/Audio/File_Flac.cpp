@@ -271,7 +271,7 @@ void File_Flac::Data_Parse()
     if (Retrieve(Stream_Audio, 0, Audio_ChannelPositions).empty() && Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2).empty() && !FromIamf)
     {
         int32u t = 0;
-        int32s c = Retrieve(Stream_Audio, 0, Audio_Channel_s_).To_int32s();
+        int32s c = Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32s();
         if (c==1) t=4;
         else if (c==2) t=3;
         else if (c==3) t=7;
@@ -366,13 +366,13 @@ void File_Flac::VORBIS_COMMENT()
         VorbisCom.StreamKind_Specific=Stream_Audio;
         VorbisCom.StreamKind_Multiple=VorbisComment_StreamKind_Multiple;
         VorbisCom.StreamKind_Common=VorbisComment_StreamKind_Common;
-        VorbisCom.SamplingRate=Retrieve_Const(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
+        VorbisCom.SamplingRate=Retrieve_Const_Value(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
         Open_Buffer_Init(&VorbisCom);
         Open_Buffer_Continue(&VorbisCom);
         File__Analyze::Finish(&VorbisCom);
 
         //Specific case: bit depth
-        if (!VorbisCom.Retrieve(Stream_Audio, 0, Audio_BitDepth).empty() && VorbisCom.Retrieve(Stream_Audio, 0, Audio_BitDepth).To_int64u()<Retrieve(Stream_Audio, 0, Audio_BitDepth).To_int64u())
+        if (!VorbisCom.Retrieve(Stream_Audio, 0, Audio_BitDepth).empty() && VorbisCom.Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u()<Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u())
         {
             //Bit depth information from tags is the real value, the one from Flac is the count of bits stored
             Fill(Stream_Audio, 0, Audio_BitDepth_Stored, Retrieve(Stream_Audio, 0, Audio_BitDepth));

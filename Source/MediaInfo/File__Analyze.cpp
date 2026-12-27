@@ -454,7 +454,7 @@ void conformance_data::Streams_Finish_Conformance()
             }
             string Conformance_String = "Conformance";
             Conformance_String += Conformance_Type_String[Level];
-            A->Fill(StreamKind, StreamPos, Conformance_String.c_str(), A->Retrieve_Const(StreamKind, StreamPos, Conformance_String.c_str()).To_int64u() + Count, 10, true); // Added to the count of the items of another parser already in the stream (e.g. a container after the stream parser)
+            A->Fill(StreamKind, StreamPos, Conformance_String.c_str(), A->Retrieve_Const_Value(StreamKind, StreamPos, Conformance_String.c_str()).To_int64u() + Count, 10, true); // Added to the count of the items of another parser already in the stream (e.g. a container after the stream parser)
             Conformance_String += ' ';
             for (const auto& ConformanceError : Conformance_Total) {
                 if (ConformanceError.StreamKind != StreamKind || ConformanceError.StreamPos != StreamPos) {

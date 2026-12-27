@@ -1192,8 +1192,8 @@ void File_Mk::Streams_Finish()
             if (Temp->second.DisplayAspectRatio>=1.333 && Temp->second.DisplayAspectRatio<=1.334)
                 Temp->second.DisplayAspectRatio=((float32)4)/3;
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Temp->second.DisplayAspectRatio, 3, true);
-            int64u Width=Retrieve(Stream_Video, StreamPos_Last, Video_Width).To_int64u();
-            int64u Height=Retrieve(Stream_Video, StreamPos_Last, Video_Height).To_int64u();
+            int64u Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int64u();
+            int64u Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int64u();
             if (Width)
                 Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Temp->second.DisplayAspectRatio*Height/Width, 3, true);
         }
@@ -1289,7 +1289,7 @@ void File_Mk::Streams_Finish()
                         float32 FrameRate_FromCluster=1000000000/Time/TimecodeScale;
                         if (Temp->second.Parser)
                         {
-                            float32 FrameRate_FromParser=Temp->second.Parser->Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).To_float32();
+                            float32 FrameRate_FromParser=Temp->second.Parser->Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float32();
                             if (FrameRate_FromParser
                              && FrameRate_FromParser*2>FrameRate_FromCluster*0.9
                              && FrameRate_FromParser*2<FrameRate_FromCluster*1.1) //TODO: awfull method to detect interlaced content with one field per block
@@ -1363,9 +1363,9 @@ void File_Mk::Streams_Finish()
                     Delay+=((float64)Temp->second.Parser->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.AvgBytesPerSec;
                 else
                 {
-                    int64u BitRate = Temp->second.Parser->Retrieve(Stream_Audio, 0, Audio_BitRate).To_int64u();
+                    int64u BitRate = Temp->second.Parser->Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
                     if (BitRate == 0)
-                        BitRate = Temp->second.Parser->Retrieve(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u();
+                        BitRate = Temp->second.Parser->Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u();
                     if (BitRate)
                         Delay += ((float64)Temp->second.Parser->Buffer_TotalBytes_FirstSynched) * 1000 / BitRate;
                 }
@@ -1550,13 +1550,13 @@ void File_Mk::Streams_Finish()
             if (Temp->second.PixelCropLeft || Temp->second.PixelCropRight)
             {
                 Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Width), true);
-                Fill(Stream_Video, StreamPos_Last, Video_Width, Retrieve(Stream_Video, StreamPos_Last, Video_Width).To_int64u()-Temp->second.PixelCropLeft-Temp->second.PixelCropRight, 10, true);
+                Fill(Stream_Video, StreamPos_Last, Video_Width, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int64u()-Temp->second.PixelCropLeft-Temp->second.PixelCropRight, 10, true);
                 Fill(Stream_Video, StreamPos_Last, Video_Width_Offset, Temp->second.PixelCropLeft, 10, true);
             }
             if (Temp->second.PixelCropTop || Temp->second.PixelCropBottom)
             {
                 Fill(Stream_Video, StreamPos_Last, Video_Height_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Height), true);
-                Fill(Stream_Video, StreamPos_Last, Video_Height, Retrieve(Stream_Video, StreamPos_Last, Video_Height).To_int64u()-Temp->second.PixelCropTop-Temp->second.PixelCropBottom, 10, true);
+                Fill(Stream_Video, StreamPos_Last, Video_Height, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int64u()-Temp->second.PixelCropTop-Temp->second.PixelCropBottom, 10, true);
                 Fill(Stream_Video, StreamPos_Last, Video_Height_Offset, Temp->second.PixelCropTop, 10, true);
             }
         }
@@ -1573,7 +1573,7 @@ void File_Mk::Streams_Finish()
                     auto TimeCode_Dump=Config->TimeCode_Dumps->find(to_string(Temp->first)+"-Add-"+to_string(Add->first));
                     if (TimeCode_Dump!=Config->TimeCode_Dumps->end())
                     {
-                        TimeCode_Dump->second.FrameRate=Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
+                        TimeCode_Dump->second.FrameRate=Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
                         if (!TimeCode_Dump->second.FrameRate && Temp->second.TrackDefaultDuration)
                             TimeCode_Dump->second.FrameRate=1000000000.0/Temp->second.TrackDefaultDuration;
                     }
@@ -1583,7 +1583,7 @@ void File_Mk::Streams_Finish()
             Add->second.Parser->FrameInfo.PTS=Temp->second.TimeCode_Last==(int64u)-1?(int64u)-1:(Temp->second.TimeCode_Last*TimecodeScale); //Time stamp of the last frame of the track
             if (StreamKind_Last==Stream_Video) //Duration of a frame of the track, for the values not yet checked without TrackDefaultDuration
             {
-                const auto FrameRate=Retrieve_Const(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
+                const auto FrameRate=Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
                 if (FrameRate)
                     Add->second.Parser->FrameInfo.DUR=float64_int64s(1000000000/FrameRate);
             }
@@ -4773,8 +4773,8 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_auds_ExtensibleWave(int16u 
                 if (ValidBitsPerSample!=BitsPerSample)
                     Parser->BitDepth_Significant=(int8u)ValidBitsPerSample;
                 Parser->Endianness='L';
-                Parser->Channels=(int8u)Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int8u();
-                Parser->SamplingRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u();
+                Parser->Channels=(int8u)Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int8u();
+                Parser->SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u();
                 Parser->Sign=(BitsPerSample==8?'U':'S');
                 Stream[TrackNumber].Parser=Parser;
                 Stream[TrackNumber].StreamKind=Stream_Audio;
@@ -5893,8 +5893,8 @@ void File_Mk::CodecID_Manage()
     {
         File_Ffv1* parser = new File_Ffv1;
         streamItem.Parser = parser;
-        parser->Width=Retrieve(Stream_Video, StreamPos_Last, Video_Width).To_int32u();
-        parser->Height=Retrieve(Stream_Video, StreamPos_Last, Video_Height).To_int32u();
+        parser->Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int32u();
+        parser->Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int32u();
     }
     #endif
     #if defined(MEDIAINFO_HUFFYUV_YES)
@@ -6008,7 +6008,7 @@ void File_Mk::CodecID_Manage()
             Fill(Stream_Audio, StreamPos_Last, Audio_Format_Settings_SBR, SBR?"Yes":"No");
         if (PS!=2)
             Fill(Stream_Audio, StreamPos_Last, Audio_Format_Settings_PS, PS?"Yes":"No");
-        int64s sampling_frequency=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64s();
+        int64s sampling_frequency=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64s();
 
         File_Aac* parser = new File_Aac;
         streamItem.Parser = parser;
@@ -6120,13 +6120,13 @@ void File_Mk::Audio_Manage()
         if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_Format)==__T("PCM") && streamItem.Parser->ParserName=="PCM")
         {
             File_Pcm* Parser=(File_Pcm*)streamItem.Parser;
-            int8u Channels=Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int8u();
+            int8u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int8u();
             if (Channels)
                 Parser->Channels=Channels;
-            int32u SamplingFrequency=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u();
+            int32u SamplingFrequency=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u();
             if (SamplingFrequency)
                 Parser->SamplingRate=SamplingFrequency;
-            int8u BitDepth=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int8u();
+            int8u BitDepth=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int8u();
             if (BitDepth)
             {
                 Parser->BitDepth=BitDepth;

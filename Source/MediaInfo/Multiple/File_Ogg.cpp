@@ -75,7 +75,7 @@ void File_Ogg::Streams_Fill()
             if (!SizedBlocks && !XiphLacing)
                 Stream_Temp->second.absolute_granule_position_Resolution=((File_Ogg_SubElement*)Stream_Temp->second.Parser)->absolute_granule_position_Resolution;
             if (Stream_Temp->second.StreamKind==Stream_Audio && Stream_Temp->second.absolute_granule_position_Resolution==0)
-                Stream_Temp->second.absolute_granule_position_Resolution=Retrieve(Stream_Audio, Stream_Temp->second.StreamPos, Audio_SamplingRate).To_int64u();
+                Stream_Temp->second.absolute_granule_position_Resolution=Retrieve_Value(Stream_Audio, Stream_Temp->second.StreamPos, Audio_SamplingRate).To_int64u();
             if (!IsSub && Stream_Temp->second.absolute_granule_position && Stream_Temp->second.absolute_granule_position_Resolution)
             {
                 if (Stream_Temp->second.StreamKind==Stream_Audio)

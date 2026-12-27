@@ -301,9 +301,9 @@ void File_Gxf::Streams_Finish()
                         Streams[StreamID].MediaName=Title;
                         if (Streams[StreamID].Parsers.size()==1 && Streams[StreamID2].Parsers.size()==1)
                         {
-                            int32u Channels=Streams[StreamID].Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Channel_s_).To_int32u()+Streams[StreamID2].Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
+                            int32u Channels=Streams[StreamID].Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u()+Streams[StreamID2].Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
                             Streams[StreamID].Parsers[0]->Fill(Stream_Audio, 0, Audio_Channel_s_, Channels, 10, true);
-                            int32u BitRate=Streams[StreamID].Parsers[0]->Retrieve(Stream_Audio, 0, Audio_BitRate).To_int32u()+Streams[StreamID2].Parsers[0]->Retrieve(Stream_Audio, 0, Audio_BitRate).To_int32u();
+                            int32u BitRate=Streams[StreamID].Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int32u()+Streams[StreamID2].Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int32u();
                             Streams[StreamID].Parsers[0]->Fill(Stream_Audio, 0, Audio_BitRate, BitRate, 10, true);
                         }
                         Streams[StreamID2].MediaType=(int8u)-1;

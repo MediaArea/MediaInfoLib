@@ -1361,6 +1361,12 @@ public :
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
     Ztring Retrieve_Const (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
+    Variant Retrieve_Const_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Value as it is stored, a number is not converted to a text
+    Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter);
+    Variant Retrieve_Const_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
+    Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
+    const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, size_t Parameter);
+    const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, const Ztring& Parameter);
 
     void Clear (stream_t StreamKind, size_t StreamPos, size_t Parameter);
     void Clear (stream_t StreamKind, size_t StreamPos, const char* Parameter);

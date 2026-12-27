@@ -840,8 +840,8 @@ void File_Riff::AIFC_wave()
                 for (size_t Pos=0; Pos<StreamItem.Parsers.size(); Pos++)
                     delete StreamItem.Parsers[Pos];
                 StreamItem.Parsers.clear();
-                const int16u BitDepth=Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int16u();
-                Parser_Pcm(StreamItem, Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int16u(), BitDepth, BitDepth, Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u(), 'L');
+                const int16u BitDepth=Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int16u();
+                Parser_Pcm(StreamItem, Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int16u(), BitDepth, BitDepth, Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u(), 'L');
                 Open_Buffer_Init_All();
             }
         }
@@ -1732,7 +1732,7 @@ void File_Riff::AVI__hdlr_strl_strf_auds_ExtensibleWave(int16u BitsPerSample)
             #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES)
             else if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, Ztring().From_Number(LegacyCodecID, 16))==__T("PCM"))
             {
-                int16u Channels=Retrieve(Stream_Audio, StreamPos_Last, "Channel(s)").To_int16u();
+                int16u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, "Channel(s)").To_int16u();
                 Parser_Pcm(StreamItem, Channels, BitsPerSample, ValidBitsPerSample, SamplesPerSec);
             }
             #endif
@@ -1825,7 +1825,7 @@ void File_Riff::AVI__hdlr_strl_strf_iavs()
         Ztring Codec; Codec.From_CC4(Stream[Stream_ID].fccHandler);
         if (!HasVideoStream)
             Stream_Prepare(Stream_Video);
-        float32 FrameRate=Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate).To_float32();
+        float32 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float32();
         Fill(Stream_Video, StreamPos_Last, Video_Codec, Codec); //May be replaced by codec parser
         Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, Codec);
              if (Codec==__T("dvsd")
@@ -3946,8 +3946,8 @@ void File_Riff::WAVE_axml()
         Adm->chna_Move(Adm_chna);
         delete Adm_chna; Adm_chna=NULL;
     }
-    Adm->Container_Duration = Retrieve_Const(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
-    Adm->Container_TrackCount = Retrieve_Const(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
+    Adm->Container_Duration = Retrieve_Const_Value(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
+    Adm->Container_TrackCount = Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
     Adm->MuxingMode=(Element_Code==Elements::WAVE_bxml)?'b':'a';
     Adm->MuxingMode+="xml";
     Kind=Kind_Axml;
@@ -4413,8 +4413,8 @@ void File_Riff::WAVE_data()
         Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, StreamSize, 10, true);
         if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && BlockAlign && (Kind!=Kind_Aiff || Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_SamplingCount).empty())) //AIFF numSampleFrames has the priority, SSND may have padding
             Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, StreamSize/BlockAlign, 10, true);
-        float64 Duration=Retrieve(Stream_Audio, StreamPos_Last, Audio_Duration).To_float64();
-        float64 BitRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
+        float64 Duration=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Duration).To_float64();
+        float64 BitRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
         if (Duration)
         {
             float64 BitRate_New=((float64)StreamSize)*8*1000/Duration;
@@ -4428,7 +4428,7 @@ void File_Riff::WAVE_data()
                 Duration=((float64)LittleEndian2int32u(Buffer+Buffer_Offset-4))*8*1000/BitRate; //TODO: RF64 is not handled
             else
                 Duration=((float64)StreamSize)*8*1000/BitRate;
-            Fill(Stream_General, 0, General_Duration, Retrieve_Const(Stream_General, 0, General_Duration).To_int64u()+Duration, 0, true); // Found files with 2 fmt/data chunks
+            Fill(Stream_General, 0, General_Duration, Retrieve_Const_Value(Stream_General, 0, General_Duration).To_int64u()+Duration, 0, true); // Found files with 2 fmt/data chunks
             Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration, 0, true);
         }
         if (!Buffer_DataToParse_End)
@@ -4529,7 +4529,7 @@ void File_Riff::WAVE_fact()
     FILLING_BEGIN();
         {
         int64u SamplesCount64=SamplesCount==(int32u)-1?WAVE_fact_samplesCount:SamplesCount;
-        float64 SamplingRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float64();
+        float64 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float64();
         if (SamplesCount64!=(int64u)-1 && SamplingRate)
         {
             //Calculating
@@ -4540,7 +4540,7 @@ void File_Riff::WAVE_fact()
             int64u Size=File_Size!=(int64u)-1?File_Size:Element[Element_Level-1].Next; //End of the RIFF chunk if the file size is unknown
             if (Size!=(int64u)-1)
             {
-                float64 BitRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
+                float64 BitRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
                 if (BitRate)
                 {
                     int64u Duration_FromBitRate = Size * 8 * 1000 / BitRate;
@@ -4667,8 +4667,8 @@ void File_Riff::WAVE_sxml()
                     Adm->chna_Move(Adm_chna);
                     delete Adm_chna; Adm_chna=NULL;
                 }
-                Adm->Container_Duration=Retrieve_Const(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
-                Adm->Container_TrackCount=Retrieve_Const(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
+                Adm->Container_Duration=Retrieve_Const_Value(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
+                Adm->Container_TrackCount=Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
                 Adm->MuxingMode="sxml";
                 if (fmtType==1)
                 {

@@ -1010,7 +1010,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     //Special case : DTS Neural
                     if ((stream_t)StreamKind==Stream_Audio && First=="Matrix_ChannelPositions" && Info->second.find(__T("DTS Neural Audio "))==0)
                     {
-                        int8u Channels=Retrieve(Stream_Audio, StreamPos, Audio_Channel_s_).To_int8u();
+                        int8u Channels=Retrieve_Value(Stream_Audio, StreamPos, Audio_Channel_s_).To_int8u();
                         if (Channels)
                         {
                             int8u config_id=Ztring(Info->second.substr(17, string::npos)).To_int8u();
@@ -1333,8 +1333,8 @@ void File_MpegTs::Streams_Update_EPG()
             if (!EPGs.empty())
             {
                 //Trashing old EPG
-                size_t Begin=Retrieve(Stream_General, 0, General_EPG_Positions_Begin).To_int32u();
-                size_t End=Retrieve(Stream_General, 0, General_EPG_Positions_End).To_int32u();
+                size_t Begin=Retrieve_Value(Stream_General, 0, General_EPG_Positions_Begin).To_int32u();
+                size_t End=Retrieve_Value(Stream_General, 0, General_EPG_Positions_End).To_int32u();
                 if (Begin && End && Begin<End)
                     for (size_t Pos=End-1; Pos>=Begin; Pos--)
                         Clear(Stream_General, 0, Pos);
@@ -1442,8 +1442,8 @@ void File_MpegTs::Streams_Update_EPG()
 //---------------------------------------------------------------------------
 void File_MpegTs::Streams_Update_EPG_PerProgram(complete_stream::transport_stream::programs::iterator Program)
 {
-    size_t Chapters_Pos_Begin=Retrieve(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_Begin).To_int32u();
-    size_t Chapters_Pos_End=Retrieve(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_End).To_int32u();
+    size_t Chapters_Pos_Begin=Retrieve_Value(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_Begin).To_int32u();
+    size_t Chapters_Pos_End=Retrieve_Value(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_End).To_int32u();
     if (Chapters_Pos_Begin && Chapters_Pos_End)
     {
         for (size_t Pos=Chapters_Pos_End-1; Pos>=Chapters_Pos_Begin; Pos--)

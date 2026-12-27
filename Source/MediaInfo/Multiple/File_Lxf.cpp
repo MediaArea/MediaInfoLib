@@ -236,7 +236,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
         {
             Merge(*Parser);
             Fill(Stream_Audio, 0, Audio_Channel_s_, Audio_Sizes.size(), 10, true);
-            int64u BitRate=Retrieve(Stream_Audio, 0, Audio_BitRate).To_int64u();
+            int64u BitRate=Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
             Fill(Stream_Audio, 0, Audio_BitRate, BitRate*Audio_Sizes.size(), 10, true);
             #if MEDIAINFO_DEMUX
                 if (Config->Demux_ForceIds_Get())
@@ -334,7 +334,7 @@ void File_Lxf::Streams_Finish()
                     Info_General_StreamSize+=Videos[Pos].BytesPerFrame*FrameCount;
             for (size_t Pos=0; Pos<Audios.size(); Pos++)
                 if (Audios[Pos].BytesPerFrame!=(int64u)-1)
-                    Info_General_StreamSize+=Audios[Pos].BytesPerFrame*Retrieve(Stream_Audio, Pos, Audio_FrameCount).To_int64u();
+                    Info_General_StreamSize+=Audios[Pos].BytesPerFrame*Retrieve_Value(Stream_Audio, Pos, Audio_FrameCount).To_int64u();
             Fill(Stream_General, 0, General_StreamSize, Info_General_StreamSize);
             if (Info_General_StreamSize<File_Size)
                 Fill(Stream_Video, 0, Video_StreamSize, File_Size-Info_General_StreamSize);

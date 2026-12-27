@@ -440,7 +440,7 @@ void File_Mmt::Streams_Finish()
         {
             //The channels from the signalling are kept if the elementary stream has less channels (e.g. during a transition)
             int8u ChannelConfiguration=Mmt_audio_mode_ChannelConfiguration(Asset->AudioMode);
-            if (ChannelConfiguration && Retrieve_Const(Stream_Audio, Media.StreamPos, Audio_Channel_s_).To_int64u()<Aac_Channels_Get(ChannelConfiguration))
+            if (ChannelConfiguration && Retrieve_Const_Value(Stream_Audio, Media.StreamPos, Audio_Channel_s_).To_int64u()<Aac_Channels_Get(ChannelConfiguration))
             {
                 Fill(Stream_Audio, Media.StreamPos, Audio_Channel_s_, Aac_Channels_Get(ChannelConfiguration), 10, true);
                 Fill(Stream_Audio, Media.StreamPos, Audio_ChannelPositions, Aac_ChannelConfiguration_GetString(ChannelConfiguration), true, true);

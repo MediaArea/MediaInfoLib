@@ -1816,7 +1816,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
         if (Added[Level])
         {
             const auto Name_UTF8=Ztring(Levels[Level]).To_UTF8();
-            const auto Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
+            const auto Current=MI->Retrieve_Const_Value(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
             MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Current+Added[Level], 10, true);
         }
 }

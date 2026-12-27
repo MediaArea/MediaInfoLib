@@ -508,14 +508,14 @@ void File_Riff::Streams_Finish ()
                     Delay=((float)Temp->second.Parsers[0]->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.Rate;
                     Delay_IsValid=true;
                 }
-                else if (Temp->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_BitRate).To_int64u()!=0)
+                else if (Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u()!=0)
                 {
-                    Delay=((float)Temp->second.Parsers[0]->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_BitRate).To_int64u();
+                    Delay=((float)Temp->second.Parsers[0]->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
                     Delay_IsValid=true;
                 }
-                else if (Temp->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u()!=0)
+                else if (Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u()!=0)
                 {
-                    Delay=((float)Temp->second.Parsers[0]->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u();
+                    Delay=((float)Temp->second.Parsers[0]->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u();
                     Delay_IsValid=true;
                 }
 
@@ -604,20 +604,20 @@ void File_Riff::Streams_Finish ()
                 #endif
                 if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
                 {
-                    int64u Resolution=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
-                    int64u Channels=Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int64u();
+                    int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
+                    int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int64u();
                     if (Resolution>0 && Channels>0)
                         SamplingCount=Temp->second.StreamSize*8/Resolution/Channels;
                 }
                 if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("ADPCM"))
                 {
-                    int64u Resolution=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
-                    int64u Channels=Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int64u();
+                    int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
+                    int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int64u();
                     if (Resolution>0 && Channels>0)
                         SamplingCount=(int64u)(Temp->second.StreamSize*8/Resolution/Channels*0.98); //0.98 is not precise!
 
                     //ADPCM estimation is not precise, if container sampling count is around our value, using it rather than the estimation
-                    float32 SamplingRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float32();
+                    float32 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float32();
                     if (SamplingRate>0
                      && SamplingCount*1000/SamplingRate<((float32)avih_TotalFrame)/avih_FrameRate*1000*1.10
                      && SamplingCount*1000/SamplingRate>((float32)avih_TotalFrame)/avih_FrameRate*1000*0.10)
@@ -626,7 +626,7 @@ void File_Riff::Streams_Finish ()
                 //One AC-3 frame is 32 ms
                 //One DTS frame is 21 ms
 
-                float32 SamplingRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float32();
+                float32 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float32();
                 if (SamplingCount>0 && SamplingRate>0)
                     Fill(Stream_Audio, StreamPos_Last, Audio_Duration, SamplingCount*1000/SamplingRate, 0, true);
                 else if (Temp->second.indx_Duration && Temp->second.Rate)
@@ -638,9 +638,9 @@ void File_Riff::Streams_Finish ()
                 if (Stream[0x30300000].PacketCount && Temp->second.PacketCount)
                 {
                     Fill(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames", (float)Stream[0x30300000].PacketCount/Temp->second.PacketCount, 2);
-                    if (Retrieve(Stream_Video, 0, Video_FrameRate).To_float32())
+                    if (Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float32())
                     {
-                        Fill(Stream_Audio, StreamPos_Last, "Interleave_Duration", (float)Stream[0x30300000].PacketCount/Temp->second.PacketCount*1000/Retrieve(Stream_Video, 0, Video_FrameRate).To_float32(), 0);
+                        Fill(Stream_Audio, StreamPos_Last, "Interleave_Duration", (float)Stream[0x30300000].PacketCount/Temp->second.PacketCount*1000/Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float32(), 0);
                         Ztring Interleave_Duration_String;
                         Interleave_Duration_String+=Retrieve(Stream_Audio, StreamPos_Last, "Interleave_Duration");
                         Interleave_Duration_String+=__T(" ");
@@ -677,7 +677,7 @@ void File_Riff::Streams_Finish ()
                 if (StreamKind_Last==Stream_Audio && Temp->second.Rate && Temp->second.AvgBytesPerSec)
                 {
                     float64 Duration_Source=((float64)Temp->second.StreamSize)*1000/Temp->second.AvgBytesPerSec;
-                    float64 Duration_Header=Retrieve(Stream_Audio, StreamPos_Last, Audio_Duration).To_float64();
+                    float64 Duration_Header=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Duration).To_float64();
                     float64 Difference=Duration_Source-Duration_Header;
                     float64 Duration_Video=(avih_TotalFrame && avih_FrameRate)?(((float64)avih_TotalFrame)*1000/avih_FrameRate):0;
                     if (Temp->second.Scale!=1 && float64_int64s(Duration_Header/Duration_Source)==Temp->second.Scale)
@@ -777,10 +777,10 @@ void File_Riff::Streams_Finish ()
     {
         if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
         {
-            int64u Resolution=Retrieve(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
+            int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
             if (Resolution==24)
             {
-                int64u SamplingRate=Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64u();
+                int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64u();
                 if (SamplingRate==44100*8 || SamplingRate==48000*8)
                     Fill(Stream_Audio, StreamPos_Last, Audio_Format_Commercial_IfAny, "DXD");
             }

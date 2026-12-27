@@ -1019,7 +1019,7 @@ void File_Mpeg4::Streams_Finish()
             Start+=((float64)(PresentationTime_First-MediaTime))/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
         if (Delay && !Retrieve(StreamKind_Last, StreamPos_Last, "Source_Duration").empty())
         {
-            Delay+=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //TODO: use TimeCode value directly instead of the rounded value
+            Delay+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //TODO: use TimeCode value directly instead of the rounded value
             if (!Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)).empty() && Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source))!=__T("Container"))
             {
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)));
@@ -1032,7 +1032,7 @@ void File_Mpeg4::Streams_Finish()
         }
         if (Start && Temp->second.TimeCode==NULL) //Delay of time code tracks is the time code
         {
-            Start+=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //Time code
+            Start+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //Time code
             Start=float64_int64s(Start*1000000)/1000.0; //In milliseconds, rounded to the microsecond
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), Start, Start==float64_int64s(Start)?0:3, true);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container", Unlimited, true, true);
@@ -1151,9 +1151,9 @@ void File_Mpeg4::Streams_Finish()
                  ||  Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Format)==__T("Final Cut CDP"))
                 {
                     //Before
-                    int64u StreamSize_Encoded=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded)).To_int64u();
+                    int64u StreamSize_Encoded=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded)).To_int64u();
                     if (!StreamSize_Encoded)
-                        StreamSize_Encoded=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_int64u();
+                        StreamSize_Encoded=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_int64u();
                     Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
                     if (StreamKind_Last==Stream_Audio)
                     {
@@ -1179,7 +1179,7 @@ void File_Mpeg4::Streams_Finish()
                         NewPos1=StreamPos_Last-1;
                         ID=Retrieve(StreamKind_Last, NewPos1, General_ID)+__T(" / ")+Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
                         if (StreamSize_Encoded)
-                            StreamSize_Encoded+=Retrieve(StreamKind_Last, NewPos1, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_int64u();
+                            StreamSize_Encoded+=Retrieve_Value(StreamKind_Last, NewPos1, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_int64u();
 
                         StreamOrders.push_back(Retrieve_Const(StreamKind_Last, NewPos1, General_StreamOrder));
                         StreamOrders.push_back(Retrieve_Const(StreamKind_Last, StreamPos_Last, General_StreamOrder));
@@ -1693,7 +1693,7 @@ void File_Mpeg4::Streams_Finish()
             //Crosscheck of the pixel information box with the bit depth of the stream
             if (Temp->second.pixi_BitDepth)
             {
-                auto BitDepth=Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth)).To_int8u();
+                auto BitDepth=Retrieve_Const_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth)).To_int8u();
                 if (BitDepth && BitDepth!=Temp->second.pixi_BitDepth)
                 {
                     pixi_Errors.StreamID=Retrieve_Const(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
@@ -1729,8 +1729,8 @@ void File_Mpeg4::Streams_Finish()
         for (const auto Parameter : { Video_StreamSize, Video_BitRate, Video_BitRate_Minimum, Video_BitRate_Nominal, Video_BitRate_Maximum })
         {
             //Sizes and bit rates of both tracks, unknown if not known for both
-            auto BL_Value=Retrieve_Const(Stream_Video, BL_Pos, Parameter).To_int64u();
-            auto EL_Value=Retrieve_Const(Stream_Video, EL_Pos, Parameter).To_int64u();
+            auto BL_Value=Retrieve_Const_Value(Stream_Video, BL_Pos, Parameter).To_int64u();
+            auto EL_Value=Retrieve_Const_Value(Stream_Video, EL_Pos, Parameter).To_int64u();
             if (BL_Value && EL_Value)
                 Fill(Stream_Video, BL_Pos, Parameter, BL_Value+EL_Value, 10, true);
             else if (BL_Value)
@@ -1819,10 +1819,10 @@ void File_Mpeg4::Streams_Finish()
                 Sequence->AddFileName(Stream->second.File_Name);
                 Sequence->StreamKind=Stream->second.StreamKind;
                 Sequence->StreamPos=Stream->second.StreamPos;
-                Sequence->StreamID=Retrieve(Stream->second.StreamKind, Stream->second.StreamPos, General_ID).To_int64u();
+                Sequence->StreamID=Retrieve_Value(Stream->second.StreamKind, Stream->second.StreamPos, General_ID).To_int64u();
                 if (Stream->second.StreamKind==Stream_Video)
                 {
-                    Sequence->FrameRate_Set(Retrieve(Stream_Video, Stream->second.StreamPos, Video_FrameRate).To_float64());
+                    Sequence->FrameRate_Set(Retrieve_Value(Stream_Video, Stream->second.StreamPos, Video_FrameRate).To_float64());
 
                     #if MEDIAINFO_IBIUSAGE
                         for (size_t stss_Pos=0; stss_Pos<Stream->second.stss.size(); stss_Pos++)
@@ -2007,8 +2007,8 @@ void File_Mpeg4::Streams_Finish_CommercialNames()
         Streams_Finish_StreamOnly();
         if (Retrieve(Stream_Video, 0, Video_Format)==__T("DV") && Retrieve(Stream_Video, 0, Video_Format_Commercial)==__T("DVCPRO HD"))
         {
-            int32u BitRate=Retrieve(Stream_Video, 0, Video_BitRate).To_int32u();
-            int32u BitRate_Max=Retrieve(Stream_Video, 0, Video_BitRate_Maximum).To_int32u();
+            int32u BitRate=Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int32u();
+            int32u BitRate_Max=Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int32u();
 
             if (BitRate_Max && BitRate>=BitRate_Max)
             {
@@ -2910,14 +2910,14 @@ bool File_Mpeg4::BookMark_Needed()
             {
                 Temp->second.stsz_StreamSize/=16;
                 Temp->second.stsz_StreamSize*=17;
-                float32 BitRate_Nominal=Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_BitRate_Nominal).To_float32();
+                float32 BitRate_Nominal=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_BitRate_Nominal).To_float32();
                 if (BitRate_Nominal)
                 {
                     BitRate_Nominal/=16;
                     BitRate_Nominal*=17;
                     Fill(Stream_Audio, Temp->second.StreamPos, Audio_BitRate_Nominal, BitRate_Nominal, 0, true);
                 }
-                int64u Channels=Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_Channel_s_).To_int64u();
+                int64u Channels=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_Channel_s_).To_int64u();
                 if (Channels!=2)
                 {
                     Temp->second.stsz_StreamSize/=2;
@@ -3005,7 +3005,7 @@ bool File_Mpeg4::BookMark_Needed()
                 int32u Chunk_Number=1;
                 int32u Sample_ByteSize=0;
                 if (Temp->second.StreamKind==Stream_Audio)
-                    Sample_ByteSize=Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_BitDepth).To_int32u()*Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_Channel_s_).To_int32u()/8;
+                    Sample_ByteSize=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_BitDepth).To_int32u()*Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_Channel_s_).To_int32u()/8;
 
                 #if MEDIAINFO_DEMUX
                     stream::stts_durations Temp_stts_Durations;
@@ -3172,8 +3172,8 @@ bool File_Mpeg4::BookMark_Needed()
                 if (Temp->second.stsz.empty() && Temp->second.StreamKind==Stream_Video && Retrieve(Stream_Video, Temp->second.StreamPos, Video_CodecID)==__T("AV1x"))
                 {
                     //Found unknown data before the raw content
-                    int64u Width=Retrieve(Stream_Video, Temp->second.StreamPos, Video_Width).To_int64u();
-                    int64u Height=Retrieve(Stream_Video, Temp->second.StreamPos, Video_Height).To_int64u();
+                    int64u Width=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Width).To_int64u();
+                    int64u Height=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Height).To_int64u();
                     if (Width && Height && Temp->second.stsz_Sample_Size>(Width*Height*2))
                         Temp->second.Demux_Offset=Temp->second.stsz_Sample_Size-(Width*Height*2); // YUV 4:2:2 8 bit = 2 bytes per pixel
                 }
@@ -3719,7 +3719,7 @@ void File_Mpeg4::Descriptors()
     MI.ES_ID_Infos=ES_ID_Infos;
     #if MEDIAINFO_CONFORMANCE
         const auto& Stream=Streams[moov_trak_tkhd_TrackID];
-        MI.SamplingRate=Retrieve_Const(Stream_Audio, 0, Audio_SamplingRate).To_int16u();
+        MI.SamplingRate=Retrieve_Const_Value(Stream_Audio, 0, Audio_SamplingRate).To_int16u();
         MI.stss=&Stream.stss;
         MI.stss_IsPresent=&Stream.stss_IsPresent;
         MI.IsCmaf=&IsCmaf;

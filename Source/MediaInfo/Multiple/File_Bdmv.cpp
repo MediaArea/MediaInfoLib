@@ -795,7 +795,7 @@ void File_Bdmv::Clpi_ProgramInfo()
         for (size_t StreamKind=(size_t)Stream_General+1; StreamKind<(size_t)Stream_Max; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             {
-                int16u PID=Retrieve((stream_t)StreamKind, StreamPos, General_ID).To_int16u();
+                int16u PID=Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_int16u();
                 PIDs_StreamKind[PID]=(stream_t)StreamKind;
                 PIDs_StreamPos[PID]=StreamPos;
             }

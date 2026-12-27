@@ -226,12 +226,12 @@ void File_Dsdiff::Streams_Accept()
 //---------------------------------------------------------------------------
 void File_Dsdiff::Streams_Finish()
 {
-    int32u sampleRate=Retrieve(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
+    int32u sampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
 
     if (Retrieve(Stream_Audio, 0, Audio_Format)==__T("DSD"))
     {
-        int64u DSDsoundData_Size=Retrieve(Stream_Audio, 0, Audio_StreamSize).To_int64u();
-        int16u numChannels=Retrieve(Stream_Audio, 0, Audio_Channel_s_).To_int16u();
+        int64u DSDsoundData_Size=Retrieve_Value(Stream_Audio, 0, Audio_StreamSize).To_int64u();
+        int16u numChannels=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int16u();
         if (DSDsoundData_Size && sampleRate && numChannels)
             Fill(Stream_Audio, 0, Audio_Duration, ((float64)DSDsoundData_Size)*8*1000/numChannels/sampleRate, 3);
     }

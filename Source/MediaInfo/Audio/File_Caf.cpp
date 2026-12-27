@@ -167,7 +167,7 @@ void File_Caf::data()
     Fill(Stream_Audio, 0, Retrieve(Stream_Audio, 0, Audio_Source_Duration).empty()?Audio_StreamSize:Audio_Source_StreamSize, Element_Size);
 
     //TODO: put this code in the common section Streams_Finish_StreamOnly()
-    int64u BitRate=Retrieve(Stream_Audio, 0, "BitRate").To_int64u();
+    int64u BitRate=Retrieve_Value(Stream_Audio, 0, "BitRate").To_int64u();
     if (BitRate && Element_Size && Retrieve(Stream_Audio, 0, Audio_Source_Duration).empty() && Retrieve(Stream_Audio, 0, Audio_Duration).empty())
         Fill(Stream_Audio, 0, Audio_Duration, Element_Size*8*1000/BitRate);
 }
@@ -309,7 +309,7 @@ void File_Caf::pakt()
     Skip_XX(Element_Size-Element_Offset,                        "Packet sizes");
 
     FILLING_BEGIN();
-        float64 SampleRate=Retrieve(Stream_Audio, 0, Audio_SamplingRate).To_float64();
+        float64 SampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_float64();
         Fill(Stream_Audio, 0, Audio_FrameCount, NumberPackets);
         Fill(Stream_Audio, 0, Audio_Duration, NumberValidFrames/SampleRate*1000, 0);
         if (PrimingFrames && RemainderFrames)
