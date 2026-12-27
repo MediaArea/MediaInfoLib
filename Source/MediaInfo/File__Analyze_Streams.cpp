@@ -3451,7 +3451,44 @@ struct File__Analyze::fill_value
     }
     bool empty() const {return !Number && Text->empty();}
     Variant Stored() const {return Number?*Number:Variant::From_Text(*Text);}
+    int64s  To_int64s() const {return Number?Number->To_int64s():Text->To_int64s();}
+    int64u  To_int64u() const {return Number?Number->To_int64u():Text->To_int64u();}
+    float32 To_float32() const {return Number?Number->To_float32():Text->To_float32();}
+    bool operator==(const Char* S) const {return Number?*Number==S:!Text->compare(S);}
 };
+
+//---------------------------------------------------------------------------
+// The values of a field with several values, separated by " / "
+static std::vector<Variant> Values_Split(const Variant& Value)
+{
+    std::vector<Variant> ToReturn;
+    if (Value.IsNumber())
+    {
+        ToReturn.push_back(Value);
+        return ToReturn;
+    }
+    ZtringList List;
+    List.Separator_Set(0, __T(" / "));
+    List.Write(Value.To_Ztring());
+    ToReturn.reserve(List.size());
+    for (size_t Pos=0; Pos<List.size(); Pos++)
+        ToReturn.push_back(Variant::From_Text(List[Pos]));
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+// The lowest value which is not 0, DBL_MAX if there is none
+static float64 Values_Lowest(const Variant& Value)
+{
+    float64 ToReturn=DBL_MAX;
+    for (const auto& Item : Values_Split(Value))
+    {
+        const float64 Item_Value=Item.To_float64();
+        if (Item_Value && Item_Value<ToReturn)
+            ToReturn=Item_Value;
+    }
+    return ToReturn;
+}
 
 //---------------------------------------------------------------------------
 // Parameters of General whose text is adapted before its storage
@@ -3985,7 +4022,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
 {
     //Deprecated
     if (Parameter==Fill_Parameter(StreamKind, Generic_BitDepth))
-        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Resolution), Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_BitDepth)), true);
+        Fill_Number(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Resolution), Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_BitDepth)), true);
     if (StreamKind==Stream_Video && Parameter==Video_ChromaSubsampling)
         Fill(Stream_Video, StreamPos, Video_Colorimetry, Value(), Replace);
 
@@ -3996,13 +4033,13 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                             {
                                 case Video_Width:   if (StreamSource==IsStream) Fill_Same(Stream_Video, StreamPos, Video_Sampled_Width, Value); break;
                                 case Video_Height:  if (StreamSource==IsStream) Fill_Same(Stream_Video, StreamPos, Video_Sampled_Height, Value); break;
-                                case Video_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Width, Video_Height, Video_PixelAspectRatio, Video_DisplayAspectRatio); break;
-                                case Video_Active_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Active_Width, Video_Active_Height, Video_PixelAspectRatio, Video_Active_DisplayAspectRatio); break;
-                                case Video_PixelAspectRatio:    PixelAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Width, Video_Height, Video_PixelAspectRatio, Video_DisplayAspectRatio);   break;
-                                case Video_DisplayAspectRatio_CleanAperture:  DisplayAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Width_CleanAperture, Video_Height_CleanAperture, Video_PixelAspectRatio_CleanAperture, Video_DisplayAspectRatio_CleanAperture); break;
-                                case Video_PixelAspectRatio_CleanAperture:    PixelAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Width_CleanAperture, Video_Height_CleanAperture, Video_PixelAspectRatio_CleanAperture, Video_DisplayAspectRatio_CleanAperture);   break;
-                                case Video_DisplayAspectRatio_Original:  DisplayAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Width_Original, Video_Height_Original, Video_PixelAspectRatio_Original, Video_DisplayAspectRatio_Original); break;
-                                case Video_PixelAspectRatio_Original:    PixelAspectRatio_Fill(Value(), Stream_Video, StreamPos, Video_Width_Original, Video_Height_Original, Video_PixelAspectRatio_Original, Video_DisplayAspectRatio_Original);   break;
+                                case Video_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Width, Video_Height, Video_PixelAspectRatio, Video_DisplayAspectRatio); break;
+                                case Video_Active_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Active_Width, Video_Active_Height, Video_PixelAspectRatio, Video_Active_DisplayAspectRatio); break;
+                                case Video_PixelAspectRatio:    PixelAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Width, Video_Height, Video_PixelAspectRatio, Video_DisplayAspectRatio);   break;
+                                case Video_DisplayAspectRatio_CleanAperture:  DisplayAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Width_CleanAperture, Video_Height_CleanAperture, Video_PixelAspectRatio_CleanAperture, Video_DisplayAspectRatio_CleanAperture); break;
+                                case Video_PixelAspectRatio_CleanAperture:    PixelAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Width_CleanAperture, Video_Height_CleanAperture, Video_PixelAspectRatio_CleanAperture, Video_DisplayAspectRatio_CleanAperture);   break;
+                                case Video_DisplayAspectRatio_Original:  DisplayAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Width_Original, Video_Height_Original, Video_PixelAspectRatio_Original, Video_DisplayAspectRatio_Original); break;
+                                case Video_PixelAspectRatio_Original:    PixelAspectRatio_Fill(Value, Stream_Video, StreamPos, Video_Width_Original, Video_Height_Original, Video_PixelAspectRatio_Original, Video_DisplayAspectRatio_Original);   break;
                             }
                             break;
         case Stream_Audio:
@@ -4012,38 +4049,9 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                                 case Audio_SamplingRate:
                                     if (Retrieve(Stream_Audio, StreamPos, Audio_FrameRate).empty())
                                     {
-                                        float64 SamplesPerFrame=DBL_MAX;
-                                        ZtringList SamplesPerFrames;
-                                        SamplesPerFrames.Separator_Set(0, " / ");
-                                        SamplesPerFrames.Write(Retrieve(Stream_Audio, StreamPos, Audio_SamplesPerFrame));
-                                        if (!SamplesPerFrames.empty())
-                                        {
-                                            size_t i=SamplesPerFrames.size();
-                                            do
-                                            {
-                                                --i;
-                                                float64 SamplesPerFrameTemp = SamplesPerFrames[i].To_float64();
-                                                if (SamplesPerFrameTemp && SamplesPerFrameTemp<SamplesPerFrame)
-                                                    SamplesPerFrame=SamplesPerFrameTemp; // Using the lowest valid one (e.g. AAC doubles sampling rate but the legacy sampling rate is the real frame)
-                                            }
-                                            while (i);
-                                        }
-                                        float64 SamplingRate=DBL_MAX;
-                                        ZtringList SamplingRates;
-                                        SamplingRates.Separator_Set(0, " / ");
-                                        SamplingRates.Write(Retrieve(Stream_Audio, StreamPos, Audio_SamplingRate));
-                                        if (!SamplingRates.empty())
-                                        {
-                                            size_t i=SamplingRates.size();
-                                            do
-                                            {
-                                                --i;
-                                                float64 SamplingRateTemp = SamplingRates[i].To_float64();
-                                                if (SamplingRateTemp && SamplingRateTemp<SamplingRate)
-                                                    SamplingRate=SamplingRateTemp; // Using the lowest valid one (e.g. AAC doubles sampling rate but the legacy sampling rate is the real frame)
-                                            }
-                                            while (i);
-                                        }
+                                        // Using the lowest valid ones (e.g. AAC doubles sampling rate but the legacy sampling rate is the real frame)
+                                        float64 SamplesPerFrame=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplesPerFrame));
+                                        float64 SamplingRate=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplingRate));
                                         if (SamplesPerFrame && SamplesPerFrame!=DBL_MAX && SamplingRate && SamplingRate!=DBL_MAX && SamplesPerFrame!=SamplingRate)
                                         {
                                             float64 FrameRate=SamplingRate/SamplesPerFrame;
@@ -4055,18 +4063,18 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         case Stream_Text:
                             switch (Parameter)
                             {
-                                case Text_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value(), Stream_Text, StreamPos, Text_Width, Text_Height, -1, Text_DisplayAspectRatio); break;
-                                case Text_DisplayAspectRatio_Original:  DisplayAspectRatio_Fill(Value(), Stream_Text, StreamPos, -1, -1, -1, Text_DisplayAspectRatio_Original); break;
+                                case Text_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value, Stream_Text, StreamPos, Text_Width, Text_Height, -1, Text_DisplayAspectRatio); break;
+                                case Text_DisplayAspectRatio_Original:  DisplayAspectRatio_Fill(Value, Stream_Text, StreamPos, -1, -1, -1, Text_DisplayAspectRatio_Original); break;
                             }
                             break;
         case Stream_Image:
                             switch (Parameter)
                             {
-                                case Image_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value(), Stream_Image, StreamPos, Image_Width, Image_Height, Image_PixelAspectRatio, Image_DisplayAspectRatio); break;
-                                case Image_Active_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value(), Stream_Image, StreamPos, Image_Active_Width, Image_Active_Height, Image_PixelAspectRatio, Image_Active_DisplayAspectRatio); break;
-                                case Image_PixelAspectRatio:    PixelAspectRatio_Fill(Value(), Stream_Image, StreamPos, Image_Width, Image_Height, Image_PixelAspectRatio, Image_DisplayAspectRatio);   break;
-                                case Image_DisplayAspectRatio_Original:  DisplayAspectRatio_Fill(Value(), Stream_Image, StreamPos, Image_Width_Original, Image_Height_Original, Image_PixelAspectRatio_Original, Image_DisplayAspectRatio_Original); break;
-                                case Image_PixelAspectRatio_Original:    PixelAspectRatio_Fill(Value(), Stream_Image, StreamPos, Image_Width_Original, Image_Height_Original, Image_PixelAspectRatio_Original, Image_DisplayAspectRatio_Original);   break;
+                                case Image_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value, Stream_Image, StreamPos, Image_Width, Image_Height, Image_PixelAspectRatio, Image_DisplayAspectRatio); break;
+                                case Image_Active_DisplayAspectRatio:  DisplayAspectRatio_Fill(Value, Stream_Image, StreamPos, Image_Active_Width, Image_Active_Height, Image_PixelAspectRatio, Image_Active_DisplayAspectRatio); break;
+                                case Image_PixelAspectRatio:    PixelAspectRatio_Fill(Value, Stream_Image, StreamPos, Image_Width, Image_Height, Image_PixelAspectRatio, Image_DisplayAspectRatio);   break;
+                                case Image_DisplayAspectRatio_Original:  DisplayAspectRatio_Fill(Value, Stream_Image, StreamPos, Image_Width_Original, Image_Height_Original, Image_PixelAspectRatio_Original, Image_DisplayAspectRatio_Original); break;
+                                case Image_PixelAspectRatio_Original:    PixelAspectRatio_Fill(Value, Stream_Image, StreamPos, Image_Width_Original, Image_Height_Original, Image_PixelAspectRatio_Original, Image_DisplayAspectRatio_Original);   break;
                             }
                             break;
         default:
@@ -4094,8 +4102,6 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
 
     if (!IsSub)
     {
-        Ztring ParameterName=Retrieve(StreamKind, StreamPos, Parameter, Info_Name);
-
         //General Format
         if (Parameter==Fill_Parameter(StreamKind, Generic_Format) && Retrieve(Stream_General, 0, General_Format).empty() && !Value().empty() && Count_Get(Stream_Video)+Count_Get(Stream_Audio)+Count_Get(Stream_Text)+Count_Get(Stream_Other)+Count_Get(Stream_Image)==1)
             Fill(Stream_General, 0, General_Format, Value()); //If not already filled, we are filling with the stream format
@@ -4175,9 +4181,9 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             float32 BitRate_Nominal=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal").To_float32();
             if (BitRate_Nominal>BitRate*0.95 && BitRate_Nominal<BitRate*1.05)
             {
-                Ztring Temp=Retrieve(StreamKind, StreamPos, "BitRate_Nominal");
+                const Variant Temp=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal");
                 Clear(StreamKind, StreamPos, "BitRate_Nominal");
-                Fill(StreamKind, StreamPos, "BitRate", Temp, true);
+                Fill_Number(StreamKind, StreamPos, "BitRate", Temp, true);
             }
         }
 
@@ -4193,9 +4199,9 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             float32 BitRate_Maximum=Retrieve_Value(StreamKind, StreamPos, "BitRate_Maximum").To_float32();
             if (BitRate>BitRate_Maximum*0.99 && BitRate<BitRate_Maximum*1.01)
             {
-                Ztring Temp=Retrieve(StreamKind, StreamPos, "BitRate_Maximum");
+                const Variant Temp=Retrieve_Value(StreamKind, StreamPos, "BitRate_Maximum");
                 Clear(StreamKind, StreamPos, "BitRate_Maximum");
-                Fill(StreamKind, StreamPos, "BitRate", Temp, true);
+                Fill_Number(StreamKind, StreamPos, "BitRate", Temp, true);
             }
         }
 
@@ -4203,7 +4209,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         if (StreamKind==Stream_General && Parameter==General_FileSize)
         {
             int64u File_Size_Save=File_Size;
-            File_Size=Value().To_int64u();
+            File_Size=Value.To_int64u();
             for (size_t Kind=Stream_Video; Kind<Stream_Menu; Kind++)
                 for (size_t Pos=0; Pos<Count_Get((stream_t)Kind); Pos++)
                     FileSize_FileSize123((stream_t)Kind, Pos, Fill_Parameter((stream_t)Kind, Generic_StreamSize));
@@ -4216,7 +4222,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
                 if (!Retrieve(Stream_Audio, Pos, Audio_Delay).empty())
                 {
-                    Fill(Stream_Audio, Pos, Audio_Video_Delay, Retrieve_Value(Stream_Audio, Pos, Audio_Delay).To_int64s()-Value().To_int64s(), 10, true);
+                    Fill(Stream_Audio, Pos, Audio_Video_Delay, Retrieve_Value(Stream_Audio, Pos, Audio_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Audio, Pos, Audio_Video_Delay).To_int64u()==0)
                         for (size_t Param_Pos=Audio_Video_Delay+1; Param_Pos<=Audio_Video_Delay+4; Param_Pos++)
                             if (Variant* Item=(*Stream)[Stream_Audio][Pos].Find(Param_Pos))
@@ -4225,7 +4231,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
                 if (!Retrieve(Stream_Text, Pos, Text_Delay).empty())
                 {
-                    Fill(Stream_Text, Pos, Text_Video_Delay, Retrieve_Value(Stream_Text, Pos, Text_Delay).To_int64s()-Value().To_int64s(), 10, true);
+                    Fill(Stream_Text, Pos, Text_Video_Delay, Retrieve_Value(Stream_Text, Pos, Text_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Text, Pos, Text_Video_Delay).To_int64u()==0)
                         for (size_t Param_Pos=Text_Video_Delay+1; Param_Pos<=Text_Video_Delay+4; Param_Pos++)
                             if (Variant* Item=(*Stream)[Stream_Text][Pos].Find(Param_Pos))
@@ -4236,11 +4242,11 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         {
             if (Replace)
                 Clear(Stream_Audio, StreamPos, Audio_Video_Delay);
-            ZtringList AudioDelay; AudioDelay.Separator_Set(0, __T(" / ")); AudioDelay.Write(Retrieve(Stream_Audio, StreamPos, Audio_Delay));
-            ZtringList VideoDelay; VideoDelay.Separator_Set(0, __T(" / ")); VideoDelay.Write(Retrieve(Stream_Video, 0, Video_Delay));
+            const auto AudioDelay=Values_Split(Retrieve_Value(Stream_Audio, StreamPos, Audio_Delay));
+            const auto VideoDelay=Values_Split(Retrieve_Value(Stream_Video, 0, Video_Delay));
             if (!AudioDelay.empty() && !VideoDelay.empty() && AudioDelay.size() <= VideoDelay.size())
             {
-                Fill(Stream_Audio, StreamPos, Audio_Video_Delay, AudioDelay(AudioDelay.size()-1).To_int64s()-VideoDelay(VideoDelay.size()-1).To_int64s(), 10);
+                Fill(Stream_Audio, StreamPos, Audio_Video_Delay, AudioDelay.back().To_int64s()-VideoDelay.back().To_int64s(), 10);
                 if (VideoDelay.size()==1 && Retrieve_Value(Stream_Audio, StreamPos, Audio_Video_Delay).To_int64u()==0)
                     for (size_t Pos=Audio_Video_Delay+1; Pos<=Audio_Video_Delay+4; Pos++)
                         if (Variant* Item=(*Stream)[Stream_Audio][StreamPos].Find(Pos))
@@ -4254,7 +4260,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             size_t StreamID_Int=(size_t)StreamID.To_int64u();
             if (StreamID_Int)
                 StreamID_Int--;
-            Fill(Stream_Text, StreamPos, Text_Video_Delay, Value().To_int64s()-Retrieve_Value(Stream_Video, StreamID_Int, Video_Delay).To_int64s(), 10, true);
+            Fill(Stream_Text, StreamPos, Text_Video_Delay, Value.To_int64s()-Retrieve_Value(Stream_Video, StreamID_Int, Video_Delay).To_int64s(), 10, true);
             if (Retrieve_Value(Stream_Text, StreamPos, Text_Video_Delay).To_int64u()==0)
                 for (size_t Pos=Text_Video_Delay+1; Pos<=Text_Video_Delay+4; Pos++)
                     if (Variant* Item=(*Stream)[Stream_Text][StreamPos].Find(Pos))
@@ -4264,11 +4270,11 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         {
             if (Replace)
                 Clear(Stream_Other, StreamPos, Other_Video_Delay);
-            ZtringList OtherDelay; OtherDelay.Separator_Set(0, __T(" / ")); OtherDelay.Write(Retrieve(Stream_Other, StreamPos, Other_Delay));
-            ZtringList VideoDelay; VideoDelay.Separator_Set(0, __T(" / ")); VideoDelay.Write(Retrieve(Stream_Video, 0, Video_Delay));
+            const auto OtherDelay=Values_Split(Retrieve_Value(Stream_Other, StreamPos, Other_Delay));
+            const auto VideoDelay=Values_Split(Retrieve_Value(Stream_Video, 0, Video_Delay));
             if (!OtherDelay.empty() && !VideoDelay.empty() && OtherDelay.size() <= VideoDelay.size())
             {
-                Fill(Stream_Other, StreamPos, Other_Video_Delay, OtherDelay(OtherDelay.size()-1).To_int64s()-VideoDelay(VideoDelay.size()-1).To_int64s(), 10);
+                Fill(Stream_Other, StreamPos, Other_Video_Delay, OtherDelay.back().To_int64s()-VideoDelay.back().To_int64s(), 10);
                 if (VideoDelay.size()==1 && Retrieve_Value(Stream_Other, StreamPos, Other_Video_Delay).To_int64u()==0)
                     for (size_t Pos=Other_Video_Delay+1; Pos<=Other_Video_Delay+4; Pos++)
                         if (Variant* Item=(*Stream)[Stream_Other][StreamPos].Find(Pos))
@@ -4282,7 +4288,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
                 if (!Retrieve(Stream_Audio, Pos, Audio_Delay).empty())
                 {
-                    Fill(Stream_Audio, Pos, Audio_Video0_Delay, Retrieve_Value(Stream_Audio, Pos, Audio_Delay).To_int64s()-Value().To_int64s(), 10, true);
+                    Fill(Stream_Audio, Pos, Audio_Video0_Delay, Retrieve_Value(Stream_Audio, Pos, Audio_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Audio, Pos, Audio_Video0_Delay).To_int64u()==0)
                         for (size_t Param_Pos=Audio_Video0_Delay+1; Param_Pos<=Audio_Video0_Delay+4; Param_Pos++)
                             if (Variant* Item=(*Stream)[Stream_Audio][Pos].Find(Param_Pos))
@@ -4291,7 +4297,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
                 if (!Retrieve(Stream_Text, Pos, Text_Delay).empty())
                 {
-                    Fill(Stream_Text, Pos, Text_Video0_Delay, Retrieve_Value(Stream_Text, Pos, Text_Delay).To_int64s()-Value().To_int64s(), 10, true);
+                    Fill(Stream_Text, Pos, Text_Video0_Delay, Retrieve_Value(Stream_Text, Pos, Text_Delay).To_int64s()-Value.To_int64s(), 10, true);
                     if (Retrieve_Value(Stream_Text, Pos, Text_Video0_Delay).To_int64u()==0)
                         for (size_t Param_Pos=Text_Video0_Delay+1; Param_Pos<=Text_Video0_Delay+4; Param_Pos++)
                             if (Variant* Item=(*Stream)[Stream_Text][Pos].Find(Param_Pos))
@@ -4302,11 +4308,11 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         {
             if (Replace)
                 Clear(Stream_Audio, StreamPos, Audio_Video0_Delay);
-            ZtringList AudioDelay; AudioDelay.Separator_Set(0, __T(" / ")); AudioDelay.Write(Retrieve(Stream_Audio, StreamPos, Audio_Delay));
-            ZtringList VideoDelay; VideoDelay.Separator_Set(0, __T(" / ")); VideoDelay.Write(Retrieve(Stream_Video, 0, Video_Delay));
+            const auto AudioDelay=Values_Split(Retrieve_Value(Stream_Audio, StreamPos, Audio_Delay));
+            const auto VideoDelay=Values_Split(Retrieve_Value(Stream_Video, 0, Video_Delay));
             if (!AudioDelay.empty() && !VideoDelay.empty() && AudioDelay.size() <= VideoDelay.size())
             {
-                Fill(Stream_Audio, StreamPos, Audio_Video0_Delay, AudioDelay(AudioDelay.size() - 1).To_int64s() - VideoDelay(VideoDelay.size() - 1).To_int64s(), 10);
+                Fill(Stream_Audio, StreamPos, Audio_Video0_Delay, AudioDelay.back().To_int64s() - VideoDelay.back().To_int64s(), 10);
                 if (VideoDelay.size()==1 && Retrieve_Value(Stream_Audio, StreamPos, Audio_Video0_Delay).To_int64u()==0)
                     for (size_t Pos=Audio_Video0_Delay+1; Pos<=Audio_Video0_Delay+4; Pos++)
                         if (Variant* Item=(*Stream)[Stream_Audio][StreamPos].Find(Pos))
@@ -4320,7 +4326,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             size_t StreamID_Int=(size_t)StreamID.To_int64u();
             if (StreamID_Int)
                 StreamID_Int--;
-            Fill(Stream_Text, StreamPos, Text_Video0_Delay, Value().To_int64s()-Retrieve_Value(Stream_Video, StreamID_Int, Video_Delay).To_int64s(), 10, true);
+            Fill(Stream_Text, StreamPos, Text_Video0_Delay, Value.To_int64s()-Retrieve_Value(Stream_Video, StreamID_Int, Video_Delay).To_int64s(), 10, true);
             if (Retrieve_Value(Stream_Text, StreamPos, Text_Video0_Delay).To_int64u()==0)
                 for (size_t Pos=Text_Video0_Delay+1; Pos<=Text_Video0_Delay+4; Pos++)
                     if (Variant* Item=(*Stream)[Stream_Text][StreamPos].Find(Pos))
@@ -4333,7 +4339,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             size_t StreamID_Int=(size_t)StreamID.To_int64u();
             if (StreamID_Int)
                 StreamID_Int--;
-            Fill(Stream_Other, StreamPos, Text_Video0_Delay, Value().To_int64s()-Retrieve_Value(Stream_Video, StreamID_Int, Video_Delay).To_int64s(), 10, true);
+            Fill(Stream_Other, StreamPos, Text_Video0_Delay, Value.To_int64s()-Retrieve_Value(Stream_Video, StreamID_Int, Video_Delay).To_int64s(), 10, true);
             if (Retrieve_Value(Stream_Other, StreamPos, Text_Video0_Delay).To_int64u()==0)
                 for (size_t Pos=Text_Video0_Delay+1; Pos<=Text_Video0_Delay+4; Pos++)
                     if (Variant* Item=(*Stream)[Stream_Other][StreamPos].Find(Pos))
@@ -4493,10 +4499,10 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             float32 FrameRate_Nominal=Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal).To_float32();
             if (FrameRate_Nominal>FrameRate*0.9995 && FrameRate_Nominal<FrameRate*1.0005)
             {
-                Ztring Temp=Retrieve(StreamKind, StreamPos, Video_FrameRate_Nominal);
+                const Variant Temp=Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Nominal);
                 Clear(StreamKind, StreamPos, Video_FrameRate_Nominal);
                 if (Parameter==Video_FrameRate)
-                    Fill(StreamKind, StreamPos, Parameter, Temp, true);
+                    Fill_Number(StreamKind, StreamPos, Parameter, Temp, true);
             }
         }
 
@@ -4505,9 +4511,9 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
          && Retrieve(Stream_Video, StreamPos, Video_FrameRate_Original_Num).empty()) // Ignoring when there is a num/den with discrepency between container and raw stream
         {
             Video_FrameRate_Rounding(Stream_Video, StreamPos, Parameter);
-            if (Retrieve(Stream_Video, StreamPos, Video_FrameRate_Nominal)==Retrieve(Stream_Video, StreamPos, Video_FrameRate))
+            if (Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal)==Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate))
                 Clear(Stream_Video, StreamPos, Video_FrameRate_Nominal);
-            if (Parameter!=Video_FrameRate_Original && Retrieve(Stream_Video, StreamPos, Video_FrameRate_Original)==Retrieve(Stream_Video, StreamPos, Video_FrameRate))
+            if (Parameter!=Video_FrameRate_Original && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Original)==Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate))
                 Clear(Stream_Video, StreamPos, Video_FrameRate_Original);
         }
 
@@ -6090,7 +6096,7 @@ float64 File__Analyze::Video_FrameRate_Rounded(float64 FrameRate)
 //---------------------------------------------------------------------------
 void File__Analyze::Video_FrameRate_Rounding(stream_t StreamKind, size_t Pos, size_t Parameter)
 {
-    const Ztring Value=Retrieve_Const(StreamKind, Pos, Parameter);
+    const Variant Value=Retrieve_Const_Value(StreamKind, Pos, Parameter);
     float64 FrameRate=Video_FrameRate_Rounded(Value.To_float64());
     float64 FrameRate_Sav=Value.To_float64();
 
@@ -7219,9 +7225,7 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
     Clear(StreamKind, StreamPos, Parameter+6);
 
     //Retrieving multiple values
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
-    List.Write(Retrieve(StreamKind, StreamPos, Parameter));
+    const auto List=Values_Split(Retrieve_Value(StreamKind, StreamPos, Parameter));
 
     //Per value
     for (size_t Pos=0; Pos<List.size(); Pos++)
@@ -7230,9 +7234,9 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
         int32s MM, Sec;
         Ztring DurationString1, DurationString2, DurationString3;
         bool Negative=false;
-        if (List[Pos].find_first_not_of(__T("0123456789.+-"))!=string::npos)
+        if (!List[Pos].IsNumber() && List[Pos].To_Ztring().find_first_not_of(__T("0123456789.+-"))!=string::npos)
         {
-            Fill(StreamKind, StreamPos, Parameter+1, List[Pos]); // /String
+            Fill(StreamKind, StreamPos, Parameter+1, List[Pos].To_Ztring()); // /String
             continue;
         }
         MS=List[Pos].To_int64s(); //in ms
@@ -7346,13 +7350,13 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
         if (HH<=0xFF && Retrieve_Const(StreamKind, StreamPos, Parameter+6, Info_Name)==Retrieve_Const(StreamKind, StreamPos, Parameter, Info_Name)+__T("/String5"))
         {
             Ztring DurationString4;
-            Ztring FrameRateS;
+            Variant FrameRateS;
             if (FrameRateS.empty() && StreamKind==Stream_Audio)
-                FrameRateS=Retrieve(Stream_Audio, StreamPos, "TimeCode_FirstFrame_FrameRate");
+                FrameRateS=Retrieve_Value(Stream_Audio, StreamPos, "TimeCode_FirstFrame_FrameRate");
             if (FrameRateS.empty() && StreamKind==Stream_Audio)
-                FrameRateS=Retrieve(Stream_Audio, StreamPos, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate");
+                FrameRateS=Retrieve_Value(Stream_Audio, StreamPos, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate");
             if (FrameRateS.empty() && StreamKind!=Stream_Audio)
-                FrameRateS=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate));
+                FrameRateS=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate));
             float64 FrameRateF=FrameRateS.To_float64();
             int64s FrameRateI=float64_int64s(FrameRateF);
             float64 FrameRateExact=Video_FrameRate_Rounded(FrameRateF);
@@ -7367,13 +7371,13 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                         FrameRateExact=Num/Den;
                 }
             }
-            Ztring FrameCountS;
+            Variant FrameCountS;
             if (Parameter==Fill_Parameter(StreamKind, Generic_Duration))
-                FrameCountS=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameCount));
+                FrameCountS=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameCount));
             if (FrameCountS.empty() || StreamKind==Stream_Text || (StreamKind==Stream_Audio && Retrieve(Stream_Audio, StreamPos, Stream_Audio)!=__T("PCM")))
             {
                 //FrameCount is not based on frame rate
-                FrameCountS.From_Number(List[Pos].To_float64()*FrameRateExact/1000, 0);
+                FrameCountS=Variant(List[Pos].To_float64()*FrameRateExact/1000, 0);
             }
             if (!FrameRateS.empty() && !FrameCountS.empty() && FrameRateI && FrameRateI<256)
             {
@@ -7642,9 +7646,7 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
     Clear(StreamKind, StreamPos, Parameter+1);
 
     //Retrieving multiple values
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
-    List.Write(Retrieve(StreamKind, StreamPos, Parameter));
+    const auto List=Values_Split(Retrieve_Value(StreamKind, StreamPos, Parameter));
     ZtringList List2;
     List2.Separator_Set(0, __T(" / "));
 
@@ -7654,9 +7656,10 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
         int64u BitRate=List[Pos].To_int64u();
 
         //Text
-        if (BitRate==0 && (List[Pos].empty() || List[Pos][0]>__T('9')))
+        const Ztring Text=List[Pos].IsNumber()?Ztring():List[Pos].To_Ztring();
+        if (BitRate==0 && !List[Pos].IsNumber() && (Text.empty() || Text[0]>__T('9')))
         {
-            List2.push_back(MediaInfoLib::Config.Language_Get(List[Pos]));
+            List2.push_back(MediaInfoLib::Config.Language_Get(Text));
         }
         else
         {
@@ -7869,7 +7872,7 @@ void File__Analyze::CodecID_Fill(const Ztring &Value, stream_t StreamKind, size_
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::PixelAspectRatio_Fill(const Ztring &Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t /*Parameter_PixelAspectRatio*/, size_t Parameter_DisplayAspectRatio)
+void File__Analyze::PixelAspectRatio_Fill(const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t /*Parameter_PixelAspectRatio*/, size_t Parameter_DisplayAspectRatio)
 {
     if (Value.empty() || !Retrieve(StreamKind, StreamPos, Parameter_DisplayAspectRatio).empty())
         return;
@@ -7922,7 +7925,7 @@ void File__Analyze::PixelAspectRatio_Fill(const Ztring &Value, stream_t StreamKi
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::DisplayAspectRatio_Fill(const Ztring &Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio)
+void File__Analyze::DisplayAspectRatio_Fill(const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio)
 {
     if (Value.empty())
         return;
