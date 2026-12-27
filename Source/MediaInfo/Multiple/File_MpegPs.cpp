@@ -2231,6 +2231,8 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
                 if (Streams_Private1[private_stream_1_ID].Parsers.size()>1)
                 {
                     //Should not happen, this is only in case the previous packet was without CCIS
+                    for (size_t Pos=0; Pos<Streams_Private1[private_stream_1_ID].Parsers.size(); Pos++)
+                        delete Streams_Private1[private_stream_1_ID].Parsers[Pos];
                     Streams_Private1[private_stream_1_ID].Parsers.clear();
                     Streams_Private1[private_stream_1_ID].StreamRegistration_Count=0;
                 }
