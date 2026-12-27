@@ -140,6 +140,8 @@ private :
 
     //Helpers
     void CreateDummy (const String& Value); //Create dummy Information
+    bool HumanReadable_IsIn(stream_t StreamKind, size_t Parameter); //Is it a field which HumanReadable_Fill() may fill
+    void HumanReadable_Fill(); //Computes the fields for humans if not yet done, CS must be locked
     MediaInfo_Internal(const MediaInfo_Internal&); // Copy Constructor
     MediaInfo_Internal &operator =(const MediaInfo_Internal &);
 

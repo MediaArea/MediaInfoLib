@@ -2516,8 +2516,8 @@ void File__Analyze::Streams_Finish_Global()
     Config->File_ExpandSubs_Update((void**)(&Stream_More));
     Stream_More_Index.List=nullptr; // Names may be modified
 
-    if (!IsSub && !Config->File_IsReferenced_Get() && MediaInfoLib::Config.ReadByHuman_Get())
-        Streams_Finish_HumanReadable();
+    if (!IsSub)
+        Streams_Finish_HumanReadable_Prepare();
 }
 
 //---------------------------------------------------------------------------
@@ -5768,6 +5768,24 @@ void File__Analyze::Streams_Finish_InterStreams()
 
     //Tags
     Tags();
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Streams_Finish_HumanReadable_Prepare()
+{
+    if (Config->File_IsReferenced_Get() || !MediaInfoLib::Config.ReadByHuman_Get())
+        return;
+
+    //The values may be read directly in the parser if it is kept, or in the index
+    bool IsNeeded=Config->File_IsSub_Get() || Config->File_KeepInfo_Get();
+    #if MEDIAINFO_IBIUSAGE
+        if (Config_Ibi_Create)
+            IsNeeded=true;
+    #endif //MEDIAINFO_IBIUSAGE
+    if (IsNeeded)
+        Streams_Finish_HumanReadable();
+    else
+        Config->HumanReadable_IsPending=true;
 }
 
 //---------------------------------------------------------------------------

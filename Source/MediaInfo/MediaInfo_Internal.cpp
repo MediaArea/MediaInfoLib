@@ -1716,6 +1716,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, const String &Fi
 
     if (Info==NULL)
     {
+        HumanReadable_Fill(); //Of the previous content if it is not closed
         Ztring ForceParser = Config.File_ForceParser_Get();
         if (!ForceParser.empty())
         {
@@ -2089,6 +2090,7 @@ void MediaInfo_Internal::Close()
     Stream_More.clear();
     Stream_More.resize(Stream_Max);
     delete Info; Info=NULL;
+    Config.HumanReadable_IsPending=false;
     #if !defined(MEDIAINFO_READER_NO)
         delete Reader; Reader=NULL;
     #endif //defined(MEDIAINFO_READER_NO)
@@ -2100,6 +2102,43 @@ void MediaInfo_Internal::Close()
 //***************************************************************************
 // Get File info
 //***************************************************************************
+
+//---------------------------------------------------------------------------
+bool MediaInfo_Internal::HumanReadable_IsIn(stream_t StreamKind, size_t Parameter)
+{
+    if (StreamKind>=Stream_Max)
+        return false;
+    const auto& Fields=MediaInfoLib::Config.Info_Get(StreamKind);
+    if (Parameter==General_Count || Parameter>=Fields.size())
+        return true; //There may be additional fields
+    const Ztring& Name=Fields.Read(Parameter, Info_Name);
+    return Name.find(__T("/String"))!=string::npos || Name.find(__T("_Proportion"))!=string::npos;
+}
+
+//---------------------------------------------------------------------------
+void MediaInfo_Internal::HumanReadable_Fill()
+{
+    if (!Config.HumanReadable_IsPending)
+        return;
+    Config.HumanReadable_IsPending=false;
+
+    if (Info)
+    {
+        const bool IsUpdated=Info->Status[File__Analyze::IsUpdated];
+        Info->Streams_Finish_HumanReadable();
+        Info->Status[File__Analyze::IsUpdated]=IsUpdated; //No new content
+        return;
+    }
+
+    //The parser of the file is already deleted, only the values are needed
+    File__Analyze Parser;
+    #if MEDIAINFO_TRACE
+        Parser.Init(&Config, &Details, &Stream, &Stream_More);
+    #else //MEDIAINFO_TRACE
+        Parser.Init(&Config, &Stream, &Stream_More);
+    #endif //MEDIAINFO_TRACE
+    Parser.Streams_Finish_HumanReadable();
+}
 
 /*//---------------------------------------------------------------------------
 Ztring MediaInfo_Internal::Inform(size_t)
@@ -2244,6 +2283,8 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
         for (size_t Pos=File__Analyze::User_16; Pos<File__Analyze::User_16+16; Pos++)
             Info->Status[Pos]=false;
     }
+    if (Config.HumanReadable_IsPending && HumanReadable_IsIn(StreamKind, Parameter))
+        HumanReadable_Fill();
 
     //Check integrity
     if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size() || Parameter>=MediaInfoLib::Config.Info_Get(StreamKind).size()+Stream_More[StreamKind][StreamPos].size() || KindOfInfo>=Info_Max)
@@ -2370,6 +2411,11 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
         return Get(Stream_General, StreamPos, __T("OverallBitRate_Maximum/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("AFD"))
         return Get(StreamKind, StreamPos, __T("ActiveFormatDescription"), KindOfInfo, KindOfSearch);
+    if (Info && Config.HumanReadable_IsPending)
+    {
+        CriticalSectionLocker CSL(CS);
+        HumanReadable_Fill();
+    }
     if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve_Value(StreamKind, StreamPos, "Encoded_Application/String").empty())
         return Get(StreamKind, StreamPos, __T("Encoded_Application/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve_Value(StreamKind, StreamPos, "Encoded_Library/String").empty())
@@ -2426,6 +2472,7 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
     size_t ParameterI=MediaInfoLib::Config.Info_Get(StreamKind).Find(Parameter, KindOfSearch);
     if (ParameterI==Error)
     {
+        HumanReadable_Fill();
         ParameterI=File__Base::Stream_More_Line_Find(Stream_More[StreamKind][StreamPos], Parameter, KindOfSearch);
         if (ParameterI==Error)
         {
@@ -2472,6 +2519,7 @@ size_t MediaInfo_Internal::Set(const String &ToSet, stream_t StreamKind, size_t 
     CriticalSectionLocker CSL(CS);
     if (!Info)
         return 0;
+    HumanReadable_Fill();
 
     return Info->Set(StreamKind, StreamPos, Parameter, ToSet, OldValue);
 }
@@ -2482,6 +2530,7 @@ size_t MediaInfo_Internal::Set(const String &ToSet, stream_t StreamKind, size_t 
     CriticalSectionLocker CSL(CS);
     if (!Info)
         return 0;
+    HumanReadable_Fill();
 
     return Info->Set(StreamKind, StreamPos, Parameter, ToSet, OldValue);
 }
@@ -2719,6 +2768,8 @@ size_t MediaInfo_Internal::Count_Get (stream_t StreamKind, size_t StreamPos)
     //Integrity
     if (StreamPos>=Stream[StreamKind].size())
         return 0;
+
+    HumanReadable_Fill();
 
     //Count of piece of information in a stream
     return MediaInfoLib::Config.Info_Get(StreamKind).size()+Stream_More[StreamKind][StreamPos].size();

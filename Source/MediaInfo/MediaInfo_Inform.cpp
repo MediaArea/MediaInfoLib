@@ -303,6 +303,7 @@ Ztring MediaInfo_Internal::Inform()
         CriticalSectionLocker CSL(CS);
     if (Info && Info->Status[File__Analyze::IsUpdated])
         Info->Open_Buffer_Update();
+    HumanReadable_Fill();
     }
 
     #if MEDIAINFO_TRACE

@@ -1917,8 +1917,7 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
             Streams_Finish_StreamOnly();
             Streams_Finish_InterStreams();
             Streams_Finish_StreamOnly();
-            if (!Config->File_IsReferenced_Get() && MediaInfoLib::Config.ReadByHuman_Get())
-                Streams_Finish_HumanReadable();
+            Streams_Finish_HumanReadable_Prepare();
         }
     }
 }

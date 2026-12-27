@@ -296,6 +296,7 @@ MediaInfo_Config_MediaInfo::MediaInfo_Config_MediaInfo()
     ParseSpeed=MediaInfoLib::Config.ParseSpeed_Get();
     ParseSpeed_FromFile=false;
     IsFinishing=false;
+    HumanReadable_IsPending=false;
     #if MEDIAINFO_EVENTS
         Config_PerPackage=NULL;
         Config_PerPackage_IsOwned=false;

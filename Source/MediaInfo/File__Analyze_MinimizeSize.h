@@ -1473,6 +1473,8 @@ public :
     //End
     void Streams_Finish_Tags();
     void Streams_Finish_Global();
+    void Streams_Finish_HumanReadable_Prepare(); //Computed now or at the first output
+    void Streams_Finish_HumanReadable();
 
 protected :
     void Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPos);
@@ -1496,7 +1498,6 @@ protected :
     void Streams_Finish_Cosmetic_Chapters(size_t StreamPos);
     void Streams_Finish_Cosmetic_Image(size_t StreamPos);
     void Streams_Finish_Cosmetic_Menu(size_t StreamPos);
-    void Streams_Finish_HumanReadable();
     void Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, size_t StreamPos, size_t Parameter);
 
     void Tags ();
