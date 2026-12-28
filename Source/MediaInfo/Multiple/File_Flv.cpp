@@ -1723,7 +1723,7 @@ void File_Flv::meta_SCRIPTDATAVARIABLE()
     Element_Name(StringData.c_str());
 
     //Parsing Value
-    meta_SCRIPTDATAVALUE(StringData);
+    meta_SCRIPTDATAVALUE(Field_FromTag(Stream_General, StringData));
     Element_End0();
 }
 
@@ -1883,7 +1883,7 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                     Get_B2 (StringLength2,                          "StringLength2");
                     Get_String(StringLength2, StringData2,          "StringData2");
                     Element_Name(StringData2.empty()?"EndOfObject":StringData2.c_str());
-                    meta_SCRIPTDATAVALUE(StringData+'_'+StringData2);
+                    meta_SCRIPTDATAVALUE(Field_FromTag(Stream_General, StringData+'_'+StringData2));
                     Element_End0();
                 }
                 meta_Level--;

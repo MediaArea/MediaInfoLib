@@ -918,7 +918,7 @@ void File_Mk::Streams_Finish()
                 if ((Tag->first!=__T("Encoded_Library") || Retrieve(Stream_General, 0, "Encoded_Library")!=Tag->second) // Avoid repetition if Info block is same as tags
                  && (Tag->first!=__T("Encoded_Date") || Retrieve(StreamKind_Last, StreamPos_Last, "Encoded_Date")!=Tag->second)
                  && (Tag->first!=__T("Title") || Retrieve(StreamKind_Last, StreamPos_Last, "Title")!=Tag->second))
-                    Fill(Stream_General, 0, Tag->first.To_UTF8().c_str(), Tag->second);
+                    Fill(Stream_General, 0, Field_FromTag(Stream_General, Tag->first.To_UTF8()).c_str(), Tag->second);
         }
 
     for (std::map<int64u, stream>::iterator Temp=Stream.begin(); Temp!=Stream.end(); ++Temp)
@@ -977,7 +977,7 @@ void File_Mk::Streams_Finish()
                         if (Utc>=Hutc && !Tags_CopiedByLavf)
                             Tags_Verified=true;
                         else
-                            Fill(StreamKind_Last, StreamPos_Last, "Statistics Tags Issue", App + __T(' ') + Utc + __T(" / ") + Retrieve(Stream_General, 0, "Encoded_Application") + __T(' ') + Hutc);
+                            Fill(StreamKind_Last, StreamPos_Last, "Statistics_Tags_Issue", App + __T(' ') + Utc + __T(" / ") + Retrieve(Stream_General, 0, "Encoded_Application") + __T(' ') + Hutc);
                     }
                     Ztring TempTag;
 
@@ -1179,7 +1179,7 @@ void File_Mk::Streams_Finish()
                         }
                     }
                     if (Tag->first!=__T("BPS") && (Tag->first!=__T("Language") || Retrieve(StreamKind_Last, StreamPos_Last, "Language").empty())) // Prioritize Tracks block over tags
-                        Fill(StreamKind_Last, StreamPos_Last, Tag->first.To_UTF8().c_str(), Tag->second);
+                        Fill(StreamKind_Last, StreamPos_Last, Field_FromTag(StreamKind_Last, Tag->first.To_UTF8()).c_str(), Tag->second);
                 }
             }
         }
@@ -4244,7 +4244,7 @@ void File_Mk::Segment_Tags_Tag_Fill(stream_t StreamKind, size_t StreamPos, const
 {
     for (const auto& Item : Items)
         if (Item.first!=__T("Title") || Retrieve(StreamKind, StreamPos, "Title")!=Item.second) // Avoid repetition if the title is the same as the one from the element
-            Fill(StreamKind, StreamPos, Item.first.To_UTF8().c_str(), Item.second);
+            Fill(StreamKind, StreamPos, Field_FromTag(StreamKind, Item.first.To_UTF8()).c_str(), Item.second);
 }
 
 //---------------------------------------------------------------------------

@@ -633,18 +633,19 @@ void File_Mpeg4v::Streams_Fill()
         }
         if (user_data_start_SNC_Data[Pos][0]==__T("CamPos") && user_data_start_SNC_Data[Pos][1].size()==16)
         {
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr( 3, 4)).To_int8u(16));
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr( 7, 4)).To_int8u(16));
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(11, 4)).To_int8u(16));
+            Fill(Stream_Video, 0, "Camera", "Yes");
+            Fill(Stream_Video, 0, "Camera Pan", Ztring(user_data_start_SNC_Data[Pos][1].substr( 3, 4)).To_int8u(16));
+            Fill(Stream_Video, 0, "Camera Tilt", Ztring(user_data_start_SNC_Data[Pos][1].substr( 7, 4)).To_int8u(16));
+            Fill(Stream_Video, 0, "Camera Zoom", Ztring(user_data_start_SNC_Data[Pos][1].substr(11, 4)).To_int8u(16));
             if (user_data_start_SNC_Data[Pos][1][15]==__T('M'))
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", __T("Move"));
+                Fill(Stream_Video, 0, "Camera Status", __T("Move"));
             else if (user_data_start_SNC_Data[Pos][1][15]==__T('S'))
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", __T("Stop"));
+                Fill(Stream_Video, 0, "Camera Status", __T("Stop"));
             else
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", user_data_start_SNC_Data[Pos][1][15]);
+                Fill(Stream_Video, 0, "Camera Status", user_data_start_SNC_Data[Pos][1][15]);
         }
         if (user_data_start_SNC_Data[Pos][0]==__T("AlmEvent") && user_data_start_SNC_Data[Pos][1].size()==16)
-            Fill(Stream_Video, 0, "Alarm event", user_data_start_SNC_Data[Pos][1]);
+            Fill(Stream_Video, 0, "Alarm_event", user_data_start_SNC_Data[Pos][1]);
     }
     if (!(profile_and_level_indication >= B8(11100001) && profile_and_level_indication <= B8(11101000)) && video_object_layer_start_IsParsed && shape!=2)
     {

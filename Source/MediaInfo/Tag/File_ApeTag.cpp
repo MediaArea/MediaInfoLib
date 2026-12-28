@@ -241,12 +241,24 @@ void File_ApeTag::Data_Parse()
     else if (Key=="CONTENT GROUP DESCRIPTION") Fill(Stream_General, 0, General_Grouping, Value);
     else if (Key=="ORIGINAL ALBUM/MOVIE/SHOW TITLE") Fill(Stream_General, 0, General_Original_Album, Value);
     else if (Key=="ORIGINAL ARTIST(S)/PERFORMER(S)") Fill(Stream_General, 0, General_Original_Performer, Value);
-    else if (Key=="MP3GAIN_MINMAX") Fill(Stream_Audio, 0, "MP3Gain, Min/Max", Value);
-    else if (Key=="MP3GAIN_UNDO") Fill(Stream_Audio, 0, "MP3Gain, Undo", Value);
+    else if (Key=="MP3GAIN_MINMAX" || Key=="MP3GAIN_UNDO")
+    {
+        Fill(Stream_Audio, 0, "MP3Gain", "Yes", Unlimited, true, true);
+        const auto Comma=Value.find(__T(','));
+        if (Key=="MP3GAIN_UNDO")
+            Fill(Stream_Audio, 0, "MP3Gain Undo", Value);
+        else if (Comma==string::npos)
+            Fill(Stream_Audio, 0, "MP3Gain Min_Max", Value);
+        else
+        {
+            Fill(Stream_Audio, 0, "MP3Gain Min", Value.substr(0, Comma));
+            Fill(Stream_Audio, 0, "MP3Gain Max", Value.substr(Comma+1));
+        }
+    }
     else if (Key=="REPLAYGAIN_TRACK_GAIN") Fill(Stream_Audio, 0, Audio_ReplayGain_Gain, Value.To_float64(), 2, true);
     else if (Key=="REPLAYGAIN_TRACK_PEAK") Fill(Stream_Audio, 0, Audio_ReplayGain_Peak, Value.To_float64(), 6, true);
     else if (IsBinary && Key.rfind("COVER ART (", 0) == 0) { /* Already handled by Attachment */ }
-    else                            Fill(Stream_General, 0, Key.c_str(), Value);
+    else                            Fill(Stream_General, 0, Field_FromTag(Stream_General, Key).c_str(), Value);
 }
 
 //***************************************************************************

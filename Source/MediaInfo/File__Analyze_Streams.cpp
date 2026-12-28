@@ -4448,6 +4448,17 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 }
 
 //---------------------------------------------------------------------------
+// The names of the fields have no space (it is the separator of the nested fields)
+std::string File__Analyze::Field_FromTag(stream_t StreamKind, const std::string& Name)
+{
+    std::string Field(Name);
+    std::replace(Field.begin(), Field.end(), ' ', '_');
+    if (Field!=Name && MediaInfoLib::Config.Info_Get(StreamKind).Find(Ztring().From_UTF8(Field))!=Error)
+        return Name; // Not mixed with the value of a known field, e.g. "Format Version"
+    return Field;
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Fill_Dup(stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring& Value, bool Replace)
 {
     const Ztring& OldValue=Retrieve_Const(StreamKind, StreamPos, Parameter);
@@ -6362,34 +6373,59 @@ void File__Analyze::Merge_Tags(File__Analyze &ToAdd, tags_format Format)
         Tags_ToMerge.back().IsFilled=false;
     };
 
+    const auto Content=[&ToAdd, Format](stream_t StreamKind)
+    {
+        vector<tags_item> Items;
+        const size_t Size=ToAdd.Count_Get(StreamKind, 0);
+        const size_t Size_NotExtra=MediaInfoLib::Config.Info_Get(StreamKind).size();
+        for (size_t Pos=Fill_Parameter(StreamKind, Generic_Format)+1; Pos<Size; Pos++)
+        {
+            const Ztring& Value=ToAdd.Get(StreamKind, 0, Pos);
+            if (Value.empty())
+                continue;
+            tags_item Item;
+            Item.Format=Format;
+            Item.Name=ToAdd.Get(StreamKind, 0, Pos, Info_Name).To_UTF8();
+            if (Pos>=Size_NotExtra)
+                Item.Options=ToAdd.Get(StreamKind, 0, Pos, Info_Options).To_UTF8();
+            Item.Value=Value;
+            Items.push_back(Item);
+        }
+        return Items;
+    };
+
     //Content of these tags, without the content from tags in these tags
     set<string> FromTags;
     for (const tags_item& Item : ToAdd.Tags_ToMerge)
         if (Item.IsFilled)
             FromTags.insert(Item.Name);
     const size_t Items_Size=Tags_ToMerge.size();
-    const size_t Size=ToAdd.Count_Get(Stream_General, 0);
-    const size_t Size_NotExtra=MediaInfoLib::Config.Info_Get(Stream_General).size();
-    for (size_t Pos=General_Format+1; Pos<Size; Pos++)
-    {
-        const Ztring& Value=ToAdd.Get(Stream_General, 0, Pos);
-        if (Value.empty())
-            continue;
-        tags_item Item;
-        Item.Format=Format;
-        Item.Name=ToAdd.Get(Stream_General, 0, Pos, Info_Name).To_UTF8();
-        if (FromTags.find(Item.Name)!=FromTags.end())
-            continue;
-        if (Pos>=Size_NotExtra)
-            Item.Options=ToAdd.Get(Stream_General, 0, Pos, Info_Options).To_UTF8();
-        Item.Value=Value;
-        Add(Item, Items_Size);
-    }
+    for (const tags_item& Item : Content(Stream_General))
+        if (FromTags.find(Item.Name)==FromTags.end())
+            Add(Item, Items_Size);
 
     //Tags in these tags, in their own format
     const size_t Items_Size_WithContent=Tags_ToMerge.size();
     for (const tags_item& Item : ToAdd.Tags_ToMerge)
         Add(Item, Item.Format==Format?Items_Size_WithContent:Items_Size);
+
+    //Content about the audio stream (e.g. replay gain, language), which may not be known yet
+    for (const tags_item& Item : Content(Stream_Audio))
+        Tags_ToMerge_Audio.push_back(Item);
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Merge_Images(File__Analyze &ToAdd)
+{
+    const stream_t StreamKind_Last_Save=StreamKind_Last;
+    const size_t StreamPos_Last_Save=StreamPos_Last;
+    for (size_t Pos=0; Pos<ToAdd.Count_Get(Stream_Image); Pos++)
+    {
+        Stream_Prepare(Stream_Image);
+        Merge(ToAdd, Stream_Image, Pos, StreamPos_Last);
+    }
+    StreamKind_Last=StreamKind_Last_Save; //e.g. for the real stream size
+    StreamPos_Last=StreamPos_Last_Save;
 }
 
 //---------------------------------------------------------------------------
@@ -6537,6 +6573,18 @@ static void Tags_Application_Add(vector<Ztring>& List, const Ztring& Value)
 //---------------------------------------------------------------------------
 void File__Analyze::Streams_Finish_Tags()
 {
+    if (Count_Get(Stream_Audio))
+        for (const tags_item& Item : Tags_ToMerge_Audio)
+        {
+            const char* Name=Item.Name.c_str();
+            if (!Retrieve_Const(Stream_Audio, 0, Name).empty())
+                continue; //The content from the stream, then from the first tags, has priority
+            Fill(Stream_Audio, 0, Name, Item.Value);
+            if (!Item.Options.empty())
+                Fill_SetOptions(Stream_Audio, 0, Name, Item.Options.c_str());
+        }
+    Tags_ToMerge_Audio.clear();
+
     if (Tags_ToMerge.empty())
         return;
     if (!Count_Get(Stream_General))

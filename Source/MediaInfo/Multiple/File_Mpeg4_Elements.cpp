@@ -4007,12 +4007,12 @@ void File_Mpeg4::meta_iref_xxxx()
     const char* To;
     switch (Element_Code)
     {
-        case 0x6175786C: Element_Name("Auxiliary"); From="Auxiliary"; To="Auxiliary for"; break; //auxl
-        case 0x63647363: Element_Name("Content Describes"); From="Describes"; To="Describes for"; break; //cdsc
-        case 0x64696D67: Element_Name("Derived Image"); From="Derived"; To="Derived from"; break; //dimg
-        case 0x696C6F63: Element_Name("Item Location"); From="Location"; To="Location for"; break; //iloc
-        case 0x74686D62: Element_Name("Thumbnails"); From="Thumbnail"; To="Thumbnail for"; break; //thmb
-        default: From="Reference"; To="Reference for"; 
+        case 0x6175786C: Element_Name("Auxiliary"); From="Auxiliary"; To="Auxiliary_for"; break; //auxl
+        case 0x63647363: Element_Name("Content Describes"); From="Describes"; To="Describes_for"; break; //cdsc
+        case 0x64696D67: Element_Name("Derived Image"); From="Derived"; To="Derived_from"; break; //dimg
+        case 0x696C6F63: Element_Name("Item Location"); From="Location"; To="Location_for"; break; //iloc
+        case 0x74686D62: Element_Name("Thumbnails"); From="Thumbnail"; To="Thumbnail_for"; break; //thmb
+        default: From="Reference"; To="Reference_for"; 
     }
 
     //Parsing
@@ -4419,11 +4419,11 @@ void File_Mpeg4::mini()
             Fill(Stream_Video, StreamPos_Last, Video_Height, height, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, bit_depth);
             Current.Infos["Type"].From_UTF8("Alpha");
-            Current.Infos_List["Auxiliary for"].push_back(1);
+            Current.Infos_List["Auxiliary_for"].push_back(1);
             Streams[1].Infos_List["Auxiliary"].push_back(2);
             if (alpha_is_premultiplied)
             {
-                Streams[1].Infos_List["Reference for"].push_back(2);
+                Streams[1].Infos_List["Reference_for"].push_back(2);
                 Current.Infos_List["Reference"].push_back(1);
             }
         }
@@ -4442,7 +4442,7 @@ void File_Mpeg4::mini()
             {
                 if (to_item_ID==4 && !gainmap_item_data_size)
                     continue;
-                Current.Infos_List["Derived from"].push_back(to_item_ID);
+                Current.Infos_List["Derived_from"].push_back(to_item_ID);
                 Streams[to_item_ID].Infos_List["Derived"].push_back(3);
                 Current.iref_dimg.push_back(to_item_ID);
             }
@@ -4485,7 +4485,7 @@ void File_Mpeg4::mini()
             Stream.StreamKind=Stream_General;
             Stream.StreamPos=0;
             Stream.Tags_Format=item_ID==6?Tags_Exif:Tags_Xmp;
-            Stream.Infos_List["Describes for"].push_back(1);
+            Stream.Infos_List["Describes_for"].push_back(1);
             Streams[1].Infos_List["Describes"].push_back(item_ID);
         }
     FILLING_ELSE();
@@ -5688,6 +5688,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     if (!Parameter.empty())
                     {
                         Element_Info1(Parameter.c_str());
+                        Parameter=Field_FromTag(Stream_General, Parameter);
                         if (Value!=Retrieve(Stream_General, 0, Parameter.c_str()))
                             Fill(Stream_General, 0, Parameter.c_str(), Value);
                     }
@@ -5778,7 +5779,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                             Fill(Stream_General, 0, General_Encoded_Application_Name, Value);
                     }
                     else if (!Parameter.empty())
-                        Fill(Stream_General, 0, Parameter.c_str(), Value, true);
+                        Fill(Stream_General, 0, Field_FromTag(Stream_General, Parameter).c_str(), Value, true);
                 FILLING_END();
                 moov_udta_meta_keys_ilst_Pos++;
             }
@@ -12590,7 +12591,7 @@ void File_Mpeg4::moov_trak_tref_thmb()
     {
         Get_B4(TrackID,                                        "track-ID");
         FILLING_BEGIN();
-            Streams[moov_trak_tkhd_TrackID].Infos_List["Thumbnail for"].push_back(TrackID);
+            Streams[moov_trak_tkhd_TrackID].Infos_List["Thumbnail_for"].push_back(TrackID);
             Streams[TrackID].Infos_List["Thumbnail"].push_back(moov_trak_tkhd_TrackID);
         FILLING_END();
     }

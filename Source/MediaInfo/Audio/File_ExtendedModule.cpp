@@ -89,9 +89,10 @@ void File_ExtendedModule::Read_Buffer_Continue()
         Fill(Stream_General, 0, "BPM", BPM);
 
         Stream_Prepare(Stream_Audio);
-        Fill(Stream_Audio, 0, "Sampler, Channels", Channels);
-        Fill(Stream_Audio, 0, "Sampler, Patterns", Patterns);
-        Fill(Stream_Audio, 0, "Sampler, Instruments", Instruments);
+        Fill(Stream_Audio, 0, "Sampler", "Yes");
+        Fill(Stream_Audio, 0, "Sampler Channels", Channels);
+        Fill(Stream_Audio, 0, "Sampler Patterns", Patterns);
+        Fill(Stream_Audio, 0, "Sampler Instruments", Instruments);
 
         //No more need data
         Finish("Extended Module");

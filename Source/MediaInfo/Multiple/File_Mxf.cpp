@@ -12643,14 +12643,14 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
 //---------------------------------------------------------------------------
 void File_Mxf::Streams_Finish_SoundfieldGroupLabel(const descriptor& Label, size_t StreamPos)
 {
-    Fill(Stream_Audio, StreamPos, "MCA Partition kind", Label.MCAPartitionKind);
-    Fill(Stream_Audio, StreamPos, "MCA Partition Number", Label.MCAPartitionNumber);
-    Fill(Stream_Audio, StreamPos, "MCA Title", Label.MCATitle);
-    Fill(Stream_Audio, StreamPos, "MCA Title Version", Label.MCATitleVersion);
-    Fill(Stream_Audio, StreamPos, "MCA Title Sub-Version", Label.MCATitleSubVersion);
-    Fill(Stream_Audio, StreamPos, "MCA Episode", Label.MCAEpisode);
-    Fill(Stream_Audio, StreamPos, "MCA Audio Content Kind", Label.MCAAudioContentKind);
-    Fill(Stream_Audio, StreamPos, "MCA Audio Element Kind", Label.MCAAudioElementKind);
+    Fill(Stream_Audio, StreamPos, "MCA_Partition_kind", Label.MCAPartitionKind);
+    Fill(Stream_Audio, StreamPos, "MCA_Partition_Number", Label.MCAPartitionNumber);
+    Fill(Stream_Audio, StreamPos, "MCA_Title", Label.MCATitle);
+    Fill(Stream_Audio, StreamPos, "MCA_Title_Version", Label.MCATitleVersion);
+    Fill(Stream_Audio, StreamPos, "MCA_Title_Sub-Version", Label.MCATitleSubVersion);
+    Fill(Stream_Audio, StreamPos, "MCA_Episode", Label.MCAEpisode);
+    Fill(Stream_Audio, StreamPos, "MCA_Audio_Content_Kind", Label.MCAAudioContentKind);
+    Fill(Stream_Audio, StreamPos, "MCA_Audio_Element_Kind", Label.MCAAudioElementKind);
     if (Label.Type!=descriptor::Type_ADMSoundfieldGroupLabelSubDescriptor)
     {
         for (const auto& Info : Label.Infos)
@@ -14996,10 +14996,10 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                     //if (MediaInfoLib::Config.Iso639_Find(AS11->second.PrimaryAudioLanguage).empty())
                                                     //    Fill(Stream_Other, StreamPos_Last, "PrimaryAudioLanguage/String", MediaInfoLib::Config.Iso639_Translate(AS11->second.PrimaryAudioLanguage));
                                                     if (AS11->second.ClosedCaptionsPresent<2)
-                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptionsPresent", AS11->second.ClosedCaptionsPresent?"Yes":"No");
+                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptions_Present", AS11->second.ClosedCaptionsPresent?"Yes":"No");
                                                     if (AS11->second.ClosedCaptionsType<Mxf_AS11_ClosedCaptionType_Count)
-                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptionType", Mxf_AS11_ClosedCaptionType[AS11->second.ClosedCaptionsType]);
-                                                    Fill(Stream_Other, StreamPos_Last, "ClosedCaptionsLanguage", AS11->second.ClosedCaptionsLanguage);
+                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptions_Type", Mxf_AS11_ClosedCaptionType[AS11->second.ClosedCaptionsType]);
+                                                    Fill(Stream_Other, StreamPos_Last, "ClosedCaptions_Language", AS11->second.ClosedCaptionsLanguage);
                                                     break;
                     case as11::Type_Segmentation:
                                                     Fill(Stream_Other, StreamPos_Last, "Format", "AS-11 Segmentation", Unlimited, true, true);

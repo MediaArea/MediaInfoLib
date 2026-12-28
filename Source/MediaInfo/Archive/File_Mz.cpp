@@ -744,7 +744,7 @@ bool File_Mz::Parse_StringFileInfo(int8u level) {
         else if (szKey_utf8 == "ProductName") Key = "Software_Name";
         else if (szKey_utf8 == "ProductVersion") Key = "Software_Version";
         else Key = szKey_utf8;
-        Fill(Stream_General, 0, Key.c_str(), Value);
+        Fill(Stream_General, 0, Field_FromTag(Stream_General, Key).c_str(), Value);
     }
     FILLING_END();
 

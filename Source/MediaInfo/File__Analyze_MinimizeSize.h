@@ -1304,6 +1304,7 @@ public :
     inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, size_t         Value, int8u Radix=10, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
     #endif //SIZE_T_IS_LONG
     //Fill with datas
+    static std::string Field_FromTag (stream_t StreamKind, const std::string& Name); //Name of the field for a name which is free in the file
     void Fill_Dup (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
     void Fill_Measure (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, const Ztring& Measure, bool Replace=false);
     inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string&  Value, const Ztring& Measure, bool /*Utf8*/=true, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Measure, Replace);}
@@ -1434,7 +1435,7 @@ public :
         Tags_Photoshop,
         Tags_Max
     };
-    void Merge_Tags(File__Analyze &ToAdd, tags_format Format); //General part only, merged when the parsing is finished: the tags of the container have priority, then the formats in the order above, a content which is not the same in 2 of them is a conformance error
+    void Merge_Tags(File__Analyze &ToAdd, tags_format Format); //Merged when the parsing is finished; general part: the tags of the container have priority, then the formats in the order above, a content which is not the same in 2 of them is a conformance error; audio part: only what the first audio stream does not have
     struct tags_item
     {
         tags_format Format;
@@ -1444,6 +1445,8 @@ public :
         bool IsFilled=false; //The parameter of this parser is filled from this item
     };
     vector<tags_item> Tags_ToMerge;
+    vector<tags_item> Tags_ToMerge_Audio;
+    void Merge_Images(File__Analyze &ToAdd); //All images (e.g. the covers of tags) as new streams, the last stream stays the one of this parser
 
     void CodecID_Fill           (const Ztring &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max);
     void PixelAspectRatio_Fill  (const Ztring &Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio);

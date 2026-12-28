@@ -1134,7 +1134,7 @@ void File_Png::Textual(bitset8 Method)
         }
         else if (!Language.empty())
             Text.insert(0, __T('(')+Language+__T(')'));
-        Fill(Stream_General, 0, Keyword_UTF8.c_str(), Text);
+        Fill(Stream_General, 0, Field_FromTag(Stream_General, Keyword_UTF8).c_str(), Text);
     FILLING_END()
 }
 

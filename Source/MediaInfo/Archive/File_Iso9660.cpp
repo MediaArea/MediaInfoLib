@@ -28,10 +28,10 @@ namespace MediaInfoLib
 const char* FieldsToOffset[] =
 {
     "Audio",
-    "Subtitles 4/3",
-    "Subtitles Wide",
-    "Subtitles Letterbox",
-    "Subtitles Pan&Scan",
+    "Subtitles_4_3",
+    "Subtitles_Wide",
+    "Subtitles_Letterbox",
+    "Subtitles_PanScan",
 };
 }
 
@@ -105,7 +105,7 @@ void File_Iso9660::Streams_Finish()
         for (size_t Pos=MI_Offsets[i][Stream_Menu]; Pos<Count_Get(Stream_Menu); Pos++)
             for (auto& Field : FieldsToOffset)
             {
-                auto FielFullName=string("List (")+Field+')';
+                auto FielFullName=string("List_")+Field;
                 ZtringList List;
                 List.Separator_Set(0, __T(" / "));
                 List.Write(Retrieve_Const(Stream_Menu, Pos, FielFullName.c_str()));

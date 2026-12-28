@@ -83,6 +83,7 @@ extern std::string Id3v2_PictureType(int8u Type)
 #include "ZenLib/ZtringListList.h"
 #include "ZenLib/Utils.h"
 #include "ThirdParty/base64/base64.h"
+#include <algorithm>
 #include <cstring>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
@@ -975,8 +976,7 @@ void File_Id3v2::COMM()
 
     //Testing
     const auto Name=Ztring(Element_Values(0)).MakeLowerCase();
-         if (Name==__T("itunes_cddb_ids")) return;
-    else if (Name==__T("itunnorm")) return;
+         if (Name==__T("itunnorm")) return;
     else if (Name==__T("itunsmpb")) return;
     else if (Name==__T("songs-db_tempo")) return;
     else if (Name==__T("songs-db_preference")) return;
@@ -1109,6 +1109,34 @@ void File_Id3v2::PRIV()
     {
         Skip_XX(Element_Size-Element_Offset,                    "Data");
     }
+}
+
+//---------------------------------------------------------------------------
+void File_Id3v2::UFID()
+{
+    //Parsing
+    const size_t Owner_Size=SizeUpTo0();
+    if (!Owner_Size || Owner_Size+1>=Element_Size) //Owner, null and at least 1 byte of identifier
+    {
+        Skip_XX(Element_Size,                                   "Unknown");
+        return;
+    }
+    Get_ISO_8859_1(Owner_Size, Element_Values(0),               "Owner identifier");
+    Skip_B1(                                                    "Null");
+    const int8u* Identifier=Buffer+Buffer_Offset+(size_t)Element_Offset;
+    const int8u* Identifier_End=Buffer+Buffer_Offset+(size_t)Element_Size;
+    if (std::all_of(Identifier, Identifier_End, [](int8u Value) { return Value>=0x20 && Value<0x7F; }))
+        Get_ISO_8859_1(Element_Size-Element_Offset, Element_Value, "Identifier");
+    else
+    {
+        Element_Value=__T("0x");
+        for (; Identifier<Identifier_End; Identifier++)
+            Element_Value+=Ztring().From_CC1(*Identifier);
+        Skip_XX(Element_Size-Element_Offset,                    "Identifier"); Param_Info1(Element_Value);
+    }
+
+    //Filling
+    Fill_Name();
 }
 
 //---------------------------------------------------------------------------
@@ -1259,16 +1287,16 @@ void File_Id3v2::Fill_Name()
         case Elements::AENC : break;
         case Elements::APIC : break;
         case Elements::ASPI : break;
-        case Elements::COMM : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
-        case Elements::COMR : Fill(Stream_General, 0, "Commercial frame", Element_Value); break;
+        case Elements::COMM : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
+        case Elements::COMR : Fill(Stream_General, 0, "Commercial_frame", Element_Value); break;
         case Elements::ENCR : break;
         case Elements::EQU2 : break;
         case Elements::EQUA : break;
         case Elements::ETCO : break;
         case Elements::GEOB : break;
-        case Elements::GRID : Fill(Stream_General, 0, "Group identification registration", Element_Value); break;
-        case Elements::IPLS : Fill(Stream_General, 0, "Involved people list", Element_Value); break;
-        case Elements::LINK : Fill(Stream_General, 0, "Linked information", Element_Value); break;
+        case Elements::GRID : Fill(Stream_General, 0, "Group_identification_registration", Element_Value); break;
+        case Elements::IPLS : Fill(Stream_General, 0, "Involved_people_list", Element_Value); break;
+        case Elements::LINK : Fill(Stream_General, 0, "Linked_information", Element_Value); break;
         case Elements::MCDI : Fill(Stream_General, 0, "MCDI", "Yes"); break;
         case Elements::MLLT : break;
         case Elements::OWNE : Fill(Stream_General, 0, General_Owner, Element_Value); break;
@@ -1313,7 +1341,7 @@ void File_Id3v2::Fill_Name()
         case Elements::TDTG : Normalize_Date(Element_Value); Fill(Stream_General, 0, General_Tagged_Date, Element_Value); break;
         case Elements::TENC : Fill(Stream_General, 0, General_EncodedBy, Element_Value); break;
         case Elements::TEXT : Fill(Stream_General, 0, General_Lyricist, Element_Value); break;
-        case Elements::TFLT : Fill(Stream_General, 0, "File type", Element_Value); break;
+        case Elements::TFLT : Fill(Stream_General, 0, "File_type", Element_Value); break;
         case Elements::TIM  :
         case Elements::TIME : if (Element_Value.size()==4)
                          {
@@ -1325,11 +1353,11 @@ void File_Id3v2::Fill_Name()
         case Elements::TIT1 : Fill(Stream_General, 0, General_Grouping, Element_Value); break;
         case Elements::TIT2 : Fill(Stream_General, 0, General_Track, Element_Value); break;
         case Elements::TIT3 : Fill(Stream_General, 0, General_Track_More, Element_Value); break;
-        case Elements::TKEY : Fill(Stream_General, 0, "Initial key", Element_Value); break;
+        case Elements::TKEY : Fill(Stream_General, 0, "Initial_key", Element_Value); break;
         case Elements::TLAN : Fill(Stream_Audio,   0, Audio_Language, Element_Value); break;
         case Elements::TLEN : break; //Fill(Stream_General, 0, "Length", Element_Value); break;
-        case Elements::TMCL : Fill(Stream_General, 0, "Musician Credit List", Element_Value); break;
-        case Elements::TMED : Fill(Stream_General, 0, "Media Type", Element_Value); break;
+        case Elements::TMCL : Fill(Stream_General, 0, "Musician_Credit_List", Element_Value); break;
+        case Elements::TMED : Fill(Stream_General, 0, "Media_Type", Element_Value); break;
         case Elements::TMOO : Fill(Stream_General, 0, "Mood", Element_Value); break;
         case Elements::TOAL : Fill(Stream_General, 0, "Original/Album", Element_Value); break;
         case Elements::TOFN : Fill(Stream_General, 0, "Original/FileName", Element_Value); break;
@@ -1388,6 +1416,7 @@ void File_Id3v2::Fill_Name()
                          else if (Name==__T("replaygain_album_peak"))  Fill(Stream_General, 0, General_Album_ReplayGain_Peak,   Element_Values(1).To_float64(), 6, true);
                          else if (Name==__T("replaygain_track_gain"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Gain,           Element_Values(1).To_float64(), 2, true);
                          else if (Name==__T("replaygain_track_peak"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Peak,           Element_Values(1).To_float64(), 6, true);
+                         else if (Name==__T("musicbrainz track id"))   {if (Element_Values(1)!=Retrieve_Const(Stream_General, 0, "MusicBrainz_Track_Id")) Fill(Stream_General, 0, "MusicBrainz_Track_Id", Element_Values(1));} //Else duplicate of UFID
                          else if (Name==__T("tracktotal"))             Fill(Stream_General, 0, General_Track_Position_Total,    Element_Values(1), true);
                          else if (Name==__T("omg_agenr"))              ; //Duplicate of Genre
                          else if (Name==__T("omg_albms"))              ; //Duplicate of Album
@@ -1398,32 +1427,46 @@ void File_Id3v2::Fill_Name()
                          else if (Name==__T("omg_track"))              Fill(Stream_General, 0, General_Track_Position,          Element_Values(1), true);
                          else if (Name==__T("omg_trlda"))              ; //Duplicate of Date
                          else
-                            Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1));
+                            Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1));
                          }
                          break;
         case Elements::TYER : Year=Element_Value; break;
-        case Elements::UFID : Fill(Stream_Audio,   0, "UID", Element_Value); break;
+        case Elements::UFI  :
+        case Elements::UFID :
+                              if (Element_Values(0)==__T("http://musicbrainz.org"))
+                              {
+                                if (Element_Value!=Retrieve_Const(Stream_General, 0, "MusicBrainz_Track_Id")) //Else duplicate of TXXX
+                                    Fill(Stream_General, 0, "MusicBrainz_Track_Id", Element_Value);
+                              }
+                              else if (Element_Values(0).find(__T("http://www.cddb.com/"))==0)
+                                Fill(Stream_General, 0, "CDDB_Track_Id", Element_Value);
+                              else
+                              {
+                                Fill(Stream_Audio, 0, "UID", Element_Value);
+                                Fill(Stream_Audio, 0, "UID_Registry", Element_Values(0));
+                              }
+                              break;
         case Elements::USER : Fill(Stream_General, 0, General_TermsOfUse, Element_Value); break;
-        case Elements::USLT : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
-        case Elements::WCOM : Fill(Stream_General, 0, "Commercial information", Element_Value); break;
-        case Elements::WCOP : Fill(Stream_General, 0, "Copyright/Legal information", Element_Value); break;
-        case Elements::WOAF : Fill(Stream_General, 0, "Official audio file webpage", Element_Value); break;
+        case Elements::USLT : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
+        case Elements::WCOM : Fill(Stream_General, 0, "Commercial_information", Element_Value); break;
+        case Elements::WCOP : Fill(Stream_General, 0, "Copyright/Legal_information", Element_Value); break;
+        case Elements::WOAF : Fill(Stream_General, 0, "Official_audio_file_webpage", Element_Value); break;
         case Elements::WOAR : Fill(Stream_General, 0, "Performer/Url", Element_Value); break;
-        case Elements::WOAS : Fill(Stream_General, 0, "Official audio source webpage", Element_Value); break;
+        case Elements::WOAS : Fill(Stream_General, 0, "Official_audio_source_webpage", Element_Value); break;
         case Elements::WORS : Fill(Stream_General, 0, General_Service_Url, Element_Value); break;
         case Elements::WPAY : Fill(Stream_General, 0, "Payment", Element_Value); break;
         case Elements::WPUB : Fill(Stream_General, 0, "Publisher/Url", Element_Value); break;
-        case Elements::WXXX : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::WXXX : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
         case Elements::BUF  : break;
         case Elements::CNT  : break;
-        case Elements::COM  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::COM  : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
         case Elements::CRA  : break;
         case Elements::CRM  : break;
         case Elements::EQU  : break;
         case Elements::ETC  : break;
         case Elements::GEO  : break;
-        case Elements::IPL  : Fill(Stream_General, 0, "Involved people list", Element_Value); break;
-        case Elements::LNK  : Fill(Stream_General, 0, "Linked information,", Element_Value); break;
+        case Elements::IPL  : Fill(Stream_General, 0, "Involved_people_list", Element_Value); break;
+        case Elements::LNK  : Fill(Stream_General, 0, "Linked_information", Element_Value); break;
         case Elements::MCI  : Fill(Stream_General, 0, "MCDI", Element_Value); break;
         case Elements::MLL  : break;
         case Elements::PIC_ : break;
@@ -1448,11 +1491,11 @@ void File_Id3v2::Fill_Name()
         case Elements::TCR  : Fill(Stream_General, 0, "Copyright", Element_Value); break;
         case Elements::TDY  : break;
         case Elements::TEN  : Fill(Stream_General, 0, "Encoded_Library", Element_Value); break;
-        case Elements::TFT  : Fill(Stream_General, 0, "File type", Element_Value); break;
-        case Elements::TKE  : Fill(Stream_General, 0, "Initial key", Element_Value); break;
+        case Elements::TFT  : Fill(Stream_General, 0, "File_type", Element_Value); break;
+        case Elements::TKE  : Fill(Stream_General, 0, "Initial_key", Element_Value); break;
         case Elements::TLA  : Fill(Stream_Audio,   0, Audio_Language, Element_Value); break;
         case Elements::TLE  : break;
-        case Elements::TMT  : Fill(Stream_General, 0, "Media type", Element_Value); break;
+        case Elements::TMT  : Fill(Stream_General, 0, "Media_Type", Element_Value); break;
         case Elements::TOA  : Fill(Stream_General, 0, "Original/Performer", Element_Value); break;
         case Elements::TOF  : Fill(Stream_General, 0, "Original/FileName", Element_Value); break;
         case Elements::TOL  : Fill(Stream_General, 0, "Original/Lyricist", Element_Value); break;
@@ -1489,17 +1532,16 @@ void File_Id3v2::Fill_Name()
         case Elements::TT2  : Fill(Stream_General, 0, "Track", Element_Value); break;
         case Elements::TT3  : Fill(Stream_General, 0, "Track_More", Element_Value); break;
         case Elements::TXT  : Fill(Stream_General, 0, "Lyricist", Element_Value); break;
-        case Elements::TXX  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::TXX  : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
         case Elements::TYE  : Year=Element_Value; break;
-        case Elements::UFI  : Fill(Stream_Audio,   0, "UID", Element_Value); break;
-        case Elements::ULT  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::ULT  : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
         case Elements::WAF  : break;
         case Elements::WAR  : Fill(Stream_General, 0, General_Service_Url, Element_Value); break;
-        case Elements::WAS  : Fill(Stream_General, 0, "Official audio source webpage", Element_Value); break;
-        case Elements::WCM  : Fill(Stream_General, 0, "Commercial information", Element_Value); break;
-        case Elements::WCP  : Fill(Stream_General, 0, "Copyright/Legal information", Element_Value); break;
+        case Elements::WAS  : Fill(Stream_General, 0, "Official_audio_source_webpage", Element_Value); break;
+        case Elements::WCM  : Fill(Stream_General, 0, "Commercial_information", Element_Value); break;
+        case Elements::WCP  : Fill(Stream_General, 0, "Copyright/Legal_information", Element_Value); break;
         case Elements::WPB  : Fill(Stream_General, 0, "Publisher/Url", Element_Value); break;
-        case Elements::WXX  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::WXX  : Fill(Stream_General, 0, Field_FromTag(Stream_General, Element_Values(0).To_UTF8()).c_str(), Element_Values(1)); break;
         default : ;
     }
 }

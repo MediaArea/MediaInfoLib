@@ -1372,7 +1372,7 @@ jnode* Transform_File(MediaInfo_Internal& MI)
     //AS-11 technical metadata
     TimeCode(Resource, "mi:LineUpStart", Other_Get(MI, As11_UkDpp_Pos, __T("LineUpStart")));
     TimeCode(Resource, "mi:IdentClockStart", Other_Get(MI, As11_UkDpp_Pos, __T("IdentClockStart")));
-    Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_Core_Pos, "ClosedCaptionsPresent", "mi:ClosedCaptionsPresent");
+    Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_Core_Pos, "ClosedCaptions_Present", "mi:ClosedCaptionsPresent");
     Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_UkDpp_Pos, "OpenCaptionsPresent", "mi:OpenCaptionsPresent");
     Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_UkDpp_Pos, "SigningPresent", "mi:SigningPresent");
     Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_Core_Pos, "ProgrammeHasText", "mi:ProgrammeHasText");
