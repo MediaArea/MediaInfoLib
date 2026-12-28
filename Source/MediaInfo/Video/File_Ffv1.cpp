@@ -505,7 +505,7 @@ File_Ffv1::~File_Ffv1()
     {
         if (!plane_states[i])
             continue;
-        for (size_t j = 0; j < context_count[i]; ++j)
+        for (size_t j = 0; j < plane_states_maxsizes[i]; ++j)
             delete[] plane_states[i][j];
         delete[] plane_states[i];
         plane_states[i] = NULL;
@@ -1003,6 +1003,8 @@ void File_Ffv1::Parameters()
 {
     Element_Begin1("Parameters");
 
+    Parameters_IsValid=false; //Values of a previous header are overwritten during the parsing
+
     //Parsing
     states States, States2[states_size];
     memset(States, 128, states_size);
@@ -1113,6 +1115,14 @@ void File_Ffv1::Parameters()
     Get_RB (States, alpha_plane,                                "alpha_plane");
     if (version>1)
     {
+        if (slices) //Allocated for the slice count of the previous header
+        {
+            for (size_t y = 0; y < num_v_slices; ++y)
+                for (size_t x = 0; x < num_h_slices; ++x)
+                    plane_states_clean(slices[x + y * num_h_slices].plane_states);
+            delete[] slices;
+            slices = NULL;
+        }
         Get_RU (States, num_h_slices,                           "num_h_slices_minus1");
         if (Width && num_h_slices>=Width)
         {
@@ -1512,6 +1522,11 @@ void File_Ffv1::plane(int32u pos)
 
     for (size_t y = 0; y < current_slice->h; y++)
     {
+        if (!coder_type && !BS->Remain())
+            BS->Skip(1); // A line has at least 1 bit, it is an underrun
+        if (coder_type ? RC->Underrun() : BS->BufferUnderRun())
+            break; // No more slice data, the content is reported as malformed
+
         #if MEDIAINFO_TRACE_FFV1CONTENT
             Element_Begin1("Line");
             Element_Info1(y);
@@ -1560,6 +1575,11 @@ void File_Ffv1::rgb()
 
     for (size_t y = 0; y < current_slice->h; y++)
     {
+        if (!coder_type && !BS->Remain())
+            BS->Skip(1); // A line has at least 1 bit, it is an underrun
+        if (coder_type ? RC->Underrun() : BS->BufferUnderRun())
+            break; // No more slice data, the content is reported as malformed
+
         #if MEDIAINFO_TRACE_FFV1CONTENT
             Element_Begin1("Line");
             Element_Info1(y);
@@ -1810,11 +1830,14 @@ void File_Ffv1::line(int pos, pixel_t *sample[2])
         Context_RC = current_slice->plane_states[pos];
         const size_t Context_RC_Size = Context_RC ? current_slice->plane_states_size[pos] : 0; // No states e.g. if there was no keyframe
 
-        while (s0c<s0e)
+        while (s0c<s0e && !RC->Underrun())
         {
             int32s context = Is5 ? get_context_5(quant_table, s1c, s0c) : get_context_3(quant_table, s1c, s0c);
             if ((size_t)(context >= 0 ? context : -context) >= Context_RC_Size) // e.g. no keyframe or quant table with more contexts than at the keyframe
+            {
+                RC->ForceUnderrun(); // The rest of the slice can not be decoded, we indicate that it is NOK
                 return;
+            }
 
             int32s Value = predict(s1c, s0c, is_overflow_16bit);
             #if MEDIAINFO_TRACE_FFV1CONTENT
@@ -1842,7 +1865,7 @@ void File_Ffv1::line(int pos, pixel_t *sample[2])
         Context_GR_Size = Context_GR ? current_slice->contexts_size[pos] : 0; // No contexts e.g. if there was no keyframe
         x = 0;
 
-        while (s0c < s0e)
+        while (s0c < s0e && !BS->BufferUnderRun())
         {
             int32s context = Is5 ? get_context_5(quant_table, s1c, s0c) : get_context_3(quant_table, s1c, s0c);
 
@@ -2054,9 +2077,6 @@ void File_Ffv1::copy_plane_states_to_slice(int8u plane_count)
 //---------------------------------------------------------------------------
 void File_Ffv1::plane_states_clean(states_context_plane states[MAX_QUANT_TABLES])
 {
-    if (!coder_type)
-        return;
-
     for (size_t i = 0; i < MAX_QUANT_TABLES && states[i]; ++i)
     {
         for (size_t j = 0; states[i][j]; ++j)

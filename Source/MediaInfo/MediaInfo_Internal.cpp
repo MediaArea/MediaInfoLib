@@ -2295,6 +2295,8 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
         //Optimization : KindOfInfo>Info_Text is in static lists
         if (KindOfInfo!=Info_Text)
             EXECUTE_STRING(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;) //look for static information only
+        else if (Parameter==General_StreamCount)
+            EXECUTE_STRING(Ztring::ToZtring(Stream[StreamKind].size()), Debug+=__T("Get, will return ");Debug+=ToReturn;) //Not stored, storing it in all streams of this kind at each new stream is too slow for files with thousands of streams
         else if (Parameter<Stream[StreamKind][StreamPos].size())
         {
             bool ShouldReturn=false;

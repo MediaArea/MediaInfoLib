@@ -2231,17 +2231,20 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
                 if (Streams_Private1[private_stream_1_ID].Parsers.size()>1)
                 {
                     //Should not happen, this is only in case the previous packet was without CCIS
+                    for (size_t Pos=0; Pos<Streams_Private1[private_stream_1_ID].Parsers.size(); Pos++)
+                        delete Streams_Private1[private_stream_1_ID].Parsers[Pos];
                     Streams_Private1[private_stream_1_ID].Parsers.clear();
                     Streams_Private1[private_stream_1_ID].StreamRegistration_Count=0;
                 }
                 if (!Streams_Private1[private_stream_1_ID].StreamRegistration_Count)
                 {
-                    Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_AribStdB24B37(true));
+                    Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37=ChooseParser_AribStdB24B37(true);
+                    Streams_Private1[private_stream_1_ID].Parsers.push_back(Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37);
                     Open_Buffer_Init(Streams_Private1[private_stream_1_ID].Parsers[0]);
                     Streams_Private1[private_stream_1_ID].StreamRegistration_Count++;
                 }
 #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
-                if (Streams_Private1[private_stream_1_ID].Parsers.size()==1)
+                if (Streams_Private1[private_stream_1_ID].Parsers.size()==1 && Streams_Private1[private_stream_1_ID].Parsers[0]==Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37)
                 {
                     File_AribStdB24B37* Parser=(File_AribStdB24B37*)Streams_Private1[private_stream_1_ID].Parsers[0];
                     Parser->ParseCcis=true;
@@ -2833,7 +2836,8 @@ void File_MpegPs::private_stream_1()
                 Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_SmpteSt0302());
             #endif
             #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
-                Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_AribStdB24B37());
+                Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37=ChooseParser_AribStdB24B37();
+                Streams_Private1[private_stream_1_ID].Parsers.push_back(Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37);
             #endif
         }
         #if MEDIAINFO_EVENTS

@@ -863,7 +863,7 @@ void File_Aac::AudioSpecificConfig (size_t End)
 //---------------------------------------------------------------------------
 void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u audioObjectType_, bool sbrData, bool psData, bool sbrPresentFlag, bool psPresentFlag)
 {
-    if (!Frequency_b && sampling_frequency_) //Only if not yet set
+    if (!Frequency_b && sampling_frequency_>0 && sampling_frequency_<=0xFFFFFF) //Only if not yet set and if valid (samplingFrequency of AudioSpecificConfig is 24-bit)
     {
         Frequency_b=sampling_frequency_;
         sampling_frequency_index=Aac_AudioSpecificConfig_sampling_frequency_index((int32u)Frequency_b);
@@ -976,7 +976,7 @@ void File_Aac::AudioMuxElement()
         if (!useSameStreamMux)
             StreamMuxConfig();
     }
-    if (sampling_frequency_index==(int8u)-1) //No previous config
+    if (sampling_frequency_index==(int8u)-1 || !streamCnt) //No previous config, an AudioSpecificConfig from the container is not a StreamMuxConfig
     {
         CanFill=false;
         Skip_BS(Data_BS_Remain(),                               "(Waiting for configuration)");
@@ -1062,6 +1062,7 @@ void File_Aac::StreamMuxConfig()
                         if (ascLen>Data_BS_Remain())
                         {
                             Trusted_IsNot("ascLen is too large");
+                            StreamMuxConfig_IsUnknown=true; //The configuration is not complete
                             Element_End0();
                             return;
                         }

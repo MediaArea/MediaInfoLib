@@ -1068,9 +1068,7 @@ static const char* out_ch_config_Values[] =
     "7.1",
     "7.1.2",
 };
-#if MEDIAINFO_TRACE
 static constexpr size_t out_ch_config_Size=sizeof(out_ch_config_Values)/sizeof(const char*);
-#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
@@ -1486,7 +1484,7 @@ void File_Ac4::Streams_Fill()
                 for (size_t c=0; c<D.Cdmxs.size(); c++)
                 {
                     const auto& C=D.Cdmxs[c];
-                    const auto Pdc=P+" Downmix CustomDownmixTargets "+string(out_ch_config_Values[C.out_ch_config])+"ch";
+                    const auto Pdc=P+" Downmix CustomDownmixTargets "+(C.out_ch_config<out_ch_config_Size?string(out_ch_config_Values[C.out_ch_config]):to_string(C.out_ch_config))+"ch";
                     Fill(Stream_Audio, 0, Pdc.c_str(), "Yes");
                     for (size_t g=0; g<C.Gains.size(); g++)
                     {

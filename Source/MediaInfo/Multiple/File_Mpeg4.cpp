@@ -823,9 +823,9 @@ void File_Mpeg4::Streams_Finish()
             {
                 for (TrackID = Temp->second.Meta.begin(); TrackID != Temp->second.Meta.end(); ++TrackID)
                 {
-                    if (Streams[*TrackID].Parsers.size()==1)
+                    if (StreamKind_Last==Stream_Video && Streams[*TrackID].Parsers.size()==1)
                     {
-                        if (StreamKind_Last==Stream_Video && Streams[*TrackID].Parsers[0]->Count_Get(Stream_Video))
+                        if (Streams[*TrackID].Parsers[0]->Count_Get(Stream_Video))
                             DolbyVision_Metadata_Check(*this, StreamPos_Last, *Streams[*TrackID].Parsers[0], 0, StreamPos_Last);
                         Merge(*Streams[*TrackID].Parsers[0], Stream_Video, 0, StreamPos_Last);
                     }
@@ -1016,7 +1016,7 @@ void File_Mpeg4::Streams_Finish()
                     break; //TODO: handle more complex Edit Lists
         }
         if (IsSupported && Temp->second.mdhd_TimeScale && PresentationTime_First!=INT64_MAX && PresentationTime_First>MediaTime)
-            Start+=((float64)(PresentationTime_First-MediaTime))/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
+            Start+=((float64)PresentationTime_First-(float64)MediaTime)/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
         if (Delay && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Source_Duration"))
         {
             Delay+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //TODO: use TimeCode value directly instead of the rounded value

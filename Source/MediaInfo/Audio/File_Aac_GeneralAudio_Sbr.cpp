@@ -771,6 +771,8 @@ int8u Aac_k2_Compute(int8u bs_stop_freq, int64s sampling_frequency, int8u k0, sb
         stopMin=(((2*10000*(ratio==DUAL?128:64))/sampling_frequency)+1)>>1;
 
     stopMin=min(stopMin, 64);
+    if (!stopMin)
+        return 0; //Sampling frequency is too high, the caller refuses a k2 not above k0
 
     int8u Diff0[13];
     int8u Diff1[14];
@@ -997,6 +999,9 @@ bool Aac_bands_Compute(const int8u &num_env_bands_Master, int8u* f_Master, sbr_h
 //---------------------------------------------------------------------------
 bool Aac_Sbr_Compute(sbr_handler *sbr, const int64s sampling_frequency, bool usac)
 {
+    if (sampling_frequency<=0)
+        return false; //Not valid, and with USAC any frequency below 18783 Hz has the index of 16000 Hz
+
     int8u extension_sampling_frequency_index=Aac_AudioSpecificConfig_sampling_frequency_index((int32u)sampling_frequency, usac);
     if (extension_sampling_frequency_index==17)
         extension_sampling_frequency_index=9; // arrays have 40000 Hz item right after 16000 Hz item

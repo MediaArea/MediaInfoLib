@@ -7946,7 +7946,10 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_tmcd()
                 if (Edit.Delay != -1)
                 {
                     //Inform parser of offset (in TC frames) due to edit list
-                    Parser->FirstEditOffset = Edit.Delay * tc->TimeScale / FrameDurationInMediaUnits;
+                    const float64 Limit = (float64)(1LL << 62); //Above, the offset added to a position is not in the range of 64-bit frame counts
+                    const float64 DelayInTimeCodeUnits = (float64)Edit.Delay * tc->TimeScale;
+                    if (DelayInTimeCodeUnits > -Limit && DelayInTimeCodeUnits < Limit)
+                        Parser->FirstEditOffset = Edit.Delay * tc->TimeScale / FrameDurationInMediaUnits;
                     Parser->FirstEditDuration = Edit.Duration * tc->TimeScale / FrameDurationInMediaUnits;
                     break;
                 }

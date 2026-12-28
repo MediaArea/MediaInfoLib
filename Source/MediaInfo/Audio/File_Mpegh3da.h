@@ -130,11 +130,13 @@ private :
     speaker_layout referenceLayout;
 
     int32u numElements;
+    int32u numElements_SceCpe;
+    int32u numElements_Cpe;
 
-    int16u numAudioChannels;
-    int16u numAudioObjects;
-    int16u numSAOCTransportChannels;
-    int16u numHOATransportChannels;
+    int32u numAudioChannels;
+    int32u numAudioObjects;
+    int32u numSAOCTransportChannels;
+    int32u numHOATransportChannels;
 
     int8u bsNumSignalGroups;
 

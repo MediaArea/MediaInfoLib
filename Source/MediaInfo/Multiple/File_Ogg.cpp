@@ -71,6 +71,17 @@ void File_Ogg::Streams_Fill()
             Merge(*Stream_Temp->second.Parser);
             Merge(*Stream_Temp->second.Parser, Stream_General, 0, 0);
             Stream_Temp->second.StreamKind=((File_Ogg_SubElement*)Stream_Temp->second.Parser)->StreamKind;
+            if (Stream_Temp->second.StreamKind!=Stream_Max && !Stream_Temp->second.Parser->Count_Get(Stream_Temp->second.StreamKind))
+            {
+                //Format found after the first packet or identification header not accepted, the parser has no stream of this kind
+                if (IsSub)
+                    Stream_Temp->second.StreamKind=Stream_Max;
+                else
+                {
+                    Stream_Prepare(Stream_Other);
+                    Stream_Temp->second.StreamKind=Stream_Other;
+                }
+            }
             Stream_Temp->second.StreamPos=Count_Get(Stream_Temp->second.StreamKind)-1;
             if (!SizedBlocks && !XiphLacing)
                 Stream_Temp->second.absolute_granule_position_Resolution=((File_Ogg_SubElement*)Stream_Temp->second.Parser)->absolute_granule_position_Resolution;
@@ -112,6 +123,12 @@ void File_Ogg::Streams_Finish()
         if (Stream_Temp->second.Parser)
         {
             Finish(Stream_Temp->second.Parser);
+            if (Stream_Temp->second.StreamKind==Stream_Other)
+            {
+                //The parser has a stream of its kind only now when its format was found after the first packet
+                stream_t StreamKind=((File_Ogg_SubElement*)Stream_Temp->second.Parser)->StreamKind;
+                Fill(Stream_Other, Stream_Temp->second.StreamPos, Other_Format, Stream_Temp->second.Parser->Retrieve(StreamKind, 0, Fill_Parameter(StreamKind, Generic_Format)), true);
+            }
             Merge(*Stream_Temp->second.Parser, Stream_Temp->second.StreamKind, 0, Stream_Temp->second.StreamPos);
             Merge(*Stream_Temp->second.Parser, Stream_General, 0, 0);
         }

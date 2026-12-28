@@ -15930,6 +15930,9 @@ bool File_Mxf::DetectDuration ()
     Partitions=((File_Mxf*)MI.Info)->Partitions;
     std::sort(Partitions.begin(), Partitions.end());
     Partitions_Changed(0);
+    Partitions_Pos=upper_bound(Partitions.begin(), Partitions.end(), File_Offset+Buffer_Offset, [](int64u Offset, const partition& Item) {return Offset<Item.StreamOffset;})-Partitions.begin(); //Partitions of the other parsing are not always the ones already parsed here
+    if (Partitions_Pos)
+        Partitions_Pos--; //This is the previous item
     IndexTables=((File_Mxf*)MI.Info)->IndexTables;
     std::sort(IndexTables.begin(), IndexTables.end());
     IndexTables_Lookup_Rebuild();
@@ -23921,7 +23924,7 @@ void File_Mxf::PartitionMetadata()
         {
             case 0x01 :
             case 0x03 :
-                        if (Config->ParseSpeed>=1.0)
+                        if (Config->ParseSpeed>=1.0 && !IsSub)
                         {
                             Config->File_IsGrowing=true;
                             HeaderPartition_IsOpen=true;
@@ -28688,7 +28691,8 @@ void File_Mxf::NextRandomIndexPack_GoTo(bool IsInHeader)
             Partitions_Pos=0;
             while (Partitions_Pos<Partitions.size() && Partitions[Partitions_Pos].StreamOffset!=PartitionMetadata_PreviousPartition)
                 Partitions_Pos++;
-            if (Partitions_Pos==Partitions.size())
+            const auto IsSearched=!IsSub && Config->File_IsSeekable_Get() && PartitionMetadata_PreviousPartition!=(int64u)-1 && Partitions_GoTo.find(PartitionMetadata_PreviousPartition)!=Partitions_GoTo.end(); //A previous partition the parsing jumped to is not searched again, even if there is no partition pack there. No jump for a sub-parser, without seek or without previous partition
+            if (Partitions_Pos==Partitions.size() && !IsSearched)
                 GoTo_NextPartition(PartitionMetadata_PreviousPartition);
             else
                 GoToEnd();

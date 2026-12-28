@@ -1083,10 +1083,10 @@ void File_Mk::Streams_Finish()
 
                                     Item->second.erase(Item2);
                                 }
-                                if (Back == TagsList.end())
-                                    break;
                                 TempTag.clear();
                             }
+                            if (Back == TagsList.end())
+                                break;
                         }
                         else
                             TempTag+=*Back;
@@ -2731,6 +2731,11 @@ bool File_Mk::Rawcooked_Compressed_Start(rawcookedtrack::mask* Mask, bool UseMas
         //Sizes
         unsigned long Source_Size=(unsigned long)(Element_Size-Element_Offset);
         unsigned long Dest_Size=(unsigned long)Rawcooked_Compressed_Save_Element_Size;
+        if (Rawcooked_Compressed_Save_Element_Size/1032>Source_Size) // 1032 is the maximum zlib compression ratio
+        {
+            Param_Info("Problem during the decompression");
+            return false;
+        }
 
         //Uncompressing
         int8u* Dest=new int8u[(Mask && UseMask && Mask->Size>Dest_Size)?Mask->Size:Dest_Size];

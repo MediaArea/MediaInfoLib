@@ -219,6 +219,7 @@ private :
         size_t         StreamRegistration_Count;
         size_t         StreamOrder;
         size_t         FirstPacketOrder;
+        File__Analyze* Parser_AribStdB24B37; //Not owned, for knowing if the remaining parser is this one
         bool           IsFilled;
 
         void Streams_Update()
@@ -257,6 +258,7 @@ private :
             StreamRegistration_Count=0;
             StreamOrder=(size_t)-1;
             FirstPacketOrder=(size_t)-1;
+            Parser_AribStdB24B37=NULL;
             Init_Stream(false);
             IsFilled=false;
         }

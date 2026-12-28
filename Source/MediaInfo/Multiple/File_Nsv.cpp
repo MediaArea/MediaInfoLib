@@ -787,6 +787,11 @@ void File_Nsv::Data_Parse()
         if (Stream.len)
         {
             int32u len=Stream.len!=(int32u)-1?Stream.len:0;
+            if (len>Element_Size-Element_Offset)
+            {
+                Trusted_IsNot("stream size too big");
+                len=0; //Content is missing, the stream is still created and the data kept before the first sync frame is still parsed
+            }
 
             // Init
             if (!Stream.Parser)

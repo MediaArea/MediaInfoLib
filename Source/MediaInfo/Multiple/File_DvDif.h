@@ -232,7 +232,13 @@ protected :
         bool   MultipleValues;
         bool   IsValid;
 
-        dvdate() {Clear();}
+        dvdate()
+        {
+            Days=0;
+            Months=0;
+            Years=0;
+            Clear();
+        }
 
         void Clear()
         {

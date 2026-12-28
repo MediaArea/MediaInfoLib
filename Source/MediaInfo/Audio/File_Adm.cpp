@@ -2521,6 +2521,7 @@ struct Item_Struct {
     bitset<64> Attributes_Present;
     vector<vector<string> > Elements;
     vector<adm_error> Errors[error_Type_Max][source_Max];
+    bool IsFromElement = false; // audioTrack: from an audioTrack element, not added for a track index without audioTrack
 
     void AddError(error_Type Type, adm_error NewValue, source Source = Source_ADM)
     {
@@ -2925,6 +2926,52 @@ public:
     }
 
     map<int32u, pair<string, int32u> > chna_Streams; // Index of chna_Add, ID of the stream of the container and channel in this stream
+
+    // Tracks of each transport: index of the track in the transport (from trackID if valid, else after the previous track), position in Items[item_audioTrack]
+    vector<map<size_t, size_t> > Transports_Tracks_Get()
+    {
+        auto& Tracks = Items[item_audioTrack].Items;
+        vector<size_t> Counts;
+        size_t Count_Total = 0;
+        for (const auto& Transport : Items[item_transportTrackFormat].Items) {
+            Counts.push_back(Transport.Elements[transportTrackFormat_audioTrack].size());
+            Count_Total += Counts.back();
+        }
+        const auto IsPerTransport = chna_Streams.empty() && Count_Total == Tracks.size() && all_of(Tracks.begin(), Tracks.end(), [](const Item_Struct& Track) { return Track.IsFromElement; });
+        const auto WithID_Count = IsPerTransport || Counts.empty() ? Tracks.size() : Counts.front();
+        if (!IsPerTransport) {
+            Counts.assign(Tracks.empty() ? 0 : 1, Tracks.size()); // The tracks are from e.g. BW64 chna, not from the transports
+        }
+
+        vector<map<size_t, size_t> > Transports_Tracks;
+        Tracks_IndexCount = 0;
+        size_t Track_Pos = 0;
+        for (const auto Count : Counts) {
+            Transports_Tracks.emplace_back();
+            auto& Transport_Tracks = Transports_Tracks.back();
+            size_t Index_Next = 0;
+            for (const auto End = Track_Pos + Count; Track_Pos < End; Track_Pos++) {
+                auto Index = Tracks[Track_Pos].IsFromElement ? Index_Next : Track_Pos; // Position is already the index if from e.g. BW64 chna
+                if (Track_Pos < WithID_Count) {
+                    const auto trackID = Ztring().From_UTF8(Tracks[Track_Pos].Attributes[audioTrack_trackID].c_str()).To_int32u();
+                    if (trackID && trackID <= 0x10000) {
+                        Index = trackID - 1;
+                    }
+                }
+                Index_Next = max(Index_Next, Index) + 1;
+                const auto Inserted = Transport_Tracks.emplace(Index, Track_Pos);
+                if (!Inserted.second) { // Same index as a previous track, both are kept
+                    auto& Refs = Tracks[Inserted.first->second].Elements[audioTrack_audioTrackUIDRef];
+                    auto& Refs_New = Tracks[Track_Pos].Elements[audioTrack_audioTrackUIDRef];
+                    Refs.insert(Refs.end(), Refs_New.begin(), Refs_New.end());
+                    Refs_New.clear();
+                }
+            }
+            Tracks_IndexCount += Index_Next;
+        }
+        return Transports_Tracks;
+    }
+    size_t Tracks_IndexCount = 0; // Count of track indexes of all transports, including the ones without track
 
     void chna_Stream(int32u Index, const string& StreamID, int32u Channel)
     {
@@ -5467,7 +5514,8 @@ void frameFormat_Check(file_adm_private* File_Adm_Private) {
 }
 
 //---------------------------------------------------------------------------
-void audioTrack_Check(file_adm_private* /*File_Adm_Private*/) {
+void audioTrack_Check(file_adm_private* File_Adm_Private) {
+    File_Adm_Private->Items[item_audioTrack].Items.back().IsFromElement = true;
 }
 
 //---------------------------------------------------------------------------
@@ -6640,7 +6688,7 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 if (Error_Count_Per_Type[ErrorType] < 256)
                 {
 
-                    if (!Value.empty() && !Value[0]) {
+                    if (!Item_Error.Path.empty() && !Item_Error.Path[(size_t)e::Magic]) {
                         const auto ErrorType = Value[(size_t)e::ErrorType];
                         const auto Opt0 = Value[(size_t)e::Opt0];
                         const auto Element_Pos = Value[(size_t)e::AttEle] & 0x7F;
@@ -6702,7 +6750,7 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 }
                 else if (Error_Count_Per_Type[ErrorType] == 256)
                 {
-                    if (!Value.empty() && !Value[0]) { // Error about an attribute or element, the place is the type of item
+                    if (!Item_Error.Path.empty() && !Item_Error.Path[(size_t)e::Magic]) { // Error about an attribute or element, the place is the type of item
                         Field = item_Infos[item_Type].Name ? CraftName(item_Infos[item_Type].Name) : string("GeneralCompliance");
                     }
                     Errors_Field[ErrorType].push_back(Field);
@@ -7695,7 +7743,7 @@ static void Ebu_Check(file_adm_private* File_Adm_Private, const ebu_profile_limi
     if (Limits.trackCount && !Items[item_audioFormatExtended].Items.empty()) {
         auto TrackCount = Container_TrackCount;
         if (!TrackCount && File_Adm_Private->chna_Streams.empty()) {
-            TrackCount = Items[item_audioTrack].Items.size(); // Up to the last track with an audioTrackUID
+            TrackCount = File_Adm_Private->Tracks_IndexCount; // Up to the last track with an audioTrackUID
         }
         if (TrackCount > Limits.trackCount) {
             AddWarning(item_audioFormatExtended, 0, conformance::Adm_TrackCount_NotRecommendedMoreThanMaximum, {{"actual", TrackCount}, {"expected", Limits.trackCount}});
@@ -8081,36 +8129,7 @@ void File_Adm::Streams_Fill()
         Transports.back().Elements[transportTrackFormat_audioTrack].resize(Tracks.size());
     }
     // S-ADM mapping
-    size_t Track_Pos = 0;
-    for (size_t i = 0; i < Transports.size(); i++) {
-        auto& Transport = Transports[i];
-        auto& audioTrack_Items = Transport.Elements[transportTrackFormat_audioTrack];
-        for (size_t j = 0; j < audioTrack_Items.size(); Track_Pos++, j++) {
-            auto& Track_Item = Tracks[Track_Pos];
-            const auto& trackIDs = Track_Item.Attributes[audioTrack_trackID];
-            if (!trackIDs.empty()) {
-                auto trackID = Ztring().From_UTF8(trackIDs.c_str()).To_int32u();
-                if (trackID && trackID <= 0x10000) {
-                    trackID--;
-                    if (trackID < j) {
-                        audioTrack_Items.insert(audioTrack_Items.begin() + trackID, {});
-                        Tracks[trackID] = Track_Item;
-                        Track_Item = {};
-                        Track_Item.Attributes.resize(audioTrack_Attribute_Max);
-                        Track_Item.Elements.resize(audioTrack_Element_Max);
-                    }
-                    if (trackID > j) {
-                        audioTrack_Items.insert(audioTrack_Items.begin() + j, trackID - j, {});
-                        Tracks.insert(Tracks.begin() + j, trackID - j, {});
-                        for (; j < trackID; j++) {
-                            Tracks[j].Attributes.resize(audioTrack_Attribute_Max);
-                            Tracks[j].Elements.resize(audioTrack_Element_Max);
-                        }
-                    }
-                }
-            }
-        }
-    }
+    const auto Transports_Tracks = File_Adm_Private->Transports_Tracks_Get();
 
     #define FILL_COUNT(NAME) \
         if (!File_Adm_Private->Items[item_##NAME].Items.empty()) \
@@ -8120,11 +8139,6 @@ void File_Adm::Streams_Fill()
         for (size_t i = 0; i < File_Adm_Private->Items[item_##NAME].Items.size(); i++) { \
             Ztring Summary = Ztring().From_UTF8(File_Adm_Private->Items[item_##NAME].Items[i].Attributes[NAME##_##ATTRIBUTE]); \
             string P = Apply_Init(*this, item_Infos[item_##NAME].Name, i, File_Adm_Private->Items[item_##NAME], Summary); \
-
-    #define FILL_START_SUB(NAME,ATTRIBUTE,FIELD) \
-        for (size_t i = 0; i < File_Adm_Private->Items[item_##NAME].Items.size(); i++) { \
-            Ztring Summary = Ztring().From_UTF8(File_Adm_Private->Items[item_##NAME].Items[i].Attributes[NAME##_##ATTRIBUTE]); \
-            string P = Apply_Init(*this, FIELD, i, File_Adm_Private->Items[item_##NAME], Summary); \
 
     #define FILL_START_SUB_OFFSET(NAME,ELEMENT__,OFFSET) \
         auto OFFSET##_Previous = OFFSET; \
@@ -8221,7 +8235,7 @@ void File_Adm::Streams_Fill()
                 ProfileInfo.Strings[0] = "Dolby E Emission";
                 IsDolbyE = true;
                 if (ProfileList_Item.Elements[profileList_profile][j] != "Dolby E ADM and S-ADM Profile for emission") {
-                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profile_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", ProfileList_Item.Elements[profileList_profile][i]}}), Source_DolbyE_1_2);
+                    Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profile_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", ProfileList_Item.Elements[profileList_profile][j]}}), Source_DolbyE_1_2);
                 }
                 if (Profile_Item.Attributes[profile_profileName] != "Dolby E ADM and S-ADM Profile for emission") {
                     Profile_Item.AddError(Error, Adm_Message(conformance::Adm_profileName_NotPermitted, {{"name", CraftName(item_Infos[item_profile].Name)}, {"j", j}, {"actual", Profile_Item.Attributes[profile_profileName]}}), Source_DolbyE_1_2);
@@ -8690,26 +8704,31 @@ void File_Adm::Streams_Fill()
     }
 
     if (Full) {
+        map<string, vector<pair<size_t, size_t> > > TrackUID_Tracks; // Transport and index of each reference to a track UID
+        for (size_t j = 0; j < Transports_Tracks.size(); j++) {
+            for (const auto& Track : Transports_Tracks[j]) {
+                for (const auto& Ref : Tracks[Track.second].Elements[audioTrack_audioTrackUIDRef]) {
+                    TrackUID_Tracks[Ref].emplace_back(j, Track.first);
+                }
+            }
+        }
         FILL_START(audioTrackUID, UID)
             FILL_A(audioTrackUID, UID, "ID");
             FILL_A(audioTrackUID, bitDepth, "BitDepth");
             FILL_A(audioTrackUID, sampleRate, "SamplingRate");
-            string& ID = File_Adm_Private->Items[item_audioTrackUID].Items[i].Attributes[audioTrackUID_UID];
-            for (size_t j = 0; j < File_Adm_Private->Items[item_audioTrack].Items.size(); j++)
-            {
-                Item_Struct& Item = File_Adm_Private->Items[item_audioTrack].Items[j];
-                vector<string>& Ref = Item.Elements[audioTrack_audioTrackUIDRef];
-                for (size_t k = 0; k < Ref.size(); k++)
-                {
-                    if (Ref[k] == ID)
-                    {
-                        const auto Stream = chna_Streams.find((int32u)j + 1);
-                        if (Stream != chna_Streams.end() && chna_StreamIDs.size() > 1) {
-                            Fill(Stream_Audio, 0, (P + " StreamID").c_str(), Stream->second.first);
-                        }
-                        Fill(Stream_Audio, 0, (P + " TrackIndex/String").c_str(), Stream == chna_Streams.end() ? (j + 1) : Stream->second.second);
-                        Fill_SetOptions(Stream_Audio, 0, (P + " TrackIndex/String").c_str(), "Y NIN");
+            const auto References = TrackUID_Tracks.find(File_Adm_Private->Items[item_audioTrackUID].Items[i].Attributes[audioTrackUID_UID]);
+            if (References != TrackUID_Tracks.end()) {
+                for (const auto& Reference : References->second) {
+                    const auto Stream = chna_Streams.find((int32u)Reference.second + 1);
+                    if (Stream != chna_Streams.end() && chna_StreamIDs.size() > 1) {
+                        Fill(Stream_Audio, 0, (P + " StreamID").c_str(), Stream->second.first);
                     }
+                    if (Transports_Tracks.size() > 1) {
+                        Fill(Stream_Audio, 0, (P + " Transport/String").c_str(), Reference.first + 1);
+                        Fill_SetOptions(Stream_Audio, 0, (P + " Transport/String").c_str(), "Y NIN");
+                    }
+                    Fill(Stream_Audio, 0, (P + " TrackIndex/String").c_str(), Stream == chna_Streams.end() ? (Reference.second + 1) : Stream->second.second);
+                    Fill_SetOptions(Stream_Audio, 0, (P + " TrackIndex/String").c_str(), "Y NIN");
                 }
             }
             LINK(audioTrackUID, "ChannelFormat", audioChannelFormatIDRef, audioChannelFormat);
@@ -8739,15 +8758,15 @@ void File_Adm::Streams_Fill()
     if (!File_Adm_Private->Items[item_audioTrack].Items.empty() && !chna_Streams.empty())
     {
         //One transport per stream of the container, with the channels of this stream, then the channels without stream
-        auto& Tracks = File_Adm_Private->Items[item_audioTrack].Items;
         size_t Transport_Pos = 0;
         for (size_t k = 0; k <= chna_StreamIDs.size(); k++) {
             auto IsFound = false;
-            for (size_t i = 0; i < Tracks.size(); i++) {
+            for (const auto& Track : Transports_Tracks.front()) {
+                const auto i = Track.second;
                 if (Tracks[i].Elements[audioTrack_audioTrackUIDRef].empty()) {
                     continue;
                 }
-                const auto Stream = chna_Streams.find((int32u)i + 1);
+                const auto Stream = chna_Streams.find((int32u)Track.first + 1);
                 if (k < chna_StreamIDs.size() ? (Stream == chna_Streams.end() || Stream->second.first != chna_StreamIDs[k]) : (Stream != chna_Streams.end())) {
                     continue;
                 }
@@ -8759,7 +8778,7 @@ void File_Adm::Streams_Fill()
                         Fill(Stream_Audio, 0, (Transport + " StreamID").c_str(), chna_StreamIDs[k]);
                     }
                 }
-                const auto Index = Stream == chna_Streams.end() ? i : (size_t)(Stream->second.second - 1);
+                const auto Index = Stream == chna_Streams.end() ? Track.first : (size_t)(Stream->second.second - 1);
                 const auto P = Apply_Init(*this, (Transport + " TrackIndex").c_str(), Index, File_Adm_Private->Items[item_audioTrack], Ztring().From_UTF8(Tracks[i].Attributes[audioTrack_formatDefinition]));
                 FILL_E(audioTrack, audioTrackUIDRef, nullptr);
                 if (Full)
@@ -8770,15 +8789,31 @@ void File_Adm::Streams_Fill()
             }
         }
     }
-    else if (!File_Adm_Private->Items[item_audioTrack].Items.empty())
+    else
     {
-        Fill(Stream_Audio, 0, "Transport0", "Yes");
-        FILL_START_SUB(audioTrack, formatDefinition, "Transport0 TrackIndex")
-            FILL_E(audioTrack, audioTrackUIDRef, nullptr);
-            if (Full)
-                LINK(audioTrack, "TrackUID", audioTrackUIDRef, audioTrackUID);
-            if (!File_Adm_Private->Items[item_transportTrackFormat].Items.empty() && i + 1 >= File_Adm_Private->Items[item_transportTrackFormat].Items.front().Elements[transportTrackFormat_audioTrack].size()) {
-                break; // TODO: support 2 transport
+        for (size_t k = 0; k < Transports_Tracks.size(); k++) {
+            const auto Transport = "Transport" + to_string(k);
+            Fill(Stream_Audio, 0, Transport.c_str(), "Yes");
+            if (Transports.size() == Transports_Tracks.size()) {
+                if (Full)
+                    Fill(Stream_Audio, 0, (Transport + " ID").c_str(), Transports[k].Attributes[transportTrackFormat_transportID], true, true);
+                Fill(Stream_Audio, 0, (Transport + " Title").c_str(), Transports[k].Attributes[transportTrackFormat_transportName], true, true);
+            }
+            auto IsFound = false;
+            for (const auto& Track : Transports_Tracks[k]) {
+                const auto i = Track.second;
+                if (!Tracks[i].Elements[audioTrack_audioTrackUIDRef].empty() || Tracks[i].IsFromElement) {
+                    IsFound = true;
+                    const auto P = Apply_Init(*this, (Transport + " TrackIndex").c_str(), Track.first, File_Adm_Private->Items[item_audioTrack], Ztring().From_UTF8(Tracks[i].Attributes[audioTrack_formatDefinition]));
+                    FILL_E(audioTrack, audioTrackUIDRef, nullptr);
+                    if (Full)
+                        LINK(audioTrack, "TrackUID", audioTrackUIDRef, audioTrackUID);
+                }
+            }
+            if (!IsFound) {
+                // In the text output, the transport is named with its number ("Transport #1") only when another field of the transport follows
+                Fill(Stream_Audio, 0, (Transport + " Pos").c_str(), k);
+                Fill_SetOptions(Stream_Audio, 0, (Transport + " Pos").c_str(), "N NIY");
             }
         }
     }
