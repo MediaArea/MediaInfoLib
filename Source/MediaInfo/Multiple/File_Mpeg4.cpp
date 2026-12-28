@@ -648,7 +648,7 @@ void File_Mpeg4::Streams_Finish()
                 }
                 if (TempString.size())
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "Subtitles For", TempString.To_UTF8().c_str());
+                    Fill(StreamKind_Last, StreamPos_Last, "Subtitles_For", TempString.To_UTF8().c_str());
                     TempString.clear();
                 }
             }
@@ -703,7 +703,7 @@ void File_Mpeg4::Streams_Finish()
                             if (TempString.size()) TempString.append(__T(","));
                             TempString.append(Ztring().From_Number(*TrackID));
                         }
-                        Fill(StreamKind_Last, StreamPos_Last, "Full Alternative", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Full_Alternative", TempString.To_UTF8().c_str());
                         TempString.clear();
                     }
                 }
@@ -716,7 +716,7 @@ void File_Mpeg4::Streams_Finish()
                         if (TempString.size()) TempString.append(__T(","));
                         TempString.append(Ztring().From_Number(*TrackID));
                     }
-                    if (TempString.size()) Fill(StreamKind_Last, StreamPos_Last, "Forced Alternative", TempString.To_UTF8().c_str());
+                    if (TempString.size()) Fill(StreamKind_Last, StreamPos_Last, "Forced_Alternative", TempString.To_UTF8().c_str());
                     TempString.clear();
                 }
             }
@@ -731,7 +731,7 @@ void File_Mpeg4::Streams_Finish()
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Fallback To", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Fallback_To", TempString.To_UTF8().c_str());
                         TempString.clear();
                     }
                 }
@@ -744,7 +744,7 @@ void File_Mpeg4::Streams_Finish()
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Fallback From", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Fallback_From", TempString.To_UTF8().c_str());
                         TempString.clear();
                     }
                 }
@@ -786,7 +786,7 @@ void File_Mpeg4::Streams_Finish()
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Closed Captions", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "ClosedCaptions", TempString.To_UTF8().c_str());
                         TempString.clear();
                     }
             }
@@ -799,7 +799,7 @@ void File_Mpeg4::Streams_Finish()
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Closed Captions For", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "ClosedCaptions_For", TempString.To_UTF8().c_str());
                         TempString.clear();
                     }
             }
@@ -862,7 +862,7 @@ void File_Mpeg4::Streams_Finish()
             }
             if (TempString.size())
             {
-                Fill(StreamKind_Last, StreamPos_Last, "Menu For", TempString.To_UTF8().c_str());
+                Fill(StreamKind_Last, StreamPos_Last, "Menu_For", TempString.To_UTF8().c_str());
                 TempString.clear();
             }
         }
@@ -1990,7 +1990,7 @@ void File_Mpeg4::Streams_Finish_Grid(const std::map<int32u, size_t>& Image_Strea
         }
         Fill(Stream_Image, Grid_StreamPos, Image_StreamSize, StreamSize, 10, true);
         if (AllTilesHidden)
-            Fill(Stream_Image, Grid_StreamPos, "Derived from", Ztring(), true);
+            Fill(Stream_Image, Grid_StreamPos, "Derived_from", Ztring(), true);
     }
     for (auto StreamPos=ToDelete_StreamPos.rbegin(); StreamPos!=ToDelete_StreamPos.rend(); ++StreamPos)
         Stream_Erase(Stream_Image, *StreamPos);

@@ -367,12 +367,12 @@ bool File_P2_Clip::FileHeader_Begin()
                         //SceneNo.
                         ChildElement=Scenario->FirstChildElement("SceneNo.");
                         if (ChildElement)
-                            Fill(Stream_General, 0, "Scene Number", ChildElement->GetText());
+                            Fill(Stream_General, 0, "Scene_Number", ChildElement->GetText());
 
                         //TakeNo.
                         ChildElement=Scenario->FirstChildElement("TakeNo.");
                         if (ChildElement)
-                            Fill(Stream_General, 0, "Take Number", ChildElement->GetText());
+                            Fill(Stream_General, 0, "Take_Number", ChildElement->GetText());
                     }
 
                     XMLElement* News=ClipMetadata->FirstChildElement("News");

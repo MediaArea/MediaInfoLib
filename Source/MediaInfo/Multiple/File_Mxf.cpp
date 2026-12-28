@@ -12643,14 +12643,14 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
 //---------------------------------------------------------------------------
 void File_Mxf::Streams_Finish_SoundfieldGroupLabel(const descriptor& Label, size_t StreamPos)
 {
-    Fill(Stream_Audio, StreamPos, "MCA Partition kind", Label.MCAPartitionKind);
-    Fill(Stream_Audio, StreamPos, "MCA Partition Number", Label.MCAPartitionNumber);
-    Fill(Stream_Audio, StreamPos, "MCA Title", Label.MCATitle);
-    Fill(Stream_Audio, StreamPos, "MCA Title Version", Label.MCATitleVersion);
-    Fill(Stream_Audio, StreamPos, "MCA Title Sub-Version", Label.MCATitleSubVersion);
-    Fill(Stream_Audio, StreamPos, "MCA Episode", Label.MCAEpisode);
-    Fill(Stream_Audio, StreamPos, "MCA Audio Content Kind", Label.MCAAudioContentKind);
-    Fill(Stream_Audio, StreamPos, "MCA Audio Element Kind", Label.MCAAudioElementKind);
+    Fill(Stream_Audio, StreamPos, "MCA_Partition_kind", Label.MCAPartitionKind);
+    Fill(Stream_Audio, StreamPos, "MCA_Partition_Number", Label.MCAPartitionNumber);
+    Fill(Stream_Audio, StreamPos, "MCA_Title", Label.MCATitle);
+    Fill(Stream_Audio, StreamPos, "MCA_Title_Version", Label.MCATitleVersion);
+    Fill(Stream_Audio, StreamPos, "MCA_Title_Sub-Version", Label.MCATitleSubVersion);
+    Fill(Stream_Audio, StreamPos, "MCA_Episode", Label.MCAEpisode);
+    Fill(Stream_Audio, StreamPos, "MCA_Audio_Content_Kind", Label.MCAAudioContentKind);
+    Fill(Stream_Audio, StreamPos, "MCA_Audio_Element_Kind", Label.MCAAudioElementKind);
     if (Label.Type!=descriptor::Type_ADMSoundfieldGroupLabelSubDescriptor)
     {
         for (const auto& Info : Label.Infos)
