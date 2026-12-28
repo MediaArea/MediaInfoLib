@@ -5,7 +5,7 @@
  */
 
 //---------------------------------------------------------------------------
-// Auro-3D detection in 24-bit PCM (LSB embedding). Code from Auro/AuroDetectConsole.
+// Auro-3D detection in 24-bit PCM (LSB embedding). Inspired by Auro/AuroDetectConsole.
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -30,7 +30,7 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
-// Internal types (from Auro/AuroDetectConsole/main.cpp)
+// Internal types
 //---------------------------------------------------------------------------
 struct A3DSyncInfo {
     int block_size;

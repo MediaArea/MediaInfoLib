@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 
+##  Copyright (c) MediaArea.net SARL. All Rights Reserved.
+ #
+ #  Use of this source code is governed by a BSD-style license that can
+ #  be found in the License.html file in the root of the source tree.
+ ##
+
 WINDOWS=
 if [[ "${OSTYPE}" == "msys"* || "${OSTYPE}" == "cygwin"* ]] ; then
   WINDOWS=1 # Git Bash, msys or cygwin depending on its version

@@ -1,3 +1,8 @@
+dnl Copyright (c) MediaArea.net SARL. All Rights Reserved.
+dnl
+dnl Use of this source code is governed by a BSD-style license that can
+dnl be found in the License.html file in the root of the source tree.
+
 dnl #########################################################################
 dnl ### Init
 dnl #########################################################################
