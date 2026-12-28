@@ -3137,6 +3137,63 @@ const ZtringListList &MediaInfo_Config::Info_Get(stream_t KindOfStream)
 }
 
 //---------------------------------------------------------------------------
+// Item of the hash table with this name, or the empty item where it would be
+// The names of the fields have only ASCII characters, so their hash is the same whatever the type of character is
+static const int16u Info_Index_Empty=(int16u)-1;
+template<typename T>
+static size_t Info_Index_Find(const std::vector<int16u>& Index, const ZtringListList& Fields, const T* Name, size_t Name_Size)
+{
+    typedef typename std::make_unsigned<T>::type uchar;
+    typedef std::make_unsigned<Char>::type field_uchar;
+
+    int32u Hash=0x811C9DC5; //FNV-1a
+    for (size_t i=0; i<Name_Size; i++)
+        Hash=(Hash^(int8u)Name[i])*0x01000193;
+    for (size_t Pos=Hash&(Index.size()-1);; Pos=(Pos+1)&(Index.size()-1))
+    {
+        if (Index[Pos]==Info_Index_Empty)
+            return Pos;
+        const Ztring& Field=Fields[Index[Pos]][Info_Name];
+        if (Field.size()!=Name_Size)
+            continue;
+        size_t i=0;
+        while (i<Name_Size && (int32u)(uchar)Name[i]==(int32u)(field_uchar)Field[i])
+            i++;
+        if (i==Name_Size)
+            return Pos;
+    }
+}
+
+//---------------------------------------------------------------------------
+template<typename T>
+size_t MediaInfo_Config::Info_Find_Internal(stream_t KindOfStream, const T* Name, size_t Name_Size)
+{
+    CriticalSectionLocker CSL(CS);
+    Language_Set_Internal(KindOfStream);
+    const ZtringListList& Fields=Info[KindOfStream];
+    std::vector<int16u>& Index=Info_Index[KindOfStream];
+    if (Index.empty())
+    {
+        //Size is a power of 2 and at least half of the table is empty
+        size_t Size=1;
+        while (Size<Fields.size()*2)
+            Size*=2;
+        Index.resize(Size, Info_Index_Empty);
+        for (size_t Pos=0; Pos<Fields.size(); Pos++)
+            if (Fields[Pos].size()>Info_Name)
+            {
+                const Ztring& Field=Fields[Pos][Info_Name];
+                auto& Item=Index[Info_Index_Find(Index, Fields, Field.c_str(), Field.size())];
+                if (Item==Info_Index_Empty) //First one is kept
+                    Item=(int16u)Pos;
+            }
+    }
+
+    const int16u ToReturn=Index[Info_Index_Find(Index, Fields, Name, Name_Size)];
+    return ToReturn==Info_Index_Empty?Error:ToReturn;
+}
+
+//---------------------------------------------------------------------------
 // Same as Info_Get(KindOfStream).Find(ToFind, KindOfSearch) without comparing with each name
 size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const Ztring &ToFind, size_t KindOfSearch)
 {
@@ -3144,40 +3201,20 @@ size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const Ztring &ToFind, 
         return Error;
     if (KindOfSearch!=Info_Name)
         return Info_Get(KindOfStream).Find(ToFind, KindOfSearch);
+    return Info_Find_Internal(KindOfStream, ToFind.c_str(), ToFind.size());
+}
 
-    CriticalSectionLocker CSL(CS);
-    Language_Set_Internal(KindOfStream);
-    const ZtringListList& Fields=Info[KindOfStream];
-    std::vector<int16u>& Index=Info_Index[KindOfStream];
-    const int16u Index_Empty=(int16u)-1;
-
-    //Item of the table with this name, or the empty item where it would be
-    const auto Index_Find=[&](const Ztring& Name)
-    {
-        size_t Pos=std::hash<tstring>()(Name)&(Index.size()-1);
-        while (Index[Pos]!=Index_Empty && Fields[Index[Pos]][Info_Name]!=Name)
-            Pos=(Pos+1)&(Index.size()-1);
-        return Pos;
-    };
-
-    if (Index.empty())
-    {
-        //Size is a power of 2 and at least half of the table is empty
-        size_t Size=1;
-        while (Size<Fields.size()*2)
-            Size*=2;
-        Index.resize(Size, Index_Empty);
-        for (size_t Pos=0; Pos<Fields.size(); Pos++)
-            if (Fields[Pos].size()>Info_Name)
-            {
-                auto& Item=Index[Index_Find(Fields[Pos][Info_Name])];
-                if (Item==Index_Empty) //First one is kept
-                    Item=(int16u)Pos;
-            }
-    }
-
-    const int16u ToReturn=Index[Index_Find(ToFind)];
-    return ToReturn==Index_Empty?Error:ToReturn;
+//---------------------------------------------------------------------------
+size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const char* ToFind)
+{
+    if (KindOfStream<0 || KindOfStream>=Stream_Max)
+        return Error;
+    size_t Size=0;
+    while (ToFind[Size] && !(ToFind[Size]&0x80))
+        Size++;
+    if (ToFind[Size])
+        return Info_Find(KindOfStream, Ztring().From_UTF8(ToFind));
+    return Info_Find_Internal(KindOfStream, ToFind, Size);
 }
 
 //---------------------------------------------------------------------------

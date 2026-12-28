@@ -4725,8 +4725,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
     }
 
     //Handling of well known parameters
-    const Ztring Parameter_Local = Ztring().From_UTF8(Parameter);
-    const size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local);
+    const size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Pos!=Error)
     {
         Fill(StreamKind, StreamPos, Pos, Value, Replace);
@@ -4751,8 +4750,7 @@ void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, const ch
      || StreamPos>=(*Stream)[StreamKind].size())
         return Fill(StreamKind, StreamPos, Parameter, Number.To_Ztring(), Replace);
 
-    const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
-    const size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local);
+    const size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Pos!=Error)
         return Fill_Number(StreamKind, StreamPos, Pos, Number, Replace);
 
@@ -5074,7 +5072,7 @@ void File__Analyze::Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const
     }
 
     //Handling of well known parameters
-    size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Ztring().From_UTF8(Parameter));
+    size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Pos!=Error)
     {
         //We can not change that
@@ -5237,12 +5235,12 @@ Ztring File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, const cha
 
     if (KindOfInfo!=Info_Text)
         return MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo);
-    const Ztring Parameter_Local = Ztring().From_UTF8(Parameter);
-    size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local);
+    size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Parameter_Pos==Error)
     {
-        if (StreamPos==(*Stream)[StreamKind].size())
+        if (StreamPos==(*Stream)[StreamKind].size() && !Fill_Temp[StreamKind].empty())
         {
+            const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
             for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
                 if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_Local)
                     return Fill_Temp[StreamKind][Pos].Value;
@@ -5279,7 +5277,7 @@ const Variant* File__Analyze::Retrieve_Find (stream_t StreamKind, size_t StreamP
 }
 
 //---------------------------------------------------------------------------
-const Variant* File__Analyze::Retrieve_Find (stream_t StreamKind, size_t StreamPos, const Ztring& Parameter)
+const Variant* File__Analyze::Retrieve_Find (stream_t StreamKind, size_t StreamPos, const char* Parameter)
 {
     if (StreamKind>=Stream_Max
      || StreamPos>=(*Stream)[StreamKind].size())
@@ -5287,7 +5285,8 @@ const Variant* File__Analyze::Retrieve_Find (stream_t StreamKind, size_t StreamP
     size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Parameter_Pos==Error)
     {
-        Parameter_Pos=Stream_More_Find(StreamKind, StreamPos, Variant(Parameter).To_UTF8().c_str());
+        string Name_Buffer;
+        Parameter_Pos=Stream_More_Find(StreamKind, StreamPos, Stored_Text(Parameter, Name_Buffer));
         if (Parameter_Pos==Error)
             return nullptr;
         return &(*Stream_More)[StreamKind][StreamPos][Parameter_Pos][Info_Text];
@@ -5325,18 +5324,18 @@ Variant File__Analyze::Retrieve_Value (stream_t StreamKind, size_t StreamPos, co
      || Parameter==NULL
      || Parameter[0]=='\0')
         return Variant();
-    const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
 
     //Value filled before the stream is created
-    if (StreamPos==(*Stream)[StreamKind].size() && MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local)==Error)
+    if (StreamPos==(*Stream)[StreamKind].size() && !Fill_Temp[StreamKind].empty() && MediaInfoLib::Config.Info_Find(StreamKind, Parameter)==Error)
     {
+        const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
         for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
             if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_Local)
                 return Variant::From_Text(Fill_Temp[StreamKind][Pos].Value);
         return Variant();
     }
 
-    const Variant* Item=Retrieve_Find(StreamKind, StreamPos, Parameter_Local);
+    const Variant* Item=Retrieve_Find(StreamKind, StreamPos, Parameter);
     return Item?*Item:Variant();
 }
 
@@ -5360,11 +5359,10 @@ bool File__Analyze::Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, con
     if (Parameter==NULL
      || Parameter[0]=='\0')
         return true;
-    const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
-    const size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local);
+    const size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Parameter_Pos!=Error)
         return !(*Stream)[StreamKind][StreamPos].Has(Parameter_Pos);
-    const Variant* Item=Retrieve_Find(StreamKind, StreamPos, Parameter_Local);
+    const Variant* Item=Retrieve_Find(StreamKind, StreamPos, Parameter);
     return !Item || Item->empty();
 }
 
@@ -5388,8 +5386,7 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, const char* Pa
             }
         return;
     }
-    const Ztring Parameter_Local = Ztring().From_UTF8(Parameter);
-    size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local);
+    size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Parameter_Pos==Error)
     {
         string Name_Buffer;

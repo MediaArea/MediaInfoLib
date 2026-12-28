@@ -1387,7 +1387,7 @@ public :
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Is there no value? Without a copy of the value
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, const char* Parameter);
     const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, size_t Parameter);
-    const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, const Ztring& Parameter);
+    const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, const char* Parameter);
 
     void Clear (stream_t StreamKind, size_t StreamPos, size_t Parameter);
     void Clear (stream_t StreamKind, size_t StreamPos, const char* Parameter);
