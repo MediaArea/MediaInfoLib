@@ -917,7 +917,7 @@ void File_Mk::Streams_Finish()
             for (tagspertrack::iterator Tag=Item->second.begin(); Tag!=Item->second.end(); ++Tag)
                 if ((Tag->first!=__T("Encoded_Library") || Retrieve(Stream_General, 0, "Encoded_Library")!=Tag->second) // Avoid repetition if Info block is same as tags
                  && (Tag->first!=__T("Encoded_Date") || Retrieve(StreamKind_Last, StreamPos_Last, "Encoded_Date")!=Tag->second)
-                 && (Tag->first!=__T("Title") || Retrieve(StreamKind_Last, StreamPos_Last, "Title")!=Tag->second))
+                 && (Tag->first!=__T("Title") || Retrieve(Stream_General, 0, "Title").empty())) // Use the segment TITLE tag when the Info title is absent
                     Fill(Stream_General, 0, Tag->first.To_UTF8().c_str(), Tag->second);
         }
 
