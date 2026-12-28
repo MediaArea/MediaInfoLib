@@ -1160,16 +1160,19 @@ Ztring Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
         }
 
         //format - ClosedCaptionsPresent
-        if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptionsPresent")).empty())
+        Ztring ClosedCaptionsPresent;
+        if (As11_Core_Pos!=(size_t)-1)
+            ClosedCaptionsPresent=MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptionsPresent"));
+        if (!ClosedCaptionsPresent.empty())
         {
             if (Version<Version_1_2)
                 ToReturn+=__T("\t\t\t\t<!-- Not valid in XSD\n");
             ToReturn+=__T("\t\t\t\t<bms:dataFormat>\n");
             ToReturn+=__T("\t\t\t\t\t<bms:resourceID/>\n");
             if (Version<Version_1_2)
-                ToReturn+=__T("\t\t\t\t\t<bms:captioningFormat captioningPresenceFlag=\"")+Ztring(MI.Get(Stream_Other, As11_Core_Pos, __T("OpenCaptionsPresent"))==__T("Yes")?__T("true"):__T("false"))+__T("\" closed=\"true\"/>\n");
+                ToReturn+=__T("\t\t\t\t\t<bms:captioningFormat captioningPresenceFlag=\"")+Ztring(ClosedCaptionsPresent==__T("Yes")?__T("true"):__T("false"))+__T("\" closed=\"true\"/>\n");
             else
-                ToReturn+=__T("\t\t\t\t\t<bms:captioningFormat/> <!-- captioningPresenceFlag=\"")+Ztring(MI.Get(Stream_Other, As11_Core_Pos, __T("OpenCaptionsPresent"))==__T("Yes")?__T("true"):__T("false"))+__T("\" closed=\"true\"/> -->\n");
+                ToReturn+=__T("\t\t\t\t\t<bms:captioningFormat/> <!-- captioningPresenceFlag=\"")+Ztring(ClosedCaptionsPresent==__T("Yes")?__T("true"):__T("false"))+__T("\" closed=\"true\"/> -->\n");
             ToReturn+=__T("\t\t\t\t</bms:dataFormat>\n");
             if (Version<Version_1_2)
                 ToReturn+=__T("\t\t\t\t-->\n");
