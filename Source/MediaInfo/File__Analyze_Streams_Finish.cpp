@@ -5796,7 +5796,11 @@ void File__Analyze::Streams_Finish_HumanReadable()
     for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; StreamKind++)
         for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             for (size_t Parameter=0; Parameter<Count_Get((stream_t)StreamKind, StreamPos); Parameter++)
+            {
+                if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Parameter) && Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Parameter+1))
+                    continue; //Nothing to convert, and no previous text of this field (it follows the field) to remove
                 Streams_Finish_HumanReadable_PerStream((stream_t)StreamKind, StreamPos, Parameter);
+            }
 }
 
 //---------------------------------------------------------------------------
