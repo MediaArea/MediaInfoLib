@@ -114,7 +114,7 @@ void File_Teletext::Streams_Finish()
 
             for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {
-                if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Info->first.c_str()).empty())
+                if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                     Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
             }
         }

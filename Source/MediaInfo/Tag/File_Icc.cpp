@@ -457,7 +457,7 @@ void File_Icc::Streams_Finish()
         return;
 
     //Color primaries from the colorants, if not provided by a cicp tag or the device model
-    if (P->ColorSpace==Elements::RGB && P->Colorants_IsPresent[Pos_R] && P->Colorants_IsPresent[Pos_G] && P->Colorants_IsPresent[Pos_B] && Retrieve_Const_Value(StreamKind, 0, "colour_primaries").empty())
+    if (P->ColorSpace==Elements::RGB && P->Colorants_IsPresent[Pos_R] && P->Colorants_IsPresent[Pos_G] && P->Colorants_IsPresent[Pos_B] && Retrieve_IsEmpty(StreamKind, 0, "colour_primaries"))
     {
         //Colorants are adapted to the PCS illuminant, the adaptation is undone
         float64 White[3];
@@ -520,7 +520,7 @@ void File_Icc::Streams_Finish()
     }
 
     //Transfer characteristics from the curves, if not provided by a cicp tag or the device model
-    if ((P->ColorSpace==Elements::RGB || P->ColorSpace==Elements::GRAY) && Retrieve_Const_Value(StreamKind, 0, "transfer_characteristics").empty())
+    if ((P->ColorSpace==Elements::RGB || P->ColorSpace==Elements::GRAY) && Retrieve_IsEmpty(StreamKind, 0, "transfer_characteristics"))
     {
         float64 Gamma;
         int8u Code;

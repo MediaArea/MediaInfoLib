@@ -2632,7 +2632,7 @@ static void Apply_SubStreams(File__Analyze& F, const string& P_And_LinkedTo, Ite
         }
         if (Pos == (size_t)-1) {
             auto LinkedTo_Pos = P_And_LinkedTo.find(" LinkedTo_TrackUID_Pos");
-            auto HasTransport = !F.Retrieve_Const_Value(Stream_Audio, 0, "Transport0").empty();
+            auto HasTransport = !F.Retrieve_IsEmpty(Stream_Audio, 0, "Transport0");
             if (!NoError && HasTransport && LinkedTo_Pos != string::npos) { // TODO: better way to avoid common definitions
                 if (LinkedTo_Pos) {
                     auto Sub_Pos = P_And_LinkedTo.rfind(' ', LinkedTo_Pos - 1);

@@ -1074,7 +1074,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                 if (Sequences[Sequences_Current]->StreamKind!=Stream_Max && !Sequences[Sequences_Current]->Source.empty())
                 {
                     MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source_Info", "Missing");
-                    if (MI->Retrieve_Value(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID).empty() && Sequences[Sequences_Current]->StreamID!=(int64u)-1)
+                    if (MI->Retrieve_IsEmpty(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID) && Sequences[Sequences_Current]->StreamID!=(int64u)-1)
                         MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID, Sequences[Sequences_Current]->StreamID);
                     for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
                     {
@@ -1270,14 +1270,14 @@ void File__ReferenceFilesHelper::ParseReferences()
         DolbyVision_Metadata_Checked=true;
         size_t Video_Pos=(size_t)-1, Video_Count=0;
         for (size_t Pos=0; Pos<MI->Count_Get(Stream_Video); Pos++)
-            if (!MI->Retrieve_Const_Value(Stream_Video, Pos, Video_Format).empty())
+            if (!MI->Retrieve_IsEmpty(Stream_Video, Pos, Video_Format))
             {
                 Video_Pos=Pos;
                 Video_Count++;
             }
         if (Video_Count==1)
             for (size_t Pos=0; Pos<MI->Count_Get(Stream_Video); Pos++)
-                if (MI->Retrieve_Const_Value(Stream_Video, Pos, Video_Format).empty())
+                if (MI->Retrieve_IsEmpty(Stream_Video, Pos, Video_Format))
                     MI->DolbyVision_Metadata_Check(*MI, Video_Pos, *MI, Pos, Pos);
     }
 
@@ -1927,7 +1927,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
 
     MI->Clear(StreamKind_Last, StreamPos_To, General_ID);
 
-    const bool Source_IsFromReferenced=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "Source").empty();
+    const bool Source_IsFromReferenced=MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source");
     MI->Merge(*Sequences[Sequences_Current]->MI->Info, StreamKind_Last, StreamPos_From, StreamPos_To);
 
     if (!Sequences[Sequences_Current]->Resources.empty())
@@ -2126,7 +2126,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, Menu_List_String, List_String);
         }
     }
-    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_Value(StreamKind_Last, StreamPos_To, General_ID).empty())
+    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, General_ID))
     {
         if (!ID.empty())
             ID+=__T('-');
@@ -2134,7 +2134,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         if (!ID_String.empty())
             ID_String+=__T('-');
         ID_String+=MI->Retrieve(StreamKind_Last, StreamPos_To, General_ID_String);
-        if (!MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "MenuID").empty())
+        if (!MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "MenuID"))
         {
             if (!ID_Base.empty())
                 MenuID=ID_Base+__T('-');
@@ -2155,9 +2155,9 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         MI->Fill(StreamKind_Last, StreamPos_To, General_ID_String, ID_String, true);
         MI->Fill(StreamKind_Last, StreamPos_To, "MenuID", MenuID, true);
         MI->Fill(StreamKind_Last, StreamPos_To, "MenuID/String", MenuID_String, true);
-        if (!MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "Source").empty())
+        if (!MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source"))
         {
-            if (MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "Source_Original").empty() && Sequences[Sequences_Current]->Source!=MI->Retrieve(StreamKind_Last, StreamPos_To, "Source")) // TODO: better handling
+            if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source_Original") && Sequences[Sequences_Current]->Source!=MI->Retrieve(StreamKind_Last, StreamPos_To, "Source")) // TODO: better handling
             {
                 MI->Fill(StreamKind_Last, StreamPos_To, "Source_Original", MI->Retrieve(StreamKind_Last, StreamPos_To, "Source"));
                 MI->Fill(StreamKind_Last, StreamPos_To, "Source_Original_Kind", MI->Retrieve(StreamKind_Last, StreamPos_To, "Source_Kind"));
@@ -2182,7 +2182,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
     }
     if (Sequences[Sequences_Current]->Infos_StreamKind==Stream_Max || Sequences[Sequences_Current]->Infos_StreamKind==StreamKind_Last)
         for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
-            if (MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Info->first.c_str()).empty())
+            if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, Info->first.c_str()))
                 MI->Fill(StreamKind_Last, StreamPos_To, Info->first.c_str(), Info->second);
 
     //Others
@@ -2226,7 +2226,7 @@ void File__ReferenceFilesHelper::List_Compute()
             {
                 if (Sequences[Sequences_Current]->MI->Config.File_Names.size()==1)
                 {
-                    if (MI->Retrieve_Value(StreamKind_Target, StreamPos_Target, "Source").empty())
+                    if (MI->Retrieve_IsEmpty(StreamKind_Target, StreamPos_Target, "Source"))
                         MI->Fill(StreamKind_Target, StreamPos_Target, "Source", File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->MI->Config.File_Names[0]));
                     MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")));
                     MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), "N NT");

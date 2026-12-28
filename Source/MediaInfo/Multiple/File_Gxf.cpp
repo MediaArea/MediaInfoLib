@@ -427,7 +427,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     }
 
                 Merge(*Temp.Parsers[0], Stream_Video, 0, StreamPos_Last);
-                if (Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_FrameRate).empty() && Gxf_FrameRate(Temp.FrameRate_Code))
+                if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate) && Gxf_FrameRate(Temp.FrameRate_Code))
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Gxf_FrameRate(Temp.FrameRate_Code));
                 Fill(Stream_Video, StreamPos_Last, Video_CodecID, Temp.MediaType);
 
@@ -438,7 +438,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
                 Ztring Title=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
-                if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
+                if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
                 //Special cases
@@ -512,7 +512,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     ID=Ztring::ToZtring(StreamID-1)+__T(" / "); //First half of the channel grouping
                 ID+=Ztring::ToZtring(StreamID); //Second half of the channel grouping or standalone
                 Ztring ID_String=ID;
-                if (!Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ID).empty())
+                if (!Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_ID))
                 {
                     ID+=__T('-')+Retrieve(Stream_Audio, StreamPos_Last, Audio_ID);
                     ID_String+=__T('-')+Retrieve(Stream_Audio, StreamPos_Last, Audio_ID_String);
@@ -523,7 +523,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 for (std::map<std::string, Ztring>::iterator Info=Temp.Infos.begin(); Info!=Temp.Infos.end(); ++Info)
                     if (Info->first=="BitRate" && Temp.Parsers[0]->Count_Get(Stream_Audio)>1)
                         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, Pos?Ztring(__T("0")):Info->second, true); // In case of more than 1 audio sub-stream Encoded bit rate is the bit rate of all streams + overhead
-                    else if (Retrieve_Value(Stream_Audio, StreamPos_Last, Info->first.c_str()).empty())
+                    else if (Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Info->first.c_str()))
                         Fill(Stream_Audio, StreamPos_Last, Info->first.c_str(), Info->second);
             }
 
@@ -549,7 +549,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
                 Ztring Title=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
-                if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
+                if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
                 StreamKind_Last=Stream_Max;

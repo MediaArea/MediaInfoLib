@@ -1425,7 +1425,7 @@ void File_DtsUhd::Streams_Fill()
 {
     DTSUHD_ChannelMaskInfo ChannelMaskInfo = DTSUHD_DecodeChannelMask(FrameDescriptor.ChannelMask);
     float32 BitRate_Max=0;
-    if (FrameDuration && Retrieve_Const_Value(Stream_Audio, 0, Audio_BitRate_Maximum).empty()) // Only if not provided by header
+    if (FrameDuration && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate_Maximum)) // Only if not provided by header
     {
         int32u MaxPayload=2048<<FrameDescriptor.MaxPayloadCode;
         BitRate_Max = 8.0f * MaxPayload * ClockRateInHz / FrameDuration; //FrameDuration is in periods of the clock rate

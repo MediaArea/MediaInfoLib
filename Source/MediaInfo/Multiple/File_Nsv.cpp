@@ -967,11 +967,11 @@ void File_Nsv::Data_Parse()
                     switch(Stream_Type[i])
                     {
                         case Stream_Video:
-                                            if (Retrieve_Value(Stream_Video, 0, Video_Delay).empty())
+                                            if (Retrieve_IsEmpty(Stream_Video, 0, Video_Delay))
                                                 Fill(Stream_Video, 0, Video_Delay, float64_int64s(((float64)FrameInfo.PTS)/1000000));
                                             break;
                         case Stream_Audio:
-                                            if (P->AudioDelay!=numeric_limits<int64s>::min() && Retrieve_Value(Stream_Audio, 0, Audio_Delay).empty())
+                                            if (P->AudioDelay!=numeric_limits<int64s>::min() && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Delay))
                                                 Fill(Stream_Audio, 0, Audio_Delay, float64_int64s(((float64)P->AudioDelay)/1000000));
                                             break;
 						default:;

@@ -1782,7 +1782,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, int64u File_Offs
             if (!Config.File_Sizes.empty())
                 Config.File_Sizes[Config.File_Sizes.size()-1]=File_Size_;
 
-            if (Info && !Info->Retrieve_Value(Stream_General, 0, General_FileSize).empty())
+            if (Info && !Info->Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
                 Info->Fill(Stream_General, 0, General_FileSize, File_Size_, 10, true); //TODO: avoid multiple tests of file size field, refactor it in order to have a single place for file size info
         }
     }
@@ -2416,9 +2416,9 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
         CriticalSectionLocker CSL(CS);
         HumanReadable_Fill();
     }
-    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve_Value(StreamKind, StreamPos, "Encoded_Application/String").empty())
+    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Application/String"))
         return Get(StreamKind, StreamPos, __T("Encoded_Application/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve_Value(StreamKind, StreamPos, "Encoded_Library/String").empty())
+    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Library/String"))
         return Get(StreamKind, StreamPos, __T("Encoded_Library/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("Encoded_Library/String") && !MediaInfoLib::Config.ReadByHuman_Get())
     {
@@ -2464,7 +2464,7 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
         CS.Enter();
         size_t Pos=MediaInfoLib::Config.Info_Get(StreamKind).Find(__T("Inform"));
         if (Pos!=Error)
-            Stream[StreamKind][StreamPos](Pos)=Variant::From_Text(InformZtring);
+            Stream[StreamKind][StreamPos].Set(Pos, Variant::From_Text(InformZtring));
     }
 #endif
 

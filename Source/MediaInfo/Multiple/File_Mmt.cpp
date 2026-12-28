@@ -394,12 +394,12 @@ void File_Mmt::Streams_Fill()
 void File_Mmt::Streams_Fill_Service()
 {
     //May be known only after the streams are filled
-    if (TlvStreamId>=0 && Retrieve_Const_Value(Stream_General, 0, General_ID).empty())
+    if (TlvStreamId>=0 && Retrieve_IsEmpty(Stream_General, 0, General_ID))
     {
         Fill(Stream_General, 0, General_ID, (int32u)TlvStreamId);
         Fill(Stream_General, 0, General_ID_String, Get_Hex_ID((int32u)TlvStreamId), true);
     }
-    if (!Sdt_IsParsed || ServiceName.empty() || !Retrieve_Const_Value(Stream_General, 0, General_ServiceName).empty())
+    if (!Sdt_IsParsed || ServiceName.empty() || !Retrieve_IsEmpty(Stream_General, 0, General_ServiceName))
         return;
     Fill(Stream_General, 0, General_ServiceName, ServiceName);
     Fill(Stream_General, 0, General_ServiceProvider, ServiceProvider);
@@ -431,7 +431,7 @@ void File_Mmt::Streams_Finish()
             Open_Buffer_Finalize(Media.Parser.get());
             Merge(*Media.Parser, Media.StreamKind, 0, Media.StreamPos, false); //The content from the signalling is kept
         }
-        if (Media.Framing==Framing_Latm && Retrieve_Const_Value(Stream_Audio, Media.StreamPos, Audio_MuxingMode).empty())
+        if (Media.Framing==Framing_Latm && Retrieve_IsEmpty(Stream_Audio, Media.StreamPos, Audio_MuxingMode))
             Fill(Stream_Audio, Media.StreamPos, Audio_MuxingMode, "LATM");
         if (!Asset)
             continue;
@@ -457,16 +457,16 @@ void File_Mmt::Streams_Finish()
                 Fill(Stream_Video, Media.StreamPos, Video_transfer_characteristics, Mpegv_transfer_characteristics(transfer_characteristics), Unlimited, true, true);
                 if (Transfer>=3)
                 {
-                    if (Retrieve_Const_Value(Stream_Video, Media.StreamPos, Video_colour_primaries).empty())
+                    if (Retrieve_IsEmpty(Stream_Video, Media.StreamPos, Video_colour_primaries))
                         Fill(Stream_Video, Media.StreamPos, Video_colour_primaries, Mpegv_colour_primaries(9));
-                    if (Retrieve_Const_Value(Stream_Video, Media.StreamPos, Video_matrix_coefficients).empty())
+                    if (Retrieve_IsEmpty(Stream_Video, Media.StreamPos, Video_matrix_coefficients))
                         Fill(Stream_Video, Media.StreamPos, Video_matrix_coefficients, Mpegv_matrix_coefficients(9));
                 }
             }
 
             //The elementary stream has priority for the other characteristics
             int32u Height=Mmt_video_resolution_Height(Asset->VideoResolution);
-            if (Height && Retrieve_Const_Value(Stream_Video, Media.StreamPos, Video_Height).empty())
+            if (Height && Retrieve_IsEmpty(Stream_Video, Media.StreamPos, Video_Height))
             {
                 Fill(Stream_Video, Media.StreamPos, Video_Height, Height);
                 if (Asset->VideoAspectRatio==1)
@@ -475,9 +475,9 @@ void File_Mmt::Streams_Finish()
                     Fill(Stream_Video, Media.StreamPos, Video_Width, Height*16/9);
             }
             float64 FrameRate=Mmt_video_frame_rate(Asset->VideoFrameRate);
-            if (FrameRate && Retrieve_Const_Value(Stream_Video, Media.StreamPos, Video_FrameRate).empty())
+            if (FrameRate && Retrieve_IsEmpty(Stream_Video, Media.StreamPos, Video_FrameRate))
                 Fill(Stream_Video, Media.StreamPos, Video_FrameRate, FrameRate, 3);
-            if (Asset->VideoScan!=(int8u)-1 && Retrieve_Const_Value(Stream_Video, Media.StreamPos, Video_ScanType).empty())
+            if (Asset->VideoScan!=(int8u)-1 && Retrieve_IsEmpty(Stream_Video, Media.StreamPos, Video_ScanType))
                 Fill(Stream_Video, Media.StreamPos, Video_ScanType, Asset->VideoScan?"Progressive":"Interlaced");
         }
     }

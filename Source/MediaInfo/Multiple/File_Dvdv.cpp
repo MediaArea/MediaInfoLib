@@ -1415,7 +1415,7 @@ void File_Dvdv::PGC(bool Title)
                 if (Available)
                     Stream_Control_Audio.push_back(Number);
 
-                if (Available && Pos<Count_Get(Stream_Audio) && Retrieve_Value(Stream_Audio, Pos, Text_ID).empty() && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
+                if (Available && Pos<Count_Get(Stream_Audio) && Retrieve_IsEmpty(Stream_Audio, Pos, Text_ID) && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
                 {
                     int8u ToAdd=0;
                     if (Retrieve(Stream_Audio, Pos, Audio_Format)==__T("AC-3"))
@@ -1453,7 +1453,7 @@ void File_Dvdv::PGC(bool Title)
                     Stream_Control_SubPicture_PanScan.push_back(Number_PanScan);
                 }
 
-                if (Available && Pos<Count_Get(Stream_Text) && Retrieve_Value(Stream_Text, Pos, Text_ID).empty() && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
+                if (Available && Pos<Count_Get(Stream_Text) && Retrieve_IsEmpty(Stream_Text, Pos, Text_ID) && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
                 {
                     auto ID=0x20+Number_Wide;
                     Fill(Stream_Text, Pos, Text_ID, __T("189-")+Ztring::ToZtring(ID));

@@ -58,6 +58,7 @@
 
 //---------------------------------------------------------------------------
 #include "ZenLib/Ztring.h"
+#include <cassert>
 #include <cfloat>
 #include <climits>
 #include <cstdint>
@@ -275,8 +276,10 @@ public:
     size_t size() const;            //Count of positions: count of items of a list, last filled position of a table + 1
     size_t Count() const;           //Count of items stored
     const Variant& operator[](size_t Pos) const; //Item at this position, the value which holds nothing if there is none
-    Variant& operator()(size_t Pos); //Item at this position, created if there is none (the references to the other items are no more valid)
-    Variant* Find(size_t Pos);      //Item at this position, NULL if there is none
+    bool Has(size_t Pos) const;     //Is there a value at this position? For a table, only its index is read (1 bit per position)
+    Variant& operator()(size_t Pos); //Item at this position, created if there is none (the references to the other items are no more valid). In a table, it must then receive a value: Set() if this value may hold nothing
+    void Set(size_t Pos, Variant v); //Value at this position, removed if v holds nothing
+    Variant* Find(size_t Pos);      //Item at this position, NULL if there is none. In a table, it must keep a value: Clear() to remove it
     void Clear(size_t Pos);         //Item at this position holds nothing, the other items keep their position
     template<typename F>
     void ForEach(F&& Function) const; //Function(size_t Pos, const Variant& Item) for each item which holds something, by position
@@ -2317,6 +2320,27 @@ inline const Variant& Variant::operator[](size_t Pos) const
         return B && Pos<B->Size?List_Items(B)[Pos]:None();
     }
     return IsTable()?Table_Get(Pos):None();
+}
+
+//---------------------------------------------------------------------------
+inline bool Variant::Has(size_t Pos) const
+{
+    if (!IsTable())
+        return !(*this)[Pos].empty();
+    const table_block* T=Table_Block();
+    size_t Word_Pos=Pos>>6;
+    bool Has_Value=Word_Pos<T->Words && ((Table_Index(T)[Word_Pos].Bits>>(Pos&63))&1);
+    assert(Has_Value==!Table_Get(Pos).empty()); //A table has no item which holds nothing
+    return Has_Value;
+}
+
+//---------------------------------------------------------------------------
+inline void Variant::Set(size_t Pos, Variant v)
+{
+    if (v.empty())
+        Clear(Pos);
+    else
+        (*this)(Pos)=std::move(v);
 }
 
 //---------------------------------------------------------------------------

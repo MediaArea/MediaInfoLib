@@ -1495,7 +1495,7 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     };
     auto HasValues = [&](const pair<File__Analyze*, size_t>& Source) {
         for (const auto Field : Fields)
-            if (!Source.first->Retrieve_Const_Value(StreamKind, Source.second, Field).empty())
+            if (!Source.first->Retrieve_IsEmpty(StreamKind, Source.second, Field))
                 return true;
         return false;
     };
@@ -2732,7 +2732,7 @@ void File_Jpeg::SOF_(int8u Encoding)
             Accept("JPEG");
             Fill("JPEG");
 
-            if (Retrieve_Const_Value(Stream_General, 0, General_Format).empty()) {
+            if (Retrieve_IsEmpty(Stream_General, 0, General_Format)) {
                 Fill(Stream_General, 0, General_Format, "JPEG");
             }
             if (Count_Get(StreamKind_Last)==0)
@@ -2760,7 +2760,7 @@ void File_Jpeg::SOF_(int8u Encoding)
 
             //ColorSpace from http://docs.oracle.com/javase/1.4.2/docs/api/javax/imageio/metadata/doc-files/jpeg_metadata.html
             //TODO: if APPE_Adobe0_transform is present, indicate that K is inverted, see http://halicery.com/Image/jpeg/JPEGCMYK.html
-            if (Retrieve_Const_Value(StreamKind_Last, StreamPos_Last, "ColorSpace").empty())
+            if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "ColorSpace"))
             {
             switch (APPE_Adobe0_transform)
             {

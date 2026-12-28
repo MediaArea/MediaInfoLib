@@ -164,11 +164,11 @@ void File_Caf::data()
     //Parsing
     Skip_XX(Element_Size,                                       "Data");
 
-    Fill(Stream_Audio, 0, Retrieve_Value(Stream_Audio, 0, Audio_Source_Duration).empty()?Audio_StreamSize:Audio_Source_StreamSize, Element_Size);
+    Fill(Stream_Audio, 0, Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration)?Audio_StreamSize:Audio_Source_StreamSize, Element_Size);
 
     //TODO: put this code in the common section Streams_Finish_StreamOnly()
     int64u BitRate=Retrieve_Value(Stream_Audio, 0, "BitRate").To_int64u();
-    if (BitRate && Element_Size && Retrieve_Value(Stream_Audio, 0, Audio_Source_Duration).empty() && Retrieve_Value(Stream_Audio, 0, Audio_Duration).empty())
+    if (BitRate && Element_Size && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Duration))
         Fill(Stream_Audio, 0, Audio_Duration, Element_Size*8*1000/BitRate);
 }
 

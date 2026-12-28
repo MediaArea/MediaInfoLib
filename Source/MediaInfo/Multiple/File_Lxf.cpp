@@ -216,7 +216,7 @@ void File_Lxf::Streams_Fill()
             Streams_Fill_PerStream(Audios[Pos].Parsers[0], Stream_Audio, Pos, Audios[Pos].Format);
 
     //FrameRate
-    if (FrameRate && Retrieve_Value(Stream_Video, 0, Video_FrameRate).empty())
+    if (FrameRate && Retrieve_IsEmpty(Stream_Video, 0, Video_FrameRate))
         Fill(Stream_Video, 0, Video_FrameRate, FrameRate, 3);
 }
 
@@ -255,7 +255,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
         Ztring Title=Parser->Retrieve(Stream_General, 0, General_Title);
-        if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
+        if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
 
         #if MEDIAINFO_DEMUX
@@ -267,7 +267,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
                         if (Parser->Count_Get(Stream_Audio) && Parser->Retrieve(Stream_Audio, 0, Audio_MuxingMode)==__T("SMPTE ST 337") && Parser_Pos%2)
                             ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos-1)+__T(" / ");
                         ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos);
-                        if (!Parser->Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).empty())
+                        if (!Parser->Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, General_ID))
                             ID+=__T('-')+Parser->Retrieve((stream_t)StreamKind, StreamPos, General_ID);
                         Fill((stream_t)StreamKind, Count_Get((stream_t)StreamKind)-Parser->Count_Get((stream_t)StreamKind)+StreamPos, General_ID, ID, true);
                     }
@@ -296,7 +296,7 @@ void File_Lxf::Streams_Finish()
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
         Ztring Title=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_Title);
-        if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
+        if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }
     if (Videos.size()>1 && Videos[1].Parsers.size()==1) //TODO: better handling of fill/finish for Ancillary data
@@ -311,9 +311,9 @@ void File_Lxf::Streams_Finish()
         int64u FrameCount=float64_int64s(((float64)(Audios_Header.TimeStamp_End-Audios_Header.TimeStamp_Begin))/Audios_Header.Duration_First);
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
         {
-            if (Retrieve_Value(Stream_Audio, Pos, Audio_Duration).empty())
+            if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Duration))
                 Fill(Stream_Audio, Pos, Audio_Duration, Duration);
-            if (Retrieve_Value(Stream_Audio, Pos, Audio_FrameCount).empty())
+            if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount))
                 Fill(Stream_Audio, Pos, Audio_FrameCount, FrameCount);
         }
         Info_General_StreamSize+=FrameCount*0x48;
@@ -327,7 +327,7 @@ void File_Lxf::Streams_Finish()
                 Fill(Stream_Video, Pos, Video_Duration, Duration, 10, true);
         Info_General_StreamSize+=FrameCount*0x48;
 
-        if (Count_Get(Stream_Video)==1 && Retrieve_Value(Stream_Video, 0, Video_BitRate).empty())
+        if (Count_Get(Stream_Video)==1 && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate))
         {
             for (size_t Pos=0; Pos<Videos.size(); Pos++)
                 if (Videos[Pos].BytesPerFrame!=(int64u)-1)

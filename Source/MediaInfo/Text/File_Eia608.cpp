@@ -145,7 +145,7 @@ void File_Eia608::Streams_Fill()
                 servicedescriptors608::iterator ServiceDescriptor=ServiceDescriptors->ServiceDescriptors608.find(cc_type);
                 if (ServiceDescriptor!=ServiceDescriptors->ServiceDescriptors608.end())
                 {
-                    if (Pos==0 && Retrieve_Value(Stream_Text, StreamPos_Last, Text_Language).empty()) //Only CC1/CC3
+                    if (Pos==0 && Retrieve_IsEmpty(Stream_Text, StreamPos_Last, Text_Language)) //Only CC1/CC3
                         Fill(Stream_Text, StreamPos_Last, Text_Language, ServiceDescriptor->second.language, true);
                     Fill(Stream_Text, StreamPos_Last, "CaptionServiceDescriptor_IsPresent", "Yes", Unlimited, true, true);
                     Fill_SetOptions(Stream_Text, StreamPos_Last, "CaptionServiceDescriptor_IsPresent", "N NT");
@@ -619,7 +619,7 @@ void File_Eia608::XDS_Current_ProgramName()
     Ztring Value;
     Value.From_UTF8(ValueS.c_str());
     Element_Info1(__T("Program Name=")+Value);
-    if (Retrieve_Value(Stream_General, 0, General_Title).empty())
+    if (Retrieve_IsEmpty(Stream_General, 0, General_Title))
         Fill(Stream_General, 0, General_Title, Value);
 }
 

@@ -207,7 +207,7 @@ void File_Aac::Streams_Fill()
         default           : ;
     }
 
-    if (Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame).empty())
+    if (Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame))
     {
     int16u frame_length_Multiplier=1;
     if (!MediaInfoLib::Config.LegacyStreamDisplay_Get() && Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_Format).find(__T("AAC"))==0 && Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_Format_Settings_SBR).find(__T("Yes"))==0)
@@ -262,13 +262,13 @@ void File_Aac::Streams_Finish()
     }
 
     bool AllFramesAreCounted=(Mode==Mode_ADTS || Mode==Mode_LATM) && !IsSub && Frame_Count_NotParsedIncluded && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size; //All frames up to the end of the file
-    if (AllFramesAreCounted && Retrieve_Const_Value(Stream_Audio, 0, Audio_StreamSize).empty())
+    if (AllFramesAreCounted && Retrieve_IsEmpty(Stream_Audio, 0, Audio_StreamSize))
     {
         Fill(Stream_Audio, 0, Audio_StreamSize, FrameSize_Total);
         if (File_Size>TagsSize+File_BeginPaddingSize+FrameSize_Total)
             Fill(Stream_General, 0, General_StreamSize, File_Size-(TagsSize+File_BeginPaddingSize+FrameSize_Total)); //Bytes neither in a frame nor in a tag, the tags helper adds the tags and the zero bytes at the beginning of the file
     }
-    else if ((Mode==Mode_ADTS || Mode==Mode_LATM) && !IsSub && LastFrame_End!=(int64u)-1 && File_Size!=(int64u)-1 && File_Offset+Buffer_Size==File_Size && Retrieve_Const_Value(Stream_Audio, 0, Audio_StreamSize).empty())
+    else if ((Mode==Mode_ADTS || Mode==Mode_LATM) && !IsSub && LastFrame_End!=(int64u)-1 && File_Size!=(int64u)-1 && File_Offset+Buffer_Size==File_Size && Retrieve_IsEmpty(Stream_Audio, 0, Audio_StreamSize))
     {
         //Last frames parsed after a jump, the end tags are parsed after them or were parsed before them
         int64u TagsSize_AfterLastFrame=TagsSize-LastFrame_TagsSize;
@@ -309,7 +309,7 @@ void File_Aac::Streams_Finish()
             Fill(Stream_Audio, 0, Audio_BitRate_Mode, "CBR");
         }
     }
-    if (AllFramesAreCounted && Frequency_b && Retrieve_Const_Value(Stream_Audio, 0, Audio_Duration).empty())
+    if (AllFramesAreCounted && Frequency_b && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Duration))
     {
         bool FrameLength_IsKnown;
         if (Mode==Mode_LATM)
@@ -337,14 +337,14 @@ void File_Aac::Streams_Finish()
             Fill(Stream_Audio, 0, Audio_Duration, ((float64)Frame_Count_NotParsedIncluded)*frame_length/Frequency_b*1000, 0);
     }
 
-    if (Mode==Mode_ADTS && !ChannelCount_Temp && ChannelPos_Temp && Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).empty())
+    if (Mode==Mode_ADTS && !ChannelCount_Temp && ChannelPos_Temp && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Channel_s_))
         Fill(Stream_Audio, 0, Audio_Channel_s_, ChannelPos_Temp);
 
     #if MEDIAINFO_CONFORMANCE
         if (audioObjectType==42 && !ConformanceFlags) {
             ConformanceFlags.set(Usac);
         }
-        if (Retrieve_Const_Value(Stream_Audio, 0, "ConformanceErrors").empty() && Retrieve_Const_Value(Stream_Audio, 0, "ConformanceWarnings").empty() && Retrieve_Const_Value(Stream_Audio, 0, "ConformanceInfos").empty()) { //TODO: check why called twice in some cases
+        if (Retrieve_IsEmpty(Stream_Audio, 0, "ConformanceErrors") && Retrieve_IsEmpty(Stream_Audio, 0, "ConformanceWarnings") && Retrieve_IsEmpty(Stream_Audio, 0, "ConformanceInfos")) { //TODO: check why called twice in some cases
         if (ProfileLevel.profile != UnknownAudio && ProfileLevel.profile != UnspecifiedAudio
             && ((audioObjectType == 42 && !ConformanceFlags[BaselineUsac] && !ConformanceFlags[xHEAAC])
              || (audioObjectType != 42 && (ConformanceFlags[BaselineUsac] || (ConformanceFlags[xHEAAC] && audioObjectType != 2 && audioObjectType != 5 && audioObjectType != 29))))) {

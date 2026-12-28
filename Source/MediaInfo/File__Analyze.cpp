@@ -1563,7 +1563,7 @@ void File__Analyze::Hash_Fill ()
         Ztring Temp;
         Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
         string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
-        if (Config->File_Names_Pos<=1 && !Retrieve_Value(Stream_General, 0, HashPos.c_str()).empty() && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
+        if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
             Clear(Stream_General, 0, HashPos.c_str());
         Fill(Stream_General, 0, HashPos.c_str(), Temp);
         if (Config->File_Names_Pos<=1)
@@ -1909,7 +1909,7 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
         if (Element[Pos].Next==File_Size)
             Element[Pos].Next=File_Size_;
     File_Size=File_Size_;
-    if (!IsSub && Count_Get(Stream_General) && Retrieve_Const_Value(Stream_General, 0, General_FileSize).empty())
+    if (!IsSub && Count_Get(Stream_General) && Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
     {
         Fill(Stream_General, 0, General_FileSize, File_Size);
         if (Status[IsFinished]) //Size known after the end of the parsing (e.g. stdin read to its end), the values derived from it are filled again
@@ -4550,7 +4550,7 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
     }
 
     //Frame count
-    if (Config->ParseSpeed>=1 && StreamSource==IsStream && Frame_Count && Frame_Count!=(int64u)-1 && Retrieve_Value(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_FrameCount)).empty())
+    if (Config->ParseSpeed>=1 && StreamSource==IsStream && Frame_Count && Frame_Count!=(int64u)-1 && Retrieve_IsEmpty(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_FrameCount)))
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_FrameCount), Frame_Count);
 }
 
@@ -5409,7 +5409,7 @@ void File__Analyze::Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos,
             break;
         }
         const auto Parent = Field.substr(0, Space);
-        if (Retrieve_Const_Value(StreamKind, StreamPos, Parent.c_str()).empty()) {
+        if (Retrieve_IsEmpty(StreamKind, StreamPos, Parent.c_str())) {
             Fill(StreamKind, StreamPos, Parent.c_str(), "Yes");
         }
     }
@@ -5417,7 +5417,7 @@ void File__Analyze::Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos,
     if (ReplaceYes && Retrieve_Const(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
         Clear(StreamKind, StreamPos, Field.c_str());
     }
-    const auto IsNew = Retrieve_Const_Value(StreamKind, StreamPos, Field.c_str()).empty();
+    const auto IsNew = Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());
     Fill(StreamKind, StreamPos, Field.c_str(), Text);
     if (!Data.empty()) {
         Fill_SetConformance(StreamKind, StreamPos, Field.c_str(), Data, IsNew);
@@ -5432,7 +5432,7 @@ void File__Analyze::Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos
     const auto Field = string("Conformance") + Conformance_Type_String[Message.Level] + ' ' + conformance::Field_Get(Id, Args);
     const auto Text = conformance::Text_Get(Id, Args);
     #if MEDIAINFO_CONFORMANCE
-        const auto IsNew = Replace || Retrieve_Const_Value(StreamKind, StreamPos, Field.c_str()).empty();
+        const auto IsNew = Replace || Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());
     #endif //MEDIAINFO_CONFORMANCE
     Fill(StreamKind, StreamPos, Field.c_str(), Text, true, Replace);
     #if MEDIAINFO_CONFORMANCE

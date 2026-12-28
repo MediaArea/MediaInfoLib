@@ -843,10 +843,10 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             //LATM
             complete_stream::transport_stream::iod_ess::iterator IOD_ES=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.find(Complete_Stream->Streams[StreamID]->FMC_ES_ID);
             #ifdef MEDIAINFO_MPEG4_YES
-                if (IOD_ES!=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.end() && IOD_ES->second.SLConfig && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_MuxingMode).empty())
+                if (IOD_ES!=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.end() && IOD_ES->second.SLConfig && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_MuxingMode))
                     Fill(Stream_Audio, StreamPos_Last, Audio_MuxingMode, "SL");
             #endif
-            if (Complete_Stream->Streams[StreamID]->stream_type==0x11 && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_MuxingMode).empty())
+            if (Complete_Stream->Streams[StreamID]->stream_type==0x11 && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_MuxingMode))
                 Fill(Stream_Audio, StreamPos_Last, Audio_MuxingMode, "LATM");
         }
 
@@ -892,7 +892,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 Stream_Prepare(StreamKind_Last);
             }
         }
-        if (StreamKind_Last!=Stream_Max && Retrieve_Const_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
+        if (StreamKind_Last!=Stream_Max && Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format)))
         {
             auto format_identifier=Temp->registration_format_identifier;
             if (!format_identifier)
@@ -1005,7 +1005,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     }
                 }
 
-                if (Retrieve_Value((stream_t)StreamKind, StreamPos, First.c_str()).empty())
+                if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, First.c_str()))
                 {
                     //Special case : DTS Neural
                     if ((stream_t)StreamKind==Stream_Audio && First=="Matrix_ChannelPositions" && Info->second.find(__T("DTS Neural Audio "))==0)
@@ -1213,7 +1213,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
         {
             for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {
-                if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Info->first.c_str()).empty())
+                if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                     Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
             }
             //TS info kept, the streams are filled again by the next update

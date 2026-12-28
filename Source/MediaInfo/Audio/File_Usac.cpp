@@ -2196,7 +2196,7 @@ void File_Usac::Fill_Loudness(const char* Prefix, bool NoConCh)
                 Fill(Stream_Audio, 0, "ConformanceCheck/Short", "Invalid: Default loudnessInfo incomplete");
             }
         }
-        if (!Retrieve_Const_Value(Stream_Audio, 0, "ConformanceCheck/Short").empty())
+        if (!Retrieve_IsEmpty(Stream_Audio, 0, "ConformanceCheck/Short"))
         {
             Fill_SetOptions(Stream_Audio, 0, "ConformanceCheck", "N NT"); // Hidden in text output (deprecated)
             Fill_SetOptions(Stream_Audio, 0, "ConformanceCheck/Short", "N NT"); // Hidden in text output

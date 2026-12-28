@@ -646,7 +646,7 @@ void File_Ttml::Read_Buffer_Continue()
     Tt_Attribute=Root->Attribute("ittp:aspectRatio");
     if (!Tt_Attribute)
         Tt_Attribute=Root->Attribute("aspectRatio");
-    if (Tt_Attribute && Retrieve_Const_Value(Stream_Text, 0, Text_DisplayAspectRatio).empty())
+    if (Tt_Attribute && Retrieve_IsEmpty(Stream_Text, 0, Text_DisplayAspectRatio))
     {
         int64u DisplayAspectRatio_Num=atoi(Tt_Attribute);
         if (const char* Tt_Attribute_Space=strchr(Tt_Attribute, ' '))
@@ -700,14 +700,14 @@ void File_Ttml::Read_Buffer_Continue()
     Tt_Attribute=Root->Attribute("xml:lang");
     if (!Tt_Attribute)
         Tt_Attribute=Root->Attribute("lang");
-    if (Tt_Attribute && Retrieve_Const_Value(Stream_Text, 0, Text_Language).empty())
+    if (Tt_Attribute && Retrieve_IsEmpty(Stream_Text, 0, Text_Language))
     {
         Fill(Stream_Text, 0, Text_Language, Tt_Attribute);
     }
     Tt_Attribute=Root->Attribute("ttp:timeBase");
     if (!Tt_Attribute)
         Tt_Attribute=Root->Attribute("timeBase");
-    if (Tt_Attribute && Retrieve_Const_Value(Stream_Text, 0, "Duration_Base").empty())
+    if (Tt_Attribute && Retrieve_IsEmpty(Stream_Text, 0, "Duration_Base"))
     {
         for (size_t i=0; i<Ttml_timeBase_Size; i++)
         {

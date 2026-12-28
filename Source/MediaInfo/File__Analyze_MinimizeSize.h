@@ -1372,6 +1372,8 @@ public :
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter);
     Variant Retrieve_Const_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
+    bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Is there no value? Without a copy of the value
+    bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, const char* Parameter);
     const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, size_t Parameter);
     const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, const Ztring& Parameter);
 

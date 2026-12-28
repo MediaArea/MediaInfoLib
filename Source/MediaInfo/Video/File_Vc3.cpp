@@ -545,7 +545,7 @@ void File_Vc3::Streams_Finish()
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
             Ztring Title=Cdp_Parser->Retrieve(Stream_General, 0, General_Title);
-            if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
+            if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }
     #endif //defined(MEDIAINFO_CDP_YES)

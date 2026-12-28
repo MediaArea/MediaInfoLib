@@ -383,7 +383,7 @@ void File_MpegPs::Streams_Fill_PerStream(size_t StreamID, ps_stream &Temp, kindo
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
         Ztring Title=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
-        if (!Title.empty() && Retrieve_Value(Stream_General, 0, General_Title).empty())
+        if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }
 
@@ -467,9 +467,9 @@ void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Tem
         //Common
         Streams_Fill_PerStream_ID(StreamID, Temp, KindOfStream, StreamPos, StreamPos-Temp.StreamPos);
 
-        if (Retrieve_Value(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Format)).empty() && Temp.stream_type!=0)
+        if (Retrieve_IsEmpty(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Format)) && Temp.stream_type!=0)
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Format), Mpeg_Psi_stream_type_Format(Temp.stream_type, 0x0000));
-        if (Retrieve_Value(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Codec)).empty() && Temp.stream_type!=0)
+        if (Retrieve_IsEmpty(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Codec)) && Temp.stream_type!=0)
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Codec), Mpeg_Psi_stream_type_Codec(Temp.stream_type, 0x0000));
 
         if (Temp.TimeStamp_Start.PTS.TimeStamp!=(int64u)-1)
@@ -499,7 +499,7 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
     {
         Ztring ID; ID.From_Number(StreamID);
         Ztring ID_String = Get_Hex_ID(StreamID);
-        if (!Retrieve_Value(StreamKind_Last, StreamPos, General_ID).empty())
+        if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos, General_ID))
         {
             Fill(StreamKind_Last, StreamPos, General_ID, StreamID);
             Ztring ID_String = Get_Hex_ID(StreamID);
@@ -513,15 +513,15 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
         Ztring ID=__T("189");
         if (StreamID)
             ID+=__T("-")+Ztring::ToZtring(StreamID);
-        if (!Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).empty())
+        if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID))
             ID+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
         Ztring ID_String=__T("189 (0xBD)");
         if (StreamID)
             ID_String+=__T("-")+ Get_Hex_ID(StreamID);
-        if (!Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID_String).empty())
+        if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID_String))
             ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID_String);
-        else if (!Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).empty())
+        else if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID))
             ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
         Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         if (StreamID)
@@ -812,7 +812,7 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
 
     //Duration if it is missing from the parser
     int64u Duration=0;
-    if (Temp.StreamKind!=Stream_Max && Retrieve_Value(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)).empty())
+    if (Temp.StreamKind!=Stream_Max && Retrieve_IsEmpty(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)))
     {
          StreamKind_Last=Temp.StreamKind;
          StreamPos_Last=Temp.StreamPos;
@@ -859,13 +859,13 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
             }
         }
     }
-    if (!Duration && !Retrieve_Value(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)).empty())
+    if (!Duration && !Retrieve_IsEmpty(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)))
         Duration=Retrieve_Value(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)).To_int64u();
     if (Duration)
     {
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                if ((IsSub || (KindOfStream==KindOfStream_Main && Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_int64u()==StreamID)) && Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration)).empty())
+                if ((IsSub || (KindOfStream==KindOfStream_Main && Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_int64u()==StreamID)) && Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration)))
                     Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration), Duration);
     }
 
@@ -3353,7 +3353,7 @@ void File_MpegPs::private_stream_2_TSHV_A1()
 
     FILLING_BEGIN();
         Ztring Date_Time=Ztring().Date_From_Numbers(year/0x10*10+year%0x10, month/0x10*10+month%0x10, day/0x10*10+day%0x10, hour/0x10*10+hour%0x10, minute/0x10*10+minute%0x10, second/0x10*10+second%0x10);
-        if (Retrieve_Value(Stream_General, 0, General_Encoded_Date).empty())
+        if (Retrieve_IsEmpty(Stream_General, 0, General_Encoded_Date))
         {
             Fill(Stream_General, 0, General_Encoded_Date, Date_Time);
             Fill(Stream_General, 0, General_Duration_Start, Date_Time);
