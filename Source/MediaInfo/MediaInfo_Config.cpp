@@ -2448,6 +2448,15 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
             Language_Set((stream_t)StreamKind);
 }
 
+//---------------------------------------------------------------------------
+// Translated text, or the text itself if there is no translation. Unknown texts (names of fields, values...) are not added to the table
+static Ztring Language_Find(const Translation& Language, const Ztring& Value)
+{
+    const auto Item=Language.find(Value);
+    return Item==Language.end()?Value:Item->second;
+}
+
+//---------------------------------------------------------------------------
 void MediaInfo_Config::Language_Set (stream_t StreamKind)
 {
     //CriticalSectionLocker CSL(CS); //No, only used internaly
@@ -2474,15 +2483,15 @@ void MediaInfo_Config::Language_Set (stream_t StreamKind)
         {
             Ztring ToReplace1=ToReplace.SubString(Ztring(), __T("/"));
             Ztring ToReplace2=ToReplace.SubString(__T("/"), Ztring());
-            Info[StreamKind](Pos, Info_Name_Text)=Language.Get(ToReplace1);
+            Info[StreamKind](Pos, Info_Name_Text)=Language_Find(Language, ToReplace1);
             Info[StreamKind](Pos, Info_Name_Text)+=__T("/");
-            Info[StreamKind](Pos, Info_Name_Text)+=Language.Get(ToReplace2);
+            Info[StreamKind](Pos, Info_Name_Text)+=Language_Find(Language, ToReplace2);
         }
         else
-            Info[StreamKind](Pos, Info_Name_Text)=Language.Get(ToReplace);
+            Info[StreamKind](Pos, Info_Name_Text)=Language_Find(Language, ToReplace);
         //Strings - Info_Measure_Text
         Info[StreamKind](Pos, Info_Measure_Text).clear(); //I don(t know why, but if I don't do this Delphi/C# debugger make crashing the calling program
-        Info[StreamKind](Pos, Info_Measure_Text)=Language.Get(Info[StreamKind](Pos, Info_Measure));
+        Info[StreamKind](Pos, Info_Measure_Text)=Language_Find(Language, Info[StreamKind](Pos, Info_Measure));
         //Slashes
 
     }
@@ -2519,10 +2528,10 @@ Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
     if (Value.find(__T(" / "))==string::npos)
     {
         if (Value.size()<7 || Value.find(__T("/String"))+7!=Value.size())
-            return Language.Get(Value);
+            return Language_Find(Language, Value);
         Ztring Temp(Value);
         Temp.resize(Value.size()-7);
-        return Language.Get(Temp);
+        return Language_Find(Language, Temp);
     }
 
     ZtringList List;
@@ -2531,7 +2540,7 @@ Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
 
     //Per value
     for (size_t Pos=0; Pos<List.size(); Pos++)
-        List[Pos]=Language.Get(List[Pos]);
+        List[Pos]=Language_Find(Language, List[Pos]);
 
     return List.Read();
 }
