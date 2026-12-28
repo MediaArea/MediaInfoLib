@@ -1159,8 +1159,8 @@ Ztring Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
             ToReturn+=__T("\t\t\t\t</bms:dataFormat>\n");
         }
 
-        //format - ClosedCaptionsPresent
-        if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptionsPresent")).empty())
+        //format - ClosedCaptions_Present
+        if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptions_Present")).empty())
         {
             if (Version<Version_1_2)
                 ToReturn+=__T("\t\t\t\t<!-- Not valid in XSD\n");

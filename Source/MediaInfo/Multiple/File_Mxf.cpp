@@ -14996,10 +14996,10 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                     //if (MediaInfoLib::Config.Iso639_Find(AS11->second.PrimaryAudioLanguage).empty())
                                                     //    Fill(Stream_Other, StreamPos_Last, "PrimaryAudioLanguage/String", MediaInfoLib::Config.Iso639_Translate(AS11->second.PrimaryAudioLanguage));
                                                     if (AS11->second.ClosedCaptionsPresent<2)
-                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptionsPresent", AS11->second.ClosedCaptionsPresent?"Yes":"No");
+                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptions_Present", AS11->second.ClosedCaptionsPresent?"Yes":"No");
                                                     if (AS11->second.ClosedCaptionsType<Mxf_AS11_ClosedCaptionType_Count)
-                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptionType", Mxf_AS11_ClosedCaptionType[AS11->second.ClosedCaptionsType]);
-                                                    Fill(Stream_Other, StreamPos_Last, "ClosedCaptionsLanguage", AS11->second.ClosedCaptionsLanguage);
+                                                        Fill(Stream_Other, StreamPos_Last, "ClosedCaptions_Type", Mxf_AS11_ClosedCaptionType[AS11->second.ClosedCaptionsType]);
+                                                    Fill(Stream_Other, StreamPos_Last, "ClosedCaptions_Language", AS11->second.ClosedCaptionsLanguage);
                                                     break;
                     case as11::Type_Segmentation:
                                                     Fill(Stream_Other, StreamPos_Last, "Format", "AS-11 Segmentation", Unlimited, true, true);

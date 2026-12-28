@@ -270,9 +270,9 @@ ChromaSubsampling;Chroma subsampling
 Classifier;Content classifier
 Close;Close
 Close all before open;Close all before open
-ClosedCaptionsLanguage;Closed Captions Language
-ClosedCaptionsPresent;Closed Captions Present
-ClosedCaptionsType;Closed Captions Type
+ClosedCaptions_Language;Closed Captions Language
+ClosedCaptions_Present;Closed Captions Present
+ClosedCaptions_Type;Closed Captions Type
 CMVersion;CM version
 Codec;Codec
 Codec_Description;Codec description

@@ -1672,8 +1672,8 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Text); Pos++)
         EbuCore_Transform_Text(Node_Format, MI, Pos);
 
-    //format - ClosedCaptionsPresent
-    if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptionsPresent")).empty())
+    //format - ClosedCaptions_Present
+    if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptions_Present")).empty())
     {
         Node* Child=Node_Format->Add_Child("ebucore:dataFormat", true);
         Node* Child2=Child->Add_Child("ebucore:captioningFormat", "", "captioningPresenceFlag", MI.Get(Stream_Other, As11_Core_Pos, __T("OpenCaptionsPresent"))==__T("Yes")?"true":"false", true);
