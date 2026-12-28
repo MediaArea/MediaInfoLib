@@ -154,29 +154,6 @@ ZtringListList File__Base::Stream_More_Texts(const Variant& Lines)
 }
 
 //---------------------------------------------------------------------------
-Variant File__Base::Stream_More_From(const ZtringListList& Texts)
-{
-    Variant Lines;
-    if (Texts.empty())
-        return Lines;
-    Lines.reserve(Texts.size());
-    for (const ZtringList& Texts_Line : Texts)
-    {
-        Variant Line;
-        const size_t Line_Size=Texts_Line.size();
-        if (Line_Size)
-        {
-            Line.resize(Line_Size);
-            for (size_t Pos=0; Pos<Line_Size; Pos++)
-                if (!Texts_Line[Pos].empty())
-                    Line(Pos)=Pos==(size_t)Info_Text?Variant::From_Text(Texts_Line[Pos]):Variant(Texts_Line[Pos]);
-        }
-        Lines.push_back(std::move(Line));
-    }
-    return Lines;
-}
-
-//---------------------------------------------------------------------------
 size_t File__Base::Stream_More_Line_Find(const Variant& Lines, const Ztring& ToFind, size_t KindOfSearch)
 {
     const size_t Lines_Size=Lines.size();
