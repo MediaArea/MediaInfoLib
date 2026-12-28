@@ -576,7 +576,7 @@ void File_Mpega::Streams_Finish()
     if (FrameInfo.PTS!=(int64u)-1 && FrameInfo.PTS>PTS_Begin && FrameInfo.PTS-PTS_Begin>TagFrames_Duration)
     {
         auto Duration = ((float64)(FrameInfo.PTS - PTS_Begin - TagFrames_Duration)) / 1000000;
-        const Variant ExpectedDurationS = Retrieve_Const_Value(Stream_Audio, 0, Audio_Duration);
+        const Variant ExpectedDurationS = Retrieve_Value(Stream_Audio, 0, Audio_Duration);
         if (!ExpectedDurationS.empty()) {
             DurationIssue(float64_int64s(Duration), ExpectedDurationS.To_int64u(), false, "MPEG-Audio");
         }

@@ -270,7 +270,7 @@ void File_Riff::Streams_Finish ()
         bool HasBroadcastMetadata=BroadcastMetadata && !BroadcastMetadata->empty();
         if (HasAdm || !HasBroadcastMetadata) //XML chunks may carry only other metadata (ITU-R BS.2088-2 9)
             Merge(*Adm, Stream_Audio, 0, 0);
-        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve_Const(Stream_General, 0, General_CompliantWith));
+        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve(Stream_General, 0, General_CompliantWith));
         if (HasBroadcastMetadata)
         {
             //ITU-R BS.2088-2: XML metadata should be used, bext or ubxt content is replaced
@@ -278,9 +278,9 @@ void File_Riff::Streams_Finish ()
             {
                 if (Value_String.empty())
                     return;
-                Ztring Current=Retrieve_Const(Stream_General, 0, Parameter);
+                Ztring Current=Retrieve(Stream_General, 0, Parameter);
                 Fill(Stream_General, 0, Parameter, Value_String, true, true);
-                const auto& New=Retrieve_Const(Stream_General, 0, Parameter);
+                const auto& New=Retrieve(Stream_General, 0, Parameter);
                 if (!Current.empty() && Current!=New)
                 {
                     const char* Legacy=IsText?(ubxt_Present?"ubxt":"bext"):(bext_Present?"bext":"ubxt");
@@ -309,7 +309,7 @@ void File_Riff::Streams_Finish ()
     if (DolbyAudioMetadata) //After ADM for having content inside ADM stuff
         DolbyAudioMetadata->Merge(*this, 0);
     #if defined(MEDIAINFO_ADM_YES)
-    if (Adm && (!DolbyAudioMetadata || !DolbyAudioMetadata->HasSegment9) && Retrieve_Const(Stream_Audio, 0, "AdmProfile_Format")==__T("Dolby Atmos Master"))
+    if (Adm && (!DolbyAudioMetadata || !DolbyAudioMetadata->HasSegment9) && Retrieve(Stream_Audio, 0, "AdmProfile_Format")==__T("Dolby Atmos Master"))
     {
         Clear(Stream_Audio, 0, "AdmProfile");
         Clear(Stream_Audio, 0, "AdmProfile_Format");

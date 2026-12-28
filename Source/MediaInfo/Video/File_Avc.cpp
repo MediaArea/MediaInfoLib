@@ -1112,7 +1112,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
             }
         }
         Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP_Detect(PictureTypes));
-        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_Const(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && FrameRate && FrameSizes.size()==1)
+        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && FrameRate && FrameSizes.size()==1)
         {
             Fill(Stream_Video, 0, Video_BitRate, FrameSizes.begin()->first*FrameRate*8, 0);
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
@@ -2589,7 +2589,7 @@ void File_Avc::slice_header()
                 }
                 if (IFrame_Count<=1 && TC_Current.IsSet())
                 {
-                    TimeCode TC_Previous(Retrieve_Const(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                    TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                     if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                         Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                     TC_Current=TimeCode();

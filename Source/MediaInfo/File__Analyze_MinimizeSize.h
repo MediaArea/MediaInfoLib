@@ -1364,13 +1364,9 @@ public :
     void Fill_Flush ();
     static size_t Fill_Parameter(stream_t StreamKind, generic StreamPos);
 
-    Ztring Retrieve_Const (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
-    Ztring Retrieve_Const (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
-    Variant Retrieve_Const_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Value as it is stored, a number is not converted to a text
-    Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter);
-    Variant Retrieve_Const_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
+    Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Value as it is stored, a number is not converted to a text
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Is there no value? Without a copy of the value
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, const char* Parameter);

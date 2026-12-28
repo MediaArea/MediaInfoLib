@@ -182,7 +182,7 @@ void File_Eia608::Streams_Finish()
     for (size_t StreamPos=0; StreamPos<Streams.size(); StreamPos++)
         if (Streams[StreamPos] || (StreamPos<2 && DisplayCaptions==DisplayCaptions_Stream))
         {
-            Fill(Stream_Text, i, Text_Duration, Retrieve_Const(Stream_General, 0, General_Duration));
+            Fill(Stream_Text, i, Text_Duration, Retrieve(Stream_General, 0, General_Duration));
             if (!Streams[StreamPos])
             {
                 i++;

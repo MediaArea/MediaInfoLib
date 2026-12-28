@@ -680,7 +680,7 @@ void File_DvDif::Streams_Finish()
         }
     }
 
-    float64 OverallBitRate=Retrieve_Const_Value(Stream_General, 0, General_OverallBitRate).To_float64();
+    float64 OverallBitRate=Retrieve_Value(Stream_General, 0, General_OverallBitRate).To_float64();
     if (OverallBitRate && File_Size && File_Size!=(int64u)-1)
     {
         float64 Duration=File_Size/OverallBitRate*8*1000;

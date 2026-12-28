@@ -302,7 +302,7 @@ void File_Dvdv::Streams_Finish()
         vector<Ztring> Languages[2];
         for (size_t StreamKind=Stream_Audio; StreamKind<=Stream_Text; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                Languages[StreamKind-Stream_Audio].push_back(Retrieve_Const((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language)));
+                Languages[StreamKind-Stream_Audio].push_back(Retrieve((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language)));
 
         MediaInfo_Internal MI;
         MI.Option(__T("File_IsReferenced"), __T("1"));
@@ -315,7 +315,7 @@ void File_Dvdv::Streams_Finish()
                     if (!Languages[StreamKind-Stream_Audio][StreamPos].empty())
                         Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language), Languages[StreamKind-Stream_Audio][StreamPos], true);
         }
-        auto FileSize=Retrieve_Const_Value(Stream_General, 0, General_FileSize).To_int64u();
+        auto FileSize=Retrieve_Value(Stream_General, 0, General_FileSize).To_int64u();
         FileSize+=MI.Get(Stream_General, 0, General_FileSize).To_int64u();
         Fill(Stream_General, 0, General_FileSize, FileSize, 10, true);
         VOB_File=FileName::FullName_Get(VOB_File);
@@ -338,7 +338,7 @@ void File_Dvdv::Streams_Finish()
         MaxDuration=0;
         for (size_t Pos=0; Pos<Count_Get(Stream_Menu); Pos++)
         {
-            int64u Duration=Retrieve_Const_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
+            int64u Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
             if (MaxDuration<Duration)
                 MaxDuration=Duration;
         }
@@ -346,7 +346,7 @@ void File_Dvdv::Streams_Finish()
     }
     for (size_t Pos=0; Pos<Count_Get(Stream_Menu);)
     {
-        int64u Duration=Retrieve_Const_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
+        int64u Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
         if (Duration>=MaxDuration)
             Pos++;
         else
@@ -358,9 +358,9 @@ void File_Dvdv::Streams_Finish()
     auto Menu_Count=Count_Get(Stream_Menu);
     for (size_t Pos=0; Pos<Menu_Count; Pos++)
     {
-        const Variant Duration=Retrieve_Const_Value(Stream_Menu, Pos, Menu_Duration);
+        const Variant Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration);
         if (!Duration.empty())
-            Durations[Retrieve_Const(Stream_Menu, Pos, "Source")]+=Duration.To_int64u();
+            Durations[Retrieve(Stream_Menu, Pos, "Source")]+=Duration.To_int64u();
     }
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
     {
@@ -369,7 +369,7 @@ void File_Dvdv::Streams_Finish()
         auto Count=Count_Get((stream_t)StreamKind);
         for (size_t Pos=0; Pos<Count; Pos++)
         {
-            const auto Duration=Durations.find(Retrieve_Const((stream_t)StreamKind, Pos, "Source"));
+            const auto Duration=Durations.find(Retrieve((stream_t)StreamKind, Pos, "Source"));
             if (Duration!=Durations.end())
                 Fill((stream_t)StreamKind, Pos, Fill_Parameter((stream_t)StreamKind, Generic_Duration), Duration->second, 10, true);
         }

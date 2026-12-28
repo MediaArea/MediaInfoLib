@@ -1546,7 +1546,7 @@ void File_Exif::Streams_Finish()
             }
         }
         else if (ParameterC) {
-            if (Retrieve_Const(Stream_General, 0, ParameterC) == Value) {
+            if (Retrieve(Stream_General, 0, ParameterC) == Value) {
                 return;
             }
             Fill(Stream_General, 0, ParameterC, Value);

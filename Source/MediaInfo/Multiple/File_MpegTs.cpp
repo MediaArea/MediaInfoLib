@@ -951,7 +951,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
 
                 //Special case: Preselections
                 string First=Info->first;
-                if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve_Const((stream_t)Stream_Audio, StreamPos, Audio_Format)==__T("AC-4"))
+                if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve((stream_t)Stream_Audio, StreamPos, Audio_Format)==__T("AC-4"))
                 {
                     const Variant& More=(*Stream_More)[Stream_Audio][StreamPos];
                     size_t Count=More.size();
@@ -1053,7 +1053,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             {
                 Ztring HDR_Stream[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
                 for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
-                    HDR_Stream[i-Video_HDR_Format]=Retrieve_Const(Stream_Video, StreamPos, i);
+                    HDR_Stream[i-Video_HDR_Format]=Retrieve(Stream_Video, StreamPos, i);
                 if (HDR_Stream[0].empty())
                 {
                     for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
@@ -3834,7 +3834,7 @@ void File_MpegTs::MergeGeneral(complete_stream::stream* Stream, general Paramete
     if (!Stream->Parser)
         return;
 
-    const Ztring& Value = Stream->Parser->Retrieve_Const(Stream_General, 0, Parameter);
+    const Ztring& Value = Stream->Parser->Retrieve(Stream_General, 0, Parameter);
     if (Value.empty())
         return;
 

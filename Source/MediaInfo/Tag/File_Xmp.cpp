@@ -426,7 +426,7 @@ bool File_Xmp::FileHeader_Begin()
 
     GainMap_Fill();
 
-    auto application = Retrieve_Const(Stream_General, 0, General_Encoded_Application).To_UTF8();
+    auto application = Retrieve(Stream_General, 0, General_Encoded_Application).To_UTF8();
     if (application == "GIMP" && !gimp_version.empty()) {
         application += " " + gimp_version;
         Fill(Stream_General, 0, General_Encoded_Application, application, true, true);
@@ -445,7 +445,7 @@ bool File_Xmp::FileHeader_Begin()
 
     //Leaf: the model is followed by the serial number and the camera, e.g. "Leaf Aptus 75(LI400146   )/Large Format"
     {
-        Ztring Model = Retrieve_Const(Stream_General, 0, General_Encoded_Hardware_Model);
+        Ztring Model = Retrieve(Stream_General, 0, General_Encoded_Hardware_Model);
         const auto Serial = Model.find(__T('('));
         if (!Model.rfind(__T("Leaf "), 0) && Serial != string::npos) {
             Model.resize(Serial);

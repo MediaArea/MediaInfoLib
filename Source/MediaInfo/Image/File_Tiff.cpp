@@ -326,7 +326,7 @@ void File_Tiff::Streams_Finish()
             }
         }
 
-        if (Retrieve_Const(Stream_General, 0, General_Format) == __T("TIFF")) {
+        if (Retrieve(Stream_General, 0, General_Format) == __T("TIFF")) {
             //Software
             Info = Infos[0].find(Tiff_Tag::Software);
             if (Info != Infos[0].end())

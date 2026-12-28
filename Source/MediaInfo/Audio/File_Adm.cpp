@@ -8521,7 +8521,7 @@ void File_Adm::Streams_Fill()
             LINK(referenceLayout, "PackFormat", audioPackFormatIDRef, audioPackFormat);
             }
         }
-        const Ztring& Label = Retrieve_Const(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
+        const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
         if (!Label.empty()) {
             Summary += __T(' ');
             Summary += __T('(');
@@ -8626,7 +8626,7 @@ void File_Adm::Streams_Fill()
             FILL_E(loudnessMetadata, integratedLoudness, "IntegratedLoudness");
         }
         LINK(audioContent, "Object", audioObjectIDRef, audioObject);
-        const Ztring& Label = Retrieve_Const(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
+        const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
         if (!Label.empty()) {
             Summary += __T(' ');
             Summary += __T('(');

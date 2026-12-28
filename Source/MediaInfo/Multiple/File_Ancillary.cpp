@@ -437,7 +437,7 @@ void File_Ancillary::WrappingType_Fill(stream_t StreamKind, size_t StreamPos, co
     }
 
     //Outer layer of the muxing mode
-    const Ztring& MuxingMode=Retrieve_Const(StreamKind, StreamPos, "MuxingMode");
+    const Ztring& MuxingMode=Retrieve(StreamKind, StreamPos, "MuxingMode");
     Fill(StreamKind, StreamPos, "MuxingMode", WrappingType+__T(" / ")+(MuxingMode.empty()?Ztring(__T("Ancillary data")):MuxingMode), true);
 }
 

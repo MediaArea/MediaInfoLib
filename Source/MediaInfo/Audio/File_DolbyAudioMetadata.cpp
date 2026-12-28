@@ -509,10 +509,10 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
 //---------------------------------------------------------------------------
 void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
 {
-    const auto& FirstFrameOfAction=In.Retrieve_Const(Stream_Audio, 0, "Dolby_Atmos_Metadata FirstFrameOfAction");
+    const auto& FirstFrameOfAction=In.Retrieve(Stream_Audio, 0, "Dolby_Atmos_Metadata FirstFrameOfAction");
     if (!FirstFrameOfAction.empty())
     {
-        const auto& Start=In.Retrieve_Const(Stream_Audio, 0, "Programme0 Start");
+        const auto& Start=In.Retrieve(Stream_Audio, 0, "Programme0 Start");
         if (!Start.empty())
         {
             TimeCode TC_FirstFrameOfAction(FirstFrameOfAction.To_UTF8());
@@ -538,7 +538,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
             TrackUID_Pos.Write(Ztring().From_Number(TrackIndex)); // Fallback
         else
         {
-            TrackUID_Pos.Write(In.Retrieve_Const(Stream_Audio, 0, ("Transport0 TrackIndex"+to_string(TrackIndex)+LinkedTo_TrackUID_Pos_String).c_str()));
+            TrackUID_Pos.Write(In.Retrieve(Stream_Audio, 0, ("Transport0 TrackIndex"+to_string(TrackIndex)+LinkedTo_TrackUID_Pos_String).c_str()));
             if (TrackUID_Pos.empty())
                 TrackUID_Pos.Write(Ztring().From_Number(TrackIndex)); // Fallback
         }
@@ -554,11 +554,11 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         }
     }
 
-    int64u NumberOfObjects=In.Retrieve_Const_Value(Stream_Audio, 0, "NumberOfObjects").To_int64u();
+    int64u NumberOfObjects=In.Retrieve_Value(Stream_Audio, 0, "NumberOfObjects").To_int64u();
     for (size_t i=0; i<NumberOfObjects; i++)
     {
         string Name="Object"+Ztring::ToZtring(i).To_UTF8();
-        const Ztring& LinkedTos=In.Retrieve_Const(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str());
+        const Ztring& LinkedTos=In.Retrieve(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str());
         ZtringList LinkedToList;
         LinkedToList.Separator_Set(0, " + ");
         LinkedToList.Write(LinkedTos);
@@ -571,7 +571,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         for (size_t i=0; i<LinkedToList.size(); i++)
         {
             const auto& LinkedTo=LinkedToList[i].To_UTF8();
-            const Ztring& BinauralRenderMode=In.Retrieve_Const(Stream_Audio, 0, (TrackUID_String+LinkedTo+BinauralRenderMode_String).c_str());
+            const Ztring& BinauralRenderMode=In.Retrieve(Stream_Audio, 0, (TrackUID_String+LinkedTo+BinauralRenderMode_String).c_str());
             BinauralRenderModes.push_back(BinauralRenderMode);
             BinauralRenderMode_Diffs.insert(BinauralRenderMode);
         }

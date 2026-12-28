@@ -1486,7 +1486,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             DV.FrameRange_End = Shot_Out - 1;
 
             // First frame of the frame range as delay
-            auto FrameRate = Retrieve_Const_Value(Stream_Video, Video_Pos, Video_FrameRate).To_float64();
+            auto FrameRate = Retrieve_Value(Stream_Video, Video_Pos, Video_FrameRate).To_float64();
             if (FrameRate)
             {
                 Fill(Stream_Video, Video_Pos, Video_Delay, Shot_In * 1000 / FrameRate, 3);

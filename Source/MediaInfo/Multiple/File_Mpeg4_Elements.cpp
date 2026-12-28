@@ -2552,7 +2552,7 @@ void File_Mpeg4::JpegXL_Finish()
         if (Metadata) {
             const auto Main_StreamKind = Count_Get(Stream_Video) ? Stream_Video : Stream_Image;
             if (Main_StreamKind != Stream_Image || StreamPos)
-                Fill(Main_StreamKind, 0, "GainMap_Format", Metadata->Retrieve_Const(Stream_Image, 0, "GainMap_Format"));
+                Fill(Main_StreamKind, 0, "GainMap_Format", Metadata->Retrieve(Stream_Image, 0, "GainMap_Format"));
             Merge(*Metadata, Stream_Image, 0, StreamPos);
         }
     }
@@ -5777,7 +5777,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     }
                     else if (Parameter=="Encoded_With")
                     {
-                        if (Value!=Retrieve_Const(Stream_General, 0, General_Encoded_Application_Name))
+                        if (Value!=Retrieve(Stream_General, 0, General_Encoded_Application_Name))
                             Fill(Stream_General, 0, General_Encoded_Application_Name, Value);
                     }
                     else if (!Parameter.empty())
@@ -9656,7 +9656,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_btrt()
         //    Fill(StreamKind_Last, StreamPos_Last, "BitRate",         avgBitrate); //Not trustable enough, and we have precise bitrate from stream size with
         if (maxBitrate)
         {
-            const Ztring& PreviousMaxBitRate=Retrieve_Const(StreamKind_Last, StreamPos_Last, "BitRate_Maximum");
+            const Ztring& PreviousMaxBitRate=Retrieve(StreamKind_Last, StreamPos_Last, "BitRate_Maximum");
             if (PreviousMaxBitRate.empty() || PreviousMaxBitRate.To_int64u()!= maxBitrate) //TODO: a more generic test about duplicated values
                 Fill(StreamKind_Last, StreamPos_Last, "BitRate_Maximum", maxBitrate);
         }
@@ -9762,13 +9762,13 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_chan()
         }
         if (!ChannelDescription_Layout.empty()) //UseChannelDescriptions
         {
-            Ztring ChannelLayout_Previous=Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_ChannelLayout);
+            Ztring ChannelLayout_Previous=Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelLayout);
             ChannelLayout_Previous.FindAndReplace(__T("Rls"), __T("Lrs"), 0, Ztring_Recursive); //TODO: there is a mix of "Rls" and "Lrs", should use "Rls" everywhere in MOV due to specs
             if (ChannelLayout_Previous.To_UTF8()!=ChannelDescription_Layout)
                 Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, ChannelDescription_Layout.c_str());
             if (ChannelLabels_Valid)
             {
-                Ztring ChannelPositions_Previous=Retrieve_Const(Stream_Audio, StreamPos_Last, Audio_ChannelPositions);
+                Ztring ChannelPositions_Previous=Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelPositions);
                 ChannelPositions_Previous.FindAndReplace(__T("Rear:"), __T("Back:"), 0, Ztring_Recursive); //TODO: there is a mix of "Rear" and "Back", should use "Rear" everywhere
                 string ChannelDescription=Mpeg4_chan_ChannelDescription(ChannelLabels);
                 if (ChannelPositions_Previous.To_UTF8()!=ChannelDescription)
@@ -13378,7 +13378,7 @@ void File_Mpeg4::moov_udta_xxxx()
                             }
                             else if (value=="forced-subtitle")
                             {
-                                if (Retrieve_Const(StreamKind_Last, StreamPos_Last, "Forced")!=__T("Yes"))
+                                if (Retrieve(StreamKind_Last, StreamPos_Last, "Forced")!=__T("Yes"))
                                     Fill(StreamKind_Last, StreamPos_Last, "Forced", "Yes");
                             }
                             else if (value=="subtitle")
@@ -13613,7 +13613,7 @@ void File_Mpeg4::moov_udta_xxxx()
                             }
                             else if (value=="public.subtitles.forced-only")
                             {
-                                if (Retrieve_Const(StreamKind_Last, StreamPos_Last, "Forced")!=__T("Yes"))
+                                if (Retrieve(StreamKind_Last, StreamPos_Last, "Forced")!=__T("Yes"))
                                     Fill(StreamKind_Last, StreamPos_Last, "Forced", "Yes");
                             }
                             else if (value=="public.accessibility.transcribes-spoken-dialog")

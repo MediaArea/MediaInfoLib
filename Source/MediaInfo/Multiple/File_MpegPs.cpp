@@ -334,8 +334,8 @@ void File_MpegPs::Streams_Fill()
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)
                  && !(FrameRate_Container>=FrameRate_Original*0.9 && FrameRate_Container<=FrameRate_Original*1.1))
                 {
-                    const Ztring FrameRate_Num_Original=Retrieve_Const(Stream_Video, 0, Video_FrameRate_Num);
-                    const Ztring FrameRate_Den_Original=Retrieve_Const(Stream_Video, 0, Video_FrameRate_Den);
+                    const Ztring FrameRate_Num_Original=Retrieve(Stream_Video, 0, Video_FrameRate_Num);
+                    const Ztring FrameRate_Den_Original=Retrieve(Stream_Video, 0, Video_FrameRate_Den);
                     Clear(Stream_Video, 0, Video_FrameRate); //Or automatic filling thinks current FrameRate is the container FrameRate (usaly Conatainer FrameRate is filled first, not here)
                     Fill(Stream_Video, 0, Video_FrameRate, FrameRate_Container, 3, true);
                     if (FrameRate_Original)
@@ -5131,7 +5131,7 @@ size_t File_MpegPs::Output_Buffer_Get (size_t Pos_)
 //---------------------------------------------------------------------------
 void File_MpegPs::MergeGeneral(File__Analyze* Parser, general Parameter)
 {
-    const Ztring& Value=Parser->Retrieve_Const(Stream_General, 0, Parameter);
+    const Ztring& Value=Parser->Retrieve(Stream_General, 0, Parameter);
     if (!Value.empty())
         Fill(Stream_General, 0, Parameter, Value, true);
 }

@@ -195,11 +195,11 @@ void File_Nsv::Streams_Finish()
         Merge(*Parser, Stream_Type[i], 0, 0);
     }
 
-    float64 DisplayAspectRatio=Retrieve_Const_Value(Stream_Video, 0, Video_DisplayAspectRatio).To_float64();
+    float64 DisplayAspectRatio=Retrieve_Value(Stream_Video, 0, Video_DisplayAspectRatio).To_float64();
     if (!DisplayAspectRatio && P->PixelAspectRatio)
     {
-        float64 Width=Retrieve_Const_Value(Stream_Video, 0, Video_Width).To_float64();
-        float64 Height=Retrieve_Const_Value(Stream_Video, 0, Video_Height).To_float64();
+        float64 Width=Retrieve_Value(Stream_Video, 0, Video_Width).To_float64();
+        float64 Height=Retrieve_Value(Stream_Video, 0, Video_Height).To_float64();
         if (Width && Height)
             Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width/Height*P->PixelAspectRatio);
         else

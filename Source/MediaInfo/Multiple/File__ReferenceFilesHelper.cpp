@@ -1604,7 +1604,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
             {
                 StreamPos_To=Sequences[Sequences_Current]->StreamPos;
                 StreamFound=true;
-                Title_Temp=MI->Retrieve_Const(StreamKind_Last, StreamPos_To-StreamPos, "Title");
+                Title_Temp=MI->Retrieve(StreamKind_Last, StreamPos_To-StreamPos, "Title");
             }
             else
             {
@@ -1689,13 +1689,13 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
     const auto Count=Source.Count_Get(Stream_General, 0);
     for (size_t Pos=0; Pos<Count; Pos++)
     {
-        const auto& Name=Source.Retrieve_Const(Stream_General, 0, Pos, Info_Name);
+        const auto& Name=Source.Retrieve(Stream_General, 0, Pos, Info_Name);
         if (Name.rfind(__T("ConformanceErrors"), 0) && Name.rfind(__T("ConformanceWarnings"), 0) && Name.rfind(__T("ConformanceInfos"), 0))
             continue;
-        auto Value=Source.Retrieve_Const(Stream_General, 0, Pos);
-        const auto& Options=Source.Retrieve_Const(Stream_General, 0, Pos, Info_Options);
+        auto Value=Source.Retrieve(Stream_General, 0, Pos);
+        const auto& Options=Source.Retrieve(Stream_General, 0, Pos, Info_Options);
         const auto Name_UTF8=Name.To_UTF8();
-        const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        const auto& Current=MI->Retrieve(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
         const auto IsNew=Current.empty();
         auto IsAdded=false;
         if (Name.find(__T(' '))==string::npos)
@@ -1709,7 +1709,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
         if (IsNew || IsAdded)
         {
             //Structured data of the messages, kept only if each message of the field has one
-            const auto Data=Source.Retrieve_Const(Stream_General, 0, Pos, (info_t)Info_Max).To_UTF8();
+            const auto Data=Source.Retrieve(Stream_General, 0, Pos, (info_t)Info_Max).To_UTF8();
             const auto Replace=IsNew || Data.empty() || MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).empty();
             MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), IsNew?Data:(Replace?string():Data), Replace);
         }
@@ -1746,15 +1746,15 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
     const auto Count=Source.Count_Get(Source_StreamKind, Source_StreamPos);
     for (size_t Pos=0; Pos<Count; Pos++)
     {
-        const auto& Name=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Name);
+        const auto& Name=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Name);
         size_t Level=0;
         while (Level<3 && Name.rfind(Levels[Level], 0))
             Level++;
         if (Level>=3)
             continue;
-        const auto& Value=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos);
+        const auto& Value=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos);
         const auto Name_UTF8=Name.To_UTF8();
-        const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        const auto& Current=MI->Retrieve(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
         Ztring NewValue;
         vector<conformance::data> Datas; //Structured data of the messages, kept only if each message of the field has one
         auto HasMessages=false;
@@ -1780,7 +1780,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             if (Datas.size()!=Items.size())
                 Datas.clear();
             const auto Source_Items=Split(Value);
-            const auto Source_Datas=conformance::Data_Parse(Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, (info_t)Info_Max).To_UTF8());
+            const auto Source_Datas=conformance::Data_Parse(Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, (info_t)Info_Max).To_UTF8());
             for (size_t Source_Pos=0; Source_Pos<Source_Items.size(); Source_Pos++)
             {
                 const auto& Item=Source_Items[Source_Pos];
@@ -1808,7 +1808,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             for (const auto& Data : Datas)
                 MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), conformance::Data_Serialize(Data));
         }
-        const auto& Options=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
+        const auto& Options=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
         if (IsNew && !Options.empty())
             MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
     }
@@ -1816,7 +1816,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
         if (Added[Level])
         {
             const auto Name_UTF8=Ztring(Levels[Level]).To_UTF8();
-            const auto Current=MI->Retrieve_Const_Value(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
+            const auto Current=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
             MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Current+Added[Level], 10, true);
         }
 }

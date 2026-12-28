@@ -615,7 +615,7 @@ void File_Hevc::Streams_Finish()
         T35_Pictures_Fill();
     #endif //defined(MEDIAINFO_T35_YES)
 
-    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve_Const(Stream_Video, 0, Video_Format_Profile).rfind(__T("Multiview Main"), 0)==0)
+    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve(Stream_Video, 0, Video_Format_Profile).rfind(__T("Multiview Main"), 0)==0)
         DV_RPU_data.Profile_Forced=20; //Dolby Vision profile 20 is MV-HEVC with 3D reference displays, the RPU has the signature of the single view equivalent
     DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_HEVC);
 
@@ -1490,7 +1490,7 @@ void File_Hevc::slice_segment_layer()
             //Frame_Count
             if (Frame_Count_NotParsedIncluded<16 && TC_Current.IsSet())
             {
-                TimeCode TC_Previous(Retrieve_Const(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                 if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                     Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                 TC_Current=TimeCode();

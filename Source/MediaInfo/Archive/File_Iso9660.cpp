@@ -85,7 +85,7 @@ void File_Iso9660::Streams_Finish()
     if (MI_MasterFiles.empty())
         return;
     MediaInfo_Internal* MI=MI_MasterFiles.begin()->second;
-    Ztring FileSizeS=Retrieve_Const(Stream_General, 0, General_FileSize);
+    Ztring FileSizeS=Retrieve(Stream_General, 0, General_FileSize);
     Merge(*(MI->Info), Stream_General, 0, 0);
     const Ztring &Format=Retrieve(Stream_General, 0, General_Format);
     Fill(Stream_General, 0, General_Format, __T("ISO 9660 / ")+Format, true);
@@ -108,7 +108,7 @@ void File_Iso9660::Streams_Finish()
                 auto FielFullName=string("List (")+Field+')';
                 ZtringList List;
                 List.Separator_Set(0, __T(" / "));
-                List.Write(Retrieve_Const(Stream_Menu, Pos, FielFullName.c_str()));
+                List.Write(Retrieve(Stream_Menu, Pos, FielFullName.c_str()));
                 for (auto& Item : List)
                 {
                     auto Value=Item.To_int64u();

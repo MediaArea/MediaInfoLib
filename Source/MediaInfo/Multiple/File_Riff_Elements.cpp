@@ -840,8 +840,8 @@ void File_Riff::AIFC_wave()
                 for (size_t Pos=0; Pos<StreamItem.Parsers.size(); Pos++)
                     delete StreamItem.Parsers[Pos];
                 StreamItem.Parsers.clear();
-                const int16u BitDepth=Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int16u();
-                Parser_Pcm(StreamItem, Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int16u(), BitDepth, BitDepth, Retrieve_Const_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u(), 'L');
+                const int16u BitDepth=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int16u();
+                Parser_Pcm(StreamItem, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int16u(), BitDepth, BitDepth, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u(), 'L');
                 Open_Buffer_Init_All();
             }
         }
@@ -1953,7 +1953,7 @@ void File_Riff::AVI__hdlr_strl_strf_vids()
     {
         if (Resolution==32)
         {
-            if (Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))==__T("RGB")) //Not RLE or PNG
+            if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))==__T("RGB")) //Not RLE or PNG
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "RGBA", Unlimited, true, true);
             if (StreamKind_Last==Stream_Video)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGBA", Unlimited, true, true);
@@ -2570,7 +2570,7 @@ void File_Riff::AVI__INFO_xxxx()
     {
         ZtringList Values;
         Values.Separator_Set(0, __T(" / "));
-        Values.Write(Retrieve_Const(StreamKind, StreamPos, Parameter));
+        Values.Write(Retrieve(StreamKind, StreamPos, Parameter));
         for (const Ztring& Item : Values)
             if (Item==Value)
                 return;
@@ -3946,8 +3946,8 @@ void File_Riff::WAVE_axml()
         Adm->chna_Move(Adm_chna);
         delete Adm_chna; Adm_chna=NULL;
     }
-    Adm->Container_Duration = Retrieve_Const_Value(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
-    Adm->Container_TrackCount = Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
+    Adm->Container_Duration = Retrieve_Value(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
+    Adm->Container_TrackCount = Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
     Adm->MuxingMode=(Element_Code==Elements::WAVE_bxml)?'b':'a';
     Adm->MuxingMode+="xml";
     Kind=Kind_Axml;
@@ -4428,7 +4428,7 @@ void File_Riff::WAVE_data()
                 Duration=((float64)LittleEndian2int32u(Buffer+Buffer_Offset-4))*8*1000/BitRate; //TODO: RF64 is not handled
             else
                 Duration=((float64)StreamSize)*8*1000/BitRate;
-            Fill(Stream_General, 0, General_Duration, Retrieve_Const_Value(Stream_General, 0, General_Duration).To_int64u()+Duration, 0, true); // Found files with 2 fmt/data chunks
+            Fill(Stream_General, 0, General_Duration, Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()+Duration, 0, true); // Found files with 2 fmt/data chunks
             Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration, 0, true);
         }
         if (!Buffer_DataToParse_End)
@@ -4667,8 +4667,8 @@ void File_Riff::WAVE_sxml()
                     Adm->chna_Move(Adm_chna);
                     delete Adm_chna; Adm_chna=NULL;
                 }
-                Adm->Container_Duration=Retrieve_Const_Value(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
-                Adm->Container_TrackCount=Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
+                Adm->Container_Duration=Retrieve_Value(Stream_Audio, 0, Audio_Duration).To_float32()/1000;
+                Adm->Container_TrackCount=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u();
                 Adm->MuxingMode="sxml";
                 if (fmtType==1)
                 {

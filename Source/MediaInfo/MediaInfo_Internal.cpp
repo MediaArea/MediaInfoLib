@@ -1508,7 +1508,7 @@ void MediaInfo_Internal::Entry()
                         if (Info && Info->Count_Get(Stream_General))
                         {
                             const FileName Main(Config.File_Names[0]);
-                            if (Info->Retrieve_Const(Stream_General, 0, General_CompleteName)==Dxw_Name)
+                            if (Info->Retrieve(Stream_General, 0, General_CompleteName)==Dxw_Name)
                             {
                                 Info->Fill(Stream_General, 0, General_CompleteName, Main, true);
                                 Config.File_Environment_CompleteName_Set(Main);

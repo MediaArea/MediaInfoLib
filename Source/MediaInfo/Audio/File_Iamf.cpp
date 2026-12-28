@@ -333,8 +333,8 @@ void File_Iamf::Streams_Finish()
 
     // Currently multiple ia_codec_config are not well handled //TODO: how to manage multiple ia_codec_config or if it changes midstream?
     if (!IsSub && Config->ParseSpeed >= 1 && Frame_Count && substreams.size() && codec_config_count == 1) {
-        int32u SamplingRate = Retrieve_Const_Value(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
-        int32u SamplesPerFrame = Retrieve_Const_Value(Stream_Audio, 0, Audio_SamplesPerFrame).To_int32u();
+        int32u SamplingRate = Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
+        int32u SamplesPerFrame = Retrieve_Value(Stream_Audio, 0, Audio_SamplesPerFrame).To_int32u();
         if (SamplingRate && SamplesPerFrame)
         {
             int64u SamplesCountPerSubstream{ SamplesPerFrame * Frame_Count / substreams.size() };
@@ -525,7 +525,7 @@ void File_Iamf::ia_codec_config()
         Get_B2 (        audio_roll_distance,                    "audio_roll_distance"); Param_Info1(static_cast<int16s>(audio_roll_distance));
         FILLING_BEGIN();
             auto CodecID = Ztring::ToZtring_From_CC4(codec_id);
-            if (CodecID != Retrieve_Const(Stream_Audio, 0, Audio_CodecID)) {
+            if (CodecID != Retrieve(Stream_Audio, 0, Audio_CodecID)) {
                 Fill(Stream_Audio, 0, Audio_CodecID, CodecID);
             }
         FILLING_END();

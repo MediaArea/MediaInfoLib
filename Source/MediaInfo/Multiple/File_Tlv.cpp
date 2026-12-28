@@ -319,7 +319,7 @@ void File_Tlv::Streams_Finish()
         Finish(Parser);
         if (!HasContent)
         {
-            Ztring Format=Parser->Retrieve_Const(Stream_General, 0, General_Format);
+            Ztring Format=Parser->Retrieve(Stream_General, 0, General_Format);
             Merge(*Parser, Stream_General, 0, 0);
             if (!Format.empty())
                 Fill(Stream_General, 0, General_Format, Format+__T("/TLV"), true);

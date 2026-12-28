@@ -454,7 +454,7 @@ void conformance_data::Streams_Finish_Conformance()
             }
             string Conformance_String = "Conformance";
             Conformance_String += Conformance_Type_String[Level];
-            A->Fill(StreamKind, StreamPos, Conformance_String.c_str(), A->Retrieve_Const_Value(StreamKind, StreamPos, Conformance_String.c_str()).To_int64u() + Count, 10, true); // Added to the count of the items of another parser already in the stream (e.g. a container after the stream parser)
+            A->Fill(StreamKind, StreamPos, Conformance_String.c_str(), A->Retrieve_Value(StreamKind, StreamPos, Conformance_String.c_str()).To_int64u() + Count, 10, true); // Added to the count of the items of another parser already in the stream (e.g. a container after the stream parser)
             Conformance_String += ' ';
             for (const auto& ConformanceError : Conformance_Total) {
                 if (ConformanceError.StreamKind != StreamKind || ConformanceError.StreamPos != StreamPos) {
@@ -5375,7 +5375,7 @@ void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const str
             for (size_t StreamKind_Pos=Stream_General+1; StreamKind_Pos<Stream_Max && !StreamFound; StreamKind_Pos++)
                 for (size_t StreamPos_Pos=0; StreamPos_Pos<Count_Get((stream_t)StreamKind_Pos); StreamPos_Pos++)
                 {
-                    const auto& ID=Retrieve_Const((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
+                    const auto& ID=Retrieve((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
                     if (ID==StreamID || (ID.size()>StreamID.size() && ID[StreamID.size()]==__T('-') && !ID.compare(0, StreamID.size(), StreamID)))
                     {
                         StreamKind=(stream_t)StreamKind_Pos;
@@ -5414,7 +5414,7 @@ void File__Analyze::Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos,
         }
     }
 
-    if (ReplaceYes && Retrieve_Const(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
+    if (ReplaceYes && Retrieve(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
         Clear(StreamKind, StreamPos, Field.c_str());
     }
     const auto IsNew = Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());

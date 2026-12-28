@@ -299,13 +299,13 @@ void File_Dat::Streams_Accept()
     Conditional_Int8(Audio_Channel_s_, item_numchans, Dat_numchans);
     Conditional_Int8(Audio_BitDepth, item_quantization, Dat_quantization);
     Conditional_Int8(Audio_FrameRate, item_trackpitch, Dat_samples_mul);
-    auto BitRate = Retrieve_Const_Value(Stream_Audio, 0, Audio_SamplingRate).To_int64u() * Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u() * Retrieve_Const_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u();
+    auto BitRate = Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int64u() * Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u() * Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u();
     if (BitRate) {
         Fill(Stream_Audio, 0, Audio_BitRate, BitRate);
     }
     if (File_Size != (int64u)-1) {
         auto FrameCount = (float64)File_Size / 5822;
-        auto IsLongPlay = Retrieve_Const_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u() == 12 && Retrieve_Const_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u() == 2;
+        auto IsLongPlay = Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u() == 12 && Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u() == 2;
         auto FrameDuration = IsLongPlay ? 60 : 30; // 1 frame per 30 ms, 60 ms in LP mode (half drum speed)
         Fill(Stream_Audio, 0, Audio_Duration, FrameCount * FrameDuration, 0);
         if (BitRate) {

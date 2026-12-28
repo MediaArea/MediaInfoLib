@@ -1506,8 +1506,8 @@ void File_Mk::Streams_Finish()
                         if (Text_Parser!=Temp->second.Parser)
                             Clear(Stream_Text, StreamPos_Last, Text_Duration); //It is the duration of the parsed block additions only
                         Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
-                        const Ztring& Duration_Video=Retrieve_Const(Stream_Video, Temp->second.StreamPos, Video_Duration);
-                        Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve_Const(Stream_General, 0, General_Duration):Duration_Video); //Without statistics tags, the video duration comes later from the general one
+                        const Ztring& Duration_Video=Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration);
+                        Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve(Stream_General, 0, General_Duration):Duration_Video); //Without statistics tags, the video duration comes later from the general one
                         Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
                         Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
                         Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay), true);
@@ -1573,7 +1573,7 @@ void File_Mk::Streams_Finish()
                     auto TimeCode_Dump=Config->TimeCode_Dumps->find(to_string(Temp->first)+"-Add-"+to_string(Add->first));
                     if (TimeCode_Dump!=Config->TimeCode_Dumps->end())
                     {
-                        TimeCode_Dump->second.FrameRate=Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
+                        TimeCode_Dump->second.FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
                         if (!TimeCode_Dump->second.FrameRate && Temp->second.TrackDefaultDuration)
                             TimeCode_Dump->second.FrameRate=1000000000.0/Temp->second.TrackDefaultDuration;
                     }
@@ -1583,7 +1583,7 @@ void File_Mk::Streams_Finish()
             Add->second.Parser->FrameInfo.PTS=Temp->second.TimeCode_Last==(int64u)-1?(int64u)-1:(Temp->second.TimeCode_Last*TimecodeScale); //Time stamp of the last frame of the track
             if (StreamKind_Last==Stream_Video) //Duration of a frame of the track, for the values not yet checked without TrackDefaultDuration
             {
-                const auto FrameRate=Retrieve_Const_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
+                const auto FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
                 if (FrameRate)
                     Add->second.Parser->FrameInfo.DUR=float64_int64s(1000000000/FrameRate);
             }
@@ -1595,14 +1595,14 @@ void File_Mk::Streams_Finish()
                 Fill(StreamKind_Last, StreamPos_Last, Other_MuxingMode, "BlockAddition");
 
                 //Duration, frame rate and frame count of the track, the block additions are about its frames
-                const Ztring& Duration_Track=Retrieve_Const(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_Duration));
-                const Ztring& Duration=Duration_Track.empty()?Retrieve_Const(Stream_General, 0, General_Duration):Duration_Track; //Without statistics tags, the duration of the track comes later from the general one
-                const Ztring& FrameRate=Retrieve_Const(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate));
-                const Ztring& FrameCount=Retrieve_Const(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameCount));
+                const Ztring& Duration_Track=Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_Duration));
+                const Ztring& Duration=Duration_Track.empty()?Retrieve(Stream_General, 0, General_Duration):Duration_Track; //Without statistics tags, the duration of the track comes later from the general one
+                const Ztring& FrameRate=Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate));
+                const Ztring& FrameCount=Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameCount));
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration);
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate), FrameRate);
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num), Retrieve_Const(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Num)));
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den), Retrieve_Const(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Den)));
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num), Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Num)));
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den), Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Den)));
                 if (!FrameCount.empty())
                     Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount), FrameCount);
                 else if (!Duration.empty() && !FrameRate.empty())
@@ -4852,7 +4852,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_vids()
             {
                 if (Resolution==32)
                 {
-                    if (Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))==__T("RGB")) //Not RLE or PNG
+                    if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))==__T("RGB")) //Not RLE or PNG
                         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "RGBA", Unlimited, true, true);
                     Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGBA", Unlimited, true, true);
                     Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution/4); //With Alpha
