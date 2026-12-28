@@ -4,7 +4,7 @@ Upstream-Contact: MediaArea.net SARL <Info@MediaArea.net>
 Source: https://mediaarea.net/MediaInfo
 
 Files: *
-Copyright: 2002-2025, MediaArea.net SARL <Info@MediaArea.net>
+Copyright: 2002-2027, MediaArea.net SARL <Info@MediaArea.net>
 License: BSD-2-clause
 
 Files: Source/ThirdParty/fmt/*
@@ -38,7 +38,7 @@ Copyright: 2026, MediaArea.net SARL <Info@MediaArea.net>
 License: 0BSD
 
 Files: debian/*
-Copyright: 2008-2025, MediaArea.net SARL <info@mediaarea.net>
+Copyright: 2008-2027, MediaArea.net SARL <info@mediaarea.net>
            2012-2015, Chow Loong Jin <hyperair@debian.org>
 License: BSD-2-clause
 
