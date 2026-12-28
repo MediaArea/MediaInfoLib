@@ -190,6 +190,7 @@ private :
     std::map<int8u, int64u> fscods;
     std::map<int8u, int64u> frmsizecods;
     int64u Frame_Count_HD;
+    int64u HD_AccessUnit_Next; //Before the first major sync, position of the next access unit in the chain starting at the end of the last core frame
     int32u nonstd_bed_channel_assignment_mask;
     int16u chanmap_Max[8][9];
     int16u frmsizplus1_Max[8][9];
@@ -242,6 +243,8 @@ private :
     bool   HD_HasAtmos;
     bool   Core_IsPresent;
     bool   HD_IsPresent;
+    bool   HD_AccessUnit_Skipped;
+    bool   HD_IsPresent_BetweenCores;
     bool   dynrnge_Exists[8]; //Per program (independent substream)
     bool   chanmape_Max[8][9];
     bool   TimeStamp_IsPresent;
