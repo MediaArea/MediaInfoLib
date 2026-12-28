@@ -399,7 +399,10 @@ void MediaInfo_Config::Init(bool Force)
         Iso639_1.clear();
         Iso639_2.clear();
         for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
+        {
             Info[StreamKind].clear();
+            Info_Index[StreamKind].clear();
+        }
         SubFile_Config.clear();
         CustomMapping.clear();
         #if defined(MEDIAINFO_LIBCURL_YES)
@@ -3095,10 +3098,9 @@ void MediaInfo_Config::Language_Set_Internal(stream_t KindOfStream)
 //---------------------------------------------------------------------------
 const Ztring &MediaInfo_Config::Info_Get (stream_t KindOfStream, const Ztring &Value, info_t KindOfInfo)
 {
-    Language_Set_All(KindOfStream);
     if (KindOfStream<0 || KindOfStream>=Stream_Max)
         return EmptyString_Get();
-    size_t Pos=Info[KindOfStream].Find(Value);
+    size_t Pos=Info_Find(KindOfStream, Value);
     if (Pos==Error || (size_t)KindOfInfo>=Info[KindOfStream][Pos].size())
         return EmptyString_Get();
     return Info[KindOfStream][Pos][KindOfInfo];
@@ -3123,6 +3125,50 @@ const ZtringListList &MediaInfo_Config::Info_Get(stream_t KindOfStream)
     Language_Set_All(KindOfStream);
 
     return Info[KindOfStream];
+}
+
+//---------------------------------------------------------------------------
+// Same as Info_Get(KindOfStream).Find(ToFind, KindOfSearch) without comparing with each name
+size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const Ztring &ToFind, size_t KindOfSearch)
+{
+    if (KindOfStream<0 || KindOfStream>=Stream_Max)
+        return Error;
+    if (KindOfSearch!=Info_Name)
+        return Info_Get(KindOfStream).Find(ToFind, KindOfSearch);
+
+    CriticalSectionLocker CSL(CS);
+    Language_Set_Internal(KindOfStream);
+    const ZtringListList& Fields=Info[KindOfStream];
+    std::vector<int16u>& Index=Info_Index[KindOfStream];
+    const int16u Index_Empty=(int16u)-1;
+
+    //Item of the table with this name, or the empty item where it would be
+    const auto Index_Find=[&](const Ztring& Name)
+    {
+        size_t Pos=std::hash<tstring>()(Name)&(Index.size()-1);
+        while (Index[Pos]!=Index_Empty && Fields[Index[Pos]][Info_Name]!=Name)
+            Pos=(Pos+1)&(Index.size()-1);
+        return Pos;
+    };
+
+    if (Index.empty())
+    {
+        //Size is a power of 2 and at least half of the table is empty
+        size_t Size=1;
+        while (Size<Fields.size()*2)
+            Size*=2;
+        Index.resize(Size, Index_Empty);
+        for (size_t Pos=0; Pos<Fields.size(); Pos++)
+            if (Fields[Pos].size()>Info_Name)
+            {
+                auto& Item=Index[Index_Find(Fields[Pos][Info_Name])];
+                if (Item==Index_Empty) //First one is kept
+                    Item=(int16u)Pos;
+            }
+    }
+
+    const int16u ToReturn=Index[Index_Find(ToFind)];
+    return ToReturn==Index_Empty?Error:ToReturn;
 }
 
 //---------------------------------------------------------------------------

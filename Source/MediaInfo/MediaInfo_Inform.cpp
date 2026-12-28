@@ -1574,7 +1574,7 @@ Ztring MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
         Elements(0)=Elements(0).SubString(__T("%"), __T("%"));
 
         //Test if there is something to replace
-        size_t Pos=MediaInfoLib::Config.Info_Get(StreamKind).Find(Elements(0));
+        size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Elements(0));
         if (Pos!=std::string::npos)
         {
             if (Get(StreamKind, StreamPos, Pos).size()>0)

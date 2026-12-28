@@ -223,7 +223,7 @@ Ztring File__Base::Get (stream_t StreamKind, size_t StreamPos, const Ztring &Par
     //Check integrity
     if (StreamKind>=Stream_Max || StreamPos>=(*Stream)[StreamKind].size() || KindOfInfo>=Info_Max)
         return MediaInfoLib::Config.EmptyString_Get();
-    if ((ParameterI=MediaInfoLib::Config.Info_Get(StreamKind).Find(Parameter, KindOfSearch))==Error)
+    if ((ParameterI=MediaInfoLib::Config.Info_Find(StreamKind, Parameter, KindOfSearch))==Error)
     {
         ParameterI=Stream_More_Line_Find((*Stream_More)[StreamKind][StreamPos], Parameter, KindOfSearch);
         if (ParameterI==Error)

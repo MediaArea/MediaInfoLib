@@ -941,7 +941,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 //Special case: HDR formats, merged with the ones from the stream after all infos
                 if ((stream_t)StreamKind==Stream_Video && Info->first.rfind("HDR_Format", 0)==0)
                 {
-                    size_t Parameter=MediaInfoLib::Config.Info_Get(Stream_Video).Find(Ztring().From_UTF8(Info->first));
+                    size_t Parameter=MediaInfoLib::Config.Info_Find(Stream_Video, Ztring().From_UTF8(Info->first));
                     if (Parameter>=Video_HDR_Format && Parameter<=Video_HDR_Format_Compatibility)
                     {
                         HDR_Container[Parameter-Video_HDR_Format]=Info->second;
