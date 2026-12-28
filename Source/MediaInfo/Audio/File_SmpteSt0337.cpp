@@ -285,7 +285,7 @@ void File_SmpteSt0337::Streams_Fill()
 
         if (Parser->Count_Get(Stream_Audio))
         {
-            FrameRate=Retrieve(Stream_Audio, 0, Audio_FrameRate).To_float64();
+            FrameRate=Retrieve_Value(Stream_Audio, 0, Audio_FrameRate).To_float64();
             float64 FrameRate_Int=float64_int64s(FrameRate);
             if (FrameRate>=FrameRate_Int/1.0015 && FrameRate<=FrameRate_Int/1.0005)
                 FrameRate=FrameRate_Int/1.001;
@@ -293,7 +293,7 @@ void File_SmpteSt0337::Streams_Fill()
     }
     else if (data_type<sizeof(Smpte_St0337_data_type_StreamKind)/sizeof(stream_t))
     {
-        if (Retrieve(Stream_Audio, 0, Audio_Format).empty() && Smpte_St0337_data_type_StreamKind[data_type]!=Stream_Max)
+        if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_Format) && Smpte_St0337_data_type_StreamKind[data_type]!=Stream_Max)
         {
             Stream_Prepare(Smpte_St0337_data_type_StreamKind[data_type]);
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), Smpte_St0337_data_type[data_type]);
@@ -355,9 +355,9 @@ void File_SmpteSt0337::Streams_Fill()
 
     for (size_t Pos=0; Pos<Count_Get(StreamKind_Last); Pos++)
     {
-        if (!IsSub || Retrieve_Const(StreamKind_Last, Pos, "Metadata_MuxingMode").empty())
+        if (!IsSub || Retrieve_IsEmpty(StreamKind_Last, Pos, "Metadata_MuxingMode"))
         {
-            if (!IsSub && StreamKind_Last==Stream_Audio && Retrieve_Const(StreamKind_Last, Pos, "Format").empty())
+            if (!IsSub && StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(StreamKind_Last, Pos, "Format"))
             {
                 Fill(Stream_Audio, Pos, Audio_Format, "PCM");
                 Fill(Stream_Audio, Pos, Audio_Channel_s_, 2);
@@ -377,13 +377,13 @@ void File_SmpteSt0337::Streams_Fill()
                 default  : ;
             }
             Fill(StreamKind_Last, Pos, "Format_Settings_Mode", BitDepth);
-            if (Retrieve(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth)).empty())
+            if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth)))
                 Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth), Stream_Bits);
             if (Retrieve(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode))!=__T("CBR"))
                 Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode), "CBR");
         }
 
-        if (IsSub && Retrieve_Const(StreamKind_Last, Pos, "Metadata_MuxingMode").empty())
+        if (IsSub && Retrieve_IsEmpty(StreamKind_Last, Pos, "Metadata_MuxingMode"))
             Fill(StreamKind_Last, Pos, "MuxingMode", "SMPTE ST 337");
     }
 }
@@ -396,16 +396,16 @@ void File_SmpteSt0337::Streams_Finish()
         Finish(Parser);
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
         {
-            if (!Parser->Retrieve(Stream_Audio, Pos, Audio_Duration).empty())
+            if (!Parser->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Duration))
                 Fill(Stream_Audio, Pos, Audio_Duration, Parser->Retrieve(Stream_Audio, Pos, Audio_Duration), true);
-            if (!Parser->Retrieve(Stream_Audio, Pos, Audio_FrameCount).empty())
+            if (!Parser->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount))
                 Fill(Stream_Audio, Pos, Audio_FrameCount, Parser->Retrieve(Stream_Audio, Pos, Audio_FrameCount), true);
 
             if (!IsSub)
             {
-                if (Retrieve(StreamKind_Last, Pos, Fill_Parameter(Stream_Audio, Generic_FrameCount)).empty() && File_Size!=(int64u)-1 && FrameSizes.size()==1)
+                if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(Stream_Audio, Generic_FrameCount)) && File_Size!=(int64u)-1 && FrameSizes.size()==1)
                     Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_FrameCount), File_Size/FrameSizes.begin()->first);
-                if (Retrieve(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration)).empty())
+                if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration)))
                     Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration), Retrieve(Stream_General, 0, General_Duration));
             }
         }

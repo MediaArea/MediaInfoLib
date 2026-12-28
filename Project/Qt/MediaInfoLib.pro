@@ -259,6 +259,7 @@ HEADERS += \
         ../../Source/MediaInfo/Text/File_Teletext.h \
         ../../Source/MediaInfo/Text/File_TimedText.h \
         ../../Source/MediaInfo/Text/File_Ttml.h \
+        ../../Source/MediaInfo/Variant.h \
         ../../Source/MediaInfo/Video/File_AfdBarData.h \
         ../../Source/MediaInfo/Video/File_Aic.h \
         ../../Source/MediaInfo/Video/File_Apv.h \

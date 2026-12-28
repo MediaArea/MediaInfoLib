@@ -327,7 +327,7 @@ void File_Exr::ImageData()
 
     //Stored image, if not the displayed one
     if (Frame_Count==1 && DataWindow_Width && DataWindow_Height
-     && (Retrieve_Const(StreamKind_Last, 0, "Width").To_int64u()!=DataWindow_Width || Retrieve_Const(StreamKind_Last, 0, "Height").To_int64u()!=DataWindow_Height))
+     && (Retrieve_Value(StreamKind_Last, 0, "Width").To_int64u()!=DataWindow_Width || Retrieve_Value(StreamKind_Last, 0, "Height").To_int64u()!=DataWindow_Height))
     {
         Fill(StreamKind_Last, 0, "Stored_Width", DataWindow_Width);
         Fill(StreamKind_Last, 0, "Stored_Height", DataWindow_Height);

@@ -332,7 +332,7 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, "Label", *Label);
     Fill_SetOptions(Stream_Audio, 0, "Label", "N NTY");
     Ztring LabelString=Retrieve(Stream_Audio, 0, "Label");
-    const Ztring& Type=Retrieve_Const(Stream_Audio, 0, "Type");
+    const Ztring& Type=Retrieve(Stream_Audio, 0, "Type");
     if (!LabelString.empty() && !Type.empty())
     {
         if (!LabelString.empty())
@@ -648,10 +648,10 @@ void File_Mpegh3da::Streams_Fill()
         switch (E.Type)
         {
             case 0 : //Channels
-                    Summary+=Retrieve_Const(Stream_Audio, 0, (e+" Channel(s)/String").c_str()).To_UTF8();
+                    Summary+=Retrieve(Stream_Audio, 0, (e+" Channel(s)/String").c_str()).To_UTF8();
                     break;
             case 1 : // Objects
-                    Summary+=Retrieve_Const(Stream_Audio, 0, (e+" NumberOfObjects/String").c_str()).To_UTF8();
+                    Summary+=Retrieve(Stream_Audio, 0, (e+" NumberOfObjects/String").c_str()).To_UTF8();
                     break;
             default:
                     if (E.Type<Mpegh3da_signalGroupType_Size)

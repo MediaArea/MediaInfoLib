@@ -1074,7 +1074,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                 if (Sequences[Sequences_Current]->StreamKind!=Stream_Max && !Sequences[Sequences_Current]->Source.empty())
                 {
                     MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source_Info", "Missing");
-                    if (MI->Retrieve(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID).empty() && Sequences[Sequences_Current]->StreamID!=(int64u)-1)
+                    if (MI->Retrieve_IsEmpty(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID) && Sequences[Sequences_Current]->StreamID!=(int64u)-1)
                         MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID, Sequences[Sequences_Current]->StreamID);
                     for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
                     {
@@ -1270,14 +1270,14 @@ void File__ReferenceFilesHelper::ParseReferences()
         DolbyVision_Metadata_Checked=true;
         size_t Video_Pos=(size_t)-1, Video_Count=0;
         for (size_t Pos=0; Pos<MI->Count_Get(Stream_Video); Pos++)
-            if (!MI->Retrieve_Const(Stream_Video, Pos, Video_Format).empty())
+            if (!MI->Retrieve_IsEmpty(Stream_Video, Pos, Video_Format))
             {
                 Video_Pos=Pos;
                 Video_Count++;
             }
         if (Video_Count==1)
             for (size_t Pos=0; Pos<MI->Count_Get(Stream_Video); Pos++)
-                if (MI->Retrieve_Const(Stream_Video, Pos, Video_Format).empty())
+                if (MI->Retrieve_IsEmpty(Stream_Video, Pos, Video_Format))
                     MI->DolbyVision_Metadata_Check(*MI, Video_Pos, *MI, Pos, Pos);
     }
 
@@ -1604,7 +1604,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
             {
                 StreamPos_To=Sequences[Sequences_Current]->StreamPos;
                 StreamFound=true;
-                Title_Temp=MI->Retrieve_Const(StreamKind_Last, StreamPos_To-StreamPos, "Title");
+                Title_Temp=MI->Retrieve(StreamKind_Last, StreamPos_To-StreamPos, "Title");
             }
             else
             {
@@ -1689,13 +1689,13 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
     const auto Count=Source.Count_Get(Stream_General, 0);
     for (size_t Pos=0; Pos<Count; Pos++)
     {
-        const auto& Name=Source.Retrieve_Const(Stream_General, 0, Pos, Info_Name);
+        const auto& Name=Source.Retrieve(Stream_General, 0, Pos, Info_Name);
         if (Name.rfind(__T("ConformanceErrors"), 0) && Name.rfind(__T("ConformanceWarnings"), 0) && Name.rfind(__T("ConformanceInfos"), 0))
             continue;
-        auto Value=Source.Retrieve_Const(Stream_General, 0, Pos);
-        const auto& Options=Source.Retrieve_Const(Stream_General, 0, Pos, Info_Options);
+        auto Value=Source.Retrieve(Stream_General, 0, Pos);
+        const auto& Options=Source.Retrieve(Stream_General, 0, Pos, Info_Options);
         const auto Name_UTF8=Name.To_UTF8();
-        const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        const auto& Current=MI->Retrieve(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
         const auto IsNew=Current.empty();
         auto IsAdded=false;
         if (Name.find(__T(' '))==string::npos)
@@ -1709,7 +1709,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
         if (IsNew || IsAdded)
         {
             //Structured data of the messages, kept only if each message of the field has one
-            const auto Data=Source.Retrieve_Const(Stream_General, 0, Pos, (info_t)Info_Max).To_UTF8();
+            const auto Data=Source.Retrieve(Stream_General, 0, Pos, (info_t)Info_Max).To_UTF8();
             const auto Replace=IsNew || Data.empty() || MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).empty();
             MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), IsNew?Data:(Replace?string():Data), Replace);
         }
@@ -1746,15 +1746,15 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
     const auto Count=Source.Count_Get(Source_StreamKind, Source_StreamPos);
     for (size_t Pos=0; Pos<Count; Pos++)
     {
-        const auto& Name=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Name);
+        const auto& Name=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Name);
         size_t Level=0;
         while (Level<3 && Name.rfind(Levels[Level], 0))
             Level++;
         if (Level>=3)
             continue;
-        const auto& Value=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos);
+        const auto& Value=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos);
         const auto Name_UTF8=Name.To_UTF8();
-        const auto& Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        const auto& Current=MI->Retrieve(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
         Ztring NewValue;
         vector<conformance::data> Datas; //Structured data of the messages, kept only if each message of the field has one
         auto HasMessages=false;
@@ -1780,7 +1780,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             if (Datas.size()!=Items.size())
                 Datas.clear();
             const auto Source_Items=Split(Value);
-            const auto Source_Datas=conformance::Data_Parse(Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, (info_t)Info_Max).To_UTF8());
+            const auto Source_Datas=conformance::Data_Parse(Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, (info_t)Info_Max).To_UTF8());
             for (size_t Source_Pos=0; Source_Pos<Source_Items.size(); Source_Pos++)
             {
                 const auto& Item=Source_Items[Source_Pos];
@@ -1808,7 +1808,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             for (const auto& Data : Datas)
                 MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), conformance::Data_Serialize(Data));
         }
-        const auto& Options=Source.Retrieve_Const(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
+        const auto& Options=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
         if (IsNew && !Options.empty())
             MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
     }
@@ -1816,7 +1816,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
         if (Added[Level])
         {
             const auto Name_UTF8=Ztring(Levels[Level]).To_UTF8();
-            const auto Current=MI->Retrieve_Const(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
+            const auto Current=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
             MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Current+Added[Level], 10, true);
         }
 }
@@ -1830,15 +1830,17 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
     auto& Items=(*MI->Stream_More)[StreamKind_Last][StreamPos_To];
     static const Char* const Levels[3]={__T("ConformanceErrors"), __T("ConformanceWarnings"), __T("ConformanceInfos")};
     vector<size_t> Positions;
+    vector<Ztring> Names; //Names of the items at these positions
     for (size_t Pos=0; Pos<Items.size(); Pos++)
     {
-        if (Items[Pos].empty())
+        if (!Items[Pos].size())
             continue;
-        const auto& Name=Items[Pos][Info_Name];
+        const auto Name=Items[Pos][Info_Name].To_Ztring();
         for (const auto Level : Levels)
             if (!Name.rfind(Level, 0) && (Name.size()==Ztring(Level).size() || Name[Ztring(Level).size()]==__T(' ')))
             {
                 Positions.push_back(Pos);
+                Names.push_back(Name);
                 break;
             }
     }
@@ -1855,7 +1857,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
             size_t First=0;
             while (First<Positions.size())
             {
-                const auto& Other=Items[Positions[First]][Info_Name];
+                const auto& Other=Names[First];
                 if (!Other.rfind(Prefix, 0) && (Other.size()==Prefix.size() || Other[Prefix.size()]==__T(' ')))
                     break;
                 First++;
@@ -1868,7 +1870,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
     };
     vector<pair<vector<size_t>, size_t> > Ranks;
     for (size_t i=0; i<Positions.size(); i++)
-        Ranks.emplace_back(Rank_Get(Items[Positions[i]][Info_Name]), i);
+        Ranks.emplace_back(Rank_Get(Names[i]), i);
     stable_sort(Ranks.begin(), Ranks.end());
     auto IsSame=true;
     for (size_t i=0; i<Ranks.size(); i++)
@@ -1878,12 +1880,14 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
         return;
 
     //Items moved together at the place of the first one
-    vector<ZtringList> Sorted;
+    vector<Variant> Sorted;
     for (const auto& Rank : Ranks)
         Sorted.push_back(Items[Positions[Rank.second]]);
     for (size_t i=Positions.size(); i-->0;)
-        Items.erase(Items.begin()+Positions[i]);
-    Items.insert(Items.begin()+Positions[0], Sorted.begin(), Sorted.end());
+        Items.erase(Positions[i]);
+    for (size_t i=0; i<Sorted.size(); i++)
+        Items.insert(Positions[0]+i, std::move(Sorted[i]));
+    MI->Stream_More_Index[StreamKind_Last].clear();
 }
 #endif //MEDIAINFO_CONFORMANCE
 
@@ -1924,7 +1928,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
 
     MI->Clear(StreamKind_Last, StreamPos_To, General_ID);
 
-    const bool Source_IsFromReferenced=MI->Retrieve(StreamKind_Last, StreamPos_To, "Source").empty();
+    const bool Source_IsFromReferenced=MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source");
     MI->Merge(*Sequences[Sequences_Current]->MI->Info, StreamKind_Last, StreamPos_From, StreamPos_To);
 
     if (!Sequences[Sequences_Current]->Resources.empty())
@@ -2123,7 +2127,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, Menu_List_String, List_String);
         }
     }
-    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve(StreamKind_Last, StreamPos_To, General_ID).empty())
+    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, General_ID))
     {
         if (!ID.empty())
             ID+=__T('-');
@@ -2131,7 +2135,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         if (!ID_String.empty())
             ID_String+=__T('-');
         ID_String+=MI->Retrieve(StreamKind_Last, StreamPos_To, General_ID_String);
-        if (!MI->Retrieve(StreamKind_Last, StreamPos_To, "MenuID").empty())
+        if (!MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "MenuID"))
         {
             if (!ID_Base.empty())
                 MenuID=ID_Base+__T('-');
@@ -2152,9 +2156,9 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         MI->Fill(StreamKind_Last, StreamPos_To, General_ID_String, ID_String, true);
         MI->Fill(StreamKind_Last, StreamPos_To, "MenuID", MenuID, true);
         MI->Fill(StreamKind_Last, StreamPos_To, "MenuID/String", MenuID_String, true);
-        if (!MI->Retrieve(StreamKind_Last, StreamPos_To, "Source").empty())
+        if (!MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source"))
         {
-            if (MI->Retrieve(StreamKind_Last, StreamPos_To, "Source_Original").empty() && Sequences[Sequences_Current]->Source!=MI->Retrieve(StreamKind_Last, StreamPos_To, "Source")) // TODO: better handling
+            if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source_Original") && Sequences[Sequences_Current]->Source!=MI->Retrieve(StreamKind_Last, StreamPos_To, "Source")) // TODO: better handling
             {
                 MI->Fill(StreamKind_Last, StreamPos_To, "Source_Original", MI->Retrieve(StreamKind_Last, StreamPos_To, "Source"));
                 MI->Fill(StreamKind_Last, StreamPos_To, "Source_Original_Kind", MI->Retrieve(StreamKind_Last, StreamPos_To, "Source_Kind"));
@@ -2179,7 +2183,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
     }
     if (Sequences[Sequences_Current]->Infos_StreamKind==Stream_Max || Sequences[Sequences_Current]->Infos_StreamKind==StreamKind_Last)
         for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
-            if (MI->Retrieve(StreamKind_Last, StreamPos_To, Info->first.c_str()).empty())
+            if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, Info->first.c_str()))
                 MI->Fill(StreamKind_Last, StreamPos_To, Info->first.c_str(), Info->second);
 
     //Others
@@ -2223,7 +2227,7 @@ void File__ReferenceFilesHelper::List_Compute()
             {
                 if (Sequences[Sequences_Current]->MI->Config.File_Names.size()==1)
                 {
-                    if (MI->Retrieve(StreamKind_Target, StreamPos_Target, "Source").empty())
+                    if (MI->Retrieve_IsEmpty(StreamKind_Target, StreamPos_Target, "Source"))
                         MI->Fill(StreamKind_Target, StreamPos_Target, "Source", File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->MI->Config.File_Names[0]));
                     MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")));
                     MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), "N NT");

@@ -1495,7 +1495,7 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     };
     auto HasValues = [&](const pair<File__Analyze*, size_t>& Source) {
         for (const auto Field : Fields)
-            if (!Source.first->Retrieve_Const(StreamKind, Source.second, Field).empty())
+            if (!Source.first->Retrieve_IsEmpty(StreamKind, Source.second, Field))
                 return true;
         return false;
     };
@@ -1538,15 +1538,15 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     if (Reference != (size_t)-1) {
         const auto& Source = Sources[Reference];
         Merge(*Source.first, StreamKind, Source.second, StreamPos);
-        const auto& Reference_Format = Source.first->Retrieve_Const(StreamKind, Source.second, "GainMap_Format");
+        const auto& Reference_Format = Source.first->Retrieve(StreamKind, Source.second, "GainMap_Format");
         for (size_t i = 0; i < Sources.size(); i++) {
             if (i == Reference)
                 continue;
             const auto& Other = Sources[i];
-            const auto& Other_Format = Other.first->Retrieve_Const(StreamKind, Other.second, "GainMap_Format");
+            const auto& Other_Format = Other.first->Retrieve(StreamKind, Other.second, "GainMap_Format");
             for (const auto Field : Fields) {
-                const auto& Value = Retrieve_Const(StreamKind, StreamPos, Field);
-                const auto& Other_Value = Other.first->Retrieve_Const(StreamKind, Other.second, Field);
+                const auto& Value = Retrieve(StreamKind, StreamPos, Field);
+                const auto& Other_Value = Other.first->Retrieve(StreamKind, Other.second, Field);
                 if (Value.empty() || Other_Value.empty() || IsSame(Value, Other_Value))
                     continue;
                 const auto Name = string(Field + 8); // Without "GainMap_"
@@ -1558,7 +1558,7 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     // List of formats
     bool IsFirst = true;
     for (const auto& Source : Sources) {
-        Fill(StreamKind, StreamPos, "GainMap_Format", Source.first->Retrieve_Const(StreamKind, Source.second, "GainMap_Format"), IsFirst);
+        Fill(StreamKind, StreamPos, "GainMap_Format", Source.first->Retrieve(StreamKind, Source.second, "GainMap_Format"), IsFirst);
         IsFirst = false;
     }
 
@@ -2013,7 +2013,7 @@ void File_Jpeg::Data_Parse()
         Open_Buffer_Finalize(MI);
         stream_t StreamKind_First = Stream_General;
         size_t StreamPos_First = 0;
-        const auto& MuxingMode = MI->Retrieve_Const(Stream_General, 0, General_Format);
+        const auto& MuxingMode = MI->Retrieve(Stream_General, 0, General_Format);
         for (size_t StreamKind = Stream_General + 1; StreamKind < Stream_Max; StreamKind++) {
             const auto StreamCount = MI->Count_Get((stream_t)StreamKind);
             for (size_t Pos = 0; Pos < StreamCount; Pos++) {
@@ -2583,7 +2583,7 @@ void File_Jpeg::Jp2k_Compression_Mode()
 // Return false if more data is needed
 bool File_Jpeg::Jp2k_Passes_Parse()
 {
-    if (Frame_Count || Field_Count || Retrieve_Const(StreamKind_Last, StreamPos_Last, "Compression_Mode")!=__T("Lossless"))
+    if (Frame_Count || Field_Count || Retrieve(StreamKind_Last, StreamPos_Last, "Compression_Mode")!=__T("Lossless"))
         return true;
 
     const size_t Size_Max=64*1024*1024; //Arbitrary
@@ -2646,7 +2646,7 @@ void File_Jpeg::CME()
     case 0x0001: {
         string Comment;
         Get_String(Element_Size - Element_Offset, Comment,      "Comment");
-        Fill(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment", Comment, true, Comment.rfind(Retrieve_Const(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment").To_UTF8(), 0) == 0);
+        Fill(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment", Comment, true, Comment.rfind(Retrieve(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment").To_UTF8(), 0) == 0);
         break;
     }
     default: {
@@ -2732,7 +2732,7 @@ void File_Jpeg::SOF_(int8u Encoding)
             Accept("JPEG");
             Fill("JPEG");
 
-            if (Retrieve_Const(Stream_General, 0, General_Format).empty()) {
+            if (Retrieve_IsEmpty(Stream_General, 0, General_Format)) {
                 Fill(Stream_General, 0, General_Format, "JPEG");
             }
             if (Count_Get(StreamKind_Last)==0)
@@ -2760,7 +2760,7 @@ void File_Jpeg::SOF_(int8u Encoding)
 
             //ColorSpace from http://docs.oracle.com/javase/1.4.2/docs/api/javax/imageio/metadata/doc-files/jpeg_metadata.html
             //TODO: if APPE_Adobe0_transform is present, indicate that K is inverted, see http://halicery.com/Image/jpeg/JPEGCMYK.html
-            if (Retrieve_Const(StreamKind_Last, StreamPos_Last, "ColorSpace").empty())
+            if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "ColorSpace"))
             {
             switch (APPE_Adobe0_transform)
             {

@@ -271,6 +271,8 @@ public :
     const Ztring   &Info_Get (stream_t KindOfStream, const Ztring &Value, info_t KindOfInfo=Info_Text);
     const Ztring   &Info_Get (stream_t KindOfStream, size_t Pos, info_t KindOfInfo=Info_Text);
     const ZtringListList &Info_Get(stream_t KindOfStream); //Should not be, but too difficult to hide it
+    size_t Info_Find(stream_t KindOfStream, const Ztring &ToFind, size_t KindOfSearch=Info_Name); //Position of the field, Error if not found
+    size_t Info_Find(stream_t KindOfStream, const char* ToFind); //Same, with a name in UTF-8
 
           Ztring    Info_Parameters_Get (bool Complete=false);
           Ztring    HideShowParameter   (const Ztring &Value, ZenLib::Char Show);
@@ -557,6 +559,8 @@ private :
     InfoMap         Iso639_1;
     InfoMap         Iso639_2;
     ZtringListList  Info[Stream_Max]; //General info
+    std::vector<int16u> Info_Index[Stream_Max]; //Hash table of the names in Info, content is the position in Info
+    template<typename T> size_t Info_Find_Internal(stream_t KindOfStream, const T* Name, size_t Name_Size);
 
     ZtringListList  SubFile_Config;
 

@@ -424,7 +424,7 @@ void File_Mpega::Streams_Fill()
     Fill(Stream_Audio, 0, Audio_BitRate_Nominal, BitRate_Nominal);
 
     #if MEDIAINFO_ADVANCED
-        if (!IsSub && !VBR_Frames && !VBR_FileSize && BitRate_Mode==__T("VBR") && ID<4 && sampling_frequency<4 && Retrieve_Const(Stream_Audio, 0, Audio_BitRate).empty() && Config->File_RiskyBitRateEstimation_Get())
+        if (!IsSub && !VBR_Frames && !VBR_FileSize && BitRate_Mode==__T("VBR") && ID<4 && sampling_frequency<4 && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate) && Config->File_RiskyBitRateEstimation_Get())
         {
             size_t Divider;
             if (ID==3 && layer==3) //MPEG 1 layer 1
@@ -576,7 +576,7 @@ void File_Mpega::Streams_Finish()
     if (FrameInfo.PTS!=(int64u)-1 && FrameInfo.PTS>PTS_Begin && FrameInfo.PTS-PTS_Begin>TagFrames_Duration)
     {
         auto Duration = ((float64)(FrameInfo.PTS - PTS_Begin - TagFrames_Duration)) / 1000000;
-        const auto& ExpectedDurationS = Retrieve_Const(Stream_Audio, 0, Audio_Duration);
+        const Variant ExpectedDurationS = Retrieve_Value(Stream_Audio, 0, Audio_Duration);
         if (!ExpectedDurationS.empty()) {
             DurationIssue(float64_int64s(Duration), ExpectedDurationS.To_int64u(), false, "MPEG-Audio");
         }

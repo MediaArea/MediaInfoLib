@@ -569,7 +569,7 @@ void File_DvDif::Streams_Fill()
                 Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, 0);
         }
 
-    if (Stream_BitRateFromContainer && Retrieve(Stream_Video, 0, Video_BitRate).empty())
+    if (Stream_BitRateFromContainer && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate))
     {
         if (Stream_BitRateFromContainer>=28800000*0.98 && Stream_BitRateFromContainer<=28800000*1.02)
         {
@@ -680,7 +680,7 @@ void File_DvDif::Streams_Finish()
         }
     }
 
-    float64 OverallBitRate=Retrieve_Const(Stream_General, 0, General_OverallBitRate).To_float64();
+    float64 OverallBitRate=Retrieve_Value(Stream_General, 0, General_OverallBitRate);
     if (OverallBitRate && File_Size && File_Size!=(int64u)-1)
     {
         float64 Duration=File_Size/OverallBitRate*8*1000;

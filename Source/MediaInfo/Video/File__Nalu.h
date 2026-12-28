@@ -79,7 +79,7 @@ public :
     static nalu_framing NaluFraming_Probe(const int8u* Buffer, size_t Buffer_Size, nalu_header Header, int8u LengthSizeMinusOne_Hint);
 
     //Helper for streams filled from several parameter sets: a value added by a set only repeating the value before it (e.g. "8" then "8 / 8") is removed
-    static void Streams_RemoveRepetitions(const std::vector<ZtringList>& Before, const std::vector<ZtringListList>& Before_More, std::vector<ZtringList>& After, std::vector<ZtringListList>& After_More);
+    static void Streams_RemoveRepetitions(const std::vector<Variant>& Before, const std::vector<Variant>& Before_More, std::vector<Variant>& After, std::vector<Variant>& After_More);
 
 protected :
     //Constructor/Destructor

@@ -830,7 +830,7 @@ void File_Avc::Streams_Fill()
     #endif //defined(MEDIAINFO_T35_YES)
 
     //Sequence parameter sets, the first one fills the values of the stream, a value of the next ones only repeating the value before it is not added
-    if (!Count_Get(Stream_Video) || Retrieve_Const(Stream_Video, 0, Video_Format).empty()) //Else already filled
+    if (!Count_Get(Stream_Video) || Retrieve_IsEmpty(Stream_Video, 0, Video_Format)) //Else already filled
     {
         auto IsFirst=true;
         for (std::vector<seq_parameter_set_struct*>::iterator seq_parameter_set_Item=seq_parameter_sets.begin(); seq_parameter_set_Item!=seq_parameter_sets.end(); ++seq_parameter_set_Item)
@@ -873,7 +873,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
 
     if (IsFirst)
     {
-        if (Count_Get(Stream_Video) && !Retrieve_Const(Stream_Video, 0, Video_Format).empty())
+        if (Count_Get(Stream_Video) && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format))
             return;
         if (!Count_Get(Stream_Video))
             Stream_Prepare(Stream_Video);
@@ -1112,14 +1112,14 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
             }
         }
         Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP_Detect(PictureTypes));
-        if (Retrieve_Const(Stream_Video, 0, Video_BitRate).empty() && Retrieve_Const(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && FrameRate && FrameSizes.size()==1)
+        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && FrameRate && FrameSizes.size()==1)
         {
             Fill(Stream_Video, 0, Video_BitRate, FrameSizes.begin()->first*FrameRate*8, 0);
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
         }
 
         Streams_Fill_Encoded_Library();
-        if (Retrieve_Const(Stream_Video, 0, Video_BitRate_Nominal).empty()) // SPS has priority over other metadata
+        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate_Nominal)) // SPS has priority over other metadata
             Fill(Stream_Video, 0, Video_BitRate_Nominal, BitRate_Nominal);
     }
     for (std::vector<pic_parameter_set_struct*>::iterator pic_parameter_set_Item=pic_parameter_sets.begin(); pic_parameter_set_Item!=pic_parameter_sets.end(); ++pic_parameter_set_Item)
@@ -1152,7 +1152,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
         Fill(Stream_Video, 0, Video_Format_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);
         Fill(Stream_Video, 0, Video_Codec_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);
     }
-    if (Retrieve(Stream_Video, 0, Video_ColorSpace).empty())
+    if (Retrieve_IsEmpty(Stream_Video, 0, Video_ColorSpace))
         Fill(Stream_Video, 0, Video_ColorSpace, Nalu_chroma_format_idc_ColorSpace(seq_parameter_set_Item->chroma_format_idc));
     Fill(Stream_Video, 0, Video_ChromaSubsampling, Nalu_chroma_format_idc(seq_parameter_set_Item->chroma_format_idc));
     if (seq_parameter_set_Item->bit_depth_luma_minus8==seq_parameter_set_Item->bit_depth_chroma_minus8)
@@ -2589,7 +2589,7 @@ void File_Avc::slice_header()
                 }
                 if (IFrame_Count<=1 && TC_Current.IsSet())
                 {
-                    TimeCode TC_Previous(Retrieve_Const(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                    TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                     if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                         Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                     TC_Current=TimeCode();

@@ -272,7 +272,7 @@ void File_Wm::Header_FileProperties()
     if (MaximumBitRate)
         Fill(Stream_General, 0, General_OverallBitRate_Maximum, MaximumBitRate);
     Ztring Encoded_Date_New=Ztring().Date_From_Seconds_1601(CreationDate/10000000);
-    const Ztring& Encoded_Date_Old=Retrieve_Const(Stream_General, 0, General_Encoded_Date);
+    const Ztring& Encoded_Date_Old=Retrieve(Stream_General, 0, General_Encoded_Date);
     if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
         Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
     if (PlayDuration/1000>Preroll)
@@ -1246,7 +1246,7 @@ void File_Wm::Header_ExtendedContentDescription()
             else if (Name==__T("WM/EncodingTime"))
             {
                  Ztring Encoded_Date_New=Ztring().Date_From_Seconds_1601(Value_Int64/10000000);
-                 const Ztring& Encoded_Date_Old=Retrieve_Const(Stream_General, 0, General_Encoded_Date);
+                 const Ztring& Encoded_Date_Old=Retrieve(Stream_General, 0, General_Encoded_Date);
                  if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
                     Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
             }
@@ -1254,7 +1254,7 @@ void File_Wm::Header_ExtendedContentDescription()
                 Fill(Stream_General, 0, General_Genre, Value, true); //Clear last value
             else if (Name==__T("WM/GenreID"))
             {
-                if (Retrieve(Stream_General, 0, General_Genre).empty())
+                if (Retrieve_IsEmpty(Stream_General, 0, General_Genre))
                     Fill(Stream_General, 0, General_Genre, Value);
             }
             else if (Name==__T("WM/Language"))
@@ -1307,7 +1307,7 @@ void File_Wm::Header_ExtendedContentDescription()
                 Fill(Stream_General, 0, General_Track_Position, Value, true); //Clear last value, like WM/Track
             else if (Name==__T("WM/Track"))
             {
-                if (Retrieve(Stream_General, 0, General_Track_Position).empty())
+                if (Retrieve_IsEmpty(Stream_General, 0, General_Track_Position))
                     Fill(Stream_General, 0, General_Track_Position, Value.To_int32u()+1);
             }
             else if (Name==__T("WM/UniqueFileIdentifier"))

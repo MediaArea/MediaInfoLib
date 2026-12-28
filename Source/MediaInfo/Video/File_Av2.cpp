@@ -1851,9 +1851,9 @@ void File_Av2::metadata_itu_t_t35()
         }
         if (!T35_Parser->AspectRatio)
         {
-            const auto Height=Retrieve_Const(Stream_Video, 0, Video_Height).To_float64();
+            const auto Height=Retrieve_Value(Stream_Video, 0, Video_Height).To_float64();
             if (Height)
-                T35_Parser->AspectRatio=Retrieve_Const(Stream_Video, 0, Video_Width).To_float64()/Height;
+                T35_Parser->AspectRatio=Retrieve_Value(Stream_Video, 0, Video_Width).To_float64()/Height;
         }
         T35_Parser->FrameInfo.PCR=FrameInfo.PCR;
         T35_Parser->FrameInfo.PTS=FrameInfo.PTS;

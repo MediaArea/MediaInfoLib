@@ -457,7 +457,7 @@ void File_Icc::Streams_Finish()
         return;
 
     //Color primaries from the colorants, if not provided by a cicp tag or the device model
-    if (P->ColorSpace==Elements::RGB && P->Colorants_IsPresent[Pos_R] && P->Colorants_IsPresent[Pos_G] && P->Colorants_IsPresent[Pos_B] && Retrieve_Const(StreamKind, 0, "colour_primaries").empty())
+    if (P->ColorSpace==Elements::RGB && P->Colorants_IsPresent[Pos_R] && P->Colorants_IsPresent[Pos_G] && P->Colorants_IsPresent[Pos_B] && Retrieve_IsEmpty(StreamKind, 0, "colour_primaries"))
     {
         //Colorants are adapted to the PCS illuminant, the adaptation is undone
         float64 White[3];
@@ -520,7 +520,7 @@ void File_Icc::Streams_Finish()
     }
 
     //Transfer characteristics from the curves, if not provided by a cicp tag or the device model
-    if ((P->ColorSpace==Elements::RGB || P->ColorSpace==Elements::GRAY) && Retrieve_Const(StreamKind, 0, "transfer_characteristics").empty())
+    if ((P->ColorSpace==Elements::RGB || P->ColorSpace==Elements::GRAY) && Retrieve_IsEmpty(StreamKind, 0, "transfer_characteristics"))
     {
         float64 Gamma;
         int8u Code;
@@ -549,8 +549,8 @@ void File_Icc::Streams_Finish()
     }
 
     //Profile description, if the same as the color primaries
-    const auto& Description=Retrieve_Const(StreamKind, 0, "colour_primaries_ICC_Description");
-    if (!Description.empty() && Description==Retrieve_Const(StreamKind, 0, "colour_primaries"))
+    const auto& Description=Retrieve(StreamKind, 0, "colour_primaries_ICC_Description");
+    if (!Description.empty() && Description==Retrieve(StreamKind, 0, "colour_primaries"))
         Clear(StreamKind, 0, "colour_primaries_ICC_Description");
 }
 
@@ -755,7 +755,7 @@ void File_Icc::cicp(int32u Format, int32u Size)
         auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
         Fill(StreamKind_Last, StreamPos_Last, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str());
         Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (!IsAdditional && !ColorSpace.empty() && ColorSpace!=Retrieve_Const(StreamKind_Last, StreamPos_Last, "ColorSpace"))
+        if (!IsAdditional && !ColorSpace.empty() && ColorSpace!=Retrieve(StreamKind_Last, StreamPos_Last, "ColorSpace"))
             Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients));
         Fill(StreamKind_Last, StreamPos_Last, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1));
     FILLING_END()

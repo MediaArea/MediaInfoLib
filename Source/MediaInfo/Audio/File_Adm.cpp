@@ -2632,7 +2632,7 @@ static void Apply_SubStreams(File__Analyze& F, const string& P_And_LinkedTo, Ite
         }
         if (Pos == (size_t)-1) {
             auto LinkedTo_Pos = P_And_LinkedTo.find(" LinkedTo_TrackUID_Pos");
-            auto HasTransport = !F.Retrieve_Const(Stream_Audio, 0, "Transport0").empty();
+            auto HasTransport = !F.Retrieve_IsEmpty(Stream_Audio, 0, "Transport0");
             if (!NoError && HasTransport && LinkedTo_Pos != string::npos) { // TODO: better way to avoid common definitions
                 if (LinkedTo_Pos) {
                     auto Sub_Pos = P_And_LinkedTo.rfind(' ', LinkedTo_Pos - 1);
@@ -8521,7 +8521,7 @@ void File_Adm::Streams_Fill()
             LINK(referenceLayout, "PackFormat", audioPackFormatIDRef, audioPackFormat);
             }
         }
-        const Ztring& Label = Retrieve_Const(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
+        const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
         if (!Label.empty()) {
             Summary += __T(' ');
             Summary += __T('(');
@@ -8626,7 +8626,7 @@ void File_Adm::Streams_Fill()
             FILL_E(loudnessMetadata, integratedLoudness, "IntegratedLoudness");
         }
         LINK(audioContent, "Object", audioObjectIDRef, audioObject);
-        const Ztring& Label = Retrieve_Const(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
+        const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
         if (!Label.empty()) {
             Summary += __T(' ');
             Summary += __T('(');

@@ -454,7 +454,7 @@ void conformance_data::Streams_Finish_Conformance()
             }
             string Conformance_String = "Conformance";
             Conformance_String += Conformance_Type_String[Level];
-            A->Fill(StreamKind, StreamPos, Conformance_String.c_str(), A->Retrieve_Const(StreamKind, StreamPos, Conformance_String.c_str()).To_int64u() + Count, 10, true); // Added to the count of the items of another parser already in the stream (e.g. a container after the stream parser)
+            A->Fill(StreamKind, StreamPos, Conformance_String.c_str(), A->Retrieve_Value(StreamKind, StreamPos, Conformance_String.c_str()).To_int64u() + Count, 10, true); // Added to the count of the items of another parser already in the stream (e.g. a container after the stream parser)
             Conformance_String += ' ';
             for (const auto& ConformanceError : Conformance_Total) {
                 if (ConformanceError.StreamKind != StreamKind || ConformanceError.StreamPos != StreamPos) {
@@ -1563,7 +1563,7 @@ void File__Analyze::Hash_Fill ()
         Ztring Temp;
         Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
         string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
-        if (Config->File_Names_Pos<=1 && !Retrieve(Stream_General, 0, HashPos.c_str()).empty() && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
+        if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
             Clear(Stream_General, 0, HashPos.c_str());
         Fill(Stream_General, 0, HashPos.c_str(), Temp);
         if (Config->File_Names_Pos<=1)
@@ -1909,7 +1909,7 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
         if (Element[Pos].Next==File_Size)
             Element[Pos].Next=File_Size_;
     File_Size=File_Size_;
-    if (!IsSub && Count_Get(Stream_General) && Retrieve_Const(Stream_General, 0, General_FileSize).empty())
+    if (!IsSub && Count_Get(Stream_General) && Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
     {
         Fill(Stream_General, 0, General_FileSize, File_Size);
         if (Status[IsFinished]) //Size known after the end of the parsing (e.g. stdin read to its end), the values derived from it are filled again
@@ -1917,8 +1917,7 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
             Streams_Finish_StreamOnly();
             Streams_Finish_InterStreams();
             Streams_Finish_StreamOnly();
-            if (!Config->File_IsReferenced_Get() && MediaInfoLib::Config.ReadByHuman_Get())
-                Streams_Finish_HumanReadable();
+            Streams_Finish_HumanReadable_Prepare();
         }
     }
 }
@@ -4551,7 +4550,7 @@ void File__Analyze::ForceFinish (const char* ParserName_Char)
     }
 
     //Frame count
-    if (Config->ParseSpeed>=1 && StreamSource==IsStream && Frame_Count && Frame_Count!=(int64u)-1 && Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_FrameCount)).empty())
+    if (Config->ParseSpeed>=1 && StreamSource==IsStream && Frame_Count && Frame_Count!=(int64u)-1 && Retrieve_IsEmpty(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_FrameCount)))
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_FrameCount), Frame_Count);
 }
 
@@ -5376,7 +5375,7 @@ void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const str
             for (size_t StreamKind_Pos=Stream_General+1; StreamKind_Pos<Stream_Max && !StreamFound; StreamKind_Pos++)
                 for (size_t StreamPos_Pos=0; StreamPos_Pos<Count_Get((stream_t)StreamKind_Pos); StreamPos_Pos++)
                 {
-                    const auto& ID=Retrieve_Const((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
+                    const auto& ID=Retrieve((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
                     if (ID==StreamID || (ID.size()>StreamID.size() && ID[StreamID.size()]==__T('-') && !ID.compare(0, StreamID.size(), StreamID)))
                     {
                         StreamKind=(stream_t)StreamKind_Pos;
@@ -5410,15 +5409,15 @@ void File__Analyze::Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos,
             break;
         }
         const auto Parent = Field.substr(0, Space);
-        if (Retrieve_Const(StreamKind, StreamPos, Parent.c_str()).empty()) {
+        if (Retrieve_IsEmpty(StreamKind, StreamPos, Parent.c_str())) {
             Fill(StreamKind, StreamPos, Parent.c_str(), "Yes");
         }
     }
 
-    if (ReplaceYes && Retrieve_Const(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
+    if (ReplaceYes && Retrieve(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
         Clear(StreamKind, StreamPos, Field.c_str());
     }
-    const auto IsNew = Retrieve_Const(StreamKind, StreamPos, Field.c_str()).empty();
+    const auto IsNew = Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());
     Fill(StreamKind, StreamPos, Field.c_str(), Text);
     if (!Data.empty()) {
         Fill_SetConformance(StreamKind, StreamPos, Field.c_str(), Data, IsNew);
@@ -5433,7 +5432,7 @@ void File__Analyze::Fill_Conformance_Field(stream_t StreamKind, size_t StreamPos
     const auto Field = string("Conformance") + Conformance_Type_String[Message.Level] + ' ' + conformance::Field_Get(Id, Args);
     const auto Text = conformance::Text_Get(Id, Args);
     #if MEDIAINFO_CONFORMANCE
-        const auto IsNew = Replace || Retrieve_Const(StreamKind, StreamPos, Field.c_str()).empty();
+        const auto IsNew = Replace || Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());
     #endif //MEDIAINFO_CONFORMANCE
     Fill(StreamKind, StreamPos, Field.c_str(), Text, true, Replace);
     #if MEDIAINFO_CONFORMANCE
@@ -5996,7 +5995,7 @@ void File__Analyze::Ibi_Stream_Finish ()
                     {
                         ZtringList Line;
                         Line.push_back(Source[Pos][Info_Name]);
-                        Line.push_back((*Stream)[StreamKind][StreamPos][Pos]);
+                        Line.push_back((*Stream)[StreamKind][StreamPos][Pos].To_Ztring());
                         Content.push_back(Line);
                     }
                 }
@@ -6004,7 +6003,7 @@ void File__Analyze::Ibi_Stream_Finish ()
                 //Additional
                 for (size_t Pos=0; Pos<(*Stream_More)[StreamKind][StreamPos].size(); ++Pos)
                 {
-                    ZtringList Line=(*Stream_More)[StreamKind][StreamPos][Pos];
+                    ZtringList Line=Stream_Texts((*Stream_More)[StreamKind][StreamPos][Pos]);
                     Line.resize(Info_Options+1);
                     Content.push_back(Line);
                 }

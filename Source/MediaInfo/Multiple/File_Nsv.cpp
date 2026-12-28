@@ -195,11 +195,11 @@ void File_Nsv::Streams_Finish()
         Merge(*Parser, Stream_Type[i], 0, 0);
     }
 
-    float64 DisplayAspectRatio=Retrieve_Const(Stream_Video, 0, Video_DisplayAspectRatio).To_float64();
+    float64 DisplayAspectRatio=Retrieve_Value(Stream_Video, 0, Video_DisplayAspectRatio);
     if (!DisplayAspectRatio && P->PixelAspectRatio)
     {
-        float64 Width=Retrieve_Const(Stream_Video, 0, Video_Width).To_float64();
-        float64 Height=Retrieve_Const(Stream_Video, 0, Video_Height).To_float64();
+        float64 Width=Retrieve_Value(Stream_Video, 0, Video_Width);
+        float64 Height=Retrieve_Value(Stream_Video, 0, Video_Height);
         if (Width && Height)
             Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width/Height*P->PixelAspectRatio);
         else
@@ -967,11 +967,11 @@ void File_Nsv::Data_Parse()
                     switch(Stream_Type[i])
                     {
                         case Stream_Video:
-                                            if (Retrieve(Stream_Video, 0, Video_Delay).empty())
+                                            if (Retrieve_IsEmpty(Stream_Video, 0, Video_Delay))
                                                 Fill(Stream_Video, 0, Video_Delay, float64_int64s(((float64)FrameInfo.PTS)/1000000));
                                             break;
                         case Stream_Audio:
-                                            if (P->AudioDelay!=numeric_limits<int64s>::min() && Retrieve(Stream_Audio, 0, Audio_Delay).empty())
+                                            if (P->AudioDelay!=numeric_limits<int64s>::min() && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Delay))
                                                 Fill(Stream_Audio, 0, Audio_Delay, float64_int64s(((float64)P->AudioDelay)/1000000));
                                             break;
 						default:;

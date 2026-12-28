@@ -112,7 +112,7 @@ void File_Dsf::Streams_Accept()
 //---------------------------------------------------------------------------
 void File_Dsf::Streams_Finish()
 {
-    int64u SamplingRate=Retrieve(Stream_Audio, 0, Audio_SamplingRate).To_int64u();
+    int64u SamplingRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
     for (int64u Multiplier=64; Multiplier<=512; Multiplier*=2)
     {
         int64u BaseFrequency=SamplingRate/Multiplier;

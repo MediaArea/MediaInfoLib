@@ -83,7 +83,7 @@ void File_Vbi::Streams_Finish()
             for (size_t StreamPos = Start[StreamKind]; StreamPos < End; StreamPos++) {
                 auto ID = Stream.first >= 313 ? (Stream.first - 313) : Stream.first >= 263 ? (Stream.first - 263) : Stream.first;
                 auto ID_String = Ztring::ToZtring(ID);
-                const auto& SubID = Retrieve_Const((stream_t)StreamKind, StreamPos, General_ID);
+                const auto& SubID = Retrieve((stream_t)StreamKind, StreamPos, General_ID);
                 if (!SubID.empty()) {
                     ID_String += __T('-');
                     ID_String += SubID;
@@ -102,8 +102,8 @@ void File_Vbi::Streams_Finish()
                             Field2 = Streams.find(ID + 313); //PAL
                         }
                         if (Field2 != Streams.end() && Field2->second.Type == Stream.second.Type) {
-                            const auto& TimeCode_FirstFrame1 = Stream.second.Parser->Retrieve_Const(Stream_Other, 0, Other_TimeCode_FirstFrame);
-                            const auto& TimeCode_FirstFrame2 = Field2->second.Parser->Retrieve_Const(Stream_Other, 0, Other_TimeCode_FirstFrame);
+                            const auto& TimeCode_FirstFrame1 = Stream.second.Parser->Retrieve(Stream_Other, 0, Other_TimeCode_FirstFrame);
+                            const auto& TimeCode_FirstFrame2 = Field2->second.Parser->Retrieve(Stream_Other, 0, Other_TimeCode_FirstFrame);
                             if (TimeCode_FirstFrame2 != TimeCode_FirstFrame1) {
                                 Fill(Stream_Other, StreamPos, Other_TimeCode_FirstFrame, TimeCode_FirstFrame2);
                             }
@@ -116,8 +116,8 @@ void File_Vbi::Streams_Finish()
                             Field2 = Streams.find(ID + 313); //PAL
                         }
                         if (Field2 != Streams.end() && Field2->second.Type == Stream.second.Type) {
-                            const auto& ID_FirstFrame1 = Stream.second.Parser->Retrieve_Const(StreamKind_Last, 0, General_ID);
-                            const auto& ID_FirstFrame2 = Field2->second.Parser->Retrieve_Const(StreamKind_Last, 0, General_ID);
+                            const auto& ID_FirstFrame1 = Stream.second.Parser->Retrieve(StreamKind_Last, 0, General_ID);
+                            const auto& ID_FirstFrame2 = Field2->second.Parser->Retrieve(StreamKind_Last, 0, General_ID);
                             if (ID_FirstFrame1 == ID_FirstFrame2) {
                                 Streams_ToErase.insert(Field2->first);
                             }

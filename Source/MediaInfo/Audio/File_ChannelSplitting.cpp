@@ -165,7 +165,7 @@ void File_ChannelSplitting::Streams_Fill()
         for (size_t j=0; j<Parsers[0]->Count_Get(Stream_Audio); j++)
         {
             Ztring ID=Ztring().From_Number(i*2+1)+__T(" / ") + Ztring().From_Number(i*2+2);
-            const Ztring& ID_Parser=Parsers[0]->Retrieve_Const(Stream_Audio, j, Audio_ID);
+            const Ztring& ID_Parser=Parsers[0]->Retrieve(Stream_Audio, j, Audio_ID);
             if (!ID_Parser.empty())
             {
                 ID+=__T('-');

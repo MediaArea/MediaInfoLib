@@ -224,17 +224,17 @@ void File_Png::Streams_Finish()
         auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
         Fill(StreamKind, 0, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str(), Unlimited, true, true);
         Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve_Const(StreamKind, 0, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
+        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve(StreamKind, 0, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
             Fill(StreamKind, 0, "ColorSpace", ColorSpace, true);
         Fill(StreamKind, 0, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1), Unlimited, true, true);
     }
     else if (sRGB_IsPresent && Count_Get(StreamKind))
     {
-        if (Retrieve_Const(StreamKind, 0, "colour_primaries").empty())
+        if (Retrieve_IsEmpty(StreamKind, 0, "colour_primaries"))
             Fill(StreamKind, 0, "colour_primaries", Mpegv_colour_primaries(1));
-        if (Retrieve_Const(StreamKind, 0, "transfer_characteristics").empty())
+        if (Retrieve_IsEmpty(StreamKind, 0, "transfer_characteristics"))
             Fill(StreamKind, 0, "transfer_characteristics", Mpegv_transfer_characteristics(13));
-        if (Retrieve_Const(StreamKind, 0, "matrix_coefficients").empty())
+        if (Retrieve_IsEmpty(StreamKind, 0, "matrix_coefficients"))
             Fill(StreamKind, 0, "matrix_coefficients", Mpegv_matrix_coefficients(0));
     }
 
@@ -257,7 +257,7 @@ void File_Png::Streams_Finish()
         //In the gain map image, or in this image if it is the gain map image
         size_t GainMap_StreamPos = 0;
         for (size_t StreamPos = Count_Get(Stream_Image); StreamPos--;) {
-            if (Retrieve_Const(Stream_Image, StreamPos, Image_Type) == __T("Gain map")) {
+            if (Retrieve(Stream_Image, StreamPos, Image_Type) == __T("Gain map")) {
                 GainMap_StreamPos = StreamPos;
                 break;
             }
@@ -469,7 +469,7 @@ void File_Png::JDAT()
         Open_Buffer_Continue(&MI);
         Open_Buffer_Finalize(&MI);
         Merge(MI, StreamKind, 0, 0);
-        const auto& StreamSize = Retrieve_Const(StreamKind, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
+        const Variant StreamSize = Retrieve_Value(StreamKind, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
         if (StreamSize.empty()) {
             Data_Size = (int64u)-1;
         }
@@ -498,7 +498,7 @@ void File_Png::IHDR()
     Get_B1 (Interlace_method,                                   "Interlace method");
 
     FILLING_BEGIN_PRECISE();
-        if (Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty()) //From the image header, also if the image data is not reached
+        if (Retrieve_IsEmpty(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format))) //From the image header, also if the image data is not reached
         {
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "PNG");
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "PNG");
@@ -528,7 +528,7 @@ void File_Png::IHDR()
                     break;
             }
             Fill(StreamKind_Last, 0, "BitDepth", Bit_depth);
-            if (Retrieve_Const(StreamKind_Last, 0, "PixelAspectRatio").empty())
+            if (Retrieve_IsEmpty(StreamKind_Last, 0, "PixelAspectRatio"))
                 Fill(StreamKind_Last, 0, "PixelAspectRatio", 1.0, 3);
             switch (Compression_method)
             {
@@ -596,14 +596,14 @@ void File_Png::acTL()
             if (StreamKind == Stream_Image) {
                 StreamKind = Stream_Video;
                 Stream_Prepare(StreamKind);
-                Fill(StreamKind, 0, "Format_Settings_Packing", Retrieve_Const(Stream_Image, 0, "Format_Settings_Packing"));
-                Fill(StreamKind, 0, "Format_Settings", Retrieve_Const(Stream_Image, 0, "Format_Settings"));
-                Fill(StreamKind, 0, "Width", Retrieve_Const(Stream_Image, 0, "Width"));
-                Fill(StreamKind, 0, "Height", Retrieve_Const(Stream_Image, 0, "Height"));
-                Fill(StreamKind, 0, "ColorSpace", Retrieve_Const(Stream_Image, 0, "ColorSpace"));
-                Fill(StreamKind, 0, "BitDepth", Retrieve_Const(Stream_Image, 0, "BitDepth"));
-                Fill(StreamKind, 0, "PixelAspectRatio", Retrieve_Const(Stream_Image, 0, "PixelAspectRatio"));
-                Fill(StreamKind, 0, "Format_Compression", Retrieve_Const(Stream_Image, 0, "Format_Compression"));
+                Fill(StreamKind, 0, "Format_Settings_Packing", Retrieve(Stream_Image, 0, "Format_Settings_Packing"));
+                Fill(StreamKind, 0, "Format_Settings", Retrieve(Stream_Image, 0, "Format_Settings"));
+                Fill(StreamKind, 0, "Width", Retrieve(Stream_Image, 0, "Width"));
+                Fill(StreamKind, 0, "Height", Retrieve(Stream_Image, 0, "Height"));
+                Fill(StreamKind, 0, "ColorSpace", Retrieve(Stream_Image, 0, "ColorSpace"));
+                Fill(StreamKind, 0, "BitDepth", Retrieve(Stream_Image, 0, "BitDepth"));
+                Fill(StreamKind, 0, "PixelAspectRatio", Retrieve(Stream_Image, 0, "PixelAspectRatio"));
+                Fill(StreamKind, 0, "Format_Compression", Retrieve(Stream_Image, 0, "Format_Compression"));
                 Stream_Erase(Stream_Image, 0);
             }
             isAPNG = true;

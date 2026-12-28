@@ -2126,7 +2126,7 @@ void File_Ac4::raw_ac4_frame_substreams()
             size_t Encoded_Library_Size=(End-Min);
             string Encoded_Library;
             Get_String (Encoded_Library_Size, Encoded_Library,  "Library name (guessed)");
-            if (Retrieve_Const(Stream_Audio, 0, Audio_Encoded_Library).empty())
+            if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_Encoded_Library))
             {
                 //Fill(Stream_General, 0, General_Encoded_Library, Encoded_Library);
                 //Fill(Stream_Audio, 0, Audio_Encoded_Library, Encoded_Library);
@@ -2347,7 +2347,7 @@ void File_Ac4::ac4_toc()
         TEST_SB_SKIP(                                           "b_program_id");
             int16u short_program_id;
             Get_S2 (16, short_program_id,                       "short_program_id");
-            bool FillID=Retrieve_Const(Stream_Audio, 0, Audio_UniqueID).empty();
+            bool FillID=Retrieve_IsEmpty(Stream_Audio, 0, Audio_UniqueID);
             if (FillID)
             {
                 Fill(Stream_General, 0, General_UniqueID, short_program_id);

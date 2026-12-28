@@ -156,7 +156,7 @@ void File_Eia708::Streams_Finish()
             size_t StreamPos_Last=Count_Get(Stream_Text);
             for (size_t i=0; i<StreamPos_Last; i++)
             {
-                if (Retrieve(Stream_Text, i, Text_ID).To_int32u()==Pos)
+                if (Retrieve_Value(Stream_Text, i, Text_ID).To_int32u()==Pos)
                 {
                     Fill(Stream_Text, i, Text_Events_Total, Stream->Events_Total);
                     if (Stream->Events_Total) {

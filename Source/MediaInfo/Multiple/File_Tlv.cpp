@@ -319,7 +319,7 @@ void File_Tlv::Streams_Finish()
         Finish(Parser);
         if (!HasContent)
         {
-            Ztring Format=Parser->Retrieve_Const(Stream_General, 0, General_Format);
+            Ztring Format=Parser->Retrieve(Stream_General, 0, General_Format);
             Merge(*Parser, Stream_General, 0, 0);
             if (!Format.empty())
                 Fill(Stream_General, 0, General_Format, Format+__T("/TLV"), true);
@@ -354,13 +354,13 @@ void File_Tlv::Streams_Finish()
     }
 
     //Clock
-    if (Ntp_First!=-1 && Retrieve_Const(Stream_General, 0, General_Duration_Start).empty())
+    if (Ntp_First!=-1 && Retrieve_IsEmpty(Stream_General, 0, General_Duration_Start))
     {
         Fill(Stream_General, 0, General_Duration_Start, Ztring().Date_From_Seconds_1970(Ntp_First));
         if (Ntp_Last>Ntp_First)
         {
             Fill(Stream_General, 0, General_Duration_End, Ztring().Date_From_Seconds_1970(Ntp_Last));
-            if (Retrieve_Const(Stream_General, 0, General_Duration).empty())
+            if (Retrieve_IsEmpty(Stream_General, 0, General_Duration))
                 Fill(Stream_General, 0, General_Duration, (Ntp_Last-Ntp_First)*1000);
         }
     }

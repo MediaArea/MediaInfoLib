@@ -195,7 +195,7 @@ void File_Tiff::Streams_Finish()
     if (Infos.find(0) != Infos.end() && Infos[0].find(0xC612) != Infos[0].end()) {
         Fill(Stream_General, 0, General_Format, "DNG");
     }
-    if (Retrieve_Const(Stream_General, 0, General_Format).empty()) {
+    if (Retrieve_IsEmpty(Stream_General, 0, General_Format)) {
         Fill(Stream_General, 0, General_Format, "TIFF");
     }
 
@@ -326,7 +326,7 @@ void File_Tiff::Streams_Finish()
             }
         }
 
-        if (Retrieve_Const(Stream_General, 0, General_Format) == __T("TIFF")) {
+        if (Retrieve(Stream_General, 0, General_Format) == __T("TIFF")) {
             //Software
             Info = Infos[0].find(Tiff_Tag::Software);
             if (Info != Infos[0].end())

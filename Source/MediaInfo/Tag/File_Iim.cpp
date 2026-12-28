@@ -200,7 +200,7 @@ void File_Iim::Streams_Finish()
         Fill(Stream_General, 0, General_Encoded_Application, ProgramVersion.empty()?Program:(Program+__T(' ')+ProgramVersion));
     if (IsPicasa) {
         // Picasa writes its name as by-line, it is the tool and not the creator of the content
-        const Ztring Byline = Retrieve_Const(Stream_General, 0, General_Performer);
+        const Ztring Byline = Retrieve(Stream_General, 0, General_Performer);
         if (!Byline.rfind(__T("Picasa"), 0)) {
             Clear(Stream_General, 0, General_Performer);
             Fill(Stream_General, 0, General_Encoded_Application, Byline);

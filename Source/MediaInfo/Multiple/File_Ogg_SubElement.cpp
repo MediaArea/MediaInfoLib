@@ -885,7 +885,7 @@ void File_Ogg_SubElement::Comment()
         Stream_Prepare(Stream_Image);
         Merge(Vorbis, Stream_Image, i, StreamPos_Last);
         string MuxingMode = "Vorbis Comment";
-        const auto& MuxingMode2 = Retrieve_Const(Stream_Image, StreamPos_Last, Image_MuxingMode).To_UTF8();
+        const auto& MuxingMode2 = Retrieve(Stream_Image, StreamPos_Last, Image_MuxingMode).To_UTF8();
         if (!MuxingMode2.empty()) {
             MuxingMode += " / ";
             MuxingMode += MuxingMode2;

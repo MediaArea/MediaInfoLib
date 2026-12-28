@@ -452,7 +452,7 @@ Ztring ChannelLayout_2018_Rename(const Ztring& Channels, const Ztring& Format)
     Ztring ToReturn=List.Read();
     return ToReturn;
 }
-Ztring ChannelLayout_2018_Rename(stream_t StreamKind, size_t Parameter, ZtringList& Info, const Ztring& StreamFormat, bool &ShouldReturn)
+Ztring ChannelLayout_2018_Rename(stream_t StreamKind, size_t Parameter, const Variant& Info, const Ztring& StreamFormat, bool &ShouldReturn)
 {
     bool ShouldReturn_Save=ShouldReturn;
     ShouldReturn=true;
@@ -463,14 +463,14 @@ Ztring ChannelLayout_2018_Rename(stream_t StreamKind, size_t Parameter, ZtringLi
             {
                 case Audio_ChannelLayout:
                 case Audio_ChannelLayout_Original:
-                    return ChannelLayout_2018_Rename(Info[Parameter], StreamFormat);
+                    return ChannelLayout_2018_Rename(Info[Parameter].To_Ztring(), StreamFormat);
                 default:;
             }
             break;
         default:;
     }
     ShouldReturn=ShouldReturn_Save;
-    return Info[Parameter];
+    return Info[Parameter].To_Ztring();
 }
 Ztring ChannelLayout_2018_Rename(stream_t StreamKind, const Ztring Parameter, const Ztring Value, const Ztring StreamFormat, bool &ShouldReturn)
 {
@@ -540,8 +540,18 @@ static bool IsAacSbrProfile(const Ztring& Profile)
     return First==__T("SBR") || First==__T("SBR PS") || First.find(__T(" SBR"))!=string::npos;
 }
 
-Ztring HighestFormat(stream_t StreamKind, size_t Parameter, const ZtringList& Info, bool &ShouldReturn)
+// Texts of the values of a stream, by parameter
+struct stream_texts
 {
+    const Variant& Values;
+    explicit stream_texts(const Variant& Values_) : Values(Values_) {}
+    size_t size() const {return Values.size();}
+    Ztring operator[](size_t Parameter) const {return Values[Parameter].To_Ztring();}
+};
+
+Ztring HighestFormat(stream_t StreamKind, size_t Parameter, const Variant& Stream_Item, bool &ShouldReturn)
+{
+    const stream_texts Info(Stream_Item);
     if (Parameter>=Info.size())
         return Ztring();
 
@@ -644,7 +654,7 @@ Ztring HighestFormat(stream_t StreamKind, size_t Parameter, const ZtringList& In
             if (Info[Parameter_Format]==AC3 || Info[Parameter_Format]==EAC3)
             {
                 Ztring ToReturn=Info[Parameter_Format];
-                Ztring AdditionalFeatures=HighestFormat(StreamKind, Parameter_Format_AdditionalFeatures, Info, ShouldReturn);
+                Ztring AdditionalFeatures=HighestFormat(StreamKind, Parameter_Format_AdditionalFeatures, Stream_Item, ShouldReturn);
                 if (!AdditionalFeatures.find(EAC3))
                     ToReturn.clear();
 
@@ -672,8 +682,8 @@ Ztring HighestFormat(stream_t StreamKind, size_t Parameter, const ZtringList& In
             }
             else
             {
-                Ztring ToReturn=HighestFormat(StreamKind, Parameter_Format, Info, ShouldReturn);
-                Ztring AdditionalFeatures=HighestFormat(StreamKind, Parameter_Format_AdditionalFeatures, Info, ShouldReturn);
+                Ztring ToReturn=HighestFormat(StreamKind, Parameter_Format, Stream_Item, ShouldReturn);
+                Ztring AdditionalFeatures=HighestFormat(StreamKind, Parameter_Format_AdditionalFeatures, Stream_Item, ShouldReturn);
                 if (!AdditionalFeatures.empty())
                     ToReturn+=__T(' ')+AdditionalFeatures;
                 return ToReturn;
@@ -1498,7 +1508,7 @@ void MediaInfo_Internal::Entry()
                         if (Info && Info->Count_Get(Stream_General))
                         {
                             const FileName Main(Config.File_Names[0]);
-                            if (Info->Retrieve_Const(Stream_General, 0, General_CompleteName)==Dxw_Name)
+                            if (Info->Retrieve(Stream_General, 0, General_CompleteName)==Dxw_Name)
                             {
                                 Info->Fill(Stream_General, 0, General_CompleteName, Main, true);
                                 Config.File_Environment_CompleteName_Set(Main);
@@ -1706,6 +1716,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, const String &Fi
 
     if (Info==NULL)
     {
+        HumanReadable_Fill(); //Of the previous content if it is not closed
         Ztring ForceParser = Config.File_ForceParser_Get();
         if (!ForceParser.empty())
         {
@@ -1771,7 +1782,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, int64u File_Offs
             if (!Config.File_Sizes.empty())
                 Config.File_Sizes[Config.File_Sizes.size()-1]=File_Size_;
 
-            if (Info && !Info->Retrieve(Stream_General, 0, General_FileSize).empty())
+            if (Info && !Info->Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
                 Info->Fill(Stream_General, 0, General_FileSize, File_Size_, 10, true); //TODO: avoid multiple tests of file size field, refactor it in order to have a single place for file size info
         }
     }
@@ -2079,6 +2090,7 @@ void MediaInfo_Internal::Close()
     Stream_More.clear();
     Stream_More.resize(Stream_Max);
     delete Info; Info=NULL;
+    Config.HumanReadable_IsPending=false;
     #if !defined(MEDIAINFO_READER_NO)
         delete Reader; Reader=NULL;
     #endif //defined(MEDIAINFO_READER_NO)
@@ -2090,6 +2102,43 @@ void MediaInfo_Internal::Close()
 //***************************************************************************
 // Get File info
 //***************************************************************************
+
+//---------------------------------------------------------------------------
+bool MediaInfo_Internal::HumanReadable_IsIn(stream_t StreamKind, size_t Parameter)
+{
+    if (StreamKind>=Stream_Max)
+        return false;
+    const auto& Fields=MediaInfoLib::Config.Info_Get(StreamKind);
+    if (Parameter==General_Count || Parameter>=Fields.size())
+        return true; //There may be additional fields
+    const Ztring& Name=Fields.Read(Parameter, Info_Name);
+    return Name.find(__T("/String"))!=string::npos || Name.find(__T("_Proportion"))!=string::npos;
+}
+
+//---------------------------------------------------------------------------
+void MediaInfo_Internal::HumanReadable_Fill()
+{
+    if (!Config.HumanReadable_IsPending)
+        return;
+    Config.HumanReadable_IsPending=false;
+
+    if (Info)
+    {
+        const bool IsUpdated=Info->Status[File__Analyze::IsUpdated];
+        Info->Streams_Finish_HumanReadable();
+        Info->Status[File__Analyze::IsUpdated]=IsUpdated; //No new content
+        return;
+    }
+
+    //The parser of the file is already deleted, only the values are needed
+    File__Analyze Parser;
+    #if MEDIAINFO_TRACE
+        Parser.Init(&Config, &Details, &Stream, &Stream_More);
+    #else //MEDIAINFO_TRACE
+        Parser.Init(&Config, &Stream, &Stream_More);
+    #endif //MEDIAINFO_TRACE
+    Parser.Streams_Finish_HumanReadable();
+}
 
 /*//---------------------------------------------------------------------------
 Ztring MediaInfo_Internal::Inform(size_t)
@@ -2234,6 +2283,8 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
         for (size_t Pos=File__Analyze::User_16; Pos<File__Analyze::User_16+16; Pos++)
             Info->Status[Pos]=false;
     }
+    if (Config.HumanReadable_IsPending && HumanReadable_IsIn(StreamKind, Parameter))
+        HumanReadable_Fill();
 
     //Check integrity
     if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size() || Parameter>=MediaInfoLib::Config.Info_Get(StreamKind).size()+Stream_More[StreamKind][StreamPos].size() || KindOfInfo>=Info_Max)
@@ -2255,7 +2306,7 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                 {
                     ZtringList List;
                     List.Separator_Set(0, __T(" / "));
-                    List.Write(Stream[Stream_General][StreamPos][Parameter]);
+                    List.Write(Stream[Stream_General][StreamPos][Parameter].To_Ztring());
                     for (size_t i=0; i<List.size(); i++)
                         List[i]=HighestFormat(Stream_Audio, Audio_Format_String, Stream[Stream_Audio][i], ShouldReturn);
                     if (ShouldReturn)
@@ -2278,13 +2329,13 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
             {
                 Ztring ToReturn;
                 if (Format_Pos<Stream[StreamKind][StreamPos].size())
-                    ToReturn=ChannelLayout_2018_Rename(StreamKind, Parameter, Stream[StreamKind][StreamPos], Stream[StreamKind][StreamPos][Format_Pos], ShouldReturn);
+                    ToReturn=ChannelLayout_2018_Rename(StreamKind, Parameter, Stream[StreamKind][StreamPos], Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
                 if (ShouldReturn)
                     EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return "); Debug += ToReturn;)
             }
             if (Format_Pos<Stream[StreamKind][StreamPos].size() && Stream[StreamKind][StreamPos][Parameter].empty() && Parameter==File__Analyze::Fill_Parameter(StreamKind, Generic_Format_String))
-                EXECUTE_STRING(Stream[StreamKind][StreamPos][Format_Pos], Debug += __T("Get, will return "); Debug+=ToReturn;)
-            EXECUTE_STRING(Stream[StreamKind][StreamPos][Parameter], Debug += __T("Get, will return "); Debug+=ToReturn;)
+                EXECUTE_STRING(Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), Debug += __T("Get, will return "); Debug+=ToReturn;)
+            EXECUTE_STRING(Stream[StreamKind][StreamPos][Parameter].To_Ztring(), Debug += __T("Get, will return "); Debug+=ToReturn;)
         }
         else
             EXECUTE_STRING(MediaInfoLib::Config.EmptyString_Get(), Debug+=__T("Get, will return ");Debug+=ToReturn;) //This parameter is known, but not filled
@@ -2299,11 +2350,14 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
             Ztring ToReturn;
             bool ShouldReturn=false;
             if (Format_Pos<Stream[StreamKind][StreamPos].size())
-                ToReturn=ChannelLayout_2018_Rename(StreamKind, Stream_More[StreamKind][StreamPos][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()][Info_Name], Stream_More[StreamKind][StreamPos][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()](KindOfInfo), Stream[StreamKind][StreamPos][Format_Pos], ShouldReturn);
+            {
+                const Ztring Name=Stream_More[StreamKind][StreamPos][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()][Info_Name].To_Ztring(); //Before the item of the line is created if needed
+                ToReturn=ChannelLayout_2018_Rename(StreamKind, Name, Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).To_Ztring(), Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
+            }
             if (ShouldReturn)
                 EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
         }
-        EXECUTE_STRING(Stream_More[StreamKind][StreamPos][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()](KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+        EXECUTE_STRING(Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).To_Ztring(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
     }
 }
 
@@ -2357,9 +2411,14 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
         return Get(Stream_General, StreamPos, __T("OverallBitRate_Maximum/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("AFD"))
         return Get(StreamKind, StreamPos, __T("ActiveFormatDescription"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve(StreamKind, StreamPos, "Encoded_Application/String").empty())
+    if (Info && Config.HumanReadable_IsPending)
+    {
+        CriticalSectionLocker CSL(CS);
+        HumanReadable_Fill();
+    }
+    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Application/String"))
         return Get(StreamKind, StreamPos, __T("Encoded_Application/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve(StreamKind, StreamPos, "Encoded_Library/String").empty())
+    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Library/String"))
         return Get(StreamKind, StreamPos, __T("Encoded_Library/String"), KindOfInfo, KindOfSearch);
     if (Parameter==__T("Encoded_Library/String") && !MediaInfoLib::Config.ReadByHuman_Get())
     {
@@ -2403,17 +2462,18 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
         CS.Leave();
         const Ztring InformZtring=Inform(StreamKind, StreamPos, true);
         CS.Enter();
-        size_t Pos=MediaInfoLib::Config.Info_Get(StreamKind).Find(__T("Inform"));
+        size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, __T("Inform"));
         if (Pos!=Error)
-            Stream[StreamKind][StreamPos](Pos)=InformZtring;
+            Stream[StreamKind][StreamPos].Set(Pos, Variant::From_Text(InformZtring));
     }
 #endif
 
     //Case of specific info
-    size_t ParameterI=MediaInfoLib::Config.Info_Get(StreamKind).Find(Parameter, KindOfSearch);
+    size_t ParameterI=MediaInfoLib::Config.Info_Find(StreamKind, Parameter, KindOfSearch);
     if (ParameterI==Error)
     {
-        ParameterI=Stream_More[StreamKind][StreamPos].Find(Parameter, KindOfSearch);
+        HumanReadable_Fill();
+        ParameterI=File__Base::Stream_More_Line_Find(Stream_More[StreamKind][StreamPos], Parameter, KindOfSearch);
         if (ParameterI==Error)
         {
             #ifdef MEDIAINFO_DEBUG_WARNING_GET
@@ -2434,11 +2494,14 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
             Ztring ToReturn;
             bool ShouldReturn=false;
             if (Format_Pos<Stream[StreamKind][StreamPos].size())
-                ToReturn=ChannelLayout_2018_Rename(StreamKind, Stream_More[StreamKind][StreamPos][ParameterI][Info_Name], Stream_More[StreamKind][StreamPos][ParameterI](KindOfInfo), Stream[StreamKind][StreamPos][Format_Pos], ShouldReturn);
+            {
+                const Ztring Name=Stream_More[StreamKind][StreamPos][ParameterI][Info_Name].To_Ztring(); //Before the item of the line is created if needed
+                ToReturn=ChannelLayout_2018_Rename(StreamKind, Name, Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_Ztring(), Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
+            }
             if (ShouldReturn)
                 EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
         }
-        EXECUTE_STRING(Stream_More[StreamKind][StreamPos][ParameterI](KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+        EXECUTE_STRING(Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_Ztring(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
     }
 
     CS.Leave();
@@ -2456,6 +2519,7 @@ size_t MediaInfo_Internal::Set(const String &ToSet, stream_t StreamKind, size_t 
     CriticalSectionLocker CSL(CS);
     if (!Info)
         return 0;
+    HumanReadable_Fill();
 
     return Info->Set(StreamKind, StreamPos, Parameter, ToSet, OldValue);
 }
@@ -2466,6 +2530,7 @@ size_t MediaInfo_Internal::Set(const String &ToSet, stream_t StreamKind, size_t 
     CriticalSectionLocker CSL(CS);
     if (!Info)
         return 0;
+    HumanReadable_Fill();
 
     return Info->Set(StreamKind, StreamPos, Parameter, ToSet, OldValue);
 }
@@ -2703,6 +2768,8 @@ size_t MediaInfo_Internal::Count_Get (stream_t StreamKind, size_t StreamPos)
     //Integrity
     if (StreamPos>=Stream[StreamKind].size())
         return 0;
+
+    HumanReadable_Fill();
 
     //Count of piece of information in a stream
     return MediaInfoLib::Config.Info_Get(StreamKind).size()+Stream_More[StreamKind][StreamPos].size();

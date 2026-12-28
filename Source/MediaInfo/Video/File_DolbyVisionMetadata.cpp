@@ -893,9 +893,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                 Value_Add(DV.MasteringDisplay_Name, Ztring().From_UTF8(Name_Text));
                         Ztring colour_primaries, luminance;
                         Get_MasteringDisplayColorVolume(colour_primaries, luminance, Mastering);
-                        if (!colour_primaries.empty() && Retrieve_Const(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries).empty())
+                        if (!colour_primaries.empty() && Retrieve_IsEmpty(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries))
                             Fill(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries, colour_primaries);
-                        if (!luminance.empty() && Retrieve_Const(Stream_Video, Video_Pos, Video_MasteringDisplay_Luminance).empty())
+                        if (!luminance.empty() && Retrieve_IsEmpty(Stream_Video, Video_Pos, Video_MasteringDisplay_Luminance))
                             Fill(Stream_Video, Video_Pos, Video_MasteringDisplay_Luminance, luminance);
                     }
                     if (Is(Item, "L0"))
@@ -1486,7 +1486,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             DV.FrameRange_End = Shot_Out - 1;
 
             // First frame of the frame range as delay
-            auto FrameRate = Retrieve_Const(Stream_Video, Video_Pos, Video_FrameRate).To_float64();
+            auto FrameRate = Retrieve_Value(Stream_Video, Video_Pos, Video_FrameRate).To_float64();
             if (FrameRate)
             {
                 Fill(Stream_Video, Video_Pos, Video_Delay, Shot_In * 1000 / FrameRate, 3);

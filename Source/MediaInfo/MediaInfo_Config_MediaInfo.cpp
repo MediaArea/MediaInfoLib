@@ -18,6 +18,7 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/MediaInfo_Config.h"
+#include "MediaInfo/File__Base.h"
 #include "ThirdParty/TimeCode/TimeCode.h"
 #include "ZenLib/ZtringListListF.h"
 #if MEDIAINFO_EVENTS
@@ -295,6 +296,7 @@ MediaInfo_Config_MediaInfo::MediaInfo_Config_MediaInfo()
     ParseSpeed=MediaInfoLib::Config.ParseSpeed_Get();
     ParseSpeed_FromFile=false;
     IsFinishing=false;
+    HumanReadable_IsPending=false;
     #if MEDIAINFO_EVENTS
         Config_PerPackage=NULL;
         Config_PerPackage_IsOwned=false;
@@ -395,7 +397,7 @@ static void Event_TimestampShift_Delayed_Free(int8u* Data_Content, size_t Data_S
 MediaInfo_Config_MediaInfo::~MediaInfo_Config_MediaInfo()
 {
     delete[] File_Buffer; //File_Buffer=NULL;
-    delete (std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Backup; //File_ExpandSubs_Backup=NULL
+    delete (std::vector<std::vector<Variant> >*)File_ExpandSubs_Backup; //File_ExpandSubs_Backup=NULL
 
     #if MEDIAINFO_EVENTS
         for (events_delayed::iterator Event=Events_Delayed.begin(); Event!=Events_Delayed.end(); ++Event)
@@ -1620,18 +1622,18 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Set (bool NewValue)
             if (File_ExpandSubs_Source)
             {
                 //Config has the backup, Source has the expanded one
-                std::vector<std::vector<ZtringListList> >* Stream_More=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Source;
-                std::vector<std::vector<ZtringListList> >* Backup=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Backup;
+                std::vector<std::vector<Variant> >* Stream_More=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Source;
+                std::vector<std::vector<Variant> >* Backup=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Backup;
                 *Stream_More=*Backup;
                 Backup->clear();
             }
-            delete (std::vector<std::vector<ZtringListList> > *)File_ExpandSubs_Backup;
+            delete (std::vector<std::vector<Variant> > *)File_ExpandSubs_Backup;
             File_ExpandSubs_Backup=NULL;
         }
         else
         {
             //We want the expanded subs
-            File_ExpandSubs_Backup=new std::vector<std::vector<ZtringListList> >;
+            File_ExpandSubs_Backup=new std::vector<std::vector<Variant> >;
         }
     }
 
@@ -1644,6 +1646,225 @@ bool MediaInfo_Config_MediaInfo::File_ExpandSubs_Get ()
     return File_ExpandSubs_Backup?true:false;
 }
 
+//---------------------------------------------------------------------------
+// Positions of the lines by name, with a hash table filled at the first search
+class expandsubs_index
+{
+public:
+    expandsubs_index(const std::vector<Ztring>& Names_) : Names(Names_) {}
+
+    // First line with this name from this position, (size_t)-1 if there is none
+    size_t Find(const Ztring& Name, size_t Pos)
+    {
+        if (First.empty())
+        {
+            size_t Size=1;
+            while (Size<Names.size())
+                Size*=2;
+            First.resize(Size, (size_t)-1);
+            Next.resize(Names.size());
+            for (size_t i=Names.size(); i--;) // From the end, so lines are then found in their order
+            {
+                size_t& Item=First[Hash(Names[i])];
+                Next[i]=Item;
+                Item=i;
+            }
+        }
+        size_t i=First[Hash(Name)];
+        while (i!=(size_t)-1 && (i<Pos || Names[i]!=Name))
+            i=Next[i];
+        return i;
+    }
+
+private:
+    const std::vector<Ztring>& Names;
+    std::vector<size_t> First; // First line per hash
+    std::vector<size_t> Next; // Per line, next line with the same hash
+
+    size_t Hash(const Ztring& Name) const { return std::hash<tstring>()(Name)&(First.size()-1); }
+};
+
+//---------------------------------------------------------------------------
+// Links ("xxx LinkedTo_yyy_Pos") are replaced by the elements they link to, for one level of links
+// Names are the ones of the lines, return value is false if there is nothing to replace
+static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
+{
+    const Variant& Lines=Lines_;
+    const size_t Lines_Size=Names.size();
+    bool IsNeeded=false;
+    for (size_t Pos=0; Pos<Lines_Size && !IsNeeded; Pos++)
+        IsNeeded=Lines[Pos].size()<=Info_Name_Text || Names[Pos].find(__T(" LinkedTo_"))!=string::npos;
+    if (!IsNeeded)
+        return false;
+
+    struct expanded_line
+    {
+        size_t  Line; // Position of the original line
+        size_t  Text; // Position of the line having the text, (size_t)-1 if it is the original line
+        Ztring  Name; // Empty if it is the name of the original line
+        bool    IsHidden;
+    };
+    std::vector<expanded_line> Expanded;
+    std::vector<bool> IsHidden(Lines_Size);
+    const auto Append=[&](size_t Line, const Ztring& Name, size_t Text)
+    {
+        Expanded.push_back({Line, Text, Name, IsHidden[Line]});
+    };
+    expandsubs_index Index(Names);
+    bool IsModified=false;
+
+    for (size_t Pos=0; Pos<Lines_Size; Pos++)
+    {
+        if (Lines[Pos].size()<=Info_Name_Text)
+        {
+            IsModified=true;
+            continue;
+        }
+        const Ztring& Name=Names[Pos];
+
+        // Tree
+        const size_t Up_Pos=Name.find(__T(" LinkedTo_"));
+        if (Up_Pos==string::npos || Name.find(__T("_Pos"), Name.size()-4)!=Name.size()-4)
+        {
+            if (Up_Pos==string::npos || Name.size()<=11 || Name.find(__T("_Pos/String"), Name.size()-11)==Name.size()-11)
+                Append(Pos, Ztring(), (size_t)-1);
+            else
+                IsModified=true;
+            continue;
+        }
+        IsModified=true;
+        Ztring Up=Name.substr(Up_Pos);
+        const auto IsComplementary=Up.FindAndReplace(__T("Complementary"), Ztring());
+
+        // Hide
+        const size_t ToHide=Index.Find(Name+__T("/String"), Pos+1);
+        if (ToHide!=(size_t)-1)
+            IsHidden[ToHide]=true;
+
+        // Expand
+        size_t SpacesCount=1;
+        size_t SpacesTestPos=Name.size()-Up.size();
+        while (SpacesTestPos && (SpacesTestPos=Name.rfind(__T(' '), SpacesTestPos-1))!=string::npos)
+            SpacesCount++;
+        ZtringList L;
+        L.Separator_Set(0, __T(" + "));
+        L.Write(Lines[Pos][Info_Text].To_Ztring());
+        for (size_t i=0; i<L.size(); i++)
+        {
+            Ztring ID=L[i];
+            const size_t ID_DashPos=ID.find(__T('-'));
+            Ztring ID2;
+            if (ID_DashPos!=string::npos)
+            {
+                ID2=ID.substr(ID_DashPos+1);
+                ID.resize(ID_DashPos);
+            }
+            const Ztring ToSearch=Up.substr(10, Up.find('_', 10)-10)+ID;
+            const Ztring ToSearchAlt=ToSearch+__T(" Alt");
+            Ztring ToSearch2=ToSearch;
+            if (!ID2.empty())
+                ToSearch2=ToSearchAlt+ID2;
+
+            // Search the linked element
+            for (size_t j=Index.Find(ToSearch, 0); j!=(size_t)-1; j=Index.Find(ToSearch, j))
+            {
+                // Append the sub-elements of the linked element
+                for (; j<Lines_Size; j++)
+                {
+                    const Ztring& Line_Name=Names[j];
+
+                    // Stop if not the linked element
+                    if (Line_Name.rfind(ToSearch, 0)==string::npos && Line_Name[0]!=__T(' '))
+                        break;
+
+                    // Manage Alt parts when it is inside a list
+                    if (Line_Name.rfind(ToSearchAlt, 0)!=string::npos)
+                    {
+                        const size_t NextChar=Line_Name.find_first_not_of(__T("0123456789"), ToSearchAlt.size());
+                        if (NextChar==string::npos || Line_Name[NextChar]==__T(' '))
+                        {
+                            // Check if content is not in main and we have the right Alt
+                            if (!ID2.empty() && Line_Name.rfind(ToSearch2, 0)==0)
+                            {
+                                Ztring Name_Main=ToSearch;
+                                if (Line_Name.size()>ToSearch2.size())
+                                    Name_Main+=__T(' ')+Line_Name.substr(ToSearch2.size()+1);
+                                if (Index.Find(Name_Main, Pos+1)>=j)
+                                {
+                                    Name_Main.insert(0, SpacesCount, __T(' '));
+                                    Append(j, Name_Main, (size_t)-1);
+                                }
+                            }
+                            continue;
+                        }
+                    }
+
+                    // If Alt link, find the Alt element and replace the main element with the alt value
+                    size_t Found=(size_t)-1;
+                    if (!ID2.empty())
+                    {
+                        const size_t Space=Line_Name.rfind(__T(' '));
+                        if (Space!=string::npos || Line_Name==ToSearch)
+                        {
+                            Ztring ToSearch3=ToSearch2;
+                            if (Space!=string::npos)
+                                ToSearch3+=Line_Name.substr(Space);
+                            for (size_t k=Index.Find(ToSearch3, Pos+1); k!=(size_t)-1; k=Index.Find(ToSearch3, k+1))
+                            {
+                                Found=k;
+                                if (!Expanded.empty())
+                                {
+                                    const Ztring& Last=Expanded.back().Name.empty()?Names[Expanded.back().Line]:Expanded.back().Name;
+                                    if (Last.rfind(__T(" ChannelLayout" ))+14==Last.size()
+                                     && Names[k  ].rfind(__T(" Position_Polar"))+15==Names[k  ].size()
+                                     && Names[k-1].rfind(__T(" ChannelLayout" ))+14!=Names[k-1].size())
+                                        Expanded.pop_back();
+                                }
+                            }
+                            if (Found!=(size_t)-1 && Lines[Found][Info_Text].empty())
+                                Found=(size_t)-1;
+                        }
+                    }
+
+                    // Append
+                    Ztring Name_New=Line_Name;
+                    if (!ID2.empty())
+                        Name_New.insert(ToSearch.size(), __T("-Alt")+ID2);
+                    Name_New.insert(0, SpacesCount, __T(' '));
+                    if (IsComplementary)
+                        Name_New.FindAndReplace(__T(" Object"), __T("ComplementaryObject"));
+                    Append(j, Name_New, Found);
+                }
+            }
+        }
+    }
+    if (!IsModified)
+        return false;
+
+    Variant Lines_New;
+    Lines_New.reserve(Expanded.size());
+    std::vector<Ztring> Names_New;
+    Names_New.reserve(Expanded.size());
+    for (auto& Item : Expanded)
+    {
+        Variant Line=Lines[Item.Line];
+        if (Item.IsHidden)
+            Line(Info_Options)=Variant(Ztring(__T("N NT")));
+        if (Item.Text!=(size_t)-1)
+            Line(Info_Text)=Lines[Item.Text][Info_Text];
+        if (Item.Name.empty())
+            Item.Name=Names[Item.Line];
+        else
+            Line(Info_Name)=Variant(Item.Name);
+        Lines_New.push_back(std::move(Line));
+        Names_New.push_back(std::move(Item.Name));
+    }
+    Lines_=std::move(Lines_New);
+    Names=std::move(Names_New);
+    return true;
+}
+
+//---------------------------------------------------------------------------
 void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
 {
     CriticalSectionLocker CSL(CS);
@@ -1651,199 +1872,62 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
         File_ExpandSubs_Source=*Source;
     if (!File_ExpandSubs_Source)
         return;
-    std::vector<std::vector<ZtringListList> >* Stream_More=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Source;
-    std::vector<std::vector<ZtringListList> >* Backup=(std::vector<std::vector<ZtringListList> >*)File_ExpandSubs_Backup;
+    std::vector<std::vector<Variant> >* Source_More=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Source;
+    std::vector<std::vector<Variant> >* Backup=(std::vector<std::vector<Variant> >*)File_ExpandSubs_Backup;
 
     //Reset if needed
     if (File_ExpandSubs_Backup && !Backup->empty())
     {
-        *Stream_More=*Backup;
+        *Source_More=*Backup;
         Backup->clear();
     }
     
+    //Names of the lines, by kind of stream then by stream
+    std::vector<std::vector<std::vector<Ztring> > > Names(Source_More->size());
+    for (size_t StreamKind=0; StreamKind<Source_More->size(); StreamKind++)
+        for (const Variant& Lines : (*Source_More)[StreamKind])
+        {
+            Names[StreamKind].emplace_back();
+            auto& Lines_Names=Names[StreamKind].back();
+            const size_t Lines_Size=Lines.size();
+            Lines_Names.reserve(Lines_Size);
+            for (size_t Pos=0; Pos<Lines_Size; Pos++)
+                Lines_Names.push_back(Lines[Pos][Info_Name].To_Ztring());
+        }
+
     if (File_ExpandSubs_Backup)
     {
         //Backup
-        *Backup=*Stream_More;
+        *Backup=*Source_More;
 
         //Sub-elements
-        //for (set<string>::iterator File_ExpandSubs_Item=File_ExpandSubs_Items.begin(); File_ExpandSubs_Item!=File_ExpandSubs_Items.end(); ++File_ExpandSubs_Item)
-        for (size_t i=0; i<6; i++)
-        {
-            //const Ztring Sub=Ztring().From_UTF8(*File_ExpandSubs_Item);
+        std::vector<std::vector<bool> > IsExpanded(Names.size()); //Nothing more to do with the next levels
+        for (size_t StreamKind=0; StreamKind<Names.size(); StreamKind++)
+            IsExpanded[StreamKind].resize(Names[StreamKind].size());
+        for (size_t Level=0; Level<6; Level++)
             for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; StreamKind++)
-                for (size_t StreamPos=0; StreamPos<(*Stream_More)[StreamKind].size(); StreamPos++)
+                for (size_t StreamPos=0; StreamPos<Names[StreamKind].size(); StreamPos++)
                 {
-                    if (i && (*Stream_More)[StreamKind][StreamPos].size()>4*1024)
+                    if (Level && Names[StreamKind][StreamPos].size()>4*1024)
                         break; // Too big, arbitrary stop
-
-                    ZtringListList Temp;
-                    size_t Pos_Max=(*Stream_More)[StreamKind][StreamPos].size();
-                    for (size_t Pos=0; Pos<Pos_Max; Pos++)
-                        if ((*Stream_More)[StreamKind][StreamPos][Pos].size()>Info_Name_Text)
-                        {
-                            Ztring& Name=(*Stream_More)[StreamKind][StreamPos][Pos][Info_Name];
-
-                            // Tree
-                            size_t Up_Pos=Name.find(__T(" LinkedTo_"));
-                            size_t Up_Pos_End=string::npos;
-                            if (Up_Pos!=string::npos)
-                                Up_Pos_End=Name.find(__T("_Pos"), Name.size()-4);
-                            if (Up_Pos!=string::npos && Up_Pos_End==Name.size()-4)
-                            {
-                                Ztring Up=Name.substr(Up_Pos);
-                                auto IsComplementary=Up.FindAndReplace(__T("Complementary"), Ztring());
-
-                                //Hide
-                                Ztring ToHide=Name+__T("/String");
-                                for (size_t j=Pos+1; j<(*Stream_More)[StreamKind][StreamPos].size(); j++)
-                                {
-                                    if ((*Stream_More)[StreamKind][StreamPos][j][Info_Name]==ToHide)
-                                    {
-                                        ZtringList& ToHideList=(*Stream_More)[StreamKind][StreamPos][j];
-                                        ToHideList[Info_Options]=__T("N NT");
-                                        break;
-                                    }
-                                }
-
-                                //Expand
-                                size_t SpacesCount=1;
-                                size_t SpacesTestPos=Name.size()-Up.size();
-                                while (SpacesTestPos && (SpacesTestPos=Name.rfind(__T(' '), SpacesTestPos-1))!=string::npos)
-                                    SpacesCount++;
-                                ZtringList L;
-                                L.Separator_Set(0, __T(" + "));
-                                L.Write((*Stream_More)[StreamKind][StreamPos][Pos][Info_Text]);
-                                for (size_t i=0; i<L.size(); i++)
-                                {
-                                    Ztring ID=L[i];
-                                    size_t ID_DashPos=ID.find(__T('-'));
-                                    Ztring ID2;
-                                    if (ID_DashPos!=(size_t)-1)
-                                    {
-                                        ID2=ID.substr(ID_DashPos+1);
-                                        ID.resize(ID_DashPos);
-                                    }
-                                    Ztring ToSearch=Up.substr(10, Up.find('_', 10)-10)+ID;
-                                    Ztring ToSearch2=ToSearch;
-                                    if (!ID2.empty())
-                                    {
-                                        ToSearch2+=__T(" Alt");
-                                        ToSearch2+=ID2;
-                                    }
-
-                                    // Search the linked element
-                                    for (size_t j=0; j<(*Stream_More)[StreamKind][StreamPos].size(); j++)
-                                    {
-                                        if ((*Stream_More)[StreamKind][StreamPos][j][Info_Name]==ToSearch)
-                                        {
-                                            // Append the sub-elements of the linked element
-                                            for (; j<(*Stream_More)[StreamKind][StreamPos].size(); j++)
-                                            {
-                                                // Stop if not the linked element
-                                                if ((*Stream_More)[StreamKind][StreamPos][j][Info_Name].rfind(ToSearch, 0)==string::npos
-                                                 && (*Stream_More)[StreamKind][StreamPos][j][Info_Name][0]!=__T(' '))
-                                                    break;
-
-                                                // Manage Alt parts when it is inside a list
-                                                Ztring ToSearchAlt=ToSearch+__T(" Alt");
-                                                if ((*Stream_More)[StreamKind][StreamPos][j][Info_Name].rfind(ToSearchAlt, 0)!=string::npos)
-                                                {
-                                                    size_t NextChar=(*Stream_More)[StreamKind][StreamPos][j][Info_Name].find_first_not_of(__T("0123456789"), ToSearchAlt.size());
-                                                    if (NextChar==string::npos || (*Stream_More)[StreamKind][StreamPos][j][Info_Name][NextChar]==__T(' '))
-                                                    {
-                                                        if (ID2.empty())
-                                                            continue;
-
-                                                        // Check if content is not in main and we have the right Alt
-                                                        if ((*Stream_More)[StreamKind][StreamPos][j][Info_Name].rfind(ToSearch2, 0)==0 && (*Stream_More)[StreamKind][StreamPos][j][Info_Name].size()>=ToSearch2.size())
-                                                        {
-                                                            Ztring Name=ToSearch;
-                                                            if ((*Stream_More)[StreamKind][StreamPos][j][Info_Name].size()>ToSearch2.size())
-                                                                Name+=__T(' ')+(*Stream_More)[StreamKind][StreamPos][j][Info_Name].substr(ToSearch2.size()+1);
-                                                            size_t IsFound=(size_t)-1;
-                                                            for (size_t k=Pos+1; k<j; k++)
-                                                            {
-                                                                if ((*Stream_More)[StreamKind][StreamPos][k][Info_Name]==Name)
-                                                                {
-                                                                    IsFound=k;
-                                                                    break;
-                                                                }
-                                                            }
-                                                            if (IsFound==(size_t)-1)
-                                                            {
-                                                                Temp.push_back((*Stream_More)[StreamKind][StreamPos][j]);
-                                                                Temp.back()[Info_Name]=Name;
-                                                                Temp.back()[Info_Name].insert(0, SpacesCount, __T(' '));
-                                                            }
-                                                        }
-
-                                                        continue;
-                                                    }
-                                                }
-
-                                                // If Alt link, find the Alt element and replace the main element with the alt value
-                                                Ztring Found;
-                                                if (!ID2.empty())
-                                                {
-                                                    size_t Space=(*Stream_More)[StreamKind][StreamPos][j][Info_Name].rfind(__T(' '));
-                                                    if (Space!=string::npos || (*Stream_More)[StreamKind][StreamPos][j][Info_Name]==ToSearch)
-                                                    {
-                                                        Ztring ToSearch3=ToSearch2;
-                                                        if (Space!=string::npos)
-                                                            ToSearch3+=(*Stream_More)[StreamKind][StreamPos][j][Info_Name].substr(Space);
-                                                        for (size_t k=Pos+1; k<(*Stream_More)[StreamKind][StreamPos].size(); k++)
-                                                        {
-                                                            if ((*Stream_More)[StreamKind][StreamPos][k][Info_Name]==ToSearch3)
-                                                            {
-                                                                Found=(*Stream_More)[StreamKind][StreamPos][k][Info_Text];
-                                                                if (k && !Temp.empty()
-                                                                 && Temp[Temp.size()-1][Info_Name].rfind(__T(" ChannelLayout" ))+14==Temp[Temp.size()-1][Info_Name].size()
-                                                                 && (*Stream_More)[StreamKind][StreamPos][k  ][Info_Name].rfind(__T(" Position_Polar"))+15==(*Stream_More)[StreamKind][StreamPos][k  ][Info_Name].size()
-                                                                 && (*Stream_More)[StreamKind][StreamPos][k-1][Info_Name].rfind(__T(" ChannelLayout" ))+14!=(*Stream_More)[StreamKind][StreamPos][k-1][Info_Name].size())
-                                                                {
-                                                                    Temp.resize(Temp.size()-1);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                
-                                                // Append
-                                                Temp.push_back((*Stream_More)[StreamKind][StreamPos][j]);
-                                                if (!ID2.empty())
-                                                    Temp.back()[Info_Name].insert(ToSearch.size(), __T("-Alt")+ID2);
-                                                Temp.back()[Info_Name].insert(0, SpacesCount, __T(' '));
-                                                if (IsComplementary)
-                                                    Temp.back()[Info_Name].FindAndReplace(__T(" Object"), __T("ComplementaryObject"));
-                                                if (!Found.empty())
-                                                    Temp.back()[Info_Text]=Found;;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            else if (Up_Pos==string::npos || Name.size()<=11 || Name.find(__T("_Pos/String"), Name.size()-11)==Name.size()-11)
-                                Temp.push_back((*Stream_More)[StreamKind][StreamPos][Pos]);
-
-                        }
-                    (*Stream_More)[StreamKind][StreamPos]=Temp;
+                    if (!IsExpanded[StreamKind][StreamPos] && !File_ExpandSubs_Level((*Source_More)[StreamKind][StreamPos], Names[StreamKind][StreamPos]))
+                        IsExpanded[StreamKind][StreamPos]=true;
                 }
-        }
     }
 
     //Sub-elements
     for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; StreamKind++)
-        for (size_t StreamPos=0; StreamPos<(*Stream_More)[StreamKind].size(); StreamPos++)
+        for (size_t StreamPos=0; StreamPos<(*Source_More)[StreamKind].size(); StreamPos++)
         {
-            const ZtringListList& Track=(*Stream_More)[StreamKind][StreamPos];
-            for (size_t Pos=0; Pos<Track.size(); Pos++)
+            Variant& Track=(*Source_More)[StreamKind][StreamPos];
+            const size_t Track_Size=Track.size();
+            const std::vector<Ztring>& Track_Names=Names[StreamKind][StreamPos];
+            for (size_t Pos=0; Pos<Track_Size; Pos++)
             {
-                const ZtringList& Field=Track[Pos];
-                if (Field.size()>Info_Name_Text)
+                if (Track[Pos].size()>Info_Name_Text)
                 {
                     // Text
-                    Ztring Name=Field[Info_Name];
+                    Ztring Name=Track_Names[Pos];
                     size_t Spaces=0;
                     size_t i=0;
                     bool Nested=false;
@@ -1860,25 +1944,24 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                     //if (Spaces)
                     {
                         size_t j;
-                        if (i>=2 && Pos && i-2==Track[Pos-1][Info_Name].size())
+                        if (i>=2 && Pos && i-2==Track_Names[Pos-1].size())
                             j=2;
                         else
                             j=1;
                         size_t PosPrevious=Pos;
                         if (PosPrevious)
                             PosPrevious--;
-                        while (PosPrevious && Track[PosPrevious][Info_Name][0]==__T(' ')) // avoid injected lines
+                        while (PosPrevious && Track_Names[PosPrevious][0]==__T(' ')) // avoid injected lines
                             PosPrevious--;
-                        if (!Nested && Pos && i>j && Name[i-j]==' ' && Track[PosPrevious][Info_Name].size()>= i-j && (Track[PosPrevious][Info_Name].size()==i-j || Track[PosPrevious][Info_Name][i-j]==' ') && Name.substr(0, i-j) == Track[PosPrevious][Info_Name].substr(0, i-j))
+                        if (!Nested && Pos && i>j && Name[i-j]==' ' && Track_Names[PosPrevious].size()>= i-j && (Track_Names[PosPrevious].size()==i-j || Track_Names[PosPrevious][i-j]==' ') && Name.substr(0, i-j) == Track_Names[PosPrevious].substr(0, i-j))
                             Nested=true;
                         if (Nested)
                             Name.erase(0, i);
                         ZtringList Names;
                         vector<size_t> Numbers;
-                        if (!Name.empty() && Pos+1<Track.size())
+                        if (!Name.empty() && Pos+1<Track_Size)
                         {
-                            const ZtringList& Field1=Track[Pos+1];
-                            const Ztring& Name1=Field1[Info_Name];
+                            const Ztring& Name1=Track_Names[Pos+1];
                             size_t Name1_SpacePos=i+Name.size();
                             if (Name1_SpacePos<Name1.size() && Name1[Name1_SpacePos]==__T(' ') && Name==Name1.substr(i, Name.size()))
                             {
@@ -1921,7 +2004,7 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                         }
                         Names.Separator_Set(0, __T(" "));
                         Names.Quote_Set(__T(""));
-                        (*Stream_More)[StreamKind][StreamPos][Pos][Info_Name_Text]=Names.Read();
+                        Track(Pos)(Info_Name_Text)=Variant(Names.Read());
                     }
                 }
             }

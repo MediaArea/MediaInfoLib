@@ -370,14 +370,14 @@ void File_MpegTs::Streams_Update()
         {
             //Fields from the PCR filled again after the other ones (e.g. from the EPG, filled during the parsing), as by a single update; removed before the EPG which keeps the position of its fields
             static const char* const Fields[]={"OverallBitRate_Precision_Min", "OverallBitRate_Precision_Max", "PCR_Distance_Average", "PCR_Distance_Min", "PCR_Distance_Max", "PCR_Invalid_Count"};
-            ZtringListList& More=(*Stream_More)[Stream_General][0];
+            Variant& More=(*Stream_More)[Stream_General][0];
             bool IsRemoved=false;
             for (size_t i=0; i<sizeof(Fields)/sizeof(*Fields); i++)
             {
-                size_t Pos=Stream_More_Find(More, Ztring().From_UTF8(Fields[i]));
+                size_t Pos=Stream_More_Find(Stream_General, 0, Fields[i]);
                 if (Pos!=Error)
                 {
-                    More.erase(More.begin()+Pos);
+                    More.erase(Pos);
                     IsRemoved=true;
                 }
             }
@@ -843,10 +843,10 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             //LATM
             complete_stream::transport_stream::iod_ess::iterator IOD_ES=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.find(Complete_Stream->Streams[StreamID]->FMC_ES_ID);
             #ifdef MEDIAINFO_MPEG4_YES
-                if (IOD_ES!=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.end() && IOD_ES->second.SLConfig && Retrieve(Stream_Audio, StreamPos_Last, Audio_MuxingMode).empty())
+                if (IOD_ES!=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.end() && IOD_ES->second.SLConfig && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_MuxingMode))
                     Fill(Stream_Audio, StreamPos_Last, Audio_MuxingMode, "SL");
             #endif
-            if (Complete_Stream->Streams[StreamID]->stream_type==0x11 && Retrieve(Stream_Audio, StreamPos_Last, Audio_MuxingMode).empty())
+            if (Complete_Stream->Streams[StreamID]->stream_type==0x11 && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_MuxingMode))
                 Fill(Stream_Audio, StreamPos_Last, Audio_MuxingMode, "LATM");
         }
 
@@ -892,7 +892,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 Stream_Prepare(StreamKind_Last);
             }
         }
-        if (StreamKind_Last!=Stream_Max && Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
+        if (StreamKind_Last!=Stream_Max && Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format)))
         {
             auto format_identifier=Temp->registration_format_identifier;
             if (!format_identifier)
@@ -941,7 +941,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 //Special case: HDR formats, merged with the ones from the stream after all infos
                 if ((stream_t)StreamKind==Stream_Video && Info->first.rfind("HDR_Format", 0)==0)
                 {
-                    size_t Parameter=MediaInfoLib::Config.Info_Get(Stream_Video).Find(Ztring().From_UTF8(Info->first));
+                    size_t Parameter=MediaInfoLib::Config.Info_Find(Stream_Video, Info->first.c_str());
                     if (Parameter>=Video_HDR_Format && Parameter<=Video_HDR_Format_Compatibility)
                     {
                         HDR_Container[Parameter-Video_HDR_Format]=Info->second;
@@ -951,9 +951,9 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
 
                 //Special case: Preselections
                 string First=Info->first;
-                if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve_Const((stream_t)Stream_Audio, StreamPos, Audio_Format)==__T("AC-4"))
+                if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve((stream_t)Stream_Audio, StreamPos, Audio_Format)==__T("AC-4"))
                 {
-                    const ZtringListList& More=(*Stream_More)[Stream_Audio][StreamPos];
+                    const Variant& More=(*Stream_More)[Stream_Audio][StreamPos];
                     size_t Count=More.size();
                     map<int32u, int32u> ID_Mappings;
                     int32u First_ID=Ztring().From_UTF8(First.substr(12)).To_int32u();
@@ -1005,12 +1005,12 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     }
                 }
 
-                if (Retrieve((stream_t)StreamKind, StreamPos, First.c_str()).empty())
+                if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, First.c_str()))
                 {
                     //Special case : DTS Neural
                     if ((stream_t)StreamKind==Stream_Audio && First=="Matrix_ChannelPositions" && Info->second.find(__T("DTS Neural Audio "))==0)
                     {
-                        int8u Channels=Retrieve(Stream_Audio, StreamPos, Audio_Channel_s_).To_int8u();
+                        int8u Channels=Retrieve_Value(Stream_Audio, StreamPos, Audio_Channel_s_);
                         if (Channels)
                         {
                             int8u config_id=Ztring(Info->second.substr(17, string::npos)).To_int8u();
@@ -1053,7 +1053,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             {
                 Ztring HDR_Stream[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
                 for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
-                    HDR_Stream[i-Video_HDR_Format]=Retrieve_Const(Stream_Video, StreamPos, i);
+                    HDR_Stream[i-Video_HDR_Format]=Retrieve(Stream_Video, StreamPos, i);
                 if (HDR_Stream[0].empty())
                 {
                     for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
@@ -1213,7 +1213,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
         {
             for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {
-                if (Retrieve(StreamKind_Last, StreamPos_Last, Info->first.c_str()).empty())
+                if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                     Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
             }
             //TS info kept, the streams are filled again by the next update
@@ -1333,8 +1333,8 @@ void File_MpegTs::Streams_Update_EPG()
             if (!EPGs.empty())
             {
                 //Trashing old EPG
-                size_t Begin=Retrieve(Stream_General, 0, General_EPG_Positions_Begin).To_int32u();
-                size_t End=Retrieve(Stream_General, 0, General_EPG_Positions_End).To_int32u();
+                size_t Begin=Retrieve_Value(Stream_General, 0, General_EPG_Positions_Begin).To_int32u();
+                size_t End=Retrieve_Value(Stream_General, 0, General_EPG_Positions_End).To_int32u();
                 if (Begin && End && Begin<End)
                     for (size_t Pos=End-1; Pos>=Begin; Pos--)
                         Clear(Stream_General, 0, Pos);
@@ -1442,8 +1442,8 @@ void File_MpegTs::Streams_Update_EPG()
 //---------------------------------------------------------------------------
 void File_MpegTs::Streams_Update_EPG_PerProgram(complete_stream::transport_stream::programs::iterator Program)
 {
-    size_t Chapters_Pos_Begin=Retrieve(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_Begin).To_int32u();
-    size_t Chapters_Pos_End=Retrieve(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_End).To_int32u();
+    size_t Chapters_Pos_Begin=Retrieve_Value(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_Begin).To_int32u();
+    size_t Chapters_Pos_End=Retrieve_Value(Stream_Menu, Program->second.StreamPos, Menu_Chapters_Pos_End).To_int32u();
     if (Chapters_Pos_Begin && Chapters_Pos_End)
     {
         for (size_t Pos=Chapters_Pos_End-1; Pos>=Chapters_Pos_Begin; Pos--)
@@ -3834,7 +3834,7 @@ void File_MpegTs::MergeGeneral(complete_stream::stream* Stream, general Paramete
     if (!Stream->Parser)
         return;
 
-    const Ztring& Value = Stream->Parser->Retrieve_Const(Stream_General, 0, Parameter);
+    const Ztring& Value = Stream->Parser->Retrieve(Stream_General, 0, Parameter);
     if (Value.empty())
         return;
 

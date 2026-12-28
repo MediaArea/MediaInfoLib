@@ -2000,7 +2000,7 @@ void File_Mpegv::Streams_Update()
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
                 Ztring Title=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve(Stream_General, 0, General_Title);
-                if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+                if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
                 if (IsNewStream)
@@ -2304,7 +2304,7 @@ void File_Mpegv::Streams_Fill()
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
             Ztring Title=GA94_06_Parser->Retrieve(Stream_General, 0, General_Title);
-            if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+            if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }
     #endif //defined(MEDIAINFO_AFDBARDATA_YES)
@@ -2332,14 +2332,14 @@ void File_Mpegv::Streams_Fill()
          && Retrieve(Stream_Video, 0, Video_ScanType)==__T("Progressive")
          && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("60.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("59.940") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("24.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("23.976") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000"))
          && (Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High") || Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High 1440"))
-         && Retrieve(Stream_Video, 0, Video_BitRate).To_int64u()<20000000 && Retrieve(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<20000000)
+         && Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u()<20000000 && Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<20000000)
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 720p");
 
         //HDV2
         if (Retrieve(Stream_Video, 0, Video_Width)==__T("1440")
          && Retrieve(Stream_Video, 0, Video_Height)==__T("1080")
          && Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High 1440")
-         && Retrieve(Stream_Video, 0, Video_BitRate).To_int64u()<27000000 && Retrieve(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<27000000)
+         && Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u()<27000000 && Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<27000000)
         {
             //Interlaced
             if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")

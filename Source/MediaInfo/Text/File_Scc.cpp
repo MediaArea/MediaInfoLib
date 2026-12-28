@@ -126,8 +126,8 @@ void File_Scc::Streams_Finish()
             Fill(Stream_Text, StreamPos_Last, Text_ID, Parser->Retrieve(Stream_Text, Pos2, Text_ID), true);
             if (Pos2)
             {
-                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_FirstFrame, Retrieve_Const(Stream_Text, 0, Text_TimeCode_FirstFrame));
-                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_LastFrame, Retrieve_Const(Stream_Text, 0, Text_TimeCode_LastFrame));
+                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_FirstFrame, Retrieve(Stream_Text, 0, Text_TimeCode_FirstFrame));
+                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_LastFrame, Retrieve(Stream_Text, 0, Text_TimeCode_LastFrame));
             }
         }
     }

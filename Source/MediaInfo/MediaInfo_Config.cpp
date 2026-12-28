@@ -399,7 +399,10 @@ void MediaInfo_Config::Init(bool Force)
         Iso639_1.clear();
         Iso639_2.clear();
         for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
+        {
             Info[StreamKind].clear();
+            Info_Index[StreamKind].clear();
+        }
         SubFile_Config.clear();
         CustomMapping.clear();
         #if defined(MEDIAINFO_LIBCURL_YES)
@@ -2445,6 +2448,15 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
             Language_Set((stream_t)StreamKind);
 }
 
+//---------------------------------------------------------------------------
+// Translated text, or the text itself if there is no translation. Unknown texts (names of fields, values...) are not added to the table
+static Ztring Language_Find(const Translation& Language, const Ztring& Value)
+{
+    const auto Item=Language.find(Value);
+    return Item==Language.end()?Value:Item->second;
+}
+
+//---------------------------------------------------------------------------
 void MediaInfo_Config::Language_Set (stream_t StreamKind)
 {
     //CriticalSectionLocker CSL(CS); //No, only used internaly
@@ -2471,15 +2483,15 @@ void MediaInfo_Config::Language_Set (stream_t StreamKind)
         {
             Ztring ToReplace1=ToReplace.SubString(Ztring(), __T("/"));
             Ztring ToReplace2=ToReplace.SubString(__T("/"), Ztring());
-            Info[StreamKind](Pos, Info_Name_Text)=Language.Get(ToReplace1);
+            Info[StreamKind](Pos, Info_Name_Text)=Language_Find(Language, ToReplace1);
             Info[StreamKind](Pos, Info_Name_Text)+=__T("/");
-            Info[StreamKind](Pos, Info_Name_Text)+=Language.Get(ToReplace2);
+            Info[StreamKind](Pos, Info_Name_Text)+=Language_Find(Language, ToReplace2);
         }
         else
-            Info[StreamKind](Pos, Info_Name_Text)=Language.Get(ToReplace);
+            Info[StreamKind](Pos, Info_Name_Text)=Language_Find(Language, ToReplace);
         //Strings - Info_Measure_Text
         Info[StreamKind](Pos, Info_Measure_Text).clear(); //I don(t know why, but if I don't do this Delphi/C# debugger make crashing the calling program
-        Info[StreamKind](Pos, Info_Measure_Text)=Language.Get(Info[StreamKind](Pos, Info_Measure));
+        Info[StreamKind](Pos, Info_Measure_Text)=Language_Find(Language, Info[StreamKind](Pos, Info_Measure));
         //Slashes
 
     }
@@ -2516,10 +2528,10 @@ Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
     if (Value.find(__T(" / "))==string::npos)
     {
         if (Value.size()<7 || Value.find(__T("/String"))+7!=Value.size())
-            return Language.Get(Value);
+            return Language_Find(Language, Value);
         Ztring Temp(Value);
         Temp.resize(Value.size()-7);
-        return Language.Get(Temp);
+        return Language_Find(Language, Temp);
     }
 
     ZtringList List;
@@ -2528,7 +2540,7 @@ Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
 
     //Per value
     for (size_t Pos=0; Pos<List.size(); Pos++)
-        List[Pos]=Language.Get(List[Pos]);
+        List[Pos]=Language_Find(Language, List[Pos]);
 
     return List.Read();
 }
@@ -3095,10 +3107,9 @@ void MediaInfo_Config::Language_Set_Internal(stream_t KindOfStream)
 //---------------------------------------------------------------------------
 const Ztring &MediaInfo_Config::Info_Get (stream_t KindOfStream, const Ztring &Value, info_t KindOfInfo)
 {
-    Language_Set_All(KindOfStream);
     if (KindOfStream<0 || KindOfStream>=Stream_Max)
         return EmptyString_Get();
-    size_t Pos=Info[KindOfStream].Find(Value);
+    size_t Pos=Info_Find(KindOfStream, Value);
     if (Pos==Error || (size_t)KindOfInfo>=Info[KindOfStream][Pos].size())
         return EmptyString_Get();
     return Info[KindOfStream][Pos][KindOfInfo];
@@ -3123,6 +3134,87 @@ const ZtringListList &MediaInfo_Config::Info_Get(stream_t KindOfStream)
     Language_Set_All(KindOfStream);
 
     return Info[KindOfStream];
+}
+
+//---------------------------------------------------------------------------
+// Item of the hash table with this name, or the empty item where it would be
+// The names of the fields have only ASCII characters, so their hash is the same whatever the type of character is
+static const int16u Info_Index_Empty=(int16u)-1;
+template<typename T>
+static size_t Info_Index_Find(const std::vector<int16u>& Index, const ZtringListList& Fields, const T* Name, size_t Name_Size)
+{
+    typedef typename std::make_unsigned<T>::type uchar;
+    typedef std::make_unsigned<Char>::type field_uchar;
+
+    int32u Hash=0x811C9DC5; //FNV-1a
+    for (size_t i=0; i<Name_Size; i++)
+        Hash=(Hash^(int8u)Name[i])*0x01000193;
+    for (size_t Pos=Hash&(Index.size()-1);; Pos=(Pos+1)&(Index.size()-1))
+    {
+        if (Index[Pos]==Info_Index_Empty)
+            return Pos;
+        const Ztring& Field=Fields[Index[Pos]][Info_Name];
+        if (Field.size()!=Name_Size)
+            continue;
+        size_t i=0;
+        while (i<Name_Size && (int32u)(uchar)Name[i]==(int32u)(field_uchar)Field[i])
+            i++;
+        if (i==Name_Size)
+            return Pos;
+    }
+}
+
+//---------------------------------------------------------------------------
+template<typename T>
+size_t MediaInfo_Config::Info_Find_Internal(stream_t KindOfStream, const T* Name, size_t Name_Size)
+{
+    CriticalSectionLocker CSL(CS);
+    Language_Set_Internal(KindOfStream);
+    const ZtringListList& Fields=Info[KindOfStream];
+    std::vector<int16u>& Index=Info_Index[KindOfStream];
+    if (Index.empty())
+    {
+        //Size is a power of 2 and at least half of the table is empty
+        size_t Size=1;
+        while (Size<Fields.size()*2)
+            Size*=2;
+        Index.resize(Size, Info_Index_Empty);
+        for (size_t Pos=0; Pos<Fields.size(); Pos++)
+            if (Fields[Pos].size()>Info_Name)
+            {
+                const Ztring& Field=Fields[Pos][Info_Name];
+                auto& Item=Index[Info_Index_Find(Index, Fields, Field.c_str(), Field.size())];
+                if (Item==Info_Index_Empty) //First one is kept
+                    Item=(int16u)Pos;
+            }
+    }
+
+    const int16u ToReturn=Index[Info_Index_Find(Index, Fields, Name, Name_Size)];
+    return ToReturn==Info_Index_Empty?Error:ToReturn;
+}
+
+//---------------------------------------------------------------------------
+// Same as Info_Get(KindOfStream).Find(ToFind, KindOfSearch) without comparing with each name
+size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const Ztring &ToFind, size_t KindOfSearch)
+{
+    if (KindOfStream<0 || KindOfStream>=Stream_Max)
+        return Error;
+    if (KindOfSearch!=Info_Name)
+        return Info_Get(KindOfStream).Find(ToFind, KindOfSearch);
+    return Info_Find_Internal(KindOfStream, ToFind.c_str(), ToFind.size());
+}
+
+//---------------------------------------------------------------------------
+size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const char* ToFind)
+{
+    if (KindOfStream<0 || KindOfStream>=Stream_Max)
+        return Error;
+    size_t Size=0;
+    while (ToFind[Size] && !(ToFind[Size]&0x80))
+        Size++;
+    if (ToFind[Size])
+        return Info_Find(KindOfStream, Ztring().From_UTF8(ToFind));
+    return Info_Find_Internal(KindOfStream, ToFind, Size);
 }
 
 //---------------------------------------------------------------------------

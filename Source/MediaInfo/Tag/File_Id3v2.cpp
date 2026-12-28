@@ -348,7 +348,7 @@ void File_Id3v2::Streams_Fill()
         return;
 
     //Specific formats (multiple Id3v2 tags for one MI tag)
-    if (Retrieve(Stream_General, 0, General_Recorded_Date).empty() && !Year.empty())
+    if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date) && !Year.empty())
     {
         Ztring Recorded_Date=Year;
         if (!Month.empty())
@@ -983,7 +983,7 @@ void File_Id3v2::COMM()
     else if (Name==__T("musicmatch_tempo")) return;
     else if (Name==__T("musicmatch_mood"))
     {
-        if (Retrieve(Stream_General, 0, General_Mood).empty())
+        if (Retrieve_IsEmpty(Stream_General, 0, General_Mood))
             Element_Values(0)=__T("Mood");
         else
             return;
@@ -1027,10 +1027,10 @@ void File_Id3v2::RGAD()
         FILLING_BEGIN();
             switch (Name_code)
             {
-                case 1 : if (Retrieve(Stream_Audio, 0, Audio_ReplayGain_Gain).empty()) //this tag is not precise, we prefer other RG tags
+                case 1 : if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_ReplayGain_Gain)) //this tag is not precise, we prefer other RG tags
                             Fill(Stream_Audio, 0, Audio_ReplayGain_Gain, (Sign_bit?-1:1)*(float)Replay_Gain_Adjustment/10, 1);
                          break;
-                case 2 : if (Retrieve(Stream_General, 0, General_Album_ReplayGain_Gain).empty()) //this tag is not precise, we prefer other RG tags
+                case 2 : if (Retrieve_IsEmpty(Stream_General, 0, General_Album_ReplayGain_Gain)) //this tag is not precise, we prefer other RG tags
                             Fill(Stream_General, 0, General_Album_ReplayGain_Gain, (Sign_bit?-1:1)*(float)Replay_Gain_Adjustment/10, 1);
                          break;
                 default: ;
@@ -1039,7 +1039,7 @@ void File_Id3v2::RGAD()
     }
 
     FILLING_BEGIN();
-        if (Peak_Amplitude && Retrieve(Stream_Audio, 0, Audio_ReplayGain_Peak).empty()) //this tag is not precise, we prefer other RG tags
+        if (Peak_Amplitude && Retrieve_IsEmpty(Stream_Audio, 0, Audio_ReplayGain_Peak)) //this tag is not precise, we prefer other RG tags
             Fill(Stream_Audio, 0, Audio_ReplayGain_Peak, Peak_Amplitude, 6);
     FILLING_END();
 }

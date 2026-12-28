@@ -311,7 +311,7 @@ void File_Ancillary::Streams_Finish()
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
             Ztring Title=Cdp_Parser->Retrieve(Stream_General, 0, General_Title);
-            if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+            if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }
     #endif //defined(MEDIAINFO_CDP_YES)
@@ -333,7 +333,7 @@ void File_Ancillary::Streams_Finish()
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
                 Ztring Title=Eia608_Parser->Retrieve(Stream_General, 0, General_Title);
-                if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
+                if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
             }
     #endif //defined(MEDIAINFO_EIA608_YES)
@@ -437,7 +437,7 @@ void File_Ancillary::WrappingType_Fill(stream_t StreamKind, size_t StreamPos, co
     }
 
     //Outer layer of the muxing mode
-    const Ztring& MuxingMode=Retrieve_Const(StreamKind, StreamPos, "MuxingMode");
+    const Ztring& MuxingMode=Retrieve(StreamKind, StreamPos, "MuxingMode");
     Fill(StreamKind, StreamPos, "MuxingMode", WrappingType+__T(" / ")+(MuxingMode.empty()?Ztring(__T("Ancillary data")):MuxingMode), true);
 }
 

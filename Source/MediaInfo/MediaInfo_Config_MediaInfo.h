@@ -461,6 +461,7 @@ public :
     float32       ParseSpeed;
     bool          ParseSpeed_FromFile;
     bool          IsFinishing;
+    bool          HumanReadable_IsPending; //The fields for humans (e.g. "/String") are not yet computed, they are at the first output
     #if MEDIAINFO_EVENTS
     MediaInfo_Config_PerPackage* Config_PerPackage;
     bool          Config_PerPackage_IsOwned; //Else it is the one of the referencing file

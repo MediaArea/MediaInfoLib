@@ -1261,7 +1261,7 @@ void File_Ffv1::Parameters()
         }
 
         //Filling
-        if (Retrieve_Const(Stream_Video, 0, Video_BitDepth).empty())
+        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitDepth))
         {
             Fill(Stream_Video, 0, "coder_type", Ffv1_coder_type(coder_type));
             Fill(Stream_Video, 0, Video_BitDepth, bits_per_raw_sample);

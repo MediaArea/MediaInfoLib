@@ -333,8 +333,8 @@ void File_Iamf::Streams_Finish()
 
     // Currently multiple ia_codec_config are not well handled //TODO: how to manage multiple ia_codec_config or if it changes midstream?
     if (!IsSub && Config->ParseSpeed >= 1 && Frame_Count && substreams.size() && codec_config_count == 1) {
-        int32u SamplingRate = Retrieve_Const(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
-        int32u SamplesPerFrame = Retrieve_Const(Stream_Audio, 0, Audio_SamplesPerFrame).To_int32u();
+        int32u SamplingRate = Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
+        int32u SamplesPerFrame = Retrieve_Value(Stream_Audio, 0, Audio_SamplesPerFrame);
         if (SamplingRate && SamplesPerFrame)
         {
             int64u SamplesCountPerSubstream{ SamplesPerFrame * Frame_Count / substreams.size() };
@@ -517,7 +517,7 @@ void File_Iamf::ia_codec_config()
     int64u codec_config_id, num_samples_per_frame;
     int32u codec_id{};
     int16u audio_roll_distance;
-    auto IsFirst = Retrieve_Const(Stream_Audio, 0, Audio_CodecID).empty(); // Currently 2 ia_codec_config are not well handled about sampling rate //TODO: how to manage 2 difference sampling rates?
+    auto IsFirst = Retrieve_IsEmpty(Stream_Audio, 0, Audio_CodecID); // Currently 2 ia_codec_config are not well handled about sampling rate //TODO: how to manage 2 difference sampling rates?
     Get_leb128 (        codec_config_id,                        "codec_config_id");
     Element_Begin1("codec_config");
         Get_C4 (        codec_id,                               "codec_id");
@@ -525,7 +525,7 @@ void File_Iamf::ia_codec_config()
         Get_B2 (        audio_roll_distance,                    "audio_roll_distance"); Param_Info1(static_cast<int16s>(audio_roll_distance));
         FILLING_BEGIN();
             auto CodecID = Ztring::ToZtring_From_CC4(codec_id);
-            if (CodecID != Retrieve_Const(Stream_Audio, 0, Audio_CodecID)) {
+            if (CodecID != Retrieve(Stream_Audio, 0, Audio_CodecID)) {
                 Fill(Stream_Audio, 0, Audio_CodecID, CodecID);
             }
         FILLING_END();
@@ -605,7 +605,7 @@ void File_Iamf::ia_codec_config()
 
     FILLING_BEGIN_PRECISE();
         codecs.insert({ codec_config_id, codec_id });
-        if (IsFirst && num_samples_per_frame && Retrieve_Const(Stream_Audio, 0, Audio_SamplesPerFrame).empty()) {
+        if (IsFirst && num_samples_per_frame && Retrieve_IsEmpty(Stream_Audio, 0, Audio_SamplesPerFrame)) {
             Fill(Stream_Audio, 0, Audio_SamplesPerFrame, num_samples_per_frame);
         }
     FILLING_END();
