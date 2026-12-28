@@ -976,8 +976,7 @@ void File_Id3v2::COMM()
 
     //Testing
     const auto Name=Ztring(Element_Values(0)).MakeLowerCase();
-         if (Name==__T("itunes_cddb_ids")) return;
-    else if (Name==__T("itunnorm")) return;
+         if (Name==__T("itunnorm")) return;
     else if (Name==__T("itunsmpb")) return;
     else if (Name==__T("songs-db_tempo")) return;
     else if (Name==__T("songs-db_preference")) return;
