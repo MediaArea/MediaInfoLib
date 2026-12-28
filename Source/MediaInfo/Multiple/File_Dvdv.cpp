@@ -1632,23 +1632,23 @@ void File_Dvdv::PGC(bool Title)
 
                 for (size_t Pos=0; Pos<Stream_Control_Audio.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "List (Audio)", Stream_Control_Audio[Pos]);
+                    Fill(StreamKind_Last, StreamPos_Last, "List_Audio", Stream_Control_Audio[Pos]);
                 }
                 for (size_t Pos=0; Pos<Stream_Control_SubPicture_43.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "List (Subtitles 4/3)", Stream_Control_SubPicture_43[Pos]);
+                    Fill(StreamKind_Last, StreamPos_Last, "List_Subtitles_4_3", Stream_Control_SubPicture_43[Pos]);
                 }
                 for (size_t Pos=0; Pos<Stream_Control_SubPicture_Wide.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "List (Subtitles Wide)", Stream_Control_SubPicture_Wide[Pos]);
+                    Fill(StreamKind_Last, StreamPos_Last, "List_Subtitles_Wide", Stream_Control_SubPicture_Wide[Pos]);
                 }
                 for (size_t Pos=0; Pos<Stream_Control_SubPicture_Letterbox.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "List (Subtitles Letterbox)", Stream_Control_SubPicture_Letterbox[Pos]);
+                    Fill(StreamKind_Last, StreamPos_Last, "List_Subtitles_Letterbox", Stream_Control_SubPicture_Letterbox[Pos]);
                 }
                 for (size_t Pos=0; Pos<Stream_Control_SubPicture_PanScan.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "List (Subtitles Pan&Scan)", Stream_Control_SubPicture_PanScan[Pos]);
+                    Fill(StreamKind_Last, StreamPos_Last, "List_Subtitles_PanScan", Stream_Control_SubPicture_PanScan[Pos]);
                 }
             }
         FILLING_END();

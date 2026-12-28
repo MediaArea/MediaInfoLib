@@ -427,7 +427,7 @@ void File_Dsdiff::DSD__COMT()
                         case 0 : Fill(Stream_General, 0, General_Comment, comment); break;
                         case 1 : Fill(Stream_General, 0, General_EncodedBy, comment); break;
                         case 2 : Fill(Stream_General, 0, General_Encoded_Application, comment); break;
-                        case 3 : Fill(Stream_General, 0, "Time zone", comment); break;
+                        case 3 : Fill(Stream_General, 0, General_TimeZone, comment); break;
                         case 4 : Fill(Stream_General, 0, "Revision", comment); break;
                         default: Fill(Stream_General, 0, General_Comment, Ztring::ToZtring(cmtRef)+__T(", ")+comment);
                     }

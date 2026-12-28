@@ -2230,7 +2230,7 @@ void Mpeg7_Transform(Node* Node_MultimediaContent, MediaInfo_Internal& MI, size_
     {
         for (auto& Field : FieldsToOffset)
         {
-            auto FielFullName=string("List (")+Field+')';
+            auto FielFullName=string("List_")+Field;
             ZtringList List;
             List.Separator_Set(0, __T(" / "));
             List.Write(MI.Get(Stream_Menu, Menu_Pos, Ztring().From_UTF8(FielFullName.c_str())));
