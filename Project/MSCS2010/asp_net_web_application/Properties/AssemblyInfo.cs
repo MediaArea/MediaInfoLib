@@ -8,9 +8,9 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("asp_net_web_application")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("Zenitram")]
+[assembly: AssemblyCompany("MediaArea.net")]
 [assembly: AssemblyProduct("asp_net_web_application")]
-[assembly: AssemblyCopyright("Copyright © Zenitram 2009")]
+[assembly: AssemblyCopyright("Copyright © 2002-2027 MediaArea.net SARL")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

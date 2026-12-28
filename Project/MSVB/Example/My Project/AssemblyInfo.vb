@@ -10,9 +10,9 @@ Imports System.Runtime.InteropServices
 
 <Assembly: AssemblyTitle("HowToUse_Dll")> 
 <Assembly: AssemblyDescription("")> 
-<Assembly: AssemblyCompany("Zenitram")> 
+<Assembly: AssemblyCompany("MediaArea.net")> 
 <Assembly: AssemblyProduct("HowToUse_Dll")> 
-<Assembly: AssemblyCopyright("Copyright © Zenitram 2008")> 
+<Assembly: AssemblyCopyright("Copyright © 2002-2027 MediaArea.net SARL")> 
 <Assembly: AssemblyTrademark("")> 
 
 <Assembly: ComVisible(False)>
