@@ -1577,7 +1577,7 @@ public :
         Tags_Photoshop,
         Tags_Max
     };
-    void Merge_Tags(File__Analyze &ToAdd, tags_format Format); //General part only, merged when the parsing is finished: the tags of the container have priority, then the formats in the order above, a content which is not the same in 2 of them is a conformance error
+    void Merge_Tags(File__Analyze &ToAdd, tags_format Format); //Merged when the parsing is finished; general part: the tags of the container have priority, then the formats in the order above, a content which is not the same in 2 of them is a conformance error; audio part: only what the first audio stream does not have
     struct tags_item
     {
         tags_format Format;
@@ -1587,6 +1587,7 @@ public :
         bool IsFilled=false; //The parameter of this parser is filled from this item
     };
     vector<tags_item> Tags_ToMerge;
+    vector<tags_item> Tags_ToMerge_Audio;
 
     void CodecID_Fill           (const Ztring &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max);
     void PixelAspectRatio_Fill  (const Ztring &Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio);
