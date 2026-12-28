@@ -45,7 +45,6 @@ const char* VorbisCom_ToIgnore[]=
     "MUSICBRAINZ_ALBUMID",
     "MUSICBRAINZ_ALBUMARTISTID",
     "MUSICBRAINZ_ARTISTID",
-    "MUSICBRAINZ_TRACKID",
     "MUSICBRAINZ_DISCID",
     "NULL",
     "REPLAYGAIN_REFERENCE_LOUDNESS",
@@ -305,6 +304,7 @@ void File_VorbisCom::Data_Parse()
         else if (Key==__T("LOCATION"))               Fill(StreamKind_Common,   0, "Recorded/Location", Value);
         else if (Key==__T("LYRICIST"))               Fill(StreamKind_Common,   0, "Lyricist", Value);
         else if (Key==__T("MUSICBRAINZ_SORTNAME"))   Fill(StreamKind_Common,   0, "Performer/Sort", Value);
+        else if (Key==__T("MUSICBRAINZ_TRACKID"))    {if (Value!=Retrieve(StreamKind_Multiple, 0, "MusicBrainz_Track_Id")) Fill(StreamKind_Multiple, 0, "MusicBrainz_Track_Id", Value);}
         else if (Key==__T("ORGANIZATION"))           Fill(StreamKind_Common,   0, "Producer", Value);
         else if (Key==__T("ORIGINATOR"))             Fill(StreamKind_Common,   0, "Producer", Value);
         else if (Key==__T("PERFORMER"))              Performers.push_back(Value);
