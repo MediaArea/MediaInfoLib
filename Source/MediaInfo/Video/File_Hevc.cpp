@@ -69,7 +69,7 @@ extern const char* Hevc_profile_idc(int32u profile_idc)
 #include "MediaInfo/Video/File_Hevc.h"
 #include <cmath>
 #include <algorithm>
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Config_PerPackage.h"

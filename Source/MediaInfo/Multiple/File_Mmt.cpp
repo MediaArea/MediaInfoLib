@@ -23,7 +23,7 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Mmt.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
 #endif

@@ -22,7 +22,7 @@
 #if defined(MEDIAINFO_ANCILLARY_YES)
     #include <MediaInfo/Multiple/File_Ancillary.h>
 #endif //defined(MEDIAINFO_ANCILLARY_YES)
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib

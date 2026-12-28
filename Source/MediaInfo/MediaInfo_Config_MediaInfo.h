@@ -32,7 +32,7 @@
 #include "ZenLib/Translation.h"
 #include "ZenLib/InfoMap.h"
 #if MEDIAINFO_ADVANCED
-    #include "MediaInfo/TimeCode.h"
+    #include "ThirdParty/TimeCode/TimeCode.h"
 #endif //MEDIAINFO_ADVANCED
 using namespace ZenLib;
 using std::string;

@@ -21,7 +21,7 @@
 #include "MediaInfo/File__MultipleParsing.h"
 #include "MediaInfo/MediaInfo_Internal.h"
 #include "MediaInfo/MediaInfo_Config.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include "ThirdParty/base64/base64.h"
 #if defined(MEDIAINFO_FILE_YES)
 #include "ZenLib/File.h"

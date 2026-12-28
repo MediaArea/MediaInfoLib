@@ -93,6 +93,9 @@
     <Filter Include="ThirdParty\tfsxml">
       <UniqueIdentifier>{20bdbfdd-1a76-4a45-bc2c-6c8cd43dd7fe}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ThirdParty\TimeCode">
+      <UniqueIdentifier>{6f0c3a52-9b1e-4d7a-8c46-5e2f7b9a1d83}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ThirdParty\fmt">
       <UniqueIdentifier>{814a2a31-9661-4c43-a166-77b4e44fbfaf}</UniqueIdentifier>
     </Filter>
@@ -608,8 +611,8 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Ism.cpp">
       <Filter>Source Files\Multiple</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\Source\MediaInfo\TimeCode.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="..\..\..\Source\ThirdParty\TimeCode\TimeCode.cpp">
+      <Filter>ThirdParty\TimeCode</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Source\MediaInfo\XmlUtils.cpp">
       <Filter>Source Files</Filter>
@@ -1411,8 +1414,8 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Ism.h">
       <Filter>Header Files\Multiple</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\Source\MediaInfo\TimeCode.h">
-      <Filter>Header Files</Filter>
+    <ClInclude Include="..\..\..\Source\ThirdParty\TimeCode\TimeCode.h">
+      <Filter>ThirdParty\TimeCode</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\XmlUtils.h">
       <Filter>Header Files</Filter>

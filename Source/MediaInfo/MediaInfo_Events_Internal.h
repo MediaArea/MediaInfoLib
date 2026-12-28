@@ -8,7 +8,7 @@
 #define MediaInfo_Events_InternalH
 
 #include "MediaInfo/MediaInfo_Events.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 using namespace MediaInfoLib;
 
 //---------------------------------------------------------------------------

@@ -27,7 +27,6 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/MediaInfo_Internal.cpp \
                        ../../../Source/MediaInfo/MediaInfoList.cpp \
                        ../../../Source/MediaInfo/MediaInfoList_Internal.cpp \
-                       ../../../Source/MediaInfo/TimeCode.cpp \
                        ../../../Source/MediaInfo/Archive/File_7z.cpp \
                        ../../../Source/MediaInfo/Archive/File_Ace.cpp \
                        ../../../Source/MediaInfo/Archive/File_Bzip2.cpp \
@@ -268,6 +267,7 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/ExternalCommandHelpers.cpp \
                        ../../../Source/ThirdParty/tfsxml/tfsxml.c \
                        ../../../Source/ThirdParty/tfsxml/tfsxml_tinyxml2.cpp \
+                       ../../../Source/ThirdParty/TimeCode/TimeCode.cpp \
                        ../../../Source/ThirdParty/fmt/format.cc
 
 @MediaInfoLib_LibName@includedir = $(includedir)/MediaInfo

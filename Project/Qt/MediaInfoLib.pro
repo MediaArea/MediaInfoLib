@@ -51,7 +51,7 @@ HEADERS += \
         ../../Source/MediaInfo/Archive/File_Elf.h \
         ../../Source/MediaInfo/Archive/File_Gzip.h \
         ../../Source/MediaInfo/Archive/File_Iso9660.h \
-        ../../Source/MediaInfo/Archive/File_MacO.h \
+        ../../Source/MediaInfo/Archive/File_MachO.h \
         ../../Source/MediaInfo/Archive/File_Mz.h \
         ../../Source/MediaInfo/Archive/File_Rar.h \
         ../../Source/MediaInfo/Archive/File_Tar.h \
@@ -259,7 +259,6 @@ HEADERS += \
         ../../Source/MediaInfo/Text/File_Teletext.h \
         ../../Source/MediaInfo/Text/File_TimedText.h \
         ../../Source/MediaInfo/Text/File_Ttml.h \
-        ../../Source/MediaInfo/TimeCode.h \
         ../../Source/MediaInfo/Video/File_AfdBarData.h \
         ../../Source/MediaInfo/Video/File_Aic.h \
         ../../Source/MediaInfo/Video/File_Apv.h \
@@ -301,7 +300,7 @@ SOURCES += \
         ../../Source/MediaInfo/Archive/File_Elf.cpp \
         ../../Source/MediaInfo/Archive/File_Gzip.cpp \
         ../../Source/MediaInfo/Archive/File_Iso9660.cpp \
-        ../../Source/MediaInfo/Archive/File_MacO.cpp \
+        ../../Source/MediaInfo/Archive/File_MachO.cpp \
         ../../Source/MediaInfo/Archive/File_Mz.cpp \
         ../../Source/MediaInfo/Archive/File_Rar.cpp \
         ../../Source/MediaInfo/Archive/File_Tar.cpp \
@@ -522,7 +521,6 @@ SOURCES += \
         ../../Source/MediaInfo/Text/File_Teletext.cpp \
         ../../Source/MediaInfo/Text/File_TimedText.cpp \
         ../../Source/MediaInfo/Text/File_Ttml.cpp \
-        ../../Source/MediaInfo/TimeCode.cpp \
         ../../Source/MediaInfo/Video/File_AfdBarData.cpp \
         ../../Source/MediaInfo/Video/File_Aic.cpp \
         ../../Source/MediaInfo/Video/File_Apv.cpp \
@@ -572,7 +570,8 @@ SOURCES += \
         ../../Source/ThirdParty/sha1-gladman/sha1.c \
         ../../Source/ThirdParty/sha2-gladman/sha2.c \
         ../../Source/ThirdParty/tfsxml/tfsxml.c \
-        ../../Source/ThirdParty/tfsxml/tfsxml_tinyxml2.cpp
+        ../../Source/ThirdParty/tfsxml/tfsxml_tinyxml2.cpp \
+        ../../Source/ThirdParty/TimeCode/TimeCode.cpp
 
 HEADERS += \
         ../../Source/ThirdParty/aes-gladman/aes.h \
@@ -589,5 +588,6 @@ HEADERS += \
         ../../Source/ThirdParty/sha1-gladman/sha1.h \
         ../../Source/ThirdParty/sha2-gladman/sha2.h \
         ../../Source/ThirdParty/tfsxml/tfsxml.h \
-        ../../Source/ThirdParty/tfsxml/tfsxml_tinyxml2.h
+        ../../Source/ThirdParty/tfsxml/tfsxml_tinyxml2.h \
+        ../../Source/ThirdParty/TimeCode/TimeCode.h
 

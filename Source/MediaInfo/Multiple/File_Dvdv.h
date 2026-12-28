@@ -18,7 +18,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib

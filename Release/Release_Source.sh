@@ -66,7 +66,7 @@ pushd "${temp_directory}"
         rm -rf MediaInfoLib/Project/Solaris
         rm -rf MediaInfoLib/Project/MSCS2008 MediaInfoLib/Project/MSCS2010 MediaInfoLib/Project/MSJS MediaInfoLib/Project/MSVB MediaInfoLib/Project/MSVB2010
         rm -rf MediaInfoLib/Project/MSVC2022 MediaInfoLib/Project/MSVC2026
-        rm -rf MediaInfoLib/Project/BCB MediaInfoLib/Project/Coverity MediaInfoLib/Project/Delphi MediaInfoLib/Project/Java MediaInfoLib/Project/NetBeans MediaInfoLib/Project/PureBasic
+        rm -rf MediaInfoLib/Project/BCB MediaInfoLib/Project/Delphi MediaInfoLib/Project/Java MediaInfoLib/Project/NetBeans MediaInfoLib/Project/PureBasic
         mkdir -p Shared/Project/zlib
         mv MediaInfoLib/Project/zlib/Compile.sh Shared/Project/zlib
         rm -rf MediaInfoLib/Project/zlib

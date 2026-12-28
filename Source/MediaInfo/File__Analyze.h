@@ -24,7 +24,7 @@
 #endif //MEDIAINFO_AES
 #include "MediaInfo/HashWrapper.h"
 #include "MediaInfo/MediaInfo_Conformance.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include <cstring>
 #include <memory>
 //---------------------------------------------------------------------------

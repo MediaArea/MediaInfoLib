@@ -1,11 +1,18 @@
+{  Copyright (c) MediaArea.net SARL. All Rights Reserved.
+ *
+ *  Use of this source code is governed by a BSD-style license that can
+ *  be found in the License.html file in the root of the source tree.
+ }
+
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+//
+// MediaInfoLib (MediaInfo.dll v0.7.7.6) Interface for Delphi
+//
+// Contributor: Norbert Mereg (Icebob)
+//
+//+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
 unit MediaInfoDll;
-
-{
-  MediaInfoLib (MediaInfo.dll v0.7.7.6) Interface for Delphi
-    (c)2008 by Norbert Mereg (Icebob)
-
-    http://MediaArea.net/MediaInfo
-}
 
 // Defines how the DLL is called (dynamic or static)
 //{$DEFINE STATIC}

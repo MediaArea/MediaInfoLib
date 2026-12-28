@@ -31,7 +31,7 @@
 #include "MediaInfo/Text/File_Pac.h"
 #include "MediaInfo/Text/File_Pac_Codepages.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>

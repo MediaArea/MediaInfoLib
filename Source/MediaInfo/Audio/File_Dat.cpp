@@ -29,7 +29,7 @@
 #include "MediaInfo/Audio/File_Dat.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/MediaInfo_Events_Internal.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include <cstring>
 using namespace ZenLib;
 using namespace std;

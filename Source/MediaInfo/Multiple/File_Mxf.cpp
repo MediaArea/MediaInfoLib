@@ -105,7 +105,7 @@
     #include "MediaInfo/Text/File_Ttml.h"
 #endif
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include "MediaInfo/File_Unknown.h"
 #include "MediaInfo/File__MultipleParsing.h"
 #if defined(MEDIAINFO_FILE_YES)
