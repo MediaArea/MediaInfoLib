@@ -4586,6 +4586,7 @@ void File_Riff::WAVE_ID3_()
         Open_Buffer_Continue(&MI);
         Finish(&MI);
         Merge_Tags(MI, Tags_Id3v2);
+        Merge_Images(MI);
     #endif
 }
 

@@ -6404,6 +6404,20 @@ void File__Analyze::Merge_Tags(File__Analyze &ToAdd, tags_format Format)
 }
 
 //---------------------------------------------------------------------------
+void File__Analyze::Merge_Images(File__Analyze &ToAdd)
+{
+    const stream_t StreamKind_Last_Save=StreamKind_Last;
+    const size_t StreamPos_Last_Save=StreamPos_Last;
+    for (size_t Pos=0; Pos<ToAdd.Count_Get(Stream_Image); Pos++)
+    {
+        Stream_Prepare(Stream_Image);
+        Merge(ToAdd, Stream_Image, Pos, StreamPos_Last);
+    }
+    StreamKind_Last=StreamKind_Last_Save; //e.g. for the real stream size
+    StreamPos_Last=StreamPos_Last_Save;
+}
+
+//---------------------------------------------------------------------------
 static void Tags_Application_Add(vector<Ztring>& List, const Ztring& Value)
 {
     //Product of an application, without the operating system at the end: its version (the first word beginning with a digit, or a version in parentheses) and the words of its name (in lower case and sorted, without the details after the version)
