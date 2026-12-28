@@ -633,15 +633,16 @@ void File_Mpeg4v::Streams_Fill()
         }
         if (user_data_start_SNC_Data[Pos][0]==__T("CamPos") && user_data_start_SNC_Data[Pos][1].size()==16)
         {
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr( 3, 4)).To_int8u(16));
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr( 7, 4)).To_int8u(16));
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(11, 4)).To_int8u(16));
+            //16-bit hexadecimal values, 0 is the center for pan and tilt
+            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)Ztring(user_data_start_SNC_Data[Pos][1].substr( 3, 4)).To_int16u(16));
+            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)Ztring(user_data_start_SNC_Data[Pos][1].substr( 7, 4)).To_int16u(16));
+            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(11, 4)).To_int16u(16));
             if (user_data_start_SNC_Data[Pos][1][15]==__T('M'))
                 Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", __T("Move"));
             else if (user_data_start_SNC_Data[Pos][1][15]==__T('S'))
                 Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", __T("Stop"));
             else
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", user_data_start_SNC_Data[Pos][1][15]);
+                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(15)));
         }
         if (user_data_start_SNC_Data[Pos][0]==__T("AlmEvent") && user_data_start_SNC_Data[Pos][1].size()==16)
             Fill(Stream_Video, 0, "Alarm event", user_data_start_SNC_Data[Pos][1]);
