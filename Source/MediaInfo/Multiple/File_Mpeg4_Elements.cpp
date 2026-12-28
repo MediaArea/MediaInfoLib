@@ -5688,6 +5688,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     if (!Parameter.empty())
                     {
                         Element_Info1(Parameter.c_str());
+                        Parameter=Field_FromTag(Stream_General, Parameter);
                         if (Value!=Retrieve(Stream_General, 0, Parameter.c_str()))
                             Fill(Stream_General, 0, Parameter.c_str(), Value);
                     }
@@ -5778,7 +5779,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                             Fill(Stream_General, 0, General_Encoded_Application_Name, Value);
                     }
                     else if (!Parameter.empty())
-                        Fill(Stream_General, 0, Parameter.c_str(), Value, true);
+                        Fill(Stream_General, 0, Field_FromTag(Stream_General, Parameter).c_str(), Value, true);
                 FILLING_END();
                 moov_udta_meta_keys_ilst_Pos++;
             }

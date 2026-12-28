@@ -768,7 +768,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
     if (Name!="Track/Comments/DataSize"
      && Name!="Track/Comments/MimeType"
        )
-    Fill(Stream_General, 0, Name.c_str(), value);
+    Fill(Stream_General, 0, Field_FromTag(Stream_General, Name).c_str(), value);
 
     //Parsing
     Loop_CheckValue(num_subproperties, 8+32, "num_subproperties"); //PropListEntry and MetadataProperty

@@ -443,7 +443,7 @@ void File_VorbisCom::Data_Parse()
                 Fill_SetOptions(Stream_General, 0, Key.To_UTF8().c_str(), "N NTY");
             #endif //MEDIAINFO_ADVANCED
         }
-        else                                Fill(Stream_General, 0, comment.SubString(__T(""), __T("=")).To_UTF8().c_str(), Value);
+        else                                Fill(Stream_General, 0, Field_FromTag(Stream_General, comment.SubString(__T(""), __T("=")).To_UTF8()).c_str(), Value);
     FILLING_END();
 
     if (user_comment_list_length==0)

@@ -4448,6 +4448,17 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 }
 
 //---------------------------------------------------------------------------
+// The names of the fields have no space (it is the separator of the nested fields)
+std::string File__Analyze::Field_FromTag(stream_t StreamKind, const std::string& Name)
+{
+    std::string Field(Name);
+    std::replace(Field.begin(), Field.end(), ' ', '_');
+    if (Field!=Name && MediaInfoLib::Config.Info_Get(StreamKind).Find(Ztring().From_UTF8(Field))!=Error)
+        return Name; // Not mixed with the value of a known field, e.g. "Format Version"
+    return Field;
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Fill_Dup(stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring& Value, bool Replace)
 {
     const Ztring& OldValue=Retrieve_Const(StreamKind, StreamPos, Parameter);

@@ -246,7 +246,7 @@ void File_ApeTag::Data_Parse()
     else if (Key=="REPLAYGAIN_TRACK_GAIN") Fill(Stream_Audio, 0, Audio_ReplayGain_Gain, Value.To_float64(), 2, true);
     else if (Key=="REPLAYGAIN_TRACK_PEAK") Fill(Stream_Audio, 0, Audio_ReplayGain_Peak, Value.To_float64(), 6, true);
     else if (IsBinary && Key.rfind("COVER ART (", 0) == 0) { /* Already handled by Attachment */ }
-    else                            Fill(Stream_General, 0, Key.c_str(), Value);
+    else                            Fill(Stream_General, 0, Field_FromTag(Stream_General, Key).c_str(), Value);
 }
 
 //***************************************************************************

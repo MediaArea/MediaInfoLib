@@ -242,7 +242,7 @@ void File_Caf::info()
         return;
 
     for (std::map<Ztring, Ztring>::iterator Item=ListList.begin(); Item!=ListList.end(); ++Item)
-        Fill(Stream_General, 0, Item->first.To_UTF8().c_str(), Item->second);
+        Fill(Stream_General, 0, Field_FromTag(Stream_General, Item->first.To_UTF8()).c_str(), Item->second);
 }
 
 //---------------------------------------------------------------------------

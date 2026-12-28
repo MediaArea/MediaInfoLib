@@ -1323,7 +1323,7 @@ void File_Wm::Header_ExtendedContentDescription()
             else if (Name==__T("WM/Year"))
                 Fill(Stream_General, 0, General_Recorded_Date, Value);
             else
-                Fill(Stream_General, 0, Name.To_Local().c_str(), Value);
+                Fill(Stream_General, 0, Field_FromTag(Stream_General, Name.To_Local()).c_str(), Value);
         }
     }
 }
