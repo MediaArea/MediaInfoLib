@@ -374,7 +374,7 @@ void File_MpegTs::Streams_Update()
             bool IsRemoved=false;
             for (size_t i=0; i<sizeof(Fields)/sizeof(*Fields); i++)
             {
-                size_t Pos=Stream_More_Find(Stream_General, 0, Ztring().From_UTF8(Fields[i]));
+                size_t Pos=Stream_More_Find(Stream_General, 0, Fields[i]);
                 if (Pos!=Error)
                 {
                     More.erase(Pos);

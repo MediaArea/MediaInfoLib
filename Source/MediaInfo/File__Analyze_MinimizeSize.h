@@ -1307,7 +1307,7 @@ public :
     struct fill_value;
     void Fill_Number (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Variant& Number, bool Replace); //Integer or decimal number, stored without its text if nothing needs this text
     void Fill_Number (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Number, bool Replace);
-    void Fill_More (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring& Parameter_Local, fill_value& Value, bool Replace);
+    void Fill_More (stream_t StreamKind, size_t StreamPos, const char* Parameter, fill_value& Value, bool Replace);
     void Fill_Same (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace=false);
     void Fill_Source (stream_t StreamKind, size_t StreamPos, size_t Parameter);
     void Fill_After (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace, const Ztring& Format_Previous);
@@ -1350,20 +1350,32 @@ public :
     #endif //MEDIAINFO_CONFORMANCE
     struct stream_more_index // Positions of unknown parameters per name, in order to avoid scanning all of them for each new value
     {
+        struct name // Name of a parameter, or beginning of the names of a group of parameters ("A" and "A B" for "A B C")
+        {
+            int32u              Hash;
+            int32u              Size; // Count of bytes, they are read in the last line
+            int32s              First; // First line with exactly this name, -1 if there is none
+            int32s              Last; // Last line with a name which is this name or which begins with this name and a space, -1 if there is no more line
+        };
         const Variant*          Data=nullptr; // First line of the list
         size_t                  Size=0; // Count of lines of the list, (size_t)-1 if the index must be rebuilt
-        map<Ztring, size_t>     Positions; // Value is the index in Lines
-        vector<size_t>          Lines; // Position of the line, contiguous for quick update when a line is inserted
+        vector<name>            Names; // Contiguous for quick update when a line is inserted
+        vector<int32u>          Table; // Hash table, content is the position in Names plus 1, 0 if there is none
 
         stream_more_index() {}
         stream_more_index(stream_more_index&&)=default; // Moved and never copied when there are more streams
         stream_more_index& operator=(stream_more_index&&)=default;
+        name* Find(const Variant& List, const char* Name, size_t Name_Size, int32u Hash, size_t& Slot, bool& IsCoherent);
+        void Grow();
+        void Add(const Variant& List, size_t Pos);
+        bool Remove(const Variant& List, size_t Pos);
     };
     vector<stream_more_index> Stream_More_Index[Stream_Max]; // Per stream, may have less items than the count of streams
     stream_more_index& Stream_More_Index_Get(stream_t StreamKind, size_t StreamPos);
-    size_t Stream_More_Find(stream_t StreamKind, size_t StreamPos, const Ztring& Name);
-    void Stream_More_Index_Insert(stream_t StreamKind, size_t StreamPos, size_t Pos);
-    void Stream_More_Index_Erase(stream_t StreamKind, size_t StreamPos, size_t Pos, const Ztring& Name);
+    const stream_more_index::name* Stream_More_Index_Find(stream_t StreamKind, size_t StreamPos, const char* Name, size_t Name_Size);
+    size_t Stream_More_Find(stream_t StreamKind, size_t StreamPos, const char* Name); // Name is in UTF-8, as it is stored
+    void Stream_More_Insert(stream_t StreamKind, size_t StreamPos, size_t Pos, Variant&& Line);
+    void Stream_More_Erase(stream_t StreamKind, size_t StreamPos, size_t Pos);
     bool Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, const Ztring& Name);
     void Fill_Flush ();
     static size_t Fill_Parameter(stream_t StreamKind, generic StreamPos);
