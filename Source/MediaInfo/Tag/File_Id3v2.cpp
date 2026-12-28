@@ -83,6 +83,7 @@ extern std::string Id3v2_PictureType(int8u Type)
 #include "ZenLib/ZtringListList.h"
 #include "ZenLib/Utils.h"
 #include "ThirdParty/base64/base64.h"
+#include <algorithm>
 #include <cstring>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
@@ -1112,6 +1113,34 @@ void File_Id3v2::PRIV()
 }
 
 //---------------------------------------------------------------------------
+void File_Id3v2::UFID()
+{
+    //Parsing
+    const size_t Owner_Size=SizeUpTo0();
+    if (!Owner_Size || Owner_Size+1>=Element_Size) //Owner, null and at least 1 byte of identifier
+    {
+        Skip_XX(Element_Size,                                   "Unknown");
+        return;
+    }
+    Get_ISO_8859_1(Owner_Size, Element_Values(0),               "Owner identifier");
+    Skip_B1(                                                    "Null");
+    const int8u* Identifier=Buffer+Buffer_Offset+(size_t)Element_Offset;
+    const int8u* Identifier_End=Buffer+Buffer_Offset+(size_t)Element_Size;
+    if (std::all_of(Identifier, Identifier_End, [](int8u Value) { return Value>=0x20 && Value<0x7F; }))
+        Get_ISO_8859_1(Element_Size-Element_Offset, Element_Value, "Identifier");
+    else
+    {
+        Element_Value=__T("0x");
+        for (; Identifier<Identifier_End; Identifier++)
+            Element_Value+=Ztring().From_CC1(*Identifier);
+        Skip_XX(Element_Size-Element_Offset,                    "Identifier"); Param_Info1(Element_Value);
+    }
+
+    //Filling
+    Fill_Name();
+}
+
+//---------------------------------------------------------------------------
 void File_Id3v2::USLT()
 {
     T__X();
@@ -1388,6 +1417,7 @@ void File_Id3v2::Fill_Name()
                          else if (Name==__T("replaygain_album_peak"))  Fill(Stream_General, 0, General_Album_ReplayGain_Peak,   Element_Values(1).To_float64(), 6, true);
                          else if (Name==__T("replaygain_track_gain"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Gain,           Element_Values(1).To_float64(), 2, true);
                          else if (Name==__T("replaygain_track_peak"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Peak,           Element_Values(1).To_float64(), 6, true);
+                         else if (Name==__T("musicbrainz track id"))   {if (Element_Values(1)!=Retrieve_Const(Stream_General, 0, "MusicBrainz_Track_Id")) Fill(Stream_General, 0, "MusicBrainz_Track_Id", Element_Values(1));} //Else duplicate of UFID
                          else if (Name==__T("tracktotal"))             Fill(Stream_General, 0, General_Track_Position_Total,    Element_Values(1), true);
                          else if (Name==__T("omg_agenr"))              ; //Duplicate of Genre
                          else if (Name==__T("omg_albms"))              ; //Duplicate of Album
@@ -1402,7 +1432,21 @@ void File_Id3v2::Fill_Name()
                          }
                          break;
         case Elements::TYER : Year=Element_Value; break;
-        case Elements::UFID : Fill(Stream_Audio,   0, "UID", Element_Value); break;
+        case Elements::UFI  :
+        case Elements::UFID :
+                              if (Element_Values(0)==__T("http://musicbrainz.org"))
+                              {
+                                if (Element_Value!=Retrieve_Const(Stream_General, 0, "MusicBrainz_Track_Id")) //Else duplicate of TXXX
+                                    Fill(Stream_General, 0, "MusicBrainz_Track_Id", Element_Value);
+                              }
+                              else if (Element_Values(0).find(__T("http://www.cddb.com/"))==0)
+                                Fill(Stream_General, 0, "CDDB_Track_Id", Element_Value);
+                              else
+                              {
+                                Fill(Stream_Audio, 0, "UID", Element_Value);
+                                Fill(Stream_Audio, 0, "UID_Registry", Element_Values(0));
+                              }
+                              break;
         case Elements::USER : Fill(Stream_General, 0, General_TermsOfUse, Element_Value); break;
         case Elements::USLT : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
         case Elements::WCOM : Fill(Stream_General, 0, "Commercial information", Element_Value); break;
@@ -1491,7 +1535,6 @@ void File_Id3v2::Fill_Name()
         case Elements::TXT  : Fill(Stream_General, 0, "Lyricist", Element_Value); break;
         case Elements::TXX  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
         case Elements::TYE  : Year=Element_Value; break;
-        case Elements::UFI  : Fill(Stream_Audio,   0, "UID", Element_Value); break;
         case Elements::ULT  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
         case Elements::WAF  : break;
         case Elements::WAR  : Fill(Stream_General, 0, General_Service_Url, Element_Value); break;

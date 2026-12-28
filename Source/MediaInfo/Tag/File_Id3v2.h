@@ -138,7 +138,7 @@ private :
     void TSST()   {T___();}
     void TXXX();
     void TYER()   {T___();}
-    void UFID()   {Skip_XX(Element_Size, "Data");}
+    void UFID();
     void USER()   {Skip_XX(Element_Size, "Data");}
     void USLT();
     void WCOM()   {W___();}
@@ -206,7 +206,7 @@ private :
     void TXT()    {T___();}
     void TXX()    {TXXX();}
     void TYE()    {T___();}
-    void UFI()    {Skip_XX(Element_Size, "Data");}
+    void UFI()    {UFID();}
     void ULT()    {USLT();}
     void WAF()    {W___();}
     void WAR()    {W___();}
