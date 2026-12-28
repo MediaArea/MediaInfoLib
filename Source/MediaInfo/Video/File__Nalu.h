@@ -21,7 +21,7 @@
 #else //MEDIAINFO_DUPLICATE
     #include "MediaInfo/File__Analyze.h"
 #endif //MEDIAINFO_DUPLICATE
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #if defined(MEDIAINFO_T35_YES)
     #include "MediaInfo/Multiple/File_T35.h"
 #endif //defined(MEDIAINFO_T35_YES)

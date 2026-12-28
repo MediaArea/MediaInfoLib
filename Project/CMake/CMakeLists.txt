@@ -150,6 +150,7 @@ set(MediaInfoLib_SRCS
   ${MediaInfoLib_SOURCES_PATH}/ThirdParty/hmac-gladman/hmac.c
   ${MediaInfoLib_SOURCES_PATH}/ThirdParty/tfsxml/tfsxml.c
   ${MediaInfoLib_SOURCES_PATH}/ThirdParty/tfsxml/tfsxml_tinyxml2.cpp
+  ${MediaInfoLib_SOURCES_PATH}/ThirdParty/TimeCode/TimeCode.cpp
   ${MediaInfoLib_SOURCES_PATH}/ThirdParty/fmt/format.cc
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/File__Analyze.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/File__Analyze_Buffer.cpp
@@ -176,7 +177,6 @@ set(MediaInfoLib_SRCS
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/MediaInfo_Internal.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/MediaInfoList.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/MediaInfoList_Internal.cpp
-  ${MediaInfoLib_SOURCES_PATH}/MediaInfo/TimeCode.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Archive/File_7z.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Archive/File_Ace.cpp
   ${MediaInfoLib_SOURCES_PATH}/MediaInfo/Archive/File_Bzip2.cpp
@@ -434,7 +434,6 @@ if(NOT "${CMAKE_VERSION}" VERSION_LESS "3.16")
         ${MediaInfoLib_SOURCES_PATH}/ThirdParty/*.cpp
     )
     set_source_files_properties(
-        ${MediaInfoLib_SOURCES_PATH}/MediaInfo/TimeCode.cpp
         ${MEDIAINFO_THIRD_PARTY_SOURCES}
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON
     )

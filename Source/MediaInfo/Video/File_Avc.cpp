@@ -14,7 +14,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Setup.h"
-#include "MediaInfo/TimeCode.h" // For bitset8
+#include "ThirdParty/TimeCode/TimeCode.h" // For bitset8
 #include "ZenLib/Conf.h"
 #include <algorithm>
 #include <iterator>

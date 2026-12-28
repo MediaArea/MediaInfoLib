@@ -37,7 +37,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Audio/File_Adm.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "ThirdParty/tfsxml/tfsxml.h"
 #include <algorithm>

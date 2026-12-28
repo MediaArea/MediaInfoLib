@@ -252,7 +252,7 @@ const char* Mpegv_profile_and_level_indication_level[]=
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Video/File_Mpegv.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include "ZenLib/BitStream.h"
 #include "ZenLib/Utils.h"
 #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)

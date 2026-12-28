@@ -26,7 +26,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Audio/File_Aptx100.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include <algorithm>
 using namespace std;
 //---------------------------------------------------------------------------

@@ -19,7 +19,7 @@
 #include "MediaInfo/Multiple/File_Mpeg4_Descriptors.h"
 #include "MediaInfo/Audio/File_Aac_GeneralAudio_Sbr.h"
 #include "MediaInfo/File__Analyze.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #include <cstring>
 //---------------------------------------------------------------------------
 

@@ -25,7 +25,7 @@
 #include "MediaInfo/Multiple/File_Mpeg_Descriptors.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/MediaInfo_Internal.h"
-#include "MediaInfo/TimeCode.h"
+#include "ThirdParty/TimeCode/TimeCode.h"
 #if defined(MEDIAINFO_DIRECTORY_YES)
 #include "ZenLib/Dir.h"
 #include "ZenLib/FileName.h"

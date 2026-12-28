@@ -795,9 +795,6 @@
         <CppCompile Include="..\..\..\Source\MediaInfo\Text\File_Ttml.cpp">
             <BuildOrder>7</BuildOrder>
         </CppCompile>
-        <CppCompile Include="..\..\..\Source\MediaInfo\TimeCode.cpp">
-            <BuildOrder>201</BuildOrder>
-        </CppCompile>
         <CppCompile Include="..\..\..\Source\MediaInfo\Video\File_AfdBarData.cpp">
             <BuildOrder>63</BuildOrder>
         </CppCompile>
@@ -917,6 +914,9 @@
         </CppCompile>
         <CppCompile Include="..\..\..\Source\ThirdParty\tfsxml\tfsxml_tinyxml2.cpp">
             <BuildOrder>209</BuildOrder>
+        </CppCompile>
+        <CppCompile Include="..\..\..\Source\ThirdParty\TimeCode\TimeCode.cpp">
+            <BuildOrder>201</BuildOrder>
         </CppCompile>
         <BuildConfiguration Include="Release">
             <Key>Cfg_2</Key>

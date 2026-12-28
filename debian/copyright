@@ -25,6 +25,7 @@ Copyright: 1998-2010, Brian Gladman
 License: aes-gladman
 
 Files: Source/ThirdParty/tfsxml/*
+       Source/ThirdParty/TimeCode/*
 Copyright: MediaArea.net SARL <Info@MediaArea.net>
 License: Expat
 
