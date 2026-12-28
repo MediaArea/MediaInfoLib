@@ -236,7 +236,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
         {
             Merge(*Parser);
             Fill(Stream_Audio, 0, Audio_Channel_s_, Audio_Sizes.size(), 10, true);
-            int64u BitRate=Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
+            int64u BitRate=Retrieve_Value(Stream_Audio, 0, Audio_BitRate);
             Fill(Stream_Audio, 0, Audio_BitRate, BitRate*Audio_Sizes.size(), 10, true);
             #if MEDIAINFO_DEMUX
                 if (Config->Demux_ForceIds_Get())

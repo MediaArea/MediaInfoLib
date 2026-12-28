@@ -1802,7 +1802,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         SamplesPerFrame=256*(numblkscod==3?6:(numblkscod+1));
     else if (HD_MajorSync_Parsed && (HD_StreamType==0xBA || HD_StreamType==0xBB)) // TrueHD or MLP
     {
-        int64u HD_SamplingRate=Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplingRate).To_int64u();
+        int64u HD_SamplingRate=Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplingRate);
         if (HD_SamplingRate<44100)
             SamplesPerFrame=0; //Unknown
         else if (HD_SamplingRate<=48000)

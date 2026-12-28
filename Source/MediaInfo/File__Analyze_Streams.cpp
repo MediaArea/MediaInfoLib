@@ -4204,8 +4204,8 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         #endif //MEDIAINFO_ADVANCED
          )
         {
-            float32 BitRate=Retrieve_Value(StreamKind, StreamPos, "BitRate").To_float32();
-            float32 BitRate_Nominal=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal").To_float32();
+            float32 BitRate=Retrieve_Value(StreamKind, StreamPos, "BitRate");
+            float32 BitRate_Nominal=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal");
             if (BitRate_Nominal>BitRate*0.95 && BitRate_Nominal<BitRate*1.05)
             {
                 const Variant Temp=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal");
@@ -4222,8 +4222,8 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         #endif //MEDIAINFO_ADVANCED
         )
         {
-            float32 BitRate=Retrieve_Value(StreamKind, StreamPos, "BitRate").To_float32();
-            float32 BitRate_Maximum=Retrieve_Value(StreamKind, StreamPos, "BitRate_Maximum").To_float32();
+            float32 BitRate=Retrieve_Value(StreamKind, StreamPos, "BitRate");
+            float32 BitRate_Maximum=Retrieve_Value(StreamKind, StreamPos, "BitRate_Maximum");
             if (BitRate>BitRate_Maximum*0.99 && BitRate<BitRate_Maximum*1.01)
             {
                 const Variant Temp=Retrieve_Value(StreamKind, StreamPos, "BitRate_Maximum");
@@ -4512,8 +4512,8 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         //FrameRate Nominal
         if (StreamKind==Stream_Video && (Parameter==Video_FrameRate || Parameter==Video_FrameRate_Nominal))
         {
-            float32 FrameRate=Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate).To_float32();
-            float32 FrameRate_Nominal=Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal).To_float32();
+            float32 FrameRate=Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate);
+            float32 FrameRate_Nominal=Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal);
             if (FrameRate_Nominal>FrameRate*0.9995 && FrameRate_Nominal<FrameRate*1.0005)
             {
                 const Variant Temp=Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Nominal);
@@ -4537,7 +4537,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         //Bits/(Pixel*Frame)
         if (StreamKind==Stream_Video && (Parameter==Video_BitRate || Parameter==Video_BitRate_Nominal || Parameter==Video_Width || Parameter==Video_Height || Parameter==Video_FrameRate))
         {
-            float32 BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate).To_float32();
+            float32 BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate);
             if (BitRate==0)
                 BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate_Nominal).To_float32();
             float F1=(float)Retrieve_Value(Stream_Video, StreamPos, Video_Width).To_int32s()*(float)Retrieve_Value(Stream_Video, StreamPos, Video_Height).To_int32s()*Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate).To_float32();
@@ -6204,7 +6204,7 @@ void File__Analyze::Video_BitRate_Rounding(size_t Pos, video Parameter)
         return;
 
     const Ztring& Format=Retrieve(Stream_Video, Pos, Video_Format);
-    int32u BitRate=Retrieve_Value(Stream_Video, Pos, Parameter).To_int32u();
+    int32u BitRate=Retrieve_Value(Stream_Video, Pos, Parameter);
     int32u BitRate_Sav=BitRate;
     if (Format==__T("AVC"))
     {
@@ -6220,7 +6220,7 @@ void File__Analyze::Video_BitRate_Rounding(size_t Pos, video Parameter)
 void File__Analyze::Audio_BitRate_Rounding(size_t Pos, audio Parameter)
 {
     const Ztring& Format=Retrieve(Stream_Audio, Pos, Audio_Format);
-    int32u BitRate=Retrieve_Value(Stream_Audio, Pos, Parameter).To_int32u();
+    int32u BitRate=Retrieve_Value(Stream_Audio, Pos, Parameter);
     int32u BitRate_Sav=BitRate;
     if (Format.find(__T("MPEG"))==0)
     {
@@ -6947,7 +6947,7 @@ void File__Analyze::Streams_Finish_Tags()
     auto Duration_Seconds=[this]()
     {
         //Duration of the file, from the streams when the one of the file is not yet known
-        float64 Duration=Retrieve_Value(Stream_General, 0, General_Duration).To_float64();
+        float64 Duration=Retrieve_Value(Stream_General, 0, General_Duration);
         for (const stream_t StreamKind : { Stream_Video, Stream_Audio, Stream_Text, Stream_Other })
             for (size_t StreamPos=0; StreamPos<Count_Get(StreamKind); StreamPos++)
                 Duration=max(Duration, Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Duration)).To_float64());
@@ -8010,8 +8010,8 @@ void File__Analyze::PixelAspectRatio_Fill(const fill_value& Value, stream_t Stre
             PAR=(float32)59/(float32)54;
         if (PAR>(float32)8/(float32)9*0.999 && PAR<(float32)8/(float32)9*1.001)
             PAR=(float32)8/(float32)9;
-        float32 Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width             ).To_float32();
-        float32 Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height            ).To_float32();
+        float32 Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width             );
+        float32 Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height            );
         if (PAR && Height && Width)
             Fill(StreamKind, StreamPos, Parameter_DisplayAspectRatio, ((float32)Width)/Height*PAR);
     }
@@ -8027,8 +8027,8 @@ void File__Analyze::DisplayAspectRatio_Fill(const fill_value& Value, stream_t St
 
     if (Retrieve_IsEmpty(StreamKind, StreamPos, Parameter_PixelAspectRatio))
     {
-        float Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width).To_float32();
-        float Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height).To_float32();
+        float Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width);
+        float Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height);
         if (DAR && Height && Width)
         {
             if (Value==__T("1.778"))

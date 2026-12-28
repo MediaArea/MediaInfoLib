@@ -1192,8 +1192,8 @@ void File_Mk::Streams_Finish()
             if (Temp->second.DisplayAspectRatio>=1.333 && Temp->second.DisplayAspectRatio<=1.334)
                 Temp->second.DisplayAspectRatio=((float32)4)/3;
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Temp->second.DisplayAspectRatio, 3, true);
-            int64u Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int64u();
-            int64u Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int64u();
+            int64u Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width);
+            int64u Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height);
             if (Width)
                 Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Temp->second.DisplayAspectRatio*Height/Width, 3, true);
         }
@@ -1289,7 +1289,7 @@ void File_Mk::Streams_Finish()
                         float32 FrameRate_FromCluster=1000000000/Time/TimecodeScale;
                         if (Temp->second.Parser)
                         {
-                            float32 FrameRate_FromParser=Temp->second.Parser->Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float32();
+                            float32 FrameRate_FromParser=Temp->second.Parser->Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
                             if (FrameRate_FromParser
                              && FrameRate_FromParser*2>FrameRate_FromCluster*0.9
                              && FrameRate_FromParser*2<FrameRate_FromCluster*1.1) //TODO: awfull method to detect interlaced content with one field per block
@@ -1363,7 +1363,7 @@ void File_Mk::Streams_Finish()
                     Delay+=((float64)Temp->second.Parser->Buffer_TotalBytes_FirstSynched)*1000/Temp->second.AvgBytesPerSec;
                 else
                 {
-                    int64u BitRate = Temp->second.Parser->Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
+                    int64u BitRate = Temp->second.Parser->Retrieve_Value(Stream_Audio, 0, Audio_BitRate);
                     if (BitRate == 0)
                         BitRate = Temp->second.Parser->Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Nominal).To_int64u();
                     if (BitRate)
@@ -6008,7 +6008,7 @@ void File_Mk::CodecID_Manage()
             Fill(Stream_Audio, StreamPos_Last, Audio_Format_Settings_SBR, SBR?"Yes":"No");
         if (PS!=2)
             Fill(Stream_Audio, StreamPos_Last, Audio_Format_Settings_PS, PS?"Yes":"No");
-        int64s sampling_frequency=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64s();
+        int64s sampling_frequency=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
 
         File_Aac* parser = new File_Aac;
         streamItem.Parser = parser;
@@ -6120,13 +6120,13 @@ void File_Mk::Audio_Manage()
         if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_Format)==__T("PCM") && streamItem.Parser->ParserName=="PCM")
         {
             File_Pcm* Parser=(File_Pcm*)streamItem.Parser;
-            int8u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int8u();
+            int8u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
             if (Channels)
                 Parser->Channels=Channels;
-            int32u SamplingFrequency=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u();
+            int32u SamplingFrequency=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
             if (SamplingFrequency)
                 Parser->SamplingRate=SamplingFrequency;
-            int8u BitDepth=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int8u();
+            int8u BitDepth=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth);
             if (BitDepth)
             {
                 Parser->BitDepth=BitDepth;

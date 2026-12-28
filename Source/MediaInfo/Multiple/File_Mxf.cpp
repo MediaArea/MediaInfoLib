@@ -2953,8 +2953,8 @@ void File_Mxf::Streams_Finish()
         for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_StreamSize_Encoded)) && !Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Encoded)) && !Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration)))
             {
-                float64 BitRate_Encoded=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Encoded)).To_float64();
-                float64 Duration=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration)).To_float64();
+                float64 BitRate_Encoded=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Encoded));
+                float64 Duration=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration));
                 if (Duration)
                     Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_StreamSize_Encoded), BitRate_Encoded/8*(Duration/1000), 0);
             }
@@ -12381,15 +12381,15 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         //Bitrate (PCM)
         if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Wrapping).find(__T("D-10"))!=string::npos)
         {
-            int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64u();
+            int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
             if (SamplingRate)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 8*SamplingRate*32);
         }
         if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
         {
-            int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int64u();
-            int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64u();
-            int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u();
+            int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
+            int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
+            int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth);
             if (Channels && SamplingRate && Resolution)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, Channels*SamplingRate*Resolution);
         }
@@ -12408,8 +12408,8 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             Clear(Stream_Video, StreamPos_Last, Video_PixelAspectRatio);
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Descriptor->second.Infos["DisplayAspectRatio"], true);
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio_Original, DAR);
-            float32 Width =Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width             ).To_float32();
-            float32 Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height            ).To_float32();
+            float32 Width =Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width             );
+            float32 Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height            );
             float32 DAR_F =DAR.To_float32();
             if (Width && Height && DAR_F)
             {
@@ -12455,7 +12455,7 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             Fill(Stream_Video, 0, Video_ActiveFormatDescription, Descriptor->second.ActiveFormat);
             if (Descriptor->second.ActiveFormat<16)
             {
-                float32 DAR=Retrieve_Value(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio).To_float32();
+                float32 DAR=Retrieve_Value(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio);
                 if (DAR>(float32)4/(float32)3*0.99 && DAR<(float32)4/(float32)3*1.01)
                     Fill(Stream_Video, 0, Video_ActiveFormatDescription_String, AfdBarData_active_format_4_3[Descriptor->second.ActiveFormat]);
                 if (DAR>(float32)16/(float32)9*0.99 && DAR<(float32)16/(float32)9*1.01)

@@ -253,6 +253,24 @@ public:
     std::string  To_UTF8() const {std::string Out; Append(Out); UTF8_Surrogates_Replace(Out); return Out;}
     std::wstring To_Unicode() const {std::wstring Out; Append(Out); return Out;}
     Ztring To_Ztring() const {Ztring Out; Append(static_cast<tstring&>(Out)); return Out;}
+
+    //Value in the type of the variable which receives it, with the result of the matching To_xxx(), e.g.
+    //int64u Width=Retrieve_Value(...); a calculation or a comparison with < or > has no such type and needs To_xxx().
+    //Not for bool (is it not empty, or not 0?), characters, std::string and std::wstring
+    template<typename T, typename std::enable_if<std::is_integral<T>::value
+                                              && !std::is_same<T, bool>::value
+                                              && !std::is_same<T, char>::value
+                                              && !std::is_same<T, wchar_t>::value
+                                              && !std::is_same<T, char16_t>::value
+                                              && !std::is_same<T, char32_t>::value, int>::type=0>
+    operator T() const {return std::is_signed<T>::value?(sizeof(T)>4?(T)To_int64s():(T)To_int32s()):(sizeof(T)>4?(T)To_int64u():(T)To_int32u());}
+    template<typename T, typename std::enable_if<std::is_same<T, float32>::value, int>::type=0>
+    operator T() const {return To_float32();}
+    template<typename T, typename std::enable_if<std::is_same<T, float64>::value, int>::type=0>
+    operator T() const {return To_float64();}
+    template<typename T, typename std::enable_if<std::is_same<T, Ztring>::value, int>::type=0>
+    operator T() const {return To_Ztring();}
+
     //Bytes of a text without copy (UTF-8, not followed by a NUL: Size is the only limit), NULL for the other types.
     //They are valid as long as this value does not change and is not moved (a short text is in the value itself)
     const char* Data(size_t& Size) const {return Text_Get(Size);}

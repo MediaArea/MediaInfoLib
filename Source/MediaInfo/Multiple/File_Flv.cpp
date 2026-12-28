@@ -593,7 +593,7 @@ void File_Flv::Streams_Finish()
     Streams_Finish_PerStream(Stream_Audio);
 
     /*
-    float64 FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float64();
+    float64 FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
     if (LastFrame_Time!=(int32u)-1 && FirstFrame_Time!=(int32u)-1)
         Duration_Final=LastFrame_Time-FirstFrame_Time+((LastFrame_Type==9 && FrameRate)?((int64u)(1000/FrameRate)):0);
     if (Duration_Final)
@@ -606,12 +606,12 @@ void File_Flv::Streams_Finish()
         //Integrity
         if (Count_Get(Stream_Video) && File_Size!=(int64u)-1 && !Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && !Retrieve_IsEmpty(Stream_Video, 0, Video_Duration))
         {
-            int64u BitRate_Video_Meta=Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u();
-            int64u Duration=Retrieve_Value(Stream_Video, 0, Video_Duration).To_int64u();
+            int64u BitRate_Video_Meta=Retrieve_Value(Stream_Video, 0, Video_BitRate);
+            int64u Duration=Retrieve_Value(Stream_Video, 0, Video_Duration);
             int64u BitRate_Video_Duration=File_Size*8*1000/Duration;
             if (Count_Get(Stream_Audio) && !Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
             {
-                int64u BitRate_Audio=Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u();
+                int64u BitRate_Audio=Retrieve_Value(Stream_Audio, 0, Audio_BitRate);
                 if (BitRate_Audio<BitRate_Video_Duration)
                     BitRate_Video_Duration-=BitRate_Audio;
                 else if (BitRate_Audio)

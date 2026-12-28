@@ -2801,8 +2801,8 @@ void File_Mpeg4::mdat_xxxx()
                 {
                     if (Stream_Temp.CodecID==0x4156696E) //AVin
                     {
-                        int32u Width=Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_Width).To_int32u();
-                        int32u Height=Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_Height).To_int32u();
+                        int32u Width=Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_Width);
+                        int32u Height=Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_Height);
                         int32u Fields;
                         if (Retrieve(Stream_Video, Stream_Temp.StreamPos, Video_ScanType)==__T("Progressive"))
                             Fields=1;
@@ -11874,10 +11874,10 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsz()
              || MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec).find(__T("PCM"))==0
              || MediaInfoLib::Config.Codec_Get(Codec, InfoCodec_KindofCodec).find(__T("PCM"))==0)
              {
-                int64u Duration=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Duration).To_int64u();
-                int64u Resolution=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_BitDepth).To_int64u();
-                int64u SamplingRate=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_SamplingRate).To_int64u();
-                int64u Channels=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Channel_s_).To_int64u();
+                int64u Duration=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Duration);
+                int64u Resolution=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_BitDepth);
+                int64u SamplingRate=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_SamplingRate);
+                int64u Channels=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Channel_s_);
                 int64u Stream_Size_Theory=Duration*Resolution*SamplingRate*Channels/8/1000;
                 int64u Stream_Size_Real=Sample_Size; Stream_Size_Real*=Sample_Count;
                 for (int64u Multiplier=1; Multiplier<=32; Multiplier++)

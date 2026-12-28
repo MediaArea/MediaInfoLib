@@ -330,7 +330,7 @@ void File_MpegPs::Streams_Fill()
                 float64 FrameRate_Container=1000/Time;
                 if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced"))
                     FrameRate_Container/=2; //PTS is per field
-                float64 FrameRate_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float64();
+                float64 FrameRate_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)
                  && !(FrameRate_Container>=FrameRate_Original*0.9 && FrameRate_Container<=FrameRate_Original*1.1))
                 {
@@ -848,7 +848,7 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
                 {
                     if (StreamKind_Last==Stream_Video)
                     {
-                        float64 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
+                        float64 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
                         if (FrameRate!=0)
                             Duration+=Ztring::ToZtring(90*1000/FrameRate, 0).To_int64u(); //We imagine that there is one frame in it
                     }
@@ -877,7 +877,7 @@ void File_MpegPs::Bitrate_Calc()
 {
     if (FrameInfo.PTS!=(int64u)-1 && (StreamKind_Last==Stream_Video || StreamKind_Last==Stream_Audio))
     {
-        int64u BitRate=Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate").To_int64u();
+        int64u BitRate=Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate");
         if (BitRate==0)
             BitRate=Retrieve_Value(StreamKind_Last, StreamPos_Last, "BitRate_Nominal").To_int64u();
         if (BitRate==0)

@@ -271,7 +271,7 @@ void File_Flac::Data_Parse()
     if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_ChannelPositions) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_ChannelPositions_String2) && !FromIamf)
     {
         int32u t = 0;
-        int32s c = Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32s();
+        int32s c = Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_);
         if (c==1) t=4;
         else if (c==2) t=3;
         else if (c==3) t=7;

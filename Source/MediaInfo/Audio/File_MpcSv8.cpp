@@ -77,7 +77,7 @@ File_MpcSv8::File_MpcSv8()
 //---------------------------------------------------------------------------
 void File_MpcSv8::Streams_Finish()
 {
-    int64u SamplingCount=Retrieve_Value(Stream_Audio, 0, Audio_SamplingCount).To_int64u();
+    int64u SamplingCount=Retrieve_Value(Stream_Audio, 0, Audio_SamplingCount);
     if (SamplingCount)
         Fill(Stream_Audio, 0, Audio_BitRate, File_Size*8*Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int64u()/SamplingCount); //Should be more precise...
 

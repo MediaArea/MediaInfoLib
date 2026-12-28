@@ -338,7 +338,7 @@ void File_Dvdv::Streams_Finish()
         MaxDuration=0;
         for (size_t Pos=0; Pos<Count_Get(Stream_Menu); Pos++)
         {
-            int64u Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
+            int64u Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration);
             if (MaxDuration<Duration)
                 MaxDuration=Duration;
         }
@@ -346,7 +346,7 @@ void File_Dvdv::Streams_Finish()
     }
     for (size_t Pos=0; Pos<Count_Get(Stream_Menu);)
     {
-        int64u Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration).To_int64u();
+        int64u Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration);
         if (Duration>=MaxDuration)
             Pos++;
         else

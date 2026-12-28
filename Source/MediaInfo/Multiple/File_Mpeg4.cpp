@@ -1151,7 +1151,7 @@ void File_Mpeg4::Streams_Finish()
                  ||  Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Format)==__T("Final Cut CDP"))
                 {
                     //Before
-                    int64u StreamSize_Encoded=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded)).To_int64u();
+                    int64u StreamSize_Encoded=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded));
                     if (!StreamSize_Encoded)
                         StreamSize_Encoded=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_int64u();
                     Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
@@ -2007,8 +2007,8 @@ void File_Mpeg4::Streams_Finish_CommercialNames()
         Streams_Finish_StreamOnly();
         if (Retrieve(Stream_Video, 0, Video_Format)==__T("DV") && Retrieve(Stream_Video, 0, Video_Format_Commercial)==__T("DVCPRO HD"))
         {
-            int32u BitRate=Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int32u();
-            int32u BitRate_Max=Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int32u();
+            int32u BitRate=Retrieve_Value(Stream_Video, 0, Video_BitRate);
+            int32u BitRate_Max=Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum);
 
             if (BitRate_Max && BitRate>=BitRate_Max)
             {
@@ -2910,14 +2910,14 @@ bool File_Mpeg4::BookMark_Needed()
             {
                 Temp->second.stsz_StreamSize/=16;
                 Temp->second.stsz_StreamSize*=17;
-                float32 BitRate_Nominal=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_BitRate_Nominal).To_float32();
+                float32 BitRate_Nominal=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_BitRate_Nominal);
                 if (BitRate_Nominal)
                 {
                     BitRate_Nominal/=16;
                     BitRate_Nominal*=17;
                     Fill(Stream_Audio, Temp->second.StreamPos, Audio_BitRate_Nominal, BitRate_Nominal, 0, true);
                 }
-                int64u Channels=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_Channel_s_).To_int64u();
+                int64u Channels=Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_Channel_s_);
                 if (Channels!=2)
                 {
                     Temp->second.stsz_StreamSize/=2;
@@ -3172,8 +3172,8 @@ bool File_Mpeg4::BookMark_Needed()
                 if (Temp->second.stsz.empty() && Temp->second.StreamKind==Stream_Video && Retrieve(Stream_Video, Temp->second.StreamPos, Video_CodecID)==__T("AV1x"))
                 {
                     //Found unknown data before the raw content
-                    int64u Width=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Width).To_int64u();
-                    int64u Height=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Height).To_int64u();
+                    int64u Width=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Width);
+                    int64u Height=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Height);
                     if (Width && Height && Temp->second.stsz_Sample_Size>(Width*Height*2))
                         Temp->second.Demux_Offset=Temp->second.stsz_Sample_Size-(Width*Height*2); // YUV 4:2:2 8 bit = 2 bytes per pixel
                 }

@@ -1010,7 +1010,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     //Special case : DTS Neural
                     if ((stream_t)StreamKind==Stream_Audio && First=="Matrix_ChannelPositions" && Info->second.find(__T("DTS Neural Audio "))==0)
                     {
-                        int8u Channels=Retrieve_Value(Stream_Audio, StreamPos, Audio_Channel_s_).To_int8u();
+                        int8u Channels=Retrieve_Value(Stream_Audio, StreamPos, Audio_Channel_s_);
                         if (Channels)
                         {
                             int8u config_id=Ztring(Info->second.substr(17, string::npos)).To_int8u();
