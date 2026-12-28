@@ -2514,7 +2514,8 @@ void File__Analyze::Streams_Finish_Global()
     }
 
     Config->File_ExpandSubs_Update((void**)(&Stream_More));
-    Stream_More_Index.List=nullptr; // Names may be modified
+    for (auto& Indexes : Stream_More_Index)
+        Indexes.clear(); // Names may be modified
 
     if (!IsSub)
         Streams_Finish_HumanReadable_Prepare();

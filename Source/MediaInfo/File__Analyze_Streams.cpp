@@ -3213,6 +3213,8 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
         //Insert a stream
         (*Stream)[KindOfStream].insert((*Stream)[KindOfStream].begin()+StreamPos, Variant::Table(MediaInfoLib::Config.Info_Get(KindOfStream).size()));
         (*Stream_More)[KindOfStream].insert((*Stream_More)[KindOfStream].begin()+StreamPos, Variant());
+        if (StreamPos<Stream_More_Index[KindOfStream].size())
+            Stream_More_Index[KindOfStream].insert(Stream_More_Index[KindOfStream].begin()+StreamPos, stream_more_index());
         StreamKind_Last=KindOfStream;
         StreamPos_Last=StreamPos;
     }
@@ -3368,6 +3370,8 @@ size_t File__Analyze::Stream_Erase (stream_t KindOfStream, size_t StreamPos)
     //Insert a stream
     (*Stream)[KindOfStream].erase((*Stream)[KindOfStream].begin()+StreamPos);
     (*Stream_More)[KindOfStream].erase((*Stream_More)[KindOfStream].begin()+StreamPos);
+    if (StreamPos<Stream_More_Index[KindOfStream].size())
+        Stream_More_Index[KindOfStream].erase(Stream_More_Index[KindOfStream].begin()+StreamPos);
 
     //Filling basic info
     size_t Count=Count_Get(KindOfStream);
@@ -4748,11 +4752,11 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
     {
         if (Replace)
         {
-            const size_t Pos_ToReplace= Stream_More_Find(Stream_More_Item, Parameter_ISO);
+            const size_t Pos_ToReplace= Stream_More_Find(StreamKind, StreamPos, Parameter_ISO);
             if (Pos_ToReplace!=(size_t)-1)
             {
                 Stream_More_Item.erase(Pos_ToReplace); //Empty value --> remove the line
-                Stream_More_Index_Erase(Stream_More_Item, Pos_ToReplace, Parameter_ISO);
+                Stream_More_Index_Erase(StreamKind, StreamPos, Pos_ToReplace, Parameter_ISO);
             }
         }
     }
@@ -4763,10 +4767,10 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
         if (Space!=string::npos)
         {
             Ztring ToSearch=Parameter_ISO.substr(0, Space);
-            if (Stream_More_Find(Stream_More_Item, Parameter_ISO)==(size_t)-1) // Also updates the index
+            if (Stream_More_Find(StreamKind, StreamPos, Parameter_ISO)==(size_t)-1) // Also updates the index
             {
                 // Is there a line with the same prefix
-                const auto& Positions=Stream_More_Index.Positions;
+                const auto& Positions=Stream_More_Index_Get(StreamKind, StreamPos).Positions;
                 const auto ToSearch_Space=ToSearch+__T(' ');
                 const auto Group=Positions.lower_bound(ToSearch_Space);
                 if (Positions.find(ToSearch)!=Positions.end() || (Group!=Positions.end() && !Group->first.compare(0, ToSearch_Space.size(), ToSearch_Space)))
@@ -4784,17 +4788,17 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
             if (LastFound!=(size_t)-1)
             {
                 Stream_More_Item.insert(LastFound+1, Stream_More_Line(Parameter_ISO, Value.Stored(), MediaInfoLib::Config.Language_Get(Parameter_Local)));
-                Stream_More_Index_Insert(Stream_More_Item, LastFound+1);
+                Stream_More_Index_Insert(StreamKind, StreamPos, LastFound+1);
                 return;
             }
         }
 
-        auto Target=Stream_More_Find(Stream_More_Item, Parameter_ISO);
+        auto Target=Stream_More_Find(StreamKind, StreamPos, Parameter_ISO);
         if (Target==(size_t)-1)
         {
             size_t Pos=Stream_More_Item.size();
             Stream_More_Item.push_back(Stream_More_Line(Parameter_ISO, Value.Stored(), MediaInfoLib::Config.Language_Get(Parameter_Local)));
-            Stream_More_Index_Insert(Stream_More_Item, Pos);
+            Stream_More_Index_Insert(StreamKind, StreamPos, Pos);
         }
         else
         {
@@ -4842,88 +4846,106 @@ bool File__Analyze::Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, c
     if (MediaInfoLib::Config.Info_Find(StreamKind, Name)!=Error)
         return Get(StreamKind, StreamPos, Name).empty();
     auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
-    const auto Target=Stream_More_Find(Stream_More_Item, Name);
+    const auto Target=Stream_More_Find(StreamKind, StreamPos, Name);
     return Target==(size_t)-1 || Stream_More_Item[Target][Info_Text].empty();
 }
 
 //---------------------------------------------------------------------------
-// Position of the first line with this name, the index is rebuilt if the list changed outside of Fill()
-size_t File__Analyze::Stream_More_Find(const Variant& List, const Ztring& Name)
+File__Analyze::stream_more_index& File__Analyze::Stream_More_Index_Get(stream_t StreamKind, size_t StreamPos)
 {
+    auto& Indexes=Stream_More_Index[StreamKind];
+    if (StreamPos>=Indexes.size())
+        Indexes.resize(StreamPos+1);
+    return Indexes[StreamPos];
+}
+
+//---------------------------------------------------------------------------
+// Position of the first line with this name, the index is rebuilt if the list changed outside of Fill()
+size_t File__Analyze::Stream_More_Find(stream_t StreamKind, size_t StreamPos, const Ztring& Name)
+{
+    const Variant& List=(*Stream_More)[StreamKind][StreamPos];
     const size_t List_Size=List.size();
-    const Variant* Data=List_Size?&List[0]:nullptr;
-    if (Stream_More_Index.List!=&List || Stream_More_Index.Data!=Data || Stream_More_Index.Size!=List_Size)
-    {
-        Stream_More_Index.List=&List;
-        Stream_More_Index.Data=Data;
-        Stream_More_Index.Size=List_Size;
-        Stream_More_Index.Positions.clear();
-        Stream_More_Index.Lines.clear();
-        for (size_t Pos=0; Pos<List_Size; Pos++)
-            if (List[Pos].size() && Stream_More_Index.Positions.emplace(List[Pos][0].To_Ztring(), Stream_More_Index.Lines.size()).second) // First one is kept
-                Stream_More_Index.Lines.push_back(Pos);
-    }
-
-    auto It=Stream_More_Index.Positions.find(Name);
-    if (It==Stream_More_Index.Positions.end())
+    if (!List_Size)
         return (size_t)-1;
-    const auto Line=Stream_More_Index.Lines[It->second];
-    if (Line<List_Size && List[Line].size() && List[Line][0]==Name)
-        return Line;
+    auto& Index=Stream_More_Index_Get(StreamKind, StreamPos);
+    for (;;)
+    {
+        const bool IsRebuilt=Index.Data!=&List[0] || Index.Size!=List_Size;
+        if (IsRebuilt)
+        {
+            Index.Data=&List[0];
+            Index.Size=List_Size;
+            Index.Positions.clear();
+            Index.Lines.clear();
+            for (size_t Pos=0; Pos<List_Size; Pos++)
+                if (List[Pos].size() && Index.Positions.emplace(List[Pos][0].To_Ztring(), Index.Lines.size()).second) // First one is kept
+                    Index.Lines.push_back(Pos);
+        }
 
-    // Not coherent, list was modified elsewhere
-    Stream_More_Index.List=nullptr;
-    return Stream_More_Find(List, Name);
+        const auto It=Index.Positions.find(Name);
+        if (It==Index.Positions.end())
+            return (size_t)-1;
+        const auto Line=Index.Lines[It->second];
+        if (IsRebuilt || (Line<List_Size && List[Line].size() && List[Line][0]==Name))
+            return Line;
+
+        // Not coherent, list was modified elsewhere
+        Index.Size=(size_t)-1;
+    }
 }
 
 //---------------------------------------------------------------------------
 // Update of the index after a line was inserted at Pos, the index is rebuilt later if it was not coherent with the list before the insertion
-void File__Analyze::Stream_More_Index_Insert(const Variant& List, size_t Pos)
+void File__Analyze::Stream_More_Index_Insert(stream_t StreamKind, size_t StreamPos, size_t Pos)
 {
-    if (Stream_More_Index.List!=&List || Stream_More_Index.Size+1!=List.size())
+    const Variant& List=(*Stream_More)[StreamKind][StreamPos];
+    auto& Index=Stream_More_Index_Get(StreamKind, StreamPos);
+    if (Index.Size+1!=List.size())
     {
-        Stream_More_Index.List=nullptr;
+        Index.Size=(size_t)-1;
         return;
     }
-    if (Pos<Stream_More_Index.Size)
-        for (auto& Line : Stream_More_Index.Lines)
+    if (Pos<Index.Size)
+        for (auto& Line : Index.Lines)
             if (Line>=Pos)
                 Line++;
-    const auto Position=Stream_More_Index.Positions.emplace(List[Pos][0].To_Ztring(), Stream_More_Index.Lines.size());
+    const auto Position=Index.Positions.emplace(List[Pos][0].To_Ztring(), Index.Lines.size());
     if (Position.second)
-        Stream_More_Index.Lines.push_back(Pos);
-    else if (Stream_More_Index.Lines[Position.first->second]>Pos)
-        Stream_More_Index.Lines[Position.first->second]=Pos; // First one is kept
-    Stream_More_Index.Data=&List[0];
-    Stream_More_Index.Size++;
+        Index.Lines.push_back(Pos);
+    else if (Index.Lines[Position.first->second]>Pos)
+        Index.Lines[Position.first->second]=Pos; // First one is kept
+    Index.Data=&List[0];
+    Index.Size++;
 }
 
 //---------------------------------------------------------------------------
 // Update of the index after the line at Pos with this name was erased, the index is rebuilt later if it was not coherent with the list before the erasure
-void File__Analyze::Stream_More_Index_Erase(const Variant& List, size_t Pos, const Ztring& Name)
+void File__Analyze::Stream_More_Index_Erase(stream_t StreamKind, size_t StreamPos, size_t Pos, const Ztring& Name)
 {
-    if (Stream_More_Index.List!=&List || Stream_More_Index.Size!=List.size()+1)
+    const Variant& List=(*Stream_More)[StreamKind][StreamPos];
+    auto& Index=Stream_More_Index_Get(StreamKind, StreamPos);
+    if (!List.size() || Index.Size!=List.size()+1)
     {
-        Stream_More_Index.List=nullptr;
+        Index.Size=(size_t)-1;
         return;
     }
-    for (auto& Line : Stream_More_Index.Lines)
+    for (auto& Line : Index.Lines)
         if (Line>Pos)
             Line--;
-    const auto Position=Stream_More_Index.Positions.find(Name);
-    if (Position!=Stream_More_Index.Positions.end() && Stream_More_Index.Lines[Position->second]==Pos)
+    const auto Position=Index.Positions.find(Name);
+    if (Position!=Index.Positions.end() && Index.Lines[Position->second]==Pos)
     {
         // Next line with the same name becomes the first one
         size_t Next=Pos;
         while (Next<List.size() && (!List[Next].size() || List[Next][0]!=Name))
             Next++;
         if (Next<List.size())
-            Stream_More_Index.Lines[Position->second]=Next;
+            Index.Lines[Position->second]=Next;
         else
-            Stream_More_Index.Positions.erase(Position);
+            Index.Positions.erase(Position);
     }
-    Stream_More_Index.Data=List.size()?&List[0]:nullptr;
-    Stream_More_Index.Size--;
+    Index.Data=&List[0];
+    Index.Size--;
 }
 
 //---------------------------------------------------------------------------
@@ -4950,7 +4972,7 @@ void File__Analyze::Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const
 
     auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
     const Ztring Parameter_ISO=Ztring().From_ISO_8859_1(Parameter);
-    const auto Target=Stream_More_Find(Stream_More_Item, Parameter_ISO);
+    const auto Target=Stream_More_Find(StreamKind, StreamPos, Parameter_ISO);
     if (Target!=(size_t)-1)
         Stream_More_Item(Target)(Info_Options)=Variant(Ztring().From_UTF8(Options));
     else
@@ -4959,7 +4981,7 @@ void File__Analyze::Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const
         Line(Info_Options)=Variant(Ztring().From_UTF8(Options));
         Line(Info_Name)=Variant(Parameter_ISO);
         Stream_More_Item.push_back(std::move(Line));
-        Stream_More_Index_Insert(Stream_More_Item, Stream_More_Item.size()-1);
+        Stream_More_Index_Insert(StreamKind, StreamPos, Stream_More_Item.size()-1);
     }
 }
 
@@ -5018,7 +5040,7 @@ void File__Analyze::Fill_SetConformance(stream_t StreamKind, size_t StreamPos, c
 
     //Structured data is in a column after the public ones, one item per message of the field
     auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
-    const auto Target=Stream_More_Find(Stream_More_Item, Ztring().From_ISO_8859_1(Parameter));
+    const auto Target=Stream_More_Find(StreamKind, StreamPos, Ztring().From_ISO_8859_1(Parameter));
     if (Target==(size_t)-1)
         return;
     Variant& Line=Stream_More_Item(Target);
@@ -5048,7 +5070,7 @@ string File__Analyze::Retrieve_Conformance(stream_t StreamKind, size_t StreamPos
         return {};
 
     const auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
-    const auto Target=Stream_More_Find(Stream_More_Item, Ztring().From_ISO_8859_1(Parameter));
+    const auto Target=Stream_More_Find(StreamKind, StreamPos, Ztring().From_ISO_8859_1(Parameter));
     if (Target==(size_t)-1 || Stream_More_Item[Target].size()<=Info_Max)
         return {};
     return Stream_More_Item[Target][Info_Max].To_UTF8();
@@ -5114,7 +5136,7 @@ Ztring File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, const cha
         }
         if (StreamPos>=(*Stream)[StreamKind].size())
             return MediaInfoLib::Config.EmptyString_Get();
-        Parameter_Pos=Stream_More_Find((*Stream_More)[StreamKind][StreamPos], Parameter_Local);
+        Parameter_Pos=Stream_More_Find(StreamKind, StreamPos, Parameter_Local);
         if (Parameter_Pos==Error)
             return MediaInfoLib::Config.EmptyString_Get();
         return (*Stream_More)[StreamKind][StreamPos][Parameter_Pos][Info_Text].To_Ztring();
@@ -5151,7 +5173,7 @@ const Variant* File__Analyze::Retrieve_Find (stream_t StreamKind, size_t StreamP
     size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Parameter_Pos==Error)
     {
-        Parameter_Pos=Stream_More_Find((*Stream_More)[StreamKind][StreamPos], Parameter);
+        Parameter_Pos=Stream_More_Find(StreamKind, StreamPos, Parameter);
         if (Parameter_Pos==Error)
             return nullptr;
         return &(*Stream_More)[StreamKind][StreamPos][Parameter_Pos][Info_Text];
@@ -5256,7 +5278,7 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, const char* Pa
     size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter_Local);
     if (Parameter_Pos==Error)
     {
-        Parameter_Pos=Stream_More_Find((*Stream_More)[StreamKind][StreamPos], Parameter_Local);
+        Parameter_Pos=Stream_More_Find(StreamKind, StreamPos, Parameter_Local);
         if (Parameter_Pos==Error)
             return;
         (*Stream_More)[StreamKind][StreamPos](Parameter_Pos)(Info_Text).clear();

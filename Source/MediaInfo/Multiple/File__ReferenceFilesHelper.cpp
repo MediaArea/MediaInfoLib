@@ -1887,6 +1887,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
         Items.erase(Positions[i]);
     for (size_t i=0; i<Sorted.size(); i++)
         Items.insert(Positions[0]+i, std::move(Sorted[i]));
+    MI->Stream_More_Index[StreamKind_Last].clear();
 }
 #endif //MEDIAINFO_CONFORMANCE
 
