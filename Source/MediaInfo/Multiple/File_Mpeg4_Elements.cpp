@@ -7350,7 +7350,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_csgp()
                 if (RunIndex && RunStart<Pattern.sample_count) //A run of samples in the group ends here, 0 means that the samples are not in a group of this type
                 {
                     if (IsProl)
-                        sbgp.push_back({Stream.FramePos_Offset+Total+RunStart, Stream.FramePos_Offset+Total+Pattern.sample_count, RunIndex, Pattern.pattern_length, (int32u)(Pos-RunStart)});
+                        sbgp.push_back({Stream.FramePos_Offset+Total+RunStart, Stream.FramePos_Offset+Total+Pattern.sample_count, RunIndex, Pattern.pattern_length, (int32u)(Pos-RunStart), true});
                     if (IsRoll)
                         Stream.sbgp_roll_IsPresent=true;
                 }
@@ -7401,7 +7401,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_sbgp()
         Get_B4 (group_description_index,                        "group_description_index"); Element_Info1(group_description_index);
         #if MEDIAINFO_CONFORMANCE
             if (IsProl && group_description_index&0xFFFF)
-                sbgp.push_back({Stream.FramePos_Offset+Total, Stream.FramePos_Offset+Total+sample_count, group_description_index&0xFFFF, 0, 0});
+                sbgp.push_back({Stream.FramePos_Offset+Total, Stream.FramePos_Offset+Total+sample_count, group_description_index&0xFFFF, 0, 0, false});
             if (IsRoll && sample_count && group_description_index&0xFFFF) //0 means that the samples are not in a group of this type
                 Stream.sbgp_roll_IsPresent=true;
         #endif

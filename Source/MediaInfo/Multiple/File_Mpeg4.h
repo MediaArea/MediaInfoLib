@@ -46,6 +46,7 @@ struct sbgp_struct
     int32u                      group_description_index;
     int32u                      PatternLength; //csgp: the run repeats every PatternLength samples until LastSample, 0 if no repetition
     int32u                      RunLength; //csgp: count of samples of the run in each repetition
+    bool                        IsCompact; //From csgp
 };
 
 //***************************************************************************
