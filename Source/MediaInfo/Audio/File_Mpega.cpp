@@ -1798,6 +1798,8 @@ void File_Mpega::Header_Encoders_Lame()
                     Encoded_Library_Settings+=" -V "+To_Text((100-Xing_Scale)/10);
                 Encoded_Library_Settings+=" -q "+To_Text((100-Xing_Scale)%10);
             }
+            if (!protection_bit)
+                Encoded_Library_Settings+=" -p";
             if (lowpass)
                 Encoded_Library_Settings+=(Encoded_Library_Settings.empty()?"--lowpass ":" --lowpass ")+((lowpass%10)?To_Text(((float)lowpass)/10, 1):To_Text(lowpass/10));
             switch (Flags&0x0F)
