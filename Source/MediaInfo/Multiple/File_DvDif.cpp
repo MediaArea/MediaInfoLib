@@ -1031,7 +1031,7 @@ size_t File_DvDif::Read_Buffer_Seek (size_t Method, int64u Value, int64u /*ID*/)
         size_t MiOpenResult=MI.Open(File_Name);
         MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!=__T("DV"))
+        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="DV")
             return 0;
 
         TotalFrames=MI.Retrieve(Stream_Video, 0, Video_FrameCount).To_int64u();
@@ -1881,10 +1881,10 @@ void File_DvDif::consumer_camera_1()
     if (Encoded_Library_Settings.empty())
     {
         //Not for the values without name (reserved or no info)
-        if (Dv_consumer_camera_1_ae_mode[ae_mode][0]) Encoded_Library_Settings+=__T("ae mode=")+Ztring(Dv_consumer_camera_1_ae_mode[ae_mode])+__T(" / ");
-        if (Dv_consumer_camera_1_wb_mode[wb_mode][0]) Encoded_Library_Settings+=__T("wb mode=")+Ztring(Dv_consumer_camera_1_wb_mode[wb_mode])+__T(" / ");
-        if (Dv_consumer_camera_1_white_balance(white_balance)[0]) Encoded_Library_Settings+=__T("white balance=")+Ztring(Dv_consumer_camera_1_white_balance(white_balance))+__T(" / ");
-        Encoded_Library_Settings+=__T("fcm=")+Ztring(Dv_consumer_camera_1_fcm[fcm]);
+        if (Dv_consumer_camera_1_ae_mode[ae_mode][0]) Encoded_Library_Settings+="ae mode="+string(Dv_consumer_camera_1_ae_mode[ae_mode])+" / ";
+        if (Dv_consumer_camera_1_wb_mode[wb_mode][0]) Encoded_Library_Settings+="wb mode="+string(Dv_consumer_camera_1_wb_mode[wb_mode])+" / ";
+        if (Dv_consumer_camera_1_white_balance(white_balance)[0]) Encoded_Library_Settings+="white balance="+string(Dv_consumer_camera_1_white_balance(white_balance))+" / ";
+        Encoded_Library_Settings+="fcm="+string(Dv_consumer_camera_1_fcm[fcm]);
     }
 }
 

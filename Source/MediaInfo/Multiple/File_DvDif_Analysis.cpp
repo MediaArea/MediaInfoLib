@@ -786,7 +786,7 @@ void File_DvDif::Errors_Stats_Update()
     Speed_FrameCount_system[system]--;
     FrameInfo.DUR=NextPTS-FrameInfo.PTS; // PTS + DUR = PTS of next frame, DUR rounding is adapted in order to have the exact PTS of next frame
 
-    Ztring Errors_Stats_Line;
+    string Errors_Stats_Line;
     {
         bool Errors_AreDetected=false;
         bool Infos_AreDetected=false;
@@ -1021,16 +1021,16 @@ void File_DvDif::Errors_Stats_Update()
             FrameRate=30.000;
 
         //Frame number
-        Ztring Frame_Number_Padded=Ztring::ToZtring(Speed_FrameCount);
+        string Frame_Number_Padded=To_Text(Speed_FrameCount);
         if (Frame_Number_Padded.size()<8)
-            Frame_Number_Padded.insert(0, 8-Frame_Number_Padded.size(), __T(' '));
+            Frame_Number_Padded.insert(0, 8-Frame_Number_Padded.size(), ' ');
         Errors_Stats_Line+=Frame_Number_Padded;
-        Errors_Stats_Line+=__T('\t');
+        Errors_Stats_Line+='\t';
 
         //Time Offset
         float64 Time_Offset=(Speed_FrameCount)*1000/FrameRate;
-        Errors_Stats_Line+=Ztring().Duration_From_Milliseconds((int64u)Time_Offset);
-        Errors_Stats_Line+=__T('\t');
+        Errors_Stats_Line+=To_Text_Duration((int64u)Time_Offset);
+        Errors_Stats_Line+='\t';
 
         //Timecode
         if (Speed_TimeCode_Current.IsValid)
@@ -1039,17 +1039,17 @@ void File_DvDif::Errors_Stats_Update()
             Speed_TimeCodeZ_Current.clear();
             Speed_TimeCodeZ_Current.reserve(12);
             Speed_TimeCodeZ_Current.reserve(11);
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Hours  /10;
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Hours  %10;
-            Speed_TimeCodeZ_Current+=__T(':');
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Minutes/10;
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Minutes%10;
-            Speed_TimeCodeZ_Current+=__T(':');
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Seconds/10;
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Seconds%10;
-            Speed_TimeCodeZ_Current+=(!DSF && Speed_TimeCode_Current.Time.DropFrame)?__T(';'):__T(':');
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Frames /10;
-            Speed_TimeCodeZ_Current+=__T('0')+Speed_TimeCode_Current.Time.Frames %10;
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Hours  /10;
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Hours  %10;
+            Speed_TimeCodeZ_Current+=':';
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Minutes/10;
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Minutes%10;
+            Speed_TimeCodeZ_Current+=':';
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Seconds/10;
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Seconds%10;
+            Speed_TimeCodeZ_Current+=(!DSF && Speed_TimeCode_Current.Time.DropFrame)?';':':';
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Frames /10;
+            Speed_TimeCodeZ_Current+='0'+Speed_TimeCode_Current.Time.Frames %10;
             Errors_Stats_Line+=Speed_TimeCodeZ_Current;
             if (Speed_TimeCodeZ.empty())
             {
@@ -1061,7 +1061,7 @@ void File_DvDif::Errors_Stats_Update()
             {
                 Speed_TimeStampsZ.resize(1);
                 Speed_TimeStampsZ[0].First.FramePos=Speed_FrameCount;
-                Speed_TimeStampsZ[0].First.Time+=Ztring().Duration_From_Milliseconds((int64u)Time_Offset);
+                Speed_TimeStampsZ[0].First.Time+=To_Text_Duration((int64u)Time_Offset);
             }
             if (Speed_TimeStampsZ[0].First.FramePos==Speed_FrameCount)
                 Speed_TimeStampsZ[0].First.TimeCode=Speed_TimeCodeZ_Current;
@@ -1076,14 +1076,14 @@ void File_DvDif::Errors_Stats_Update()
         }
         else
         {
-            Errors_Stats_Line+=__T("XX:XX:XX:XX");
+            Errors_Stats_Line+="XX:XX:XX:XX";
             #if MEDIAINFO_EVENTS
                 Event.TimeCode|=0x7FFFF<<8;
                 //Event.TimeCode|=Speed_TimeCode_Current.Time.DropFrame()<<7;
                 Event.TimeCode|=0x3F;
             #endif //MEDIAINFO_EVENTS
         }
-        Errors_Stats_Line+=__T('\t');
+        Errors_Stats_Line+='\t';
 
         //Absolute track number + Blank flag
         for (int j=0; j<=1; j++) // Test first with standard (offset of 10, in NTSC) then non standard (offset of 15, in NTSC)
@@ -1194,7 +1194,7 @@ void File_DvDif::Errors_Stats_Update()
          && Speed_TimeCode_Current.Time.Minutes==Speed_TimeCode_Last.Time.Minutes
          && Speed_TimeCode_Current.Time.Hours  ==Speed_TimeCode_Last.Time.Hours)
         {
-            Errors_Stats_Line+=__T('R');
+            Errors_Stats_Line+='R';
             #if MEDIAINFO_EVENTS
                 Event.TimeCode|=1<<31;
             #endif //MEDIAINFO_EVENTS
@@ -1220,7 +1220,7 @@ void File_DvDif::Errors_Stats_Update()
             Speed_TimeCodeZ[Speed_TimeCodeZ_Pos-1].Last.FramePos=Speed_FrameCount;
             Speed_TimeCodeZ[Speed_TimeCodeZ_Pos-1].Last.TimeCode=Speed_TimeCodeZ_Last;
 
-            Errors_Stats_Line+=__T('N');
+            Errors_Stats_Line+='N';
             #if MEDIAINFO_EVENTS
                 Event.TimeCode|=1<<30;
                 int32u Time_Current=(((int32u)Speed_TimeCode_Current.Time.Hours          )<<24)
@@ -1269,8 +1269,8 @@ void File_DvDif::Errors_Stats_Update()
             Errors_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
 
         //RecDate/RecTime
         if (Speed_RecDate_Current.IsValid)
@@ -1278,15 +1278,15 @@ void File_DvDif::Errors_Stats_Update()
             Speed_RecDateZ_Last=Speed_RecDateZ_Current;
             Speed_RecDateZ_Current.clear();
             Speed_RecDateZ_Current.reserve(10);
-            Speed_RecDateZ_Current+=Speed_RecDate_Current.Years<75?__T("20"):__T("19");
-            Speed_RecDateZ_Current+=__T('0')+Speed_RecDate_Current.Years  /10;
-            Speed_RecDateZ_Current+=__T('0')+Speed_RecDate_Current.Years  %10;
-            Speed_RecDateZ_Current+=__T('-');
-            Speed_RecDateZ_Current+=__T('0')+Speed_RecDate_Current.Months /10;
-            Speed_RecDateZ_Current+=__T('0')+Speed_RecDate_Current.Months %10;
-            Speed_RecDateZ_Current+=__T('-');
-            Speed_RecDateZ_Current+=__T('0')+Speed_RecDate_Current.Days   /10;
-            Speed_RecDateZ_Current+=__T('0')+Speed_RecDate_Current.Days   %10;
+            Speed_RecDateZ_Current+=Speed_RecDate_Current.Years<75?"20":"19";
+            Speed_RecDateZ_Current+='0'+Speed_RecDate_Current.Years  /10;
+            Speed_RecDateZ_Current+='0'+Speed_RecDate_Current.Years  %10;
+            Speed_RecDateZ_Current+='-';
+            Speed_RecDateZ_Current+='0'+Speed_RecDate_Current.Months /10;
+            Speed_RecDateZ_Current+='0'+Speed_RecDate_Current.Months %10;
+            Speed_RecDateZ_Current+='-';
+            Speed_RecDateZ_Current+='0'+Speed_RecDate_Current.Days   /10;
+            Speed_RecDateZ_Current+='0'+Speed_RecDate_Current.Days   %10;
             Errors_Stats_Line+=Speed_RecDateZ_Current;
             if (Speed_RecZ.empty())
             {
@@ -1298,7 +1298,7 @@ void File_DvDif::Errors_Stats_Update()
             {
                 Speed_TimeStampsZ.resize(1);
                 Speed_TimeStampsZ[0].First.FramePos=Speed_FrameCount;
-                Speed_TimeStampsZ[0].First.Time+=Ztring().Duration_From_Milliseconds((int64u)Time_Offset);
+                Speed_TimeStampsZ[0].First.Time+=To_Text_Duration((int64u)Time_Offset);
             }
             if (Speed_TimeStampsZ[0].First.FramePos==Speed_FrameCount)
                 Speed_TimeStampsZ[0].First.Date=Speed_RecDateZ_Current;
@@ -1312,7 +1312,7 @@ void File_DvDif::Errors_Stats_Update()
         }
         else
         {
-            Errors_Stats_Line+=__T("XXXX-XX-XX");
+            Errors_Stats_Line+="XXXX-XX-XX";
             #if MEDIAINFO_EVENTS
                 Event.RecordedDateTime1|=0x7F<<17;
                 Event.RecordedDateTime2|=0x0F<<12;
@@ -1321,20 +1321,20 @@ void File_DvDif::Errors_Stats_Update()
                 RecordedDateTime2Fixed|=0x1F<<6;
             #endif //MEDIAINFO_EVENTS
         }
-        Errors_Stats_Line+=__T(" ");
+        Errors_Stats_Line+=" ";
         if (Speed_RecTime_Current.IsValid)
         {
             Speed_RecTimeZ_Last=Speed_RecTimeZ_Current;
             Speed_RecTimeZ_Current.clear();
             Speed_RecTimeZ_Current.reserve(12);
-            Speed_RecTimeZ_Current+=__T('0')+Speed_RecTime_Current.Time.Hours  /10;
-            Speed_RecTimeZ_Current+=__T('0')+Speed_RecTime_Current.Time.Hours  %10;
-            Speed_RecTimeZ_Current+=__T(':');
-            Speed_RecTimeZ_Current+=__T('0')+Speed_RecTime_Current.Time.Minutes/10;
-            Speed_RecTimeZ_Current+=__T('0')+Speed_RecTime_Current.Time.Minutes%10;
-            Speed_RecTimeZ_Current+=__T(':');
-            Speed_RecTimeZ_Current+=__T('0')+Speed_RecTime_Current.Time.Seconds/10;
-            Speed_RecTimeZ_Current+=__T('0')+Speed_RecTime_Current.Time.Seconds%10;
+            Speed_RecTimeZ_Current+='0'+Speed_RecTime_Current.Time.Hours  /10;
+            Speed_RecTimeZ_Current+='0'+Speed_RecTime_Current.Time.Hours  %10;
+            Speed_RecTimeZ_Current+=':';
+            Speed_RecTimeZ_Current+='0'+Speed_RecTime_Current.Time.Minutes/10;
+            Speed_RecTimeZ_Current+='0'+Speed_RecTime_Current.Time.Minutes%10;
+            Speed_RecTimeZ_Current+=':';
+            Speed_RecTimeZ_Current+='0'+Speed_RecTime_Current.Time.Seconds/10;
+            Speed_RecTimeZ_Current+='0'+Speed_RecTime_Current.Time.Seconds%10;
             #if MEDIAINFO_EVENTS
                 int32u Seconds=Speed_RecTime_Current.Time.Hours  *60*60
                              + Speed_RecTime_Current.Time.Minutes   *60
@@ -1348,10 +1348,10 @@ void File_DvDif::Errors_Stats_Update()
                     Milliseconds=Speed_RecTime_Current.Time.Frames*(system?40:33);
                 else
                     Milliseconds=Speed_RecTime_Current.Time.Frames*(DSF?40:33);
-                Speed_RecTimeZ_Current+=__T('.');
-                Speed_RecTimeZ_Current+=__T('0')+(Char)(Milliseconds/100);
-                Speed_RecTimeZ_Current+=__T('0')+(Char)((Milliseconds%100)/10);
-                Speed_RecTimeZ_Current+=__T('0')+(Char)(Milliseconds%10);
+                Speed_RecTimeZ_Current+='.';
+                Speed_RecTimeZ_Current+='0'+(char)(Milliseconds/100);
+                Speed_RecTimeZ_Current+='0'+(char)((Milliseconds%100)/10);
+                Speed_RecTimeZ_Current+='0'+(char)(Milliseconds%10);
                 #if MEDIAINFO_EVENTS
                     Event.RecordedDateTime2|=Speed_RecTime_Current.Time.Frames;
                     RecordedDateTime2Fixed|=Speed_RecTime_Current.Time.Frames;
@@ -1359,7 +1359,7 @@ void File_DvDif::Errors_Stats_Update()
             }
             else
             {
-                Speed_RecTimeZ_Current+=__T("    ");
+                Speed_RecTimeZ_Current+="    ";
                 #if MEDIAINFO_EVENTS
                     Event.RecordedDateTime2|=0x7F;
                     RecordedDateTime2Fixed|=0x3F;
@@ -1377,21 +1377,21 @@ void File_DvDif::Errors_Stats_Update()
             {
                 Speed_TimeStampsZ.resize(1);
                 Speed_TimeStampsZ[0].First.FramePos=Speed_FrameCount;
-                Speed_TimeStampsZ[0].First.Time+=Ztring().Duration_From_Milliseconds((int64u)Time_Offset);
+                Speed_TimeStampsZ[0].First.Time+=To_Text_Duration((int64u)Time_Offset);
             }
             if (Speed_TimeStampsZ[0].First.FramePos==Speed_FrameCount) //Empty or the same frame as RecDate or the same frame as TimeCode
                 Speed_TimeStampsZ[0].First.Time=Speed_RecTimeZ_Current;
         }
         else
         {
-            Errors_Stats_Line+=__T("XX:XX:XX.XXX");
+            Errors_Stats_Line+="XX:XX:XX.XXX";
             #if MEDIAINFO_EVENTS
                 Event.RecordedDateTime1|=0x1FFFF;
                 Event.RecordedDateTime2|=0x7F;
                 RecordedDateTime2Fixed|=0x3F;
             #endif //MEDIAINFO_EVENTS
         }
-        Errors_Stats_Line+=__T('\t');
+        Errors_Stats_Line+='\t';
 
         //RecDate/RecTime coherency, Rec start/end
         bool RecTime_Disrupted=false;
@@ -1412,7 +1412,7 @@ void File_DvDif::Errors_Stats_Update()
             Speed_RecZ[Speed_RecZ_Pos-1].Last.Date=Speed_RecDateZ_Last;
             Speed_RecZ[Speed_RecZ_Pos-1].Last.Time=Speed_RecTimeZ_Last;
 
-            Errors_Stats_Line+=__T('N');
+            Errors_Stats_Line+='N';
             #if MEDIAINFO_EVENTS
                 Event.RecordedDateTime1|=1<<30;
                 int64u Time_Current=(((int64u)Speed_RecDate_Current.Years               )<<36)
@@ -1437,8 +1437,8 @@ void File_DvDif::Errors_Stats_Update()
             }
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
 
         //Speed_Arb_Current
         if (Speed_Arb_Current.IsValid)
@@ -1452,7 +1452,7 @@ void File_DvDif::Errors_Stats_Update()
                     Biggest_Pos=Pos;
                     Biggest_Count=Speed_Arb_Current.Value_Counters[Pos];
                 }
-            Errors_Stats_Line+=Ztring::ToZtring(Biggest_Pos, 16);
+            Errors_Stats_Line+=To_Text(Biggest_Pos, 16);
             #if MEDIAINFO_EVENTS
                 Event.Arb|=Biggest_Pos;
                 Event.Arb|=1<<4;
@@ -1460,8 +1460,8 @@ void File_DvDif::Errors_Stats_Update()
             Speed_Arb_Current.Value=Biggest_Pos;
         }
         else
-            Errors_Stats_Line+=__T('X');
-        Errors_Stats_Line+=__T('\t');
+            Errors_Stats_Line+='X';
+        Errors_Stats_Line+='\t';
 
         //Speed_Arb_Current coherency
         if (!Speed_Arb_IsValid && Speed_Arb_Current.IsValid && Speed_Arb_Current.Value!=0)
@@ -1470,7 +1470,7 @@ void File_DvDif::Errors_Stats_Update()
          && Speed_Arb_Current.Value ==Speed_Arb_Last.Value
          && Speed_Arb_Current.Value!=0xF)
         {
-            Errors_Stats_Line+=__T('R');
+            Errors_Stats_Line+='R';
             #if MEDIAINFO_EVENTS
                 Event.Arb|=1<<7;
             #endif //MEDIAINFO_EVENTS
@@ -1481,7 +1481,7 @@ void File_DvDif::Errors_Stats_Update()
         else if (Speed_Arb_IsValid && Speed_Arb_Current.IsValid && Speed_Arb_Current_Theory.IsValid
               && Speed_Arb_Current.Value   != Speed_Arb_Current_Theory.Value)
         {
-            Errors_Stats_Line+=__T('N');
+            Errors_Stats_Line+='N';
             #if MEDIAINFO_EVENTS
                 Event.Arb|=1<<6;
                 bool IsLess=Speed_Arb_Current.Value<Speed_Arb_Current_Theory.Value;
@@ -1492,34 +1492,34 @@ void File_DvDif::Errors_Stats_Update()
             Arb_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
 
         //Start
         if (REC_IsValid && !REC_ST)
         {
-            Errors_Stats_Line+=__T('S');
+            Errors_Stats_Line+='S';
             #if MEDIAINFO_EVENTS
                 Event.RecordedDateTime1|=1<<29;
             #endif //MEDIAINFO_EVENTS
             Infos_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
 
         //End
         if (REC_IsValid && !REC_END)
         {
-            Errors_Stats_Line+=__T('E');
+            Errors_Stats_Line+='E';
             #if MEDIAINFO_EVENTS
                 Event.RecordedDateTime1|=1<<28;
             #endif //MEDIAINFO_EVENTS
             Infos_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
 
         //TimeStamp (RecDate/RecTime and TimeCode together)
         if (TimeCode_Disrupted || RecTime_Disrupted)
@@ -1537,7 +1537,7 @@ void File_DvDif::Errors_Stats_Update()
         }
 
         //Error 1: Video errors
-        Ztring Errors_Stats_Line_Details;
+        string Errors_Stats_Line_Details;
         if (!Video_STA_Errors.empty())
         {
             if (!Stats_Total_AlreadyDetected)
@@ -1547,22 +1547,22 @@ void File_DvDif::Errors_Stats_Update()
                 Stats_Total_WithoutArb++;
             }
             Stats[1]++;
-            Errors_Stats_Line+=__T('1');
+            Errors_Stats_Line+='1';
 
             size_t Video_STA_Errors_Count=0;
-            Ztring Video_STA_Errors_Details;
+            string Video_STA_Errors_Details;
             for (size_t Pos=0; Pos<16; Pos++)
             {
                 if (Video_STA_Errors[Pos])
                 {
                     Video_STA_Errors_Count+=Video_STA_Errors[Pos];
-                    Ztring Video_STA_Errors_Count_Padded=Ztring::ToZtring(Video_STA_Errors[Pos]);
+                    string Video_STA_Errors_Count_Padded=To_Text(Video_STA_Errors[Pos]);
                     if (Video_STA_Errors_Count_Padded.size()<8)
-                        Video_STA_Errors_Count_Padded.insert(0, 8-Video_STA_Errors_Count_Padded.size(), __T(' '));
+                        Video_STA_Errors_Count_Padded.insert(0, 8-Video_STA_Errors_Count_Padded.size(), ' ');
                     Video_STA_Errors_Details+=Video_STA_Errors_Count_Padded;
-                    Video_STA_Errors_Details+=__T(" \"");
-                    Video_STA_Errors_Details+=Ztring::ToZtring(Pos, 16);
-                    Video_STA_Errors_Details+=__T("\" errors, ");
+                    Video_STA_Errors_Details+=" \"";
+                    Video_STA_Errors_Details+=To_Text(Pos, 16);
+                    Video_STA_Errors_Details+="\" errors, ";
                     if (Video_STA_Errors_Total.empty())
                         Video_STA_Errors_Total.resize(16);
                     Video_STA_Errors_Total[Pos]+=Video_STA_Errors[Pos];
@@ -1570,20 +1570,20 @@ void File_DvDif::Errors_Stats_Update()
             }
             if (Video_STA_Errors_Details.size()>2)
             {
-                Ztring Video_STA_Errors_Count_Padded=Ztring::ToZtring(((float)Video_STA_Errors_Count)*100/(DSF?1500:1350)*(FSC_WasSet?2:1), 2);
+                string Video_STA_Errors_Count_Padded=To_Text(((float)Video_STA_Errors_Count)*100/(DSF?1500:1350)*(FSC_WasSet?2:1), 2);
                 if (Video_STA_Errors_Count_Padded.size()<5)
-                    Video_STA_Errors_Count_Padded.insert(0, 5-Video_STA_Errors_Count_Padded.size(), __T(' '));
-                Errors_Stats_Line_Details+=Video_STA_Errors_Count_Padded+__T("%");
+                    Video_STA_Errors_Count_Padded.insert(0, 5-Video_STA_Errors_Count_Padded.size(), ' ');
+                Errors_Stats_Line_Details+=Video_STA_Errors_Count_Padded+"%";
                 Video_STA_Errors_Details.resize(Video_STA_Errors_Details.size()-2);
-                Errors_Stats_Line_Details+=__T(" (")+Video_STA_Errors_Details+__T(")");
+                Errors_Stats_Line_Details+=" ("+Video_STA_Errors_Details+")";
                 Speed_FrameCount_Video_STA_Errors++;
                 Errors_AreDetected=true;
             }
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 2: Audio errors
         if (QU!=(int8u)-1)
@@ -1596,7 +1596,7 @@ void File_DvDif::Errors_Stats_Update()
                 {
                     size_t ChannelTotalPos=ChannelGroup*2+Channel;
                     size_t Audio_Errors_PerChannel=0;
-                    Ztring Audio_Errors_PerChannel_Details;
+                    string Audio_Errors_PerChannel_Details;
                     size_t Dseq_Begin=Channel?DseqSpan:0;
                     size_t Dseq_End=Dseq_Begin+DseqSpan;
                     for (int8u Dseq=Dseq_Begin; Dseq<Dseq_End; Dseq++)
@@ -1611,13 +1611,13 @@ void File_DvDif::Errors_Stats_Update()
                         if (Audio_Errors_PerDseq)
                         {
                             Audio_Errors_PerChannel+=Audio_Errors_PerDseq;
-                            Ztring Audio_Errors_Count_Padded=Ztring::ToZtring(Audio_Errors_PerDseq);
+                            string Audio_Errors_Count_Padded=To_Text(Audio_Errors_PerDseq);
                             if (Audio_Errors_Count_Padded.size()<2)
-                                Audio_Errors_Count_Padded.insert(0, 2-Audio_Errors_Count_Padded.size(), __T(' '));
+                                Audio_Errors_Count_Padded.insert(0, 2-Audio_Errors_Count_Padded.size(), ' ');
                             Audio_Errors_PerChannel_Details+=Audio_Errors_Count_Padded;
-                            Audio_Errors_PerChannel_Details+=__T(" Dseq=");
-                            Audio_Errors_PerChannel_Details+=Ztring::ToZtring(Dseq, 16);
-                            Audio_Errors_PerChannel_Details+=__T(", ");
+                            Audio_Errors_PerChannel_Details+=" Dseq=";
+                            Audio_Errors_PerChannel_Details+=To_Text(Dseq, 16);
+                            Audio_Errors_PerChannel_Details+=", ";
                             if (Audio_Errors_TotalPerChannel.empty())
                             {
                                 Audio_Errors_TotalPerChannel.resize(4);
@@ -1638,22 +1638,22 @@ void File_DvDif::Errors_Stats_Update()
                                 Stats_Total_WithoutArb++;
                             }
                             Stats[2]++;
-                            Errors_Stats_Line+=__T('2');
+                            Errors_Stats_Line+='2';
                         }
 
-                        Ztring Audio_Errors_Count_Padded=Ztring::ToZtring(((float)Audio_Errors_PerChannel)*100/(DSF?54:45)*(FSC_WasSet?2:1), 2);
+                        string Audio_Errors_Count_Padded=To_Text(((float)Audio_Errors_PerChannel)*100/(DSF?54:45)*(FSC_WasSet?2:1), 2);
                         if (Audio_Errors_Count_Padded.size()<2)
-                            Audio_Errors_Count_Padded.insert(0, 2-Audio_Errors_Count_Padded.size(), __T(' '));
+                            Audio_Errors_Count_Padded.insert(0, 2-Audio_Errors_Count_Padded.size(), ' ');
                         if (ErrorsAreAlreadyDetected)
-                            Errors_Stats_Line_Details+=__T(", ");
+                            Errors_Stats_Line_Details+=", ";
                         if (Audio_Errors_PerChannel<(size_t)(QU_System?54:45))
                         {
-                            Errors_Stats_Line_Details+=__T("CH")+Ztring::ToZtring(ChannelTotalPos+1)+__T(": ")+Audio_Errors_Count_Padded+__T("%");
+                            Errors_Stats_Line_Details+="CH"+To_Text(ChannelTotalPos+1)+": "+Audio_Errors_Count_Padded+"%";
                             Audio_Errors_PerChannel_Details.resize(Audio_Errors_PerChannel_Details.size()-2);
-                            Errors_Stats_Line_Details+=__T(" (")+Audio_Errors_PerChannel_Details+__T(")");
+                            Errors_Stats_Line_Details+=" ("+Audio_Errors_PerChannel_Details+")";
                         }
                         else
-                            Errors_Stats_Line_Details+=__T("CH")+Ztring::ToZtring(ChannelTotalPos+1)+__T(": no valid DIF");
+                            Errors_Stats_Line_Details+="CH"+To_Text(ChannelTotalPos+1)+": no valid DIF";
 
                         Speed_FrameCount_Audio_Errors[ChannelTotalPos]++;
                         ErrorsAreAlreadyDetected=true;
@@ -1661,14 +1661,14 @@ void File_DvDif::Errors_Stats_Update()
                     }
                 }
                 if (!ErrorsAreAlreadyDetected)
-                    Errors_Stats_Line+=__T(' ');
+                    Errors_Stats_Line+=' ';
             }
         }
         else
-            Errors_Stats_Line+=__T(' ');
+            Errors_Stats_Line+=' ';
 
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 3: Timecode incoherency
         if (Speed_TimeCode_Current.MultipleValues)
@@ -1680,15 +1680,15 @@ void File_DvDif::Errors_Stats_Update()
                 Stats_Total_WithoutArb++;
             }
             Stats[3]++;
-            Errors_Stats_Line+=__T('3');
-            Errors_Stats_Line_Details+=__T("Timecode incoherency, first detected value is used");
+            Errors_Stats_Line+='3';
+            Errors_Stats_Line_Details+="Timecode incoherency, first detected value is used";
             Speed_FrameCount_Timecode_Incoherency++;
             Errors_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 4: DIF order incoherency
         if (Speed_Contains_NULL)
@@ -1700,15 +1700,15 @@ void File_DvDif::Errors_Stats_Update()
                 Stats_Total_WithoutArb++;
             }
             Stats[4]++;
-            Errors_Stats_Line+=__T('4');
-            Errors_Stats_Line_Details+=Ztring::ToZtring(Speed_Contains_NULL)+__T(" NULL DIFs");
+            Errors_Stats_Line+='4';
+            Errors_Stats_Line_Details+=To_Text(Speed_Contains_NULL)+" NULL DIFs";
             Speed_FrameCount_Contains_NULL++;
             Errors_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 5: Speed_Arb_Current incoherency
         if (Speed_Arb_Current.MultipleValues)
@@ -1719,15 +1719,15 @@ void File_DvDif::Errors_Stats_Update()
                 Stats_Total++;
             }
             Stats[5]++;
-            Errors_Stats_Line+=__T('5');
-            Ztring Arb_Errors;
+            Errors_Stats_Line+='5';
+            string Arb_Errors;
             for (size_t Pos=0; Pos<16; Pos++)
                 if (Speed_Arb_Current.Value_Counters[Pos])
                 {
-                    Arb_Errors+=Ztring::ToZtring(Speed_Arb_Current.Value_Counters[Pos]);
-                    Arb_Errors+=__T(" Arb bit=\"");
-                    Arb_Errors+=Ztring::ToZtring(Pos, 16);
-                    Arb_Errors+=__T("\", ");
+                    Arb_Errors+=To_Text(Speed_Arb_Current.Value_Counters[Pos]);
+                    Arb_Errors+=" Arb bit=\"";
+                    Arb_Errors+=To_Text(Pos, 16);
+                    Arb_Errors+="\", ";
                 }
             if (Arb_Errors.size()>2)
             {
@@ -1738,9 +1738,9 @@ void File_DvDif::Errors_Stats_Update()
             Arb_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 6:
         if (Mpeg4_stts && Mpeg4_stts_Pos<Mpeg4_stts->size() && Speed_FrameCount>=Mpeg4_stts->at(Mpeg4_stts_Pos).Pos_Begin && Speed_FrameCount<Mpeg4_stts->at(Mpeg4_stts_Pos).Pos_End)
@@ -1752,35 +1752,35 @@ void File_DvDif::Errors_Stats_Update()
                 Stats_Total_WithoutArb++;
             }
             Stats[6]++;
-            Errors_Stats_Line+=__T('6');
-            Errors_Stats_Line_Details+=__T("stts flucuation");
+            Errors_Stats_Line+='6';
+            Errors_Stats_Line_Details+="stts flucuation";
             Speed_FrameCount_Stts_Fluctuation++;
             Errors_AreDetected=true;
         }
         else
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 7:
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 8:
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 9:
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Error 0:
-            Errors_Stats_Line+=__T(' ');
-        Errors_Stats_Line+=__T('\t');
-        Errors_Stats_Line_Details+=__T('\t');
+            Errors_Stats_Line+=' ';
+        Errors_Stats_Line+='\t';
+        Errors_Stats_Line_Details+='\t';
 
         //Filling the main text if needed
         {
@@ -1789,7 +1789,7 @@ void File_DvDif::Errors_Stats_Update()
             {
                 Errors_Stats_10+=Errors_Stats_Line;
                 Errors_Stats_10+=Errors_Stats_Line_Details;
-                Errors_Stats_10+=__T("&");
+                Errors_Stats_10+="&";
             }
                 Event.Verbosity=10;
             #endif //MEDIAINFO_EVENTS
@@ -1805,7 +1805,7 @@ void File_DvDif::Errors_Stats_Update()
             {
                 Errors_Stats_09+=Errors_Stats_Line;
                 Errors_Stats_09+=Errors_Stats_Line_Details;
-                Errors_Stats_09+=__T("&");
+                Errors_Stats_09+="&";
             }
                 Event.Verbosity=9;
             #endif //MEDIAINFO_EVENTS
@@ -1820,7 +1820,7 @@ void File_DvDif::Errors_Stats_Update()
                 {
                     Errors_Stats_05+=Errors_Stats_Line;
                     Errors_Stats_05+=Errors_Stats_Line_Details;
-                    Errors_Stats_05+=__T("&");
+                    Errors_Stats_05+="&";
                 }
                     Event.Verbosity=5;
                 #endif //MEDIAINFO_EVENTS
@@ -1834,7 +1834,7 @@ void File_DvDif::Errors_Stats_Update()
                     {
                         Errors_Stats_03+=Errors_Stats_Line;
                         Errors_Stats_03+=Errors_Stats_Line_Details;
-                        Errors_Stats_03+=__T("&");
+                        Errors_Stats_03+="&";
                     }
                         Event.Verbosity=3;
                     #endif //MEDIAINFO_EVENTS
@@ -1846,7 +1846,7 @@ void File_DvDif::Errors_Stats_Update()
             std::string Errors;
             if (Errors_Stats_Line_Details.size()>10)
             {
-                Errors=Errors_Stats_Line_Details.To_Local();
+                Errors=Errors_Stats_Line_Details;
                 Event.Errors=Errors.c_str();
             }
             struct MediaInfo_Event_DvDif_Analysis_Frame_1 Event1;
@@ -2071,52 +2071,52 @@ void File_DvDif::Errors_Stats_Update_Finnish()
     Errors_Stats_Update();
 
     //Preparing next frame
-    Ztring Errors_Stats_End_03;
-    Ztring Errors_Stats_End_05;
-    Ztring Errors_Stats_End_Lines;
+    string Errors_Stats_End_03;
+    string Errors_Stats_End_05;
+    string Errors_Stats_End_Lines;
 
     //Frames
     if (Speed_FrameCount)
-        Errors_Stats_End_Lines+=__T("Frame Count: ")+Ztring::ToZtring(Speed_FrameCount)+__T('&');
+        Errors_Stats_End_Lines+="Frame Count: "+To_Text(Speed_FrameCount)+'&';
 
     //One block
     if (!Errors_Stats_End_Lines.empty())
     {
         Errors_Stats_End_05+=Errors_Stats_End_Lines;
-        Errors_Stats_End_05+=__T('&');
+        Errors_Stats_End_05+='&';
         Errors_Stats_End_Lines.clear();
     }
 
     //Error 1: Video error concealment
     if (Speed_FrameCount_Video_STA_Errors)
-        Errors_Stats_End_Lines+=__T("Frame count with video error concealment: ")+Ztring::ToZtring(Speed_FrameCount_Video_STA_Errors)+__T(" frames &");
+        Errors_Stats_End_Lines+="Frame count with video error concealment: "+To_Text(Speed_FrameCount_Video_STA_Errors)+" frames &";
     if (!Video_STA_Errors_Total.empty())
     {
-        Ztring Errors_Details;
+        string Errors_Details;
         size_t Errors_Count=0;
         for (size_t Pos=0; Pos<16; Pos++)
         {
             if (Video_STA_Errors_Total[Pos])
             {
                 Errors_Count+=Video_STA_Errors_Total[Pos];
-                Ztring Errors_Count_Padded=Ztring::ToZtring(Video_STA_Errors_Total[Pos]);
+                string Errors_Count_Padded=To_Text(Video_STA_Errors_Total[Pos]);
                 if (Errors_Count_Padded.size()<8)
-                    Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), __T(' '));
+                    Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), ' ');
                 Errors_Details+=Errors_Count_Padded;
-                Errors_Details+=__T(" \"");
-                Errors_Details+=Ztring::ToZtring(Pos, 16);
-                Errors_Details+=__T("\" errors, ");
+                Errors_Details+=" \"";
+                Errors_Details+=To_Text(Pos, 16);
+                Errors_Details+="\" errors, ";
             }
         }
         if (Errors_Details.size()>2)
         {
-            Errors_Stats_End_Lines+=__T("Total video error concealment: ");
-            Ztring Errors_Count_Padded=Ztring::ToZtring(Errors_Count);
+            Errors_Stats_End_Lines+="Total video error concealment: ";
+            string Errors_Count_Padded=To_Text(Errors_Count);
             if (Errors_Count_Padded.size()<8)
-                Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), __T(' '));
-            Errors_Stats_End_Lines+=__T(" ")+Errors_Count_Padded+__T(" errors");
+                Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), ' ');
+            Errors_Stats_End_Lines+=" "+Errors_Count_Padded+" errors";
             Errors_Details.resize(Errors_Details.size()-2);
-            Errors_Stats_End_Lines+=__T(" (")+Errors_Details+__T(")")+__T('&');
+            Errors_Stats_End_Lines+=" ("+Errors_Details+")"+'&';
         }
     }
 
@@ -2126,60 +2126,60 @@ void File_DvDif::Errors_Stats_Update_Finnish()
         for (size_t Channel=0; Channel<4; Channel++)
         {
             if (Speed_FrameCount_Audio_Errors[Channel])
-                Errors_Stats_End_Lines+=__T("Frame count with CH")+Ztring::ToZtring(Channel+1)+__T(" audio error code: ")+Ztring::ToZtring(Speed_FrameCount_Audio_Errors[Channel])+__T(" frames &");
+                Errors_Stats_End_Lines+="Frame count with CH"+To_Text(Channel+1)+" audio error code: "+To_Text(Speed_FrameCount_Audio_Errors[Channel])+" frames &";
 
-            Ztring Errors_Details;
+            string Errors_Details;
             size_t Errors_Count=0;
             for (size_t Pos=0; Pos<16; Pos++)
             {
                 if (Audio_Errors_TotalPerChannel[Channel][Pos])
                 {
                     Errors_Count+=Audio_Errors_TotalPerChannel[Channel][Pos];
-                    Ztring Errors_Count_Padded=Ztring::ToZtring(Audio_Errors_TotalPerChannel[Channel][Pos]);
+                    string Errors_Count_Padded=To_Text(Audio_Errors_TotalPerChannel[Channel][Pos]);
                     if (Errors_Count_Padded.size()<8)
-                        Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), __T(' '));
+                        Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), ' ');
                     Errors_Details+=Errors_Count_Padded;
-                    Errors_Details+=__T(" Dseq=");
-                    Errors_Details+=Ztring::ToZtring(Pos, 16);
-                    Errors_Details+=__T(", ");
+                    Errors_Details+=" Dseq=";
+                    Errors_Details+=To_Text(Pos, 16);
+                    Errors_Details+=", ";
                 }
             }
             if (Errors_Details.size()>2)
             {
-                Errors_Stats_End_Lines+=__T("Total audio error code for CH")+Ztring::ToZtring(Channel+1)+__T(": ");
-                Ztring Errors_Count_Padded=Ztring::ToZtring(Errors_Count);
+                Errors_Stats_End_Lines+="Total audio error code for CH"+To_Text(Channel+1)+": ";
+                string Errors_Count_Padded=To_Text(Errors_Count);
                 if (Errors_Count_Padded.size()<8)
-                    Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), __T(' '));
-                Errors_Stats_End_Lines+=__T(" ")+Errors_Count_Padded+__T(" errors");
+                    Errors_Count_Padded.insert(0, 8-Errors_Count_Padded.size(), ' ');
+                Errors_Stats_End_Lines+=" "+Errors_Count_Padded+" errors";
                 Errors_Details.resize(Errors_Details.size()-2);
-                Errors_Stats_End_Lines+=__T(" (")+Errors_Details+__T(")")+__T('&');
+                Errors_Stats_End_Lines+=" ("+Errors_Details+")"+'&';
             }
         }
     }
 
     //Error 3: Timecode incoherency
     if (Speed_FrameCount_Timecode_Incoherency)
-        Errors_Stats_End_Lines+=__T("Frame count with DV timecode incoherency: ")+Ztring::ToZtring(Speed_FrameCount_Timecode_Incoherency)+__T(" frames &");
+        Errors_Stats_End_Lines+="Frame count with DV timecode incoherency: "+To_Text(Speed_FrameCount_Timecode_Incoherency)+" frames &";
 
     //Error 4: DIF incohereny
     if (Speed_FrameCount_Contains_NULL)
-        Errors_Stats_End_Lines+=__T("Frame count with DIF incoherency: ")+Ztring::ToZtring(Speed_FrameCount_Contains_NULL)+__T(" frames &");
+        Errors_Stats_End_Lines+="Frame count with DIF incoherency: "+To_Text(Speed_FrameCount_Contains_NULL)+" frames &";
 
     //Error 5: Arbitrary bit inconsistency
     if (Speed_FrameCount_Arb_Incoherency)
-        Errors_Stats_End_Lines+=__T("Frame count with Arbitrary bit inconsistency: ")+Ztring::ToZtring(Speed_FrameCount_Arb_Incoherency)+__T(" frames &");
+        Errors_Stats_End_Lines+="Frame count with Arbitrary bit inconsistency: "+To_Text(Speed_FrameCount_Arb_Incoherency)+" frames &";
 
     //Error 6: Stts fluctuation
     if (Speed_FrameCount_Stts_Fluctuation)
-        Errors_Stats_End_Lines+=__T("Frame count with stts fluctuation: ")+Ztring::ToZtring(Speed_FrameCount_Stts_Fluctuation)+__T(" frames &");
+        Errors_Stats_End_Lines+="Frame count with stts fluctuation: "+To_Text(Speed_FrameCount_Stts_Fluctuation)+" frames &";
 
     //One block
     if (!Errors_Stats_End_Lines.empty())
     {
         Errors_Stats_End_03+=Errors_Stats_End_Lines;
-        Errors_Stats_End_03+=__T('&');
+        Errors_Stats_End_03+='&';
         Errors_Stats_End_05+=Errors_Stats_End_Lines;
-        Errors_Stats_End_05+=__T('&');
+        Errors_Stats_End_05+='&';
         Errors_Stats_End_Lines.clear();
     }
 
@@ -2213,52 +2213,52 @@ void File_DvDif::Errors_Stats_Update_Finnish()
             if (FrameRate==29.970 && Speed_TimeCode_Current.IsValid && !Speed_TimeCode_Current.Time.DropFrame)
                 FrameRate=30.000;
 
-            Errors_Stats_End_Lines+=__T("Absolute time\tDV timecode range        \tRecorded date/time range                         \tFrame range&");
+            Errors_Stats_End_Lines+="Absolute time\tDV timecode range        \tRecorded date/time range                         \tFrame range&";
             for (size_t Pos=0; Pos<Speed_TimeStampsZ.size(); Pos++)
             {
                 //Time
                 float64 Time_Offset=(Pos?Speed_TimeStampsZ[Pos-1].Last.FramePos:0)*1000/FrameRate;
-                Errors_Stats_End_Lines+=Ztring().Duration_From_Milliseconds((int64u)Time_Offset);
+                Errors_Stats_End_Lines+=To_Text_Duration((int64u)Time_Offset);
 
-                Errors_Stats_End_Lines+=__T("\t");
+                Errors_Stats_End_Lines+="\t";
 
                 //TimeCode_range
-                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].First.TimeCode.empty()?Ztring(__T("XX:XX:XX:XX")):Speed_TimeStampsZ[Pos].First.TimeCode;
+                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].First.TimeCode.empty()?string("XX:XX:XX:XX"):Speed_TimeStampsZ[Pos].First.TimeCode;
 
-                Errors_Stats_End_Lines+=__T(" - ");
+                Errors_Stats_End_Lines+=" - ";
 
-                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].Last.TimeCode.empty()?Ztring(__T("XX:XX:XX:XX")):Speed_TimeStampsZ[Pos].Last.TimeCode;
+                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].Last.TimeCode.empty()?string("XX:XX:XX:XX"):Speed_TimeStampsZ[Pos].Last.TimeCode;
 
-                Errors_Stats_End_Lines+=__T("\t");
+                Errors_Stats_End_Lines+="\t";
 
                 //Recorded date/time_range
-                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].First.Date.empty()?Ztring(__T("XXXX-XX-XX")):Speed_TimeStampsZ[Pos].First.Date;
-                Errors_Stats_End_Lines+=__T(' ');
-                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].First.Time.empty()?Ztring(__T("XX:XX:XX:XX")):Speed_TimeStampsZ[Pos].First.Time;
+                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].First.Date.empty()?string("XXXX-XX-XX"):Speed_TimeStampsZ[Pos].First.Date;
+                Errors_Stats_End_Lines+=' ';
+                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].First.Time.empty()?string("XX:XX:XX:XX"):Speed_TimeStampsZ[Pos].First.Time;
 
-                Errors_Stats_End_Lines+=__T(" - ");
+                Errors_Stats_End_Lines+=" - ";
 
-                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].Last.Date.empty()?Ztring(__T("XXXX-XX-XX")):Speed_TimeStampsZ[Pos].Last.Date;
-                Errors_Stats_End_Lines+=__T(' ');
-                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].Last.Time.empty()?Ztring(__T("XX:XX:XX:XX")):Speed_TimeStampsZ[Pos].Last.Time;
+                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].Last.Date.empty()?string("XXXX-XX-XX"):Speed_TimeStampsZ[Pos].Last.Date;
+                Errors_Stats_End_Lines+=' ';
+                Errors_Stats_End_Lines+=Speed_TimeStampsZ[Pos].Last.Time.empty()?string("XX:XX:XX:XX"):Speed_TimeStampsZ[Pos].Last.Time;
 
-                Errors_Stats_End_Lines+=__T("\t");
+                Errors_Stats_End_Lines+="\t";
 
                 //Frame range
                 int64u Start=Pos?Speed_TimeStampsZ[Pos-1].Last.FramePos:0;
-                Ztring Start_Padded=Ztring::ToZtring(Start);
+                string Start_Padded=To_Text(Start);
                 if (Start_Padded.size()<8)
-                    Start_Padded.insert(0, 8-Start_Padded.size(), __T(' '));
+                    Start_Padded.insert(0, 8-Start_Padded.size(), ' ');
 
                 Errors_Stats_End_Lines+=Start_Padded;
 
                 int64u End=Speed_TimeStampsZ[Pos].Last.FramePos-1;
-                Ztring End_Padded=Ztring::ToZtring(End);
+                string End_Padded=To_Text(End);
                 if (End_Padded.size()<8)
-                    End_Padded.insert(0, 8-End_Padded.size(), __T(' '));
-                Errors_Stats_End_Lines+=__T(" - ")+End_Padded;
+                    End_Padded.insert(0, 8-End_Padded.size(), ' ');
+                Errors_Stats_End_Lines+=" - "+End_Padded;
 
-                Errors_Stats_End_Lines+=__T('&');
+                Errors_Stats_End_Lines+='&';
             }
         }
     }
@@ -2267,68 +2267,68 @@ void File_DvDif::Errors_Stats_Update_Finnish()
     if (!Errors_Stats_End_Lines.empty())
     {
         Errors_Stats_End_05+=Errors_Stats_End_Lines;
-        Errors_Stats_End_05+=__T('&');
+        Errors_Stats_End_05+='&';
         Errors_Stats_End_Lines.clear();
     }
 
     //Stats
     if (Stats_Total)
     {
-        Errors_Stats_End_Lines+=__T("Percent of frames with Error: ");
-        Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats_Total_WithoutArb*100)/Speed_FrameCount, 2);
-        Errors_Stats_End_Lines+=__T("%");
-        Errors_Stats_End_Lines+=__T('&');
-        Errors_Stats_End_Lines+=__T("Percent of frames with Error (including Arbitrary bit inconsistency): ");
-        Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats_Total*100)/Speed_FrameCount, 2);
-        Errors_Stats_End_Lines+=__T("%");
-        Errors_Stats_End_Lines+=__T('&');
+        Errors_Stats_End_Lines+="Percent of frames with Error: ";
+        Errors_Stats_End_Lines+=To_Text(((float)Stats_Total_WithoutArb*100)/Speed_FrameCount, 2);
+        Errors_Stats_End_Lines+="%";
+        Errors_Stats_End_Lines+='&';
+        Errors_Stats_End_Lines+="Percent of frames with Error (including Arbitrary bit inconsistency): ";
+        Errors_Stats_End_Lines+=To_Text(((float)Stats_Total*100)/Speed_FrameCount, 2);
+        Errors_Stats_End_Lines+="%";
+        Errors_Stats_End_Lines+='&';
 
         if (Stats[1])
         {
-            Errors_Stats_End_Lines+=__T("Percent of frames with Video Error Concealment: ");
-            Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats[1]*100)/Speed_FrameCount, 2);
-            Errors_Stats_End_Lines+=__T("%");
-            Errors_Stats_End_Lines+=__T('&');
+            Errors_Stats_End_Lines+="Percent of frames with Video Error Concealment: ";
+            Errors_Stats_End_Lines+=To_Text(((float)Stats[1]*100)/Speed_FrameCount, 2);
+            Errors_Stats_End_Lines+="%";
+            Errors_Stats_End_Lines+='&';
         }
 
         if (Stats[2])
         {
-            Errors_Stats_End_Lines+=__T("Percent of frames with Audio Errors: ");
-            Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats[2]*100)/Speed_FrameCount, 2);
-            Errors_Stats_End_Lines+=__T("%");
-            Errors_Stats_End_Lines+=__T('&');
+            Errors_Stats_End_Lines+="Percent of frames with Audio Errors: ";
+            Errors_Stats_End_Lines+=To_Text(((float)Stats[2]*100)/Speed_FrameCount, 2);
+            Errors_Stats_End_Lines+="%";
+            Errors_Stats_End_Lines+='&';
         }
 
         if (Stats[3])
         {
-            Errors_Stats_End_Lines+=__T("Percent of frames with Timecode Incoherency: ");
-            Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats[3]*100)/Speed_FrameCount, 2);
-            Errors_Stats_End_Lines+=__T("%");
-            Errors_Stats_End_Lines+=__T('&');
+            Errors_Stats_End_Lines+="Percent of frames with Timecode Incoherency: ";
+            Errors_Stats_End_Lines+=To_Text(((float)Stats[3]*100)/Speed_FrameCount, 2);
+            Errors_Stats_End_Lines+="%";
+            Errors_Stats_End_Lines+='&';
         }
 
         if (Stats[4])
         {
-            Errors_Stats_End_Lines+=__T("Percent of frames with DIF Incoherency: ");
-            Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats[4]*100)/Speed_FrameCount, 2);
-            Errors_Stats_End_Lines+=__T("%");
-            Errors_Stats_End_Lines+=__T('&');
+            Errors_Stats_End_Lines+="Percent of frames with DIF Incoherency: ";
+            Errors_Stats_End_Lines+=To_Text(((float)Stats[4]*100)/Speed_FrameCount, 2);
+            Errors_Stats_End_Lines+="%";
+            Errors_Stats_End_Lines+='&';
         }
 
         if (Stats[5])
         {
-            Errors_Stats_End_Lines+=__T("Percent of frames with Arbitrary bit inconsistency: ");
-            Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats[5]*100)/Speed_FrameCount, 2);
-            Errors_Stats_End_Lines+=__T("%");
-            Errors_Stats_End_Lines+=__T('&');
+            Errors_Stats_End_Lines+="Percent of frames with Arbitrary bit inconsistency: ";
+            Errors_Stats_End_Lines+=To_Text(((float)Stats[5]*100)/Speed_FrameCount, 2);
+            Errors_Stats_End_Lines+="%";
+            Errors_Stats_End_Lines+='&';
         }
 
         if (Stats[6])
         {
-            Errors_Stats_End_Lines+=__T("Percent of frames with Stts Fluctuation: ");
-            Errors_Stats_End_Lines+=Ztring::ToZtring(((float)Stats[6]*100)/Speed_FrameCount, 2);
-            Errors_Stats_End_Lines+=__T("%");
-            Errors_Stats_End_Lines+=__T('&');
+            Errors_Stats_End_Lines+="Percent of frames with Stts Fluctuation: ";
+            Errors_Stats_End_Lines+=To_Text(((float)Stats[6]*100)/Speed_FrameCount, 2);
+            Errors_Stats_End_Lines+="%";
+            Errors_Stats_End_Lines+='&';
         }
     }
 
@@ -2336,7 +2336,7 @@ void File_DvDif::Errors_Stats_Update_Finnish()
     if (!Errors_Stats_End_Lines.empty())
     {
         Errors_Stats_End_05+=Errors_Stats_End_Lines;
-        Errors_Stats_End_05+=__T('&');
+        Errors_Stats_End_05+='&';
         Errors_Stats_End_Lines.clear();
     }
 
@@ -2348,8 +2348,8 @@ void File_DvDif::Errors_Stats_Update_Finnish()
 
     if (Errors_Stats_End_03.empty())
     {
-        Errors_Stats_End_03+=__T("No identified errors");
-        Errors_Stats_End_05+=__T("&&No identified errors");
+        Errors_Stats_End_03+="No identified errors";
+        Errors_Stats_End_05+="&&No identified errors";
     }
 
     //Filling
