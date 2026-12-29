@@ -1185,8 +1185,10 @@ void File_Hevc::Header_Parse()
         size_t Buffer_Offset_Temp_Max=Buffer_Offset+Size;
         while (Buffer_Offset_Temp+3<=Buffer_Offset+Size)
         {
-            if (CC3(Buffer+Buffer_Offset_Temp)==0x000001 || CC3(Buffer+Buffer_Offset_Temp)==0x000000)
+            if (CC3(Buffer+Buffer_Offset_Temp)==0x000001) //Zero bytes without start code are padding of the NAL unit
             {
+                if (Buffer_Offset_Temp>Buffer_Offset+lengthSizeMinusOne+1 && !Buffer[Buffer_Offset_Temp-1])
+                    Buffer_Offset_Temp--; //zero_byte
                 break;
             }
             Buffer_Offset_Temp+=2;
