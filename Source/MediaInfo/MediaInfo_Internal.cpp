@@ -2735,7 +2735,9 @@ std::string MediaInfo_Internal::Option (const char* Option, const std::string &V
         if (OptionLower.find("file_inform_stringpointer") == 0)
         {
             std::vector<MediaInfo_Internal*> Info2(1, this);
+            CS.Leave(); //Inform() locks it
             Inform_Cache = Inform_UTF8(Info2);
+            CS.Enter();
             Variant::UTF8_Surrogates_Replace(Inform_Cache);
             #if MEDIAINFO_COMPRESS
                 if (Value.find("zlib")==0)
