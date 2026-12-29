@@ -4332,7 +4332,8 @@ void MediaInfo_Config::Log_Send (int8u Type, int8u Severity, int32u MessageCode,
     Event.MessageCode=MessageCode;
     Event.Reserved4=(int32u)-1;
     const wstring MessageU=Variant(Message).To_Unicode();
-    const string MessageA=Variant::To_Ztring(Message).To_Local();
+    const string MessageA=Variant(MessageU).To_UTF8(); //Always valid, e.g. with bytes received from a server
+    Event.MessageString=MessageU.c_str();
     Event.MessageStringU=MessageU.c_str();
     Event.MessageStringA=MessageA.c_str();
     Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));

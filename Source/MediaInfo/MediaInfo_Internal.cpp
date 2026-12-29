@@ -1305,14 +1305,7 @@ void MediaInfo_Internal::Entry()
         #else //MEDIAINFO_LIBMMS_YES
             {
             #if MEDIAINFO_EVENTS
-                struct MediaInfo_Event_Log_0 Event;
-                Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_Log, 0);
-                Event.Type=0xC0;
-                Event.Severity=0xFF;
-                Event.MessageCode=0;
-                Event.MessageStringU=L"Libmms cupport is disabled due to compilation options";
-                Event.MessageStringA="Libmms cupport is disabled due to compilation options";
-                MediaInfoLib::Config.Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "Libmms support is disabled due to compilation options");
             #endif //MEDIAINFO_EVENTS
             }
         #endif //MEDIAINFO_LIBMMS_YES
@@ -1339,14 +1332,7 @@ void MediaInfo_Internal::Entry()
         #else //MEDIAINFO_LIBCURL_YES
             {
             #if MEDIAINFO_EVENTS
-                struct MediaInfo_Event_Log_0 Event;
-                Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_Log, 0);
-                Event.Type=0xC0;
-                Event.Severity=0xFF;
-                Event.MessageCode=0;
-                Event.MessageStringU=L"Libcurl support is disabled due to compilation options";
-                Event.MessageStringA="Libcurl support is disabled due to compilation options";
-                MediaInfoLib::Config.Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "Libcurl support is disabled due to compilation options");
             #endif //MEDIAINFO_EVENTS
             }
         #endif //MEDIAINFO_LIBCURL_YES
