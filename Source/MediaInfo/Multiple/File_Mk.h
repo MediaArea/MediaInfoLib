@@ -546,12 +546,14 @@ private :
             std::string Value;
         };
         std::vector<title> Titles; // TITLE tags at the first level, with their language
+        std::string Duration_Und; // DURATION tag in the undetermined language
     };
     std::vector<tag> Segment_Tags_Tag_List; // Per Tag element, the targets are known only when all tracks are parsed
     tags    Segment_Tags_Tag_Items; // Per target
     std::map<int64u, tagspertrack> Segment_Tags_Tag_Items_Editions; // Per EditionUID
     std::map<int64u, tagspertrack> Segment_Tags_Tag_Items_Attachments; // Per FileUID
     std::map<int64u, std::string> Segment_Tags_Tag_Titles_Tracks; // Per TrackUID, TITLE tag in the undetermined language, equivalent to the Name element
+    std::map<int64u, std::string> Segment_Tags_Tag_Durations_Tracks; // Per TrackUID, DURATION tag in the undetermined language, written by libavformat
     std::map<int64u, std::string> Segment_Tags_Tag_Titles_Attachments; // Per FileUID, TITLE tag in the undetermined language, equivalent to the FileDescription element
     std::map<int64u, std::map<std::string, std::string> > Segment_Tags_Tag_Titles_Chapters; // Per ChapterUID and language, TITLE tag equivalent to the ChapString element in this language
     std::string  Segment_Tags_Tag_SimpleTag_TagString_Value;
