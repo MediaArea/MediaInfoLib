@@ -86,7 +86,7 @@ size_t MediaInfoList_Internal::Open(const String &File_Name, const fileoptions_t
     //TODO
 
     //Get all filenames
-    ZtringList List;
+    std::vector<String> List;
     #if defined(MEDIAINFO_DIRECTORY_YES)
     ZtringList Listed;
     bool IsDirectory=Dir::Exists(File_Name);
@@ -99,7 +99,7 @@ size_t MediaInfoList_Internal::Open(const String &File_Name, const fileoptions_t
         Listed=Dir::GetAllFileNames(File_Name, (Options&FileOption_NoRecursive)?Dir::Include_Files:((Dir::dirlist_t)(Dir::Include_Files|Dir::Parse_SubDirs))); //Also the names which are not parsed, e.g. the files of a directory which is parsed as a whole
     if (IsDirectory || !Listed.empty()) //A name with wildcards which matches nothing is opened as it is, e.g. for "File not found"
     {
-        List=Listed;
+        List.assign(Listed.begin(), Listed.end());
         sort(List.begin(), List.end());
 
         #if MEDIAINFO_ADVANCED
@@ -129,8 +129,8 @@ size_t MediaInfoList_Internal::Open(const String &File_Name, const fileoptions_t
     CriticalSectionLocker CSL(CS);
     if (ToParse.empty())
         CountValid=0;
-    for (ZtringList::iterator L=List.begin(); L!=List.end(); ++L)
-        ToParse.push(*L);
+    for (const auto& Name : List)
+        ToParse.push(Name);
     ToParse_Total+=List.size();
     #if defined(MEDIAINFO_DIRECTORY_YES)
         ToParse_Listed+=Listed;
@@ -160,11 +160,11 @@ size_t MediaInfoList_Internal::Open(const String &File_Name, const fileoptions_t
 }
 
 #if defined(MEDIAINFO_FILE_YES)
-static size_t RemoveFilesFromList(std::queue<String>& ToParse, const Ztring &CompleteName_First, const Ztring &CompleteName_Last_)
+static size_t RemoveFilesFromList(std::queue<String>& ToParse, const String &CompleteName_First, const String &CompleteName_Last_)
 {
     //Names from the root, the names in the list and the names given by the parser may be in different forms
-    Ztring CompleteName_Begin=ZenLib::FileName::Absolute_Get(CompleteName_First);
-    Ztring CompleteName_Last=ZenLib::FileName::Absolute_Get(CompleteName_Last_);
+    String CompleteName_Begin=ZenLib::FileName::Absolute_Get(CompleteName_First);
+    const String CompleteName_Last=ZenLib::FileName::Absolute_Get(CompleteName_Last_);
     size_t Removed=0;
     size_t Pos=0;
     for (; Pos<CompleteName_Begin.size(); Pos++)
@@ -204,11 +204,11 @@ void MediaInfoList_Internal::Entry()
         CS.Enter();
         if (!ToParse.empty())
         {
-            Ztring FileName=ToParse.front();
+            const String FileName=ToParse.front();
             ToParse.pop();
             #if defined(MEDIAINFO_FILE_YES)
                 bool Skip=false;
-                const Ztring FileName_FromRoot=ToParse_ToIgnore.empty()?Ztring():ZenLib::FileName::Absolute_Get(FileName);
+                const String FileName_FromRoot=ToParse_ToIgnore.empty()?String():ZenLib::FileName::Absolute_Get(FileName);
                 for (size_t i=0; i<ToParse_ToIgnore.size(); i++)
                 {
                     if (ToParse_ToIgnore[i]==FileName_FromRoot)
@@ -229,7 +229,7 @@ void MediaInfoList_Internal::Entry()
             for (std::map<String, String>::iterator Config_MediaInfo_Item=Config_MediaInfo_Items.begin(); Config_MediaInfo_Item!=Config_MediaInfo_Items.end(); ++Config_MediaInfo_Item)
                 MI->Option(Config_MediaInfo_Item->first, Config_MediaInfo_Item->second);
             if (BlockMethod==1)
-                MI->Option(__T("Thread"), __T("1"));
+                MI->Option("Thread", "1");
             Info.push_back(MI);
             CS.Leave();
             MI->Open(FileName);
@@ -256,10 +256,10 @@ void MediaInfoList_Internal::Entry()
 
             #if defined(MEDIAINFO_FILE_YES)
                 //Removing sequences of files from the list
-                if (!MI->Get(Stream_General, 0, General_CompleteName_Last).empty())
+                if (!MI->Retrieve(Stream_General, 0, General_CompleteName_Last).empty())
                     ToParse_AlreadyDone+=RemoveFilesFromList(ToParse, MI->Get(Stream_General, 0, General_CompleteName),
                                                                       MI->Get(Stream_General, 0, General_CompleteName_Last));
-                if (MI->Config.File_TestDirectory_Get() && MI->Get(Stream_General, 0, General_Format)==__T("Directory"))
+                if (MI->Config.File_TestDirectory_Get() && MI->Retrieve(Stream_General, 0, General_Format)=="Directory")
                 {
                     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                         for (size_t StreamPos=0; StreamPos<MI->Count_Get((stream_t)StreamKind); StreamPos++)
@@ -269,10 +269,10 @@ void MediaInfoList_Internal::Entry()
                                                                                   MI->Get(Stream_General, 0, General_CompleteName)+MI->Get((stream_t)StreamKind, StreamPos, __T("Source_Last")));
                             else
                             {
-                                Ztring Source=MI->Get((stream_t)StreamKind, StreamPos, __T("Source"));
+                                String Source=MI->Get((stream_t)StreamKind, StreamPos, __T("Source"));
                                 if (!Source.empty())
                                 {
-                                    Ztring Dir=MI->Get(Stream_General, 0, General_CompleteName);
+                                    String Dir=MI->Get(Stream_General, 0, General_CompleteName);
                                     if (!Dir.empty() && Dir[Dir.size()-1]!=__T('/') && Dir[Dir.size()-1]!=__T('\\'))
                                         Dir=ZenLib::FileName::FromFolder_Get(Dir, Ztring());
                                     size_t i;
@@ -495,10 +495,10 @@ char* MediaInfoList_Internal::Output_Buffer_Get (size_t FilePos, size_t &Output_
 String MediaInfoList_Internal::Option (const String &Option, const String &Value)
 {
     CriticalSectionLocker CSL(CS);
-    Ztring OptionLower=Option; OptionLower.MakeLowerCase();
+    const std::string OptionLower=Text_LowerCase(Variant::From_String(Option));
     if (Option.empty())
         return String();
-    else if (OptionLower==__T("manguage_update"))
+    else if (OptionLower=="manguage_update")
     {
         //Special case : Language_Update must update all MediaInfo classes
         for (unsigned int Pos=0; Pos<Info.size(); Pos++)
@@ -507,34 +507,34 @@ String MediaInfoList_Internal::Option (const String &Option, const String &Value
 
         return __T("");
     }
-    else if (OptionLower==__T("create_dummy"))
+    else if (OptionLower=="create_dummy")
     {
         Info.resize(Info.size()+1);
         Info[Info.size()-1]=new MediaInfo_Internal();
         Info[Info.size()-1]->Option(Option, Value);
         return __T("");
     }
-    else if (OptionLower==__T("thread"))
+    else if (OptionLower=="thread")
     {
         BlockMethod=1;
         return __T("");
     }
     #if MEDIAINFO_ADVANCED
-        else if (OptionLower.find(__T("file_inform_stringpointer")) == 0 && Info.size() == 1)
+        else if (OptionLower.find("file_inform_stringpointer") == 0 && Info.size() == 1)
             return Info[0]->Option(Option, Value);
     #endif //MEDIAINFO_ADVANCED
-    else if (OptionLower.find(__T("reset"))==0)
+    else if (OptionLower.find("reset")==0)
     {
         Config_MediaInfo_Items.clear();
         MediaInfoLib::Config.Init(true);
-        return Ztring();
+        return String();
     }
-    else if (OptionLower.find(__T("file_"))==0)
+    else if (OptionLower.find("file_")==0)
     {
-        if (OptionLower==__T("file_displaycaptions") || OptionLower==__T("file_probecaption"))
+        if (OptionLower=="file_displaycaptions" || OptionLower=="file_probecaption")
         {
             //Value checked now, errors are not reported when the option is applied to each file
-            Ztring Result=MediaInfo_Config_MediaInfo().Option(Option, Value);
+            const String Result=MediaInfo_Config_MediaInfo().Option(Option, Value);
             if (!Result.empty())
                 return Result;
         }

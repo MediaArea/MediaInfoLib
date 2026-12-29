@@ -1322,7 +1322,7 @@ jnode* Transform_File(MediaInfo_Internal& MI)
     Number_IfNotEmpty(Resource, MI, Stream_General, 0, General_AudioCount, "ec:totalNumberOfAudioTracks");
 
     //Container
-    Identifier(Resource, "ec:hasIdentifier", MI.Retrieve(Stream_General, 0, MI.Get(Stream_General, 0, General_UniqueID).empty()?General_ID:General_UniqueID).To_UTF8());
+    Identifier(Resource, "ec:hasIdentifier", MI.Retrieve(Stream_General, 0, MI.Retrieve(Stream_General, 0, General_UniqueID).empty()?General_ID:General_UniqueID).To_UTF8());
     Format(Resource, "ec:hasFormat", "ec:ContainerFormat", MI, Stream_General, 0);
     String_IfNotEmpty(Resource, MI, Stream_General, 0, General_Format_Profile, "ec:encodingProfile");
     Codec(Resource, "ec:hasContainerCodec", "ec:ContainerCodec", MI, Stream_General, 0);

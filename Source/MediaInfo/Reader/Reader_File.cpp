@@ -177,7 +177,7 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     #if MEDIAINFO_EVENTS
         {
             string File_Name_Local=FileName_To_Native(File_Name);
-            wstring File_Name_Unicode=Ztring(File_Name).To_Unicode();
+            wstring File_Name_Unicode=Variant(File_Name).To_Unicode();
             struct MediaInfo_Event_General_Start_0 Event;
             memset(&Event, 0xFF, sizeof(struct MediaInfo_Event_Generic));
             Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_General_Start, 0);
@@ -199,8 +199,7 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     */
 
     //Get the Extension
-    Ztring Extension=FileName::Extension_Get(File_Name);
-    Extension.MakeLowerCase();
+    const string Extension=Text_LowerCase(Variant(FileName::Extension_Get(File_Name)).To_UTF8());
 
     //Search the theorical format from extension
     const InfoTable &FormatList=MediaInfoLib::Config.Format_Get();
@@ -211,10 +210,10 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
         Format=FormatList.Find(ForceParser=="MPEG-4"?std::string("MP4"):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
     }
     if (Format==InfoTable::Unknown)
-        Format=MediaInfoLib::Config.Format_FromExtension(Variant(Extension).To_UTF8());
+        Format=MediaInfoLib::Config.Format_FromExtension(Extension);
     if (Format!=InfoTable::Unknown)
     {
-        if (MI->SelectFromExtension(Variant::To_Ztring(FormatList.Text(Format, InfoFormat_Parser))))
+        if (MI->SelectFromExtension(FormatList.Text(Format, InfoFormat_Parser)))
         {
             //Test the theorical format
             if (Format_Test_PerParser(MI, File_Name)>0)
@@ -315,7 +314,7 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
     MI->Open_Buffer_Init(Partial_Size(MI->Config.File_Size), File_Name);
 
     //Buffer
-    MI->Option(__T("File_Buffer_Size_Hint_Pointer"), Ztring::ToZtring((size_t)(&MI->Config.File_Buffer_Size_ToRead)));
+    MI->Option("File_Buffer_Size_Hint_Pointer", To_Text((size_t)(&MI->Config.File_Buffer_Size_ToRead)));
     MI->Config.File_Buffer_Repeat_IsSupported=true;
 
     //Test the format with buffer

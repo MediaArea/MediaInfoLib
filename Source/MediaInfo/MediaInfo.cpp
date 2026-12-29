@@ -225,7 +225,7 @@ String MediaInfo::Option_Static (const String &Option, const String &Value)
     }
     else if (Option==__T("Info_Version"))
     {
-        Ztring ToReturn=Variant::To_Ztring(MediaInfoLib::Config.Info_Version_Get());
+        String ToReturn=Variant::To_String(MediaInfoLib::Config.Info_Version_Get());
         if (MediaInfo_Internal::LibraryIsModified())
             ToReturn+=__T(" modified");
         return ToReturn;

@@ -380,7 +380,7 @@ void File_Iso9660::File()
     {
         Element_Info1(MI_DataFiles.empty()?MI_MasterFileInfos.empty()?string():MI_MasterFileInfos.begin()->first:MI_DataFileInfos.begin()->first);
         MI_Current=new MediaInfo_Internal;
-        MI_Current->Option(__T("File_IsReferenced"), __T("1"));
+        MI_Current->Option("File_IsReferenced", "1");
         MI_Current->Open_Buffer_Init(MI_Current_EndOffset-MI_Current_StartOffset);
     }
 
@@ -580,7 +580,7 @@ void File_Iso9660::Manage_DataFiles()
             MaxDuration=0;
             for (const auto& MI_Item : MI_MasterFiles)
             {
-                int64u Duration=MI_Item.second->Get(Stream_General, 0, General_Duration).To_int64u();
+                int64u Duration=MI_Item.second->Retrieve(Stream_General, 0, General_Duration).To_int64u();
                 if (MaxDuration<Duration)
                     MaxDuration=Duration;
             }
@@ -595,7 +595,7 @@ void File_Iso9660::Manage_DataFiles()
         decltype(MI_MasterFiles) MI_MasterFiles2;
         for (const auto& MI_Item : MI_MasterFiles)
         {
-            int64u Duration=MI_Item.second->Get(Stream_General, 0, General_Duration).To_int64u();
+            int64u Duration=MI_Item.second->Retrieve(Stream_General, 0, General_Duration).To_int64u();
             if (Duration && Duration>=MaxDuration)
                 MI_MasterFiles2[MI_Item.first]=MI_Item.second;
             else
@@ -610,7 +610,7 @@ void File_Iso9660::Manage_DataFiles()
         string MI_FileName=MI_Item.first;
         if (MI_FileName.size()>=5 && MI_FileName.find("0.IFO", MI_FileName.size()-5)!=string::npos && MI_FileName.rfind("VIDEO_TS/", 0)!=string::npos)
         {
-            auto FileSize=MI_MasterFiles.begin()->second->Get(Stream_General, 0, General_FileSize);
+            auto FileSize=MI_MasterFiles.begin()->second->Retrieve(Stream_General, 0, General_FileSize);
             MI_FileName.erase(0, 9);
             MI_FileName.erase(MI_FileName.size()-5);
             const auto& Root=Records[Root_Location];

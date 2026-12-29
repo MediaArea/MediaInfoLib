@@ -86,8 +86,8 @@ public :
 #endif
 
     //Get
-    Ztring Get (stream_t StreamKind, size_t StreamNumber, size_t Parameter, info_t InfoKind=Info_Text);
-    Ztring Get (stream_t StreamKind, size_t StreamNumber, const String &Parameter, info_t InfoKind=Info_Text, info_t SearchKind=Info_Name);
+    String Get (stream_t StreamKind, size_t StreamNumber, size_t Parameter, info_t InfoKind=Info_Text);
+    String Get (stream_t StreamKind, size_t StreamNumber, const String &Parameter, info_t InfoKind=Info_Text, info_t SearchKind=Info_Name);
 
     //Get, internal: the value (its text is in UTF-8, a number keeps its numerator and denominator), sharing nothing with the stored one
     Variant Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
@@ -103,8 +103,8 @@ public :
     size_t Output_Buffer_Get (size_t Pos);
 
     //Info
-    String Option (const String &Option, const String &Value=__T(""));
-    std::string Option (const char* Option, const std::string &Value=std::string()); //Same, internal use
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
     size_t State_Get ();
     size_t Count_Get (stream_t StreamKind, size_t StreamNumber=(size_t)-1);
 
@@ -112,8 +112,8 @@ public :
 
     //Internal
     static bool LibraryIsModified(); //Is the library has been modified? (#defines...)
-    static Ztring Inform (MediaInfo_Internal* Info); // Central place for XML headers
-    static Ztring Inform (std::vector<MediaInfo_Internal*> &Info); // Central place for XML headers
+    static String Inform (MediaInfo_Internal* Info); // Central place for XML headers
+    static String Inform (std::vector<MediaInfo_Internal*> &Info); // Central place for XML headers
     static std::string Inform_UTF8 (std::vector<MediaInfo_Internal*> &Info); // Same, without conversion
 
 private :
@@ -171,7 +171,7 @@ private :
     bool Inform_InCustomTemplate; //%Inform% in a custom template is the default report of the stream
 
 public :
-    bool SelectFromExtension (const String &Parser); //Select File_* from the parser name
+    bool SelectFromExtension (const std::string &Parser); //Select File_* from the parser name
     #if defined(MEDIAINFO_FILE_YES)
     void TestContinuousFileNames();
     #endif //defined(MEDIAINFO_FILE_YES)

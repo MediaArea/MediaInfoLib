@@ -59,6 +59,7 @@ const size_t Buffer_NormalSize=64*1024;
 size_t Reader_libmms::Format_Test(MediaInfo_Internal* MI, String File_Name)
 {
     mmsx_t* Handle;
+    const string File_Name_Local=Ztring(File_Name).To_Local(); //For libmms
 
     //Opening the file
     #if MEDIAINFO_LIBMMS_DESCRIBE_SUPPORT
@@ -67,7 +68,7 @@ size_t Reader_libmms::Format_Test(MediaInfo_Internal* MI, String File_Name)
         // Use MMSH & Send a DESCRIBE request
         mmsh_t* MmshHandle;
 
-        MmshHandle=mmsh_describe_request(0, 0, Ztring(File_Name).To_Local().c_str());
+        MmshHandle=mmsh_describe_request(0, 0, File_Name_Local.c_str());
         if (MmshHandle==NULL)
             return 0;
 
@@ -82,7 +83,7 @@ size_t Reader_libmms::Format_Test(MediaInfo_Internal* MI, String File_Name)
     #endif //MEDIAINFO_LIBMMS_DESCRIBE_SUPPORT
     {
        // Use MMS or MMSH (Send a DESCRIBE & PLAY request)
-       Handle=mmsx_connect(0, 0, Ztring(File_Name).To_Local().c_str(), (int)-1);
+       Handle=mmsx_connect(0, 0, File_Name_Local.c_str(), (int)-1);
        if (Handle==NULL)
            return 0;
     }

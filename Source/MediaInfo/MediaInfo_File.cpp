@@ -497,438 +497,438 @@ extern MediaInfo_Config Config;
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-static File__Analyze* SelectFromExtension(const String& Parser)
+static File__Analyze* SelectFromExtension(const string& Parser)
 {
     // Multiple
     #if defined(MEDIAINFO_AAF_YES)
-        if (Parser==__T("Aaf"))        return new File_Aaf();
+        if (Parser=="Aaf")        return new File_Aaf();
     #endif
     #if defined(MEDIAINFO_ADM_YES)
-        if (Parser==__T("Adm"))        return new File_Adm();
+        if (Parser=="Adm")        return new File_Adm();
     #endif
     #if defined(MEDIAINFO_BDAV_YES)
-        if (Parser==__T("Bdav"))       {auto Parser=new File_MpegTs(); Parser->BDAV_Size=4; return Parser;}
+        if (Parser=="Bdav")       {auto Parser=new File_MpegTs(); Parser->BDAV_Size=4; return Parser;}
     #endif
     #if defined(MEDIAINFO_BDMV_YES)
-        if (Parser==__T("Bdmv"))        return new File_Bdmv();
+        if (Parser=="Bdmv")        return new File_Bdmv();
     #endif
     #if defined(MEDIAINFO_CDXA_YES)
-        if (Parser==__T("Cdxa"))        return new File_Cdxa();
+        if (Parser=="Cdxa")        return new File_Cdxa();
     #endif
     #if defined(MEDIAINFO_DASHMPD_YES)
-        if (Parser==__T("DashMpd"))     return new File_DashMpd();
+        if (Parser=="DashMpd")     return new File_DashMpd();
     #endif
     #if defined(MEDIAINFO_DCP_YES)
-        if (Parser==__T("DcpAm"))       return new File_DcpAm();
+        if (Parser=="DcpAm")       return new File_DcpAm();
     #endif
     #if defined(MEDIAINFO_DCP_YES)
-        if (Parser==__T("DcpCpl"))      return new File_DcpCpl();
+        if (Parser=="DcpCpl")      return new File_DcpCpl();
     #endif
     #if defined(MEDIAINFO_DCP_YES)
-        if (Parser==__T("DcpPkg"))      return new File_DcpPkl();
+        if (Parser=="DcpPkg")      return new File_DcpPkl();
     #endif
     #if defined(MEDIAINFO_DPG_YES)
-        if (Parser==__T("Dpg"))         return new File_Dpg();
+        if (Parser=="Dpg")         return new File_Dpg();
     #endif
     #if defined(MEDIAINFO_DVDIF_YES)
-        if (Parser==__T("DvDif"))        return new File_DvDif();
+        if (Parser=="DvDif")        return new File_DvDif();
     #endif
     #if defined(MEDIAINFO_DVDV_YES)
-        if (Parser==__T("Dvdv"))        return new File_Dvdv();
+        if (Parser=="Dvdv")        return new File_Dvdv();
     #endif
     #if defined(MEDIAINFO_DXW_YES)
-        if (Parser==__T("Dxw"))         return new File_Dxw();
+        if (Parser=="Dxw")         return new File_Dxw();
     #endif
     #if defined(MEDIAINFO_FLV_YES)
-        if (Parser==__T("Flv"))         return new File_Flv();
+        if (Parser=="Flv")         return new File_Flv();
     #endif
     #if defined(MEDIAINFO_GXF_YES)
-        if (Parser==__T("Gxf"))         return new File_Gxf();
+        if (Parser=="Gxf")         return new File_Gxf();
     #endif
     #if defined(MEDIAINFO_HDSF4M_YES)
-        if (Parser==__T("HdsF4m"))      return new File_HdsF4m();
+        if (Parser=="HdsF4m")      return new File_HdsF4m();
     #endif
     #if defined(MEDIAINFO_HLS_YES)
-        if (Parser==__T("Hls"))         return new File_Hls();
+        if (Parser=="Hls")         return new File_Hls();
     #endif
     #if defined(MEDIAINFO_ISM_YES)
-        if (Parser==__T("Ism"))         return new File_Ism();
+        if (Parser=="Ism")         return new File_Ism();
     #endif
     #if defined(MEDIAINFO_IVF_YES)
-        if (Parser==__T("Ivf"))         return new File_Ivf();
+        if (Parser=="Ivf")         return new File_Ivf();
     #endif
     #if defined(MEDIAINFO_LXF_YES)
-        if (Parser==__T("Lxf"))         return new File_Lxf();
+        if (Parser=="Lxf")         return new File_Lxf();
     #endif
     #if defined(MEDIAINFO_MIXML_YES)
-        if (Parser==__T("MiXml"))       return new File_MiXml();
+        if (Parser=="MiXml")       return new File_MiXml();
     #endif
     #if defined(MEDIAINFO_MK_YES)
-        if (Parser==__T("Mk"))          return new File_Mk();
+        if (Parser=="Mk")          return new File_Mk();
     #endif
     #if defined(MEDIAINFO_TLV_YES)
-        if (Parser==__T("Tlv"))         return new File_Tlv();
+        if (Parser=="Tlv")         return new File_Tlv();
     #endif
     #if defined(MEDIAINFO_TY_YES)
-        if (Parser==__T("Ty"))          return new File_Ty();
+        if (Parser=="Ty")          return new File_Ty();
     #endif
     #if defined(MEDIAINFO_MPEG4_YES)
-        if (Parser==__T("Mpeg4"))       return new File_Mpeg4();
+        if (Parser=="Mpeg4")       return new File_Mpeg4();
     #endif
     #if defined(MEDIAINFO_MPEG4_YES)
-        if (Parser==__T("QuickTimeTC")) return new File_Mpeg4_TimeCode();
+        if (Parser=="QuickTimeTC") return new File_Mpeg4_TimeCode();
     #endif
     #if defined(MEDIAINFO_MPEGPS_YES)
-        if (Parser==__T("MpegPs"))      return new File_MpegPs();
+        if (Parser=="MpegPs")      return new File_MpegPs();
     #endif
     #if defined(MEDIAINFO_MPEGTS_YES)
-        if (Parser==__T("MpegTs"))      return new File_MpegTs();
+        if (Parser=="MpegTs")      return new File_MpegTs();
     #endif
     #if defined(MEDIAINFO_MXF_YES)
-        if (Parser==__T("Mxf"))         return new File_Mxf();
+        if (Parser=="Mxf")         return new File_Mxf();
     #endif
     #if defined(MEDIAINFO_NSV_YES)
-        if (Parser==__T("Nsv"))         return new File_Nsv();
+        if (Parser=="Nsv")         return new File_Nsv();
     #endif
     #if defined(MEDIAINFO_NUT_YES)
-        if (Parser==__T("Nut"))         return new File_Nut();
+        if (Parser=="Nut")         return new File_Nut();
     #endif
     #if defined(MEDIAINFO_OGG_YES)
-        if (Parser==__T("Ogg"))         return new File_Ogg();
+        if (Parser=="Ogg")         return new File_Ogg();
     #endif
     #if defined(MEDIAINFO_P2_YES)
-        if (Parser==__T("P2_Clip"))     return new File_P2_Clip();
+        if (Parser=="P2_Clip")     return new File_P2_Clip();
     #endif
     #if defined(MEDIAINFO_PMP_YES)
-        if (Parser==__T("Pmp"))         return new File_Pmp();
+        if (Parser=="Pmp")         return new File_Pmp();
     #endif
     #if defined(MEDIAINFO_PTX_YES)
-        if (Parser==__T("Ptx"))         return new File_Ptx();
+        if (Parser=="Ptx")         return new File_Ptx();
     #endif
     #if defined(MEDIAINFO_RIFF_YES)
-        if (Parser==__T("Riff"))        return new File_Riff();
+        if (Parser=="Riff")        return new File_Riff();
     #endif
     #if defined(MEDIAINFO_RM_YES)
-        if (Parser==__T("Rm"))          return new File_Rm();
+        if (Parser=="Rm")          return new File_Rm();
     #endif
     #if defined(MEDIAINFO_SEQUENCEINFO_YES)
-        if (Parser==__T("SequenceInfo")) return new File_SequenceInfo();
+        if (Parser=="SequenceInfo") return new File_SequenceInfo();
     #endif
     #if defined(MEDIAINFO_SKM_YES)
-        if (Parser==__T("Skm"))         return new File_Skm();
+        if (Parser=="Skm")         return new File_Skm();
     #endif
     #if defined(MEDIAINFO_SWF_YES)
-        if (Parser==__T("Swf"))         return new File_Swf();
+        if (Parser=="Swf")         return new File_Swf();
     #endif
     #if defined(MEDIAINFO_WM_YES)
-        if (Parser==__T("Wm"))          return new File_Wm();
+        if (Parser=="Wm")          return new File_Wm();
     #endif
     #if defined(MEDIAINFO_WTV_YES)
-        if (Parser==__T("Wtv"))         return new File_Wtv();
+        if (Parser=="Wtv")         return new File_Wtv();
     #endif
     #if defined(MEDIAINFO_XDCAM_YES)
-        if (Parser==__T("Xdcam_Clip"))   return new File_Xdcam_Clip();
+        if (Parser=="Xdcam_Clip")   return new File_Xdcam_Clip();
     #endif
 
     // Video
     #if defined(MEDIAINFO_APV_YES)
-        if (Parser==__T("Apv"))         return new File_Apv();
+        if (Parser=="Apv")         return new File_Apv();
     #endif
     #if defined(MEDIAINFO_AV1_YES)
-        if (Parser==__T("Av1"))         {auto Parser=new File_Av1(); Parser->IsAnnexB=true; return Parser;} // Prioritization Annex B
+        if (Parser=="Av1")         {auto Parser=new File_Av1(); Parser->IsAnnexB=true; return Parser;} // Prioritization Annex B
     #endif
     #if defined(MEDIAINFO_AV2_YES)
-        if (Parser==__T("Av2"))         {auto Parser=new File_Av2(); Parser->IsAnnexB=true; return Parser;}
+        if (Parser=="Av2")         {auto Parser=new File_Av2(); Parser->IsAnnexB=true; return Parser;}
     #endif
     #if defined(MEDIAINFO_AVC_YES)
-        if (Parser==__T("Avc"))         return new File_Avc();
+        if (Parser=="Avc")         return new File_Avc();
     #endif
     #if defined(MEDIAINFO_HEVC_YES)
-        if (Parser==__T("Hevc"))         return new File_Hevc();
+        if (Parser=="Hevc")         return new File_Hevc();
     #endif
     #if defined(MEDIAINFO_AVSV_YES)
-        if (Parser==__T("AvsV"))        return new File_AvsV();
+        if (Parser=="AvsV")        return new File_AvsV();
     #endif
     #if defined(MEDIAINFO_AVS3V_YES)
-        if (Parser==__T("Avs3V"))       return new File_Avs3V();
+        if (Parser=="Avs3V")       return new File_Avs3V();
     #endif
     #if defined(MEDIAINFO_DIRAC_YES)
-        if (Parser==__T("Dirac"))       return new File_Dirac();
+        if (Parser=="Dirac")       return new File_Dirac();
     #endif
     #if defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES)
-        if (Parser==__T("DolbyVisionMetadata")) return new File_DolbyVisionMetadata();
+        if (Parser=="DolbyVisionMetadata") return new File_DolbyVisionMetadata();
     #endif
     #if defined(MEDIAINFO_FLIC_YES)
-        if (Parser==__T("Flic"))        return new File_Flic();
+        if (Parser=="Flic")        return new File_Flic();
     #endif
     #if defined(MEDIAINFO_H263_YES)
-        if (Parser==__T("H263"))        return new File_H263();
+        if (Parser=="H263")        return new File_H263();
     #endif
     #if defined(MEDIAINFO_MPEG4V_YES)
-        if (Parser==__T("Mpeg4v"))      return new File_Mpeg4v();
+        if (Parser=="Mpeg4v")      return new File_Mpeg4v();
     #endif
     #if defined(MEDIAINFO_MPEGV_YES)
-        if (Parser==__T("Mpegv"))       return new File_Mpegv();
+        if (Parser=="Mpegv")       return new File_Mpegv();
     #endif
     #if defined(MEDIAINFO_VC1_YES)
-        if (Parser==__T("Vc1"))         return new File_Vc1();
+        if (Parser=="Vc1")         return new File_Vc1();
     #endif
     #if defined(MEDIAINFO_VC3_YES)
-        if (Parser==__T("Vc3"))         return new File_Vc3();
+        if (Parser=="Vc3")         return new File_Vc3();
     #endif
     #if defined(MEDIAINFO_VVC_YES)
-        if (Parser==__T("Vvc"))         return new File_Vvc();
+        if (Parser=="Vvc")         return new File_Vvc();
     #endif
     #if defined(MEDIAINFO_Y4M_YES)
-        if (Parser==__T("Y4m"))         return new File_Y4m();
+        if (Parser=="Y4m")         return new File_Y4m();
     #endif
 
     // Audio
     #if defined(MEDIAINFO_AAC_YES)
-        if (Parser==__T("Adts"))       {auto Parser=new File_Aac(); Parser->Mode=File_Aac::Mode_ADTS; return Parser;} // Prioritization against ADIF
+        if (Parser=="Adts")       {auto Parser=new File_Aac(); Parser->Mode=File_Aac::Mode_ADTS; return Parser;} // Prioritization against ADIF
     #endif
     #if defined(MEDIAINFO_AC3_YES)
-        if (Parser==__T("Ac3"))         return new File_Ac3();
+        if (Parser=="Ac3")         return new File_Ac3();
     #endif
     #if defined(MEDIAINFO_AC4_YES)
-        if (Parser==__T("Ac4"))         return new File_Ac4();
+        if (Parser=="Ac4")         return new File_Ac4();
     #endif
     #if defined(MEDIAINFO_SMPTEST0337_YES)
-        if (Parser==__T("Aes3"))        return new File_SmpteSt0337();
+        if (Parser=="Aes3")        return new File_SmpteSt0337();
     #endif
     #if defined(MEDIAINFO_ALS_YES)
-        if (Parser==__T("Als"))         return new File_Als();
+        if (Parser=="Als")         return new File_Als();
     #endif
     #if defined(MEDIAINFO_AMR_YES)
-        if (Parser==__T("Amr"))         return new File_Amr();
+        if (Parser=="Amr")         return new File_Amr();
     #endif
     #if defined(MEDIAINFO_AMV_YES)
-        if (Parser==__T("Amv"))         return new File_Amv();
+        if (Parser=="Amv")         return new File_Amv();
     #endif
     #if defined(MEDIAINFO_APE_YES)
-        if (Parser==__T("Ape"))         return new File_Ape();
+        if (Parser=="Ape")         return new File_Ape();
     #endif
     #if defined(MEDIAINFO_APTX100_YES)
-        if (Parser==__T("Aptx100"))     return new File_Aptx100();
+        if (Parser=="Aptx100")     return new File_Aptx100();
     #endif
     #if defined(MEDIAINFO_AU_YES)
-        if (Parser==__T("Au"))          return new File_Au();
+        if (Parser=="Au")          return new File_Au();
     #endif
     #if defined(MEDIAINFO_CAF_YES)
-        if (Parser==__T("Caf"))          return new File_Caf();
+        if (Parser=="Caf")          return new File_Caf();
     #endif
     #if defined(MEDIAINFO_DSF_YES)
-        if (Parser==__T("Dsf"))         return new File_Dsf();
+        if (Parser=="Dsf")         return new File_Dsf();
     #endif
     #if defined(MEDIAINFO_DTS_YES)
-        if (Parser==__T("Dsdiff"))      return new File_Dsdiff();
+        if (Parser=="Dsdiff")      return new File_Dsdiff();
     #endif
     #if defined(MEDIAINFO_DTS_YES)
-        if (Parser==__T("Dts"))         return new File_Dts();
+        if (Parser=="Dts")         return new File_Dts();
     #endif
     #if defined(MEDIAINFO_DTSUHD_YES)
-        if (Parser==__T("DtsUhd"))      return new File_DtsUhd();
+        if (Parser=="DtsUhd")      return new File_DtsUhd();
     #endif
     #if defined(MEDIAINFO_DAT_YES)
-        if (Parser==__T("Dat"))        return new File_Dat();
+        if (Parser=="Dat")        return new File_Dat();
     #endif
     #if defined(MEDIAINFO_DOLBYE_YES)
-        if (Parser==__T("DolbyE"))      return new File_DolbyE();
+        if (Parser=="DolbyE")      return new File_DolbyE();
     #endif
     #if defined(MEDIAINFO_FLAC_YES)
-        if (Parser==__T("Flac"))        return new File_Flac();
+        if (Parser=="Flac")        return new File_Flac();
     #endif
     #if defined(MEDIAINFO_IAMF_YES)
-        if (Parser == __T("Iamf"))      return new File_Iamf();
+        if (Parser == "Iamf")      return new File_Iamf();
     #endif
     #if defined(MEDIAINFO_IT_YES)
-        if (Parser==__T("It"))          return new File_ImpulseTracker();
+        if (Parser=="It")          return new File_ImpulseTracker();
     #endif
     #if defined(MEDIAINFO_LA_YES)
-        if (Parser==__T("La"))          return new File_La();
+        if (Parser=="La")          return new File_La();
     #endif
     #if defined(MEDIAINFO_AAC_YES)
-        if (Parser==__T("Latm"))       {auto Parser=new File_Aac(); Parser->Mode=File_Aac::Mode_LATM; return Parser;}
+        if (Parser=="Latm")       {auto Parser=new File_Aac(); Parser->Mode=File_Aac::Mode_LATM; return Parser;}
     #endif
     #if defined(MEDIAINFO_MIDI_YES)
-        if (Parser==__T("Midi"))        return new File_Midi();
+        if (Parser=="Midi")        return new File_Midi();
     #endif
     #if defined(MEDIAINFO_MOD_YES)
-        if (Parser==__T("Mod"))         return new File_Module();
+        if (Parser=="Mod")         return new File_Module();
     #endif
     #if defined(MEDIAINFO_MPC_YES)
-        if (Parser==__T("Mpc"))         return new File_Mpc();
+        if (Parser=="Mpc")         return new File_Mpc();
     #endif
     #if defined(MEDIAINFO_MPCSV8_YES)
-        if (Parser==__T("MpcSv8"))      return new File_MpcSv8();
+        if (Parser=="MpcSv8")      return new File_MpcSv8();
     #endif
     #if defined(MEDIAINFO_MPEGA_YES)
-        if (Parser==__T("Mpega"))       return new File_Mpega();
+        if (Parser=="Mpega")       return new File_Mpega();
     #endif
     #if defined(MEDIAINFO_OPENMG_YES)
-        if (Parser==__T("OpenMG"))      return new File_OpenMG();
+        if (Parser=="OpenMG")      return new File_OpenMG();
     #endif
     #if defined(MEDIAINFO_PS2A_YES)
-        if (Parser==__T("Ps2Audio"))    return new File_Ps2Audio();
+        if (Parser=="Ps2Audio")    return new File_Ps2Audio();
     #endif
     #if defined(MEDIAINFO_RKAU_YES)
-        if (Parser==__T("Rkau"))        return new File_Rkau();
+        if (Parser=="Rkau")        return new File_Rkau();
     #endif
     #if defined(MEDIAINFO_S3M_YES)
-        if (Parser==__T("S3m"))         return new File_ScreamTracker3();
+        if (Parser=="S3m")         return new File_ScreamTracker3();
     #endif
     #if defined(MEDIAINFO_TAK_YES)
-        if (Parser==__T("Tak"))         return new File_Tak();
+        if (Parser=="Tak")         return new File_Tak();
     #endif
     #if defined(MEDIAINFO_TTA_YES)
-        if (Parser==__T("Tta"))         return new File_Tta();
+        if (Parser=="Tta")         return new File_Tta();
     #endif
     #if defined(MEDIAINFO_TWINVQ_YES)
-        if (Parser==__T("TwinVQ"))      return new File_TwinVQ();
+        if (Parser=="TwinVQ")      return new File_TwinVQ();
     #endif
     #if defined(MEDIAINFO_WVPK_YES)
-        if (Parser==__T("Wvpk"))        return new File_Wvpk();
+        if (Parser=="Wvpk")        return new File_Wvpk();
     #endif
     #if defined(MEDIAINFO_XM_YES)
-        if (Parser==__T("Xm"))          return new File_ExtendedModule();
+        if (Parser=="Xm")          return new File_ExtendedModule();
     #endif
 
     // Text
     #if defined(MEDIAINFO_EIA608_YES)
-        if (Parser==__T("CEA-608"))     return new File_Eia608();
-        if (Parser==__T("EIA-608"))     return new File_Eia608();
+        if (Parser=="CEA-608")     return new File_Eia608();
+        if (Parser=="EIA-608")     return new File_Eia608();
     #endif
     #if defined(MEDIAINFO_CDP_YES)
-        if (Parser==__T("CDP"))         return new File_Cdp();
+        if (Parser=="CDP")         return new File_Cdp();
     #endif
     #if defined(MEDIAINFO_N19_YES)
-        if (Parser==__T("N19"))         return new File_N19();
+        if (Parser=="N19")         return new File_N19();
     #endif
     #if defined(MEDIAINFO_PAC_YES)
-        if (Parser==__T("PAC"))         return new File_Pac();
+        if (Parser=="PAC")         return new File_Pac();
     #endif
     #if defined(MEDIAINFO_PDF_YES)
-        if (Parser==__T("PDF"))         return new File_Pdf();
+        if (Parser=="PDF")         return new File_Pdf();
     #endif
     #if defined(MEDIAINFO_SCC_YES)
-        if (Parser==__T("SCC"))         return new File_Scc();
+        if (Parser=="SCC")         return new File_Scc();
     #endif
     #if defined(MEDIAINFO_SDP_YES)
-        if (Parser==__T("SDP"))         return new File_Sdp();
+        if (Parser=="SDP")         return new File_Sdp();
     #endif
     #if defined(MEDIAINFO_SUBRIP_YES)
-        if (Parser==__T("SubRip"))      return new File_SubRip();
-        if (Parser==__T("WebVTT"))      return new File_SubRip();
+        if (Parser=="SubRip")      return new File_SubRip();
+        if (Parser=="WebVTT")      return new File_SubRip();
     #endif
     #if defined(MEDIAINFO_TELETEXT_YES)
-        if (Parser==__T("Teletext"))    return new File_Teletext();
+        if (Parser=="Teletext")    return new File_Teletext();
     #endif
     #if defined(MEDIAINFO_TTML_YES)
-        if (Parser==__T("TTML"))        return new File_Ttml();
+        if (Parser=="TTML")        return new File_Ttml();
     #endif
     #if defined(MEDIAINFO_OTHERTEXT_YES)
-        if (Parser==__T("OtherText"))   return new File_OtherText();
+        if (Parser=="OtherText")   return new File_OtherText();
     #endif
 
     // Image
     #if defined(MEDIAINFO_ARRIRAW_YES)
-        if (Parser==__T("Arri Raw"))    return new File_ArriRaw();
+        if (Parser=="Arri Raw")    return new File_ArriRaw();
     #endif
     #if defined(MEDIAINFO_BMP_YES)
-        if (Parser==__T("Bmp"))         return new File_Bmp();
+        if (Parser=="Bmp")         return new File_Bmp();
     #endif
     #if defined(MEDIAINFO_BPG_YES)
-        if (Parser==__T("Bpg"))         return new File_Bpg();
+        if (Parser=="Bpg")         return new File_Bpg();
     #endif
     #if defined(MEDIAINFO_AMIGAICON_YES)
-        if (Parser==__T("AmigaIcon"))   return new File_AmigaIcon();
+        if (Parser=="AmigaIcon")   return new File_AmigaIcon();
     #endif
     #if defined(MEDIAINFO_DDS_YES)
-        if (Parser==__T("Dds"))         return new File_Dds();
+        if (Parser=="Dds")         return new File_Dds();
     #endif
     #if defined(MEDIAINFO_DPX_YES)
-        if (Parser==__T("Dpx"))         return new File_Dpx();
+        if (Parser=="Dpx")         return new File_Dpx();
     #endif
     #if defined(MEDIAINFO_EXR_YES)
-        if (Parser==__T("Exr"))         return new File_Exr();
+        if (Parser=="Exr")         return new File_Exr();
     #endif
     #if defined(MEDIAINFO_GIF_YES)
-        if (Parser==__T("Gif"))         return new File_Gif();
+        if (Parser=="Gif")         return new File_Gif();
     #endif
     #if defined(MEDIAINFO_ICO_YES)
-        if (Parser==__T("Ico"))         return new File_Ico();
+        if (Parser=="Ico")         return new File_Ico();
     #endif
     #if defined(MEDIAINFO_JPEG_YES)
-        if (Parser==__T("Jpeg"))        return new File_Jpeg();
+        if (Parser=="Jpeg")        return new File_Jpeg();
     #endif
     #if defined(MEDIAINFO_JPEGXL_YES)
-        if (Parser==__T("JpegXL"))      return new File_JpegXL();
+        if (Parser=="JpegXL")      return new File_JpegXL();
     #endif
     #if defined(MEDIAINFO_PCX_YES)
-        if (Parser==__T("PCX"))         return new File_Pcx();
+        if (Parser=="PCX")         return new File_Pcx();
     #endif
     #if defined(MEDIAINFO_PNG_YES)
-        if (Parser==__T("Png"))         return new File_Png();
+        if (Parser=="Png")         return new File_Png();
     #endif
     #if defined(MEDIAINFO_PSD_YES)
-        if (Parser==__T("Psd"))         return new File_Psd();
+        if (Parser=="Psd")         return new File_Psd();
     #endif
     #if defined(MEDIAINFO_TIFF_YES)
-        if (Parser==__T("Tiff"))        return new File_Tiff();
+        if (Parser=="Tiff")        return new File_Tiff();
     #endif
     #if defined(MEDIAINFO_TGA_YES)
-        if (Parser==__T("Tga"))         return new File_Tga();
+        if (Parser=="Tga")         return new File_Tga();
     #endif
     #if defined(MEDIAINFO_WEBP_YES)
-        if (Parser==__T("WebP"))        return new File_WebP();
+        if (Parser=="WebP")        return new File_WebP();
     #endif
 
     // Tags
     #if defined(MEDIAINFO_C2PA_YES)
-        if (Parser==__T("C2pa"))        return new File_C2pa();
+        if (Parser=="C2pa")        return new File_C2pa();
     #endif
     #if defined(MEDIAINFO_ICC_YES)
-        if (Parser==__T("Icc"))          return new File_Icc();
+        if (Parser=="Icc")          return new File_Icc();
     #endif
 
     // Archive
     #if defined(MEDIAINFO_7Z_YES)
-        if (Parser==__T("7z"))          return new File_7z();
+        if (Parser=="7z")          return new File_7z();
     #endif
     #if defined(MEDIAINFO_ACE_YES)
-        if (Parser==__T("Ace"))         return new File_Ace();
+        if (Parser=="Ace")         return new File_Ace();
     #endif
     #if defined(MEDIAINFO_BZIP2_YES)
-        if (Parser==__T("Bzip2"))       return new File_Bzip2();
+        if (Parser=="Bzip2")       return new File_Bzip2();
     #endif
     #if defined(MEDIAINFO_ELF_YES)
-        if (Parser==__T("Elf"))         return new File_Elf();
+        if (Parser=="Elf")         return new File_Elf();
     #endif
     #if defined(MEDIAINFO_GZIP_YES)
-        if (Parser==__T("Gzip"))        return new File_Gzip();
+        if (Parser=="Gzip")        return new File_Gzip();
     #endif
     #if defined(MEDIAINFO_ISO9660_YES)
-        if (Parser==__T("Iso9660"))     return new File_Iso9660();
+        if (Parser=="Iso9660")     return new File_Iso9660();
     #endif
     #if defined(MEDIAINFO_MZ_YES)
-        if (Parser==__T("Mz"))          return new File_Mz();
+        if (Parser=="Mz")          return new File_Mz();
     #endif
     #if defined(MEDIAINFO_MACHO_YES)
-        if (Parser==__T("MachO"))       return new File_MachO();
+        if (Parser=="MachO")       return new File_MachO();
     #endif
     #if defined(MEDIAINFO_RAR_YES)
-        if (Parser==__T("Rar"))         return new File_Rar();
+        if (Parser=="Rar")         return new File_Rar();
     #endif
     #if defined(MEDIAINFO_TAR_YES)
-        if (Parser==__T("Tar"))         return new File_Tar();
+        if (Parser=="Tar")         return new File_Tar();
     #endif
     #if defined(MEDIAINFO_ZIP_YES)
-        if (Parser==__T("Zip"))         return new File_Zip();
+        if (Parser=="Zip")         return new File_Zip();
     #endif
 
     // Other
     #if defined(MEDIAINFO_OTHER_YES)
-        if (Parser==__T("Other"))       return new File_Other();
+        if (Parser=="Other")       return new File_Other();
     #endif
 
     //No parser
@@ -936,7 +936,7 @@ static File__Analyze* SelectFromExtension(const String& Parser)
 }
 
 //---------------------------------------------------------------------------
-bool MediaInfo_Internal::SelectFromExtension (const String &Parser)
+bool MediaInfo_Internal::SelectFromExtension (const string &Parser)
 {
     CriticalSectionLocker CSL(CS);
 

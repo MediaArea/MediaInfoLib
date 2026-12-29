@@ -183,7 +183,7 @@ namespace MediaInfo_Debug_MediaInfo_Internal
 #ifdef MEDIAINFO_DEBUG_CONFIG
     #define EXECUTE_STRING(_METHOD,_DEBUGB) \
         { \
-            Ztring ToReturn=_METHOD; \
+            std::string ToReturn=_METHOD; \
             MEDIAINFO_DEBUG_CONFIG_TEXT(_DEBUGB) \
             return ToReturn; \
         }
@@ -267,9 +267,9 @@ namespace MediaInfo_Debug_MediaInfo_Internal
 #ifdef MEDIAINFO_DEBUG_OUTPUT
     #define MEDIAINFO_DEBUG_OUTPUT_INIT(_VALUE, _DEBUGB) \
         { \
-            if (OptionLower==__T("file_duplicate")) \
+            if (OptionLower=="file_duplicate") \
             { \
-                size_t Pos=(size_t)ToReturn2.To_int64u(); \
+                size_t Pos=(size_t)Variant(ToReturn2).To_int64u(); \
                 if (Pos>=Debug_Output_Pos_Stream.size()) \
                 { \
                     Debug_Output_Pos_Stream.resize(Pos+1); \
@@ -277,7 +277,7 @@ namespace MediaInfo_Debug_MediaInfo_Internal
                     Debug_Output_Pos_Sizes.resize(Pos+1); \
                     Debug_Output_Pos_Sizes[Pos]=new File(); \
                     Debug_Output_Pos_Pointer.resize(Pos+1); \
-                    Debug_Output_Pos_Pointer[Pos]=(void*)Ztring(Value).SubString(__T("memory://"), __T(":")).To_int64u(); \
+                    Debug_Output_Pos_Pointer[Pos]=(void*)Variant(Text_SubString(Value, "memory://", ":")).To_int64u(); \
                 } \
             } \
             EXECUTE_STRING(_VALUE, _DEBUGB) \
@@ -1719,7 +1719,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, const String &Fi
     if (Info==NULL)
     {
         HumanReadable_Fill(); //Of the previous content if it is not closed
-        const Ztring ForceParser = Variant::To_Ztring(Config.File_ForceParser_Get());
+        const string ForceParser=Config.File_ForceParser_Get();
         if (!ForceParser.empty())
         {
             CS.Leave();
@@ -2184,9 +2184,9 @@ vector<size_t> MediaInfo_Internal::Fields_Get(stream_t StreamKind, size_t Stream
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
+String MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
 {
-    return Retrieve(StreamKind, StreamPos, Parameter, KindOfInfo).To_Ztring();
+    return Retrieve(StreamKind, StreamPos, Parameter, KindOfInfo).To_String();
 }
 
 //---------------------------------------------------------------------------
@@ -2398,11 +2398,9 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const String &Parameter, info_t KindOfInfo, info_t KindOfSearch)
+String MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const String &Parameter, info_t KindOfInfo, info_t KindOfSearch)
 {
-    string Name;
-    Variant(Parameter).Append(Name);
-    return Retrieve(StreamKind, StreamPos, Name, KindOfInfo, KindOfSearch).To_Ztring();
+    return Retrieve(StreamKind, StreamPos, Variant::From_String(Parameter), KindOfInfo, KindOfSearch).To_String();
 }
 
 //---------------------------------------------------------------------------
@@ -2610,68 +2608,68 @@ size_t MediaInfo_Internal::Output_Buffer_Get (size_t Pos)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-std::string MediaInfo_Internal::Option (const char* Option_, const std::string &Value)
+String MediaInfo_Internal::Option (const String &Option_, const String &Value)
 {
-    return Variant(Option(Variant::To_Ztring(Option_), Variant::To_Ztring(Value))).To_UTF8();
+    return Variant::To_String(Option(Variant::From_String(Option_).c_str(), Variant::From_String(Value)));
 }
 
 //---------------------------------------------------------------------------
-String MediaInfo_Internal::Option (const String &Option, const String &Value)
+std::string MediaInfo_Internal::Option (const char* Option, const std::string &Value)
 {
     CriticalSectionLocker CSL(CS);
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Option, Option=");Debug+=Ztring(Option);Debug+=__T(", Value=");Debug+=Ztring(Value);)
-    Ztring OptionLower=Option; OptionLower.MakeLowerCase();
-    if (Option.empty())
-        return String();
-    else if (OptionLower==__T("language_update"))
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Option, Option=");Debug+=Variant::To_Ztring(Option);Debug+=__T(", Value=");Debug+=Variant::To_Ztring(Value);)
+    const std::string OptionLower=Text_LowerCase(Option);
+    if (OptionLower.empty())
+        return std::string();
+    else if (OptionLower=="language_update")
     {
         if (!Info || Info->Retrieve_IsEmpty(Stream_General, 0, General_CompleteName))
-            return __T("");
+            return std::string();
 
         MediaInfoLib::Config.Language_Set(Text_Table(Variant(Value).To_UTF8()));
 
-        return __T("");
+        return std::string();
     }
-    else if (OptionLower==__T("create_dummy"))
+    else if (OptionLower=="create_dummy")
     {
-        CreateDummy (Value);
+        CreateDummy(Variant::To_String(Value));
         delete Info; Info=NULL;
         Info_IsMultipleParsing=false;
-        return __T("");
+        return std::string();
     }
-    else if (OptionLower==__T("thread"))
+    else if (OptionLower=="thread")
     {
         BlockMethod=1;
-        return __T("");
+        return std::string();
     }
-    else if (Option==__T("info_capacities"))
+    else if (!strcmp(Option, "info_capacities"))
     {
-        return __T("Option removed");
+        return "Option removed";
     }
     #if MEDIAINFO_TRACE
-    else if (OptionLower.find(__T("file_details_clear"))==0)
+    else if (OptionLower.find("file_details_clear")==0)
     {
         if (Info)
             Info->Details_Clear();
 
-        return __T("");
+        return std::string();
     }
     #endif //MEDIAINFO_TRACE
-    else if (OptionLower.find(__T("file_seek"))==0)
+    else if (OptionLower.find("file_seek")==0)
     {
         #if MEDIAINFO_SEEK
             #if !defined(MEDIAINFO_READER_NO)
                 if (Reader==NULL && Info==NULL)
-                    return __T("Error: Reader pointer is empty");
+                    return "Error: Reader pointer is empty";
                 if (Info==NULL)
-                    return __T("Error: the parsing is already finished");
+                    return "Error: the parsing is already finished";
             #endif //MEDIAINFO_READER_NO
 
             size_t Method=(size_t)-1;
             int64u SeekValue=(int64u)-1;
             int64u ID=(int64u)-1;
 
-            const text_list List=Text_Split_Quotes(Variant(Value).To_UTF8(), ",");
+            const text_list List=Text_Split_Quotes(Value, ",");
             for (size_t Pos=0; Pos<List.size(); Pos++)
             {
                 if (!List[Pos].empty() && List[Pos].find('%')==List[Pos].size()-1)
@@ -2731,70 +2729,70 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
             CS.Enter();
             switch (Result)
             {
-                case 1  : return __T("");
-                case 2  : return __T("Invalid value");
+                case 1  : return std::string();
+                case 2  : return "Invalid value";
                 #if MEDIAINFO_IBIUSAGE
-                case 3  : return __T("Feature not supported / IBI file not provided");
-                case 4  : return __T("Problem during IBI file parsing");
+                case 3  : return "Feature not supported / IBI file not provided";
+                case 4  : return "Problem during IBI file parsing";
                 #endif //MEDIAINFO_IBIUSAGE
-                case 5  : return __T("Invalid ID");
-                case 6  : return __T("Internal error");
+                case 5  : return "Invalid ID";
+                case 6  : return "Internal error";
                 #if !MEDIAINFO_IBIUSAGE
-                case (size_t)-2 : return __T("Feature not supported / IBI support disabled due to compilation options");
+                case (size_t)-2 : return "Feature not supported / IBI support disabled due to compilation options";
                 #endif //MEDIAINFO_IBIUSAGE
-                case (size_t)-1 : return __T("Feature not supported");
-                default : return __T("Unknown error");
+                case (size_t)-1 : return "Feature not supported";
+                default : return "Unknown error";
             }
         #else //MEDIAINFO_SEEK
-            return __T("Seek manager is disabled due to compilation options");
+            return "Seek manager is disabled due to compilation options";
         #endif //MEDIAINFO_SEEK
     }
     #if MEDIAINFO_TRACE
-        if (OptionLower.find(__T("file_details_stringpointer")) == 0 && MediaInfoLib::Config.Inform_Get()!="MAXML" && (MediaInfoLib::Config.Trace_Level_Get() || MediaInfoLib::Config.Inform_Get()=="Details") && !Details.empty())
+        if (OptionLower.find("file_details_stringpointer") == 0 && MediaInfoLib::Config.Inform_Get()!="MAXML" && (MediaInfoLib::Config.Trace_Level_Get() || MediaInfoLib::Config.Inform_Get()=="Details") && !Details.empty())
         {
-            return Ztring::ToZtring((int64u)Details.data())+__T(':')+Ztring::ToZtring((int64u)Details.size());
+            return To_Text((int64u)Details.data())+':'+To_Text((int64u)Details.size());
         }
     #endif //MEDIAINFO_TRACE
     #if MEDIAINFO_ADVANCED
-        if (OptionLower.find(__T("file_inform_stringpointer")) == 0)
+        if (OptionLower.find("file_inform_stringpointer") == 0)
         {
             std::vector<MediaInfo_Internal*> Info2(1, this);
             Inform_Cache = Inform_UTF8(Info2);
             Variant::UTF8_Surrogates_Replace(Inform_Cache);
             #if MEDIAINFO_COMPRESS
-                if (Value.find(__T("zlib"))==0)
+                if (Value.find("zlib")==0)
                 {
                     uLongf Compressed_Size=compressBound((uLong)Inform_Cache.size());
                     std::unique_ptr<Bytef[]> Compressed(new Bytef[Compressed_Size]);
                     if (compress(Compressed.get(), &Compressed_Size, (const Bytef*)Inform_Cache.c_str(), (uLong)Inform_Cache.size()) < 0)
                     {
-                        return __T("Error during zlib compression");
+                        return "Error during zlib compression";
                     }
                     Inform_Cache.assign((char*)Compressed.get(), (size_t)Compressed_Size);
-                    if (Value.find(__T("+base64"))+7==Value.size())
+                    if (Value.find("+base64")+7==Value.size())
                     {
                         Inform_Cache=Base64::encode(Inform_Cache);
                     }
                 }
             #endif //MEDIAINFO_COMPRESS
-            return Ztring::ToZtring((int64u)Inform_Cache.data()) + __T(':') + Ztring::ToZtring((int64u)Inform_Cache.size());
+            return To_Text((int64u)Inform_Cache.data()) + ':' + To_Text((int64u)Inform_Cache.size());
         }
     #endif //MEDIAINFO_ADVANCED
-    else if (OptionLower.find(__T("reset"))==0)
+    else if (OptionLower.find("reset")==0)
     {
         MediaInfoLib::Config.Init(true);
-        return Ztring();
+        return std::string();
     }
-    else if (OptionLower.find(__T("file_"))==0)
+    else if (OptionLower.find("file_")==0)
     {
-        Ztring ToReturn2=Config.Option(Option, Value);
+        std::string ToReturn2=Config.Option(Option, Value);
         if (Info)
             Info->Option_Manage();
 
-        MEDIAINFO_DEBUG_OUTPUT_INIT(ToReturn2, Debug+=__T("Option, will return ");Debug+=ToReturn;)
+        MEDIAINFO_DEBUG_OUTPUT_INIT(ToReturn2, Debug+=__T("Option, will return ");Debug+=Variant::To_Ztring(ToReturn);)
     }
     else
-        EXECUTE_STRING(MediaInfoLib::Config.Option(Option, Value), Debug+=__T("Option, will return ");Debug+=ToReturn;)
+        EXECUTE_STRING(MediaInfoLib::Config.Option(Option, Value), Debug+=__T("Option, will return ");Debug+=Variant::To_Ztring(ToReturn);)
 }
 
 //---------------------------------------------------------------------------
@@ -2855,7 +2853,7 @@ void MediaInfo_Internal::Event_Prepare (struct MediaInfo_Event_Generic* Event, i
 #endif // MEDIAINFO_EVENTS
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Internal::Inform(MediaInfo_Internal* Info)
+String MediaInfo_Internal::Inform(MediaInfo_Internal* Info)
 {
     std::vector<MediaInfoLib::MediaInfo_Internal*> Info2;
     Info2.push_back(Info);
@@ -2863,11 +2861,11 @@ Ztring MediaInfo_Internal::Inform(MediaInfo_Internal* Info)
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
+String MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
 {
     string Text=Inform_UTF8(Info);
     Text.resize(strlen(Text.c_str())); //Up to the first NUL, as a copy of the C string would be
-    return Variant::To_Ztring(Text);
+    return Variant::To_String(Text);
 }
 
 //---------------------------------------------------------------------------
