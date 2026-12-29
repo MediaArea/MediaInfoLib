@@ -1120,6 +1120,18 @@ void File_DvDif::Header_Parse()
     }
 
     //Parsing
+    if (!Trace_Activated)
+    {
+        SCT =(Buffer[Buffer_Offset  ]&0xE0)>>5;
+        Dseq=(Buffer[Buffer_Offset+1]&0xF0)>>4;
+        FSC =(Buffer[Buffer_Offset+1]&0x08)==0x08;
+        FSP =(Buffer[Buffer_Offset+1]&0x04)==0x04;
+        DBN = Buffer[Buffer_Offset+2];
+        Element_Offset+=3;
+        Header_Fill_Code(SCT);
+        Header_Fill_Size(80);
+        return;
+    }
     BS_Begin();
     //0
     Get_S1 (3, SCT,                                             "SCT - Section Type"); Param_Info1(Dv_sct[SCT]);
@@ -1411,10 +1423,17 @@ void File_DvDif::Video()
     Element_Name("Video");
 
     //Parsing
-    BS_Begin();
-    Skip_S1(4,                                                  "STA");
-    Skip_S1(4,                                                  "QNO");
-    BS_End();
+    #if MEDIAINFO_TRACE
+    if (!Trace_Activated && Element_Offset<Element_Size)
+        Element_Offset++; //STA and QNO
+    else
+    #endif //MEDIAINFO_TRACE
+    {
+        BS_Begin();
+        Skip_S1(4,                                              "STA");
+        Skip_S1(4,                                              "QNO");
+        BS_End();
+    }
     Skip_XX(Element_Size-Element_Offset,                        "Unknown");
 
     FILLING_BEGIN();
