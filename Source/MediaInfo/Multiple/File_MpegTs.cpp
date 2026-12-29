@@ -473,7 +473,7 @@ void File_MpegTs::Streams_Update_Programs()
     if (Transport_Stream!=Complete_Stream->Transport_Streams.end())
     {
         //TS info
-        for (std::map<std::string, ZenLib::Ztring>::iterator Info=Transport_Stream->second.Infos.begin(); Info!=Transport_Stream->second.Infos.end(); ++Info)
+        for (std::map<std::string, Variant>::iterator Info=Transport_Stream->second.Infos.begin(); Info!=Transport_Stream->second.Infos.end(); ++Info)
             Fill(Stream_General, 0, Info->first.c_str(), Info->second, true);
         Transport_Stream->second.Infos.clear();
 
@@ -575,7 +575,7 @@ void File_MpegTs::Streams_Update_Programs()
                                 Format=Mpeg_Psi_stream_type_Format(Complete_Stream->Streams[elementary_PID]->stream_type, Complete_Stream->Streams[elementary_PID]->registration_format_identifier?Complete_Stream->Streams[elementary_PID]->registration_format_identifier:Program->second.registration_format_identifier);
                             if (Format.empty())
                             {
-                                std::map<std::string, Ztring>::iterator Format_FromInfo=Complete_Stream->Streams[elementary_PID]->Infos.find("Format");
+                                std::map<std::string, Variant>::iterator Format_FromInfo=Complete_Stream->Streams[elementary_PID]->Infos.find("Format");
                                 if (Format_FromInfo!=Complete_Stream->Streams[elementary_PID]->Infos.end())
                                     Format=Format_FromInfo->second;
                             }
@@ -665,11 +665,11 @@ void File_MpegTs::Streams_Update_Programs()
                             if (Transport_Stream->second.programs_List[programs_List_Pos]==Program->first)
                                 Fill(Stream_Menu, StreamPos_Last, General_StreamOrder, programs_List_Pos);
                         //TS info kept, the menus are filled again by the next update
-                        for (std::map<std::string, ZenLib::Ztring>::iterator Info=Program->second.Infos.begin(); Info!=Program->second.Infos.end(); ++Info)
+                        for (std::map<std::string, Variant>::iterator Info=Program->second.Infos.begin(); Info!=Program->second.Infos.end(); ++Info)
                             Fill(Stream_Menu, StreamPos_Last, Info->first.c_str(), Info->second, true);
-                        for (std::map<std::string, ZenLib::Ztring>::iterator Info=Program->second.ExtraInfos_Content.begin(); Info!=Program->second.ExtraInfos_Content.end(); ++Info)
+                        for (std::map<std::string, Variant>::iterator Info=Program->second.ExtraInfos_Content.begin(); Info!=Program->second.ExtraInfos_Content.end(); ++Info)
                             Fill(Stream_Menu, StreamPos_Last, Info->first.c_str(), Info->second, true);
-                        for (std::map<std::string, ZenLib::Ztring>::iterator Info=Program->second.ExtraInfos_Option.begin(); Info!=Program->second.ExtraInfos_Option.end(); ++Info)
+                        for (std::map<std::string, Variant>::iterator Info=Program->second.ExtraInfos_Option.begin(); Info!=Program->second.ExtraInfos_Option.end(); ++Info)
                             Fill_SetOptions(Stream_Menu, StreamPos_Last, Info->first.c_str(), Info->second.To_UTF8().c_str());
 
                         if (!Formats.empty())
@@ -731,7 +731,7 @@ void File_MpegTs::Streams_Update_Programs()
      && Retrieve_Value(Stream_Audio, 0, Audio_Format_Version)=="Version 1"
      && Retrieve_Value(Stream_Audio, 0, Audio_Format_Profile)=="Layer 2"
      && Retrieve_Value(Stream_Audio, 0, Audio_BitRate)=="384000")
-        Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
+        Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny));
 }
 
 //---------------------------------------------------------------------------
@@ -802,8 +802,8 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             const size_t Sub_Count=Temp->StreamCount>1?Temp->StreamCount:1; //Several streams from this PID (e.g. programs), each one in its own stream
             for (size_t Pos=0; Pos<Sub_Count; Pos++)
             {
-                Ztring ID=Retrieve(Temp->StreamKind, Temp->StreamPos+Pos, General_ID);
-                Ztring ID_String=Retrieve(Temp->StreamKind, Temp->StreamPos+Pos, General_ID_String);
+                Variant ID=Retrieve_Value(Temp->StreamKind, Temp->StreamPos+Pos, General_ID);
+                Variant ID_String=Retrieve_Value(Temp->StreamKind, Temp->StreamPos+Pos, General_ID_String);
                 Merge(*Temp->Parser, Temp->StreamKind, Pos, Temp->StreamPos+Pos);
                 Fill(Temp->StreamKind, Temp->StreamPos+Pos, General_ID, ID, true);
                 Fill(Temp->StreamKind, Temp->StreamPos+Pos, General_ID_String, ID_String, true);
@@ -936,7 +936,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
 
             //TS info
             Ztring HDR_Container[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
-            for (std::map<std::string, ZenLib::Ztring>::iterator Info=Temp->Infos.begin(); Info!=Temp->Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Temp->Infos.begin(); Info!=Temp->Infos.end(); ++Info)
             {
                 //Special case: HDR formats, merged with the ones from the stream after all infos
                 if ((stream_t)StreamKind==Stream_Video && Info->first.rfind("HDR_Format", 0)==0)
@@ -968,7 +968,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     else
                     {
                         //Look for ID in descriptor
-                        std::map<std::string, ZenLib::Ztring>::iterator Info_ID=Temp->Infos.find(Info->first+" ID");
+                        std::map<std::string, Variant>::iterator Info_ID=Temp->Infos.find(Info->first+" ID");
                         if (Info_ID!=Temp->Infos.end())
                             ID_Mappings[First_ID]=Info_ID->second.To_int32u();
                     }
@@ -1008,12 +1008,12 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, First.c_str()))
                 {
                     //Special case : DTS Neural
-                    if ((stream_t)StreamKind==Stream_Audio && First=="Matrix_ChannelPositions" && Info->second.find(__T("DTS Neural Audio "))==0)
+                    if ((stream_t)StreamKind==Stream_Audio && First=="Matrix_ChannelPositions" && Info->second.Text_StartsWith("DTS Neural Audio "))
                     {
                         int8u Channels=Retrieve_Value(Stream_Audio, StreamPos, Audio_Channel_s_);
                         if (Channels)
                         {
-                            int8u config_id=Ztring(Info->second.substr(17, string::npos)).To_int8u();
+                            int8u config_id=Variant(Info->second.To_UTF8().substr(17)).To_int8u();
                             int8u Matrix_Channels=MpegTs_DtsNeural_Channels(Channels, config_id);
                             if (Matrix_Channels)
                             {
@@ -1033,20 +1033,20 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                             auto PerId = message_ids.find(message_id);
                             if (PerId != message_ids.end()) {
                                 for (const auto& PerLanguage : PerId->second) {
-                                    Fill((stream_t)StreamKind, StreamPos, First.c_str(), __T('(') + Ztring().From_CC3(PerLanguage.first) + __T(") ") + PerLanguage.second, true);
+                                    Fill((stream_t)StreamKind, StreamPos, First.c_str(), '(' + To_Text_CC3(PerLanguage.first) + ") " + PerLanguage.second.To_UTF8(), true);
                                 }
                             }
                         }
                         else
                         Fill((stream_t)StreamKind, StreamPos, First.c_str(), Info->second, true);
-                        std::map<std::string, ZenLib::Ztring>::iterator Option=Temp->Infos_Option.find(First.c_str());
+                        std::map<std::string, Variant>::iterator Option=Temp->Infos_Option.find(First.c_str());
                         if (Option!=Temp->Infos_Option.end())
                             Fill_SetOptions((stream_t)StreamKind, StreamPos, First.c_str(), Option->second.To_UTF8().c_str());
                     }
                 }
                 else if (Info->first=="CodecID")
                 {
-                    Fill((stream_t)StreamKind, StreamPos, Info->first.c_str(), Info->second+__T('-')+Retrieve((stream_t)StreamKind, StreamPos, Info->first.c_str()), true);
+                    Fill((stream_t)StreamKind, StreamPos, Info->first.c_str(), Info->second.To_UTF8()+'-'+Retrieve_Value((stream_t)StreamKind, StreamPos, Info->first.c_str()).To_UTF8(), true);
                 }
             }
             if (!HDR_Container[0].empty())
@@ -1133,7 +1133,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 Ztring ID_String=Retrieve(Stream_Video, Temp->StreamPos, Video_ID_String)+__T('-')+Parser_ID;
                 StreamPos_Last=(size_t)-1;
                 for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
-                    if (Retrieve(Stream_Text, Pos, Text_ID)==ID && Retrieve(Stream_Text, Pos, "MuxingMode")==Temp->Parser->Retrieve(Stream_Text, Text_Pos, "MuxingMode"))
+                    if (Retrieve_Value(Stream_Text, Pos, Text_ID)==ID && Retrieve_Value(Stream_Text, Pos, "MuxingMode").Text_IsSame(Temp->Parser->Retrieve_Value(Stream_Text, Text_Pos, "MuxingMode")))
                     {
                         StreamPos_Last=Pos;
                         break;
@@ -1141,17 +1141,17 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                 if (StreamPos_Last==(size_t)-1)
                     Stream_Prepare(Stream_Text, StreamPos_Last);
                 if (!IsSub)
-                    Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->StreamPos+1), true);
+                    Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Temp->StreamPos+1), true);
                 Merge(*Temp->Parser, Stream_Text, Text_Pos, StreamPos_Last);
 
                 Fill(Stream_Text, StreamPos_Last, Text_ID, ID, true);
                 Fill(Stream_Text, StreamPos_Last, Text_ID_String, ID_String, true);
-                Fill(Stream_Text, StreamPos_Last, Text_StreamOrder, Retrieve(Stream_Video, Temp->StreamPos, Video_StreamOrder), true);
-                Fill(Stream_Text, StreamPos_Last, Text_MenuID, Retrieve(Stream_Video, Temp->StreamPos, Video_MenuID), true);
-                Fill(Stream_Text, StreamPos_Last, Text_MenuID_String, Retrieve(Stream_Video, Temp->StreamPos, Video_MenuID_String), true);
-                Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve(Stream_Video, Temp->StreamPos, Video_Duration), true);
-                Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp->StreamPos, Video_Delay), true);
-                Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve(Stream_Video, Temp->StreamPos, Video_Delay_Source), true);
+                Fill(Stream_Text, StreamPos_Last, Text_StreamOrder, Retrieve_Value(Stream_Video, Temp->StreamPos, Video_StreamOrder), true);
+                Fill(Stream_Text, StreamPos_Last, Text_MenuID, Retrieve_Value(Stream_Video, Temp->StreamPos, Video_MenuID), true);
+                Fill(Stream_Text, StreamPos_Last, Text_MenuID_String, Retrieve_Value(Stream_Video, Temp->StreamPos, Video_MenuID_String), true);
+                Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve_Value(Stream_Video, Temp->StreamPos, Video_Duration), true);
+                Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Temp->StreamPos, Video_Delay), true);
+                Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve_Value(Stream_Video, Temp->StreamPos, Video_Delay_Source), true);
             }
 
             StreamKind_Last=Temp->StreamKind;
@@ -1166,8 +1166,8 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
     {
         if (RelyOnTsInfo)
         {
-            std::map<std::string, Ztring>::iterator Info_Format=Teletext->second.Infos.find("Format");
-            Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second==__T("Teletext"))?Stream_Other:Stream_Text);
+            std::map<std::string, Variant>::iterator Info_Format=Teletext->second.Infos.find("Format");
+            Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second=="Teletext")?Stream_Other:Stream_Text);
             Fill(StreamKind_Last, StreamPos_Last, General_ID, std::to_string(StreamID)+'-'+std::to_string(Teletext->first), true);
             Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Decimal_Hexa(StreamID)+__T('-')+Ztring::ToZtring(Teletext->first), true);
 
@@ -1185,7 +1185,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             Ztring ID=Ztring::ToZtring(StreamID)+__T('-')+Ztring::ToZtring(Teletext->first);
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                    if (Retrieve((stream_t)StreamKind, StreamPos, General_ID) == ID)
+                    if (Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID) == ID)
                     {
                         StreamKind_Last=(stream_t)StreamKind;
                         StreamPos_Last=StreamPos;
@@ -1195,7 +1195,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
         //TS info
         if (StreamKind_Last!=Stream_Max)
         {
-            for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {
                 if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                     Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
@@ -3849,7 +3849,7 @@ void File_MpegTs::MergeGeneral(complete_stream::stream* Stream, general Paramete
     {
         Ztring MenuID = Retrieve(Stream->StreamKind, Stream->StreamPos, General_MenuID);
         for (size_t Pos = 0; Pos<Count_Get(Stream_Menu); Pos++)
-            if (Retrieve(Stream_Menu, Pos, General_MenuID) == MenuID)
+            if (Retrieve_Value(Stream_Menu, Pos, General_MenuID) == MenuID)
                 Fill(Stream_Menu, Pos, Stream->Parser->Retrieve(Stream_General, 0, Parameter, Info_Name).To_UTF8().c_str(), Value, true);
     }
     else

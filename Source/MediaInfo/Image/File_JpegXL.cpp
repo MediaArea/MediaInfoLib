@@ -1552,7 +1552,7 @@ void File_JpegXL::FileHeader_Parse()
         Open_Buffer_Continue(&ICC_Parser, ICC.data(), ICC.size());
         Open_Buffer_Finalize(&ICC_Parser);
         Merge(ICC_Parser, StreamKind, 0, 0);
-        const auto ColorSpace_ICC = Retrieve(StreamKind, 0, "ColorSpace_ICC").To_UTF8();
+        const auto ColorSpace_ICC = Retrieve_Value(StreamKind, 0, "ColorSpace_ICC").To_UTF8();
         if (!Xyb_Encoded && !ColorSpace_ICC.empty() && (ColorSpace.empty() || !ColorSpace.rfind(ColorSpace_ICC, 0))) {
             if (ColorSpace.empty()) { //Unknown in the image header
                 ColorSpace = ColorSpace_ICC;

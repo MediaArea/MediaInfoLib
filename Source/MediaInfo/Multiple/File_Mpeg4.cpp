@@ -492,10 +492,10 @@ void File_Mpeg4::Streams_Finish()
                 }
 
                 //Law rating
-                Ztring LawRating=Stream->second.Parsers[Pos]->Retrieve(Stream_General, 0, General_LawRating);
+                Variant LawRating=Stream->second.Parsers[Pos]->Retrieve_Value(Stream_General, 0, General_LawRating);
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                Ztring Title=Stream->second.Parsers[Pos]->Retrieve(Stream_General, 0, General_Title);
+                Variant Title=Stream->second.Parsers[Pos]->Retrieve_Value(Stream_General, 0, General_Title);
                 if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
             }
@@ -577,7 +577,7 @@ void File_Mpeg4::Streams_Finish()
                 ShowSubType=true;
             }
             if (ShowSubType)
-                Fill(Stream_Other, StreamPos_Last, Other_Type, Ztring().From_CC4(Temp->second.hdlr_SubType));
+                Fill(Stream_Other, StreamPos_Last, Other_Type, To_Text_CC4(Temp->second.hdlr_SubType));
         }
         if (StreamKind_Last == Stream_Video && !DisplayAspectRatio.empty() && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio))
         {
@@ -1025,8 +1025,8 @@ void File_Mpeg4::Streams_Finish()
                 Delay=Delay+Delay_TimeCode/1000; //TODO: use TimeCode value directly instead of the rounded value
             if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)) && Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source))!="Container")
             {
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)));
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Source), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)));
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)));
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Source), Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)));
             }
             Fill(StreamKind_Last, StreamPos_Last, "Source_Delay", (Delay*1000).WithDecimals(0), true);
             Fill(StreamKind_Last, StreamPos_Last, "Source_Delay_Source", "Container", Unlimited, true, true);
@@ -1254,10 +1254,10 @@ void File_Mpeg4::Streams_Finish()
                                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded), StreamSize_Encoded, 10, true);
                         }
                     }
-                    Ztring LawRating=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+                    Variant LawRating=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
                     if (!LawRating.empty())
                         Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                    Ztring Title=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+                    Variant Title=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
                     if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                         Fill(Stream_General, 0, General_Title, Title);
                 }
@@ -1333,13 +1333,13 @@ void File_Mpeg4::Streams_Finish()
                     }
 
                     //Law rating
-                    Ztring LawRating=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+                    Variant LawRating=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
                     if (!LawRating.empty())
                         Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                    Ztring Title=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+                    Variant Title=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
                     if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                         Fill(Stream_General, 0, General_Title, Title);
-                    Ztring Recorded_Date=Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Recorded_Date);
+                    Variant Recorded_Date=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Recorded_Date);
                     if (!Recorded_Date.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
                         Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date); //TODO: something more generic (which General field from substream should be used for the 
                 }
@@ -1360,23 +1360,23 @@ void File_Mpeg4::Streams_Finish()
                             if (Retrieve_Value(Stream_Audio, Pos, "MuxingMode_MoreInfo")=="Muxed in Video #1")
                             {
                                 //Fill(Stream_Audio, Pos, Audio_Delay_Original, Retrieve(Stream_Audio, Pos, Audio_Delay));
-                                Fill(Stream_Audio, Pos, Audio_Delay, Retrieve(Stream_Video, StreamPos_Last, Video_Delay), true);
-                                Fill(Stream_Audio, Pos, Audio_Delay_Settings, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Settings), true);
-                                Fill(Stream_Audio, Pos, Audio_Delay_Source, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Source), true);
-                                Fill(Stream_Audio, Pos, Audio_Delay_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Original), true);
-                                Fill(Stream_Audio, Pos, Audio_Delay_Original_Settings, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Original_Settings), true);
-                                Fill(Stream_Audio, Pos, Audio_Delay_Original_Source, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Original_Source), true);
+                                Fill(Stream_Audio, Pos, Audio_Delay, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay), true);
+                                Fill(Stream_Audio, Pos, Audio_Delay_Settings, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Settings), true);
+                                Fill(Stream_Audio, Pos, Audio_Delay_Source, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Source), true);
+                                Fill(Stream_Audio, Pos, Audio_Delay_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Original), true);
+                                Fill(Stream_Audio, Pos, Audio_Delay_Original_Settings, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Original_Settings), true);
+                                Fill(Stream_Audio, Pos, Audio_Delay_Original_Source, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Original_Source), true);
                             }
                         for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
                             if (Retrieve_Value(Stream_Text, Pos, "MuxingMode_MoreInfo")=="Muxed in Video #1")
                             {
                                 //Fill(Stream_Text, Pos, Text_Delay_Original, Retrieve(Stream_Text, Pos, Text_Delay));
-                                Fill(Stream_Text, Pos, Text_Delay, Retrieve(Stream_Video, StreamPos_Last, Video_Delay), true);
-                                Fill(Stream_Text, Pos, Text_Delay_Settings, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Settings), true);
-                                Fill(Stream_Text, Pos, Text_Delay_Source, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Source), true);
-                                Fill(Stream_Text, Pos, Text_Delay_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Original), true);
-                                Fill(Stream_Text, Pos, Text_Delay_Original_Settings, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Original_Settings), true);
-                                Fill(Stream_Text, Pos, Text_Delay_Original_Source, Retrieve(Stream_Video, StreamPos_Last, Video_Delay_Original_Source), true);
+                                Fill(Stream_Text, Pos, Text_Delay, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay), true);
+                                Fill(Stream_Text, Pos, Text_Delay_Settings, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Settings), true);
+                                Fill(Stream_Text, Pos, Text_Delay_Source, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Source), true);
+                                Fill(Stream_Text, Pos, Text_Delay_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Original), true);
+                                Fill(Stream_Text, Pos, Text_Delay_Original_Settings, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Original_Settings), true);
+                                Fill(Stream_Text, Pos, Text_Delay_Original_Source, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Delay_Original_Source), true);
                             }
                     }
                 }
@@ -1399,15 +1399,15 @@ void File_Mpeg4::Streams_Finish()
                         Stream_Prepare(Stream_Audio);
                         size_t Pos=Count_Get(Stream_Audio)-1;
                         Merge(*Temp->second.Parsers[0], Stream_Audio, Audio_Pos, StreamPos_Last);
-                        Fill(Stream_Audio, Pos, Audio_MuxingMode, Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Format));
-                        Fill(Stream_Audio, Pos, Audio_MuxingMode_MoreInfo, __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
-                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
+                        Fill(Stream_Audio, Pos, Audio_MuxingMode, Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Format));
+                        Fill(Stream_Audio, Pos, Audio_MuxingMode_MoreInfo, "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
+                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                         Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
                         Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
                         Fill(Stream_Audio, Pos, Audio_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
-                        Fill(Stream_Audio, Pos, "Delay", Retrieve(Stream_Video, Temp->second.StreamPos, "Delay"), true);
-                        Fill(Stream_Audio, Pos, "Delay_DropFrame", Retrieve(Stream_Video, Temp->second.StreamPos, "Delay_DropFrame"), true);
-                        Fill(Stream_Audio, Pos, "Delay_Source", Retrieve(Stream_Video, Temp->second.StreamPos, "Delay_Source"), true);
+                        Fill(Stream_Audio, Pos, "Delay", Retrieve_Value(Stream_Video, Temp->second.StreamPos, "Delay"), true);
+                        Fill(Stream_Audio, Pos, "Delay_DropFrame", Retrieve_Value(Stream_Video, Temp->second.StreamPos, "Delay_DropFrame"), true);
+                        Fill(Stream_Audio, Pos, "Delay_Source", Retrieve_Value(Stream_Video, Temp->second.StreamPos, "Delay_Source"), true);
                         Fill(Stream_Audio, Pos, "Source", Retrieve(Stream_Video, Temp->second.StreamPos, "Source"));
                         Fill(Stream_Audio, Pos, "Source_Info", Retrieve(Stream_Video, Temp->second.StreamPos, "Source_Info"));
                     }
@@ -1420,13 +1420,13 @@ void File_Mpeg4::Streams_Finish()
                         Stream_Prepare(Stream_Text);
                         size_t Pos=Count_Get(Stream_Text)-1;
                         Merge(*Temp->second.Parsers[0], Stream_Text, Text_Pos, StreamPos_Last);
-                        Fill(Stream_Text, Pos, Text_MuxingMode, Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Format));
-                        Fill(Stream_Text, Pos, Text_MuxingMode_MoreInfo, __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
-                        Fill(Stream_Text, Pos, Text_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
+                        Fill(Stream_Text, Pos, Text_MuxingMode, Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Format));
+                        Fill(Stream_Text, Pos, Text_MuxingMode_MoreInfo, "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
+                        Fill(Stream_Text, Pos, Text_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                         Fill(Stream_Text, Pos, Text_StreamSize_Encoded, 0); //Included in the DV stream size
                         Ztring ID=Retrieve(Stream_Text, Pos, Text_ID);
                         Fill(Stream_Text, Pos, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
-                        Fill(Stream_Text, Pos, "Delay_Source", Retrieve(Stream_Video, Temp->second.StreamPos, "Delay_Source"), true);
+                        Fill(Stream_Text, Pos, "Delay_Source", Retrieve_Value(Stream_Video, Temp->second.StreamPos, "Delay_Source"), true);
                         Fill(Stream_Text, Pos, "Source", Retrieve(Stream_Video, Temp->second.StreamPos, "Source"));
                         Fill(Stream_Text, Pos, "Source_Info", Retrieve(Stream_Video, Temp->second.StreamPos, "Source_Info"));
                         Fill(Stream_Text, Pos, "Source", Retrieve(Stream_Video, Temp->second.StreamPos, "Source"));
@@ -1485,7 +1485,7 @@ void File_Mpeg4::Streams_Finish()
 
             //Hacks - Before
             Ztring CodecID=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID));
-            const Ztring Source=Retrieve(StreamKind_Last, StreamPos_Last, "Source");
+            const Variant Source=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Source");
 
             Merge(*Temp->second.MI->Info, Temp->second.StreamKind, 0, Temp->second.StreamPos);
             File_Size_Total+=Temp->second.MI->Retrieve(Stream_General, 0, General_FileSize).To_int64u();
@@ -1500,9 +1500,9 @@ void File_Mpeg4::Streams_Finish()
             }
             if (Source!=Retrieve(StreamKind_Last, StreamPos_Last, "Source"))
             {
-                const Ztring Source_Original=Retrieve(StreamKind_Last, StreamPos_Last, "Source");
-                const Ztring Source_Original_Info=Retrieve(StreamKind_Last, StreamPos_Last, "Source_Info");
-                const Ztring Source_Info = Retrieve(StreamKind_Last, StreamPos_Last, "Source_Info");
+                const Variant Source_Original=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Source");
+                const Variant Source_Original_Info=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Source_Info");
+                const Variant Source_Info=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Source_Info");
                 Fill(StreamKind_Last, StreamPos_Last, "Source", Source, true);
                 Fill(StreamKind_Last, StreamPos_Last, "Source_Info", Source_Info, true);
                 Fill(StreamKind_Last, StreamPos_Last, "Source_Original", Source_Original, true);
@@ -1531,11 +1531,11 @@ void File_Mpeg4::Streams_Finish()
                     size_t Pos=Count_Get(Stream_Audio)-1;
                     Merge(*Temp->second.MI->Info, Stream_Audio, Audio_Pos, StreamPos_Last);
                     if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_MuxingMode))
-                        Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format), true);
+                        Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format), true);
                     else
-                        Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format)+__T(" / ")+Retrieve(Stream_Audio, Pos, Audio_MuxingMode), true);
-                    Fill(Stream_Audio, Pos, Audio_MuxingMode_MoreInfo, __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
-                    Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
+                        Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format).To_UTF8()+" / "+Retrieve_Value(Stream_Audio, Pos, Audio_MuxingMode).To_UTF8(), true);
+                    Fill(Stream_Audio, Pos, Audio_MuxingMode_MoreInfo, "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
+                    Fill(Stream_Audio, Pos, Audio_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                     Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
                     Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
                     Fill(Stream_Audio, Pos, Audio_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
@@ -1552,11 +1552,11 @@ void File_Mpeg4::Streams_Finish()
                     size_t Pos=Count_Get(Stream_Text)-1;
                     Merge(*Temp->second.MI->Info, Stream_Text, Text_Pos, StreamPos_Last);
                     if (Retrieve_IsEmpty(Stream_Text, Pos, Text_MuxingMode))
-                        Fill(Stream_Text, Pos, Text_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format), true);
+                        Fill(Stream_Text, Pos, Text_MuxingMode, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format), true);
                     else
-                        Fill(Stream_Text, Pos, Text_MuxingMode, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format)+__T(" / ")+Retrieve(Stream_Text, Pos, Text_MuxingMode), true);
-                    Fill(Stream_Text, Pos, Text_MuxingMode_MoreInfo, __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
-                    Fill(Stream_Text, Pos, Text_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
+                        Fill(Stream_Text, Pos, Text_MuxingMode, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format).To_UTF8()+" / "+Retrieve_Value(Stream_Text, Pos, Text_MuxingMode).To_UTF8(), true);
+                    Fill(Stream_Text, Pos, Text_MuxingMode_MoreInfo, "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
+                    Fill(Stream_Text, Pos, Text_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                     Fill(Stream_Text, Pos, Text_StreamSize_Encoded, 0); //Included in the DV stream size
                     Ztring ID=Retrieve(Stream_Text, Pos, Text_ID);
                     Fill(Stream_Text, Pos, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
@@ -1614,7 +1614,7 @@ void File_Mpeg4::Streams_Finish()
             }
         }
 
-        for (std::map<string, Ztring>::iterator Info=Temp->second.Infos.begin(); Info!=Temp->second.Infos.end(); ++Info)
+        for (std::map<string, Variant>::iterator Info=Temp->second.Infos.begin(); Info!=Temp->second.Infos.end(); ++Info)
             Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
 
         //Codec configuration box
@@ -1662,7 +1662,7 @@ void File_Mpeg4::Streams_Finish()
                     case Video_Sampled_Height:
                         continue;
                 }
-                const Ztring& Value=Retrieve(Source_StreamKind, Source_StreamPos, i);
+                const Variant Value=Retrieve_Value(Source_StreamKind, Source_StreamPos, i);
                 if (!Value.empty())
                 {
                     const Ztring& Name=Retrieve(Source_StreamKind, Source_StreamPos, i, Info_Name);
@@ -1705,7 +1705,7 @@ void File_Mpeg4::Streams_Finish()
                 auto BitDepth=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth)).To_int8u();
                 if (BitDepth && BitDepth!=Temp->second.pixi_BitDepth)
                 {
-                    pixi_Errors.StreamID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
+                    pixi_Errors.StreamID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
                     pixi_Errors.Add(conformance::Mpeg4_bits_per_channel_MismatchBitDepth, {{"actual", Temp->second.pixi_BitDepth}, {"expected", BitDepth}});
                 }
             }
@@ -1713,7 +1713,7 @@ void File_Mpeg4::Streams_Finish()
             //Samples with the presentation time of another sample
             if (PresentationTime_Duplicates)
             {
-                ctts_Errors.StreamID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
+                ctts_Errors.StreamID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
                 ctts_Errors.Add(conformance::Mpeg4_PresentationTime_Duplicate, {{"count", PresentationTime_Duplicates}});
             }
         #endif //MEDIAINFO_CONFORMANCE
@@ -1734,7 +1734,7 @@ void File_Mpeg4::Streams_Finish()
         if (find(ToDelete_StreamPos.begin(), ToDelete_StreamPos.end(), EL_Pos)!=ToDelete_StreamPos.end() || find(ToDelete_StreamPos.begin(), ToDelete_StreamPos.end(), BL_Pos)!=ToDelete_StreamPos.end() || !DolbyVision_EL_IsAlone(*this, EL_Pos))
             continue;
         DolbyVision_EL_Merge(*this, EL_Pos, nullptr, BL_Pos);
-        Fill(Stream_Video, BL_Pos, Video_ID, Retrieve(Stream_Video, BL_Pos, Video_ID)+__T(" / ")+Retrieve(Stream_Video, EL_Pos, Video_ID), true);
+        Fill(Stream_Video, BL_Pos, Video_ID, Retrieve_Value(Stream_Video, BL_Pos, Video_ID).To_UTF8()+" / "+Retrieve_Value(Stream_Video, EL_Pos, Video_ID).To_UTF8(), true);
         for (const auto Parameter : { Video_StreamSize, Video_BitRate, Video_BitRate_Minimum, Video_BitRate_Nominal, Video_BitRate_Maximum })
         {
             //Sizes and bit rates of both tracks, unknown if not known for both
@@ -1811,8 +1811,8 @@ void File_Mpeg4::Streams_Finish()
                     ReferenceFiles_Accept(this, Config);
 
                 sequence* Sequence=new sequence;
-                const Ztring& Format=Retrieve(Stream->second.StreamKind, Stream->second.StreamPos, Fill_Parameter(Stream->second.StreamKind, Generic_Format));
-                if (Format==__T("QuickTime TC"))
+                const Variant Format=Retrieve_Value(Stream->second.StreamKind, Stream->second.StreamPos, Fill_Parameter(Stream->second.StreamKind, Generic_Format));
+                if (Format=="QuickTime TC")
                 {
                     Sequence->Config["File_ForceParser"]=Format;
                     if (Stream->second.Parsers.size()==1)
@@ -2028,8 +2028,8 @@ void File_Mpeg4::Streams_Finish_CommercialNames()
         }
              if (!Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Commercial_IfAny))
         {
-            Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
-            Fill(Stream_General, 0, General_Format_Commercial, Retrieve(Stream_General, 0, General_Format)+__T(' ')+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
+            Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny));
+            Fill(Stream_General, 0, General_Format_Commercial, Retrieve_Value(Stream_General, 0, General_Format).To_UTF8()+' '+Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny).To_UTF8());
         }
         else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="18000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="18000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="18000000"))
         {
@@ -2510,7 +2510,7 @@ bool File_Mpeg4::Header_Begin()
             for (size_t Back=1; Back<8 && Back<=Buffer_Offset; Back++)
                 if (Mpeg4_TopLevel_IsCoherent(Buffer+Buffer_Offset-Back, File_Offset+Buffer_Offset-Back, File_Size))
                 {
-                    Fill_Conformance(conformance::Mpeg4_ElementSize_Wrong, {{"element", Ztring().From_CC4(TopLevel_Name).To_UTF8()}, {"actual", TopLevel_Size}, {"expected", TopLevel_Size-Back}}, {}, Stream_General, 0, TopLevel_Pos);
+                    Fill_Conformance(conformance::Mpeg4_ElementSize_Wrong, {{"element", To_Text_CC4(TopLevel_Name)}, {"actual", TopLevel_Size}, {"expected", TopLevel_Size-Back}}, {}, Stream_General, 0, TopLevel_Pos);
                     Buffer_Offset-=Back;
                     TopLevel_Size=0;
                     break;
@@ -3515,7 +3515,7 @@ string File_Mpeg4::CreateElementName()
     for (size_t i = 1; i < Element_Level; i++) {
         auto Name = Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
         if (Name.empty()) {
-            Name = "0x" + Ztring().From_Number(Element[i].Code, 16).To_UTF8(); // Only spaces, with or without trailing zeros
+            Name = "0x" + To_Text(Element[i].Code, 16); // Only spaces, with or without trailing zeros
         }
         if (Name.back() >= '0' && Name.back() <= '9') {
             Name += '_';
@@ -3550,8 +3550,8 @@ Ztring File_Mpeg4::Language_Get(int16u Language)
 //Check if it is Qt or Mp4
 bool File_Mpeg4::IsQt()
 {
-    const Ztring& CodecID=Retrieve(Stream_General, 0, General_CodecID);
-    if (CodecID.empty() || CodecID==__T("qt  "))
+    const Variant CodecID=Retrieve_Value(Stream_General, 0, General_CodecID);
+    if (CodecID.empty() || CodecID=="qt  ")
         return true;
     const Ztring& CodecID_Compatible=Retrieve(Stream_General, 0, General_CodecID_Compatible);
     for (size_t i=0; i<CodecID_Compatible.size(); i+=5)

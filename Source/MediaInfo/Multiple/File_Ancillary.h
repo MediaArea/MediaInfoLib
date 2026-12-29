@@ -96,7 +96,7 @@ private :
     struct streaminfo
     {
         stream_t StreamKind;
-        std::map<string, Ztring> Infos;
+        std::map<string, Variant> Infos;
 
         streaminfo()
             : StreamKind(Stream_Other)

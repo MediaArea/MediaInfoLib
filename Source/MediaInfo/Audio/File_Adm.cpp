@@ -4832,10 +4832,10 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
         if (!ValuesAreNok && speakerLabel_ChannelAssignment != (atmos_audioChannelFormatName)-1) {
             auto position_ChannelAssignment = Atmos_audioChannelFormat_Pos(Values[0], Values[1], Values[2], speakerLabel_ChannelAssignment);
             if (position_ChannelAssignment == (atmos_audioChannelFormatName)-1) {
-                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionXYZ_NotPermitted, {{"x", Ztring::ToZtring(Values[0], Values[0] != floor(Values[0]) ? 5 : 0).To_UTF8()}, {"y", Ztring::ToZtring(Values[1], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}, {"z", Ztring::ToZtring(Values[2], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}}), Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionXYZ_NotPermitted, {{"x", To_Text(Values[0], Values[0] != floor(Values[0]) ? 5 : 0)}, {"y", To_Text(Values[1], Values[2] != floor(Values[2]) ? 5 : 0)}, {"z", To_Text(Values[2], Values[2] != floor(Values[2]) ? 5 : 0)}}), Source_Atmos_1_0);
             }
             else if (position_ChannelAssignment != speakerLabel_ChannelAssignment) {
-                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionXYZ_MismatchSpeakerLabel, {{"x", Ztring::ToZtring(Values[0], Values[0] != floor(Values[0]) ? 5 : 0).To_UTF8()}, {"y", Ztring::ToZtring(Values[1], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}, {"z", Ztring::ToZtring(Values[2], Values[2] != floor(Values[2]) ? 5 : 0).To_UTF8()}, {"position_label", Atmos_audioChannelFormat_Content[position_ChannelAssignment].SpeakerLabel}, {"speakerLabel", Atmos_audioChannelFormat_Content[speakerLabel_ChannelAssignment].SpeakerLabel}}), Source_Atmos_1_0);
+                BlockFormat.AddError(Error, Adm_Message(conformance::Adm_positionXYZ_MismatchSpeakerLabel, {{"x", To_Text(Values[0], Values[0] != floor(Values[0]) ? 5 : 0)}, {"y", To_Text(Values[1], Values[2] != floor(Values[2]) ? 5 : 0)}, {"z", To_Text(Values[2], Values[2] != floor(Values[2]) ? 5 : 0)}, {"position_label", Atmos_audioChannelFormat_Content[position_ChannelAssignment].SpeakerLabel}, {"speakerLabel", Atmos_audioChannelFormat_Content[speakerLabel_ChannelAssignment].SpeakerLabel}}), Source_Atmos_1_0);
             }
         }
 
@@ -5459,9 +5459,9 @@ void frameFormat_Check(file_adm_private* File_Adm_Private) {
         }
         Duration = File_Adm_Private->FrameRate_Sum / File_Adm_Private->FrameRate_Den;
         if (File_Adm_Private->IsSub)
-            File_Adm_Private->More["FrameRate"] = Ztring().From_Number(1 / Duration).To_UTF8();
+            File_Adm_Private->More["FrameRate"] = To_Text(1 / Duration);
         else
-            File_Adm_Private->More["Duration"] = Ztring().From_Number(Duration * 1000, 0).To_UTF8();
+            File_Adm_Private->More["Duration"] = To_Text(Duration * 1000, 0);
     }
 
     if (FrameFormat.Attributes_Present[frameFormat_type]) {
@@ -8185,7 +8185,7 @@ void File_Adm::Streams_Fill()
 
     //Filling
     if ((int8_t)File_Adm_Private->Version_S >= 0)
-        Fill(Stream_Audio, StreamPos_Last, "Metadata_Format", "S-ADM, Version " + Ztring::ToZtring(File_Adm_Private->Version_S).To_UTF8());
+        Fill(Stream_Audio, StreamPos_Last, "Metadata_Format", "S-ADM, Version "+To_Text(File_Adm_Private->Version_S));
     string Version_Temp = File_Adm_Private->Version_String.empty() ? to_string(File_Adm_Private->Version) : File_Adm_Private->Version_String;
     Fill(Stream_Audio, StreamPos_Last, "Metadata_Format", "ADM, Version " + Version_Temp + File_Adm_Private->More["Metadata_Format"]);
     if (!MuxingMode.empty())
@@ -8328,14 +8328,14 @@ void File_Adm::Streams_Fill()
         {
             for (size_t i = 0; i < profileInfos.size(); i++)
             {
-                Fill(Stream_Audio, 0, ("AdmProfile AdmProfile" + Ztring::ToZtring(i).To_UTF8()).c_str(), profileInfos[i].profile_info_build());
+                Fill(Stream_Audio, 0, ("AdmProfile AdmProfile" + To_Text(i)).c_str(), profileInfos[i].profile_info_build());
                 for (size_t j = 0; j < profile_names_size; j++)
                 {
                     if (profileInfos[i].Strings[j].empty()) {
                         continue;
                     }
-                    Fill(Stream_Audio, 0, ("AdmProfile AdmProfile" + Ztring::ToZtring(i).To_UTF8() + ' ' + profile_names_InternalID[j]).c_str(), profileInfos[i].Strings[j]);
-                    Fill_SetOptions(Stream_Audio, 0, ("AdmProfile AdmProfile" + Ztring::ToZtring(i).To_UTF8() + ' ' + profile_names_InternalID[j]).c_str(), "N NTY");
+                    Fill(Stream_Audio, 0, ("AdmProfile AdmProfile" + To_Text(i) + ' ' + profile_names_InternalID[j]).c_str(), profileInfos[i].Strings[j]);
+                    Fill_SetOptions(Stream_Audio, 0, ("AdmProfile AdmProfile" + To_Text(i) + ' ' + profile_names_InternalID[j]).c_str(), "N NTY");
                 }
             }
         }
@@ -9069,7 +9069,7 @@ void File_Adm::Streams_Fill()
         }
         if (IsAtmos) {
             if (Container_Duration && duration && (duration <= Container_Duration * 0.998 || duration >= Container_Duration * 1.002)) {
-                Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeDuration_MismatchContent, {{"i", i}, {"start", start}, {"end", end}, {"container_duration", Ztring::ToZtring(Container_Duration, 3).To_UTF8()}}), Source_Atmos_1_0);
+                Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeDuration_MismatchContent, {{"i", i}, {"start", start}, {"end", end}, {"container_duration", To_Text(Container_Duration, 3)}}), Source_Atmos_1_0);
             }
             if (Programme.Elements[audioProgramme_audioContentIDRef].size() > 123) {
                 Programme.AddError(Error, Adm_Message(conformance::Adm_audioContentIDRefCount_MoreThan123, {{"i", i}, {"actual", Programme.Elements[audioProgramme_audioContentIDRef].size()}}), Source_Atmos_1_0);
@@ -9081,7 +9081,7 @@ void File_Adm::Streams_Fill()
                 auto audioProgrammeID_wwww = audioProgrammeID.substr(4, 4);
                 auto Value = strtoul(audioProgrammeID_wwww.c_str(), nullptr, 16);
                 if (Value != 0x1001 + i) {
-                    Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeIDwwww_NotPermitted, {{"i", i}, {"actual", audioProgrammeID_wwww}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_DolbyE_1_2);
+                    Programme.AddError(Error, Adm_Message(conformance::Adm_audioProgrammeIDwwww_NotPermitted, {{"i", i}, {"actual", audioProgrammeID_wwww}, {"expected", To_Text_CC2(0x1001 + i)}}), Source_DolbyE_1_2);
                 }
             }
         }
@@ -9136,8 +9136,8 @@ void File_Adm::Streams_Fill()
             if (!CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_audioContent])) {
                 auto Value = strtoul(Item_ID.c_str() + 4, nullptr, 16);
                 if (Value != 0x1001 + i) {
-                    Content.AddError(Error, Adm_Message(conformance::Adm_audioContentIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_Atmos_1_0);
-                    Content.AddError(Error, Adm_Message(conformance::Adm_audioContentIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_DolbyE_1_2);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_audioContentIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", To_Text_CC2(0x1001 + i)}}), Source_Atmos_1_0);
+                    Content.AddError(Error, Adm_Message(conformance::Adm_audioContentIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", To_Text_CC2(0x1001 + i)}}), Source_DolbyE_1_2);
                 }
             }
         }
@@ -9253,7 +9253,7 @@ void File_Adm::Streams_Fill()
             if (!CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_audioObject])) {
                 auto Value = strtoul(Item_ID.c_str() + 3, nullptr, 16);
                 if (Value != 0x1001 + i) {
-                    Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(3)}, {"expected", Ztring().From_CC2(0x1001 + i).To_UTF8()}}), Source_DolbyE_1_2);
+                    Object.AddError(Error, Adm_Message(conformance::Adm_audioObjectIDwwww_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(3)}, {"expected", To_Text_CC2(0x1001 + i)}}), Source_DolbyE_1_2);
                 }
             }
         }
@@ -9629,7 +9629,7 @@ void File_Adm::Streams_Fill()
                 char* End;
                 auto Value = strtoul(Item_ID.c_str() + 8, &End, 16);
                 if (Value != 0x00000001 + i) {
-                    TrackUID.AddError(Error, Adm_Message(conformance::Adm_UIDvvvvvvvv_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", "0000" + Ztring().From_CC2(0x0001 + i).To_UTF8()}}), Source_Atmos_1_0);
+                    TrackUID.AddError(Error, Adm_Message(conformance::Adm_UIDvvvvvvvv_NotPermitted, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", "0000" + To_Text_CC2(0x0001 + i)}}), Source_Atmos_1_0);
                 }
             }
         }
@@ -9639,7 +9639,7 @@ void File_Adm::Streams_Fill()
             if (!CheckErrors_ID(File_Adm_Private, Item_ID, item_Infos[item_audioTrackUID])) {
                 auto Value = strtoul(Item_ID.c_str() + 4, nullptr, 16);
                 if (Value != 0x00000001 + i) {
-                    TrackUID.AddError(Error, Adm_Message(conformance::Adm_UIDvvvvvvvv_NotPermittedDolbyE, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", "0000" + Ztring().From_CC2(0x0001 + i).To_UTF8()}}), Source_DolbyE_1_2);
+                    TrackUID.AddError(Error, Adm_Message(conformance::Adm_UIDvvvvvvvv_NotPermittedDolbyE, {{"i", i}, {"actual", Item_ID.substr(4)}, {"expected", "0000" + To_Text_CC2(0x0001 + i)}}), Source_DolbyE_1_2);
                 }
             }
             const auto& audioChannelFormatIDRefs = TrackUID.Elements[audioTrackUID_audioChannelFormatIDRef];

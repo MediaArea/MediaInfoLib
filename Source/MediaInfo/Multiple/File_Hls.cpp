@@ -85,7 +85,7 @@ static std::map<Ztring, Ztring> Hls_Attributes(const Ztring &List)
 }
 
 //---------------------------------------------------------------------------
-static void Hls_Info(std::map<std::string, Ztring> &Infos, const char* Name, const Ztring &Value)
+static void Hls_Info(std::map<std::string, Variant> &Infos, const char* Name, const Ztring &Value)
 {
     if (!Value.empty() && Infos.find(Name)==Infos.end())
         Infos[Name]=Value;

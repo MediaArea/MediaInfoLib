@@ -415,7 +415,7 @@ void File_Mpegh3da::Streams_Fill()
         if (Summary.empty())
             Summary="Yes";
 
-        string p=string("GroupPreset")+Ztring::ToZtring(i).To_UTF8();
+        string p=string("GroupPreset")+To_Text(i);
         Fill(Stream_Audio, 0, p.c_str(), Summary);
         Fill(Stream_Audio, 0, (p+" Pos").c_str(), i);
         Fill_SetOptions(Stream_Audio, 0, (p+" Pos").c_str(), "N NIY");
@@ -492,7 +492,7 @@ void File_Mpegh3da::Streams_Fill()
         if (Summary.empty())
             Summary="Yes";
 
-        string s=string("SwitchGroup")+Ztring::ToZtring(i).To_UTF8();
+        string s=string("SwitchGroup")+To_Text(i);
         Fill(Stream_Audio, 0, s.c_str(), Summary);
         Fill(Stream_Audio, 0, (s+" Pos").c_str(), i);
         Fill_SetOptions(Stream_Audio, 0, (s+" Pos").c_str(), "N NIY");
@@ -537,7 +537,7 @@ void File_Mpegh3da::Streams_Fill()
         if (Summary.empty())
             Summary="Yes";
 
-        string g=string("Group")+Ztring::ToZtring(i).To_UTF8();
+        string g=string("Group")+To_Text(i);
         Fill(Stream_Audio, 0, g.c_str(), Summary);
         Fill(Stream_Audio, 0, (g+" Pos").c_str(), i);
         Fill_SetOptions(Stream_Audio, 0, (g+" Pos").c_str(), "N NIY");
@@ -636,7 +636,7 @@ void File_Mpegh3da::Streams_Fill()
     {
         const signal_group& E=SignalGroups[i];
 
-        string e=string("SignalGroup")+Ztring::ToZtring(i).To_UTF8();
+        string e=string("SignalGroup")+To_Text(i);
         Fill(Stream_Audio, 0, e.c_str(), "Yes");
         Fill(Stream_Audio, 0, (e+" Pos").c_str(), i);
         Fill_SetOptions(Stream_Audio, 0, (e+" Pos").c_str(), "N NIY");
@@ -648,10 +648,10 @@ void File_Mpegh3da::Streams_Fill()
         switch (E.Type)
         {
             case 0 : //Channels
-                    Summary+=Retrieve(Stream_Audio, 0, (e+" Channel(s)/String").c_str()).To_UTF8();
+                    Summary+=Retrieve_Value(Stream_Audio, 0, (e+" Channel(s)/String").c_str()).To_UTF8();
                     break;
             case 1 : // Objects
-                    Summary+=Retrieve(Stream_Audio, 0, (e+" NumberOfObjects/String").c_str()).To_UTF8();
+                    Summary+=Retrieve_Value(Stream_Audio, 0, (e+" NumberOfObjects/String").c_str()).To_UTF8();
                     break;
             default:
                     if (E.Type<Mpegh3da_signalGroupType_Size)
@@ -2236,7 +2236,7 @@ void File_Mpegh3da::Streams_Fill_ChannelLayout(const string& Prefix, const speak
                     ChannelLayout+='_';
                     if (Layout.SpeakersInfo[i].AzimuthAngle!=0 && Layout.SpeakersInfo[i].AzimuthAngle!=180)
                         ChannelLayout+=Layout.SpeakersInfo[i].AzimuthDirection?'L':'R';
-                    string AzimuthAngleString=Ztring::ToZtring(Layout.SpeakersInfo[i].AzimuthAngle).To_UTF8();
+                    string AzimuthAngleString=To_Text(Layout.SpeakersInfo[i].AzimuthAngle);
                     AzimuthAngleString.insert(0, 3-AzimuthAngleString.size(), '0');
                     ChannelLayout.append(AzimuthAngleString);
                 }

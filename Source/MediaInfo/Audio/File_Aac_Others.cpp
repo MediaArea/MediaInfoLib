@@ -474,7 +474,7 @@ void File_Aac::ALSSpecificConfig(size_t Start, size_t End)
 
     FILLING_BEGIN();
         //Filling
-        Infos["Channel(s)"].From_Number(channels+1);
+        Infos["Channel(s)"]=Variant(channels+1);
 
         //The ALS configuration has priority over the generic one
         channelConfiguration=0;

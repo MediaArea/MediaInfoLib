@@ -90,18 +90,18 @@ typedef const float sized_array_float[];
 string Value(const sized_array_float Array, size_t Pos, size_t AfterComma=3)
 {
     if (Pos++>=(size_t)Array[0] || !Array[Pos])
-        return "Index "+Ztring::ToZtring(Pos).To_UTF8();
+        return "Index "+To_Text(Pos);
     if (Array[Pos]==-FLT_MAX)
         return "-inf";
     if (Array[Pos]==FLT_MAX)
         return "inf";
-    return Ztring(Ztring::ToZtring(Array[Pos], AfterComma)).To_UTF8();
+    return To_Text(Array[Pos], AfterComma);
 }
 typedef const char* sized_array_string[];
 string Value(const sized_array_string Array, size_t Pos)
 {
     if (Pos++>=(size_t)Array[0] || !Array[Pos])
-        return Ztring::ToZtring(Pos-1).To_UTF8();
+        return To_Text(Pos-1);
     return Array[Pos];
 }
 bool Value_IsEmpty(const sized_array_string Array, size_t Pos)
@@ -1284,7 +1284,7 @@ void File_Ac4::Streams_Fill()
             else if (Presentation_Current.presentation_config==(int8u)-1)
                 presentation_config_String+="Main";
             else
-                presentation_config_String+=Ztring::ToZtring(Presentation_Current.presentation_config).To_UTF8();
+                presentation_config_String+=To_Text(Presentation_Current.presentation_config);
 
             if (!IsDolbyAtmos && Presentation_Current.presentation_version>=2)
             {
@@ -1334,7 +1334,7 @@ void File_Ac4::Streams_Fill()
         if (Summary.empty())
             Summary='?';
 
-        string P=Ztring(__T("Presentation")+Ztring::ToZtring(p)).To_UTF8();
+        string P=("Presentation"+To_Text(p));
         Fill(Stream_Audio, 0, P.c_str(), Summary);
         Fill(Stream_Audio, 0, (P+" Pos").c_str(), p);
         Fill_SetOptions(Stream_Audio, 0, (P+" Pos").c_str(), "N NIY");
@@ -1380,7 +1380,7 @@ void File_Ac4::Streams_Fill()
                 Fill(Stream_Audio, 0, (P+" Loudness").c_str(), "Yes");
                 if (L.loudspchgat!=(int16u)-1)
                 {
-                    string IntegratedLoudness_Speech=Ztring::ToZtring((L.loudspchgat-1024)/10.0, 1).To_UTF8();
+                    string IntegratedLoudness_Speech=To_Text((L.loudspchgat-1024)/10.0, 1);
                     Fill(Stream_Audio, 0, (P+" Loudness IntegratedLoudness_Speech").c_str(), IntegratedLoudness_Speech);
                     Fill_SetOptions(Stream_Audio, 0, (P+" Loudness IntegratedLoudness_Speech").c_str(), "N NFY");
                     IntegratedLoudness_Speech+=" LKFS";
@@ -1419,7 +1419,7 @@ void File_Ac4::Streams_Fill()
                     Fill_Measure(Stream_Audio, 0, (P+" Loudness MaximumMomentaryLoudness").c_str(), Ztring::ToZtring((L.max_loudmntry-1024)/10.0, 1), __T(" LUFS"));
                 if (L.lra!=(int16u)-1)
                 {
-                    string Loudness_Range=Ztring::ToZtring(L.lra/10.0, 1).To_UTF8();
+                    string Loudness_Range=To_Text(L.lra/10.0, 1);
                     Fill(Stream_Audio, 0, (P+" Loudness Loudness_Range").c_str(), Loudness_Range);
                     Fill_SetOptions(Stream_Audio, 0, (P+" Loudness Loudness_Range").c_str(), "N NFY");
                     string Type=Value(Ac4_lra_prac_type, L.lra_prac_type);
@@ -1474,7 +1474,7 @@ void File_Ac4::Streams_Fill()
                     Fill_Measure(Stream_Audio, 0, (P+" Downmix LtRtSurroundMixGain").c_str(), Value(Ac4_loro_centre_mixgain, D.ltrt_surround_mixgain, 1), " dB");
                 }
                 if (D.lfe_mixgain!=(int8u)-1)
-                    Fill_Measure(Stream_Audio, 0, (P+" Downmix LfeMixGain").c_str(), Ztring::ToZtring(10-D.lfe_mixgain).To_UTF8(), " dB");
+                    Fill_Measure(Stream_Audio, 0, (P+" Downmix LfeMixGain").c_str(), To_Text(10-D.lfe_mixgain), " dB");
                 if (D.preferred_dmx_method!=(int8u)-1)
                     Fill(Stream_Audio, 0, (P+" Downmix PreferredDownmix").c_str(), Value(Ac4_preferred_dmx_method, D.preferred_dmx_method));
             }
@@ -1513,7 +1513,7 @@ void File_Ac4::Streams_Fill()
         if (bitstream_version<2)
             continue; //Groups are fake
 
-        string G=Ztring(__T("Group")+Ztring::ToZtring(g)).To_UTF8();
+        string G=("Group"+To_Text(g));
         const group& Group=Groups[g];
         set<string> PresentationConfigs;
         if (PresentationConfigs.empty())
@@ -1537,7 +1537,7 @@ void File_Ac4::Streams_Fill()
                                 Summary2+=" Enhancement";
                         }
                         else
-                            Summary2=Ztring::ToZtring(Presentation_Current.presentation_config).To_UTF8();
+                            Summary2=To_Text(Presentation_Current.presentation_config);
                         PresentationConfigs.insert(Summary2);
                     }
                 }
@@ -1684,11 +1684,11 @@ void File_Ac4::Streams_Fill()
                     else if (GroupInfo.b_ajoc)
                     {
                         ChannelMode2="A-JOC ";
-                        ChannelMode2+=Ztring::ToZtring(GroupInfo.n_fullband_upmix_signals).To_UTF8();
+                        ChannelMode2+=To_Text(GroupInfo.n_fullband_upmix_signals);
                         ChannelMode2+='.';
                         ChannelMode2+='0'+GroupInfo.b_lfe;
                         ChannelMode2+=" (";
-                        ChannelMode2+=Ztring::ToZtring(GroupInfo.n_fullband_dmx_signals).To_UTF8();
+                        ChannelMode2+=To_Text(GroupInfo.n_fullband_dmx_signals);
                         ChannelMode2+='.';
                         ChannelMode2+='0'+GroupInfo.b_lfe;
                         ChannelMode2+=' ';
@@ -1700,13 +1700,13 @@ void File_Ac4::Streams_Fill()
                         int8u n=objs_to_n_objects(GroupInfo.n_objects_code, GroupInfo.b_lfe);
                         if (n!=(int8u)-1)
                         {
-                            ChannelMode2=Ztring::ToZtring(n-(GroupInfo.b_lfe?1:0)).To_UTF8();
+                            ChannelMode2=To_Text(n-(GroupInfo.b_lfe?1:0));
                             if (GroupInfo.b_lfe)
                                 ChannelMode2+=".1";
                             ChannelMode2+=" objects";
                         }
                         else
-                            ChannelMode2="n_objects_code="+Ztring::ToZtring(GroupInfo.n_objects_code).To_UTF8()+" b_lfe="+(GroupInfo.b_lfe?'1':'0');
+                            ChannelMode2="n_objects_code="+To_Text(GroupInfo.n_objects_code)+" b_lfe="+(GroupInfo.b_lfe?'1':'0');
                     }
                     if (!ChannelMode2.empty() && ChannelMode2!=ChannelMode)
                     {
@@ -1733,7 +1733,7 @@ void File_Ac4::Streams_Fill()
         for (std::map<int8u, substream_type_t>::iterator Substream_Type_Item=Substream_Type.begin(); Substream_Type_Item!=Substream_Type.end() && Substream_Type_Item->first!=Substream_Info->first; ++Substream_Type_Item)
             if (Substream_Type_Item->second==Type_Ac4_Substream)
                 AudioSubstream_Pos++;
-        string S=Ztring(__T("Substream")+Ztring::ToZtring(AudioSubstream_Pos)).To_UTF8();
+        string S=("Substream"+To_Text(AudioSubstream_Pos));
         Fill(Stream_Audio, 0, S.c_str(), Summary);
         Fill(Stream_Audio, 0, (S+" Pos").c_str(), AudioSubstream_Pos);
         Fill_SetOptions(Stream_Audio, 0, (S+" Pos").c_str(), "N NIY");

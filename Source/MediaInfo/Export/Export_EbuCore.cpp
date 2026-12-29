@@ -537,7 +537,7 @@ void EbuCore_WithFactor(Node* Parent, const string& Name, const string& Rational
             else
             {
                 factorNumerator=Rational;
-                factorDenominator=Ztring::ToZtring(1).To_UTF8();
+                factorDenominator=To_Text(1);
             }
         }
         else
@@ -557,21 +557,21 @@ void EbuCore_WithFactor(Node* Parent, const string& Name, const string& Rational
         if (!Name.empty() && num2==den2)
         {
             //This is an integer, no need of factor numbers
-            nominal=Ztring::ToZtring(nom_rounded).To_UTF8();
+            nominal=To_Text(nom_rounded);
         }
         else if (!Name.empty() && ((float64)num2)/den2*nom_rounded==nom) //If we find an exact match
         {
             //We found it, we can have good integer and factor numbers
-            factorNumerator=Ztring::ToZtring(num2).To_UTF8();
-            factorDenominator=Ztring::ToZtring(den2).To_UTF8();
-            nominal=Ztring::ToZtring(nom_rounded).To_UTF8();
+            factorNumerator=To_Text(num2);
+            factorDenominator=To_Text(den2);
+            nominal=To_Text(nom_rounded);
         }
         else
         {
             //Not found exact, we use integer of 1 and num/den directly
-            factorNumerator=Ztring::ToZtring(num).To_UTF8();
-            factorDenominator=Ztring::ToZtring(den).To_UTF8();
-            nominal=Ztring::ToZtring(1).To_UTF8();
+            factorNumerator=To_Text(num);
+            factorDenominator=To_Text(den);
+            nominal=To_Text(1);
         }
     }
 
@@ -582,7 +582,7 @@ void EbuCore_WithFactor(Node* Parent, const string& Name, const string& Rational
     }
     else
     {
-        Node* Child=Parent->Add_Child(Name, (nominal.empty()?Ztring::ToZtring(Variant::From_Text(Rational).To_float64(), 0).To_UTF8():nominal), true);
+        Node* Child=Parent->Add_Child(Name, (nominal.empty()?To_Text(Variant::From_Text(Rational).To_float64(), 0):nominal), true);
         if (!factorNumerator.empty())
             Child->Add_Attribute("factorNumerator", factorNumerator);
         if (!factorDenominator.empty())
@@ -670,15 +670,15 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
         if (TermID)
         {
             typeLabel=VideoCompressionCodeCS_Name(TermID, MI, StreamPos);
-            TermID_String=Ztring::ToZtring(TermID/10000).To_UTF8();
+            TermID_String=To_Text(TermID/10000);
             if (TermID%10000)
             {
                 TermID_String+='.';
-                TermID_String+=Ztring::ToZtring((TermID%10000)/100).To_UTF8();
+                TermID_String+=To_Text((TermID%10000)/100);
                 if (TermID%100)
                 {
                     TermID_String+='.';
-                    TermID_String+=Ztring::ToZtring(TermID%100).To_UTF8();
+                    TermID_String+=To_Text(TermID%100);
                 }
             }
         }
@@ -862,15 +862,15 @@ void EbuCore_Transform_Audio(Node* Parent, MediaInfo_Internal &MI, size_t Stream
         if (TermID)
         {
             typeLabel=EbuCore_AudioCompressionCodeCS_Name(TermID, MI, StreamPos);
-            TermID_String=Ztring::ToZtring(TermID/10000).To_UTF8();
+            TermID_String=To_Text(TermID/10000);
             if (TermID%10000)
             {
                 TermID_String+='.';
-                TermID_String+=Ztring::ToZtring((TermID%10000)/100).To_UTF8();
+                TermID_String+=To_Text((TermID%10000)/100);
                 if (TermID%100)
                 {
                     TermID_String+='.';
-                    TermID_String+=Ztring::ToZtring(TermID%100).To_UTF8();
+                    TermID_String+=To_Text(TermID%100);
                 }
             }
         }
@@ -999,9 +999,9 @@ string EbuCore_Duration(int64s MS)
     if (HH>0)
     {
         if (HH<10)
-            DurationString3+=string("0")+Ztring::ToZtring(HH).To_UTF8()+":";
+            DurationString3+=string("0")+To_Text(HH)+":";
         else
-            DurationString3+=Ztring::ToZtring(HH).To_UTF8()+":";
+            DurationString3+=To_Text(HH)+":";
         MS-=HH*60*60*1000;
     }
     else
@@ -1014,9 +1014,9 @@ string EbuCore_Duration(int64s MS)
     if (MM>0 || HH>0)
     {
         if (MM<10)
-            DurationString3+=string("0")+Ztring::ToZtring(MM).To_UTF8()+":";
+            DurationString3+=string("0")+To_Text(MM)+":";
         else
-            DurationString3+=Ztring::ToZtring(MM).To_UTF8()+":";
+            DurationString3+=To_Text(MM)+":";
         MS-=MM*60*1000;
     }
     else
@@ -1029,9 +1029,9 @@ string EbuCore_Duration(int64s MS)
     if (Sec>0 || MM>0 || HH>0)
     {
         if (Sec<10)
-            DurationString3+=string("0")+Ztring::ToZtring(Sec).To_UTF8()+".";
+            DurationString3+=string("0")+To_Text(Sec)+".";
         else
-            DurationString3+=Ztring::ToZtring(Sec).To_UTF8()+".";
+            DurationString3+=To_Text(Sec)+".";
         MS-=Sec*1000;
     }
     else
@@ -1043,11 +1043,11 @@ string EbuCore_Duration(int64s MS)
     if (MS>0 || Sec>0 || MM>0 || HH>0)
     {
         if (MS<10)
-            DurationString3+=string("00")+Ztring::ToZtring(MS).To_UTF8();
+            DurationString3+=string("00")+To_Text(MS);
         else if (MS<100)
-            DurationString3+=string("0")+Ztring::ToZtring(MS).To_UTF8();
+            DurationString3+=string("0")+To_Text(MS);
         else
-            DurationString3+=Ztring::ToZtring(MS).To_UTF8();
+            DurationString3+=To_Text(MS);
     }
     else
     {
@@ -1736,10 +1736,10 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         DurationS+=Seconds%60;
         string Duration;
         if (DurationH)
-            Duration+=Ztring::ToZtring(DurationH).To_UTF8()+'H';
+            Duration+=To_Text(DurationH)+'H';
         if (DurationM)
-            Duration+=Ztring::ToZtring(DurationM).To_UTF8()+'M';
-        Duration+=Ztring::ToZtring(DurationS, 3).To_UTF8()+'S';
+            Duration+=To_Text(DurationM)+'M';
+        Duration+=To_Text(DurationS, 3)+'S';
 
         Node* Child=Node_Format->Add_Child("ebucore:duration", true);
         Child->Add_Child("ebucore:normalPlayTime", "PT"+Duration, true);
@@ -1848,7 +1848,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
             size_t Pos=1;
             for (;;)
             {
-                string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, Ztring::ToZtring(Pos).To_UTF8()).To_UTF8();
+                string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, To_Text(Pos)).To_UTF8();
                 if (Content.empty())
                     break;
 
@@ -1856,7 +1856,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
                 string Duration=Text_SubString(Content, " + ", " = ");
 
                 Node* Child=Node_CoreMetadata->Add_Child("ebucore:part", true);
-                Child->Add_Attribute("partNumber", Ztring::ToZtring(Pos).To_UTF8());
+                Child->Add_Attribute("partNumber", To_Text(Pos));
                 Child->Add_Attribute("partTotalNumber", MI.Retrieve(Stream_Other, As11_Segmentation_Pos, "PartTotal").To_UTF8());
                 Child->Add_Child("ebucore:partStartTime", true)->Add_Child("ebucore:timecode", Begin, true);
                 Child->Add_Child("ebucore:partDuration", true)->Add_Child("ebucore:timecode", Duration, true);

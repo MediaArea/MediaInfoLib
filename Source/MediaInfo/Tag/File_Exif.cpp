@@ -1178,7 +1178,7 @@ static string Exif_Tag_Description(int8u NameSpace, int16u Tag_ID)
             return Exif_Descriptions[NameSpace].Table[Pos].Description;
     }
     #endif //MEDIAINFO_TRACE
-    return Ztring::ToZtring_From_CC2(Tag_ID).To_UTF8();
+    return To_Text_CC2(Tag_ID);
 }
 
 //---------------------------------------------------------------------------
@@ -1517,7 +1517,7 @@ std::string mp_entry::Type() const
     case 0x020003: return "Multi-Angle"; break;
     case 0x030000: return "Primary"; break;
     case 0x050000: return "Gain map"; break;
-    default: return Ztring::ToZtring_From_CC4(ImgAttribute).To_UTF8();
+    default: return To_Text_CC4(ImgAttribute);
     }
 }
 
@@ -1546,7 +1546,7 @@ void File_Exif::Streams_Finish()
             }
         }
         else if (ParameterC) {
-            if (Retrieve(Stream_General, 0, ParameterC) == Value) {
+            if (Retrieve_Value(Stream_General, 0, ParameterC) == Value) {
                 return;
             }
             Fill(Stream_General, 0, ParameterC, Value);

@@ -212,12 +212,12 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     Node* Component=ReferenceBlackWhite->Add_Child("mix:Component");
                     Component->Add_Child("mix:componentPhotometricInterpretation", string(1, ColorSpace[i]));
                     Node* footroom=Component->Add_Child("mix:footroom");
-                    footroom->Add_Child("mix:numerator", Ztring::ToZtring(0).To_UTF8());
+                    footroom->Add_Child("mix:numerator", To_Text(0));
                     int8u BitDepth=MI.Retrieve(Stream_Image, Pos, Image_BitDepth).To_int8u();
                     if (BitDepth && BitDepth<64)
                     {
                         Node* headroom=Component->Add_Child("mix:headroom");
-                        headroom->Add_Child("mix:numerator", Ztring::ToZtring((((int64u)1)<<BitDepth)-1).To_UTF8());
+                        headroom->Add_Child("mix:numerator", To_Text((((int64u)1)<<BitDepth)-1));
                     }
                 }
             }
@@ -300,7 +300,7 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                 else
                    delete Node_BitsPerSample;
 
-                Node_ImageColorEncoding->Add_Child("mix:samplesPerPixel", Ztring::ToZtring(SamplesPerPixel).To_UTF8());
+                Node_ImageColorEncoding->Add_Child("mix:samplesPerPixel", To_Text(SamplesPerPixel));
             }
         }
 

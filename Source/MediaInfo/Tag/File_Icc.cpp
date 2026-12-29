@@ -102,7 +102,7 @@ string Icc_Tag(int32u Signature)
         case Elements::rXYZ: return "redMatrixColumn (Red colorant stimulus)";
         case Elements::vued: return "viewingCondDesc (Viewing conditions description)";
         case Elements::wtpt: return "mediaWhitePoint (Media white-point stimulus)";
-        default            : return Ztring().From_CC4(Signature).To_UTF8();
+        default            : return To_Text_CC4(Signature);
     }
 }
 
@@ -122,7 +122,7 @@ string Icc_ColorSpace(int32u ColorSpace)
         case 0x58595A20: return "XYZ";
         case 0x59436272: return "YCbCr";
         case 0x59787920: return "xyY";
-        default        : return Ztring().From_CC4(ColorSpace).To_UTF8();
+        default        : return To_Text_CC4(ColorSpace);
     }
 }
 

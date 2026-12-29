@@ -548,9 +548,9 @@ void File_Mpeg4v::Streams_Fill()
     }
     if (no_of_sprite_warping_points)
     {
-        Fill(Stream_Video, 0, Video_Format_Settings, Ztring(__T("GMC"))+Ztring::ToZtring(no_of_sprite_warping_points));
+        Fill(Stream_Video, 0, Video_Format_Settings, std::string("GMC")+To_Text(no_of_sprite_warping_points));
         Fill(Stream_Video, 0, Video_Format_Settings_GMC, no_of_sprite_warping_points);
-        Fill(Stream_Video, 0, Video_Codec_Settings, Ztring(__T("GMC"))+Ztring::ToZtring(no_of_sprite_warping_points));
+        Fill(Stream_Video, 0, Video_Codec_Settings, std::string("GMC")+To_Text(no_of_sprite_warping_points));
         Fill(Stream_Video, 0, Video_Codec_Settings_GMC, no_of_sprite_warping_points);
     }
     else

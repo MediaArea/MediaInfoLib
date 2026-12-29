@@ -761,10 +761,10 @@ string IsoDuration(const string& Duration_ms)
     DurationS+=Seconds%60;
     string Duration("PT");
     if (DurationH)
-        Duration+=Ztring::ToZtring(DurationH).To_UTF8()+'H';
+        Duration+=To_Text(DurationH)+'H';
     if (DurationM)
-        Duration+=Ztring::ToZtring(DurationM).To_UTF8()+'M';
-    Duration+=Ztring::ToZtring(DurationS, 3).To_UTF8()+'S';
+        Duration+=To_Text(DurationM)+'M';
+    Duration+=To_Text(DurationS, 3)+'S';
     return Duration;
 }
 
@@ -1041,7 +1041,7 @@ void Transform_Chapters(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
             continue;
         int64u Start=((stoull(Time.substr(0, H_End))*60+stoull(Time.substr(H_End+1, 2)))*60+stoull(Time.substr(H_End+4, 2)))*1000+stoull(Time.substr(H_End+7, 3));
         jnode* Fragment=Parent->ArrayItem("ec:hasMediaFragment", "ec:MediaFragment");
-        Fragment->Object("ec:hasStart", "ec:NormalPlayTime")->String("ec:isoDuration", IsoDuration(Ztring::ToZtring(Delay+Start).To_UTF8()));
+        Fragment->Object("ec:hasStart", "ec:NormalPlayTime")->String("ec:isoDuration", IsoDuration(To_Text(Delay+Start)));
 
         //Name, if not only the start time
         const string Text=MI.Retrieve(Stream_Menu, StreamPos, Pos, Info_Text).To_UTF8();
@@ -1255,7 +1255,7 @@ void Transform_Work(jnode* Resource, MediaInfo_Internal& MI, size_t As11_Core_Po
         Number(Programme, "ec:partTotalNumber", MI.Retrieve(Stream_Other, As11_Segmentation_Pos, "PartTotal").To_UTF8());
         for (size_t Pos=1;; Pos++)
         {
-            string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, Ztring::ToZtring(Pos).To_UTF8()).To_UTF8();
+            string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, To_Text(Pos)).To_UTF8();
             if (Content.empty())
                 break;
             jnode* Child=Programme->ArrayItem("ec:hasPart", "ec:EditorialSegment");

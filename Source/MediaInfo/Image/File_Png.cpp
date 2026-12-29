@@ -596,14 +596,14 @@ void File_Png::acTL()
             if (StreamKind == Stream_Image) {
                 StreamKind = Stream_Video;
                 Stream_Prepare(StreamKind);
-                Fill(StreamKind, 0, "Format_Settings_Packing", Retrieve(Stream_Image, 0, "Format_Settings_Packing"));
-                Fill(StreamKind, 0, "Format_Settings", Retrieve(Stream_Image, 0, "Format_Settings"));
-                Fill(StreamKind, 0, "Width", Retrieve(Stream_Image, 0, "Width"));
-                Fill(StreamKind, 0, "Height", Retrieve(Stream_Image, 0, "Height"));
-                Fill(StreamKind, 0, "ColorSpace", Retrieve(Stream_Image, 0, "ColorSpace"));
-                Fill(StreamKind, 0, "BitDepth", Retrieve(Stream_Image, 0, "BitDepth"));
-                Fill(StreamKind, 0, "PixelAspectRatio", Retrieve(Stream_Image, 0, "PixelAspectRatio"));
-                Fill(StreamKind, 0, "Format_Compression", Retrieve(Stream_Image, 0, "Format_Compression"));
+                Fill(StreamKind, 0, "Format_Settings_Packing", Retrieve_Value(Stream_Image, 0, "Format_Settings_Packing"));
+                Fill(StreamKind, 0, "Format_Settings", Retrieve_Value(Stream_Image, 0, "Format_Settings"));
+                Fill(StreamKind, 0, "Width", Retrieve_Value(Stream_Image, 0, "Width"));
+                Fill(StreamKind, 0, "Height", Retrieve_Value(Stream_Image, 0, "Height"));
+                Fill(StreamKind, 0, "ColorSpace", Retrieve_Value(Stream_Image, 0, "ColorSpace"));
+                Fill(StreamKind, 0, "BitDepth", Retrieve_Value(Stream_Image, 0, "BitDepth"));
+                Fill(StreamKind, 0, "PixelAspectRatio", Retrieve_Value(Stream_Image, 0, "PixelAspectRatio"));
+                Fill(StreamKind, 0, "Format_Compression", Retrieve_Value(Stream_Image, 0, "Format_Compression"));
                 Stream_Erase(Stream_Image, 0);
             }
             isAPNG = true;

@@ -399,7 +399,7 @@ private :
         int64u                  ContentCompAlgo;
         size_t                  ContentCompSettings_Buffer_Size;
         int8u*                  ContentCompSettings_Buffer;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         int64u                  TrackDefaultDuration;
         std::map<int64u, int64u> Segment_Cluster_BlockGroup_BlockDuration_Counts;
         int64u                  PixelCropBottom;

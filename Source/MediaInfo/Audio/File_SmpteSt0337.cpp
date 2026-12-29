@@ -397,16 +397,16 @@ void File_SmpteSt0337::Streams_Finish()
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
         {
             if (!Parser->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Duration))
-                Fill(Stream_Audio, Pos, Audio_Duration, Parser->Retrieve(Stream_Audio, Pos, Audio_Duration), true);
+                Fill(Stream_Audio, Pos, Audio_Duration, Parser->Retrieve_Value(Stream_Audio, Pos, Audio_Duration), true);
             if (!Parser->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount))
-                Fill(Stream_Audio, Pos, Audio_FrameCount, Parser->Retrieve(Stream_Audio, Pos, Audio_FrameCount), true);
+                Fill(Stream_Audio, Pos, Audio_FrameCount, Parser->Retrieve_Value(Stream_Audio, Pos, Audio_FrameCount), true);
 
             if (!IsSub)
             {
                 if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(Stream_Audio, Generic_FrameCount)) && File_Size!=(int64u)-1 && FrameSizes.size()==1)
                     Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_FrameCount), File_Size/FrameSizes.begin()->first);
                 if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration)))
-                    Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration), Retrieve(Stream_General, 0, General_Duration));
+                    Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration), Retrieve_Value(Stream_General, 0, General_Duration));
             }
         }
     }

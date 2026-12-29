@@ -826,8 +826,8 @@ void File_Riff::AIFC_wave()
     FILLING_BEGIN();
         #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES)
         //Compression types with a big-endian default which can be changed by the decompression parameters
-        const Ztring Codec=Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID);
-        if (enda==1 && (Codec==__T("in24") || Codec==__T("in32") || Codec==__T("fl32") || Codec==__T("FL32") || Codec==__T("fl64") || Codec==__T("FL64")))
+        const Variant Codec=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID);
+        if (enda==1 && (Codec=="in24" || Codec=="in32" || Codec=="fl32" || Codec=="FL32" || Codec=="fl64" || Codec=="FL64"))
         {
             stream& StreamItem=Stream[Stream_ID];
             bool HasData=false;
@@ -893,7 +893,7 @@ void File_Riff::AIFF_COMM()
 
         //Filling
         CodecID_Fill(Ztring().From_CC4(compressionType), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Mpeg4);
-        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Ztring().From_CC4(compressionType));
+        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, To_Text_CC4(compressionType));
     }
     else
     {
@@ -1937,8 +1937,8 @@ void File_Riff::AVI__hdlr_strl_strf_vids()
 
     //Filling
     CodecID_Fill(Ztring().From_CC4(Compression), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Riff);
-    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), Ztring().From_CC4(Compression).To_UTF8().c_str()); //FormatTag, may be replaced by codec parser
-    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec_CC), Ztring().From_CC4(Compression).To_UTF8().c_str()); //FormatTag
+    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), To_Text_CC4(Compression).c_str()); //FormatTag, may be replaced by codec parser
+    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec_CC), To_Text_CC4(Compression).c_str()); //FormatTag
     Fill(StreamKind_Last, StreamPos_Last, "Width", Width, 10, true);
     Fill(StreamKind_Last, StreamPos_Last, "Height", Height>=0x80000000?(-((int32s)Height)):Height, 10, true); // AVI can use negative height for raw to signal that it's coded top-down, not bottom-up
     if (Resolution==32 && Compression==0x74736363) //tscc
@@ -2599,7 +2599,7 @@ void File_Riff::AVI__INFO_xxxx()
                                         break;
         case Elements::AVI__INFO_IGNR :
                                         {
-                                            Ztring ISGN=Retrieve(Stream_General, 0, General_Genre);
+                                            Variant ISGN=Retrieve_Value(Stream_General, 0, General_Genre);
                                             Clear(Stream_General, 0, General_Genre);
                                             Fill(StreamKind, StreamPos, General_Genre, Value);
                                             if (!ISGN.empty())
@@ -2612,7 +2612,7 @@ void File_Riff::AVI__INFO_xxxx()
                                             if (Parameter!=(size_t)-1)
                                                 Fill(StreamKind, StreamPos, Parameter, Value);
                                             else
-                                                Fill(StreamKind, StreamPos, Ztring().From_CC4((int32u)Element_Code).To_UTF8().c_str(), Value, true);
+                                                Fill(StreamKind, StreamPos, To_Text_CC4((int32u)Element_Code).c_str(), Value, true);
                                         }
     }
 }

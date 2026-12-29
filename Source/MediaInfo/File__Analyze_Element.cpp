@@ -622,13 +622,13 @@ void element_details::Element_Node_Data::Append(Element_Node_Output& Out) const
           }
           break;
       case ELEMENT_NODE_FLOAT32:
-          Out+=Ztring::ToZtring(val.f32, Option==(int8u)-1?3:Option).To_UTF8();
+          Out+=To_Text(val.f32, Option==(int8u)-1?3:Option);
           break;
       case ELEMENT_NODE_FLOAT64:
-          Out+=Ztring::ToZtring(val.f64, Option==(int8u)-1?3:Option).To_UTF8();
+          Out+=To_Text(val.f64, Option==(int8u)-1?3:Option);
           break;
       case ELEMENT_NODE_FLOAT80:
-          Out+=Ztring::ToZtring(*val.f80, Option==(int8u)-1?3:Option).To_UTF8();
+          Out+=To_Text(*val.f80, Option==(int8u)-1?3:Option);
           break;
       default:
           break;

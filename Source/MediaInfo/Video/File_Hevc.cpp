@@ -350,7 +350,7 @@ void File_Hevc::Streams_Fill_Profile(const profile_tier_level_struct& p)
             if (p.profile_idc)
                 Profile+='@';
             Profile += 'L';
-            Profile += Ztring().From_Number(((float)p.level_idc) / 30, (p.level_idc % 10) ? 1 : 0).To_UTF8();
+            Profile += To_Text(((float)p.level_idc) / 30, (p.level_idc % 10) ? 1 : 0);
             Profile += '@';
             Profile += Hevc_tier_flag(p.tier_flag);
         }
@@ -1490,7 +1490,7 @@ void File_Hevc::slice_segment_layer()
             //Frame_Count
             if (Frame_Count_NotParsedIncluded<16 && TC_Current.IsSet())
             {
-                TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                TimeCode TC_Previous(Retrieve_Value(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                 if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                     Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                 TC_Current=TimeCode();

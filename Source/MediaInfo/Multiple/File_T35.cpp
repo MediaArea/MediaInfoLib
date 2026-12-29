@@ -338,10 +338,10 @@ void File_T35::GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingM
         Finish(GA94_03_Parser.get());
         Target->Merge(*GA94_03_Parser);
 
-        Ztring LawRating=GA94_03_Parser->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=GA94_03_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Target->Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=GA94_03_Parser->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=GA94_03_Parser->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Target->Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Target->Fill(Stream_General, 0, General_Title, Title);
 

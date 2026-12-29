@@ -600,7 +600,7 @@ static string Mpeg_Psi_atsc_modulation_mode(int8u modulation_mode)
         case 0x03 : return "SCTE_mode_2";
         case 0x04 : return "ATSC (8 VSB)";
         case 0x05 : return "ATSC (16 VSB)";
-        default   : return Ztring::ToZtring(modulation_mode).To_UTF8();
+        default   : return To_Text(modulation_mode);
     }
 }
 
@@ -1118,7 +1118,7 @@ void File_Mpeg_Psi::program_stream_map()
 
         FILLING_BEGIN();
             Complete_Stream->Streams[elementary_stream_id]->stream_type=stream_type;
-            Complete_Stream->Streams[elementary_stream_id]->Infos["CodecID"].From_Number(stream_type);
+            Complete_Stream->Streams[elementary_stream_id]->Infos["CodecID"]=Variant(stream_type);
         FILLING_END();
     }
 }
@@ -1427,11 +1427,11 @@ void File_Mpeg_Psi::Table_02()
         complete_stream::transport_stream::program& progItem = Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[program_number];
         if (Buffer_Offset>=4)
         {
-            progItem.ExtraInfos_Content["pointer_field"].From_Number(Buffer_Offset-4);
-            progItem.ExtraInfos_Option["pointer_field"]=__T("N NT");
+            progItem.ExtraInfos_Content["pointer_field"]=Variant(Buffer_Offset-4);
+            progItem.ExtraInfos_Option["pointer_field"]="N NT";
         }
-        progItem.ExtraInfos_Content["section_length"].From_Number(Element_Size+4);
-        progItem.ExtraInfos_Option["section_length"]=__T("N NT");
+        progItem.ExtraInfos_Content["section_length"]=Variant(Element_Size+4);
+        progItem.ExtraInfos_Option["section_length"]="N NT";
     FILLING_END();
 }
 
@@ -1923,7 +1923,7 @@ void File_Mpeg_Psi::Table_C9()
                 Complete_Stream->Transport_Streams[table_id_extension].Programs[program_number].source_id_IsValid=true;
             }
             if (modulation_mode)
-                Complete_Stream->Transport_Streams[table_id_extension].Programs[program_number].Infos["ModulationMode"].From_UTF8(Mpeg_Psi_atsc_modulation_mode(modulation_mode).c_str());
+                Complete_Stream->Transport_Streams[table_id_extension].Programs[program_number].Infos["ModulationMode"]=Mpeg_Psi_atsc_modulation_mode(modulation_mode).c_str();
         FILLING_END();
 
         //Descriptors
@@ -2594,7 +2594,7 @@ void File_Mpeg_Psi::elementary_PID_Update(int16u PCR_PID)
         else
         {
             Complete_Stream->Streams[elementary_PID]->Kind=complete_stream::stream::pes;
-            Complete_Stream->Streams[elementary_PID]->Infos["CodecID"].From_Number(stream_type);
+            Complete_Stream->Streams[elementary_PID]->Infos["CodecID"]=Variant(stream_type);
             #if MEDIAINFO_TRACE
                 Complete_Stream->Streams[elementary_PID]->Element_Info1="PES";
             #endif //MEDIAINFO_TRACE

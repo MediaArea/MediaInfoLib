@@ -738,7 +738,7 @@ void File_Dsdiff::DSD__PROP_CMPR()
         {
             case 0x44534420: Fill(Stream_Audio, 0, Audio_Format, "DSD"); break;
             case 0x44535420: Fill(Stream_Audio, 0, Audio_Format, "DST"); break;
-            default: Fill(Stream_Audio, 0, Audio_Format, Ztring().From_CC4(compressionType));
+            default: Fill(Stream_Audio, 0, Audio_Format, To_Text_CC4(compressionType));
         }
     FILLING_END();
 }

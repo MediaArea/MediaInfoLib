@@ -142,7 +142,7 @@ static void DashMpd_codecs_Fill (const char* codecs, sequence* Sequence)
 
     //MPEG-4 Audio, format depends on the audio object type
     if (!strcmp(codecs, "mp4a.40.2") || !strcmp(codecs, "mp4a.40.5") || !strcmp(codecs, "mp4a.40.29"))
-        Sequence->Infos["Format"].From_UTF8("AAC");
+        Sequence->Infos["Format"]="AAC";
     else
         Sequence->Infos.erase("Format");
 }
@@ -233,7 +233,7 @@ void template_generic::AdaptationSet_Attributes_Parse (XMLElement* Item)
     //Attributes - lang
     Attribute=Item->Attribute("lang");
     if (Attribute)
-        Sequence->Infos["Language"].From_UTF8(Attribute);
+        Sequence->Infos["Language"]=Ztring().From_UTF8(Attribute);
 }
 
 void template_generic::SegmentTemplate_Attributes_Parse (XMLElement* Item)
@@ -322,19 +322,19 @@ void template_generic::Representation_Attributes_Parse (XMLElement* Item)
     Attribute=Item->Attribute("bandwidth");
     if (Attribute)
     {
-        Sequence->Infos["BitRate"].From_UTF8(Attribute);
+        Sequence->Infos["BitRate"]=Ztring().From_UTF8(Attribute);
     }
 
     //Attributes - frame size
     Attribute=Item->Attribute("width");
     if (Attribute)
     {
-        Sequence->Infos["Width"].From_UTF8(Attribute);
+        Sequence->Infos["Width"]=Ztring().From_UTF8(Attribute);
     }
     Attribute=Item->Attribute("height");
     if (Attribute)
     {
-        Sequence->Infos["Height"].From_UTF8(Attribute);
+        Sequence->Infos["Height"]=Ztring().From_UTF8(Attribute);
     }
 
     //Attributes - mineType
@@ -350,7 +350,7 @@ void template_generic::Representation_Attributes_Parse (XMLElement* Item)
     //Attributes - lang
     Attribute=Item->Attribute("lang");
     if (Attribute)
-        Sequence->Infos["Language"].From_UTF8(Attribute);
+        Sequence->Infos["Language"]=Ztring().From_UTF8(Attribute);
 
     //Attributes - Saving all attributes
     for (const XMLAttribute* Attribute_Item=Item->FirstAttribute(); Attribute_Item; Attribute_Item=Attribute_Item->Next())
@@ -694,7 +694,7 @@ bool File_DashMpd::FileHeader_Begin()
                             //Attributes - lang
                             Attribute=Period_Item->Attribute("lang");
                             if (Attribute)
-                                Sequence->Infos["Language"].From_UTF8(Attribute);
+                                Sequence->Infos["Language"]=Ztring().From_UTF8(Attribute);
 
                             //Sub
                             for (XMLElement* AdaptationSet_Item=Period_Item->FirstChildElement(); AdaptationSet_Item; AdaptationSet_Item=AdaptationSet_Item->NextSiblingElement())

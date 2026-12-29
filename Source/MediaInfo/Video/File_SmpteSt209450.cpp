@@ -131,8 +131,8 @@ void File_SmpteSt209450::smpte_st_2094_50_application_info()
         FILLING_BEGIN();
             if (HDR.empty())
             {
-                HDR["HDR_Format"]=__T("SMPTE ST 2094 App 5");
-                HDR["HDR_Format_Version"]=Ztring::ToZtring(application_version);
+                HDR["HDR_Format"]="SMPTE ST 2094 App 5";
+                HDR["HDR_Format_Version"]=Variant(application_version);
             }
         FILLING_END();
         return;
@@ -245,12 +245,12 @@ void File_SmpteSt209450::smpte_st_2094_50_application_info()
     FILLING_BEGIN();
         if (!HDR.empty())
             return; //Only the metadata of the first frame is shown
-        HDR["HDR_Format"]=__T("SMPTE ST 2094 App 5");
-        HDR["HDR_Format_Version"]=Ztring::ToZtring(application_version);
+        HDR["HDR_Format"]="SMPTE ST 2094 App 5";
+        HDR["HDR_Format_Version"]=Variant(application_version);
         if (has_adaptive_tone_map_flag)
         {
             if (use_reference_white_tone_mapping_flag)
-                HDR["HDR_Format_Settings"]=__T("Reference white tone mapping");
+                HDR["HDR_Format_Settings"]="Reference white tone mapping";
             else
                 HDR["HDR_Format_Settings"]=Ztring::ToZtring(num_alternate_images)+(num_alternate_images==1?__T(" alternate image"):__T(" alternate images"));
         }

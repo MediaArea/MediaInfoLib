@@ -511,7 +511,7 @@ bool Export_Graph::Load()
         if (NAME##s) Empty=false; \
         for (size_t NAME##Pos=NAME##s; NAME##Pos; NAME##Pos--) \
         {\
-            string Object=#NAME+Ztring::ToZtring(NAME##Pos-1).To_UTF8(); \
+            string Object=#NAME+To_Text(NAME##Pos-1); \
             Temp+=NewLine(Level++)+Stream+"_"+Object+" ["; \
             Temp+=NewLine(Level)+"shape=plaintext"; \
             Temp+=NewLine(Level)+"label=<"; \
@@ -555,7 +555,7 @@ string Export_Graph::Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     bool Empty=true;
     string Temp;
 
-    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
         Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
@@ -606,7 +606,7 @@ string Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     bool Empty=true;
     string Temp;
 
-    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
         Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
@@ -621,11 +621,11 @@ string Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
         size_t Presentations=MI.Retrieve(Stream_Audio, StreamPos,"NumberOfPresentations", Info_Text).To_int64u();
         for (size_t PresentationPos=Presentations; PresentationPos; PresentationPos--)
         {
-            string Object="Presentation"+Ztring::ToZtring(PresentationPos-1).To_UTF8();
+            string Object="Presentation"+To_Text(PresentationPos-1);
             size_t Targets=MI.Retrieve(Stream_Audio, StreamPos, Object+" NumberOfTargets", Info_Text).To_int64u();
             for (size_t TargetPos=Targets; TargetPos; TargetPos--)
             {
-                string SubObject="Target"+Ztring::ToZtring(TargetPos-1).To_UTF8();
+                string SubObject="Target"+To_Text(TargetPos-1);
                 Temp+=NewLine(Level++)+Stream+"_"+Object+"_"+SubObject+" [";
                 Temp+=NewLine(Level)+"shape=plaintext";
                 Temp+=NewLine(Level)+"label=<";
@@ -676,11 +676,11 @@ string Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
         size_t Beds=MI.Retrieve(Stream_Audio, StreamPos,"NumberOfBeds", Info_Text).To_int64u();
         for (size_t BedPos=Beds; BedPos; BedPos--)
         {
-            string Object="Bed"+Ztring::ToZtring(BedPos-1).To_UTF8();
+            string Object="Bed"+To_Text(BedPos-1);
             size_t Alts=MI.Retrieve(Stream_Audio, StreamPos, Object+" NumberOfAlts", Info_Text).To_int64u();
             for (size_t AltPos=Alts; AltPos; AltPos--)
             {
-                string SubObject="Alt"+Ztring::ToZtring(AltPos-1).To_UTF8();
+                string SubObject="Alt"+To_Text(AltPos-1);
                 Temp+=NewLine(Level++)+Stream+"_"+Object+"_"+SubObject+" [";
                 Temp+=NewLine(Level)+"shape=plaintext";
                 Temp+=NewLine(Level)+"label=<";
@@ -703,11 +703,11 @@ string Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
         size_t Objects=MI.Retrieve(Stream_Audio, StreamPos,"NumberOfObjects", Info_Text).To_int64u();
         for (size_t ObjectPos=Objects; ObjectPos; ObjectPos--)
         {
-            string Object="Object"+Ztring::ToZtring(ObjectPos-1).To_UTF8();
+            string Object="Object"+To_Text(ObjectPos-1);
             size_t Alts=MI.Retrieve(Stream_Audio, StreamPos, Object+" NumberOfAlts", Info_Text).To_int64u();
             for (size_t AltPos=Alts; AltPos; AltPos--)
             {
-                string SubObject="Alt"+Ztring::ToZtring(AltPos-1).To_UTF8();
+                string SubObject="Alt"+To_Text(AltPos-1);
                 Temp+=NewLine(Level++)+Stream+"_"+Object+"_"+SubObject+" [";
                 Temp+=NewLine(Level)+"shape=plaintext";
                 Temp+=NewLine(Level)+"label=<";
@@ -752,7 +752,7 @@ string Export_Graph::Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     bool Empty=true;
     string Temp;
 
-    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
         Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
@@ -832,7 +832,7 @@ string Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, si
     bool Empty=true;
     string Temp;
 
-    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
         Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();

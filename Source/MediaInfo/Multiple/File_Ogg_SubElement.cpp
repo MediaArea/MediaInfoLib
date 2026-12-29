@@ -165,7 +165,7 @@ void File_Ogg_SubElement::Streams_Fill()
     if (Parser->Count_Get(Stream_Video))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
 
         Merge(*Parser, Stream_Video,    0, 0);
 
@@ -176,7 +176,7 @@ void File_Ogg_SubElement::Streams_Fill()
     if (Parser->Count_Get(Stream_Audio))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
 
         Merge(*Parser, Stream_Audio,    0, 0);
 
@@ -199,7 +199,7 @@ void File_Ogg_SubElement::Streams_Finish()
     if (Parser->Count_Get(Stream_Video))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
 
         Merge(*Parser, Stream_Video,    0, 0);
 
@@ -210,7 +210,7 @@ void File_Ogg_SubElement::Streams_Finish()
     if (Parser->Count_Get(Stream_Audio))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
 
         Merge(*Parser, Stream_Audio,    0, 0);
 
@@ -666,7 +666,7 @@ void File_Ogg_SubElement::Identification_video()
     //Filling
     Stream_Prepare(Stream_Video);
     CodecID_Fill(Ztring().From_CC4(fccHandler), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
-    Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(fccHandler));
+    Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(fccHandler));
     if (TimeUnit)
     {
         float64 FrameRate=10000000/(float64)TimeUnit;
@@ -892,7 +892,7 @@ void File_Ogg_SubElement::Comment()
         Stream_Prepare(Stream_Image);
         Merge(Vorbis, Stream_Image, i, StreamPos_Last);
         string MuxingMode = "Vorbis Comment";
-        const auto& MuxingMode2 = Retrieve(Stream_Image, StreamPos_Last, Image_MuxingMode).To_UTF8();
+        const auto& MuxingMode2 = Retrieve_Value(Stream_Image, StreamPos_Last, Image_MuxingMode).To_UTF8();
         if (!MuxingMode2.empty()) {
             MuxingMode += " / ";
             MuxingMode += MuxingMode2;

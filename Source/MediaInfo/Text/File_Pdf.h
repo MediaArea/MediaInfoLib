@@ -69,7 +69,7 @@ private :
     bool   Get_Next(string &Key, Ztring &Value, string* Raw=NULL); //Returns true if it is an array
     struct stream_data
     {
-        std::map<std::string, Ztring> Dictionary; //The keys of a dictionary in the dictionary have the key of this dictionary and a solidus before them
+        std::map<std::string, Variant> Dictionary; //The keys of a dictionary in the dictionary have the key of this dictionary and a solidus before them
         const int8u* Data; //In the buffer, or in Decoded when there is a filter
         size_t Size;
         int64u Offset; //Of the data in the element

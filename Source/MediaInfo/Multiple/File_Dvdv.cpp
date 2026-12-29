@@ -1613,7 +1613,7 @@ void File_Dvdv::PGC(bool Title)
                 Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
                 for (int8u Pos=0; Pos<ProgramMap.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, Ztring().Duration_From_Milliseconds((int64s)ProgramTotalDuration.ToMilliseconds()).To_Local().c_str(), Ztring(__T("Chapter "))+Ztring::ToZtring(Pos+1));
+                    Fill(StreamKind_Last, StreamPos_Last, Ztring().Duration_From_Milliseconds((int64s)ProgramTotalDuration.ToMilliseconds()).To_Local().c_str(), std::string("Chapter ")+To_Text(Pos+1));
 
                     int8u End;
                     if (Pos+1>=Program_Count)

@@ -564,7 +564,7 @@ void File_DvDif::Streams_Fill()
         for (size_t Pos=0; Pos<Streams_Audio.size(); Pos++)
         {
             Stream_Prepare(Stream_Audio);
-            for (std::map<std::string, Ztring>::iterator Info=Streams_Audio[Pos]->Infos.begin(); Info!=Streams_Audio[Pos]->Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Streams_Audio[Pos]->Infos.begin(); Info!=Streams_Audio[Pos]->Infos.end(); ++Info)
                 Fill(Stream_Audio, StreamPos_Last, Info->first.c_str(), Info->second, true);
             if (IsSub)
                 Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, 0);
@@ -656,7 +656,7 @@ void File_DvDif::Streams_Fill()
                 {
                     Stream_Prepare(Stream_Text);
                     Merge(*CC_Parsers[Pos], Stream_Text, Pos2, StreamPos_Last);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID, CC_Parsers[Pos]->Retrieve(Stream_Text, Pos2, Text_ID), true);
+                    Fill(Stream_Text, StreamPos_Last, Text_ID, CC_Parsers[Pos]->Retrieve_Value(Stream_Text, Pos2, Text_ID), true);
                 }
             }
     #endif //defined(MEDIAINFO_EIA608_YES)
@@ -1626,17 +1626,17 @@ void File_DvDif::audio_source()
             {
                 if (Streams_Audio[Pos]==NULL)
                     Streams_Audio[Pos]=new stream;
-                Streams_Audio[Pos]->Infos["ID"].From_Number(Pos);
-                Streams_Audio[Pos]->Infos["Format"]=__T("PCM");
-                Streams_Audio[Pos]->Infos["Codec"]=__T("PCM");
-                Streams_Audio[Pos]->Infos["BitRate_Mode"]=__T("CBR");
-                Streams_Audio[Pos]->Infos["Channel(s)"].From_Number(audio_source_stype==3?1:2);
-                Streams_Audio[Pos]->Infos["SamplingRate"].From_Number(Dv_Audio_SamplingRate[SamplingRate]);
-                Streams_Audio[Pos]->Infos["BitDepth"].From_Number(Dv_Audio_BitDepth[Resolution]);
-                Streams_Audio[Pos]->Infos["Format_Settings"] = __T("Big / Signed");
-                Streams_Audio[Pos]->Infos["Format_Settings_Endianness"]=__T("Big");
-                Streams_Audio[Pos]->Infos["Format_Settings_Sign"]=__T("Signed");
-                Streams_Audio[Pos]->Infos["BitRate"].From_Number((audio_source_stype==3?1:2)*Dv_Audio_SamplingRate[SamplingRate]*Dv_Audio_BitDepth[Resolution]);
+                Streams_Audio[Pos]->Infos["ID"]=Variant(Pos);
+                Streams_Audio[Pos]->Infos["Format"]="PCM";
+                Streams_Audio[Pos]->Infos["Codec"]="PCM";
+                Streams_Audio[Pos]->Infos["BitRate_Mode"]="CBR";
+                Streams_Audio[Pos]->Infos["Channel(s)"]=Variant(audio_source_stype==3?1:2);
+                Streams_Audio[Pos]->Infos["SamplingRate"]=Variant(Dv_Audio_SamplingRate[SamplingRate]);
+                Streams_Audio[Pos]->Infos["BitDepth"]=Variant(Dv_Audio_BitDepth[Resolution]);
+                Streams_Audio[Pos]->Infos["Format_Settings"] = "Big / Signed";
+                Streams_Audio[Pos]->Infos["Format_Settings_Endianness"]="Big";
+                Streams_Audio[Pos]->Infos["Format_Settings_Sign"]="Signed";
+                Streams_Audio[Pos]->Infos["BitRate"]=Variant((audio_source_stype==3?1:2)*Dv_Audio_SamplingRate[SamplingRate]*Dv_Audio_BitDepth[Resolution]);
             }
         }
     FILLING_END();

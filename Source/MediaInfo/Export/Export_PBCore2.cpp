@@ -595,8 +595,8 @@ string Export_PBCore2::Transform(MediaInfo_Internal &MI, version Version)
     }
 
     //instantiationTracks
-    Node_Main.Add_Child("instantiationTracks", Ztring::ToZtring(MI.Count_Get(Stream_Video)+
-        MI.Count_Get(Stream_Audio)+ MI.Count_Get(Stream_Image)+ MI.Count_Get(Stream_Text)).To_UTF8());
+    Node_Main.Add_Child("instantiationTracks", To_Text(MI.Count_Get(Stream_Video)+
+        MI.Count_Get(Stream_Audio)+ MI.Count_Get(Stream_Image)+ MI.Count_Get(Stream_Text)));
 
     //instantiationChannelConfiguration
     string channelConfiguration;

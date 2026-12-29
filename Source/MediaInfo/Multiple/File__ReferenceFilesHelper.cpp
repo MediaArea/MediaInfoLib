@@ -1078,7 +1078,7 @@ void File__ReferenceFilesHelper::ParseReferences()
                     MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source_Info", "Missing");
                     if (MI->Retrieve_IsEmpty(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID) && Sequences[Sequences_Current]->StreamID!=(int64u)-1)
                         MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID, Sequences[Sequences_Current]->StreamID);
-                    for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
+                    for (std::map<string, Variant>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
                     {
                         if (Info->first=="CodecID")
                             MI->CodecID_Fill(Info->second, Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, InfoCodecID_Format_Mpeg4);
@@ -2193,7 +2193,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI->Fill(StreamKind_Last, StreamPos_To, Referenced_Names[Pos], File__ReferenceFilesHelper_FromReferencedFolder(Names, Pos?Referenced_SourcePath:Referenced_FolderPath), true);
     }
     if (Sequences[Sequences_Current]->Infos_StreamKind==Stream_Max || Sequences[Sequences_Current]->Infos_StreamKind==StreamKind_Last)
-        for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
+        for (std::map<string, Variant>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
             if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, Info->first.c_str()))
                 MI->Fill(StreamKind_Last, StreamPos_To, Info->first.c_str(), Info->second);
 

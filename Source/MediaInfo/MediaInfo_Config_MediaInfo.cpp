@@ -3405,7 +3405,7 @@ void MediaInfo_Config_MediaInfo::Event_Send (File__Analyze* Source, const int8u*
     else if (Event_CallBackFunction)
     {
         MEDIAINFO_DEBUG1(   "CallBackFunction",
-                            Debug+=", EventID=";Debug+=Ztring::ToZtring(LittleEndian2int32u(Data_Content), 16).To_UTF8();)
+                            Debug+=", EventID=";Debug+=To_Text(LittleEndian2int32u(Data_Content), 16);)
 
         Event_CallBackFunction ((unsigned char*)Data_Content, Data_Size, Event_UserHandler);
 

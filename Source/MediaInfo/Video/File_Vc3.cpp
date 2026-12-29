@@ -541,10 +541,10 @@ void File_Vc3::Streams_Finish()
                 Fill(Stream_Text, StreamPos, "MuxingMode", __T("VC-3 / Nexio user data / ")+MuxingMode, true);
             }
 
-            Ztring LawRating=Cdp_Parser->Retrieve(Stream_General, 0, General_LawRating);
+            Variant LawRating=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=Cdp_Parser->Retrieve(Stream_General, 0, General_Title);
+            Variant Title=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_Title);
             if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }

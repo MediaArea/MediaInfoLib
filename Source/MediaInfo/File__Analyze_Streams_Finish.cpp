@@ -2801,7 +2801,7 @@ void File__Analyze::TestDirectory()
     {
         Ztring VideoFileName=Retrieve(Stream_General, 0, General_CompleteName);
         Ztring VideoFileName_Last=Retrieve(Stream_General, 0, General_CompleteName_Last);
-        Ztring VideoMuxingMode=Retrieve(Stream_General, 0, General_Format);
+        Variant VideoMuxingMode=Retrieve_Value(Stream_General, 0, General_Format);
         if (!VideoFileName.empty())
             Fill(Stream_Video, 0, "Source", FileName::FolderName_Get(VideoFileName)+__T('/')+FileName::FullName_Get(VideoFileName)); //"/" on every platform
         if (!VideoFileName_Last.empty())
@@ -3066,7 +3066,7 @@ void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
 {
     //Format
     if (Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Format)))
-        Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Format), Retrieve(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_CodecID)));
+        Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Format), Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_CodecID)));
 
     //BitRate from Duration and StreamSize
     if (StreamKind!=Stream_General && StreamKind!=Stream_Other && StreamKind!=Stream_Menu && Retrieve_IsEmpty(StreamKind, Pos, "BitRate") && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize)) && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration)))
@@ -3113,7 +3113,7 @@ void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
     }
 
     //Bit rate and maximum bit rate
-    if (!Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate)) && Retrieve(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate))==Retrieve(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Maximum)))
+    if (!Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate)) && Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate)).Text_IsSame(Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Maximum))))
     {
         Clear(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Maximum));
         if (Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Mode)))
@@ -3165,7 +3165,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
     //File extension test
     if (Retrieve_IsEmpty(Stream_General, StreamPos, "FileExtension_Invalid"))
     {
-        const Ztring& Name=Retrieve(Stream_General, StreamPos, General_FileName);
+        const Variant Name=Retrieve_Value(Stream_General, StreamPos, General_FileName);
         const Ztring& Extension=Retrieve(Stream_General, StreamPos, General_FileExtension);
         const Ztring& FormatName=Retrieve(Stream_General, StreamPos, General_Format);
         auto IsMachOAndEmptyExtension = Extension.empty() && FormatName.rfind(__T("Mach-O"), 0)==0;
@@ -3262,7 +3262,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
     }
     {
         // Operating system at the end of the name of the first application with one, the first application being the last tool which wrote the file (e.g. "Adobe Photoshop 23.5 (Macintosh)", or "Adobe Photoshop CS5 Windows" and "Adobe After Effects CS5.5 10.5 Macintosh 64" for the old names of Adobe), removed from the name of each application with this operating system
-        const auto Applications = Retrieve(Stream_General, StreamPos, General_Encoded_Application).To_UTF8();
+        const auto Applications = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application).To_UTF8();
         if (!Applications.empty()) {
             struct operating_system { const char* Suffix; const char* Name; bool IsAdobeOnly; };
             static const operating_system OperatingSystems[] = { { " (Android)", "Android", false }, { " (Macintosh)", "macOS", false }, { " (Windows)", "Windows", false }, { " Macintosh", "macOS", true }, { " Macintosh 64", "macOS", true }, { " Windows", "Windows", true }, { " Windows 64", "Windows", true } };
@@ -3284,7 +3284,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
                 }
                 Begin = End + 3;
             }
-            auto OperatingSystem_Name = Retrieve(Stream_General, StreamPos, General_Encoded_OperatingSystem_Name).To_UTF8();
+            auto OperatingSystem_Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_OperatingSystem_Name).To_UTF8();
             if (OperatingSystem_Name.empty()) {
                 for (const auto& Value : Values) {
                     if (const auto OperatingSystem = OperatingSystem_Find(Value)) {
@@ -3313,7 +3313,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
             }
         }
         if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_OperatingSystem_CompanyName)) {
-            const auto OperatingSystem = Retrieve(Stream_General, StreamPos, General_Encoded_OperatingSystem_Name).To_UTF8();
+            const auto OperatingSystem = Retrieve_Value(Stream_General, StreamPos, General_Encoded_OperatingSystem_Name).To_UTF8();
             if (OperatingSystem == "Android")
                 Fill(Stream_General, 0, General_Encoded_OperatingSystem_CompanyName, "Google");
             if (OperatingSystem == "macOS")
@@ -3415,10 +3415,10 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
 void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
 {
     // Remove redundant content
-    if (Retrieve(Stream_General, StreamPos, General_Copyright) == Retrieve(Stream_General, StreamPos, General_Encoded_Library_Name)) {
+    if (Retrieve_Value(Stream_General, StreamPos, General_Copyright).Text_IsSame(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Library_Name))) {
         Clear(Stream_General, StreamPos, General_Copyright);
     }
-    if (Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName) == Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Model)) {
+    if (Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).Text_IsSame(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model))) {
         Clear(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName);
     }
 
@@ -3561,7 +3561,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
             const Ztring ModelU_WithoutCompany = Space == string::npos ? Ztring() : ModelU.substr(Space + 1);
             Ztring NameU = Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Name); // Or from the model, filled below, e.g. "Polaroid Snap" for "POLSP01"
             if (NameU.empty()) {
-                const auto Model = Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+                const auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
                 for (const auto& ToSearch : Model_Name) {
                     if (CompanyNameU == Ztring().From_UTF8(ToSearch.CompanyName).MakeUpperCase()) {
                         const auto Result = Find_Replacement(ToSearch.Find, Model);
@@ -4011,7 +4011,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
             }
             Fill(Stream_General, StreamPos, General_Encoded_Application_Name, Application.substr(0, 4));
             if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
+                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
             }
         }
     }
@@ -4095,8 +4095,8 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     auto ModelToName = [&](size_t Parameter_CompanyName, size_t Parameter_Model, size_t Parameter_Name) {
         if (!Retrieve_IsEmpty(Stream_General, StreamPos, Parameter_Name))
             return;
-        const auto& CompanyName = Retrieve(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
-        const auto& Model = Retrieve(Stream_General, StreamPos, Parameter_Model).To_UTF8();
+        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
+        const auto& Model = Retrieve_Value(Stream_General, StreamPos, Parameter_Model).To_UTF8();
         if (CompanyName == "Samsung") {
             if (Model.find("Galaxy ") == 0) {
                 Fill(Stream_General, StreamPos, Parameter_Name, Model);
@@ -4114,8 +4114,8 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
 
     // Special case
     auto Special = [&](size_t Parameter_CompanyName, size_t Parameter_Name) {
-        const auto& CompanyName = Retrieve(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
-        const auto& Name = Retrieve(Stream_General, StreamPos, Parameter_Name).To_UTF8();
+        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
+        const auto& Name = Retrieve_Value(Stream_General, StreamPos, Parameter_Name).To_UTF8();
         if (CompanyName == "HMD" && Name.find("Nokia ") == 0) {
             Fill(Stream_General, StreamPos, Parameter_CompanyName, Name.substr(0, 5), true, true);
             Fill(Stream_General, StreamPos, Parameter_Name, Name.substr(6), true, true);
@@ -4127,9 +4127,9 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     auto FillModelName = [&](size_t Parameter_CompanyName, size_t Parameter_Model, size_t Parameter_Name) {
         if (!Retrieve_IsEmpty(Stream_General, StreamPos, Parameter_Name))
             return;
-        const auto& CompanyName = Retrieve(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
+        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
         const auto IsSamsung = CompanyName == "Samsung";
-        const auto& Model = Retrieve(Stream_General, StreamPos, Parameter_Model).To_UTF8();
+        const auto& Model = Retrieve_Value(Stream_General, StreamPos, Parameter_Model).To_UTF8();
         for (const auto& ToSearch : Model_Name) {
             if (CompanyName == ToSearch.CompanyName) {
                 auto Model2 = Model;
@@ -4159,8 +4159,8 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
 
     // Brand of a product of a licensee, e.g. "Polaroid" for "DS GLOBAL"
     {
-        const auto CompanyName = Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8();
-        const auto Name = Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
+        const auto CompanyName = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8();
+        const auto Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
         if (CompanyName == "DS GLOBAL" && Name.rfind("Polaroid ", 0) == 0) {
             Fill(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName, Name.substr(0, 8), true, true);
             Fill(Stream_General, StreamPos, General_Encoded_Hardware_Name, Name.substr(9), true, true);
@@ -4171,8 +4171,8 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     auto DetermineModel = [&](size_t Parameter_CompanyName, size_t Parameter_Application, size_t Parameter_Model) {
         if (!Retrieve_IsEmpty(Stream_General, StreamPos, Parameter_Model))
             return;
-        const auto& CompanyName = Retrieve(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
-        const auto& Application = Retrieve(Stream_General, StreamPos, Parameter_Application).To_UTF8();
+        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
+        const auto& Application = Retrieve_Value(Stream_General, StreamPos, Parameter_Application).To_UTF8();
         if (CompanyName == "Samsung") {
             auto Model = "SM-" + Application.substr(0, Application.size() - 8);
             bool Found{};
@@ -4254,7 +4254,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         const auto& Model = Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Model);
         if (Model.rfind(__T("iPhone "), 0) == 0) {
             if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
+                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
             }
             Fill(Stream_General, StreamPos, General_Encoded_Application_Name, "iOS");
         }
@@ -4268,10 +4268,10 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
             // From the camera company: the firmware (named as the model, with or without "Pentax "), the Pentax software, and the software of a picture not modified after its recording; not other software (e.g. an editor)
             const auto IsFirmware = Application_Name == Model || Application_Name == Model.substr(7);
             const auto IsPentaxSoftware = Application_Name.rfind(__T("Pentax "), 0) == 0;
-            const Ztring Encoded_Date = Retrieve(Stream_General, StreamPos, General_Encoded_Date);
+            const Variant Encoded_Date=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Date);
             const auto IsNotModified = !Encoded_Date.empty() && Encoded_Date == Retrieve(Stream_General, StreamPos, General_Recorded_Date);
             if ((IsFirmware || IsPentaxSoftware || IsNotModified) && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
+                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
             }
             if (Application_Name == Model.substr(7)) {
                 Fill(Stream_General, StreamPos, General_Encoded_Application_Name, Model, true);
@@ -4304,7 +4304,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         const auto& Application_Name = Retrieve(Stream_General, StreamPos, General_Encoded_Application_Name);
         if (!Application_Name.empty()
          && Application_Name == Retrieve(Stream_General, StreamPos, General_Encoded_Library_Name)
-         && (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Library_Version) || Retrieve(Stream_General, StreamPos, General_Encoded_Application_Version) == Retrieve(Stream_General, StreamPos, General_Encoded_Library_Version))) {
+         && (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Library_Version) || Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Version).Text_IsSame(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Library_Version)))) {
             Clear(Stream_General, StreamPos, General_Encoded_Library);
             Clear(Stream_General, StreamPos, General_Encoded_Library_CompanyName);
             Clear(Stream_General, StreamPos, General_Encoded_Library_Name);
@@ -4329,7 +4329,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
 
     // Remove synonyms
     auto RemoveSynonyms = [&](size_t Parameter_CompanyName, size_t Parameter_Model) {
-        const auto& CompanyName = Retrieve(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
+        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
         for (const auto& ToSearch : Model_Replace) {
             if (CompanyName == ToSearch.CompanyName) {
                 const auto& Model = Ztring(Retrieve(Stream_General, StreamPos, Parameter_Model)).MakeUpperCase().To_UTF8();
@@ -4463,7 +4463,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         if (Duration==0)
         {
             Duration=Retrieve_Value(Stream_General, 0, General_Duration).To_int64s();
-            DurationFromGeneral=Retrieve(Stream_General, 0, General_Format)!=Retrieve(Stream_Video, Pos, Audio_Format);
+            DurationFromGeneral=!Retrieve_Value(Stream_General, 0, General_Format).Text_IsSame(Retrieve_Value(Stream_Video, Pos, Audio_Format));
         }
         else
             DurationFromGeneral=false;
@@ -4471,7 +4471,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         if (Duration && FrameRate.To_float64())
         {
             Fill(Stream_Video, Pos, Video_FrameCount, (FrameRate*Duration/1000).Rounded());
-            if (DurationFromGeneral && Retrieve(Stream_Audio, Pos, Audio_Format)!=Retrieve(Stream_General, 0, General_Format))
+            if (DurationFromGeneral && !Retrieve_Value(Stream_Audio, Pos, Audio_Format).Text_IsSame(Retrieve_Value(Stream_General, 0, General_Format)))
             {
                 Fill(Stream_Video, Pos, "FrameCount_Source", "General_Duration");
                 Fill_SetOptions(Stream_Video, Pos, "FrameCount_Source", "N NTN");
@@ -4486,7 +4486,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         if (!Duration.empty())
         {
             Fill(Stream_Video, Pos, Video_Duration, Duration.Rounded());
-            Ztring Source=Retrieve(Stream_Video, Pos, "FrameCount_Source");
+            Variant Source=Retrieve_Value(Stream_Video, Pos, "FrameCount_Source");
             if (!Source.empty())
             {
                 Fill(Stream_Video, Pos, "Duration_Source", Source);
@@ -4560,9 +4560,9 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
     if (Retrieve_IsEmpty(Stream_Video, Pos, Video_ChromaSubsampling_String) && !Retrieve_IsEmpty(Stream_Video, Pos, Video_ChromaSubsampling))
     {
         if (Retrieve_IsEmpty(Stream_Video, Pos, Video_ChromaSubsampling_Position))
-            Fill(Stream_Video, Pos, Video_ChromaSubsampling_String, Retrieve(Stream_Video, Pos, Video_ChromaSubsampling));
+            Fill(Stream_Video, Pos, Video_ChromaSubsampling_String, Retrieve_Value(Stream_Video, Pos, Video_ChromaSubsampling));
         else
-            Fill(Stream_Video, Pos, Video_ChromaSubsampling_String, Retrieve(Stream_Video, Pos, Video_ChromaSubsampling)+__T(" (")+ Retrieve(Stream_Video, Pos, Video_ChromaSubsampling_Position)+__T(')'));
+            Fill(Stream_Video, Pos, Video_ChromaSubsampling_String, Retrieve_Value(Stream_Video, Pos, Video_ChromaSubsampling).To_UTF8()+" ("+Retrieve_Value(Stream_Video, Pos, Video_ChromaSubsampling_Position).To_UTF8()+')');
     }
 
     //MasteringDisplay_Luminance
@@ -4974,9 +4974,9 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
 void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
 {
     // 
-    if (Retrieve(Stream_Audio, Pos, Audio_StreamSize_Encoded)==Retrieve(Stream_Audio, Pos, Audio_StreamSize))
+    if (Retrieve_Value(Stream_Audio, Pos, Audio_StreamSize_Encoded).Text_IsSame(Retrieve_Value(Stream_Audio, Pos, Audio_StreamSize)))
         Clear(Stream_Audio, Pos, Audio_StreamSize_Encoded);
-    if (Retrieve(Stream_Audio, Pos, Audio_BitRate_Encoded)==Retrieve(Stream_Audio, Pos, Audio_BitRate))
+    if (Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Encoded).Text_IsSame(Retrieve_Value(Stream_Audio, Pos, Audio_BitRate)))
         Clear(Stream_Audio, Pos, Audio_BitRate_Encoded);
 
     //PCM with samples stored in more bits than their bit depth: the stream size from the container may be the encoded one
@@ -5020,12 +5020,12 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
              && Retrieve_Value(Stream_Audio, i  , Audio_Format)=="Dolby E"
              && Retrieve_Value(Stream_Audio, i+7, Audio_Format)=="Dolby E")
             {
-                Ztring NextStreamOrder=Retrieve(Stream_Audio, i, Audio_StreamOrder);
+                Variant NextStreamOrder=Retrieve_Value(Stream_Audio, i, Audio_StreamOrder);
                 Ztring NextID=Retrieve(Stream_Audio, i, Audio_ID);
                 size_t NextID_DashPos=NextID.rfind(__T('-'));
                 if (NextID_DashPos!=(size_t)-1)
                     NextID.erase(NextID_DashPos);
-                if (Retrieve(Stream_Audio, i+7, Audio_ID)==NextID+__T("-8"))
+                if (Retrieve_Value(Stream_Audio, i+7, Audio_ID)==NextID+__T("-8"))
                 {
                     OtherID_Count=7;
                     OtherStreamOrder=NextStreamOrder;
@@ -5035,7 +5035,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
                 NextID_DashPos=NextID.rfind(__T('-'));
                 if (NextID_DashPos!=(size_t)-1)
                     NextID.erase(NextID_DashPos);
-                if (Retrieve(Stream_Audio, i+7, Audio_ID_String)==NextID+__T("-8"))
+                if (Retrieve_Value(Stream_Audio, i+7, Audio_ID_String)==NextID+__T("-8"))
                 {
                     OtherID_String=NextID;
                 }
@@ -5141,11 +5141,11 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     //Channels
     if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Channel_s_))
     {
-        const Ztring& CodecID=Retrieve(Stream_Audio, Pos, Audio_CodecID);
-        if (CodecID==__T("samr")
-         || CodecID==__T("sawb")
-         || CodecID==__T("7A21")
-         || CodecID==__T("7A22"))
+        const Variant CodecID=Retrieve_Value(Stream_Audio, Pos, Audio_CodecID);
+        if (CodecID=="samr"
+         || CodecID=="sawb"
+         || CodecID=="7A21"
+         || CodecID=="7A22")
         Fill(Stream_Audio, Pos, Audio_Channel_s_, 1); //AMR is always with 1 channel
     }
 
@@ -5157,7 +5157,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
         if (!Duration.To_float64())
         {
             Duration=Retrieve_Value(Stream_General, 0, General_Duration);
-            DurationFromGeneral=Retrieve(Stream_General, 0, General_Format)!=Retrieve(Stream_Audio, Pos, Audio_Format);
+            DurationFromGeneral=!Retrieve_Value(Stream_General, 0, General_Format).Text_IsSame(Retrieve_Value(Stream_Audio, Pos, Audio_Format));
         }
         else
             DurationFromGeneral=false;
@@ -5165,7 +5165,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
         if (Duration.To_float64() && SamplingRate.To_float64())
         {
             Fill(Stream_Audio, Pos, Audio_SamplingCount, (Duration*SamplingRate/1000).Rounded());
-            if (DurationFromGeneral && Retrieve(Stream_Audio, Pos, Audio_Format)!=Retrieve(Stream_General, 0, General_Format))
+            if (DurationFromGeneral && !Retrieve_Value(Stream_Audio, Pos, Audio_Format).Text_IsSame(Retrieve_Value(Stream_General, 0, General_Format)))
             {
                 Fill(Stream_Audio, Pos, "SamplingCount_Source", "General_Duration");
                 Fill_SetOptions(Stream_Audio, Pos, "SamplingCount_Source", "N NTN");
@@ -5276,7 +5276,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
             if (Duration.To_float64())
             {
                 Fill(Stream_Audio, Pos, Audio_Duration, Duration.Rounded());
-                Ztring Source=Retrieve(Stream_Audio, Pos, "SamplingCount_Source");
+                Variant Source=Retrieve_Value(Stream_Audio, Pos, "SamplingCount_Source");
                 if (!Source.empty())
                 {
                     Fill(Stream_Audio, Pos, "Duration_Source", Source);
@@ -5503,7 +5503,7 @@ void File__Analyze::Streams_Finish_InterStreams()
     }
 
     //OverallBitRate if we have one Audio stream with bitrate
-    if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && Count_Get(Stream_Video) == 0 && Count_Get(Stream_Audio) == 1 && Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u() != 0 && (Retrieve(Stream_General, 0, General_Format) == Retrieve(Stream_Audio, 0, Audio_Format) || !Retrieve_IsEmpty(Stream_General, 0, General_HeaderSize)))
+    if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && Count_Get(Stream_Video) == 0 && Count_Get(Stream_Audio) == 1 && Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u() != 0 && (Retrieve_Value(Stream_General, 0, General_Format).Text_IsSame(Retrieve_Value(Stream_Audio, 0, Audio_Format)) || !Retrieve_IsEmpty(Stream_General, 0, General_HeaderSize)))
     {
         const Ztring& EncodedBitRate=Retrieve(Stream_Audio, 0, Audio_BitRate_Encoded);
         Fill(Stream_General, 0, General_OverallBitRate, EncodedBitRate.empty()?Retrieve(Stream_Audio, 0, Audio_BitRate):EncodedBitRate);
@@ -5513,7 +5513,7 @@ void File__Analyze::Streams_Finish_InterStreams()
     if (Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()!=0 && !Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
     {
         Variant Duration;
-        if (Count_Get(Stream_Video)==1 && Retrieve(Stream_General, 0, General_Duration)==Retrieve(Stream_Video, 0, General_Duration) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameRate))
+        if (Count_Get(Stream_Video)==1 && Retrieve_Value(Stream_General, 0, General_Duration).Text_IsSame(Retrieve_Value(Stream_Video, 0, General_Duration)) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameRate))
             Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, 0, Video_FrameCount), Retrieve_Value(Stream_Video, 0, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
         if (Duration.empty())
             Duration=Retrieve_Value(Stream_General, 0, General_Duration);
@@ -5527,7 +5527,7 @@ void File__Analyze::Streams_Finish_InterStreams()
     //Video bitrate can be the nominal one if <4s (bitrate estimation is not enough precise
     if (Count_Get(Stream_Video)==1 && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()<4000)
     {
-        Fill(Stream_Video, 0, Video_BitRate, Retrieve(Stream_Video, 0, Video_BitRate_Nominal));
+        Fill(Stream_Video, 0, Video_BitRate, Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal));
         Clear(Stream_Video, 0, Video_BitRate_Nominal);
     }
 
@@ -5723,34 +5723,34 @@ void File__Analyze::Streams_Finish_InterStreams()
     //FrameRate if General not filled
     if (Retrieve_IsEmpty(Stream_General, 0, General_FrameRate) && Count_Get(Stream_Video))
     {
-        Ztring FrameRate=Retrieve(Stream_Video, 0, Video_FrameRate);
+        Variant FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
         bool IsOk=true;
         if (FrameRate.empty())
         {
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
                 {
-                    Ztring FrameRate2=Retrieve((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_FrameRate));
-                    if (!FrameRate2.empty() && FrameRate2!=FrameRate)
+                    Variant FrameRate2=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_FrameRate));
+                    if (!FrameRate2.empty() && !FrameRate2.Text_IsSame(FrameRate))
                         IsOk=false;
                 }
         }
         if (IsOk)
-            Fill(Stream_General, 0, General_FrameRate, FrameRate);
+            Fill(Stream_General, 0, General_FrameRate, FrameRate.To_UTF8()); //As a text, FrameRate_Num and FrameRate_Den are only in the stream
     }
 
     //FrameCount if General not filled
     if (Retrieve_IsEmpty(Stream_General, 0, General_FrameCount) && Count_Get(Stream_Video) && Retrieve_IsEmpty(Stream_General, 0, "IsTruncated"))
     {
-        Ztring FrameCount=Retrieve(Stream_Video, 0, Video_FrameCount);
+        Variant FrameCount=Retrieve_Value(Stream_Video, 0, Video_FrameCount);
         bool IsOk=true;
         if (FrameCount.empty())
         {
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
                 {
-                    Ztring FrameCount2=Retrieve((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_FrameCount));
-                    if (!FrameCount2.empty() && FrameCount2!=FrameCount)
+                    Variant FrameCount2=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_FrameCount));
+                    if (!FrameCount2.empty() && !FrameCount2.Text_IsSame(FrameCount))
                         IsOk=false;
                 }
         }
@@ -5842,7 +5842,7 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
          || ParameterName==__T("Encoded_Application_Date"))
         && Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Application/String"))
     {
-        Ztring CompanyName=Retrieve(StreamKind, StreamPos, "Encoded_Application_CompanyName");
+        Variant CompanyName=Retrieve_Value(StreamKind, StreamPos, "Encoded_Application_CompanyName");
         Ztring Name=Retrieve(StreamKind, StreamPos, "Encoded_Application_Name");
         Ztring Version=Retrieve(StreamKind, StreamPos, "Encoded_Application_Version");
         Ztring Date=Retrieve(StreamKind, StreamPos, "Encoded_Application_Date");
@@ -5866,7 +5866,7 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
             Fill(StreamKind, StreamPos, "Encoded_Application/String", String, true);
         }
         else
-            Fill(StreamKind, StreamPos, "Encoded_Application/String", Retrieve(StreamKind, StreamPos, "Encoded_Application"), true);
+            Fill(StreamKind, StreamPos, "Encoded_Application/String", Retrieve_Value(StreamKind, StreamPos, "Encoded_Application"), true);
     }
 
     //Encoded_Library

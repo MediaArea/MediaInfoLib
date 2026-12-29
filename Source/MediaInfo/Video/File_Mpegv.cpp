@@ -2000,7 +2000,7 @@ void File_Mpegv::Streams_Update()
                 Ztring MuxingMode=Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
 
                 bool IsNewStream=false;
-                if (Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Get(Stream_Text, Pos, Text_ID))
+                if (Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Get(Stream_Text, Pos, Text_ID))
                 {
                     Stream_Prepare(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos);
                     for (size_t Text_Positions_Pos2=Text_Positions_Pos+1; Text_Positions_Pos2<Text_Positions.size(); Text_Positions_Pos2++)
@@ -2178,8 +2178,8 @@ void File_Mpegv::Streams_Fill()
      && profile_and_level_indication_profile<sizeof(Mpegv_profile_and_level_indication_profile)/sizeof(*Mpegv_profile_and_level_indication_profile)
      && profile_and_level_indication_level<sizeof(Mpegv_profile_and_level_indication_level)/sizeof(*Mpegv_profile_and_level_indication_level))
     {
-        Fill(Stream_Video, 0, Video_Format_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile])+__T("@")+Ztring().From_UTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level]));
-        Fill(Stream_Video, 0, Video_Codec_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile])+__T("@")+Ztring().From_UTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level]));
+        Fill(Stream_Video, 0, Video_Format_Profile, Text_FromUTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile], Unlimited)+"@"+Text_FromUTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level], Unlimited));
+        Fill(Stream_Video, 0, Video_Codec_Profile, Text_FromUTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile], Unlimited)+"@"+Text_FromUTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level], Unlimited));
     }
     else if (profile_and_level_indication_escape)
     {
@@ -2312,10 +2312,10 @@ void File_Mpegv::Streams_Fill()
         if (GA94_06_Parser)
         {
             Merge(*GA94_06_Parser, Stream_Video, 0, 0);
-            Ztring LawRating=GA94_06_Parser->Retrieve(Stream_General, 0, General_LawRating);
+            Variant LawRating=GA94_06_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=GA94_06_Parser->Retrieve(Stream_General, 0, General_Title);
+            Variant Title=GA94_06_Parser->Retrieve_Value(Stream_General, 0, General_Title);
             if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }

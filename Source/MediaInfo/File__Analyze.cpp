@@ -585,11 +585,11 @@ void conformance_data::Streams_Finish_Conformance()
                             if (FramePos.File_Offset_Max != (int64u)-1) {
                                 Offsets += '[';
                             }
-                            Offsets += "0x" + Ztring::ToZtring(FramePos.File_Offset_Min, 16).To_UTF8();
+                            Offsets += "0x" + To_Text(FramePos.File_Offset_Min, 16);
                             if (FramePos.File_Offset_Max != (int64u)-1) {
                                 Offsets += '.';
                                 Offsets += '.';
-                                Offsets += "0x" + Ztring::ToZtring(FramePos.File_Offset_Max, 16).To_UTF8();
+                                Offsets += "0x" + To_Text(FramePos.File_Offset_Max, 16);
                                 Offsets += ']';
                             }
                         }
@@ -1559,7 +1559,7 @@ void File__Analyze::Hash_Fill ()
         Ztring Temp;
         Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
         string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
-        if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
+        if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve_Value(Stream_General, 0, HashPos.c_str())==Temp)
             Clear(Stream_General, 0, HashPos.c_str());
         Fill(Stream_General, 0, HashPos.c_str(), Temp);
         if (Config->File_Names_Pos<=1)
@@ -3584,7 +3584,7 @@ void File__Analyze::Data_GoTo (int64u GoTo_)
 
     #if MEDIAINFO_TRACE
         if (ParserName)
-            Info(std::string(ParserName)+", jumping to offset "+Ztring::ToZtring(GoTo_, 16).To_UTF8());
+            Info(std::string(ParserName)+", jumping to offset "+To_Text(GoTo_, 16));
     #endif //MEDIAINFO_TRACE
     GoTo(GoTo_);
 }
@@ -4662,7 +4662,7 @@ void File__Analyze::GoTo (int64u GoTo, const char* ParserName)
             default                                         : //TODO: find a better way to display jumps, both XML and Text
         if (Element_Level>0)
             Element_End0(); //Element
-        Info(std::string(ParserName)+", jumping to offset "+Ztring::ToZtring(GoTo, 16).To_UTF8());
+        Info(std::string(ParserName)+", jumping to offset "+To_Text(GoTo, 16));
         if (MustElementBegin)
             Element_Level++; //Element
         }
@@ -5611,7 +5611,7 @@ string File__Analyze::CreateElementName()
         }
         Result += '0';
         Result += 'x';
-        Result += Ztring().From_Number(Element[i].Code, 16).To_UTF8();
+        Result += To_Text(Element[i].Code, 16);
         if (Result.back() >= '0' && Result.back() <= '9') {
             Result += '_';
         }

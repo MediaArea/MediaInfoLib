@@ -843,7 +843,7 @@ protected :
         Ztring VersionString;
         Ztring ToolkitVersion;
         Ztring Platform;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
     };
     typedef std::map<int128u, identification> identifications; //Key is InstanceUID of identification
     identifications Identifications;
@@ -939,7 +939,7 @@ protected :
         size_t   StreamPos;
         size_t   StreamPos_Initial;
         parsers Parsers;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         int64u Stream_Size;
         int64u Element_Size_Constant; //Size of parsed elements if it is always the same, 0 if no element is parsed, (int64u)-1 if not constant
         int64u Element_Size_Max; //Size of the largest parsed element
@@ -1053,7 +1053,7 @@ protected :
         int32u MaxRefLevel;
         int32u ColorRange;
         int128u ChannelAssignment;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         int16u BlockAlign;
         int32u QuantizationBits;
         int64u Duration;
@@ -1203,7 +1203,7 @@ protected :
     };
     typedef std::map<int128u, descriptor> descriptors; //Key is InstanceUID of Descriptor
     descriptors Descriptors;
-    void Descriptor_Fill(const char* Name, const Ztring& Value);
+    void Descriptor_Fill(const char* Name, const Variant& Value);
     void Descriptor_Type_Set(descriptor::type Type); //After the parsing of each item, the type is not set for a File Descriptor or a set of another type with the same Instance UID
     descriptor::type Descriptor_Type_Pending; //Type set by Descriptor_Type_Set() before the Instance UID item of the set
     bool SubDescriptor_IsDangling(const descriptors::iterator& Descriptor);
@@ -1497,11 +1497,11 @@ protected :
     std::vector<int128u> ArriDmSets_Order; //InstanceUIDs in file order
     std::set<int128u> ArriDmFrameworks; //InstanceUIDs
     std::vector<std::pair<std::string, Ztring> > ArriBinaryFields;
-    std::map<std::string, Ztring> ArriClipFields;
+    std::map<std::string, Variant> ArriClipFields;
     std::map<int128u, std::pair<Ztring, Ztring> > ArriClipParams; //Key: InstanceUID of set, value: name and version
     std::vector<int128u> ArriClipParams_Order; //InstanceUIDs in file order
     std::vector<int128u> ArriClipParams_Refs; //InstanceUIDs in referenced order
-    std::map<int128u, std::map<std::string, Ztring> > ArriClipObjects; //Key: InstanceUID of LUT or color space set
+    std::map<int128u, std::map<std::string, Variant> > ArriClipObjects; //Key: InstanceUID of LUT or color space set
     std::map<int128u, std::map<std::string, int128u> > ArriClipObjectRefs; //Key: InstanceUID of LUT set
     std::vector<int128u> ArriClipLuts_Refs; //InstanceUIDs in referenced order
     std::map<int8u, std::vector<std::pair<std::string, Ztring> > > ArriClipLooks; //Key: look index (Mini)

@@ -122,7 +122,7 @@ void File_Apv::Streams_Accept()
 
     Stream_Prepare(Stream_Video);
     Fill(Stream_Video, 0, Video_Format, "APV");
-    Fill(Stream_Video, 0, Video_Format_Profile, APV_Profile(frame_info_Current.profile_idc)+'@'+Ztring::ToZtring((float)frame_info_Current.level_idc / 30, 1).To_UTF8());
+    Fill(Stream_Video, 0, Video_Format_Profile, APV_Profile(frame_info_Current.profile_idc)+'@'+To_Text((float)frame_info_Current.level_idc / 30, 1));
     Fill(Stream_Video, 0, "band_idc", frame_info_Current.band_idc);
     Fill(Stream_Video, 0, Video_Width, frame_info_Current.frame_width);
     Fill(Stream_Video, 0, Video_Height, frame_info_Current.frame_height);

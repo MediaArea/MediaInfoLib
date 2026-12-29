@@ -308,7 +308,7 @@ void File_Mmt::Streams_Fill()
             case mmt_asset_type::hvc1 :
                 Stream_Prepare(Stream_Video);
                 Fill(Stream_Video, StreamPos_Last, Video_Format, "HEVC");
-                Fill(Stream_Video, StreamPos_Last, Video_CodecID, Ztring().From_CC4(Asset.Type));
+                Fill(Stream_Video, StreamPos_Last, Video_CodecID, To_Text_CC4(Asset.Type));
                 if (Asset.GroupId>=0 && !Asset.SelectionLevel)
                     Fill(Stream_Video, StreamPos_Last, Video_Default, "Yes");
                 break;

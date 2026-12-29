@@ -1172,7 +1172,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
 void File_Avc::Streams_Fill_subset(const std::vector<seq_parameter_set_struct*>::iterator seq_parameter_set_Item)
 {
     auto Profile=Avc_profile_level_string((*seq_parameter_set_Item)->profile_idc, (*seq_parameter_set_Item)->level_idc, (*seq_parameter_set_Item)->constraint_set_flags);
-    Ztring Profile_Base=Retrieve(Stream_Video, 0, Video_Format_Profile);
+    Variant Profile_Base=Retrieve_Value(Stream_Video, 0, Video_Format_Profile);
     Fill(Stream_Video, 0, Video_Format_Profile, Profile, true, true);
     if (!Profile_Base.empty())
         Fill(Stream_Video, 0, Video_Format_Profile, Profile_Base);
@@ -2590,7 +2590,7 @@ void File_Avc::slice_header()
                 }
                 if (IFrame_Count<=1 && TC_Current.IsSet())
                 {
-                    TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                    TimeCode TC_Previous(Retrieve_Value(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                     if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                         Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                     TC_Current=TimeCode();

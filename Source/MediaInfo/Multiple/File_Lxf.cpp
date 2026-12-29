@@ -251,10 +251,10 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
     {
         Merge(*Parser);
 
-        Ztring LawRating=Parser->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Parser->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Parser->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
 
@@ -275,7 +275,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
     }
     if (Container_StreamKind==Stream_Video)
         for (size_t Pos=Count_Get(Stream_Audio)-Parser->Count_Get(Stream_Audio); Pos<Count_Get(Stream_Audio); Pos++)
-            Fill(Stream_Audio, Pos, Audio_MuxingMode, Parser->Retrieve(Stream_General, 0, General_Format));
+            Fill(Stream_Audio, Pos, Audio_MuxingMode, Parser->Retrieve_Value(Stream_General, 0, General_Format));
 }
 
 //---------------------------------------------------------------------------
@@ -292,10 +292,10 @@ void File_Lxf::Streams_Finish()
             Merge(*Videos[2].Parsers[0], Stream_Text, Pos, Pos);
         }
 
-        Ztring LawRating=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Videos[2].Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Videos[2].Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }

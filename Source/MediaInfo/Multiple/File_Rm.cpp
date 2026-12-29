@@ -439,7 +439,7 @@ void File_Rm::MDPR_realvideo()
     Stream_Prepare(Stream_Video);
     if (FromMKV_StreamType==Stream_Max) //Using the one from the container
         CodecID_Fill(Ztring().From_CC4(Codec), Stream_Video, StreamPos_Last, InfoCodecID_Format_Real);
-    Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(Codec));
+    Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Codec));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width); //Width
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height); //Height
     switch (FrameRate)
@@ -573,7 +573,7 @@ void File_Rm::MDPR_realaudio()
     {
         if (FromMKV_StreamType==Stream_Max) //Using the one from the container
             CodecID_Fill(Ztring().From_CC4(FourCC5), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
-        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Ztring().From_CC4(FourCC5));
+        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, To_Text_CC4(FourCC5));
     }
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, Samplerate);
     Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, Samplesize);

@@ -618,13 +618,13 @@ string Fims_Transform_Video(string &ToReturn, MediaInfo_Internal &MI, size_t Str
         }
         if (factorNumerator.empty())
         {
-            factorNumerator=Ztring::ToZtring(Variant::From_Text(FrameRateString).To_float64()*1000, 0).To_UTF8();
+            factorNumerator=To_Text(Variant::From_Text(FrameRateString).To_float64()*1000, 0);
             factorDenominator="1000";
         }
         ToReturn+="\t\t\t\t\t<bms:frameRate";
         ToReturn+=" numerator=\""+Fims_XML_Encode(factorNumerator)+"\"";
         ToReturn+=" denominator=\""+Fims_XML_Encode(factorDenominator)+"\"";
-        ToReturn+=">"+Ztring::ToZtring(Variant::From_Text(FrameRateString).To_float64(), 0).To_UTF8();
+        ToReturn+=">"+To_Text(Variant::From_Text(FrameRateString).To_float64(), 0);
         ToReturn+="</bms:frameRate>\n";
     }
 
@@ -641,13 +641,13 @@ string Fims_Transform_Video(string &ToReturn, MediaInfo_Internal &MI, size_t Str
         }
         if (factorNumerator.empty())
         {
-            factorNumerator=Ztring::ToZtring(Variant::From_Text(AspectRatioString).To_float64()*1000, 0).To_UTF8();
+            factorNumerator=To_Text(Variant::From_Text(AspectRatioString).To_float64()*1000, 0);
             factorDenominator="1000";
         }
         ToReturn+="\t\t\t\t\t<bms:aspectRatio";
         ToReturn+=" numerator=\""+Fims_XML_Encode(factorNumerator)+"\"";
         ToReturn+=" denominator=\""+Fims_XML_Encode(factorDenominator)+"\"";
-        ToReturn+=">"+Ztring::ToZtring(MI.Retrieve(Stream_Video, StreamPos, Video_DisplayAspectRatio).To_float64(), 0).To_UTF8();
+        ToReturn+=">"+To_Text(MI.Retrieve(Stream_Video, StreamPos, Video_DisplayAspectRatio).To_float64(), 0);
         ToReturn+="</bms:aspectRatio>\n";
     }
 
@@ -660,15 +660,15 @@ string Fims_Transform_Video(string &ToReturn, MediaInfo_Internal &MI, size_t Str
         if (TermID)
         {
             typeLabel=VideoCompressionCodeCS_Name(TermID, MI, StreamPos);
-            TermID_String=Ztring::ToZtring(TermID/10000).To_UTF8();
+            TermID_String=To_Text(TermID/10000);
             if (TermID%10000)
             {
                 TermID_String+='.';
-                TermID_String+=Ztring::ToZtring((TermID%10000)/100).To_UTF8();
+                TermID_String+=To_Text((TermID%10000)/100);
                 if (TermID%100)
                 {
                     TermID_String+='.';
-                    TermID_String+=Ztring::ToZtring(TermID%100).To_UTF8();
+                    TermID_String+=To_Text(TermID%100);
                 }
             }
         }
@@ -823,15 +823,15 @@ string Fims_Transform_Audio(string &ToReturn, MediaInfo_Internal &MI, size_t Str
         if (TermID)
         {
             typeLabel=Fims_AudioCompressionCodeCS_Name(TermID, MI, StreamPos);
-            TermID_String=Ztring::ToZtring(TermID/10000).To_UTF8();
+            TermID_String=To_Text(TermID/10000);
             if (TermID%10000)
             {
                 TermID_String+='.';
-                TermID_String+=Ztring::ToZtring((TermID%10000)/100).To_UTF8();
+                TermID_String+=To_Text((TermID%10000)/100);
                 if (TermID%100)
                 {
                     TermID_String+='.';
-                    TermID_String+=Ztring::ToZtring(TermID%100).To_UTF8();
+                    TermID_String+=To_Text(TermID%100);
                 }
             }
         }
@@ -1130,7 +1130,7 @@ string Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
             if (Version<Version_1_2 && Pos==1)
             {
                 ToReturn+="\t\t\t\t<!-- Not valid in XSD\n";
-                ToReturn+="\t\t\t\t"+Ztring::ToZtring(MI.Count_Get(Stream_Video)-1).To_UTF8()+" additional video streams\n";
+                ToReturn+="\t\t\t\t"+To_Text(MI.Count_Get(Stream_Video)-1)+" additional video streams\n";
                 ToReturn+="\t\t\t\t-->\n";
                 break;
             }
@@ -1143,7 +1143,7 @@ string Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
             if (Version<Version_1_2 && Pos==1)
             {
                 ToReturn+="\t\t\t\t<!-- Not valid in XSD\n";
-                ToReturn+="\t\t\t\t"+Ztring::ToZtring(MI.Count_Get(Stream_Audio)-1).To_UTF8()+" additional audio streams\n";
+                ToReturn+="\t\t\t\t"+To_Text(MI.Count_Get(Stream_Audio)-1)+" additional audio streams\n";
                 ToReturn+="\t\t\t\t-->\n";
                 break;
             }
@@ -1299,10 +1299,10 @@ string Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
         DurationS+=Seconds%60;
         string Duration;
         if (DurationH)
-            Duration+=Ztring::ToZtring(DurationH).To_UTF8()+'H';
+            Duration+=To_Text(DurationH)+'H';
         if (DurationM)
-            Duration+=Ztring::ToZtring(DurationM).To_UTF8()+'M';
-        Duration+=Ztring::ToZtring(DurationS, 3).To_UTF8()+'S';
+            Duration+=To_Text(DurationM)+'M';
+        Duration+=To_Text(DurationS, 3)+'S';
         ToReturn+="\t\t\t<bms:duration>\n";
         ToReturn+="\t\t\t\t<tim:normalPlayTime>PT"+Fims_XML_Encode(Duration)+"</tim:normalPlayTime>\n";
         ToReturn+="\t\t\t</bms:duration>\n";
@@ -1506,14 +1506,14 @@ string Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
             size_t Pos=1;
             for (;;)
             {
-                string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, Ztring::ToZtring(Pos).To_UTF8()).To_UTF8();
+                string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, To_Text(Pos)).To_UTF8();
                 if (Content.empty())
                     break;
 
                 string Begin=Text_SubString(Content, string(), " + ");
                 string Duration=Text_SubString(Content, " + ", " = ");
 
-                ToReturn+="\t\t\t\t<desc:part partNumber=\""+Ztring::ToZtring(Pos).To_UTF8()+"\" partTotalNumber=\""+Fims_XML_Encode(MI.Retrieve(Stream_Other, As11_Segmentation_Pos, "PartTotal").To_UTF8())+"\">\n";
+                ToReturn+="\t\t\t\t<desc:part partNumber=\""+To_Text(Pos)+"\" partTotalNumber=\""+Fims_XML_Encode(MI.Retrieve(Stream_Other, As11_Segmentation_Pos, "PartTotal").To_UTF8())+"\">\n";
                 ToReturn+="\t\t\t\t\t<desc:partStartTime>\n";
                 ToReturn+="\t\t\t\t\t\t<tim:timecode>"+Fims_XML_Encode(Begin)+"</tim:timecode>\n";
                 ToReturn+="\t\t\t\t\t</desc:partStartTime>\n";

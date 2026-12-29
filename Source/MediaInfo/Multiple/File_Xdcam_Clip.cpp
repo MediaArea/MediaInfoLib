@@ -108,8 +108,8 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                     if (MI.Open(MXF_File))
                     {
                         //MediaInfo::Option_Static(__T("ReadByHuman"), ReadByHuman?__T("1"):__T("0"));
-                        Ztring Recorded_Date_Temp=Retrieve(Stream_General, 0, General_Recorded_Date);
-                        Ztring Tagged_Date_Temp=Retrieve(Stream_General, 0, General_Tagged_Date);
+                        Variant Recorded_Date_Temp=Retrieve_Value(Stream_General, 0, General_Recorded_Date);
+                        Variant Tagged_Date_Temp=Retrieve_Value(Stream_General, 0, General_Tagged_Date);
                         Merge(MI);
                         if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
                             Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date_Temp);

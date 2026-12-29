@@ -84,7 +84,7 @@ static string Mz_Machine(int16u Machine)
     for (const auto& Item : Mz_Machine_Data)
         if (Item.ID == Machine)
             return Item.Name;
-    return "0x" + Ztring().From_CC2(Machine).To_UTF8();
+    return "0x" + To_Text_CC2(Machine);
 }
 
 const char* Mz_Windows_Subsystem[]{
@@ -541,7 +541,7 @@ void File_Mz::Parse_ExtendedDllCharacteristics() {
 
     FILLING_BEGIN();
     if (Ex_DLLCharacteristics_bits) {
-        string DLL_Characteristics = Retrieve(Stream_General, 0, "Format_Settings").To_UTF8();
+        string DLL_Characteristics = Retrieve_Value(Stream_General, 0, "Format_Settings").To_UTF8();
         if (Ex_DLLCharacteristics_bits & 0x0001) {
             if (!DLL_Characteristics.empty())
                 DLL_Characteristics += ", ";

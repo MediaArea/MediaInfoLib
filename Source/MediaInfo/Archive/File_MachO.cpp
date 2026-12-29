@@ -68,7 +68,7 @@ string MachO_cputype(int32u cputype) {
     case 0x00000011: return "RS/6000";
     case 0x00000012: return "PowerPC";
     case 0x01000012: return "PowerPC 64-bit";
-    default: return "0x" + Ztring().From_CC4(cputype).To_UTF8();
+    default: return "0x" + To_Text_CC4(cputype);
     }
 }
 
@@ -87,7 +87,7 @@ string MachO_filetype(int32u filetype) {
     case 0x00000009: return "Shared library stub for static linking only";
     case 0x0000000A: return "Companion file with only debug sections";
     case 0x0000000B: return "x86_64 kexts";
-    default: return "0x" + Ztring().From_CC4(filetype).To_UTF8();
+    default: return "0x" + To_Text_CC4(filetype);
     }
 }
 

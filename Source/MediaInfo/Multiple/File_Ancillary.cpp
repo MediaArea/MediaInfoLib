@@ -307,10 +307,10 @@ void File_Ancillary::Streams_Finish()
                 WrappingType_Fill(Stream_Text, StreamPos_Last, 0x6101);
             }
 
-            Ztring LawRating=Cdp_Parser->Retrieve(Stream_General, 0, General_LawRating);
+            Variant LawRating=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=Cdp_Parser->Retrieve(Stream_General, 0, General_Title);
+            Variant Title=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_Title);
             if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }
@@ -329,10 +329,10 @@ void File_Ancillary::Streams_Finish()
                     WrappingType_Fill(Stream_Text, StreamPos_Last, WrappingTypes_Eia608[&Eia608_Parser-Eia608_Parsers]);
                 }
 
-                Ztring LawRating=Eia608_Parser->Retrieve(Stream_General, 0, General_LawRating);
+                Variant LawRating=Eia608_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                Ztring Title=Eia608_Parser->Retrieve(Stream_General, 0, General_Title);
+                Variant Title=Eia608_Parser->Retrieve_Value(Stream_General, 0, General_Title);
                 if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
             }
@@ -389,7 +389,7 @@ void File_Ancillary::Streams_Finish()
             for (perid::iterator Stream = Unknown[i][j].begin(); Stream!=Unknown[i][j].end(); ++Stream)
             {
                 Stream_Prepare(Stream->second.StreamKind);
-                for (std::map<string, Ztring>::iterator Info=Stream->second.Infos.begin(); Info!=Stream->second.Infos.end(); ++Info)
+                for (std::map<string, Variant>::iterator Info=Stream->second.Infos.begin(); Info!=Stream->second.Infos.end(); ++Info)
                     Fill(Stream->second.StreamKind, StreamPos_Last, Info->first.c_str(), Info->second);
                 WrappingType_Fill(Stream->second.StreamKind, StreamPos_Last, WrappingTypes_Unknown[(int16u)((i<<8)|j)][Stream->first]);
             }
@@ -833,7 +833,7 @@ void File_Ancillary::Data_Parse()
                                                 case 0x19: Unknown[DataID][SecondaryDataID][string()].Infos["Format"]="ISAN"; break;
                                                 case 0x20:
                                                 case 0x40: Unknown[DataID][SecondaryDataID][string()].Infos["Format"]="UMID"; break;
-                                                default  : Unknown[DataID][SecondaryDataID][string()].Infos["Format"]=Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID);
+                                                default  : Unknown[DataID][SecondaryDataID][string()].Infos["Format"]=To_Text_CC1(DataID)+'-'+To_Text_CC1(SecondaryDataID);
                                             }
 
                                             Unknown[DataID][SecondaryDataID][string()].Infos["MuxingMode"]="Ancillary data / SMPTE RP 223";
@@ -859,7 +859,7 @@ void File_Ancillary::Data_Parse()
                                         {
                                             Unknown[DataID][SecondaryDataID][string()].Infos["Format"]="Audio Metadata";
                                             if (SecondaryDataID>1)
-                                                Unknown[DataID][SecondaryDataID][string()].Infos["Format_Settings"]=__T("Channel pair ")+Ztring::ToZtring((SecondaryDataID-1)*2-1)+__T('/')+Ztring::ToZtring((SecondaryDataID-1)*2);
+                                                Unknown[DataID][SecondaryDataID][string()].Infos["Format_Settings"]="Channel pair "+To_Text((SecondaryDataID-1)*2-1)+'/'+To_Text((SecondaryDataID-1)*2);
                                             Unknown[DataID][SecondaryDataID][string()].Infos["MuxingMode"]="Ancillary data / SMPTE ST 2020";
                                         }
                                         break;
@@ -931,16 +931,16 @@ void File_Ancillary::Data_Parse()
                                         Open_Buffer_Init(&Parser);
                                         Open_Buffer_Continue(&Parser, Payload, (size_t)DataCount);
 
-                                        string Unique=Ztring().From_Number(LineNumber).To_UTF8()+(LineNumber_IsSecondField?"IsSecondField":"")+Parser.Settings;
+                                        string Unique=To_Text(LineNumber)+(LineNumber_IsSecondField?"IsSecondField":"")+Parser.Settings;
                                         if (TestAndPrepare(&Unique))
                                         {
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Type"]="Time code";
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Format"]="SMPTE ATC";
-                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_FirstFrame"].From_UTF8(Parser.TimeCode_FirstFrame.c_str());
-                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_Settings"].From_UTF8(Parser.Settings.c_str());
+                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_FirstFrame"]=Ztring().From_UTF8(Parser.TimeCode_FirstFrame.c_str());
+                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_Settings"]=Ztring().From_UTF8(Parser.Settings.c_str());
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["MuxingMode"]="Ancillary data / SMPTE RP 188";
                                             if (LineNumber!=(int32u)-1)
-                                                Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]=__T("Line")+Ztring::ToZtring(LineNumber);
+                                                Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]="Line"+To_Text(LineNumber);
                                             if (LineNumber_IsSecondField)
                                                 Unknown[DataID][SecondaryDataID][Unique].Infos["IsSecondField"]="Yes";
                                         }
@@ -1054,28 +1054,28 @@ void File_Ancillary::Data_Parse()
                             case 0x64 : // (from SMPTE RP 196)
                                         // LTC in HANC space
                                         {
-                                        string Unique=Ztring().From_Number(LineNumber).To_UTF8();
+                                        string Unique=To_Text(LineNumber);
                                         if (TestAndPrepare(&Unique))
                                         {
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Type"]="Time code";
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Format"]="LTC";
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["MuxingMode"]="Ancillary data / SMPTE RP 196";
                                             if (LineNumber!=(int32u)-1)
-                                                Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]=__T("Line")+Ztring::ToZtring(LineNumber);
+                                                Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]="Line"+To_Text(LineNumber);
                                         }
                                         }
                                         break;
                             case 0x7F : // (from SMPTE RP 196)
                                         // VITC in HANC space
                                         {
-                                        string Unique=Ztring().From_Number(LineNumber).To_UTF8();
+                                        string Unique=To_Text(LineNumber);
                                         if (TestAndPrepare(&Unique))
                                         {
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Type"]="Time code";
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Format"]="VITC";
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["MuxingMode"]="Ancillary data / SMPTE RP 196";
                                             if (LineNumber!=(int32u)-1)
-                                                Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]=__T("Line")+Ztring::ToZtring(LineNumber);
+                                                Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]="Line"+To_Text(LineNumber);
                                         }
                                         }
                                         break;
@@ -1108,7 +1108,7 @@ void File_Ancillary::SetDefaultFormat()
 {
     if (TestAndPrepare())
     {
-        Unknown[DataID][SecondaryDataID][string()].Infos["Format"]=Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID);
+        Unknown[DataID][SecondaryDataID][string()].Infos["Format"]=To_Text_CC1(DataID)+'-'+To_Text_CC1(SecondaryDataID);
     }
 }
 //---------------------------------------------------------------------------

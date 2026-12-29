@@ -519,7 +519,7 @@ void File_Flv::Streams_Fill()
     //Coherency
     if (Count_Get(Stream_Video) && Count_Get(Stream_Audio) && !Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
     {
-        Fill(Stream_General, 0, General_OverallBitRate, Retrieve(Stream_Video, 0, Video_BitRate));
+        Fill(Stream_General, 0, General_OverallBitRate, Retrieve_Value(Stream_Video, 0, Video_BitRate));
         Clear(Stream_Video, 0, Video_BitRate);
     }
 

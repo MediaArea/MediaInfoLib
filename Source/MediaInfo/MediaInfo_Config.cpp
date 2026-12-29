@@ -4334,7 +4334,7 @@ void MediaInfo_Config::Event_Send (const int8u* Data_Content, size_t Data_Size)
     if (Event_CallBackFunction)
     {
         MEDIAINFO_DEBUG1(   "Event",
-                            Debug+=", EventID=";Debug+=Ztring::ToZtring(LittleEndian2int32u(Data_Content), 16).To_UTF8();)
+                            Debug+=", EventID=";Debug+=To_Text(LittleEndian2int32u(Data_Content), 16);)
 
         Event_CallBackFunction ((unsigned char*)Data_Content, Data_Size, Event_UserHandler);
 
@@ -4353,7 +4353,7 @@ void MediaInfo_Config::Event_Send (const int8u* Data_Content, size_t Data_Size, 
     if (Event_CallBackFunction)
     {
         MEDIAINFO_DEBUG1(   "Event",
-                            Debug+=", EventID=";Debug+=Ztring::ToZtring(LittleEndian2int32u(Data_Content), 16).To_UTF8();)
+                            Debug+=", EventID=";Debug+=To_Text(LittleEndian2int32u(Data_Content), 16);)
 
         Event_CallBackFunction ((unsigned char*)Data_Content, Data_Size, Event_UserHandler);
 

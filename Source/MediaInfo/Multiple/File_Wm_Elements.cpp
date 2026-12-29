@@ -297,7 +297,7 @@ void File_Wm::Header_StreamProperties ()
     if (Stream_Number&0x8000)
     {
         Param_Info1("Encrypted Content");
-        Stream[Stream_Number&0x007F].Info["Encryption"]=__T("Encrypted");
+        Stream[Stream_Number&0x007F].Info["Encryption"]="Encrypted";
     }
     Stream_Number&=0x007F; //Only 7bits
     Element_Info1(Stream_Number);
@@ -332,8 +332,8 @@ void File_Wm::Header_StreamProperties ()
     stream& StreamItem = Stream[Stream_Number];
     StreamItem.StreamKind=StreamKind_Last;
     StreamItem.StreamPos=StreamPos_Last;
-    StreamItem.Info["ID"].From_Number(Stream_Number);
-    StreamItem.Info["StreamOrder"].From_Number(Header_StreamProperties_StreamOrder);
+    StreamItem.Info["ID"]=Variant(Stream_Number);
+    StreamItem.Info["StreamOrder"]=Variant(Header_StreamProperties_StreamOrder);
     Header_StreamProperties_StreamOrder++;
 }
 
@@ -494,8 +494,8 @@ void File_Wm::Header_StreamProperties_Video ()
     Stream_Prepare(Stream_Video);
     Stream[Stream_Number].IsCreated=true;
     CodecID_Fill(Ztring().From_CC4(Compression), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
-    Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(Compression)); //May be replaced by codec parser
-    Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, Ztring().From_CC4(Compression));
+    Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Compression)); //May be replaced by codec parser
+    Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, To_Text_CC4(Compression));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width);
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height);
     if (Resolution>0)
@@ -867,13 +867,13 @@ void File_Wm::Header_HeaderExtension_Metadata()
         {
             AspectRatioX=Data.To_float32();
             if (AspectRatioX && AspectRatioY)
-                Stream[StreamNumber].Info["PixelAspectRatio"].From_Number(AspectRatioX/AspectRatioY, 3);
+                Stream[StreamNumber].Info["PixelAspectRatio"]=Variant(AspectRatioX/AspectRatioY, 3);
         }
         else if (Name==__T("AspectRatioY"))
         {
             AspectRatioY=Data.To_float32();
             if (AspectRatioX && AspectRatioY)
-                Stream[StreamNumber].Info["PixelAspectRatio"].From_Number(AspectRatioX/AspectRatioY, 3);
+                Stream[StreamNumber].Info["PixelAspectRatio"]=Variant(AspectRatioX/AspectRatioY, 3);
         }
         else if (Name==__T("DeviceConformanceTemplate"))
         {
@@ -1220,7 +1220,7 @@ void File_Wm::Header_ExtendedContentDescription()
                 Fill(Stream_General, 0, General_Album, Value);
             else if (Name==__T("WM/AlbumArtist"))
             {
-                const Ztring& Previous=Retrieve(Stream_General, 0, General_Performer);
+                const Variant Previous=Retrieve_Value(Stream_General, 0, General_Performer);
                 if (!Previous.empty() && Previous != Value)
                     Fill(Stream_General, 0, General_Accompaniment, Previous); // Microsoft "Contributing artists"
                 Fill(Stream_General, 0, General_Performer, Value, true);

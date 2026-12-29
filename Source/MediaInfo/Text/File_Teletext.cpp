@@ -107,12 +107,12 @@ void File_Teletext::Streams_Finish()
     if (Teletexts && !Teletexts->empty())
         for (std::map<int16u, teletext>::iterator Teletext=Teletexts->begin(); Teletext!=Teletexts->end(); ++Teletext)
         {
-            std::map<std::string, Ztring>::iterator Info_Format=Teletext->second.Infos.find("Format");
-            Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second==__T("Teletext"))?Stream_Other:Stream_Text);
+            std::map<std::string, Variant>::iterator Info_Format=Teletext->second.Infos.find("Format");
+            Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second=="Teletext")?Stream_Other:Stream_Text);
             Fill(StreamKind_Last, StreamPos_Last, General_ID, Teletext->first, 10, true);
             Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Teletext->first, 10, true);
 
-            for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {
                 if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                     Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
@@ -122,7 +122,7 @@ void File_Teletext::Streams_Finish()
         for (streams::iterator Stream = Streams.begin(); Stream != Streams.end(); ++Stream)
         {
             Stream_Prepare(Stream->second.IsSubtitle?Stream_Text:Stream_Other);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID, Ztring::ToZtring(Stream->first, 16));
+            Fill(StreamKind_Last, StreamPos_Last, General_ID, To_Text(Stream->first, 16));
             Fill(StreamKind_Last, StreamPos_Last, "Format", Stream->second.IsSubtitle?"Teletext Subtitle":"Teletext");
         }
 }

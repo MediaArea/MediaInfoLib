@@ -374,7 +374,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
         Skip_S1(7,                                              "reserved");
         Get_SB (   auto_trim,                                   "auto_trim");
         BS_End();
-        string FieldPrefix="Dolby_Atmos_Metadata TrimMode TrimMode"+Ztring::ToZtring(cfg).To_UTF8()+'i';
+        string FieldPrefix="Dolby_Atmos_Metadata TrimMode TrimMode"+To_Text(cfg)+'i';
         Fill(Stream_Audio, 0, FieldPrefix.c_str(), auto_trim?"Automatic":"Manual");
         TrimAutoSet.set(auto_trim);
         if (auto_trim)
@@ -414,21 +414,21 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
             {
                 Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Center").c_str(), center_trim);
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Center").c_str(), "N NTY");
-                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Center/String").c_str(), Ztring::ToZtring(center_trim, 2)+__T(" dB"));
+                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Center/String").c_str(), To_Text(center_trim, 2)+" dB");
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Center/String").c_str(), "Y NTN");
             }
             if (surround_trim)
             {
                 Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Surround").c_str(), surround_trim);
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Surround").c_str(), "N NTY");
-                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Surround/String").c_str(), Ztring::ToZtring(surround_trim, 2)+__T(" dB"));
+                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Surround/String").c_str(), To_Text(surround_trim, 2)+" dB");
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Surround/String").c_str(), "Y NTN");
             }
             if (height_trim)
             {
                 Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Height").c_str(), height_trim);
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Height").c_str(), "N NTY");
-                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Height/String").c_str(), Ztring::ToZtring(height_trim, 2)+__T(" dB"));
+                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Height/String").c_str(), To_Text(height_trim, 2)+" dB");
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Height/String").c_str(), "Y NTN");
             }
             if (frontback_balance_ohfl_amount)
@@ -459,7 +459,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
         {
             for (int cfg=0; cfg<9; cfg++)
             {
-                Fill_SetOptions(Stream_Audio, 0, (string("Dolby_Atmos_Metadata TrimMode TrimMode")+Ztring::ToZtring(cfg).To_UTF8()+'i').c_str(), "N NTY");
+                Fill_SetOptions(Stream_Audio, 0, (string("Dolby_Atmos_Metadata TrimMode TrimMode")+To_Text(cfg)+'i').c_str(), "N NTY");
             }
         }
     }
@@ -478,9 +478,9 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
             /*
             if (trim_bypass<2)
             {
-                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+Ztring::ToZtring(obj).To_UTF8()).c_str(), trim_bypass_Name[trim_bypass]);
-                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+Ztring::ToZtring(obj).To_UTF8()+" TrimApplied").c_str(), trim_bypass?"Yes":"No");
-                Fill_SetOptions(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+Ztring::ToZtring(obj).To_UTF8()+" TrimApplied").c_str(), "N NTY");
+                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+To_Text(obj)).c_str(), trim_bypass_Name[trim_bypass]);
+                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+To_Text(obj)+" TrimApplied").c_str(), trim_bypass?"Yes":"No");
+                Fill_SetOptions(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+To_Text(obj)+" TrimApplied").c_str(), "N NTY");
             }
             */
             Element_End0();
@@ -557,7 +557,7 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
     int64u NumberOfObjects=In.Retrieve_Value(Stream_Audio, 0, "NumberOfObjects");
     for (size_t i=0; i<NumberOfObjects; i++)
     {
-        string Name="Object"+Ztring::ToZtring(i).To_UTF8();
+        string Name="Object"+To_Text(i);
         const Ztring& LinkedTos=In.Retrieve(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str());
         ZtringList LinkedToList;
         LinkedToList.Separator_Set(0, " + ");

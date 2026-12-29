@@ -426,7 +426,7 @@ bool File_Xmp::FileHeader_Begin()
 
     GainMap_Fill();
 
-    auto application = Retrieve(Stream_General, 0, General_Encoded_Application).To_UTF8();
+    auto application = Retrieve_Value(Stream_General, 0, General_Encoded_Application).To_UTF8();
     if (application == "GIMP" && !gimp_version.empty()) {
         application += " " + gimp_version;
         Fill(Stream_General, 0, General_Encoded_Application, application, true, true);

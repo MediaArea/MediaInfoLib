@@ -159,7 +159,7 @@ void File_Ivf::FileHeader_Parse()
             StreamSize_Overhead=header_size+12*(int64u)frame_count; //Overhead is 12 byte per frame
         }
 
-        auto const Format = Retrieve(Stream_Video, 0, Video_Format).To_UTF8();
+        auto const Format = Retrieve_Value(Stream_Video, 0, Video_Format).To_UTF8();
         #if defined(MEDIAINFO_AV1_YES)
             if (Format == "AV1") {
                 MI.reset(new File_Av1());

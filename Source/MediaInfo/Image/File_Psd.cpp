@@ -283,7 +283,7 @@ static string Psd_Tag_Description(int16u Tag_ID)
             return Elements::Desc[Pos].Description;
     }
 #endif //MEDIAINFO_TRACE
-    return Ztring::ToZtring_From_CC2(Tag_ID).To_UTF8();
+    return To_Text_CC2(Tag_ID);
 }
 
 //***************************************************************************

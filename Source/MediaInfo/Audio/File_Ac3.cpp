@@ -239,7 +239,7 @@ const char* AC3_dmixmod[]=
 //---------------------------------------------------------------------------
 extern string AC3_Level_Value(int8u Index, float Start, float Multiplier)
 {
-    return Index == 7 ? string("-inf") : Ztring::ToZtring((Start - (int)Index * Multiplier), 1).To_UTF8();
+    return Index == 7 ? string("-inf") : To_Text((Start - (int)Index * Multiplier), 1);
 }
 
 //---------------------------------------------------------------------------
@@ -1555,7 +1555,7 @@ void File_Ac3::Streams_Fill()
             const Presentation& Presentation_Current = presentations[p];
             if (AC3_TrueHD_Presentation_IsHidden(p, Presentation_Current.presentation))
                 continue; //Illegal or same audio as another presentation
-            string P = Ztring(__T("Presentation") + Ztring::ToZtring(Pos++)).To_UTF8();
+            string P = ("Presentation"+To_Text(Pos++));
             if (p == p_16ch) {
                 Fill(Stream_Audio, 0, P.c_str(), "16-ch presentation");
                 Fill(Stream_Audio, 0, (P + " LinkedTo_Substream_Pos").c_str(), AC3_TrueHD_ExtendedSubstreamInfoNum(Presentation_Current.presentation));
@@ -1601,10 +1601,10 @@ void File_Ac3::Streams_Fill()
     for (size_t StreamPos=0; StreamPos<Programs_StreamCount; StreamPos++)
         Streams_Fill_PerProgram(StreamPos, Programs.empty()?0:Programs[StreamPos], HasJOC && !StreamPos); //Objects are in the first program
 
-    Fill(Stream_General, 0, General_Format, Retrieve(Stream_Audio, 0, Audio_Format), true);
-    Fill(Stream_General, 0, General_Format_Profile, Retrieve(Stream_Audio, 0, Audio_Format_Profile));
-    Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Audio, 0, Audio_Format_Commercial_IfAny));
-    Fill(Stream_General, 0, General_InternetMediaType, Retrieve(Stream_Audio, 0, Audio_InternetMediaType), true);
+    Fill(Stream_General, 0, General_Format, Retrieve_Value(Stream_Audio, 0, Audio_Format), true);
+    Fill(Stream_General, 0, General_Format_Profile, Retrieve_Value(Stream_Audio, 0, Audio_Format_Profile));
+    Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve_Value(Stream_Audio, 0, Audio_Format_Commercial_IfAny));
+    Fill(Stream_General, 0, General_InternetMediaType, Retrieve_Value(Stream_Audio, 0, Audio_InternetMediaType), true);
 }
 
 //---------------------------------------------------------------------------
@@ -1675,9 +1675,9 @@ void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
         }
     }
     if (!Retrieve_IsEmpty(Stream_Audio, StreamPos, Audio_Format_Profile))
-        Fill(Stream_Audio, StreamPos, Audio_Format_Profile, Retrieve(Stream_Audio, StreamPos, Audio_Format));
+        Fill(Stream_Audio, StreamPos, Audio_Format_Profile, Retrieve_Value(Stream_Audio, StreamPos, Audio_Format));
     if (!Retrieve_IsEmpty(Stream_Audio, StreamPos, Audio_Codec_Profile))
-        Fill(Stream_Audio, StreamPos, Audio_Codec_Profile, Retrieve(Stream_Audio, StreamPos, Audio_Format));
+        Fill(Stream_Audio, StreamPos, Audio_Codec_Profile, Retrieve_Value(Stream_Audio, StreamPos, Audio_Format));
     Fill(Stream_Audio, StreamPos, Audio_ServiceKind, AC3_Mode[AC3_Mode_Pos(bsmod_Max[Program][0], acmod_Max[Program][0])]);
     Fill(Stream_Audio, StreamPos, Audio_ServiceKind_String, AC3_Mode_String[AC3_Mode_Pos(bsmod_Max[Program][0], acmod_Max[Program][0])]);
     if (MediaInfoLib::Config.LegacyStreamDisplay_Get() || (!HasDependent && !Channels_AlreadyFilled))
@@ -1728,7 +1728,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
                 Value=AC3_compr[FirstFrame_Dolby[Program].compr>>4]+20*std::log10(((float)(0x10+(FirstFrame_Dolby[Program].compr&0x0F)))/32);
             Fill(Stream_Audio, StreamPos, "compr", Value, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "compr", "N NT");
-            Fill(Stream_Audio, StreamPos, "compr/String", Ztring::ToZtring(Value, 2)+__T(" dB"));
+            Fill(Stream_Audio, StreamPos, "compr/String", To_Text(Value, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "compr/String", "Y NTN");
         }
         if (FirstFrame_Dolby[Program].dynrnge)
@@ -1740,7 +1740,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
                 Value=AC3_dynrng[FirstFrame_Dolby[Program].dynrng>>5]+20*std::log10(((float)(0x20+(FirstFrame_Dolby[Program].dynrng&0x1F)))/64);
             Fill(Stream_Audio, StreamPos, "dynrng", Value, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng", "N NT");
-            Fill(Stream_Audio, StreamPos, "dynrng/String", Ztring::ToZtring(Value, 2)+__T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dynrng/String", To_Text(Value, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng/String", "Y NTN");
         }
 
@@ -1857,7 +1857,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
     // Other metadata
     if (cmixlev_Max[Program][0]<=2)
     {
-        string Value = Ztring::ToZtring(-3 - ((float)cmixlev_Max[Program][0]) * 1.5, 1).To_UTF8();
+        string Value = To_Text(-3 - ((float)cmixlev_Max[Program][0]) * 1.5, 1);
         Fill(Stream_Audio, StreamPos, "cmixlev", Value);
         Fill_SetOptions(Stream_Audio, StreamPos, "cmixlev", "N NT");
         Fill(Stream_Audio, StreamPos, "cmixlev/String", Value + " dB");
@@ -2124,7 +2124,7 @@ void File_Ac3::Streams_Finish_PerProgram(size_t StreamPos, int8u Program)
             float64 Average_dB = log10(Sum_Intensity / Count) * 10;
             Fill(Stream_Audio, StreamPos, "dialnorm_Average", Average_dB, 0);
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Average", "N NT");
-            Fill(Stream_Audio, StreamPos, "dialnorm_Average/String", Ztring::ToZtring(Average_dB, 0) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dialnorm_Average/String", To_Text(Average_dB, 0)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Average/String", "Y NTN");
             Fill(Stream_Audio, StreamPos, "dialnorm_Minimum", -Minimum_Raw);
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Minimum", "N NT");
@@ -2160,15 +2160,15 @@ void File_Ac3::Streams_Finish_PerProgram(size_t StreamPos, int8u Program)
             float64 Average_dB = log10(Sum_Intensity / Count) * 10;
             Fill(Stream_Audio, StreamPos, "compr_Average", Average_dB, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Average", "N NT");
-            Fill(Stream_Audio, StreamPos, "compr_Average/String", Ztring::ToZtring(Average_dB, 2) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "compr_Average/String", To_Text(Average_dB, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Average/String", "N NTN");
             Fill(Stream_Audio, StreamPos, "compr_Minimum", Minimum_dB, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Minimum", "N NT");
-            Fill(Stream_Audio, StreamPos, "compr_Minimum/String", Ztring::ToZtring(Minimum_dB, 2) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "compr_Minimum/String", To_Text(Minimum_dB, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Minimum/String", "N NTN");
             Fill(Stream_Audio, StreamPos, "compr_Maximum", Maximum_dB, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Maximum", "N NT");
-            Fill(Stream_Audio, StreamPos, "compr_Maximum/String", Ztring::ToZtring(Maximum_dB, 2) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "compr_Maximum/String", To_Text(Maximum_dB, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Maximum/String", "N NTN");
             Fill(Stream_Audio, StreamPos, "compr_Count", Count);
             Fill_SetOptions(Stream_Audio, StreamPos, "compr_Count", "N NT");
@@ -2200,15 +2200,15 @@ void File_Ac3::Streams_Finish_PerProgram(size_t StreamPos, int8u Program)
             float64 Average_dB = log10(Sum_Intensity / Count) * 10;
             Fill(Stream_Audio, StreamPos, "dynrng_Average", Average_dB, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Average", "N NT");
-            Fill(Stream_Audio, StreamPos, "dynrng_Average/String", Ztring::ToZtring(Average_dB, 2) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dynrng_Average/String", To_Text(Average_dB, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Average/String", "N NTN");
             Fill(Stream_Audio, StreamPos, "dynrng_Minimum", Minimum_dB, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Minimum", "N NT");
-            Fill(Stream_Audio, StreamPos, "dynrng_Minimum/String", Ztring::ToZtring(Minimum_dB, 2) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dynrng_Minimum/String", To_Text(Minimum_dB, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Minimum/String", "N NTN");
             Fill(Stream_Audio, StreamPos, "dynrng_Maximum", Maximum_dB, 2);
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Maximum", "N NT");
-            Fill(Stream_Audio, StreamPos, "dynrng_Maximum/String", Ztring::ToZtring(Maximum_dB, 2) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dynrng_Maximum/String", To_Text(Maximum_dB, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Maximum/String", "N NTN");
             Fill(Stream_Audio, StreamPos, "dynrng_Count", Count);
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng_Count", "N NT");

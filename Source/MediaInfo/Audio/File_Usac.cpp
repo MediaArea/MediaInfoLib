@@ -2153,7 +2153,7 @@ void File_Usac::Fill_Loudness(const char* Prefix, bool NoConCh)
             if (j && j <= LoudnessMeaning_Size)
                 Field = LoudnessMeaning[j - 1];
             else
-                Field = Ztring::ToZtring(j).To_UTF8();
+                Field = To_Text(j);
             Fill(Stream_Audio, 0, (FieldPrefix + "Loudness_" + Field + FieldSuffix).c_str(), Measurements[j], Ids_Ztring);
         }
     }
@@ -3272,7 +3272,7 @@ void File_Usac::fill_bytes(size_t usacConfigExtLength)
                 fill_bytes[fill_byte]++;
         }
         if (!fill_bytes.empty())
-            Fill_Conformance(conformance::Usac_fill_byte_NotExpected, {{"actual", fill_bytes.size()==1?("0b"+Ztring::ToZtring(fill_bytes.begin()->first, 2).To_UTF8()):"with different values"}});
+            Fill_Conformance(conformance::Usac_fill_byte_NotExpected, {{"actual", fill_bytes.size()==1?("0b"+To_Text(fill_bytes.begin()->first, 2)):"with different values"}});
         Element_End0();
     #else
         Skip_BS(usacConfigExtLength,                            "0b10100101");

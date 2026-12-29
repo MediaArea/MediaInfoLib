@@ -273,6 +273,10 @@ public:
     template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator-(T) const=delete;
     template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator*(T) const=delete;
     template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator/(T) const=delete;
+    Variant operator+(const char*) const=delete; //It is not a concatenation, see To_UTF8()
+    Variant operator+(const wchar_t*) const=delete;
+    Variant operator+(const std::string&) const=delete;
+    Variant operator+(const std::wstring&) const=delete;
 
     //Same value with another count of decimals in the text, e.g. a duration which is shown in milliseconds but which
     //stays exact for the next calculations
@@ -282,7 +286,7 @@ public:
     Variant Rounded(int8u Decimals=0) const;
 
     //Same text, whatever the way the values are stored (e.g. the decimal number 23.976 and the fraction 24000/1001)
-    bool Text_IsSame(const Variant& v) const {return *this==v || (IsNumber() && v.IsNumber() && To_UTF8()==v.To_UTF8());}
+    bool Text_IsSame(const Variant& v) const {return *this==v || ((IsNumber() || v.IsNumber()) && To_UTF8()==v.To_UTF8());}
 
     //Value of an integer on 128 bits, Hi x 2^64 + Lo (two's complement if it is negative); false and 0 if the value
     //is not an integer
@@ -334,6 +338,12 @@ public:
     bool operator!=(const wchar_t* S) const {return !(*this==S);}
     bool operator==(const std::wstring& S) const {return Text_IsEqual(S.data(), S.size());}
     bool operator!=(const std::wstring& S) const {return !(*this==S);}
+
+    //Text (UTF-8), the text of a number too
+    bool Text_Contains(const char* S) const {std::string Text; Append(Text); return Text.find(S)!=std::string::npos;}
+    bool Text_StartsWith(const char* S) const {std::string Text; Append(Text); return !Text.compare(0, strlen(S), S);}
+    void Text_Add(const std::string& S) {std::string Text; Append(Text); Text+=S; *this=Variant(Text);} //At the end of the text
+    void Text_Add(const std::string& S, const char* Separator) {if (empty()) *this=Variant(S); else Text_Add(Separator+S);} //As an item of a list
 
     //List and table
     size_t size() const;            //Count of positions: count of items of a list, last filled position of a table + 1
@@ -2998,6 +3008,89 @@ inline size_t Variant::Memory() const
             return 0;
     }
 }
+
+//***************************************************************************
+// Texts in UTF-8, same characters as Ztring::ToZtring() and Ztring().From_CCx() without the conversions to and from wchar_t
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+// Number, e.g. To_Text(48000), To_Text(0x47, 16) or To_Text(23.976, 3): the second value is the radix of an integer
+// (10, or 16 in upper case) or the count of decimals of a float
+template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0>
+inline std::string To_Text(T Value, int8u AfterComma=3)
+{
+    std::string ToReturn;
+    Variant(Value, AfterComma).Append(ToReturn);
+    return ToReturn;
+}
+template<typename T, typename std::enable_if<std::is_integral<T>::value && !std::is_same<T, bool>::value, int>::type=0>
+inline std::string To_Text(T Value, int8u Radix=10)
+{
+    std::string ToReturn;
+    if (Radix!=16)
+    {
+        assert(Radix==10);
+        Variant(Value).Append(ToReturn);
+        return ToReturn;
+    }
+    char Buffer[16];
+    char* const End=Buffer+sizeof(Buffer);
+    char* Begin=End;
+    int64u Bits=(int64u)Value;
+    if (sizeof(T)<8)
+        Bits&=(((int64u)1)<<((sizeof(T)==1 && std::is_signed<T>::value)?32:(8*sizeof(T)%64)))-1; //A negative number has the bits of its type
+    do
+    {
+        *--Begin="0123456789ABCDEF"[Bits&0xF];
+        Bits>>=4;
+    }
+    while (Bits);
+    return std::string(Begin, End);
+}
+template<typename T, typename std::enable_if<std::is_enum<T>::value, int>::type=0>
+inline std::string To_Text(T Value, int8u Radix=10) {return To_Text(+Value, Radix);}
+
+//---------------------------------------------------------------------------
+// Bytes in hexadecimal, always 2 digits per byte
+inline std::string To_Text_CC1(int8u Value)
+{
+    const char Digits[]="0123456789ABCDEF";
+    std::string ToReturn(1, Digits[Value>>4]);
+    ToReturn+=Digits[Value&0xF];
+    return ToReturn;
+}
+inline std::string To_Text_CC2(int16u Value) {return To_Text_CC1((int8u)(Value>>8))+To_Text_CC1((int8u)Value);}
+
+//---------------------------------------------------------------------------
+// Characters of a code (ISO-8859-1) without the zeros at its end, or "0x" and its bytes if one is not a character
+inline std::string To_Text_CC(int32u Value, int8u Count)
+{
+    std::string ToReturn;
+    for (int8u Pos=0; Pos<Count; Pos++)
+    {
+        const int8u Shift=(int8u)((Count-1-Pos)*8);
+        const unsigned char Character=(unsigned char)(Value>>Shift);
+        if (Character<0x20)
+        {
+            if (Pos+1==Count || (Pos && !(Value&((((int32u)1)<<Shift)-1))))
+                return ToReturn;
+            ToReturn="0x";
+            for (Pos=0; Pos<Count; Pos++)
+                ToReturn+=To_Text_CC1((int8u)(Value>>((Count-1-Pos)*8)));
+            return ToReturn;
+        }
+        if (Character<0x80)
+            ToReturn+=(char)Character;
+        else
+        {
+            ToReturn+=(char)(0xC0|(Character>>6));
+            ToReturn+=(char)(0x80|(Character&0x3F));
+        }
+    }
+    return ToReturn;
+}
+inline std::string To_Text_CC4(int32u Value) {return To_Text_CC(Value, 4);}
+inline std::string To_Text_CC3(int32u Value) {return To_Text_CC(Value, 3);}
 
 } //NameSpace
 

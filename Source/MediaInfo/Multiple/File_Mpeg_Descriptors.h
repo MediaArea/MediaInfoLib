@@ -82,16 +82,16 @@ struct complete_stream
 #endif
     {
         bool HasChanged;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         struct program 
 #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
             : public service_desc_holder
 #endif
         {
             bool HasChanged;
-            std::map<std::string, Ztring> Infos;
-            std::map<std::string, Ztring> ExtraInfos_Content;
-            std::map<std::string, Ztring> ExtraInfos_Option;
+            std::map<std::string, Variant> Infos;
+            std::map<std::string, Variant> ExtraInfos_Content;
+            std::map<std::string, Variant> ExtraInfos_Option;
             std::map<Ztring, Ztring> EPGs;
             std::vector<int16u> elementary_PIDs;
             size_t StreamPos; //Stream_Menu
@@ -333,8 +333,8 @@ struct complete_stream
         };
         typedef std::vector<table_id*>              table_ids;
         table_ids                                   Table_IDs; //Key is table_id
-        std::map<std::string, Ztring>               Infos;
-        std::map<std::string, Ztring>               Infos_Option;
+        std::map<std::string, Variant>               Infos;
+        std::map<std::string, Variant>               Infos_Option;
         #if defined(MEDIAINFO_TELETEXT_YES)
             std::map<int16u, File__Analyze::teletext> Teletexts; //Key is teletext_magazine_number;
         #endif

@@ -508,12 +508,12 @@ bool File_MiXml::FileHeader_Begin()
     {
         Fill(Stream_General, 0, General_UniversalAdID_String, UniversalAdID_Value + __T(" (") + UniversalAdID_Registry + __T(")"), true);
     }
-    Ztring MajorBrand=Retrieve(Stream_General, 0, General_CodecID);
+    Variant MajorBrand=Retrieve_Value(Stream_General, 0, General_CodecID);
     if (!MajorBrand.empty())
     {
         Ztring CodecID_String=MajorBrand;
         Ztring Compatible=Retrieve(Stream_General, 0, General_CodecID_Compatible);
-        if (MajorBrand == __T("qt  "))
+        if (MajorBrand == "qt  ")
         {
             CodecID_String += __T(' ');
             CodecID_String += Retrieve(Stream_General, 0, General_CodecID_Version);

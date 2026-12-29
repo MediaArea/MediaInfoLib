@@ -270,7 +270,7 @@ void File_Riff::Streams_Finish ()
         bool HasBroadcastMetadata=BroadcastMetadata && !BroadcastMetadata->empty();
         if (HasAdm || !HasBroadcastMetadata) //XML chunks may carry only other metadata (ITU-R BS.2088-2 9)
             Merge(*Adm, Stream_Audio, 0, 0);
-        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve(Stream_General, 0, General_CompliantWith));
+        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve_Value(Stream_General, 0, General_CompliantWith));
         if (HasBroadcastMetadata)
         {
             //ITU-R BS.2088-2: XML metadata should be used, bext or ubxt content is replaced
@@ -388,10 +388,10 @@ void File_Riff::Streams_Finish ()
                 {
                     //Content from underlying format is preffered
                     Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
-                    Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, Retrieve(Stream_Audio, StreamPos_Last, Audio_BitRate), true);
+                    Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate), true);
                     Clear(Stream_Audio, StreamPos_Last, Audio_BitRate);
                     Clear(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
-                    Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize_Encoded, Retrieve(Stream_Audio, StreamPos_Last, Audio_StreamSize), true);
+                    Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize_Encoded, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_StreamSize), true);
                     Clear(Stream_Audio, StreamPos_Last, Audio_StreamSize);
                 }
                 for (size_t Pos=0; Pos<Temp->second.Parsers[0]->Count_Get(StreamKind_Last); Pos++)
@@ -434,12 +434,12 @@ void File_Riff::Streams_Finish ()
                             Stream_Prepare(Stream_Text);
                             Temp->second.Parsers[0]->Finish();
                             Merge(*Temp->second.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
-                            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve(Stream_Video, StreamPos_Video, Video_Duration), true);
+                            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve_Value(Stream_Video, StreamPos_Video, Video_Duration), true);
                             Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
                             Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID)+__T("-")+ID, true);
                             Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String)+__T("-")+ID, true);
                             Fill(Stream_Text, StreamPos_Last, Text_Title, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Title), true);
-                            Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Count_Get(Stream_Video)), true);
+                            Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Count_Get(Stream_Video)), true);
                         }
 
                         StreamKind_Last=Stream_Video;
@@ -453,9 +453,9 @@ void File_Riff::Streams_Finish ()
                     for (size_t Pos=0; Pos<Temp->second.Parsers[0]->Count_Get(Stream_Audio); Pos++)
                     {
                         if (Retrieve_IsEmpty(Stream_Audio, StreamPos_Base+Pos, Audio_CodecID))
-                            Fill(Stream_Audio, StreamPos_Base+Pos, Audio_CodecID, Retrieve(Stream_Audio, StreamPos_Base, Audio_CodecID));
+                            Fill(Stream_Audio, StreamPos_Base+Pos, Audio_CodecID, Retrieve_Value(Stream_Audio, StreamPos_Base, Audio_CodecID));
                         if (Retrieve_IsEmpty(Stream_Audio, StreamPos_Base+Pos, Audio_Duration))
-                            Fill(Stream_Audio, StreamPos_Base+Pos, Audio_Duration, Retrieve(Stream_Audio, StreamPos_Base, Audio_Duration));
+                            Fill(Stream_Audio, StreamPos_Base+Pos, Audio_Duration, Retrieve_Value(Stream_Audio, StreamPos_Base, Audio_Duration));
                         if (Pos)
                             Fill(Stream_Audio, StreamPos_Base+Pos, Audio_StreamSize_Encoded, 0, 10, true);
                     }
@@ -548,7 +548,7 @@ void File_Riff::Streams_Finish ()
                                                    || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Codec)=="DV"))
                 {
                     if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
-                        Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Recorded_Date));
+                        Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Recorded_Date));
 
                     //Video and Audio are together
                     size_t Audio_Count=Temp->second.Parsers[0]->Count_Get(Stream_Audio);
@@ -559,8 +559,8 @@ void File_Riff::Streams_Finish ()
                         size_t Pos=Count_Get(Stream_Audio)-1;
                         Merge(*Temp->second.Parsers[0], Stream_Audio, Audio_Pos, StreamPos_Last);
                         Fill(Stream_Audio, Pos, Audio_MuxingMode, "DV");
-                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
-                        Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
+                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
+                        Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
                         Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
                         Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
                         Fill(Stream_Audio, Pos, Audio_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
@@ -594,13 +594,13 @@ void File_Riff::Streams_Finish ()
                 {
                     if (Temp->second.Parsers[0] && Temp->second.PacketPos==((File_Mpega*)Temp->second.Parsers[0])->Frame_Count_Valid) //Only for stream with one frame per chunk
                     {
-                        Ztring Version=Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Version);
-                        Ztring Layer=Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Profile);
-                        if (Version==__T("Version 1") && Layer==__T("Layer 1"))
+                        Variant Version=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Version);
+                        Variant Layer=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Profile);
+                        if (Version=="Version 1" && Layer=="Layer 1")
                             SamplingCount = (int64u)Temp->second.PacketCount * 384;  //MPEG-1 Layer 1
-                        else if ((Version==__T("Version 2") || Version==__T("Version 2.5")) && Layer==__T("Layer 1"))
+                        else if ((Version=="Version 2" || Version=="Version 2.5") && Layer=="Layer 1")
                             SamplingCount = (int64u)Temp->second.PacketCount * 192;  //MPEG-2 or 2.5 Layer 1
-                        else if ((Version==__T("Version 2") || Version==__T("Version 2.5")) && Layer==__T("Layer 3"))
+                        else if ((Version=="Version 2" || Version=="Version 2.5") && Layer=="Layer 3")
                             SamplingCount = (int64u)Temp->second.PacketCount * 576;  //MPEG-2 or 2.5 Layer 3
                         else
                             SamplingCount = (int64u)Temp->second.PacketCount * 1152;
@@ -755,8 +755,8 @@ void File_Riff::Streams_Finish ()
         Streams_Finish_StreamOnly();
              if (!Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Commercial_IfAny))
         {
-            Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
-            Fill(Stream_General, 0, General_Format_Commercial, __T("AVI ")+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
+            Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny));
+            Fill(Stream_General, 0, General_Format_Commercial, "AVI "+Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny).To_UTF8());
         }
         else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="DV")
         {
@@ -1289,7 +1289,7 @@ void File_Riff::Header_Parse()
         if (Size_Complete>=8 && Size_Complete<12) //Not possible (would contain only the name of the RIFF block + the name of the sub-element, no size)
         {
             Size_Complete=Element_TotalSize_Get()-8;
-            Fill(Stream_General, 0, "BuggyHeader", Ztring().From_CC4(Name));
+            Fill(Stream_General, 0, "BuggyHeader", To_Text_CC4(Name));
         }
     }
 

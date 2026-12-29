@@ -407,9 +407,9 @@ protected :
     // Temp
     //***********************************************************************
 
-    std::map<std::string, Ztring>   Infos_General;
-    std::map<std::string, Ztring>   Infos;
-    std::map<std::string, Ztring>   Infos_AudioSpecificConfig;
+    std::map<std::string, Variant>  Infos_General;
+    std::map<std::string, Variant>  Infos;
+    std::map<std::string, Variant>  Infos_AudioSpecificConfig;
     bool                            CanFill;
     bool                            gain_control_data_present_InPacket;
     bool                            gain_control_data_present_AtLeastOnce;

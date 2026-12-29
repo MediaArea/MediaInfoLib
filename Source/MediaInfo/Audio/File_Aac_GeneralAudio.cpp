@@ -3119,14 +3119,14 @@ void File_Aac::program_config_element(size_t Start)
 
         Infos_General["Comment"]=comment_field_data;
 
-        Infos["CodecID"].From_Number(audioObjectType);
-        Infos["Format"].From_UTF8("AAC");
-        Infos["Format_Profile"].From_UTF8(Aac_Format_Profile(audioObjectType));
-        Infos["Codec"].From_UTF8(Aac_audioObjectType(audioObjectType));
-        Infos["SamplingRate"].From_Number(Aac_sampling_frequency[sampling_frequency_index]);
+        Infos["CodecID"]=Variant(audioObjectType);
+        Infos["Format"]="AAC";
+        Infos["Format_Profile"]=Aac_Format_Profile(audioObjectType);
+        Infos["Codec"]=Aac_audioObjectType(audioObjectType);
+        Infos["SamplingRate"]=Variant(Aac_sampling_frequency[sampling_frequency_index]);
         if (!FromIamf)
         {
-            Infos["Channel(s)"].From_Number(Channels);
+            Infos["Channel(s)"]=Variant(Channels);
             Infos["ChannelPositions"]=Channels_Positions;
             Infos["ChannelPositions/String2"]=Channels_Positions2;
             Infos["ChannelLayout"]=ChannelLayout;
@@ -3134,17 +3134,17 @@ void File_Aac::program_config_element(size_t Start)
 
         if (!Infos["Format_Settings_SBR"].empty())
         {
-            const Ztring SamplingRate=Infos["SamplingRate"];
+            const string SamplingRate=Infos["SamplingRate"].To_UTF8();
             Infos["Format_Profile"]=Format_Profile_Sbr(false, false);
-            Infos["SamplingRate"].From_Number((extension_sampling_frequency_index==(int8u)-1)?(Frequency_b*2):extension_sampling_frequency, 10);
+            Infos["SamplingRate"]=Variant((extension_sampling_frequency_index==(int8u)-1)?(Frequency_b*2):extension_sampling_frequency);
             if (MediaInfoLib::Config.LegacyStreamDisplay_Get())
             {
                 Infos["Format_Profile"]=Format_Profile_Sbr(false, true);
-                Infos["SamplingRate"]+=__T(" / ")+SamplingRate;
+                Infos["SamplingRate"].Text_Add(" / "+SamplingRate);
             }
-            Infos["Format_Settings"]=__T("NBC"); // "Not Backward Compatible"
-            Infos["Format_Settings_SBR"]=__T("Yes (NBC)"); // "Not Backward Compatible"
-            Infos["Codec"]=Ztring().From_UTF8(Aac_audioObjectType(audioObjectType))+__T("-SBR");
+            Infos["Format_Settings"]="NBC"; // "Not Backward Compatible"
+            Infos["Format_Settings_SBR"]="Yes (NBC)"; // "Not Backward Compatible"
+            Infos["Codec"]=Text_FromUTF8(Aac_audioObjectType(audioObjectType), Unlimited)+"-SBR";
         }
 
         if (!Infos["Format_Settings_PS"].empty())
@@ -4382,32 +4382,32 @@ Ztring File_Aac::Format_Profile_Sbr(bool PS, bool Legacy, bool ESBR) const
 //---------------------------------------------------------------------------
 void File_Aac::FillInfosHEAACv2(const Ztring& Format_Settings)
 {
-    const bool ESBR = Infos["Format_Profile"].find(__T("eSBR")) != string::npos;
+    const bool ESBR = Infos["Format_Profile"].Text_Contains("eSBR");
     Infos["Format_Profile"] = Format_Profile_Sbr(true, false, ESBR);
-    const Ztring Channels = Infos["Channel(s)"];
-    const Ztring ChannelPositions = Infos["ChannelPositions"];
-    const Ztring ChannelPositions2 = Infos["ChannelPositions/String2"];
+    const string Channels = Infos["Channel(s)"].To_UTF8();
+    const string ChannelPositions = Infos["ChannelPositions"].To_UTF8();
+    const string ChannelPositions2 = Infos["ChannelPositions/String2"].To_UTF8();
     if (!FromIamf)
     {
-        Infos["Channel(s)"] = __T("2");
-        Infos["ChannelPositions"] = __T("Front: L R");
-        Infos["ChannelPositions/String2"] = __T("2/0/0");
-        Infos["ChannelLayout"] = __T("L R");
+        Infos["Channel(s)"] = "2";
+        Infos["ChannelPositions"] = "Front: L R";
+        Infos["ChannelPositions/String2"] = "2/0/0";
+        Infos["ChannelLayout"] = "L R";
     }
     if (MediaInfoLib::Config.LegacyStreamDisplay_Get())
     {
-        const Ztring SamplingRate_Previous = Infos["SamplingRate"];
+        const string SamplingRate_Previous = Infos["SamplingRate"].To_UTF8();
         Infos["Format_Profile"] = Format_Profile_Sbr(true, true, ESBR);
         if (!FromIamf)
         {
-            Infos["Channel(s)"] += __T(" / ") + Channels + __T(" / ") + Channels;
-            Infos["ChannelPositions"] += __T(" / ") + ChannelPositions + __T(" / ") + ChannelPositions;
+            Infos["Channel(s)"].Text_Add(" / " + Channels + " / " + Channels);
+            Infos["ChannelPositions"].Text_Add(" / " + ChannelPositions + " / " + ChannelPositions);
             if (!ChannelPositions2.empty())
-                Infos["ChannelPositions/String2"] += __T(" / ") + ChannelPositions2 + __T(" / ") + ChannelPositions2;
+                Infos["ChannelPositions/String2"].Text_Add(" / " + ChannelPositions2 + " / " + ChannelPositions2);
         }
         const int32u SamplingRate = (extension_sampling_frequency_index == (int8u)-1) ? (((int32u)Frequency_b) * 2) : extension_sampling_frequency;
         if (SamplingRate)
-            Infos["SamplingRate"] = Ztring().From_Number(SamplingRate, 10) + __T(" / ") + SamplingRate_Previous;
+            Infos["SamplingRate"] = To_Text(SamplingRate) + " / " + SamplingRate_Previous;
     }
     if (Infos["Format_Settings"] != Format_Settings)
     {
@@ -4416,7 +4416,7 @@ void File_Aac::FillInfosHEAACv2(const Ztring& Format_Settings)
         Infos["Format_Settings"].insert(0, Format_Settings);
     }
     Infos["Format_Settings_PS"] = __T("Yes (") + Format_Settings + __T(")");
-    Infos["Codec"] = Ztring().From_UTF8(Aac_audioObjectType(audioObjectType)) + __T("-SBR-PS");
+    Infos["Codec"] = Text_FromUTF8(Aac_audioObjectType(audioObjectType), Unlimited)+"-SBR-PS";
 }
 
 //***************************************************************************

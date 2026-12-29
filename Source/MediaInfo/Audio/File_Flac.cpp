@@ -414,8 +414,8 @@ void File_Flac::VORBIS_COMMENT()
         if (!VorbisCom.Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitDepth) && VorbisCom.Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u()<Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u())
         {
             //Bit depth information from tags is the real value, the one from Flac is the count of bits stored
-            Fill(Stream_Audio, 0, Audio_BitDepth_Stored, Retrieve(Stream_Audio, 0, Audio_BitDepth));
-            Fill(Stream_Audio, 0, Audio_BitDepth, VorbisCom.Retrieve(Stream_Audio, 0, Audio_BitDepth), true);
+            Fill(Stream_Audio, 0, Audio_BitDepth_Stored, Retrieve_Value(Stream_Audio, 0, Audio_BitDepth));
+            Fill(Stream_Audio, 0, Audio_BitDepth, VorbisCom.Retrieve_Value(Stream_Audio, 0, Audio_BitDepth), true);
             VorbisCom.Clear(Stream_Audio, 0, Audio_BitDepth);
         }
 

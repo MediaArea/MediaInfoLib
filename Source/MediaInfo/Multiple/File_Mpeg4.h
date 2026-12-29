@@ -583,7 +583,7 @@ private :
         std::vector<int32u>     CodecConfigurationBoxInfo;
         std::vector<File__Analyze*> Parsers;
         tags_format             Tags_Format; //Of the parser of a metadata item
-        std::map<string, Ztring> Infos;
+        std::map<string, Variant> Infos;
         MediaInfo_Internal*     MI;
         struct timecode
         {

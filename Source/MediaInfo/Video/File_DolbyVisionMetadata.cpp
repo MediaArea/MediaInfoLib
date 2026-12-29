@@ -2348,7 +2348,7 @@ static string Value_Expected(const xsd_value& Value)
     const auto IsMin = Value.Min != -Inf && !(Value.Type == XSD_NonNegativeInteger && !Value.Min);
     const auto IsMax = Value.Max != Inf && Value.Max != std::numeric_limits<float64>::max() && Value.Max != 4294967295.0;
     const auto Number = [](float64 Value) {
-        auto Text = Ztring::ToZtring(Value, 4).To_UTF8();
+        auto Text = To_Text(Value, 4);
         if (Text.find('.') != string::npos)
         {
             Text.erase(Text.find_last_not_of('0') + 1);

@@ -292,7 +292,7 @@ string Export_PBCore::Transform(MediaInfo_Internal &MI)
     }
 
     //formatTracks
-    Node_Instantiation->Add_Child("formatTracks", Ztring::ToZtring(MI.Count_Get(Stream_Video)+MI.Count_Get(Stream_Audio)+MI.Count_Get(Stream_Image)+MI.Count_Get(Stream_Text)).To_UTF8());
+    Node_Instantiation->Add_Child("formatTracks", To_Text(MI.Count_Get(Stream_Video)+MI.Count_Get(Stream_Audio)+MI.Count_Get(Stream_Image)+MI.Count_Get(Stream_Text)));
 
     string ToReturn;
 

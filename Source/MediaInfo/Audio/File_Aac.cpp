@@ -163,10 +163,10 @@ void File_Aac::Streams_Fill()
         default : ;
     }
 
-    for (std::map<std::string, Ztring>::iterator Info=Infos_General.begin(); Info!=Infos_General.end(); ++Info)
+    for (std::map<std::string, Variant>::iterator Info=Infos_General.begin(); Info!=Infos_General.end(); ++Info)
         Fill(Stream_General, 0, Info->first.c_str(), Info->second);
     File__Tags_Helper::Stream_Prepare(Stream_Audio);
-    for (std::map<std::string, Ztring>::iterator Info_AudioSpecificConfig=Infos_AudioSpecificConfig.begin(); Info_AudioSpecificConfig!=Infos_AudioSpecificConfig.end(); ++Info_AudioSpecificConfig)
+    for (std::map<std::string, Variant>::iterator Info_AudioSpecificConfig=Infos_AudioSpecificConfig.begin(); Info_AudioSpecificConfig!=Infos_AudioSpecificConfig.end(); ++Info_AudioSpecificConfig)
         if (Infos.find(Info_AudioSpecificConfig->first)==Infos.end())
             Infos[Info_AudioSpecificConfig->first]=Info_AudioSpecificConfig->second; // Use AudioSpecificConfig info if info not present in stream itself
     if (objectTypeIndication>=0x66 && objectTypeIndication<=0x68) //MPEG-2 AAC Main, LC, SSR: only one audio object type is permitted
@@ -197,7 +197,7 @@ void File_Aac::Streams_Fill()
             #endif
         }
     }
-    for (std::map<std::string, Ztring>::iterator Info=Infos.begin(); Info!=Infos.end(); ++Info)
+    for (std::map<std::string, Variant>::iterator Info=Infos.begin(); Info!=Infos.end(); ++Info)
         Fill(Stream_Audio, StreamPos_Last, Info->first.c_str(), Info->second);
 
     switch(Mode)

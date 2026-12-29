@@ -267,9 +267,9 @@ bool File_DcpCpl::FileHeader_Begin()
         {
             sequence* Sequence=new sequence;
             Sequence->StreamKind=Stream_Other;
-            Sequence->Infos["Type"]=__T("Time code");
-            Sequence->Infos["Format"]=__T("CPL TC");
-            Sequence->Infos["TimeCode_Stripped"]=__T("Yes");
+            Sequence->Infos["Type"]="Time code";
+            Sequence->Infos["Format"]="CPL TC";
+            Sequence->Infos["TimeCode_Stripped"]="Yes";
             bool IsDropFrame=false;
 
             for (XMLElement* CompositionTimecode_Item=CompositionPlaylist_Item->FirstChildElement(); CompositionTimecode_Item; CompositionTimecode_Item=CompositionTimecode_Item->NextSiblingElement())
@@ -290,19 +290,26 @@ bool File_DcpCpl::FileHeader_Begin()
 
                 //TimecodeRate
                 if (!strcmp(CtItemName, "TimecodeRate"))
-                    Sequence->Infos["FrameRate"].From_UTF8(Text);
+                    Sequence->Infos["FrameRate"]=Ztring().From_UTF8(Text);
 
                 //TimecodeStartAddress
                 if (!strcmp(CtItemName, "TimecodeStartAddress"))
-                    Sequence->Infos["TimeCode_FirstFrame"].From_UTF8(Text);
+                    Sequence->Infos["TimeCode_FirstFrame"]=Ztring().From_UTF8(Text);
             }
 
             //Adaptation
             if (IsDropFrame)
             {
-                std::map<string, Ztring>::iterator Info=Sequence->Infos.find("TimeCode_FirstFrame");
-                if (Info!=Sequence->Infos.end() && Info->second.size()>=11 && Info->second[8]!=__T(';'))
-                    Info->second[8]=__T(';');
+                std::map<string, Variant>::iterator Info=Sequence->Infos.find("TimeCode_FirstFrame");
+                if (Info!=Sequence->Infos.end())
+                {
+                    string TimeCode=Info->second.To_UTF8();
+                    if (TimeCode.size()>=11 && TimeCode[8]!=';')
+                    {
+                        TimeCode[8]=';';
+                        Info->second=TimeCode;
+                    }
+                }
             }
 
             Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
@@ -311,7 +318,7 @@ bool File_DcpCpl::FileHeader_Begin()
 
             Stream_Prepare(Stream_Other);
             Fill(Stream_Other, StreamPos_Last, Other_ID, Sequence->StreamID);
-            for (std::map<string, Ztring>::iterator Info=Sequence->Infos.begin(); Info!=Sequence->Infos.end(); ++Info)
+            for (std::map<string, Variant>::iterator Info=Sequence->Infos.begin(); Info!=Sequence->Infos.end(); ++Info)
                 Fill(Stream_Other, StreamPos_Last, Info->first.c_str(), Info->second);
         }
 

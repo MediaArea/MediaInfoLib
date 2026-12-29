@@ -85,7 +85,7 @@ void File_Iso9660::Streams_Finish()
     if (MI_MasterFiles.empty())
         return;
     MediaInfo_Internal* MI=MI_MasterFiles.begin()->second;
-    Ztring FileSizeS=Retrieve(Stream_General, 0, General_FileSize);
+    Variant FileSizeS=Retrieve_Value(Stream_General, 0, General_FileSize);
     Merge(*(MI->Info), Stream_General, 0, 0);
     const Ztring &Format=Retrieve(Stream_General, 0, General_Format);
     Fill(Stream_General, 0, General_Format, __T("ISO 9660 / ")+Format, true);

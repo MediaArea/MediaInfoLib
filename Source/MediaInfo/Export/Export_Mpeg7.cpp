@@ -1577,15 +1577,15 @@ static string Mpeg7_termID2String(int32u termID, const char* CS)
         ToReturn+=string(":2001:");
 
     //URN value
-    ToReturn+=Ztring::ToZtring(termID/10000).To_UTF8();
+    ToReturn+=To_Text(termID/10000);
     if (termID%10000)
     {
         ToReturn+='.';
-        ToReturn+=Ztring::ToZtring((termID%10000)/100).To_UTF8();
+        ToReturn+=To_Text((termID%10000)/100);
         if (termID%100)
         {
             ToReturn+='.';
-            ToReturn+=Ztring::ToZtring(termID%100).To_UTF8();
+            ToReturn+=To_Text(termID%100);
         }
     }
 
@@ -1609,17 +1609,17 @@ static Node* Mpeg7_CS(Node* Node_MediaFormat, const char* MainName, const char* 
     if (!FullDigits && termID%10000)
     {
         Node* Node_Term=Node_Main->Add_Child("mpeg7:Term");
-        Node_Term->Add_Attribute("termID", Ztring::ToZtring(termID/10000).To_UTF8()+"."+
-                                            Ztring::ToZtring((termID%10000)/100).To_UTF8());
+        Node_Term->Add_Attribute("termID", To_Text(termID/10000)+"."+
+                                            To_Text((termID%10000)/100));
 
         Value=NameFunction((termID/100)*100, MI, StreamPos);
         Node_Term->Add_Child("mpeg7:Name", Value, "xml:lang", "en");
         if (termID%100)
         {
             Node_Term=Node_Term->Add_Child("mpeg7:Term");
-            Node_Term->Add_Attribute("termID", Ztring::ToZtring(termID/10000).To_UTF8()+"."+
-                                                Ztring::ToZtring((termID%10000)/100).To_UTF8()+"."+
-                                                Ztring::ToZtring(termID%100).To_UTF8());
+            Node_Term->Add_Attribute("termID", To_Text(termID/10000)+"."+
+                                                To_Text((termID%10000)/100)+"."+
+                                                To_Text(termID%100));
 
             Value=NameFunction(termID, MI, StreamPos);
             if (!Value.empty())

@@ -931,9 +931,9 @@ void File_Mk::Streams_Finish()
         if (!Item->first.TagTrackUID && !Item->first.TagBlockAddIDValue)
         {
             for (tagspertrack::iterator Tag=Item->second.begin(); Tag!=Item->second.end(); ++Tag)
-                if ((Tag->first!=__T("Encoded_Library") || Retrieve(Stream_General, 0, "Encoded_Library")!=Tag->second) // Avoid repetition if Info block is same as tags
-                 && (Tag->first!=__T("Encoded_Date") || Retrieve(StreamKind_Last, StreamPos_Last, "Encoded_Date")!=Tag->second)
-                 && (Tag->first!=__T("Title") || Retrieve(StreamKind_Last, StreamPos_Last, "Title")!=Tag->second))
+                if ((Tag->first!=__T("Encoded_Library") || Retrieve_Value(Stream_General, 0, "Encoded_Library")!=Tag->second) // Avoid repetition if Info block is same as tags
+                 && (Tag->first!=__T("Encoded_Date") || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Encoded_Date")!=Tag->second)
+                 && (Tag->first!=__T("Title") || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Title")!=Tag->second))
                     Fill(Stream_General, 0, Tag->first.To_UTF8().c_str(), Tag->second);
         }
 
@@ -955,7 +955,7 @@ void File_Mk::Streams_Finish()
         if (Temp->second.TrackUID && Temp->second.TrackUID!=(int64u)-1)
         {
             //Technical info
-            for (std::map<std::string, Ztring>::iterator Info=Temp->second.Infos.begin(); Info!=Temp->second.Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Temp->second.Infos.begin(); Info!=Temp->second.Infos.end(); ++Info)
                 Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
 
             tags::iterator Item = Segment_Tags_Tag_Items.find({ Temp->second.TrackUID, {} });
@@ -1401,7 +1401,7 @@ void File_Mk::Streams_Finish()
 
         if (Temp->second.Parser)
         {
-            Ztring Codec_Temp=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec)); //We want to keep the 4CC;
+            Variant Codec_Temp=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec)); //We want to keep the 4CC;
             //if (Duration_Temp.empty()) Duration_Temp=Retrieve(StreamKind_Last, Temp->second.StreamPos, Fill_Parameter(StreamKind_Last, Generic_Duration)); //Duration from stream is sometimes false
             //else Duration_Temp.clear();
 
@@ -1473,7 +1473,7 @@ void File_Mk::Streams_Finish()
                 if (StreamKind_Last==Stream_Video && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="DV")
                 {
                     if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
-                        Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parser->Retrieve(Stream_General, 0, General_Recorded_Date));
+                        Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parser->Retrieve_Value(Stream_General, 0, General_Recorded_Date));
 
                     //Video and Audio are together
                     size_t Audio_Count=Temp->second.Parser->Count_Get(Stream_Audio);
@@ -1484,8 +1484,8 @@ void File_Mk::Streams_Finish()
                         size_t Pos=Count_Get(Stream_Audio)-1;
                         Merge(*Temp->second.Parser, Stream_Audio, Audio_Pos, StreamPos_Last);
                         Fill(Stream_Audio, Pos, Audio_MuxingMode, "DV");
-                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
-                        Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
+                        Fill(Stream_Audio, Pos, Audio_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
+                        Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
                         Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
                         Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
                         Fill(Stream_Audio, Pos, Audio_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
@@ -1515,13 +1515,13 @@ void File_Mk::Streams_Finish()
                         Merge(*Text_Parser, Stream_Text, Text_Pos, StreamPos_Last);
                         if (Text_Parser!=Temp->second.Parser)
                             Clear(Stream_Text, StreamPos_Last, Text_Duration); //It is the duration of the parsed block additions only
-                        Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp->second.StreamPos+1));
+                        Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
                         const Ztring& Duration_Video=Retrieve(Stream_Video, Temp->second.StreamPos, Video_Duration);
                         Fill(Stream_Text, StreamPos_Last, Text_Duration, Duration_Video.empty()?Retrieve(Stream_General, 0, General_Duration):Duration_Video, true); //Without statistics tags, the video duration comes later from the general one
                         Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
                         Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay), true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve(Stream_Video, Temp->second.StreamPos, Video_Delay_Source), true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Delay), true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Delay_Source), true);
                     }
 
                 StreamKind_Last=Stream_Video;
@@ -1550,7 +1550,7 @@ void File_Mk::Streams_Finish()
             //VFR
             if (Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate_Mode)=="VFR" && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate_Original))
             {
-                Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate));
+                Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate));
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate);
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Num);
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Den);
@@ -1559,13 +1559,13 @@ void File_Mk::Streams_Finish()
             //Crop
             if (Temp->second.PixelCropLeft || Temp->second.PixelCropRight)
             {
-                Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Width), true);
+                Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width), true);
                 Fill(Stream_Video, StreamPos_Last, Video_Width, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int64u()-Temp->second.PixelCropLeft-Temp->second.PixelCropRight, 10, true);
                 Fill(Stream_Video, StreamPos_Last, Video_Width_Offset, Temp->second.PixelCropLeft, 10, true);
             }
             if (Temp->second.PixelCropTop || Temp->second.PixelCropBottom)
             {
-                Fill(Stream_Video, StreamPos_Last, Video_Height_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Height), true);
+                Fill(Stream_Video, StreamPos_Last, Video_Height_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height), true);
                 Fill(Stream_Video, StreamPos_Last, Video_Height, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int64u()-Temp->second.PixelCropTop-Temp->second.PixelCropBottom, 10, true);
                 Fill(Stream_Video, StreamPos_Last, Video_Height_Offset, Temp->second.PixelCropTop, 10, true);
             }
@@ -1610,9 +1610,9 @@ void File_Mk::Streams_Finish()
                 const Ztring& FrameRate=Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate));
                 const Ztring& FrameCount=Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameCount));
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration);
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate), FrameRate);
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num), Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Num)));
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den), Retrieve(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Den)));
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate), FrameRate.To_UTF8()); //As a text, FrameRate_Num and FrameRate_Den are filled below
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num), Retrieve_Value(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Num)));
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den), Retrieve_Value(StreamKind_Last_Sav, StreamPos_Last_Sav, Fill_Parameter(StreamKind_Last_Sav, Generic_FrameRate_Den)));
                 if (!FrameCount.empty())
                     Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount), FrameCount);
                 else if (!Duration.empty() && !FrameRate.empty())
@@ -1627,9 +1627,9 @@ void File_Mk::Streams_Finish()
                             Tags[Tag->first] = Tag->second;
                     }
                 for (tagspertrack::iterator Tag = Tags.begin(); Tag != Tags.end(); ++Tag)
-                    if ((Tag->first != __T("Encoded_Library") || Retrieve(Stream_General, 0, "Encoded_Library") != Tag->second) // Avoid repetition if Info block is same as tags
-                        && (Tag->first != __T("Encoded_Date") || Retrieve(StreamKind_Last, StreamPos_Last, "Encoded_Date") != Tag->second)
-                        && (Tag->first != __T("Title") || Retrieve(StreamKind_Last, StreamPos_Last, "Title") != Tag->second)
+                    if ((Tag->first != __T("Encoded_Library") || Retrieve_Value(Stream_General, 0, "Encoded_Library") != Tag->second) // Avoid repetition if Info block is same as tags
+                        && (Tag->first != __T("Encoded_Date") || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Encoded_Date") != Tag->second)
+                        && (Tag->first != __T("Title") || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Title") != Tag->second)
                         && Tag->first != __T("TimeCode_FirstFrame") && Tag->first != __T("TimeCode_Source")) // The time code is the one from the block additions, not the one from a TIMECODE tag
                         Fill(StreamKind_Last, StreamPos_Last, Tag->first == __T("Title") ? "TimeCode_Source" : Tag->first.To_UTF8().c_str(), Tag->second);
 
@@ -4273,7 +4273,7 @@ void File_Mk::Segment_Tags_Tag_Targets_TagBlockAddIDValue()
 void File_Mk::Segment_Tags_Tag_Fill(stream_t StreamKind, size_t StreamPos, const tagspertrack& Items)
 {
     for (const auto& Item : Items)
-        if (Item.first!=__T("Title") || Retrieve(StreamKind, StreamPos, "Title")!=Item.second) // Avoid repetition if the title is the same as the one from the element
+        if (Item.first!=__T("Title") || Retrieve_Value(StreamKind, StreamPos, "Title")!=Item.second) // Avoid repetition if the title is the same as the one from the element
             Fill(StreamKind, StreamPos, Item.first.To_UTF8().c_str(), Item.second);
 }
 
@@ -4789,7 +4789,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_auds_ExtensibleWave(int16u 
         {
             int16u LegacyCodecID=(int16u)((((SubFormat.hi>>48)&0xFF)<<8) | (SubFormat.hi>>56)); // It is Little Endian
             CodecID_Fill(Ztring().From_Number(LegacyCodecID, 16), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
-            Ztring CodecID_New=Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID);
+            Variant CodecID_New=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID);
             Fill(Stream_Audio, StreamPos_Last, Audio_CodecID, __T("A_MS/ACM / ")+Ztring().From_GUID(SubFormat), true);
             Fill(Stream_Audio, StreamPos_Last, Audio_Codec, MediaInfoLib::Config.Codec_Get(Ztring().From_Number(LegacyCodecID, 16)), true);
 
@@ -5237,7 +5237,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_MatrixCoefficients()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].Infos["colour_description_present"]="Yes";
-        Stream[TrackNumber].Infos["matrix_coefficients"].From_UTF8(Mpegv_colour_description(UInteger<=0xFF?Mpegv_matrix_coefficients((int8u)UInteger):"", UInteger));
+        Stream[TrackNumber].Infos["matrix_coefficients"]=Mpegv_colour_description(UInteger<=0xFF?Mpegv_matrix_coefficients((int8u)UInteger):"", UInteger);
         Stream[TrackNumber].Infos["ColorSpace"]=Mpegv_matrix_coefficients_ColorSpace(UInteger);
     FILLING_END();
 }
@@ -5275,7 +5275,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_TransferCharacteristics()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].Infos["colour_description_present"]="Yes";
-        Stream[TrackNumber].Infos["transfer_characteristics"].From_UTF8(Mpegv_colour_description(UInteger<=0xFF?Mpegv_transfer_characteristics((int8u)UInteger):"", UInteger));
+        Stream[TrackNumber].Infos["transfer_characteristics"]=Mpegv_colour_description(UInteger<=0xFF?Mpegv_transfer_characteristics((int8u)UInteger):"", UInteger);
     FILLING_END();
 }
 
@@ -5290,7 +5290,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_Primaries()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].Infos["colour_description_present"]="Yes";
-        Stream[TrackNumber].Infos["colour_primaries"].From_UTF8(Mpegv_colour_description(UInteger<=0xFF?Mpegv_colour_primaries((int8u)UInteger):"", UInteger));
+        Stream[TrackNumber].Infos["colour_primaries"]=Mpegv_colour_description(UInteger<=0xFF?Mpegv_colour_primaries((int8u)UInteger):"", UInteger);
     FILLING_END();
 }
 
@@ -5304,7 +5304,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_MaxCLL()
     FILLING_BEGIN();
         if (Segment_Info_Count>1)
             return; //First element has the priority
-        Stream[TrackNumber].Infos["MaxCLL"].From_Number(UInteger);
+        Stream[TrackNumber].Infos["MaxCLL"]=Variant(UInteger);
     FILLING_END();
 }
 
@@ -5318,7 +5318,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_MaxFALL()
     FILLING_BEGIN();
         if (Segment_Info_Count>1)
             return; //First element has the priority
-        Stream[TrackNumber].Infos["MaxFALL"].From_Number(UInteger);
+        Stream[TrackNumber].Infos["MaxFALL"]=Variant(UInteger);
     FILLING_END();
 }
 
@@ -6217,7 +6217,7 @@ void File_Mk::JumpTo (int64u GoToValue)
             element_details::Element_Node *node = Get_Trace_Node(i);
             if (node)
             {
-                std::string ToSearchInInfo=std::string("Not tested ")+Ztring::ToZtring(i).To_UTF8()+' '+Ztring::ToZtring(CRC32Compute[i].Expected).To_UTF8();
+                std::string ToSearchInInfo=std::string("Not tested ")+To_Text(i)+' '+To_Text(CRC32Compute[i].Expected);
                 CRC32_Check_In_Node(ToSearchInInfo, "Not tested", node);
             }
             #endif //MEDIAINFO_TRACE
@@ -6500,7 +6500,7 @@ void File_Mk::CRC32_Check ()
                         element_details::Element_Node *node = Get_Trace_Node(i);
                         if (node)
                         {
-                            std::string ToSearchInInfo=std::string("Not tested ")+Ztring::ToZtring(i).To_UTF8()+' '+Ztring::ToZtring(CRC32Compute[i].Expected).To_UTF8();
+                            std::string ToSearchInInfo=std::string("Not tested ")+To_Text(i)+' '+To_Text(CRC32Compute[i].Expected);
                             CRC32_Check_In_Node(ToSearchInInfo, CRC32Compute[i].Computed == CRC32Compute[i].Expected?"OK":"NOK", node);
 
                             #if MEDIAINFO_FIXITY

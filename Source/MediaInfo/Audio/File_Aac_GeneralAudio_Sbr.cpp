@@ -1097,20 +1097,20 @@ void File_Aac::sbr_extension_data(size_t End, int8u id_aac, bool crc_flag)
         if (Infos["Format_Settings_SBR"].empty())
         {
             Infos["Format_Profile"]=Format_Profile_Sbr(false, false);
-            Ztring SamplingRate=Infos["SamplingRate"];
+            Variant SamplingRate=Infos["SamplingRate"];
             if (SamplingRate.empty() && Frequency_b)
-                SamplingRate.From_Number(Frequency_b);
+                SamplingRate=Frequency_b;
             if (!Frequency_b && !SamplingRate.empty())
                 Frequency_b=SamplingRate.To_int64s();
-            Infos["SamplingRate"].From_Number((extension_sampling_frequency_index==(int8u)-1)?(Frequency_b*2):extension_sampling_frequency, 10);
+            Infos["SamplingRate"]=Variant((extension_sampling_frequency_index==(int8u)-1)?(Frequency_b*2):extension_sampling_frequency);
             if (MediaInfoLib::Config.LegacyStreamDisplay_Get())
             {
                 Infos["Format_Profile"]=Format_Profile_Sbr(false, true);
-                Infos["SamplingRate"]+=__T(" / ")+SamplingRate;
+                Infos["SamplingRate"].Text_Add(" / "+SamplingRate.To_UTF8());
             }
-            Infos["Format_Settings"]=__T("Implicit");
-            Infos["Format_Settings_SBR"]=__T("Yes (Implicit)");
-            Infos["Codec"]=Ztring().From_UTF8(Aac_audioObjectType(audioObjectType))+__T("-SBR");
+            Infos["Format_Settings"]="Implicit";
+            Infos["Format_Settings_SBR"]="Yes (Implicit)";
+            Infos["Codec"]=Text_FromUTF8(Aac_audioObjectType(audioObjectType), Unlimited)+"-SBR";
 
             if (Frame_Count_Valid<32)
                 Frame_Count_Valid=32; //We need to find the SBR header
@@ -1546,9 +1546,9 @@ void File_Aac::esbr_data(size_t End)
     Skip_BS(Data_BS_Remain()-End,                               "(not implemented)");
 
     FILLING_BEGIN();
-        if (Infos["Format_Profile"].find(__T("eSBR"))==string::npos)
+        if (!Infos["Format_Profile"].Text_Contains("eSBR"))
         {
-            const bool PS=!Infos["Format_Settings_PS"].find(__T("Yes"));
+            const bool PS=Infos["Format_Settings_PS"].Text_StartsWith("Yes");
             Infos["Format_Profile"]=Format_Profile_Sbr(PS, false, true);
         }
     FILLING_END();

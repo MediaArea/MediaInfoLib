@@ -103,7 +103,7 @@ protected :
     //Streams
     struct stream
     {
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
     };
     std::vector<stream*> Streams_Audio;
 

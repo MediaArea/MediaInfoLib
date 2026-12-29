@@ -1558,7 +1558,7 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     // List of formats
     bool IsFirst = true;
     for (const auto& Source : Sources) {
-        Fill(StreamKind, StreamPos, "GainMap_Format", Source.first->Retrieve(StreamKind, Source.second, "GainMap_Format"), IsFirst);
+        Fill(StreamKind, StreamPos, "GainMap_Format", Source.first->Retrieve_Value(StreamKind, Source.second, "GainMap_Format"), IsFirst);
         IsFirst = false;
     }
 
@@ -2651,7 +2651,7 @@ void File_Jpeg::CME()
     case 0x0001: {
         string Comment;
         Get_String(Element_Size - Element_Offset, Comment,      "Comment");
-        Fill(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment", Comment, true, Comment.rfind(Retrieve(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment").To_UTF8(), 0) == 0);
+        Fill(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment", Comment, true, Comment.rfind(Retrieve_Value(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment").To_UTF8(), 0) == 0);
         break;
     }
     default: {

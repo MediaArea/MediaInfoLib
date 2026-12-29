@@ -857,7 +857,7 @@ Aac_OutputChannel AnglesToChannelName(angles Angles)
 }
 string ToAngle3Digits(int Value)
 {
-    string ToReturn=Ztring::ToZtring(Value).To_UTF8();
+    string ToReturn=To_Text(Value);
     ToReturn.insert(0, 3-ToReturn.size(), '0');
     return ToReturn;
 }
@@ -1157,7 +1157,7 @@ void File_DolbyE::Streams_Fill_ED2()
         if (Summary.empty())
             Summary="Yes";
 
-        string P="Presentation"+Ztring::ToZtring(p).To_UTF8();
+        string P="Presentation"+To_Text(p);
         Fill(Stream_Audio, 0, P.c_str(), Summary);
         if (!Title.empty())
         {
@@ -1180,7 +1180,7 @@ void File_DolbyE::Streams_Fill_ED2()
             if (Summary2.empty())
                 Summary2="Yes";
 
-            string T=P+" Target"+Ztring::ToZtring(t).To_UTF8();
+            string T=P+" Target"+To_Text(t);
             Fill(Stream_Audio, 0, T.c_str(), Summary2);
 
             Fill(Stream_Audio, 0, (T+" TargetDeviceConfig").c_str(), default_target_device_config_Value(Target_Current.target_devices_mask));
@@ -1246,7 +1246,7 @@ void File_DolbyE::Streams_Fill_ED2()
         if (Summary.empty())
             Summary="Yes";
 
-        string P=Ztring(__T("Bed")+Ztring::ToZtring(p)).To_UTF8();
+        string P=("Bed"+To_Text(p));
         Fill(Stream_Audio, 0, P.c_str(), Summary);
 
         if (p<nonstd_bed_channel_assignment_masks.size())
@@ -1319,7 +1319,7 @@ void File_DolbyE::Streams_Fill_ED2()
             if (Summary2.empty())
                 Summary2="Yes";
 
-            string A=P+Ztring(__T(" Alt")+Ztring::ToZtring(a)).To_UTF8();
+            string A=P+(" Alt"+To_Text(a));
             Fill(Stream_Audio, 0, A.c_str(), Summary2);
             if (BedInstance_Current.bed_gain_db!=INT8_MAX)
             {
@@ -1338,7 +1338,7 @@ void File_DolbyE::Streams_Fill_ED2()
     for (size_t p=0; p<DynObjects.size(); p++)
     {
         const dyn_object& DynObject=DynObjects[p];
-        string P=Ztring(__T("Object")+Ztring::ToZtring(p)).To_UTF8();
+        string P=("Object"+To_Text(p));
 
         // From OAMD
         Ztring Position_Cartesian;
@@ -1448,7 +1448,7 @@ void File_DolbyE::Streams_Fill_ED2()
             if (Summary2.empty())
                 Summary2="Yes";
 
-            string A=P+Ztring(__T(" Alt")+Ztring::ToZtring(a)).To_UTF8();
+            string A=P+(" Alt"+To_Text(a));
             Fill(Stream_Audio, 0, A.c_str(), Summary2);
             /*
             if (!ChannelLayout.empty())
@@ -3619,11 +3619,11 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
         Get_S1 (5, meta[ac3_datarate],                      "ac3_datarate"); Param_Info2C(meta[ac3_datarate]<19, AC3_BitRate[meta[ac3_datarate]], " kbps");
         Get_S1 (3, meta[ac3_bsmod],                         "ac3_bsmod"); Param_Info1(AC3_Mode_String[meta[ac3_bsmod]]);
         Get_S1 (3, meta[ac3_acmod],                         "ac3_acmod"); Param_Info1(AC3_ChannelLayout_lfeoff[meta[ac3_acmod]]);
-        Get_S1 (2, meta[ac3_cmixlev],                       "ac3_cmixlev"); Param_Info2C(meta[ac3_cmixlev]<=2, Ztring::ToZtring(-3 - ((float)meta[ac3_cmixlev]) * 1.5, 1).To_UTF8(), " dB");
+        Get_S1 (2, meta[ac3_cmixlev],                       "ac3_cmixlev"); Param_Info2C(meta[ac3_cmixlev]<=2, To_Text(-3 - ((float)meta[ac3_cmixlev]) * 1.5, 1), " dB");
         Get_S1 (2, meta[ac3_surmixlev],                     "ac3_surmixlev"); Param_Info2C(meta[ac3_surmixlev]<=2, meta[ac3_surmixlev]==2?string("-inf"):to_string(-3 - (int)meta[ac3_cmixlev] * 3), " dB");
         Get_S1 (2, meta[ac3_dsurmod],                       "ac3_dsurmod"); Param_Info1C(meta[ac3_dsurmod], "Dolby Surround");
         Get_S1 (1, meta[ac3_lfeon],                         "ac3_lfeon"); Param_Info1C(meta[ac3_lfeon], "LFE");
-        Get_S1 (5, meta[ac3_dialnorm],                      "ac3_dialnorm"); Param_Info2C(Trace_Activated, Ztring::ToZtring(meta[ac3_dialnorm]==0?-31:-(int)meta[ac3_dialnorm]).To_UTF8(), " dB");
+        Get_S1 (5, meta[ac3_dialnorm],                      "ac3_dialnorm"); Param_Info2C(Trace_Activated, To_Text(meta[ac3_dialnorm]==0?-31:-(int)meta[ac3_dialnorm]), " dB");
         Get_S1 (1, meta[ac3_langcode],                      "ac3_langcode");
         Get_S1 (8, meta[ac3_langcod],                       "ac3_langcod");
         Get_S1 (1, meta[ac3_audprodie],                     "ac3_audprodie");
@@ -3727,7 +3727,7 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                         Value=AC3_compr[meta[ac3_compr1]>>4]+20*std::log10(((float)(0x10+(meta[ac3_compr1]&0x0F)))/32);
                     Fill(Stream_Audio, program, "AC3_Metadata compr", Value, 2);
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata compr", "N NT");
-                    Fill(Stream_Audio, program, "AC3_Metadata compr/String", Ztring::ToZtring(Value, 2)+__T(" dB"));
+                    Fill(Stream_Audio, program, "AC3_Metadata compr/String", To_Text(Value, 2)+" dB");
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata compr/String", "Y NTN");
                 }
                 else if (meta[ac3_compr1])
@@ -3744,7 +3744,7 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                         Value=AC3_dynrng[meta[ac3_dynrng1]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng1]&0x1F)))/64);
                     Fill(Stream_Audio, program, "AC3_Metadata dynrng", Value, 2);
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata dynrng", "N NT");
-                    Fill(Stream_Audio, program, "AC3_Metadata dynrng/String", Ztring::ToZtring(Value, 2)+__T(" dB"));
+                    Fill(Stream_Audio, program, "AC3_Metadata dynrng/String", To_Text(Value, 2)+" dB");
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata dynrng/String", "Y NTN");
                 }
                 else if (meta[ac3_dynrng1])
@@ -3756,7 +3756,7 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                 // Other metadata
                 if (meta[ac3_cmixlev]<=2)
                 {
-                    string Value = Ztring::ToZtring(-3 - ((float)meta[ac3_cmixlev]) * 1.5, 1).To_UTF8();
+                    string Value = To_Text(-3 - ((float)meta[ac3_cmixlev]) * 1.5, 1);
                     Fill(Stream_Audio, program, "AC3_Metadata cmixlev", Value);
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata cmixlev", "N NT");
                     Fill(Stream_Audio, program, "AC3_Metadata cmixlev/String", Value + " dB");

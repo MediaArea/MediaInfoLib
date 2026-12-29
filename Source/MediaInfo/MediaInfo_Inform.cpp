@@ -915,7 +915,7 @@ static string Ms_To_Seconds(const string& Ms)
     }
 
     //Not only a number
-    return Ztring::ToZtring(Variant(Ms).To_float64()/1000, Point==Ms.size()?3:(int8u)(3+Ms.size()-Point-1)).To_UTF8();
+    return To_Text(Variant(Ms).To_float64()/1000, Point==Ms.size()?3:(int8u)(3+Ms.size()-Point-1));
 }
 #endif //defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
 string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)

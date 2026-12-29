@@ -127,7 +127,7 @@ void File_Ogg::Streams_Finish()
             {
                 //The parser has a stream of its kind only now when its format was found after the first packet
                 stream_t StreamKind=((File_Ogg_SubElement*)Stream_Temp->second.Parser)->StreamKind;
-                Fill(Stream_Other, Stream_Temp->second.StreamPos, Other_Format, Stream_Temp->second.Parser->Retrieve(StreamKind, 0, Fill_Parameter(StreamKind, Generic_Format)), true);
+                Fill(Stream_Other, Stream_Temp->second.StreamPos, Other_Format, Stream_Temp->second.Parser->Retrieve_Value(StreamKind, 0, Fill_Parameter(StreamKind, Generic_Format)), true);
             }
             Merge(*Stream_Temp->second.Parser, Stream_Temp->second.StreamKind, 0, Stream_Temp->second.StreamPos);
             Merge(*Stream_Temp->second.Parser, Stream_General, 0, 0);
