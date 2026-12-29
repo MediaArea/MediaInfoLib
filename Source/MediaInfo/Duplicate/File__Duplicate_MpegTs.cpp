@@ -48,7 +48,7 @@ extern const int32u CRC_32_MPEG_2_Table[256];
 // Constructor/Destructor
 //***************************************************************************
 
-File__Duplicate_MpegTs::File__Duplicate_MpegTs (const Ztring &Target)
+File__Duplicate_MpegTs::File__Duplicate_MpegTs (const std::string &Target)
 : File__Duplicate__Base()
 {
     Writer.Configure(Target);
@@ -80,18 +80,18 @@ void File__Duplicate_MpegTs::Internal_Remove_Wanted_Program(int16u Program_numbe
         PAT.begin()->second.ConfigurationHasChanged = true;
 }
 //---------------------------------------------------------------------------
-bool File__Duplicate_MpegTs::Configure (const Ztring &Value, bool ToRemove)
+bool File__Duplicate_MpegTs::Configure (const std::string &Value, bool ToRemove)
 {
     //Form: "program_number"
-    if (Value.find(__T("program_number="))==0)
+    if (Value.find("program_number=")==0)
     {
-        const int16u program_number=Ztring(Value.substr(15, std::string::npos)).To_int16u();
+        const int16u program_number=Variant(Value.substr(15)).To_int16u();
         Internal_Remove_Wanted_Program(program_number, ToRemove);
     }
     //Form: "program_map_PID"
-    else if (Value.find(__T("program_map_PID="))==0)
+    else if (Value.find("program_map_PID=")==0)
     {
-        const int16u program_map_PID=Ztring(Value.substr(16, std::string::npos)).To_int16u();
+        const int16u program_map_PID=Variant(Value.substr(16)).To_int16u();
         if (ToRemove)
         {
             if(Wanted_program_map_PIDs.erase(program_map_PID) == 0)
@@ -106,9 +106,9 @@ bool File__Duplicate_MpegTs::Configure (const Ztring &Value, bool ToRemove)
             PMT[program_map_PID].ConfigurationHasChanged=true;
     }
     //Form: "elementary_PID"
-    else if (Value.find(__T("elementary_PID="))==0)
+    else if (Value.find("elementary_PID=")==0)
     {
-        const int16u elementary_PID=Ztring(Value.substr(15, std::string::npos)).To_int16u();
+        const int16u elementary_PID=Variant(Value.substr(15)).To_int16u();
         if (ToRemove)
         {
             if(Wanted_elementary_PIDs.erase(elementary_PID) == 0)
@@ -125,7 +125,7 @@ bool File__Duplicate_MpegTs::Configure (const Ztring &Value, bool ToRemove)
     //Old
     else
     {
-        const int16u program_number=Ztring(Value).To_int16u();
+        const int16u program_number=Variant(Value).To_int16u();
         Internal_Remove_Wanted_Program(program_number, ToRemove);
     }
 

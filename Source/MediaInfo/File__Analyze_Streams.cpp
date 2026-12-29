@@ -2362,7 +2362,7 @@ void File__Analyze::DolbyVision_Metadata_Check(File__Analyze& Video, size_t Vide
             string Name(strncmp(Item.Name, "DolbyVision ", 12)?Item.Name:(Item.Name+12));
             if (Name.back()>='0' && Name.back()<='9')
                 Name+='_';
-            Fill_Conformance(Item.Id, {{"name", Name}, {"item", Item.Text}, {"actual", Metadata_Value}, {"expected", Video_Value}}, {}, Stream_Video, StreamPos, (int64u)-1); //About the whole stream
+            Fill_Conformance(Item.Id, {{"name", Name}, {"item", Item.Text}, {"actual", Metadata_Value.To_UTF8()}, {"expected", Video_Value.To_UTF8()}}, {}, Stream_Video, StreamPos, (int64u)-1); //About the whole stream
         }
     }
 }
@@ -3264,9 +3264,9 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
     if (!IsSub && KindOfStream==Stream_General)
     {
         Config->File_Environment_CompleteName_Set(Retrieve(Stream_General, 0, General_CompleteName));
-        ZtringList Dates;
+        text_list Dates;
         for (size_t Parameter=General_File_Created_Date; Parameter<=General_File_Modified_Date_Local; Parameter++)
-            Dates.push_back(Retrieve(Stream_General, 0, Parameter));
+            Dates.push_back(Retrieve(Stream_General, 0, Parameter).To_UTF8());
         Config->File_Environment_Dates_Set(Dates);
     }
 
@@ -5827,7 +5827,7 @@ size_t File__Analyze::Merge(MediaInfo_Internal &ToAdd, stream_t StreamKind, size
 {
     size_t Pos_Count=ToAdd.Count_Get(StreamKind, StreamPos_From);
     for (size_t Pos=General_Inform; Pos<Pos_Count; Pos++)
-        if (!ToAdd.Get(StreamKind, StreamPos_From, Pos).empty())
+        if (!ToAdd.Retrieve(StreamKind, StreamPos_From, Pos).empty())
         {
             Fill(StreamKind, StreamPos_To, ToAdd.Retrieve(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str(), ToAdd.Retrieve(StreamKind, StreamPos_From, Pos).To_UTF8(), true);
             #if MEDIAINFO_CONFORMANCE

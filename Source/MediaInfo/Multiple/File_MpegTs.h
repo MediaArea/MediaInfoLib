@@ -148,11 +148,11 @@ private :
     #if MEDIAINFO_DUPLICATE
         //File__Duplicate
         void   File__Duplicate_Streams_Finish ();
-        bool   File__Duplicate_Set  (const Ztring &Value); //Fill a new File__Duplicate value
+        bool   File__Duplicate_Set  (const std::string &Value); //Fill a new File__Duplicate value
         void   File__Duplicate_Write ();
 
         //Output buffer
-        size_t Output_Buffer_Get (const String &Value);
+        size_t Output_Buffer_Get (const std::string &Value);
         size_t Output_Buffer_Get (size_t Pos);
         std::vector<int16u> Output_Buffer_Get_Pos;
     #endif //MEDIAINFO_DUPLICATE

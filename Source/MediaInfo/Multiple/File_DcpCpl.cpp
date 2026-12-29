@@ -434,14 +434,14 @@ bool File_DcpCpl::FileHeader_Begin()
                                 if (strcmp(AlItemName, "MarkerSequence")) //Ignoring MarkerSequence for the moment. TODO: check what to do with MarkerSequence
                                 {
                                     sequence* Sequence=new sequence;
-                                    Ztring Asset_Id;
+                                    string Asset_Id;
                                     #if MEDIAINFO_CONFORMANCE
                                         if (IsImf)
                                         {
                                             //Track Files checked with the profiles of the Sequence, their compliance is mandatory
                                             const auto Profiles=Imf_DeclaredProfiles(AlItemName, AlItemNs, ApplicationIds);
                                             if (!Profiles.empty())
-                                                Sequence->Config["File_Mxf_DeclaredProfiles"].From_UTF8(Profiles);
+                                                Sequence->Config["File_Mxf_DeclaredProfiles"]=Profiles;
                                             Sequence->ConformanceFromGeneral=true;
                                         }
                                     #endif //MEDIAINFO_CONFORMANCE
@@ -467,7 +467,7 @@ bool File_DcpCpl::FileHeader_Begin()
                                     {
                                         //Id
                                         if (MatchQName(File_Item, "Id", NameSpace) && Asset_Id.empty())
-                                            Asset_Id.From_UTF8(File_Item->GetText());
+                                            Asset_Id=Text_FromUTF8(File_Item->GetText());
 
                                         //ResourceList
                                         if (IsImf && MatchQName(File_Item, "ResourceList", NameSpace))
@@ -477,7 +477,7 @@ bool File_DcpCpl::FileHeader_Begin()
                                                 //Resource
                                                 if (MatchQName(ResourceList_Item, "Resource", NameSpace))
                                                 {
-                                                    Ztring Resource_Id;
+                                                    string Resource_Id;
 
                                                     resource* Resource=new resource;
                                                     #if MEDIAINFO_CONFORMANCE
@@ -521,7 +521,7 @@ bool File_DcpCpl::FileHeader_Begin()
 
                                                         //Id
                                                         if (!strcmp(ResItemName, "Id") && Resource_Id.empty())
-                                                            Resource_Id.From_UTF8(ResText);
+                                                            Resource_Id=Text_FromUTF8(ResText);
 
                                                         //SourceDuration
                                                         if (!strcmp(ResItemName, "SourceDuration"))
@@ -535,20 +535,20 @@ bool File_DcpCpl::FileHeader_Begin()
 
                                                         //TrackFileId
                                                         if (!strcmp(ResItemName, "TrackFileId"))
-                                                            Resource->FileNames.push_back(Ztring().From_UTF8(ResText));
+                                                            Resource->AddFileName(Text_FromUTF8(ResText));
                                                     }
 
                                                     if (Resource->FileNames.empty())
-                                                        Resource->FileNames.push_back(Resource_Id);
+                                                        Resource->AddFileName(Resource_Id);
                                                     #if MEDIAINFO_CONFORMANCE
                                                         if (!Resource->FileNames[0].empty()) //TrackFileId, Edit Rate and IntrinsicDuration of the Resource, for the checks of its Track File
                                                         {
                                                             auto& Value=Resource->Config["File_Mxf_TrackFileId"];
-                                                            Value=Resource->FileNames[0];
+                                                            Value=Variant(Resource->FileNames[0]).To_UTF8();
                                                             auto Rate=Resource_EditRate.empty()?Composition_EditRate:Resource_EditRate;
                                                             replace(Rate.begin(), Rate.end(), '/', ' ');
                                                             if (Rate.find_first_not_of("0123456789 ")==string::npos && !Resource_IntrinsicDuration.empty() && Resource_IntrinsicDuration.find_first_not_of("0123456789")==string::npos)
-                                                                Value+=Ztring().From_UTF8(' '+Rate+' '+Resource_IntrinsicDuration);
+                                                                Value+=' '+Rate+' '+Resource_IntrinsicDuration;
                                                         }
                                                     #endif //MEDIAINFO_CONFORMANCE
                                                     Sequence->AddResource(Resource);
@@ -560,7 +560,7 @@ bool File_DcpCpl::FileHeader_Begin()
                                     if (Sequence->Resources.empty())
                                     {
                                         resource* Resource=new resource;
-                                        Resource->FileNames.push_back(Asset_Id);
+                                        Resource->AddFileName(Asset_Id);
                                         Sequence->AddResource(Resource);
                                     }
                                     #if MEDIAINFO_CONFORMANCE
@@ -605,15 +605,15 @@ bool File_DcpCpl::FileHeader_Begin()
     if (IsOk)
     {
         MediaInfo_Internal MI;
-        MI.Option(__T("File_KeepInfo"), __T("1"));
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
-        MI.Option(__T("File_IsReferenced"), __T("1"));
+        MI.Option("File_KeepInfo", "1");
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
+        MI.Option("File_IsReferenced", "1");
         size_t MiOpenResult=ReferenceFiles->Open_Related(MI, Assetmap_FileName);
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult
             && (MI.Retrieve(Stream_General, 0, General_Format)=="DCP AM"
             || MI.Retrieve(Stream_General, 0, General_Format)=="IMF AM"))
@@ -2008,7 +2008,7 @@ void File_DcpCpl::MergeFromAm (File_DcpPkl::streams &StreamsToMerge)
 {
     for (File_DcpPkl::streams::iterator StreamToMerge=StreamsToMerge.begin(); StreamToMerge!=StreamsToMerge.end(); ++StreamToMerge)
         if (!StreamToMerge->ChunkList.empty()) // Note: ChunkLists with more than 1 file are not yet supported)
-            ReferenceFiles->UpdateFileName(Ztring().From_UTF8(StreamToMerge->Id), Ztring().From_UTF8(StreamToMerge->ChunkList[0].Path));
+            ReferenceFiles->UpdateFileName(StreamToMerge->Id, StreamToMerge->ChunkList[0].Path);
 }
 #endif //MEDIAINFO_REFERENCES_YES
 

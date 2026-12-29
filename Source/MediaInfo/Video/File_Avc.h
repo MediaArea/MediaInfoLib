@@ -397,7 +397,7 @@ private :
 
     #if MEDIAINFO_DUPLICATE
         //Output buffer
-        size_t Output_Buffer_Get (const String &Value);
+        size_t Output_Buffer_Get (const std::string &Value);
         size_t Output_Buffer_Get (size_t Pos);
     #endif //MEDIAINFO_DUPLICATE
 
@@ -577,7 +577,7 @@ private :
     string                              ScanOrder_Detect                        (string ScanOrders);
 
     #if MEDIAINFO_DUPLICATE
-        bool   File__Duplicate_Set  (const Ztring &Value); //Fill a new File__Duplicate value
+        bool   File__Duplicate_Set  (const std::string &Value); //Fill a new File__Duplicate value
         void   File__Duplicate_Write (int64u Element_Code, int32u frame_num=(int32u)-1);
         File__Duplicate__Writer Writer;
         int8u  Duplicate_Buffer[1024*1024];

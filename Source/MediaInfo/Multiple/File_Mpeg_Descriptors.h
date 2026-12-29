@@ -616,7 +616,7 @@ struct complete_stream
     size_t                                              Config_File_Duplicate_Get_AlwaysNeeded_Count;
     std::vector<File__Duplicate_MpegTs*>                Duplicates_Speed;
     std::vector<std::vector<File__Duplicate_MpegTs*> >  Duplicates_Speed_FromPID;
-    std::map<const String, File__Duplicate_MpegTs*>     Duplicates;
+    std::map<const std::string, File__Duplicate_MpegTs*>     Duplicates;
     bool File__Duplicate_Get_From_PID (int16u pid) const
     {
         if (Duplicates_Speed_FromPID.empty())
@@ -656,7 +656,7 @@ struct complete_stream
             delete Streams[StreamID]; //Streams[StreamID]=NULL;
 
         #if MEDIAINFO_DUPLICATE
-        std::map<const String, File__Duplicate_MpegTs*>::iterator Duplicates_Temp=Duplicates.begin();
+        std::map<const std::string, File__Duplicate_MpegTs*>::iterator Duplicates_Temp=Duplicates.begin();
         while (Duplicates_Temp!=Duplicates.end())
         {
             delete Duplicates_Temp->second; //Duplicates_Temp->second=NULL

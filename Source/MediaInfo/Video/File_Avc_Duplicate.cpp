@@ -61,32 +61,32 @@ void File_Avc::Option_Manage()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_DUPLICATE
-bool File_Avc::File__Duplicate_Set (const Ztring &Value)
+bool File_Avc::File__Duplicate_Set (const std::string &Value)
 {
-    ZtringList List(Value);
+    text_list List=Text_Split_Quotes(Value, ";");
 
     //Searching Target
     bool IsForUs=false;
-    std::vector<ZtringList::iterator> Targets_ToAdd;
-    std::vector<ZtringList::iterator> Targets_ToRemove;
-    std::vector<ZtringList::iterator> Orders_ToAdd;
-    std::vector<ZtringList::iterator> Orders_ToRemove;
-    for (ZtringList::iterator Current=List.begin(); Current<List.end(); ++Current)
+    std::vector<text_list::iterator> Targets_ToAdd;
+    std::vector<text_list::iterator> Targets_ToRemove;
+    std::vector<text_list::iterator> Orders_ToAdd;
+    std::vector<text_list::iterator> Orders_ToRemove;
+    for (text_list::iterator Current=List.begin(); Current<List.end(); ++Current)
     {
         //Detecting if we want to remove
         bool ToRemove=false;
-        if (Current->find(__T('-'))==0)
+        if (Current->find('-')==0)
         {
             ToRemove=true;
             Current->erase(Current->begin());
         }
 
         //Managing targets
-        if (Current->find(__T("file:"))==0
-         || Current->find(__T("memory:"))==0)
+        if (Current->find("file:")==0
+         || Current->find("memory:")==0)
             (ToRemove?Targets_ToRemove:Targets_ToAdd).push_back(Current);
         //Parser name
-        else if (Current->find(__T("parser=Avc"))==0)
+        else if (Current->find("parser=Avc")==0)
             IsForUs=true;
         //Managing orders
         else
@@ -104,12 +104,12 @@ bool File_Avc::File__Duplicate_Set (const Ztring &Value)
     FLV=false;
 
     //For each target to add
-    for (std::vector<ZtringList::iterator>::iterator Target=Targets_ToAdd.begin(); Target<Targets_ToAdd.end(); ++Target)
+    for (std::vector<text_list::iterator>::iterator Target=Targets_ToAdd.begin(); Target<Targets_ToAdd.end(); ++Target)
         Writer.Configure(**Target);
 
     //For each order to add
-    for (std::vector<ZtringList::iterator>::iterator Order=Orders_ToAdd.begin(); Order<Orders_ToAdd.end(); ++Order)
-        if ((**Order)==__T("format=Flv"))
+    for (std::vector<text_list::iterator>::iterator Order=Orders_ToAdd.begin(); Order<Orders_ToAdd.end(); ++Order)
+        if ((**Order)=="format=Flv")
             FLV=true;
 
     return true;
@@ -247,7 +247,7 @@ void File_Avc::File__Duplicate_Write (int64u Element_Code, int32u frame_num)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_DUPLICATE
-size_t File_Avc::Output_Buffer_Get (const String &)
+size_t File_Avc::Output_Buffer_Get (const std::string &)
 {
     return Writer.Output_Buffer_Get();
 }

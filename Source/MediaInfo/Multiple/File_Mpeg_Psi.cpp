@@ -1266,7 +1266,7 @@ void File_Mpeg_Psi::Table_02()
                 for (size_t Pos=0; Pos<MIs.size(); Pos++)
                 {
                     MIs[Pos]=new MediaInfo_Internal();
-                    MIs[Pos]->Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
+                    MIs[Pos]->Option("File_Bdmv_ParseTargetedFile", "0");
                     MIs[Pos]->Open(List[Pos]);
                     if (MIs[Pos]->Count_Get(Stream_Video)==1)
                     {

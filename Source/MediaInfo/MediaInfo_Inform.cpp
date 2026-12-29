@@ -746,7 +746,7 @@ string MediaInfo_Internal::Inform()
 
             Retour+=Name;
             Retour+=MediaInfoLib::Config.Language_Get("  Config_Text_Separator");
-            Retour+=Ztring(MediaInfo_Version).To_UTF8();
+            Retour+=MediaInfoLib::Config.Info_Version_Get();
             Retour+=LineSeparator;
         }
 
@@ -785,7 +785,7 @@ string MediaInfo_Internal::Inform()
             {
                 Node Node_Version("creatingLibrary");
                 Node_Version.Add_Child("name", string("MediaInfoLib"));
-                Node_Version.Add_Child("version", Text_SubString(Ztring(MediaInfo_Version).To_UTF8(), " - v", string()));
+                Node_Version.Add_Child("version", Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", string()));
                 if (!Conformance_JSON)
                     Node_Version.Add_Child("url", string(MediaInfoLib::Config.Https_Get()?"https://mediaarea.net/MediaInfo":"http://mediaarea.net/MediaInfo"));
                 Retour+=To_JSON(Node_Version, 0, false, false, false);

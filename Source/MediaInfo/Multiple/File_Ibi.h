@@ -39,8 +39,6 @@ public :
 
 private :
     #if MEDIAINFO_IBIUSAGE
-        //Get information
-        Ztring Get (stream_t StreamKind, size_t StreamNumber, const Ztring &Parameter, info_t KindOfInfo=Info_Text, info_t KindOfSearch=Info_Name);
     #endif //MEDIAINFO_IBIUSAGE
 
     //Streams management
@@ -86,7 +84,6 @@ private :
     void     UInteger_Info();
 
     //Temp
-    Ztring  Get_Temp;
     int64u  ID_Current;
     #if MEDIAINFO_IBIUSAGE
         bool    Ibi_MustDelete;

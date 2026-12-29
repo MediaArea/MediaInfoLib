@@ -505,14 +505,14 @@ size_t File_Lxf::Read_Buffer_Seek (size_t Method, int64u Value, int64u)
     if (!Duration_Detected)
     {
         MediaInfo_Internal MI;
-        MI.Option(__T("File_KeepInfo"), __T("1"));
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
+        MI.Option("File_KeepInfo", "1");
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
         size_t MiOpenResult=MI.Open(File_Name);
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="LXF")
             return 0;
         for (time_offsets::iterator TimeOffset=((File_Lxf*)MI.Info)->TimeOffsets.begin(); TimeOffset!=((File_Lxf*)MI.Info)->TimeOffsets.end(); ++TimeOffset)

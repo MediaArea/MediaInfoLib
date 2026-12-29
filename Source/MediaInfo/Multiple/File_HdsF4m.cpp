@@ -102,9 +102,9 @@ bool File_HdsF4m::FileHeader_Begin()
                     const char* Href=Root_Item->Attribute("href"); //Stream-level manifest
                     const char* Attribute=Root_Item->Attribute("url");
                     if (Href)
-                        Sequence->AddFileName(Ztring().From_UTF8(Href));
+                        Sequence->AddFileName(Text_FromUTF8(Href));
                     else if (Attribute)
-                        Sequence->AddFileName(Ztring().From_UTF8(Attribute)+__T("Seg1.f4f"));
+                        Sequence->AddFileName(Text_FromUTF8(Attribute)+"Seg1.f4f");
 
                     Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                     ReferenceFiles->AddSequence(Sequence);

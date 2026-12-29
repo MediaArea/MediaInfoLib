@@ -18,6 +18,7 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/MediaInfo_Config_PerPackage.h"
 #include "MediaInfo/MediaInfo_Config.h"
+#include "MediaInfo/Variant.h"
 #include <algorithm>
 using namespace std;
 //---------------------------------------------------------------------------
@@ -58,7 +59,7 @@ Ztring MediaInfo_Config_PerPackage::Option (const String &Option, const String &
     if (Option_Lower==__T("file_event_callbackfunction"))
     {
         #if MEDIAINFO_EVENTS
-            return Event_CallBackFunction_Set(Value);
+            return Variant::To_Ztring(Event_CallBackFunction_Set(Variant(Value).To_UTF8()));
         #else //MEDIAINFO_EVENTS
             (void)Value;
             return __T("Event manager is disabled due to compilation options");
@@ -91,9 +92,9 @@ bool MediaInfo_Config_PerPackage::Event_CallBackFunction_IsSet ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_EVENTS
-Ztring MediaInfo_Config_PerPackage::Event_CallBackFunction_Set (const Ztring &Value)
+std::string MediaInfo_Config_PerPackage::Event_CallBackFunction_Set (const std::string &Value)
 {
-    ZtringList List=Value;
+    const text_list List=Text_Split_Quotes(Value, ";");
 
     CriticalSectionLocker CSL(CS);
 
@@ -105,27 +106,27 @@ Ztring MediaInfo_Config_PerPackage::Event_CallBackFunction_Set (const Ztring &Va
     else
         for (size_t Pos=0; Pos<List.size(); Pos++)
         {
-            if (List[Pos].find(__T("CallBack=memory://"))==0)
-                Event_CallBackFunction=(MediaInfo_Event_CallBackFunction*)Ztring(List[Pos].substr(18, std::string::npos)).To_int64u();
-            else if (List[Pos].find(__T("UserHandle=memory://"))==0)
-                Event_UserHandler=(void*)Ztring(List[Pos].substr(20, std::string::npos)).To_int64u();
-            else if (List[Pos].find(__T("UserHandler=memory://"))==0)
-                Event_UserHandler=(void*)Ztring(List[Pos].substr(21, std::string::npos)).To_int64u();
+            if (List[Pos].find("CallBack=memory://")==0)
+                Event_CallBackFunction=(MediaInfo_Event_CallBackFunction*)Variant(List[Pos].substr(18)).To_int64u();
+            else if (List[Pos].find("UserHandle=memory://")==0)
+                Event_UserHandler=(void*)Variant(List[Pos].substr(20)).To_int64u();
+            else if (List[Pos].find("UserHandler=memory://")==0)
+                Event_UserHandler=(void*)Variant(List[Pos].substr(21)).To_int64u();
             else
                 return("Problem during Event_CallBackFunction value parsing");
         }
 
-    return Ztring();
+    return std::string();
 }
 #endif //MEDIAINFO_EVENTS
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_EVENTS
-Ztring MediaInfo_Config_PerPackage::Event_CallBackFunction_Get ()
+std::string MediaInfo_Config_PerPackage::Event_CallBackFunction_Get ()
 {
     CriticalSectionLocker CSL(CS);
 
-    return __T("CallBack=memory://")+Ztring::ToZtring((size_t)Event_CallBackFunction)+__T(";UserHandler=memory://")+Ztring::ToZtring((size_t)Event_UserHandler);
+    return "CallBack=memory://"+To_Text((size_t)Event_CallBackFunction)+";UserHandler=memory://"+To_Text((size_t)Event_UserHandler);
 }
 #endif //MEDIAINFO_EVENTS
 

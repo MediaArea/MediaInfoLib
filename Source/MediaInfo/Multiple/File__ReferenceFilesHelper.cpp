@@ -733,7 +733,7 @@ void File__ReferenceFilesHelper::DetectSameReels(vector<size_t> &ReelCount)
 }
 
 //---------------------------------------------------------------------------
-void File__ReferenceFilesHelper::UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileName)
+void File__ReferenceFilesHelper::UpdateFileName(const std::string& OldFileName, const std::string& NewFileName)
 {
     size_t Sequences_Size=Sequences.size();
     for (size_t Sequences_Pos=0; Sequences_Pos<Sequences_Size; ++Sequences_Pos)
@@ -1331,17 +1331,17 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
             else
             {
                 MediaInfo_Internal MI2;
-                MI2.Option(__T("File_KeepInfo"), __T("1"));
-                MI2.Option(__T("File_FileNameFormat"), __T("CSV"));
+                MI2.Option("File_KeepInfo", "1");
+                MI2.Option("File_FileNameFormat", "CSV");
                 MI2.Config.File_Names_Referencing=Names_Referencing();
-                Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T("0"));
-                Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-                MI2.Option(__T("ParseSpeed"), __T("0"));
-                MI2.Option(__T("Demux"), Ztring());
+                const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get", "0");
+                const string Demux_Save=MI2.Option("Demux_Get");
+                MI2.Option("ParseSpeed", "0");
+                MI2.Option("Demux");
                 Sequences[Sequences_Current]->Resources[Pos]->FileNames.Separator_Set(0, ",");
                 size_t MiOpenResult=MI2.Open(Sequences[Sequences_Current]->Resources[Pos]->FileNames.Read());
-                MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                 if (MiOpenResult)
                 {
                     #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
@@ -1370,7 +1370,7 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
             {
                 Sequences[Sequences_Current]->Resources[Pos]->MI=MI_Create();
                 for (const auto& Config_Item : Sequences[Sequences_Current]->Resources[Pos]->Config)
-                    Sequences[Sequences_Current]->Resources[Pos]->MI->Option(Ztring().From_UTF8(Config_Item.first.c_str()), Config_Item.second);
+                    Sequences[Sequences_Current]->Resources[Pos]->MI->Option(Config_Item.first.c_str(), Config_Item.second);
                 Sequences[Sequences_Current]->Resources[Pos]->MI->Config.File_IgnoreEditsBefore=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore;
                 if (Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfter==(int64u)-1 && Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration!=(int64u)-1)
                     Sequences[Sequences_Current]->Resources[Pos]->MI->Config.File_IgnoreEditsAfter=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore+Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration;
@@ -1952,16 +1952,16 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         for (size_t Pos=0; Pos<Sequences[Sequences_Current]->Resources.size(); Pos++)
         {
             MediaInfo_Internal MI2;
-            MI2.Option(__T("File_KeepInfo"), __T("1"));
-            MI2.Option(__T("File_FileNameFormat"), __T("CSV"));
-            MI2.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring())); //Same list of streams as the parsing of the sequence
-            MI2.Option(__T("File_ProbeCaption"), Config->File_ProbeCaption_Get());
+            MI2.Option("File_KeepInfo", "1");
+            MI2.Option("File_FileNameFormat", "CSV");
+            MI2.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get")); //Same list of streams as the parsing of the sequence
+            MI2.Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
             MI2.Config.File_ProbeCaption_QuickPass=Config->ParseSpeed>0;
             MI2.Config.File_Names_Referencing=Names_Referencing();
-            Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T(""));
-            Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-            MI2.Option(__T("ParseSpeed"), __T("0"));
-            MI2.Option(__T("Demux"), Ztring());
+            const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
+            const string Demux_Save=MI2.Option("Demux_Get");
+            MI2.Option("ParseSpeed", "0");
+            MI2.Option("Demux");
             MI2.Config.File_IgnoreEditsBefore=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore;
             if (Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfter==(int64u)-1 && Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration!=(int64u)-1)
                 MI2.Config.File_IgnoreEditsAfter=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore+Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration;
@@ -1970,12 +1970,12 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI2.Config.File_EditRate=Sequences[Sequences_Current]->Resources[Pos]->EditRate;
             Sequences[Sequences_Current]->Resources[Pos]->FileNames.Separator_Set(0, ",");
             if (FrameRate)
-                MI2.Option(__T("File_Demux_Rate"), Ztring::ToZtring(FrameRate));
+                MI2.Option("File_Demux_Rate", To_Text(FrameRate));
             else if (!Sequences[Sequences_Current]->Resources.empty() && Sequences[Sequences_Current]->Resources[0]->EditRate) //TODO: per Pos
-                MI2.Option(__T("File_Demux_Rate"), Ztring::ToZtring(Sequences[Sequences_Current]->Resources[0]->EditRate));
+                MI2.Option("File_Demux_Rate", To_Text(Sequences[Sequences_Current]->Resources[0]->EditRate));
             size_t MiOpenResult = (!Sequences[Sequences_Current]->Resources.empty()) ? MI2.Open(Sequences[Sequences_Current]->Resources[Pos]->FileNames.Read()) : 0;
-            MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-            MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+            MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+            MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
             if (MiOpenResult)
             {
                 BitRate_Before=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_BitRate)).To_float64();
@@ -2303,50 +2303,50 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
     //Configuration
     MediaInfo_Internal* MI_Temp=new MediaInfo_Internal();
     MI_Temp->Config.File_Names_Referencing=Names_Referencing();
-    MI_Temp->Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
-    MI_Temp->Option(__T("File_ProbeCaption"), Config->File_ProbeCaption_Get());
-    for (std::map<string, Ztring>::iterator Config_Item=Sequences[Sequences_Current]->Config.begin(); Config_Item!=Sequences[Sequences_Current]->Config.end(); ++Config_Item)
-        MI_Temp->Option(Ztring().From_UTF8(Config_Item->first.c_str()), Config_Item->second);
-    MI_Temp->Option(__T("File_IsReferenced"), __T("1"));
-    MI_Temp->Option(__T("File_FileNameFormat"), __T("CSV"));
-    MI_Temp->Option(__T("File_KeepInfo"), __T("1"));
-    MI_Temp->Option(__T("File_ID_OnlyRoot"), Config->File_ID_OnlyRoot_Get()?__T("1"):__T("0"));
+    MI_Temp->Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
+    MI_Temp->Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
+    for (std::map<string, string>::iterator Config_Item=Sequences[Sequences_Current]->Config.begin(); Config_Item!=Sequences[Sequences_Current]->Config.end(); ++Config_Item)
+        MI_Temp->Option(Config_Item->first.c_str(), Config_Item->second);
+    MI_Temp->Option("File_IsReferenced", "1");
+    MI_Temp->Option("File_FileNameFormat", "CSV");
+    MI_Temp->Option("File_KeepInfo", "1");
+    MI_Temp->Option("File_ID_OnlyRoot", Config->File_ID_OnlyRoot_Get()?"1":"0");
     #if defined(MEDIAINFO_DVDIF_YES)
-    MI_Temp->Option(__T("File_DvDif_DisableAudioIfIsInContainer"), Config->File_DvDif_DisableAudioIfIsInContainer_Get()?__T("1"):__T("0"));
+    MI_Temp->Option("File_DvDif_DisableAudioIfIsInContainer", Config->File_DvDif_DisableAudioIfIsInContainer_Get()?"1":"0");
     #endif
     if ((Sequences.size()>1 || Config->File_MpegTs_ForceMenu_Get()) && !Sequences[Sequences_Current]->IsMain && !HasMainFile)
-        MI_Temp->Option(__T("File_MpegTs_ForceMenu"), __T("1"));
+        MI_Temp->Option("File_MpegTs_ForceMenu", "1");
     #if MEDIAINFO_AES
-        MI_Temp->Option(__T("File_Encryption_Format"), MI->Retrieve(Stream_General, 0, "Encryption_Format").To_Ztring());
-        MI_Temp->Option(__T("File_Encryption_Key"), Ztring().From_UTF8(Base64::encode(MI->Config->Encryption_Key_Get())));
-        MI_Temp->Option(__T("File_Encryption_Method"), MI->Retrieve(Stream_General, 0, "Encryption_Method").To_Ztring());
-        MI_Temp->Option(__T("File_Encryption_Mode"), MI->Retrieve(Stream_General, 0, "Encryption_Mode").To_Ztring());
-        MI_Temp->Option(__T("File_Encryption_Padding"), MI->Retrieve(Stream_General, 0, "Encryption_Padding").To_Ztring());
-        MI_Temp->Option(__T("File_Encryption_InitializationVector"), MI->Retrieve(Stream_General, 0, "Encryption_InitializationVector").To_Ztring());
+        MI_Temp->Option("File_Encryption_Format", MI->Retrieve(Stream_General, 0, "Encryption_Format").To_UTF8());
+        MI_Temp->Option("File_Encryption_Key", Base64::encode(MI->Config->Encryption_Key_Get()));
+        MI_Temp->Option("File_Encryption_Method", MI->Retrieve(Stream_General, 0, "Encryption_Method").To_UTF8());
+        MI_Temp->Option("File_Encryption_Mode", MI->Retrieve(Stream_General, 0, "Encryption_Mode").To_UTF8());
+        MI_Temp->Option("File_Encryption_Padding", MI->Retrieve(Stream_General, 0, "Encryption_Padding").To_UTF8());
+        MI_Temp->Option("File_Encryption_InitializationVector", MI->Retrieve(Stream_General, 0, "Encryption_InitializationVector").To_UTF8());
     #endif //AES
     #if MEDIAINFO_NEXTPACKET
         if (Config->NextPacket_Get())
-            MI_Temp->Option(__T("File_NextPacket"), __T("1"));
+            MI_Temp->Option("File_NextPacket", "1");
         if (Config->File_Demux_Interleave_Get())
-            MI_Temp->Option(__T("File_Demux_Interleave"), __T("1"));
+            MI_Temp->Option("File_Demux_Interleave", "1");
     #endif //MEDIAINFO_NEXTPACKET
     #if MEDIAINFO_ADVANCED
         if (Config->File_IgnoreSequenceFileSize_Get())
-            MI_Temp->Option(__T("File_IgnoreSequenceFileSize"), __T("1"));
+            MI_Temp->Option("File_IgnoreSequenceFileSize", "1");
         if (Config->File_IgnoreSequenceFilesCount_Get())
-            MI_Temp->Option(__T("File_IgnoreSequenceFilesCount"), __T("1"));
+            MI_Temp->Option("File_IgnoreSequenceFilesCount", "1");
         if (Config->File_Source_List_Get())
-            MI_Temp->Option(__T("File_Source_List"), __T("1"));
+            MI_Temp->Option("File_Source_List", "1");
     #endif //MEDIAINFO_ADVANCED
     #if MEDIAINFO_HASH
         if (Config->File_Hash_Get().to_ulong())
-            MI_Temp->Option(__T("File_Hash"), Config->Option(__T("File_Hash_Get"), Ztring()));
+            MI_Temp->Option("File_Hash", Config->Option("File_Hash_Get"));
     #endif //MEDIAINFO_HASH
     #if MEDIAINFO_EVENTS
         MI_Temp->Config.Config_PerPackage=Config->Config_PerPackage;
         if (Config->Event_CallBackFunction_IsSet())
         {
-            MI_Temp->Option(__T("File_Event_CallBackFunction"), Config->Event_CallBackFunction_Get());
+            MI_Temp->Option("File_Event_CallBackFunction", Config->Event_CallBackFunction_Get());
             MI_Temp->Config.Config_PerPackage->Event_CallBackFunction_Set(Config->Event_CallBackFunction_Get());
         }
         MI_Temp->Config.File_Names_RootDirectory=File__ReferenceFilesHelper_FolderPath(File__ReferenceFilesHelper_FileName(MI)); //The start of the opened names
@@ -2361,56 +2361,51 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
                 MI_Temp->Config.File_Names_FromFolder[Sequences[Sequences_Current]->Resources[Pos]->FileNames[0]]=FromFolder;
         }
         if (!Config->File_TestContinuousFileNames_Get() || Sequences[Sequences_Current]->FileNames.size()>1)
-            MI_Temp->Option(__T("File_TestContinuousFileNames"), __T("0"));
+            MI_Temp->Option("File_TestContinuousFileNames", "0");
         if (!Config->File_TestDirectory_Get())
-            MI_Temp->Option(__T("File_TestDirectory"), __T("0"));
-        ZtringListList SubFile_IDs;
+            MI_Temp->Option("File_TestDirectory", "0");
+        text_table SubFile_IDs;
         if (Sequences[Sequences_Current]->IsMain)
             HasMainFile=true;
         if (HasMainFile && !Sequences[Sequences_Current]->IsMain)
         {
-            ZtringList ID;
-            ID.push_back(Ztring::ToZtring((((int64u)MediaInfo_Parser_SideCar)<<56)|(Sequences[Sequences_Current]->StreamID-1)));
-            ID.push_back(Ztring::ToZtring(16));
-            ID.push_back(Ztring::ToZtring(MediaInfo_Parser_SideCar));
-            SubFile_IDs.push_back(ID);
+            SubFile_IDs.push_back({
+                To_Text((((int64u)MediaInfo_Parser_SideCar)<<56)|(Sequences[Sequences_Current]->StreamID-1)),
+                "16",
+                To_Text(MediaInfo_Parser_SideCar)});
         }
         else if (!Sequences[Sequences_Current]->IsMain)
             for (size_t Pos=0; Pos<MI->StreamIDs_Size; Pos++)
             {
-                ZtringList ID;
+                string ID;
                 if (MI->StreamIDs_Width[Pos]==0)
-                    ID.push_back(Ztring::ToZtring(-1));
+                    ID="-1";
                 else if (Pos+1==MI->StreamIDs_Size)
-                    ID.push_back(Ztring::ToZtring(Sequences[Sequences_Current]->StreamID));
+                    ID=To_Text(Sequences[Sequences_Current]->StreamID);
                 else
-                    ID.push_back(Ztring::ToZtring(MI->StreamIDs[Pos]));
-                ID.push_back(Ztring::ToZtring(MI->StreamIDs_Width[Pos]));
-                ID.push_back(Ztring::ToZtring(MI->ParserIDs[Pos]));
-                SubFile_IDs.push_back(ID);
+                    ID=To_Text(MI->StreamIDs[Pos]);
+                SubFile_IDs.push_back({ID, To_Text(MI->StreamIDs_Width[Pos]), To_Text(MI->ParserIDs[Pos])});
             }
         if (!SubFile_IDs.empty())
         {
-            SubFile_IDs.Separator_Set(0, EOL);
-            SubFile_IDs.Separator_Set(1, __T(","));
-            MI_Temp->Option(__T("File_SubFile_IDs_Set"), SubFile_IDs.Read());
+            MI_Temp->Option("File_SubFile_IDs_Set", Text_Table_Join(SubFile_IDs, nullptr, ","));
         }
     #endif //MEDIAINFO_EVENTS
     if (FrameRate)
-        MI_Temp->Option(__T("File_Demux_Rate"), Ztring::ToZtring(FrameRate));
+        MI_Temp->Option("File_Demux_Rate", To_Text(FrameRate));
     else if (!Sequences[Sequences_Current]->Resources.empty() && Sequences[Sequences_Current]->Resources[0]->EditRate) //TODO: per Pos
-        MI_Temp->Option(__T("File_Demux_Rate"), Ztring::ToZtring(Sequences[Sequences_Current]->Resources[0]->EditRate));
+        MI_Temp->Option("File_Demux_Rate", To_Text(Sequences[Sequences_Current]->Resources[0]->EditRate));
     #if MEDIAINFO_DEMUX
         if (Config->Demux_Unpacketize_Get())
-            MI_Temp->Option(__T("File_Demux_Unpacketize"), __T("1"));
+            MI_Temp->Option("File_Demux_Unpacketize", "1");
         if (Config->Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10_Get())
-            MI_Temp->Option(__T("File_Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10"), __T("1"));
+            MI_Temp->Option("File_Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10", "1");
         if (Config->Demux_Hevc_Transcode_Iso14496_15_to_AnnexB_Get())
-            MI_Temp->Option(__T("File_Demux_Hevc_Transcode_Iso14496_15_to_AnnexB"), __T("1"));
+            MI_Temp->Option("File_Demux_Hevc_Transcode_Iso14496_15_to_AnnexB", "1");
         switch (Config->Demux_InitData_Get())
         {
-            case 0 : MI_Temp->Option(__T("File_Demux_InitData"), __T("Event")); break;
-            case 1 : MI_Temp->Option(__T("File_Demux_InitData"), __T("Field")); break;
+            case 0 : MI_Temp->Option("File_Demux_InitData", "Event"); break;
+            case 1 : MI_Temp->Option("File_Demux_InitData", "Field"); break;
             default: ;
         }
     #endif //MEDIAINFO_DEMUX
@@ -2424,7 +2419,7 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
             File_Ibi_Creation IbiCreation(Ibi);
             const string IbiText=IbiCreation.Finish();
             if (!IbiText.empty())
-                MI_Temp->Option(__T("File_Ibi"), Variant::To_Ztring(IbiText));
+                MI_Temp->Option("File_Ibi", IbiText);
         }
     #endif //MEDIAINFO_IBIUSAGE
 
@@ -2454,21 +2449,21 @@ void File__ReferenceFilesHelper::Read_Buffer_Unsynched()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
-Ztring Duration_Milliseconds2String(int64u DurationM)
+static string Duration_Milliseconds2String(int64u DurationM)
 {
-    Ztring DurationS;
-    DurationS+=L'0'+(Char)(DurationM/(10*60*60*1000)); DurationM%=10*60*60*1000;
-    DurationS+=L'0'+(Char)(DurationM/(   60*60*1000)); DurationM%=   60*60*1000;
-    DurationS+=L':';
-    DurationS+=L'0'+(Char)(DurationM/(   10*60*1000)); DurationM%=   10*60*1000;
-    DurationS+=L'0'+(Char)(DurationM/(      60*1000)); DurationM%=      60*1000;
-    DurationS+=L':';
-    DurationS+=L'0'+(Char)(DurationM/(      10*1000)); DurationM%=      10*1000;
-    DurationS+=L'0'+(Char)(DurationM/(         1000)); DurationM%=         1000;
-    DurationS+=L'.';
-    DurationS+=L'0'+(Char)(DurationM/(          100)); DurationM%=          100;
-    DurationS+=L'0'+(Char)(DurationM/(           10)); DurationM%=           10;
-    DurationS+=L'0'+(Char)(DurationM);
+    string DurationS;
+    DurationS+='0'+(char)(DurationM/(10*60*60*1000)); DurationM%=10*60*60*1000;
+    DurationS+='0'+(char)(DurationM/(   60*60*1000)); DurationM%=   60*60*1000;
+    DurationS+=':';
+    DurationS+='0'+(char)(DurationM/(   10*60*1000)); DurationM%=   10*60*1000;
+    DurationS+='0'+(char)(DurationM/(      60*1000)); DurationM%=      60*1000;
+    DurationS+=':';
+    DurationS+='0'+(char)(DurationM/(      10*1000)); DurationM%=      10*1000;
+    DurationS+='0'+(char)(DurationM/(         1000)); DurationM%=         1000;
+    DurationS+='.';
+    DurationS+='0'+(char)(DurationM/(          100)); DurationM%=          100;
+    DurationS+='0'+(char)(DurationM/(           10)); DurationM%=           10;
+    DurationS+='0'+(char)(DurationM);
     return DurationS;
 }
 size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
@@ -2500,14 +2495,14 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                     FileName=MI->File_Name;
 
                                 MediaInfo_Internal MI2;
-                                MI2.Option(__T("File_KeepInfo"), __T("1"));
-                                Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T(""));
-                                Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-                                MI2.Option(__T("ParseSpeed"), __T("0"));
-                                MI2.Option(__T("Demux"), Ztring());
+                                MI2.Option("File_KeepInfo", "1");
+                                const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
+                                const string Demux_Save=MI2.Option("Demux_Get");
+                                MI2.Option("ParseSpeed", "0");
+                                MI2.Option("Demux");
                                 size_t MiOpenResult=MI2.Open(FileName);
-                                MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                                MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                                MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                                MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                                 if (!MiOpenResult)
                                     return (size_t)-1;
                                 Duration=MI2.Get(Stream_General, 0, General_Duration).To_float64()/1000;
@@ -2526,15 +2521,15 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                             {
                                 if (Sequences[Sequences_Current]->MI)
                                 {
-                                    Ztring Result;
+                                    string Result;
                                     if (Sequences[Sequences_Current]->Resources.size()<=1 || DurationM<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_DTS)
                                     {
                                         Sequences[Sequences_Current]->Resources_Current=0;
                                         int64u DurationFTemp=DurationF;
                                         if (Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                             DurationFTemp+=Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                        Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                        Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), DurationS);
+                                        const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                        Result=Sequences[Sequences_Current]->MI->Option("File_Seek", DurationS);
                                     }
                                     else
                                     {
@@ -2545,8 +2540,8 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                         int64u DurationFTemp=DurationF;
                                         if (Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                             DurationFTemp+=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                        Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), DurationS);
+                                        const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", DurationS);
                                         if (Result.empty())
                                             Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                     }
@@ -2567,7 +2562,7 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                             if (Sequences[Sequences_Current]->MI)
                             {
                                 Sequences[Sequences_Current]->Resources_Current=0;
-                                Ztring Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), Ztring::ToZtring(Value));
+                                string Result=Sequences[Sequences_Current]->MI->Option("File_Seek", To_Text(Value));
                                 if (!Result.empty())
                                     HasProblem=true;
                             }
@@ -2595,14 +2590,14 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                 FileName=MI->File_Name;
 
                             MediaInfo_Internal MI2;
-                            MI2.Option(__T("File_KeepInfo"), __T("1"));
-                            Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T(""));
-                            Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-                            MI2.Option(__T("ParseSpeed"), __T("0"));
-                            MI2.Option(__T("Demux"), Ztring());
+                            MI2.Option("File_KeepInfo", "1");
+                            const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
+                            const string Demux_Save=MI2.Option("Demux_Get");
+                            MI2.Option("ParseSpeed", "0");
+                            MI2.Option("Demux");
                             size_t MiOpenResult=MI2.Open(FileName);
-                            MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                            MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                            MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                            MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                             if (!MiOpenResult)
                                 return (size_t)-1;
                             Duration=MI2.Get(Stream_General, 0, General_Duration).To_float64()/1000;
@@ -2619,15 +2614,15 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                         {
                             if (Sequences[Sequences_Current]->MI)
                             {
-                                Ztring Result;
+                                string Result;
                                 if (Sequences[Sequences_Current]->Resources.size()<2 || Duration<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_DTS)
                                 {
                                     Sequences[Sequences_Current]->Resources_Current=0;
                                     int64u DurationFTemp=DurationF;
                                     if (Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         DurationFTemp+=Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                    Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                    Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), DurationS);
+                                    const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                    Result=Sequences[Sequences_Current]->MI->Option("File_Seek", DurationS);
                                 }
                                 else
                                 {
@@ -2638,8 +2633,8 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                     int64u DurationFTemp=DurationF;
                                     if (Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         DurationFTemp+=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                    Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), DurationS);
+                                    const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", DurationS);
                                     if (Result.empty())
                                         Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                 }
@@ -2663,15 +2658,15 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                         {
                             if (Sequences[Sequences_Current]->MI)
                             {
-                                Ztring Result;
+                                string Result;
                                 if (Sequences[Sequences_Current]->Resources.size()<2 || Value<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_DTS)
                                 {
                                     Sequences[Sequences_Current]->Resources_Current=0;
                                     int64u ValueTemp=Value;
                                     if (Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         ValueTemp+=Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream;
-                                    Ztring Time; Time.Duration_From_Milliseconds(ValueTemp/1000000);
-                                    Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), Time);
+                                    const string Time=To_Text_Duration(ValueTemp/1000000);
+                                    Result=Sequences[Sequences_Current]->MI->Option("File_Seek", Time);
                                 }
                                 else
                                 {
@@ -2682,8 +2677,8 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                     int64u ValueTemp=Value;
                                     if (Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         ValueTemp+=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream;
-                                    Ztring Time; Time.Duration_From_Milliseconds(ValueTemp/1000000);
-                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), Time);
+                                    const string Time=To_Text_Duration(ValueTemp/1000000);
+                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", Time);
                                     if (Result.empty())
                                         Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                 }
@@ -2712,11 +2707,11 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                         {
                             if (Sequences[Sequences_Current]->MI)
                             {
-                                    Ztring Result;
+                                    string Result;
                                     if (Sequences[Sequences_Current]->Resources.size()<2 || Value<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_Frame)
                                     {
                                         Sequences[Sequences_Current]->Resources_Current=0;
-                                        Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), __T("Frame=")+Ztring::ToZtring(Value));
+                                        Result=Sequences[Sequences_Current]->MI->Option("File_Seek", "Frame="+To_Text(Value));
                                     }
                                     else
                                     {
@@ -2724,7 +2719,7 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                         while (Resources_Current_Temp<Sequences[Sequences_Current]->Resources.size() && Value>=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->Demux_Offset_Frame)
                                             Resources_Current_Temp++;
                                         Resources_Current_Temp--;
-                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), __T("Frame=")+Ztring::ToZtring(Value-Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->Demux_Offset_Frame));
+                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", "Frame="+To_Text(Value-Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->Demux_Offset_Frame));
                                         if (Result.empty())
                                             Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                     }

@@ -21,6 +21,8 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#include "MediaInfo/MediaInfo_Config.h"
+#include "MediaInfo/Variant.h"
 #include "MediaInfo/Multiple/File_Ibi_Creation.h"
 #include <cstring>
 #include <ctime>
@@ -385,7 +387,7 @@ void File_Ibi_Creation::Set(const ibi &Ibi)
 
     //Writing application
     {
-        string Version=Text_SubString(Ztring(MediaInfo_Version).To_UTF8(), " - v", string());
+        string Version=Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", string());
         buffer* Buffer=new buffer;
         Buffer->Content=new int8u[1+int64u2Ebml(NULL, 1+1+9+1+int64u2Ebml(NULL, Version.size())+Version.size())+1+1+9+1+int64u2Ebml(NULL, Version.size())+Version.size()];
         Buffer->Size+=int64u2Ebml(Buffer->Content+Buffer->Size, 0x03);                       //Writing application

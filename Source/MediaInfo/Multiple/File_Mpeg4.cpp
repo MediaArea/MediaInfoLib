@@ -1809,15 +1809,14 @@ void File_Mpeg4::Streams_Finish()
                 const Variant Format=Retrieve_Value(Stream->second.StreamKind, Stream->second.StreamPos, Fill_Parameter(Stream->second.StreamKind, Generic_Format));
                 if (Format=="QuickTime TC")
                 {
-                    Sequence->Config["File_ForceParser"]=Format;
+                    Sequence->Config["File_ForceParser"]=Format.To_UTF8();
                     if (Stream->second.Parsers.size()==1)
                     {
                         File_Mpeg4_TimeCode* Parser=(File_Mpeg4_TimeCode*)Stream->second.Parsers[0];
-                        ZtringListList Parser_Config;
-                        Parser_Config(__T("NumberOfFrames")).From_Number(Parser->NumberOfFrames);
-                        Parser_Config(__T("DropFrame")).From_Number(Parser->DropFrame?1:0);
-                        Parser_Config(__T("NegativeTimes")).From_Number(Parser->NegativeTimes?1:0);
-                        Sequence->Config["File_ForceParser_Config"]=Parser_Config.Read();
+                        Sequence->Config["File_ForceParser_Config"]=Text_Table_Join({
+                            {"NumberOfFrames", To_Text(Parser->NumberOfFrames)},
+                            {"DropFrame", Parser->DropFrame?"1":"0"},
+                            {"NegativeTimes", Parser->NegativeTimes?"1":"0"}});
                     }
                 }
                 Sequence->AddFileName(Stream->second.File_Name);

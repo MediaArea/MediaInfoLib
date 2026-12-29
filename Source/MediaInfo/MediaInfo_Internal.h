@@ -104,6 +104,7 @@ public :
 
     //Info
     String Option (const String &Option, const String &Value=__T(""));
+    std::string Option (const char* Option, const std::string &Value=std::string()); //Same, internal use
     size_t State_Get ();
     size_t Count_Get (stream_t StreamKind, size_t StreamNumber=(size_t)-1);
 
@@ -166,7 +167,7 @@ private :
     #if MEDIAINFO_ADVANCED
         string Inform_Cache;
     #endif //MEDIAINFO_ADVANCED
-    Ztring ParserName;
+    std::string ParserName;
     bool Inform_InCustomTemplate; //%Inform% in a custom template is the default report of the stream
 
 public :

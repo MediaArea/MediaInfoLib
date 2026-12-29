@@ -11830,7 +11830,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             TC.SetFramesMax((int16u)(FrameRate-1));
         else if (SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown)
             TC.SetFrames(0); //Frames not convertible without frame rate
-        Fill(StreamKind_Last, SDTI_TimeCode_StartTimecode_StreamPos_Last, "Delay_SDTI", (int64s)TC.ToMilliseconds(), true, true);
+        Fill(StreamKind_Last, SDTI_TimeCode_StartTimecode_StreamPos_Last, "Delay_SDTI", (int64s)TC.ToMilliseconds(), 10, true);
     }
     if (!SystemScheme1s.empty() && !SystemScheme1s.begin()->second.TimeCodeArray_StartTimecodes.empty())
     {
@@ -11838,7 +11838,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         int32u FrameRate=float32_int32s(Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate)).To_float32());
         if (FrameRate)
             TC.SetFramesMax((int16u)(FrameRate-1));
-        Fill(StreamKind_Last, SystemScheme1_TimeCodeArray_StartTimecode_StreamPos_Last, "Delay_SystemScheme1", (int64s)TC.ToMilliseconds(), true, true);
+        Fill(StreamKind_Last, SystemScheme1_TimeCodeArray_StartTimecode_StreamPos_Last, "Delay_SystemScheme1", (int64s)TC.ToMilliseconds(), 10, true);
     }
 
     //Done
@@ -15416,13 +15416,13 @@ void File_Mxf::Read_Buffer_CheckFileModifications()
                                         F.Close();
                                         Config->File_IsNotGrowingAnymore=true;
                                         MediaInfo_Internal MI;
-                                        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-                                        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-                                        MI.Option(__T("ParseSpeed"), __T("0"));
-                                        MI.Option(__T("Demux"), Ztring());
+                                        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+                                        const string Demux_Save=MI.Option("Demux_Get");
+                                        MI.Option("ParseSpeed", "0");
+                                        MI.Option("Demux");
                                         size_t MiOpenResult=MI.Open(File_Name);
-                                        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                                        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                                        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                                        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                                         if (MiOpenResult)
                                         {
                                             Fill(Stream_General, 0, General_Format_Settings, MI.Retrieve(Stream_General, 0, General_Format_Settings), true);
@@ -15910,16 +15910,16 @@ bool File_Mxf::DetectDuration ()
         return false;
 
     MediaInfo_Internal MI;
-    MI.Option(__T("File_IsDetectingDuration"), __T("1"));
-    MI.Option(__T("File_KeepInfo"), __T("1"));
-    Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-    Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-    MI.Option(__T("ParseSpeed"), __T("0"));
-    MI.Option(__T("Demux"), Ztring());
-    MI.Option(__T("File_Mxf_ParseIndex"), __T("1"));
+    MI.Option("File_IsDetectingDuration", "1");
+    MI.Option("File_KeepInfo", "1");
+    const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+    const string Demux_Save=MI.Option("Demux_Get");
+    MI.Option("ParseSpeed", "0");
+    MI.Option("Demux");
+    MI.Option("File_Mxf_ParseIndex", "1");
     size_t MiOpenResult=MI.Open(File_Name);
-    MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-    MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+    MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+    MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
     if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="MXF")
         return false;
     Partitions=((File_Mxf*)MI.Info)->Partitions;
@@ -28577,7 +28577,7 @@ void File_Mxf::Locators_Test()
             if (!Locator->second.IsTextLocator && !Locator->second.EssenceLocator.empty())
             {
                 sequence* Sequence=new sequence;
-                Sequence->AddFileName(Variant::To_Ztring(Locator->second.EssenceLocator));
+                Sequence->AddFileName(Locator->second.EssenceLocator);
                 Sequence->StreamKind=Locator->second.StreamKind;
                 Sequence->StreamPos=Locator->second.StreamPos;
                 if (Locator->second.LinkedTrackID!=(int32u)-1)

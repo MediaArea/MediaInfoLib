@@ -305,8 +305,8 @@ void File_Dvdv::Streams_Finish()
                 Languages[StreamKind-Stream_Audio].push_back(Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language)));
 
         MediaInfo_Internal MI;
-        MI.Option(__T("File_IsReferenced"), __T("1"));
-        MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
+        MI.Option("File_IsReferenced", "1");
+        MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
         if (MI.Open(VOB_File))
         {
             Merge(MI);

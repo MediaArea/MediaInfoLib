@@ -213,15 +213,15 @@ bool File_DcpPkl::FileHeader_Begin()
         if (IsOk)
         {
             MediaInfo_Internal MI;
-            MI.Option(__T("File_KeepInfo"), __T("1"));
-            Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-            Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-            MI.Option(__T("ParseSpeed"), __T("0"));
-            MI.Option(__T("Demux"), Ztring());
-            MI.Option(__T("File_IsReferenced"), __T("1"));
+            MI.Option("File_KeepInfo", "1");
+            const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+            const string Demux_Save=MI.Option("Demux_Get");
+            MI.Option("ParseSpeed", "0");
+            MI.Option("Demux");
+            MI.Option("File_IsReferenced", "1");
             size_t MiOpenResult=ReferenceFiles->Open_Related(MI, Assetmap_FileName);
-            MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-            MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+            MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+            MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
             if (MiOpenResult
                 && (MI.Retrieve(Stream_General, 0, General_Format)=="DCP AM"
                 || MI.Retrieve(Stream_General, 0, General_Format)=="IMF AM"))
@@ -245,7 +245,7 @@ bool File_DcpPkl::FileHeader_Begin()
             if (Stream->StreamKind==Stream_Max+1 && Stream->ChunkList.size()==1) // Means CPL
             {
                 sequence* Sequence=new sequence;
-                Sequence->FileNames.push_back(Ztring().From_UTF8(Stream->ChunkList[0].Path));
+                Sequence->AddFileName(Stream->ChunkList[0].Path);
 
                 Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                 ReferenceFiles->AddSequence(Sequence);

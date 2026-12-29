@@ -76,9 +76,15 @@ sequence::~sequence()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void sequence::AddFileName(const Ztring& FileName, size_t /*Pos*/)
+void sequence::AddFileName(const Ztring& FileName)
 {
     FileNames.push_back(FileName);
+}
+
+//---------------------------------------------------------------------------
+void sequence::AddFileName(const std::string& FileName)
+{
+    FileNames.push_back(Variant::To_Ztring(FileName));
 }
 
 //---------------------------------------------------------------------------
@@ -98,8 +104,9 @@ void sequence::AddResource(resource* NewResource, size_t Pos)
 }
 
 //---------------------------------------------------------------------------
-void sequence::UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileName)
+void sequence::UpdateFileName(const std::string& OldFileName, const std::string& NewFileName)
 {
+    const Ztring NewFileName_Local=Variant::To_Ztring(NewFileName);
     size_t Resources_Size=Resources.size();
     for (size_t Resources_Pos=0; Resources_Pos<Resources_Size; ++Resources_Pos)
     {
@@ -108,7 +115,7 @@ void sequence::UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileNa
         Resource->UpdateFileName(OldFileName, NewFileName);
 
         for (size_t Pos=0; Pos<Resource->FileNames.size(); Pos++)
-            if (Resource->FileNames[Pos]==NewFileName)
+            if (Resource->FileNames[Pos]==NewFileName_Local)
                 Infos["UniqueID"]=OldFileName;
     }
 }

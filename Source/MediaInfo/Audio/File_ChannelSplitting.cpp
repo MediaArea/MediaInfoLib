@@ -98,8 +98,8 @@ void File_ChannelSplitting::Streams_Fill()
             if (Parsers[0]->Count_Get(Stream_Audio))
             {
                 PcmChannelsCount--;
-                auto Metadata_Format=Parsers[0]->Get(Stream_Audio, 0, "Metadata_Format");
-                if (Metadata_Format.rfind(__T("ADM"), 0)==0 || Metadata_Format.rfind(__T("S-ADM"), 0)==0)
+                const Variant Metadata_Format=Parsers[0]->Retrieve(Stream_Audio, 0, "Metadata_Format");
+                if (Metadata_Format.Text_StartsWith("ADM") || Metadata_Format.Text_StartsWith("S-ADM"))
                     AdmChannelsCount++;
             }
         }
@@ -154,7 +154,7 @@ void File_ChannelSplitting::Streams_Fill()
                 Fill(&Parser);
                 size_t Pos=Count_Get(Stream_Audio);
                 Merge(Parser);
-                Fill(Stream_Audio, Pos, Audio_ID, i*2+1+j, true);
+                Fill(Stream_Audio, Pos, Audio_ID, i*2+1+j);
                 Fill(Stream_Audio, Pos, Audio_MuxingMode, "Multiple");
             }
             continue;

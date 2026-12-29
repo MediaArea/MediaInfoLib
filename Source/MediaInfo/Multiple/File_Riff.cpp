@@ -384,7 +384,7 @@ void File_Riff::Streams_Finish ()
                     Clear(Stream_Audio, 0, Audio_Channel_s_);
 
                 size_t StreamPos_Base=StreamPos_Last;
-                if (StreamKind_Last==Stream_Audio && (Temp->second.Parsers[0]->Count_Get(Stream_Audio)>1 || (!Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_MuxingMode).empty() && Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_MuxingMode)!="ADTS")))
+                if (StreamKind_Last==Stream_Audio && (Temp->second.Parsers[0]->Count_Get(Stream_Audio)>1 || (!Temp->second.Parsers[0]->Retrieve_IsEmpty(Stream_Audio, 0, Audio_MuxingMode) && Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_MuxingMode)!="ADTS")))
                 {
                     //Content from underlying format is preffered
                     Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
@@ -487,7 +487,7 @@ void File_Riff::Streams_Finish ()
             }
 
             //Hack - SMPTE ST 337, RIFF channels count is wrong
-            if (StreamKind_Last==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_MuxingMode)=="SMPTE ST 337" && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Channel_s_).empty())
+            if (StreamKind_Last==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_MuxingMode)=="SMPTE ST 337" && Temp->second.Parsers[0]->Retrieve_IsEmpty(Stream_Audio, 0, Audio_Channel_s_))
                 Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
 
             //Alignment

@@ -331,7 +331,7 @@ private :
     void MergeGeneral(File__Analyze* Parser, general Parameter);
 
     //Output buffer
-    size_t Output_Buffer_Get (const String &Value);
+    size_t Output_Buffer_Get (const std::string &Value);
     size_t Output_Buffer_Get (size_t Pos);
 
     #if MEDIAINFO_SEEK

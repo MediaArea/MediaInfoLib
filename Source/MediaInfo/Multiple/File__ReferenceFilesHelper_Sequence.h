@@ -31,9 +31,10 @@ public:
                                     ~sequence();
 
     //In
-    void                            AddFileName(const Ztring& FileName, size_t Pos=(size_t)-1);
+    void                            AddFileName(const Ztring& FileName);
+    void                            AddFileName(const std::string& FileName); //In UTF-8
     void                            AddResource(resource* NewResource, size_t Pos=(size_t)-1);
-    void                            UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileName);
+    void                            UpdateFileName(const std::string& OldFileName, const std::string& NewFileName);
     #if MEDIAINFO_ADVANCED
     void                            UpdateMetaDataFromSourceEncoding(const string& SourceEncoding, const string& Name, const string& Value);
     #endif //MEDIAINFO_ADVANCED
@@ -44,7 +45,7 @@ public:
     bool                            Enabled;
     bool                            IsMain;
     bool                            PathOnly; //The file is searched only at its path, not with its name alone next to the referencing file (the same name may be in several folders)
-    std::map<std::string, Ztring>   Config;
+    std::map<std::string, std::string> Config;
     bool                            ConformanceFromGeneral=false; //Conformance items of the General stream of the referenced file are added to the first stream of this file
     std::map<std::string, Variant>   Infos;
     stream_t                        Infos_StreamKind; //Infos only for the streams of this kind, Stream_Max for all streams

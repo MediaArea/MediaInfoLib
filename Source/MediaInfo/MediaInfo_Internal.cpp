@@ -290,7 +290,7 @@ namespace MediaInfo_Debug_MediaInfo_Internal
 #ifdef MEDIAINFO_DEBUG_OUTPUT
     #define MEDIAINFO_DEBUG_OUTPUT_VALUE(_VALUE, _METHOD) \
         { \
-            size_t ByteCount=Info->Output_Buffer_Get(Value); \
+            size_t ByteCount=Info->Output_Buffer_Get(Variant(Value).To_UTF8()); \
             void* ValueH=(void*)Ztring(Value).SubString(__T("memory://"), __T(":")).To_int64u(); \
             map<void*, File>::iterator F_Stream=Debug_Output_Value_Stream.find(ValueH); \
             if (F_Stream!=Debug_Output_Value_Stream.end()) \
@@ -1246,7 +1246,7 @@ size_t MediaInfo_Internal::Open(const String &File_Name_Given)
 
     MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open, File=");Debug+=Ztring(File_Name_).c_str();)
     Config.File_Names.clear();
-    if (Config.File_FileNameFormat_Get()==__T("CSV"))
+    if (Config.File_FileNameFormat_Get()=="CSV")
     {
         Config.File_Names.Separator_Set(0, __T(","));
         Config.File_Names.Write(File_Name_);
@@ -1412,17 +1412,17 @@ void MediaInfo_Internal::Entry()
                         if (File::Exists(Test.FromFolder_Get(SideCar_Name)))
                         {
                             MediaInfo_Internal MI;
-                            Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-                            Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-                            MI.Option(__T("ParseSpeed"), __T("0"));
-                            MI.Option(__T("Demux"), Ztring());
+                            const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+                            const string Demux_Save=MI.Option("Demux_Get");
+                            MI.Option("ParseSpeed", "0");
+                            MI.Option("Demux");
                             size_t MiOpenResult=MI.Open(Test.FromFolder_Get(SideCar_Name));
-                            MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                            MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                            MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                            MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                             if (MiOpenResult)
                             {
-                                Ztring Format=MI.Get(Stream_General, 0, General_Format);
-                                if (Format==__T("TTML"))
+                                const string Format=MI.Retrieve(Stream_General, 0, General_Format).To_UTF8();
+                                if (Format=="TTML")
                                     Dxw+=" <clip file=\""+XML_Encode(SideCar_Name.To_UTF8())+"\" />\r\n";
                             }
                         }
@@ -1481,7 +1481,7 @@ void MediaInfo_Internal::Entry()
                                 "<indexFile xmlns=\"urn:digimetrics-xml-wrapper\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"urn:digimetrics-xml-wrapper DMSCLIP.XSD\">\r\n"
                                 " <clip source=\"main\" file=\""+XML_Encode(Main_Name.To_UTF8())+"\" />\r\n");
                         Dxw.append("</indexFile>\r\n");
-                        Config.File_FileNameFormat_Set(__T("Dxw"));
+                        Config.File_FileNameFormat_Set("Dxw");
                     }
                 }
 
@@ -1719,7 +1719,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, const String &Fi
     if (Info==NULL)
     {
         HumanReadable_Fill(); //Of the previous content if it is not closed
-        Ztring ForceParser = Config.File_ForceParser_Get();
+        const Ztring ForceParser = Variant::To_Ztring(Config.File_ForceParser_Get());
         if (!ForceParser.empty())
         {
             CS.Leave();
@@ -2017,7 +2017,7 @@ size_t MediaInfo_Internal::Open_Buffer_Finalize ()
     if (!Config.File_IsSub_Get() && !Config.File_KeepInfo_Get()) //We need info for the calling parser
     {
         #if MEDIAINFO_TRACE
-        ParserName=Ztring().From_UTF8(Info->ParserName); //Keep it in memory in case we need it after delete of Info
+        ParserName=Info->ParserName; //Keep it in memory in case we need it after delete of Info
         #endif //MEDIAINFO_TRACE
         delete Info; Info=NULL;
         Info_IsMultipleParsing=false;
@@ -2567,7 +2567,7 @@ size_t MediaInfo_Internal::Set(const String &ToSet, stream_t StreamKind, size_t 
         return 0;
     HumanReadable_Fill();
 
-    return Info->Set(StreamKind, StreamPos, Parameter, ToSet, OldValue);
+    return Info->Set(StreamKind, StreamPos, Parameter, Variant(ToSet).To_UTF8(), Variant(OldValue).To_UTF8());
 }
 
 //---------------------------------------------------------------------------
@@ -2578,7 +2578,7 @@ size_t MediaInfo_Internal::Set(const String &ToSet, stream_t StreamKind, size_t 
         return 0;
     HumanReadable_Fill();
 
-    return Info->Set(StreamKind, StreamPos, Parameter, ToSet, OldValue);
+    return Info->Set(StreamKind, StreamPos, Variant(Parameter).To_UTF8(), Variant(ToSet).To_UTF8(), Variant(OldValue).To_UTF8());
 }
 
 //***************************************************************************
@@ -2592,7 +2592,7 @@ size_t MediaInfo_Internal::Output_Buffer_Get (const String &Value)
     if (!Info)
         return 0;
 
-    MEDIAINFO_DEBUG_OUTPUT_VALUE(Value, Info->Output_Buffer_Get(Value));
+    MEDIAINFO_DEBUG_OUTPUT_VALUE(Value, Info->Output_Buffer_Get(Variant(Value).To_UTF8()));
 }
 
 //---------------------------------------------------------------------------
@@ -2610,6 +2610,12 @@ size_t MediaInfo_Internal::Output_Buffer_Get (size_t Pos)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+std::string MediaInfo_Internal::Option (const char* Option_, const std::string &Value)
+{
+    return Variant(Option(Variant::To_Ztring(Option_), Variant::To_Ztring(Value))).To_UTF8();
+}
+
+//---------------------------------------------------------------------------
 String MediaInfo_Internal::Option (const String &Option, const String &Value)
 {
     CriticalSectionLocker CSL(CS);
@@ -2619,7 +2625,7 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
         return String();
     else if (OptionLower==__T("language_update"))
     {
-        if (!Info || Info->Get(Stream_General, 0, __T("CompleteName"))==__T(""))
+        if (!Info || Info->Retrieve_IsEmpty(Stream_General, 0, General_CompleteName))
             return __T("");
 
         MediaInfoLib::Config.Language_Set(Text_Table(Variant(Value).To_UTF8()));
@@ -2665,52 +2671,51 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
             int64u SeekValue=(int64u)-1;
             int64u ID=(int64u)-1;
 
-            ZtringList List; List.Separator_Set(0, __T(","));
-            List.Write(Value);
+            const text_list List=Text_Split_Quotes(Variant(Value).To_UTF8(), ",");
             for (size_t Pos=0; Pos<List.size(); Pos++)
             {
-                if (!List[Pos].empty() && List[Pos].find(__T('%'))==List[Pos].size()-1)
+                if (!List[Pos].empty() && List[Pos].find('%')==List[Pos].size()-1)
                 {
                     Method=1;
-                    SeekValue=(int64u)(Ztring(List[Pos]).To_float32()*100);
+                    SeekValue=(int64u)(Variant(List[Pos]).To_float32()*100);
                 }
-                else if (!List[Pos].empty() && List[Pos].find_first_not_of(__T("0123456789"))==string::npos)
+                else if (!List[Pos].empty() && List[Pos].find_first_not_of("0123456789")==string::npos)
                 {
                     Method=0;
-                    SeekValue=Ztring(List[Pos]).To_int64u();
+                    SeekValue=Variant(List[Pos]).To_int64u();
                 }
-                else if (!List[Pos].empty() && List[Pos].find(__T("Frame="))!=string::npos)
+                else if (!List[Pos].empty() && List[Pos].find("Frame=")!=string::npos)
                 {
                     Method=3;
-                    Ztring FrameNumberZ=List[Pos].substr(List[Pos].find(__T("Frame="))+6, string::npos);
+                    const Variant FrameNumberZ=List[Pos].substr(List[Pos].find("Frame=")+6);
                     SeekValue=FrameNumberZ.To_int64u();
                 }
-                else if (!List[Pos].empty() && List[Pos].find(__T(':'))!=string::npos)
+                else if (!List[Pos].empty() && List[Pos].find(':')!=string::npos)
                 {
                     Method=2;
-                    Ztring ValueZ=List[Pos];
+                    std::string ValueZ=List[Pos];
                     SeekValue=0;
-                    size_t Value_Pos=ValueZ.find(__T(':'));
+                    size_t Value_Pos=ValueZ.find(':');
                     if (Value_Pos==string::npos)
                         Value_Pos=ValueZ.size();
-                    SeekValue+=Ztring(ValueZ.substr(0, Value_Pos)).To_int64u()*60*60*1000*1000*1000;
+                    SeekValue+=Variant(ValueZ.substr(0, Value_Pos)).To_int64u()*60*60*1000*1000*1000;
                     ValueZ.erase(0, Value_Pos+1);
-                    Value_Pos=ValueZ.find(__T(':'));
+                    Value_Pos=ValueZ.find(':');
                     if (Value_Pos==string::npos)
                         Value_Pos=ValueZ.size();
-                    SeekValue+=Ztring(ValueZ.substr(0, Value_Pos)).To_int64u()*60*1000*1000*1000;
+                    SeekValue+=Variant(ValueZ.substr(0, Value_Pos)).To_int64u()*60*1000*1000*1000;
                     ValueZ.erase(0, Value_Pos+1);
-                    Value_Pos=ValueZ.find(__T('.'));
+                    Value_Pos=ValueZ.find('.');
                     if (Value_Pos==string::npos)
                         Value_Pos=ValueZ.size();
-                    SeekValue+=Ztring(ValueZ.substr(0, Value_Pos)).To_int64u()*1000*1000*1000;
+                    SeekValue+=Variant(ValueZ.substr(0, Value_Pos)).To_int64u()*1000*1000*1000;
                     ValueZ.erase(0, Value_Pos+1);
                     if (!ValueZ.empty())
-                        SeekValue+=Ztring(ValueZ).To_int64u()*1000*1000*1000/(int64u)pow(10.0, (int)ValueZ.size());
+                        SeekValue+=Variant(ValueZ).To_int64u()*1000*1000*1000/(int64u)pow(10.0, (int)ValueZ.size());
                 }
-                else if (!List[Pos].empty() && List[Pos].find(__T("ID="))!=string::npos)
+                else if (!List[Pos].empty() && List[Pos].find("ID=")!=string::npos)
                 {
-                    Ztring IDZ=List[Pos].substr(List[Pos].find(__T("ID="))+3, string::npos);
+                    const Variant IDZ=List[Pos].substr(List[Pos].find("ID=")+3);
                     ID=IDZ.To_int64u();
                 }
             }
@@ -2959,7 +2964,7 @@ string MediaInfo_Internal::Inform_UTF8(std::vector<MediaInfo_Internal*>& Info)
             if (InfoOption_ShowInInform<Options.size() && Options[InfoOption_ShowInInform]=='Y' && !(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(*Info[FilePos], Stream_General, General_CompleteName)))
                 Result+=" ref=\""+Xml_Content_Escape(CompleteName_Get(*Info[FilePos]))+"\"";
             if (Info[FilePos] && !Info[FilePos]->ParserName.empty())
-                Result+=" parser=\""+Info[FilePos]->ParserName.To_UTF8()+"\"";
+                Result+=" parser=\""+Info[FilePos]->ParserName+"\"";
             Result+= '>';
             Result+=LineSeparator;
             Append_Big(Result, Info[FilePos]->Inform());
@@ -2993,7 +2998,7 @@ string MediaInfo_Internal::Inform_UTF8(std::vector<MediaInfo_Internal*>& Info)
             if (InfoOption_ShowInInform<Options.size() && Options[InfoOption_ShowInInform]=='Y' && !(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(*Info[FilePos], Stream_General, General_CompleteName)))
                 Result+=" ref=\""+Xml_Content_Escape(CompleteName_Get(*Info[FilePos]))+"\"";
             if (Info[FilePos] && !Info[FilePos]->ParserName.empty())
-                Result+=" parser=\""+Info[FilePos]->ParserName.To_UTF8()+"\"";
+                Result+=" parser=\""+Info[FilePos]->ParserName+"\"";
             Result+= '>';
             Append_Big(Result, Info[FilePos]->Inform());
             Result+="</media>";

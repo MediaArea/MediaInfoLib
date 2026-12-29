@@ -6260,13 +6260,13 @@ bool File_Ac3::CRC_Compute(size_t Size)
     if (IgnoreCrc && !Status[IsAccepted]) //Else there are some wrong synchronizations
     {
         MediaInfo_Internal MI;
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
         size_t MiOpenResult=MI.Open(File_Name);
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult)
         {
             const Variant Format=MI.Retrieve(Stream_General, 0, General_Format);

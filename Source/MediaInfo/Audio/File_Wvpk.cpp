@@ -172,7 +172,7 @@ void File_Wvpk::Streams_Finish()
         int64u CompressedSize=File_Size-TagsSize-File_BeginPaddingSize;
         int64u UncompressedSize=Duration*(num_channels?num_channels:(mono?1:2))*BitDepth*(static_cast<int64u>(SamplingRate)<<(3*dsf))/8/1000;
         float32 CompressionRatio=((float32)UncompressedSize)/CompressedSize;
-        Fill(Stream_Audio, 0, Audio_StreamSize, CompressedSize, 3, true);
+        Fill(Stream_Audio, 0, Audio_StreamSize, CompressedSize, 10, true);
         Fill(Stream_Audio, 0, Audio_Duration, Duration, 10, true);
         Fill(Stream_Audio, 0, Audio_Compression_Ratio, CompressionRatio, 3, true);
     }

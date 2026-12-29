@@ -682,8 +682,8 @@ void File_Bdmv::BDMV()
         for (size_t Pos=0; Pos<MIs.size(); Pos++)
         {
             MIs[Pos]=new MediaInfo_Internal();
-            MIs[Pos]->Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
-            MIs[Pos]->Option(__T("File_IsReferenced"), __T("1"));
+            MIs[Pos]->Option("File_Bdmv_ParseTargetedFile", "0");
+            MIs[Pos]->Option("File_IsReferenced", "1");
             MIs[Pos]->Open(List[Pos]);
             int64u Duration=MIs[Pos]->Retrieve(Stream_General, 0, General_Duration).To_int64u();
             if (Duration>MaxDuration)
@@ -698,8 +698,8 @@ void File_Bdmv::BDMV()
     {
         //Merging
         MediaInfo_Internal MI;
-        MI.Option(__T("File_IsReferenced"), __T("1"));
-        MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
+        MI.Option("File_IsReferenced", "1");
+        MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
         MI.Open(List[MaxDuration_Pos]); //Open it again for having the M2TS part
         Merge(MI);
 
@@ -780,9 +780,9 @@ void File_Bdmv::Clpi_ProgramInfo()
             M2TS_File+=".m2ts";
 
             MediaInfo_Internal MI;
-            MI.Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
-            MI.Option(__T("File_IsReferenced"), __T("1"));
-            MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
+            MI.Option("File_Bdmv_ParseTargetedFile", "0");
+            MI.Option("File_IsReferenced", "1");
+            MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
             if (MI.Open(FileName::FromFolder_Get(File_Name, Variant::To_Ztring(M2TS_File), 1)))
             {
                 Merge(MI);
@@ -1322,9 +1322,9 @@ void File_Bdmv::Mpls_PlayList_PlayItem()
         CLPI_File+=".clpi";
 
         MediaInfo_Internal MI;
-        MI.Option(__T("File_Bdmv_ParseTargetedFile"), Config->File_Bdmv_ParseTargetedFile_Get()?__T("1"):__T("0"));
-        MI.Option(__T("File_IsReferenced"), __T("1"));
-        MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
+        MI.Option("File_Bdmv_ParseTargetedFile", Config->File_Bdmv_ParseTargetedFile_Get()?"1":"0");
+        MI.Option("File_IsReferenced", "1");
+        MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
         if (MI.Open(FileName::FromFolder_Get(File_Name, Variant::To_Ztring(CLPI_File), 1)))
         {
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
@@ -1509,8 +1509,8 @@ void File_Bdmv::Mpls_PlayList_SubPlayItem(int8u SubPath_type, int16u Pos)
                 CLPI_File+=".clpi";
 
                 MediaInfo_Internal MI;
-                MI.Option(__T("File_Bdmv_ParseTargetedFile"), Config->File_Bdmv_ParseTargetedFile_Get()?__T("1"):__T("0"));
-                MI.Option(__T("File_IsReferenced"), __T("1"));
+                MI.Option("File_Bdmv_ParseTargetedFile", Config->File_Bdmv_ParseTargetedFile_Get()?"1":"0");
+                MI.Option("File_IsReferenced", "1");
                 if (MI.Open(FileName::FromFolder_Get(File_Name, Variant::To_Ztring(CLPI_File), 1)))
                 {
                     if (MI.Count_Get(Stream_Video))

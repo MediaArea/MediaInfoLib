@@ -31,7 +31,7 @@ public :
     virtual ~File__Duplicate();
 
 protected :
-    virtual bool File__Duplicate_Set  (const Ztring &Value)=0; //Fill a new File__Duplicate value
+    virtual bool File__Duplicate_Set  (const std::string &Value)=0; //Fill a new File__Duplicate value
 
     //Get
     bool   File__Duplicate_Get  ();

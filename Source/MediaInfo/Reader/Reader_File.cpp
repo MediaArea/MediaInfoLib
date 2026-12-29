@@ -207,7 +207,7 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     size_t Format=InfoTable::Unknown;
     if (!MI->Config.File_ForceParser_Get().empty())
     {
-        const std::string ForceParser=Variant(MI->Config.File_ForceParser_Get()).To_UTF8();
+        const std::string ForceParser=MI->Config.File_ForceParser_Get();
         Format=FormatList.Find(ForceParser=="MPEG-4"?std::string("MP4"):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
     }
     if (Format==InfoTable::Unknown)
@@ -283,23 +283,23 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
     }
 
     //Partial file handling
-    Ztring Config_Partial_Begin=MI->Config.File_Partial_Begin_Get();
-    if (!Config_Partial_Begin.empty() && Config_Partial_Begin[0]>=__T('0') && Config_Partial_Begin[0]<=__T('9'))
+    const std::string Config_Partial_Begin=MI->Config.File_Partial_Begin_Get();
+    if (!Config_Partial_Begin.empty() && Config_Partial_Begin[0]>='0' && Config_Partial_Begin[0]<='9')
     {
-        if (Config_Partial_Begin.find(__T('%'))==Config_Partial_Begin.size()-1)
-            Partial_Begin=float64_int64s(MI->Config.File_Size*Config_Partial_Begin.To_float64()/100);
+        if (Config_Partial_Begin.find('%')==Config_Partial_Begin.size()-1)
+            Partial_Begin=float64_int64s(MI->Config.File_Size*Variant(Config_Partial_Begin).To_float64()/100);
         else
-            Partial_Begin=Config_Partial_Begin.To_int64u();
+            Partial_Begin=Variant(Config_Partial_Begin).To_int64u();
     }
     else
         Partial_Begin=0;
-    Ztring Config_Partial_End=MI->Config.File_Partial_End_Get();
-    if (!Config_Partial_End.empty() && Config_Partial_End[0]>=__T('0') && Config_Partial_End[0]<=__T('9'))
+    const std::string Config_Partial_End=MI->Config.File_Partial_End_Get();
+    if (!Config_Partial_End.empty() && Config_Partial_End[0]>='0' && Config_Partial_End[0]<='9')
     {
-        if (Config_Partial_End.find(__T('%'))==Config_Partial_End.size()-1)
-            Partial_End=float64_int64s(MI->Config.File_Size*Config_Partial_End.To_float64()/100);
+        if (Config_Partial_End.find('%')==Config_Partial_End.size()-1)
+            Partial_End=float64_int64s(MI->Config.File_Size*Variant(Config_Partial_End).To_float64()/100);
         else
-            Partial_End=Config_Partial_End.To_int64u();
+            Partial_End=Variant(Config_Partial_End).To_int64u();
     }
     else
         Partial_End=(int64u)-1;

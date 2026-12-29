@@ -1912,7 +1912,7 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 int16u Value;
                 Get_B2 (Value,                                  "Value");
                 Element_Info1(Value);
-                Fill(Stream_General, 0, StringData.c_str(), Value, true);
+                Fill(Stream_General, 0, StringData.c_str(), Value);
             }
             break;
         case 0x08 : //SCRIPTDATAVARIABLE[ECMAArrayLength]

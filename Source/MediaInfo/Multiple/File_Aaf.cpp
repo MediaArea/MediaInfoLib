@@ -688,7 +688,7 @@ void File_Aaf::NetworkLocator()
 
     #if defined(MEDIAINFO_REFERENCES_YES)
     sequence* Sequence=new sequence;
-    Sequence->AddFileName(Variant::To_Ztring(Data));
+    Sequence->AddFileName(Data);
     ReferenceFiles->AddSequence(Sequence);
     #endif //MEDIAINFO_REFERENCES_YES
 

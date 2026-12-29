@@ -16,6 +16,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#include "MediaInfo/InfoTable.h"
 #include "MediaInfo/Setup.h"
 //---------------------------------------------------------------------------
 
@@ -107,6 +108,7 @@ public :
 
     //General
     Ztring Option (const String &Option, const String &Value=Ztring());
+    std::string Option (const char* Option, const std::string &Value=std::string()); //Same, internal use
 
     void          File_IsSeekable_Set (bool NewValue);
     bool          File_IsSeekable_Get ();
@@ -167,11 +169,11 @@ public :
     #endif //MEDIAINFO_ADVANCED
 
     #if MEDIAINFO_ADVANCED
-        void          File_DefaultFrameRate_Set (const Ztring& NewValue);
+        void          File_DefaultFrameRate_Set (const std::string& NewValue);
         float64       File_DefaultFrameRate_Get ();
         void          File_DefaultTimeCode_Set (string NewValue);
         string        File_DefaultTimeCode_Get ();
-        Ztring        File_DefaultTimeCodeDropFrame_Set (const String& NewValue);
+        std::string   File_DefaultTimeCodeDropFrame_Set (const std::string& NewValue);
         int8u         File_DefaultTimeCodeDropFrame_Get ();
     #endif //MEDIAINFO_ADVANCED
 
@@ -219,27 +221,27 @@ public :
     void          File_FileName_Set (const Ztring &NewValue);
     Ztring        File_FileName_Get ();
 
-    void          File_FileNameFormat_Set (const Ztring &NewValue);
-    Ztring        File_FileNameFormat_Get ();
+    void          File_FileNameFormat_Set (const std::string &NewValue);
+    std::string   File_FileNameFormat_Get ();
 
     void          File_Environment_CompleteName_Set (const Ztring &NewValue);
     Ztring        File_Environment_CompleteName_Get ();
-    void          File_Environment_Dates_Set (const ZtringList &NewValue);
+    void          File_Environment_Dates_Set (const text_list &NewValue);
     void          File_Environment_Date_Clear (size_t Pos);
-    Ztring        File_Environment_Date_Get (size_t Pos);
+    std::string   File_Environment_Date_Get (size_t Pos);
 
     void          File_TimeToLive_Set (float64 NewValue);
     float64       File_TimeToLive_Get ();
 
-    void          File_Partial_Begin_Set (const Ztring &NewValue);
-    Ztring        File_Partial_Begin_Get ();
-    void          File_Partial_End_Set (const Ztring &NewValue);
-    Ztring        File_Partial_End_Get ();
+    void          File_Partial_Begin_Set (const std::string &NewValue);
+    std::string   File_Partial_Begin_Get ();
+    void          File_Partial_End_Set (const std::string &NewValue);
+    std::string   File_Partial_End_Get ();
 
-    void          File_ForceParser_Set (const Ztring &NewValue);
-    Ztring        File_ForceParser_Get ();
-    void          File_ForceParser_Config_Set (const Ztring &NewValue);
-    Ztring        File_ForceParser_Config_Get ();
+    void          File_ForceParser_Set (const std::string &NewValue);
+    std::string   File_ForceParser_Get ();
+    void          File_ForceParser_Config_Set (const std::string &NewValue);
+    std::string   File_ForceParser_Config_Get ();
 
     void          File_Buffer_Size_Hint_Pointer_Set (size_t* NewValue);
     size_t*       File_Buffer_Size_Hint_Pointer_Get ();
@@ -248,26 +250,26 @@ public :
     size_t        File_Buffer_Read_Size_Get ();
 
     #if MEDIAINFO_AES
-    void          Encryption_Format_Set (const Ztring &Value);
+    void          Encryption_Format_Set (const std::string &Value);
     void          Encryption_Format_Set (encryption_format Value);
     string        Encryption_Format_GetS ();
     encryption_format Encryption_Format_Get ();
-    void          Encryption_Key_Set (const Ztring &Value);
+    void          Encryption_Key_Set (const std::string &Value);
     void          Encryption_Key_Set (const int8u* Value, size_t Value_Size);
     string        Encryption_Key_Get ();
-    void          Encryption_Method_Set (const Ztring &Value);
+    void          Encryption_Method_Set (const std::string &Value);
     void          Encryption_Method_Set (encryption_method Value);
     string        Encryption_Method_GetS ();
     encryption_method Encryption_Method_Get ();
-    void          Encryption_Mode_Set (const Ztring &Value);
+    void          Encryption_Mode_Set (const std::string &Value);
     void          Encryption_Mode_Set (encryption_mode Value);
     string        Encryption_Mode_GetS ();
     encryption_mode Encryption_Mode_Get ();
-    void          Encryption_Padding_Set (const Ztring &Value);
+    void          Encryption_Padding_Set (const std::string &Value);
     void          Encryption_Padding_Set (encryption_padding Value);
     string        Encryption_Padding_GetS ();
     encryption_padding  Encryption_Padding_Get ();
-    void          Encryption_InitializationVector_Set (const Ztring &Value);
+    void          Encryption_InitializationVector_Set (const std::string &Value);
     string        Encryption_InitializationVector_Get ();
     #endif //MEDIAINFO_AES
 
@@ -286,18 +288,18 @@ public :
     #endif //MEDIAINFO_FILTER
 
     #if MEDIAINFO_DUPLICATE
-    Ztring        File_Duplicate_Set  (const Ztring &Value);
-    Ztring        File_Duplicate_Get  (size_t AlreadyRead_Pos); //Requester must say how many Get() it already read
+    std::string   File_Duplicate_Set  (const std::string &Value);
+    std::string   File_Duplicate_Get  (size_t AlreadyRead_Pos); //Requester must say how many Get() it already read
     bool          File_Duplicate_Get_AlwaysNeeded (size_t AlreadyRead_Pos); //Requester must say how many Get() it already read
     #endif //MEDIAINFO_DEMUX
 
     #if MEDIAINFO_DUPLICATE
-    size_t        File__Duplicate_Memory_Indexes_Get (const Ztring &ToFind);
-    void          File__Duplicate_Memory_Indexes_Erase (const Ztring &ToFind);
+    size_t        File__Duplicate_Memory_Indexes_Get (const std::string &ToFind);
+    void          File__Duplicate_Memory_Indexes_Erase (const std::string &ToFind);
     #endif //MEDIAINFO_DEMUX
 
     #if MEDIAINFO_EVENTS
-    ZtringListList SubFile_Config_Get ();
+    text_table    SubFile_Config_Get ();
     void          SubFile_StreamID_Set(int64u Value);
     int64u        SubFile_StreamID_Get();
     void          SubFile_IDs_Set(const std::string& Value);
@@ -311,8 +313,8 @@ public :
 
     #if MEDIAINFO_EVENTS
     bool          Event_CallBackFunction_IsSet ();
-    Ztring        Event_CallBackFunction_Set (const Ztring &Value);
-    Ztring        Event_CallBackFunction_Get ();
+    std::string   Event_CallBackFunction_Set (const std::string &Value);
+    std::string   Event_CallBackFunction_Get ();
     void          Event_Send(File__Analyze* Source, const int8u* Data_Content, size_t Data_Size, const Ztring &File_Name=Ztring());
     void          Event_Accepted(File__Analyze* Source);
     void          Event_SubFile_Start(const Ztring &FileName_Absolute);
@@ -348,7 +350,7 @@ public :
     #endif //MEDIAINFO_DEMUX
 
     #if MEDIAINFO_IBIUSAGE
-    void          Ibi_Set (const Ztring &NewValue);
+    void          Ibi_Set (const std::string &NewValue);
     std::string   Ibi_Get ();
     void          Ibi_UseIbiInfoIfAvailable_Set (bool NewValue);
     bool          Ibi_UseIbiInfoIfAvailable_Get ();
@@ -408,10 +410,10 @@ public :
     void          File_Mmsh_Describe_Only_Set (bool NewValue);
     bool          File_Mmsh_Describe_Only_Get ();
     #endif //defined(MEDIAINFO_LIBMMS_YES)
-    Ztring        File_DisplayCaptions_Set (const Ztring& NewValue);
+    std::string   File_DisplayCaptions_Set (const std::string& NewValue);
     display_captions File_DisplayCaptions_Get ();
-    Ztring        File_ProbeCaption_Set(const Ztring& NewValue);
-    Ztring        File_ProbeCaption_Get();
+    std::string   File_ProbeCaption_Set(const std::string& NewValue);
+    std::string   File_ProbeCaption_Get();
     config_probe  File_ProbeCaption_Get(const string& Parser);
     #if defined(MEDIAINFO_AC3_YES)
     void          File_Ac3_IgnoreCrc_Set (bool NewValue);
@@ -551,14 +553,14 @@ private :
         bool                File_CheckSideCarFiles;
     #endif //defined(MEDIAINFO_REFERENCES_YES)
     Ztring                  File_FileName;
-    Ztring                  File_FileNameFormat;
+    std::string             File_FileNameFormat;
     Ztring                  File_Environment_CompleteName; //As filled from the file system, for Inform_HideEnvironment
-    ZtringList              File_Environment_Dates;
+    text_list               File_Environment_Dates;
     float64                 File_TimeToLive;
-    Ztring                  File_Partial_Begin;
-    Ztring                  File_Partial_End;
-    Ztring                  File_ForceParser;
-    Ztring                  File_ForceParser_Config;
+    std::string             File_Partial_Begin;
+    std::string             File_Partial_End;
+    std::string             File_ForceParser;
+    std::string             File_ForceParser_Config;
     size_t*                 File_Buffer_Size_Hint_Pointer;
     size_t                  File_Buffer_Read_Size;
 
@@ -583,8 +585,8 @@ private :
     #endif //MEDIAINFO_FILTER
 
     #if MEDIAINFO_DUPLICATE
-    std::vector<Ztring>     File__Duplicate_List;
-    ZtringList              File__Duplicate_Memory_Indexes;
+    text_list               File__Duplicate_List;
+    text_list               File__Duplicate_Memory_Indexes;
     #endif //MEDIAINFO_DUPLICATE
 
     //Event
@@ -612,7 +614,7 @@ private :
     typedef std::map<File__Analyze*, std::vector<event_delayed*> > events_delayed;
     events_delayed Events_Delayed;
     void*                   Event_UserHandler;
-    ZtringListList          SubFile_Config;
+    text_table              SubFile_Config;
     int64u                  SubFile_StreamID;
     bool                    ParseUndecodableFrames;
     std::string             SubFile_IDs;
@@ -673,7 +675,7 @@ private :
     #endif //defined(MEDIAINFO_LIBMMS_YES)
     display_captions        DisplayCaptions;
     std::vector<config_probe> File_ProbeCaption;
-    Ztring                  File_ProbeCaption_Value;
+    std::string             File_ProbeCaption_Value;
     #if defined(MEDIAINFO_AC3_YES)
     bool                    File_Ac3_IgnoreCrc;
     #endif //defined(MEDIAINFO_AC3_YES)

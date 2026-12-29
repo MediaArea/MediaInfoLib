@@ -591,7 +591,7 @@ bool Field_IsEnvironment(MediaInfo_Internal& MI, stream_t StreamKind, size_t Par
         case General_File_Created_Date_Local:
         case General_File_Modified_Date:
         case General_File_Modified_Date_Local:
-            return MI.Get(Stream_General, 0, Parameter)==MI.Config.File_Environment_Date_Get(Parameter-General_File_Created_Date);
+            return MI.Retrieve(Stream_General, 0, Parameter).To_UTF8()==MI.Config.File_Environment_Date_Get(Parameter-General_File_Created_Date);
         default:
             return false;
     }

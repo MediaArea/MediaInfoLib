@@ -114,7 +114,7 @@ bool File_Ism::FileHeader_Begin()
 
                                     const char* Attribute=Stream->Attribute("src");
                                     if (Attribute)
-                                        Sequence->AddFileName(Ztring().From_UTF8(Attribute));
+                                        Sequence->AddFileName(Text_FromUTF8(Attribute));
 
                                     XMLElement* Param=Stream->FirstChildElement();
                                     while (Param)

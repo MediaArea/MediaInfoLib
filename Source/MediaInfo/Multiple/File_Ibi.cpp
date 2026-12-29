@@ -62,35 +62,6 @@ File_Ibi::~File_Ibi()
 }
 
 //***************************************************************************
-// Get information
-//***************************************************************************
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_IBIUSAGE
-Ztring File_Ibi::Get (stream_t /*StreamKind*/, size_t /*StreamNumber*/, const Ztring &Parameter, info_t /*KindOfInfo*/, info_t /*KindOfSearch*/)
-{
-    ibi::streams::iterator IbiStream_Temp=Ibi->Streams.begin(); //TODO: management of multiple streams
-    if (IbiStream_Temp!=Ibi->Streams.end() && !IbiStream_Temp->second->Infos.empty())
-    {
-        int64u FrameNumber=Parameter.To_int64u();
-
-        for (size_t Pos=0; Pos<IbiStream_Temp->second->Infos.size()-1; Pos++)
-            if (IbiStream_Temp->second->Infos[Pos].FrameNumber==FrameNumber || IbiStream_Temp->second->Infos[Pos+1].FrameNumber>FrameNumber)
-            {
-                Get_Temp=Variant::To_Ztring("StreamOffset="+To_Text(IbiStream_Temp->second->Infos[Pos].StreamOffset)
-                       + " / FrameNumber="+To_Text(IbiStream_Temp->second->Infos[Pos].FrameNumber)
-                       + " / Dts="+To_Text(IbiStream_Temp->second->Infos[Pos].Dts));
-                return Get_Temp;
-            }
-    }
-
-    //Can not be found
-    Get_Temp.clear();
-    return Get_Temp;
-}
-#endif //MEDIAINFO_IBIUSAGE
-
-//***************************************************************************
 // Streams management
 //***************************************************************************
 
@@ -729,16 +700,7 @@ void File_Ibi::InformData()
     #if MEDIAINFO_IBIUSAGE
     if (Config->Ibi_UseIbiInfoIfAvailable_Get())
     {
-        vector<vector<string> > Fields;
-        {
-            const ZtringListList Lines(Variant::To_Ztring(InformData_FromFile)); //CSV, with quotes
-            for (const auto& Line : Lines)
-            {
-                Fields.emplace_back();
-                for (const auto& Item : Line)
-                    Fields.back().push_back(Item.To_UTF8());
-            }
-        }
+        const text_table Fields=Text_Table(InformData_FromFile); //CSV, with quotes
         for (size_t Pos=0; Pos<Fields.size(); Pos++)
         {
             if (Pos==0 || Fields[Pos].size()<2)

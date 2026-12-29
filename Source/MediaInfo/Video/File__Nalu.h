@@ -87,7 +87,7 @@ protected :
     ~File__Nalu();
 
     #if MEDIAINFO_DUPLICATE
-        bool File__Duplicate_Set(const Ztring&) { return false; }
+        bool File__Duplicate_Set(const std::string&) { return false; }
     #endif //MEDIAINFO_DUPLICATE
 
     //Streams management

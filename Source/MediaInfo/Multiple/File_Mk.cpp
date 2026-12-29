@@ -2829,8 +2829,8 @@ void File_Mk::Rawcooked_BeforeData()
 {
     //Parsing
     MediaInfo_Internal MI;
-    MI.Option(__T("File_IsReferenced"), __T("1"));
-    MI.Option(__T("File_KeepInfo"), __T("1"));
+    MI.Option("File_IsReferenced", "1");
+    MI.Option("File_KeepInfo", "1");
     MI.Open_Buffer_Init(Element_Size-Element_Offset);
     MI.Open_Buffer_Continue(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
     MI.Open_Buffer_Finalize();
@@ -3058,8 +3058,8 @@ void File_Mk::Segment_Attachments_AttachedFile_FileData()
             {
                 //Parsing
                 MediaInfo_Internal MI;
-                MI.Option(__T("File_IsReferenced"), __T("1"));
-                MI.Option(__T("File_KeepInfo"), __T("1"));
+                MI.Option("File_IsReferenced", "1");
+                MI.Option("File_KeepInfo", "1");
                 MI.Open_Buffer_Init(Element_Size-Element_Offset);
                 MI.Open_Buffer_Continue(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
                 MI.Open_Buffer_Finalize();

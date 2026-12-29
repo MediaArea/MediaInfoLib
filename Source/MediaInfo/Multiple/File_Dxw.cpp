@@ -88,7 +88,7 @@ bool File_Dxw::FileHeader_Begin()
                     Attribute=Track->Attribute("file");
                     if (Attribute)
                     {
-                        Sequence->AddFileName(Ztring().From_UTF8(Attribute));
+                        Sequence->AddFileName(Text_FromUTF8(Attribute));
 
                         Attribute=Track->Attribute("type");
                         if (Attribute)
@@ -113,7 +113,7 @@ bool File_Dxw::FileHeader_Begin()
                         Attribute=Track->Attribute("default_timecode");
                         if (Attribute)
                         {
-                            Sequence->Config["File_DefaultTimeCode"].From_UTF8(Attribute);
+                            Sequence->Config["File_DefaultTimeCode"]=Text_FromUTF8(Attribute);
                         }
 
                         Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
@@ -143,7 +143,7 @@ bool File_Dxw::FileHeader_Begin()
                             {
                                 Attribute=Frame->Attribute("file");
                                 if (Attribute)
-                                    Sequence->AddFileName(Ztring().From_UTF8(Attribute));
+                                    Sequence->AddFileName(Text_FromUTF8(Attribute));
                             }
 
                             Frame=Frame->NextSiblingElement();

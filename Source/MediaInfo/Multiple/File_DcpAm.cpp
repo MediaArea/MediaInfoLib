@@ -209,15 +209,15 @@ bool File_DcpAm::FileHeader_Begin()
         if (PKL_FileName.find(__T("file://"))==0 && PKL_FileName.find(__T("file:///"))==string::npos)
             PKL_FileName.erase(0, 7); //TODO: better handling of relative and absolute file naes
         MediaInfo_Internal MI;
-        MI.Option(__T("File_KeepInfo"), __T("1"));
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
-        MI.Option(__T("File_IsReferenced"), __T("1"));
+        MI.Option("File_KeepInfo", "1");
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
+        MI.Option("File_IsReferenced", "1");
         size_t MiOpenResult=ReferenceFiles->Open_Related(MI, FileName::FromFolder_Get(File_Name, PKL_FileName));
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult
             && (MI.Retrieve(Stream_General, 0, General_Format)=="DCP PKL"
             ||  MI.Retrieve(Stream_General, 0, General_Format)=="IMF PKL"))
@@ -239,7 +239,7 @@ bool File_DcpAm::FileHeader_Begin()
             if (Stream->StreamKind==Stream_Max+1 && Stream->ChunkList.size()==1) // Means CPL
             {
                 sequence* Sequence=new sequence;
-                Sequence->FileNames.push_back(Ztring().From_UTF8(Stream->ChunkList[0].Path));
+                Sequence->AddFileName(Stream->ChunkList[0].Path);
 
                 Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                 ReferenceFiles->AddSequence(Sequence);
@@ -335,7 +335,7 @@ void File_DcpAm::Conformance_AssetMap(const XMLElement* AssetMap, const char* Na
     {
         const Ztring Name(ZenLib::FileName(File_Name).Name_Get()+__T('.')+ZenLib::FileName(File_Name).Extension_Get());
         if (Name!=__T("ASSETMAP.xml"))
-            Errors.Add(conformance::DcpAm_FileName_Wrong, {{"actual", Name}});
+            Errors.Add(conformance::DcpAm_FileName_Wrong, {{"actual", Variant(Name).To_UTF8()}});
     }
 
     bool VolumeCount_IsPresent=false;

@@ -1423,7 +1423,7 @@ void MediaInfo_Internal::CreateDummy (const String&)
 {
     #if defined(MEDIAINFO_DUMMY_YES)
         Info=new File_Dummy();
-        ((File_Dummy*)Info)->KindOfDummy=Value;
+        ((File_Dummy*)Info)->KindOfDummy=Variant(Value).To_UTF8();
     #endif
 }
 

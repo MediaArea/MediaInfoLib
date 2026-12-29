@@ -10497,7 +10497,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_dvc1()
             Fill(Stream_Video, StreamPos_Last, Video_Codec_Profile, Profile);
         #endif //defined(MEDIAINFO_VC1_YES)
         if (framerate && framerate!=(int32u)-1)
-            Fill(StreamKind_Last, StreamPos_Last, Video_FrameRate, framerate, 3);
+            Fill(StreamKind_Last, StreamPos_Last, Video_FrameRate, framerate);
     FILLING_END();
 }
 

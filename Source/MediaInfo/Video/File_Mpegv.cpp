@@ -2000,7 +2000,7 @@ void File_Mpegv::Streams_Update()
                 string MuxingMode=Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
 
                 bool IsNewStream=false;
-                if (Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Get(Stream_Text, Pos, Text_ID))
+                if (Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve_Value(Stream_Text, Pos, Text_ID))
                 {
                     Stream_Prepare(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos);
                     for (size_t Text_Positions_Pos2=Text_Positions_Pos+1; Text_Positions_Pos2<Text_Positions.size(); Text_Positions_Pos2++)

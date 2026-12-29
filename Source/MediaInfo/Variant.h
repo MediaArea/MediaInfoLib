@@ -3017,7 +3017,7 @@ inline size_t Variant::Memory() const
 
 //---------------------------------------------------------------------------
 // Number, e.g. To_Text(48000), To_Text(0x47, 16) or To_Text(23.976, 3): the second value is the radix of an integer
-// (10, or 16 in upper case) or the count of decimals of a float
+// (10, 2, 8, or 16 in upper case) or the count of decimals of a float
 template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0>
 inline std::string To_Text(T Value, int8u AfterComma=3)
 {
@@ -3029,13 +3029,14 @@ template<typename T, typename std::enable_if<std::is_integral<T>::value && !std:
 inline std::string To_Text(T Value, int8u Radix=10)
 {
     std::string ToReturn;
-    if (Radix!=16)
+    if (Radix!=16 && Radix!=8 && Radix!=2)
     {
-        assert(Radix==10);
+        assert(Radix==10 || !Radix); //0 (e.g. count of decimals) is same as 10
         Variant(Value).Append(ToReturn);
         return ToReturn;
     }
-    char Buffer[16];
+    const int8u BitsPerDigit=Radix==16?4:(Radix==8?3:1);
+    char Buffer[64];
     char* const End=Buffer+sizeof(Buffer);
     char* Begin=End;
     int64u Bits=(int64u)Value;
@@ -3043,8 +3044,8 @@ inline std::string To_Text(T Value, int8u Radix=10)
         Bits&=(((int64u)1)<<((sizeof(T)==1 && std::is_signed<T>::value)?32:(8*sizeof(T)%64)))-1; //A negative number has the bits of its type
     do
     {
-        *--Begin="0123456789ABCDEF"[Bits&0xF];
-        Bits>>=4;
+        *--Begin="0123456789ABCDEF"[Bits&(Radix-1)];
+        Bits>>=BitsPerDigit;
     }
     while (Bits);
     return std::string(Begin, End);

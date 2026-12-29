@@ -43,6 +43,13 @@ text_table Text_Table(const std::string& Text, const std::string& LineSeparator=
 std::string Text_Table_Join(const text_table& Table, const char* LineSeparator=nullptr, const char* Separator=";"); //End of line of the platform by default
 
 inline std::string Text_Table_Get(const text_table& Table, size_t Line, size_t Pos) {return Line<Table.size() && Pos<Table[Line].size()?Table[Line][Pos]:std::string();}
+inline std::string Text_Table_Find(const text_table& Table, const std::string& Key) //Second item of the first line with this key
+{
+    for (const auto& Line : Table)
+        if (!Line.empty() && Line[0]==Key)
+            return Line.size()>1?Line[1]:std::string();
+    return std::string();
+}
 void Text_Table_Set(text_table& Table, const std::string& Key, const std::string& Value); //Second item of the first line with this key, added if there is none
 
 //***************************************************************************
