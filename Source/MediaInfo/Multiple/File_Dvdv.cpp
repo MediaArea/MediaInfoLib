@@ -1461,7 +1461,7 @@ void File_Dvdv::PGC(bool Title)
 
                 if (Available && Pos<Count_Get(Stream_Text) && Retrieve_IsEmpty(Stream_Text, Pos, Text_ID) && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
                 {
-                    auto ID=0x20+Number_Wide;
+                    auto ID=0x20+(Retrieve_Value(Stream_Video, 0, Video_DisplayAspectRatio)=="1.333"?Number_43:Number_Wide);
                     Fill(Stream_Text, Pos, Text_ID, "189-"+std::to_string(ID));
                     Fill(Stream_Text, Pos, Text_ID_String, "189 (0xBD)-"+Get_Hex_ID(ID), true);
                 }
