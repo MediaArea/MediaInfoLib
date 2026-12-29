@@ -163,6 +163,7 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, const std::string& Externa
                                   {"mix:Extension", "ebucore:ebuCoreMain"}, std::string(),
                                   Node_CoreMain?Node_CoreMain:Node_Extension, NULL))
             {
+                delete Node_Extension; //Not yet in Node_Root
                 delete Node_Root;
                 return string();
             }
