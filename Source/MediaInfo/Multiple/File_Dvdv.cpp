@@ -28,6 +28,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#include <set>
 #include <vector>
 using namespace std;
 //---------------------------------------------------------------------------
@@ -982,33 +983,45 @@ void File_Dvdv::VTS_PGCI ()
     Element_Name("Title Program Chain table");
 
     //Parsing
+    set<int32u> Offsets;
     int32u EndAddress;
+    int16u PGC_Count, PGC_Pos=0;
     Element_Begin1("Header");
-        int32u Offset;
-        Skip_B2(                                                "Number of Program Chains");
+        Get_B2 (PGC_Count,                                      "Number of Program Chains");
         Skip_B2(                                                "Reserved");
         Get_B4 (EndAddress,                                     "End address");
-        if (EndAddress>=Element_Size)
-            EndAddress=(int32u)Element_Size-1;
-        Element_Begin1("PGC category");
-            BS_Begin();
-            Skip_BS(1,                                          "entry PGC");
-            Skip_BS(7,                                          "title number");
-            BS_End();
-            Skip_B1(                                            "Unknown");
-            Skip_B2(                                            "parental management mask");
-        Element_End0();
-        Get_B4 (Offset,                                         "offset to VTS_PGC - relative to VTS_PGCI");
-        if (Offset-16>0)
-            Skip_XX(Offset-16,                                  "Unknown");
+        Loop_CheckValue(PGC_Count, 8, "PGC_Count");
+        for (; PGC_Pos<PGC_Count && (Offsets.empty() || Element_Offset<*Offsets.begin()); PGC_Pos++) //The table ends at the first program chain
+        {
+            Element_Begin1("PGC category");
+                BS_Begin();
+                Skip_BS(1,                                      "entry PGC");
+                Skip_BS(7,                                      "title number");
+                BS_End();
+                Skip_B1(                                        "Unknown");
+                Skip_B2(                                        "parental management mask");
+            Element_End0();
+            int32u Offset;
+            Get_B4 (Offset,                                     "offset to VTS_PGC - relative to VTS_PGCI");
+            if (Offset>=Element_Offset)
+                Offsets.insert(Offset);
+        }
     Element_End0();
 
     //For each Program
     //DETAILLEVEL_SET(1.0);
-    while (Element_Offset<=EndAddress)
+    for (const auto& Offset : Offsets)
     {
+        if (Offset<Element_Offset || Offset>=Element_Size)
+            continue;
+        if (Offset>Element_Offset)
+            Skip_XX(Offset-Element_Offset,                      "Unknown");
         PGC(true);
     }
+
+    //Program Chains counted but without place for them in the table, they are contiguous
+    for (; PGC_Pos<PGC_Count && Element_Offset<=EndAddress && Element_Offset<Element_Size; PGC_Pos++)
+        PGC(true);
 }
 
 //---------------------------------------------------------------------------
