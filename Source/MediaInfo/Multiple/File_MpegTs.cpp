@@ -1794,6 +1794,18 @@ bool File_MpegTs::Synched_Test()
                         Version_Pos+=1+Buffer[Buffer_Offset+Version_Pos]; //pointer_field
                         if (Version_Pos>=BDAV_Size+188)
                             return true; //There is a problem with this block, accelerated parsing disabled
+                        for (size_t Pos=Version_Pos; Pos<BDAV_Size+188;) //Sections not handled in this pid may be before the first handled one, e.g. private sections before the PMT
+                        {
+                            const int8u* Section=Buffer+Buffer_Offset+Pos;
+                            if (*Section==0xCD || Stream->Table_IDs[*Section])
+                            {
+                                Version_Pos=Pos;
+                                break;
+                            }
+                            if (*Section==0xFF || Pos+3>BDAV_Size+188)
+                                break; //Stuffing, or section_length not in this packet
+                            Pos+=3+(((Section[1]&0x0F)<<8)|Section[2]); //section_length
+                        }
                         int8u table_id=Buffer[Buffer_Offset+Version_Pos]; //table_id
                         #if MEDIAINFO_TRACE
                             if (Trace_Activated)
