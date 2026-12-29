@@ -984,7 +984,7 @@ void File_Riff::AIFF_COMT()
         Skip_B4(                                                "marker");
         Get_B2 (count,                                          "count");
         count+=count%1; //always even
-        Get_Local(count, text,                                  "text");
+        Get_Text (count, text,                                  "text");
         Element_End0();
 
         //Filling
@@ -1027,7 +1027,7 @@ void File_Riff::AIFF_xxxx()
 
     //Parsing
     string text;
-    Get_Local(Element_Size, text,                               "text");
+    Get_Text (Element_Size, text,                               "text");
 
     //Filling
     Fill(Stream_General, 0, Name.c_str(), text);
@@ -2303,7 +2303,7 @@ void File_Riff::AVI__hdlr_strl_strn()
 
     //Parsing
     string Title;
-    Get_Local(Element_Size, Title,                              "StreamName");
+    Get_Text (Element_Size, Title,                              "StreamName");
 
     //Filling
     Fill(StreamKind_Last, StreamPos_Last, "Title", Title);
@@ -2507,7 +2507,7 @@ void File_Riff::AVI__INFO_xxxx()
 {
     //Parsing
     string Value;
-    Get_Local(Element_Size, Value,                              "Value");
+    Get_Text (Element_Size, Value,                              "Value");
 
     //Filling
     stream_t StreamKind=Stream_General;
@@ -4098,9 +4098,13 @@ void File_Riff::Get_Text(int64u Bytes, string& Value, const char* Name)
 {
     //UTF-8 if valid, else the legacy code page
     if (Element_Offset+Bytes>Element_Size)
-        Bytes=Element_Size-Element_Offset;
+    {
+        Get_Local(Bytes, Value, Name); //Not enough bytes
+        return;
+    }
     const int8u* Data=Buffer+Buffer_Offset+(size_t)Element_Offset;
-    bool IsUtf8=true;
+    bool IsUtf8=true, HasMultiByte=false;
+    size_t Cut=0; //Bytes of a last character cut by the end of the field
     for (size_t i=0; i<Bytes && Data[i] && IsUtf8; i++)
     {
         size_t Extra;
@@ -4117,18 +4121,29 @@ void File_Riff::Get_Text(int64u Bytes, string& Value, const char* Name)
             IsUtf8=false;
             break;
         }
+        const size_t Begin=i;
         for (; Extra; Extra--)
         {
             i++;
+            if (i>=Bytes && HasMultiByte)
+            {
+                Cut=(size_t)Bytes-Begin;
+                break;
+            }
             if (i>=Bytes || (Data[i]&0xC0)!=0x80)
             {
                 IsUtf8=false;
                 break;
             }
         }
+        HasMultiByte=true;
     }
     if (IsUtf8)
-        Get_UTF8(Bytes, Value, Name);
+    {
+        Get_UTF8(Bytes-Cut, Value, Name);
+        if (Cut)
+            Skip_XX(Cut,                                        "(Truncated character)");
+    }
     else
         Get_Local(Bytes, Value, Name);
 }
@@ -4175,9 +4190,9 @@ void File_Riff::WAVE_bext_ubxt(bool IsUbxt)
     }
     else
     {
-        Get_Local(256, Description,                             "Description");
-        Get_Local( 32, Originator,                              "Originator");
-        Get_Local( 32, OriginatorReference,                     "OriginatorReference");
+        Get_Text (256, Description,                             "Description");
+        Get_Text ( 32, Originator,                              "Originator");
+        Get_Text ( 32, OriginatorReference,                     "OriginatorReference");
     }
     Get_Local( 10, OriginationDate,                             "OriginationDate");
     Get_Local(  8, OriginationTime,                             "OriginationTime");
@@ -4204,7 +4219,7 @@ void File_Riff::WAVE_bext_ubxt(bool IsUbxt)
         if (IsUbxt)
             Get_UTF8 (Element_Size-Element_Offset, History,     "uCodingHistory");
         else
-            Get_Local(Element_Size-Element_Offset, History,     "History");
+            Get_Text (Element_Size-Element_Offset, History,     "History");
     }
 
     FILLING_BEGIN();
