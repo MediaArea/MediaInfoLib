@@ -1182,8 +1182,8 @@ void File_Hevc::Header_Parse()
 
         //In case there are more than 1 NAL in the block (in Stream format), trying to find the first NAL being a slice
         size_t Buffer_Offset_Temp=Buffer_Offset+lengthSizeMinusOne+1;
-        size_t Buffer_Offset_Temp_Max=Buffer_Offset+Size;
-        while (Buffer_Offset_Temp+3<=Buffer_Offset+Size)
+        size_t Buffer_Offset_Temp_Max=Buffer_Offset_Temp+Size;
+        while (Buffer_Offset_Temp+3<=Buffer_Offset_Temp_Max)
         {
             if (CC3(Buffer+Buffer_Offset_Temp)==0x000001) //Zero bytes without start code are padding of the NAL unit
             {
@@ -1197,9 +1197,9 @@ void File_Hevc::Header_Parse()
             if (Buffer_Offset_Temp>=Buffer_Offset_Temp_Max || Buffer[Buffer_Offset_Temp]==0x00)
                 Buffer_Offset_Temp--;
         }
-        if (Buffer_Offset_Temp+3<=Buffer_Offset+Size)
+        if (Buffer_Offset_Temp+3<=Buffer_Offset_Temp_Max)
         {
-            SizedBlocks_FileThenStream=File_Offset+Buffer_Offset+Size;
+            SizedBlocks_FileThenStream=File_Offset+Buffer_Offset_Temp_Max;
             Size=static_cast<int32u>(Buffer_Offset_Temp-(Buffer_Offset+Element_Offset));
         }
 
