@@ -448,6 +448,39 @@ string Reader_libcurl_UrlEncoded(const string& Url)
     return IsModified?File_URL.ToString():Url;
 }
 
+//---------------------------------------------------------------------------
+// Scheme, host and port of an HTTP(S) URL, empty if there is a doubt about what libcurl does with the URL
+// Not from Http::Url, which accepts "@" after the start of the path
+static string Reader_libcurl_Origin(const string& Url)
+{
+    size_t Host_Begin=Url.find("://");
+    if (Host_Begin==string::npos)
+        return string();
+    Host_Begin+=3;
+    string ToReturn=Url.substr(0, Url.find_first_of("/?#", Host_Begin));
+    for (auto& Character : ToReturn)
+        if (Character>='A' && Character<='Z') //Not Text_LowerCase(), which gives an ASCII letter for some other characters
+            Character+='a'-'A';
+    const size_t User_End=ToReturn.find('@', Host_Begin);
+    if (User_End!=string::npos)
+        ToReturn.erase(Host_Begin, User_End+1-Host_Begin);
+    if (ToReturn.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyz-._:[]", Host_Begin)!=string::npos)
+        return string();
+    const string Port=!ToReturn.compare(0, Host_Begin, "http://")?":80":(!ToReturn.compare(0, Host_Begin, "https://")?":443":"");
+    if (Port.empty() || ToReturn.size()==Host_Begin)
+        return string();
+    const size_t Port_Begin=ToReturn.rfind(':');
+    if (Port_Begin<Host_Begin || ToReturn.find(']', Port_Begin)!=string::npos)
+        ToReturn+=Port;
+    return ToReturn;
+}
+
+static bool Reader_libcurl_IsSameOrigin(const string& Url1, const string& Url2)
+{
+    const string Origin=Reader_libcurl_Origin(Url1);
+    return !Origin.empty() && Origin==Reader_libcurl_Origin(Url2);
+}
+
 static string Reader_libcurl_FileNameWithoutPasswordAndParameters(const string &FileName)
 {
     string FileName_Modified(FileName);
@@ -505,6 +538,8 @@ struct Reader_libcurl::curl_data
         CURLM*          CurlM;
     #endif //MEDIAINFO_NEXTPACKET
     struct curl_slist*  HttpHeader;
+    std::string         HttpHeader_File; //The file the headers were provided for, if not this one, the redirections are then not handled by libcurl
+    size_t              Redirect_Count;
     std::bitset<32>     Status;
     std::string         File_Name; //In UTF-8
     std::string         Ssl_CertificateFileName;
@@ -548,6 +583,7 @@ struct Reader_libcurl::curl_data
             CurlM=NULL;
         #endif //MEDIAINFO_NEXTPACKET
         HttpHeader=NULL;
+        Redirect_Count=0;
         Ssl_IgnoreSecurity=false;
         Ssh_IgnoreSecurity=false;
         Init_AlreadyDone=false;
@@ -1023,6 +1059,35 @@ size_t Amazon_AWS_Manage(Http::Url &File_URL, Reader_libcurl* Reader_Curl, const
 }
 
 //---------------------------------------------------------------------------
+// Maximum count of redirections, by libcurl or by Reader_libcurl_Redirect()
+static const size_t Reader_libcurl_Redirect_Max=3;
+
+//---------------------------------------------------------------------------
+// Redirection of a file having the headers of the file which references it: libcurl would send them to any server, except the cookie and authorization ones
+// Returns true if the transfer has to be started again
+static bool Reader_libcurl_Redirect(Reader_libcurl::curl_data* Curl_Data)
+{
+    if (Curl_Data->HttpHeader_File.empty() || Curl_Data->Redirect_Count>=Reader_libcurl_Redirect_Max)
+        return false;
+    char* Url_Data=NULL;
+    if (curl_easy_getinfo(Curl_Data->Curl, CURLINFO_REDIRECT_URL, &Url_Data)!=CURLE_OK || !Url_Data)
+        return false;
+    const string Url(Url_Data);
+    if (Url.compare(0, 7, "http://") && Url.compare(0, 8, "https://"))
+        return false;
+    Curl_Data->Redirect_Count++;
+    if (!Reader_libcurl_IsSameOrigin(Curl_Data->HttpHeader_File, Url))
+    {
+        curl_easy_setopt(Curl_Data->Curl, CURLOPT_HTTPHEADER, NULL);
+        curl_easy_setopt(Curl_Data->Curl, CURLOPT_FOLLOWLOCATION, 1);
+        curl_easy_setopt(Curl_Data->Curl, CURLOPT_MAXREDIRS, (long)(Reader_libcurl_Redirect_Max-Curl_Data->Redirect_Count));
+        Curl_Data->HttpHeader_File.clear();
+    }
+    curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, Url.c_str());
+    return true;
+}
+
+//---------------------------------------------------------------------------
 size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *data)
 {
     #ifdef MEDIAINFO_DEBUG
@@ -1039,6 +1104,9 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
             long http_code = 0;
             if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)==CURLE_OK && http_code!=200 && http_code!=206) //206 when the transfer is started again from an offset
             {
+                if (http_code>=301 && http_code<=308 && !((Reader_libcurl::curl_data*)data)->HttpHeader_File.empty() && ((Reader_libcurl::curl_data*)data)->Redirect_Count<Reader_libcurl_Redirect_Max)
+                    return size*nmemb; //See Reader_libcurl_Redirect()
+
                 //The body of the response is not the file
                 Reader_libcurl_Log(0, ((Reader_libcurl::curl_data*)data)->File_Name, ", "+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
                 ((Reader_libcurl::curl_data*)data)->Http_Error=true;
@@ -1159,7 +1227,10 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
 CURLcode Reader_libcurl_Perform(Reader_libcurl::curl_data* Curl_Data)
 {
     Curl_Data->Write_Stopped=false;
-    CURLcode Result=curl_easy_perform(Curl_Data->Curl);
+    CURLcode Result;
+    do
+        Result=curl_easy_perform(Curl_Data->Curl);
+    while (Result==CURLE_OK && Reader_libcurl_Redirect(Curl_Data));
     if (Result!=CURLE_OK && Curl_Data->Write_Stopped)
         Result=CURLE_WRITE_ERROR;
     return Result;
@@ -1521,10 +1592,6 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
             curl_easy_setopt(Curl_Data->Curl, CURLOPT_PROXY_SSL_VERIFYHOST, 0);
         }
     #endif //MEDIAINFO_LIBCURL_HTTPS_PROXY
-    const text_list HttpHeaderStrings=Text_Split_Quotes(MI->Config.File_Curl_Get("HttpHeader"), Variant(EOL).To_UTF8().c_str()); //End of line is set depending of the platform: \n on Linux, \r on Mac, or \r\n on Windows
-    for (const string& HttpHeaderString : HttpHeaderStrings)
-        if (HttpHeaderString.find("x-amz-")) //Ignore headers begining with "x-amz-", as they must be signed by Amazon algo
-            Curl_Data->HttpHeader=curl_slist_append(Curl_Data->HttpHeader, Reader_libcurl_Local(HttpHeaderString).c_str());
 
     // URL encoding
     Http::Url File_URL=Reader_libcurl_Url(Curl_Data->File_Name);
@@ -1532,6 +1599,19 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
     MediaInfo_Config::urlencode UrlEncode=Reader_libcurl_UrlEncode(File_URL, IsModified);
     if (IsModified)
         Curl_Data->File_Name=File_URL.ToString();
+
+    // HTTP headers
+    text_list HttpHeaderStrings;
+    const string HttpHeader_File=MI->Config.File_Curl_Get("HttpHeader_File");
+    if (HttpHeader_File.empty() || (Reader_libcurl_IsSameOrigin(HttpHeader_File, Variant::From_String(File_Name)) && Reader_libcurl_IsSameOrigin(HttpHeader_File, Curl_Data->File_Name))) //They may hold a secret (e.g. a cookie), not for another server listed by the file they were provided for
+        HttpHeaderStrings=Text_Split_Quotes(MI->Config.File_Curl_Get("HttpHeader"), Variant(EOL).To_UTF8().c_str()); //End of line is set depending of the platform: \n on Linux, \r on Mac, or \r\n on Windows
+    if (!HttpHeaderStrings.empty())
+    {
+        for (const string& HttpHeaderString : HttpHeaderStrings)
+            if (HttpHeaderString.find("x-amz-")) //Ignore headers begining with "x-amz-", as they must be signed by Amazon algo
+                Curl_Data->HttpHeader=curl_slist_append(Curl_Data->HttpHeader, Reader_libcurl_Local(HttpHeaderString).c_str());
+        Curl_Data->HttpHeader_File=HttpHeader_File;
+    }
 
     //Special cases
     if (!File_URL.Protocol.empty())
@@ -1604,8 +1684,8 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
     Variant::UTF8_Surrogates_Replace(Curl_Data->File_Name);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, Curl_Data->File_Name.c_str());
     Curl_Data->File_Name=Variant::From_String(File_Name);
-    curl_easy_setopt(Curl_Data->Curl, CURLOPT_FOLLOWLOCATION, 1);
-    curl_easy_setopt(Curl_Data->Curl, CURLOPT_MAXREDIRS, 3);
+    curl_easy_setopt(Curl_Data->Curl, CURLOPT_FOLLOWLOCATION, Curl_Data->HttpHeader_File.empty()?1L:0L);
+    curl_easy_setopt(Curl_Data->Curl, CURLOPT_MAXREDIRS, (long)Reader_libcurl_Redirect_Max);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_WRITEFUNCTION, &libcurl_WriteData_CallBack);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_WRITEDATA, Curl_Data);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_ERRORBUFFER, Curl_Data->ErrorBuffer);
@@ -1687,6 +1767,12 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                         }
                         if (CodeM!=CURLM_OK && CodeM!=CURLM_CALL_MULTI_PERFORM)
                             break; //There is a problem
+                        if (running_handles==0 && Reader_libcurl_Redirect(Curl_Data))
+                        {
+                            curl_multi_remove_handle(Curl_Data->CurlM, Curl_Data->Curl);
+                            curl_multi_add_handle(Curl_Data->CurlM, Curl_Data->Curl);
+                            continue;
+                        }
                         #if MEDIAINFO_DEMUX
                             if (MI->Config.Demux_EventWasSent)
                                 return 2; //Must return immediately
