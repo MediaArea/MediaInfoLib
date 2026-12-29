@@ -446,8 +446,8 @@ void File_Pac::Data_Parse()
             if (MayBeTags) {
                 size_t Pac_MetadataMap_Pos = 0;
                 wstring Language_Unicode;
-                Ztring CatalogNumber;
-                Ztring Title;
+                string CatalogNumber;
+                string Title;
                 map<wstring, wstring> More;
                 for (size_t i = 0; i < Pac_MetadataMap_Size; i++) {
                     const auto& Item = Pac_MetadataMap[i];

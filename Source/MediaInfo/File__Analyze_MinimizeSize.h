@@ -275,6 +275,7 @@ protected :
     void Header_Fill_Code (int64u Code);
     inline void Header_Fill_Code (int64u Code, const Ztring &) {Header_Fill_Code(Code);};
     inline void Header_Fill_Code (int64u Code, const char*) {Header_Fill_Code(Code);};
+    inline void Header_Fill_Code (int64u Code, const std::string&) {Header_Fill_Code(Code);};
     #define Header_Fill_Code2(A,B) Header_Fill_Code(A)
     void Header_Fill_Size (int64u Size);
 
@@ -796,6 +797,20 @@ public :
     inline void Get_UTF16B (int64u Bytes, Ztring      &Info, const char*) {Get_UTF16B(Bytes, Info);}
     inline void Get_UTF16L (int64u Bytes, Ztring      &Info, const char*) {Get_UTF16L(Bytes, Info);}
     void Peek_Local (int64u Bytes, Ztring      &Info);
+    //In UTF-8, whatever the encoding in the file
+    void Get_Local  (int64u Bytes, std::string &Info, const char* =NULL);
+    void Get_ISO_8859_1(int64u Bytes, std::string &Info, const char* =NULL);
+    void Get_UTF8   (int64u Bytes, std::string &Info, const char* =NULL);
+    void Peek_Local (int64u Bytes, std::string &Info);
+    void Peek_UTF8  (int64u Bytes, std::string &Info);
+    void Get_ISO_6937_2(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_ISO_6937_2(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_ISO_8859_2(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_ISO_8859_2(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_ISO_8859_5(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_ISO_8859_5(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_ISO_8859_9(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_ISO_8859_9(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_MacRoman(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_MacRoman(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_UTF16(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_UTF16(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_UTF16B(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_UTF16B(Bytes, Text); Info=Text_FromZtring(Text);}
+    void Get_UTF16L(int64u Bytes, std::string &Info, const char* =NULL) {Ztring Text; Get_UTF16L(Bytes, Text); Info=Text_FromZtring(Text);}
     void Peek_UTF8  (int64u Bytes, Ztring      & Info);
     void Peek_String(int64u Bytes, std::string &Info);
     void Skip_Local (int64u Bytes,                    const char*) {if (Element_Offset+Bytes>Element_Size) {Trusted_IsNot(); return;} Element_Offset+=(size_t)Bytes;}
@@ -838,8 +853,8 @@ public :
         MdcvFormat_Apv,     // Units and order of AV1, trace names of AV1 except for the luminance values
         MdcvFormat_Png,     // R, G, B primaries, units and trace names of H.265
     };
-    void Get_MasteringDisplayColorVolume(Ztring& MasteringDisplay_ColorPrimaries, Ztring& MasteringDisplay_Luminance, mdcv_format MdcvFormat=MdcvFormat_Hevc);
-    void Get_LightLevel(Ztring &MaxCLL, Ztring &MaxFALL, int32u Divisor=1);
+    void Get_MasteringDisplayColorVolume(std::string& MasteringDisplay_ColorPrimaries, std::string& MasteringDisplay_Luminance, mdcv_format MdcvFormat=MdcvFormat_Hevc);
+    void Get_LightLevel(std::string &MaxCLL, std::string &MaxFALL, int32u Divisor=1);
     #endif
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_T35_YES) || defined(MEDIAINFO_VVC_YES)
     struct mastering_metadata_2086
@@ -847,7 +862,7 @@ public :
         int16u Primaries[8]; // G, B, R, white point (x then y)
         int32u Luminance[2];
     };
-    void Get_MasteringDisplayColorVolume(Ztring &MasteringDisplay_ColorPrimaries, Ztring &MasteringDisplay_Luminance, mastering_metadata_2086 &Meta, bool FromAV1=false);
+    void Get_MasteringDisplayColorVolume(std::string &MasteringDisplay_ColorPrimaries, std::string &MasteringDisplay_Luminance, mastering_metadata_2086 &Meta, bool FromAV1=false);
     #endif
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_T35_YES) || defined(MEDIAINFO_VVC_YES)
     // HDR formats of a video stream, in display order, from the stream and from the ITU-T T.35 messages it carries
@@ -861,7 +876,7 @@ public :
         HdrFormat_SmpteSt2086,
         HdrFormat_Max,
     };
-    typedef std::map<video, Ztring[HdrFormat_Max]> hdr;
+    typedef std::map<video, std::string[HdrFormat_Max]> hdr; //In UTF-8
     void Fill_HDR(const hdr& HDR, size_t StreamPos=0); //Fills the HDR fields of a video stream from its HDR formats, a value common to all formats is shown once, else the values are aligned with " / "
     #endif
     void Fill_Orientation(stream_t StreamKind, size_t StreamPos, int8u Orientation, bool RotationIfZero=true); //Fills the rotation and mirror fields of a video or image stream from an Exif orientation value (1 to 8)
@@ -990,21 +1005,21 @@ public :
             int32u ID;
             float64 Luminance_Min; // cd/m2
             float64 Luminance_Max;
-            Ztring Name;
-            Ztring Gamut;
-            Ztring Transfer;
+            std::string Name;
+            std::string Gamut;
+            std::string Transfer;
             bool operator==(const display& b) const { return ID==b.ID && Luminance_Min==b.Luminance_Min && Luminance_Max==b.Luminance_Max && Name==b.Name && Gamut==b.Gamut && Transfer==b.Transfer; }
         };
-        Ztring CMVersion;
-        Ztring TrimVersion; // Second number of the Level 254 CMVersion (version 4.x and more)
-        Ztring MasteringDisplay_Name;
-        Ztring MasteringDisplay_ID;
+        std::string CMVersion;
+        std::string TrimVersion; // Second number of the Level 254 CMVersion (version 4.x and more)
+        std::string MasteringDisplay_Name;
+        std::string MasteringDisplay_ID;
         std::vector<int32u> L2_target_display_index; // Targets of the Level 2 trims (CM 2.9)
         std::vector<display> TargetDisplays; // Definitions of the targets (TargetDisplay list or Level 10)
         std::vector<display> L0; // Intended color volume (version 6)
         std::vector<display> SDRDefinitions; // Version 6
         std::vector<display> AnchorTargets; // Version 6
-        std::vector<Ztring> CreationProfiles; // Version 6, profile name and variant name
+        std::vector<std::string> CreationProfiles; // Version 6, profile name and variant name
         std::vector<std::pair<float64, float64> > CreativeEnvironments; // Version 6, surround luminance PQ and step out of black PQ, -1 if not present
         std::vector<float64> L11x; // Version 6, de-judder strength (translated value)
         std::vector<float64> Active_DisplayAspectRatios;
@@ -1307,6 +1322,10 @@ public :
     #endif //SIZE_T_IS_LONG
     //Fill with datas
     struct fill_value;
+    static std::string Text_FromZtring (const Ztring& Value);
+    static std::string Text_FromUTF8 (const std::string& Value) {return Text_FromUTF8(Value.c_str(), Value.size());}
+    static std::string Text_FromUTF8 (const char* Value) {return Text_FromUTF8(Value, Unlimited);}
+    static std::string Text_FromISO_8859_1 (const char* Value, size_t Value_Size);
     static std::string Text_FromUTF8 (const char* Value, size_t Value_Size); //Text as it is stored, from a text which may be not valid
     void Fill_Text (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string& Value, bool Replace); //Text as it is stored (UTF-8, valid except lone surrogates)
     void Fill_Text (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string& Value, bool Replace);
@@ -1484,7 +1503,9 @@ public :
     };
     vector<tags_item> Tags_ToMerge;
 
-    void CodecID_Fill           (const Ztring &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max);
+    void CodecID_Fill           (const std::string &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max); //In UTF-8
+    void CodecID_Fill           (const char* Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max) {CodecID_Fill(std::string(Value), StreamKind, StreamPos, Format, StreamKind_CodecID);}
+    void CodecID_Fill           (const Ztring &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max) {CodecID_Fill(Value.To_UTF8(), StreamKind, StreamPos, Format, StreamKind_CodecID);}
     void PixelAspectRatio_Fill  (const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio);
     void DisplayAspectRatio_Fill(const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio);
     #if MEDIAINFO_EVENTS

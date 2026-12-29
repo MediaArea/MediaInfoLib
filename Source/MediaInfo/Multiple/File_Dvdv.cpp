@@ -466,7 +466,7 @@ void File_Dvdv::VMG()
         Info_B4(LastSector,                                     "Last sector of VMG set (last sector of BUP)"); Param_Info2((LastSector+1)*2048, " bytes");
         Skip_XX(12,                                             "Unknown");
         Get_B4 (Sector_Pointer_LastSector,                      "last sector of IFO");
-        Get_B2 (Version,                                        "version number"); Param_Info1(Ztring::ToZtring((Version&0x00F0)>>4)+__T(".")+Ztring::ToZtring(Version&0x000F));
+        Get_B2 (Version,                                        "version number"); Param_Info1(To_Text((Version&0x00F0)>>4)+"."+To_Text(Version&0x000F));
         Info_B4(Category,                                       "VMG category");
         Skip_B2(                                                "number of volumes");
         Skip_B2(                                                "volume number");
@@ -560,7 +560,7 @@ void File_Dvdv::VTS()
         Info_B4(LastSector,                                     "Last sector of Title set (last sector of BUP)"); Param_Info2((LastSector+1)*2048, " bytes");
         Skip_XX(12,                                             "Unknown");
         Get_B4 (Sector_Pointer_LastSector,                      "last sector of IFO");
-        Get_B2 (Version,                                        "version number"); Param_Info1(Ztring::ToZtring((Version&0x00F0)>>4)+__T(".")+Ztring::ToZtring(Version&0x000F));
+        Get_B2 (Version,                                        "version number"); Param_Info1(To_Text((Version&0x00F0)>>4)+"."+To_Text(Version&0x000F));
         Info_B4(Category,                                       "VTS category");
         #if MEDIAINFO_TRACE
             if (Category<2) Param_Info1(IFO_VTS_Category[Category]);
@@ -695,7 +695,7 @@ void File_Dvdv::Video()
     Info_BS(1, Letter,                                          "Automatic Letterbox"); Param_Info1(Letter?"No":"Yes");
     Skip_BS(1,                                                  "CC for line 21 field 1 in GOP (NTSC only)");
     Skip_BS(1,                                                  "CC for line 21 field 2 in GOP (NTSC only)");
-    Get_BS (3, Resolution,                                      "Resolution"); Param_Info1(Ztring::ToZtring(IFO_Width[Resolution])+__T("x")+Ztring::ToZtring(IFO_Height[Standard][Resolution]));
+    Get_BS (3, Resolution,                                      "Resolution"); Param_Info1(To_Text(IFO_Width[Resolution])+"x"+To_Text(IFO_Height[Standard][Resolution]));
     Info_BS(1, Letterboxed,                                     "Letterboxed"); Param_Info1(Letter?"Yes":"No");
     Get_BS (1, BitRate_Mode,                                    "Bitrate mode"); Param_Info1(IFO_BitRate_Mode[BitRate_Mode]);
     Info_BS(1, Camera,                                          "Camera/Film"); Param_Info1(Letter?"Film":"Camera");
@@ -725,7 +725,7 @@ void File_Dvdv::Video()
 void File_Dvdv::Audio()
 {
     //Parsing
-    Ztring Language;
+    string Language;
     int32u Codec, LanguageType, Mode, Resolution, SamplingRate, Channels;
     int8u Language_Extension, ChannelsK=(int8u)-1;
     BS_Begin();
@@ -734,14 +734,14 @@ void File_Dvdv::Audio()
     Get_BS (2, LanguageType,                                    "Language type"); Param_Info1(LanguageType==1?"2CC":"Unknown");
     Get_BS (2, Mode,                                            "Application mode"); Param_Info1(IFO_ModeA[Mode]);
     Get_BS (2, Resolution,                                      "Resolution"); Param_Info1C((Codec==2 || Codec==3), IFO_ResolutionA[Resolution]); Param_Info1C((Codec==4), Mode?"DRC":"No DRC");
-    Get_BS (2, SamplingRate,                                    "Sampling rate"); Param_Info1(Ztring::ToZtring(IFO_SamplingRate[SamplingRate]));
+    Get_BS (2, SamplingRate,                                    "Sampling rate"); Param_Info1(To_Text(IFO_SamplingRate[SamplingRate]));
     Get_BS (4, Channels,                                        "Channels"); Param_Info2(Channels+1, " channels");
     BS_End();
     Get_UTF8(3, Language,                                       "Language code");
     if (!Language.empty() && (unsigned)Language[0]>=0x80)
         Language.clear(); //this is 0xFF...
-    if (Language==__T("iw"))
-        Language=__T("he"); //Hebrew patch, is "iw" in DVDs
+    if (Language=="iw")
+        Language="he"; //Hebrew patch, is "iw" in DVDs
     Get_B1 (Language_Extension,                                 "Language extension"); Param_Info1C((Language_Extension<8), IFO_Language_MoreA[Language_Extension]);
     Skip_B1(                                                    "Unknown");
     switch (Mode)
@@ -807,7 +807,7 @@ void File_Dvdv::Audio()
 void File_Dvdv::Text()
 {
     //Parsing
-    Ztring Language;
+    string Language;
     int32u Codec, LanguageType;
     int8u Language_Extension;
     BS_Begin();
@@ -819,8 +819,8 @@ void File_Dvdv::Text()
     Get_UTF8(3, Language,                                       "Language code");
     if (!Language.empty() && (unsigned)Language[0]>=0x80)
         Language.clear(); //this is 0xFF...
-    if (Language==__T("iw"))
-        Language=__T("he"); //Hebrew patch, is "iw" in DVDs
+    if (Language=="iw")
+        Language="he"; //Hebrew patch, is "iw" in DVDs
     Get_B1 (Language_Extension,                                 "Language extension"); Param_Info1C((Language_Extension<16), IFO_Language_MoreT[Language_Extension]);
 
     //Filling
@@ -971,7 +971,7 @@ void File_Dvdv::VTS_PTT_SRPT ()
         Element_Begin0();
         Get_B2 (PGCN,                                           "Program Chain (PGCN)");
         Get_B2 (PGN,                                            "Program (PGN)");
-        Element_Name("Chapter"); Element_Info1(Ztring::ToZtring(PGCN)); Element_Info1(Ztring::ToZtring(PGN));
+        Element_Name("Chapter"); Element_Info1(To_Text(PGCN)); Element_Info1(To_Text(PGN));
         Element_End0();
     }
 }
@@ -1409,7 +1409,7 @@ void File_Dvdv::PGC(bool Title)
             for (size_t Pos=0; Pos<8; Pos++)
             {
                 Element_Begin1("Audio Stream Control");
-                Element_Info1(Ztring::ToZtring(Pos));
+                Element_Info1(To_Text(Pos));
                 int8u Number;
                 bool  Available;
                 BS_Begin();
@@ -1432,7 +1432,7 @@ void File_Dvdv::PGC(bool Title)
                         ToAdd=0xA0;
                     auto ID=ToAdd+Number;
                     Fill(Stream_Audio, Pos, Audio_ID, "189-"+std::to_string(ID));
-                    Fill(Stream_Audio, Pos, Audio_ID_String, __T("189 (0xBD)-")+Get_Hex_ID(ID), true);
+                    Fill(Stream_Audio, Pos, Audio_ID_String, "189 (0xBD)-"+Get_Hex_ID(ID), true);
                 }
             }
             Element_End0();
@@ -1440,7 +1440,7 @@ void File_Dvdv::PGC(bool Title)
             for (size_t Pos=0; Pos<32; Pos++)
             {
                 Element_Begin1("Subpicture Stream Control");
-                Element_Info1(Ztring::ToZtring(Pos));
+                Element_Info1(To_Text(Pos));
                 int8u Number_43, Number_Wide, Number_Letterbox, Number_PanScan;
                 bool  Available;
                 BS_Begin();
@@ -1463,7 +1463,7 @@ void File_Dvdv::PGC(bool Title)
                 {
                     auto ID=0x20+Number_Wide;
                     Fill(Stream_Text, Pos, Text_ID, "189-"+std::to_string(ID));
-                    Fill(Stream_Text, Pos, Text_ID_String, __T("189 (0xBD)-")+Get_Hex_ID(ID), true);
+                    Fill(Stream_Text, Pos, Text_ID_String, "189 (0xBD)-"+Get_Hex_ID(ID), true);
                 }
             }
             Element_End0();
@@ -1576,7 +1576,7 @@ void File_Dvdv::PGC(bool Title)
                 Skip_B4(                                        "first ILVU end sector");
                 Skip_B4(                                        "last VOBU start sector");
                 Get_B4 (Last,                                   "last VOBU end sector");
-                Element_Info1(Ztring::ToZtring(Pos)); Element_Info1(CellDuration.ToString());
+                Element_Info1(To_Text(Pos)); Element_Info1(CellDuration.ToString());
                 Element_End0();
                 CellDurations.push_back(CellDuration);
             }

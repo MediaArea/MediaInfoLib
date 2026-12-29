@@ -410,7 +410,7 @@ void File_Teletext::Header_Parse()
         Element_Info1(PT);
         Element_End0();
         PageNumber=(PT<<4)|PU;
-        Element_Info1(Ztring::ToZtring(PageNumber, 16));
+        Element_Info1(To_Text(PageNumber, 16));
 
         int8u S1=0, S2=0, S3=0, S4=0;
         Element_Begin1("Page sub-code 1");
@@ -551,7 +551,7 @@ void File_Teletext::Header_Parse()
             Element_Info1("Inhibit Display");
         if (C[11])
             Element_Info1("Magazine Serial");
-        Element_Info1(Ztring::ToZtring((X<<8)|PageNumber, 16)+__T(':')+Ztring().From_CC2(SubCode));
+        Element_Info1(To_Text((X<<8)|PageNumber, 16)+':'+To_Text_CC2(SubCode));
         Element_Info1(Y);
     #endif // MEDIAINFO_TRACE
 
@@ -605,7 +605,7 @@ void File_Teletext::Data_Parse()
             byte&=0x7F;
             if (byte<0x20)
                 byte=0x20;
-            Param_Info1(Ztring().From_UTF8((const char*)&byte, 1));
+            Param_Info1(Text_FromUTF8((const char*)&byte, 1));
             if (byte!=Stream.CC_Displayed_Values[Y][PosX] && (!C[7] || Y)) // C[7] is "Suppress Header", to be tested when Y==0
             {
                 wchar_t Uni;
@@ -685,7 +685,7 @@ void File_Teletext::Data_Parse()
         }
         else
         {
-            Element_Name1(Ztring::ToZtring((X<<8)|PageNumber, 16)+__T(':')+Ztring().From_CC2(SubCode));
+            Element_Name1(To_Text((X<<8)|PageNumber, 16)+':'+To_Text_CC2(SubCode));
             Element_Info1(Y);
             if (Y<26)
             {

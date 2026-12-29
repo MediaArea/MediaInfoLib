@@ -624,7 +624,7 @@ void File_Iab::Data_Parse()
                     if (Element_Code==0x00000200 && !Checks_IsStopped)
                         Checks.Dlc_IsPresent=true;
                 #endif //MEDIAINFO_CONFORMANCE
-                Element_Name1(Ztring().From_CC4((int32u)Element_Code)); Skip_XX(Element_Size, "Data");
+                Element_Name1(To_Text_CC4((int32u)Element_Code)); Skip_XX(Element_Size, "Data");
     }
 
     if ((Element_Code!=0x00000008 || Element_Offset==Element_Size) && Element_Size>=Element_TotalSize_Get(Element_Level-1))

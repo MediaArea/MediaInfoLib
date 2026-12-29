@@ -27,26 +27,26 @@
 namespace MediaInfoLib
 {
 //---------------------------------------------------------------------------
-static Ztring GainMap_Value(int64s Numerator, int32u Denominator)
+static std::string GainMap_Value(int64s Numerator, int32u Denominator)
 {
     if (!Denominator)
-        return Ztring();
-    Ztring Value=Ztring::ToZtring(((float64)Numerator)/Denominator, 6);
-    Value.TrimRight(__T('0'));
-    Value.TrimRight(__T('.'));
-    if (Value==__T("-0"))
-        Value=__T("0");
+        return std::string();
+    std::string Value=To_Text(((float64)Numerator)/Denominator, 6);
+    Value.erase(Value.find_last_not_of('0')+1);
+    Value.erase(Value.find_last_not_of('.')+1);
+    if (Value=="-0")
+        Value="0";
     return Value;
 }
 
 //---------------------------------------------------------------------------
 template<typename T>
-static Ztring GainMap_Values(const T* Numerators, const int32u* Denominators, int channel_count)
+static std::string GainMap_Values(const T* Numerators, const int32u* Denominators, int channel_count)
 {
-    Ztring Values;
+    std::string Values;
     for (int ch = 0; ch < channel_count; ++ch) {
         if (ch)
-            Values+=__T(" / ");
+            Values+=" / ";
         Values+=GainMap_Value(Numerators[ch], Denominators[ch]);
     }
     return Values;

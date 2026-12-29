@@ -141,7 +141,7 @@ void File_Tak::Header_Parse()
     Get_L3 (block_length,                                       "Block Length");
 
     //Filling
-    Header_Fill_Code2(block_type, Ztring().From_CC1(block_type));
+    Header_Fill_Code2(block_type, To_Text_CC1(block_type));
     Header_Fill_Size(Element_Offset+block_length);
 }
 
@@ -293,18 +293,18 @@ void File_Tak::ENCODERINFO()
     BS_End();
 
     FILLING_BEGIN();
-        Ztring Version=Ztring::ToZtring(Major)+__T('.')+Ztring::ToZtring(Minor)+__T('.')+Ztring::ToZtring(Revision);
-        Ztring Preset=__T("-p")+Ztring::ToZtring(Preset_lo);
+        string Version=To_Text(Major)+'.'+To_Text(Minor)+'.'+To_Text(Revision);
+        string Preset="-p"+To_Text(Preset_lo);
         switch (Preset_hi)
         {
             case 0x00 :                 break;
-            case 0x01 : Preset+=__T('e'); break;
-            case 0x02 : Preset+=__T('m'); break;
-            default   : Preset+=__T('-')+Ztring::ToZtring(Preset_hi, 16); //Unknown
+            case 0x01 : Preset+='e'; break;
+            case 0x02 : Preset+='m'; break;
+            default   : Preset+='-'+To_Text(Preset_hi, 16); //Unknown
         }
 
         Fill(Stream_Audio, 0, Audio_Encoded_Library, "TAK");
-        Fill(Stream_Audio, 0, Audio_Encoded_Library_String, __T("TAK ")+Version);
+        Fill(Stream_Audio, 0, Audio_Encoded_Library_String, "TAK "+Version);
         Fill(Stream_Audio, 0, Audio_Encoded_Library_Name, "TAK");
         Fill(Stream_Audio, 0, Audio_Encoded_Library_Version, Version);
         Fill(Stream_Audio, 0, Audio_Encoded_Library_Settings, Preset);

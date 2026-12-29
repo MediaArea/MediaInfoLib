@@ -148,7 +148,7 @@ void File_SmpteSt209450::smpte_st_2094_50_application_info()
     if (has_adaptive_tone_map_flag)
     {
         Element_Begin1("adaptive_tone_map");
-        Get_S2 (16, baseline_hdr_headroom,                      "baseline_hdr_headroom"); Param_Info1(Ztring::ToZtring(min(baseline_hdr_headroom, (int16u)60000)/10000.0, 4));
+        Get_S2 (16, baseline_hdr_headroom,                      "baseline_hdr_headroom"); Param_Info1(To_Text(min(baseline_hdr_headroom, (int16u)60000)/10000.0, 4));
         Get_SB (   use_reference_white_tone_mapping_flag,       "use_reference_white_tone_mapping_flag");
         if (!use_reference_white_tone_mapping_flag)
         {
@@ -170,7 +170,7 @@ void File_SmpteSt209450::smpte_st_2094_50_application_info()
             {
                 Element_Begin1("alternate_image");
                 auto& Alt=alternate_images[a];
-                Get_S2 (16, Alt.alternate_hdr_headroom,         "alternate_hdr_headroom"); Param_Info1(Ztring::ToZtring(min(Alt.alternate_hdr_headroom, (int16u)60000)/10000.0, 4));
+                Get_S2 (16, Alt.alternate_hdr_headroom,         "alternate_hdr_headroom"); Param_Info1(To_Text(min(Alt.alternate_hdr_headroom, (int16u)60000)/10000.0, 4));
 
                 Element_Begin1("component_mixing");
                 if (!a || !has_common_component_mix_params_flag)
@@ -219,7 +219,7 @@ void File_SmpteSt209450::smpte_st_2094_50_application_info()
                 for (int8u c=0; c<=Alt.gain_curve_num_control_points_minus_1; c++)
                 {
                     int16u gain_curve_control_points_y;
-                    Get_S2 (16, gain_curve_control_points_y,    "gain_curve_control_points_y"); Param_Info1(Ztring::ToZtring(min(gain_curve_control_points_y, (int16u)60000)/10000.0, 4));
+                    Get_S2 (16, gain_curve_control_points_y,    "gain_curve_control_points_y"); Param_Info1(To_Text(min(gain_curve_control_points_y, (int16u)60000)/10000.0, 4));
                 }
                 if (!Alt.gain_curve_use_pchip_slope_flag)
                 {
@@ -252,54 +252,54 @@ void File_SmpteSt209450::smpte_st_2094_50_application_info()
             if (use_reference_white_tone_mapping_flag)
                 HDR["HDR_Format_Settings"]="Reference white tone mapping";
             else
-                HDR["HDR_Format_Settings"]=Ztring::ToZtring(num_alternate_images)+(num_alternate_images==1?__T(" alternate image"):__T(" alternate images"));
+                HDR["HDR_Format_Settings"]=To_Text(num_alternate_images)+(num_alternate_images==1?" alternate image":" alternate images");
         }
         hdr_reference_white=min(max(hdr_reference_white, (int16u)1), (int16u)50000);
-        Infos.emplace_back("HdrReferenceWhite", Ztring::ToZtring(hdr_reference_white/5.0, hdr_reference_white%5?1:0)+__T(" cd/m2"));
-        Infos.emplace_back("HeadroomAdaptiveToneMap", has_adaptive_tone_map_flag?__T("Yes"):__T("No"));
+        Infos.emplace_back("HdrReferenceWhite", To_Text(hdr_reference_white/5.0, hdr_reference_white%5?1:0)+" cd/m2");
+        Infos.emplace_back("HeadroomAdaptiveToneMap", has_adaptive_tone_map_flag?"Yes":"No");
         if (has_adaptive_tone_map_flag)
         {
-            Infos.emplace_back("HeadroomAdaptiveToneMap BaselineHdrHeadroom", Ztring::ToZtring(min(baseline_hdr_headroom, (int16u)60000)/10000.0, 4));
-            Infos.emplace_back("HeadroomAdaptiveToneMap ReferenceWhiteToneMapping", use_reference_white_tone_mapping_flag?__T("Yes"):__T("No"));
+            Infos.emplace_back("HeadroomAdaptiveToneMap BaselineHdrHeadroom", To_Text(min(baseline_hdr_headroom, (int16u)60000)/10000.0, 4));
+            Infos.emplace_back("HeadroomAdaptiveToneMap ReferenceWhiteToneMapping", use_reference_white_tone_mapping_flag?"Yes":"No");
             if (!use_reference_white_tone_mapping_flag)
             {
-                Ztring Primaries;
+                std::string Primaries;
                 if (gain_application_space_chromaticities_mode<3)
-                    Primaries.From_UTF8(SmpteSt209450_ColorPrimaries[gain_application_space_chromaticities_mode]);
+                    Primaries=Text_FromUTF8(SmpteSt209450_ColorPrimaries[gain_application_space_chromaticities_mode]);
                 else
                 {
                     static const char* Names[4]={"R", "G", "B", "White point"};
                     for (int8u i=0; i<4; i++)
                     {
                         if (i)
-                            Primaries+=__T(", ");
-                        Primaries+=Ztring().From_UTF8(Names[i])+__T(": x=")+Ztring::ToZtring(min(gain_application_space_chromaticities[i*2], (int16u)50000)/50000.0, 6)
-                                                               +__T(" y=")+Ztring::ToZtring(min(gain_application_space_chromaticities[i*2+1], (int16u)50000)/50000.0, 6);
+                            Primaries+=", ";
+                        Primaries+=Text_FromUTF8(Names[i])+": x="+To_Text(min(gain_application_space_chromaticities[i*2], (int16u)50000)/50000.0, 6)
+                                                               +" y="+To_Text(min(gain_application_space_chromaticities[i*2+1], (int16u)50000)/50000.0, 6);
                     }
                 }
                 Infos.emplace_back("HeadroomAdaptiveToneMap GainApplicationColorPrimaries", Primaries);
-                Infos.emplace_back("HeadroomAdaptiveToneMap AlternateImageCount", Ztring::ToZtring(num_alternate_images));
+                Infos.emplace_back("HeadroomAdaptiveToneMap AlternateImageCount", To_Text(num_alternate_images));
                 for (int8u a=0; a<num_alternate_images; a++)
                 {
                     const auto& Alt=alternate_images[a];
                     const auto Prefix="HeadroomAdaptiveToneMap AlternateImage"+std::to_string(a);
-                    Infos.emplace_back(Prefix, __T("Yes"));
-                    Infos.emplace_back(Prefix+" HdrHeadroom", Ztring::ToZtring(min(Alt.alternate_hdr_headroom, (int16u)60000)/10000.0, 4));
-                    Ztring ComponentMix;
+                    Infos.emplace_back(Prefix, "Yes");
+                    Infos.emplace_back(Prefix+" HdrHeadroom", To_Text(min(Alt.alternate_hdr_headroom, (int16u)60000)/10000.0, 4));
+                    std::string ComponentMix;
                     if (Alt.component_mixing_type<3)
-                        ComponentMix.From_UTF8(SmpteSt209450_ComponentMix[Alt.component_mixing_type]);
+                        ComponentMix=Text_FromUTF8(SmpteSt209450_ComponentMix[Alt.component_mixing_type]);
                     else
                     {
                         for (int8u k=0; k<6; k++)
                         {
                             if (k)
-                                ComponentMix+=__T(", ");
-                            ComponentMix+=Ztring().From_UTF8(SmpteSt209450_ComponentMix_Names[k])+__T('=')+Ztring::ToZtring(min(Alt.component_mixing_coefficient[k], (int16u)50000)/50000.0, 5);
+                                ComponentMix+=", ";
+                            ComponentMix+=Text_FromUTF8(SmpteSt209450_ComponentMix_Names[k])+'='+To_Text(min(Alt.component_mixing_coefficient[k], (int16u)50000)/50000.0, 5);
                         }
                     }
                     Infos.emplace_back(Prefix+" ComponentMix", ComponentMix);
-                    Infos.emplace_back(Prefix+" GainCurve", __T("Yes"));
-                    Infos.emplace_back(Prefix+" GainCurve ControlPointCount", Ztring::ToZtring(Alt.gain_curve_num_control_points_minus_1+1));
+                    Infos.emplace_back(Prefix+" GainCurve", "Yes");
+                    Infos.emplace_back(Prefix+" GainCurve ControlPointCount", To_Text(Alt.gain_curve_num_control_points_minus_1+1));
                 }
             }
         }

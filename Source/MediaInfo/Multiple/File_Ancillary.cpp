@@ -412,7 +412,7 @@ void File_Ancillary::WrappingType_Fill(stream_t StreamKind, size_t StreamPos, co
     //Wrapping types (SMPTE ST 436-1)
     if (Types.empty())
         return;
-    Ztring WrappingType;
+    string WrappingType;
     for (const auto Type : Types)
     {
         const char* Name;
@@ -429,16 +429,16 @@ void File_Ancillary::WrappingType_Fill(stream_t StreamKind, size_t StreamPos, co
             default  : Name=nullptr;
         }
         if (!WrappingType.empty())
-            WrappingType+=__T(" + ");
+            WrappingType+=" + ";
         if (Name)
-            WrappingType+=Ztring().From_UTF8(Name);
+            WrappingType+=Text_FromUTF8(Name);
         else
-            WrappingType+=Ztring().From_CC1(Type);
+            WrappingType+=To_Text_CC1(Type);
     }
 
     //Outer layer of the muxing mode
-    const Ztring& MuxingMode=Retrieve(StreamKind, StreamPos, "MuxingMode");
-    Fill(StreamKind, StreamPos, "MuxingMode", WrappingType+__T(" / ")+(MuxingMode.empty()?Ztring(__T("Ancillary data")):MuxingMode), true);
+    const string MuxingMode=Retrieve_Value(StreamKind, StreamPos, "MuxingMode").To_UTF8();
+    Fill(StreamKind, StreamPos, "MuxingMode", WrappingType+" / "+(MuxingMode.empty()?std::string("Ancillary data"):MuxingMode), true);
 }
 
 //***************************************************************************
@@ -604,7 +604,7 @@ void File_Ancillary::Header_Parse()
         Get_S1 ( 8, DataCount,                                  "data_count");
 
         //Filling
-        Header_Fill_Code2((((int16u)DataID)<<8)|SecondaryDataID, Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID));
+        Header_Fill_Code2((((int16u)DataID)<<8)|SecondaryDataID, To_Text_CC1(DataID)+'-'+To_Text_CC1(SecondaryDataID));
         auto Offset=(((unsigned)DataCount+7)*10+7)/8;
         while (Offset<Element_Size && Buffer[Buffer_Offset+Offset]==0xFF)
             Offset++;
@@ -644,7 +644,7 @@ void File_Ancillary::Header_Parse()
         WithChecksum_Temp=true;
 
     //Filling
-    Header_Fill_Code2((((int16u)DataID)<<8)|SecondaryDataID, Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID));
+    Header_Fill_Code2((((int16u)DataID)<<8)|SecondaryDataID, To_Text_CC1(DataID)+'-'+To_Text_CC1(SecondaryDataID));
     Header_Fill_Size(((MustSynchronize?3:0)+3+DataCount+(WithChecksum_Temp?1:0))*(WithTenBit?2:1));
 }
 

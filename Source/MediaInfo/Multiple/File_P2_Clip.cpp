@@ -79,7 +79,7 @@ void File_P2_Clip::FillContentDate(XMLElement* Access,const char* Node, general 
     XMLElement* ChildElement = Access->FirstChildElement(Node);
     if (ChildElement)
     {
-        Ztring Content = ChildElement->GetText();
+        string Content = ChildElement->GetText();
         Fill(Stream_General, 0, Parameter, Content);
     }
 }

@@ -497,12 +497,12 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
 {
     if (KindOfStream==KindOfStream_Main)
     {
-        Ztring ID; ID.From_Number(StreamID);
-        Ztring ID_String = Get_Hex_ID(StreamID);
+        string ID=To_Text(StreamID);
+        string ID_String = Get_Hex_ID(StreamID);
         if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos, General_ID))
         {
             Fill(StreamKind_Last, StreamPos, General_ID, StreamID);
-            Ztring ID_String = Get_Hex_ID(StreamID);
+            string ID_String = Get_Hex_ID(StreamID);
             Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         }
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
@@ -510,19 +510,19 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
     }
     else if (KindOfStream==KindOfStream_Private)
     {
-        Ztring ID=__T("189");
+        string ID="189";
         if (StreamID)
-            ID+=__T("-")+Ztring::ToZtring(StreamID);
+            ID+="-"+To_Text(StreamID);
         if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID))
-            ID+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
+            ID+="-"+Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).To_UTF8();
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-        Ztring ID_String=__T("189 (0xBD)");
+        string ID_String="189 (0xBD)";
         if (StreamID)
-            ID_String+=__T("-")+ Get_Hex_ID(StreamID);
+            ID_String+="-"+ Get_Hex_ID(StreamID);
         if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID_String))
-            ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID_String);
+            ID_String+="-"+Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID_String).To_UTF8();
         else if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID))
-            ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
+            ID_String+="-"+Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).To_UTF8();
         Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         if (StreamID)
             Fill(StreamKind_Last, StreamPos, "MuxingMode", "DVD-Video", Unlimited, true, true);
@@ -531,13 +531,13 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
     {
         if (!IsSub) //Not providing the StreamID if it is e.g. MPEG-TS, useless
         {
-        Ztring ID=__T("253");
+        string ID="253";
         if (StreamID)
-            ID+=__T("-")+Ztring::ToZtring(StreamID);
+            ID+="-"+To_Text(StreamID);
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-        Ztring ID_String=__T("253 (0xFD)");
+        string ID_String="253 (0xFD)";
         if (StreamID)
-            ID_String+=__T("-")+ Get_Hex_ID(StreamID);
+            ID_String+="-"+ Get_Hex_ID(StreamID);
         Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         }
     }
@@ -2650,7 +2650,7 @@ void File_MpegPs::system_header_start()
         int8u stream_id, stream_id_extension=0;
         bool STD_buffer_bound_scale;
         Get_S1 ( 8, stream_id,                                  "stream_id"); Param_Info1(MpegPs_stream_id(stream_id));
-        Element_Name(Ztring().From_CC1(stream_id));
+        Element_Name1(To_Text_CC1(stream_id));
         Element_Info1(MpegPs_stream_id(stream_id));
         if (stream_id==0xB7)
         {
@@ -2676,7 +2676,7 @@ void File_MpegPs::system_header_start()
         Mark_1();
         Mark_1();
         Get_SB (    STD_buffer_bound_scale,                     "STD_buffer_bound_scale");
-        Get_S2 (13, STD_buffer_size_bound,                      "STD_buffer_size_bound"); Param_Info1(Ztring::ToZtring(STD_buffer_size_bound*(STD_buffer_bound_scale?1024:128)) + __T(" bytes"));
+        Get_S2 (13, STD_buffer_size_bound,                      "STD_buffer_size_bound"); Param_Info1(To_Text(STD_buffer_size_bound*(STD_buffer_bound_scale?1024:128)) + " bytes");
         Element_End0();
 
         FILLING_BEGIN();
@@ -2779,7 +2779,7 @@ void File_MpegPs::private_stream_1()
             Skip_XX(Element_Size-Element_Offset,                "Unknown");
             return;
         }
-        Element_Info1C(private_stream_1_ID, Ztring::ToZtring(private_stream_1_ID, 16));
+        Element_Info1C(private_stream_1_ID, To_Text(private_stream_1_ID, 16));
     }
 
     if (!Streams_Private1[private_stream_1_ID].StreamRegistration_Count)

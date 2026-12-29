@@ -1943,7 +1943,7 @@ void File_Jpeg::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(code, Ztring().From_CC2(code));
+    Header_Fill_Code2(code, To_Text_CC2(code));
     Header_Fill_Size(2+size);
 }
 
@@ -2448,22 +2448,22 @@ void File_Jpeg::SIZ()
                 }
             while (SamplingFactors.size()<3)
                 SamplingFactors.push_back(0);
-            Ztring ChromaSubsampling;
+            string ChromaSubsampling;
             for (size_t Pos=0; Pos<SamplingFactors.size(); Pos++)
-                ChromaSubsampling+=Ztring::ToZtring(SamplingFactors[Pos], 0)+__T(':');
+                ChromaSubsampling+=To_Text(SamplingFactors[Pos], 0)+':';
             if (!ChromaSubsampling.empty())
             {
                 ChromaSubsampling.resize(ChromaSubsampling.size()-1);
                 Fill(StreamKind_Last, StreamPos_Last, "ChromaSubsampling", ChromaSubsampling);
 
                 //Not for sure
-                if (ChromaSubsampling==__T("4:4:4") && (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 2k" || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 4k"))
+                if (ChromaSubsampling=="4:4:4" && (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 2k" || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 4k"))
                     Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "XYZ");
                 else if (!IsSub)
                 {
-                    if (ChromaSubsampling==__T("4:2:0") || ChromaSubsampling==__T("4:2:2"))
+                    if (ChromaSubsampling=="4:2:0" || ChromaSubsampling=="4:2:2")
                         Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
-                    else if (ChromaSubsampling==__T("4:4:4"))
+                    else if (ChromaSubsampling=="4:4:4")
                         Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
                 }
             }
@@ -2953,7 +2953,7 @@ void File_Jpeg::SOS()
             }
             if (!WillParse) {
                 auto Size = Item.second.Size ? Item.second.Size : (File_Size - Item.first);
-                Param("(Unknown)", Ztring("(") + Ztring::ToZtring(Size) + Ztring(" bytes)"));
+                Param("(Unknown)", std::string("(") + To_Text(Size) + std::string(" bytes)"));
                 Element_End0(); // TODO: fix element size info in trace
             }
             Element_Offset = Element_Offset_Save;

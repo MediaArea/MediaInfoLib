@@ -489,7 +489,7 @@ void File_Dat::Data_Parse()
         Priv->Frame_First = Frame;
     }
     FILLING_BEGIN();
-        Element_Info1C(Frame_Count_NotParsedIncluded != (int64u)-1, __T("Frame ") + Ztring::ToZtring(Frame_Count_NotParsedIncluded));
+        Element_Info1C(Frame_Count_NotParsedIncluded != (int64u)-1, "Frame " + To_Text(Frame_Count_NotParsedIncluded));
         Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
         if (Frame_Count_NotParsedIncluded != (int64u)-1) {
             Frame_Count_NotParsedIncluded++;

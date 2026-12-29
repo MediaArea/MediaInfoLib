@@ -194,7 +194,7 @@ void File_Dsf::Header_Parse()
         Size=File_Size-(File_Offset+Buffer_Offset);
     }
 
-    Header_Fill_Code2(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Size);
 }
 

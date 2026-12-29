@@ -1527,9 +1527,9 @@ void File__Analyze::Get_VL(const vlc Vlc[], size_t &Info, const char* Name)
         {
             if (Trace_Activated)
             {
-                Ztring ToDisplay=Ztring::ToZtring(Value, 2);
-                ToDisplay.insert(0, CountOfBits-ToDisplay.size(), __T('0'));
-                ToDisplay+=__T(" (")+Ztring::ToZtring(CountOfBits)+__T(" bits)");
+                string ToDisplay=To_Text(Value, 2);
+                ToDisplay.insert(0, CountOfBits-ToDisplay.size(), '0');
+                ToDisplay+=" ("+To_Text(CountOfBits)+" bits)";
                 Param(Name, ToDisplay);
             }
             return;
@@ -1587,10 +1587,10 @@ void File__Analyze::Get_VL(vlc_fast &Vlc, size_t &Info, const char* Name)
 
     if (Trace_Activated)
     {
-        Ztring ToDisplay=Ztring::ToZtring(Value, 2);
-        ToDisplay.insert(0, Vlc.Size-ToDisplay.size(), __T('0'));
+        string ToDisplay=To_Text(Value, 2);
+        ToDisplay.insert(0, Vlc.Size-ToDisplay.size(), '0');
         ToDisplay.resize(Vlc.BitsToSkip[Value]);
-        ToDisplay+=__T(" (")+Ztring::ToZtring(Vlc.BitsToSkip[Value])+__T(" bits)");
+        ToDisplay+=" ("+To_Text(Vlc.BitsToSkip[Value])+" bits)";
         Param(Name, ToDisplay);
     }
 
@@ -1984,7 +1984,7 @@ void File__Analyze::Get_String(int64u Bytes, std::string &Info, const char* Name
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
     Info.assign((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
-    if (Trace_Activated && Bytes) Param(Name, Ztring().From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes)); //Trying with the most commonly used charset
+    if (Trace_Activated && Bytes) Param(Name, Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes)); //Trying with the most commonly used charset
     Element_Offset+=Bytes;
 }
 
@@ -2056,7 +2056,7 @@ void File__Analyze::Skip_Local(int64u Bytes, const char* Name)
     #ifdef WINDOWS
     if (Trace_Activated && Bytes) Param(Name, Ztring().From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
     #else //WINDOWS
-    if (Trace_Activated && Bytes) Param(Name, Ztring().From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes)); //Trying with the most commonly used charset before UTF8
+    if (Trace_Activated && Bytes) Param(Name, Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes)); //Trying with the most commonly used charset before UTF8
     #endif //WINDOWS
     Element_Offset+=Bytes;
 }
@@ -2067,7 +2067,7 @@ void File__Analyze::Skip_ISO_8859_1(int64u Bytes, const char* Name)
     INTEGRITY_SIZE_ATLEAST(Bytes);
     if (Trace_Activated && Bytes)
     {
-        Ztring Temp;
+        string Temp;
         Get_ISO_8859_1(Bytes, Temp, Name);
     }
     else
@@ -2080,7 +2080,7 @@ void File__Analyze::Skip_ISO_6937_2(int64u Bytes, const char* Name)
     INTEGRITY_SIZE_ATLEAST(Bytes);
     if (Trace_Activated && Bytes)
     {
-        Ztring Temp;
+        string Temp;
         Get_ISO_6937_2(Bytes, Temp, Name);
     }
     else
@@ -2091,7 +2091,7 @@ void File__Analyze::Skip_ISO_6937_2(int64u Bytes, const char* Name)
 void File__Analyze::Skip_String(int64u Bytes, const char* Name)
 {
     INTEGRITY_SIZE_ATLEAST(Bytes);
-    if (Trace_Activated && Bytes) Param(Name, Ztring().From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes)); //Trying with the most commonly used charset
+    if (Trace_Activated && Bytes) Param(Name, Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes)); //Trying with the most commonly used charset
     Element_Offset+=Bytes;
 }
 
@@ -2099,7 +2099,7 @@ void File__Analyze::Skip_String(int64u Bytes, const char* Name)
 void File__Analyze::Skip_UTF8(int64u Bytes, const char* Name)
 {
     INTEGRITY_SIZE_ATLEAST(Bytes);
-    if (Trace_Activated && Bytes) Param(Name, Ztring().From_UTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
+    if (Trace_Activated && Bytes) Param(Name, Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
     Element_Offset+=Bytes;
 }
 
@@ -2117,6 +2117,55 @@ void File__Analyze::Skip_UTF16L(int64u Bytes, const char* Name)
     INTEGRITY_SIZE_ATLEAST(Bytes);
     if (Trace_Activated && Bytes) Param(Name, Ztring().From_UTF16LE((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
     Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Get_Local(int64u Bytes, std::string &Info, const char* Name)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    #ifdef WINDOWS
+    Info=Text_FromZtring(Ztring().From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
+    #else //WINDOWS
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes); //Trying with the most commonly used charset before UTF8
+    #endif //WINDOWS
+    if (Trace_Activated && Bytes) Param(Name, Info);
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Get_ISO_8859_1(int64u Bytes, std::string &Info, const char* Name)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    if (Trace_Activated && Bytes) Param(Name, Info);
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Get_UTF8(int64u Bytes, std::string &Info, const char* Name)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    Info=Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    if (Trace_Activated && Bytes) Param(Name, Info);
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Peek_Local(int64u Bytes, std::string &Info)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    #ifdef WINDOWS
+    Info=Text_FromZtring(Ztring().From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
+    #else //WINDOWS
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes); //Trying with the most commonly used charset before UTF8
+    #endif //WINDOWS
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Peek_UTF8(int64u Bytes, std::string &Info)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    Info=Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
 }
 
 //---------------------------------------------------------------------------
@@ -2144,7 +2193,7 @@ void File__Analyze::Skip_PA(const char* Name)
     #ifdef WINDOWS
     if (Trace_Activated && Size) Param(Name, Ztring().From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset+1), (size_t)Size));
     #else //WINDOWS
-    if (Trace_Activated && Size) Param(Name, Ztring().From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset+1), (size_t)Size)); //Trying with the most commonly used charset before UTF8
+    if (Trace_Activated && Size) Param(Name, Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset+1), (size_t)Size)); //Trying with the most commonly used charset before UTF8
     #endif //WINDOWS
     Element_Offset+=1+Size;
 }

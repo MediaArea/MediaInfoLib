@@ -456,10 +456,10 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     {
                         Stream_Prepare(Stream_Text);
                         Merge(*Temp.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
-                        Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-                        Ztring ID_Prefix=Ztring::ToZtring(AncillaryData_StreamID==(int8u)-1?StreamID:AncillaryData_StreamID); //In the video stream itself if there is no ancillary data track
-                        Fill(Stream_Text, StreamPos_Last, Text_ID, ID_Prefix+__T("-")+ID, true);
-                        Fill(Stream_Text, StreamPos_Last, Text_ID_String, ID_Prefix+__T("-")+ID, true);
+                        string ID=Retrieve_Value(Stream_Text, StreamPos_Last, Text_ID).To_UTF8();
+                        string ID_Prefix=To_Text(AncillaryData_StreamID==(int8u)-1?StreamID:AncillaryData_StreamID); //In the video stream itself if there is no ancillary data track
+                        Fill(Stream_Text, StreamPos_Last, Text_ID, ID_Prefix+"-"+ID, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_ID_String, ID_Prefix+"-"+ID, true);
                         Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
                         Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
                         Fill(Stream_Text, StreamPos_Last, Text_Delay_Original, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
@@ -541,9 +541,9 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 {
                     Stream_Prepare(Stream_Text);
                     Merge(*Temp.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
-                    Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID_String, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
+                    string ID=Retrieve_Value(Stream_Text, StreamPos_Last, Text_ID).To_UTF8();
+                    Fill(Stream_Text, StreamPos_Last, Text_ID, To_Text(AncillaryData_StreamID)+"-"+ID, true);
+                    Fill(Stream_Text, StreamPos_Last, Text_ID_String, To_Text(AncillaryData_StreamID)+"-"+ID, true);
                     Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
                     Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
                     Fill(Stream_Text, StreamPos_Last, Text_Delay_Original, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
@@ -571,9 +571,9 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     Stream_Prepare(Stream_Other);
                     Fill(Stream_Other, StreamPos_Last, Other_CodecID, Temp.MediaType);
                     Merge(*Temp.Parsers[0], Stream_Other, Parser_Other_Pos, StreamPos_Last);
-                    Ztring ID=Retrieve(Stream_Other, StreamPos_Last, Other_ID);
-                    Fill(Stream_Other, StreamPos_Last, Other_ID, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
-                    Fill(Stream_Other, StreamPos_Last, Other_ID_String, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
+                    string ID=Retrieve_Value(Stream_Other, StreamPos_Last, Other_ID).To_UTF8();
+                    Fill(Stream_Other, StreamPos_Last, Other_ID, To_Text(AncillaryData_StreamID)+"-"+ID, true);
+                    Fill(Stream_Other, StreamPos_Last, Other_ID_String, To_Text(AncillaryData_StreamID)+"-"+ID, true);
                     /*
                     Fill(Stream_Other, StreamPos_Last, Other_Delay, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
                     Fill(Stream_Other, StreamPos_Last, Other_Delay_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);

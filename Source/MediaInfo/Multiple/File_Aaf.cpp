@@ -297,7 +297,7 @@ void File_Aaf::Fat()
     while (Element_Offset<Element_Size)
     {
         int32u Pointer;
-        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(Ztring::ToZtring(Pointers.size()));
+        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(To_Text(Pointers.size()));
         //Pointer=LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset);
         //Element_Offset+=4;
         Pointers.push_back(Pointer);
@@ -322,7 +322,7 @@ void File_Aaf::MiniFat()
     while (Element_Offset<Element_Size)
     {
         int32u Pointer;
-        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(Ztring::ToZtring(MiniPointers.size()));
+        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(To_Text(MiniPointers.size()));
         //Pointer=LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset);
         //Element_Offset+=4;
         MiniPointers.push_back(Pointer);
@@ -383,7 +383,7 @@ void File_Aaf::Directory_Entry()
                 Trusted_IsNot("MiniFAT root chain not valid"); //Loop in the chain
                 break;
             }
-            Param_Info1(Ztring::ToZtring(Pointers_Pos<<SectorShift));
+            Param_Info1(To_Text(Pointers_Pos<<SectorShift));
             sectsMiniStream.push_back(Pointers_Pos);
             Pointers_Pos=Pointers[Pointers_Pos];
         }

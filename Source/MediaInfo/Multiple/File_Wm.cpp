@@ -241,7 +241,7 @@ void File_Wm::Header_Parse()
             Size=File_Size-File_Offset;
 
         //Filling
-        Header_Fill_Code2(Name.hi, Ztring().From_GUID(Name));
+        Header_Fill_Code2(Name.hi, To_Text_GUID(Name));
         Header_Fill_Size(Size);
     }
     else

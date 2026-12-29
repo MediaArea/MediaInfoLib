@@ -774,8 +774,8 @@ void File_Gxf_TimeCode::Read_Buffer_Continue()
             if (IsAtc)
             {
                 Settings=Atc_PayloadType(DBB1);
-                Element_Info1(__T("PayloadType=")+Ztring().From_UTF8(Settings.c_str()));
-                Element_Info1(__T("VitcLineSelect=")+Ztring::ToZtring(DBB2&0x1F));
+                Element_Info1("PayloadType="+Text_FromUTF8(Settings.c_str()));
+                Element_Info1("VitcLineSelect="+To_Text(DBB2&0x1F));
                 #if !MEDIAINFO_TRACE
                     (void)DBB2;
                 #endif //MEDIAINFO_TRACE

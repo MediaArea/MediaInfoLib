@@ -167,11 +167,11 @@ static const char* Tags[]=
     "NOP",
 };
 
-static Ztring Tag_String(int16u Value)
+static std::string Tag_String(int16u Value)
 {
     if (Value>=sizeof(Tags)/sizeof(const char*) || !Tags[Value])
-        return Ztring::ToZtring(Value);
-    return Ztring().From_UTF8(Tags[Value]);
+        return To_Text(Value);
+    return Tags[Value];
 }
 #endif //MEDIAINFO_TRACE
 
@@ -326,7 +326,7 @@ void File_CineForm::Read_Buffer_Continue()
         if (Tag&0x2000) //Large
         {
             Element_Name("Large");
-            Element_Info1(Ztring::ToZtring(Tag>>8));
+            Element_Info1(To_Text(Tag>>8));
             Size=Tag&0xFF;
             Size<<=16;
             Size|=Value;
@@ -336,7 +336,7 @@ void File_CineForm::Read_Buffer_Continue()
         else if (Tag&0x4000) //Small
         {
             Element_Name("Small");
-            Element_Info1(Ztring::ToZtring(Tag));
+            Element_Info1(To_Text(Tag));
             int32u Size=Value;
             Size*=4;
             Skip_XX(Size,                                       "Data");

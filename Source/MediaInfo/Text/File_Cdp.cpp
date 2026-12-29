@@ -396,7 +396,7 @@ void File_Cdp::cdp_header()
     Get_B2 (   cdp_identifier,                                  "cdp_identifier");
     Get_B1 (   cdp_length,                                      "cdp_length");
     BS_Begin();
-    Get_S1 (4, cdp_frame_rate,                                  "cdp_frame_rate"); Param_Info1(Ztring::ToZtring(Cdp_cdp_frame_rate(cdp_frame_rate))+__T(" fps"));
+    Get_S1 (4, cdp_frame_rate,                                  "cdp_frame_rate"); Param_Info1(To_Text(Cdp_cdp_frame_rate(cdp_frame_rate))+" fps");
     Skip_S1(4,                                                  "Reserved");
     Skip_SB(                                                    "time_code_present");
     Skip_SB(                                                    "ccdata_present");

@@ -61,7 +61,8 @@ public:
 
     //Field of the first line with this key, and with another field having this value, empty if there is none
     ZenLib::Ztring Get(const ZenLib::Ztring& Key, size_t Pos) const;
-    ZenLib::Ztring Get(const ZenLib::Ztring& Key, size_t Pos, const ZenLib::Ztring& WithValue, size_t WithValue_Pos) const;
+    std::string Get(const std::string& Key, size_t Pos) const; //In UTF-8
+    std::string Get(const std::string& Key, size_t Pos, const std::string& WithValue, size_t WithValue_Pos) const;
 
 private:
     struct line

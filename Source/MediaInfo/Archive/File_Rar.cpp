@@ -76,10 +76,10 @@ const char* Rar_HEADER_TYPE(int8u HEADER_TYPE)
 };
 
 //---------------------------------------------------------------------------
-Ztring Rar_version_number(int8u byte)
+std::string Rar_version_number(int8u byte)
 {
     //Version number is encoded as 10 * Major version + minor version.
-    return Ztring::ToZtring(byte/10)+Ztring(".")+Ztring::ToZtring(byte%10);
+    return To_Text(byte/10)+std::string(".")+To_Text(byte%10);
 }
 
 //***************************************************************************

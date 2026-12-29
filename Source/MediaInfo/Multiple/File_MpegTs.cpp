@@ -237,7 +237,7 @@ static const char* MpegTs_DtsNeural_ChannelPositions2(int8u Channels, int8u conf
 }
 
 //---------------------------------------------------------------------------
-static Ztring Decimal_Hexa(int64u Number)
+static string Decimal_Hexa(int64u Number)
 {
     return Get_Hex_ID(Number);
 }
@@ -522,7 +522,8 @@ void File_MpegTs::Streams_Update_Programs()
 
                 //Per pid
                 bool HasNotDisplayableStreams=Program->second.HasNotDisplayableStreams; //From the tables, then from the streams of this update
-                Ztring Languages, Codecs, Formats, StreamKinds, StreamPoss, elementary_PIDs, elementary_PIDs_String, Delay, LawRating, Title;
+                string Languages, Codecs, Formats, StreamKinds, StreamPoss, elementary_PIDs, elementary_PIDs_String, Delay;
+                Ztring LawRating, Title;
                 for (size_t Pos=0; Pos<Program->second.elementary_PIDs.size(); Pos++)
                 {
                     int16u elementary_PID=Program->second.elementary_PIDs[Pos];
@@ -535,31 +536,31 @@ void File_MpegTs::Streams_Update_Programs()
                         {
                             for (std::map<int16u, teletext>::iterator Teletext=Complete_Stream->Streams[elementary_PID]->Teletexts.begin(); Teletext!=Complete_Stream->Streams[elementary_PID]->Teletexts.end(); ++Teletext)
                             {
-                                Ztring Format;
-                                Ztring Language;
+                                string Format;
+                                string Language;
                                 if (Teletext->second.StreamKind!=Stream_Max)
                                 {
-                                    StreamKinds+=Ztring::ToZtring(Teletext->second.StreamKind);
-                                    StreamPoss+=Ztring::ToZtring(Teletext->second.StreamPos);
-                                    Format=Retrieve(Teletext->second.StreamKind, Teletext->second.StreamPos, "Format");
-                                    Language=Retrieve(Teletext->second.StreamKind, Teletext->second.StreamPos, "Language");
+                                    StreamKinds+=To_Text(Teletext->second.StreamKind);
+                                    StreamPoss+=To_Text(Teletext->second.StreamPos);
+                                    Format=Retrieve_Value(Teletext->second.StreamKind, Teletext->second.StreamPos, "Format").To_UTF8();
+                                    Language=Retrieve_Value(Teletext->second.StreamKind, Teletext->second.StreamPos, "Language").To_UTF8();
                                 }
-                                Formats+=Format+__T(" / ");
-                                Codecs+=Format+__T(" / ");
-                                StreamKinds+=__T(" / ");
-                                StreamPoss+=__T(" / ");
-                                elementary_PIDs+=Ztring::ToZtring(elementary_PID)+__T('-')+Ztring::ToZtring(Teletext->first)+__T(" / ");
-                                Languages+=Language+__T(" / ");
-                                Ztring List_String=Decimal_Hexa(elementary_PID)+__T('-')+Ztring::ToZtring(Teletext->first);
-                                List_String+=__T(" (");
+                                Formats+=Format+" / ";
+                                Codecs+=Format+" / ";
+                                StreamKinds+=" / ";
+                                StreamPoss+=" / ";
+                                elementary_PIDs+=To_Text(elementary_PID)+'-'+To_Text(Teletext->first)+" / ";
+                                Languages+=Language+" / ";
+                                string List_String=Decimal_Hexa(elementary_PID)+'-'+To_Text(Teletext->first);
+                                List_String+=" (";
                                 List_String+=Format;
                                 if (!Language.empty())
                                 {
-                                    List_String+=__T(", ");
+                                    List_String+=", ";
                                     List_String+=Language;
                                 }
-                                List_String+=__T(")");
-                                elementary_PIDs_String+=List_String+__T(" / ");
+                                List_String+=")";
+                                elementary_PIDs_String+=List_String+" / ";
                             }
                         }
                         else
@@ -570,45 +571,45 @@ void File_MpegTs::Streams_Update_Programs()
                         for (size_t Sub=0; Sub<Sub_Count; Sub++)
                         {
                             const size_t Sub_Pos=Complete_Stream->Streams[elementary_PID]->StreamPos==(size_t)-1?(size_t)-1:(Complete_Stream->Streams[elementary_PID]->StreamPos+Sub);
-                            Ztring Format=Retrieve(Sub_Kind, Sub_Pos, Fill_Parameter(Sub_Kind, Generic_Format));
+                            string Format=Retrieve_Value(Sub_Kind, Sub_Pos, Fill_Parameter(Sub_Kind, Generic_Format)).To_UTF8();
                             if (Format.empty())
                                 Format=Mpeg_Psi_stream_type_Format(Complete_Stream->Streams[elementary_PID]->stream_type, Complete_Stream->Streams[elementary_PID]->registration_format_identifier?Complete_Stream->Streams[elementary_PID]->registration_format_identifier:Program->second.registration_format_identifier);
                             if (Format.empty())
                             {
                                 std::map<std::string, Variant>::iterator Format_FromInfo=Complete_Stream->Streams[elementary_PID]->Infos.find("Format");
                                 if (Format_FromInfo!=Complete_Stream->Streams[elementary_PID]->Infos.end())
-                                    Format=Format_FromInfo->second;
+                                    Format=Format_FromInfo->second.To_UTF8();
                             }
                             if (Format.empty())
                                 HasNotDisplayableStreams=true;
-                            Formats+=Format+__T(" / ");
-                            Codecs+=Retrieve(Sub_Kind, Sub_Pos, Fill_Parameter(Sub_Kind, Generic_Codec))+__T(" / ");
+                            Formats+=Format+" / ";
+                            Codecs+=Retrieve_Value(Sub_Kind, Sub_Pos, Fill_Parameter(Sub_Kind, Generic_Codec)).To_UTF8()+" / ";
                             if (Complete_Stream->Streams[elementary_PID]->StreamKind!=Stream_Max)
                             {
-                                StreamKinds+=Ztring::ToZtring(Sub_Kind);
-                                StreamPoss+=Ztring::ToZtring(Sub_Pos);
+                                StreamKinds+=To_Text(Sub_Kind);
+                                StreamPoss+=To_Text(Sub_Pos);
                             }
-                            StreamKinds+=__T(" / ");
-                            StreamPoss+=__T(" / ");
-                            elementary_PIDs+=(Sub_Count>1?Retrieve(Sub_Kind, Sub_Pos, General_ID):Ztring::ToZtring(elementary_PID))+__T(" / ");
-                            Ztring Language=Retrieve(Sub_Kind, Sub_Pos, "Language/String");
-                            Languages+=Language+__T(" / ");
-                            Ztring List_String=Sub_Count>1?Retrieve(Sub_Kind, Sub_Pos, General_ID_String):Decimal_Hexa(elementary_PID);
-                            List_String+=__T(" (");
+                            StreamKinds+=" / ";
+                            StreamPoss+=" / ";
+                            elementary_PIDs+=(Sub_Count>1?Retrieve_Value(Sub_Kind, Sub_Pos, General_ID).To_UTF8():To_Text(elementary_PID))+" / ";
+                            string Language=Retrieve_Value(Sub_Kind, Sub_Pos, "Language/String").To_UTF8();
+                            Languages+=Language+" / ";
+                            string List_String=Sub_Count>1?Retrieve_Value(Sub_Kind, Sub_Pos, General_ID_String).To_UTF8():Decimal_Hexa(elementary_PID);
+                            List_String+=" (";
                             List_String+=Format;
                             if (!Language.empty())
                             {
-                                List_String+=__T(", ");
+                                List_String+=", ";
                                 List_String+=Language;
                             }
-                            List_String+=__T(")");
-                            elementary_PIDs_String+=List_String+__T(" / ");
+                            List_String+=")";
+                            elementary_PIDs_String+=List_String+" / ";
                         }
                         }
 
                         if (Complete_Stream->Streams[elementary_PID]->IsPCR)
                         {
-                            Delay=Ztring::ToZtring(((float64)Complete_Stream->Streams[elementary_PID]->TimeStamp_Start)/27000, 6);
+                            Delay=To_Text(((float64)Complete_Stream->Streams[elementary_PID]->TimeStamp_Start)/27000, 6);
                         }
 
                         //Law rating
@@ -982,19 +983,19 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     size_t Pos=0;
                     for (;;)
                     {
-                        Ztring LookingFor=__T("Presentation")+Ztring::ToZtring(Pos);
+                        string LookingFor="Presentation"+To_Text(Pos);
                         bool PreselectionIsFound=false;
                         for (size_t Parameter=0; Parameter<Count; Parameter++)
                             if (Info_Name<More[Parameter].size() && More[Parameter][Info_Name]==LookingFor)
                             {
                                 PreselectionIsFound=true;
-                                if (Parameter+3<Count && Info_Text<More[Parameter+3].size() && More[Parameter+3][Info_Name]==LookingFor+__T(" PresentationID") && More[Parameter+3][Info_Text]==Ztring::ToZtring(First_ID))
+                                if (Parameter+3<Count && Info_Text<More[Parameter+3].size() && More[Parameter+3][Info_Name]==LookingFor+" PresentationID" && More[Parameter+3][Info_Text]==To_Text(First_ID))
                                 {
                                     if (First_Space!=string::npos)
                                         First=First.substr(First_Space);
                                     else
                                         First.clear();
-                                    First.insert(0, LookingFor.To_UTF8());
+                                    First.insert(0, LookingFor);
                                     PreselectionIsFound=false;
                                     break;
                                 }
@@ -1069,18 +1070,18 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             {
                 Ztring Format_Profile=Retrieve(Stream_Video, StreamPos, Video_Format_Profile);
                 Fill(Stream_Video, StreamPos, Video_ID, std::to_string(Temp->SubStream_pid)+" / "+std::to_string(StreamID), true);
-                Fill(Stream_Video, StreamPos, Video_ID_String, Decimal_Hexa(Temp->SubStream_pid)+__T(" / ")+Decimal_Hexa(StreamID), true);
+                Fill(Stream_Video, StreamPos, Video_ID_String, Decimal_Hexa(Temp->SubStream_pid)+" / "+Decimal_Hexa(StreamID), true);
                 if (!Format_Profile.empty() && Complete_Stream->Streams[Temp->SubStream_pid] && Complete_Stream->Streams[Temp->SubStream_pid]->Parser)
                     Fill(Stream_Video, StreamPos, Video_Format_Profile, Complete_Stream->Streams[Temp->SubStream_pid]->Parser->Retrieve(Stream_Video, 0, Video_Format_Profile)+__T(" / ")+Format_Profile, true);
             }
             else if (Retrieve((stream_t)StreamKind, StreamPos, General_ID).find(__T('-'))!=string::npos)
             {
-                Ztring ID=Retrieve((stream_t)StreamKind, StreamPos, General_ID);
-                size_t ID_Pos=ID.find(__T('-'));
+                string ID=Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
+                size_t ID_Pos=ID.find('-');
                 if (ID_Pos!=string::npos)
                     ID.erase(ID.begin(), ID.begin()+ID_Pos+1); //Removing the PS part
-                Ztring ID_String=Retrieve((stream_t)StreamKind, StreamPos, General_ID_String);
-                size_t ID_String_Pos=ID_String.find(__T('-'));
+                string ID_String=Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID_String).To_UTF8();
+                size_t ID_String_Pos=ID_String.find('-');
                 if (ID_String_Pos!=string::npos)
                     ID_String.erase(ID_String.begin(), ID_String.begin()+ID_String_Pos+1); //Removing the PS part
                 #ifdef MEDIAINFO_ARIBSTDB24B37_YES
@@ -1092,8 +1093,8 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
                     else
                 #endif //MEDIAINFO_ARIBSTDB24B37_YES
                     {
-                        Fill((stream_t)StreamKind, StreamPos, General_ID, Ztring::ToZtring(StreamID)+__T('-')+ID, true);
-                        Fill((stream_t)StreamKind, StreamPos, General_ID_String, Decimal_Hexa(StreamID)+__T('-')+ID_String, true);
+                        Fill((stream_t)StreamKind, StreamPos, General_ID, To_Text(StreamID)+'-'+ID, true);
+                        Fill((stream_t)StreamKind, StreamPos, General_ID_String, Decimal_Hexa(StreamID)+'-'+ID_String, true);
                     }
             }
             else
@@ -1169,7 +1170,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             std::map<std::string, Variant>::iterator Info_Format=Teletext->second.Infos.find("Format");
             Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second=="Teletext")?Stream_Other:Stream_Text);
             Fill(StreamKind_Last, StreamPos_Last, General_ID, std::to_string(StreamID)+'-'+std::to_string(Teletext->first), true);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Decimal_Hexa(StreamID)+__T('-')+Ztring::ToZtring(Teletext->first), true);
+            Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Decimal_Hexa(StreamID)+'-'+To_Text(Teletext->first), true);
 
             for (size_t Pos=0; Pos<Temp->program_numbers.size(); Pos++)
             {
@@ -1182,7 +1183,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
         {
             StreamKind_Last=Stream_Max;
             StreamPos_Last=(size_t)-1;
-            Ztring ID=Ztring::ToZtring(StreamID)+__T('-')+Ztring::ToZtring(Teletext->first);
+            string ID=To_Text(StreamID)+'-'+To_Text(Teletext->first);
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
                     if (Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID) == ID)
@@ -1302,7 +1303,7 @@ void File_MpegTs::Streams_Update_Programs_DolbyVision_EL(size_t StreamID, size_t
 
     //Identifiers of both PIDs
     Fill(Stream_Video, StreamPos, Video_ID, std::to_string(StreamID)+" / "+std::to_string(EL_pid), true);
-    Fill(Stream_Video, StreamPos, Video_ID_String, Decimal_Hexa(StreamID)+__T(" / ")+Decimal_Hexa(EL_pid), true);
+    Fill(Stream_Video, StreamPos, Video_ID_String, Decimal_Hexa(StreamID)+" / "+Decimal_Hexa(EL_pid), true);
 }
 
 //---------------------------------------------------------------------------
@@ -2704,7 +2705,7 @@ void File_MpegTs::Header_Parse()
             Skip_XX(min<int64u>(TS_Size-TSP_Size, Element_Size)-Element_Offset, "Junk");
 
         //Filling
-        Header_Fill_Code(pid, __T("0x")+Ztring().From_CC2(pid));
+        Header_Fill_Code2(pid, "0x"+To_Text_CC2(pid));
         Header_Fill_Size(Packet_Size);
 
         Header_Parse_Events();
@@ -3798,7 +3799,7 @@ void File_MpegTs::transport_private_data(int8u transport_private_data_length)
                                                 {
                                                     int32u Seconds, Fraction;
                                                     Get_B4 (Seconds, "Seconds");  Param_Info1(Ztring().Date_From_Seconds_1970((int32u)(Seconds-2208988800))); //Param_Info1(Ztring().Date_From_Seconds_1900(Seconds)); //Temp for old ZenLib
-                                                    Get_B4 (Fraction, "Fraction"); Param_Info1(Ztring::ToZtring(((float64)Fraction)/0x100000000LL, 9));
+                                                    Get_B4 (Fraction, "Fraction"); Param_Info1(To_Text(((float64)Fraction)/0x100000000LL, 9));
                                                     Ztring Time=Ztring().Date_From_Seconds_1970((int32u)(Seconds-2208988800))+__T('.')+Ztring::ToZtring(((float64)Fraction)/0x100000000LL, 9).substr(2); //.Date_From_Seconds_1900(Seconds)); //Temp for old ZenLib
                                                     if (!Time.empty())
                                                     {
@@ -3811,7 +3812,7 @@ void File_MpegTs::transport_private_data(int8u transport_private_data_length)
                                                 else
                                                 {
                                                     Info_B4(Seconds, "Seconds"); Param_Info1(Ztring().Date_From_Seconds_1970((int32u)(Seconds-2208988800))); //Param_Info1(Ztring().Date_From_Seconds_1900(Seconds)); //Temp for old ZenLib
-                                                    Info_B4(Fraction, "Fraction"); Param_Info1(Ztring::ToZtring(((float64)Fraction)/0x100000000LL, 9));
+                                                    Info_B4(Fraction, "Fraction"); Param_Info1(To_Text(((float64)Fraction)/0x100000000LL, 9));
                                                 }
                                                 Element_End0();
                                             }
@@ -3847,7 +3848,7 @@ void File_MpegTs::MergeGeneral(complete_stream::stream* Stream, general Paramete
 
     if (Count_Get(Stream_Menu))
     {
-        Ztring MenuID = Retrieve(Stream->StreamKind, Stream->StreamPos, General_MenuID);
+        string MenuID = Retrieve_Value(Stream->StreamKind, Stream->StreamPos, General_MenuID).To_UTF8();
         for (size_t Pos = 0; Pos<Count_Get(Stream_Menu); Pos++)
             if (Retrieve_Value(Stream_Menu, Pos, General_MenuID) == MenuID)
                 Fill(Stream_Menu, Pos, Stream->Parser->Retrieve(Stream_General, 0, Parameter, Info_Name).To_UTF8().c_str(), Value, true);

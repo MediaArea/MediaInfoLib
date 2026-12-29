@@ -44,7 +44,7 @@ const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 const char* Mk_Video_Colour_Range(int8u range);
-Ztring MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
+std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
 
 //---------------------------------------------------------------------------
 namespace Elements
@@ -346,7 +346,7 @@ void File_Icc::FileHeader_Parse()
         Info_S1(4, Version_f,                                   "Fix");
         BS_End();
         Skip_B2(                                                "Reserved");
-        Element_Info1(Ztring().From_Number(Version_M)+__T('.')+Ztring().From_Number(Version_m)+__T('.')+Ztring().From_Number(Version_f));
+        Element_Info1(To_Text(Version_M)+'.'+To_Text(Version_m)+'.'+To_Text(Version_f));
     Element_End0();
     Skip_C4(                                                    "Profile/Device class");
     Get_C4 (ColorSpace,                                         "Colour space of data");
@@ -504,8 +504,8 @@ void File_Icc::Streams_Finish()
             }
             if (!IsOk)
                 break;
-            Ztring colour_primaries=MasteringDisplayColorVolume_Values_Compute(Values);
-            if (IsAssumed && !colour_primaries.rfind(__T("R: "), 0))
+            string colour_primaries=MasteringDisplayColorVolume_Values_Compute(Values);
+            if (IsAssumed && !colour_primaries.rfind("R: ", 0))
             {
                 //Not a known set with D65, the values of the profile are used
                 static const float64 Identity[9]={ 1, 0, 0, 0, 1, 0, 0, 0, 1 };
@@ -584,7 +584,7 @@ void File_Icc::Read_Buffer_Continue()
             Get_B4 (Signature,                                  "Signature"); Param_Info1(Icc_Tag(Signature).c_str());
             Get_B4 (Offset,                                     "Offset");
             Get_B4 (Size,                                       "Size");
-            Element_Info1(Ztring().From_CC4(Signature));
+            Element_Info1(To_Text_CC4(Signature));
             P->Tags.emplace(tag{ Signature, Offset, Size });
             Element_End0();
         }
@@ -754,8 +754,8 @@ void File_Icc::cicp(int32u Format, int32u Size)
         Fill(StreamKind_Last, StreamPos_Last, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str());
         auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
         Fill(StreamKind_Last, StreamPos_Last, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str());
-        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (!IsAdditional && !ColorSpace.empty() && ColorSpace!=Retrieve(StreamKind_Last, StreamPos_Last, "ColorSpace"))
+        string ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
+        if (!IsAdditional && !ColorSpace.empty() && ColorSpace!=Retrieve_Value(StreamKind_Last, StreamPos_Last, "ColorSpace").To_UTF8())
             Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients));
         Fill(StreamKind_Last, StreamPos_Last, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1));
     FILLING_END()
@@ -857,7 +857,7 @@ void File_Icc::Get_curv(int32u Size, size_t Pos)
     if (Count==1)
     {
         int16u Gamma;
-        Get_B2 (Gamma,                                          "Gamma"); Param_Info1(Ztring::ToZtring(((float64)Gamma)/256, 3));
+        Get_B2 (Gamma,                                          "Gamma"); Param_Info1(To_Text(((float64)Gamma)/256, 3));
         Curve.Parameters={ 0, ((float64)Gamma)/256 };
     }
     else if (!Count)
@@ -993,7 +993,7 @@ void File_Icc::Get_s15Fixed16Number(float64& Value, const char* Name)
     int32u Raw;
     Get_B4 (Raw, Name);
     Value=((float64)(int32s)Raw)/0x10000;
-    Param_Info1(Ztring().From_Number(Value, 6));
+    Param_Info1(To_Text(Value, 6));
 }
 
 //---------------------------------------------------------------------------
@@ -1002,7 +1002,7 @@ void File_Icc::Skip_s15Fixed16Number(const char* Name)
     #if !MEDIAINFO_TRACE
         (void)Name;
     #endif //MEDIAINFO_TRACE
-    Info_B4(Value, Name); Param_Info1(Ztring().From_Number(((float64)Value) / 0x10000, 6));
+    Info_B4(Value, Name); Param_Info1(To_Text(((float64)Value) / 0x10000, 6));
 }
 
 } //NameSpace

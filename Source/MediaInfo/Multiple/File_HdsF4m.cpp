@@ -83,7 +83,7 @@ bool File_HdsF4m::FileHeader_Begin()
             #if defined(MEDIAINFO_REFERENCES_YES)
             ReferenceFiles->NamesAreUris=true;
             //Parsing main elements
-            Ztring BaseURL;
+            string BaseURL;
 
             for (XMLElement* Root_Item=Root->FirstChildElement(); Root_Item; Root_Item=Root_Item->NextSiblingElement())
             {

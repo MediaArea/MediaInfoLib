@@ -450,17 +450,17 @@ static const char* Mpeg4_sample_has_redundancy[]=
 #endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
-static Ztring Mpeg4_Vendor(int32u Vendor)
+static std::string Mpeg4_Vendor(int32u Vendor)
 {
     switch (Vendor)
     {
-        case 0x46464D50 : return __T("FFMpeg");
-        case 0x4D4F544F : return __T("Motorola");
-        case 0x50484C50 : return __T("Philips");
-        case 0x6170706C : return __T("Apple");
-        case 0x6E6F6B69 : return __T("Nokia");
-        case 0x6D6F746F : return __T("Motorola");
-        default         : return Ztring().From_CC4(Vendor);
+        case 0x46464D50 : return "FFMpeg";
+        case 0x4D4F544F : return "Motorola";
+        case 0x50484C50 : return "Philips";
+        case 0x6170706C : return "Apple";
+        case 0x6E6F6B69 : return "Nokia";
+        case 0x6D6F746F : return "Motorola";
+        default         : return To_Text_CC4(Vendor);
     }
 }
 
@@ -571,15 +571,15 @@ static std::string Mpeg4_AuroCx_ChannelPositions2(int16u Layout)
     if (Layout&0x4000) Height++;
     if (Layout&0x8000) Height++;
 
-    Ztring Text;
-    Text+=Ztring::ToZtring(Front);
-    Text+=__T('/')+Ztring::ToZtring(Side);
-    Text+=__T('/')+Ztring::ToZtring(Back);
+    string Text;
+    Text+=To_Text(Front);
+    Text+='/'+To_Text(Side);
+    Text+='/'+To_Text(Back);
     if (LFE || Height)
-        Text+=__T('.')+Ztring::ToZtring(LFE);
+        Text+='.'+To_Text(LFE);
     if (Height)
-        Text+=__T('.')+Ztring::ToZtring(Height);
-    return Text.To_UTF8();
+        Text+='.'+To_Text(Height);
+    return Text;
 }
 
 //---------------------------------------------------------------------------
@@ -1936,7 +1936,7 @@ void File_Mpeg4::brob()
     }
     int32u type;
     Get_C4(type,                                                "payload box type");
-    Element_Info1(Ztring::ToZtring_From_CC4(type));
+    Element_Info1(To_Text_CC4(type));
 
     #if defined(MEDIAINFO_BROTLI_YES)
     // The decompressed size is not stored: the output buffer grows while the decoder needs more room, up to a limit
@@ -2088,7 +2088,7 @@ void File_Mpeg4::ftyp()
     Get_B4 (MajorBrandVersion,                                  "MajorBrandVersion");
     if (MajorBrand==Elements::ftyp_mif3 && MajorBrandVersion) //Brand of the file after the transformation of the MinimizedImageBox, e.g. avif
     {
-        Param_Info1(Ztring().From_CC4(MajorBrandVersion));
+        Param_Info1(To_Text_CC4(MajorBrandVersion));
         ftyps.push_back(MajorBrandVersion);
     }
     if (ftyp_IsBeyondFileEnd) //The size of the box is wrong, the list of compatible brands has no known end
@@ -2127,7 +2127,7 @@ void File_Mpeg4::ftyp()
             //Unknown major brand, the format is the one of the first known compatible brand
             for (size_t Pos=1; Pos<ftyps.size(); Pos++)
             {
-                const Ztring& Format=MediaInfoLib::Config.CodecID_Get(Stream_General, InfoCodecID_Format_Mpeg4, Ztring().From_CC4(ftyps[Pos]), InfoCodecID_Format);
+                const string Format=MediaInfoLib::Config.CodecID_Get(Stream_General, InfoCodecID_Format_Mpeg4, To_Text_CC4(ftyps[Pos]), InfoCodecID_Format);
                 if (!Format.empty())
                 {
                     Fill(Stream_General, 0, General_Format, Format);
@@ -2243,7 +2243,7 @@ void File_Mpeg4::idat()
             Accept("QTI");
 
             Fill(Stream_General, 0, General_Format, "QuickTime");
-            CodecID_Fill(__T("QTI"), Stream_General, 0, InfoCodecID_Format_Mpeg4);
+            CodecID_Fill("QTI", Stream_General, 0, InfoCodecID_Format_Mpeg4);
         }
     FILLING_END();
 }
@@ -2262,7 +2262,7 @@ void File_Mpeg4::idsc()
             Accept("QTI");
 
             Fill(Stream_General, 0, General_Format, "QuickTime");
-            CodecID_Fill(__T("QTI"), Stream_General, 0, InfoCodecID_Format_Mpeg4);
+            CodecID_Fill("QTI", Stream_General, 0, InfoCodecID_Format_Mpeg4);
         }
     FILLING_END();
 }
@@ -3163,7 +3163,7 @@ void File_Mpeg4::meta_idat()
         if (Stream_Item == Streams.end() || item.second.offset > Element_Size || item.second.length > Element_Size - item.second.offset)
             continue;
         for (auto Parser : Stream_Item->second.Parsers) {
-            Element_Begin1(Ztring().From_Number(item.first));
+            Element_Begin1(To_Text(item.first));
             Element_Offset = item.second.offset;
             Open_Buffer_Continue(Parser, (size_t)item.second.length);
             Open_Buffer_Finalize(Parser);
@@ -3276,7 +3276,7 @@ void File_Mpeg4::meta_iinf_infe()
     string content_type;
     Get_B4_DEPENDOFVERSION(3, item_ID,                          "item_ID"); Element_Info1("item_ID " + std::to_string(item_ID));
     Get_B2 (protection_index,                                   "protection_index");
-    Get_C4 (item_type,                                          "item_type"); Element_Info1(Ztring().From_CC4(item_type));
+    Get_C4 (item_type,                                          "item_type"); Element_Info1(To_Text_CC4(item_type));
     Skip_NulString(                                             "item_name");
     switch (item_type)
     {
@@ -4173,8 +4173,8 @@ void File_Mpeg4::mini()
     Element_Name("Minimized Image");
 
     //Parsing
-    Ztring MaxCLL, MaxFALL, MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
-    Ztring tmap_MaxCLL, tmap_MaxFALL, tmap_MasteringDisplay_ColorPrimaries, tmap_MasteringDisplay_Luminance;
+    string MaxCLL, MaxFALL, MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
+    string tmap_MaxCLL, tmap_MaxFALL, tmap_MasteringDisplay_ColorPrimaries, tmap_MasteringDisplay_Luminance;
     int32u width, height, gainmap_width=0, gainmap_height=0, infe_type=0x61763031, codec_config_type=0x61763143; //av01, av1C
     int32u main_item_codec_config_size, main_item_data_size, alpha_item_codec_config_size=0, alpha_item_data_size=0;
     int32u gainmap_item_codec_config_size=0, gainmap_item_data_size=0, gainmap_metadata_size=0;
@@ -4257,8 +4257,8 @@ void File_Mpeg4::mini()
     }
     if (explicit_codec_types_flag)
     {
-        Get_S4 (32, infe_type,                                  "infe_type"); Param_Info1(Ztring().From_CC4(infe_type));
-        Get_S4 (32, codec_config_type,                          "codec_config_type"); Param_Info1(Ztring().From_CC4(codec_config_type));
+        Get_S4 (32, infe_type,                                  "infe_type"); Param_Info1(To_Text_CC4(infe_type));
+        Get_S4 (32, codec_config_type,                          "codec_config_type"); Param_Info1(To_Text_CC4(codec_config_type));
     }
     if (hdr_flag)
     {
@@ -4385,7 +4385,7 @@ void File_Mpeg4::mini()
             Item.Nclc->HasFlags=true;
             Item.Nclc->full_range_flag=full_range_flag_;
         };
-        auto Hdr_Fill=[&](const Ztring& MaxCLL_, const Ztring& MaxFALL_, const Ztring& MasteringDisplay_ColorPrimaries_, const Ztring& MasteringDisplay_Luminance_)
+        auto Hdr_Fill=[&](const string& MaxCLL_, const string& MaxFALL_, const string& MasteringDisplay_ColorPrimaries_, const string& MasteringDisplay_Luminance_)
         {
             if (!MasteringDisplay_ColorPrimaries_.empty() || !MasteringDisplay_Luminance_.empty())
             {
@@ -4402,7 +4402,7 @@ void File_Mpeg4::mini()
             moov_trak_tkhd_TrackID=1;
             META_CREATESTREAM();
             Current.infe_item_type=infe_type;
-            CodecID_Fill(Ztring().From_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
+            CodecID_Fill(To_Text_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
             Fill(Stream_Video, StreamPos_Last, Video_Width, width, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_Height, height, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, bit_depth);
@@ -4416,7 +4416,7 @@ void File_Mpeg4::mini()
             moov_trak_tkhd_TrackID=2;
             META_CREATESTREAM();
             Current.infe_item_type=infe_type;
-            CodecID_Fill(Ztring().From_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
+            CodecID_Fill(To_Text_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
             Fill(Stream_Video, StreamPos_Last, Video_Width, width, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_Height, height, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, bit_depth);
@@ -4458,7 +4458,7 @@ void File_Mpeg4::mini()
             moov_trak_tkhd_TrackID=4;
             META_CREATESTREAM();
             Current.infe_item_type=infe_type;
-            CodecID_Fill(Ztring().From_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
+            CodecID_Fill(To_Text_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
             Fill(Stream_Video, StreamPos_Last, Video_Width, gainmap_width, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_Height, gainmap_height, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, gainmap_bit_depth);
@@ -4569,7 +4569,7 @@ void File_Mpeg4::mini_CodecConfiguration(int32u item_ID, int32u codec_config_typ
 }
 
 //---------------------------------------------------------------------------
-void File_Mpeg4::mini_HdrProperties(Ztring& MaxCLL, Ztring& MaxFALL, Ztring& MasteringDisplay_ColorPrimaries, Ztring& MasteringDisplay_Luminance)
+void File_Mpeg4::mini_HdrProperties(string& MaxCLL, string& MaxFALL, string& MasteringDisplay_ColorPrimaries, string& MasteringDisplay_Luminance)
 {
     //Parsing
     bool clli_flag, mdcv_flag, cclv_flag, amve_flag, reve_flag, ndwt_flag;
@@ -4587,9 +4587,9 @@ void File_Mpeg4::mini_HdrProperties(Ztring& MaxCLL, Ztring& MaxFALL, Ztring& Mas
         Get_S2 (16, max_pic_average_light_level,                "max_pic_average_light_level");
         Element_End0();
         if (max_content_light_level)
-            MaxCLL=Ztring::ToZtring(max_content_light_level);
+            MaxCLL=To_Text(max_content_light_level);
         if (max_pic_average_light_level)
-            MaxFALL=Ztring::ToZtring(max_pic_average_light_level);
+            MaxFALL=To_Text(max_pic_average_light_level);
     }
     if (mdcv_flag)
     {
@@ -5997,7 +5997,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data_arri()
             Element_Info1(i+1);
             Get_B1 (Input,                                      "Input"); Param_Info1C(Input && Input<14, Inputs[Input]);
             Get_B1 (LevelMode,                                  "Level mode"); Param_Info1C(LevelMode<4, LevelModes[LevelMode]);
-            Get_B2 (Gain,                                       "Gain"); Param_Info1(Ztring::ToZtring((int16s)Gain)+__T(" dB"));
+            Get_B2 (Gain,                                       "Gain"); Param_Info1(To_Text((int16s)Gain)+" dB");
             Get_B2 (HighpassFilter,                             "Highpass filter"); Param_Info1C(!HighpassFilter, "Off");
             Get_B2 (Mute,                                       "Mute");
             Skip_XX(16,                                         "Reserved");
@@ -6227,10 +6227,10 @@ void File_Mpeg4::moov_mvhd()
     int16u Volume;
     Get_DATE1904_DEPENDOFVERSION(Date_Created,                  "Creation time");
     Get_DATE1904_DEPENDOFVERSION(Date_Modified,                 "Modification time");
-    Get_B4(moov_mvhd_TimeScale,                                 "Time scale"); Param_Info1(Ztring::ToZtring(moov_mvhd_TimeScale)+__T(" Hz"));
-    Get_B_DEPENDOFVERSION(Duration,                             "Duration"); Param_Info1C(moov_mvhd_TimeScale, Ztring::ToZtring((int64u)Duration*1000/moov_mvhd_TimeScale)+__T(" ms"));
-    Get_B4 (Rate,                                               "Preferred rate"); Param_Info1(Ztring::ToZtring(((float32)Rate)/0x10000));
-    Get_B2 (Volume,                                             "Preferred volume"); Param_Info1(Ztring::ToZtring(((float32)Volume)/0x100));
+    Get_B4(moov_mvhd_TimeScale,                                 "Time scale"); Param_Info1(To_Text(moov_mvhd_TimeScale)+" Hz");
+    Get_B_DEPENDOFVERSION(Duration,                             "Duration"); Param_Info1C(moov_mvhd_TimeScale, To_Text((int64u)Duration*1000/moov_mvhd_TimeScale)+" ms");
+    Get_B4 (Rate,                                               "Preferred rate"); Param_Info1(To_Text(((float32)Rate)/0x10000));
+    Get_B2 (Volume,                                             "Preferred volume"); Param_Info1(To_Text(((float32)Volume)/0x100));
     Skip_XX(10,                                                 "Reserved");
     Element_Begin1("Matrix structure");
         Get_BFP4(16, a,                                         "a (width scale)");
@@ -6420,7 +6420,7 @@ void File_Mpeg4::moov_trak_mdia_elng()
     NAME_VERSION_FLAG("Extended language", 0);
 
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8 (Element_Size-Element_Offset, Value,               "Value");
 
     FILLING_BEGIN()
@@ -6568,7 +6568,7 @@ void File_Mpeg4::moov_trak_mdia_hdlr()
                 if (StreamKind_Last!=Stream_Text)
                 {
                     Stream_Prepare(Stream_Text);
-                    //CodecID_Fill(__T("subp"), Stream_Text, StreamPos_Last, InfoCodecID_Format_Mpeg4); //Prioritizing ObjectTypeIndication over SubType
+                    //CodecID_Fill("subp", Stream_Text, StreamPos_Last, InfoCodecID_Format_Mpeg4); //Prioritizing ObjectTypeIndication over SubType
                     //Fill(StreamKind_Last, StreamPos_Last, Text_Codec, "subp");
                 }
                 break;
@@ -6924,7 +6924,7 @@ void File_Mpeg4::moov_trak_mdia_minf_dinf_dref_alis()
             Element_Info1(MacAlias[type]);
         }
         else
-            Element_Info1(Ztring::ToZtring(type));
+            Element_Info1(To_Text(type));
         Get_B2 (size,                                           "size");
         switch (type)
         {
@@ -7774,7 +7774,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_stpp()
     Skip_B1(                                                    "zero");
 
     FILLING_BEGIN();
-        CodecID_Fill(__T("stpp"), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
+        CodecID_Fill("stpp", StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), "stpp", Unlimited, true, true);
         if (NameSpace.find("smpte-tt")!=string::npos)
         {
@@ -7845,7 +7845,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_text()
     Skip_UTF8(TextName_Size,                                    "Text name");
 
     FILLING_BEGIN();
-        CodecID_Fill(__T("text"), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
+        CodecID_Fill("text", StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), "text", Unlimited, true, true);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "Timed Text", Unlimited, true, true);
 
@@ -8049,7 +8049,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_tx3g()
     Element_End0();
 
     FILLING_BEGIN();
-        CodecID_Fill(__T("tx3g"), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
+        CodecID_Fill("tx3g", StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
         Streams[moov_trak_tkhd_TrackID].HasForcedSamples = tx3ghasforced;
         Streams[moov_trak_tkhd_TrackID].AllForcedSamples = tx3gallforced;
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), "tx3g", Unlimited, true, true);
@@ -8666,10 +8666,10 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxText()
         return; //Handling only the first description
 
     FILLING_BEGIN();
-        Ztring CodecID; CodecID.From_CC4((int32u)Element_Code);
+        string CodecID=To_Text_CC4((int32u)Element_Code);
         CodecID_Fill(CodecID, Stream_Text, StreamPos_Last, InfoCodecID_Format_Mpeg4);
 
-        if (MediaInfoLib::Config.CodecID_Get(Stream_Text, InfoCodecID_Format_Mpeg4, CodecID, InfoCodecID_Format)==__T("EIA-608"))
+        if (MediaInfoLib::Config.CodecID_Get(Stream_Text, InfoCodecID_Format_Mpeg4, CodecID, InfoCodecID_Format)=="EIA-608")
         {
             //Creating the parser
             File_Mpeg4* Parser=new File_Mpeg4;
@@ -8677,7 +8677,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxText()
             Streams[moov_trak_tkhd_TrackID].IsCaption=true;
         }
         #if defined(MEDIAINFO_CDP_YES)
-        if (MediaInfoLib::Config.CodecID_Get(Stream_Text, InfoCodecID_Format_Mpeg4, CodecID, InfoCodecID_Format)==__T("EIA-708"))
+        if (MediaInfoLib::Config.CodecID_Get(Stream_Text, InfoCodecID_Format_Mpeg4, CodecID, InfoCodecID_Format)=="EIA-708")
         {
             //Creating the parser
             File_Cdp* Parser=new File_Cdp;
@@ -8688,7 +8688,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxText()
         }
         #endif
         #if defined(MEDIAINFO_TTML_YES)
-        if (MediaInfoLib::Config.CodecID_Get(Stream_Text, InfoCodecID_Format_Mpeg4, CodecID, InfoCodecID_Format)==__T("TTML"))
+        if (MediaInfoLib::Config.CodecID_Get(Stream_Text, InfoCodecID_Format_Mpeg4, CodecID, InfoCodecID_Format)=="TTML")
         {
             //Creating the parser
             File_Ttml* Parser=new File_Ttml;
@@ -8724,7 +8724,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
 
     int16u Width, Height, Depth, ColorTableID;
     int8u  CompressorName_Size;
-    Ztring  CompressorName;
+    string CompressorName;
     bool   IsGreyscale;
     Skip_B2(                                                    "Version");
     Skip_B2(                                                    "Revision level");
@@ -8788,16 +8788,15 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
         return; //Handling only the first description
 
     FILLING_BEGIN();
-        Ztring Codec;
-        Codec.From_CC4((int32u)Element_Code);
+        string Codec=To_Text_CC4((int32u)Element_Code);
         //if (Codec!="mp4v") //mp4v is for Mpeg4 system
             CodecID_Fill(Codec, Stream_Video, StreamPos_Last, InfoCodecID_Format_Mpeg4);
         Fill(Stream_Video, StreamPos_Last, Video_Codec, Codec, true);
         Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, Codec, true);
         Fill(Stream_Video, StreamPos_Last, Video_Encoded_Library, CompressorName);
-        if (Codec==__T("drms"))
+        if (Codec=="drms")
             Fill(Stream_Video, StreamPos_Last, Video_Encryption, "iTunes");
-        if (Codec==__T("encv"))
+        if (Codec=="encv")
             Fill(Stream_Video, StreamPos_Last, Video_Encryption, "Encrypted");
         if (Width)
             Fill(Stream_Video, StreamPos_Last, Video_Width, Width, 10, true);
@@ -8819,7 +8818,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
         if (Streams[moov_trak_tkhd_TrackID].Parsers.empty())
         {
             #if defined(MEDIAINFO_DVDIF_YES)
-                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)==__T("DV"))
+                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)=="DV")
                 {
                     File_DvDif* Parser=new File_DvDif;
                     Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
@@ -9038,7 +9037,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 }
             #endif
             #if defined(MEDIAINFO_JPEG_YES)
-                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)==__T("JPEG"))
+                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)=="JPEG")
                 {
                     File_Jpeg* Parser=new File_Jpeg;
                     Parser->StreamKind=Stream_Video;
@@ -9047,7 +9046,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 }
             #endif
             #if defined(MEDIAINFO_MPEG4_YES)
-                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)==__T("JPEG 2000"))
+                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)=="JPEG 2000")
                 {
                     File_Mpeg4* Parser=new File_Mpeg4;
                     Parser->Jp2_StreamKind=Stream_Video;
@@ -9059,7 +9058,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 }
             #endif
             #if defined(MEDIAINFO_PNG_YES)
-                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)==__T("PNG"))
+                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)=="PNG")
                 {
                     File_Png* Parser=new File_Png;
                     Parser->StreamKind=Stream_Video;
@@ -9067,7 +9066,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 }
             #endif
             #if defined(MEDIAINFO_CINEFORM_YES)
-                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)==__T("CineForm"))
+                if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)=="CineForm")
                 {
                     File_CineForm* Parser=new File_CineForm;
                     Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
@@ -9093,7 +9092,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
         }
 
         //RGB(Vertices_String)
-        if (Codec==__T("raw ") || Codec==__T("rle "))
+        if (Codec=="raw " || Codec=="rle ")
         {
             if (IsGreyscale)
             {
@@ -9108,7 +9107,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
             else
                 Fill(Stream_Video, StreamPos_Last, Video_BitDepth, Depth/3);
         }
-        else if (Codec==__T("AVrp"))
+        else if (Codec=="AVrp")
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, 10);
 
         //Descriptors or a list (we can see both!)
@@ -9856,7 +9855,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_acxd()
     if (Element_Size>=39)
     {
         Skip_XX(Element_Size-3,                                 "Decoder config");
-        Get_B2 (Layout,                                         "channel_layout"); Param_Info1(Ztring::ToZtring(Layout, 16));
+        Get_B2 (Layout,                                         "channel_layout"); Param_Info1(To_Text(Layout, 16));
         #if MEDIAINFO_TRACE
             if (const char* Name=Mpeg4_AuroCx_LayoutName(Layout))
                 Param_Info1(Name);
@@ -9866,7 +9865,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_acxd()
     else if (Element_Size>=38)
     {
         Skip_XX(36,                                             "Decoder config");
-        Get_B2 (Layout,                                         "channel_layout"); Param_Info1(Ztring::ToZtring(Layout, 16));
+        Get_B2 (Layout,                                         "channel_layout"); Param_Info1(To_Text(Layout, 16));
         #if MEDIAINFO_TRACE
             if (const char* Name=Mpeg4_AuroCx_LayoutName(Layout))
                 Param_Info1(Name);
@@ -9933,7 +9932,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_clli()
 {
     Element_Name("Content Light Level Info");
 
-    Ztring MaxCLL, MaxFALL;
+    string MaxCLL, MaxFALL;
 
     Get_LightLevel(MaxCLL, MaxFALL);
 
@@ -10067,19 +10066,19 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_d263()
     if (moov_trak_mdia_minf_stbl_stsd_Pos>1)
         return; //Handling only the first description
 
-    Ztring ProfileLevel;
+    string ProfileLevel;
     switch (H263_Profile)
     {
-        case 0x00 : ProfileLevel=__T("BaseLine"); break;
-        default   : ProfileLevel.From_Number(H263_Profile);
+        case 0x00 : ProfileLevel="BaseLine"; break;
+        default   : ProfileLevel=To_Text(H263_Profile);
     }
-    ProfileLevel+=__T('@');
-    ProfileLevel+=Ztring::ToZtring(((float32)H263_Level)/10, 1);
+    ProfileLevel+='@';
+    ProfileLevel+=To_Text(((float32)H263_Level)/10, 1);
     Fill(Stream_Video, StreamPos_Last, Video_Format_Profile, ProfileLevel);
     Fill(Stream_Video, StreamPos_Last, Video_Encoded_Library_Name, Mpeg4_Vendor(Vendor));
     Fill(Stream_Video, StreamPos_Last, Video_Encoded_Library_Version, Version);
     Fill(Stream_Video, StreamPos_Last, Video_Encoded_Library, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Encoded_Library_Name).To_UTF8()+' '+To_Text(Version));
-    Ztring Encoded_Library_String=Retrieve(Stream_Video, StreamPos_Last, Video_Encoded_Library_Name)+(Version?(__T(" Revision ")+Ztring::ToZtring(Version)):Ztring());
+    string Encoded_Library_String=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Encoded_Library_Name).To_UTF8()+(Version?(" Revision "+To_Text(Version)):std::string());
     Fill(Stream_Video, StreamPos_Last, Video_Encoded_Library_String, Encoded_Library_String, true);
 }
 
@@ -10195,7 +10194,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_damr()
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, Mpeg4_Vendor(Vendor));
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Version, Version);
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name).To_UTF8()+' '+To_Text(Version));
-    Ztring Encoded_Library_String=Retrieve(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name)+(Version?(__T(" Revision ")+Ztring::ToZtring(Version)):Ztring());
+    string Encoded_Library_String=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name).To_UTF8()+(Version?(" Revision "+To_Text(Version)):std::string());
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_String, Encoded_Library_String, true);
 }
 
@@ -10854,7 +10853,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_mdcv()
 {
     Element_Name("Mastering Display Color Volume");
 
-    Ztring MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
+    string MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
 
     Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance);
 
@@ -11679,7 +11678,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_wave_frma()
 
         FILLING_BEGIN();
             Variant OldFormat=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID);
-            Ztring NewFormat=Ztring::ToZtring(CodecMS, 16);
+            string NewFormat=To_Text(CodecMS, 16);
             if (OldFormat!=NewFormat)
             {
                 Clear(Stream_Audio, StreamPos_Last, Audio_CodecID);
@@ -11701,7 +11700,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_wave_frma()
             if (Codec!=0x6D703461) //"mp4a"
             {
                 Variant OldFormat=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID);
-                Ztring NewFormat=Ztring().From_CC4(Codec);
+                string NewFormat=To_Text_CC4(Codec);
                 if (OldFormat!=NewFormat)
                 {
                     Clear(Stream_Audio, StreamPos_Last, Audio_CodecID);
@@ -11732,7 +11731,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_wave_samr()
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, Mpeg4_Vendor(Vendor));
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Version, Version);
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name).To_UTF8()+' '+To_Text(Version));
-    Ztring Encoded_Library_String=Retrieve(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name)+(Version?(__T("Revision")+Ztring::ToZtring(Version)):Ztring());
+    string Encoded_Library_String=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name).To_UTF8()+(Version?("Revision"+To_Text(Version)):std::string());
     Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_String, Encoded_Library_String, true);
 }
 
@@ -11877,10 +11876,10 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsz()
         //Detecting wrong stream size with some PCM streams
         if (StreamKind_Last==Stream_Audio)
         {
-            const Ztring &Codec=Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID);
-            if (Codec==__T("raw ")
-             || MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec).find(__T("PCM"))==0
-             || MediaInfoLib::Config.Codec_Get(Codec, InfoCodec_KindofCodec).find(__T("PCM"))==0)
+            const string Codec=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID).To_UTF8();
+            if (Codec=="raw "
+             || MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec).find("PCM")==0
+             || MediaInfoLib::Config.Codec_Get(Codec, InfoCodec_KindofCodec).find("PCM")==0)
              {
                 int64u Duration=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Duration);
                 int64u Resolution=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_BitDepth);
@@ -12308,7 +12307,7 @@ void File_Mpeg4::moov_trak_tkhd()
     Skip_B4(                                                    "Reserved");
     Skip_B2(                                                    "Layer");
     Get_B2(Alternate_Group,                                     "Alternate group");
-    Get_B2 (Volume,                                             "Volume"); Param_Info1(Ztring::ToZtring(((float)Volume)/256));
+    Get_B2 (Volume,                                             "Volume"); Param_Info1(To_Text(((float)Volume)/256));
     Skip_B2(                                                    "Reserved");
     Element_Begin1("Matrix structure");
         Get_BFP4(16, a,                                         "a (width scale)");
@@ -12732,7 +12731,7 @@ void File_Mpeg4::moov_udta_clsf()
     NAME_VERSION_FLAG("Classification", 0); //3GP
 
     //Parsing
-    Ztring ClassificationInfo;
+    string ClassificationInfo;
     int32u ClassificationEntity;
     int16u Language, ClassificationTable;
     Get_C4(ClassificationEntity,                                "ClassificationEntity");
@@ -12908,7 +12907,7 @@ void File_Mpeg4::moov_udta_kywd()
     if (!Is3Gpp)
     {
         Element_Name("Keywords"); //ISO
-        Ztring KeywordInfo;
+        string KeywordInfo;
         Get_UTF8(Element_Size, KeywordInfo,                     "Data");
         Fill(Stream_General, 0, "Keywords", KeywordInfo);
         return;
@@ -12923,7 +12922,7 @@ void File_Mpeg4::moov_udta_kywd()
     Get_B1(KeywordCnt,                                          "KeywordCnt");
     for (int8u Pos=0; Pos<KeywordCnt; Pos++)
     {
-        Ztring KeywordInfo;
+        string KeywordInfo;
         int8u  KeywordSize;
         Get_B1(KeywordSize,                                     "KeywordSize");
         bool Utf8=true;
@@ -13026,7 +13025,7 @@ void File_Mpeg4::moov_udta_MCPS()
     Element_Name("Mechanical Copyright Protection Society?");
 
     //Parsing
-    Ztring Encoder;
+    string Encoder;
     Get_UTF8(Element_Size, Encoder,                             "Value");
 
     //Filling
@@ -13108,7 +13107,7 @@ void File_Mpeg4::moov_udta_meta_uuid()
                         Skip_B4(                                "Zeroes?");
                 }
 
-                Ztring Value;
+                string Value;
                 Get_UTF8(Element_Size-Element_Offset, Value,    "Value");
 
                 Fill(Stream_General, 0, "IMDb", Value);
@@ -13167,7 +13166,7 @@ void File_Mpeg4::moov_udta_rtng()
     NAME_VERSION_FLAG("Rating", 0); //3GP
 
     //Parsing
-    Ztring RatingInfo;
+    string RatingInfo;
     int32u RatingEntity, RatingCriteria;
     int16u Language;
     Get_C4(RatingEntity,                                        "RatingEntity");
@@ -13533,7 +13532,7 @@ void File_Mpeg4::moov_udta_xxxx()
                 NAME_VERSION_FLAG("Text", 0);
 
                 //Parsing
-                Ztring Value;
+                string Value;
                 int16u Language;
                 while(Element_Offset<Element_Size)
                 {
@@ -13573,7 +13572,7 @@ void File_Mpeg4::moov_udta_xxxx()
                 }
 
                 //Parsing
-                Ztring Value;
+                string Value;
                 while(Element_Offset<Element_Size)
                 {
                     Get_UTF8(Element_Size-Element_Offset, Value,"Value");
@@ -13597,7 +13596,7 @@ void File_Mpeg4::moov_udta_xxxx()
                                 Field_String.clear();
                             }
                             string FinalValue, FinalValue_String;
-                            auto value=Value.To_UTF8();
+                            auto value=Value;
                                  if (false) {}
                             else if (value=="public.auxiliary-content")
                             {
@@ -13664,7 +13663,7 @@ void File_Mpeg4::moov_udta_xxxx()
                              && Parameter!="hway") // Unknown
                             {
                                 auto& Field=Streams[moov_trak_tkhd_TrackID].Infos[Parameter];
-                                Field.Text_Add(Value.To_UTF8(), " / ");
+                                Field.Text_Add(Value, " / ");
                             }
                         }
                     FILLING_END();
@@ -13716,7 +13715,7 @@ void File_Mpeg4::pckg()
         Accept("QTCA");
 
         Fill(Stream_General, 0, General_Format, "QuickTime");
-        CodecID_Fill(__T("QTCA"), Stream_General, 0, InfoCodecID_Format_Mpeg4);
+        CodecID_Fill("QTCA", Stream_General, 0, InfoCodecID_Format_Mpeg4);
     FILLING_END();
 }
 

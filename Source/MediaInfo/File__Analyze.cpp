@@ -2831,7 +2831,7 @@ void File__Analyze::TS_Add(int64s Ticks, ts_type Type)
     
     //Trace
     #if MEDIAINFO_ADVANCED2
-    Element_Info1(Ztring::ToZtring(Frame_Count));
+    Element_Info1(To_Text(Frame_Count));
     Element_Info1C((DTSb!=NoTs && DTSb!=PTSb), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)DTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
     Element_Info1C((PTSb!=NoTs), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)PTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
     #else //MEDIAINFO_ADVANCED2
@@ -3277,19 +3277,6 @@ void File__Analyze::Header_Parse()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Header_Fill_Code(int64u Code, const Ztring &Name)
-{
-    //Filling
-    Element[Element_Level-1].Code=Code;
-
-    //TraceNode
-    if (Config_Trace_Level!=0)
-    {
-        Element_Level--;
-        Element_Name(Name);
-        Element_Level++;
-    }
-}
 void File__Analyze::Header_Fill_Code(int64u Code, const char* Name)
 {
     //Filling
@@ -3692,34 +3679,6 @@ void File__Analyze::Element_Begin_Named()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Element_Begin(const Ztring &Name)
-{
-    if (!Element_Begin_Common())
-        return;
-
-    //Level
-    auto& Elem1 = Element[Element_Level];
-    Element_Level++;
-    auto& Elem = Element[Element_Level];
-
-    //Element
-    Elem.Code=0;
-    Elem.Next=Elem1.Next;
-    Elem.WaitForMoreData=false;
-    Elem.UnTrusted=Elem1.UnTrusted;
-    Elem.IsComplete=Elem1.IsComplete;
-
-    //TraceNode
-    if (Trace_Activated)
-    {
-        Element_Begin_TraceNode();
-        Element_Name(Name);
-    }
-}
-#endif //MEDIAINFO_TRACE
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 void File__Analyze::Element_Begin(const char* Name)
 {
     if (!Element_Begin_Common())
@@ -3748,52 +3707,29 @@ void File__Analyze::Element_Begin(const char* Name)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Element_Name(const Ztring &Name)
+void File__Analyze::Element_Name_Trace(const char* Name)
 {
-    //TraceNode
-    if (Trace_Activated)
-    {
-        if (!Name.empty())
-        {
-            Ztring Name2=Name;
-            Name2.FindAndReplace(__T("\r\n"), __T("__"), 0, Ztring_Recursive);
-            Name2.FindAndReplace(__T("\r"), __T("_"), 0, Ztring_Recursive);
-            Name2.FindAndReplace(__T("\n"), __T("_"), 0, Ztring_Recursive);
-            if (Name2[0]==__T(' '))
-                Name2[0]=__T('_');
-            string Name2_UTF8=Name2.To_UTF8();
-            Element[Element_Level].TraceNode.Set_Name(Trace_String(Name2_UTF8.data(), Name2_UTF8.size()));
-        }
-        else
-            Element[Element_Level].TraceNode.Set_Name(Trace_String("(Empty)", 7));
-    }
-}
-#endif //MEDIAINFO_TRACE
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
-void File__Analyze::Element_Name(const char* Name)
-{
-    //TraceNode
-    if (!Trace_Activated)
-        return;
-
-    //ASCII names (the usual case) are used without conversion, with the same changes as in the Ztring version
+    //A line break and a space at the beginning are replaced
     size_t Size=0;
     bool HasLineBreak=false;
+    bool IsAscii=true;
     if (Name)
     {
         for (; Name[Size]; Size++)
         {
             const int8u C=(int8u)Name[Size];
             if (C>=0x80)
-            {
-                Element_Name(Ztring().From_UTF8(Name));
-                return;
-            }
+                IsAscii=false;
             if (C=='\r' || C=='\n')
                 HasLineBreak=true;
         }
+    }
+    string Valid;
+    if (!IsAscii)
+    {
+        Valid=Text_FromUTF8(Name, Size);
+        Name=Valid.c_str();
+        Size=Valid.size();
     }
     auto& TraceNode=Element[Element_Level].TraceNode;
     if (!Size)
@@ -3866,32 +3802,6 @@ element_details::Element_Node *File__Analyze::Get_Trace_Node(size_t level)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Element_End(const Ztring &Name)
-{
-    if (Element_Level_Overflow)
-    {
-        Element_End_Common_Flush();
-        return;
-    }
-
-    //TraceNode
-    if (Trace_Activated)
-    {
-        auto& Elem = Element[Element_Level]; 
-        Elem.TraceNode.Size=Elem.Next-Elem.TraceNode.Pos;
-        if (!Name.empty())
-        {
-            string Name_UTF8=Name.To_UTF8();
-            Elem.TraceNode.Set_Name(Trace_String(Name_UTF8.data(), Name_UTF8.size()));
-        }
-    }
-
-    Element_End_Common_Flush();
-}
-#endif //MEDIAINFO_TRACE
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 void File__Analyze::Element_End(const char* Name)
 {
     if (Element_Level_Overflow)
@@ -3903,18 +3813,20 @@ void File__Analyze::Element_End(const char* Name)
     //TraceNode
     if (Trace_Activated)
     {
-        //ASCII names (the usual case) are used without conversion
         size_t Size=0;
+        bool IsAscii=true;
         if (Name)
         {
             for (; Name[Size]; Size++)
-            {
                 if ((int8u)Name[Size]>=0x80)
-                {
-                    Element_End(Ztring().From_UTF8(Name));
-                    return;
-                }
-            }
+                    IsAscii=false;
+        }
+        string Valid;
+        if (!IsAscii)
+        {
+            Valid=Text_FromUTF8(Name, Size);
+            Name=Valid.c_str();
+            Size=Valid.size();
         }
         auto& Elem = Element[Element_Level];
         Elem.TraceNode.Size=Elem.Next-Elem.TraceNode.Pos;

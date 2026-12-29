@@ -163,7 +163,7 @@ void File_Ibi::Header_Parse()
     Get_EB (Size,                                               "Size");
 
     //Filling
-    Header_Fill_Code2(Name, Ztring().From_Number(Name, 16));
+    Header_Fill_Code2(Name, To_Text(Name, 16));
     Header_Fill_Size(Element_Offset+Size);
 }
 
@@ -349,13 +349,13 @@ void File_Ibi::Ebml_DocType()
     Element_Name("DocType");
 
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8(Element_Size, Data,                                "Data"); Element_Info1(Data);
 
     //Filling
     FILLING_BEGIN();
 
-        if (Data==__T("MediaInfo Index"))
+        if (Data=="MediaInfo Index")
             Accept("Ibi");
         else
         {
@@ -722,14 +722,14 @@ void File_Ibi::InformData()
     Element_Name("InformData");
 
     //Parsing
-    Ztring InformData_FromFile;
+    string InformData_FromFile;
     Get_UTF8 (Element_Size, InformData_FromFile,                "Data");
 
     //Filling
     #if MEDIAINFO_IBIUSAGE
     if (Config->Ibi_UseIbiInfoIfAvailable_Get())
     {
-        ZtringListList Fields(InformData_FromFile);
+        ZtringListList Fields(Variant::To_Ztring(InformData_FromFile));
         for (size_t Pos=0; Pos<Fields.size(); Pos++)
         {
             if (Pos==0 || Fields[Pos].size()<2)

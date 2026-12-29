@@ -218,7 +218,7 @@ void File_DolbyAudioMetadata::Read_Buffer_Continue()
     {
         Element_Begin1("metadata_segment");
         int8u metadata_segment_id;
-        Get_L1 (metadata_segment_id,                            "metadata_segment_id"); Element_Info1(Ztring::ToZtring(metadata_segment_id));
+        Get_L1 (metadata_segment_id,                            "metadata_segment_id"); Element_Info1(To_Text(metadata_segment_id));
         Element_Info1C(metadata_segment_id<metadata_segment_Name_Size && metadata_segment_Name[metadata_segment_id], metadata_segment_Name[metadata_segment_id]);
         if (!metadata_segment_id)
         {
@@ -266,7 +266,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
     Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata", "Yes");
 
     //Parsing
-    Ztring content_creation_tool;
+    string content_creation_tool;
     int32u content_creation_tool_version, first_action_time_SS;
     int8u warp_mode, frames_per_second, downmix_type_5to2, phaseshift_90deg_5to2, first_action_time_HH, first_action_time_MM;
     Skip_String(32,                                             "reserved");
@@ -301,11 +301,11 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
     Element_End0();
     Element_End0();
     FILLING_BEGIN()
-        Ztring Version=__T("Version ")
-            +Ztring::ToZtring(content_creation_tool_version>>16)+__T('.')
-            +Ztring::ToZtring((content_creation_tool_version>>8)&0xFF)+__T('.')
-            +Ztring::ToZtring(content_creation_tool_version&0xFF);
-        Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Encoded_Application", content_creation_tool+__T(", ")+Version);
+        string Version="Version "
+            +To_Text(content_creation_tool_version>>16)+'.'
+            +To_Text((content_creation_tool_version>>8)&0xFF)+'.'
+            +To_Text(content_creation_tool_version&0xFF);
+        Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Encoded_Application", content_creation_tool+", "+Version);
         string Downmix_5to2;
         if (downmix_type_5to2 && downmix_type_5to2<downmix_type_5to2_Size)
             Downmix_5to2=downmix_type_5to2_Values[downmix_type_5to2];
@@ -320,14 +320,14 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
             Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5.1.x", warp_mode<warp_mode_Name_Size?warp_mode_Name[warp_mode]:Ztring().ToZtring(warp_mode).To_UTF8().c_str());
         if (frames_per_second && frames_per_second<frames_per_second_Size)
         {
-            Ztring FrameRate; FrameRate.From_Number(frames_per_second_Values[frames_per_second]);
+            string FrameRate=To_Text(frames_per_second_Values[frames_per_second]);
             Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate", FrameRate);
-            FrameRate+=__T(" FPS");
+            FrameRate+=" FPS";
             switch (frames_per_second)
             {
                 case 4:
                 case 5:
-                    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate/String", FrameRate+(frames_per_second==4?__T(" DF"):__T(" NDF")));
+                    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate/String", FrameRate+(frames_per_second==4?" DF":" NDF"));
                     Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate_DropFrame", frames_per_second==4?"Yes":"No");
                     break;
                 default:

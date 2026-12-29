@@ -143,15 +143,15 @@ static const char* Mmt_fragment_type(int8u fragment_type)
 }
 
 //---------------------------------------------------------------------------
-static Ztring Mmt_asset_type(int32u asset_type)
+static std::string Mmt_asset_type(int32u asset_type)
 {
-    Ztring Value=Ztring().From_CC4(asset_type);
+    std::string Value=To_Text_CC4(asset_type);
     switch (asset_type)
     {
         case mmt_asset_type::hev1 :
-        case mmt_asset_type::hvc1 : Value+=__T(" (HEVC)"); break;
-        case mmt_asset_type::mp4a : Value+=__T(" (AAC)"); break;
-        case mmt_asset_type::stpp : Value+=__T(" (TTML)"); break;
+        case mmt_asset_type::hvc1 : Value+=" (HEVC)"; break;
+        case mmt_asset_type::mp4a : Value+=" (AAC)"; break;
+        case mmt_asset_type::stpp : Value+=" (TTML)"; break;
         default                   : ;
     }
     return Value;
@@ -610,7 +610,7 @@ void File_Mmt::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(payload_type, Mmt_payload_type(payload_type)[0]?Ztring().From_UTF8(Mmt_payload_type(payload_type)):Ztring().From_Number(payload_type, 16));
+    Header_Fill_Code2(payload_type, Mmt_payload_type(payload_type)[0]?Text_FromUTF8(Mmt_payload_type(payload_type)):To_Text(payload_type, 16));
     Header_Fill_Size(Buffer_Size-Buffer_Offset);
 }
 

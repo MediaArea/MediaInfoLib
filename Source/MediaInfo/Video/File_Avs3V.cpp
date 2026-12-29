@@ -91,7 +91,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-static Ztring Avs3V_profile(int8u profile_id)
+static std::string Avs3V_profile(int8u profile_id)
 {
     switch (profile_id)
     {
@@ -100,11 +100,11 @@ static Ztring Avs3V_profile(int8u profile_id)
         case 0x30 : return "High 8-bit";
         case 0x32 : return "High 10-bit";
     }
-    return Ztring::ToZtring(profile_id);
+    return To_Text(profile_id);
 }
 
 //---------------------------------------------------------------------------
-static Ztring Avs3V_level(int8u level_id)
+static std::string Avs3V_level(int8u level_id)
 {
     switch (level_id)
     {
@@ -150,7 +150,7 @@ static Ztring Avs3V_level(int8u level_id)
         case 0x69 : return "10.4.120";
         case 0x6B : return "10.6.120";
     }
-    return Ztring::ToZtring(level_id);
+    return To_Text(level_id);
 }
 
 //---------------------------------------------------------------------------
@@ -296,8 +296,8 @@ void File_Avs3V::Streams_Fill()
     Fill(Stream_Video, 0, Video_Format, "AVS3 Video");
 
     //From sequence header
-    Fill(Stream_Video, 0, Video_Format_Profile, Avs3V_profile(profile_id)+__T('@')+Avs3V_level(level_id));
-    Fill(Stream_Video, 0, Video_Codec_Profile, Avs3V_profile(profile_id)+__T('@')+Avs3V_level(level_id));
+    Fill(Stream_Video, 0, Video_Format_Profile, Avs3V_profile(profile_id)+'@'+Avs3V_level(level_id));
+    Fill(Stream_Video, 0, Video_Codec_Profile, Avs3V_profile(profile_id)+'@'+Avs3V_level(level_id));
     Fill(Stream_Video, StreamPos_Last, Video_Width, horizontal_size);
     Fill(Stream_Video, StreamPos_Last, Video_Height, vertical_size);
     Fill(Stream_Video, 0, Video_FrameRate, Avs3V_frame_rate[frame_rate_code]);
@@ -479,7 +479,7 @@ void File_Avs3V::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, To_Text_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------
@@ -595,7 +595,7 @@ void File_Avs3V::Data_Parse()
 void File_Avs3V::slice()
 {
     Element_Name("Slice");
-    Element_Info1C(!LastElementIsSlice, Ztring::ToZtring(Frame_Count));
+    Element_Info1C(!LastElementIsSlice, To_Text(Frame_Count));
 
     //Parsing
     Skip_XX(Element_Size,                                       "Unknown");
@@ -1002,7 +1002,7 @@ void File_Avs3V::extension_start()
                     Mark_1 ();
                     Info_S3(22, copyright_number_2,             "copyright_number_2");
                     Mark_1 ();
-                    Info_S3(22, copyright_number_3,             "copyright_number_3"); Param_Info1(Ztring::ToZtring(((int64u)copyright_number_1<<44)+((int64u)copyright_number_2<<22)+(int64u)copyright_number_3, 16));
+                    Info_S3(22, copyright_number_3,             "copyright_number_3"); Param_Info1(To_Text(((int64u)copyright_number_1<<44)+((int64u)copyright_number_2<<22)+(int64u)copyright_number_3, 16));
                     BS_End();
                 }
                 break;

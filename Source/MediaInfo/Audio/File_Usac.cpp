@@ -1262,18 +1262,18 @@ static const char* LoudnessMeaning[LoudnessMeaning_Size]=
     "ShortTerm",
 };
 
-static Ztring Loudness_Value(int8u methodDefinition, int8u methodValue)
+static std::string Loudness_Value(int8u methodDefinition, int8u methodValue)
 {
     switch (methodDefinition)
     {
         case 0:
-                return Ztring();
+                return std::string();
         case 1:
         case 2:
         case 3:
         case 4:
         case 5:
-                return Ztring::ToZtring(-57.75+((double)methodValue)/4, 2)+__T(" LKFS");
+                return To_Text(-57.75+((double)methodValue)/4, 2)+" LKFS";
         case 6: 
                 {
                 int8u Value;
@@ -1285,22 +1285,22 @@ static Ztring Loudness_Value(int8u methodDefinition, int8u methodValue)
                     Value=methodValue/2-32;
                 else
                     Value=methodValue-134; 
-                return Ztring::ToZtring(Value)+__T(" LU");
+                return To_Text(Value)+" LU";
                 }
         case 7: 
-                return Ztring::ToZtring(80+methodValue)+__T(" dB");
+                return To_Text(80+methodValue)+" dB";
         case 8:
                 switch(methodValue)
                 {
-                    case 0: return Ztring();
-                    case 1: return __T("Large room");
-                    case 2: return __T("Small room");
-                    default: return Ztring::ToZtring(methodValue);
+                    case 0: return std::string();
+                    case 1: return "Large room";
+                    case 2: return "Small room";
+                    default: return To_Text(methodValue);
                 }
         case 9:
-                return Ztring::ToZtring(-116+((double)methodValue)/2, 1)+__T(" LKFS");
+                return To_Text(-116+((double)methodValue)/2, 1)+" LKFS";
         default:
-                return Ztring().From_Number(methodValue);
+                return To_Text(methodValue);
     }
 }
 
@@ -2133,7 +2133,7 @@ void File_Usac::Fill_Loudness(const char* Prefix, bool NoConCh)
             SamplePeakLevel.push_back(Item.second.SamplePeakLevel);
             TruePeakLevel.push_back(Item.second.TruePeakLevel);
             for (int8u j = 1; j < 16; j++)
-                Measurements[j].push_back(Item.second.Measurements.Values[j]);
+                Measurements[j].push_back(Variant::To_Ztring(Item.second.Measurements.Values[j]));
         }
         if (Ids.size() >= 1 && Ids.front().empty())
         {
@@ -3335,13 +3335,13 @@ bool File_Usac::loudnessInfo(bool FromAlbum, bool V1)
     Get_SB (samplePeakLevelPresent,                             "samplePeakLevelPresent");
     if (samplePeakLevelPresent)
     {
-        Get_S2(12, bsSamplePeakLevel,                           "bsSamplePeakLevel"); Param_Info1C(bsSamplePeakLevel, Ztring::ToZtring(20-((double)bsSamplePeakLevel)/32)+__T(" dBTP"));
+        Get_S2(12, bsSamplePeakLevel,                           "bsSamplePeakLevel"); Param_Info1C(bsSamplePeakLevel, To_Text(20-((double)bsSamplePeakLevel)/32)+" dBTP");
     }
     Get_SB (truePeakLevelPresent,                               "truePeakLevelPresent");
     if (truePeakLevelPresent)
     {
         int8u measurementSystem, reliability;
-        Get_S2 (12, bsTruePeakLevel,                            "bsTruePeakLevel"); Param_Info1C(bsTruePeakLevel, Ztring::ToZtring(20-((double)bsTruePeakLevel)/32)+__T(" dBTP"));
+        Get_S2 (12, bsTruePeakLevel,                            "bsTruePeakLevel"); Param_Info1C(bsTruePeakLevel, To_Text(20-((double)bsTruePeakLevel)/32)+" dBTP");
         Get_S1 ( 4, measurementSystem,                          "measurementSystem"); Param_Info1C(measurementSystem<measurementSystems_Size, measurementSystems[measurementSystem]);
         Get_S1 ( 2, reliability,                                "reliability"); Param_Info1(reliabilities[reliability]);
             #if MEDIAINFO_CONFORMANCE
@@ -3366,13 +3366,13 @@ bool File_Usac::loudnessInfo(bool FromAlbum, bool V1)
         if (methodDefinition>=methodDefinition_Format_Size)
         {
             Param_Info1("(Unsupported)");
-            Measurements.Values[methodDefinition].From_UTF8("(Unsupported)");
+            Measurements.Values[methodDefinition]="(Unsupported)";
             IsNOK=true;
             Element_End0();
             break;
         }
         Get_S1 (methodDefinition_Format[methodDefinition], methodValue, "methodValue");
-        Ztring measurement=Loudness_Value(methodDefinition, methodValue);
+        string measurement=Loudness_Value(methodDefinition, methodValue);
         Param_Info1(measurement);
         Get_S1 (4, measurementSystem,                           "measurementSystem"); Param_Info1C(measurementSystem<measurementSystems_Size, measurementSystems[measurementSystem]);
         Get_S1 (2, reliability,                                 "reliability"); Param_Info1(reliabilities[reliability]);
@@ -3407,9 +3407,9 @@ bool File_Usac::loudnessInfo(bool FromAlbum, bool V1)
 
         if (methodDefinition)
         {
-            Ztring& Content=Measurements.Values[methodDefinition];
+            string& Content=Measurements.Values[methodDefinition];
             if (!Content.empty())
-                Content+=__T(" & ");
+                Content+=" & ";
             Content+=measurement;
         }
         Element_End0();

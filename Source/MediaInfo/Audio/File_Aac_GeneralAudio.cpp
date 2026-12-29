@@ -2928,7 +2928,7 @@ void File_Aac::GASpecificConfig (size_t Start)
 void File_Aac::program_config_element(size_t Start)
 {
     Element_Begin1("program_config_element");
-    Ztring comment_field_data;
+    string comment_field_data;
     int8u Channels=0, Channels_Front=0, Channels_Side=0, Channels_Back=0, Channels_LFE=0;
     int8u num_front_channel_elements, num_side_channel_elements, num_back_channel_elements, num_lfe_channel_elements, num_assoc_data_elements, num_valid_cc_elements, comment_field_bytes;
     int8u audioObjectType_Temp, sampling_frequency_index_Temp;
@@ -3056,7 +3056,7 @@ void File_Aac::program_config_element(size_t Start)
         #if MEDIAINFO_TRACE
             Trace_Activated=Trace_Activated_Save;
         #endif //MEDIAINFO_TRACE
-        comment_field_data.From_UTF8(comment_field_data_Raw);
+        comment_field_data=Text_FromUTF8(comment_field_data_Raw);
         Element_Info1(comment_field_data);
         Element_End0();
     }

@@ -80,7 +80,7 @@ void File_Celt::Identification()
     Element_Name("Identification");
 
     //Parsing
-    Ztring celt_version;
+    string celt_version;
     int32u Celt_version_id, sample_rate, nb_channels;
     Skip_Local(8,                                               "celt_codec_id");
     Get_Local(20, celt_version,                                 "celt_version");

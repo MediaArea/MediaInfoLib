@@ -85,20 +85,20 @@ static std::map<Ztring, Ztring> Hls_Attributes(const Ztring &List)
 }
 
 //---------------------------------------------------------------------------
-static void Hls_Info(std::map<std::string, Variant> &Infos, const char* Name, const Ztring &Value)
+static void Hls_Info(std::map<std::string, Variant> &Infos, const char* Name, const Variant &Value)
 {
     if (!Value.empty() && Infos.find(Name)==Infos.end())
         Infos[Name]=Value;
 }
 
 //---------------------------------------------------------------------------
-static Ztring Hls_YesNo(const Ztring &Value)
+static std::string Hls_YesNo(const std::string &Value)
 {
-    if (Value==__T("YES"))
-        return __T("Yes");
-    if (Value==__T("NO"))
-        return __T("No");
-    return Ztring();
+    if (Value=="YES")
+        return "Yes";
+    if (Value=="NO")
+        return "No";
+    return std::string();
 }
 #endif //MEDIAINFO_REFERENCES_YES
 
@@ -310,8 +310,8 @@ bool File_Hls::FileHeader_Begin()
                 continue;
             Hls_Info(Rendition_Sequence->Infos, "Language", Rendition[__T("LANGUAGE")]);
             Hls_Info(Rendition_Sequence->Infos, "Title", Rendition[__T("NAME")]);
-            Hls_Info(Rendition_Sequence->Infos, "Default", Hls_YesNo(Rendition[__T("DEFAULT")]));
-            Hls_Info(Rendition_Sequence->Infos, "Forced", Hls_YesNo(Rendition[__T("FORCED")]));
+            Hls_Info(Rendition_Sequence->Infos, "Default", Hls_YesNo(Rendition[__T("DEFAULT")].To_UTF8()));
+            Hls_Info(Rendition_Sequence->Infos, "Forced", Hls_YesNo(Rendition[__T("FORCED")].To_UTF8()));
         }
     }
     #endif //MEDIAINFO_REFERENCES_YES

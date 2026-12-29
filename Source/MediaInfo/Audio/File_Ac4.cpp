@@ -677,20 +677,20 @@ static int8s AC4_nonstd_bed_channel_assignment_mask_ChannelLayout_Reordering[17+
     0,
     0,
 };
-static Ztring AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(int32u nonstd_bed_channel_assignment_mask, size_t Groups_Size=0)
+static std::string AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(int32u nonstd_bed_channel_assignment_mask, size_t Groups_Size=0)
 {
     if (!nonstd_bed_channel_assignment_mask)
-        return Groups_Size==1?__T("M"):__T("C");
+        return Groups_Size==1?"M":"C";
     
-    Ztring ToReturn;
+    std::string ToReturn;
 
     for (int8u i=0; i<17+11; i++)
     {
         int8u i2=i+AC4_nonstd_bed_channel_assignment_mask_ChannelLayout_Reordering[i];
         if (nonstd_bed_channel_assignment_mask&(1<<i2))
         {
-            ToReturn+=Ztring().From_UTF8(AC4_nonstd_bed_channel_assignment_mask_ChannelLayout_List[i2]);
-            ToReturn+=__T(' ');
+            ToReturn+=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout_List[i2];
+            ToReturn+=' ';
         }
     }
 
@@ -1148,14 +1148,14 @@ File_Ac4::~File_Ac4()
 void File_Ac4::Streams_Fill()
 {
     //I-Frames
-    Ztring IFrames_Value;
+    string IFrames_Value;
     if (IFrames.size()>1)
     {
         set<size_t> IFrames_IsVariable;
         for (size_t i=1; i<IFrames.size(); i++)
             IFrames_IsVariable.insert(IFrames[i]-IFrames[i-1]);
         if (IFrames_IsVariable.size()==1)
-            IFrames_Value=Ztring::ToZtring(*IFrames_IsVariable.begin());
+            IFrames_Value=To_Text(*IFrames_IsVariable.begin());
         else if (IFrames_IsVariable.size()==2)
         {
             set<size_t>::iterator It=IFrames_IsVariable.begin();
@@ -1165,9 +1165,9 @@ void File_Ac4::Streams_Fill()
             if (Value1+1==Value2)
             {
                 if ((size_t)Ac4_frame_rate[fs_index][frame_rate_index]==Value1) // if Frame rate is in I-frame interval, use frame rate))
-                    IFrames_Value=Ztring::ToZtring(Ac4_frame_rate[fs_index][frame_rate_index], 3);
+                    IFrames_Value=To_Text(Ac4_frame_rate[fs_index][frame_rate_index], 3);
                 else
-                    IFrames_Value=Ztring::ToZtring(Value1)+__T('/')+Ztring::ToZtring(Value2);
+                    IFrames_Value=To_Text(Value1)+'/'+To_Text(Value2);
             }
         }
     }
@@ -1189,7 +1189,7 @@ void File_Ac4::Streams_Fill()
         Fill(Stream_Audio, 0, Audio_FrameRate, Ac4_frame_rate[fs_index][frame_rate_index]);
     }
     if (!IFrames_Value.empty())
-        Fill_Measure(Stream_Audio, 0, "IFrameInterval", IFrames_Value, __T(" frames"));
+        Fill_Measure(Stream_Audio, 0, "IFrameInterval", IFrames_Value, " frames");
 
     //If no frame, use dac4 content
     if (Presentations.empty() && Groups.empty() && AudioSubstreams.empty())
@@ -1395,7 +1395,7 @@ void File_Ac4::Streams_Fill()
                     Fill_SetOptions(Stream_Audio, 0, (P+" Loudness IntegratedLoudness_Speech/String").c_str(), "Y NTN");
                 }
                 if (L.loudrelgat!=(int16u)-1)
-                    Fill_Measure(Stream_Audio, 0, (P+" Loudness IntegratedLoudness_Level").c_str(), Ztring::ToZtring((L.loudrelgat-1024)/10.0, 1), __T(" LKFS"));
+                    Fill_Measure(Stream_Audio, 0, (P+" Loudness IntegratedLoudness_Level").c_str(), To_Text((L.loudrelgat-1024)/10.0, 1), " LKFS");
                 if (L.loud_prac_type!=(int8u)-1 && L.loud_prac_type)
                 {
                     Fill(Stream_Audio, 0, (P+" Loudness AudioLoudnessStandard").c_str(), Value(Ac4_loud_prac_type, L.loud_prac_type));
@@ -1414,9 +1414,9 @@ void File_Ac4::Streams_Fill()
                     Fill_SetOptions(Stream_Audio, 0, (P+" Loudness DialogueCorrected/String").c_str(), "Y NTN");
                 }
                 if (L.max_truepk!=(int16u)-1)
-                    Fill_Measure(Stream_Audio, 0, (P+" Loudness MaxTruePeak").c_str(), Ztring::ToZtring((L.max_truepk-1024)/10.0, 1), __T(" dBTP"));
+                    Fill_Measure(Stream_Audio, 0, (P+" Loudness MaxTruePeak").c_str(), To_Text((L.max_truepk-1024)/10.0, 1), " dBTP");
                 if (L.max_loudmntry!=(int16u)-1)
-                    Fill_Measure(Stream_Audio, 0, (P+" Loudness MaximumMomentaryLoudness").c_str(), Ztring::ToZtring((L.max_loudmntry-1024)/10.0, 1), __T(" LUFS"));
+                    Fill_Measure(Stream_Audio, 0, (P+" Loudness MaximumMomentaryLoudness").c_str(), To_Text((L.max_loudmntry-1024)/10.0, 1), " LUFS");
                 if (L.lra!=(int16u)-1)
                 {
                     string Loudness_Range=To_Text(L.lra/10.0, 1);
@@ -1612,7 +1612,7 @@ void File_Ac4::Streams_Fill()
         }
         if (nonstd_bed_channel_assignment_mask)
         {
-            Ztring BedChannelConfiguration=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
+            string BedChannelConfiguration=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
             int8u num_channels_in_bed=AC4_nonstd_bed_channel_assignment_mask_2_num_channels_in_bed(nonstd_bed_channel_assignment_mask);
             Fill(Stream_Audio, 0, (G+" BedChannelCount").c_str(), num_channels_in_bed);
             Fill_SetOptions(Stream_Audio, 0, (G+" BedChannelCount").c_str(), "N NIY");
@@ -1785,7 +1785,7 @@ void File_Ac4::Streams_Fill()
                         }
                         if (GroupInfo.nonstd_bed_channel_assignment_mask!=(int32u)-1)
                         {
-                            Ztring BedChannelConfiguration=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(GroupInfo.nonstd_bed_channel_assignment_mask, Groups.size());
+                            string BedChannelConfiguration=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(GroupInfo.nonstd_bed_channel_assignment_mask, Groups.size());
                             int8u num_channels_in_bed=AC4_nonstd_bed_channel_assignment_mask_2_num_channels_in_bed(GroupInfo.nonstd_bed_channel_assignment_mask);
                             if (!GroupInfo.b_ajoc && n_objects>num_channels_in_bed)
                                 Fill_Dup(Stream_Audio, 0, (S+" NumberOfDynamicObjects").c_str(), Variant(n_objects-num_channels_in_bed));
@@ -2255,7 +2255,7 @@ void File_Ac4::ac4_toc()
         if (wait_frames)
             Skip_S1(2,                                          "br_code");
     TEST_SB_END();
-    Get_SB (   fs_index,                                        "fs_index"); Param_Info1(Ztring::ToZtring(Ac4_fs_index[fs_index])+__T(" Hz"));
+    Get_SB (   fs_index,                                        "fs_index"); Param_Info1(To_Text(Ac4_fs_index[fs_index])+" Hz");
     Get_S1 (4, frame_rate_index,                                "frame_rate_index"); Param_Info2(Ac4_frame_rate[fs_index][frame_rate_index], " fps");
     Get_SB (   b_iframe_global,                                 "b_iframe_global");
     bool NoSkip=false;
@@ -2357,11 +2357,11 @@ void File_Ac4::ac4_toc()
                 int128u program_uuid;
                 program_uuid.hi=program_uuid_hi;
                 program_uuid.lo=program_uuid_lo;
-                Param_Info1(Ztring().From_UUID(program_uuid));
+                Param_Info1(To_Text_UUID(program_uuid));
                 if (FillID)
                 {
-                    Fill(Stream_General, 0, General_UniqueID, Ztring().From_UUID(program_uuid));
-                    Fill(Stream_Audio, 0, Audio_UniqueID, Ztring().From_UUID(program_uuid));
+                    Fill(Stream_General, 0, General_UniqueID, To_Text_UUID(program_uuid));
+                    Fill(Stream_Audio, 0, Audio_UniqueID, To_Text_UUID(program_uuid));
                 }
             TEST_SB_END();
         TEST_SB_END();
@@ -3535,7 +3535,7 @@ void File_Ac4::oamd_common_data()
 void File_Ac4::ac4_substream(size_t substream_index)
 {
     Element_Begin1(substream_type_Trace[Type_Ac4_Substream]);
-    Element_Info1(Ztring::ToZtring(substream_index));
+    Element_Info1(To_Text(substream_index));
 
     //Looks for corresponding group info (we take the last one found)
     size_t Group_Pos=(size_t)-1;
@@ -3697,7 +3697,7 @@ void File_Ac4::ac4_presentation_substream(size_t substream_index, size_t Substre
         b_pres_has_lfe=false;
 
     Element_Begin1(substream_type_Trace[Type_Ac4_Presentation_Substream]);
-    Element_Info1(Ztring::ToZtring(substream_index));
+    Element_Info1(To_Text(substream_index));
     BS_Begin();
     if (P.b_alternative)
     {
@@ -5243,7 +5243,7 @@ void File_Ac4::Get_V4(int8u Bits, int32u& Info, const char* Name)
             }
 
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE
@@ -5281,7 +5281,7 @@ void File_Ac4::Skip_V4(int8u  Bits, const char* Name)
             }
 
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE
@@ -5316,7 +5316,7 @@ void File_Ac4::Get_V4(int8u Bits1, int8u Bits2, int8u Flag_Value, int32u &Info, 
     if (Trace_Activated)
     {
         Param(Name, Info, Count);
-        Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+        Param_Info("("+To_Text(Count)+" bits)");
     }
     #endif
 }
@@ -5342,7 +5342,7 @@ void File_Ac4::Skip_V4(int8u Bits1, int8u Bits2, int8u Flag_Value, const char* N
     if (Trace_Activated)
     {
         Param(Name, Info, Count);
-        Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+        Param_Info("("+To_Text(Count)+" bits)");
     }
     #endif
 }
@@ -5380,7 +5380,7 @@ void File_Ac4::Get_V4(int8u Bits1, int8u Bits2, int8u Bits3, int8u Bits4, int32u
         if (Trace_Activated)
         {
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
     #endif //MEDIAINFO_TRACE
 }
@@ -5435,7 +5435,7 @@ void File_Ac4::Get_VB(int8u  &Info, const char* Name)
                 Count++;
             }
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE
@@ -5463,7 +5463,7 @@ void File_Ac4::Skip_VB(const char* Name)
             }
             while (BS->GetB());
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE

@@ -2233,9 +2233,9 @@ void File_Mpegv::Streams_Fill()
         if (FrameRate)
             Time_Begin+=((float64)Time_Begin_Frames)*1000/FrameRate;
         Fill(Stream_Video, 0, Video_Delay, Time_Begin, 0);
-        Fill(Stream_Video, 0, Video_Delay_Settings, Ztring(__T("drop_frame_flag="))+(group_start_drop_frame_flag?__T("1"):__T("0")));
-        Fill(Stream_Video, 0, Video_Delay_Settings, Ztring(__T("closed_gop="))+(group_start_closed_gop?__T("1"):__T("0")));
-        Fill(Stream_Video, 0, Video_Delay_Settings, Ztring(__T("broken_link="))+(group_start_broken_link?__T("1"):__T("0")));
+        Fill(Stream_Video, 0, Video_Delay_Settings, std::string("drop_frame_flag=")+(group_start_drop_frame_flag?"1":"0"));
+        Fill(Stream_Video, 0, Video_Delay_Settings, std::string("closed_gop=")+(group_start_closed_gop?"1":"0"));
+        Fill(Stream_Video, 0, Video_Delay_Settings, std::string("broken_link=")+(group_start_broken_link?"1":"0"));
         Fill(Stream_Video, 0, Video_Delay_Source, "Stream");
         Fill(Stream_Video, 0, Video_Delay_DropFrame, group_start_drop_frame_flag?"Yes":"No");
 
@@ -2446,15 +2446,15 @@ void File_Mpegv::Streams_Finish()
                     }
                     else
                         M=1;
-                Ztring GOP;
+                string GOP;
                 if (M_Max>1)
                 {
-                    GOP+=__T("M=");
-                    GOP+=Ztring::ToZtring(M_Max);
-                    GOP+=__T(", ");
+                    GOP+="M=";
+                    GOP+=To_Text(M_Max);
+                    GOP+=", ";
                 }
-                GOP+=__T("N=");
-                GOP+=Ztring::ToZtring(MaxCount_type.size());
+                GOP+="N=";
+                GOP+=To_Text(MaxCount_type.size());
                 Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP, true);
             }
             else
@@ -2924,7 +2924,7 @@ void File_Mpegv::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+        Header_Fill_Code2(start_code, To_Text_CC1(start_code));
     }
     else
     {
@@ -2939,7 +2939,7 @@ void File_Mpegv::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+        Header_Fill_Code2(start_code, To_Text_CC1(start_code));
     #if MEDIAINFO_TRACE
     }
     #endif //MEDIAINFO_TRACE
@@ -3509,11 +3509,11 @@ void File_Mpegv::slice_start()
         #if MEDIAINFO_TRACE
             if (Trace_Activated)
             {
-                Element_Info1(__T("Frame (decoding order) ")+Ztring::ToZtring(Frame_Count));
+                Element_Info1("Frame (decoding order) "+To_Text(Frame_Count));
                 if (Frame_Count_LastIFrame!=(int64u)-1)
-                    Element_Info1(__T("Frame (presentation order) ")+Ztring::ToZtring(Frame_Count_LastIFrame+temporal_reference));
-                Element_Info1(__T("picture_coding_type ")+Ztring().From_UTF8(Mpegv_picture_coding_type[picture_coding_type]));
-                Element_Info1(__T("temporal_reference ")+Ztring::ToZtring(temporal_reference));
+                    Element_Info1("Frame (presentation order) "+To_Text(Frame_Count_LastIFrame+temporal_reference));
+                Element_Info1("picture_coding_type "+Text_FromUTF8(Mpegv_picture_coding_type[picture_coding_type]));
+                Element_Info1("temporal_reference "+To_Text(temporal_reference));
                 if (FrameInfo.PTS!=(int64u)-1)
                     Element_Info1(__T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                 if (FrameInfo.DTS!=(int64u)-1)
@@ -3528,18 +3528,18 @@ void File_Mpegv::slice_start()
                     size_t Seconds=(size_t)(Time_End-(Hours*60*60*1000)-(Minutes*60*1000))/1000;
                     size_t Milli  =(size_t)(Time_End-(Hours*60*60*1000)-(Minutes*60*1000)-(Seconds*1000));
 
-                    Ztring Time;
-                    Time+=Ztring::ToZtring(Hours);
-                    Time+=__T(':');
-                    Time+=Ztring::ToZtring(Minutes);
-                    Time+=__T(':');
-                    Time+=Ztring::ToZtring(Seconds);
+                    string Time;
+                    Time+=To_Text(Hours);
+                    Time+=':';
+                    Time+=To_Text(Minutes);
+                    Time+=':';
+                    Time+=To_Text(Seconds);
                     if (FrameRate!=0)
                     {
-                        Time+=__T('.');
-                        Time+=Ztring::ToZtring(Milli);
+                        Time+='.';
+                        Time+=To_Text(Milli);
                     }
-                    Element_Info1(__T("time_code ")+Time);
+                    Element_Info1("time_code "+Time);
                 }
             }
         #endif //MEDIAINFO_TRACE
@@ -3701,7 +3701,7 @@ void File_Mpegv::slice_start()
             if (Macroblocks_Parse)
             {
                 macroblock_x++;
-                Element_Info1(Ztring::ToZtring(macroblock_x)+__T(" macroblocks"));
+                Element_Info1(To_Text(macroblock_x)+" macroblocks");
                 macroblock_x_PerFrame+=macroblock_x;
                 macroblock_y_PerFrame++;
             }
@@ -3864,14 +3864,14 @@ void File_Mpegv::slice_start_macroblock()
     do
     {
         Get_VL(macroblock_address_increment_Vlc, macroblock_address_increment, "macroblock_address_increment");
-        Element_Info1(__T("macroblock_address_increment=")+Ztring::ToZtring(Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to3));
+        Element_Info1("macroblock_address_increment="+To_Text(Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to3));
         if (macroblock_x!=(int64u)-1)
             macroblock_x+=Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to3;
     }
     while (Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to1==2); //Escape code
     if (macroblock_x==(int64u)-1)
         macroblock_x=0;
-    Element_Info1(__T("macroblock_x=")+Ztring::ToZtring(macroblock_x));
+    Element_Info1("macroblock_x="+To_Text(macroblock_x));
     Element_Trace_Begin1("macroblock_modes");
         vlc_fast* macroblock_type_X;
         switch(picture_coding_type)
@@ -3893,12 +3893,12 @@ void File_Mpegv::slice_start_macroblock()
             Element_Offset=Element_Size;
             return;
         }
-        Element_Info1(__T("macroblock_quant=")+Ztring::ToZtring(macroblock_type&macroblock_quant));
-        Element_Info1(__T("macroblock_motion_forward=")+Ztring::ToZtring(macroblock_type&macroblock_motion_forward));
-        Element_Info1(__T("macroblock_motion_backward=")+Ztring::ToZtring(macroblock_type&macroblock_motion_backward));
-        Element_Info1(__T("macroblock_pattern=")+Ztring::ToZtring(macroblock_type&macroblock_pattern));
-        Element_Info1(__T("macroblock_intra=")+Ztring::ToZtring(macroblock_type&macroblock_intra));
-        Element_Info1(__T("spatial_temporal_weight_code_flag=")+Ztring::ToZtring(macroblock_type&spatial_temporal_weight_code_flag));
+        Element_Info1("macroblock_quant="+To_Text(macroblock_type&macroblock_quant));
+        Element_Info1("macroblock_motion_forward="+To_Text(macroblock_type&macroblock_motion_forward));
+        Element_Info1("macroblock_motion_backward="+To_Text(macroblock_type&macroblock_motion_backward));
+        Element_Info1("macroblock_pattern="+To_Text(macroblock_type&macroblock_pattern));
+        Element_Info1("macroblock_intra="+To_Text(macroblock_type&macroblock_intra));
+        Element_Info1("spatial_temporal_weight_code_flag="+To_Text(macroblock_type&spatial_temporal_weight_code_flag));
         if (macroblock_type&spatial_temporal_weight_code_flag
          && spatial_temporal_weight_code_table_index)
             Get_S1 (2, spatial_temporal_weight_code,            "spatial_temporal_weight_code");
@@ -4067,7 +4067,7 @@ void File_Mpegv::slice_start_macroblock_coded_block_pattern()
                     break;
         default :   ;
     }
-    Element_Info1(Ztring::ToZtring((int16u)cbp, 2));
+    Element_Info1(To_Text((int16u)cbp, 2));
     Element_Trace_End0();
 }
 #endif //MEDIAINFO_MACROBLOCKS
@@ -5050,16 +5050,16 @@ void File_Mpegv::group_start()
         Get_SB (    closed_gop,                                 "closed_gop");
         Get_SB (    broken_link,                                "broken_link");
         BS_End();
-        Ztring Time;
-        Time+=Ztring::ToZtring(Hours);
-        Time+=__T(':');
-        Time+=Ztring::ToZtring(Minutes);
-        Time+=__T(':');
-        Time+=Ztring::ToZtring(Seconds);
+        string Time;
+        Time+=To_Text(Hours);
+        Time+=':';
+        Time+=To_Text(Minutes);
+        Time+=':';
+        Time+=To_Text(Seconds);
         if (FrameRate!=0)
         {
-            Time+=__T('.');
-            Time+=Ztring::ToZtring(Frames*1000/FrameRate, 0);
+            Time+='.';
+            Time+=To_Text(Frames*1000/FrameRate, 0);
         }
         Element_Info1(Time);
     }

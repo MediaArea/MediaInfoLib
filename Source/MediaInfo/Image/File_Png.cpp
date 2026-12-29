@@ -223,8 +223,8 @@ void File_Png::Streams_Finish()
         Fill(StreamKind, 0, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str(), Unlimited, true, true);
         auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
         Fill(StreamKind, 0, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str(), Unlimited, true, true);
-        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve(StreamKind, 0, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
+        string ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
+        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve_Value(StreamKind, 0, "ColorSpace").To_UTF8()) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
             Fill(StreamKind, 0, "ColorSpace", ColorSpace, true);
         Fill(StreamKind, 0, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1), Unlimited, true, true);
     }
@@ -361,7 +361,7 @@ void File_Png::Header_Parse()
     if (Chunk_Type==Elements::IDAT)
         Element_ThisIsAList(); // No need of the content
     Header_Fill_Size(12+Length); //+4 for CRC
-    Header_Fill_Code2(Chunk_Type, Ztring().From_CC4(Chunk_Type));
+    Header_Fill_Code2(Chunk_Type, To_Text_CC4(Chunk_Type));
 }
 
 //---------------------------------------------------------------------------
@@ -659,7 +659,7 @@ void File_Png::cICP()
 void File_Png::cLLI()
 {
     //Parsing
-    Ztring MaxCLL, MaxFALL;
+    string MaxCLL, MaxFALL;
     Get_LightLevel(MaxCLL, MaxFALL, 10000);
 
     FILLING_BEGIN();
@@ -879,7 +879,7 @@ void File_Png::iCCP()
 //---------------------------------------------------------------------------
 void File_Png::mDCV()
 {
-    Ztring MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
+    string MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
     Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance, MdcvFormat_Png);
 
     FILLING_BEGIN();

@@ -1833,7 +1833,7 @@ void File_Avc::Header_Parse()
     //Filling
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Header_Fill_Code2(nal_unit_type, Ztring().From_CC1(nal_unit_type));
+            Header_Fill_Code2(nal_unit_type, To_Text_CC1(nal_unit_type));
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);
@@ -1932,7 +1932,7 @@ void File_Avc::Data_Parse()
     //Zeroes, see Header_Parse()
     if (Element_Code==(int64u)-2)
     {
-        Element_Info1C(Trace_Activated, Ztring::ToZtring(Element_Size/(lengthSizeMinusOne+2))+__T(" NAL units of size 0"));
+        Element_Info1C(Trace_Activated, To_Text(Element_Size/(lengthSizeMinusOne+2))+" NAL units of size 0");
         Skip_XX(Element_Size,                                   "Data");
         return;
     }
@@ -2434,7 +2434,7 @@ void File_Avc::slice_header()
                         Trusted_IsNot("Problem in temporal references");
                         return;
                     }
-                    Element_Info1(__T("Offset of ")+Ztring::ToZtring(ToInsert));
+                    Element_Info1("Offset of "+To_Text(ToInsert));
                     TemporalReferences.insert(TemporalReferences.begin()+Base, ToInsert, NULL);
                     TemporalReferences_Offset+=ToInsert;
                     TemporalReferences_Offset_pic_order_cnt_lsb_Last += ToInsert;
@@ -2743,10 +2743,10 @@ void File_Avc::slice_header()
             if (Trace_Activated)
             {
                 Element_Info1(TemporalReferences_Offset_pic_order_cnt_lsb_Last);
-                Element_Info1((((*seq_parameter_set_Item)->frame_mbs_only_flag || !field_pic_flag)?__T("Frame "):(bottom_field_flag?__T("Field (Bottom) "):__T("Field (Top) ")))+Ztring::ToZtring(Frame_Count));
+                Element_Info1((((*seq_parameter_set_Item)->frame_mbs_only_flag || !field_pic_flag)?"Frame ":(bottom_field_flag?"Field (Bottom) ":"Field (Top) "))+To_Text(Frame_Count));
                 if (slice_type<9)
-                    Element_Info1(__T("slice_type ")+Ztring().From_UTF8(Avc_slice_type[slice_type]));
-                Element_Info1(__T("frame_num ")+Ztring::ToZtring(frame_num));
+                    Element_Info1("slice_type "+Text_FromUTF8(Avc_slice_type[slice_type]));
+                Element_Info1("frame_num "+To_Text(frame_num));
                 if ((*seq_parameter_set_Item)->vui_parameters && (*seq_parameter_set_Item)->vui_parameters->flags[fixed_frame_rate_flag])
                 {
                     if (FrameInfo.PCR!=(int64u)-1)
@@ -2757,9 +2757,9 @@ void File_Avc::slice_header()
                         Element_Info1(__T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                 }
                 if ((*seq_parameter_set_Item)->pic_order_cnt_type==0)
-                    Element_Info1(__T("pic_order_cnt_lsb ")+Ztring::ToZtring(pic_order_cnt_lsb));
+                    Element_Info1("pic_order_cnt_lsb "+To_Text(pic_order_cnt_lsb));
                 if (first_mb_in_slice)
-                    Element_Info1(__T("first_mb_in_slice ")+Ztring::ToZtring(first_mb_in_slice));
+                    Element_Info1("first_mb_in_slice "+To_Text(first_mb_in_slice));
             }
         #endif //MEDIAINFO_TRACE
 
@@ -3718,7 +3718,7 @@ void File_Avc::sei_message_user_data_unregistered_bluray_MDPM(int32u payloadSize
     payloadSize--;
     string DateTime0, DateTime1, DateTime2, Model0, Model1, Model2;
     int16u MakeName=(int16u)-1;
-    Ztring IrisFNumber;
+    string IrisFNumber;
     while (payloadSize >= 5)
     {
         Element_Begin0();
@@ -3790,7 +3790,7 @@ void File_Avc::sei_message_user_data_unregistered_bluray_MDPM(int32u payloadSize
                         int16u D, N;
                         Get_B2 (D,                              "D");
                         Get_B2 (N,                              "N");
-                        IrisFNumber.From_Number(((float64)D)/N, 6);
+                        IrisFNumber=To_Text(((float64)D)/N, 6);
                         Element_Info1(IrisFNumber);
                         }
                         break;
@@ -3890,7 +3890,7 @@ void File_Avc::consumer_camera_2()
     Skip_S1(8,                                                  "focal length");
     Skip_S1(1,                                                  "zen");
     Info_S1(3, zoom_U,                                          "units of e-zoom");
-    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1(__T("zoom=")+Ztring().From_Number(zoom_U+((float32)zoom_U)/10, 2));
+    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1("zoom="+To_Text(zoom_U+((float32)zoom_U)/10, 2));
     BS_End();
 }
 

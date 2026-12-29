@@ -2640,12 +2640,19 @@ Ztring InfoTable::Get(const Ztring& Key, size_t Pos) const
 }
 
 //---------------------------------------------------------------------------
-Ztring InfoTable::Get(const Ztring& Key, size_t Pos, const Ztring& WithValue, size_t WithValue_Pos) const
+std::string InfoTable::Get(const std::string& Key, size_t Pos) const
+{
+    const size_t Line=Find(Key);
+    return Line==Unknown?std::string():Text(Line, Pos);
+}
+
+//---------------------------------------------------------------------------
+std::string InfoTable::Get(const std::string& Key, size_t Pos, const std::string& WithValue, size_t WithValue_Pos) const
 {
     for (size_t Line=Find(Key); Line!=Unknown; Line=Find_Next(Line))
-        if (Get(Line, WithValue_Pos)==WithValue)
-            return Get(Line, Pos);
-    return Ztring();
+        if (Text(Line, WithValue_Pos)==WithValue)
+            return Text(Line, Pos);
+    return std::string();
 }
 
 //---------------------------------------------------------------------------
@@ -3222,7 +3229,7 @@ Ztring MediaInfo_Config::Input_Compressed_Get ()
 #endif //MEDIAINFO_COMPRESS
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo)
+std::string MediaInfo_Config::Format_Get (const std::string &Value, infoformat_t KindOfFormatInfo)
 {
     //Loading codec table if not yet done
     {
@@ -3284,7 +3291,7 @@ size_t MediaInfo_Config::Format_FromExtension(const Ztring &Extension)
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo)
+std::string MediaInfo_Config::Codec_Get (const std::string &Value, infocodec_t KindOfCodecInfo)
 {
     //Loading codec table if not yet done
     {
@@ -3297,7 +3304,7 @@ Ztring MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodec
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream)
+std::string MediaInfo_Config::Codec_Get (const std::string &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream)
 {
     //Loading codec table if not yet done
     {
@@ -3307,27 +3314,27 @@ Ztring MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodec
     }
 
     //Transform to text
-    Ztring KindOfStreamS;
+    std::string KindOfStreamS;
     switch (KindOfStream)
     {
-        case Stream_General  : KindOfStreamS=__T("G"); break;
-        case Stream_Video    : KindOfStreamS=__T("V"); break;
-        case Stream_Audio    : KindOfStreamS=__T("A"); break;
-        case Stream_Text     : KindOfStreamS=__T("T"); break;
-        case Stream_Image    : KindOfStreamS=__T("I"); break;
-        case Stream_Other : KindOfStreamS=__T("C"); break;
-        case Stream_Menu     : KindOfStreamS=__T("M"); break;
-        case Stream_Max      : KindOfStreamS=__T(" "); break;
+        case Stream_General  : KindOfStreamS="G"; break;
+        case Stream_Video    : KindOfStreamS="V"; break;
+        case Stream_Audio    : KindOfStreamS="A"; break;
+        case Stream_Text     : KindOfStreamS="T"; break;
+        case Stream_Image    : KindOfStreamS="I"; break;
+        case Stream_Other : KindOfStreamS="C"; break;
+        case Stream_Menu     : KindOfStreamS="M"; break;
+        case Stream_Max      : KindOfStreamS=" "; break;
     }
 
     return Codec.Get(Value, KindOfCodecInfo, KindOfStreamS, InfoCodec_KindOfStream);
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo)
+std::string MediaInfo_Config::CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const std::string &Value, infocodecid_t KindOfCodecIDInfo)
 {
     if (Format>=InfoCodecID_Format_Max || Format<0 || KindOfStream>=Stream_Max || KindOfStream<0)
-        return Ztring();
+        return std::string();
     {
     CriticalSectionLocker CSL(CS);
     if (CodecID[Format][KindOfStream].empty())
@@ -3385,10 +3392,10 @@ Ztring MediaInfo_Config::CodecID_Get (stream_t KindOfStream, infocodecid_format_
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo)
+std::string MediaInfo_Config::Library_Get (infolibrary_format_t Format, const std::string &Value, infolibrary_t KindOfLibraryInfo)
 {
     if (Format>=InfoLibrary_Format_Max || Format<0)
-        return Ztring();
+        return std::string();
     {
     CriticalSectionLocker CSL(CS);
     if (Library[Format].empty())
@@ -3407,7 +3414,7 @@ Ztring MediaInfo_Config::Library_Get (infolibrary_format_t Format, const Ztring 
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Iso639_1_Get (const Ztring &Value)
+std::string MediaInfo_Config::Iso639_1_Get (const std::string &Value)
 {
     //Loading codec table if not yet done
     {
@@ -3416,11 +3423,11 @@ Ztring MediaInfo_Config::Iso639_1_Get (const Ztring &Value)
         MediaInfo_Config_Iso639_1(Iso639_1);
     }
 
-    return Iso639_1.Get(Ztring(Value).MakeLowerCase(), 1);
+    return Iso639_1.Get(Text_LowerCase(Value), 1);
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Iso639_2_Get (const Ztring &Value)
+std::string MediaInfo_Config::Iso639_2_Get (const std::string &Value)
 {
     //Loading codec table if not yet done
     {
@@ -3429,17 +3436,16 @@ Ztring MediaInfo_Config::Iso639_2_Get (const Ztring &Value)
         MediaInfo_Config_Iso639_2(Iso639_2);
     }
 
-    return Iso639_2.Get(Ztring(Value).MakeLowerCase(), 1);
+    return Iso639_2.Get(Text_LowerCase(Value), 1);
 }
 
 //---------------------------------------------------------------------------
-const Ztring MediaInfo_Config::Iso639_Find (const Ztring &Value)
+std::string MediaInfo_Config::Iso639_Find (const std::string &Value)
 {
     CriticalSectionLocker CSL(CS);
     if (Language_Default.empty())
         MediaInfo_Config_DefaultLanguage(Language_Default);
-    Ztring Value_Lower(Value);
-    Value_Lower.MakeLowerCase();
+    const std::string Value_Lower=Text_LowerCase(Value);
 
     size_t Found=InfoTable::Unknown; //First one in the order of the keys
     for (size_t Line=0; Line<Language_Default.size(); Line++)
@@ -3448,26 +3454,26 @@ const Ztring MediaInfo_Config::Iso639_Find (const Ztring &Value)
         const char* End;
         if (!Language_Default.Field(Line, 0, Begin, End) || End-Begin<9 || strncmp(Begin, "Language_", 9))
             continue;
-        if (Language_Default.Get(Line, 1).MakeLowerCase()==Value_Lower && (Found==InfoTable::Unknown || Language_Default.Key_IsBefore(Line, Found)))
+        if (Text_LowerCase(Language_Default.Text(Line, 1))==Value_Lower && (Found==InfoTable::Unknown || Language_Default.Key_IsBefore(Line, Found)))
             Found=Line;
     }
     if (Found==InfoTable::Unknown)
-        return Ztring();
-    return Language_Default.Get(Found, 0).substr(9);
+        return std::string();
+    return Language_Default.Text(Found, 0).substr(9);
 }
 
 //---------------------------------------------------------------------------
-const Ztring MediaInfo_Config::Iso639_Translate (const Ztring &Value)
+std::string MediaInfo_Config::Iso639_Translate (const std::string &Value)
 {
-    Ztring Code(Value);
+    std::string Code(Value);
     if (Code.size()==3 && !MediaInfoLib::Config.Iso639_1_Get(Code).empty())
         Code=MediaInfoLib::Config.Iso639_1_Get(Code);
     if (Code.size()>3 && !MediaInfoLib::Config.Iso639_Find(Code).empty())
         Code=MediaInfoLib::Config.Iso639_Find(Code);
     if (Code.size()>3)
         return Value;
-    Ztring Language_Translated=MediaInfoLib::Config.Language_Get(__T("Language_")+Code);
-    if (Language_Translated.find(__T("Language_"))==0)
+    std::string Language_Translated=MediaInfoLib::Config.Language_Get("Language_"+Code);
+    if (Language_Translated.find("Language_")==0)
         return Value; //No translation found
     return Language_Translated;
 }

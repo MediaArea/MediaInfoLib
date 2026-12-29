@@ -125,14 +125,14 @@ static const char* ProRes_frame_type_ScanOrder(int8u frame_type)
 }
 
 //---------------------------------------------------------------------------
-static Ztring ProRes_creatorID(int32u creatorID)
+static std::string ProRes_creatorID(int32u creatorID)
 {
     switch (creatorID)
     {
-        case 0x61706C30 : return __T("Apple"); //apl0
-        case 0x61727269 : return __T("Arnold & Richter Cine Technik"); //arri
-        case 0x616A6130 : return __T("AJA Kona Hardware"); //aja0
-        default         : return Ztring().From_CC4(creatorID);
+        case 0x61706C30 : return "Apple"; //apl0
+        case 0x61727269 : return "Arnold & Richter Cine Technik"; //arri
+        case 0x616A6130 : return "AJA Kona Hardware"; //aja0
+        default         : return To_Text_CC4(creatorID);
     }
 }
 
@@ -176,7 +176,7 @@ void File_ProRes::Read_Buffer_OutOfBand()
                 Get_C4 (Size,                                   "Size");
                 Get_C4 (Name,                                   "Name");
             Element_End();
-            Element_Name1(Ztring().From_CC4(Name));
+            Element_Name1(To_Text_CC4(Name));
             switch (Name)
             {
                 case 0x41434C52: //ACLR
@@ -342,7 +342,7 @@ void File_ProRes::Read_Buffer_Continue()
                 Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transf_func), transf_func).c_str());
                 Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(colorMatrix), colorMatrix).c_str());
                 if (colorMatrix!=2)
-                    Fill(Stream_Video, 0, Video_ColorSpace, Ztring().From_UTF8(Mpegv_matrix_coefficients_ColorSpace(colorMatrix))+(alpha_info?__T("A"):__T("")), true);
+                    Fill(Stream_Video, 0, Video_ColorSpace, Text_FromUTF8(Mpegv_matrix_coefficients_ColorSpace(colorMatrix))+(alpha_info?"A":""), true);
             }
             else if (chrominance_factor==2)
                 Fill(Stream_Video, 0, Video_ColorSpace, alpha_info?"YUVA":"YUV", Unlimited, true, true); //We are sure it is YUV as there is subsampling

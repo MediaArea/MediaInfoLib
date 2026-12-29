@@ -704,9 +704,9 @@ void File_Riff::Streams_Finish ()
             if (!Delay.empty() && !Delay_Original.empty())
             {
                 Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Delay+Delay_Original).WithDecimals(0), true);
-                Ztring Delay_Source = Retrieve(Stream_Audio, StreamPos_Last, Audio_Delay_Source);
-                Ztring Delay_Original_Source = Retrieve(Stream_Audio, StreamPos_Last, Audio_Delay_Original_Source);
-                Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, Delay_Source+__T(" + ")+Delay_Original_Source, true);
+                string Delay_Source = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay_Source).To_UTF8();
+                string Delay_Original_Source = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay_Original_Source).To_UTF8();
+                Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, Delay_Source+" + "+Delay_Original_Source, true);
                 Clear(Stream_Audio, StreamPos_Last, Audio_Delay_Original);
                 Clear(Stream_Audio, StreamPos_Last, Audio_Delay_Original_Source);
             }
@@ -1143,7 +1143,7 @@ void File_Riff::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code2(Name, Ztring().From_CC4(Name));
+        Header_Fill_Code2(Name, To_Text_CC4(Name));
         Header_Fill_Size(Size_Complete);
         return;
     }
@@ -1339,7 +1339,7 @@ void File_Riff::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Size_Complete+8);
 }
 

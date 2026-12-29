@@ -320,7 +320,7 @@ void File_Ogg_SubElement::Header_Parse()
             }
         }
         //Filling
-        Header_Fill_Code2(Type, Ztring::ToZtring(Type, 16));
+        Header_Fill_Code2(Type, To_Text(Type, 16));
     }
     else
         //Filling

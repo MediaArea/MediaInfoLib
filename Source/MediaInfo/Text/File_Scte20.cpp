@@ -204,10 +204,10 @@ void File_Scte20::Read_Buffer_Continue()
             Skip_S1(5,                                          "line_offset");
             Get_S1 (8, cc_data_1,                               "cc_data_1");
             cc_data[0]=ReverseBits(cc_data_1);
-            Param_Info1(Ztring::ToZtring(cc_data[0], 16));
+            Param_Info1(To_Text(cc_data[0], 16));
             Get_S1 (8, cc_data_2,                               "cc_data_2");
             cc_data[1]=ReverseBits(cc_data_2);
-            Param_Info1(Ztring::ToZtring(cc_data[1], 16));
+            Param_Info1(To_Text(cc_data[1], 16));
             Mark_1_NoTrustError();
             if (field_number!=0 && picture_structure!=(int8u)-1 && picture_structure!=0)
             {

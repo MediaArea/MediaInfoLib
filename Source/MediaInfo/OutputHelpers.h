@@ -235,7 +235,6 @@ void Text_Replace(std::string& Text, const std::string& ToFind, const std::strin
 void Text_Replace_All(std::string& Text, const std::string& ToFind, const std::string& ReplaceBy);
 std::string Text_SubString(const std::string& Text, const std::string& Begin, const std::string& End);
 std::vector<std::string> Text_Split(const std::string& Text, const std::string& Separator);
-std::string Text_LowerCase(const std::string& Text);
 
 //Result of an export: line separator of the configuration and conversion for the public interface
 std::string Export_Finish(std::string& Text);

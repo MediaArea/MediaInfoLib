@@ -74,7 +74,7 @@ void File_Gif::Read_Buffer_Continue()
     }
 
     //Parsing
-    Ztring Version;
+    string Version;
     int16u Width, Height;
     int8u  BackgroundColorIndex, PixelAspectRatio, Resolution, GCT_Size;
     bool GCT_Flag, Sort;
@@ -89,7 +89,7 @@ void File_Gif::Read_Buffer_Continue()
         Get_SB (   GCT_Flag,                                    "Global Color Table Flag");
         Get_S1 (3, Resolution,                                  "Color Resolution");
         Get_SB (   Sort,                                        "Sort Flag to Global Color Table");
-        Get_S1 (3, GCT_Size,                                    "Size of Global Color Table"); const int16u GCT_Entries = 2 << GCT_Size; Param_Info1(Ztring::ToZtring(GCT_Entries));
+        Get_S1 (3, GCT_Size,                                    "Size of Global Color Table"); const int16u GCT_Entries = 2 << GCT_Size; Param_Info1(To_Text(GCT_Entries));
         BS_End();
         Get_L1 (BackgroundColorIndex,                           "Background Color Index");
         Get_L1 (PixelAspectRatio,                               "Pixel Aspect Ratio");
@@ -126,7 +126,7 @@ void File_Gif::Read_Buffer_Continue()
                         Skip_SB(                                    "Sort Flag");
                         Skip_SB(                                    "Reserved");
                         Skip_SB(                                    "Reserved");
-                        Get_S1 (3, GCT_Size,                        "Size of Local Color Table"); const int16u GCT_Entries = 2 << GCT_Size; Param_Info1(Ztring::ToZtring(GCT_Entries));
+                        Get_S1 (3, GCT_Size,                        "Size of Local Color Table"); const int16u GCT_Entries = 2 << GCT_Size; Param_Info1(To_Text(GCT_Entries));
                         BS_End();
                         Element_End0();
                         if (GCT_Flag) {
@@ -254,7 +254,7 @@ void File_Gif::Read_Buffer_Continue()
         Fill(StreamKind_Last, 0, "Height", Height);
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "GIF");
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format_Profile), Version);
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), __T("GIF")+Version);
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "GIF"+Version);
         if (PixelAspectRatio)
             Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant::Fraction(PixelAspectRatio+15, 64));
         if (RepeatCount != (int32u)-1) {

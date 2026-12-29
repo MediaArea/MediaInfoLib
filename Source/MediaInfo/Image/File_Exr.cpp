@@ -449,7 +449,7 @@ void File_Exr::channels()
 void File_Exr::comments ()
 {
     //Parsing
-    Ztring value;
+    string value;
     Get_UTF8(Element_Size, value,                               "value");
 
     //Filling

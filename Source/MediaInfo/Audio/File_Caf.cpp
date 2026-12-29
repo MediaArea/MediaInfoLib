@@ -123,7 +123,7 @@ void File_Caf::Header_Parse()
     Get_B8(ChunkSize,                                           "ChunkSize");
 
     //Filling
-    Header_Fill_Code2(ChunkType, Ztring().From_CC4(ChunkType));
+    Header_Fill_Code2(ChunkType, To_Text_CC4(ChunkType));
     Header_Fill_Size(12+ChunkSize);
 }
 

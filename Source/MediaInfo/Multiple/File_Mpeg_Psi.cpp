@@ -861,7 +861,7 @@ void File_Mpeg_Psi::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(table_id, Ztring().From_Number(table_id, 16));
+    Header_Fill_Code2(table_id, To_Text(table_id, 16));
     Header_Fill_Size(3+section_length);
 }
 
@@ -882,10 +882,10 @@ void File_Mpeg_Psi::Data_Parse()
         Get_B2(     table_id_extension,                         Mpeg_Psi_table_id_extension(table_id)); Element_Name1(Ztring(Mpeg_Psi_table_id_extension(table_id))+__T("=")+Ztring::ToZtring_From_CC2(table_id_extension));
         BS_Begin();
         Skip_S1( 2,                                             "reserved");
-        Get_S1 ( 5, version_number,                             "version_number"); Element_Info1(__T("Version=")+Ztring::ToZtring(version_number));
+        Get_S1 ( 5, version_number,                             "version_number"); Element_Info1("Version="+To_Text(version_number));
         Get_SB (    current_next_indicator,                     "current_next_indicator");
         BS_End();
-        Info_B1(    section_number,                             "section_number"); Element_Info1(__T("Section=")+Ztring::ToZtring(section_number));
+        Info_B1(    section_number,                             "section_number"); Element_Info1("Section="+To_Text(section_number));
         Skip_B1(                                                "last_section_number");
     }
     else if (table_id==0xC1)
@@ -1097,7 +1097,7 @@ void File_Mpeg_Psi::program_stream_map()
         Get_B1 (elementary_stream_id,                           "elementary_stream_id");
         Get_B2 (ES_info_length,                                 "ES_info_length");
         Descriptors_Size=ES_info_length;
-        Element_Name1(Ztring::ToZtring(elementary_stream_id, 16));
+        Element_Name1(To_Text(elementary_stream_id, 16));
         if (elementary_stream_id==0xFD && !single_extension_stream_flag)
         {
             Skip_S1(8,                                          "pseudo_descriptor_tag");
@@ -1162,7 +1162,7 @@ void File_Mpeg_Psi::Table_00()
         Get_B2 (    program_number,                             "program_number");
         BS_Begin();
         Skip_S1( 3,                                             "reserved");
-        Get_S2 ( 13, elementary_PID,                            program_number?"program_map_PID":"network_PID"); Element_Info1(Ztring::ToZtring_From_CC2(elementary_PID));
+        Get_S2 ( 13, elementary_PID,                            program_number?"program_map_PID":"network_PID"); Element_Info1(To_Text_CC2(elementary_PID));
         BS_End();
         Element_End0();
 
@@ -1351,7 +1351,7 @@ void File_Mpeg_Psi::Table_02()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(elementary_PID));
+        Element_End1(To_Text_CC2(elementary_PID));
     }
 
     FILLING_BEGIN();
@@ -1524,7 +1524,7 @@ void File_Mpeg_Psi::Table_42()
             if (Descriptors_Size>0)
                 Descriptors();
 
-            Element_End1(Ztring::ToZtring_From_CC2(program_number));
+            Element_End1(To_Text_CC2(program_number));
         }
         else
         {
@@ -1582,7 +1582,7 @@ void File_Mpeg_Psi::Table_4E()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(event_id));
+        Element_End1(To_Text_CC2(event_id));
 
         FILLING_BEGIN();
             complete_stream::transport_stream::program& progItem = Complete_Stream->Transport_Streams[transport_stream_id].Programs[table_id_extension];
@@ -1685,7 +1685,7 @@ void File_Mpeg_Psi::Table_7F()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(program_number));
+        Element_End1(To_Text_CC2(program_number));
     }
 }
 
@@ -1790,7 +1790,7 @@ void File_Mpeg_Psi::Table_C7()
 
         Element_Info1(Mpeg_Psi_ATSC_table_type(table_type));
         Element_Info1C((table_type>=0x0100), table_type%0x100);
-        Element_End1(Ztring::ToZtring_From_CC2(table_type_PID));
+        Element_End1(To_Text_CC2(table_type_PID));
 
         FILLING_BEGIN();
             if (Complete_Stream->Streams[table_type_PID]->Kind==complete_stream::stream::unknown && table_type!=0x0001 && table_type!=0x0003) //Not activing current_next_indicator='0'
@@ -1845,7 +1845,7 @@ void File_Mpeg_Psi::Table_C7()
 void File_Mpeg_Psi::Table_C9()
 {
     //Parsing
-    Ztring short_name;
+    string short_name;
     int8u num_channels_in_section;
     Skip_B1(                                                    "protocol_version");
     Get_B1 (    num_channels_in_section,                        "num_channels_in_section");
@@ -1903,9 +1903,9 @@ void File_Mpeg_Psi::Table_C9()
         FILLING_BEGIN();
             if (!Config->File_MpegTs_Atsc_transport_stream_id_Trust_Get())
                 table_id_extension=Complete_Stream->transport_stream_id;
-            Ztring Channel=Ztring::ToZtring(major_channel_number);
+            string Channel=To_Text(major_channel_number);
             if (minor_channel_number)
-                Channel+=__T("-")+Ztring::ToZtring(minor_channel_number);
+                Channel+="-"+To_Text(minor_channel_number);
             if (minor_channel_number==0 || program_number==0xFFFF)
             {
                 Complete_Stream->Transport_Streams[table_id_extension].Infos["ServiceName"]=short_name;
@@ -1931,7 +1931,7 @@ void File_Mpeg_Psi::Table_C9()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(program_number));
+        Element_End1(To_Text_CC2(program_number));
     }
 
     BS_Begin();
@@ -2032,7 +2032,7 @@ void File_Mpeg_Psi::Table_CB()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(event_id));
+        Element_End1(To_Text_CC2(event_id));
 
         FILLING_BEGIN();
             Complete_Stream->Sources[table_id_extension].ATSC_EPG_Blocks[Complete_Stream->Streams[pid]->table_type].Events[event_id].start_time=start_time;

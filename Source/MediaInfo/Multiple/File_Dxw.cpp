@@ -93,20 +93,20 @@ bool File_Dxw::FileHeader_Begin()
                         Attribute=Track->Attribute("type");
                         if (Attribute)
                         {
-                            Ztring StreamKind; StreamKind.From_UTF8(Attribute);
-                            if (StreamKind==__T("video"))
+                            string StreamKind=Text_FromUTF8(Attribute);
+                            if (StreamKind=="video")
                                  Sequence->StreamKind=Stream_Video;
-                            if (StreamKind==__T("audio"))
+                            if (StreamKind=="audio")
                                  Sequence->StreamKind=Stream_Audio;
-                            if (StreamKind==__T("data"))
+                            if (StreamKind=="data")
                                  Sequence->StreamKind=Stream_Text; //Not sure this is a right mapping, but this is only used when file is missing
                         }
 
                         Attribute=Track->Attribute("source");
                         if (Attribute)
                         {
-                            Ztring StreamKind; StreamKind.From_UTF8(Attribute);
-                            if (StreamKind==__T("main"))
+                            string StreamKind=Text_FromUTF8(Attribute);
+                            if (StreamKind=="main")
                                  Sequence->IsMain=true;
                         }
 
@@ -127,12 +127,12 @@ bool File_Dxw::FileHeader_Begin()
                         Attribute=Track->Attribute("type");
                         if (Attribute)
                         {
-                            Ztring StreamKind; StreamKind.From_UTF8(Attribute);
-                            if (StreamKind==__T("video"))
+                            string StreamKind=Text_FromUTF8(Attribute);
+                            if (StreamKind=="video")
                                  Sequence->StreamKind=Stream_Video;
-                            if (StreamKind==__T("audio"))
+                            if (StreamKind=="audio")
                                  Sequence->StreamKind=Stream_Audio;
-                            if (StreamKind==__T("data"))
+                            if (StreamKind=="data")
                                  Sequence->StreamKind=Stream_Text; //Not sure this is a right mapping, but this is only used when file is missing
                         }
 

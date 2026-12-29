@@ -800,7 +800,7 @@ void File_Lxf::Header_Parse()
         Skip_XX(HeaderSize-Element_Offset,                      "Unknown");
 
     //Filling
-    Header_Fill_Code2(Type>2?(int64u)-1:Type, Ztring::ToZtring(Type)); //Other codes are for the streams of a packet
+    Header_Fill_Code2(Type>2?(int64u)-1:Type, To_Text(Type)); //Other codes are for the streams of a packet
     Header_Fill_Size(HeaderSize+BlockSize);
 
     FILLING_BEGIN();
@@ -1037,7 +1037,7 @@ void File_Lxf::Header_Meta()
                             break;
                 case  1 :   //Codec Where Recorded
                             {
-                            Ztring Library;
+                            string Library;
                             Get_UTF8(Size, Library,             "Codec Where Recorded");
                             Fill(Stream_General, 0, General_Encoded_Library, Library);
                             }
@@ -1120,7 +1120,7 @@ void File_Lxf::Header_Meta()
                             break;
                 case  7 :   //User Name
                             {
-                            Ztring Channel;
+                            string Channel;
                             Get_UTF16L(Size, Channel,           "User Name");
                             Fill(Stream_General, 0, General_EncodedBy, Channel);
                             }
@@ -1150,7 +1150,7 @@ void File_Lxf::Header_Meta()
                             break;
                 case 13 :   //Extended Agency
                             {
-                            Ztring Title;
+                            string Title;
                             Get_UTF16L(Size, Title,             "Extended Agency");
                             Fill(Stream_General, 0, General_EncodedBy, Title);
                             }
@@ -1160,7 +1160,7 @@ void File_Lxf::Header_Meta()
                 case 16 :   //User-definable Field
                 case 17 :   //User-definable Field
                             {
-                            Ztring Comment;
+                            string Comment;
                             Get_UTF16L(Size, Comment,           "User-definable Field");
                             Fill(Stream_General, 0, General_Comment, Comment);
                             }

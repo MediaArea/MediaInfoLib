@@ -470,7 +470,7 @@ void File_Wvpk::Data_Parse()
                     Size=0; //Problem!
                 else
                     Size=word_size*2-(odd_size?1:0);
-                Element_Name1(Ztring().From_CC1(id));
+                Element_Name1(To_Text_CC1(id));
                 switch (id)
                 {
                     case 0x07 : id_07(); break;
@@ -509,10 +509,10 @@ void File_Wvpk::Data_Parse_Fill()
     //Filling
     File__Tags_Helper::Stream_Prepare(Stream_Audio);
     Fill(Stream_Audio, 0, Audio_Format, "WavPack");
-    Ztring Version_Minor=Ztring::ToZtring(version%0x100);
+    string Version_Minor=To_Text(version%0x100);
     if (Version_Minor.size()==1)
-        Version_Minor.insert(0, 1, __T('0'));
-    Fill(Stream_Audio, 0, Audio_Format_Profile, Ztring::ToZtring(version/0x100)+__T('.')+Version_Minor);
+        Version_Minor.insert(0, 1, '0');
+    Fill(Stream_Audio, 0, Audio_Format_Profile, To_Text(version/0x100)+'.'+Version_Minor);
     Fill(Stream_Audio, 0, Audio_Codec, "Wavpack");
     if (!dsf)
         Fill(Stream_Audio, 0, Audio_BitDepth, Wvpk_Resolution[(resolution1?1:0)*2+(resolution0?1:0)]);
@@ -632,8 +632,7 @@ void File_Wvpk::id_26()
     Get_B16(MD5Stored,                                          "16-byte MD5 sum of raw audio data");
 
     FILLING_BEGIN();
-    Ztring MD5_PerItem;
-    MD5_PerItem.From_UTF8(uint128toString(MD5Stored, 16));
+    string MD5_PerItem=Text_FromUTF8(uint128toString(MD5Stored, 16));
     while (MD5_PerItem.size() < 32)
         MD5_PerItem.insert(MD5_PerItem.begin(), '0'); //Padding with 0, this must be a 32-byte string
     Fill(Stream_Audio, 0, "MD5_Unencoded", MD5_PerItem);

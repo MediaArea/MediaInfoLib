@@ -947,16 +947,16 @@ string Angles2KnownChannelName(angles& Angles)
 
 //---------------------------------------------------------------------------
 extern int32u AC3_bed_channel_assignment_mask_2_nonstd(int16u bed_channel_assignment_mask);
-extern Ztring AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(int32u nonstd_bed_channel_assignment_mask);
+extern std::string AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(int32u nonstd_bed_channel_assignment_mask);
 size_t BedChannelConfiguration_ChannelCount(int32u nonstd_bed_channel_assignment_mask)
 {
-    Ztring BedChannelConfiguration=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
+    string BedChannelConfiguration=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
     size_t BedChannelCount=0;
     if (!BedChannelConfiguration.empty())
         for (size_t i=0; i<BedChannelConfiguration.size();)
         {
             BedChannelCount++;
-            i=BedChannelConfiguration.find(__T(' '), i+1);
+            i=BedChannelConfiguration.find(' ', i+1);
         }
     return BedChannelCount;
 }
@@ -1067,13 +1067,13 @@ void File_DolbyE::Streams_Fill_PerProgram(size_t program)
         {
             float GuardBand_Before_Initial_Duration=GuardBand_Before_Initial*8/BitRate;
             Fill(Stream_Audio, program, "GuardBand_Before", GuardBand_Before_Initial_Duration, 9);
-            Fill(Stream_Audio, program, "GuardBand_Before/String", Ztring::ToZtring(GuardBand_Before_Initial_Duration*1000000, 0)+Ztring().From_UTF8(" \xC2\xB5s")); //0xC2 0xB5 = micro sign
+            Fill(Stream_Audio, program, "GuardBand_Before/String", To_Text(GuardBand_Before_Initial_Duration*1000000, 0)+Text_FromUTF8(" \xC2\xB5s")); //0xC2 0xB5 = micro sign
             Fill_SetOptions(Stream_Audio, program, "GuardBand_Before", "N NT");
             Fill_SetOptions(Stream_Audio, program, "GuardBand_Before/String", "Y NT");
 
             float GuardBand_After_Initial_Duration=GuardBand_After_Initial*8/BitRate;
             Fill(Stream_Audio, program, "GuardBand_After", GuardBand_After_Initial_Duration, 9);
-            Fill(Stream_Audio, program, "GuardBand_After/String", Ztring::ToZtring(GuardBand_After_Initial_Duration*1000000, 0)+Ztring().From_UTF8(" \xC2\xB5s")); //0xC2 0xB5 = micro sign
+            Fill(Stream_Audio, program, "GuardBand_After/String", To_Text(GuardBand_After_Initial_Duration*1000000, 0)+Text_FromUTF8(" \xC2\xB5s")); //0xC2 0xB5 = micro sign
             Fill_SetOptions(Stream_Audio, program, "GuardBand_After", "N NT");
             Fill_SetOptions(Stream_Audio, program, "GuardBand_After/String", "Y NT");
         }
@@ -1242,7 +1242,7 @@ void File_DolbyE::Streams_Fill_ED2()
 
         string Summary;
         if (Summary.empty())
-            Summary=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_masks[p]).To_UTF8();
+            Summary=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_masks[p]);
         if (Summary.empty())
             Summary="Yes";
 
@@ -1341,7 +1341,7 @@ void File_DolbyE::Streams_Fill_ED2()
         string P=("Object"+To_Text(p));
 
         // From OAMD
-        Ztring Position_Cartesian;
+        string Position_Cartesian;
         string Position_Polar;
         string ChannelLayout;
         if (Bed_Object_Count<ObjectElements.size() && p<ObjectElements.size()-Bed_Object_Count && !ObjectElements[Bed_Object_Count+p].Alts.empty())
@@ -1353,7 +1353,7 @@ void File_DolbyE::Streams_Fill_ED2()
                 int x_32k=mgi_bitstream_val_to_Q15(DynObject_Current.pos3d_x_bits, 6);
                 int y_32k=mgi_bitstream_val_to_Q15(DynObject_Current.pos3d_y_bits, 6);
                 int z_32k=mgi_bitstream_pos_z_to_Q15(DynObject_Current.pos3d_z_sig, DynObject_Current.pos3d_z_bits);
-                Position_Cartesian=__T("x=")+Ztring::ToZtring((((float)x_32k)*2-32768)/32768, 1)+__T(" y=")+Ztring::ToZtring((((float)y_32k)*2-32768)/32768, 1)+__T(" z=")+Ztring::ToZtring(((float)z_32k)/32768, 1);
+                Position_Cartesian="x="+To_Text((((float)x_32k)*2-32768)/32768, 1)+" y="+To_Text((((float)y_32k)*2-32768)/32768, 1)+" z="+To_Text(((float)z_32k)/32768, 1);
                 angles Angles=mgi_bitstream_pos_ToAngles(x_32k, y_32k, z_32k);
                 Position_Polar=Angles2String(Angles);
                 ChannelLayout=Angles2KnownChannelName(Angles);
@@ -1421,7 +1421,7 @@ void File_DolbyE::Streams_Fill_ED2()
         for (size_t a=0; a<DynObject.Alts.size(); a++)
         {
             const dyn_object::dyn_object_alt& DynObject_Current=DynObject.Alts[a];
-            Ztring Position_Cartesian;
+            string Position_Cartesian;
             string Position_Polar;
             string ChannelLayout;
             if (DynObject_Current.pos3d_x_bits!=(int8u)-1)
@@ -1429,7 +1429,7 @@ void File_DolbyE::Streams_Fill_ED2()
                 int x_32k=mgi_bitstream_val_to_Q15(DynObject_Current.pos3d_x_bits, 6);
                 int y_32k=mgi_bitstream_val_to_Q15(DynObject_Current.pos3d_y_bits, 6);
                 int z_32k=mgi_bitstream_pos_z_to_Q15(DynObject_Current.pos3d_z_sig, DynObject_Current.pos3d_z_bits);
-                Position_Cartesian=__T("x=")+Ztring::ToZtring((((float)x_32k)*2-32768)/32768, 1)+__T(" y=")+Ztring::ToZtring((((float)y_32k)*2-32768)/32768, 1)+__T(" z=")+Ztring::ToZtring(((float)z_32k)/32768, 1);
+                Position_Cartesian="x="+To_Text((((float)x_32k)*2-32768)/32768, 1)+" y="+To_Text((((float)y_32k)*2-32768)/32768, 1)+" z="+To_Text(((float)z_32k)/32768, 1);
                 angles Angles=mgi_bitstream_pos_ToAngles(x_32k, y_32k, z_32k);
                 Position_Polar=Angles2String(Angles);
                 ChannelLayout=Angles2KnownChannelName(Angles);
@@ -1726,7 +1726,7 @@ void File_DolbyE::Data_Parse()
 
             Element_Info1(GuardBand_Before);
             float64 GuardBand_Before_Duration=((float64)GuardBand_Before)/BytesPerSecond;
-            Ztring GuardBand_Before_String=__T("GuardBand_Begin ")+Ztring::ToZtring(GuardBand_Before)+__T(" (")+Ztring::ToZtring(GuardBand_Before_Duration*1000000, 0)+Ztring().From_UTF8(" \xC2\xB5s"); //0xC2 0xB5 = micro sign
+            string GuardBand_Before_String="GuardBand_Begin "+To_Text(GuardBand_Before)+" ("+To_Text(GuardBand_Before_Duration*1000000, 0)+Text_FromUTF8(" \xC2\xB5s"); //0xC2 0xB5 = micro sign
             Element_Info1(GuardBand_Before_String);
             }
         }
@@ -3086,7 +3086,7 @@ void File_DolbyE::Get_V4(int8u Bits, int8u MaxLoops, int32u& Info, const char* N
             }
 
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE
@@ -3129,7 +3129,7 @@ void File_DolbyE::Get_V4(int8u Bits, int32u& Info, const char* Name)
             }
 
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE
@@ -3177,7 +3177,7 @@ void File_DolbyE::Skip_V4(int8u  Bits, const char* Name)
             }
 
             Param(Name, Info, Count);
-            Param_Info(__T("(")+Ztring::ToZtring(Count)+__T(" bits)"));
+            Param_Info("("+To_Text(Count)+" bits)");
         }
         else
     #endif //MEDIAINFO_TRACE
@@ -3256,8 +3256,8 @@ void File_DolbyE::audio_segment()
             //    Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
         #endif //MEDIAINFO_TRACE
 
-        Element_Begin1(__T("Channel ")+Ztring::ToZtring(Channel));
-        Element_Info1(Ztring::ToZtring(channel_subsegment_size[Channel])+__T(" words"));
+        Element_Begin1("Channel "+To_Text(Channel));
+        Element_Info1(To_Text(channel_subsegment_size[Channel])+" words");
         Skip_BS(channel_subsegment_size[Channel]*bit_depth,     "channel_subsegment");
         Element_End0();
         if ((Channel%(DolbyE_Channels[program_config]/2))==DolbyE_Channels[program_config]/2-1)
@@ -3454,8 +3454,8 @@ void File_DolbyE::audio_extension_segment()
             //    Pos_Begin=Buffer_Offset*8+(size_t)Element_Size*8-Data_BS_Remain();
         #endif //MEDIAINFO_TRACE
 
-        Element_Begin1(__T("Channel ")+Ztring::ToZtring(Channel));
-        Element_Info1(Ztring::ToZtring(channel_subsegment_size[Channel])+__T(" words"));
+        Element_Begin1("Channel "+To_Text(Channel));
+        Element_Info1(To_Text(channel_subsegment_size[Channel])+" words");
         Skip_BS(channel_subsegment_size[Channel]*bit_depth,     "channel_subsegment");
         Element_End0();
         if ((Channel%(DolbyE_Channels[program_config]/2))==DolbyE_Channels[program_config]/2-1)
@@ -3660,12 +3660,12 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
         Get_S1 (1, meta[ac3_suratton],                      "ac3_suratton");
         Get_S1 (1, meta[ac3_rfpremphon],                    "ac3_rfpremphon");
         Get_S1 (1, meta[ac3_compre],                        "ac3_compre");
-        Get_S1 (8, meta[ac3_compr1],                        "ac3_compr1"); Param_Info2C(meta[ac3_compre], Ztring::ToZtring(meta[ac3_compr1]?(AC3_compr[meta[ac3_compr1]>>4]+20*std::log10(((float)(0x10+(meta[ac3_compr1]&0x0F)))/32)):0, 2), " dB");
+        Get_S1 (8, meta[ac3_compr1],                        "ac3_compr1"); Param_Info2C(meta[ac3_compre], To_Text(meta[ac3_compr1]?(AC3_compr[meta[ac3_compr1]>>4]+20*std::log10(((float)(0x10+(meta[ac3_compr1]&0x0F)))/32)):0, 2), " dB");
         Get_S1 (1, meta[ac3_dynrnge],                       "ac3_dynrnge");
-        Get_S1 (8, meta[ac3_dynrng1],                       "ac3_dynrng1"); Param_Info2C(meta[ac3_dynrnge], Ztring::ToZtring(meta[ac3_dynrng1]?(AC3_dynrng[meta[ac3_dynrng1]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng1]&0x1F)))/64)):0, 2), " dB");
-        Get_S1 (8, meta[ac3_dynrng2],                       "ac3_dynrng2"); Param_Info2C(meta[ac3_dynrnge], Ztring::ToZtring(meta[ac3_dynrng2]?(AC3_dynrng[meta[ac3_dynrng2]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng2]&0x1F)))/64)):0, 2), " dB");
-        Get_S1 (8, meta[ac3_dynrng3],                       "ac3_dynrng3"); Param_Info2C(meta[ac3_dynrnge], Ztring::ToZtring(meta[ac3_dynrng3]?(AC3_dynrng[meta[ac3_dynrng3]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng3]&0x1F)))/64)):0, 2), " dB");
-        Get_S1 (8, meta[ac3_dynrng4],                       "ac3_dynrng4"); Param_Info2C(meta[ac3_dynrnge], Ztring::ToZtring(meta[ac3_dynrng4]?(AC3_dynrng[meta[ac3_dynrng4]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng4]&0x1F)))/64)):0, 2), " dB");
+        Get_S1 (8, meta[ac3_dynrng1],                       "ac3_dynrng1"); Param_Info2C(meta[ac3_dynrnge], To_Text(meta[ac3_dynrng1]?(AC3_dynrng[meta[ac3_dynrng1]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng1]&0x1F)))/64)):0, 2), " dB");
+        Get_S1 (8, meta[ac3_dynrng2],                       "ac3_dynrng2"); Param_Info2C(meta[ac3_dynrnge], To_Text(meta[ac3_dynrng2]?(AC3_dynrng[meta[ac3_dynrng2]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng2]&0x1F)))/64)):0, 2), " dB");
+        Get_S1 (8, meta[ac3_dynrng3],                       "ac3_dynrng3"); Param_Info2C(meta[ac3_dynrnge], To_Text(meta[ac3_dynrng3]?(AC3_dynrng[meta[ac3_dynrng3]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng3]&0x1F)))/64)):0, 2), " dB");
+        Get_S1 (8, meta[ac3_dynrng4],                       "ac3_dynrng4"); Param_Info2C(meta[ac3_dynrnge], To_Text(meta[ac3_dynrng4]?(AC3_dynrng[meta[ac3_dynrng4]>>5]+20*std::log10(((float)(0x20+(meta[ac3_dynrng4]&0x1F)))/64)):0, 2), " dB");
         Element_End0();
 
         FILLING_BEGIN()
@@ -3685,13 +3685,13 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata ServiceKind", "N NTY");
                 Fill(Stream_Audio, program, "AC3_Metadata ServiceKind/String", AC3_Mode_String[AC3_Mode_Pos(meta[ac3_bsmod], meta[ac3_acmod])]);
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata ServiceKind/String", "Y NTN");
-                Ztring ChannelPositions; ChannelPositions.From_UTF8(AC3_ChannelPositions[meta[ac3_acmod]]);
-                Ztring ChannelPositions2; ChannelPositions2.From_UTF8(AC3_ChannelPositions2[meta[ac3_acmod]]);
-                Ztring ChannelLayout; ChannelLayout.From_UTF8(meta[ac3_lfeon] ? AC3_ChannelLayout_lfeon[meta[ac3_acmod]] : AC3_ChannelLayout_lfeoff[meta[ac3_acmod]]);
+                string ChannelPositions=Text_FromUTF8(AC3_ChannelPositions[meta[ac3_acmod]]);
+                string ChannelPositions2=Text_FromUTF8(AC3_ChannelPositions2[meta[ac3_acmod]]);
+                string ChannelLayout=Text_FromUTF8(meta[ac3_lfeon] ? AC3_ChannelLayout_lfeon[meta[ac3_acmod]] : AC3_ChannelLayout_lfeoff[meta[ac3_acmod]]);
                 if (meta[ac3_lfeon])
                 {
-                    ChannelPositions += __T(", LFE");
-                    ChannelPositions2 += __T(".1");
+                    ChannelPositions += ", LFE";
+                    ChannelPositions2 += ".1";
                 }
                 Fill(Stream_Audio, program, "AC3_Metadata ChannelLayout", ChannelLayout);
 

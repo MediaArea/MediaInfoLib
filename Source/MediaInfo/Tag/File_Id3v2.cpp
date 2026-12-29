@@ -543,11 +543,11 @@ void File_Id3v2::Header_Parse()
     }
 
     //Filling
-    Ztring ToShow;
+    string ToShow;
     if (Id3v2_Version==2)
-        ToShow.From_CC3(Frame_ID);
+        ToShow=To_Text_CC3(Frame_ID);
     else
-        ToShow.From_CC4(Frame_ID);
+        ToShow=To_Text_CC4(Frame_ID);
     Header_Fill_Code(Frame_ID, ToShow);
     Header_Fill_Size(Element_Offset+Size);
 }
@@ -1177,14 +1177,14 @@ void File_Id3v2::WXXX()
 
 //---------------------------------------------------------------------------
 // Olympus voice recorder date, "YYMMDDhhmmss" in local time
-static Ztring Id3v2_Olympus_Date(const string& Value)
+static std::string Id3v2_Olympus_Date(const string& Value)
 {
     if (Value.size()!=12)
-        return Ztring();
+        return std::string();
     for (const auto Digit : Value)
         if (Digit<'0' || Digit>'9')
-            return Ztring();
-    return Ztring().From_UTF8("20"+Value.substr(0, 2)+'-'+Value.substr(2, 2)+'-'+Value.substr(4, 2)+' '+Value.substr(6, 2)+':'+Value.substr(8, 2)+':'+Value.substr(10, 2));
+            return std::string();
+    return "20"+Value.substr(0, 2)+'-'+Value.substr(2, 2)+'-'+Value.substr(4, 2)+' '+Value.substr(6, 2)+':'+Value.substr(8, 2)+':'+Value.substr(10, 2);
 }
 
 //---------------------------------------------------------------------------

@@ -96,7 +96,7 @@ void File_Nut::Header_Parse()
         if (forward_ptr>4096)
             Skip_B4(                                            "header_checksum");
 
-        Header_Fill_Code2(startcode, Ztring().From_Number(startcode, 16)); //Quick filling for CC8 with text
+        Header_Fill_Code2(startcode, To_Text(startcode, 16)); //Quick filling for CC8 with text
         Header_Fill_Size(Element_Offset+forward_ptr); //4 for cheksum
 
     }

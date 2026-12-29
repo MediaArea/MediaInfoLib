@@ -162,21 +162,21 @@ namespace Elements
 }
 
 //---------------------------------------------------------------------------
-static Ztring Mpeg4_Encoded_Library(int32u Vendor)
+static std::string Mpeg4_Encoded_Library(int32u Vendor)
 {
     switch (Vendor)
     {
-        case 0x33495658 : return __T("3ivX");                //3IVX
-        case 0x6170706C : return __T("Apple QuickTime");     //appl
-        case 0x6E696B6F : return __T("Nikon");               //niko
-        case 0x6F6C796D : return __T("Olympus");             //olym
-        case 0x6F6D6E65 : return __T("Omneon");              //omne
-        default: return Ztring().From_CC4(Vendor);
+        case 0x33495658 : return "3ivX";                //3IVX
+        case 0x6170706C : return "Apple QuickTime";     //appl
+        case 0x6E696B6F : return "Nikon";               //niko
+        case 0x6F6C796D : return "Olympus";             //olym
+        case 0x6F6D6E65 : return "Omneon";              //omne
+        default: return To_Text_CC4(Vendor);
     }
 }
 
 //---------------------------------------------------------------------------
-static Ztring Mpeg4_Language_Apple(int16u Language)
+static std::string Mpeg4_Language_Apple(int16u Language)
 {
     static const int16u ListSize=106;
     static const char* Languages[ListSize] = {
@@ -290,15 +290,15 @@ static Ztring Mpeg4_Language_Apple(int16u Language)
     };
 
     if (Language>=95 && Language<128)
-        return Ztring::ToZtring(Language); // Undefined / reserved gap in QuickTime language codes
+        return To_Text(Language); // Undefined / reserved gap in QuickTime language codes
 
     if (Language>=128)
         Language-=(128-95); // Gap in the list
 
     if (Language>=ListSize)
-        return Ztring::ToZtring(Language);
+        return To_Text(Language);
 
-    return Ztring().From_UTF8(Languages[Language]);
+    return Languages[Language];
 }
 
 //---------------------------------------------------------------------------
@@ -623,7 +623,7 @@ void File_Mpeg4::Streams_Finish()
         //flags and references
         if (StreamKind_Last != Stream_Menu && StreamKind_Last != Stream_General) // General is used by metadata items (e.g. Exif in HEIF), merged with the file metadata
         {
-            Ztring TempString;
+            string TempString;
             std::vector<int32u>::iterator TrackID;
             if (StreamKind_Last == Stream_Text)
             {
@@ -646,12 +646,12 @@ void File_Mpeg4::Streams_Finish()
                 TrackIDs.erase( unique(TrackIDs.begin(), TrackIDs.end()), TrackIDs.end());
                 for (std::vector<int32u>::iterator TrackID = TrackIDs.begin(); TrackID != TrackIDs.end(); ++TrackID)
                 {
-                    if (TempString.size()) TempString.append(__T(","));
-                    TempString.append(Ztring().From_Number(*TrackID));
+                    if (TempString.size()) TempString.append(",");
+                    TempString.append(To_Text(*TrackID));
                 }
                 if (TempString.size())
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "Subtitles For", TempString.To_UTF8().c_str());
+                    Fill(StreamKind_Last, StreamPos_Last, "Subtitles For", TempString.c_str());
                     TempString.clear();
                 }
             }
@@ -670,21 +670,21 @@ void File_Mpeg4::Streams_Finish()
                     {
                         if (Streams[*TrackID].IsEnabled)
                         {
-                            if (TempString.size()) TempString.append(__T(" ,"));
-                            else TempString=__T("Inherited From: ");
-                            TempString.append(Ztring().From_Number(*TrackID));
+                            if (TempString.size()) TempString.append(" ,");
+                            else TempString="Inherited From: ";
+                            TempString.append(To_Text(*TrackID));
                         }
                     }
                     for (TrackID = Temp->second.FallBackFrom.begin(); TrackID != Temp->second.FallBackFrom.end(); ++TrackID)
                     {
                         if (Streams[*TrackID].IsEnabled)
                         {
-                            if (TempString.size()) TempString.append(__T(" ,"));
-                            else TempString=__T("Inherited From: ");
-                            TempString.append(Ztring().From_Number(*TrackID));
+                            if (TempString.size()) TempString.append(" ,");
+                            else TempString="Inherited From: ";
+                            TempString.append(To_Text(*TrackID));
                         }
                     }
-                    Fill(StreamKind_Last, StreamPos_Last, "Default", TempString.size()?TempString.To_UTF8().c_str():"No");
+                    Fill(StreamKind_Last, StreamPos_Last, "Default", TempString.size()?TempString.c_str():"No");
                     TempString.clear();
                 }
             }
@@ -703,10 +703,10 @@ void File_Mpeg4::Streams_Finish()
                     {
                         for (TrackID = Temp->second.ForcedFor.begin(); TrackID != Temp->second.ForcedFor.end(); ++TrackID)
                         {
-                            if (TempString.size()) TempString.append(__T(","));
-                            TempString.append(Ztring().From_Number(*TrackID));
+                            if (TempString.size()) TempString.append(",");
+                            TempString.append(To_Text(*TrackID));
                         }
-                        Fill(StreamKind_Last, StreamPos_Last, "Full Alternative", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Full Alternative", TempString.c_str());
                         TempString.clear();
                     }
                 }
@@ -716,10 +716,10 @@ void File_Mpeg4::Streams_Finish()
                 {
                     for (TrackID = Temp->second.Forced.begin(); TrackID != Temp->second.Forced.end(); ++TrackID)
                     {
-                        if (TempString.size()) TempString.append(__T(","));
-                        TempString.append(Ztring().From_Number(*TrackID));
+                        if (TempString.size()) TempString.append(",");
+                        TempString.append(To_Text(*TrackID));
                     }
-                    if (TempString.size()) Fill(StreamKind_Last, StreamPos_Last, "Forced Alternative", TempString.To_UTF8().c_str());
+                    if (TempString.size()) Fill(StreamKind_Last, StreamPos_Last, "Forced Alternative", TempString.c_str());
                     TempString.clear();
                 }
             }
@@ -729,12 +729,12 @@ void File_Mpeg4::Streams_Finish()
                 {
                     for (TrackID = Temp->second.FallBackTo.begin(); TrackID != Temp->second.FallBackTo.end(); ++TrackID)
                     {
-                        if (TempString.size()) TempString.append(__T(","));
-                        TempString.append(Ztring().From_Number(*TrackID));
+                        if (TempString.size()) TempString.append(",");
+                        TempString.append(To_Text(*TrackID));
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Fallback To", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Fallback To", TempString.c_str());
                         TempString.clear();
                     }
                 }
@@ -742,12 +742,12 @@ void File_Mpeg4::Streams_Finish()
                 {
                     for (TrackID = Temp->second.FallBackFrom.begin(); TrackID != Temp->second.FallBackFrom.end(); ++TrackID)
                     {
-                        if (TempString.size()) TempString.append(__T(","));
-                        TempString.append(Ztring().From_Number(*TrackID));
+                        if (TempString.size()) TempString.append(",");
+                        TempString.append(To_Text(*TrackID));
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Fallback From", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Fallback From", TempString.c_str());
                         TempString.clear();
                     }
                 }
@@ -770,12 +770,12 @@ void File_Mpeg4::Streams_Finish()
                     TrackIDs.erase( unique(TrackIDs.begin(), TrackIDs.end()), TrackIDs.end());
                     for (std::vector<int32u>::iterator TrackID = TrackIDs.begin(); TrackID != TrackIDs.end(); ++TrackID)
                     {
-                        if (TempString.size()) TempString.append(__T(","));
-                        TempString.append(Ztring().From_Number(*TrackID));
+                        if (TempString.size()) TempString.append(",");
+                        TempString.append(To_Text(*TrackID));
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Subtitles", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Subtitles", TempString.c_str());
                         TempString.clear();
                     }
                 }
@@ -784,12 +784,12 @@ void File_Mpeg4::Streams_Finish()
             {
                     for (TrackID = Temp->second.CC.begin(); TrackID != Temp->second.CC.end(); ++TrackID)
                     {
-                        if (TempString.size()) TempString.append(__T(","));
-                        TempString.append(Ztring().From_Number(*TrackID));
+                        if (TempString.size()) TempString.append(",");
+                        TempString.append(To_Text(*TrackID));
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Closed Captions", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Closed Captions", TempString.c_str());
                         TempString.clear();
                     }
             }
@@ -797,12 +797,12 @@ void File_Mpeg4::Streams_Finish()
             {
                     for (TrackID = Temp->second.CCFor.begin(); TrackID != Temp->second.CCFor.end(); ++TrackID)
                     {
-                        if (TempString.size()) TempString.append(__T(","));
-                        TempString.append(Ztring().From_Number(*TrackID));
+                        if (TempString.size()) TempString.append(",");
+                        TempString.append(To_Text(*TrackID));
                     }
                     if (TempString.size())
                     {
-                        Fill(StreamKind_Last, StreamPos_Last, "Closed Captions For", TempString.To_UTF8().c_str());
+                        Fill(StreamKind_Last, StreamPos_Last, "Closed Captions For", TempString.c_str());
                         TempString.clear();
                     }
             }
@@ -810,12 +810,12 @@ void File_Mpeg4::Streams_Finish()
             {
                 for (TrackID = Temp->second.Chapters.begin(); TrackID != Temp->second.Chapters.end(); ++TrackID)
                 {
-                    if (TempString.size()) TempString.append(__T(","));
-                    TempString.append(Ztring().From_Number(*TrackID));
+                    if (TempString.size()) TempString.append(",");
+                    TempString.append(To_Text(*TrackID));
                 }
                 if (TempString.size())
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "Menus", TempString.To_UTF8().c_str());
+                    Fill(StreamKind_Last, StreamPos_Last, "Menus", TempString.c_str());
                     TempString.clear();
                 }
             }
@@ -829,12 +829,12 @@ void File_Mpeg4::Streams_Finish()
                             DolbyVision_Metadata_Check(*this, StreamPos_Last, *Streams[*TrackID].Parsers[0], 0, StreamPos_Last);
                         Merge(*Streams[*TrackID].Parsers[0], Stream_Video, 0, StreamPos_Last);
                     }
-                    if (TempString.size()) TempString.append(__T(","));
-                    TempString.append(Ztring().From_Number(*TrackID));
+                    if (TempString.size()) TempString.append(",");
+                    TempString.append(To_Text(*TrackID));
                 }
                 if (TempString.size())
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, "Metas", TempString.To_UTF8().c_str());
+                    Fill(StreamKind_Last, StreamPos_Last, "Metas", TempString.c_str());
                     TempString.clear();
                 }
             }
@@ -843,12 +843,12 @@ void File_Mpeg4::Streams_Finish()
                 for (TrackID=InfoList->second.begin(); TrackID!=InfoList->second.end(); ++TrackID)
                 {
                     if (!TempString.empty())
-                        TempString.append(__T(","));
-                    TempString.append(Ztring().From_Number(*TrackID));
+                        TempString.append(",");
+                    TempString.append(To_Text(*TrackID));
                 }
                 if (!TempString.empty())
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, InfoList->first.c_str(), TempString.To_UTF8().c_str());
+                    Fill(StreamKind_Last, StreamPos_Last, InfoList->first.c_str(), TempString.c_str());
                     TempString.clear();
                 }
             }
@@ -856,16 +856,16 @@ void File_Mpeg4::Streams_Finish()
 
         if (Temp->second.ChaptersFor.size())
         {
-            Ztring TempString;
+            string TempString;
             std::vector<int32u>::iterator TrackID;
             for (TrackID = Temp->second.ChaptersFor.begin(); TrackID != Temp->second.ChaptersFor.end(); ++TrackID)
             {
-                if (TempString.size()) TempString.append(__T(","));
-                TempString.append(Ztring().From_Number(*TrackID));
+                if (TempString.size()) TempString.append(",");
+                TempString.append(To_Text(*TrackID));
             }
             if (TempString.size())
             {
-                Fill(StreamKind_Last, StreamPos_Last, "Menu For", TempString.To_UTF8().c_str());
+                Fill(StreamKind_Last, StreamPos_Last, "Menu For", TempString.c_str());
                 TempString.clear();
             }
         }
@@ -1484,18 +1484,18 @@ void File_Mpeg4::Streams_Finish()
             StreamPos_Last=Temp->second.StreamPos;
 
             //Hacks - Before
-            Ztring CodecID=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID));
+            string CodecID=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)).To_UTF8();
             const Variant Source=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Source");
 
             Merge(*Temp->second.MI->Info, Temp->second.StreamKind, 0, Temp->second.StreamPos);
             File_Size_Total+=Temp->second.MI->Retrieve(Stream_General, 0, General_FileSize).To_int64u();
 
             //Hacks - After
-            if (CodecID!=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)))
+            if (CodecID!=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)).To_UTF8())
             {
                 if (!CodecID.empty())
-                    CodecID+=__T(" / ");
-                CodecID+=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID));
+                    CodecID+=" / ";
+                CodecID+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)).To_UTF8();
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID), CodecID, true);
             }
             if (Source!=Retrieve(StreamKind_Last, StreamPos_Last, "Source"))
@@ -1618,12 +1618,12 @@ void File_Mpeg4::Streams_Finish()
             Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
 
         //Codec configuration box
-        Ztring CodecConfigurationBoxInfo;
+        string CodecConfigurationBoxInfo;
         for (size_t i=0; i<Temp->second.CodecConfigurationBoxInfo.size(); i++)
         {
             if (i)
-                CodecConfigurationBoxInfo+=__T('+');
-            CodecConfigurationBoxInfo+=Ztring().From_CC4(Temp->second.CodecConfigurationBoxInfo[i]);
+                CodecConfigurationBoxInfo+='+';
+            CodecConfigurationBoxInfo+=To_Text_CC4(Temp->second.CodecConfigurationBoxInfo[i]);
         }
         Fill(StreamKind_Last, StreamPos_Last, "CodecConfigurationBox", CodecConfigurationBoxInfo);
 
@@ -1766,11 +1766,11 @@ void File_Mpeg4::Streams_Finish()
     #endif //MEDIAINFO_CONFORMANCE
     if (Vendor!=0x00000000 && Vendor!=0xFFFFFFFF)
     {
-        Ztring VendorS=Mpeg4_Encoded_Library(Vendor);
+        string VendorS=Mpeg4_Encoded_Library(Vendor);
         if (!Vendor_Version.empty())
         {
-            VendorS+=__T(' ');
-            VendorS+=Vendor_Version;
+            VendorS+=' ';
+            VendorS+=Text_FromZtring(Vendor_Version);
         }
         Fill(Stream_General, 0, General_Encoded_Library, VendorS);
         Fill(Stream_General, 0, General_Encoded_Library_Name, Mpeg4_Encoded_Library(Vendor));
@@ -1782,10 +1782,10 @@ void File_Mpeg4::Streams_Finish()
         for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Other); StreamPos++)
             if (Retrieve_Value(Stream_Other, StreamPos, Other_Format)=="Sony Real Time Metadata")
             {
-                Ztring TimeCode_FirstFrame=Retrieve(Stream_Other, StreamPos, Other_TimeCode_FirstFrame);
-                if (TimeCode_FirstFrame.size()>=11 && (TimeCode_FirstFrame[8]==__T(':') || TimeCode_FirstFrame[8]==__T(';')))
+                string TimeCode_FirstFrame=Retrieve_Value(Stream_Other, StreamPos, Other_TimeCode_FirstFrame).To_UTF8();
+                if (TimeCode_FirstFrame.size()>=11 && (TimeCode_FirstFrame[8]==':' || TimeCode_FirstFrame[8]==';'))
                 {
-                    TimeCode_FirstFrame[8]=NonRealTimeMeta_DropFrame?__T(';'):__T(':');
+                    TimeCode_FirstFrame[8]=NonRealTimeMeta_DropFrame?';':':';
                     Fill(Stream_Other, StreamPos, Other_TimeCode_FirstFrame, TimeCode_FirstFrame, true);
                 }
             }
@@ -2002,7 +2002,7 @@ void File_Mpeg4::Streams_Finish_Grid(const std::map<int32u, size_t>& Image_Strea
         }
         Fill(Stream_Image, Grid_StreamPos, Image_StreamSize, StreamSize, 10, true);
         if (AllTilesHidden)
-            Fill(Stream_Image, Grid_StreamPos, "Derived from", Ztring(), true);
+            Fill(Stream_Image, Grid_StreamPos, "Derived from", std::string(), true);
     }
     for (auto StreamPos=ToDelete_StreamPos.rbegin(); StreamPos!=ToDelete_StreamPos.rend(); ++StreamPos)
         Stream_Erase(Stream_Image, *StreamPos);
@@ -2560,7 +2560,7 @@ void File_Mpeg4::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code2(mdat_Pos_Temp->StreamID, Ztring::ToZtring(mdat_Pos_Temp->StreamID));
+        Header_Fill_Code2(mdat_Pos_Temp->StreamID, To_Text(mdat_Pos_Temp->StreamID));
         Header_Fill_Size(mdat_Pos_Temp->Size);
         if (Buffer_Offset+mdat_Pos_Temp->Size<=Buffer_Size) //Only if we will not need it later (in case of partial data, this function will be called again for the same chunk)
         {
@@ -2676,7 +2676,7 @@ void File_Mpeg4::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(Name, Name==Elements::uuid?Ztring().From_UUID(Name_UUID):Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, Name==Elements::uuid?To_Text_UUID(Name_UUID):To_Text_CC4(Name));
     Header_Fill_Size(Size);
 
     if (Name==0x6D6F6F76 && Buffer_Offset+Size>Buffer_Size-Buffer_Offset) //moov
@@ -3531,18 +3531,18 @@ string File_Mpeg4::CreateElementName()
 
 //---------------------------------------------------------------------------
 //Get language string from 2CC
-Ztring File_Mpeg4::Language_Get(int16u Language)
+string File_Mpeg4::Language_Get(int16u Language)
 {
     if (Language==0x7FFF || Language==0xFFFF)
-        return Ztring();
+        return string();
 
     if (Language<0x400)
         return Mpeg4_Language_Apple(Language);
 
-    Ztring ToReturn;
-    ToReturn.append(1, (Char)((Language>>10&0x1F)+0x60));
-    ToReturn.append(1, (Char)((Language>> 5&0x1F)+0x60));
-    ToReturn.append(1, (Char)((Language>> 0&0x1F)+0x60));
+    string ToReturn;
+    ToReturn.append(1, (char)((Language>>10&0x1F)+0x60));
+    ToReturn.append(1, (char)((Language>> 5&0x1F)+0x60));
+    ToReturn.append(1, (char)((Language>> 0&0x1F)+0x60));
     return ToReturn;
 }
 
@@ -3553,7 +3553,7 @@ bool File_Mpeg4::IsQt()
     const Variant CodecID=Retrieve_Value(Stream_General, 0, General_CodecID);
     if (CodecID.empty() || CodecID=="qt  ")
         return true;
-    const Ztring& CodecID_Compatible=Retrieve(Stream_General, 0, General_CodecID_Compatible);
+    const Ztring CodecID_Compatible=Retrieve(Stream_General, 0, General_CodecID_Compatible); //Position of characters
     for (size_t i=0; i<CodecID_Compatible.size(); i+=5)
         if (CodecID_Compatible.substr(i, 4)==__T("qt  "))
             return true;
@@ -3814,9 +3814,9 @@ void File_Mpeg4::TimeCode_Associate(int32u TrackID)
             Streams[TrackID].Parsers[0]->Fill();
             if (Strea->second.StreamKind==Stream_Video)
             {
-                Fill(Stream_Video, Strea->second.StreamPos, Video_Delay_Settings, Ztring(__T("DropFrame="))+(Streams[TrackID].TimeCode->DropFrame?__T("Yes"):__T("No")));
-                Fill(Stream_Video, Strea->second.StreamPos, Video_Delay_Settings, Ztring(__T("24HourMax="))+(Streams[TrackID].TimeCode->H24?__T("Yes"):__T("No")));
-                Fill(Stream_Video, Strea->second.StreamPos, Video_Delay_Settings, Ztring(__T("IsVisual="))+(Streams[TrackID].TimeCode_IsVisual?__T("Yes"):__T("No")));
+                Fill(Stream_Video, Strea->second.StreamPos, Video_Delay_Settings, std::string("DropFrame=")+(Streams[TrackID].TimeCode->DropFrame?"Yes":"No"));
+                Fill(Stream_Video, Strea->second.StreamPos, Video_Delay_Settings, std::string("24HourMax=")+(Streams[TrackID].TimeCode->H24?"Yes":"No"));
+                Fill(Stream_Video, Strea->second.StreamPos, Video_Delay_Settings, std::string("IsVisual=")+(Streams[TrackID].TimeCode_IsVisual?"Yes":"No"));
             }
             if (Strea->second.StreamKind!=Stream_Other)
             {

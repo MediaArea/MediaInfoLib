@@ -106,7 +106,7 @@ bool File_Bpg::FileHeader_Begin()
 void File_Bpg::Read_Buffer_Continue()
 {
     //Parsing
-    Ztring Version;
+    string Version;
     int64u Width, Height;
     int8u  pixelformat, BitsDepth, ColorSpace;
     bool   Alpha1_flag, Alpha2_flag, ReservedZeros, limited_range_flag, ExtensionPresentFlag;

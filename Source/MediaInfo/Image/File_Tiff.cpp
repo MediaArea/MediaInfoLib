@@ -306,21 +306,21 @@ void File_Tiff::Streams_Finish()
         //XResolution or YResolution 
         if (Infos[i].find(Tiff_Tag::XResolution) != Infos[i].end() || Infos[i].find(Tiff_Tag::YResolution) != Infos[i].end())
         {
-            Ztring X = Retrieve(Stream_Image, StreamPos_Current, "Density_X");
+            string X = Retrieve_Value(Stream_Image, StreamPos_Current, "Density_X").To_UTF8();
             if (X.empty())
-                X.assign(1, __T('?'));
-            Ztring Y = Retrieve(Stream_Image, StreamPos_Current, "Density_Y");
+                X.assign(1, '?');
+            string Y = Retrieve_Value(Stream_Image, StreamPos_Current, "Density_Y").To_UTF8();
             if (Y.empty())
-                Y.assign(1, __T('?'));
+                Y.assign(1, '?');
             if (X != Y)
             {
-                X += __T('x');
+                X += 'x';
                 X += Y;
             }
-            Y = Retrieve(Stream_Image, StreamPos_Current, "Density_Unit");
+            Y = Retrieve_Value(Stream_Image, StreamPos_Current, "Density_Unit").To_UTF8();
             if (!Y.empty())
             {
-                X += __T(' ');
+                X += ' ';
                 X += Y;
                 Fill(Stream_Image, StreamPos_Current, "Density/String", X);
             }
@@ -337,8 +337,8 @@ void File_Tiff::Streams_Finish()
         Info = Infos[i].find(Tiff_Tag::ExtraSamples);
         if (Info != Infos[i].end())
         {
-            Ztring ColorSpace = Retrieve(Stream_Image, StreamPos_Current, Image_ColorSpace);
-            ColorSpace += Ztring().From_UTF8(Tiff_ExtraSamples_ColorSpace(Info->second.Read().To_int32u()));
+            string ColorSpace = Retrieve_Value(Stream_Image, StreamPos_Current, Image_ColorSpace).To_UTF8();
+            ColorSpace += Text_FromUTF8(Tiff_ExtraSamples_ColorSpace(Info->second.Read().To_int32u()));
             Fill(Stream_Image, StreamPos_Current, Image_ColorSpace, ColorSpace, true);
         }
     }

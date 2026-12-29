@@ -56,7 +56,7 @@ bool File_ImpulseTracker::FileHeader_Begin()
 void File_ImpulseTracker::Read_Buffer_Continue()
 {
     //Parsing
-    Ztring SongName;
+    string SongName;
     int16u OrdNum, InsNum, SmpNum, PatNum, Flags, Special;
     int8u  VersionMajor, VersionMinor, SoftwareVersionMajor, SoftwareVersionMinor, IS, TS;
     bool Stereo;
@@ -107,7 +107,7 @@ void File_ImpulseTracker::Read_Buffer_Continue()
         Fill(Stream_General, 0, General_Format, "Impulse Tracker");
         Fill(Stream_General, 0, General_Format_Version, std::string("Version ")+To_Text(VersionMajor)+"."+To_Text(VersionMinor/16)+To_Text(VersionMinor%16));
         Fill(Stream_General, 0, General_Track, SongName);
-        Fill(Stream_General, 0, General_Encoded_Application, Ztring(__T("Impulse Tracker ")+Ztring::ToZtring(SoftwareVersionMajor)+__T(".")+Ztring::ToZtring(SoftwareVersionMinor/16)+Ztring::ToZtring(SoftwareVersionMinor%16)));
+        Fill(Stream_General, 0, General_Encoded_Application, std::string("Impulse Tracker "+To_Text(SoftwareVersionMajor)+"."+To_Text(SoftwareVersionMinor/16)+To_Text(SoftwareVersionMinor%16)));
         Fill(Stream_General, 0, "BPM", TS);
 
         Stream_Prepare(Stream_Audio);

@@ -87,8 +87,8 @@ void File_Iso9660::Streams_Finish()
     MediaInfo_Internal* MI=MI_MasterFiles.begin()->second;
     Variant FileSizeS=Retrieve_Value(Stream_General, 0, General_FileSize);
     Merge(*(MI->Info), Stream_General, 0, 0);
-    const Ztring &Format=Retrieve(Stream_General, 0, General_Format);
-    Fill(Stream_General, 0, General_Format, __T("ISO 9660 / ")+Format, true);
+    const string Format=Retrieve_Value(Stream_General, 0, General_Format).To_UTF8();
+    Fill(Stream_General, 0, General_Format, "ISO 9660 / "+Format, true);
     Fill(Stream_General, 0, General_FileSize, FileSizeS, true);
     Clear(Stream_General, 0, General_OverallBitRate);
     std::unique_ptr<sizes[]> MI_Offsets(new sizes[MI_MasterFiles.size()]);
@@ -204,7 +204,7 @@ void File_Iso9660::Header_Parse()
         Skip_L2(                                                "Descriptor CRC");
         Skip_L2(                                                "Descriptor CRC Length");
         Skip_L4(                                                "Tag Location");
-        Header_Fill_Code2(Type, Ztring().From_CC2(Type));
+        Header_Fill_Code2(Type, To_Text_CC2(Type));
         Header_Fill_Size(Logical_Block_Size);
         return;
     }
@@ -214,7 +214,7 @@ void File_Iso9660::Header_Parse()
     Skip_B1(                                                    "Volume Descriptor Version");
     Skip_B1(                                                    "Unused field");
 
-    Header_Fill_Code2(Type, Ztring().From_CC1(Type));
+    Header_Fill_Code2(Type, To_Text_CC1(Type));
     Header_Fill_Size(Logical_Block_Size);
 }
 
@@ -432,7 +432,7 @@ void File_Iso9660::Directory_Record(int32u Size, const char* Name)
     if (!Size || (Len_DR && Len_DR<Size))
         End=Element_Offset+Len_DR-1;
     Skip_L1(                                                    "Extended Attribute Record Length");
-    Get_D4 (Location,                                           "Location of Extent"); Param_Info1(__T("0x")+Ztring::ToZtring((Location)*(int64u)Logical_Block_Size, 16));
+    Get_D4 (Location,                                           "Location of Extent"); Param_Info1("0x"+To_Text((Location)*(int64u)Logical_Block_Size, 16));
     Get_D4 (Length,                                             "Data Length");
     Skip_B7(                                                    "Recording Date and Time");
     Get_L1 (Flags,                                              "File Flags");

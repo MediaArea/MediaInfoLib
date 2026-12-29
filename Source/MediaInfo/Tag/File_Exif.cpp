@@ -2699,7 +2699,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             {
                 int8u Ret8;
                 Get_B1 (Ret8,                               "Data"); //L1 and B1 are same
-                Element_Info1(Ztring::ToZtring(Ret8));
+                Element_Info1(To_Text(Ret8));
                 Param_Info1C(currentIFD == Kind_GPS && IfdItem.Tag == IFDGPS::GPSAltitudeRef, Exif_IFDGPS_GPSAltitudeRef_Name(Ret8));
                 Info.push_back(Ztring::ToZtring(Ret8));
             }
@@ -2735,7 +2735,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
         {
             int16u Ret16;
             Get_X2 (Ret16,                                  "Data");
-            Element_Info1(Ztring::ToZtring(Ret16));
+            Element_Info1(To_Text(Ret16));
             Param_Info1C((currentIFD == Kind_IFD0 || currentIFD == Kind_IFD1) && IfdItem.Tag == IFD0::Orientation, Exif_IFD0_Orientation_Name(Ret16));
             Param_Info1C((currentIFD == Kind_IFD0 || currentIFD == Kind_IFD1 || currentIFD == Kind_IFD2 || currentIFD == Kind_SubIFD0 || currentIFD == Kind_SubIFD1 || currentIFD == Kind_SubIFD2) && IfdItem.Tag == IFD0::Compression, Tiff_Compression_Name(Ret16));
             Param_Info1C(currentIFD == Kind_Exif && IfdItem.Tag == IFDExif::LightSource, Exif_ExifIFD_Tag_LightSource_Name(Ret16));
@@ -2780,7 +2780,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
                     continue;
                 }
                 Get_X4 (Ret32, IfdItem.Type == Exif_Type::IFD ? "IFD Offset" : "Data");
-                Element_Info1(Ztring::ToZtring(Ret32));
+                Element_Info1(To_Text(Ret32));
                 Param_Info1C(currentIFD == Kind_MakernoteSony && IfdItem.Tag == IFDMakernoteSony::Quality, Exif_IFDMakernoteSony_Quality_Name(Ret32));
                 Param_Info1C(currentIFD == Kind_MakernoteSony && IfdItem.Tag == IFDMakernoteSony::WhiteBalance, Exif_IFDMakernoteSony_WhiteBalance_Name(Ret32));
                 Info.push_back(Ztring::ToZtring(Ret32));
@@ -2799,7 +2799,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             Get_X4 (N,                                      "Numerator");
             Get_X4 (D,                                      "Denominator");
             if (D)
-                Element_Info1(Ztring::ToZtring(static_cast<float64>(N) / D, GetDecimalPlaces(N, D)));
+                Element_Info1(To_Text(static_cast<float64>(N) / D, GetDecimalPlaces(N, D)));
             if (D)
                 Info.push_back(Ztring::ToZtring(static_cast<float64>(N) / D, GetDecimalPlaces(N, D)));
             else
@@ -2818,7 +2818,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             int16s Ret16;
             Info_X2(Ret16u,                                 "Data");
             Ret16 = static_cast<int16s>(Ret16u);
-            Element_Info1(Ztring::ToZtring(Ret16));
+            Element_Info1(To_Text(Ret16));
             Info.push_back(Ztring::ToZtring(Ret16));
         }
         if (Count != IfdItem.Count) {
@@ -2834,7 +2834,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             int32s Ret32;
             Info_X4(Ret32u,                                 "Data");
             Ret32 = static_cast<int32s>(Ret32u);
-            Element_Info1(Ztring::ToZtring(Ret32));
+            Element_Info1(To_Text(Ret32));
             Param_Info1C(currentIFD == Kind_MakernoteApple && IfdItem.Tag == IFDMakernoteApple::ImageCaptureType, Exif_IFDMakernoteApple_ImageCaptureType_Name(Ret32));
             Param_Info1C(currentIFD == Kind_MakernoteApple && IfdItem.Tag == IFDMakernoteApple::CameraType, Exif_IFDMakernoteApple_CameraType_Name(Ret32));
             Info.push_back(Ztring::ToZtring(Ret32));
@@ -2855,7 +2855,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             N = static_cast<int32s>(NU);
             D = static_cast<int32s>(DU);
             if (D)
-                Element_Info1(Ztring::ToZtring(static_cast<float64>(N) / D, GetDecimalPlaces(N, D)));
+                Element_Info1(To_Text(static_cast<float64>(N) / D, GetDecimalPlaces(N, D)));
             if (D)
                 Info.push_back(Ztring::ToZtring(static_cast<float64>(N) / D, GetDecimalPlaces(N, D)));
             else

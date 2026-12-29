@@ -280,7 +280,7 @@ void File_Mmt_Descriptors::Header_Parse()
         Get_B1 (descriptor_length,                              "descriptor_length");
         Header_Fill_Size((int64u)3 + descriptor_length);
     }
-    Header_Fill_Code2(descriptor_tag, Ztring().From_Number(descriptor_tag, 16));
+    Header_Fill_Code2(descriptor_tag, To_Text(descriptor_tag, 16));
 }
 
 //---------------------------------------------------------------------------
@@ -387,7 +387,7 @@ void File_Mmt_Descriptors::Descriptor_8010()
     }
     if (Element_Size - Element_Offset >= 3)
     {
-        Ztring Language;
+        string Language;
         Get_UTF8(3, Language,                                   "ISO_639_language_code");
     }
     if (Element_Offset < Element_Size)

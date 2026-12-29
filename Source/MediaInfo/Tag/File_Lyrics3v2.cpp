@@ -103,7 +103,7 @@ void File_Lyrics3v2::Header_Parse()
     //Filling
     if (Size+15>TotalSize)
         Size=TotalSize-15;
-    Header_Fill_Code2(Field, Ztring().From_CC3(Field));
+    Header_Fill_Code2(Field, To_Text_CC3(Field));
     Header_Fill_Size(Size);
     TotalSize-=Size;
 }
@@ -149,7 +149,7 @@ void File_Lyrics3v2::Footer()
 void File_Lyrics3v2::EAL()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_Local(Element_Size, Value,                              "Value");
 
     //Filling
@@ -160,7 +160,7 @@ void File_Lyrics3v2::EAL()
 void File_Lyrics3v2::EAR()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_Local(Element_Size, Value,                              "Value");
 
     //Filling
@@ -196,7 +196,7 @@ void File_Lyrics3v2::IND()
 void File_Lyrics3v2::INF()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_Local(Element_Size, Value,                              "Value");
 
     //Filling

@@ -275,21 +275,34 @@ public :
           bool      FlagsX_Get(config_flagsX Flag) { return FlagsX&(static_cast<int64u>(1) << Flag); }
           #endif //MEDIAINFO_FLAGX
 
-          Ztring    Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name);
+          //Texts in UTF-8, the versions with Ztring convert them
+          std::string Format_Get (const std::string &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name);
+          std::string Format_Get (const char* Value, infoformat_t KindOfFormatInfo=InfoFormat_Name) {return Format_Get(std::string(Value), KindOfFormatInfo);}
+          Ztring    Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name) {return Ztring().From_UTF8(Format_Get(Value.To_UTF8(), KindOfFormatInfo));}
     const InfoTable &Format_Get(); //Should not be, but too difficult to hide it. Ordered by name
           size_t    Format_FromExtension(const Ztring &Extension); //First format (ordered by name) with this extension (lower case), InfoTable::Unknown if there is none
 
-          Ztring    Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name);
-          Ztring    Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream);
+          std::string Codec_Get (const std::string &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name);
+          std::string Codec_Get (const char* Value, infocodec_t KindOfCodecInfo=InfoCodec_Name) {return Codec_Get(std::string(Value), KindOfCodecInfo);}
+          Ztring    Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name) {return Ztring().From_UTF8(Codec_Get(Value.To_UTF8(), KindOfCodecInfo));}
+          std::string Codec_Get (const std::string &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream);
+          Ztring    Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream) {return Ztring().From_UTF8(Codec_Get(Value.To_UTF8(), KindOfCodecInfo, KindOfStream));}
 
-          Ztring    CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format);
+          std::string CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const std::string &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format);
+          std::string CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const char* Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format) {return CodecID_Get(KindOfStream, Format, std::string(Value), KindOfCodecIDInfo);}
+          Ztring    CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format) {return Ztring().From_UTF8(CodecID_Get(KindOfStream, Format, Value.To_UTF8(), KindOfCodecIDInfo));}
 
-          Ztring    Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
+          std::string Library_Get (infolibrary_format_t Format, const std::string &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
+          Ztring    Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version) {return Ztring().From_UTF8(Library_Get(Format, Value.To_UTF8(), KindOfLibraryInfo));}
 
-          Ztring    Iso639_1_Get (const Ztring &Value);
-          Ztring    Iso639_2_Get (const Ztring &Value);
-    const Ztring    Iso639_Find (const Ztring &Value);
-    const Ztring    Iso639_Translate (const Ztring &Value);
+          std::string Iso639_1_Get (const std::string &Value);
+          Ztring    Iso639_1_Get (const Ztring &Value) {return Ztring().From_UTF8(Iso639_1_Get(Value.To_UTF8()));}
+          std::string Iso639_2_Get (const std::string &Value);
+          Ztring    Iso639_2_Get (const Ztring &Value) {return Ztring().From_UTF8(Iso639_2_Get(Value.To_UTF8()));}
+          std::string Iso639_Find (const std::string &Value);
+          Ztring    Iso639_Find (const Ztring &Value) {return Ztring().From_UTF8(Iso639_Find(Value.To_UTF8()));}
+          std::string Iso639_Translate (const std::string &Value);
+          Ztring    Iso639_Translate (const Ztring &Value) {return Ztring().From_UTF8(Iso639_Translate(Value.To_UTF8()));}
 
     const Ztring   &Info_Get (stream_t KindOfStream, const Ztring &Value, info_t KindOfInfo=Info_Text);
     const Ztring   &Info_Get (stream_t KindOfStream, size_t Pos, info_t KindOfInfo=Info_Text);

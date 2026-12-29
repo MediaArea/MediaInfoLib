@@ -805,7 +805,7 @@ void File_Mpeg4v::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, To_Text_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------
@@ -1551,13 +1551,13 @@ void File_Mpeg4v::group_of_vop_start()
     Get_SB (    closed_gop,                                     "closed_gop");
     Get_SB (    broken_link,                                    "broken_link");
     BS_End();
-    Ztring Time;
-    Time+=Ztring::ToZtring(Hours);
-    Time+=__T(':');
-    Time+=Ztring::ToZtring(Minutes);
-    Time+=__T(':');
-    Time+=Ztring::ToZtring(Seconds);
-    Time+=__T(".000");
+    string Time;
+    Time+=To_Text(Hours);
+    Time+=':';
+    Time+=To_Text(Minutes);
+    Time+=':';
+    Time+=To_Text(Seconds);
+    Time+=".000";
     Element_Info1(Time);
 
     FILLING_BEGIN();
@@ -1644,7 +1644,7 @@ void File_Mpeg4v::vop_start()
 {
     Element_Name("vop_start");
     Element_Info1C( (FrameInfo.DTS!=(int64u)-1), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
-    Element_Info1(Ztring(__T("Frame ") + Ztring::ToZtring(Frame_Count)));
+    Element_Info1(std::string("Frame " + To_Text(Frame_Count)));
 
     //Counting
     if (File_Offset+Buffer_Offset+Element_Size==File_Size)

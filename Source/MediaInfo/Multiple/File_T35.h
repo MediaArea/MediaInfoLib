@@ -34,8 +34,8 @@ public :
     struct picture
     {
         hdr                         HDR;
-        Ztring                      EtsiTS103433;
-        std::vector<std::pair<std::string, Ztring> > SmpteSt209450_Infos;
+        std::string                      EtsiTS103433;
+        std::vector<std::pair<std::string, std::string> > SmpteSt209450_Infos;
         std::unique_ptr<File__Analyze> DTG1_Parser;
         DV_RPU                      DV_RPU_data; //Also for the RPU of the picture which the container has outside a message
         #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
@@ -57,7 +57,7 @@ public :
     //Out
     std::unique_ptr<picture>    Picture_Decoded; //Content of the messages of the picture being decoded, if Pictures_Reordered
     bool                        GA94_03_IsPresent{};
-    std::vector<std::pair<std::string, Ztring> > SmpteSt209450_Infos; //Fields of the first SMPTE ST 2094-50 message other than the HDR format ones
+    std::vector<std::pair<std::string, std::string> > SmpteSt209450_Infos; //Fields of the first SMPTE ST 2094-50 message other than the HDR format ones
 
     //Out, filling of the stream of the container
     void Picture_Fill(picture& Picture); //Content of the messages of a picture not output yet, except the captions which need all the pictures before
@@ -65,7 +65,7 @@ public :
     void GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingMode); //Caption streams are the text streams of Target, MuxingMode is how the messages are carried
 
     //Constructor/Destructor
-    File_T35(File__Analyze* Container_, hdr* HDR_=nullptr, Ztring* EtsiTS103433_=nullptr, DV_RPU* DV_RPU_data_=nullptr);
+    File_T35(File__Analyze* Container_, hdr* HDR_=nullptr, std::string* EtsiTS103433_=nullptr, DV_RPU* DV_RPU_data_=nullptr);
 
 private :
     //Streams management
@@ -110,10 +110,10 @@ private :
     //Data of the container, own data if the container does not use it
     File__Analyze*              Container; //Its video stream gets the AFD and the SMPTE ST 2094-10 issues, nullptr if it has no video stream
     hdr                         HDR_Own;
-    Ztring                      EtsiTS103433_Own;
+    std::string                      EtsiTS103433_Own;
     DV_RPU                      DV_RPU_data_Own;
     hdr&                        HDR;
-    Ztring&                     EtsiTS103433;
+    std::string&                     EtsiTS103433;
     DV_RPU&                     DV_RPU_data;
 
     //Pictures

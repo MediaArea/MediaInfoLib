@@ -604,7 +604,7 @@ void File_Dirac::Header_Parse()
     Get_B4 (Previous_Parse_Offset,                              "Previous Parse Offset");
 
     //Filling
-    Header_Fill_Code2(Parse_Code, Ztring().From_CC1(Parse_Code));
+    Header_Fill_Code2(Parse_Code, To_Text_CC1(Parse_Code));
     if (!Next_Parse_Offset && (Parse_Code&0x08) && !Element_IsWaitingForMoreData()) //Picture from a real-time encoder which does not know its size
     {
         if (!Header_Parser_Fill_Size())
@@ -1046,7 +1046,7 @@ void File_Dirac::picture(bool IsFragment)
             Frame_Count_Valid=Frame_Count; //Finalize frames in case of there are less than Frame_Count_Valid frames
 
         //Name
-        Element_Info1(Ztring::ToZtring(Frame_Count));
+        Element_Info1(To_Text(Frame_Count));
 
         //Filling only if not already done
         Frame_Count++;

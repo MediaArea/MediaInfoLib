@@ -333,7 +333,7 @@ void File_AvsV::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, To_Text_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------
@@ -605,7 +605,7 @@ void File_AvsV::extension_start()
                     Mark_1 ();
                     Info_S3(22, copyright_number_2,             "copyright_number_2");
                     Mark_1 ();
-                    Info_S3(22, copyright_number_3,             "copyright_number_3"); Param_Info1(Ztring::ToZtring(((int64u)copyright_number_1<<44)+((int64u)copyright_number_2<<22)+(int64u)copyright_number_3, 16));
+                    Info_S3(22, copyright_number_3,             "copyright_number_3"); Param_Info1(To_Text(((int64u)copyright_number_1<<44)+((int64u)copyright_number_2<<22)+(int64u)copyright_number_3, 16));
                     BS_End();
                 }
                 break;
@@ -685,7 +685,7 @@ void File_AvsV::picture_start()
 
     //Name
     Element_Name("picture_start");
-    Element_Info1(Ztring::ToZtring(Frame_Count));
+    Element_Info1(To_Text(Frame_Count));
     Element_Info1C((Element_Code==0xB3), __T("I"));
 
     //Parsing

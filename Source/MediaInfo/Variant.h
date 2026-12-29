@@ -3064,6 +3064,29 @@ inline std::string To_Text_CC1(int8u Value)
 inline std::string To_Text_CC2(int16u Value) {return To_Text_CC1((int8u)(Value>>8))+To_Text_CC1((int8u)Value);}
 
 //---------------------------------------------------------------------------
+// Bytes in the order of the file, or with the first 3 parts in little endian (GUID)
+inline std::string To_Text_UUID(const int128u& Value)
+{
+    std::string ToReturn;
+    ToReturn.reserve(36);
+    for (int8u Pos=0; Pos<16; Pos++)
+    {
+        if (Pos==4 || Pos==6 || Pos==8 || Pos==10)
+            ToReturn+='-';
+        ToReturn+=To_Text_CC1((int8u)((Pos<8?Value.hi:Value.lo)>>((7-Pos%8)*8)));
+    }
+    return ToReturn;
+}
+inline std::string To_Text_GUID(int128u Value)
+{
+    const int64u Hi=Value.hi;
+    Value.hi=((Hi&0x000000FF00000000ULL)<<24)|((Hi&0x0000FF0000000000ULL)<<8)|((Hi&0x00FF000000000000ULL)>>8)|((Hi&0xFF00000000000000ULL)>>24)
+            |((Hi&0x0000000000FF0000ULL)<<8)|((Hi&0x00000000FF000000ULL)>>8)
+            |((Hi&0x00000000000000FFULL)<<8)|((Hi&0x000000000000FF00ULL)>>8);
+    return To_Text_UUID(Value);
+}
+
+//---------------------------------------------------------------------------
 // Characters of a code (ISO-8859-1) without the zeros at its end, or "0x" and its bytes if one is not a character
 inline std::string To_Text_CC(int32u Value, int8u Count)
 {
@@ -3093,6 +3116,26 @@ inline std::string To_Text_CC(int32u Value, int8u Count)
 }
 inline std::string To_Text_CC4(int32u Value) {return To_Text_CC(Value, 4);}
 inline std::string To_Text_CC3(int32u Value) {return To_Text_CC(Value, 3);}
+
+//---------------------------------------------------------------------------
+// Lower case, as Ztring if there are characters which are not ASCII
+inline std::string Text_LowerCase(const std::string& Text)
+{
+    std::string ToReturn(Text);
+    for (auto& Character : ToReturn)
+    {
+        if ((unsigned char)Character>=0x80)
+            return Variant(Variant::To_Ztring(Text).MakeLowerCase()).To_UTF8();
+        if (Character>='A' && Character<='Z')
+            Character+='a'-'A';
+    }
+    return ToReturn;
+}
+inline void Text_TrimRight(std::string& Text, char ToRemove)
+{
+    const size_t Last=Text.find_last_not_of(ToRemove);
+    Text.resize(Last==std::string::npos?0:(Last+1)); //No overflow of the size, MSVC with /sdl saturates it
+}
 
 //---------------------------------------------------------------------------
 // Items of a text separated by " / ", with the result of ZtringList (an empty item at the end is not kept, quotes)
@@ -3144,7 +3187,6 @@ inline std::string Text_Join(const std::vector<std::string>& Items)
 #undef MEDIAINFO_VARIANT_CPP17
 #undef MEDIAINFO_VARIANT_LITTLE
 #undef MEDIAINFO_VARIANT_CONSTEXPR
-#undef MEDIAINFO_VARIANT_NOINLINE
 #undef MEDIAINFO_VARIANT_LAYOUTCHECK
 //---------------------------------------------------------------------------
 

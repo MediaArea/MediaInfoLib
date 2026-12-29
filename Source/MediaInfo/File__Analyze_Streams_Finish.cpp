@@ -2384,12 +2384,12 @@ void File__Analyze::Streams_Finish_Global()
     if (Retrieve_Value(Stream_General, 0, General_Format)=="AC-3" && (Retrieve(Stream_General, 0, General_Format_Profile).find(__T("E-AC-3"))==0 || Retrieve(Stream_General, 0, General_Format_AdditionalFeatures).find(__T("Dep"))!=string::npos))
     {
         //Using AC-3 extensions + E-AC-3 extensions + "eb3" specific extension
-        Ztring Extensions=Retrieve(Stream_General, 0, General_Format_Extensions);
-        if (Extensions.find(__T(" eb3"))==string::npos)
+        string Extensions=Retrieve_Value(Stream_General, 0, General_Format_Extensions).To_UTF8();
+        if (Extensions.find(" eb3")==string::npos)
         {
-            Extensions+=__T(' ');
-            Extensions+=MediaInfoLib::Config.Format_Get(__T("E-AC-3"), InfoFormat_Extensions);
-            Extensions+=__T(" eb3");
+            Extensions+=' ';
+            Extensions+=MediaInfoLib::Config.Format_Get("E-AC-3", InfoFormat_Extensions);
+            Extensions+=" eb3";
             Fill(Stream_General, 0, General_Format_Extensions, Extensions, true);
             if (MediaInfoLib::Config.Legacy_Get())
                 Fill(Stream_General, 0, General_Codec_Extensions, Extensions, true);
@@ -3174,7 +3174,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
             if (MediaInfoLib::Config.Format_Get().Find(FormatName)!=InfoTable::Unknown)
             {
                 const string ValidExtensions=Retrieve_Value(Stream_General, StreamPos, General_Format_Extensions).To_UTF8(); //Separated by a space
-                const string Extension_Lower=Ztring().From_UTF8(Extension).MakeLowerCase().To_UTF8();
+                const string Extension_Lower=Text_LowerCase(Extension);
                 bool IsValid=ValidExtensions.empty();
                 for (size_t Begin=0; !IsValid && Begin<ValidExtensions.size(); )
                 {
@@ -4268,12 +4268,12 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         CopyName(General_Encoded_Hardware_Model, General_Encoded_Application_Name, General_Encoded_Hardware_Model);
     }
     if (Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Model).rfind(__T("Pentax "), 0) == 0) {
-        const Ztring Model = Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Model);
-        const Ztring Application_Name = Retrieve(Stream_General, StreamPos, General_Encoded_Application_Name);
+        const string Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+        const string Application_Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
         if (!Application_Name.empty()) {
             // From the camera company: the firmware (named as the model, with or without "Pentax "), the Pentax software, and the software of a picture not modified after its recording; not other software (e.g. an editor)
             const auto IsFirmware = Application_Name == Model || Application_Name == Model.substr(7);
-            const auto IsPentaxSoftware = Application_Name.rfind(__T("Pentax "), 0) == 0;
+            const auto IsPentaxSoftware = Application_Name.rfind("Pentax ", 0) == 0;
             const Variant Encoded_Date=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Date);
             const auto IsNotModified = !Encoded_Date.empty() && Encoded_Date == Retrieve(Stream_General, StreamPos, General_Recorded_Date);
             if ((IsFirmware || IsPentaxSoftware || IsNotModified) && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
@@ -4352,13 +4352,13 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     // Serial number of the device which is a version, e.g. some applications write their version as serial number of the device of the Sony Non-Real Time Metadata or of a P2 Clip
     // (version of the hardware, or of the application if the device is the writing application)
     {
-        const Ztring SerialNumber = Retrieve(Stream_General, StreamPos, "SerialNumber");
-        if (SerialNumber == __T("4294967295")) {
+        const string SerialNumber = Retrieve_Value(Stream_General, StreamPos, "SerialNumber").To_UTF8();
+        if (SerialNumber == "4294967295") {
             Clear(Stream_General, StreamPos, "SerialNumber"); // Not set (0xFFFFFFFF), e.g. by Sony ILCE cameras
         }
-        auto IsVersion = !SerialNumber.empty() && SerialNumber.front() != __T('.') && SerialNumber.back() != __T('.') && SerialNumber.find(__T('.')) != string::npos;
+        auto IsVersion = !SerialNumber.empty() && SerialNumber.front() != '.' && SerialNumber.back() != '.' && SerialNumber.find('.') != string::npos;
         for (const auto Character : SerialNumber) {
-            if ((Character < __T('0') || Character > __T('9')) && Character != __T('.')) {
+            if ((Character < '0' || Character > '9') && Character != '.') {
                 IsVersion = false;
             }
         }
@@ -4966,7 +4966,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
             {
                 int64u BitDepth=Retrieve_Value(Stream_Video, Pos, Video_BitDepth);
                 if (BitDepth==8 || BitDepth==10)
-                    Fill(Stream_Video, Pos, Video_Format_Commercial_IfAny, __T("DNxHD ")+Ztring::ToZtring(BitRate_Final)+(BitDepth==10?__T("x"):__T(""))); //"x"=10-bit
+                    Fill(Stream_Video, Pos, Video_Format_Commercial_IfAny, "DNxHD "+To_Text(BitRate_Final)+(BitDepth==10?"x":"")); //"x"=10-bit
             }
         }
         if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Format_Commercial_IfAny) && Retrieve_Value(Stream_Video, Pos, Video_Format)=="VC-3" && Retrieve(Stream_Video, Pos, Video_Format_Profile).find(__T("RI@"))==0)

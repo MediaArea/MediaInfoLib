@@ -445,7 +445,7 @@ static const char* Mpls_PlayListMarks_Mark_type(int8u type)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-static Ztring Bdmv_Decimal_Hexa(int64u Number)
+static string Bdmv_Decimal_Hexa(int64u Number)
 {
     return Get_Hex_ID(Number);
 }
@@ -1039,7 +1039,7 @@ void File_Bdmv::Indx_ExtensionData()
             Items_End_Set(End, ext_Next==exts.end()?Section_Items_End:(Base_Offset+ext_Next->first));
 
             int32u type_indicator;
-            Get_C4(type_indicator,                              "type_indicator"); Element_Info1(Ztring().From_CC4(type_indicator));
+            Get_C4(type_indicator,                              "type_indicator"); Element_Info1(To_Text_CC4(type_indicator));
             switch (type_indicator)
             {
                 case 0x49444558 : Indx_ExtensionData_IDEX(); break;
@@ -1374,12 +1374,12 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table()
     while (Element_Offset+16<=End)
     {
         Element_Begin0();
-        Ztring language;
+        string language;
         int16u mPID;
         int8u IDs_length;
         Skip_B1(                                            "type");
         Skip_B1(                                            "unknown");
-        Get_B2 (mPID,                                       "mPID"); Element_Name1(Ztring::ToZtring(mPID, 16));
+        Get_B2 (mPID,                                       "mPID"); Element_Name1(To_Text(mPID, 16));
         Skip_B2(                                            "SPid");
         Skip_B2(                                            "sCid");
         Skip_B2(                                            "sPID");
@@ -1737,7 +1737,7 @@ void File_Bdmv::StreamCodingInfo_Video()
 void File_Bdmv::StreamCodingInfo_Audio()
 {
     //Parsing
-    Ztring Language;
+    string Language;
     int8u Channels, SamplingRate;
     BS_Begin();
     Get_S1 (4, Channels,                                        "Channel layout"); Param_Info1(Clpi_Audio_Channels[Channels]);
@@ -1764,7 +1764,7 @@ void File_Bdmv::StreamCodingInfo_Audio()
 void File_Bdmv::StreamCodingInfo_Text()
 {
     //Parsing
-    Ztring Language;
+    string Language;
     if (stream_type==0x92) //Subtitle
         Skip_B1(                                                "Unknown");
     Get_UTF8(3, Language,                                       "Language"); Element_Info1(Language);

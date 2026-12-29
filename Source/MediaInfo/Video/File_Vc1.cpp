@@ -321,11 +321,11 @@ void File_Vc1::Streams_Fill()
     else
         PixelAspectRatio=1; //Unknown
 
-    Ztring Profile;
+    string Profile;
     if (profile!=(int8u)-1 && profile<sizeof(Vc1_Profile)/sizeof(*Vc1_Profile))
         Profile=Vc1_Profile[profile];
     if (profile==3 && level!=(int8u)-1)
-        Profile+=__T("@L")+Ztring::ToZtring(level);
+        Profile+="@L"+To_Text(level);
     Fill(Stream_Video, 0, Video_Format_Profile, Profile);
     Fill(Stream_Video, 0, Video_Codec_Profile, Profile);
     Fill(Stream_Video, 0, Video_ColorSpace, "YUV");
@@ -627,7 +627,7 @@ void File_Vc1::Header_Parse()
     if (From_WMV3 || Only_0D)
     {
         Header_Fill_Size(Buffer_Size);
-        Header_Fill_Code2(From_WMV3?0x0F:0x0D, Ztring().From_CC1(From_WMV3?0x0F:0x0D));
+        Header_Fill_Code2(From_WMV3?0x0F:0x0D, To_Text_CC1(From_WMV3?0x0F:0x0D));
         return;
     }
 
@@ -641,7 +641,7 @@ void File_Vc1::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, To_Text_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------
@@ -776,7 +776,7 @@ void File_Vc1::FrameHeader()
 {
     //Name
     Element_Name("FrameHeader");
-    Element_Info1(Ztring(__T("Frame ")+Ztring::ToZtring(Frame_Count)));
+    Element_Info1(std::string("Frame "+To_Text(Frame_Count)));
     if (FrameRate)
     {
         Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000+Frame_Count_InThisBlock*1000/FrameRate)));

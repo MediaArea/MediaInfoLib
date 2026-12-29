@@ -404,7 +404,7 @@ bool File_MiXml::FileHeader_Begin()
                                                     for (size_t j=0; Xml_Extra_String[i].Names[j]; j++)
                                                         if (!strcmp(Extra->Name(), Xml_Extra_String[i].Names[j]))
                                                         {
-                                                            Fill(StreamKind_Last, StreamPos_Last, (LastNested->Name + Extra->Name() + "/String").c_str(), MediaInfoLib::Config.Language_Get(Extra->GetText(), Ztring().From_UTF8(Xml_Extra_String[i].ToAdd)), true);
+                                                            Fill(StreamKind_Last, StreamPos_Last, (LastNested->Name + Extra->Name() + "/String").c_str(), MediaInfoLib::Config.Language_Get(Extra->GetText(), Text_FromUTF8(Xml_Extra_String[i].ToAdd)), true);
                                                             HasString=true;
                                                             break;
                                                         }
@@ -502,11 +502,11 @@ bool File_MiXml::FileHeader_Begin()
     }
 
     //Special cases
-    Ztring UniversalAdID_Value=Retrieve(Stream_General, 0, General_UniversalAdID_Value);
-    Ztring UniversalAdID_Registry=Retrieve(Stream_General, 0, General_UniversalAdID_Registry);
+    string UniversalAdID_Value=Retrieve_Value(Stream_General, 0, General_UniversalAdID_Value).To_UTF8();
+    string UniversalAdID_Registry=Retrieve_Value(Stream_General, 0, General_UniversalAdID_Registry).To_UTF8();
     if (!UniversalAdID_Value.empty() && !UniversalAdID_Registry.empty())
     {
-        Fill(Stream_General, 0, General_UniversalAdID_String, UniversalAdID_Value + __T(" (") + UniversalAdID_Registry + __T(")"), true);
+        Fill(Stream_General, 0, General_UniversalAdID_String, UniversalAdID_Value + " (" + UniversalAdID_Registry + ")", true);
     }
     Variant MajorBrand=Retrieve_Value(Stream_General, 0, General_CodecID);
     if (!MajorBrand.empty())

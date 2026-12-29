@@ -145,14 +145,14 @@ void File_Ps2Audio::SShd()
         Fill(Stream_General, 0, General_Format, "PS2 Audio");
 
         Stream_Prepare(Stream_Audio);
-        Ztring FormatS;
+        string FormatS;
         float64 BitsPerSample=0;
         switch(Format_Header)
         {
             case 0x00000001 :
-            case 0x80000001 : Coding=Coding_Pcm; FormatS=__T("PCM"); BitsPerSample=16; break;
+            case 0x80000001 : Coding=Coding_Pcm; FormatS="PCM"; BitsPerSample=16; break;
             case 0x00000002 :
-            case 0x00000010 : Coding=Coding_Adpcm; FormatS=__T("ADPCM"); BitsPerSample=16*8/28.0; break;
+            case 0x00000010 : Coding=Coding_Adpcm; FormatS="ADPCM"; BitsPerSample=16*8/28.0; break;
             default         : ;
         }
         const float64 BitRate=SamplingRate*BitsPerSample*Channels;

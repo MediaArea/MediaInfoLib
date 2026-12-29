@@ -1012,14 +1012,14 @@ void File_AribStdB24B37::Character (int16u CharacterSet, int8u G_Value, int8u Fi
                         else
                             switch (Value)
                             {
-                                case Compute(92,  1): Param_Info1(Ztring().From_UTF8("\xE2\x9E\xA1")); Add (Ztring().From_UTF8("\xE2\x9E\xA1")); break; //U+27A1
-                                case Compute(92,  2): Param_Info1(Ztring().From_UTF8("\xE2\xAC\x85")); Add (Ztring().From_UTF8("\xE2\xAC\x85")); break; //U+2B05
-                                case Compute(92,  3): Param_Info1(Ztring().From_UTF8("\xE2\xAC\x86")); Add (Ztring().From_UTF8("\xE2\xAC\x86")); break; //U+2B06
-                                case Compute(92,  4): Param_Info1(Ztring().From_UTF8("\xE2\xAC\x87")); Add (Ztring().From_UTF8("\xE2\xAC\x87")); break; //U+2B07
-                                case Compute(93, 79): Param_Info1(Ztring().From_UTF8("\xE2\x81\x89")); Add (Ztring().From_UTF8("\xE2\x81\x89")); break; //U+2049
-                                case Compute(93, 88): Param_Info1(Ztring().From_UTF8("\xE2\x9A\x9E")); Add (Ztring().From_UTF8("\xE2\x9A\x9E")); break; //U+269E
-                                case Compute(93, 89): Param_Info1(Ztring().From_UTF8("\xE2\x9A\x9F")); Add (Ztring().From_UTF8("\xE2\x9A\x9F")); break; //U+269F
-                                case Compute(93, 90): Param_Info1(Ztring().From_UTF8("\xE2\x99\xAC")); Add (Ztring().From_UTF8("\xE2\x99\xAC")); break; //U+266C
+                                case Compute(92,  1): Param_Info1(Text_FromUTF8("\xE2\x9E\xA1")); Add (Ztring().From_UTF8("\xE2\x9E\xA1")); break; //U+27A1
+                                case Compute(92,  2): Param_Info1(Text_FromUTF8("\xE2\xAC\x85")); Add (Ztring().From_UTF8("\xE2\xAC\x85")); break; //U+2B05
+                                case Compute(92,  3): Param_Info1(Text_FromUTF8("\xE2\xAC\x86")); Add (Ztring().From_UTF8("\xE2\xAC\x86")); break; //U+2B06
+                                case Compute(92,  4): Param_Info1(Text_FromUTF8("\xE2\xAC\x87")); Add (Ztring().From_UTF8("\xE2\xAC\x87")); break; //U+2B07
+                                case Compute(93, 79): Param_Info1(Text_FromUTF8("\xE2\x81\x89")); Add (Ztring().From_UTF8("\xE2\x81\x89")); break; //U+2049
+                                case Compute(93, 88): Param_Info1(Text_FromUTF8("\xE2\x9A\x9E")); Add (Ztring().From_UTF8("\xE2\x9A\x9E")); break; //U+269E
+                                case Compute(93, 89): Param_Info1(Text_FromUTF8("\xE2\x9A\x9F")); Add (Ztring().From_UTF8("\xE2\x9A\x9F")); break; //U+269F
+                                case Compute(93, 90): Param_Info1(Text_FromUTF8("\xE2\x99\xAC")); Add (Ztring().From_UTF8("\xE2\x99\xAC")); break; //U+266C
                                 default: Param_Info1("(Unsupported)"); //empty in spec or not yet mapped
                             }
                         break;

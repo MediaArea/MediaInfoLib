@@ -1046,7 +1046,7 @@ void File_Wm::Header_Marker()
     for (int32u Pos=0; Pos<Markers_Count; Pos++)
     {
         Element_Begin1("Marker");
-        Ztring Marker;
+        string Marker;
         int32u Marker_Length;
         Skip_L8(                                                "Offset");
         Info_L8(PresentationTime,                               "Presentation Time"); Param_Info_From_Milliseconds(PresentationTime/10000);
@@ -1393,7 +1393,7 @@ void File_Wm::Header_ContentEncryption()
     Element_Name("Content Encryption");
 
     //Parsing
-    Ztring LicenseURL;
+    string LicenseURL;
     int32u SecretDataLength, ProtectionTypeLength, KeyIDLength, LicenseURLLength;
     Get_L4 (SecretDataLength,                                   "Secret Data Length");
     Skip_XX(SecretDataLength,                                   "Secret Data");

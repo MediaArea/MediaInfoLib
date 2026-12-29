@@ -139,7 +139,7 @@ void File_Rm::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Size);
 }
 
@@ -324,7 +324,7 @@ void File_Rm::MDPR()
     INTEGRITY_VERSION(0);
 
     //Parsing
-    Ztring stream_name;
+    string stream_name;
     std::string mime_type;
     int32u avg_bit_rate, start_time, duration, type_specific_len;
     int16u stream_number;
@@ -454,8 +454,8 @@ void File_Rm::MDPR_realvideo()
 void File_Rm::MDPR_realaudio()
 {
     //Parsing
-    Ztring FourCC3="lpcJ"; //description of this codec : http://focus.ti.com/lit/an/spra136/spra136.pdf http://en.wikipedia.org/wiki/VSELP
-    Ztring FourCC4;
+    string FourCC3="lpcJ"; //description of this codec : http://focus.ti.com/lit/an/spra136/spra136.pdf http://en.wikipedia.org/wiki/VSELP
+    string FourCC4;
     int32u FourCC5=0, BytesPerMinute=0;
     int16u Version, Samplerate=8000, Samplesize=16, Channels=0;
     Skip_C4(                                                    "Header signature");
@@ -684,7 +684,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
     //Element_Name("Property");
 
     //Parsing
-    Ztring value;
+    string value;
     std::string name;
     int32u type, flags, num_subproperties, name_length, value_length;
     Element_Begin1("MetadataProperty");
@@ -719,13 +719,13 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
                     case 1 : {
                                  int8u valueI;
                                  Get_L1(valueI,                 "value"); //1-byte boolean.
-                                 value.From_Number(valueI);
+                                 value=To_Text(valueI);
                              }
                              break;
                     case 4 : {
                                  int32u valueI;
                                  Get_L4(valueI,                 "value"); //4-byte boolean.
-                                 value.From_Number(valueI);
+                                 value=To_Text(valueI);
                              }
                              break;
                         default: Skip_XX(value_length,          "Unknown");
@@ -735,7 +735,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
                     {
                     int32u valueI;
                     Get_L4(valueI,                              "value");
-                    value.From_Number(valueI);
+                    value=To_Text(valueI);
                     }
                     break;
         case 0x05 : //Byte stream.

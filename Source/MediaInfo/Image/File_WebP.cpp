@@ -143,7 +143,7 @@ void File_WebP::Header_Parse()
 
     FILLING_BEGIN();
         Header_Fill_Size(8 + (int64u)Size);
-        Header_Fill_Code2(Name, Ztring().From_CC4(Name));
+        Header_Fill_Code2(Name, To_Text_CC4(Name));
     FILLING_END();
 }
 

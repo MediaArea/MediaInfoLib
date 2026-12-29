@@ -576,7 +576,7 @@ void File_Aac::Read_Buffer_Continue_payload()
         Frame_Count++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
             Frame_Count_NotParsedIncluded++;
-        Element_Info1(Ztring::ToZtring(Frame_Count));
+        Element_Info1(To_Text(Frame_Count));
 
         //Filling
         if (!Status[IsAccepted])

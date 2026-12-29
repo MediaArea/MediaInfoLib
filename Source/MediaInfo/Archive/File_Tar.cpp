@@ -395,11 +395,11 @@ void File_Tar::Payload()
     // string, then padding.
     if (IsGNU_L || IsGNU_K)
     {
-        Ztring Value;
+        string Value;
         Get_UTF8(Size, Value,                                   "Data");
         Skip_XX (Element_Size - Size,                           "Padding");
 
-        std::string S = TrimNUL(Value.To_UTF8());
+        std::string S = TrimNUL(Value);
         if (IsGNU_L) Pending_GNULongName = S;
         if (IsGNU_K) Pending_GNULongLink = S;
 

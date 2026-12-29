@@ -83,7 +83,7 @@ void File_ApeTag::Header_Parse()
     }
 
     //Parsing
-    Ztring Value;
+    string Value;
     int32u Flags, Length;
     Get_L4 (Length,                                         "Length");
     Get_L4 (Flags,                                          "Flags");

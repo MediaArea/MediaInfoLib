@@ -1514,7 +1514,7 @@ void File_Iamf::Get_leb128(int64u& Info, const char* Name)
             {
                 Element_Offset -= (1LL + i);
                 Param(Name, Info, (i + 1) * 8);
-                Param_Info(__T("(") + Ztring::ToZtring(i + 1) + __T(" bytes)"));
+                Param_Info("(" + To_Text(i + 1) + " bytes)");
                 Element_Offset += (1LL + i);
             }
             #endif //MEDIAINFO_TRACE

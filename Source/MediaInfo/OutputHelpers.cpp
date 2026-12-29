@@ -91,12 +91,6 @@ vector<string> Text_Split(const string& Text, const string& Separator)
 }
 
 //---------------------------------------------------------------------------
-string Text_LowerCase(const string& Text)
-{
-    return Ztring().From_UTF8(Text).MakeLowerCase().To_UTF8();
-}
-
-//---------------------------------------------------------------------------
 string Export_Finish(string& Text)
 {
     if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))

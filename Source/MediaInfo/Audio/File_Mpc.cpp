@@ -161,7 +161,7 @@ void File_Mpc::FileHeader_Parse()
 {
     //Parsing
     Element_Begin1("SV7 header");
-    Ztring Encoder;
+    string Encoder;
     int16u TitleGain, AlbumGain;
     int8u  Profile, Link, EncoderVersion;
 
@@ -199,7 +199,7 @@ void File_Mpc::FileHeader_Parse()
     BS_End();
 
     Get_L1 (EncoderVersion,                                     "EncoderVersion");
-    Encoder.From_Number(((float)EncoderVersion)/100, 2); if (EncoderVersion%10==0); else if (EncoderVersion%2==0) Encoder+=__T(" Beta"); else if (EncoderVersion%2==1) Encoder+=__T(" Alpha"); Param_Info1(Encoder);
+    Encoder=To_Text(((float)EncoderVersion)/100, 2); if (EncoderVersion%10==0); else if (EncoderVersion%2==0) Encoder+=" Beta"; else if (EncoderVersion%2==1) Encoder+=" Alpha"; Param_Info1(Encoder);
 
     Element_End0();
 

@@ -1732,7 +1732,7 @@ void File_Mpega::Header_Encoders_Lame()
         Skip_B4(                                                "Peak signal amplitude");
         Skip_B2(                                                "Radio Replay Gain");
         Skip_B2(                                                "Audiophile Replay Gain");
-        Get_B1 (EncodingFlags,                                  "Encoding Flags"); Param_Info1(Ztring(__T("ATH Type="))+Ztring::ToZtring(Flags&0x0F));
+        Get_B1 (EncodingFlags,                                  "Encoding Flags"); Param_Info1(std::string("ATH Type=")+To_Text(Flags&0x0F));
             Skip_Flags(EncodingFlags, 4,                        "nspsytune");
             Skip_Flags(EncodingFlags, 5,                        "nssafejoint");
             Skip_Flags(EncodingFlags, 6,                        "nogap (after)");
@@ -1771,8 +1771,8 @@ void File_Mpega::Header_Encoders_Lame()
             || Encoded_Library.find("L3.9")==0)
         {
         FILLING_BEGIN();
-        Param_Info1(Ztring(__T("V "))+Ztring::ToZtring((100-Xing_Scale)/10));
-        Param_Info1(Ztring(__T("q "))+Ztring::ToZtring((100-Xing_Scale)%10));
+        Param_Info1(std::string("V ")+To_Text((100-Xing_Scale)/10));
+        Param_Info1(std::string("q ")+To_Text((100-Xing_Scale)%10));
             Encoded_Library_Settings+=__T("-m ");
             switch(StereoMode)
             {

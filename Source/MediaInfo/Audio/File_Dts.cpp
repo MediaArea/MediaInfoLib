@@ -1760,7 +1760,7 @@ void File_Dts_Common::FileHeader_Parse()
         Get_C8 (Name,                                           "Name");
         Get_B8 (Size,                                           "Size");
         Element_End0();
-        Ztring ToShow;
+        string ToShow;
         for (int i=0; i<8; i++)
             ToShow.append(1, (ZenLib::Char)((Name>>(56-i*8)))&0xFF);
         Element_Name(ToShow);
@@ -1921,7 +1921,7 @@ bool File_Dts_Common::Header_Begin()
         Get_C8 (Name,                                           "Name");
         Get_B8 (Size,                                           "Size");
         Element_End0();
-        Ztring ToShow;
+        string ToShow;
         for (int i=0; i<8; i++)
             ToShow.append(1, (ZenLib::Char)((Name>>(56-i*8)))&0xFF);
         Element_Name(ToShow);
@@ -2189,7 +2189,7 @@ void File_Dts::Data_Parse()
 
         //HD
         Element_Name("HD");
-        Element_Info1(Ztring::ToZtring(Frame_Count-(Core_Exists?1:0)));
+        Element_Info1(To_Text(Frame_Count-(Core_Exists?1:0)));
         Element_Code=1;
 
         Element_Begin1("Header");
@@ -2274,7 +2274,7 @@ void File_Dts::Data_Parse()
                     Info_S1( 4, TypeDescriptor,                 "AssetTypeDescriptor"); Param_Info1(DTS_HD_TypeDescriptor[TypeDescriptor]);
                 TEST_SB_END();
                 TEST_SB_SKIP(                                   "LanguageDescrPresent");
-                    Info_S3(24, LanguageDescriptor,             "LanguageDescriptor"); Param_Info1(Ztring().From_CC3(LanguageDescriptor));
+                    Info_S3(24, LanguageDescriptor,             "LanguageDescriptor"); Param_Info1(To_Text_CC3(LanguageDescriptor));
                 TEST_SB_END();
                 TEST_SB_SKIP(                                   "InfoTextPresent");
                     int16u InfoTextByteSize;
@@ -2333,7 +2333,7 @@ void File_Dts::Data_Parse()
     {
         //Frame
         Element_Name("Frame");
-        Element_Info1(Ztring::ToZtring(Frame_Count));
+        Element_Info1(To_Text(Frame_Count));
         Element_Code=0;
 
         int8u  EncoderSoftwareRevision;
@@ -2370,7 +2370,7 @@ void File_Dts::Data_Parse()
         Skip_SB(                                                    "Multirate Interpolator");
         Get_S1 ( 4, EncoderSoftwareRevision,                        "Encoder Software Revision");
         Skip_S1( 2,                                                 "Copy History");
-        Get_S1 ( 2, bits_per_sample,                                "Source PCM Resolution"); Param_Info1(Ztring::ToZtring(DTS_Resolution[bits_per_sample])+__T(" bits"));
+        Get_S1 ( 2, bits_per_sample,                                "Source PCM Resolution"); Param_Info1(To_Text(DTS_Resolution[bits_per_sample])+" bits");
         Get_SB (    ES,                                             "ES");
         Skip_SB(                                                    "Front Sum/Difference");
         Skip_SB(                                                    "Surrounds Sum/Difference");
@@ -2523,7 +2523,7 @@ void File_Dts::Extensions()
             int32u SyncWord;
             Get_B4(SyncWord,                                    "Sync Word");
             auto Index=DTS_Extension_Index_Get(SyncWord);
-            Element_Name1(Index!=(size_t)-1?Ztring().From_UTF8(DTS_Extension_Names[Index]):Ztring::ToZtring(SyncWord, 16));
+            Element_Name1(Index!=(size_t)-1?Text_FromUTF8(DTS_Extension_Names[Index]):To_Text(SyncWord, 16));
             switch (Index)
             {
                 #define CASE(EXT) case Ext_##EXT : EXT(); break;
@@ -3212,7 +3212,7 @@ void File_Dts::Extensions2()
             Presence.set(presence_Extended_IMAX);
             break;
         default:
-            Element_Name1(Ztring::ToZtring(SyncWord, 16));
+            Element_Name1(To_Text(SyncWord, 16));
     }
     Skip_XX(Element_Size-Element_Offset,                        "(Unknown)");
     Element_End0();

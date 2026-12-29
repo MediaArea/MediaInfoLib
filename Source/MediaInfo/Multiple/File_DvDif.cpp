@@ -1098,7 +1098,7 @@ void File_DvDif::Header_Parse()
     if (AuxToAnalyze!=0x00)
     {
         SCT=(int8u)-1;
-        Header_Fill_Code(AuxToAnalyze, Ztring::ToZtring(AuxToAnalyze, 16));
+        Header_Fill_Code2(AuxToAnalyze, To_Text(AuxToAnalyze, 16));
         Header_Fill_Size(4);
         return;
     }
@@ -1467,9 +1467,9 @@ void File_DvDif::Element()
         case 0x65 : closed_captions(); break;
         case 0x70 : consumer_camera_1(); break;
         case 0x71 : consumer_camera_2(); break;
-        case 0xFF : Element_Name(Ztring().From_Number(PackType, 16));
+        case 0xFF : Element_Name1(To_Text(PackType, 16));
                     Skip_B4(                                    "Unused"); break;
-        default   : Element_Name(Ztring().From_Number(PackType, 16));
+        default   : Element_Name1(To_Text(PackType, 16));
                     Skip_B4(                                    "Unknown");
     }
     Element_End0();
@@ -1905,7 +1905,7 @@ void File_DvDif::consumer_camera_2()
     Skip_S1(8,                                                  "focal length");
     Skip_S1(1,                                                  "zen");
     Info_S1(3, zoom_U,                                          "units of e-zoom");
-    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1(__T("zoom=")+Ztring().From_Number(zoom_U+((float32)zoom_U)/10, 2));
+    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1("zoom="+To_Text(zoom_U+((float32)zoom_U)/10, 2));
     BS_End();
 }
 

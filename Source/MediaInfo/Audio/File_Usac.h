@@ -287,7 +287,7 @@ public :
     {
         struct measurements
         {
-            Ztring                  Values[16];
+            std::string             Values[16];
         };
         Ztring                      SamplePeakLevel;
         Ztring                      TruePeakLevel;

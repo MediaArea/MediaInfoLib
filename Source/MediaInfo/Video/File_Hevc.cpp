@@ -1217,7 +1217,7 @@ void File_Hevc::Header_Parse()
     //Filling
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Header_Fill_Code2(nal_unit_type, Ztring().From_CC1(nal_unit_type));
+            Header_Fill_Code2(nal_unit_type, To_Text_CC1(nal_unit_type));
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);
@@ -3418,11 +3418,11 @@ void File_Hevc::Dolby_Vision_enhancement_layer()
             case 147:   Element_Info1("transfer_characteristics"); break;
             case 148:   Element_Info1("viewing_environment"); break;
             case 176:   Element_Info1("three_dimensional_reference_displays_info"); break;
-            default :   Element_Info1(Ztring().From_CC1(payload_type_byte)); break;
+            default :   Element_Info1(To_Text_CC1(payload_type_byte)); break;
             }
             break;
         }
-    default: Element_Name1(Ztring().From_CC1(nal_unit_type)); break;
+    default: Element_Name1(To_Text_CC1(nal_unit_type)); break;
     }
     Skip_XX(Element_Size - Element_Offset,                      "Data");
     Element_End0();
@@ -3579,7 +3579,7 @@ void File_Hevc::slice_segment_header()
                     prevPicOrderCntLsb=(int32u)-1; //Incoherency, restarting from the next picture, the stream itself may be fine
                     return;
                 }
-                Element_Info1(__T("Offset of ")+Ztring::ToZtring(ToInsert));
+                Element_Info1("Offset of "+To_Text(ToInsert));
                 TemporalReferences.insert(TemporalReferences.begin()+Base, ToInsert, NULL);
                 TemporalReferences_Offset+=ToInsert;
                 TemporalReferences_Offset_pic_order_cnt_lsb_Last += ToInsert;

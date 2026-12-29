@@ -792,7 +792,7 @@ void File_Riff::AIFC_wave()
             Element_End0();
             break;
         }
-        Element_Name1(Ztring().From_CC4(Type));
+        Element_Name1(To_Text_CC4(Type));
         if (Size<8 || Size-8>Element_Size-Element_Offset)
         {
             Trusted_IsNot("Size");
@@ -977,7 +977,7 @@ void File_Riff::AIFF_COMT()
     Loop_CheckValue(numComments, 10, "numComments");
     for (int16u Pos=0; Pos<numComments; Pos++)
     {
-        Ztring text;
+        string text;
         int16u count;
         Element_Begin1("Comment");
         Skip_B4(                                                "timeStamp");
@@ -1026,7 +1026,7 @@ void File_Riff::AIFF_xxxx()
     }
 
     //Parsing
-    Ztring text;
+    string text;
     Get_Local(Element_Size, text,                               "text");
 
     //Filling
@@ -1726,8 +1726,8 @@ void File_Riff::AVI__hdlr_strl_strf_auds_ExtensibleWave(int16u BitsPerSample)
         {
             int16u LegacyCodecID=(int16u)((((SubFormat.hi>>48)&0xFF)<<8) | (SubFormat.hi>>56)); // It is Little Endian
             CodecID_Fill(Ztring().From_Number(LegacyCodecID, 16), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
-            Fill(Stream_Audio, StreamPos_Last, Audio_CodecID, Ztring().From_GUID(SubFormat), true);
-            Fill(Stream_Audio, StreamPos_Last, Audio_Codec, MediaInfoLib::Config.Codec_Get(Ztring().From_Number(LegacyCodecID, 16)), true);
+            Fill(Stream_Audio, StreamPos_Last, Audio_CodecID, To_Text_GUID(SubFormat), true);
+            Fill(Stream_Audio, StreamPos_Last, Audio_Codec, MediaInfoLib::Config.Codec_Get(To_Text(LegacyCodecID, 16)), true);
 
             //Creating the parser
             stream& StreamItem=Stream[Stream_ID];
@@ -1825,21 +1825,21 @@ void File_Riff::AVI__hdlr_strl_strf_iavs()
         Skip_L4(                                                "DVReserved");
 
         //Filling
-        Ztring Codec; Codec.From_CC4(Stream[Stream_ID].fccHandler);
+        string Codec=To_Text_CC4(Stream[Stream_ID].fccHandler);
         if (!HasVideoStream)
             Stream_Prepare(Stream_Video);
         float32 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
         Fill(Stream_Video, StreamPos_Last, Video_Codec, Codec); //May be replaced by codec parser
         Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, Codec);
-             if (Codec==__T("dvsd")
-              || Codec==__T("dvsl"))
+             if (Codec=="dvsd"
+              || Codec=="dvsl")
         {
                                         Fill(Stream_Video, StreamPos_Last, Video_Width,  720);
                  if (FrameRate==25.000) Fill(Stream_Video, StreamPos_Last, Video_Height, 576);
             else if (FrameRate==29.970) Fill(Stream_Video, StreamPos_Last, Video_Height, 480);
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, 4.0/3, 3, true);
         }
-        else if (Codec==__T("dvhd"))
+        else if (Codec=="dvhd")
         {
                                         Fill(Stream_Video, StreamPos_Last, Video_Width,  1440);
                  if (FrameRate==25.000) Fill(Stream_Video, StreamPos_Last, Video_Height, 1152);
@@ -1870,7 +1870,7 @@ void File_Riff::AVI__hdlr_strl_strf_txts()
     Element_Info1("Text");
 
     //Parsing
-    Ztring Format;
+    string Format;
     if (Element_Size)
     {
         Get_Local(10, Format,                                   "Format");
@@ -2720,7 +2720,7 @@ void File_Riff::AVI__movi()
         //Jumping
         #if MEDIAINFO_TRACE
             if (Trace_Activated)
-                Param("Data", Ztring("(")+Ztring::ToZtring(Element_TotalSize_Get())+Ztring(" bytes)"));
+                Param("Data", std::string("(")+To_Text(Element_TotalSize_Get())+std::string(" bytes)"));
         #endif //MEDIAINFO_TRACE
         Element_Offset=Element_TotalSize_Get(); //Not using Skip_XX() because we want to skip data we don't have, and Skip_XX() does a test on size of buffer
         return;
@@ -2919,7 +2919,7 @@ void File_Riff::AVI__movi_xxxx___tx()
 {
     //Parsing
     int32u Name_Size;
-    Ztring Value;
+    string Value;
     int32u GAB2;
     Peek_B4(GAB2);
     if (GAB2==0x47414232 && Element_Size>=17)
@@ -3230,7 +3230,7 @@ void File_Riff::CADP()
     Get_C4 (Codec,                                              "Codec");
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Param("Data", Ztring("(")+Ztring::ToZtring(Element_TotalSize_Get()-Element_Offset)+Ztring(" bytes)"));
+            Param("Data", std::string("(")+To_Text(Element_TotalSize_Get()-Element_Offset)+std::string(" bytes)"));
     #endif //MEDIAINFO_TRACE
     Element_Offset=Element_TotalSize_Get(); //Not using Skip_XX() because we want to skip data we don't have, and Skip_XX() does a test on size of buffer
 
@@ -3417,7 +3417,7 @@ void File_Riff::JUNK()
     //Parse
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Param("Junk", Ztring("(")+Ztring::ToZtring(Element_TotalSize_Get())+Ztring(" bytes)"));
+            Param("Junk", std::string("(")+To_Text(Element_TotalSize_Get())+std::string(" bytes)"));
     #endif //MEDIAINFO_TRACE
     Element_Offset=Element_TotalSize_Get(); //Not using Skip_XX() because we want to skip data we don't have, and Skip_XX() does a test on size of buffer
 }
@@ -3459,7 +3459,7 @@ void File_Riff::MTrk()
     //Parsing
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Param("Data", Ztring("(")+Ztring::ToZtring(Element_TotalSize_Get())+Ztring(" bytes)"));
+            Param("Data", std::string("(")+To_Text(Element_TotalSize_Get())+std::string(" bytes)"));
     #endif //MEDIAINFO_TRACE
     Element_Offset=Element_TotalSize_Get(); //Not using Skip_XX() because we want to skip data we don't have, and Skip_XX() does a test on size of buffer
 
@@ -3496,7 +3496,7 @@ void File_Riff::QLCM()
 void File_Riff::QLCM_fmt_()
 {
     //Parsing
-    Ztring codec_name;
+    string codec_name;
     int128u codec_guid;
     int32u num_rates;
     int16u codec_version, average_bps, packet_size, block_size, sampling_rate, sample_size;

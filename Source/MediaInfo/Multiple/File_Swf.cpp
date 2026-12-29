@@ -411,7 +411,7 @@ void File_Swf::Header_Parse()
 
     //Filling
     int16u Tag=(TagCodeAndLength&0xFFC0)>>6; Param_Info1(Tag);
-    Header_Fill_Code2(Tag, Ztring().From_Number(Tag, 16));
+    Header_Fill_Code2(Tag, To_Text(Tag, 16));
 
     //Size
     int16u Length=TagCodeAndLength&0x003F;

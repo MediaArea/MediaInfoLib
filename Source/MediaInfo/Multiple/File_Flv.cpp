@@ -944,7 +944,7 @@ void File_Flv::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(Type, Ztring().From_Number(Type, 16));
+    Header_Fill_Code2(Type, To_Text(Type, 16));
     Header_Fill_Size(Element_Offset+BodyLength);
 }
 
@@ -1240,8 +1240,8 @@ void File_Flv::video_VP6(bool WithAlpha)
             Skip_B2(                                            "Offset");
         Skip_B1(                                                "MacroBlock_Height");
         Skip_B1(                                                "MacroBlock_Width");
-        Get_B1 (Height,                                         "Height"); Param_Info1(Ztring::ToZtring(Height*16)+__T(" pixels"));
-        Get_B1 (Width,                                          "Width"); Param_Info1(Ztring::ToZtring(Width*16)+__T(" pixels"));
+        Get_B1 (Height,                                         "Height"); Param_Info1(To_Text(Height*16)+" pixels");
+        Get_B1 (Width,                                          "Width"); Param_Info1(To_Text(Width*16)+" pixels");
 
         FILLING_BEGIN();
             if (Width && Height)
@@ -1280,7 +1280,7 @@ void File_Flv::video_AVC(int8u PacketType_plus1)
     }
     if (!PacketType_plus1 || PacketType_plus1==CodedFrames+1)
     {
-    Info_B3(CompositionTime,                                    "CompositionTime"); Param_Info1(Ztring::ToZtring((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
+    Info_B3(CompositionTime,                                    "CompositionTime"); Param_Info1(To_Text((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
     }
 
     #ifdef MEDIAINFO_AVC_YES
@@ -1366,7 +1366,7 @@ void File_Flv::video_VVC(int8u PacketType)
             Trusted_IsNot("Truncated video header");
             return;
         }
-        Info_B3(CompositionTime,                                "CompositionTime"); Param_Info1(Ztring::ToZtring((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
+        Info_B3(CompositionTime,                                "CompositionTime"); Param_Info1(To_Text((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
     }
 
     switch (PacketType)
@@ -1432,7 +1432,7 @@ void File_Flv::video_HEVC(int8u PacketType_plus1)
     }
     if (!PacketType_plus1 || PacketType_plus1==CodedFrames+1)
     {
-    Info_B3(CompositionTime,                                    "CompositionTime"); Param_Info1(Ztring::ToZtring((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
+    Info_B3(CompositionTime,                                    "CompositionTime"); Param_Info1(To_Text((int32s)(CompositionTime&0x800000?(CompositionTime|0xFF000000):CompositionTime))); //Signed 24-bit value
     }
 
     #ifdef MEDIAINFO_HEVC_YES
@@ -1531,9 +1531,9 @@ void File_Flv::audio()
     Element_Begin1("Stream header");
     BS_Begin();
     Get_S1 (4, codec,                                           "codec"); Param_Info1(Flv_Codec_Audio[codec]); Element_Info1(Flv_Codec_Audio[codec]);
-    Get_S1 (2, sampling_rate,                                   "sampling_rate"); Param_Info1(Ztring::ToZtring(Flv_SamplingRate[sampling_rate])+__T(" Hz"));
-    Get_SB (   is_16bit,                                        "is_16bit"); Param_Info1(Ztring::ToZtring(Flv_Resolution[is_16bit])+__T(" bits"));
-    Get_SB (   is_stereo,                                       "is_stereo"); Param_Info1(Ztring::ToZtring(Flv_Channels[is_stereo])+__T(" channel(s)"));
+    Get_S1 (2, sampling_rate,                                   "sampling_rate"); Param_Info1(To_Text(Flv_SamplingRate[sampling_rate])+" Hz");
+    Get_SB (   is_16bit,                                        "is_16bit"); Param_Info1(To_Text(Flv_Resolution[is_16bit])+" bits");
+    Get_SB (   is_stereo,                                       "is_stereo"); Param_Info1(To_Text(Flv_Channels[is_stereo])+" channel(s)");
     BS_End();
     Element_End0();
 
@@ -1760,25 +1760,25 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 if (Value==0)
                     break;
                 std::string ToFill;
-                Ztring ValueS;
+                string ValueS;
                 stream_t StreamKind=Stream_General;
-                     if (StringDataModified=="width") {ToFill="Width"; StreamKind=Stream_Video; ValueS.From_Number(Value, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
-                else if (StringDataModified=="height") {ToFill="Height"; StreamKind=Stream_Video; ValueS.From_Number(Value, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                     if (StringDataModified=="width") {ToFill="Width"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="height") {ToFill="Height"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="duration") meta_duration=Value*1000;
-                else if (StringDataModified=="audiodatarate") {ToFill="BitRate"; StreamKind=Stream_Audio; ValueS.From_Number(Value*1000, 0);}
-                else if (StringDataModified=="framerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS.From_Number(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
-                else if (StringDataModified=="videoframerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS.From_Number(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="audiodatarate") {ToFill="BitRate"; StreamKind=Stream_Audio; ValueS=To_Text(Value*1000, 0);}
+                else if (StringDataModified=="framerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="videoframerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="filesize") {if (Value>=0 && Value<18446744073709551616.0) meta_filesize=(int64u)Value;}
-                else if (StringDataModified=="audiosize") {ToFill="StreamSize"; StreamKind=Stream_Audio; ValueS.From_Number(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true;}
-                else if (StringDataModified=="videosize") {ToFill="StreamSize"; StreamKind=Stream_Video; ValueS.From_Number(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
-                else if (StringDataModified=="videodatarate") {ToFill="BitRate"; StreamKind=Stream_Video; ValueS.From_Number(Value*1000, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="audiosize") {ToFill="StreamSize"; StreamKind=Stream_Audio; ValueS=To_Text(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true;}
+                else if (StringDataModified=="videosize") {ToFill="StreamSize"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="videodatarate") {ToFill="BitRate"; StreamKind=Stream_Video; ValueS=To_Text(Value*1000, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="videocodecid") {; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
-                else if (StringDataModified=="audiodelay") {ToFill="Delay"; StreamKind=Stream_Audio; if (Value>0) ValueS.From_Number(Value*1000, 0);}
-                else if (StringDataModified=="audiosamplerate") {ToFill="SamplingRate"; StreamKind=Stream_Audio; if (Value>0) ValueS.From_Number(Value, 0);}
-                else if (StringDataModified=="audiosamplesize") {ToFill="BitDepth"; StreamKind=Stream_Audio; if (Value>0) ValueS.From_Number(Value, 0);}
-                else if (StringDataModified=="totalduration") {ToFill="Duration"; StreamKind=Stream_General; ValueS.From_Number(Value*1000, 0);}
-                else if (StringDataModified=="totaldatarate") {ToFill="OverallBitRate"; StreamKind=Stream_General; ValueS.From_Number(Value*1000, 0);}
-                else if (StringDataModified=="totalframes") {ToFill="FrameCount"; StreamKind=Stream_Video; ValueS.From_Number(Value, 0);}
+                else if (StringDataModified=="audiodelay") {ToFill="Delay"; StreamKind=Stream_Audio; if (Value>0) ValueS=To_Text(Value*1000, 0);}
+                else if (StringDataModified=="audiosamplerate") {ToFill="SamplingRate"; StreamKind=Stream_Audio; if (Value>0) ValueS=To_Text(Value, 0);}
+                else if (StringDataModified=="audiosamplesize") {ToFill="BitDepth"; StreamKind=Stream_Audio; if (Value>0) ValueS=To_Text(Value, 0);}
+                else if (StringDataModified=="totalduration") {ToFill="Duration"; StreamKind=Stream_General; ValueS=To_Text(Value*1000, 0);}
+                else if (StringDataModified=="totaldatarate") {ToFill="OverallBitRate"; StreamKind=Stream_General; ValueS=To_Text(Value*1000, 0);}
+                else if (StringDataModified=="totalframes") {ToFill="FrameCount"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0);}
                 else if (StringDataModified=="bytelength") {if (File_Size!=Value) MetaData_NotTrustable=true;}
                 else if (!(StringDataModified=="datasize"
                        || StringDataModified=="lasttimestamp"
@@ -1792,10 +1792,10 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                        || StringDataModified=="audiocodecid"
                        || StringDataModified=="avclevel"
                        || StringDataModified=="avcprofile"
-                       || StringDataModified=="moovPosition")) {StreamKind=Stream_General; ToFill=StringData; ValueS.From_Number(Value);}
+                       || StringDataModified=="moovPosition")) {StreamKind=Stream_General; ToFill=StringData; ValueS=To_Text(Value);}
                 #if MEDIAINFO_TRACE
                     if (ValueS.empty())
-                        ValueS.From_Number(Value, 0);
+                        ValueS=To_Text(Value, 0);
                     Element_Info1(ValueS);
                 #endif //MEDIAINFO_TRACE
                 if (StreamKind==Stream_Video && ToFill=="FrameRate")
@@ -1895,9 +1895,9 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 Get_B2 (Value_Size,                             "Value_Size");
                 if (Value_Size)
                 {
-                    Ztring Value;
+                    string Value;
                     Get_UTF8(Value_Size, Value,                 "Value");
-                    if (Value==__T("unknown")) Value.clear();
+                    if (Value=="unknown") Value.clear();
                     Element_Info1C((!Value.empty()), Value);
                     Fill(Stream_General, 0, StringData.c_str(), Value, true);
                 }
@@ -1919,7 +1919,7 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
             {
                 int32u ECMAArrayLength;
                 Get_B4 (ECMAArrayLength,                        "ECMAArrayLength");
-                Element_Info1(Ztring::ToZtring(ECMAArrayLength)+__T(" elements"));
+                Element_Info1(To_Text(ECMAArrayLength)+" elements");
                 Loop_CheckValue(ECMAArrayLength, 3, "ECMAArrayLength"); //Name length and type
                 for (int32u Pos=0; Pos<ECMAArrayLength; Pos++)
                 {

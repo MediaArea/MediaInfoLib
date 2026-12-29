@@ -333,8 +333,8 @@ void File_Tlv::Streams_Finish()
                 if (Contents_Count>1)
                 {
                     //Same identifiers may be used in several flows
-                    Ztring ID=Ztring::ToZtring(Flow_ID)+__T('-')+Retrieve((stream_t)StreamKind, StreamPos_Last, General_ID);
-                    Ztring ID_String=Get_Hex_ID(Flow_ID)+__T('-')+Retrieve((stream_t)StreamKind, StreamPos_Last, General_ID_String);
+                    string ID=To_Text(Flow_ID)+'-'+Retrieve_Value((stream_t)StreamKind, StreamPos_Last, General_ID).To_UTF8();
+                    string ID_String=Get_Hex_ID(Flow_ID)+'-'+Retrieve_Value((stream_t)StreamKind, StreamPos_Last, General_ID_String).To_UTF8();
                     Fill((stream_t)StreamKind, StreamPos_Last, General_ID, ID, true);
                     Fill((stream_t)StreamKind, StreamPos_Last, General_ID_String, ID_String, true);
                 }
@@ -824,7 +824,7 @@ void File_Tlv::TLV_NIT()
     {
         Element_Begin1("TLV stream");
         int16u tlv_stream_id, tlv_stream_descriptors_length;
-        Get_B2 (tlv_stream_id,                                  "tlv_stream_id"); Element_Info1(Ztring().From_Number(tlv_stream_id, 16));
+        Get_B2 (tlv_stream_id,                                  "tlv_stream_id"); Element_Info1(To_Text(tlv_stream_id, 16));
         Skip_B2(                                                "original_network_id");
         BS_Begin();
         Skip_S1( 4,                                             "reserved_future_use");
@@ -855,7 +855,7 @@ void File_Tlv::AMT(bool IsCurrent)
         Element_Begin1("service");
         int16u service_id, service_loop_length;
         bool ip_version;
-        Get_B2 (service_id,                                     "service_id"); Element_Info1(Ztring().From_Number(service_id, 16));
+        Get_B2 (service_id,                                     "service_id"); Element_Info1(To_Text(service_id, 16));
         BS_Begin();
         Get_SB (    ip_version,                                 "ip_version"); Param_Info1(ip_version?"IPv6":"IPv4");
         Skip_S1( 5,                                             "reserved_future_use");
@@ -904,7 +904,7 @@ void File_Tlv::Descriptors(int16u Length)
         Get_B1 (descriptor_length,                              "descriptor_length");
         #if MEDIAINFO_TRACE
             const char* Name=Tlv_descriptor_tag(descriptor_tag);
-            Element_Name1(Name[0]?Ztring().From_UTF8(Name):Ztring().From_Number(descriptor_tag, 16));
+            Element_Name1(Name[0]?Text_FromUTF8(Name):To_Text(descriptor_tag, 16));
         #endif //MEDIAINFO_TRACE
         int64u Descriptor_End=Element_Offset+descriptor_length;
         if (Descriptor_End>End)

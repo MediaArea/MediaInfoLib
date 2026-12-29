@@ -312,7 +312,7 @@ void File_Pcm::Auro_Detect()
     {
         std::string layout=Auro_DetectInPcm24Le((const unsigned char*)Auro_Buffer.data(), Auro_Buffer.size(), Channels);
         if (!layout.empty())
-            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, Ztring(__T("Auro-3D ("))+Ztring().From_UTF8(layout)+__T(")"));
+            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, std::string("Auro-3D (")+Text_FromUTF8(layout)+")");
     }
     std::vector<int8u>().swap(Auro_Buffer); //Memory is freed
 }

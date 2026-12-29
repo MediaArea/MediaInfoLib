@@ -250,7 +250,7 @@ void File_Flac::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code2(BLOCK_TYPE, Ztring().From_CC1(BLOCK_TYPE));
+    Header_Fill_Code2(BLOCK_TYPE, To_Text_CC1(BLOCK_TYPE));
     Header_Fill_Size(Element_Offset+Length);
 }
 
@@ -374,8 +374,7 @@ void File_Flac::STREAMINFO()
             Fill(Stream_Audio, 0, Audio_SamplingCount, Samples);
         if (!FromIamf || MD5Stored)
         {
-            Ztring MD5_PerItem;
-            MD5_PerItem.From_UTF8(uint128toString(MD5Stored, 16));
+            string MD5_PerItem=Text_FromUTF8(uint128toString(MD5Stored, 16));
             while (MD5_PerItem.size()<32)
                 MD5_PerItem.insert(MD5_PerItem.begin(), '0'); //Padding with 0, this must be a 32-byte string
             Fill(Stream_Audio, 0, "MD5_Unencoded", MD5_PerItem);

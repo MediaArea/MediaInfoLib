@@ -331,13 +331,13 @@ void File_Mpegh3da::Streams_Fill()
     for (set<int32u>::iterator Label=MHASPacketLabels.begin(); Label!=MHASPacketLabels.end(); ++Label)
         Fill(Stream_Audio, 0, "Label", *Label);
     Fill_SetOptions(Stream_Audio, 0, "Label", "N NTY");
-    Ztring LabelString=Retrieve(Stream_Audio, 0, "Label");
-    const Ztring& Type=Retrieve(Stream_Audio, 0, "Type");
+    string LabelString=Retrieve_Value(Stream_Audio, 0, "Label").To_UTF8();
+    const string Type=Retrieve_Value(Stream_Audio, 0, "Type").To_UTF8();
     if (!LabelString.empty() && !Type.empty())
     {
         if (!LabelString.empty())
-            LabelString+=__T(' ');
-        LabelString+=__T('(')+Type+__T(')');
+            LabelString+=' ';
+        LabelString+='('+Type+')';
     }
     if (LabelString.empty())
         Fill(Stream_Audio, 0, "Label/String", LabelString);
@@ -552,7 +552,7 @@ void File_Mpegh3da::Streams_Fill()
         if (!G.Language.empty())
         {
             Fill(Stream_Audio, 0, (g+" Language").c_str(), G.Language);
-            Fill(Stream_Audio, 0, (g+" Language/String").c_str(), MediaInfoLib::Config.Iso639_Translate(Ztring().From_UTF8(G.Language)));
+            Fill(Stream_Audio, 0, (g+" Language/String").c_str(), MediaInfoLib::Config.Iso639_Translate(Text_FromUTF8(G.Language)));
             Fill_SetOptions(Stream_Audio, 0, (g+" Language").c_str(), "N NTY");
             Fill_SetOptions(Stream_Audio, 0, (g+" Language/String").c_str(), "Y NTN");
         }
@@ -709,7 +709,7 @@ void File_Mpegh3da::Header_Parse()
     FILLING_BEGIN();
         if (MHASPacketLabel)
             MHASPacketLabels.insert(MHASPacketLabel);
-        Header_Fill_Code2(MHASPacketType, MHASPacketType<Mpegh3da_MHASPacketType_Size?Ztring().From_UTF8(Mpegh3da_MHASPacketType[MHASPacketType]):Ztring().From_CC3(MHASPacketType));
+        Header_Fill_Code2(MHASPacketType, MHASPacketType<Mpegh3da_MHASPacketType_Size?Text_FromUTF8(Mpegh3da_MHASPacketType[MHASPacketType]):To_Text_CC3(MHASPacketType));
         Header_Fill_Size(Element_Offset+MHASPacketLength);
     FILLING_END();
 }
@@ -1658,7 +1658,7 @@ void File_Mpegh3da::mae_GroupDefinition(int8u numGroups)
         Element_Begin1("mae_group");
         group& G=Groups[Pos];
         Get_S1 (7, G.ID,                                        "mae_groupID");
-        Element_Info1(Ztring::ToZtring(G.ID));
+        Element_Info1(To_Text(G.ID));
         Get_SB (G.allowOnOff,                                   "mae_allowOnOff");
         Get_SB (G.defaultOnOff,                                 "mae_defaultOnOff");
 
@@ -1704,7 +1704,7 @@ void File_Mpegh3da::mae_SwitchGroupDefinition(int8u numSwitchGroups)
         Element_Begin1("mae_switchGroup");
         switch_group& S=SwitchGroups[Pos];
         Get_S1 (5, S.ID,                                        "mae_switchGroupID");
-        Element_Info1(Ztring::ToZtring(S.ID));
+        Element_Info1(To_Text(S.ID));
 
         TESTELSE_SB_GET(S.allowOnOff,                           "mae_switchGroupAllowOnOff");
             Get_SB (S.defaultOnOff,                             "mae_switchGroupDefaultOnOff");
@@ -1735,7 +1735,7 @@ void File_Mpegh3da::mae_GroupPresetDefinition(int8u numGroupPresets)
         Element_Begin1("mae_groupPreset");
         group_preset& P=GroupPresets[Pos];
         Get_S1 (5, P.ID,                                        "mae_groupPresetID");
-        Element_Info1(Ztring::ToZtring(P.ID));
+        Element_Info1(To_Text(P.ID));
         Get_S1 (5, P.Kind,                                      "mae_groupPresetKind");
 
         int8u mae_bsGroupPresetNumConditions;
@@ -1884,8 +1884,8 @@ void File_Mpegh3da::mae_Description(MaeDataType type)
                 Get_S1 (8, mae_descriptionData,                 "mae_descriptionData");
                 Description+=(char)mae_descriptionData;
             }
-            Param_Info1(Ztring().From_UTF8(Description));
-            Element_Info1(Ztring().From_UTF8(Description));
+            Param_Info1(Text_FromUTF8(Description));
+            Element_Info1(Text_FromUTF8(Description));
             switch (type)
             {
                 case ID_MAE_GROUP_DESCRIPTION:

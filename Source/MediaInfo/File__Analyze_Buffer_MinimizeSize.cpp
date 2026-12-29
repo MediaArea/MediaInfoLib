@@ -1506,6 +1506,52 @@ void File__Analyze::Get_UTF16L(int64u Bytes, Ztring &Info)
 }
 
 //---------------------------------------------------------------------------
+void File__Analyze::Get_Local(int64u Bytes, std::string &Info, const char*)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    #ifdef WINDOWS
+    Info=Text_FromZtring(Ztring().From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
+    #else //WINDOWS
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes); //Trying with the most commonly used charset before UTF8
+    #endif //WINDOWS
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Get_ISO_8859_1(int64u Bytes, std::string &Info, const char*)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Get_UTF8(int64u Bytes, std::string &Info, const char*)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    Info=Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Element_Offset+=Bytes;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Peek_Local(int64u Bytes, std::string &Info)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    #ifdef WINDOWS
+    Info=Text_FromZtring(Ztring().From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes));
+    #else //WINDOWS
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes); //Trying with the most commonly used charset before UTF8
+    #endif //WINDOWS
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Peek_UTF8(int64u Bytes, std::string &Info)
+{
+    INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
+    Info=Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+}
+
+//---------------------------------------------------------------------------
 size_t File__Analyze::SizeUpTo0(size_t MaxSize)
 {
     auto Buffer_Begin=Buffer+Buffer_Offset+(size_t)Element_Offset;

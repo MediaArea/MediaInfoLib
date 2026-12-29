@@ -656,7 +656,7 @@ void File_Av1::sequence_header()
     FILLING_BEGIN_PRECISE();
         if (!sequence_header_Parsed)
         {
-            Fill(Stream_Video, 0, Video_Format_Profile, Ztring().From_UTF8(Av1_seq_profile(seq_profile))+(seq_level_idx[0]==31?Ztring():(__T("@L")+Ztring().From_Number(2+(seq_level_idx[0]>>2))+__T(".")+Ztring().From_Number(seq_level_idx[0]&3))));
+            Fill(Stream_Video, 0, Video_Format_Profile, Text_FromUTF8(Av1_seq_profile(seq_profile))+(seq_level_idx[0]==31?std::string():("@L"+To_Text(2+(seq_level_idx[0]>>2))+"."+To_Text(seq_level_idx[0]&3))));
             Fill(Stream_Video, 0, Video_Width, max_frame_width_minus_1+1);
             Fill(Stream_Video, 0, Video_Height, max_frame_height_minus_1+1);
             Fill(Stream_Video, 0, Video_BitDepth, BitDepth);
@@ -813,7 +813,7 @@ void File_Av1::metadata_hdr_mdcv()
     auto& HDR_Format = HDR[Video_HDR_Format][HdrFormat_SmpteSt2086];
     if (HDR_Format.empty())
     {
-        HDR_Format = __T("SMPTE ST 2086");
+        HDR_Format = "SMPTE ST 2086";
         HDR[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt2086] = "HDR10";
     }
     Get_MasteringDisplayColorVolume(HDR[Video_MasteringDisplay_ColorPrimaries][HdrFormat_SmpteSt2086], HDR[Video_MasteringDisplay_Luminance][HdrFormat_SmpteSt2086], MdcvFormat_Av1);
@@ -1112,7 +1112,7 @@ void File_Av1::Get_leb128(int64u& Info, const char* Name)
                 {
                     Element_Offset-=(1LL+i);
                     Param(Name, Info, (i+1)*8);
-                    Param_Info(__T("(")+Ztring::ToZtring(i+1)+__T(" bytes)"));
+                    Param_Info("("+To_Text(i+1)+" bytes)");
                     Element_Offset+=(1LL+i);
                 }
             #endif //MEDIAINFO_TRACE

@@ -524,11 +524,11 @@ void File_Ffv1::Streams_Accept()
     Fill(Stream_Video, 0, Video_Format, "FFV1");
     if (version!=(int32u)-1)
     {
-        Ztring Version=__T("Version ")+Ztring::ToZtring(version);
+        string Version="Version "+To_Text(version);
         if (version>=3 && version<=4)
         {
-            Version+=__T('.');
-            Version+=Ztring::ToZtring(micro_version);
+            Version+='.';
+            Version+=To_Text(micro_version);
         }
         Fill(Stream_Video, 0, Video_Format_Version, Version);
     }

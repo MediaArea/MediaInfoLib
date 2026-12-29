@@ -279,7 +279,7 @@ void File_Mpeg4_TimeCode::Read_Buffer_Continue()
                 else
                 {
                 HasDiscontinuity=true;
-                const Ztring& Discontinuities=Retrieve(Stream_Other, 0, "Discontinuities");
+                const string Discontinuities=Retrieve_Value(Stream_Other, 0, "Discontinuities").To_UTF8();
                 if (Discontinuities.size()>25*10)
                 {
                     if (Discontinuities[Discontinuities.size()-1]!=']')

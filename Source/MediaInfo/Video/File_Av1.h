@@ -74,8 +74,8 @@ private :
     void padding();
 
     //Temp
-    Ztring  maximum_content_light_level;
-    Ztring  maximum_frame_average_light_level;
+    std::string  maximum_content_light_level;
+    std::string  maximum_frame_average_light_level;
     bool  sequence_header_Parsed{};
     bool  SeenFrameHeader{};
     bool  reduced_still_picture_header{};

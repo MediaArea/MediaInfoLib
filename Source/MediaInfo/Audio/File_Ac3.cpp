@@ -490,17 +490,17 @@ static int8s AC3_nonstd_bed_channel_assignment_mask_ChannelLayout_Reordering[17]
     -2,
     0,
 };
-Ztring AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(int32u nonstd_bed_channel_assignment_mask)
+std::string AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(int32u nonstd_bed_channel_assignment_mask)
 {
-    Ztring ToReturn;
+    std::string ToReturn;
 
     for (int8u i=0; i<17; i++)
     {
         int8u i2=i+AC3_nonstd_bed_channel_assignment_mask_ChannelLayout_Reordering[i];
         if (nonstd_bed_channel_assignment_mask&(1<<i2))
         {
-            ToReturn+=Ztring().From_UTF8(AC3_nonstd_bed_channel_assignment_mask_ChannelLayout_List[i2]);
-            ToReturn+=__T(' ');
+            ToReturn+=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout_List[i2];
+            ToReturn+=' ';
         }
     }
 
@@ -1420,13 +1420,13 @@ void File_Ac3::Streams_Fill()
             Fill(Stream_Audio, 0, "NumberOfDynamicObjects", num_dynamic_objects);
         if (nonstd_bed_channel_assignment_mask !=(int32u)-1)
         {
-            Ztring BedChannelConfiguration=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
+            string BedChannelConfiguration=AC3_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
             size_t BedChannelCount=0;
             if (!BedChannelConfiguration.empty())
                 for (size_t i=0; i<BedChannelConfiguration.size();)
                 {
                     BedChannelCount++;
-                    i=BedChannelConfiguration.find(__T(' '), i+1);
+                    i=BedChannelConfiguration.find(' ', i+1);
                 }
             Fill(Stream_Audio, 0, "BedChannelCount", BedChannelCount);
             Fill_SetOptions(Stream_Audio, 0, "BedChannelCount", "N NIY");
@@ -1504,20 +1504,20 @@ void File_Ac3::Streams_Fill()
         if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() || Retrieve_IsEmpty(Stream_Audio, 0, Audio_ChannelLayout)) && acmod_Max[0][0]!=(int8u)-1)
         {
             int8u Channels=AC3_Channels[acmod_Max[0][0]];
-            Ztring ChannelPositions; ChannelPositions.From_UTF8(AC3_ChannelPositions[acmod_Max[0][0]]);
-            Ztring ChannelPositions2; ChannelPositions2.From_UTF8(AC3_ChannelPositions2[acmod_Max[0][0]]);
-            Ztring ChannelLayout; ChannelLayout.From_UTF8(lfeon_Max[0][0]?AC3_ChannelLayout_lfeon[acmod_Max[0][0]]:AC3_ChannelLayout_lfeoff[acmod_Max[0][0]]);
+            string ChannelPositions=Text_FromUTF8(AC3_ChannelPositions[acmod_Max[0][0]]);
+            string ChannelPositions2=Text_FromUTF8(AC3_ChannelPositions2[acmod_Max[0][0]]);
+            string ChannelLayout=Text_FromUTF8(lfeon_Max[0][0]?AC3_ChannelLayout_lfeon[acmod_Max[0][0]]:AC3_ChannelLayout_lfeoff[acmod_Max[0][0]]);
             if (lfeon_Max[0][0])
             {
                 Channels+=1;
-                ChannelPositions+=__T(", LFE");
-                ChannelPositions2+=__T(".1");
+                ChannelPositions+=", LFE";
+                ChannelPositions2+=".1";
             }
             if (Ztring::ToZtring(Channels)!=Retrieve(Stream_Audio, 0, Audio_Channel_s_))
                 Fill(Stream_Audio, 0, Audio_Channel_s_, Channels);
-            if (ChannelPositions!=Retrieve(Stream_Audio, 0, Audio_ChannelPositions))
+            if (ChannelPositions!=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions).To_UTF8())
                 Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions);
-            if (ChannelPositions2!=Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2))
+            if (ChannelPositions2!=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions_String2).To_UTF8())
                 Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, ChannelPositions2);
             if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_ChannelLayout))
                 Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout);
@@ -1683,13 +1683,13 @@ void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
     if (MediaInfoLib::Config.LegacyStreamDisplay_Get() || (!HasDependent && !Channels_AlreadyFilled))
     {
         int8u Channels=AC3_Channels[acmod_Max[Program][0]];
-        Ztring ChannelPositions; ChannelPositions.From_UTF8(AC3_ChannelPositions[acmod_Max[Program][0]]);
-        Ztring ChannelPositions2; ChannelPositions2.From_UTF8(AC3_ChannelPositions2[acmod_Max[Program][0]]);
+        string ChannelPositions=Text_FromUTF8(AC3_ChannelPositions[acmod_Max[Program][0]]);
+        string ChannelPositions2=Text_FromUTF8(AC3_ChannelPositions2[acmod_Max[Program][0]]);
         if (lfeon_Max[Program][0])
         {
             Channels+=1;
-            ChannelPositions+=__T(", LFE");
-            ChannelPositions2+=__T(".1");
+            ChannelPositions+=", LFE";
+            ChannelPositions2+=".1";
         }
         Fill(Stream_Audio, StreamPos, Audio_Channel_s_, Channels);
         Fill(Stream_Audio, StreamPos, Audio_ChannelPositions, ChannelPositions);
@@ -1777,7 +1777,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
     //TimeStamp
     if (TimeStamp_IsPresent && TimeStamp_FirstFrame.IsValid())
     {
-        Ztring TimeCode_FrameRate=Ztring::ToZtring(TimeStamp_FirstFrame.GetFrameRate(), 3);
+        string TimeCode_FrameRate=To_Text(TimeStamp_FirstFrame.GetFrameRate(), 3);
         auto TimeStamp_FirstFrame_String=TimeStamp_FirstFrame.ToString();
         int64s TimeStamp_FirstFrame_Milliseconds=TimeStamp_FirstFrame.ToMilliseconds();
         if (TimeStamp_FirstFrame_SampleNumber)
@@ -1793,7 +1793,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         }
         Fill(Stream_Audio, StreamPos, "TimeCode_FirstFrame", TimeStamp_FirstFrame_String);
         Fill_SetOptions(Stream_Audio, StreamPos, "TimeCode_FirstFrame", "N YCY");
-        Fill(Stream_Audio, StreamPos, "TimeCode_FirstFrame/String", TimeStamp_FirstFrame_String+" ("+TimeCode_FrameRate.To_UTF8()+" fps), embedded in stream");
+        Fill(Stream_Audio, StreamPos, "TimeCode_FirstFrame/String", TimeStamp_FirstFrame_String+" ("+TimeCode_FrameRate+" fps), embedded in stream");
         Fill_SetOptions(Stream_Audio, StreamPos, "TimeCode_FirstFrame/String", "Y NTN");
         Fill(Stream_Audio, StreamPos, "TimeCode_FirstFrame_FrameRate", TimeCode_FrameRate);
         Fill_SetOptions(Stream_Audio, StreamPos, "TimeCode_FirstFrame_FrameRate", "N YFY");
@@ -5874,9 +5874,9 @@ void File_Ac3::HD_format_info()
         Skip_S1( 2,                                             "reserved");
         Get_S1 ( 2, presentations[p_2ch].modifier,              "2ch_presentation_channel_modifier");
         Get_S1 ( 2, dsurexmod_6ch,                              "6ch_presentation_channel_modifier");
-        Get_S1 ( 5, HD_Channels1,                               "6ch_presentation_channel_assignment"); Param_Info1(AC3_TrueHD_Channels(HD_Channels1)); Param_Info1(Ztring().From_UTF8(AC3_TrueHD_Channels_Positions(HD_Channels1)));
+        Get_S1 ( 5, HD_Channels1,                               "6ch_presentation_channel_assignment"); Param_Info1(AC3_TrueHD_Channels(HD_Channels1)); Param_Info1(Text_FromUTF8(AC3_TrueHD_Channels_Positions(HD_Channels1)));
         Get_S1 ( 2, dsurexmod,                                  "8ch_presentation_channel_modifier");
-        Get_S2 (13, HD_Channels2,                               "8ch_presentation_channel_assignment"); Param_Info1(AC3_TrueHD_Channels(HD_Channels2)); Param_Info1(Ztring().From_UTF8(AC3_TrueHD_Channels_Positions(HD_Channels2, HD_flags&(1<<11))));
+        Get_S2 (13, HD_Channels2,                               "8ch_presentation_channel_assignment"); Param_Info1(AC3_TrueHD_Channels(HD_Channels2)); Param_Info1(Text_FromUTF8(AC3_TrueHD_Channels_Positions(HD_Channels2, HD_flags&(1<<11))));
         BS_End();
         HD_SamplingRate2=HD_SamplingRate1;
         if (dsurexmod_6ch && !(HD_Channels2 & (1 << 3)))
@@ -6426,7 +6426,7 @@ void File_Ac3::Get_V4(int8u  Bits, int32u  &Info, const char* Name)
     if (Trace_Activated)
     {
         Param(Name, Info, Count);
-        Param_Info(__T("(") + Ztring::ToZtring(Count) + __T(" bits)"));
+        Param_Info("(" + To_Text(Count) + " bits)");
     }
 #endif //MEDIAINFO_TRACE
 }

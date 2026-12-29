@@ -43,7 +43,7 @@ void File_Other::Read_Buffer_Continue()
         return;
     }
 
-    Ztring Format;
+    string Format;
     if (Buffer[0]==0xEA
      && Buffer[1]==0x22
      && Buffer[2]<=0x03)
@@ -71,25 +71,25 @@ void File_Other::Read_Buffer_Continue()
         Finish();
         return;
     }
-         if (CC4(Buffer)==0xC5C6CBC3) {Format=__T("RISC OS Chunk data");}
-    else if (CC4(Buffer)==0x110000EF) {Format=__T("RISC OS AIF executable");}
-    else if (CC4(Buffer)==CC4("Draw")) {Format=__T("RISC OS Draw");}
-    else if (CC4(Buffer)==CC4("FONT")) {Format=__T("RISC OS Font");}
-    else if (CC8(Buffer)==CC8("Maestro\r")) {Format=__T("RISC OS music file");}
-    else if (CC4(Buffer)==CC4("FC14")) {Format=__T("Amiga Future Composer");}
-    else if (CC4(Buffer)==CC4("SMOD")) {Format=__T("Amiga Future Composer");}
-    else if (CC4(Buffer)==CC4("AON4")) {Format=__T("Amiga Art Of Noise");}
-    else if (CC8(Buffer+1)==CC8("MUGICIAN")) {Format=__T("Amiga Mugician");}
-    else if (Buffer_Size>=66 && CC8(Buffer+58)==CC8("SIDMON I")) {Format=__T("Amiga Sidmon");}
-    else if (CC8(Buffer)==CC8("Synth4.0")) {Format=__T("Amiga Synthesis");}
-    else if (CC4(Buffer)==CC4("ARP.")) {Format=__T("Amiga Holy Noise");}
-    else if (CC4(Buffer)==CC4("BeEp")) {Format=__T("Amiga JamCracker");}
-    else if (CC4(Buffer)==CC4("COSO")) {Format=__T("Amiga Hippel-COSO");}
-    else if (CC3(Buffer)==CC3("LSX")) {Format=__T("Amiga LZX");}
-    else if (CC4(Buffer)==CC4("MOVI")) {Format=__T("Silicon Graphics movie");}
-    else if (CC4(Buffer+10)==CC4("Vivo")) {Format=__T("Vivo");}
-    else if (CC4(Buffer+1)==CC4("VRML")) {Format=__T("VRML");}
-    else if (CC5(Buffer)==CC5("HVQM4")) {Format=__T("GameCube Movie");}
+         if (CC4(Buffer)==0xC5C6CBC3) {Format="RISC OS Chunk data";}
+    else if (CC4(Buffer)==0x110000EF) {Format="RISC OS AIF executable";}
+    else if (CC4(Buffer)==CC4("Draw")) {Format="RISC OS Draw";}
+    else if (CC4(Buffer)==CC4("FONT")) {Format="RISC OS Font";}
+    else if (CC8(Buffer)==CC8("Maestro\r")) {Format="RISC OS music file";}
+    else if (CC4(Buffer)==CC4("FC14")) {Format="Amiga Future Composer";}
+    else if (CC4(Buffer)==CC4("SMOD")) {Format="Amiga Future Composer";}
+    else if (CC4(Buffer)==CC4("AON4")) {Format="Amiga Art Of Noise";}
+    else if (CC8(Buffer+1)==CC8("MUGICIAN")) {Format="Amiga Mugician";}
+    else if (Buffer_Size>=66 && CC8(Buffer+58)==CC8("SIDMON I")) {Format="Amiga Sidmon";}
+    else if (CC8(Buffer)==CC8("Synth4.0")) {Format="Amiga Synthesis";}
+    else if (CC4(Buffer)==CC4("ARP.")) {Format="Amiga Holy Noise";}
+    else if (CC4(Buffer)==CC4("BeEp")) {Format="Amiga JamCracker";}
+    else if (CC4(Buffer)==CC4("COSO")) {Format="Amiga Hippel-COSO";}
+    else if (CC3(Buffer)==CC3("LSX")) {Format="Amiga LZX";}
+    else if (CC4(Buffer)==CC4("MOVI")) {Format="Silicon Graphics movie";}
+    else if (CC4(Buffer+10)==CC4("Vivo")) {Format="Vivo";}
+    else if (CC4(Buffer+1)==CC4("VRML")) {Format="VRML";}
+    else if (CC5(Buffer)==CC5("HVQM4")) {Format="GameCube Movie";}
     else if (CC8(Buffer)==CC8("KW-DIRAC"))
     {
         Accept("Dirac");
@@ -100,39 +100,39 @@ void File_Other::Read_Buffer_Continue()
         Finish("Dirac");
         return;
     }
-    else if (CC5(Buffer)==CC5("ustar")) {Format=__T("Tar archive");}
-    else if (CC8(Buffer)==CC8("!<arch>\n")) {Format=CC8(Buffer+8)==CC8("debian-b")?__T("Debian package"):__T("Static library");} //ar archive, a Debian package has first a debian-binary member
+    else if (CC5(Buffer)==CC5("ustar")) {Format="Tar archive";}
+    else if (CC8(Buffer)==CC8("!<arch>\n")) {Format=CC8(Buffer+8)==CC8("debian-b")?"Debian package":"Static library";} //ar archive, a Debian package has first a debian-binary member
     //TODO: all archive magic numbers
-    else if (CC4(Buffer+1)==CC4("MSCB")) {Format=__T("MS Cabinet");}
-    else if (CC4(Buffer)==CC4(".snd")) {Format=__T("SUN Audio");}
-    else if (CC4(Buffer)==0x2E736400) {Format=__T("DEC Audio");}
-    else if (CC4(Buffer)==CC4("MThd")) {Format=__T("MIDI");}
-    else if (CC4(Buffer)==CC4("CTMF")) {Format=__T("CMF");}
-    else if (CC3(Buffer)==CC3("SBI")) {Format=__T("SoundBlaster");}
-    else if (CC4(Buffer)==CC4("EMOD")) {Format=__T("Ext. MOD");}
+    else if (CC4(Buffer+1)==CC4("MSCB")) {Format="MS Cabinet";}
+    else if (CC4(Buffer)==CC4(".snd")) {Format="SUN Audio";}
+    else if (CC4(Buffer)==0x2E736400) {Format="DEC Audio";}
+    else if (CC4(Buffer)==CC4("MThd")) {Format="MIDI";}
+    else if (CC4(Buffer)==CC4("CTMF")) {Format="CMF";}
+    else if (CC3(Buffer)==CC3("SBI")) {Format="SoundBlaster";}
+    else if (CC4(Buffer)==CC4("EMOD")) {Format="Ext. MOD";}
     //TODO: Other Sound magic numbers
-    else if (CC7(Buffer)==CC7("BLENDER")) {Format=__T("Blender");}
-    else if (CC4(Buffer)==CC4("AC10")) {Format=__T("AutoCAD"); ;}
-    else if (CC2(Buffer)==0x1F9D) {Format=__T("Compress");}
-    else if (CC2(Buffer)==0x1F8B) {Format=__T("GZip");}
-    else if (CC2(Buffer)==0x1F1E) {Format=__T("Huffman");}
-    else if (CC3(Buffer)==CC3("BZh")) {Format=__T("BZip2");}
-    else if (CC2(Buffer)==CC2("BZ")) {Format=__T("BZip1");}
-    else if (CC3(Buffer)==CC3("NES")) {Format=__T("NES ROM");}
-    else if (Buffer_Size>=0x108 && CC4(Buffer+0x104)==0xCEED6666) {Format=__T("GameBoy");}
-    else if (Buffer_Size>=0x104 && CC4(Buffer+0x100)==CC4("SEGA")) {Format=__T("MegaDrive");}
-    else if (Buffer_Size>=0x284 && CC4(Buffer+0x280)==CC4("EAGN")) {Format=__T("SupeMegaDrive");}
-    else if (Buffer_Size>=0x284 && CC4(Buffer+0x280)==CC4("EAMG")) {Format=__T("SupeMegaDrive");}
-    else if (CC4(Buffer)==0x21068028) {Format=__T("Dreamcast");}
-    else if (CC4(Buffer)==CC4("LCDi")) {Format=__T("Dreamcast");}
-    else if (CC4(Buffer)==0x37804012) {Format=__T("Nintendo64");}
-    else if (CC8(Buffer)==CC8("PS-X EXE")) {Format=__T("Playstation");}
-    else if (CC4(Buffer)==CC4("LCDi")) {Format=__T("Dreamcast");}
-    else if (CC4(Buffer)==CC4("XBEH")) {Format=__T("X-Box");}
-    else if (CC4(Buffer)==CC4("XIP0")) {Format=__T("X-Box");}
-    else if (CC4(Buffer)==CC4("XTF0")) {Format=__T("X-Box");}
-    else if (CC2(Buffer)==0x8008) {Format=__T("Lynx");}
-    else if (CC7(Buffer)==CC7("\x01ZZZZZ\x01")) {Format=__T("");}
+    else if (CC7(Buffer)==CC7("BLENDER")) {Format="Blender";}
+    else if (CC4(Buffer)==CC4("AC10")) {Format="AutoCAD"; ;}
+    else if (CC2(Buffer)==0x1F9D) {Format="Compress";}
+    else if (CC2(Buffer)==0x1F8B) {Format="GZip";}
+    else if (CC2(Buffer)==0x1F1E) {Format="Huffman";}
+    else if (CC3(Buffer)==CC3("BZh")) {Format="BZip2";}
+    else if (CC2(Buffer)==CC2("BZ")) {Format="BZip1";}
+    else if (CC3(Buffer)==CC3("NES")) {Format="NES ROM";}
+    else if (Buffer_Size>=0x108 && CC4(Buffer+0x104)==0xCEED6666) {Format="GameBoy";}
+    else if (Buffer_Size>=0x104 && CC4(Buffer+0x100)==CC4("SEGA")) {Format="MegaDrive";}
+    else if (Buffer_Size>=0x284 && CC4(Buffer+0x280)==CC4("EAGN")) {Format="SupeMegaDrive";}
+    else if (Buffer_Size>=0x284 && CC4(Buffer+0x280)==CC4("EAMG")) {Format="SupeMegaDrive";}
+    else if (CC4(Buffer)==0x21068028) {Format="Dreamcast";}
+    else if (CC4(Buffer)==CC4("LCDi")) {Format="Dreamcast";}
+    else if (CC4(Buffer)==0x37804012) {Format="Nintendo64";}
+    else if (CC8(Buffer)==CC8("PS-X EXE")) {Format="Playstation";}
+    else if (CC4(Buffer)==CC4("LCDi")) {Format="Dreamcast";}
+    else if (CC4(Buffer)==CC4("XBEH")) {Format="X-Box";}
+    else if (CC4(Buffer)==CC4("XIP0")) {Format="X-Box";}
+    else if (CC4(Buffer)==CC4("XTF0")) {Format="X-Box";}
+    else if (CC2(Buffer)==0x8008) {Format="Lynx";}
+    else if (CC7(Buffer)==CC7("\x01ZZZZZ\x01")) {Format="";}
     else if (CC6(Buffer)==CC6("1\x0A\x0D""00:"))
     {
         Accept("SRT");
@@ -154,8 +154,8 @@ void File_Other::Read_Buffer_Continue()
         Finish("SSA");
         return;
     }
-    else if (CC4(Buffer)==CC4("RIFF") && CC4(Buffer+8)==CC4("AMV ")) {Format=__T("AMV");}
-    else if (CC4(Buffer)==0x414D5697) {Format=__T("MTV");}
+    else if (CC4(Buffer)==CC4("RIFF") && CC4(Buffer+8)==CC4("AMV ")) {Format="AMV";}
+    else if (CC4(Buffer)==0x414D5697) {Format="MTV";}
     else if (CC6(Buffer)==CC6("Z\0W\0F\0"))
     {
         Accept("ZWF");
@@ -178,7 +178,7 @@ void File_Other::Read_Buffer_Continue()
         Finish("Shorten");
         return;
     }
-    else if (CC4(Buffer)==0x504C5646) {Format=__T("PlayLater Video");}
+    else if (CC4(Buffer)==0x504C5646) {Format="PlayLater Video";}
 
     if (Format.empty())
     {

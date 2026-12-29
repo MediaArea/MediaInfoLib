@@ -248,7 +248,7 @@ void File_Ogg::Header_Parse()
         Chunk_Sizes.clear();
         Chunk_Sizes.push_back(Size);
         Header_Fill_Size(2+Size);
-        Header_Fill_Code2(0, Ztring::ToZtring(0, 16));
+        Header_Fill_Code2(0, To_Text(0, 16));
         return;
     }
     if (XiphLacing)
@@ -277,7 +277,7 @@ void File_Ogg::Header_Parse()
         }
 
         Header_Fill_Size(Element_Size);
-        Header_Fill_Code2(0, Ztring::ToZtring(0, 16));
+        Header_Fill_Code2(0, To_Text(0, 16));
         return;
     }
 
@@ -318,7 +318,7 @@ void File_Ogg::Header_Parse()
 
     //Filling
     Header_Fill_Size(27+page_segments+total_page_size);
-    Header_Fill_Code2(stream_serial_number, Ztring::ToZtring(stream_serial_number, 16));
+    Header_Fill_Code2(stream_serial_number, To_Text(stream_serial_number, 16));
     FILLING_BEGIN();
         Stream[stream_serial_number].absolute_granule_position=absolute_granule_position;
     FILLING_END();
@@ -352,7 +352,7 @@ void File_Ogg::Data_Parse()
             //Info
             if (!continued)
                 Peek_L1(packet_type); //Only for information
-            Element_Info1(Ztring::ToZtring(packet_type, 16));
+            Element_Info1(To_Text(packet_type, 16));
             Element_Info1C((continued), "Continue");
 
             //Parsing
