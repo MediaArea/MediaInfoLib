@@ -861,7 +861,7 @@ void File_Mpeg_Psi::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(table_id, Ztring().From_Number(table_id, 16));
+    Header_Fill_Code2(table_id, Ztring().From_Number(table_id, 16));
     Header_Fill_Size(3+section_length);
 }
 
@@ -879,7 +879,7 @@ void File_Mpeg_Psi::Data_Parse()
     if (section_syntax_indicator)
     {
         Element_Size-=4; //Reserving size of CRC32
-        Get_B2(     table_id_extension,                         Mpeg_Psi_table_id_extension(table_id)); Element_Name(Ztring(Mpeg_Psi_table_id_extension(table_id))+__T("=")+Ztring::ToZtring_From_CC2(table_id_extension));
+        Get_B2(     table_id_extension,                         Mpeg_Psi_table_id_extension(table_id)); Element_Name1(Ztring(Mpeg_Psi_table_id_extension(table_id))+__T("=")+Ztring::ToZtring_From_CC2(table_id_extension));
         BS_Begin();
         Skip_S1( 2,                                             "reserved");
         Get_S1 ( 5, version_number,                             "version_number"); Element_Info1(__T("Version=")+Ztring::ToZtring(version_number));
@@ -1097,7 +1097,7 @@ void File_Mpeg_Psi::program_stream_map()
         Get_B1 (elementary_stream_id,                           "elementary_stream_id");
         Get_B2 (ES_info_length,                                 "ES_info_length");
         Descriptors_Size=ES_info_length;
-        Element_Name(Ztring::ToZtring(elementary_stream_id, 16));
+        Element_Name1(Ztring::ToZtring(elementary_stream_id, 16));
         if (elementary_stream_id==0xFD && !single_extension_stream_flag)
         {
             Skip_S1(8,                                          "pseudo_descriptor_tag");

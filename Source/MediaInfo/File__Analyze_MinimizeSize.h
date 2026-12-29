@@ -351,6 +351,7 @@ protected :
 
     //Elements - Name
     #define Element_Name(_A) noop()
+    #define Element_Name1(_A) noop()
 
     //Elements - Info
     #define Element_Info1(_A) noop()

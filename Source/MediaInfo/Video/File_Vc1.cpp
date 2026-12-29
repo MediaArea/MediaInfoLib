@@ -627,7 +627,7 @@ void File_Vc1::Header_Parse()
     if (From_WMV3 || Only_0D)
     {
         Header_Fill_Size(Buffer_Size);
-        Header_Fill_Code(From_WMV3?0x0F:0x0D, Ztring().From_CC1(From_WMV3?0x0F:0x0D));
+        Header_Fill_Code2(From_WMV3?0x0F:0x0D, Ztring().From_CC1(From_WMV3?0x0F:0x0D));
         return;
     }
 
@@ -641,7 +641,7 @@ void File_Vc1::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, Ztring().From_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------

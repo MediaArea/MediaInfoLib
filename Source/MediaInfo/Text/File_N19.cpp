@@ -641,7 +641,7 @@ void File_N19::Header_Parse()
 {
     //Filling
     Header_Fill_Size(128);
-    Header_Fill_Code(0, __T("TTI"));
+    Header_Fill_Code2(0, __T("TTI"));
 }
 
 //---------------------------------------------------------------------------

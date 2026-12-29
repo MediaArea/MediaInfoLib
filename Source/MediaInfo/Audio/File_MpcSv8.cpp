@@ -152,7 +152,7 @@ void File_MpcSv8::Header_Parse()
     Get_VS (Size,                                               "Size");
 
     //Filling
-    Header_Fill_Code(Key, Ztring().From_CC4(Key<<16)); //Quick filling for CC2 with text
+    Header_Fill_Code2(Key, Ztring().From_CC4(Key<<16)); //Quick filling for CC2 with text
     Header_Fill_Size(Key==Elements::AP?Element_Offset:Size); //We don't need the data of audio packet, and we will stop here...
 }
 

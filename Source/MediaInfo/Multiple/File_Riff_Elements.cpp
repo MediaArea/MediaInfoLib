@@ -792,7 +792,7 @@ void File_Riff::AIFC_wave()
             Element_End0();
             break;
         }
-        Element_Name(Ztring().From_CC4(Type));
+        Element_Name1(Ztring().From_CC4(Type));
         if (Size<8 || Size-8>Element_Size-Element_Offset)
         {
             Trusted_IsNot("Size");

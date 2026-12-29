@@ -280,7 +280,7 @@ void File_Mmt_Descriptors::Header_Parse()
         Get_B1 (descriptor_length,                              "descriptor_length");
         Header_Fill_Size((int64u)3 + descriptor_length);
     }
-    Header_Fill_Code(descriptor_tag, Ztring().From_Number(descriptor_tag, 16));
+    Header_Fill_Code2(descriptor_tag, Ztring().From_Number(descriptor_tag, 16));
 }
 
 //---------------------------------------------------------------------------

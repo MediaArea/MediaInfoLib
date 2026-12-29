@@ -361,7 +361,7 @@ void File_Png::Header_Parse()
     if (Chunk_Type==Elements::IDAT)
         Element_ThisIsAList(); // No need of the content
     Header_Fill_Size(12+Length); //+4 for CRC
-    Header_Fill_Code(Chunk_Type, Ztring().From_CC4(Chunk_Type));
+    Header_Fill_Code2(Chunk_Type, Ztring().From_CC4(Chunk_Type));
 }
 
 //---------------------------------------------------------------------------

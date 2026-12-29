@@ -16941,7 +16941,7 @@ void File_Mxf::Header_Parse()
     }
 
     #if MEDIAINFO_TRACE
-        Header_Fill_Code(0, Ztring::ToZtring(Code.hi, 16)+Ztring::ToZtring(Code.lo, 16));
+        Header_Fill_Code2(0, Ztring::ToZtring(Code.hi, 16)+Ztring::ToZtring(Code.lo, 16));
     #else //MEDIAINFO_TRACE
         Header_Fill_Code(0);
     #endif //MEDIAINFO_TRACE
@@ -16984,7 +16984,7 @@ void File_Mxf::Data_Parse()
     #if MEDIAINFO_TRACE
     if (Trace_Activated) {
         auto Name = Mxf_Param_Info((int32u)Code.hi, Code.lo);
-        Element_Name(Name ? Name : Ztring().From_UUID(Code).To_UTF8().c_str());
+        Element_Name1(Name ? Name : Ztring().From_UUID(Code).To_UTF8().c_str());
     }
     #endif //MEDIAINFO_TRACE
 
@@ -17074,10 +17074,10 @@ void File_Mxf::Data_Parse()
                 std::map<int16u, int128u>::iterator Primer_Value = Primer_Values.find(Code2);
                 if (Primer_Value != Primer_Values.end()) {
                     auto Name = Mxf_Param_Info((int32u)Primer_Value->second.hi, Primer_Value->second.lo);
-                    Element_Name(Name ? Name : Ztring().From_UUID(Primer_Value->second).To_UTF8().c_str());
+                    Element_Name1(Name ? Name : Ztring().From_UUID(Primer_Value->second).To_UTF8().c_str());
                 }
                 else {
-                    Element_Name(Ztring().From_CC2(Code2).To_UTF8().c_str());
+                    Element_Name1(Ztring().From_CC2(Code2).To_UTF8().c_str());
                 }
             }
             #endif //MEDIAINFO_TRACE
@@ -18092,7 +18092,7 @@ void File_Mxf::Data_Parse()
                             Element_Name(Mxf_Param_Info_OrUUID(Primer_Value->second, Code).c_str()); \
                         } \
                         else { \
-                            Element_Name(Ztring().From_CC2(0x##_CODE).To_UTF8().c_str()); \
+                            Element_Name1(Ztring().From_CC2(0x##_CODE).To_UTF8().c_str()); \
                         } \
                         _CALL(); \
                         } \

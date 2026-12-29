@@ -104,6 +104,7 @@ static const int64s Mmt_Event_Misalign_Seconds=60;
 static const size_t Mmt_Message_Header_Size_Min=5;
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mmt_payload_type(int8u payload_type)
 {
     switch (payload_type)
@@ -117,7 +118,6 @@ static const char* Mmt_payload_type(int8u payload_type)
 }
 
 //---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 static const char* Mmt_fragmentation_indicator(int8u fragmentation_indicator)
 {
     switch (fragmentation_indicator)
@@ -610,8 +610,7 @@ void File_Mmt::Header_Parse()
     }
 
     //Filling
-    const char* Name=Mmt_payload_type(payload_type);
-    Header_Fill_Code(payload_type, Name[0]?Ztring().From_UTF8(Name):Ztring().From_Number(payload_type, 16));
+    Header_Fill_Code2(payload_type, Mmt_payload_type(payload_type)[0]?Ztring().From_UTF8(Mmt_payload_type(payload_type)):Ztring().From_Number(payload_type, 16));
     Header_Fill_Size(Buffer_Size-Buffer_Offset);
 }
 

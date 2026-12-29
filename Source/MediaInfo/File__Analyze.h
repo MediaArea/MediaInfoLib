@@ -373,7 +373,7 @@ protected :
     void Header_Fill_Code (int64u Code);
     void Header_Fill_Code (int64u Code, const Ztring &Name);
     void Header_Fill_Code (int64u Code, const char* Name);
-    #define Header_Fill_Code2(A,B) Header_Fill_Code(A,B)
+    #define Header_Fill_Code2(A,B) (Config_Trace_Level?Header_Fill_Code(A,B):Header_Fill_Code(A)) //B is computed only if there is a trace
     void Header_Fill_Size (int64u Size);
 
     //***************************************************************************
@@ -446,6 +446,7 @@ protected :
     //Elements - Name
     void Element_Name (const Ztring &Name);
     void Element_Name (const char*   Name);
+    #define Element_Name1(_NAME) (Trace_Activated?Element_Name(_NAME):(void)0) //_NAME is computed only if there is a trace
 
     //Elements - Info
 #if MEDIAINFO_TRACE
@@ -498,10 +499,11 @@ protected :
     #ifdef SIZE_T_IS_LONG
     inline void Element_Info (size_t        Parameter, const char*   Measure=NULL) {Element_Info(Ztring::ToZtring(Parameter), Measure);}
     #endif //SIZE_T_IS_LONG
-    #define Element_Info1(_A) Element_Info(_A)
-    #define Element_Info2(_A,_B) Element_Info(_A, _B)
-    #define Element_Info3(_A,_B,_C) Element_Info(_A, _B, _C)
-    #define Element_Info1C(_CONDITION,_A) if (_CONDITION) Element_Info(_A)
+    //The parameters are computed only if there is a trace
+    #define Element_Info1(_A) (Config_Trace_Level<1?(void)0:Element_Info(_A))
+    #define Element_Info2(_A,_B) (Config_Trace_Level<1?(void)0:Element_Info(_A, _B))
+    #define Element_Info3(_A,_B,_C) (Config_Trace_Level<1?(void)0:Element_Info(_A, _B, _C))
+    #define Element_Info1C(_CONDITION,_A) if (Config_Trace_Level>=1 && (_CONDITION)) Element_Info(_A)
     inline void Element_Info_From_Milliseconds (int64u Parameter)                  {if (Config_Trace_Level<1) return; Element_Info(Ztring().Duration_From_Milliseconds(Parameter));}
 
     void Element_Parser (const char* Name);
@@ -660,12 +662,13 @@ public :
     #ifdef SIZE_T_IS_LONG
     inline void Param_Info (size_t        Parameter, const char*   Measure=NULL) {if (Trace_Activated) Param_Info(Ztring::ToZtring(Parameter)+Ztring().From_UTF8(Measure));}
     #endif //SIZE_T_IS_LONG
-    #define Param_Info1(_A) Param_Info(_A)
-    #define Param_Info2(_A,_B) Param_Info(_A, _B)
-    #define Param_Info3(_A,_B,_C) Param_Info(_A, _B, _C)
-    #define Param_Info1C(_CONDITION,_A) if (_CONDITION) Param_Info(_A)
-    #define Param_Info2C(_CONDITION,_A,_B) if (_CONDITION) Param_Info(_A, _B)
-    #define Param_Info3C(_CONDITION,_A,_B,_C) if (_CONDITION) Param_Info(_A, _B, _C)
+    //The parameters are computed only if there is a trace
+    #define Param_Info1(_A) (Trace_Activated?Param_Info(_A):(void)0)
+    #define Param_Info2(_A,_B) (Trace_Activated?Param_Info(_A, _B):(void)0)
+    #define Param_Info3(_A,_B,_C) (Trace_Activated?Param_Info(_A, _B, _C):(void)0)
+    #define Param_Info1C(_CONDITION,_A) if (Trace_Activated && (_CONDITION)) Param_Info(_A)
+    #define Param_Info2C(_CONDITION,_A,_B) if (Trace_Activated && (_CONDITION)) Param_Info(_A, _B)
+    #define Param_Info3C(_CONDITION,_A,_B,_C) if (Trace_Activated && (_CONDITION)) Param_Info(_A, _B, _C)
     inline void Param_Info_From_Milliseconds (int64u Parameter)                  {if (Trace_Activated) Param_Info(Ztring().Duration_From_Milliseconds(Parameter));}
 
     //***************************************************************************

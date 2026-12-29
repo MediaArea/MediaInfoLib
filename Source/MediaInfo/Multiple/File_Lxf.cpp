@@ -644,7 +644,7 @@ void File_Lxf::Header_Parse()
     if (Video_Sizes_Pos<Video_Sizes.size())
     {
         //Filling
-        Header_Fill_Code(0x100+Video_Sizes_Pos, __T("Stream"));
+        Header_Fill_Code2(0x100+Video_Sizes_Pos, __T("Stream"));
         Header_Fill_Size(Video_Sizes[Video_Sizes_Pos]);
         Video_Sizes_Pos++;
         return;
@@ -654,7 +654,7 @@ void File_Lxf::Header_Parse()
     if (Audio_Sizes_Pos<Audio_Sizes.size())
     {
         //Filling
-        Header_Fill_Code(0x200+Audio_Sizes_Pos, __T("Stream"));
+        Header_Fill_Code2(0x200+Audio_Sizes_Pos, __T("Stream"));
         Header_Fill_Size(Audio_Sizes[Audio_Sizes_Pos]);
         Audio_Sizes_Pos++;
         return;
@@ -800,7 +800,7 @@ void File_Lxf::Header_Parse()
         Skip_XX(HeaderSize-Element_Offset,                      "Unknown");
 
     //Filling
-    Header_Fill_Code(Type>2?(int64u)-1:Type, Ztring::ToZtring(Type)); //Other codes are for the streams of a packet
+    Header_Fill_Code2(Type>2?(int64u)-1:Type, Ztring::ToZtring(Type)); //Other codes are for the streams of a packet
     Header_Fill_Size(HeaderSize+BlockSize);
 
     FILLING_BEGIN();

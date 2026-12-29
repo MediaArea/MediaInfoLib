@@ -944,7 +944,7 @@ void File_Flv::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(Type, Ztring().From_Number(Type, 16));
+    Header_Fill_Code2(Type, Ztring().From_Number(Type, 16));
     Header_Fill_Size(Element_Offset+BodyLength);
 }
 

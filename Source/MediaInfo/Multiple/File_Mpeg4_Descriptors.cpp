@@ -530,7 +530,7 @@ void File_Mpeg4_Descriptors::Header_Parse()
     while (Size_ToAdd&0x80);
 
     //Filling
-    Header_Fill_Code(type, Ztring().From_CC1(type));
+    Header_Fill_Code2(type, Ztring().From_CC1(type));
     if (Element_Offset+Size>=Element_Size)
         Size=(size_t)(Element_Size-Element_Offset); //Found one file with too big size but content is OK, cutting the block
     Header_Fill_Size(Element_Offset+Size);

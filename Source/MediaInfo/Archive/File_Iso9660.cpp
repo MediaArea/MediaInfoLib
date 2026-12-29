@@ -204,7 +204,7 @@ void File_Iso9660::Header_Parse()
         Skip_L2(                                                "Descriptor CRC");
         Skip_L2(                                                "Descriptor CRC Length");
         Skip_L4(                                                "Tag Location");
-        Header_Fill_Code(Type, Ztring().From_CC2(Type));
+        Header_Fill_Code2(Type, Ztring().From_CC2(Type));
         Header_Fill_Size(Logical_Block_Size);
         return;
     }
@@ -214,7 +214,7 @@ void File_Iso9660::Header_Parse()
     Skip_B1(                                                    "Volume Descriptor Version");
     Skip_B1(                                                    "Unused field");
 
-    Header_Fill_Code(Type, Ztring().From_CC1(Type));
+    Header_Fill_Code2(Type, Ztring().From_CC1(Type));
     Header_Fill_Size(Logical_Block_Size);
 }
 

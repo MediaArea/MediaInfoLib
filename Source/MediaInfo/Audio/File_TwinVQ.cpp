@@ -114,7 +114,7 @@ void File_TwinVQ::Header_Parse()
     Get_B4 (size,                                               "size");
 
     //Filling
-    Header_Fill_Code(id, Ztring().From_CC4(id));
+    Header_Fill_Code2(id, Ztring().From_CC4(id));
     Header_Fill_Size(8+(id==Elements::DATA?0:size)); //DATA chunk indicates the end of the header, with no chunk size
 }
 

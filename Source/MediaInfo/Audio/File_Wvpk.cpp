@@ -470,7 +470,7 @@ void File_Wvpk::Data_Parse()
                     Size=0; //Problem!
                 else
                     Size=word_size*2-(odd_size?1:0);
-                Element_Name(Ztring().From_CC1(id));
+                Element_Name1(Ztring().From_CC1(id));
                 switch (id)
                 {
                     case 0x07 : id_07(); break;

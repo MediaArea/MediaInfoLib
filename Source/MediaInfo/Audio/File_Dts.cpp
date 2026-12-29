@@ -2523,7 +2523,7 @@ void File_Dts::Extensions()
             int32u SyncWord;
             Get_B4(SyncWord,                                    "Sync Word");
             auto Index=DTS_Extension_Index_Get(SyncWord);
-            Element_Name(Index!=(size_t)-1?Ztring().From_UTF8(DTS_Extension_Names[Index]):Ztring::ToZtring(SyncWord, 16));
+            Element_Name1(Index!=(size_t)-1?Ztring().From_UTF8(DTS_Extension_Names[Index]):Ztring::ToZtring(SyncWord, 16));
             switch (Index)
             {
                 #define CASE(EXT) case Ext_##EXT : EXT(); break;
@@ -3212,7 +3212,7 @@ void File_Dts::Extensions2()
             Presence.set(presence_Extended_IMAX);
             break;
         default:
-            Element_Name(Ztring::ToZtring(SyncWord, 16));
+            Element_Name1(Ztring::ToZtring(SyncWord, 16));
     }
     Skip_XX(Element_Size-Element_Offset,                        "(Unknown)");
     Element_End0();

@@ -604,7 +604,7 @@ void File_Ancillary::Header_Parse()
         Get_S1 ( 8, DataCount,                                  "data_count");
 
         //Filling
-        Header_Fill_Code((((int16u)DataID)<<8)|SecondaryDataID, Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID));
+        Header_Fill_Code2((((int16u)DataID)<<8)|SecondaryDataID, Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID));
         auto Offset=(((unsigned)DataCount+7)*10+7)/8;
         while (Offset<Element_Size && Buffer[Buffer_Offset+Offset]==0xFF)
             Offset++;
@@ -644,7 +644,7 @@ void File_Ancillary::Header_Parse()
         WithChecksum_Temp=true;
 
     //Filling
-    Header_Fill_Code((((int16u)DataID)<<8)|SecondaryDataID, Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID));
+    Header_Fill_Code2((((int16u)DataID)<<8)|SecondaryDataID, Ztring().From_CC1(DataID)+__T('-')+Ztring().From_CC1(SecondaryDataID));
     Header_Fill_Size(((MustSynchronize?3:0)+3+DataCount+(WithChecksum_Temp?1:0))*(WithTenBit?2:1));
 }
 

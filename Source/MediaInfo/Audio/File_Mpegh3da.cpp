@@ -709,7 +709,7 @@ void File_Mpegh3da::Header_Parse()
     FILLING_BEGIN();
         if (MHASPacketLabel)
             MHASPacketLabels.insert(MHASPacketLabel);
-        Header_Fill_Code(MHASPacketType, MHASPacketType<Mpegh3da_MHASPacketType_Size?Ztring().From_UTF8(Mpegh3da_MHASPacketType[MHASPacketType]):Ztring().From_CC3(MHASPacketType));
+        Header_Fill_Code2(MHASPacketType, MHASPacketType<Mpegh3da_MHASPacketType_Size?Ztring().From_UTF8(Mpegh3da_MHASPacketType[MHASPacketType]):Ztring().From_CC3(MHASPacketType));
         Header_Fill_Size(Element_Offset+MHASPacketLength);
     FILLING_END();
 }

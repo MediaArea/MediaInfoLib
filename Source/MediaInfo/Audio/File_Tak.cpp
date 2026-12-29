@@ -141,7 +141,7 @@ void File_Tak::Header_Parse()
     Get_L3 (block_length,                                       "Block Length");
 
     //Filling
-    Header_Fill_Code(block_type, Ztring().From_CC1(block_type));
+    Header_Fill_Code2(block_type, Ztring().From_CC1(block_type));
     Header_Fill_Size(Element_Offset+block_length);
 }
 

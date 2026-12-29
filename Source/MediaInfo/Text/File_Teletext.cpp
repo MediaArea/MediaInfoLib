@@ -685,7 +685,7 @@ void File_Teletext::Data_Parse()
         }
         else
         {
-            Element_Name(Ztring::ToZtring((X<<8)|PageNumber, 16)+__T(':')+Ztring().From_CC2(SubCode));
+            Element_Name1(Ztring::ToZtring((X<<8)|PageNumber, 16)+__T(':')+Ztring().From_CC2(SubCode));
             Element_Info1(Y);
             if (Y<26)
             {

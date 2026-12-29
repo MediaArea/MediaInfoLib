@@ -593,7 +593,7 @@ void File_Vvc::Header_Parse()
     //Filling
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Header_Fill_Code(nal_unit_type, Ztring().From_CC1(nal_unit_type));
+            Header_Fill_Code2(nal_unit_type, Ztring().From_CC1(nal_unit_type));
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);

@@ -328,7 +328,7 @@ void File_Eia708::Header_Parse()
     Get_S1(6, packet_size,                                      "packet_size_code");
     BS_End();
 
-    Header_Fill_Code(0, __T("DTVCC packet"));
+    Header_Fill_Code2(0, __T("DTVCC packet"));
     Header_Fill_Size(packet_size==0?128:(packet_size*2));
 }
 

@@ -163,7 +163,7 @@ void File_Ibi::Header_Parse()
     Get_EB (Size,                                               "Size");
 
     //Filling
-    Header_Fill_Code(Name, Ztring().From_Number(Name, 16));
+    Header_Fill_Code2(Name, Ztring().From_Number(Name, 16));
     Header_Fill_Size(Element_Offset+Size);
 }
 

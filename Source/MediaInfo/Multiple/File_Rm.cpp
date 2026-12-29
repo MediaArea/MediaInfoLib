@@ -102,7 +102,7 @@ void File_Rm::Header_Parse()
     if (FromMKV_StreamType!=Stream_Max)
     {
         //Filling
-        Header_Fill_Code(0, __T("Real Media Header"));
+        Header_Fill_Code2(0, __T("Real Media Header"));
         Header_Fill_Size(Element_Size);
         return;
     }
@@ -139,7 +139,7 @@ void File_Rm::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, Ztring().From_CC4(Name));
     Header_Fill_Size(Size);
 }
 

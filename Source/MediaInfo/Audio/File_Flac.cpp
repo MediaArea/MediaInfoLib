@@ -250,7 +250,7 @@ void File_Flac::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(BLOCK_TYPE, Ztring().From_CC1(BLOCK_TYPE));
+    Header_Fill_Code2(BLOCK_TYPE, Ztring().From_CC1(BLOCK_TYPE));
     Header_Fill_Size(Element_Offset+Length);
 }
 

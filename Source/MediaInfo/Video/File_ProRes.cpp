@@ -176,7 +176,7 @@ void File_ProRes::Read_Buffer_OutOfBand()
                 Get_C4 (Size,                                   "Size");
                 Get_C4 (Name,                                   "Name");
             Element_End();
-            Element_Name(Ztring().From_CC4(Name));
+            Element_Name1(Ztring().From_CC4(Name));
             switch (Name)
             {
                 case 0x41434C52: //ACLR

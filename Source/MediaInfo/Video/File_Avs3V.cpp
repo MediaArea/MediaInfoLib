@@ -479,7 +479,7 @@ void File_Avs3V::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, Ztring().From_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------

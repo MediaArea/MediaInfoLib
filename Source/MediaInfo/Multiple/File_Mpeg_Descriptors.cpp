@@ -1762,7 +1762,7 @@ void File_Mpeg_Descriptors::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(descriptor_tag, Ztring().From_Number(descriptor_tag, 16));
+    Header_Fill_Code2(descriptor_tag, Ztring().From_Number(descriptor_tag, 16));
     Header_Fill_Size(2+descriptor_length);
 }
 

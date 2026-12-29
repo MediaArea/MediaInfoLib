@@ -1379,7 +1379,7 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table()
         int8u IDs_length;
         Skip_B1(                                            "type");
         Skip_B1(                                            "unknown");
-        Get_B2 (mPID,                                       "mPID"); Element_Name(Ztring::ToZtring(mPID, 16));
+        Get_B2 (mPID,                                       "mPID"); Element_Name1(Ztring::ToZtring(mPID, 16));
         Skip_B2(                                            "SPid");
         Skip_B2(                                            "sCid");
         Skip_B2(                                            "sPID");

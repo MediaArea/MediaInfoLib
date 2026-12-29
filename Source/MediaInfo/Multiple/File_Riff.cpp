@@ -1144,7 +1144,7 @@ void File_Riff::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code(Name, Ztring().From_CC4(Name));
+        Header_Fill_Code2(Name, Ztring().From_CC4(Name));
         Header_Fill_Size(Size_Complete);
         return;
     }
@@ -1340,7 +1340,7 @@ void File_Riff::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, Ztring().From_CC4(Name));
     Header_Fill_Size(Size_Complete+8);
 }
 

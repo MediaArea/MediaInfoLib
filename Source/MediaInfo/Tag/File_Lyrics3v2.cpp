@@ -103,7 +103,7 @@ void File_Lyrics3v2::Header_Parse()
     //Filling
     if (Size+15>TotalSize)
         Size=TotalSize-15;
-    Header_Fill_Code(Field, Ztring().From_CC3(Field));
+    Header_Fill_Code2(Field, Ztring().From_CC3(Field));
     Header_Fill_Size(Size);
     TotalSize-=Size;
 }

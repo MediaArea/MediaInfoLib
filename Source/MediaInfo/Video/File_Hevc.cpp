@@ -1217,7 +1217,7 @@ void File_Hevc::Header_Parse()
     //Filling
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Header_Fill_Code(nal_unit_type, Ztring().From_CC1(nal_unit_type));
+            Header_Fill_Code2(nal_unit_type, Ztring().From_CC1(nal_unit_type));
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);
@@ -3422,7 +3422,7 @@ void File_Hevc::Dolby_Vision_enhancement_layer()
             }
             break;
         }
-    default: Element_Name(Ztring().From_CC1(nal_unit_type)); break;
+    default: Element_Name1(Ztring().From_CC1(nal_unit_type)); break;
     }
     Skip_XX(Element_Size - Element_Offset,                      "Data");
     Element_End0();

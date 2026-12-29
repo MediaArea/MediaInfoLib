@@ -189,20 +189,20 @@ void File_C2pa::Header_Parse()
             if (static_cast<int32u>(UUID.hi) == 0x00110010 && UUID.lo == 0x800000aa00389b71) {
                 auto Code = static_cast<int32u>(UUID.hi >> 32);
                 --Element_Level;
-                Element_Name(__T("JUMBF Box - ISO - ") + Ztring::ToZtring_From_CC4(Code));
+                Element_Name1(__T("JUMBF Box - ISO - ") + Ztring::ToZtring_From_CC4(Code));
                 ++Element_Level;
                 Header_Fill_Code(ISO(Code));
             }
             else {
                 --Element_Level;
-                Element_Name(__T("JUMBF Box - ") + Ztring().From_UUID(UUID));
+                Element_Name1(__T("JUMBF Box - ") + Ztring().From_UUID(UUID));
                 ++Element_Level;
-                Header_Fill_Code(Name, Ztring().From_UUID(UUID));
+                Header_Fill_Code2(Name, Ztring().From_UUID(UUID));
             }
         }
     }
     if (!IsExtended) {
-        Header_Fill_Code(Name, Ztring::ToZtring_From_CC4(Name));
+        Header_Fill_Code2(Name, Ztring::ToZtring_From_CC4(Name));
     }
     Header_Fill_Size(Size);
 }

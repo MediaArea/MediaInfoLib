@@ -308,7 +308,7 @@ void File_Dsdiff::Header_Parse()
     else
         pad=false;
 
-    Header_Fill_Code(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, Ztring().From_CC4(Name));
     Header_Fill_Size(Element_Offset+Size);
 }
 

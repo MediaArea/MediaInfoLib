@@ -1943,7 +1943,7 @@ void File_Jpeg::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(code, Ztring().From_CC2(code));
+    Header_Fill_Code2(code, Ztring().From_CC2(code));
     Header_Fill_Size(2+size);
 }
 
