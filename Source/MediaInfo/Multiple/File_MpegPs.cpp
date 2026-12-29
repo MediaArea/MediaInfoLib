@@ -869,6 +869,10 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
                     Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration), Duration);
     }
 
+    //Stream size of the subtitles, their parsers do not provide it and it is known only if all the packets are parsed
+    if (Config->ParseSpeed>=1.0 && Temp.StreamKind==Stream_Text && Retrieve_IsEmpty(Stream_Text, Temp.StreamPos, Text_StreamSize))
+        Fill(Stream_Text, Temp.StreamPos, Text_StreamSize, Temp.Payload_Size);
+
     Bitrate_Calc();
 }
 
@@ -4118,6 +4122,8 @@ void File_MpegPs::xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count)
             break;
         default : ;
     }
+
+    Temp.Payload_Size+=Element_Size-Element_Offset;
 
     //Needed?
     if (Temp.Parsers.size()==1 && Temp.Parsers[0]->Status[IsFinished])
