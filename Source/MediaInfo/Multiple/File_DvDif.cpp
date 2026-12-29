@@ -528,7 +528,7 @@ void File_DvDif::Streams_Fill()
         {
             switch (video_source_stype)
             {
-                case  0 : if (APT==0)
+                case  0 : if ((APT==0xFF?ssyb_AP3:APT)==0) //Same value in Subcode, if there is no valid header
                             Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0");      //PAL 25 Mbps (IEC 61834)
                           else
                             Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:1:1");      //PAL 25 Mbps (SMPTE 314M)
@@ -795,7 +795,11 @@ bool File_DvDif::Synched_Test()
     if (Buffer[Buffer_Offset  ]==0x00
      && Buffer[Buffer_Offset+1]==0x00
      && Buffer[Buffer_Offset+2]==0x00)
+    {
+        if (SCT_Old==4 && DBN_Olds[4]==134)
+            SCT_Old=(int8u)-1; //May be a zeroed header
         return true;
+    }
 
     SCT =(Buffer[Buffer_Offset  ]&0xE0)>>5;
     Dseq= Buffer[Buffer_Offset+1]>>4;
@@ -826,7 +830,7 @@ bool File_DvDif::Synched_Test()
         switch (SCT)
         {
             case 0 : //Header
-                        if (SCT_Old!=4
+                        if ((SCT_Old!=4 && SCT_Old!=(int8u)-1)
                          || DBN!=0)
                         {
                             if (!Status[IsAccepted])
@@ -836,7 +840,7 @@ bool File_DvDif::Synched_Test()
                         }
                         break;
             case 1 : //Subcode
-                        if (!((DBN==0 && SCT_Old==0) || (DBN!=0 && SCT_Old==1))
+                        if (!((DBN==0 && (SCT_Old==0 || SCT_Old==(int8u)-1)) || (DBN!=0 && SCT_Old==1))
                          || (Number!=DBN && !(Number==2 && DBN==0)))
                         {
                             if (!Status[IsAccepted])
@@ -1535,7 +1539,7 @@ void File_DvDif::timecode()
     BS_Begin();
     Skip_SB(                                                    "CF - Color fame");
     if (!DSF_IsValid)
-        Skip_SB(                                                "Arbitrary bit or DP");
+        Get_SB (DropFrame,                                      "Arbitrary bit or DP");
     else if (DSF)    //625/50
         Skip_SB(                                                "Arbitrary bit");
     else        //525/60
@@ -1582,7 +1586,7 @@ void File_DvDif::timecode()
             auto TC=TimeCode(HH,
                              MM,
                              SS,
-                             (DSF_IsValid && FF!=45)?FF:0, //if all bits are set to 1, this is not a valid frame number
+                             FF!=45?FF:0, //if all bits are set to 1, this is not a valid frame number
                              -1, //Unknown
                              TimeCode::DropFrame(DropFrame).FPS1001(DropFrame));
             Element_Info1(TC.ToString());
@@ -1761,6 +1765,15 @@ void File_DvDif::video_source()
     Skip_B1(                                                    "TUN/VISC");
 
     FILLING_BEGIN();
+        if (!DSF_IsValid && !AuxToAnalyze) //Header is zeroed
+        {
+            DSF=system;
+            DSF_IsValid=true;
+            Dseq_Old=Dseq;
+            FrameSize_Theory=(DSF?12:10)*150*80; //12 DIF sequences for PAL, 10 for NTSC
+            if (DSF)
+                TimeCode_FirstFrame.SetDropFrame(false).Set1001fps(false); //It was an arbitrary bit
+        }
         if (FSC==false && FSP==true && Dseq==0)
         {
             Frame_Count++;
