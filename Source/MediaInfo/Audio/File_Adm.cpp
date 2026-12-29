@@ -4404,7 +4404,7 @@ void audioBlockFormat_Check(file_adm_private* File_Adm_Private) {
                     }
                 }
                 static const TimeCode Zero_TC(0, 0, 0, 0, 0);
-                if (!HasFrameStart && Start_TC != Zero_TC) {
+                if (!HasFrameStart && Start_TC.IsSet() && Start_TC != Zero_TC) {
                     BlockFormat.AddError(Error, Adm_Message(conformance::Adm_AttributeValue_WrongNot0, {{"name", item_Infos[item_audioBlockFormat].Attribute_Infos[Element_Pos].Name}}), Source_AdvSSE_1);
                 }
             }

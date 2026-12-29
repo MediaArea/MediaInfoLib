@@ -1565,7 +1565,7 @@ void File_DvDif::timecode()
                              SS,
                              (DSF_IsValid && FF!=45)?FF:0, //if all bits are set to 1, this is not a valid frame number
                              -1, //Unknown
-                             TimeCode::DropFrame(DropFrame));
+                             TimeCode::DropFrame(DropFrame).FPS1001(DropFrame));
             Element_Info1(TC.ToString());
             if (!TimeCode_FirstFrame.IsSet())
                 TimeCode_FirstFrame=TC;
