@@ -1174,6 +1174,7 @@ void File__ReferenceFilesHelper::ParseReferences()
         #endif //MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
     }
 
+    const size_t State_Interval=Sequences.size()/1000+1; //The state is computed from all sequences, limiting the count of computings
     while (Sequences_Current<Sequences.size())
     {
         #if MEDIAINFO_NEXTPACKET
@@ -1182,53 +1183,60 @@ void File__ReferenceFilesHelper::ParseReferences()
             ParseReference();
 
         //State
-        int64u FileSize_Parsed=0;
-        #if MEDIAINFO_NEXTPACKET
-            DTS_Minimal=(int64u)-1;
-        #endif //MEDIAINFO_NEXTPACKET
-        for (sequences::iterator ReferenceTemp=Sequences.begin(); ReferenceTemp!=Sequences.end(); ++ReferenceTemp)
+        if (!(Sequences_Current%State_Interval)
+            #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
+                || DTS_Interval!=(int64u)-1
+            #endif //MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
+            )
         {
-            if ((*ReferenceTemp)->MI)
+            int64u FileSize_Parsed=0;
+            #if MEDIAINFO_NEXTPACKET
+                DTS_Minimal=(int64u)-1;
+            #endif //MEDIAINFO_NEXTPACKET
+            for (sequences::iterator ReferenceTemp=Sequences.begin(); ReferenceTemp!=Sequences.end(); ++ReferenceTemp)
             {
-                if ((*ReferenceTemp)->State<10000)
+                if ((*ReferenceTemp)->MI)
                 {
-                    (*ReferenceTemp)->State=(*ReferenceTemp)->MI->State_Get();
-                    if ((*ReferenceTemp)->State && (*ReferenceTemp)->MI->Config.File_Size!=(int64u)-1)
-                        FileSize_Parsed+=(int64u)((*ReferenceTemp)->MI->Config.File_Size*(((float)(*ReferenceTemp)->State)/10000));
+                    if ((*ReferenceTemp)->State<10000)
+                    {
+                        (*ReferenceTemp)->State=(*ReferenceTemp)->MI->State_Get();
+                        if ((*ReferenceTemp)->State && (*ReferenceTemp)->MI->Config.File_Size!=(int64u)-1)
+                            FileSize_Parsed+=(int64u)((*ReferenceTemp)->MI->Config.File_Size*(((float)(*ReferenceTemp)->State)/10000));
+                    }
+                    else
+                        FileSize_Parsed+=(*ReferenceTemp)->MI->Config.File_Size;
+
+                    #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
+                        //Minimal DTS
+                        if (DTS_Interval!=(int64u)-1 && !Sequences[Sequences_Current]->Status[File__Analyze::IsFinished] && ((*ReferenceTemp)->Resources.empty() || (*ReferenceTemp)->Resources_Current<(*ReferenceTemp)->Resources.size()))
+                        {
+                            int64u DTS_Temp;
+                            if (!(*ReferenceTemp)->Resources.empty() && (*ReferenceTemp)->Resources_Current)
+                            {
+                                if ((*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->MI->Info->FrameInfo.DTS!=(int64u)-1)
+                                    DTS_Temp=(*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->MI->Info->FrameInfo.DTS-(*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->MI->Info->Config->Demux_Offset_DTS_FromStream;
+                                else
+                                    DTS_Temp=0;
+                            }
+                            else
+                            {
+                                if ((*ReferenceTemp)->MI->Info->FrameInfo.DTS!=(int64u)-1)
+                                    DTS_Temp=(*ReferenceTemp)->MI->Info->FrameInfo.DTS-(*ReferenceTemp)->MI->Info->Config->Demux_Offset_DTS_FromStream;
+                                else
+                                    DTS_Temp=0;
+                            }
+                            if ((*ReferenceTemp)->Resources_Current<(*ReferenceTemp)->Resources.size())
+                                DTS_Temp+=(*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->Demux_Offset_DTS;
+                            if (DTS_Minimal>DTS_Temp)
+                                DTS_Minimal=DTS_Temp;
+                        }
+                    #endif //MEDIAINFO_DEMUX &&  MEDIAINFO_NEXTPACKET
                 }
                 else
-                    FileSize_Parsed+=(*ReferenceTemp)->MI->Config.File_Size;
-
-                #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
-                    //Minimal DTS
-                    if (DTS_Interval!=(int64u)-1 && !Sequences[Sequences_Current]->Status[File__Analyze::IsFinished] && ((*ReferenceTemp)->Resources.empty() || (*ReferenceTemp)->Resources_Current<(*ReferenceTemp)->Resources.size()))
-                    {
-                        int64u DTS_Temp;
-                        if (!(*ReferenceTemp)->Resources.empty() && (*ReferenceTemp)->Resources_Current)
-                        {
-                            if ((*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->MI->Info->FrameInfo.DTS!=(int64u)-1)
-                                DTS_Temp=(*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->MI->Info->FrameInfo.DTS-(*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->MI->Info->Config->Demux_Offset_DTS_FromStream;
-                            else
-                                DTS_Temp=0;
-                        }
-                        else
-                        {
-                            if ((*ReferenceTemp)->MI->Info->FrameInfo.DTS!=(int64u)-1)
-                                DTS_Temp=(*ReferenceTemp)->MI->Info->FrameInfo.DTS-(*ReferenceTemp)->MI->Info->Config->Demux_Offset_DTS_FromStream;
-                            else
-                                DTS_Temp=0;
-                        }
-                        if ((*ReferenceTemp)->Resources_Current<(*ReferenceTemp)->Resources.size())
-                            DTS_Temp+=(*ReferenceTemp)->Resources[(*ReferenceTemp)->Resources_Current]->Demux_Offset_DTS;
-                        if (DTS_Minimal>DTS_Temp)
-                            DTS_Minimal=DTS_Temp;
-                    }
-                #endif //MEDIAINFO_DEMUX &&  MEDIAINFO_NEXTPACKET
+                    FileSize_Parsed+=(*ReferenceTemp)->FileSize;
             }
-            else
-                FileSize_Parsed+=(*ReferenceTemp)->FileSize;
+            Config->State_Set(((float)FileSize_Parsed)/MI->Config->File_Size);
         }
-        Config->State_Set(((float)FileSize_Parsed)/MI->Config->File_Size);
 
         #if MEDIAINFO_EVENTS
             struct MediaInfo_Event_General_SubFile_End_0 Event;
