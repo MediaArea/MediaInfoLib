@@ -2519,6 +2519,21 @@ bool File__Analyze::FileHeader_Begin_0x000001()
         return false;
     }
 
+    //Detecting DTS files, their compressed content may have some start codes
+    switch (Magic4)
+    {
+        case 0x44545348 : //DTSH, DTS-HD file header
+        case 0x7FFE8001 : //Core, 16 bits, big endian
+        case 0xFE7F0180 : //Core, 16 bits, little endian
+        case 0x1FFFE800 : //Core, 14 bits, big endian
+        case 0xFF1F00E8 : //Core, 14 bits, little endian
+        case 0x64582025 : //Extension substream
+        case 0x40411BF2 : //DTS-UHD
+                            Reject();
+                            return false;
+        default         :   ;
+    }
+
     //Detecting MPEG-4 files (ftyp/mdat/skip/free)
     Magic4=CC4(Buffer+4);
     switch (Magic4)
