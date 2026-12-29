@@ -69,10 +69,13 @@ Node* Transform_Header()
 //---------------------------------------------------------------------------
 void ComputeSamplingFrequency(Node* Parent, Ztring& Value)
 {
-    while (Value.size()>0 && Value[Value.size()-1]==__T('0'))
-        Value.resize(Value.size()-1);
-    if (Value.size()>0 && Value[Value.size()-1]==__T('.'))
-        Value.resize(Value.size()-1);
+    if (Value.find(__T('.'))!=std::string::npos)
+    {
+        while (Value.size()>0 && Value[Value.size()-1]==__T('0'))
+            Value.resize(Value.size()-1);
+        if (Value.size()>0 && Value[Value.size()-1]==__T('.'))
+            Value.resize(Value.size()-1);
+    }
 
     Ztring SamplingFrequencyDenominator;
     size_t Dot=Value.find(__T('.'));
