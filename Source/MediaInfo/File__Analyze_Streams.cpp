@@ -4991,8 +4991,8 @@ static bool Stream_More_Name_IsEqual(const Variant& Name, const char* ToCompare,
 }
 
 //---------------------------------------------------------------------------
-// Text as it is stored, in UTF-8: no conversion if there are only ASCII characters, else the text is in Buffer
-static const char* Stored_Text(const char* Text, string& Buffer, bool IsUtf8=true)
+// Text as it is stored, in UTF-8: no conversion if there are only ASCII characters, else the text is in Buffer (ISO-8859-1 if it is not valid UTF-8)
+static const char* Stored_Text(const char* Text, string& Buffer)
 {
     const char* Char=Text;
     while (*Char && !(*Char&0x80))
@@ -5000,8 +5000,15 @@ static const char* Stored_Text(const char* Text, string& Buffer, bool IsUtf8=tru
     if (!*Char)
         return Text;
     const size_t Text_Size=(Char-Text)+strlen(Char);
-    Buffer=IsUtf8?File__Analyze::Text_FromUTF8(Text, Text_Size):File__Analyze::Text_FromISO_8859_1(Text, Text_Size);
+    Buffer=File__Analyze::Text_FromUTF8(Text, Text_Size);
+    if (Buffer.empty())
+        Buffer=File__Analyze::Text_FromISO_8859_1(Text, Text_Size);
     return Buffer.c_str();
+}
+static std::string Stored_Name(const char* Name)
+{
+    std::string Buffer;
+    return Stored_Text(Name, Buffer);
 }
 
 //---------------------------------------------------------------------------
@@ -5030,7 +5037,7 @@ void File__Analyze::Fill_Text (stream_t StreamKind, size_t StreamPos, const char
     //Handle Value before StreamKind
     if (StreamKind==Stream_Max || StreamPos>=(*Stream)[StreamKind].size())
     {
-        Fill_Temp_Add(StreamKind, Text_FromUTF8(Parameter, Unlimited), Variant::From_Text(Value), Replace);
+        Fill_Temp_Add(StreamKind, Stored_Name(Parameter), Variant::From_Text(Value), Replace);
         return; //No streams
     }
 
@@ -5062,7 +5069,7 @@ void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, const ch
         //A fraction is not converted to a text while the stream is not created
         if (Number.Type()==Variant::Type_Fraction && Parameter && Parameter[0] && StreamKind<=Stream_Max && (StreamKind==Stream_Max || StreamPos>=(*Stream)[StreamKind].size()))
         {
-            Fill_Temp_Add(StreamKind, Text_FromUTF8(Parameter, Unlimited), Number, Replace);
+            Fill_Temp_Add(StreamKind, Stored_Name(Parameter), Number, Replace);
             return;
         }
         std::string Text;
@@ -5086,7 +5093,7 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
         return; // "Codec" does not exist in "Other"
 
     string Name_Buffer;
-    const char* Name=Stored_Text(Parameter, Name_Buffer, false);
+    const char* Name=Stored_Text(Parameter, Name_Buffer);
     const size_t Target=Stream_More_Find(StreamKind, StreamPos, Name);
     if (Value.empty())
     {
@@ -5099,7 +5106,7 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
         const char* Space=strrchr(Name, ' ');
         const auto Group=Space?Stream_More_Index_Find(StreamKind, StreamPos, Name, Space-Name):nullptr;
         const size_t Pos=Group?(size_t)Group->Last+1:(*Stream_More)[StreamKind][StreamPos].size();
-        Stream_More_Insert(StreamKind, StreamPos, Pos, Stream_More_Line(Name, Value.Stored(), MediaInfoLib::Config.Language_Get(Text_FromUTF8(Parameter, Unlimited))));
+        Stream_More_Insert(StreamKind, StreamPos, Pos, Stream_More_Line(Name, Value.Stored(), MediaInfoLib::Config.Language_Get(Name)));
         if (Group)
             return;
     }
@@ -5399,7 +5406,7 @@ void File__Analyze::Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const
 
     auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
     string Name_Buffer, Options_Buffer;
-    const char* Name=Stored_Text(Parameter, Name_Buffer, false);
+    const char* Name=Stored_Text(Parameter, Name_Buffer);
     const auto Target=Stream_More_Find(StreamKind, StreamPos, Name);
     if (Target!=(size_t)-1)
         Stream_More_Item(Target)(Info_Options)=Variant(Stored_Text(Options, Options_Buffer));
@@ -5468,7 +5475,7 @@ void File__Analyze::Fill_SetConformance(stream_t StreamKind, size_t StreamPos, c
     //Structured data is in a column after the public ones, one item per message of the field
     auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
     string Name_Buffer;
-    const auto Target=Stream_More_Find(StreamKind, StreamPos, Stored_Text(Parameter, Name_Buffer, false));
+    const auto Target=Stream_More_Find(StreamKind, StreamPos, Stored_Text(Parameter, Name_Buffer));
     if (Target==(size_t)-1)
         return;
     Variant& Line=Stream_More_Item(Target);
@@ -5499,7 +5506,7 @@ string File__Analyze::Retrieve_Conformance(stream_t StreamKind, size_t StreamPos
 
     const auto& Stream_More_Item=(*Stream_More)[StreamKind][StreamPos];
     string Name_Buffer;
-    const auto Target=Stream_More_Find(StreamKind, StreamPos, Stored_Text(Parameter, Name_Buffer, false));
+    const auto Target=Stream_More_Find(StreamKind, StreamPos, Stored_Text(Parameter, Name_Buffer));
     if (Target==(size_t)-1 || Stream_More_Item[Target].size()<=Info_Max)
         return {};
     return Stream_More_Item[Target][Info_Max].To_UTF8();
@@ -5600,7 +5607,7 @@ Variant File__Analyze::Retrieve_Value (stream_t StreamKind, size_t StreamPos, co
     //Value filled before the stream is created
     if (StreamPos==(*Stream)[StreamKind].size() && !Fill_Temp[StreamKind].empty() && MediaInfoLib::Config.Info_Find(StreamKind, Parameter)==Error)
     {
-        if (const Variant* Value=Fill_Temp_Find(StreamKind, Text_FromUTF8(Parameter, Unlimited)))
+        if (const Variant* Value=Fill_Temp_Find(StreamKind, Stored_Name(Parameter)))
             return *Value;
         return Variant();
     }
@@ -5647,7 +5654,7 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, const char* Pa
 
     if (StreamPos>=(*Stream)[StreamKind].size())
     {
-        const std::string Parameter_String=Text_FromUTF8(Parameter, Unlimited);
+        const std::string Parameter_String=Stored_Name(Parameter);
         for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
             if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_String)
             {
