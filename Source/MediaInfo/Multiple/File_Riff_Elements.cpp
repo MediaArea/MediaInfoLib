@@ -3940,6 +3940,21 @@ static int8u* Riff_Gunzip(const int8u* Data, size_t Data_Size, size_t& Uncompres
 void File_Riff::WAVE_axml()
 {
     #if defined(MEDIAINFO_ADM_YES)
+    if (Element_Code==Elements::WAVE_bxml)
+    {
+        int64u Element_TotalSize=Element_TotalSize_Get();
+        if (Element_Size!=Element_TotalSize-Alignement_ExtraByte)
+        {
+            if (Buffer_MaximumSize<Element_TotalSize)
+                Buffer_MaximumSize+=Element_TotalSize;
+            size_t* File_Buffer_Size_Hint_Pointer=Config->File_Buffer_Size_Hint_Pointer_Get();
+            if (File_Buffer_Size_Hint_Pointer)
+                (*File_Buffer_Size_Hint_Pointer)=(size_t)(Element_TotalSize-Element_Size);
+            Element_WaitForMoreData();
+            return; //Must wait for more data
+        }
+    }
+
     //Preparing
     delete Adm;
     Adm=new File_Adm;
@@ -3957,18 +3972,6 @@ void File_Riff::WAVE_axml()
 
     if (Element_Code==Elements::WAVE_bxml)
     {
-        int64u Element_TotalSize=Element_TotalSize_Get();
-        if (Element_Size!=Element_TotalSize-Alignement_ExtraByte)
-        {
-            if (Buffer_MaximumSize<Element_TotalSize)
-                Buffer_MaximumSize+=Element_TotalSize;
-            size_t* File_Buffer_Size_Hint_Pointer=Config->File_Buffer_Size_Hint_Pointer_Get();
-            if (File_Buffer_Size_Hint_Pointer)
-                (*File_Buffer_Size_Hint_Pointer)=(size_t)(Element_TotalSize-Element_Size);
-            Element_WaitForMoreData();
-            return; //Must wait for more data
-        }
-
         Element_Name("BXML");
 
         //Header
