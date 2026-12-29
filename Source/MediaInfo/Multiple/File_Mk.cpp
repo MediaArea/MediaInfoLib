@@ -975,6 +975,7 @@ void File_Mk::Streams_Finish()
         float64 FrameRate_FromTags = 0.0;
         bool HasStats=false;
         size_t Track_StreamCount=1; //Several streams in the track, e.g. programs
+        const bool IsOneFieldPerBlock=Temp->second.Field_Count_InThisBlock_1 && !Temp->second.Field_Count_InThisBlock_Other; //What Matroska calls a frame (DefaultDuration, statistics tags) is then a field
 
         //Tags (per track)
         if (Temp->second.TrackUID && Temp->second.TrackUID!=(int64u)-1)
@@ -1071,6 +1072,11 @@ void File_Mk::Streams_Finish()
                                         {
                                             Statistics_FrameCount=Variant(TagValue).To_float64();
                                             Item->second["FrameCount"]=TagValue;
+                                            if (IsOneFieldPerBlock)
+                                            {
+                                                Statistics_FrameCount/=2;
+                                                Item->second["FrameCount"]=To_Text((Variant(TagValue).To_int64u()+1)/2);
+                                            }
                                             if (StreamKind_Last==Stream_Text)
                                             {
                                                 const string Format=Retrieve_Value(Stream_Text, StreamPos_Last, "Format").To_UTF8();
@@ -1328,10 +1334,12 @@ void File_Mk::Streams_Finish()
 
                     if (FrameRate_FromCluster)
                     {
+                        if (IsOneFieldPerBlock)
+                            FrameRate_FromCluster/=2;
                         if (Temp->second.Parser)
                         {
                             float32 FrameRate_FromParser=Temp->second.Parser->Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
-                            if (FrameRate_FromParser
+                            if (!IsOneFieldPerBlock && FrameRate_FromParser
                              && FrameRate_FromParser*2>FrameRate_FromCluster*0.9
                              && FrameRate_FromParser*2<FrameRate_FromCluster*1.1) //TODO: awfull method to detect interlaced content with one field per block
                                 FrameRate_FromCluster/=2;
@@ -1361,7 +1369,7 @@ void File_Mk::Streams_Finish()
                 )
             {
                 if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate))
-                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration));
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration)/(IsOneFieldPerBlock?2:1));
             }
 
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Mode, IsVfr?"VFR":"CFR");
@@ -3559,6 +3567,13 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
                 ((File_Aac*)streamItem.Parser)->Frame_IsCut=true;
         #endif //MEDIAINFO_AAC_YES
             Open_Buffer_Continue(streamItem.Parser, (size_t)(Element_Size-Element_Offset));
+        if (streamItem.StreamKind==Stream_Video && streamItem.Parser->Frame_Count_InThisBlock)
+        {
+            if (streamItem.Parser->Field_Count_InThisBlock==1)
+                streamItem.Field_Count_InThisBlock_1++;
+            else
+                streamItem.Field_Count_InThisBlock_Other++;
+        }
         #if defined(MEDIAINFO_AAC_YES)
             if (Aac_IsCut)
                 ((File_Aac*)streamItem.Parser)->Frame_IsCut=false;
