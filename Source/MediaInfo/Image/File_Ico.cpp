@@ -119,6 +119,12 @@ void File_Ico::Header_Parse()
         Header_Fill_Size(16);
         Header_Fill_Code(0, "Directory");
     }
+    else if (Images_Pos>=Images.size())
+    {
+        //All images are parsed but the parsing continues up to the end of the file (e.g. ParseSpeed at 1)
+        Header_Fill_Size(Buffer_Size-Buffer_Offset);
+        Header_Fill_Code(2, "Data");
+    }
     else
     {
         Header_Fill_Size(Streams[Images[Images_Pos]].Size);
@@ -133,6 +139,7 @@ void File_Ico::Data_Parse()
     {
         case 0 : Directory(); break;
         case 1 : Image(); break;
+        case 2 : Skip_XX(Element_Size,                          "Data"); break;
         default: ;
     }
 }
