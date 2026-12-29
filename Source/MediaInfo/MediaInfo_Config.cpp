@@ -1176,7 +1176,7 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
 
         if (NewValue_Lower=="csv")
             Trace_Format_Set(Trace_Format_CSV);
-        else if (NewValue_Lower=="xml" || NewValue_Lower=="MAXML")
+        else if (NewValue_Lower=="xml" || NewValue_Lower=="maxml")
             Trace_Format_Set(Trace_Format_XML);
         else if (NewValue_Lower=="micro_xml")
             Trace_Format_Set(Trace_Format_MICRO_XML);
@@ -1189,6 +1189,8 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
         switch (Trace_Format_Get())
         {
             case Trace_Format_CSV : return "CSV";
+            case Trace_Format_XML : return "XML";
+            case Trace_Format_MICRO_XML : return "MICRO_XML";
             default : return "Tree";
         }
     }
