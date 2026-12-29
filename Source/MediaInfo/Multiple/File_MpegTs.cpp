@@ -2617,6 +2617,7 @@ bool File_MpegTs::FileHeader_Begin()
      || CC4(Header+4)==0x736B6970  //skip
      || CC4(Header+4)==0x77696465  //wide
      || CC4(Header)==0x060E2B34  //MXF begin
+     || (CC2(Header)==0x424D && LittleEndian2int32u(Header+2)==File_Size) //BMP
      || ((!IsSub || IsFormatCandidate) && (CC4(Header)==0x1A45DFA3 || CC4(Header)==0x25504446) //Matroska or PDF
       && !(Header_Size>4+192 && Header[4]==0x47 && Header[4+192]==0x47))) //But not BDAV with these bytes as first TP_extra_header
     {
