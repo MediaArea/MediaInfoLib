@@ -63,7 +63,6 @@ const char* Avs3V_matrix_coefficients(int8u matrix_coefficients)
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Video/File_Avs3V.h"
-#define FMT_UNICODE 0
 #include "ThirdParty/fmt/format.h"
 //---------------------------------------------------------------------------
 

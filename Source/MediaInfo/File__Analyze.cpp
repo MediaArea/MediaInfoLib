@@ -45,7 +45,6 @@ using namespace tinyxml2;
     #define memcpy_Unaligned_Unaligned std::memcpy
     #define memcpy_Unaligned_Unaligned_Once1024 std::memcpy
 #endif //MEDIAINFO_SSE2_YES
-#define FMT_UNICODE 0
 #include "ThirdParty/fmt/format.h"
 //---------------------------------------------------------------------------
 

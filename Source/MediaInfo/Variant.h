@@ -63,9 +63,14 @@
 
 //---------------------------------------------------------------------------
 #include "ZenLib/Ztring.h"
+#ifndef FMT_UNICODE
+    #define FMT_UNICODE 0 //Before the first include of fmt, else MSVC requires /utf-8
+#endif //FMT_UNICODE
+#include "ThirdParty/fmt/base.h"
 #include <cassert>
 #include <cfloat>
 #include <climits>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -74,6 +79,7 @@
 #include <new>
 #include <string>
 #include <type_traits>
+#include <utility>
 #if __cplusplus >= 201703 || (defined(_MSC_VER) && _MSC_VER >= 1910 && _MSVC_LANG >= 201703)
     //C++17, used if there but not required
     #define MEDIAINFO_VARIANT_CPP17
@@ -242,11 +248,14 @@ public:
     float64 To_float64() const;
     float32 To_float32() const;
     int64s  Num() const;            //Numerator, mantissa of a decimal number
-    int64u  Den() const;            //Denominator, 1 for an integer, power of 10 for a decimal number, 0 if there is none (text, float, integer out of the range of Num)
+    int64u  Den() const;            //Denominator, 1 for an integer, power of 10 for a decimal number, 0 if there is none (text, float, integer or fraction out of 64 bits)
     int8u   Decimals() const;       //Count of decimals of the text of the number
     int8u   Bits() const;           //Count of useful bits of an integer, 0 if it is not known
 
-    //Calculation, exact as long as both values have a denominator (see Den) and the reduced result fits in 64 bits,
+    struct wide_uint; //128-bit unsigned integer, see the tools
+
+    //Calculation, exact as long as both values are integers, decimal numbers or fractions, and the numerators and denominators are
+    //below 2^124 (a fraction out of 64 bits has no Num nor Den),
     //e.g. Retrieve_Value(..., Video_FrameCount)*1000/Retrieve_Value(..., Video_FrameRate). The result is a fraction
     //whose text has 3 decimals, or an integer for + - * between integers. With another value, e.g. a float or a text
     //which begins with a number, it is a float. It holds nothing if one of the values holds nothing and for a division
@@ -410,6 +419,7 @@ private:
         Object_Fraction,            //fraction_content
         Object_Int128,              //128-bit signed integer out of the 64-bit ones, low word then high word
         Object_UInt128,             //128-bit unsigned integer above the maximum of the signed one
+        Object_Fraction128,         //fraction128_content, reduced and out of the 64-bit ones
     };
     struct object_block //Followed by the content
     {
@@ -424,6 +434,12 @@ private:
         int64s  Num;
         int64u  Den;
     };
+    struct fraction128_content
+    {
+        int64u  Num[2];             //Absolute value, low word then high word
+        int64u  Den[2];
+        int64u  Negative;
+    };
     struct table_block //Followed by the index (Words x table_word) then by the items
     {
         int32u  Count;              //Items stored
@@ -437,7 +453,7 @@ private:
         int64u  Bits;               //1 bit per position, set if there is an item
         int64u  Before;             //Count of items in the previous words
     };
-    static_assert(sizeof(string_block)==8 && sizeof(list_block)==8 && sizeof(object_block)==8 && sizeof(fraction_content)==16
+    static_assert(sizeof(string_block)==8 && sizeof(list_block)==8 && sizeof(object_block)==8 && sizeof(fraction_content)==16 && sizeof(fraction128_content)==40
                && sizeof(table_block)==16 && sizeof(table_word)==16, "The content of a block begins at a multiple of 8 bytes");
     static int64u Word(const void* Block, tag Tag_) {return (int64u)(uintptr_t)Block|(int64u)Tag_;}
     void* Block() const {return (void*)(uintptr_t)(W&~(int64u)Tag_Mask);}
@@ -462,6 +478,8 @@ private:
     MEDIAINFO_VARIANT_NOINLINE void Set_Int_Out(int64s v) {W=Object_New(Object_Int64, 0, &v, sizeof(v));}
     MEDIAINFO_VARIANT_NOINLINE void Set_UInt_Out(int64u v) {W=Object_New((v>>63)?Object_UInt64:Object_Int64, 0, &v, sizeof(v));}
     void Set_Int128(int64u Hi, int64u Lo, bool Signed);
+    bool Fraction128_Get(bool& Negative, wide_uint& Num_, wide_uint& Den_) const; //false if the value is not an exact number or is too big
+    static bool Calculate128(const Variant& A, const Variant& B, char Operator, Variant& Result); //false if the result is too big
     void Bits_Set(int8u Bits_);
     void Set_Float(float64 v, int8u AfterComma);
     void Set_Text(const char* S, size_t Size);
@@ -471,7 +489,7 @@ private:
     template<typename C> bool Set_Number(const C* S, size_t Size);
     static int64u Object_New(object Kind, int8u Decimals, const void* Content, size_t Size);
     static bool Object_Is128(int8u Kind) {return Kind==Object_Int128 || Kind==Object_UInt128;}
-    static size_t Object_Size(int8u Kind) {return (Kind==Object_Fraction || Object_Is128(Kind))?16:8;}
+    static size_t Object_Size(int8u Kind) {return Kind==Object_Fraction128?sizeof(fraction128_content):((Kind==Object_Fraction || Object_Is128(Kind))?16:8);}
     int64u Object_Integer() const {int64u v; memcpy(&v, Object_Block()+1, sizeof(v)); return v;} //Content of Object_Int64 or Object_UInt64
     const char* Text_Get(size_t& Size) const; //Bytes of a text, NULL for the other types
     size_t Number_Get(char* Buffer, std::string& Big) const; //Text of a number, in Buffer (32 bytes) or in Big if it does not fit; returns the size, in Big if (size_t)-1
@@ -510,8 +528,32 @@ public:
     static char* Decimal_Write(char* End, int64u Abs, bool Negative, size_t Decimals); //Text written before End (up to 24 bytes), returns its beginning
     static char* Decimal_Write128(char* End, int64u Hi, int64u Lo, bool Negative); //Text of Hi x 2^64 + Lo written before End (up to 40 bytes), returns its beginning
     static void Float_Write(std::string& Out, float64 F, int8u Decimals);
+    MEDIAINFO_VARIANT_NOINLINE static void Float_Write_Out(std::string& Out, float64 F, int8u Decimals)
+    {
+        char Text[640]; //Up to 309 digits before the dot and 255 after
+        Out.append(Text, (size_t)(fmt::format_to(Text, "{:.{}f}", F, (int)Decimals)-Text));
+    }
     static bool Fraction_Write(std::string& Out, int64s Num, int64u Den, int8u Decimals); //Exact quotient, half to even; false if Den is 0 or too big
+    static void Text_Increment(std::string& Text);
     static int64u Gcd(int64u A, int64u B);
+    struct wide_uint //Only what the exact calculations need
+    {
+        int64u  Hi;
+        int64u  Lo;
+        wide_uint(int64u Lo_=0, int64u Hi_=0) : Hi(Hi_), Lo(Lo_) {}
+        bool operator<(const wide_uint& v) const {return Hi<v.Hi || (Hi==v.Hi && Lo<v.Lo);}
+        bool operator!() const {return !(Hi|Lo);}
+        bool Fits() const {return !(Hi>>60);} //Below 2^124: it can be multiplied by 10 and it has room for a sign
+        wide_uint operator+(const wide_uint& v) const {wide_uint R(Lo+v.Lo, Hi+v.Hi); if (R.Lo<Lo) R.Hi++; return R;}
+        wide_uint operator-(const wide_uint& v) const {return wide_uint(Lo-v.Lo, Hi-v.Hi-(Lo<v.Lo?1:0));}
+        wide_uint operator<<(int8u Shift) const {return Shift?wide_uint(Lo<<Shift, (Hi<<Shift)|(Lo>>(64-Shift))):*this;} //Shift is less than 64
+        wide_uint operator>>(int8u Shift) const {return Shift?wide_uint((Lo>>Shift)|(Hi<<(64-Shift)), Hi>>Shift):*this;} //Shift is less than 64
+        static bool Multiply(const wide_uint& A, const wide_uint& B, wide_uint& Result); //false if the result does not fit (see Fits)
+        static wide_uint Divide(wide_uint A, const wide_uint& B, wide_uint& Remainder); //B is not 0 and fits (see Fits)
+        static wide_uint Gcd(wide_uint A, wide_uint B);
+    };
+    static bool Fraction_Write(std::string& Out, bool Negative, const wide_uint& Num, const wide_uint& Den, int8u Decimals);
+    static float64 Fraction_ToFloat(bool Negative, const wide_uint& Num, const wide_uint& Den); //The nearest float
     static bool Mul64_Fits(int64u A, int64u B, int64u& Result); //false if the result is more than the maximum of int64s
     static bool Text_ToInt(const char* S, size_t Size, int64u& Abs, bool& Negative);
     template<typename T> static T Text_ToFloat_(const char* S, size_t Size); //T is float32 or float64, the nearest float
@@ -637,15 +679,42 @@ inline bool Variant::Float_ToDecimal(float64 F, int8u Decimals, int64u& Abs, boo
 //---------------------------------------------------------------------------
 inline char* Variant::Decimal_Write(char* End, int64u Abs, bool Negative, size_t Decimals)
 {
-    size_t Count=0;
-    do
+    static const char Digits[]=
+        "0001020304050607080910111213141516171819"
+        "2021222324252627282930313233343536373839"
+        "4041424344454647484950515253545556575859"
+        "6061626364656667686970717273747576777879"
+        "8081828384858687888990919293949596979899";
+
+    //2 digits per division
+    if (Decimals)
     {
-        *--End=(char)('0'+Abs%10);
-        Abs/=10;
-        if (++Count==Decimals)
-            *--End='.';
+        for (; Decimals>=2; Decimals-=2)
+        {
+            End-=2;
+            memcpy(End, Digits+(size_t)(Abs%100)*2, 2);
+            Abs/=100;
+        }
+        if (Decimals)
+        {
+            *--End=(char)('0'+Abs%10);
+            Abs/=10;
+        }
+        *--End='.';
     }
-    while (Abs || Count<=Decimals);
+    while (Abs>=100)
+    {
+        End-=2;
+        memcpy(End, Digits+(size_t)(Abs%100)*2, 2);
+        Abs/=100;
+    }
+    if (Abs>=10)
+    {
+        End-=2;
+        memcpy(End, Digits+(size_t)Abs*2, 2);
+    }
+    else
+        *--End=(char)('0'+Abs);
     if (Negative)
         *--End='-';
     return End;
@@ -704,33 +773,7 @@ inline void Variant::Float_Write(std::string& Out, float64 F, int8u Decimals)
     }
 
     //Big numbers, values which are not finite, lot of decimals
-    char Small[64];
-    std::string Big;
-    const char* Text=Small;
-    int Size=snprintf(Small, sizeof(Small), "%.*f", (int)Decimals, F);
-    if (Size<0)
-        return;
-    if ((size_t)Size>=sizeof(Small))
-    {
-        Big.resize((size_t)Size+1);
-        snprintf(&Big[0], Big.size(), "%.*f", (int)Decimals, F);
-        Text=Big.c_str();
-    }
-    size_t Integer=0;
-    while (Integer<(size_t)Size && (Text[Integer]=='-' || (Text[Integer]>='0' && Text[Integer]<='9')))
-        Integer++;
-    size_t Fraction_Digits=0;
-    while (Fraction_Digits<(size_t)Size-Integer && Text[Size-1-Fraction_Digits]>='0' && Text[Size-1-Fraction_Digits]<='9')
-        Fraction_Digits++;
-    if (Decimals && Integer && Text[Integer-1]!='-' && Fraction_Digits==Decimals && Integer+Decimals<(size_t)Size)
-    {
-        //The decimal separator is the one of the C locale of the process, not always a dot
-        Out.append(Text, Integer);
-        Out+='.';
-        Out.append(Text+Size-Decimals, Decimals);
-    }
-    else
-        Out.append(Text, (size_t)Size); //Also the values which are not finite
+    Float_Write_Out(Out, F, Decimals);
 }
 
 //---------------------------------------------------------------------------
@@ -852,6 +895,27 @@ inline T Variant::Text_ToFloat_(const char* S, size_t Size)
 }
 
 //---------------------------------------------------------------------------
+// 1 more for the last digit of the text of a positive number
+inline void Variant::Text_Increment(std::string& Text)
+{
+    size_t Pos=Text.size();
+    while (Pos)
+    {
+        char& C=Text[--Pos];
+        if (C=='.')
+            continue;
+        if (C!='9')
+        {
+            C++;
+            break;
+        }
+        C='0';
+        if (!Pos)
+            Text.insert((size_t)0, 1, '1');
+    }
+}
+
+//---------------------------------------------------------------------------
 inline bool Variant::Fraction_Write(std::string& Out, int64s Num, int64u Den, int8u Decimals)
 {
     if (!Den || Den>(int64u)-1/10)
@@ -871,23 +935,7 @@ inline bool Variant::Fraction_Write(std::string& Out, int64s Num, int64u Den, in
     }
     int64u Other=Den-Remainder; //Remainder compared to half a unit
     if (Remainder>Other || (Remainder==Other && ((Text[Text.size()-1]-'0')&1)))
-    {
-        size_t Pos=Text.size();
-        while (Pos)
-        {
-            char& C=Text[--Pos];
-            if (C=='.')
-                continue;
-            if (C!='9')
-            {
-                C++;
-                break;
-            }
-            C='0';
-            if (!Pos)
-                Text.insert((size_t)0, 1, '1');
-        }
-    }
+        Text_Increment(Text);
     if (Num<0)
         Out+='-'; //Also if it is rounded to 0, as for a float
     Out+=Text;
@@ -904,6 +952,144 @@ inline int64u Variant::Gcd(int64u A, int64u B)
         B=Temp;
     }
     return A;
+}
+
+//---------------------------------------------------------------------------
+inline bool Variant::wide_uint::Multiply(const wide_uint& A, const wide_uint& B, wide_uint& Result)
+{
+    if (A.Hi && B.Hi)
+        return false;
+    int64u Hi, Lo;
+    Mul64(A.Hi?A.Hi:B.Hi, A.Hi?B.Lo:A.Lo, Hi, Lo); //The part x 2^64
+    if (Hi)
+        return false;
+    Mul64(A.Lo, B.Lo, Result.Hi, Result.Lo);
+    Result.Hi+=Lo;
+    return Result.Hi>=Lo && Result.Fits();
+}
+
+//---------------------------------------------------------------------------
+inline Variant::wide_uint Variant::wide_uint::Divide(wide_uint A, const wide_uint& B, wide_uint& Remainder)
+{
+    if (!(A.Hi|B.Hi))
+    {
+        Remainder=wide_uint(A.Lo%B.Lo);
+        return wide_uint(A.Lo/B.Lo);
+    }
+    wide_uint Result;
+    Remainder=wide_uint();
+    for (int8u Pos=0; Pos<128; Pos++)
+    {
+        Remainder=Remainder<<1;
+        Remainder.Lo|=A.Hi>>63;
+        A=A<<1;
+        Result=Result<<1;
+        if (!(Remainder<B))
+        {
+            Remainder=Remainder-B;
+            Result.Lo|=1;
+        }
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+inline Variant::wide_uint Variant::wide_uint::Gcd(wide_uint A, wide_uint B)
+{
+    //Without division: the common power of 2, then differences of odd numbers
+    if (!A)
+        return B;
+    if (!B)
+        return A;
+    int8u Shift=0;
+    while (!((A.Lo|B.Lo)&1))
+    {
+        A=A>>1;
+        B=B>>1;
+        Shift++;
+    }
+    while (!(A.Lo&1))
+        A=A>>1;
+    while (A.Hi|B.Hi)
+    {
+        while (!(B.Lo&1))
+            B=B>>1;
+        if (B<A)
+            std::swap(A, B);
+        B=B-A;
+        if (!B)
+            break;
+    }
+    if (!(A.Hi|B.Hi))
+        A=wide_uint(Variant::Gcd(A.Lo, B.Lo));
+    if (Shift>=64)
+    {
+        A=wide_uint(0, A.Lo);
+        Shift-=64;
+    }
+    return A<<Shift;
+}
+
+//---------------------------------------------------------------------------
+inline bool Variant::Fraction_Write(std::string& Out, bool Negative, const wide_uint& Num, const wide_uint& Den, int8u Decimals)
+{
+    if (!Den || !Den.Fits())
+        return false;
+    wide_uint Remainder;
+    const wide_uint Integer=wide_uint::Divide(Num, Den, Remainder);
+    char Buffer[40];
+    char* Begin=Decimal_Write128(Buffer+sizeof(Buffer), Integer.Hi, Integer.Lo, false);
+    std::string Text(Begin, (size_t)(Buffer+sizeof(Buffer)-Begin));
+    if (Decimals)
+        Text+='.';
+    for (int8u Pos=0; Pos<Decimals; Pos++)
+    {
+        Remainder=(Remainder<<3)+(Remainder<<1); //x 10
+        char Digit='0';
+        for (; !(Remainder<Den); Digit++)
+            Remainder=Remainder-Den;
+        Text+=Digit;
+    }
+    const wide_uint Other=Den-Remainder; //Remainder compared to half a unit
+    if (Other<Remainder || (!(Remainder<Other) && ((Text[Text.size()-1]-'0')&1)))
+        Text_Increment(Text);
+    if (Negative)
+        Out+='-'; //Also if it is rounded to 0, as for a float
+    Out+=Text;
+    return true;
+}
+
+//---------------------------------------------------------------------------
+inline float64 Variant::Fraction_ToFloat(bool Negative, const wide_uint& Num, const wide_uint& Den)
+{
+    if (!Den || !Num)
+        return 0;
+    wide_uint Remainder;
+    wide_uint Integer=wide_uint::Divide(Num, Den, Remainder);
+    int Exponent=0;
+    bool Lost=false;
+    while (Integer.Hi || (Integer.Lo>>62))
+    {
+        Lost|=(Integer.Lo&1)!=0;
+        Integer=Integer>>1;
+        Exponent++;
+    }
+    while (!(Integer.Lo>>61))
+    {
+        Remainder=Remainder<<1;
+        Integer.Lo<<=1;
+        if (!(Remainder<Den))
+        {
+            Remainder=Remainder-Den;
+            Integer.Lo|=1;
+        }
+        Exponent--;
+    }
+    //62 bits, the last one is set if something is lost, so the conversion is the only rounding
+    if (Lost || !!Remainder)
+        Integer.Lo|=1;
+    const float64 F=std::ldexp((float64)(int64s)Integer.Lo, Exponent);
+    return Negative?-F:F;
 }
 
 //---------------------------------------------------------------------------
@@ -1483,7 +1669,8 @@ inline Variant::type Variant::Type() const
             {
                 case Object_Table:      return Type_Table;
                 case Object_Float:      return Type_Float;
-                case Object_Fraction:   return Type_Fraction;
+                case Object_Fraction:
+                case Object_Fraction128: return Type_Fraction;
                 default:                return Type_Int;
             }
     }
@@ -1532,7 +1719,19 @@ inline bool Variant::Float_Get(float64& v, int8u& Decimals_) const
     {
         fraction_content Content;
         memcpy(&Content, B+1, sizeof(Content));
-        v=Content.Den?(float64)Content.Num/(float64)Content.Den:0;
+        const int64u Abs=Content.Num<0?0-(int64u)Content.Num:(int64u)Content.Num;
+        if ((Abs|Content.Den)>>53) //Else both are exact in a float, so the result is the nearest float
+            v=Fraction_ToFloat(Content.Num<0, Abs, Content.Den);
+        else
+            v=Content.Den?(float64)Content.Num/(float64)Content.Den:0;
+        return true;
+    }
+    if (B->Kind==Object_Fraction128)
+    {
+        bool Negative;
+        wide_uint Num_, Den_;
+        Fraction128_Get(Negative, Num_, Den_);
+        v=Fraction_ToFloat(Negative, Num_, Den_);
         return true;
     }
     return false;
@@ -1813,6 +2012,103 @@ inline bool Variant::To_int128(int64u& Hi, int64u& Lo) const
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+inline bool Variant::Fraction128_Get(bool& Negative, wide_uint& Num_, wide_uint& Den_) const
+{
+    if (const int64u Den64=Den())
+    {
+        const int64s Num64=Num();
+        Negative=Num64<0;
+        Num_=wide_uint(Negative?0-(int64u)Num64:(int64u)Num64);
+        Den_=wide_uint(Den64);
+        return true;
+    }
+    if (Tag()!=Tag_Object)
+        return false;
+    if (Object_Block()->Kind==Object_Fraction128)
+    {
+        fraction128_content Content;
+        memcpy(&Content, Object_Block()+1, sizeof(Content));
+        Negative=Content.Negative!=0;
+        Num_=wide_uint(Content.Num[0], Content.Num[1]);
+        Den_=wide_uint(Content.Den[0], Content.Den[1]);
+        return true;
+    }
+    if (!To_int128(Num_.Hi, Num_.Lo))
+        return false;
+    Negative=Object_Block()->Kind==Object_Int128 && (Num_.Hi>>63);
+    if (Negative)
+        Num_=wide_uint()-Num_;
+    Den_=wide_uint(1);
+    return Num_.Fits();
+}
+
+//---------------------------------------------------------------------------
+inline bool Variant::Calculate128(const Variant& A, const Variant& B, char Operator, Variant& Result)
+{
+    bool NegativeA, NegativeB;
+    wide_uint NumA, DenA, NumB, DenB;
+    if (!A.Fraction128_Get(NegativeA, NumA, DenA) || !B.Fraction128_Get(NegativeB, NumB, DenB))
+        return false;
+    wide_uint Num_, Den_, Rest;
+    bool Negative;
+    if (Operator=='*' || Operator=='/')
+    {
+        if (Operator=='/')
+            std::swap(NumB, DenB); //The caller has already excluded 0
+        const wide_uint G1=wide_uint::Gcd(NumA, DenA), G2=wide_uint::Gcd(NumB, DenB);
+        NumA=wide_uint::Divide(NumA, G1, Rest);
+        DenA=wide_uint::Divide(DenA, G1, Rest);
+        NumB=wide_uint::Divide(NumB, G2, Rest);
+        DenB=wide_uint::Divide(DenB, G2, Rest);
+        const wide_uint G3=wide_uint::Gcd(NumA, DenB), G4=wide_uint::Gcd(NumB, DenA);
+        if (!wide_uint::Multiply(wide_uint::Divide(NumA, G3, Rest), wide_uint::Divide(NumB, G4, Rest), Num_)
+         || !wide_uint::Multiply(wide_uint::Divide(DenA, G4, Rest), wide_uint::Divide(DenB, G3, Rest), Den_))
+            return false;
+        Negative=NegativeA!=NegativeB;
+    }
+    else
+    {
+        if (Operator=='-')
+            NegativeB=!NegativeB;
+        wide_uint G=wide_uint::Gcd(DenA, DenB);
+        const wide_uint FactorA=wide_uint::Divide(DenB, G, Rest), FactorB=wide_uint::Divide(DenA, G, Rest);
+        if (!wide_uint::Multiply(NumA, FactorA, NumA) || !wide_uint::Multiply(NumB, FactorB, NumB) || !wide_uint::Multiply(FactorB, DenB, Den_))
+            return false;
+        if (NegativeA==NegativeB)
+        {
+            Negative=NegativeA;
+            Num_=NumA+NumB;
+        }
+        else
+        {
+            Negative=NumA<NumB?NegativeB:NegativeA;
+            Num_=NumA<NumB?NumB-NumA:NumA-NumB;
+        }
+        G=wide_uint::Gcd(Num_, Den_);
+        Num_=wide_uint::Divide(Num_, G, Rest);
+        Den_=wide_uint::Divide(Den_, G, Rest);
+        if (!Num_.Fits())
+            return false;
+    }
+
+    if (Operator!='/' && A.Type()==Type_Int && B.Type()==Type_Int)
+    {
+        if (Negative)
+            Num_=wide_uint()-Num_;
+        Result=Int128(Num_.Hi, Num_.Lo, Negative);
+    }
+    else if (!(Num_.Hi|Den_.Hi) && !((Num_.Lo|Den_.Lo)>>63))
+        Result=Fraction(Negative?-(int64s)Num_.Lo:(int64s)Num_.Lo, Den_.Lo);
+    else
+    {
+        fraction128_content Content={{Num_.Lo, Num_.Hi}, {Den_.Lo, Den_.Hi}, (int64u)(Negative?1:0)};
+        Result=Variant();
+        Result.W=Object_New(Object_Fraction128, 3, &Content, sizeof(Content));
+    }
+    return true;
+}
+
+//---------------------------------------------------------------------------
 inline Variant Variant::Multiply(const Variant& v, bool Divide) const
 {
     if (empty() || v.empty())
@@ -1858,6 +2154,9 @@ inline Variant Variant::Multiply(const Variant& v, bool Divide) const
     float64 B=v.To_float64();
     if (Divide && !B)
         return Variant();
+    Variant Result;
+    if (Calculate128(*this, v, Divide?'/':'*', Result))
+        return Result;
     return Float(Divide?To_float64()/B:To_float64()*B);
 }
 
@@ -1901,6 +2200,9 @@ inline Variant Variant::Add(const Variant& v, bool Subtract) const
         }
     }
 
+    Variant Result;
+    if (Calculate128(*this, v, Subtract?'-':'+', Result))
+        return Result;
     return Float(Subtract?To_float64()-v.To_float64():To_float64()+v.To_float64());
 }
 
@@ -1909,10 +2211,12 @@ inline Variant Variant::Rounded(int8u Decimals_) const
 {
     if (empty() || Type()==Type_Int)
         return *this;
-    if (int64u Den_=Den())
+    bool Negative;
+    wide_uint Num_, Den_;
+    if (Fraction128_Get(Negative, Num_, Den_))
     {
         std::string Text;
-        if (Fraction_Write(Text, Num(), Den_, Decimals_))
+        if (Fraction_Write(Text, Num(), Den(), Decimals_) || Fraction_Write(Text, Negative, Num_, Den_, Decimals_))
         {
             if (Text.find_first_not_of("-0.")==std::string::npos)
                 return Decimal(0, Decimals_); //0 has no sign
@@ -1980,7 +2284,9 @@ inline size_t Variant::Number_Get(char* Buffer, std::string& Big) const
                 int8u Decimals_;
                 if (!Float_Get(F, Decimals_))
                     return 0;
-                if (Type()==Type_Fraction && Fraction_Write(Big, Num(), Den(), Decimals_))
+                bool Negative;
+                wide_uint Num_, Den_;
+                if (Type()==Type_Fraction && (Fraction_Write(Big, Num(), Den(), Decimals_) || (Fraction128_Get(Negative, Num_, Den_) && Fraction_Write(Big, Negative, Num_, Den_, Decimals_))))
                     return (size_t)-1;
                 Float_Write(Big, F, Decimals_);
                 return (size_t)-1;

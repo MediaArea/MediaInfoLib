@@ -366,7 +366,6 @@ std::string File_Mpeg4_sv3d_ProjectionType(int8u Value)
 #include "ZenLib/FileName.h"
 #include "ThirdParty/base64/base64.h"
 #include "ThirdParty/tfsxml/tfsxml.h"
-#define FMT_UNICODE 0
 #include "ThirdParty/fmt/format.h"
 #if defined(MEDIAINFO_BROTLI_YES)
     #include <brotli/decode.h>
