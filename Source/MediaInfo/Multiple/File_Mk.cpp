@@ -1010,6 +1010,7 @@ void File_Mk::Streams_Finish()
         bool HasStats=false;
         size_t Track_StreamCount=1; //Several streams in the track, e.g. programs
         const bool IsOneFieldPerBlock=Temp->second.Field_Count_InThisBlock_1 && !Temp->second.Field_Count_InThisBlock_Other; //What Matroska calls a frame (DefaultDuration, statistics tags) is then a field
+        const bool IsCompressed=Temp->second.ContentCompAlgo!=(int32u)-1 && Temp->second.ContentCompAlgo!=3; //Frames not decompressed so not parsed, header stripping is supported
 
         //Tags (per track)
         if (Temp->second.TrackUID && Temp->second.TrackUID!=(int64u)-1)
@@ -1505,6 +1506,8 @@ void File_Mk::Streams_Finish()
                 }
             #endif //MEDIAINFO_PCM_YES
             Finish(Temp->second.Parser);
+            if (IsCompressed)
+                Temp->second.Parser->Clear(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize)); //Size of CodecPrivate only
 
             //Several audio streams in the track (e.g. programs), each one is merged in its own stream
             const size_t Parser_Count=StreamKind_Last==Stream_Audio?Temp->second.Parser->Count_Get(Stream_Audio):0;
