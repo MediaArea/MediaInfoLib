@@ -1102,7 +1102,8 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
                     }
                 }
 
-                if (NextName.size()>Nom.size() && !NextName.rfind(Nom, Nom.size()) && NextName[Nom.size()]==' ')
+                const bool CanHaveSubs=StreamKind!=Stream_General || !Nom.rfind("Conformance", 0); //Tags of the General part have free names, only the conformance messages are nested there
+                if (CanHaveSubs && NextName.size()>Nom.size() && !NextName.rfind(Nom, Nom.size()) && NextName[Nom.size()]==' ')
                 {
                     string SubName=Nom;
                     size_t Space=SubName.rfind(' ');
