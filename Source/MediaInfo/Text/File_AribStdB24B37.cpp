@@ -578,6 +578,14 @@ void File_AribStdB24B37::Header_Parse()
 //---------------------------------------------------------------------------
 void File_AribStdB24B37::Data_Parse()
 {
+    //Integrity
+    if (Element_Size<2)
+    {
+        Skip_XX(Element_Size,                                   "Data");
+        Trusted_IsNot("CRC missing");
+        return;
+    }
+
     //CRC
     int16u CRC_CCIT_Xmodem=0x0000;
     const int8u* CRC_CCIT_Xmodem_Buffer=Buffer+Buffer_Offset-Header_Size; //data_group_id position

@@ -2228,6 +2228,8 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
             Peek_B4(Code);
             if (Code==0x43434953) // "CCIS"
             {
+                if (!FromTS)
+                    private_stream_1_ID=0; //ARIB captions have no DVD-Video header
                 if (Streams_Private1[private_stream_1_ID].Parsers.size()>1)
                 {
                     //Should not happen, this is only in case the previous packet was without CCIS
@@ -2236,12 +2238,17 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
                     Streams_Private1[private_stream_1_ID].Parsers.clear();
                     Streams_Private1[private_stream_1_ID].StreamRegistration_Count=0;
                 }
-                if (!Streams_Private1[private_stream_1_ID].StreamRegistration_Count)
+                if (!Streams_Private1[private_stream_1_ID].StreamRegistration_Count && Streams_Private1[private_stream_1_ID].Parsers.empty())
                 {
                     Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37=ChooseParser_AribStdB24B37(true);
                     Streams_Private1[private_stream_1_ID].Parsers.push_back(Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37);
+                    Streams_Private1[private_stream_1_ID].Parsers[0]->CA_system_ID_MustSkipSlices=CA_system_ID_MustSkipSlices;
+                    int64u Element_Code_Save=Element_Code;
+                    Element_Code=stream_id; //Not yet set by the header parsing, used for the stream IDs of the events
                     Open_Buffer_Init(Streams_Private1[private_stream_1_ID].Parsers[0]);
-                    Streams_Private1[private_stream_1_ID].StreamRegistration_Count++;
+                    Element_Code=Element_Code_Save;
+                    if (FromTS)
+                        Streams_Private1[private_stream_1_ID].StreamRegistration_Count++; //Else registered with the data of the packet
                 }
 #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
                 if (Streams_Private1[private_stream_1_ID].Parsers.size()==1 && Streams_Private1[private_stream_1_ID].Parsers[0]==Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37)
@@ -2819,50 +2826,53 @@ void File_MpegPs::private_stream_1()
         FirstPacketOrder_Last++;
 
         //New parsers
-        Streams_Private1[private_stream_1_ID].Parsers.push_back(private_stream_1_ChooseParser());
-        if (Streams_Private1[private_stream_1_ID].Parsers[Streams_Private1[private_stream_1_ID].Parsers.size()-1]==NULL)
+        if (Streams_Private1[private_stream_1_ID].Parsers.empty()) //Else already created from the PES private data
         {
-            Streams_Private1[private_stream_1_ID].Parsers.clear();
-            #if defined(MEDIAINFO_AC3_YES)
-                Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_AC3());
-            #endif
-            #if defined(MEDIAINFO_AC4_YES)
-                Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_AC4());
-            #endif
-            #if defined(MEDIAINFO_DTS_YES)
-                Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_DTS());
-            #endif
-            #if defined(MEDIAINFO_SMPTEST0337_YES)
-                Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_SmpteSt0302());
-            #endif
-            #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
-                Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37=ChooseParser_AribStdB24B37();
-                Streams_Private1[private_stream_1_ID].Parsers.push_back(Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37);
-            #endif
-        }
-        #if MEDIAINFO_EVENTS
-            if (private_stream_1_Offset)
+            Streams_Private1[private_stream_1_ID].Parsers.push_back(private_stream_1_ChooseParser());
+            if (Streams_Private1[private_stream_1_ID].Parsers[Streams_Private1[private_stream_1_ID].Parsers.size()-1]==NULL)
             {
-                //Multiple substreams in 1 stream
-                StreamIDs[StreamIDs_Size-1]=Element_Code;
-                Element_Code=private_stream_1_ID; //The upper level ID is filled by Element_Code in the common code
-                StreamIDs_Width[StreamIDs_Size]=2;
-                ParserIDs[StreamIDs_Size]=MediaInfo_Parser_MpegPs_Ext;
-                StreamIDs_Size++;
+                Streams_Private1[private_stream_1_ID].Parsers.clear();
+                #if defined(MEDIAINFO_AC3_YES)
+                    Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_AC3());
+                #endif
+                #if defined(MEDIAINFO_AC4_YES)
+                    Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_AC4());
+                #endif
+                #if defined(MEDIAINFO_DTS_YES)
+                    Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_DTS());
+                #endif
+                #if defined(MEDIAINFO_SMPTEST0337_YES)
+                    Streams_Private1[private_stream_1_ID].Parsers.push_back(ChooseParser_SmpteSt0302());
+                #endif
+                #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
+                    Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37=ChooseParser_AribStdB24B37();
+                    Streams_Private1[private_stream_1_ID].Parsers.push_back(Streams_Private1[private_stream_1_ID].Parser_AribStdB24B37);
+                #endif
             }
-        #endif //MEDIAINFO_EVENTS
-        for (size_t Pos=0; Pos<Streams_Private1[private_stream_1_ID].Parsers.size(); Pos++)
-        {
-            Streams_Private1[private_stream_1_ID].Parsers[Pos]->CA_system_ID_MustSkipSlices=CA_system_ID_MustSkipSlices;
-            Open_Buffer_Init(Streams_Private1[private_stream_1_ID].Parsers[Pos]);
-        }
-        #if MEDIAINFO_EVENTS
-            if (private_stream_1_Offset)
+            #if MEDIAINFO_EVENTS
+                if (private_stream_1_Offset)
+                {
+                    //Multiple substreams in 1 stream
+                    StreamIDs[StreamIDs_Size-1]=Element_Code;
+                    Element_Code=private_stream_1_ID; //The upper level ID is filled by Element_Code in the common code
+                    StreamIDs_Width[StreamIDs_Size]=2;
+                    ParserIDs[StreamIDs_Size]=MediaInfo_Parser_MpegPs_Ext;
+                    StreamIDs_Size++;
+                }
+            #endif //MEDIAINFO_EVENTS
+            for (size_t Pos=0; Pos<Streams_Private1[private_stream_1_ID].Parsers.size(); Pos++)
             {
-                StreamIDs_Size--;
-                Element_Code=StreamIDs[StreamIDs_Size-1];
+                Streams_Private1[private_stream_1_ID].Parsers[Pos]->CA_system_ID_MustSkipSlices=CA_system_ID_MustSkipSlices;
+                Open_Buffer_Init(Streams_Private1[private_stream_1_ID].Parsers[Pos]);
             }
-        #endif //MEDIAINFO_EVENTS
+            #if MEDIAINFO_EVENTS
+                if (private_stream_1_Offset)
+                {
+                    StreamIDs_Size--;
+                    Element_Code=StreamIDs[StreamIDs_Size-1];
+                }
+            #endif //MEDIAINFO_EVENTS
+        }
     }
 
     //Demux
@@ -2930,6 +2940,9 @@ bool File_MpegPs::private_stream_1_Choose_DVD_ID()
     if (CC2(Buffer+Buffer_Offset+(size_t)Element_Offset)==0x0B77
      || CC4(Buffer+Buffer_Offset+(size_t)Element_Offset)==0x7FFE8001)
         return true; //AC-3 or DTS without DVD-Video header
+    if ((CC2(Buffer+Buffer_Offset+(size_t)Element_Offset)&0xFEFF)==0x80FF
+     && (CC1(Buffer+Buffer_Offset+(size_t)Element_Offset+2)&0xF0)==0xF0)
+        return true; //ARIB STD-B24 captions, synchronized (0x80) or asynchronous (0x81), private_stream_id 0xFF then 4 reserved bits
 
     //Parsing
     int8u  CodecID;

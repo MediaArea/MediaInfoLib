@@ -6647,8 +6647,10 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 string Value = Item_Error.Path; // Path then text
                 auto Message_Id = Item_Error.Id;
                 auto Message_Args = Item_Error.Args;
+                string Text;
                 if (Message_Id) {
-                    Value += conformance::Text_Get(Message_Id, Message_Args);
+                    Text = conformance::Text_Get(Message_Id, Message_Args);
+                    Value += Text;
                 }
                 else if (!Value.empty() && Value[0] && Value.size() >= 5 && !Value.compare(Value.size() - 5, 5, "[...]")) {
                     Message_Id = conformance::Adm_Messages_MoreThanLimit;
@@ -6666,8 +6668,8 @@ static void FillErrors(file_adm_private* File_Adm_Private, const item item_Type,
                 }
                 if (!Value.empty() && Value[0] == ':') {
                     Field.clear();
-                    auto Space = Value.find(' ');
-                    auto End = Value.rfind(':', Space);
+                    auto Path_Size = Value.size() - Text.size();
+                    auto End = Path_Size ? Value.rfind(':', Path_Size - 1) : string::npos;
                     if (End != string::npos)
                     {
                         if (!Field.empty())

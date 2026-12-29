@@ -2243,6 +2243,8 @@ void File_Hevc::seq_parameter_set()
                                                                     (int8u)sps_max_num_reorder_pics
                                                                   );
         }
+        else
+            delete vui_parameters_Item; //vui_parameters_Item=NULL;
 
         //NextCode
         NextCode_Clear();

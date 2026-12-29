@@ -98,7 +98,7 @@ string Power2_WithUnits(int32u Offset) {
     int32u Quotient  = Offset / 10;
     int32u Remainder = Offset % 10;
     if (!Quotient) {
-        return std::to_string(Offset) + " B";
+        return std::to_string(1 << Remainder) + " B";
     }
     if (Quotient > 8) {
         return "2^" + std::to_string(Offset) + " B";
@@ -220,8 +220,15 @@ void File_MachO::Data_Parse() {
             break;
         }
         Get_B4 (nfat_arch,                                      "nfat_arch");
-        if (!nfat_arch || nfat_arch > (File_Size - 4) / (magic == 0xCAFEBABE ? 12 : 24)) {
+        if (Element_IsWaitingForMoreData()) {
+            return;
+        }
+        if (!nfat_arch || nfat_arch > (File_Size - 8) / (magic == 0xCAFEBABE ? 20 : 32)) {
             Reject();
+            return;
+        }
+        if (Element_Size - Element_Offset < (int64u)nfat_arch * (magic == 0xCAFEBABE ? 20 : 32)) {
+            Element_WaitForMoreData();
             return;
         }
         Element_Begin1("nfat_arch_entries");

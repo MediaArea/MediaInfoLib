@@ -3359,6 +3359,8 @@ void File_Jpeg::APP2_ISO21496_1()
 //---------------------------------------------------------------------------
 void File_Jpeg::APP2_MPF()
 {
+    Accept();
+
     Element_Info1("Multi-Picture Format");
 
     //Parsing
@@ -3391,6 +3393,9 @@ void File_Jpeg::APP2_MPF()
                 }
                 continue;
             }
+            if (IsSub) {
+                continue; //In a container, the other images are not reachable from the frame
+            }
             auto& Seek_Item = Seek_Items[Offset + Entry.ImgOffset];
             Seek_Item.Type[0] = Entry.Type();
             Seek_Item.MuxingMode[0] = "MPF";
@@ -3400,7 +3405,7 @@ void File_Jpeg::APP2_MPF()
                 Seek_Item.DependsOnFileOffset = DependsOn[Pos];
             }
         }
-        if (MPEntries.size() > 1) {
+        if (MPEntries.size() > 1 && !IsSub) {
             GContainerItems_Offset = Offset + MPEntries[1].ImgOffset;
         }
     }
