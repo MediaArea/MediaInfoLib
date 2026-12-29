@@ -118,6 +118,7 @@ protected :
     int64u FrameSize_Theory; //The size of a frame
     int8u  SCT;
     int8u  SCT_Old;
+    bool   SCT_IsSwapped; //Audio and Video blocks have the 2 halves of the first byte swapped
     int8u  Dseq;
     int8u  Dseq_Old;
     int8u  DBN;

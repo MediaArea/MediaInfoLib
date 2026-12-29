@@ -345,6 +345,7 @@ File_DvDif::File_DvDif()
 
     //Temp
     FrameSize_Theory=0;
+    SCT_IsSwapped=false;
     Synched_Test_Reset();
     DSF=false;
     DSF_IsValid=false;
@@ -768,11 +769,16 @@ bool File_DvDif::Synchronize()
             && (BigEndian2int24u(Candidate + 2 * Block_Size) & 0xE0F0FF) == 0x200001
             && (BigEndian2int24u(Candidate + 3 * Block_Size) & 0xE0F0FF) == 0x400000
             && (BigEndian2int24u(Candidate + 4 * Block_Size) & 0xE0F0FF) == 0x400001
-            && (BigEndian2int24u(Candidate + 5 * Block_Size) & 0xE0F0FF) == 0x400002
-            && (BigEndian2int24u(Candidate + 6 * Block_Size) & 0xE0F0FF) == 0x600000
-            && (BigEndian2int24u(Candidate + 7 * Block_Size) & 0xE0F0FF) == 0x800000)
+            && (BigEndian2int24u(Candidate + 5 * Block_Size) & 0xE0F0FF) == 0x400002)
         {
-            return true;
+            SCT_IsSwapped = false;
+            if (   (BigEndian2int24u(Candidate + 6 * Block_Size) & 0xE0F0FF) == 0x600000
+                && (BigEndian2int24u(Candidate + 7 * Block_Size) & 0xE0F0FF) == 0x800000)
+                return true;
+            SCT_IsSwapped = true;
+            if (   (BigEndian2int24u(Candidate + 6 * Block_Size) & 0x0FF0FF) == 0x070000
+                && (BigEndian2int24u(Candidate + 7 * Block_Size) & 0x0FF0FF) == 0x090000)
+                return true;
         }
 
         Buffer_Offset++;
@@ -802,6 +808,8 @@ bool File_DvDif::Synched_Test()
     }
 
     SCT =(Buffer[Buffer_Offset  ]&0xE0)>>5;
+    if (SCT_IsSwapped && ((SCT_Old==2 && DBN_Olds[2]==2) || SCT_Old==3 || (SCT_Old==4 && DBN_Olds[4]!=134)))
+        SCT=(Buffer[Buffer_Offset]&0x0E)>>1;
     Dseq= Buffer[Buffer_Offset+1]>>4;
     DBN = Buffer[Buffer_Offset+2];
 
@@ -1138,7 +1146,10 @@ void File_DvDif::Header_Parse()
     }
     BS_Begin();
     //0
-    Get_S1 (3, SCT,                                             "SCT - Section Type"); Param_Info1(Dv_sct[SCT]);
+    Get_S1 (3, SCT,                                             "SCT - Section Type");
+    if (SCT_IsSwapped)
+        SCT=SCT_Old; //From Synched_Test()
+    Param_Info1(Dv_sct[SCT]);
     Skip_SB(                                                    "Res - Reserved");
     Skip_S1(4,                                                  "Arb - Arbitrary bits");
     //1
@@ -1180,7 +1191,7 @@ void File_DvDif::Header_Parse()
     }
 
     //Parsing
-    SCT =(Buffer[Buffer_Offset  ]&0xE0)>>5;
+    SCT=SCT_IsSwapped?SCT_Old:((Buffer[Buffer_Offset]&0xE0)>>5); //From Synched_Test() if swapped
     Dseq=(Buffer[Buffer_Offset+1]&0xF0)>>4;
     FSC =(Buffer[Buffer_Offset+1]&0x08)==0x08;
     FSP =(Buffer[Buffer_Offset+1]&0x04)==0x04;
