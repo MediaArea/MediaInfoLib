@@ -575,7 +575,7 @@ void File_SubRip::Read_Buffer_Continue()
         {
             Frame_Count_NotParsedIncluded=Frame_Count;
             EVENT_BEGIN(Global, SimpleText, 0)
-                std::wstring Content_Unicode{ Variant::To_Ztring(Items[Items_Pos].Content).To_Unicode() };
+                std::wstring Content_Unicode{ Variant(Items[Items_Pos].Content).To_Unicode() };
                 Event.DTS=Items[Items_Pos].PTS_Begin;
                 Event.PTS=Event.DTS;
                 Event.DUR=Items[Items_Pos].PTS_End-Items[Items_Pos].PTS_Begin;

@@ -683,28 +683,23 @@ void File_N19::Data_Parse()
                         Get_ISO_8859_1(112, TF_Text,            "TF - Text Field");
     }
     //Count
-    Ztring TF=Variant::To_Ztring(TF_Text); //One item per character, for the control codes and the display cells
-    TF.TrimRight((Char)0x8F);
+    const auto IsControl=[&](size_t Pos) {return (int8u)TF_Text[Pos]==0xC2 && Pos+1<TF_Text.size() && (int8u)TF_Text[Pos+1]<0xA0;}; //Control code from 0x80 to 0x9F, 2 bytes in UTF-8
     if (EBN<0xF0 || EBN==0xFF)
     {
-        for (auto Value : TF)
+        for (size_t Pos=0; Pos<TF_Text.size(); ++Pos)
         {
-            if ((Value>=0x20 && Value<0x7F) || (make_unsigned<Char>::type)Value>=0xA0)
-                Line_HasContent=true;
-            else
+            const int8u Value=TF_Text[Pos];
+            if (IsControl(Pos))
             {
-                switch (Value)
+                ++Pos;
+                if ((int8u)TF_Text[Pos]==0x8A && Line_HasContent) //EOL
                 {
-                    case (decltype(Value))0x8A:  //EOL
-                                if (Line_HasContent)
-                                {
-                                    LineCount++;
-                                    Line_HasContent=false;
-                                }
-                                break;
-                    default  :  ;
+                    LineCount++;
+                    Line_HasContent=false;
                 }
             }
+            else if (Value>=0x20 && Value!=0x7F)
+                Line_HasContent=true;
         }
         if (EBN==0xFF)
         {
@@ -720,24 +715,28 @@ void File_N19::Data_Parse()
         }
     }
     #if MEDIAINFO_TRACE || MEDIAINFO_DEMUX
-        for (size_t i = 0; i < TF.size(); ++i)
+        const string EndOfLine=Variant(EOL).To_UTF8();
+        string TF; //Without the control codes
+        vector<string> Lines;
+        size_t Line_Begin=0;
+        for (size_t Pos=0; Pos<TF_Text.size(); ++Pos)
         {
-            auto Value=TF[i];
-            switch (Value)
+            const int8u Value=TF_Text[Pos];
+            if (IsControl(Pos))
             {
-                case (decltype(Value))0x8A:  //EOL
-                            TF[i] = EOL[0]; 
-                            {
-                                size_t j = 1;
-                                while (EOL[j] != __T('\0'))
-                                    TF.insert(++i, 1, EOL[j++]);
-                            };
-                            break;
-                default:
-                    if ((unsigned)Value<0x20 || ((unsigned)Value>=0x7F && (unsigned)Value<0xA0))
-                        TF.erase(i--, 1);
+                ++Pos;
+                if ((int8u)TF_Text[Pos]==0x8A) //EOL
+                {
+                    Lines.push_back(TF.substr(Line_Begin));
+                    TF+=EndOfLine;
+                    Line_Begin=TF.size();
+                }
             }
+            else if (Value>=0x20 && Value!=0x7F)
+                TF+=(char)Value;
         }
+        if (Line_Begin<TF.size())
+            Lines.push_back(TF.substr(Line_Begin));
         Param_Info1(TF);
     #endif //MEDIAINFO_TRACE || MEDIAINFO_DEMUX
 
@@ -767,68 +766,60 @@ void File_N19::Data_Parse()
                 EVENT_END   ()
             }
 
-            ZtringList List;
-            List.Separator_Set(0, EOL);
-            List.Write(TF);
-            Row_Pos=0;
-            if (VP+List.size()>Row_Max)
+            if (VP+Lines.size()>Row_Max)
             {
-                if (List.size()<=Row_Max)
-                    VP=Row_Max-(int8u)List.size();
+                if (Lines.size()<=Row_Max)
+                    VP=Row_Max-(int8u)Lines.size();
                 else
                 {
                     VP=0;
-                    List.resize(Row_Max);
+                    Lines.resize(Row_Max);
                 }
             }
             Row_Pos=VP;
-            for (; Row_Pos<Row_Max; ++Row_Pos)
+            for (const auto& Line : Lines)
             {
-                if (Row_Pos-VP>=(int8u)List.size())
+                if (Row_Pos>=Row_Max)
                     break;
-                if (List[Row_Pos-VP].size()>Column_Max)
-                    List[Row_Pos-VP].resize(Column_Max);
+                wstring Cells=Variant(Line).To_Unicode(); //One item per cell
+                if (Cells.size()>Column_Max)
+                    Cells.resize(Column_Max);
+                const size_t Free=Column_Max-Cells.size();
+                if (JC) //Not unchanged
+                {
+                    Cells.erase(0, Cells.find_first_not_of(L' '));
+                    const size_t Last=Cells.find_last_not_of(L' ');
+                    Cells.resize(Last==wstring::npos?0:(Last+1)); //No overflow of the size, MSVC with /sdl saturates it
+                }
+                const size_t Free_Trimmed=Column_Max-Cells.size();
 
+                size_t Column_Begin, Cells_Begin;
                 switch (JC)
                 {
-                    case 1 :    //Left-justified
                     case 0 :    //Unchanged
-                                for (int8u Column_Pos=0; Column_Pos<Column_Max; ++Column_Pos)
-                                {
-                                    if (JC==1) //Left-justified
-                                        List[Row_Pos-VP].Trim();    
-                                    if (Column_Pos>=List[Row_Pos-VP].size())
-                                        break;
-                                    if (List[Row_Pos-VP][Column_Pos]>=0x20)
-                                        Row_Values[Row_Pos][Column_Pos]=List[Row_Pos-VP][Column_Pos];
-                                }
+                    case 1 :    //Left-justified
+                                Column_Begin=0;
+                                Cells_Begin=0;
                                 break;
                     case 2 :    //Centered
-                                for (int8u Column_Pos=(Column_Max-(int8u)List[Row_Pos-VP].size())/2; Column_Pos<Column_Max; ++Column_Pos)
-                                {
-                                    List[Row_Pos-VP].Trim();    
-                                    if (Column_Pos-(Column_Max-List[Row_Pos-VP].size())/2>=List[Row_Pos-VP].size())
-                                        break;
-                                    if (List[Row_Pos-VP][Column_Pos-(Column_Max-List[Row_Pos-VP].size())/2]>=0x20)
-                                        Row_Values[Row_Pos][Column_Pos]=List[Row_Pos-VP][Column_Pos-(Column_Max-List[Row_Pos-VP].size())/2];
-                                }
+                                Column_Begin=Free/2;
+                                Cells_Begin=Free_Trimmed/2;
                                 break;
                     case 3 :    //Right-justified
-                                for (int8u Column_Pos=Column_Max-(int8u)List[Row_Pos-VP].size(); Column_Pos<Column_Max; ++Column_Pos)
-                                {
-                                    List[Row_Pos-VP].Trim();    
-                                    if (Column_Pos-(Column_Max-List[Row_Pos-VP].size())>=List[Row_Pos-VP].size())
-                                        break;
-                                    if (List[Row_Pos-VP][Column_Pos-(Column_Max-List[Row_Pos-VP].size())]>=0x20)
-                                        Row_Values[Row_Pos][Column_Pos]=List[Row_Pos-VP][Column_Pos-(Column_Max-List[Row_Pos-VP].size())];
-                                }
+                                Column_Begin=Free;
+                                Cells_Begin=Free_Trimmed;
                                 break;
-                    default:    ;
+                    default:    //Unknown
+                                Column_Begin=Column_Max;
+                                Cells_Begin=0;
                 }
+                for (size_t Column_Pos=Column_Begin; Column_Pos<Column_Max && Column_Pos-Cells_Begin<Cells.size(); ++Column_Pos)
+                    Row_Values[Row_Pos][Column_Pos]=Cells[Column_Pos-Cells_Begin];
+                ++Row_Pos;
             }
 
             EVENT_BEGIN(Global, SimpleText, 0)
-                std::wstring TF_Unicode{ TF.To_Unicode() };
+                const wstring TF_Unicode=Variant(TF).To_Unicode();
                 Event.DTS=((int64u)N19_HHMMSSFF_TC(TCI, FrameRate).ToMilliseconds())*1000000; // "-TCP" removed for the moment. TODO: find a way for when TCP should be removed and when it should not
                 Event.PTS=Event.DTS;
                 Event.DUR=((int64u)(N19_HHMMSSFF_TC(TCO, FrameRate)-N19_HHMMSSFF_TC(TCI, FrameRate)).ToMilliseconds())*1000000;

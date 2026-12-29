@@ -46,7 +46,7 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-// The text is in wide characters also without Unicode (Ztring is then UTF-8 text), one per byte of the 8-bit parts as the code pages
+// The text is in wide characters, one per byte of the 8-bit parts as the code pages
 // convert them
 void Pac_Convert(wstring& ToConvert, const codepage& CodePage) {
     auto Table = CodePage.List - 0x20;
@@ -361,7 +361,7 @@ void File_Pac::Data_Parse()
                 }
             }
             Get_ISO_8859_1(Size, Value,                         "Content");
-            auto Value_Unicode = Variant::To_Ztring(Value).To_Unicode(); // One character per byte
+            auto Value_Unicode = Variant(Value).To_Unicode(); // One character per byte
             bool Is8bit = false;
             for (const auto& Character : Value_Unicode) {
                 if ((unsigned)Character >= 0x80) {
@@ -389,7 +389,7 @@ void File_Pac::Data_Parse()
                 if (Data == 0x2E || Data == 0xFF) {
                     string Value;
                     Get_UTF8(Element_UTF8End - Element_Offset, Value, "Content");
-                    Content.back() += Variant::To_Ztring(Value).To_Unicode();
+                    Content.back() += Variant(Value).To_Unicode();
                     if (Data == 0xFF) {
                         Skip_L1(                                "Dot");
                         Content.back() += L'.';

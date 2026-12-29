@@ -1074,7 +1074,7 @@ void File_Ttml::Read_Buffer_Continue()
                     Text_Replace_All(Content, "<br/>", EndOfLine);
                     Text_Replace_All(Content, "<br />", EndOfLine);
 
-                    std::wstring Content_Unicode{ Variant::To_Ztring(Content).To_Unicode() };
+                    std::wstring Content_Unicode{ Variant(Content).To_Unicode() };
                     Event.DTS=DTS_Begin;
                     Event.PTS=Event.DTS;
                     Event.DUR=DTS_End-DTS_Begin;

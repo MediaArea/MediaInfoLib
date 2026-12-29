@@ -725,7 +725,7 @@ void File_Teletext::HasChanged()
             for (size_t PosY=0; PosY<26; ++PosY)
             {
                 if (PosY)
-                    Content+=Ztring(EOL).To_Unicode().c_str();
+                    Content+=Variant(EOL).To_Unicode();
                 Content+=Stream.CC_Displayed_Values[PosY];
                 Row_Values[PosY]=Stream.CC_Displayed_Values[PosY].c_str();
             }
