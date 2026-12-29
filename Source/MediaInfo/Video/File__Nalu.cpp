@@ -425,6 +425,35 @@ bool File__Nalu::Header_Parse_Size(int32u &Size)
 }
 
 //---------------------------------------------------------------------------
+bool File__Nalu::Header_Parse_IsWaiting()
+{
+    if (SizedBlocks || SizedBlocks_Probe || Buffer_Offset_Temp<4)
+        return false;
+
+    //Only slices, the other NAL units may be random access points
+    const int8u Header=Buffer[Buffer[2]?3:4];
+    switch (NaluHeader)
+    {
+        case NaluHeader_Avc:
+            {
+            const auto nal_unit_type=Header&0x1F;
+            if (!nal_unit_type || nal_unit_type>5)
+                return false;
+            break;
+            }
+        case NaluHeader_Hevc:
+            if ((Header&0x7E)>=(32<<1))
+                return false;
+            break;
+        default:
+            return false;
+    }
+
+    Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
+    return Buffer_Offset_Temp+5>Buffer_Size;
+}
+
+//---------------------------------------------------------------------------
 bool File__Nalu::Header_Parser_Fill_Size()
 {
     //Look for next Sync word

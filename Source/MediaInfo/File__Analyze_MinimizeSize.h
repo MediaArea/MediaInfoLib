@@ -270,6 +270,7 @@ protected :
 
     //Header - Parse
     virtual void Header_Parse ();
+    virtual bool Header_Parse_IsWaiting ()                                      {return false;}; //The element at the start of the buffer waited for its end with the previous data (Buffer_Offset_Temp is where the search continues), true if it still waits with the new data. To be used only if parsing again the header would have no other effect
 
     //Header - Info
     void Header_Fill_Code (int64u Code);

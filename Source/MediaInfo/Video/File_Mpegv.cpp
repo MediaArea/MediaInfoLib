@@ -2946,6 +2946,16 @@ void File_Mpegv::Header_Parse()
 }
 
 //---------------------------------------------------------------------------
+bool File_Mpegv::Header_Parse_IsWaiting()
+{
+    if (Buffer_Offset_Temp<4 || !Buffer[3] || Buffer[3]>0xAF) //Only slices, the other elements may be random access points
+        return false;
+
+    Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 4);
+    return Buffer_Offset_Temp+4>Buffer_Size;
+}
+
+//---------------------------------------------------------------------------
 bool File_Mpegv::Header_Parser_Fill_Size()
 {
     //Look for next Sync word

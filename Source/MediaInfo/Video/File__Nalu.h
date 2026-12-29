@@ -114,6 +114,7 @@ protected :
     bool Header_Parse_Size(int32u &Size); //Size of a NAL unit in sized blocks, false if not available (the element is then filled)
     bool Header_Parser_QuickSearch();
     bool Header_Parser_Fill_Size();
+    bool Header_Parse_IsWaiting();
     virtual bool Header_Parser_QuickSearch_IsSearched(const int8u* Header)=0; //Header: first byte of the NAL unit header
 
     //Elements
