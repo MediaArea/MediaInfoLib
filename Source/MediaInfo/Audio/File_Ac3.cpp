@@ -1629,6 +1629,7 @@ void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
     else
         SamplingRate=AC3_SamplingRate2[fscod2];
     Fill(Stream_Audio, StreamPos, Audio_SamplingRate, SamplingRate);
+    const bool HasDependent=acmod_Max[Program][1]!=(int8u)-1 || (!Core_IsPresent && chanmape_Max[Program][1]); //Without frame, from the E-AC-3 specific box
     if (numblkscod!=(int8u)-1)
     {
         int8u numblks=numblkscod==3?6:numblkscod+1;
@@ -1640,11 +1641,12 @@ void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
             TimeStamp_Size=16;
         if (frmsiz_Total)
             Fill(Stream_Audio, StreamPos, Audio_BitRate, ((int64u)frmsiz_Total)*SamplingRate/32/numblks);
+        if (HasDependent && frmsizplus1_Max[Program][0] && MediaInfoLib::Config.LegacyStreamDisplay_Get())
+            Fill(Stream_Audio, StreamPos, Audio_BitRate, ((int64u)frmsizplus1_Max[Program][0])*SamplingRate/32/numblks);
         if (TimeStamp_Size)
             Fill(Stream_Audio, StreamPos, Audio_BitRate_Encoded, ((int64u)frmsiz_Total+TimeStamp_Size)*SamplingRate/32/numblks);
     }
 
-    const bool HasDependent=acmod_Max[Program][1]!=(int8u)-1 || (!Core_IsPresent && chanmape_Max[Program][1]); //Without frame, from the E-AC-3 specific box
     if (HasDependent)
     {
         int16u chanmap_Final=0;

@@ -5448,7 +5448,8 @@ void File__Analyze::Streams_Finish_InterStreams()
     if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && Count_Get(Stream_Video) == 0 && Count_Get(Stream_Audio) == 1 && Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_int64u() != 0 && (Retrieve_Value(Stream_General, 0, General_Format).Text_IsSame(Retrieve_Value(Stream_Audio, 0, Audio_Format)) || !Retrieve_IsEmpty(Stream_General, 0, General_HeaderSize)))
     {
         const string& EncodedBitRate=Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Encoded).To_UTF8();
-        Fill(Stream_General, 0, General_OverallBitRate, EncodedBitRate.empty()?Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_UTF8():EncodedBitRate);
+        const string& BitRate=EncodedBitRate.empty()?Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_UTF8():EncodedBitRate;
+        Fill(Stream_General, 0, General_OverallBitRate, BitRate.substr(0, BitRate.find(" / "))); //Without the bit rate of the core
     }
 
     //OverallBitRate if Duration
