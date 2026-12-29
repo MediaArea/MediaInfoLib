@@ -131,7 +131,7 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                 //TODO: merge with EBUCore code
                 //Current date/time is ISO format
                 time_t Seconds=time(NULL);
-                string DateTime=Ztring().Date_From_Seconds_1970((int32u)Seconds).To_UTF8();
+                string DateTime=To_Text_Date((int32u)Seconds);
                 if (DateTime.size() >= 4 && DateTime[0] == 'U' && DateTime[1] == 'T' && DateTime[2] == 'C' && DateTime[3] == ' ')
                 {
                     DateTime.erase(0, 4);

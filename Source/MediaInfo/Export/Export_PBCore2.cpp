@@ -433,7 +433,7 @@ string ToReturn;
 
     //essenceTrackLanguage
     if (!MI.Retrieve(StreamKind, StreamPos, "Language").empty())
-        Node_EssenceTrack->Add_Child("essenceTrackLanguage", MediaInfoLib::Config.Iso639_2_Get(MI.Retrieve(StreamKind, StreamPos, "Language").To_Ztring()));
+        Node_EssenceTrack->Add_Child("essenceTrackLanguage", MediaInfoLib::Config.Iso639_2_Get(MI.Retrieve(StreamKind, StreamPos, "Language").To_UTF8()));
 
     //essenceTrackAnnotation - all fields (except *_String* and a blacklist)
     for (size_t Pos=0; Pos<MI.Count_Get(StreamKind, StreamPos); Pos++)

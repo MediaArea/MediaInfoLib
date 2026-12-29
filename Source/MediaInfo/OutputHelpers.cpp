@@ -55,32 +55,6 @@ string Export_Finish(string& Text)
 }
 
 //---------------------------------------------------------------------------
-Ztring XML_Encode (const Ztring& Data)
-{
-    Ztring Result;
-    tstring::size_type Pos;
-    for (Pos=0; Pos<Data.size(); Pos++)
-    {
-        switch (Data[Pos])
-        {
-            case __T('"'): Result+=__T("&quot;"); break;
-            case __T('&'): Result+=__T("&amp;"); break;
-            case __T('\''): Result+=__T("&apos;"); break;
-            case __T('<'): Result+=__T("&lt;"); break;
-            case __T('>'): Result+=__T("&gt;"); break;
-            case __T('\n'): Result+=__T("&#xA;"); break;
-            case __T('\r'):
-                Result+=__T("&#xA;");
-                if (Pos+1<Data.size() && Data[Pos+1]==__T('\n')) // translate the #xD #xA sequence to a single #xA character
-                    Pos++;
-            break;
-            default: if ((int32u)Data[Pos]>=0x20) Result+=Data[Pos]; // Ignore others control characters
-        }
-    }
-    return Result;
-}
-
-//---------------------------------------------------------------------------
 #if !defined(UNICODE) && !defined(_UNICODE)
 //UTF-16 surrogate, 3 bytes as in WTF-8 without Unicode (e.g. a byte which is not valid in the encoding of the locale, kept, see
 //ZenLib::Ztring::From_Unicode()): not valid UTF-8, the value is converted as with Unicode by Ztring::To_UTF8() (U+FFFD, a pair as one
@@ -156,14 +130,14 @@ string To_XML (Node& Cur_Node, const int& Level, bool Print_Header, bool Indent)
     {
         Result+="<!-- Generated";
         time_t Time=time(NULL);
-        Ztring TimeS; TimeS.Date_From_Seconds_1970((int32u)Time);
+        string TimeS=To_Text_Date((int32u)Time);
         if (!TimeS.empty())
         {
-            TimeS.FindAndReplace(__T("UTC "), __T(""));
-            TimeS.FindAndReplace(__T(" "), __T("T"));
-            TimeS+=__T('Z');
+            Text_Replace(TimeS, "UTC ", "");
+            Text_Replace(TimeS, " ", "T");
+            TimeS+='Z';
             Result+=" at ";
-            Result+=TimeS.To_UTF8();
+            Result+=TimeS;
         }
         Result+=" by ";
         Result+=MediaInfoLib::Config.Info_Version_Get().To_UTF8();
@@ -493,7 +467,7 @@ bool Parse_XML(const ZtringList& Parents, const Ztring& PlaceHolder, const XMLNo
                     }
                 }
 
-                Current->Add_Attribute(Attribute->Name(), Value);
+                Current->Add_Attribute(Attribute->Name(), Value.To_UTF8());
             }
         }
     }
@@ -817,7 +791,7 @@ string VideoCompressionCodeCS_Name(int32u termID, MediaInfo_Internal& MI, size_t
                     if (Profile)
                     {
                         Profile--;
-                        Result+=__T(' ');
+                        Result+=' ';
                         switch (termID/10000)
                         {
                             case 50:    

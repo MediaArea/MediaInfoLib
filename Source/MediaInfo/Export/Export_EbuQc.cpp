@@ -301,7 +301,7 @@ static string Uuid_Create()
 //---------------------------------------------------------------------------
 static string DateTime_Now()
 {
-    string DateTime=Ztring().Date_From_Seconds_1970((int32u)time(NULL)).To_UTF8();
+    string DateTime=To_Text_Date((int32u)time(NULL));
     Text_Replace(DateTime, "UTC ", string());
     Text_Replace(DateTime, " ", "T");
     DateTime+='Z';

@@ -18,7 +18,6 @@
 namespace MediaInfoLib
 {
 
-ZenLib::Ztring XML_Encode (const ZenLib::Ztring& Data);
 std::string XML_Encode (const std::string& Data);
 std::string JSON_Encode (const std::string& Data);
 
@@ -84,12 +83,6 @@ struct Node
         Childs.push_back(new Node(Name, Value, Multiple));
         return Childs.back();
     }
-    #if defined(UNICODE) || defined (_UNICODE)
-    Node* Add_Child(const std::string& Name, const ZenLib::Ztring& Value, bool Multiple=false)
-    {
-        return Add_Child(Name, Value.To_UTF8(), Multiple);
-    }
-    #endif //defined(UNICODE) || defined (_UNICODE)
     Node* Add_Child(const std::string& Name, const std::string& Value, const std::string& _Atribute_Name, const char* _Atribute_Value, bool Multiple=false)
     {
         Childs.push_back(new Node(Name, Value, _Atribute_Name, _Atribute_Value, Multiple));
@@ -100,16 +93,6 @@ struct Node
         Childs.push_back(new Node(Name, Value, _Atribute_Name, _Atribute_Value, Multiple));
         return Childs.back();
     }
-    #if defined(UNICODE) || defined (_UNICODE)
-    Node* Add_Child(const std::string& Name, const std::string& Value, const std::string& _Atribute_Name, const ZenLib::Ztring& _Atribute_Value, bool Multiple=false)
-    {
-        return Add_Child(Name, Value, _Atribute_Name, _Atribute_Value.To_UTF8(), Multiple);
-    }
-    Node* Add_Child(const std::string& Name, const ZenLib::Ztring& Value, const std::string& _Atribute_Name, const std::string& _Atribute_Value, bool Multiple=false)
-    {
-        return Add_Child(Name, Value.To_UTF8(), _Atribute_Name, _Atribute_Value, Multiple);
-    }
-    #endif //defined(UNICODE) || defined (_UNICODE)
     //Add_Child_IfNotEmpty functions
     Node* Add_Child_IfNotEmpty(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, const char* FieldName, const std::string& Name, bool Multiple=false)
     {
@@ -206,10 +189,6 @@ struct Node
     void Add_Attribute(const std::string& Name, const std::string& Value)
     {
         Attrs.push_back(Attribute(Name, Value));
-    }
-    void Add_Attribute(const std::string& Name, const ZenLib::Ztring& Value)
-    {
-        Attrs.push_back(Attribute(Name, Value.To_UTF8()));
     }
     //Add_Attribute_IfNotEmpty functions
     void Add_Attribute_IfNotEmpty(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, const char* FieldName, const std::string& Name)

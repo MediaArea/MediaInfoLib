@@ -2741,7 +2741,7 @@ string Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
 
     //Current date/time is ISO format
     time_t Time=time(NULL);
-    string TimeS=Ztring().Date_From_Seconds_1970((int32u)Time).To_UTF8();
+    string TimeS=To_Text_Date((int32u)Time);
     if (!TimeS.empty() && !HideEnvironment)
     {
         Text_Replace(TimeS, "UTC ", "");
@@ -2753,7 +2753,7 @@ string Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
     if (!HideEnvironment)
     {
         Node* Node_Instrument=Node_DescriptionMetadata->Add_Child("mpeg7:Instrument");
-        Node_Instrument->Add_Child("mpeg7:Tool")->Add_Child("mpeg7:Name", MediaInfoLib::Config.Info_Version_Get());
+        Node_Instrument->Add_Child("mpeg7:Tool")->Add_Child("mpeg7:Name", MediaInfoLib::Config.Info_Version_Get().To_UTF8());
     }
 
     //Description - CreationDescription

@@ -98,7 +98,7 @@ static std::string Xml_Name_Escape (const std::string &Name)
 #endif //defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
 
 //---------------------------------------------------------------------------
-static std::string Xml_Name_Escape_0_7_78 (const std::string &Name)
+std::string Xml_Name_Escape_0_7_78 (const std::string &Name)
 {
     std::string ToReturn;
     ToReturn.reserve(Name.size()+1);
@@ -115,10 +115,6 @@ static std::string Xml_Name_Escape_0_7_78 (const std::string &Name)
     if (ToReturn[0]>='0' && ToReturn[0]<='9')
         ToReturn.insert(0, 1, '_');
     return ToReturn;
-}
-Ztring Xml_Name_Escape_0_7_78 (const Ztring &Name)
-{
-    return Ztring().From_UTF8(Xml_Name_Escape_0_7_78(Name.To_UTF8()));
 }
 
 //---------------------------------------------------------------------------
@@ -656,7 +652,7 @@ string MediaInfo_Internal::Inform()
     if (XML_0_7_78_MA)
     {
         Node_MI=new Node("MediaInfo");
-        Node_MI->Add_Attribute("xmlns", __T("http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediainfo"));
+        Node_MI->Add_Attribute("xmlns", MediaInfoLib::Config.Https_Get()?"https://mediaarea.net/mediainfo":"http://mediaarea.net/mediainfo");
         Node_MI->Add_Attribute("version", "2.0");
         Node_Main->Childs.push_back(Node_MI);
     }
@@ -763,7 +759,7 @@ string MediaInfo_Internal::Inform()
                 Name_Size=32; //Default
             Resize_InCharacters(Name, Name_Size);
 
-            const string Date=Ztring().Date_From_Seconds_1970((int64s)time(NULL)).To_UTF8();
+            const string Date=To_Text_Date((int64s)time(NULL));
 
             Retour+=Name;
             Retour+=MediaInfoLib::Config.Language_Get("  Config_Text_Separator");
@@ -788,10 +784,10 @@ string MediaInfo_Internal::Inform()
             if (!MediaInfoLib::Config.Inform_HideEnvironment_Get())
             {
                 Node Node_Version("creatingLibrary");
-                Node_Version.Add_Child("name", Ztring("MediaInfoLib"));
-                Node_Version.Add_Child("version", Ztring(MediaInfo_Version).SubString(__T(" - v"), Ztring()));
+                Node_Version.Add_Child("name", string("MediaInfoLib"));
+                Node_Version.Add_Child("version", Text_SubString(Ztring(MediaInfo_Version).To_UTF8(), " - v", string()));
                 if (!Conformance_JSON)
-                    Node_Version.Add_Child("url", Ztring(__T("http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/MediaInfo")));
+                    Node_Version.Add_Child("url", string(MediaInfoLib::Config.Https_Get()?"https://mediaarea.net/MediaInfo":"http://mediaarea.net/MediaInfo"));
                 Retour+=To_JSON(Node_Version, 0, false, false, false);
                 Retour+=',';
                 if (!Conformance_JSON)
@@ -1348,30 +1344,29 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
                     if (Valeur_Parenthesis_Begin != string::npos) {
                         auto Valeur_Parenthesis_Begin2 = Valeur_Parenthesis_Begin + 2;
                         auto Valeur_Parenthesis_End = Valeur.find(')', Valeur_Parenthesis_Begin2);
-                        ZtringListList AttributesList;
+                        vector<vector<string>> AttributesList;
                         if (Valeur_Parenthesis_End != string::npos) {
-                            AttributesList.Separator_Set(0, ", ");
-                            AttributesList.Separator_Set(1, " ");
-                            AttributesList.Write(Ztring().From_UTF8(Valeur.substr(Valeur_Parenthesis_Begin2, Valeur_Parenthesis_End - Valeur_Parenthesis_Begin2)));
+                            for (const auto& Item : Text_Split_Quotes(Valeur.substr(Valeur_Parenthesis_Begin2, Valeur_Parenthesis_End - Valeur_Parenthesis_Begin2), ", ")) {
+                                AttributesList.push_back(Text_Split_Quotes(Item, " "));
+                            }
                             Valeur.erase(Valeur_Parenthesis_Begin);
                         }
                         for (auto& Item : AttributesList) {
-                            if (Item.size() == 1 && Item[0] == __T("conf")) {
-                                Item[0] = __T("frame");
-                                Item.push_back(__T("conf"));
+                            if (Item.size() == 1 && Item[0] == "conf") {
+                                Item[0] = "frame";
+                                Item.push_back("conf");
                             }
                         }
                         if (AttributesList.empty()) {
                             AttributesList.resize(1);
                         }
-                        vector<ZtringList> AttributesValues;
+                        vector<vector<string>> AttributesValues;
                         AttributesValues.resize(AttributesList.size());
                         for (size_t i = 0; i < AttributesValues.size(); i++) {
                             if (AttributesList[i].size() <= 1) {
                                 continue;
                             }
-                            AttributesValues[i].Separator_Set(0, "+");
-                            AttributesValues[i].Write(AttributesList[i][1]);
+                            AttributesValues[i] = Text_Split_Quotes(AttributesList[i][1], "+");
                         }
 
                         size_t ItemCount = 0;
@@ -1383,23 +1378,26 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
                         for (size_t j = 0; j < ItemCount; j++) {
                             auto Node_Current = new Node(Nom);
                             for (size_t i = 0; i < AttributesValues.size(); i++) {
-                                auto Att = AttributesList[i][0].To_UTF8();
+                                if (AttributesList[i].empty()) {
+                                    continue;
+                                }
+                                const auto& Att = AttributesList[i][0];
                                 string Value;
                                 if (j < AttributesValues[i].size()) {
-                                    Value = AttributesValues[i][j].To_UTF8();
+                                    Value = AttributesValues[i][j];
                                 }
                                 string Att2;
                                 string Value2;
                                 for (size_t k = 2; k < AttributesList[i].size(); k++) {
-                                    const auto Item = AttributesList[i][k];
+                                    const auto& Item = AttributesList[i][k];
                                     if (!Item.empty()) {
                                         if (Item.back() == '%') {
                                             Att2 = Att + "_percent";
-                                            Value2 = Item.To_UTF8();
+                                            Value2 = Item;
                                         }
                                         else {
                                             Value += ' ';
-                                            Value += Item.To_UTF8();
+                                            Value += Item;
                                         }
                                     }
                                 }

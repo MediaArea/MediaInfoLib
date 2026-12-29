@@ -1431,7 +1431,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
 
     //Current date/time is ISO format
     time_t Seconds=time(NULL);
-    string DateTime=Ztring().Date_From_Seconds_1970((int32u)Seconds).To_UTF8();
+    string DateTime=To_Text_Date((int32u)Seconds);
     if (!DateTime.empty())
     {
         Text_Replace(DateTime, "UTC ", "");

@@ -183,7 +183,7 @@ void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind,
 
     //essenceTrackLanguage
     if (!MI.Retrieve(StreamKind, StreamPos, "Language").empty())
-        Node_EssenceTrack->Add_Child("essenceTrackLanguage", MediaInfoLib::Config.Iso639_2_Get(MI.Retrieve(StreamKind, StreamPos, "Language").To_Ztring()));
+        Node_EssenceTrack->Add_Child("essenceTrackLanguage", MediaInfoLib::Config.Iso639_2_Get(MI.Retrieve(StreamKind, StreamPos, "Language").To_UTF8()));
 
     //essenceTrackAnnotation - all fields (except *_String*) separated by |
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();

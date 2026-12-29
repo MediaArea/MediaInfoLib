@@ -1406,7 +1406,7 @@ void Provenance(jnode* Parent)
     Child->Object("ec:isAttributedTo", "ec:Agent")->String("ec:name", Name);
     if (!HideEnvironment)
     {
-        const string DateTime=Ztring().Date_From_Seconds_1970((int32u)time(NULL)).To_UTF8();
+        const string DateTime=To_Text_Date((int32u)time(NULL));
         Instant(Child, "ec:hasDateCreated", DateTime);
     }
 }

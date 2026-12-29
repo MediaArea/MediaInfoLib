@@ -1065,7 +1065,7 @@ string Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
     {
         ToReturn+="<!-- Generated";
         time_t Time=time(NULL);
-        string TimeS=Ztring().Date_From_Seconds_1970((int32u)Time).To_UTF8();
+        string TimeS=To_Text_Date((int32u)Time);
         if (!TimeS.empty())
         {
             Text_Replace(TimeS, "UTC ", "");
