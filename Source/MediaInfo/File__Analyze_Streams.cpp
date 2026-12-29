@@ -4547,7 +4547,10 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         {
             float32 BitRate=Retrieve_Value(StreamKind, StreamPos, "BitRate");
             float32 BitRate_Nominal=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal");
-            if (BitRate_Nominal>BitRate*0.95 && BitRate_Nominal<BitRate*1.05)
+            const float64 StreamSize=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_StreamSize)).To_float64();
+            const float64 StreamSize_FromBitRate=BitRate*Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Duration)).To_float64()/8000;
+            const float64 Tolerance=(StreamSize_FromBitRate>StreamSize*0.995 && StreamSize_FromBitRate<StreamSize*1.005)?0.005:0.05; //If the bit rate corresponds to the stream size, it is not an estimation and only the rounding differences are ignored
+            if (BitRate_Nominal>BitRate*(1-Tolerance) && BitRate_Nominal<BitRate*(1+Tolerance))
             {
                 const Variant Temp=Retrieve_Value(StreamKind, StreamPos, "BitRate_Nominal");
                 Clear(StreamKind, StreamPos, "BitRate_Nominal");
@@ -6010,6 +6013,9 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     //Merging
     size_t Size=ToAdd.Count_Get(StreamKind, StreamPos_From);
     size_t Size_NotExtra=MediaInfoLib::Config.Info_Get(StreamKind).size();
+    const auto StreamSize_Pos=Fill_Parameter(StreamKind, Generic_StreamSize);
+    if (Retrieve_IsEmpty(StreamKind, StreamPos_To, StreamSize_Pos) && !ToAdd.Retrieve_IsEmpty(StreamKind, StreamPos_From, StreamSize_Pos))
+        Fill(StreamKind, StreamPos_To, StreamSize_Pos, ToAdd.Retrieve(StreamKind, StreamPos_From, StreamSize_Pos)); //Before the bit rates, compared with it
     for (size_t Pos=General_Inform; Pos<Size; Pos++)
     {
         const string ToFill_Value=ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos).To_UTF8();
