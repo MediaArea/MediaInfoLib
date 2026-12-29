@@ -1376,14 +1376,25 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table()
     {
         Element_Begin0();
         string language;
-        int16u mPID;
-        int8u IDs_length;
-        Skip_B1(                                            "type");
-        Skip_B1(                                            "unknown");
-        Get_B2 (mPID,                                       "mPID"); Element_Name1(To_Text(mPID, 16));
-        Skip_B2(                                            "SPid");
-        Skip_B2(                                            "sCid");
-        Skip_B2(                                            "sPID");
+        int16u PID;
+        int8u entry_type, IDs_length;
+        int64u entry_End=Element_Offset+10;
+        Skip_B1(                                            "length");
+        Get_B1 (entry_type,                                 "type");
+        switch (entry_type)
+        {
+            case 2 : //Clip of a sub path
+                    Skip_B1(                                "SubPath_id");
+                    Skip_B1(                                "subclip_entry_id");
+                    break;
+            case 3 : //Clip of the play item, stream of a sub path
+            case 4 : //Same, Dolby Vision enhancement layer
+                    Skip_B1(                                "SubPath_id");
+                    break;
+            default: ; //Clip of the play item
+        }
+        Get_B2 (PID,                                        "PID"); Element_Name1(To_Text(PID, 16));
+        Skip_XX(entry_End-Element_Offset,                   "reserved");
         Get_B1 (IDs_length,                                 "length");
         int64u IDs_End=Element_Offset+IDs_length;
         Get_B1 (stream_type,                                "stream_type"); Param_Info1(Clpi_Format(stream_type)); Element_Info1(Clpi_Format(stream_type));
@@ -1403,10 +1414,10 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table()
         FILLING_BEGIN();
             if (StreamKind_Last!=Stream_Max)
             {
-                if (mPID)
+                if (PID)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, General_ID, mPID, 10, true);
-                    Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Bdmv_Decimal_Hexa(mPID), true);
+                    Fill(StreamKind_Last, StreamPos_Last, General_ID, PID, 10, true);
+                    Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Bdmv_Decimal_Hexa(PID), true);
                 }
                 Fill(StreamKind_Last, StreamPos_Last, "Language", language);
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Mpls_PlayList_PlayItem_Duration/45);
