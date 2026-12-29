@@ -332,7 +332,7 @@ size_t MediaInfoList_Internal::Open_Buffer_Continue (size_t FilePos, const int8u
     if (FilePos>=Info.size() || Info[FilePos]==NULL)
         return 0;
 
-    return Info[FilePos]->Open_Buffer_Continue(ToAdd, ToAdd_Size).to_ulong();
+    return Info[FilePos]->Open_Buffer_Continue_FromUser(ToAdd, ToAdd_Size).to_ulong();
 }
 
 //---------------------------------------------------------------------------

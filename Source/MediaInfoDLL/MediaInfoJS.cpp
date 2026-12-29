@@ -42,7 +42,7 @@ public:
 
     size_t Open_Buffer_Continue(const std::string& Buffer)
     {
-        return Internal->Open_Buffer_Continue((ZenLib::int8u*)Buffer.data(), Buffer.size()).to_ulong();
+        return Internal->Open_Buffer_Continue_FromUser((ZenLib::int8u*)Buffer.data(), Buffer.size()).to_ulong();
     }
 
     double Open_Buffer_Continue_Goto_Get()

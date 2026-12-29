@@ -115,7 +115,7 @@ size_t MediaInfo::Open_Buffer_Init (int64u File_Size, int64u File_Offset)
 //---------------------------------------------------------------------------
 size_t MediaInfo::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 {
-    return Internal->Open_Buffer_Continue(ToAdd, ToAdd_Size).to_ulong();
+    return Internal->Open_Buffer_Continue_FromUser(ToAdd, ToAdd_Size).to_ulong();
 }
 
 //---------------------------------------------------------------------------
