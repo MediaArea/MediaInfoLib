@@ -360,17 +360,12 @@ void File_Rm::MDPR()
         MDPR_realaudio();
         Fill(Stream_Audio, StreamPos_Last, Audio_Encryption, "Y");
     }
-    else if (mime_type=="audio/x-ralf-mpeg4")
+    else if (mime_type=="audio/x-ralf-mpeg4" || mime_type=="audio/x-ralf-mpeg4-generic")
     {
         Stream_Prepare(Stream_Audio);
         CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "ralf");
-    }
-    else if (mime_type=="audio/x-ralf-mpeg4-generic")
-    {
-        Stream_Prepare(Stream_Audio);
-        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
-        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "ralf");
+        MDPR_ralf();
     }
     else if (mime_type.find("audio/")==0)
         Stream_Prepare(Stream_Audio);
@@ -579,6 +574,34 @@ void File_Rm::MDPR_realaudio()
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels);
     if (BytesPerMinute)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, BytesPerMinute*8/60, 10, true);
+}
+
+//---------------------------------------------------------------------------
+void File_Rm::MDPR_ralf()
+{
+    if (Element_Size-Element_Offset<24)
+        return;
+
+    //Parsing
+    int32u Signature, SamplingRate;
+    int16u Version, Channels, BitDepth;
+    Get_C4 (Signature,                                          "Signature");
+    if (Signature!=0x4C53443A) //"LSD:"
+        return;
+    Get_B2 (Version,                                            "Version");
+    if (Version!=0x0103)
+        return;
+    Skip_B2(                                                    "Unknown");
+    Get_B2 (Channels,                                           "Channels");
+    Get_B2 (BitDepth,                                           "Bits per sample");
+    Get_B4 (SamplingRate,                                       "Sampling rate");
+    Skip_B4(                                                    "Maximum frame size");
+    Skip_B4(                                                    "Unknown");
+
+    //Filling
+    Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels);
+    Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, BitDepth);
+    Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SamplingRate);
 }
 
 //---------------------------------------------------------------------------
