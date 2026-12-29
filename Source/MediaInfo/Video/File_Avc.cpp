@@ -1630,6 +1630,8 @@ void File_Avc::Synched_Init()
     tc=0;
     pic_order_cnt_Displayed=numeric_limits<decltype(pic_order_cnt_Displayed)>::max();
     pic_order_cnt_Delta=0;
+    PTS_Next=(int64u)-1;
+    PTS_IsFromContainer=false;
 
     //Default values
     Streams.resize(0x100);
@@ -2584,7 +2586,7 @@ void File_Avc::slice_header()
                 if (Frame_Count==0)
                 {
                     if (FrameInfo.PTS==(int64u)-1)
-                        FrameInfo.PTS=FrameInfo.DTS;
+                        FrameInfo.PTS=PTS_Next=FrameInfo.DTS;
                     PTS_Begin=FrameInfo.PTS;
                     PTS_End=FrameInfo.PTS;
                 }
@@ -2597,7 +2599,18 @@ void File_Avc::slice_header()
                 }
                 if ((*seq_parameter_set_Item)->pic_order_cnt_type != 1 && (Element_Code != 0x14 || seq_parameter_sets.empty())) //Not slice_layer_extension except if MVC only
                 {
-                    if ((!IsSub || Frame_Count_InThisBlock))
+                    const int64s Divisor=field_pic_flag?1:(((*seq_parameter_set_Item)->frame_mbs_only_flag?2:(((*seq_parameter_set_Item)->pic_order_cnt_type==2)?1:2)));
+                    const bool IsFirstInBlock=IsSub && !Frame_Count_InThisBlock;
+                    if (IsFirstInBlock && FrameInfo.PTS!=(int64u)-1 && FrameInfo.PTS!=PTS_Next)
+                        PTS_IsFromContainer=true;
+                    if (IsFirstInBlock && (!PTS_IsFromContainer || FrameInfo.PTS!=PTS_Next || FrameInfo.DTS==(int64u)-1))
+                    {
+                        //Time stamps from the container, the ones of the next pictures are computed from them
+                        pic_order_cnt_Displayed=pic_order_cnt;
+                        if (tc && PTS_IsFromContainer && FrameInfo.PTS!=(int64u)-1 && FrameInfo.DTS!=(int64u)-1)
+                            pic_order_cnt_Displayed-=float64_int64s(((float64)(int64s)(FrameInfo.PTS-FrameInfo.DTS))*Divisor/tc);
+                    }
+                    else
                     {
                         if (!pic_order_cnt_lsb || pic_order_cnt_Displayed==numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
                         {
@@ -2611,8 +2624,7 @@ void File_Avc::slice_header()
                             pic_order_cnt_Delta=0;
                             FrameInfo.PTS=PTS_End;
                         }
-                        int64s Divisor=field_pic_flag?1:(((*seq_parameter_set_Item)->frame_mbs_only_flag?2:(((*seq_parameter_set_Item)->pic_order_cnt_type==2)?1:2)));
-                        if (pic_order_cnt_Displayed!=numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
+                        if (FrameInfo.DTS!=(int64u)-1)
                         {
                             int64s MissingFieldCount=pic_order_cnt-pic_order_cnt_Displayed;
                             if (MissingFieldCount<0)
@@ -2620,7 +2632,7 @@ void File_Avc::slice_header()
                                 pic_order_cnt_Delta=MissingFieldCount;
                                 FrameInfo.PTS=FrameInfo.DTS;
                                 pic_order_cnt_Displayed=pic_order_cnt;
-                                if (IFrame_Count<=1)
+                                if (!PTS_IsFromContainer && IFrame_Count<=1)
                                 {
                                     int64s Temp=MissingFieldCount;
                                     Temp*=tc;
@@ -2635,8 +2647,8 @@ void File_Avc::slice_header()
                                 FrameInfo.PTS=FrameInfo.DTS+Offset;
                             }
                         }
-                        pic_order_cnt_Displayed+=Divisor;
                     }
+                    pic_order_cnt_Displayed+=Divisor;
                 }
             }
         }
@@ -2782,6 +2794,7 @@ void File_Avc::slice_header()
             FrameInfo.PTS+=tc;
         if (FrameInfo.DTS!=(int64u)-1)
             FrameInfo.DTS+=tc;
+        PTS_Next=FrameInfo.PTS;
         if (FrameInfo.PTS!=(int64u)-1 && (FrameInfo.PTS>PTS_End || (PTS_End>1000000000 && FrameInfo.PTS<=PTS_End-1000000000))) //More than current PTS_End or less than current PTS_End minus 1 second (there is a problem?)
             PTS_End=FrameInfo.PTS;
 
