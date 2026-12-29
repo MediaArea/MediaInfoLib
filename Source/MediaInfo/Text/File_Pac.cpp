@@ -126,7 +126,10 @@ void File_Pac::Streams_Finish()
     TimeCode Delay_TC;
     TimeCode Offset;
     if (Time_Delay.IsValid()) {
-        Delay_TC = TimeCode(Delay, FrameMax, TimeCode::flags());
+        Time_Delay.SetFramesMax(FrameMax);
+        Time_Delay.SetDropFrame(DropFrame);
+        Time_Delay.Set1001fps(Is1001);
+        Delay_TC = TimeCode(Delay, FrameMax, TimeCode::DropFrame(DropFrame).FPS1001(Is1001));
         Offset = Time_Delay - Delay_TC;
     }
     else {
