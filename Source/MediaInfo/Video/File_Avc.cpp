@@ -2576,7 +2576,7 @@ void File_Avc::slice_header()
             TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->IsField=field_pic_flag;
             #if defined(MEDIAINFO_T35_YES)
                 if (T35_HasPicture)
-                    T35_Pictures_Output((*pic_parameter_set_Item)->seq_parameter_set_id);
+                    T35_Pictures_Output(**seq_parameter_set_Item);
             #endif //defined(MEDIAINFO_T35_YES)
 
             if (first_mb_in_slice==0)
@@ -3436,12 +3436,12 @@ void File_Avc::T35_Parser_Init()
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_T35_YES)
-void File_Avc::T35_Pictures_Output(int32u seq_parameter_set_id)
+void File_Avc::T35_Pictures_Output(const seq_parameter_set_struct& seq_parameter_set)
 {
     // Skipping missing frames
-    if (TemporalReferences_Max-TemporalReferences_Min>(size_t)(4*(seq_parameter_sets[seq_parameter_set_id]->max_num_ref_frames+3))) // max_num_ref_frames ref frame maximum
+    if (TemporalReferences_Max-TemporalReferences_Min>(size_t)(4*(seq_parameter_set.max_num_ref_frames+3))) // max_num_ref_frames ref frame maximum
     {
-        size_t TemporalReferences_Min_New=TemporalReferences_Max-4*(seq_parameter_sets[seq_parameter_set_id]->max_num_ref_frames+3);
+        size_t TemporalReferences_Min_New=TemporalReferences_Max-4*(seq_parameter_set.max_num_ref_frames+3);
         while (TemporalReferences_Min_New>TemporalReferences_Min && TemporalReferences[TemporalReferences_Min_New-1])
             TemporalReferences_Min_New--;
         TemporalReferences_Min=TemporalReferences_Min_New;
@@ -3454,7 +3454,7 @@ void File_Avc::T35_Pictures_Output(int32u seq_parameter_set_id)
     }
 
     // Pictures in display order
-    while (TemporalReferences[TemporalReferences_Min] && TemporalReferences_Min+2*seq_parameter_sets[seq_parameter_set_id]->max_num_ref_frames<TemporalReferences_Max)
+    while (TemporalReferences[TemporalReferences_Min] && TemporalReferences_Min+2*seq_parameter_set.max_num_ref_frames<TemporalReferences_Max)
     {
         if (TemporalReferences[TemporalReferences_Min]->T35)
         {
@@ -3506,7 +3506,7 @@ void File_Avc::T35_Pictures_Output(int32u seq_parameter_set_id)
             Open_Buffer_Continue(T35_Parser, Buffer, 0);
         }
 
-        TemporalReferences_Min+=((seq_parameter_sets[seq_parameter_set_id]->frame_mbs_only_flag || !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
+        TemporalReferences_Min+=((seq_parameter_set.frame_mbs_only_flag || !TemporalReferences[TemporalReferences_Min]->IsField)?2:1);
     }
 }
 #endif //defined(MEDIAINFO_T35_YES)
