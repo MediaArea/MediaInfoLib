@@ -278,11 +278,11 @@ bool File_Xmp::FileHeader_Begin()
                             XML_ATTRIBUTE("Item:Semantic")
                                 GCItem.Semantic = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item:Length")
-                                GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item:Label")
                                 GCItem.Label = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item:Padding")
-                                GCItem.Padding = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Padding = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item:URI")
                                 GCItem.URI = tfsxml_decode(v);
                             XML_ATTRIBUTE_END
@@ -304,11 +304,11 @@ bool File_Xmp::FileHeader_Begin()
                             XML_ATTRIBUTE("Item_1_:Semantic")
                                 GCItem.Semantic = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item_1_:Length")
-                                GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item_1_:Label")
                                 GCItem.Label = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item_1_:Padding")
-                                GCItem.Padding = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Padding = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item_1_:URI")
                                 GCItem.URI = tfsxml_decode(v);
                             XML_ATTRIBUTE_END
@@ -332,7 +332,7 @@ bool File_Xmp::FileHeader_Begin()
                                     GCItem.Mime = tfsxml_decode(v);
                                 XML_ELEMENT("Item_1_:Length")
                                     XML_VALUE
-                                    GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                    GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                                 XML_ELEMENT("Item_1_:DataURI")
                                     XML_VALUE
                                     auto DataURI = tfsxml_decode(v);
@@ -359,7 +359,7 @@ bool File_Xmp::FileHeader_Begin()
                                 XML_ATTRIBUTE("Item:Mime")
                                     GCItem.Mime = tfsxml_decode(v);
                                 XML_ATTRIBUTE("Item:Length")
-                                    GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                    GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                                 XML_ATTRIBUTE("Item:DataURI")
                                     auto DataURI = tfsxml_decode(v);
                                     if (DataURI == "primary_image")

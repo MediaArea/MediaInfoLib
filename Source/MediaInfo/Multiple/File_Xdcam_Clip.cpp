@@ -68,15 +68,13 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                 Fill(Stream_General, 0, General_Tagged_Date, Root->Attribute("lastUpdate"));
 
             //Duration
-            Ztring Duration, EditUnit;
+            int64u Duration_Frames=0, EditUnit_Denominator=0;
             Element=Root->FirstChildElement("Duration");
             if (Element)
-                Duration=Element->Attribute("value");
+                Duration_Frames=Variant::From_Text(Text_FromUTF8(Element->Attribute("value"))).To_int64u();
             Element=Root->FirstChildElement("LtcChangeTable");
             if (Element)
-                EditUnit=Element->Attribute("tcFps");
-            int64u Duration_Frames=Duration.To_int64u();
-            int64u EditUnit_Denominator=EditUnit.To_int64u();
+                EditUnit_Denominator=Variant::From_Text(Text_FromUTF8(Element->Attribute("tcFps"))).To_int64u();
             if (Duration_Frames && EditUnit_Denominator)
                 Fill(Stream_General, 0, General_Duration, (Variant(Duration_Frames)*1000/EditUnit_Denominator).WithDecimals(0));
 

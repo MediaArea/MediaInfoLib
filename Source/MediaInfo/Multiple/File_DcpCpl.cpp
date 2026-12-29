@@ -290,11 +290,11 @@ bool File_DcpCpl::FileHeader_Begin()
 
                 //TimecodeRate
                 if (!strcmp(CtItemName, "TimecodeRate"))
-                    Sequence->Infos["FrameRate"]=Ztring().From_UTF8(Text);
+                    Sequence->Infos["FrameRate"]=Variant(Text);
 
                 //TimecodeStartAddress
                 if (!strcmp(CtItemName, "TimecodeStartAddress"))
-                    Sequence->Infos["TimeCode_FirstFrame"]=Ztring().From_UTF8(Text);
+                    Sequence->Infos["TimeCode_FirstFrame"]=Variant(Text);
             }
 
             //Adaptation
@@ -615,8 +615,8 @@ bool File_DcpCpl::FileHeader_Begin()
         MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult
-            && (MI.Retrieve(Stream_General, 0, General_Format)==__T("DCP AM")
-            || MI.Retrieve(Stream_General, 0, General_Format)==__T("IMF AM")))
+            && (MI.Retrieve(Stream_General, 0, General_Format)=="DCP AM"
+            || MI.Retrieve(Stream_General, 0, General_Format)=="IMF AM"))
         {
             MergeFromAm(((File_DcpAm*)MI.Info)->Streams);
         }

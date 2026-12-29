@@ -1556,8 +1556,7 @@ void File__Analyze::Hash_Fill ()
     for (size_t Hash_Pos=0; Hash_Pos<HashWrapper::HashFunction_Max; ++Hash_Pos)
     {
         string Hash_Name(HashWrapper::Name((HashWrapper::HashFunction)Hash_Pos));
-        Ztring Temp;
-        Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
+        const string Temp=Hash->Generate((HashWrapper::HashFunction)Hash_Pos);
         string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
         if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve_Value(Stream_General, 0, HashPos.c_str())==Temp)
             Clear(Stream_General, 0, HashPos.c_str());
@@ -2630,10 +2629,10 @@ bool File__Analyze::FileHeader_Begin_XML(XMLDocument &Document, bool Reject_IfMa
     auto Size_XML = Buffer_Size - Buffer_Offset;
     switch (CC2(Buffer)) { //Byte order mark of UTF-16
     case 0xFFFE:
-        DataUTF8 = Ztring().From_UTF16LE(Buffer_XML, Size_XML).To_UTF8();
+        DataUTF8 = Text_FromUTF16LE(Buffer_XML, Size_XML);
         break;
     case 0xFEFF:
-        DataUTF8 = Ztring().From_UTF16BE(Buffer_XML, Size_XML).To_UTF8();
+        DataUTF8 = Text_FromUTF16BE(Buffer_XML, Size_XML);
         break;
     default:
         DataUTF8.assign(Buffer_XML, Size_XML);
@@ -2832,11 +2831,11 @@ void File__Analyze::TS_Add(int64s Ticks, ts_type Type)
     //Trace
     #if MEDIAINFO_ADVANCED2
     Element_Info1(To_Text(Frame_Count));
-    Element_Info1C((DTSb!=NoTs && DTSb!=PTSb), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)DTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
-    Element_Info1C((PTSb!=NoTs), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)PTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
+    Element_Info1C((DTSb!=NoTs && DTSb!=PTSb), "DTS "+To_Text_Duration(float64_int64s(((float64)DTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
+    Element_Info1C((PTSb!=NoTs), "PTS "+To_Text_Duration(float64_int64s(((float64)PTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
     #else //MEDIAINFO_ADVANCED2
-    Element_Info1C((FrameInfo.DTS!=(int64u)-1 && FrameInfo.PTS!=(int64u)-1), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
-    Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+    Element_Info1C((FrameInfo.DTS!=(int64u)-1 && FrameInfo.PTS!=(int64u)-1), "DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+    Element_Info1C((FrameInfo.PTS!=(int64u)-1), "PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
     Element_Info1(Frame_Count);
     #endif //MEDIAINFO_ADVANCED2
 
@@ -5283,12 +5282,12 @@ void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const str
         auto StreamFound=false;
         if (!Error.StreamID.empty())
         {
-            const auto StreamID=Ztring().From_UTF8(Error.StreamID);
+            const auto& StreamID=Error.StreamID;
             for (size_t StreamKind_Pos=Stream_General+1; StreamKind_Pos<Stream_Max && !StreamFound; StreamKind_Pos++)
                 for (size_t StreamPos_Pos=0; StreamPos_Pos<Count_Get((stream_t)StreamKind_Pos); StreamPos_Pos++)
                 {
-                    const auto& ID=Retrieve((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
-                    if (ID==StreamID || (ID.size()>StreamID.size() && ID[StreamID.size()]==__T('-') && !ID.compare(0, StreamID.size(), StreamID)))
+                    const auto ID=Retrieve_Value((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID).To_UTF8();
+                    if (ID==StreamID || (ID.size()>StreamID.size() && ID[StreamID.size()]=='-' && !ID.compare(0, StreamID.size(), StreamID)))
                     {
                         StreamKind=(stream_t)StreamKind_Pos;
                         StreamPos=StreamPos_Pos;
@@ -5896,7 +5895,7 @@ void File__Analyze::Ibi_Stream_Finish ()
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); ++StreamPos)
             {
                 ZtringList KindAndPos;
-                KindAndPos.push_back(Get((stream_t)StreamKind, StreamPos, __T("StreamKind")));
+                KindAndPos.push_back(Retrieve((stream_t)StreamKind, StreamPos, "StreamKind"));
                 Content.push_back(KindAndPos);
 
                 //Standard
@@ -5926,11 +5925,11 @@ void File__Analyze::Ibi_Stream_Finish ()
         }
         if (!Content.empty())
             Content.resize(Content.size()-1);
-        Ibi.Inform_Data=Content.Read();
+        Ibi.Inform_Data=Content.Read().To_UTF8();
 
         //IBI Creation
         File_Ibi_Creation IbiCreation(Ibi);
-        Ztring IbiText=IbiCreation.Finish();
+        const string IbiText=IbiCreation.Finish();
         if (!IbiText.empty())
         {
             Fill(Stream_General, 0, "IBI", IbiText);

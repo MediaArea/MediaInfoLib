@@ -1264,16 +1264,14 @@ static const Mpeg7_AudioPresentationCS_Extra_Struct Mpeg7_AudioPresentationCS_Ex
 int32u Mpeg7_AudioPresentationCS_termID(MediaInfo_Internal &MI, size_t StreamPos)
 {
     //Get ChannelLayout and remove disabled channels e.g. from Dolby E
-    ZtringList ChannelLayout;
-    ChannelLayout.Separator_Set(0, " ");
     string ChannelLayoutZ=MI.Retrieve(Stream_Audio, StreamPos, Audio_ChannelLayout).To_UTF8();
     if (ChannelLayoutZ.empty())
         ChannelLayoutZ=MI.Retrieve(Stream_Audio, StreamPos, "Substream0 ChannelLayout").To_UTF8();
-    ChannelLayout.Write(Variant(ChannelLayoutZ).To_Ztring());
+    const vector<string> ChannelLayout=Text_Split(ChannelLayoutZ, ' ');
     int64u ChannelLayoutI=0;
     for (const auto& Item : ChannelLayout)
     {
-        string ItemS=Item.To_UTF8();
+        string ItemS=Item;
         if (ItemS=="X")
             continue; //Ignore masked channels
         if (ItemS=="M" && (ChannelLayoutI&MASK_M_M))
@@ -2235,9 +2233,7 @@ void Mpeg7_Transform(Node* Node_MultimediaContent, MediaInfo_Internal& MI, size_
         for (auto& Field : FieldsToOffset)
         {
             auto FielFullName=string("List (")+Field+')';
-            ZtringList List;
-            List.Separator_Set(0, " / ");
-            List.Write(MI.Retrieve(Stream_Menu, Menu_Pos, FielFullName).To_Ztring());
+            const vector<string> List=Text_Split(MI.Retrieve(Stream_Menu, Menu_Pos, FielFullName).To_UTF8());
             for (auto& Item : List)
             {
                 if (!Item.empty())

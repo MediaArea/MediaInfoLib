@@ -80,7 +80,7 @@ void File_DcpPkl::Streams_Finish()
     bool IsImf=false;
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
         for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-            if (Retrieve((stream_t)StreamKind, StreamPos, "MuxingMode").find(__T("IMF CPL"))==0)
+            if (!Retrieve_Value((stream_t)StreamKind, StreamPos, "MuxingMode").To_UTF8().compare(0, 7, "IMF CPL"))
                 IsImf=true;
     if (IsImf)
     {
@@ -223,8 +223,8 @@ bool File_DcpPkl::FileHeader_Begin()
             MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
             MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
             if (MiOpenResult
-                && (MI.Retrieve(Stream_General, 0, General_Format)==__T("DCP AM")
-                || MI.Retrieve(Stream_General, 0, General_Format)==__T("IMF AM")))
+                && (MI.Retrieve(Stream_General, 0, General_Format)=="DCP AM"
+                || MI.Retrieve(Stream_General, 0, General_Format)=="IMF AM"))
             {
                 MergeFromAm(((File_DcpAm*)MI.Info)->Streams);
                 #if MEDIAINFO_CONFORMANCE

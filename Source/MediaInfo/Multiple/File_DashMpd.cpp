@@ -83,26 +83,25 @@ static void DashMpd_Transform (Ztring &Value, std::map<Ztring, Ztring> &Attribut
 //---------------------------------------------------------------------------
 static stream_t DashMpd_mimeType_StreamKind (const char* mimeType)
 {
-    Ztring StreamKind; StreamKind.From_UTF8(mimeType);
-        if (StreamKind.find(__T("video"))==0)
+    if (!strncmp(mimeType, "video", 5))
         return Stream_Video;
-    else if (StreamKind.find(__T("audio"))==0)
+    else if (!strncmp(mimeType, "audio", 5))
         return Stream_Audio;
-    else if (StreamKind.find(__T("application/ttml+xml"))==0)
+    else if (!strncmp(mimeType, "application/ttml+xml", 20))
         return Stream_Text;
     else
         return Stream_Other;
 }
 
 //---------------------------------------------------------------------------
-static Ztring DashMpd_codecid_CodecID (const char* codecid)
+static string DashMpd_codecid_CodecID (const char* codecid)
 {
-    Ztring CodecID;
+    string CodecID;
 
-    Ztring Codecs; Codecs.From_UTF8(codecid);
-    size_t DotPos=Codecs.find(__T('.'));
-    if (DotPos==4 && Codecs.substr(0, DotPos).find(__T("mp4"))==0)
-        DotPos=Codecs.find(__T('.'), 5);
+    const string Codecs(codecid);
+    size_t DotPos=Codecs.find('.');
+    if (DotPos==4 && Codecs.substr(0, DotPos).find("mp4")==0)
+        DotPos=Codecs.find('.', 5);
     if (DotPos==string::npos)
     {
         CodecID=Codecs;
@@ -112,7 +111,7 @@ static Ztring DashMpd_codecid_CodecID (const char* codecid)
         CodecID=Codecs.substr(0, DotPos);
         //TODO per format, rfc 6381 //Sequence->Infos["Format_Profile"]=;
     }
-    CodecID.FindAndReplace(__T("0x"), Ztring(), 0, Ztring_Recursive);
+    Text_Replace_All(CodecID, "0x", "");
 
     return CodecID;
 }
@@ -233,7 +232,7 @@ void template_generic::AdaptationSet_Attributes_Parse (XMLElement* Item)
     //Attributes - lang
     Attribute=Item->Attribute("lang");
     if (Attribute)
-        Sequence->Infos["Language"]=Ztring().From_UTF8(Attribute);
+        Sequence->Infos["Language"]=Variant(Attribute);
 }
 
 void template_generic::SegmentTemplate_Attributes_Parse (XMLElement* Item)
@@ -256,14 +255,14 @@ void template_generic::SegmentTemplate_Attributes_Parse (XMLElement* Item)
     Attribute=Item->Attribute("duration");
     if (Attribute)
     {
-        duration=Ztring().From_UTF8(Attribute).To_int64u();
+        duration=Variant(Attribute).To_int64u();
     }
 
     //Attributes - startNumber
     Attribute=Item->Attribute("startNumber");
     if (Attribute)
     {
-        startNumber=Ztring().From_UTF8(Attribute).To_int64u();
+        startNumber=Variant(Attribute).To_int64u();
     }
 }
 
@@ -275,7 +274,7 @@ void template_generic::SegmentTimeline_Attributes_Parse (XMLElement* Item)
     const char* Attribute=Item->Attribute("t");
     if (Attribute)
     {
-        SegmentTimeLine.t=Ztring().From_UTF8(Attribute).To_int64u();
+        SegmentTimeLine.t=Variant(Attribute).To_int64u();
     }
     else
         SegmentTimeLine.t=(int64u)-1; //Continuation of the previous segment
@@ -284,7 +283,7 @@ void template_generic::SegmentTimeline_Attributes_Parse (XMLElement* Item)
     Attribute=Item->Attribute("d");
     if (Attribute)
     {
-        SegmentTimeLine.d=Ztring().From_UTF8(Attribute).To_int64u();
+        SegmentTimeLine.d=Variant(Attribute).To_int64u();
     }
     else
         SegmentTimeLine.d=duration;
@@ -296,7 +295,7 @@ void template_generic::SegmentTimeline_Attributes_Parse (XMLElement* Item)
         if (*Attribute=='-')
             SegmentTimeLine.r=(int64u)-1; //Negative value: repeated until the next S element, resolved by Decode()
         else
-            SegmentTimeLine.r=Ztring().From_UTF8(Attribute).To_int64u();
+            SegmentTimeLine.r=Variant(Attribute).To_int64u();
     }
 
     SegmentTimeLines.push_back(SegmentTimeLine);
@@ -313,28 +312,28 @@ void template_generic::Representation_Attributes_Parse (XMLElement* Item)
     const char* Attribute=Item->Attribute("id");
     if (Attribute)
     {
-        Ztring ID; ID.From_UTF8(Attribute);
-        if (!ID.empty() && ID.find_first_not_of(__T("0123456789"))==string::npos)
-            Sequence->StreamID=ID.To_int64u();
+        const string ID(Attribute);
+        if (!ID.empty() && ID.find_first_not_of("0123456789")==string::npos)
+            Sequence->StreamID=Variant(ID).To_int64u();
     }
 
     //Attributes - bandwidth
     Attribute=Item->Attribute("bandwidth");
     if (Attribute)
     {
-        Sequence->Infos["BitRate"]=Ztring().From_UTF8(Attribute);
+        Sequence->Infos["BitRate"]=Variant(Attribute);
     }
 
     //Attributes - frame size
     Attribute=Item->Attribute("width");
     if (Attribute)
     {
-        Sequence->Infos["Width"]=Ztring().From_UTF8(Attribute);
+        Sequence->Infos["Width"]=Variant(Attribute);
     }
     Attribute=Item->Attribute("height");
     if (Attribute)
     {
-        Sequence->Infos["Height"]=Ztring().From_UTF8(Attribute);
+        Sequence->Infos["Height"]=Variant(Attribute);
     }
 
     //Attributes - mineType
@@ -350,7 +349,7 @@ void template_generic::Representation_Attributes_Parse (XMLElement* Item)
     //Attributes - lang
     Attribute=Item->Attribute("lang");
     if (Attribute)
-        Sequence->Infos["Language"]=Ztring().From_UTF8(Attribute);
+        Sequence->Infos["Language"]=Variant(Attribute);
 
     //Attributes - Saving all attributes
     for (const XMLAttribute* Attribute_Item=Item->FirstAttribute(); Attribute_Item; Attribute_Item=Attribute_Item->Next())
@@ -526,9 +525,9 @@ bool File_DashMpd::FileHeader_Begin()
         {
             const char* Attribute=Root->Attribute("xmlns");
             if (Attribute==NULL
-             || (Ztring().From_UTF8(Attribute)!=__T("urn:mpeg:DASH:schema:MPD:2011")
-              && Ztring().From_UTF8(Attribute)!=__T("urn:mpeg:dash:schema:mpd:2011") //Some muxers use lower case version
-              && Ztring().From_UTF8(Attribute)!=__T("urn:3GPP:ns:PSS:AdaptiveHTTPStreamingMPD:2009")))
+             || (strcmp(Attribute, "urn:mpeg:DASH:schema:MPD:2011")
+              && strcmp(Attribute, "urn:mpeg:dash:schema:mpd:2011") //Some muxers use lower case version
+              && strcmp(Attribute, "urn:3GPP:ns:PSS:AdaptiveHTTPStreamingMPD:2009")))
             {
                 Reject("DashMpd");
                 return false;
@@ -694,7 +693,7 @@ bool File_DashMpd::FileHeader_Begin()
                             //Attributes - lang
                             Attribute=Period_Item->Attribute("lang");
                             if (Attribute)
-                                Sequence->Infos["Language"]=Ztring().From_UTF8(Attribute);
+                                Sequence->Infos["Language"]=Variant(Attribute);
 
                             //Sub
                             for (XMLElement* AdaptationSet_Item=Period_Item->FirstChildElement(); AdaptationSet_Item; AdaptationSet_Item=AdaptationSet_Item->NextSiblingElement())

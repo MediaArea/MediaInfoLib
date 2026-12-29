@@ -67,8 +67,8 @@ bool File_HdsF4m::FileHeader_Begin()
         {
             const char* Attribute=Root->Attribute("xmlns");
             if (Attribute==NULL
-             || (Ztring().From_UTF8(Attribute)!=__T("http://ns.adobe.com/f4m/1.0")
-              && Ztring().From_UTF8(Attribute)!=__T("http://ns.adobe.com/f4m/2.0")))
+             || (strcmp(Attribute, "http://ns.adobe.com/f4m/1.0")
+              && strcmp(Attribute, "http://ns.adobe.com/f4m/2.0")))
             {
                 Reject("HdsF4m");
                 return false;

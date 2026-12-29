@@ -112,16 +112,16 @@ bool File_P2_Clip::FileHeader_Begin()
                     Fill(Stream_General, 0, General_UniqueID, ChildElement->GetText());
 
                 //Duration
-                Ztring Duration, EditUnit;
+                string Duration, EditUnit;
                 ChildElement=ClipContent->FirstChildElement("Duration");
-                if (ChildElement)
+                if (ChildElement && ChildElement->GetText())
                     Duration=ChildElement->GetText();
                 ChildElement=ClipContent->FirstChildElement("EditUnit");
-                if (ChildElement)
+                if (ChildElement && ChildElement->GetText())
                     EditUnit=ChildElement->GetText();
-                int64u Duration_Frames=Duration.To_int64u();
-                int64u EditUnit_Numerator=EditUnit.SubString(Ztring(), __T("/")).To_int64u();
-                int64u EditUnit_Denominator=EditUnit.SubString(__T("/"), Ztring()).To_int64u();
+                int64u Duration_Frames=Variant(Duration).To_int64u();
+                int64u EditUnit_Numerator=Variant(Text_SubString(EditUnit, string(), "/")).To_int64u();
+                int64u EditUnit_Denominator=Variant(Text_SubString(EditUnit, "/", string())).To_int64u();
                 if (Duration_Frames && EditUnit_Numerator && EditUnit_Denominator)
                     Fill(Stream_General, 0, General_Duration, (Variant(Duration_Frames)*1000*EditUnit_Numerator/EditUnit_Denominator).WithDecimals(0));
 
@@ -143,17 +143,17 @@ bool File_P2_Clip::FileHeader_Begin()
 
                             //FrameRate
                             ChildElement=Track->FirstChildElement("FrameRate");
-                            if (ChildElement)
+                            if (ChildElement && ChildElement->GetText())
                             {
-                                Ztring FrameRateS=Ztring(ChildElement->GetText());
-                                        if (FrameRateS.find(__T("23.97"))==0 || FrameRateS.find(__T("23.98"))==0)
+                                const string FrameRateS(ChildElement->GetText());
+                                        if (FrameRateS.find("23.97")==0 || FrameRateS.find("23.98")==0)
                                     FrameRate=((float64)24)*1000/1001;
-                                else if (FrameRateS.find(__T("29.97"))==0)
+                                else if (FrameRateS.find("29.97")==0)
                                     FrameRate=((float64)30)*1000/1001;
-                                else if (FrameRateS.find(__T("59.94"))==0)
+                                else if (FrameRateS.find("59.94")==0)
                                     FrameRate=((float64)60)*1000/1001;
                                 else
-                                    FrameRate=FrameRateS.To_float64();
+                                    FrameRate=Variant(FrameRateS).To_float64();
                                 if (FrameRateS.find('i')!=string::npos)
                                     FrameRate/=2;
                                 Sequence->FrameRate_Set(FrameRate);

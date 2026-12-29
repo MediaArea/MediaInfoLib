@@ -1119,10 +1119,10 @@ void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name, 
 }
 
 //---------------------------------------------------------------------------
-void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name, const ZtringList &Values)
+void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name, const vector<string> &Values)
 {
     for (size_t Pos = 0; Pos < Values.size(); Pos++)
-        if (Values[Pos] != __T("Infinite"))
+        if (Values[Pos] != "Infinite")
         {
             EbuCore_Transform_AcquisitionMetadata_Unit(Unit, Name);
             return;
@@ -1133,13 +1133,8 @@ void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name, 
 struct line
 {
     string Name;
-    ZtringList Values;
+    vector<string> Values;
     vector<int64u> FrameCounts;
-
-    line()
-    {
-        Values.Separator_Set(0, " / ");
-    }
 };
 
 //---------------------------------------------------------------------------
@@ -1175,7 +1170,7 @@ void EbuCore_Transform_AcquisitionMetadata_Common(Node* Cur_Node, line& Line, si
     {
         for (; Values_Begin < Values_End; Values_Begin++)
         {
-            string Value = Line.Values[Values_Begin].To_UTF8();
+            string Value = Line.Values[Values_Begin];
             Text_Replace_All(Value, " ", string());
             Cur_Node->Value += Value;
             Cur_Node->Value += ' ';
@@ -1246,7 +1241,7 @@ void EbuCore_Transform_AcquisitionMetadata_PerFrame_Multiple(Node* Parent, vecto
 
             Node* Child2=EbuCore_Transform_AcquisitionMetadata_Parameter_Begin(Child, Lines[Lines_Multiple[i]]);
 
-            Child2->Value += Lines[Lines_Multiple[i]].Values[Values_Pos[i] - 1].To_UTF8();
+            Child2->Value += Lines[Lines_Multiple[i]].Values[Values_Pos[i] - 1];
         }
     }
 }
@@ -1324,17 +1319,15 @@ void EbuCore_Transform_AcquisitionMetadata(Node* Parent, MediaInfo_Internal &MI,
             size_t Pos = Lines.size();
             Lines.resize(Pos + 1);
             Lines[Pos].Name=Name.substr(0, Name.size() - 7);
-            Lines[Pos].Values.Write(MI.Retrieve(Stream_Other, StreamPos, i).To_Ztring());
-            ZtringList FrameCounts;
-            FrameCounts.Separator_Set(0, " / ");
-            FrameCounts.Write(MI.Retrieve(Stream_Other, StreamPos, i + 1).To_Ztring());
+            Lines[Pos].Values = Text_Split(MI.Retrieve(Stream_Other, StreamPos, i).To_UTF8());
+            const vector<string> FrameCounts = Text_Split(MI.Retrieve(Stream_Other, StreamPos, i + 1).To_UTF8());
             if (Lines[Pos].Values.empty() || Lines[Pos].Values.size() != FrameCounts.size())
             {
                 Lines.resize(Pos); //Invalid, remove it
                 continue;
             }
             for (size_t j = 0; j < FrameCounts.size(); j++)
-                Lines[Pos].FrameCounts.push_back(FrameCounts[j].To_int64u()); // _FrameCounts is afters _Values
+                Lines[Pos].FrameCounts.push_back(Variant::From_Text(FrameCounts[j]).To_int64u()); // _FrameCounts is afters _Values
 
             if (FrameCounts.size() == 1)
                 Lines_Unique.push_back(Pos);

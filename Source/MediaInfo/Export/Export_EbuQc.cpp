@@ -370,7 +370,7 @@ static string Location_Description(const conformance::location& Location)
             Result+=", ";
         const auto Value=[&](const string& Main, const string& Sub)
         {
-            string Text=IsHex?("0x"+To_Text(Ztring().From_UTF8(Main).To_int64u(), 16)):Main;
+            string Text=IsHex?("0x"+To_Text(Variant::From_Text(Main).To_int64u(), 16)):Main;
             if (!Sub.empty())
                 Text+='.'+Sub;
             return Text;

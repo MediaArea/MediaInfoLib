@@ -122,11 +122,11 @@ bool File_Ism::FileHeader_Begin()
                                         if (string(Param->Value())=="param")
                                         {
                                             Attribute=Param->Attribute("name");
-                                            if (Attribute && Ztring().From_UTF8(Attribute)==__T("trackID"))
+                                            if (Attribute && !strcmp(Attribute, "trackID"))
                                             {
                                                 Attribute=Param->Attribute("value");
                                                 if (Attribute)
-                                                    Sequence->StreamID=Ztring().From_UTF8(Attribute).To_int64u();
+                                                    Sequence->StreamID=Variant(Attribute).To_int64u();
                                             }
                                         }
                                         Param=Param->NextSiblingElement();

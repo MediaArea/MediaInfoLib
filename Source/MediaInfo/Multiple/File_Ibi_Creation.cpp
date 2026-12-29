@@ -385,7 +385,7 @@ void File_Ibi_Creation::Set(const ibi &Ibi)
 
     //Writing application
     {
-        string Version=Ztring(MediaInfo_Version).SubString(__T(" - v"), Ztring()).To_UTF8();
+        string Version=Text_SubString(Ztring(MediaInfo_Version).To_UTF8(), " - v", string());
         buffer* Buffer=new buffer;
         Buffer->Content=new int8u[1+int64u2Ebml(NULL, 1+1+9+1+int64u2Ebml(NULL, Version.size())+Version.size())+1+1+9+1+int64u2Ebml(NULL, Version.size())+Version.size()];
         Buffer->Size+=int64u2Ebml(Buffer->Content+Buffer->Size, 0x03);                       //Writing application
@@ -402,7 +402,7 @@ void File_Ibi_Creation::Set(const ibi &Ibi)
     //InformData
     if (!Ibi.Inform_Data.empty())
     {
-        string Content(Ibi.Inform_Data.To_UTF8());
+        string Content(Ibi.Inform_Data);
         buffer* Buffer=new buffer;
         Buffer->Content=new int8u[1+int64u2Ebml(NULL, Content.size())+Content.size()];
         Buffer->Size+=int64u2Ebml(Buffer->Content+Buffer->Size, 0x04);                                              //InformData
@@ -481,11 +481,11 @@ void File_Ibi_Creation::Add(int64u ID, const ibi::stream &Stream)
     delete[] IbiDts; //IbiDts=NULL;
 }
 
-Ztring File_Ibi_Creation::Finish()
+string File_Ibi_Creation::Finish()
 {
     //Test
     if (Buffers.empty())
-        return Ztring();
+        return string();
 
     //Size computing
     size_t Size=4+1+2+1+15+2+1+1; //Header size
@@ -555,13 +555,13 @@ Ztring File_Ibi_Creation::Finish()
 
         delete[] Main; //Main=NULL;
 
-        return Ztring().From_UTF8(Data_Base64);
+        return Data_Base64;
     }
     else
     {
         delete[] Main; //Main=NULL;
 
-        return Ztring();
+        return string();
     }
 }
 

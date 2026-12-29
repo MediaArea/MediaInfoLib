@@ -299,12 +299,12 @@ bool File_Hls::FileHeader_Begin()
             //Metadata from the first rendition with this playlist, also if it is a variant, for the streams of the type of the rendition
             if (!Rendition_Sequence->Infos.empty())
                 continue;
-            const Ztring &Type=Rendition[__T("TYPE")];
-            if (Type==__T("AUDIO"))
+            const string Type=Rendition[__T("TYPE")].To_UTF8();
+            if (Type=="AUDIO")
                 Rendition_Sequence->Infos_StreamKind=Stream_Audio;
-            else if (Type==__T("VIDEO"))
+            else if (Type=="VIDEO")
                 Rendition_Sequence->Infos_StreamKind=Stream_Video;
-            else if (Type==__T("SUBTITLES"))
+            else if (Type=="SUBTITLES")
                 Rendition_Sequence->Infos_StreamKind=Stream_Text;
             else
                 continue;
