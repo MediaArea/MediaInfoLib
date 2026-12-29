@@ -3657,6 +3657,23 @@ static inline size_t UTF8_Char_IsValid(const unsigned char* S, size_t Size)
 }
 
 //---------------------------------------------------------------------------
+// The end of the text (or a zero byte) is in the middle of a UTF-8 character
+static bool UTF8_Char_IsCut(const unsigned char* S, size_t Size)
+{
+    if (!Size || S[0]<0xC2 || S[0]>0xF4)
+        return false;
+    const size_t Char_Size=S[0]<0xE0?2:(S[0]<0xF0?3:4);
+    for (size_t Pos=1; Pos<Char_Size; Pos++)
+    {
+        if (Pos>=Size || !S[Pos])
+            return true;
+        if ((S[Pos]&0xC0)!=0x80)
+            return false;
+    }
+    return false;
+}
+
+//---------------------------------------------------------------------------
 static inline void Text_Append(std::string& Text, int32u Character)
 {
     if (Character<0x80)
@@ -3765,14 +3782,31 @@ std::string File__Analyze::Text_FromISO_8859_1 (const char* Value, size_t Value_
 }
 
 //---------------------------------------------------------------------------
+// Text of a format which does not tell the encoding: UTF-8 if it is valid UTF-8, a text with another encoding and characters which are not
+// ASCII is rarely so, else the code page on Windows and ISO-8859-1 on the other platforms
 std::string File__Analyze::Text_FromLocal (const char* Value, size_t Value_Size)
 {
+    size_t Pos=0;
+    bool HasMultiByte=false;
+    while (Pos<Value_Size && Value[Pos]) //Up to the first zero byte
+    {
+        const size_t Char_Size=UTF8_Char_IsValid((const unsigned char*)Value+Pos, Value_Size-Pos);
+        if (!Char_Size)
+            break;
+        if (Char_Size>1)
+            HasMultiByte=true;
+        Pos+=Char_Size;
+    }
+    if (Pos>=Value_Size || !Value[Pos])
+        return std::string(Value, Pos);
+    if (HasMultiByte && UTF8_Char_IsCut((const unsigned char*)Value+Pos, Value_Size-Pos))
+        return std::string(Value, Pos); //The field was too small for the text (e.g. 30 bytes with ID3v1), without the cut character
+
     #ifdef WINDOWS
-        for (size_t Pos=0; Pos<Value_Size && Value[Pos]; Pos++)
-            if ((unsigned char)Value[Pos]>=0x80)
-                return Text_Stored(Ztring().From_Local(Value, Value_Size)); //The code page is known only by the system
+        return Text_Stored(Ztring().From_Local(Value, Value_Size)); //The code page is known only by the system
+    #else //WINDOWS
+        return Text_FromISO_8859_1(Value, Value_Size); //The most commonly used charset before UTF-8
     #endif //WINDOWS
-    return Text_FromISO_8859_1(Value, Value_Size); //Trying with the most commonly used charset before UTF8
 }
 
 //---------------------------------------------------------------------------
