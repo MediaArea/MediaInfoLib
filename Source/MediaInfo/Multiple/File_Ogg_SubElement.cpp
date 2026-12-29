@@ -667,7 +667,14 @@ void File_Ogg_SubElement::Identification_video()
     Stream_Prepare(Stream_Video);
     CodecID_Fill(Ztring().From_CC4(fccHandler), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
     Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(fccHandler));
-    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, (float)10000000/(float)TimeUnit, 3);
+    if (TimeUnit)
+    {
+        float64 FrameRate=10000000/(float64)TimeUnit;
+        const float64 FrameRate_Rounded=std::floor(FrameRate+0.5);
+        if (FrameRate_Rounded && FrameRate_Rounded<=120 && std::fabs(TimeUnit-10010000/FrameRate_Rounded)<1) //TimeUnit is a count of 100 ns, e.g. 417083 or 417084 for 24000/1001
+            FrameRate=FrameRate_Rounded*1000/1001;
+        Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate, 3);
+    }
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width);
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height);
 

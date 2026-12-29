@@ -714,7 +714,7 @@ private :
         std::vector<int32u>     iref_dimg; //Input images of a derived image
         float32                 CleanAperture_Width;
         float32                 CleanAperture_Height;
-        float32                 CleanAperture_PixelAspectRatio;
+        Variant                 CleanAperture_PixelAspectRatio;
         std::map<size_t, int8u> Transforms; //irot and imir of an item by association order, clockwise quarter turns (bits 0-1) then left and right exchanged (bit 2)
         bool                    irot_Found;
         #if MEDIAINFO_DEMUX || MEDIAINFO_SEEK
@@ -833,7 +833,7 @@ private :
             infe_IsEncrypted=false;
             CleanAperture_Width=0;
             CleanAperture_Height=0;
-            CleanAperture_PixelAspectRatio=0;
+            CleanAperture_PixelAspectRatio=Variant::Fraction(0, 1);
             irot_Found=false;
             #if MEDIAINFO_DEMUX
                 Demux_Level=2; //Container

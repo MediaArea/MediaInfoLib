@@ -150,9 +150,9 @@ void File_Exr::FileHeader_Parse()
         #if MEDIAINFO_CONFORMANCE
             Header_Version=Version|(Flags<<8);
         #endif //MEDIAINFO_CONFORMANCE
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Version));
         Fill(StreamKind_Last, 0, "Format", "EXR");
-        Fill(StreamKind_Last, 0, "Format_Version", __T("Version ")+Ztring::ToZtring(Version));
+        Fill(StreamKind_Last, 0, "Format_Version", "Version "+std::to_string(Version));
         Fill(StreamKind_Last, 0, "Format_Profile", (Flags&0x02)?"Tile":"Line");
         if (Deep)
             Fill(Stream_General, 0, "Deep", "Yes");

@@ -3308,20 +3308,20 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
     //Fill with already ready data
     stream_t Fill_Temp_StreamKind=(Fill_Temp[StreamKind_Last].empty()?Stream_Max:StreamKind_Last);
     for (size_t Pos=0; Pos<Fill_Temp[Fill_Temp_StreamKind].size(); Pos++)
-        if (Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.IsNumber())
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_int32u(), Fill_Temp[Fill_Temp_StreamKind][Pos].Value);
+        if (Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.find_first_not_of("0123456789")==string::npos)
+            Fill(StreamKind_Last, StreamPos_Last, (size_t)strtoul(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.c_str(), nullptr, 10), Fill_Temp[Fill_Temp_StreamKind][Pos].Value);
         else
         {
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8().c_str(), Fill_Temp[Fill_Temp_StreamKind][Pos].Value);
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.c_str(), Fill_Temp[Fill_Temp_StreamKind][Pos].Value);
             #if MEDIAINFO_DEMUX
                 if (!Retrieve_IsEmpty(KindOfStream, StreamPos_Last, "Demux_InitBytes"))
                     Fill_SetOptions(KindOfStream, StreamPos_Last, "Demux_InitBytes", "N NT");
             #endif //MEDIAINFO_DEMUX
-            map<string, string>::iterator Fill_Temp_Option=Fill_Temp_Options[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8());
+            map<string, string>::iterator Fill_Temp_Option=Fill_Temp_Options[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter);
             if (Fill_Temp_Option!=Fill_Temp_Options[Fill_Temp_StreamKind].end())
                 Fill_SetOptions(KindOfStream, StreamPos_Last, Fill_Temp_Option->first.c_str(), Fill_Temp_Option->second.c_str());
             #if MEDIAINFO_CONFORMANCE
-                const auto Fill_Temp_Data=Fill_Temp_Conformance[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter.To_UTF8());
+                const auto Fill_Temp_Data=Fill_Temp_Conformance[Fill_Temp_StreamKind].find(Fill_Temp[Fill_Temp_StreamKind][Pos].Parameter);
                 if (Fill_Temp_Data!=Fill_Temp_Conformance[Fill_Temp_StreamKind].end())
                     Fill_SetConformance(KindOfStream, StreamPos_Last, Fill_Temp_Data->first.c_str(), Fill_Temp_Data->second, true);
             #endif //MEDIAINFO_CONFORMANCE
@@ -3423,27 +3423,27 @@ size_t ShowSource_IsInList(video Value)
 // Value of a Fill(), as a text or as a number; the text of a number is made only if something needs it
 struct File__Analyze::fill_value
 {
-    const Ztring*   Text;
-    const Variant*  Number;
-    Ztring          Buffer;
+    const std::string*  Text;
+    const Variant*      Number;
+    std::string         Buffer;
 
-    fill_value(const Ztring& Text_) : Text(&Text_), Number(nullptr) {}
+    fill_value(const std::string& Text_) : Text(&Text_), Number(nullptr) {}
     fill_value(const Variant& Number_) : Text(nullptr), Number(&Number_) {}
-    const Ztring& operator()()
+    const std::string& operator()()
     {
-        if (!Text)
+        if (Number && !Text)
         {
-            Buffer=Number->To_Ztring();
+            Number->Append(Buffer);
             Text=&Buffer;
         }
         return *Text;
     }
     bool empty() const {return !Number && Text->empty();}
     Variant Stored() const {return Number?*Number:Variant::From_Text(*Text);}
-    int64s  To_int64s() const {return Number?Number->To_int64s():Text->To_int64s();}
-    int64u  To_int64u() const {return Number?Number->To_int64u():Text->To_int64u();}
-    float32 To_float32() const {return Number?Number->To_float32():Text->To_float32();}
-    bool operator==(const Char* S) const {return Number?*Number==S:!Text->compare(S);}
+    int64s  To_int64s() const {return Stored().To_int64s();}
+    int64u  To_int64u() const {return Stored().To_int64u();}
+    float32 To_float32() const {return Stored().To_float32();}
+    bool operator==(const char* S) const {return Number?*Number==S:!Text->compare(S);}
 
     //One more value in a field, which has at least one value
     void Add_To(Variant& Item)
@@ -3452,8 +3452,9 @@ struct File__Analyze::fill_value
         if (Separator!=__T(" / "))
         {
             //The text of a list is always with the default separator
-            Ztring Whole=Item.To_Ztring();
-            Whole+=Separator;
+            std::string Whole;
+            Item.Append(Whole);
+            Variant(Separator).Append(Whole);
             Whole+=operator()();
             Item=Variant::From_Text(Whole);
             return;
@@ -3496,15 +3497,19 @@ static std::vector<Variant> Values_Split(const Variant& Value)
 }
 
 //---------------------------------------------------------------------------
-// The lowest value which is not 0, DBL_MAX if there is none
-static float64 Values_Lowest(const Variant& Value)
+// The lowest value which is not 0, nothing if there is none
+static Variant Values_Lowest(const Variant& Value)
 {
-    float64 ToReturn=DBL_MAX;
+    Variant ToReturn;
+    float64 Lowest=DBL_MAX;
     for (const auto& Item : Values_Split(Value))
     {
         const float64 Item_Value=Item.To_float64();
-        if (Item_Value && Item_Value<ToReturn)
-            ToReturn=Item_Value;
+        if (Item_Value && Item_Value<Lowest)
+        {
+            Lowest=Item_Value;
+            ToReturn=Item;
+        }
     }
     return ToReturn;
 }
@@ -3632,107 +3637,138 @@ static bool Fill_IsDeprecated(stream_t StreamKind, size_t Parameter)
 }
 
 //---------------------------------------------------------------------------
+// Each end of line is replaced, then the one at the end is removed
+static std::string CarriageReturn_Replace(std::string Value, const std::string& Replacement)
+{
+    static const char* const EndOfLines[]={"\r\n", "\r", "\n"};
+    for (const auto EndOfLine : EndOfLines)
+    {
+        const size_t EndOfLine_Size=strlen(EndOfLine);
+        for (size_t Pos=0; (Pos=Value.find(EndOfLine, Pos))!=string::npos; Pos+=Replacement.size())
+            Value.replace(Pos, EndOfLine_Size, Replacement);
+    }
+    if (Value.size()>=Replacement.size() && !Value.compare(Value.size()-Replacement.size(), Replacement.size(), Replacement))
+        Value.resize(Value.size()-Replacement.size());
+    return Value;
+}
+
+//---------------------------------------------------------------------------
+// Text as it is stored: UTF-8, a lone surrogate (e.g. a byte of a file name which is not valid) is kept as 3 bytes
+static std::string Text_Stored(const Ztring& Value)
+{
+    #if defined(UNICODE) || defined (_UNICODE)
+        std::string ToReturn;
+        if (!Value.empty())
+        {
+            ToReturn.resize(Variant::UTF8_Size(Value.c_str(), Value.size()));
+            Variant::UTF8_Write(Value.c_str(), Value.size(), &ToReturn[0]);
+        }
+        return ToReturn;
+    #else
+        return Value;
+    #endif
+}
+
+//---------------------------------------------------------------------------
+// Bytes of the character if it is valid as it is (no overlong sequence, no surrogate, no value after U+10FFFF), else 0
+static inline size_t UTF8_Char_IsValid(const unsigned char* S, size_t Size)
+{
+    if (S[0]<0x80)
+        return 1;
+    if (S[0]<0xC2 || S[0]>0xF4)
+        return 0;
+    const size_t Char_Size=S[0]<0xE0?2:(S[0]<0xF0?3:4);
+    if (Char_Size>Size)
+        return 0;
+    for (size_t Pos=1; Pos<Char_Size; Pos++)
+        if ((S[Pos]&0xC0)!=0x80)
+            return 0;
+    if ((S[0]==0xE0 && S[1]<0xA0) || (S[0]==0xED && S[1]>=0xA0) || (S[0]==0xF0 && S[1]<0x90) || (S[0]==0xF4 && S[1]>=0x90))
+        return 0;
+    return Char_Size;
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromUTF8 (const char* Value, size_t Value_Size)
+{
+    if (!Value)
+        return std::string();
+    if (Value_Size==Unlimited)
+        Value_Size=strlen(Value);
+    else if (const void* Zero=Value_Size?memchr(Value, '\0', Value_Size):nullptr)
+        Value_Size=(const char*)Zero-Value; //Up to the first zero byte, as Ztring does
+    for (size_t Pos=0; Pos<Value_Size; )
+    {
+        const size_t Char_Size=UTF8_Char_IsValid((const unsigned char*)Value+Pos, Value_Size-Pos);
+        if (!Char_Size)
+            return Text_Stored(Ztring().From_UTF8(Value, Value_Size)); //Rare, same handling of what is not valid as everywhere else
+        Pos+=Char_Size;
+    }
+    return std::string(Value, Value_Size);
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Ztring &Value, bool Replace)
 {
+    Fill_Text(StreamKind, StreamPos, Parameter, Text_Stored(Value), Replace);
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Fill_Text (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string &Value, bool Replace)
+{
     // Sanitize
-    if (!Value.empty())
+    if (Value.size()>=3 && (unsigned char)Value[0]==0xEF)
     {
-        size_t Value_NotBOM_Pos;
-        #if defined(UNICODE) || defined (_UNICODE)
-            //Check inverted bytes from UTF BOM
-            Value_NotBOM_Pos=Value.find_first_not_of(__T('\xFFFE')); // Avoid deep recursivity
-            if (Value_NotBOM_Pos)
-            {
-                Ztring Value2;
-                Value2.reserve(Value.size()-1);
-                for (size_t i=0; i<Value.size(); i++)
-                {
-                    //Swap
-                    Char ValueChar=Value[i];
-                    ValueChar=((ValueChar<<8 & 0xFFFF) | ((ValueChar>>8) & 0xFF)); // Swap
-                    Value2.append(1, ValueChar);
-                }
-                Value_NotBOM_Pos=Value2.find_first_not_of(__T('\xFEFF')); // Avoid deep recursivity
-                if (Value_NotBOM_Pos==string::npos)
-                    Value2.clear(); //Only BOMs
-                else if (Value_NotBOM_Pos)
-                    Value2=Value2.substr(Value_NotBOM_Pos);
-                return Fill(StreamKind, StreamPos, Parameter, Value2, Replace);
-            }
+        //Check inverted bytes from UTF BOM (U+FFFE)
+        if ((unsigned char)Value[1]==0xBF && (unsigned char)Value[2]==0xBE)
+        {
+            std::wstring Value2;
+            Variant(Value).Append(Value2);
+            for (size_t i=0; i<Value2.size(); i++)
+                Value2[i]=(wchar_t)((Value2[i]<<8 & 0xFFFF) | ((Value2[i]>>8) & 0xFF)); // Swap
+            std::string Swapped;
+            Variant(Value2).Append(Swapped);
+            return Fill_Text(StreamKind, StreamPos, Parameter, Swapped, Replace); // Then the BOMs are removed
+        }
 
-            Value_NotBOM_Pos=Value.find_first_not_of(__T('\xFEFF')); // Avoid deep recursivity
-        #else
-            //Check inverted bytes from UTF BOM (U+FFFE), swapped as with Unicode
-            if (Value.size()>=3 && (unsigned char)Value[0]==0xEF && (unsigned char)Value[1]==0xBF && (unsigned char)Value[2]==0xBE)
-            {
-                std::wstring Value2=Value.To_Unicode();
-                for (size_t i=0; i<Value2.size(); i++)
-                    Value2[i]=(wchar_t)((Value2[i]<<8 & 0xFFFF) | ((Value2[i]>>8) & 0xFF)); // Swap
-                return Fill(StreamKind, StreamPos, Parameter, Ztring().From_Unicode(Value2), Replace); // Then the BOMs are removed
-            }
-
-            Value_NotBOM_Pos=0;
-            while (Value.size()-Value_NotBOM_Pos>=3 // Avoid deep recursivity
-             && (unsigned char)Value[Value_NotBOM_Pos  ]==0xEF
-             && (unsigned char)Value[Value_NotBOM_Pos+1]==0xBB
-             && (unsigned char)Value[Value_NotBOM_Pos+2]==0xBF
-                )
-                Value_NotBOM_Pos+=3;
-        #endif //defined(UNICODE) || defined (_UNICODE)
-
-        if (Value_NotBOM_Pos==string::npos)
-            return Fill(StreamKind, StreamPos, Parameter, Ztring(), Replace); //Only BOMs
+        size_t Value_NotBOM_Pos=0;
+        while (Value.size()-Value_NotBOM_Pos>=3 // Avoid deep recursivity
+         && (unsigned char)Value[Value_NotBOM_Pos  ]==0xEF
+         && (unsigned char)Value[Value_NotBOM_Pos+1]==0xBB
+         && (unsigned char)Value[Value_NotBOM_Pos+2]==0xBF
+            )
+            Value_NotBOM_Pos+=3;
         if (Value_NotBOM_Pos)
-            return Fill(StreamKind, StreamPos, Parameter, Value.substr(Value_NotBOM_Pos), Replace);
+            return Fill_Text(StreamKind, StreamPos, Parameter, Value.substr(Value_NotBOM_Pos), Replace);
     }
 
     // Replace bad characters
-    const auto IsBadChar = [](Char Character) {
-        auto c = static_cast<typename std::make_unsigned<Char>::type>(Character);
-        return
-            ((c < 0x20 &&
-              c != 0x09 && c != 0x0A && c != 0x0D)) // C0 Keep TAB, LF, CR
-            #if defined(UNICODE) || defined (_UNICODE)
-            || (c >= 0x7F && c < 0xA0);             // DEL + C1
-            #else
-            || c == 0x7F;                           // DEL, C1 is 2 bytes in UTF-8 text (see IsC1)
-            #endif
+    const auto BadChar_Size = [&Value](size_t Pos) -> size_t {
+        const auto c = (unsigned char)Value[Pos];
+        if ((c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D) || c == 0x7F) // C0 Keep TAB, LF, CR, DEL
+            return 1;
+        if (c == 0xC2 && Pos + 1 < Value.size() && (unsigned char)Value[Pos + 1] >= 0x80 && (unsigned char)Value[Pos + 1] < 0xA0) // C1
+            return 2;
+        return 0;
     };
-    auto it = std::find_if(Value.begin(), Value.end(), IsBadChar);
-    #if !defined(UNICODE) && !defined (_UNICODE)
-        const auto IsC1 = [&Value](Ztring::const_iterator i) {
-            return (unsigned char)i[0] == 0xC2 && i + 1 != Value.end() && (unsigned char)i[1] >= 0x80 && (unsigned char)i[1] < 0xA0;
-        };
-        for (auto i = Value.begin(); i != it; ++i) {
-            if (IsC1(i)) {
-                it = i;
-                break;
+    size_t BadChar_Pos = 0;
+    while (BadChar_Pos < Value.size() && !BadChar_Size(BadChar_Pos))
+        BadChar_Pos++;
+    if (BadChar_Pos < Value.size()) {
+        std::string Cleaned(Value, 0, BadChar_Pos);
+        while (BadChar_Pos < Value.size()) {
+            if (const auto Size = BadChar_Size(BadChar_Pos)) {
+                Cleaned += "\xEF\xBF\xBD"; // U+FFFD
+                BadChar_Pos += Size;
             }
+            else
+                Cleaned += Value[BadChar_Pos++];
         }
-    #endif
-    if (it != Value.end()) {
-        Ztring Cleaned;
-        Cleaned.reserve(Value.size());
-        Cleaned.append(Value.begin(), it);
-        for (auto i = it; i != Value.end(); ++i) {
-            #if defined(UNICODE) || defined (_UNICODE)
-                Cleaned += IsBadChar(*i) ? L'\uFFFD' : *i;
-            #else
-                if (IsC1(i)) {
-                    Cleaned += "\xEF\xBF\xBD"; // U+FFFD, as with Unicode
-                    ++i;
-                }
-                else if (IsBadChar(*i))
-                    Cleaned += "\xEF\xBF\xBD";
-                else
-                    Cleaned += *i;
-            #endif
-        }
-        return Fill(StreamKind, StreamPos, Parameter, Cleaned, Replace);
+        return Fill_Text(StreamKind, StreamPos, Parameter, Cleaned, Replace);
     }
 
     // Ignore useless values
-    if (!Value.compare(__T("N/A"))) {
+    if (Value == "N/A") {
         return;
     }
 
@@ -3742,32 +3778,32 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
         switch (Fill_General_Kind(Parameter))
         {
             case Fill_General_Description:
-                if (Value.size()==38 && Value.rfind(__T("ISAN "), 0)==0)
-                    return Fill(Stream_General, StreamPos, General_ISAN, Value.substr(5), Replace);
+                if (Value.size()==38 && Value.rfind("ISAN ", 0)==0)
+                    return Fill_Text(Stream_General, StreamPos, General_ISAN, Value.substr(5), Replace);
                 break;
             case Fill_General_Date:
             {
-                    string Value2(Value.To_UTF8());
+                    string Value2(Value);
                     if (DateTime_Adapt(Value2))
                     {
                         if (Value2.empty())
                             return;
-                        return Fill(Stream_General, StreamPos, Parameter, Value2, true, Replace);
+                        return Fill_Text(Stream_General, StreamPos, Parameter, Value2, Replace);
                     }
                 }
                 break;
             case Fill_General_Location:
                 {
-                string Value2(Value.To_UTF8());
+                string Value2(Value);
                 if (Location_Adapt(Value2)) {
                     if (Value2.empty()) {
                         return;
                     }
-                    string Target = Retrieve(Stream_General, StreamPos, Parameter).To_UTF8();
+                    string Target = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
                     if (Location_Compare(Target, Value2, Replace)) {
                         return;
                     }
-                    return Fill(Stream_General, StreamPos, Parameter, Value2, true, Replace);
+                    return Fill_Text(Stream_General, StreamPos, Parameter, Value2, Replace);
                 }
                 }
                 break;
@@ -3798,7 +3834,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
                         {
                             size_t Parameter3=Fill_Parameter((stream_t)StreamKind2, Parameter2);
                             if (Parameter3!=(size_t)-1 && (Replace || (StreamKind2==StreamKind && StreamPos2==StreamPos) || Retrieve_IsEmpty((stream_t)StreamKind2, StreamPos2, Parameter3))) //Without replacement, the other streams keep their value (e.g. a stream of another package with the same ID)
-                                Fill((stream_t)StreamKind2, StreamPos2, Parameter3, Value, Replace);
+                                Fill_Text((stream_t)StreamKind2, StreamPos2, Parameter3, Value, Replace);
                         }
                     }
                 FillAllMergedStreams=true;
@@ -3807,7 +3843,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 
         //Parameter without generic equivalent, only this stream is filled
         FillAllMergedStreams=false;
-        Fill(StreamKind, StreamPos, Parameter, Value, Replace);
+        Fill_Text(StreamKind, StreamPos, Parameter, Value, Replace);
         FillAllMergedStreams=true;
         return;
     }
@@ -3827,24 +3863,24 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
     #if MEDIAINFO_ADVANCED
         if (Parameter==Fill_Parameter(StreamKind, Generic_Format_Profile) && MediaInfoLib::Config.Format_Profile_Split_Get())
         {
-            size_t SeparatorPos=Value.find(__T('@'));
-            if (SeparatorPos!=string::npos && Value.find(__T(" / "))==string::npos) //TODO: better support of compatibility modes (e.g. "Multiview") and sequences (e.g. different profiles in different files "BCS@L3 / BCS@L2 / BCS@L3")
+            size_t SeparatorPos=Value.find('@');
+            if (SeparatorPos!=string::npos && Value.find(" / ")==string::npos) //TODO: better support of compatibility modes (e.g. "Multiview") and sequences (e.g. different profiles in different files "BCS@L3 / BCS@L2 / BCS@L3")
             {
-                Ztring Value2(Value);
-                Ztring Format_Profile_More=Value2.substr(SeparatorPos+1);
+                std::string Value2(Value);
+                std::string Format_Profile_More=Value2.substr(SeparatorPos+1);
                 Value2.erase(SeparatorPos);
-                if (Format_Profile_More.size()>=2 && Format_Profile_More[0]==__T('L') && Format_Profile_More[1]>=__T('0') && Format_Profile_More[1]<=__T('9'))
+                if (Format_Profile_More.size()>=2 && Format_Profile_More[0]=='L' && Format_Profile_More[1]>='0' && Format_Profile_More[1]<='9')
                     Format_Profile_More.erase(0, 1);
-                size_t SeparatorPos=Format_Profile_More.find(__T('@'));
-                Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Profile), Value2, Replace);
+                size_t SeparatorPos=Format_Profile_More.find('@');
+                Fill_Text(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Profile), Value2, Replace);
                 if (SeparatorPos!=string::npos)
                 {
-                    Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Level), Format_Profile_More.substr(0, SeparatorPos));
-                    Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Tier), Format_Profile_More.substr(SeparatorPos+1));
+                    Fill_Text(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Level), Format_Profile_More.substr(0, SeparatorPos), false);
+                    Fill_Text(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Tier), Format_Profile_More.substr(SeparatorPos+1), false);
                 }
                 else
                 {
-                    Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Level), Format_Profile_More);
+                    Fill_Text(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format_Level), Format_Profile_More, false);
                 }
                 return;
             }
@@ -3852,18 +3888,12 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
     #endif //MEDIAINFO_ADVANCED
 
     //Handling values with \r\n inside
-    if (Value.find_first_of(__T("\r\n"))!=string::npos)
+    if (Value.find_first_of("\r\n")!=string::npos)
     {
-        Ztring CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
+        const Ztring CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
         if (!CarriageReturnReplace.empty())
         {
-            Ztring NewValue=Value;
-            NewValue.FindAndReplace(__T("\r\n"), CarriageReturnReplace, 0, Ztring_Recursive);
-            NewValue.FindAndReplace(__T("\r"), CarriageReturnReplace, 0, Ztring_Recursive);
-            NewValue.FindAndReplace(__T("\n"), CarriageReturnReplace, 0, Ztring_Recursive);
-            if (NewValue.size()>=CarriageReturnReplace.size() && NewValue.rfind(CarriageReturnReplace)==NewValue.size()-CarriageReturnReplace.size())
-                NewValue.resize(NewValue.size()-CarriageReturnReplace.size());
-            Fill(StreamKind, StreamPos, Parameter, NewValue, Replace);
+            Fill_Text(StreamKind, StreamPos, Parameter, CarriageReturn_Replace(Value, Text_Stored(CarriageReturnReplace)), Replace);
             return;
         }
     }
@@ -3871,36 +3901,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
     //Handle Value before StreamKind
     if (StreamKind==Stream_Max || StreamPos>=(*Stream)[StreamKind].size())
     {
-        size_t StreamKindS=(size_t)StreamKind;
-        if (StreamKind>=0 && StreamKind!=Stream_Max)
-        {
-            //Stream kind is found, moving content
-            for (size_t Pos=0; Pos<Fill_Temp[Stream_Max].size(); Pos++)
-                Fill_Temp[StreamKind].push_back(Fill_Temp[Stream_Max][Pos]);
-            Fill_Temp[Stream_Max].clear();
-        }
-        else
-        {
-            //Stream kind is not found, checking if it was found previously
-            for (StreamKindS=(size_t)Stream_General+1; StreamKindS<(size_t)Stream_Max; StreamKindS++)
-                if (!Fill_Temp[StreamKindS].empty())
-                    break;
-        }
-
-        const Ztring Parameter_String = Ztring::ToZtring(Parameter);
-        if (Replace)
-        {
-            for (size_t Pos=0; Pos<Fill_Temp[StreamKindS].size(); Pos++)
-                if (Fill_Temp[StreamKindS][Pos].Parameter==Parameter_String)
-                {
-                    Fill_Temp[StreamKindS][Pos].Value=Value;
-                    return;
-                }
-        }
-        fill_temp_item NewList;
-        NewList.Parameter=Parameter_String;
-        NewList.Value=Value;
-        Fill_Temp[StreamKindS].push_back(NewList);
+        Fill_Temp_Add(StreamKind, std::to_string(Parameter), Variant::From_Text(Value), Replace);
         return; //No streams
     }
 
@@ -3932,18 +3933,11 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
     bool Compare=Fill_IsCompared(StreamKind, Parameter);
     if (Compare)
     {
-        const Ztring Target=Current.To_Ztring();
-        Ztring Value2(Value);
-        Value2.Trim(__T('\n'));
-        Value2.Trim(__T('\r'));
-        Value2.Trim(__T('\v'));
-        Value2.Trim(__T('\t'));
-        Value2.Trim(__T(' '));
-        if (Value2.empty())
+        std::string Target;
+        Current.Append(Target);
+        const auto Value_Begin=Value.find_first_not_of("\n\r\v\t ");
+        if (Value_Begin==string::npos)
             return;
-        if (Value2.size() != Value.size()) {
-            return Fill(StreamKind, StreamPos, Parameter, Value2, Replace);
-        }
         if (!Target.empty() && Target.size() < Value.size() && Value.rfind(Target, 0) != string::npos)
             Replace = true;
         else
@@ -3972,8 +3966,8 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Variant& Number, bool Replace)
 {
     //Cases where the text of the value is handled, or where the value is kept for later
-    if ((Number.Type()!=Variant::Type_Int && Number.Type()!=Variant::Type_Decimal)
-     || Number.Memory() //Out of the value itself: an integer of 19 digits or more is a text when it is read from a text
+    if ((Number.Type()!=Variant::Type_Int && Number.Type()!=Variant::Type_Decimal && Number.Type()!=Variant::Type_Fraction)
+     || (Number.Memory() && Number.Type()!=Variant::Type_Fraction) //Out of the value itself: an integer of 19 digits or more is a text when it is read from a text
      || FillAllMergedStreams
      || StreamKind>=Stream_Max
      || StreamPos>=(*Stream)[StreamKind].size()
@@ -3984,7 +3978,18 @@ void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, size_t P
      || Parameter==Fill_Parameter(StreamKind, Generic_Format_Profile)
      || Parameter==Fill_Parameter(StreamKind, Generic_Format_Commercial)
      || Parameter==Fill_Parameter(StreamKind, Generic_Format_Commercial_IfAny))
-        return Fill(StreamKind, StreamPos, Parameter, Number.To_Ztring(), Replace);
+    {
+        //A fraction is not converted to a text while the stream is not created
+        if (Number.Type()==Variant::Type_Fraction && !FillAllMergedStreams && Parameter!=(size_t)-1 && StreamKind<=Stream_Max && (StreamKind==Stream_Max || StreamPos>=(*Stream)[StreamKind].size()))
+        {
+            if (!Fill_IsDeprecated(StreamKind, Parameter))
+                Fill_Temp_Add(StreamKind, std::to_string(Parameter), Number, Replace);
+            return;
+        }
+        std::string Text;
+        Number.Append(Text);
+        return Fill_Text(StreamKind, StreamPos, Parameter, Text, Replace);
+    }
 
     if (Fill_IsDeprecated(StreamKind, Parameter))
         return;
@@ -4002,12 +4007,79 @@ void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, size_t P
 }
 
 //---------------------------------------------------------------------------
+void File__Analyze::Fill_Temp_Add (stream_t StreamKind, const std::string& Parameter, const Variant& Value, bool Replace)
+{
+    size_t StreamKindS=(size_t)StreamKind;
+    if (StreamKind>=0 && StreamKind!=Stream_Max)
+    {
+        //Stream kind is found, moving content
+        for (size_t Pos=0; Pos<Fill_Temp[Stream_Max].size(); Pos++)
+            Fill_Temp[StreamKind].push_back(Fill_Temp[Stream_Max][Pos]);
+        Fill_Temp[Stream_Max].clear();
+    }
+    else
+    {
+        //Stream kind is not found, checking if it was found previously
+        for (StreamKindS=(size_t)Stream_General+1; StreamKindS<(size_t)Stream_Max; StreamKindS++)
+            if (!Fill_Temp[StreamKindS].empty())
+                break;
+    }
+
+    if (Replace)
+    {
+        for (size_t Pos=0; Pos<Fill_Temp[StreamKindS].size(); Pos++)
+            if (Fill_Temp[StreamKindS][Pos].Parameter==Parameter)
+            {
+                Fill_Temp[StreamKindS][Pos].Value=Value;
+                return;
+            }
+    }
+    fill_temp_item NewList;
+    NewList.Parameter=Parameter;
+    NewList.Value=Value;
+    Fill_Temp[StreamKindS].push_back(NewList);
+}
+
+//---------------------------------------------------------------------------
+const Variant* File__Analyze::Fill_Temp_Find (stream_t StreamKind, const std::string& Parameter)
+{
+    for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
+        if (Fill_Temp[StreamKind][Pos].Parameter==Parameter)
+            return &Fill_Temp[StreamKind][Pos].Value;
+    return nullptr;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Fill_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Variant& Value, bool Replace)
+{
+    if (Value.IsNumber())
+    {
+        if (StreamKind!=Stream_General && Parameter==Fill_Parameter(StreamKind, Generic_FrameRate)) //FrameRate_Num and FrameRate_Den are only in the stream
+            FrameRate_NumDen_Fill(StreamKind, StreamPos, Value.To_float64(), Replace, Value.Type()!=Variant::Type_Decimal); //A stored decimal number may be e.g. 24000/1001 after rounding
+        return Fill_Number(StreamKind, StreamPos, Parameter, Value, Replace);
+    }
+    std::string Text;
+    Value.Append(Text);
+    Fill_Text(StreamKind, StreamPos, Parameter, Text, Replace);
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Fill_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Value, bool Replace)
+{
+    if (Value.IsNumber())
+        return Fill_Number(StreamKind, StreamPos, Parameter, Value, Replace);
+    std::string Text;
+    Value.Append(Text);
+    Fill_Text(StreamKind, StreamPos, Parameter, Text, Replace);
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Fill_Same (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace)
 {
     if (Value.Number)
         Fill_Number(StreamKind, StreamPos, Parameter, *Value.Number, Replace);
     else
-        Fill(StreamKind, StreamPos, Parameter, Value(), Replace);
+        Fill_Text(StreamKind, StreamPos, Parameter, Value(), Replace);
 }
 
 //---------------------------------------------------------------------------
@@ -4062,13 +4134,10 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                                     if (Retrieve_IsEmpty(Stream_Audio, StreamPos, Audio_FrameRate))
                                     {
                                         // Using the lowest valid ones (e.g. AAC doubles sampling rate but the legacy sampling rate is the real frame)
-                                        float64 SamplesPerFrame=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplesPerFrame));
-                                        float64 SamplingRate=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplingRate));
-                                        if (SamplesPerFrame && SamplesPerFrame!=DBL_MAX && SamplingRate && SamplingRate!=DBL_MAX && SamplesPerFrame!=SamplingRate)
-                                        {
-                                            float64 FrameRate=SamplingRate/SamplesPerFrame;
-                                            Fill(Stream_Audio, StreamPos, Audio_FrameRate, FrameRate);
-                                        }
+                                        const Variant SamplesPerFrame=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplesPerFrame));
+                                        const Variant SamplingRate=Values_Lowest(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplingRate));
+                                        if (!SamplesPerFrame.empty() && !SamplingRate.empty() && SamplesPerFrame.To_float64()!=SamplingRate.To_float64())
+                                            Fill(Stream_Audio, StreamPos, Audio_FrameRate, SamplingRate/SamplesPerFrame);
                                     }
                             }
                             break;
@@ -4102,12 +4171,12 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
 
     if (Parameter==Fill_Parameter(StreamKind, Generic_TimeCode_FirstFrame) && Value().size()>=11)
     {
-        Char C=Value()[8];
+        const char C=Value()[8];
         switch (C)
         {
-            case __T(':'):
-            case __T(';'):
-                Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_TimeCode_DropFrame), (C==__T(';'))?__T("Yes"):__T("No"), Unlimited, Replace);
+            case ':':
+            case ';':
+                Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_TimeCode_DropFrame), C==';'?"Yes":"No", Unlimited, true, Replace);
                 break;
         }
     }
@@ -4141,7 +4210,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
             }
             if (StreamKind==Stream_General)
             {
-                Fill(Stream_General, 0, General_Format_Extensions, MediaInfoLib::Config.Format_Get(Value(), InfoFormat_Extensions), true);
+                Fill(Stream_General, 0, General_Format_Extensions, MediaInfoLib::Config.Format_Get(Ztring().From_UTF8(Value()), InfoFormat_Extensions), true);
                 Fill(Stream_General, 0, General_Format_String, Value(), true);
                 Fill(Stream_General, 0, General_Codec, Value(), true);
                 Fill(Stream_General, 0, General_Codec_String, Value(), true);
@@ -4178,7 +4247,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
         }
 
         //CodecID_Description
-        if (Parameter==Fill_Parameter(StreamKind, Generic_CodecID_Info) && Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_CodecID_Description))==Value())
+        if (Parameter==Fill_Parameter(StreamKind, Generic_CodecID_Info) && Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_CodecID_Description))==Value())
             Clear(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_CodecID_Description));
 
         //BitRate from BitRate_Nominal
@@ -4394,7 +4463,7 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
                 }
             }
 
-            if (Languages.Read()!=Value() && Languages.Read()!=Retrieve(StreamKind, StreamPos, Parameter))
+            if (Text_Stored(Languages.Read())!=Value() && Languages.Read()!=Retrieve(StreamKind, StreamPos, Parameter))
                 Fill(StreamKind, StreamPos, Parameter, Languages.Read(), true);
             else
             {
@@ -4513,21 +4582,20 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
          && Retrieve_IsEmpty(Stream_Video, StreamPos, Video_FrameRate_Original_Num)) // Ignoring when there is a num/den with discrepency between container and raw stream
         {
             Video_FrameRate_Rounding(Stream_Video, StreamPos, Parameter);
-            if (Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal)==Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate))
+            if (Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Nominal).Text_IsSame(Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate)))
                 Clear(Stream_Video, StreamPos, Video_FrameRate_Nominal);
-            if (Parameter!=Video_FrameRate_Original && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Original)==Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate))
+            if (Parameter!=Video_FrameRate_Original && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Original).Text_IsSame(Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate)))
                 Clear(Stream_Video, StreamPos, Video_FrameRate_Original);
         }
 
         //Bits/(Pixel*Frame)
         if (StreamKind==Stream_Video && (Parameter==Video_BitRate || Parameter==Video_BitRate_Nominal || Parameter==Video_Width || Parameter==Video_Height || Parameter==Video_FrameRate))
         {
-            float32 BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate);
-            if (BitRate==0)
-                BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate_Nominal).To_float32();
-            float F1=(float)Retrieve_Value(Stream_Video, StreamPos, Video_Width).To_int32s()*(float)Retrieve_Value(Stream_Video, StreamPos, Video_Height).To_int32s()*Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate).To_float32();
-            if (BitRate && F1)
-                Fill(Stream_Video, StreamPos, Video_Bits__Pixel_Frame_, BitRate/F1, 3, true);
+            Variant BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate);
+            if (!BitRate.To_float64())
+                BitRate=Retrieve_Value(Stream_Video, StreamPos, Video_BitRate_Nominal);
+            if (BitRate.To_float64())
+                Fill(Stream_Video, StreamPos, Video_Bits__Pixel_Frame_, (BitRate/(Retrieve_Value(Stream_Video, StreamPos, Video_Width)*Retrieve_Value(Stream_Video, StreamPos, Video_Height)*Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate))).Rounded(3), true);
         }
 
         //Well known bitrate values
@@ -4539,46 +4607,84 @@ void File__Analyze::Fill_After (stream_t StreamKind, size_t StreamPos, size_t Pa
 }
 
 //---------------------------------------------------------------------------
+// Numerator and denominator of a frame rate; returns the exact frame rate if the float is the one of x/1.001, else nothing
+Variant File__Analyze::FrameRate_NumDen_Fill (stream_t StreamKind, size_t StreamPos, float64 Value, bool Replace, bool IsExact)
+{
+    Variant ToReturn;
+    size_t FrameRate_Num=Fill_Parameter(StreamKind, Generic_FrameRate_Num);
+    size_t FrameRate_Den=Fill_Parameter(StreamKind, Generic_FrameRate_Den);
+
+    Clear(StreamKind, StreamPos, FrameRate_Num);
+    Clear(StreamKind, StreamPos, FrameRate_Den);
+
+    if (Value && Value>=-2147483648.0 && Value<=2147483647.0) // Else not a frame rate (e.g. NaN), and out of the range of the conversions below
+    {
+        const auto Value_Rounded=float64_int64s(Value); // If 0, the value is close to 0 and both 1.001 detections would match it
+        if (Value_Rounded
+         && Value_Rounded - Value*1.001000 > -0.000002
+         && Value_Rounded - Value*1.001000 < +0.000002) // Detection of precise 1.001 (e.g. 24000/1001) taking into account precision of 64-bit float
+        {
+            Fill(StreamKind, StreamPos, FrameRate_Num, Value*1001,  0, Replace);
+            Fill(StreamKind, StreamPos, FrameRate_Den,       1001, 10, Replace);
+            ToReturn=Variant::Fraction(Value_Rounded*1000, 1001);
+        }
+        else if (IsExact
+              && Value_Rounded
+              && Value_Rounded - Value*1.001001 > -0.000002
+              && Value_Rounded - Value*1.001001 < +0.000002) // Detection of rounded 1.001 (e.g. 23976/1000) taking into account precision of 64-bit float
+        {
+            Fill(StreamKind, StreamPos, FrameRate_Num,  Value*1000,  0, Replace);
+            Fill(StreamKind, StreamPos, FrameRate_Den,        1000, 10, Replace);
+        }
+        if (!(Value - (int)Value)) // Detection of integer values
+        {
+            Fill(StreamKind, StreamPos, FrameRate_Num, (int)Value, 10, Replace);
+            Fill(StreamKind, StreamPos, FrameRate_Den,          1, 10, Replace);
+        }
+    }
+
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+// Ratio of 2 small integers with this value, e.g. 16/9 for 1.7777778 (precision of a float32), empty if there is none
+static Variant AspectRatio_FromFloat(float64 Value, int8u AfterComma)
+{
+    if (!(Value>=0.01 && Value<=100))
+        return Variant();
+    for (int32u Den=1; Den<=128; Den++)
+    {
+        const float64 Num=std::floor(Value*Den+0.5);
+        if (Num && std::fabs(Num-Value*Den)<=Num*0.0000002)
+            return Variant::Fraction((int64s)Num, Den, AfterComma);
+    }
+    return Variant();
+}
 void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, float64 Value, int8u AfterComma, bool Replace)
 {
+    if ((StreamKind==Stream_Video && (Parameter==Video_PixelAspectRatio || Parameter==Video_DisplayAspectRatio))
+     || (StreamKind==Stream_Image && (Parameter==Image_PixelAspectRatio || Parameter==Image_DisplayAspectRatio)))
+    {
+        const Variant Exact=AspectRatio_FromFloat(Value, AfterComma);
+        if (!Exact.empty())
+            return Fill_Number(StreamKind, StreamPos, Parameter, Exact, Replace);
+    }
     if (Parameter==Fill_Parameter(StreamKind, Generic_FrameRate))
     {
-        size_t FrameRate_Num=Fill_Parameter(StreamKind, Generic_FrameRate_Num);
-        size_t FrameRate_Den=Fill_Parameter(StreamKind, Generic_FrameRate_Den);
-
-        Clear(StreamKind, StreamPos, FrameRate_Num);
-        Clear(StreamKind, StreamPos, FrameRate_Den);
-
-        if (Value && Value>=-2147483648.0 && Value<=2147483647.0) // Else not a frame rate (e.g. NaN), and out of the range of the conversions below
-        {
-            const auto Value_Rounded=float64_int64s(Value); // If 0, the value is close to 0 and both 1.001 detections would match it
-            if (Value_Rounded
-             && Value_Rounded - Value*1.001000 > -0.000002
-             && Value_Rounded - Value*1.001000 < +0.000002) // Detection of precise 1.001 (e.g. 24000/1001) taking into account precision of 64-bit float
-            {
-                Fill(StreamKind, StreamPos, FrameRate_Num, Value*1001,  0, Replace);
-                Fill(StreamKind, StreamPos, FrameRate_Den,       1001, 10, Replace);
-            }
-            else if (Value_Rounded
-                  && Value_Rounded - Value*1.001001 > -0.000002
-                  && Value_Rounded - Value*1.001001 < +0.000002) // Detection of rounded 1.001 (e.g. 23976/1000) taking into account precision of 64-bit float
-            {
-                Fill(StreamKind, StreamPos, FrameRate_Num,  Value*1000,  0, Replace);
-                Fill(StreamKind, StreamPos, FrameRate_Den,        1000, 10, Replace);
-            }
-            if (!(Value - (int)Value)) // Detection of integer values
-            {
-                Fill(StreamKind, StreamPos, FrameRate_Num, (int)Value, 10, Replace);
-                Fill(StreamKind, StreamPos, FrameRate_Den,          1, 10, Replace);
-            }
-        }
+        const Variant Exact=FrameRate_NumDen_Fill(StreamKind, StreamPos, Value, Replace);
+        if (!Exact.empty())
+            return Fill_Number(StreamKind, StreamPos, Parameter, Variant::Fraction(Exact.Num(), Exact.Den(), AfterComma), Replace);
     }
 
     const Variant Number(Value, AfterComma);
     if (Number.Type()==Variant::Type_Int || Number.Type()==Variant::Type_Decimal)
         Fill_Number(StreamKind, StreamPos, Parameter, Number, Replace);
     else
-        Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, AfterComma), Replace);
+    {
+        std::string Text;
+        Number.Append(Text);
+        Fill_Text(StreamKind, StreamPos, Parameter, Text, Replace);
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -4647,65 +4753,36 @@ static const char* Stored_Text(const char* Text, string& Buffer, bool IsUtf8=tru
 //---------------------------------------------------------------------------
 void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring &Value, bool Replace)
 {
+    Fill_Text(StreamKind, StreamPos, Parameter, Text_Stored(Value), Replace);
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Fill_Text (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Replace)
+{
     //Integrity
     if (StreamKind>Stream_Max || Parameter==NULL || Parameter[0]=='\0')
         return;
 
     //Handling values with \r\n inside
-    if (Value.find_first_of(__T("\r\n"))!=string::npos)
+    if (Value.find_first_of("\r\n")!=string::npos)
     {
-        Ztring CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
+        const Ztring CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
         if (!CarriageReturnReplace.empty())
         {
-            Ztring NewValue=Value;
-            NewValue.FindAndReplace(__T("\r\n"), CarriageReturnReplace, 0, Ztring_Recursive);
-            NewValue.FindAndReplace(__T("\r"), CarriageReturnReplace, 0, Ztring_Recursive);
-            NewValue.FindAndReplace(__T("\n"), CarriageReturnReplace, 0, Ztring_Recursive);
-            if (NewValue.size()>=CarriageReturnReplace.size() && NewValue.rfind(CarriageReturnReplace)==NewValue.size()-CarriageReturnReplace.size())
-                NewValue.resize(NewValue.size()-CarriageReturnReplace.size());
-            Fill(StreamKind, StreamPos, Parameter, NewValue, Replace);
+            Fill_Text(StreamKind, StreamPos, Parameter, CarriageReturn_Replace(Value, Text_Stored(CarriageReturnReplace)), Replace);
             return;
         }
     }
 
     // Ignore useless values
-    if (!Value.compare(__T("N/A"))) {
+    if (Value == "N/A") {
         return;
     }
 
     //Handle Value before StreamKind
     if (StreamKind==Stream_Max || StreamPos>=(*Stream)[StreamKind].size())
     {
-        size_t StreamKindS=(size_t)StreamKind;
-        if (StreamKind>=0 && StreamKind!=Stream_Max)
-        {
-            //Stream kind is found, moving content
-            for (size_t Pos=0; Pos<Fill_Temp[Stream_Max].size(); Pos++)
-                Fill_Temp[StreamKind].push_back(Fill_Temp[Stream_Max][Pos]);
-            Fill_Temp[Stream_Max].clear();
-        }
-        else
-        {
-            //Stream kind is not found, checking if it was found previously
-            for (StreamKindS=(size_t)Stream_General+1; StreamKindS<(size_t)Stream_Max; StreamKindS++)
-                if (!Fill_Temp[StreamKindS].empty())
-                    break;
-        }
-
-        const Ztring Parameter_UTF8 = Ztring().From_UTF8(Parameter);
-        if (Replace)
-        {
-            for (size_t Pos=0; Pos<Fill_Temp[StreamKindS].size(); Pos++)
-                if (Fill_Temp[StreamKindS][Pos].Parameter== Parameter_UTF8)
-                {
-                    Fill_Temp[StreamKindS][Pos].Value=Value;
-                    return;
-                }
-        }
-        fill_temp_item NewList;
-        NewList.Parameter= Parameter_UTF8;
-        NewList.Value=Value;
-        Fill_Temp[StreamKindS].push_back(NewList);
+        Fill_Temp_Add(StreamKind, Text_FromUTF8(Parameter, Unlimited), Variant::From_Text(Value), Replace);
         return; //No streams
     }
 
@@ -4713,7 +4790,7 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
     const size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Pos!=Error)
     {
-        Fill(StreamKind, StreamPos, Pos, Value, Replace);
+        Fill_Text(StreamKind, StreamPos, Pos, Value, Replace);
         return;
     }
 
@@ -4727,13 +4804,23 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
 void File__Analyze::Fill_Number (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Number, bool Replace)
 {
     //Cases where the value is kept for later, or where it is stored as a text
-    if ((Number.Type()!=Variant::Type_Int && Number.Type()!=Variant::Type_Decimal)
-     || Number.Memory() //Out of the value itself: an integer of 19 digits or more is a text when it is read from a text
+    if ((Number.Type()!=Variant::Type_Int && Number.Type()!=Variant::Type_Decimal && Number.Type()!=Variant::Type_Fraction)
+     || (Number.Memory() && Number.Type()!=Variant::Type_Fraction) //Out of the value itself: an integer of 19 digits or more is a text when it is read from a text
      || Parameter==NULL
      || Parameter[0]=='\0'
      || StreamKind>=Stream_Max
      || StreamPos>=(*Stream)[StreamKind].size())
-        return Fill(StreamKind, StreamPos, Parameter, Number.To_Ztring(), Replace);
+    {
+        //A fraction is not converted to a text while the stream is not created
+        if (Number.Type()==Variant::Type_Fraction && Parameter && Parameter[0] && StreamKind<=Stream_Max && (StreamKind==Stream_Max || StreamPos>=(*Stream)[StreamKind].size()))
+        {
+            Fill_Temp_Add(StreamKind, Text_FromUTF8(Parameter, Unlimited), Number, Replace);
+            return;
+        }
+        std::string Text;
+        Number.Append(Text);
+        return Fill_Text(StreamKind, StreamPos, Parameter, Text, Replace);
+    }
 
     const size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
     if (Pos!=Error)
@@ -5183,11 +5270,8 @@ Ztring File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, size_t Pa
     {
         if ((size_t)StreamKind<sizeof(Fill_Temp)/sizeof(*Fill_Temp))
         {
-            Ztring Parameter_Local;
-            Parameter_Local.From_Number(Parameter);
-            for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
-                if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_Local)
-                    return Fill_Temp[StreamKind][Pos].Value;
+            if (const Variant* Value=Fill_Temp_Find(StreamKind, std::to_string(Parameter)))
+                return Value->To_Ztring();
         }
 
         return MediaInfoLib::Config.EmptyString_Get();
@@ -5225,10 +5309,8 @@ Ztring File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, const cha
     {
         if (StreamPos==(*Stream)[StreamKind].size() && !Fill_Temp[StreamKind].empty())
         {
-            const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
-            for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
-                if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_Local)
-                    return Fill_Temp[StreamKind][Pos].Value;
+            if (const Variant* Value=Fill_Temp_Find(StreamKind, Text_FromUTF8(Parameter, Unlimited)))
+                return Value->To_Ztring();
         }
         if (StreamPos>=(*Stream)[StreamKind].size())
             return MediaInfoLib::Config.EmptyString_Get();
@@ -5289,11 +5371,8 @@ Variant File__Analyze::Retrieve_Value (stream_t StreamKind, size_t StreamPos, si
     {
         if ((size_t)StreamKind<sizeof(Fill_Temp)/sizeof(*Fill_Temp))
         {
-            Ztring Parameter_Local;
-            Parameter_Local.From_Number(Parameter);
-            for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
-                if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_Local)
-                    return Variant::From_Text(Fill_Temp[StreamKind][Pos].Value);
+            if (const Variant* Value=Fill_Temp_Find(StreamKind, std::to_string(Parameter)))
+                return *Value;
         }
         return Variant();
     }
@@ -5313,10 +5392,8 @@ Variant File__Analyze::Retrieve_Value (stream_t StreamKind, size_t StreamPos, co
     //Value filled before the stream is created
     if (StreamPos==(*Stream)[StreamKind].size() && !Fill_Temp[StreamKind].empty() && MediaInfoLib::Config.Info_Find(StreamKind, Parameter)==Error)
     {
-        const Ztring Parameter_Local=Ztring().From_UTF8(Parameter);
-        for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
-            if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_Local)
-                return Variant::From_Text(Fill_Temp[StreamKind][Pos].Value);
+        if (const Variant* Value=Fill_Temp_Find(StreamKind, Text_FromUTF8(Parameter, Unlimited)))
+            return *Value;
         return Variant();
     }
 
@@ -5362,7 +5439,7 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, const char* Pa
 
     if (StreamPos>=(*Stream)[StreamKind].size())
     {
-        Ztring Parameter_String=Ztring().From_UTF8(Parameter);
+        const std::string Parameter_String=Text_FromUTF8(Parameter, Unlimited);
         for (size_t Pos=0; Pos<Fill_Temp[StreamKind].size(); Pos++)
             if (Fill_Temp[StreamKind][Pos].Parameter==Parameter_String)
             {
@@ -5612,14 +5689,15 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         Stream_Prepare(StreamKind);
 
     //Specific stuff
-    Ztring Width_Temp, Height_Temp, PixelAspectRatio_Temp, DisplayAspectRatio_Temp, FrameRate_Temp, FrameRate_Num_Temp, FrameRate_Den_Temp, FrameRate_Mode_Temp, ScanType_Temp, ScanOrder_Temp, HDR_Temp[Video_HDR_Format_Compatibility-Video_HDR_Format+1], Channels_Temp[4], Delay_Temp, Delay_DropFrame_Temp, Delay_Source_Temp, Delay_Settings_Temp, Source_Temp, Source_Kind_Temp, Source_Info_Temp, ColorSpace_Temp;
+    Variant PixelAspectRatio_Temp, DisplayAspectRatio_Temp, FrameRate_Temp;
+    Ztring Width_Temp, Height_Temp, FrameRate_Num_Temp, FrameRate_Den_Temp, FrameRate_Mode_Temp, ScanType_Temp, ScanOrder_Temp, HDR_Temp[Video_HDR_Format_Compatibility-Video_HDR_Format+1], Channels_Temp[4], Delay_Temp, Delay_DropFrame_Temp, Delay_Source_Temp, Delay_Settings_Temp, Source_Temp, Source_Kind_Temp, Source_Info_Temp, ColorSpace_Temp;
     if (StreamKind==Stream_Video)
     {
         Width_Temp=Retrieve(Stream_Video, StreamPos_To, Video_Width);
         Height_Temp=Retrieve(Stream_Video, StreamPos_To, Video_Height);
-        PixelAspectRatio_Temp=Retrieve(Stream_Video, StreamPos_To, Video_PixelAspectRatio); //We want to keep the PixelAspectRatio_Temp of the video stream
-        DisplayAspectRatio_Temp=Retrieve(Stream_Video, StreamPos_To, Video_DisplayAspectRatio); //We want to keep the DisplayAspectRatio_Temp of the video stream
-        FrameRate_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate); //We want to keep the FrameRate of AVI 120 fps
+        PixelAspectRatio_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_PixelAspectRatio); //We want to keep the PixelAspectRatio_Temp of the video stream
+        DisplayAspectRatio_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_DisplayAspectRatio); //We want to keep the DisplayAspectRatio_Temp of the video stream
+        FrameRate_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate); //We want to keep the FrameRate of AVI 120 fps
         FrameRate_Num_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Num);
         FrameRate_Den_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Den);
         FrameRate_Mode_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Mode); //We want to keep the FrameRate_Mode of AVI 120 fps
@@ -5643,7 +5721,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     }
     if (StreamKind==Stream_Text)
     {
-        FrameRate_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate);
+        FrameRate_Temp=Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate);
         FrameRate_Num_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Num);
         FrameRate_Den_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Den);
         FrameRate_Mode_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Mode);
@@ -5722,8 +5800,8 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         }
         else if (!ToFill_Value.empty() && (Erase || (Pos < Size_NotExtra && Get(StreamKind, StreamPos_To, Pos).empty()) || (Pos >= Size_NotExtra && Stream_More_IsEmpty(StreamKind, StreamPos_To, ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Name)))))
         {
-            if (Pos<MediaInfoLib::Config.Info_Get(StreamKind).size())
-                Fill(StreamKind, StreamPos_To, Pos, ToFill_Value, true);
+            if (Pos<Size_NotExtra)
+                Fill(StreamKind, StreamPos_To, Pos, ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos), true); //Not the text, a fraction is kept
             else
             {
                 const auto Name=ToAdd.Get(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8();
@@ -5741,8 +5819,8 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     //Specific stuff
     if (StreamKind==Stream_Video)
     {
-        Ztring PixelAspectRatio_Original=Retrieve(Stream_Video, StreamPos_To, Video_PixelAspectRatio);
-        Ztring DisplayAspectRatio_Original=Retrieve(Stream_Video, StreamPos_To, Video_DisplayAspectRatio);
+        const Variant PixelAspectRatio_Original=Retrieve_Value(Stream_Video, StreamPos_To, Video_PixelAspectRatio);
+        const Variant DisplayAspectRatio_Original=Retrieve_Value(Stream_Video, StreamPos_To, Video_DisplayAspectRatio);
 
         if (!Width_Temp.empty() && Width_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_Width)
             && !(Retrieve(Stream_Video, StreamPos_To, Video_Format) == __T("DV") && Width_Temp == __T("1920") && (Retrieve(Stream_Video, StreamPos_Last, Video_Width) == __T("1280") || Retrieve(Stream_Video, StreamPos_Last, Video_Width) == __T("1440")))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
@@ -5755,12 +5833,12 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Fill(Stream_Video, StreamPos_To, Video_Height_Original, (*Stream)[Stream_Video][StreamPos_To][Video_Height].To_Ztring(), true);
             Fill(Stream_Video, StreamPos_To, Video_Height, Height_Temp, true);
         }
-        if (!PixelAspectRatio_Temp.empty() && PixelAspectRatio_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_PixelAspectRatio))
+        if (!PixelAspectRatio_Temp.empty() && !PixelAspectRatio_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_PixelAspectRatio)))
         {
             Fill(Stream_Video, StreamPos_To, Video_PixelAspectRatio_Original, PixelAspectRatio_Original, true);
             Fill(Stream_Video, StreamPos_To, Video_PixelAspectRatio, PixelAspectRatio_Temp, true);
         }
-        if (!DisplayAspectRatio_Temp.empty() && DisplayAspectRatio_Temp!=DisplayAspectRatio_Original)
+        if (!DisplayAspectRatio_Temp.empty() && !DisplayAspectRatio_Temp.Text_IsSame(DisplayAspectRatio_Original))
         {
             Fill(Stream_Video, StreamPos_To, Video_DisplayAspectRatio_Original, DisplayAspectRatio_Original, true);
             Fill(Stream_Video, StreamPos_To, Video_DisplayAspectRatio, DisplayAspectRatio_Temp, true);
@@ -5769,11 +5847,11 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         {
             const Variant FramesPerContainerBlock=Retrieve_Value(Stream_Video, StreamPos_To, "FramesPerContainerBlock");
             if (!FramesPerContainerBlock.empty())
-                FrameRate_Temp.From_Number(FrameRate_Temp.To_float64()*FramesPerContainerBlock.To_float64());
+                FrameRate_Temp=FrameRate_Temp*FramesPerContainerBlock;
         }
         const auto FrameRate_IsRounding=[&]() //Same frame rate in another form, e.g. 30000/1001 and 29970/1000
         {
-            if (FrameRate_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate))
+            if (!FrameRate_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate)))
                 return false;
             const auto Num=FrameRate_Num_Temp.To_float64(), Den=FrameRate_Den_Temp.To_float64();
             const auto Num_Stream=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Num).To_float64(), Den_Stream=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Den).To_float64();
@@ -5782,12 +5860,12 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             const auto FrameRate=Num/Den, FrameRate_Stream=Num_Stream/Den_Stream;
             return FrameRate>FrameRate_Stream*0.99999 && FrameRate<FrameRate_Stream*1.00001; //1/1000 rounding of a 1/1001 rate is 1/1000000
         };
-        if (((!FrameRate_Temp.empty() && FrameRate_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate))
+        if (((!FrameRate_Temp.empty() && !FrameRate_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate)))
           || (!FrameRate_Num_Temp.empty() && FrameRate_Num_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Num))
           || (!FrameRate_Den_Temp.empty() && FrameRate_Den_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Den)))
          && !FrameRate_IsRounding())
         {
-            Fill(Stream_Video, StreamPos_To, Video_FrameRate_Original, ToAdd.Retrieve(Stream_Video, StreamPos_To, Video_FrameRate), true);
+            Fill(Stream_Video, StreamPos_To, Video_FrameRate_Original, ToAdd.Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate), true);
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Original_Num, ToAdd.Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Num), true);
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Original_Den, ToAdd.Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Den), true);
             Fill(Stream_Video, StreamPos_To, Video_FrameRate, FrameRate_Temp, true);
@@ -5898,9 +5976,9 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         {
             const Variant FramesPerContainerBlock=Retrieve_Value(Stream_Text, StreamPos_To, "FramesPerContainerBlock");
             if (!FramesPerContainerBlock.empty())
-                FrameRate_Temp.From_Number(FrameRate_Temp.To_float64()*FramesPerContainerBlock.To_float64());
+                FrameRate_Temp=FrameRate_Temp*FramesPerContainerBlock;
         }
-        if ((!FrameRate_Temp.empty() && FrameRate_Temp!=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate))
+        if ((!FrameRate_Temp.empty() && !FrameRate_Temp.Text_IsSame(Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate)))
          || (!FrameRate_Num_Temp.empty() && FrameRate_Num_Temp!=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Num))
          || (!FrameRate_Den_Temp.empty() && FrameRate_Den_Temp!=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Den)))
         {
@@ -6174,7 +6252,9 @@ float64 File__Analyze::Video_FrameRate_Rounded(float64 FrameRate)
 //---------------------------------------------------------------------------
 void File__Analyze::Video_FrameRate_Rounding(stream_t StreamKind, size_t Pos, size_t Parameter)
 {
-    const Variant Value=Retrieve_Value(StreamKind, Pos, Parameter);
+    Variant Value=Retrieve_Value(StreamKind, Pos, Parameter);
+    if (Value.Type()==Variant::Type_Fraction)
+        Value=Value.Rounded(Value.Decimals()); //The well known values are detected from the value which is shown
     float64 FrameRate=Video_FrameRate_Rounded(Value.To_float64());
     float64 FrameRate_Sav=Value.To_float64();
 
@@ -7940,56 +8020,71 @@ void File__Analyze::CodecID_Fill(const Ztring &Value, stream_t StreamKind, size_
 }
 
 //---------------------------------------------------------------------------
+// Exact value of a ratio: a fraction is already exact, a rounded value is replaced by the well known ratio it comes from
+struct ratio_wellknown
+{
+    int8u   Num;
+    int8u   Den;
+    float64 Max;
+};
+static const ratio_wellknown PixelAspectRatio_WellKnown[]=
+{
+    {  12, 11, 1.001 },
+    {  10, 11, 1.001 },
+    {  16, 11, 1.001 },
+    {  16, 15, 1.001 },
+    {  40, 33, 1.001 },
+    {  24, 11, 1.001 },
+    {  20, 11, 1.001 },
+    {  32, 11, 1.001 },
+    {  80, 33, 1.001 },
+    {  18, 11, 1.001 },
+    {  15, 11, 1.001 },
+    {  64, 33, 1.001 },
+    { 160, 99, 1.001 },
+    {   4,  3, 1.01 },
+    {   3,  2, 1.001 },
+    {   2,  1, 1.001 },
+    {  59, 54, 1.001 },
+    {   8,  9, 1.001 },
+};
+static Variant PixelAspectRatio_Exact(const Variant& Value)
+{
+    if (Value.Type()==Variant::Type_Fraction)
+        return Value;
+    const float32 PAR=Value.To_float32();
+    for (const auto& Ratio : PixelAspectRatio_WellKnown)
+    {
+        const float32 Exact=(float32)Ratio.Num/(float32)Ratio.Den;
+        if (PAR>Exact*0.999 && PAR<Exact*Ratio.Max)
+            return Variant::Fraction(Ratio.Num, Ratio.Den);
+    }
+    return Value;
+}
+static Variant DisplayAspectRatio_Exact(const Variant& Value)
+{
+    if (Value.Type()==Variant::Type_Fraction)
+        return Value;
+    if (Value=="1.778")
+        return Variant::Fraction(16, 9);
+    if (Value=="1.333")
+        return Variant::Fraction(4, 3);
+    return Value;
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::PixelAspectRatio_Fill(const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t /*Parameter_PixelAspectRatio*/, size_t Parameter_DisplayAspectRatio)
 {
     if (Value.empty() || !Retrieve_IsEmpty(StreamKind, StreamPos, Parameter_DisplayAspectRatio))
         return;
 
-    if (Retrieve_IsEmpty(StreamKind, StreamPos, Parameter_DisplayAspectRatio))
-    {
-        //TODO: trash this crazy test after PAR is in num/den format.
-        float32 PAR=Value.To_float32();
-        if (PAR>(float32)12/(float32)11*0.999 && PAR<(float32)12/(float32)11*1.001)
-            PAR=(float32)12/(float32)11;
-        if (PAR>(float32)10/(float32)11*0.999 && PAR<(float32)10/(float32)11*1.001)
-            PAR=(float32)10/(float32)11;
-        if (PAR>(float32)16/(float32)11*0.999 && PAR<(float32)16/(float32)11*1.001)
-            PAR=(float32)16/(float32)11;
-        if (PAR>(float32)16/(float32)15*0.999 && PAR<(float32)16/(float32)15*1.001)
-            PAR=(float32)16/(float32)15;
-        if (PAR>(float32)40/(float32)33*0.999 && PAR<(float32)40/(float32)33*1.001)
-            PAR=(float32)40/(float32)33;
-        if (PAR>(float32)24/(float32)11*0.999 && PAR<(float32)24/(float32)11*1.001)
-            PAR=(float32)24/(float32)11;
-        if (PAR>(float32)20/(float32)11*0.999 && PAR<(float32)20/(float32)11*1.001)
-            PAR=(float32)20/(float32)11;
-        if (PAR>(float32)32/(float32)11*0.999 && PAR<(float32)32/(float32)11*1.001)
-            PAR=(float32)32/(float32)11;
-        if (PAR>(float32)80/(float32)33*0.999 && PAR<(float32)80/(float32)33*1.001)
-            PAR=(float32)80/(float32)33;
-        if (PAR>(float32)18/(float32)11*0.999 && PAR<(float32)18/(float32)11*1.001)
-            PAR=(float32)18/(float32)11;
-        if (PAR>(float32)15/(float32)11*0.999 && PAR<(float32)15/(float32)11*1.001)
-            PAR=(float32)15/(float32)11;
-        if (PAR>(float32)64/(float32)33*0.999 && PAR<(float32)64/(float32)33*1.001)
-            PAR=(float32)64/(float32)33;
-        if (PAR>(float32)160/(float32)99*0.999 && PAR<(float32)160/(float32)99*1.001)
-            PAR=(float32)160/(float32)99;
-        if (PAR>(float32)4/(float32)3*0.999 && PAR<(float32)4/(float32)3*1.01)
-            PAR=(float32)4/(float32)3;
-        if (PAR>(float32)3/(float32)2*0.999 && PAR<(float32)3/(float32)2*1.001)
-            PAR=(float32)3/(float32)2;
-        if (PAR>(float32)2/(float32)1*0.999 && PAR<(float32)2/(float32)1*1.001)
-            PAR=(float32)2;
-        if (PAR>(float32)59/(float32)54*0.999 && PAR<(float32)59/(float32)54*1.001)
-            PAR=(float32)59/(float32)54;
-        if (PAR>(float32)8/(float32)9*0.999 && PAR<(float32)8/(float32)9*1.001)
-            PAR=(float32)8/(float32)9;
-        float32 Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width             );
-        float32 Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height            );
-        if (PAR && Height && Width)
-            Fill(StreamKind, StreamPos, Parameter_DisplayAspectRatio, ((float32)Width)/Height*PAR);
-    }
+    const Variant PAR=Value.Stored();
+    if (!PAR.To_float64() || (PAR.Type()==Variant::Type_Fraction && !PAR.Rounded(PAR.Decimals()).Num())) //No ratio if it is shown as 0
+        return;
+    const Variant Width=Retrieve_Value(StreamKind, StreamPos, Parameter_Width);
+    const Variant Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height);
+    if (Width.To_float64() && Height.To_float64())
+        Fill(StreamKind, StreamPos, Parameter_DisplayAspectRatio, PixelAspectRatio_Exact(PAR)*Width/Height);
 }
 
 //---------------------------------------------------------------------------
@@ -7998,24 +8093,21 @@ void File__Analyze::DisplayAspectRatio_Fill(const fill_value& Value, stream_t St
     if (Value.empty())
         return;
 
-    float DAR=Value.To_float32();
+    Variant DAR=Value.Stored();
 
     if (Retrieve_IsEmpty(StreamKind, StreamPos, Parameter_PixelAspectRatio))
     {
-        float Width =Retrieve_Value(StreamKind, StreamPos, Parameter_Width);
-        float Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height);
-        if (DAR && Height && Width)
+        const Variant Width=Retrieve_Value(StreamKind, StreamPos, Parameter_Width);
+        const Variant Height=Retrieve_Value(StreamKind, StreamPos, Parameter_Height);
+        if (DAR.To_float64() && Width.To_float64() && Height.To_float64())
         {
-            if (Value==__T("1.778"))
-                DAR=((float)16)/9; //More exact value
-            if (Value==__T("1.333"))
-                DAR=((float)4)/3; //More exact value
-            Fill(StreamKind, StreamPos, Parameter_PixelAspectRatio, DAR/(((float32)Width)/Height));
+            DAR=DisplayAspectRatio_Exact(DAR);
+            Fill(StreamKind, StreamPos, Parameter_PixelAspectRatio, DAR*Height/Width);
         }
     }
 
     // /String version
-    Fill(StreamKind, StreamPos, Parameter_DisplayAspectRatio+1, DisplayAspectRatio_String(DAR), true);
+    Fill(StreamKind, StreamPos, Parameter_DisplayAspectRatio+1, DisplayAspectRatio_String(DAR.To_float32()), true);
 }
 
 //---------------------------------------------------------------------------

@@ -228,7 +228,7 @@ void File_Dsdiff::Streams_Finish()
 {
     int32u sampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
 
-    if (Retrieve(Stream_Audio, 0, Audio_Format)==__T("DSD"))
+    if (Retrieve_Value(Stream_Audio, 0, Audio_Format)=="DSD")
     {
         int64u DSDsoundData_Size=Retrieve_Value(Stream_Audio, 0, Audio_StreamSize);
         int16u numChannels=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_);
@@ -241,7 +241,7 @@ void File_Dsdiff::Streams_Finish()
         int64u BaseFrequency=sampleRate/Multiplier;
         if (BaseFrequency==48000 || BaseFrequency==44100)
         {
-            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, __T("DSD")+Ztring::ToZtring(Multiplier));
+            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, "DSD"+std::to_string(Multiplier));
             break;
         }
     }
@@ -594,7 +594,7 @@ void File_Dsdiff::DSD__FVER()
     Get_B1 (version4,                                           "version (4)");
 
     FILLING_BEGIN_PRECISE();
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(version1)+__T('.')+Ztring::ToZtring(version2)+__T('.')+Ztring::ToZtring(version3)+__T('.')+Ztring::ToZtring(version4));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(version1)+'.'+std::to_string(version2)+'.'+std::to_string(version3)+'.'+std::to_string(version4));
     FILLING_END();
 }
 

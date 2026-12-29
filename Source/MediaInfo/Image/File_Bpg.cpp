@@ -136,12 +136,12 @@ void File_Bpg::Read_Buffer_Continue()
         Stream_Prepare(Stream_Image);
         Fill(Stream_Image, 0, Image_Width, Width);
         Fill(Stream_Image, 0, Image_Height, Height);
-        Fill(Stream_Image, 0, Image_Format, __T("BPG"));
+        Fill(Stream_Image, 0, Image_Format, "BPG");
         Fill(Stream_Image, 0, Image_ChromaSubsampling, Bpg_Pixel_format(pixelformat));
         Fill(Stream_Image, 0, Image_ColorSpace, Bpg_ColorSpace(ColorSpace));
         Fill(Stream_Image, 0, Image_colour_primaries, Bpg_colour_primaries(ColorSpace));
         Fill(Stream_Image, 0, Image_BitDepth, BitsDepth + 8);
-        Fill(Stream_Image, 0, Image_Codec, __T("BPG"));
+        Fill(Stream_Image, 0, Image_Codec, "BPG");
     FILLING_END();
 
     Finish("BPG");

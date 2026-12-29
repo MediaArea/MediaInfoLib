@@ -39,6 +39,11 @@
 // its copies stay in the same thread or behind the same lock). Lists and
 // tables have one owner and their copy is a deep copy.
 //
+// A calculation (+ - * /) with integers, decimal numbers and fractions is
+// exact: its result is a reduced fraction, rounded only when its text is
+// needed or with Rounded(). It is a float only if a value is not one of them
+// or if a term of the result does not fit in 64 bits.
+//
 // The text of a number is the one MediaInfo fills today: an integer in base
 // 10, a decimal number with its count of decimals. The decimal number made
 // from a float is the float rounded as printf("%.*f") does, computed from
@@ -192,7 +197,7 @@ public:
     template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0>
     Variant(T v, int8u AfterComma=3) {Set_Float((float64)v, AfterComma);}
 
-    //Fraction, its text is the quotient with this count of decimals
+    //Fraction, its text is the exact quotient rounded to this count of decimals (half to even)
     static Variant Fraction(int64s Num, int64u Den, int8u Decimals=3);
 
     //Float with all its precision, its text has this count of decimals
@@ -239,6 +244,31 @@ public:
     int64u  Den() const;            //Denominator, 1 for an integer, power of 10 for a decimal number, 0 if there is none (text, float, integer out of the range of Num)
     int8u   Decimals() const;       //Count of decimals of the text of the number
     int8u   Bits() const;           //Count of useful bits of an integer, 0 if it is not known
+
+    //Calculation, exact as long as both values have a denominator (see Den) and the reduced result fits in 64 bits,
+    //e.g. Retrieve_Value(..., Video_FrameCount)*1000/Retrieve_Value(..., Video_FrameRate). The result is a fraction
+    //whose text has 3 decimals, or an integer for + - * between integers. With another value, e.g. a float or a text
+    //which begins with a number, it is a float. It holds nothing if one of the values holds nothing and for a division
+    //by 0, so it is not filled. A C++ float must be converted explicitly, else its decimals would be lost silently
+    Variant operator+(const Variant& v) const {return Add(v, false);}
+    Variant operator-(const Variant& v) const {return Add(v, true);}
+    Variant operator*(const Variant& v) const {return Multiply(v, false);}
+    Variant operator/(const Variant& v) const {return Multiply(v, true);}
+    //Exact match for the integers, else the operators of C++ after a conversion of this value to a number are as good and the call is ambiguous (seen with clang)
+    template<typename T, typename std::enable_if<std::is_integral<T>::value, int>::type=0> Variant operator+(T v) const {return Add(Variant(v), false);}
+    template<typename T, typename std::enable_if<std::is_integral<T>::value, int>::type=0> Variant operator-(T v) const {return Add(Variant(v), true);}
+    template<typename T, typename std::enable_if<std::is_integral<T>::value, int>::type=0> Variant operator*(T v) const {return Multiply(Variant(v), false);}
+    template<typename T, typename std::enable_if<std::is_integral<T>::value, int>::type=0> Variant operator/(T v) const {return Multiply(Variant(v), true);}
+    template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator+(T) const=delete;
+    template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator-(T) const=delete;
+    template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator*(T) const=delete;
+    template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator/(T) const=delete;
+
+    //Integer or decimal number, rounded once from the exact value (half to even)
+    Variant Rounded(int8u Decimals=0) const;
+
+    //Same text, whatever the way the values are stored (e.g. the decimal number 23.976 and the fraction 24000/1001)
+    bool Text_IsSame(const Variant& v) const {return *this==v || (IsNumber() && v.IsNumber() && To_UTF8()==v.To_UTF8());}
 
     //Value of an integer on 128 bits, Hi x 2^64 + Lo (two's complement if it is negative); false and 0 if the value
     //is not an integer
@@ -447,6 +477,8 @@ private:
     bool Text_IsEqual(const char* S, size_t Size) const;
     bool Text_IsEqual(const wchar_t* S, size_t Size) const;
     bool Float_Get(float64& v, int8u& Decimals_) const; //Fraction or float
+    Variant Add(const Variant& v, bool Subtract) const;
+    Variant Multiply(const Variant& v, bool Divide) const;
     enum integer
     {
         Integer_64u,
@@ -477,6 +509,9 @@ public:
     static char* Decimal_Write(char* End, int64u Abs, bool Negative, size_t Decimals); //Text written before End (up to 24 bytes), returns its beginning
     static char* Decimal_Write128(char* End, int64u Hi, int64u Lo, bool Negative); //Text of Hi x 2^64 + Lo written before End (up to 40 bytes), returns its beginning
     static void Float_Write(std::string& Out, float64 F, int8u Decimals);
+    static bool Fraction_Write(std::string& Out, int64s Num, int64u Den, int8u Decimals); //Exact quotient, half to even; false if Den is 0 or too big
+    static int64u Gcd(int64u A, int64u B);
+    static bool Mul64_Fits(int64u A, int64u B, int64u& Result); //false if the result is more than the maximum of int64s
     static bool Text_ToInt(const char* S, size_t Size, int64u& Abs, bool& Negative);
     template<typename T> static T Text_ToFloat_(const char* S, size_t Size); //T is float32 or float64, the nearest float
     static float64 Text_ToFloat(const char* S, size_t Size) {return Text_ToFloat_<float64>(S, Size);}
@@ -813,6 +848,69 @@ inline T Variant::Text_ToFloat_(const char* S, size_t Size)
         Stream>>F;
         return Stream.fail()?0:F;
     #endif
+}
+
+//---------------------------------------------------------------------------
+inline bool Variant::Fraction_Write(std::string& Out, int64s Num, int64u Den, int8u Decimals)
+{
+    if (!Den || Den>(int64u)-1/10)
+        return false;
+    int64u Abs=Num<0?0-(int64u)Num:(int64u)Num;
+    int64u Remainder=Abs%Den;
+    char Buffer[24];
+    char* Begin=Decimal_Write(Buffer+sizeof(Buffer), Abs/Den, false, 0);
+    std::string Text(Begin, (size_t)(Buffer+sizeof(Buffer)-Begin));
+    if (Decimals)
+        Text+='.';
+    for (int8u Pos=0; Pos<Decimals; Pos++)
+    {
+        Remainder*=10;
+        Text+=(char)('0'+Remainder/Den);
+        Remainder%=Den;
+    }
+    int64u Other=Den-Remainder; //Remainder compared to half a unit
+    if (Remainder>Other || (Remainder==Other && ((Text[Text.size()-1]-'0')&1)))
+    {
+        size_t Pos=Text.size();
+        while (Pos)
+        {
+            char& C=Text[--Pos];
+            if (C=='.')
+                continue;
+            if (C!='9')
+            {
+                C++;
+                break;
+            }
+            C='0';
+            if (!Pos)
+                Text.insert((size_t)0, 1, '1');
+        }
+    }
+    if (Num<0)
+        Out+='-'; //Also if it is rounded to 0, as for a float
+    Out+=Text;
+    return true;
+}
+
+//---------------------------------------------------------------------------
+inline int64u Variant::Gcd(int64u A, int64u B)
+{
+    while (B)
+    {
+        int64u Temp=A%B;
+        A=B;
+        B=Temp;
+    }
+    return A;
+}
+
+//---------------------------------------------------------------------------
+inline bool Variant::Mul64_Fits(int64u A, int64u B, int64u& Result)
+{
+    int64u Hi;
+    Mul64(A, B, Hi, Result);
+    return !Hi && !(Result>>63);
 }
 
 //---------------------------------------------------------------------------
@@ -1710,6 +1808,123 @@ inline bool Variant::To_int128(int64u& Hi, int64u& Lo) const
 }
 
 //***************************************************************************
+// Calculation
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+inline Variant Variant::Multiply(const Variant& v, bool Divide) const
+{
+    if (empty() || v.empty())
+        return Variant();
+
+    int64u DenA=Den(), DenB=v.Den();
+    if (DenA && DenB)
+    {
+        int64s NumA=Num(), NumB=v.Num();
+        bool Negative=(NumA<0)!=(NumB<0);
+        int64u A=NumA<0?0-(int64u)NumA:(int64u)NumA;
+        int64u B=NumB<0?0-(int64u)NumB:(int64u)NumB;
+        if (Divide)
+        {
+            if (!B)
+                return Variant();
+            int64u Temp=B;
+            B=DenB;
+            DenB=Temp;
+        }
+        int64u G=Gcd(A, DenA);
+        A/=G;
+        DenA/=G;
+        G=Gcd(B, DenB);
+        B/=G;
+        DenB/=G;
+        G=Gcd(A, DenB);
+        A/=G;
+        DenB/=G;
+        G=Gcd(B, DenA);
+        B/=G;
+        DenA/=G;
+        int64u ResultNum, ResultDen;
+        if (Mul64_Fits(A, B, ResultNum) && Mul64_Fits(DenA, DenB, ResultDen))
+        {
+            int64s Signed=Negative?-(int64s)ResultNum:(int64s)ResultNum;
+            if (!Divide && Type()==Type_Int && v.Type()==Type_Int)
+                return Variant(Signed);
+            return Fraction(Signed, ResultDen);
+        }
+    }
+
+    float64 B=v.To_float64();
+    if (Divide && !B)
+        return Variant();
+    return Float(Divide?To_float64()/B:To_float64()*B);
+}
+
+//---------------------------------------------------------------------------
+inline Variant Variant::Add(const Variant& v, bool Subtract) const
+{
+    if (empty() || v.empty())
+        return Variant();
+
+    int64u DenA=Den(), DenB=v.Den();
+    if (DenA && DenB)
+    {
+        int64s NumA=Num(), NumB=v.Num();
+        bool NegativeA=NumA<0, NegativeB=(NumB<0)!=Subtract;
+        int64u G=Gcd(DenA, DenB);
+        int64u A, B, ResultDen;
+        if (Mul64_Fits(NumA<0?0-(int64u)NumA:(int64u)NumA, DenB/G, A)
+         && Mul64_Fits(NumB<0?0-(int64u)NumB:(int64u)NumB, DenA/G, B)
+         && Mul64_Fits(DenA/G, DenB, ResultDen))
+        {
+            bool Negative=NegativeA;
+            if (NegativeA==NegativeB)
+                A+=B; //Below 2^64
+            else if (A>=B)
+                A-=B;
+            else
+            {
+                A=B-A;
+                Negative=NegativeB;
+            }
+            G=Gcd(A, ResultDen);
+            A/=G;
+            ResultDen/=G;
+            if (!(A>>63))
+            {
+                int64s Signed=Negative?-(int64s)A:(int64s)A;
+                if (Type()==Type_Int && v.Type()==Type_Int)
+                    return Variant(Signed);
+                return Fraction(Signed, ResultDen);
+            }
+        }
+    }
+
+    return Float(Subtract?To_float64()-v.To_float64():To_float64()+v.To_float64());
+}
+
+//---------------------------------------------------------------------------
+inline Variant Variant::Rounded(int8u Decimals_) const
+{
+    if (empty() || Type()==Type_Int)
+        return *this;
+    if (int64u Den_=Den())
+    {
+        std::string Text;
+        if (Fraction_Write(Text, Num(), Den_, Decimals_))
+        {
+            if (Text.find_first_not_of("-0.")==std::string::npos)
+                return Decimal(0, Decimals_); //0 has no sign
+            return From_Text(Text);
+        }
+    }
+    Variant Result(To_float64(), Decimals_);
+    if (Result.Type()==Type_Float && Result.To_UTF8().find_first_not_of("-0.")==std::string::npos)
+        return Decimal(0, Decimals_); //0 has no sign
+    return Result;
+}
+
+//***************************************************************************
 // Text
 //***************************************************************************
 
@@ -1764,6 +1979,8 @@ inline size_t Variant::Number_Get(char* Buffer, std::string& Big) const
                 int8u Decimals_;
                 if (!Float_Get(F, Decimals_))
                     return 0;
+                if (Type()==Type_Fraction && Fraction_Write(Big, Num(), Den(), Decimals_))
+                    return (size_t)-1;
                 Float_Write(Big, F, Decimals_);
                 return (size_t)-1;
             }

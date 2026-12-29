@@ -583,7 +583,7 @@ void File_Mpega::Streams_Finish()
         Fill(Stream_Audio, 0, Audio_Duration, Duration, 0, true);
         // Only use PTS-based frame count calculation if FrameCount is not already known 
         // (e.g., from VBR_Frames/Info tag).
-        if (FrameCount==0 && Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)==__T("CBR") && ID<4 && sampling_frequency<4)
+        if (FrameCount==0 && Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && ID<4 && sampling_frequency<4)
         {
             int16u Samples;
             if (ID==3 && layer==3) //MPEG 1 layer 1
@@ -598,7 +598,7 @@ void File_Mpega::Streams_Finish()
         }
     }
 
-    if (FrameCount==0 && VBR_FileSize && Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)==__T("CBR") && ID<4 && layer<4 && sampling_frequency<4 && bitrate_index<16 && Mpega_SamplingRate[ID][sampling_frequency])
+    if (FrameCount==0 && VBR_FileSize && Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && ID<4 && layer<4 && sampling_frequency<4 && bitrate_index<16 && Mpega_SamplingRate[ID][sampling_frequency])
     {
         float64 Size=((float64)Mpega_Coefficient[ID][layer]*Mpega_BitRate[ID][layer][bitrate_index]*1000/Mpega_SamplingRate[ID][sampling_frequency])*Mpega_SlotSize[layer];
         if (Size)
@@ -648,7 +648,7 @@ void File_Mpega::Streams_Finish()
 
             //Update OverallBitRate after duration recalculation for CBR files
             //This ensures OverallBitRate matches Audio_BitRate for CBR files
-            if (Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)==__T("CBR") && BitRate>0)
+            if (Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && BitRate>0)
             {
                 Fill(Stream_General, 0, General_OverallBitRate, BitRate, 10, true);
             }

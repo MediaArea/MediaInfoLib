@@ -2814,8 +2814,8 @@ public:
     set<string> coefficients_Unique; // Same content as coefficients, for quick uniqueness test
     vector<profile_info> profileInfos;
     map<string, string> More;
-    float32 FrameRate_Sum = 0;
-    float32 FrameRate_Den = 0;
+    float64 FrameRate_Sum = 0;
+    float64 FrameRate_Den = 0;
     vector<char> loudnessMetadata_Source;
     vector<size_t> ChannelFormat_BlockFormat_ReduceCount;
     string OldLocale;
@@ -8192,6 +8192,9 @@ void File_Adm::Streams_Fill()
         Fill(Stream_Audio, StreamPos_Last, "Metadata_MuxingMode", MuxingMode);
     for (map<string, string>::iterator It = File_Adm_Private->More.begin(); It != File_Adm_Private->More.end(); ++It)
         //if (It->first != "Metadata_Format")
+        if (It->first == "FrameRate" && File_Adm_Private->FrameRate_Sum)
+            Fill(Stream_Audio, StreamPos_Last, Audio_FrameRate, File_Adm_Private->FrameRate_Den / File_Adm_Private->FrameRate_Sum); //Not the rounded text, for FrameRate_Num and FrameRate_Den
+        else
             Fill(Stream_Audio, StreamPos_Last, It->first.c_str(), It->second);
     auto IsDolbyAtmosMaster = File_Adm_Private->Items[item_audioProgramme].Items.size() == 1 && File_Adm_Private->Items[item_audioProgramme].Items[0].Attributes[audioProgramme_audioProgrammeName] == "Atmos_Master";
     if (IsDolbyAtmosMaster) {

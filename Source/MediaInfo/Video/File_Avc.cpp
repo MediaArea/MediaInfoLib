@@ -900,23 +900,24 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
         //fixed_frame_rate_flag equal to 0 only means that no constraint is signaled (e.g. default x264 output), not that the frame rate varies
         if (vui_parameters->flags[timing_info_present_flag] && vui_parameters->flags[fixed_frame_rate_flag] && vui_parameters->time_scale && vui_parameters->num_units_in_tick)
         {
-            FrameRate = (float32)vui_parameters->time_scale / vui_parameters->num_units_in_tick / (seq_parameter_set_Item->frame_mbs_only_flag ? 2 : ((seq_parameter_set_Item->pic_order_cnt_type == 2 && Structure_Frame / 2 > Structure_Field) ? 1 : 2)) / FrameRate_Divider;
-            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate);
+            const Variant FrameRate_Exact=Variant(vui_parameters->time_scale)/vui_parameters->num_units_in_tick/(seq_parameter_set_Item->frame_mbs_only_flag ? 2 : ((seq_parameter_set_Item->pic_order_cnt_type == 2 && Structure_Frame / 2 > Structure_Field) ? 1 : 2))/FrameRate_Divider;
+            FrameRate=FrameRate_Exact;
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate_Exact);
         }
 
         if (vui_parameters->sar_width && vui_parameters->sar_height)
         {
-            auto PixelAspectRatio = ((float32)vui_parameters->sar_width) / vui_parameters->sar_height;
-            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
+            const Variant PixelAspectRatio=Variant(vui_parameters->sar_width)/vui_parameters->sar_height;
+            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, true);
             if (Width && Height)
-                Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise
+                Fill(Stream_Video, 0, Video_DisplayAspectRatio, PixelAspectRatio*Width/Height, true); //Exact
         }
 
         if (vui_parameters->chroma_sample_loc_type_top_field != (int32u)-1)
         {
-            Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(vui_parameters->chroma_sample_loc_type_top_field));
+            Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters->chroma_sample_loc_type_top_field));
             if (vui_parameters->chroma_sample_loc_type_bottom_field != (int32u)-1 && vui_parameters->chroma_sample_loc_type_bottom_field != vui_parameters->chroma_sample_loc_type_top_field)
-                Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(vui_parameters->chroma_sample_loc_type_bottom_field));
+                Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters->chroma_sample_loc_type_bottom_field));
         }
 
         //Colour description
@@ -1112,7 +1113,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
             }
         }
         Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP_Detect(PictureTypes));
-        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && FrameRate && FrameSizes.size()==1)
+        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && FrameRate && FrameSizes.size()==1)
         {
             Fill(Stream_Video, 0, Video_BitRate, FrameSizes.begin()->first*FrameRate*8, 0);
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
@@ -1146,8 +1147,8 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
     {
         if (IsFirst) //Summary of the settings, from the first sequence parameter set
         {
-            Fill(Stream_Video, 0, Video_Format_Settings, Ztring::ToZtring(seq_parameter_set_Item->max_num_ref_frames)+__T(" Ref Frames"));
-            Fill(Stream_Video, 0, Video_Codec_Settings, Ztring::ToZtring(seq_parameter_set_Item->max_num_ref_frames)+__T(" Ref Frames"));
+            Fill(Stream_Video, 0, Video_Format_Settings, std::to_string(seq_parameter_set_Item->max_num_ref_frames)+" Ref Frames");
+            Fill(Stream_Video, 0, Video_Codec_Settings, std::to_string(seq_parameter_set_Item->max_num_ref_frames)+" Ref Frames");
         }
         Fill(Stream_Video, 0, Video_Format_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);
         Fill(Stream_Video, 0, Video_Codec_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);

@@ -142,7 +142,7 @@ void File_Celt::Comment()
         {
             Ztring Version=value.SubString(__T("CELT "), __T(" ("));
             Fill(Stream_Audio, 0, Audio_Encoded_Library, __T("CELT ")+Version);
-            Fill(Stream_Audio, 0, Audio_Encoded_Library_Name, __T("CELT"));
+            Fill(Stream_Audio, 0, Audio_Encoded_Library_Name, "CELT");
             Fill(Stream_Audio, 0, Audio_Encoded_Library_Version, Version);
         }
         else if (!value.empty())

@@ -508,20 +508,19 @@ void File_Mpeg4v::Streams_Fill()
     if (vbv_buffer_size!=(int32u)-1)
         Fill(Stream_Video, StreamPos_Last, Video_BufferSize, vbv_buffer_size*2048);
     if (fixed_vop_time_increment && vop_time_increment_resolution)
-        Fill(Stream_Video, StreamPos_Last, Video_FrameRate, ((float)vop_time_increment_resolution)/fixed_vop_time_increment);
+        Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant(vop_time_increment_resolution)/fixed_vop_time_increment);
     if (object_layer_height)
     {
         Fill(Stream_Video, StreamPos_Last, Video_Width, object_layer_width);
         Fill(Stream_Video, StreamPos_Last, Video_Height, object_layer_height);
-        float32 PixelAspectRatio_Value=1.0;
-             if (aspect_ratio_info==0x01) PixelAspectRatio_Value=(float32)1;
-             if (aspect_ratio_info==0x02) PixelAspectRatio_Value=(float32)12/(float32)11;
-        else if (aspect_ratio_info==0x03) PixelAspectRatio_Value=(float32)10/(float32)11;
-        else if (aspect_ratio_info==0x04) PixelAspectRatio_Value=(float32)16/(float32)11;
-        else if (aspect_ratio_info==0x05) PixelAspectRatio_Value=(float32)40/(float32)33;
-        else if (aspect_ratio_info==0x0F && par_height) PixelAspectRatio_Value=((float32)par_width)/par_height;
-        Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio_Value, 3, true);
-        Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, ((float)object_layer_width)/object_layer_height*PixelAspectRatio_Value, 3, true);
+        Variant PixelAspectRatio=Variant::Fraction(1, 1);
+             if (aspect_ratio_info==0x02) PixelAspectRatio=Variant::Fraction(12, 11);
+        else if (aspect_ratio_info==0x03) PixelAspectRatio=Variant::Fraction(10, 11);
+        else if (aspect_ratio_info==0x04) PixelAspectRatio=Variant::Fraction(16, 11);
+        else if (aspect_ratio_info==0x05) PixelAspectRatio=Variant::Fraction(40, 33);
+        else if (aspect_ratio_info==0x0F && par_height) PixelAspectRatio=Variant(par_width)/par_height;
+        Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, true);
+        Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, PixelAspectRatio*object_layer_width/object_layer_height, true);
     }
     Fill(Stream_Video, 0, Video_ColorSpace, rgb_components?"RGB":"YUV");
     Fill(Stream_Video, 0, Video_BitDepth, bits_per_pixel);
@@ -638,9 +637,9 @@ void File_Mpeg4v::Streams_Fill()
             Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)Ztring(user_data_start_SNC_Data[Pos][1].substr( 7, 4)).To_int16u(16));
             Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(11, 4)).To_int16u(16));
             if (user_data_start_SNC_Data[Pos][1][15]==__T('M'))
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", __T("Move"));
+                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", "Move");
             else if (user_data_start_SNC_Data[Pos][1][15]==__T('S'))
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", __T("Stop"));
+                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", "Stop");
             else
                 Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(15)));
         }

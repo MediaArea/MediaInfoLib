@@ -257,7 +257,7 @@ void File_Png::Streams_Finish()
         //In the gain map image, or in this image if it is the gain map image
         size_t GainMap_StreamPos = 0;
         for (size_t StreamPos = Count_Get(Stream_Image); StreamPos--;) {
-            if (Retrieve(Stream_Image, StreamPos, Image_Type) == __T("Gain map")) {
+            if (Retrieve_Value(Stream_Image, StreamPos, Image_Type) == "Gain map") {
                 GainMap_StreamPos = StreamPos;
                 break;
             }
@@ -904,7 +904,7 @@ void File_Png::pHYs()
         if (X && Y)
         {
             Clear(StreamKind_Last, 0, "DisplayAspectRatio");
-            Fill(StreamKind_Last, 0, "PixelAspectRatio", ((float32)Y) / X, 3, true);
+            Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant(Y)/X, true);
         }
     FILLING_END()
 

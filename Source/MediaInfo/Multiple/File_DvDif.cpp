@@ -499,13 +499,13 @@ void File_DvDif::Streams_Fill()
         switch (aspect)
         {
             case 0 :
-            case 4 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 4.0/3.0, 3, true); break;
+            case 4 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(4, 3), true); break;
             case 1 :
-            case 2 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 16.0/9.0, 3, true); break;
+            case 2 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(16, 9), true); break;
             case 7 : switch (ssyb_AP3)
                      {
-                        case 0 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 16.0/9.0, 3, true); break;
-                        case 7 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 4.0/3.0, 3, true); break;
+                        case 0 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(16, 9), true); break;
+                        case 7 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(4, 3), true); break;
                         default: ; //No indication of aspect ratio?
                      }
                      break;
@@ -608,13 +608,13 @@ void File_DvDif::Streams_Fill()
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
         }
     }
-    else if (audio_locked && Retrieve(Stream_Video, 0, Video_Standard) == __T("PAL") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling) == __T("4:2:0"))
+    else if (audio_locked && Retrieve_Value(Stream_Video, 0, Video_Standard) == "PAL" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling) == "4:2:0")
     {
         Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DVCAM");
         Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "DVCAM");
         Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
     }
-    else if (audio_locked || (Retrieve(Stream_Video, 0, Video_Standard)==__T("PAL") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:1:1")))
+    else if (audio_locked || (Retrieve_Value(Stream_Video, 0, Video_Standard)=="PAL" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:1:1"))
     {
         Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DVCPRO");
         Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "DVCPRO");

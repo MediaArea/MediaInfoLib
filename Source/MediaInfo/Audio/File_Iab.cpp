@@ -534,7 +534,7 @@ void File_Iab::Streams_Fill()
     Fill(Stream_Audio, 0, Audio_Format, "IAB");
     Fill(Stream_Audio, 0, Audio_Format_Info, "Immersive Audio Bitstream");
     if (Version!=(int16u)-1) //Not set if accepted from the frame header only or if the IAFrame element is empty
-        Fill(Stream_Audio, 0, Audio_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+        Fill(Stream_Audio, 0, Audio_Format_Version, "Version "+std::to_string(Version));
     if (SampleRate<4 && Iab_SampleRate[SampleRate])
         Fill(Stream_Audio, 0, Audio_SamplingRate, Iab_SampleRate[SampleRate]);
     if (BitDepth<4 && Iab_BitDepth[BitDepth])

@@ -1179,7 +1179,7 @@ void File_Ac4::Streams_Fill()
     Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, "Dolby AC-4");
     if (bitstream_version!=(int8u)-1)
     {
-        Fill(Stream_Audio, 0, Audio_Format_Version, __T("Version ")+Ztring::ToZtring(bitstream_version));
+        Fill(Stream_Audio, 0, Audio_Format_Version, "Version "+std::to_string(bitstream_version));
         Fill(Stream_Audio, 0, "bitstream_version", bitstream_version, 10, true);//TODO remove
         Fill_SetOptions(Stream_Audio, 0, "bitstream_version", "N NTN"); //TODO remove
     }

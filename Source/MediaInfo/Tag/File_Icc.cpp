@@ -417,7 +417,7 @@ void File_Icc::FileHeader_Parse()
     Fill(Stream_General, 0, General_Format, "ICC");
     if ((IsSub && Size>Buffer_Size) || (!IsSub && File_Size!=(int64u)-1 && Size>File_Size))
         Fill(Stream_General, 0, "Truncated", "Yes");
-    Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version_M)+__T('.')+Ztring::ToZtring(Version_m));
+    Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Version_M)+'.'+std::to_string(Version_m));
     if (Version_M!=2 && Version_M!=4)
     {
         ForceFinish(); //Tags are not parsed for other versions, nothing else to do (Finish() continues parsing if ParseSpeed>=1)

@@ -446,7 +446,7 @@ void File_CineForm::Read_Buffer_Continue()
         }
         //TODO: bit 2 field 1 only, bit 3 field 2 only, bit 4 Dominance (?)
         if (PixtureAspectRatioX && PixtureAspectRatioY)
-            Fill(Stream_Video, 0, Video_DisplayAspectRatio, ((float32)PixtureAspectRatioX)/PixtureAspectRatioY);
+            Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant(PixtureAspectRatioX)/PixtureAspectRatioY);
         Fill();
     FILLING_END();
     Finish();

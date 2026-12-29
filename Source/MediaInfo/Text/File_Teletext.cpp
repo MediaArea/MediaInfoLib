@@ -109,8 +109,8 @@ void File_Teletext::Streams_Finish()
         {
             std::map<std::string, Ztring>::iterator Info_Format=Teletext->second.Infos.find("Format");
             Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second==__T("Teletext"))?Stream_Other:Stream_Text);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID, Ztring::ToZtring(Teletext->first), true);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Ztring::ToZtring(Teletext->first), true);
+            Fill(StreamKind_Last, StreamPos_Last, General_ID, Teletext->first, 10, true);
+            Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Teletext->first, 10, true);
 
             for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {

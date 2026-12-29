@@ -118,7 +118,7 @@ void File_Dsf::Streams_Finish()
         int64u BaseFrequency=SamplingRate/Multiplier;
         if (BaseFrequency==48000 || BaseFrequency==44100)
         {
-            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, __T("DSD")+Ztring::ToZtring(Multiplier));
+            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, "DSD"+std::to_string(Multiplier));
             break;
         }
     }
@@ -258,7 +258,7 @@ void File_Dsf::fmt_()
     Skip_L4(                                                    "Reserved");
 
     FILLING_BEGIN();
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Version));
         if (FormatID<DSF_FormatID_Size)
             Fill(Stream_Audio, 0, Audio_Format, DSF_FormatID[FormatID]);
         else

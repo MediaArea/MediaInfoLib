@@ -273,9 +273,9 @@ void File_Hevc::Streams_Fill()
     }
     if (chroma_sample_loc_type_top_field != (int32u)-1)
     {
-    Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(chroma_sample_loc_type_top_field));
+    Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(chroma_sample_loc_type_top_field));
     if (chroma_sample_loc_type_bottom_field != (int32u)-1 && chroma_sample_loc_type_bottom_field != chroma_sample_loc_type_top_field)
-        Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(chroma_sample_loc_type_bottom_field));
+        Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(chroma_sample_loc_type_bottom_field));
     }
     Streams_Fill_AmbientViewingEnvironment();
 }
@@ -536,9 +536,9 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
     }
     if (num_units_in_tick && time_scale)
     {
-        float64 FrameRate=(float64)time_scale / num_units_in_tick;
+        Variant FrameRate=Variant(time_scale)/num_units_in_tick;
         if (Interlacement.SeparatedFields)
-            FrameRate/=2; //The tick is per coded picture, so for separated fields it is the field rate; report the frame rate (e.g. 25 fps for 50 fields/s), as for AVC
+            FrameRate=FrameRate/2; //The tick is per coded picture, so for separated fields it is the field rate; report the frame rate (e.g. 25 fps for 50 fields/s), as for AVC
         Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate);
     }
     if (vui_parameters)
@@ -546,10 +546,10 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
 
         if (vui_parameters->sar_width && vui_parameters->sar_height)
         {
-            auto PixelAspectRatio = ((float32)vui_parameters->sar_width) / vui_parameters->sar_height;
-            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
+            const Variant PixelAspectRatio=Variant(vui_parameters->sar_width)/vui_parameters->sar_height;
+            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, true);
             if (Width && Height)
-                Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise
+                Fill(Stream_Video, 0, Video_DisplayAspectRatio, PixelAspectRatio*Width/Height, true); //Exact
         }
 
         if (vui_parameters->flags[video_signal_type_present_flag])

@@ -221,7 +221,7 @@ void File_HuffYuv::FrameHeader()
             Fill(Stream_Video, 0, Video_BitDepth, bpp_override+1);
         }
 
-        Fill(Stream_Video, 0, Video_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+        Fill(Stream_Video, 0, Video_Format_Version, "Version "+std::to_string(Version));
 
         if (Version==2)
         {

@@ -252,11 +252,11 @@ void File_Gif::Read_Buffer_Continue()
         }
         Fill(StreamKind_Last, 0, "Width", Width);
         Fill(StreamKind_Last, 0, "Height", Height);
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), __T("GIF"));
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "GIF");
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format_Profile), Version);
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), __T("GIF")+Version);
         if (PixelAspectRatio)
-            Fill(StreamKind_Last, 0, "PixelAspectRatio", (((float)PixelAspectRatio)+15)/64);
+            Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant::Fraction(PixelAspectRatio+15, 64));
         if (RepeatCount != (int32u)-1) {
             if (RepeatCount == 0)
                 Fill(StreamKind_Last, 0, "RepeatCount", "Unlimited");

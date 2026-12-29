@@ -327,7 +327,7 @@ void File_Gxf::Streams_Finish()
 
         //We trust more the MPEG Video bitrate thant the rest
         //TODO: Chech why there is incohenrency (mainly about Material File size info in the sample)
-        if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video"))
+        if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video")
             Fill(Stream_Video, 0, Video_BitRate, Retrieve(Stream_Video, 0, Video_BitRate_Nominal));
     }
     if (Material_File_Size_IsValid)

@@ -2381,7 +2381,7 @@ void File__Analyze::Streams_Finish_Global()
     }
 
     //Exception
-    if (Retrieve(Stream_General, 0, General_Format)==__T("AC-3") && (Retrieve(Stream_General, 0, General_Format_Profile).find(__T("E-AC-3"))==0 || Retrieve(Stream_General, 0, General_Format_AdditionalFeatures).find(__T("Dep"))!=string::npos))
+    if (Retrieve_Value(Stream_General, 0, General_Format)=="AC-3" && (Retrieve(Stream_General, 0, General_Format_Profile).find(__T("E-AC-3"))==0 || Retrieve(Stream_General, 0, General_Format_AdditionalFeatures).find(__T("Dep"))!=string::npos))
     {
         //Using AC-3 extensions + E-AC-3 extensions + "eb3" specific extension
         Ztring Extensions=Retrieve(Stream_General, 0, General_Format_Extensions);
@@ -3052,6 +3052,16 @@ void File__Analyze::Streams_Finish_StreamOnly()
 }
 
 //---------------------------------------------------------------------------
+// Exact duration in milliseconds, nothing if it is not known
+static Variant Duration_FromFrameCount(const Variant& FrameCount, const Variant& FrameRate)
+{
+    const int64u FrameCount_Int=FrameCount;
+    if (!FrameCount_Int || !FrameRate.To_float64())
+        return Variant();
+    return Variant(FrameCount_Int)*1000/FrameRate;
+}
+
+//---------------------------------------------------------------------------
 void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
 {
     //Format
@@ -3061,37 +3071,27 @@ void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
     //BitRate from Duration and StreamSize
     if (StreamKind!=Stream_General && StreamKind!=Stream_Other && StreamKind!=Stream_Menu && Retrieve_IsEmpty(StreamKind, Pos, "BitRate") && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize)) && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration)))
     {
-        float64 Duration=0;
+        Variant Duration;
         if (StreamKind==Stream_Video && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameRate))
-        {
-            int64u FrameCount=Retrieve_Value(Stream_Video, Pos, Video_FrameCount);
-            float64 FrameRate=Retrieve_Value(Stream_Video, Pos, Video_FrameRate);
-            if (FrameCount && FrameRate)
-                Duration=FrameCount*1000/FrameRate; //More precise (example: 1 frame at 29.97 fps)
-        }
-        if (Duration==0)
-            Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration)).To_float64();
+            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
+        if (Duration.empty())
+            Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration));
         int64u StreamSize=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize));
-        if (Duration>0 && StreamSize>0)
-            Fill(StreamKind, Pos, "BitRate", StreamSize*8*1000/Duration, 0);
+        if (Duration.To_float64()>0 && StreamSize>0)
+            Fill(StreamKind, Pos, "BitRate", (Variant(StreamSize)*8000/Duration).Rounded());
     }
 
     //BitRate_Encoded from Duration and StreamSize_Encoded
     if (StreamKind!=Stream_General && StreamKind!=Stream_Other && StreamKind!=Stream_Menu && Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Encoded)) && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize_Encoded)) && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration)))
     {
-        float64 Duration=0;
+        Variant Duration;
         if (StreamKind==Stream_Video && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameRate))
-        {
-            int64u FrameCount=Retrieve_Value(Stream_Video, Pos, Video_FrameCount);
-            float64 FrameRate=Retrieve_Value(Stream_Video, Pos, Video_FrameRate);
-            if (FrameCount && FrameRate)
-                Duration=FrameCount*1000/FrameRate; //More precise (example: 1 frame at 29.97 fps)
-        }
-        if (Duration==0)
-            Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration)).To_float64();
+            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
+        if (Duration.empty())
+            Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration));
         int64u StreamSize_Encoded=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize_Encoded));
-        if (Duration>0)
-            Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Encoded), StreamSize_Encoded*8*1000/Duration, 0);
+        if (Duration.To_float64()>0)
+            Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_BitRate_Encoded), (Variant(StreamSize_Encoded)*8000/Duration).Rounded());
     }
 
     //Duration from Bitrate and StreamSize
@@ -3100,19 +3100,16 @@ void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
         int64u BitRate=Retrieve_Value(StreamKind, Pos, "BitRate");
         int64u StreamSize=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize));
         if (BitRate>0 && StreamSize>0)
-            Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration), ((float64)StreamSize)*8*1000/BitRate, 0);
+            Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration), (Variant(StreamSize)*8000/BitRate).Rounded());
     }
 
     //StreamSize from BitRate and Duration
     if (StreamKind!=Stream_Other && Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize)) && !Retrieve_IsEmpty(StreamKind, Pos, "BitRate") && !Retrieve_IsEmpty(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration)) && Retrieve(StreamKind, Pos, "BitRate").find(__T(" / "))==std::string::npos) //If not done the first time or by other routine
     {
-        float64 BitRate=Retrieve_Value(StreamKind, Pos, "BitRate");
-        float64 Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration));
-        if (BitRate>0 && Duration>0)
-        {
-            float64 StreamSize=BitRate*Duration/8/1000;
-            Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize), StreamSize, 0);
-        }
+        const Variant BitRate=Retrieve_Value(StreamKind, Pos, "BitRate");
+        const Variant Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration));
+        if (BitRate.To_float64()>0 && Duration.To_float64()>0)
+            Fill(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize), (BitRate*Duration/8000).Rounded());
     }
 
     //Bit rate and maximum bit rate
@@ -4005,10 +4002,10 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         }
         Fill(Stream_General, StreamPos, Parameter_Name ? Parameter_Name : Parameter_Source, Name.substr(0, Extra_Pos), true);
     };
-    if (Retrieve(Stream_General, StreamPos, General_Encoded_Application_Version) == __T("Unknown")) {
+    if (Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Version) == "Unknown") {
         Clear(Stream_General, StreamPos, General_Encoded_Application_Version);
     }
-    if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_Name) && Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName) == __T("Google")) {
+    if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_Name) && Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName) == "Google") {
         const auto& Application = Retrieve(Stream_General, StreamPos, General_Encoded_Application);
         if (Application.rfind(__T("HDR+ "), 0) == 0) {
             if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_Version)) {
@@ -4321,14 +4318,14 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     // Redundancy
     if (Retrieve_IsEmpty(Stream_General, 0, General_Encoded_Application_Name) && Retrieve_IsEmpty(Stream_General, 0, General_Encoded_Application))
     {
-        if (Retrieve(Stream_General, 0, General_Comment) == __T("Created with GIMP") || Retrieve(Stream_General, 0, General_Description) == __T("Created with GIMP"))
+        if (Retrieve_Value(Stream_General, 0, General_Comment) == "Created with GIMP" || Retrieve_Value(Stream_General, 0, General_Description) == "Created with GIMP")
             Fill(Stream_General, 0, General_Encoded_Application, "GIMP");
     }
-    if (Retrieve(Stream_General, 0, General_Encoded_Application_Name) == __T("GIMP") || Retrieve(Stream_General, 0, General_Encoded_Application) == __T("GIMP") || !Retrieve(Stream_General, 0, General_Encoded_Application).rfind(__T("GIMP ")))
+    if (Retrieve_Value(Stream_General, 0, General_Encoded_Application_Name) == "GIMP" || Retrieve_Value(Stream_General, 0, General_Encoded_Application) == "GIMP" || !Retrieve(Stream_General, 0, General_Encoded_Application).rfind(__T("GIMP ")))
     {
-        if (Retrieve(Stream_General, 0, General_Comment) == __T("Created with GIMP"))
+        if (Retrieve_Value(Stream_General, 0, General_Comment) == "Created with GIMP")
             Clear(Stream_General, StreamPos, General_Comment);
-        if (Retrieve(Stream_General, 0, General_Description) == __T("Created with GIMP"))
+        if (Retrieve_Value(Stream_General, 0, General_Description) == "Created with GIMP")
             Clear(Stream_General, StreamPos, General_Description);
     }
 
@@ -4472,10 +4469,10 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         }
         else
             DurationFromGeneral=false;
-        float64 FrameRate=Retrieve_Value(Stream_Video, Pos, Video_FrameRate);
-        if (Duration && FrameRate)
+        const Variant FrameRate=Retrieve_Value(Stream_Video, Pos, Video_FrameRate);
+        if (Duration && FrameRate.To_float64())
         {
-            Fill(Stream_Video, Pos, Video_FrameCount, Duration*FrameRate/1000, 0);
+            Fill(Stream_Video, Pos, Video_FrameCount, (FrameRate*Duration/1000).Rounded());
             if (DurationFromGeneral && Retrieve(Stream_Audio, Pos, Audio_Format)!=Retrieve(Stream_General, 0, General_Format))
             {
                 Fill(Stream_Video, Pos, "FrameCount_Source", "General_Duration");
@@ -4487,11 +4484,10 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
     //Duration from FrameCount and FrameRate
     if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Duration))
     {
-        int64u FrameCount=Retrieve_Value(Stream_Video, Pos, Video_FrameCount);
-        float64 FrameRate=Retrieve_Value(Stream_Video, Pos, Video_FrameRate);
-        if (FrameCount && FrameRate)
+        const Variant Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate));
+        if (!Duration.empty())
         {
-            Fill(Stream_Video, Pos, Video_Duration, FrameCount/FrameRate*1000, 0);
+            Fill(Stream_Video, Pos, Video_Duration, Duration.Rounded());
             Ztring Source=Retrieve(Stream_Video, Pos, "FrameCount_Source");
             if (!Source.empty())
             {
@@ -4505,25 +4501,27 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
     if (Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameRate))
     {
         int64u FrameCount=Retrieve_Value(Stream_Video, Pos, Video_FrameCount);
-        float64 Duration=Retrieve_Value(Stream_Video, Pos, Video_Duration).To_float64()/1000;
-        if (FrameCount && Duration)
-           Fill(Stream_Video, Pos, Video_FrameRate, FrameCount/Duration, 3);
+        const Variant Duration=Retrieve_Value(Stream_Video, Pos, Video_Duration);
+        if (FrameCount && Duration.To_float64())
+           Fill(Stream_Video, Pos, Video_FrameRate, Variant(FrameCount)*1000/Duration);
     }
 
     //Pixel Aspect Ratio forced from picture pixel size and Display Aspect Ratio
     if (Retrieve_IsEmpty(Stream_Video, Pos, Video_PixelAspectRatio))
     {
-        const Ztring& DAR_S=Retrieve(Stream_Video, Pos, Video_DisplayAspectRatio);
-        float DAR=DAR_S.To_float32();
-        float Width=Retrieve_Value(Stream_Video, Pos, Video_Width);
-        float Height=Retrieve_Value(Stream_Video, Pos, Video_Height);
-        if (DAR && Height && Width)
+        Variant DAR=Retrieve_Value(Stream_Video, Pos, Video_DisplayAspectRatio);
+        const Variant Width=Retrieve_Value(Stream_Video, Pos, Video_Width);
+        const Variant Height=Retrieve_Value(Stream_Video, Pos, Video_Height);
+        if (DAR.To_float64() && Height.To_float64() && Width.To_float64())
         {
-            if (DAR_S==__T("1.778"))
-                DAR=((float)16)/9; //More exact value
-            if (DAR_S==__T("1.333"))
-                DAR=((float)4)/3; //More exact value
-            Fill(Stream_Video, Pos, Video_PixelAspectRatio, DAR/(((float32)Width)/Height));
+            if (DAR.Type()!=Variant::Type_Fraction) //Else it is already exact
+            {
+                if (DAR=="1.778")
+                    DAR=Variant::Fraction(16, 9);
+                else if (DAR=="1.333")
+                    DAR=Variant::Fraction(4, 3);
+            }
+            Fill(Stream_Video, Pos, Video_PixelAspectRatio, DAR*Height/Width);
         }
     }
 
@@ -4532,32 +4530,32 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         Fill(Stream_Video, Pos, Video_PixelAspectRatio, 1.000);
 
     //Standard
-    if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Standard) && (Retrieve(Stream_Video, Pos, Video_Width)==__T("720") || Retrieve(Stream_Video, Pos, Video_Width)==__T("704")))
+    if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Standard) && (Retrieve_Value(Stream_Video, Pos, Video_Width)=="720" || Retrieve_Value(Stream_Video, Pos, Video_Width)=="704"))
     {
-             if (Retrieve(Stream_Video, Pos, Video_Height)==__T("576") && Retrieve(Stream_Video, Pos, Video_FrameRate)==__T("25.000"))
+             if (Retrieve_Value(Stream_Video, Pos, Video_Height)=="576" && Retrieve_Value(Stream_Video, Pos, Video_FrameRate)=="25.000")
             Fill(Stream_Video, Pos, Video_Standard, "PAL");
-        else if ((Retrieve(Stream_Video, Pos, Video_Height)==__T("486") || Retrieve(Stream_Video, Pos, Video_Height)==__T("480")) && Retrieve(Stream_Video, Pos, Video_FrameRate)==__T("29.970"))
+        else if ((Retrieve_Value(Stream_Video, Pos, Video_Height)=="486" || Retrieve_Value(Stream_Video, Pos, Video_Height)=="480") && Retrieve_Value(Stream_Video, Pos, Video_FrameRate)=="29.970")
             Fill(Stream_Video, Pos, Video_Standard, "NTSC");
     }
-    if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Standard) && Retrieve(Stream_Video, Pos, Video_Width)==__T("352"))
+    if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Standard) && Retrieve_Value(Stream_Video, Pos, Video_Width)=="352")
     {
-             if ((Retrieve(Stream_Video, Pos, Video_Height)==__T("576") || Retrieve(Stream_Video, Pos, Video_Height)==__T("288")) && Retrieve(Stream_Video, Pos, Video_FrameRate)==__T("25.000"))
+             if ((Retrieve_Value(Stream_Video, Pos, Video_Height)=="576" || Retrieve_Value(Stream_Video, Pos, Video_Height)=="288") && Retrieve_Value(Stream_Video, Pos, Video_FrameRate)=="25.000")
             Fill(Stream_Video, Pos, Video_Standard, "PAL");
-        else if ((Retrieve(Stream_Video, Pos, Video_Height)==__T("486") || Retrieve(Stream_Video, Pos, Video_Height)==__T("480") || Retrieve(Stream_Video, Pos, Video_Height)==__T("243") || Retrieve(Stream_Video, Pos, Video_Height)==__T("240")) && Retrieve(Stream_Video, Pos, Video_FrameRate)==__T("29.970"))
+        else if ((Retrieve_Value(Stream_Video, Pos, Video_Height)=="486" || Retrieve_Value(Stream_Video, Pos, Video_Height)=="480" || Retrieve_Value(Stream_Video, Pos, Video_Height)=="243" || Retrieve_Value(Stream_Video, Pos, Video_Height)=="240") && Retrieve_Value(Stream_Video, Pos, Video_FrameRate)=="29.970")
             Fill(Stream_Video, Pos, Video_Standard, "NTSC");
     }
 
     //Known ScanTypes
     if (Retrieve_IsEmpty(Stream_Video, Pos, Video_ScanType)
-     && (Retrieve(Stream_Video, Pos, Video_Format)==__T("RED")
-      || Retrieve(Stream_Video, Pos, Video_Format)==__T("CineForm")
-      || Retrieve(Stream_Video, Pos, Video_Format)==__T("DPX")
-      || Retrieve(Stream_Video, Pos, Video_Format)==__T("EXR")))
+     && (Retrieve_Value(Stream_Video, Pos, Video_Format)=="RED"
+      || Retrieve_Value(Stream_Video, Pos, Video_Format)=="CineForm"
+      || Retrieve_Value(Stream_Video, Pos, Video_Format)=="DPX"
+      || Retrieve_Value(Stream_Video, Pos, Video_Format)=="EXR"))
             Fill(Stream_Video, Pos, Video_ScanType, "Progressive");
 
     //Useless chroma subsampling
-    if (Retrieve(Stream_Video, Pos, Video_ColorSpace)==__T("RGB")
-     && Retrieve(Stream_Video, Pos, Video_ChromaSubsampling)==__T("4:4:4"))
+    if (Retrieve_Value(Stream_Video, Pos, Video_ColorSpace)=="RGB"
+     && Retrieve_Value(Stream_Video, Pos, Video_ChromaSubsampling)=="4:4:4")
         Clear(Stream_Video, Pos, Video_ChromaSubsampling);
 
     //Chroma subsampling position
@@ -4734,8 +4732,8 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
 
     //Commercial name
     if ((!Retrieve_IsEmpty(Stream_Video, Pos, Video_BitDepth) && Retrieve_Value(Stream_Video, Pos, Video_BitDepth).To_int64u()<10) //e.g. ProRes has not bitdepth info
-     || Retrieve(Stream_Video, Pos, Video_colour_primaries)!=__T("BT.2020")
-     || Retrieve(Stream_Video, Pos, Video_transfer_characteristics)!=__T("PQ")
+     || Retrieve_Value(Stream_Video, Pos, Video_colour_primaries)!="BT.2020"
+     || Retrieve_Value(Stream_Video, Pos, Video_transfer_characteristics)!="PQ"
      || Retrieve_IsEmpty(Stream_Video, Pos, Video_MasteringDisplay_ColorPrimaries))
     {
         //We actually fill HDR10/HDR10+ by default, so it is removed if not fitting in the color related rules, per HDR format (e.g. after Dolby Vision)
@@ -4752,7 +4750,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
             if (i!=DolbyVision_Pos && Compatibility.rfind(__T("HDR10"), 0)==0)
             {
                 //If HDR10+ Profile A with HLG, it is actually HLG+
-                if (Retrieve(Stream_Video, Pos, Video_transfer_characteristics)==__T("HLG") && Compatibility.rfind(__T("HDR10+ Profile A"), 0)==0)
+                if (Retrieve_Value(Stream_Video, Pos, Video_transfer_characteristics)=="HLG" && Compatibility.rfind(__T("HDR10+ Profile A"), 0)==0)
                     Compatibility=__T("HLG+");
                 else
                     Compatibility.clear();
@@ -4844,7 +4842,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
         }
     }
     #if defined(MEDIAINFO_VC3_YES)
-        if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Format_Commercial_IfAny) && Retrieve(Stream_Video, Pos, Video_Format)==__T("VC-3") && Retrieve(Stream_Video, Pos, Video_Format_Profile).find(__T("HD"))==0)
+        if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Format_Commercial_IfAny) && Retrieve_Value(Stream_Video, Pos, Video_Format)=="VC-3" && Retrieve(Stream_Video, Pos, Video_Format_Profile).find(__T("HD"))==0)
         {
             //http://www.avid.com/static/resources/US/documents/dnxhd.pdf
             int64u Height=Retrieve_Value(Stream_Video, Pos, Video_Height);
@@ -4967,7 +4965,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
                     Fill(Stream_Video, Pos, Video_Format_Commercial_IfAny, __T("DNxHD ")+Ztring::ToZtring(BitRate_Final)+(BitDepth==10?__T("x"):__T(""))); //"x"=10-bit
             }
         }
-        if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Format_Commercial_IfAny) && Retrieve(Stream_Video, Pos, Video_Format)==__T("VC-3") && Retrieve(Stream_Video, Pos, Video_Format_Profile).find(__T("RI@"))==0)
+        if (Retrieve_IsEmpty(Stream_Video, Pos, Video_Format_Commercial_IfAny) && Retrieve_Value(Stream_Video, Pos, Video_Format)=="VC-3" && Retrieve(Stream_Video, Pos, Video_Format_Profile).find(__T("RI@"))==0)
         {
             Fill(Stream_Video, Pos, Video_Format_Commercial_IfAny, __T("DNxHR ")+Retrieve(Stream_Video, Pos, Video_Format_Profile).substr(3));
         }
@@ -4984,7 +4982,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
         Clear(Stream_Audio, Pos, Audio_BitRate_Encoded);
 
     //PCM with samples stored in more bits than their bit depth: the stream size from the container may be the encoded one
-    if (Retrieve(Stream_Audio, Pos, Audio_Format)==__T("PCM") && Retrieve_IsEmpty(Stream_Audio, Pos, Audio_StreamSize_Encoded))
+    if (Retrieve_Value(Stream_Audio, Pos, Audio_Format)=="PCM" && Retrieve_IsEmpty(Stream_Audio, Pos, Audio_StreamSize_Encoded))
     {
         float64 BitRate=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate);
         float64 BitRate_Encoded=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Encoded);
@@ -4998,7 +4996,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     }
 
     //Dolby ED2 merge
-    if (Retrieve(Stream_Audio, Pos, Audio_Format)==__T("Dolby ED2"))
+    if (Retrieve_Value(Stream_Audio, Pos, Audio_Format)=="Dolby ED2")
     {
         int64u BitRate=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate);
         int64u BitRate_Encoded=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Encoded);
@@ -5010,7 +5008,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
             Ztring OtherStreamOrder;
             Ztring OtherID;
             Ztring OtherID_String;
-            if (Retrieve(Stream_Audio, i, Audio_Format)==__T("Dolby ED2"))
+            if (Retrieve_Value(Stream_Audio, i, Audio_Format)=="Dolby ED2")
             {
                 //if (Retrieve_Value(Stream_Audio, i, Audio_Channel_s_).To_int64u())
                 if (!Retrieve_IsEmpty(Stream_Audio, i, "Presentation0"))
@@ -5021,8 +5019,8 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
                 OtherID_String =Retrieve(Stream_Audio, i, Audio_ID_String);
             }
             if (i+7<Count_Get(Stream_Audio) // 8 tracks Dolby E
-             && Retrieve(Stream_Audio, i  , Audio_Format)==__T("Dolby E")
-             && Retrieve(Stream_Audio, i+7, Audio_Format)==__T("Dolby E"))
+             && Retrieve_Value(Stream_Audio, i  , Audio_Format)=="Dolby E"
+             && Retrieve_Value(Stream_Audio, i+7, Audio_Format)=="Dolby E")
             {
                 Ztring NextStreamOrder=Retrieve(Stream_Audio, i, Audio_StreamOrder);
                 Ztring NextID=Retrieve(Stream_Audio, i, Audio_ID);
@@ -5067,7 +5065,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
             else
             {
                 Ztring CurrentID_String=Retrieve(Stream_Audio, Pos, Audio_ID_String);
-                if (Retrieve(Stream_General, 0, General_Format)==__T("MPEG-TS"))
+                if (Retrieve_Value(Stream_General, 0, General_Format)=="MPEG-TS")
                 {
                     auto ProgramSeparator=OtherStreamOrder.find(__T('-'));
                     if (ProgramSeparator!=string::npos)
@@ -5156,19 +5154,19 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     //SamplingCount
     if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_SamplingCount))
     {
-        float64 Duration=Retrieve_Value(Stream_Audio, Pos, Audio_Duration);
+        Variant Duration=Retrieve_Value(Stream_Audio, Pos, Audio_Duration);
         bool DurationFromGeneral; 
-        if (Duration==0)
+        if (!Duration.To_float64())
         {
-            Duration=Retrieve_Value(Stream_General, 0, General_Duration).To_float64();
+            Duration=Retrieve_Value(Stream_General, 0, General_Duration);
             DurationFromGeneral=Retrieve(Stream_General, 0, General_Format)!=Retrieve(Stream_Audio, Pos, Audio_Format);
         }
         else
             DurationFromGeneral=false;
-        float64 SamplingRate=Retrieve_Value(Stream_Audio, Pos, Audio_SamplingRate);
-        if (Duration && SamplingRate)
+        const Variant SamplingRate=Retrieve_Value(Stream_Audio, Pos, Audio_SamplingRate);
+        if (Duration.To_float64() && SamplingRate.To_float64())
         {
-            Fill(Stream_Audio, Pos, Audio_SamplingCount, Duration/1000*SamplingRate, 0);
+            Fill(Stream_Audio, Pos, Audio_SamplingCount, (Duration*SamplingRate/1000).Rounded());
             if (DurationFromGeneral && Retrieve(Stream_Audio, Pos, Audio_Format)!=Retrieve(Stream_General, 0, General_Format))
             {
                 Fill(Stream_Audio, Pos, "SamplingCount_Source", "General_Duration");
@@ -5191,37 +5189,37 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     //SamplingRate
     if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_SamplingRate))
     {
-        float64 BitDepth=Retrieve_Value(Stream_Audio, Pos, Audio_BitDepth);
-        float64 Channels=Retrieve_Value(Stream_Audio, Pos, Audio_Channel_s_);
-        float64 BitRate=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate);
-        if (BitDepth && Channels && BitRate)
-            Fill(Stream_Audio, Pos, Audio_SamplingRate, BitRate/Channels/BitDepth, 0);
+        const Variant BitDepth=Retrieve_Value(Stream_Audio, Pos, Audio_BitDepth);
+        const Variant Channels=Retrieve_Value(Stream_Audio, Pos, Audio_Channel_s_);
+        const Variant BitRate=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate);
+        if (BitDepth.To_float64() && Channels.To_float64() && BitRate.To_float64())
+            Fill(Stream_Audio, Pos, Audio_SamplingRate, (BitRate/Channels/BitDepth).Rounded());
     }
 
     //SamplesPerFrames
     if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_SamplesPerFrame))
     {
-        float64 FrameRate=Retrieve_Value(Stream_Audio, Pos, Audio_FrameRate);
-        float64 SamplingRate=0;
+        const Variant FrameRate=Retrieve_Value(Stream_Audio, Pos, Audio_FrameRate);
+        Variant SamplingRate;
         ZtringList SamplingRates;
         SamplingRates.Separator_Set(0, " / ");
         SamplingRates.Write(Retrieve(Stream_Audio, Pos, Audio_SamplingRate));
         for (size_t i=0; i<SamplingRates.size(); ++i)
         {
-            SamplingRate = SamplingRates[i].To_float64();
-            if (SamplingRate)
+            SamplingRate=Variant::From_Text(SamplingRates[i]);
+            if (SamplingRate.To_float64())
                 break; // Using the first valid one
         }
-        if (FrameRate && SamplingRate && FrameRate!=SamplingRate)
+        if (FrameRate.To_float64() && SamplingRate.To_float64() && FrameRate.To_float64()!=SamplingRate.To_float64())
         {
-            float64 SamplesPerFrameF=SamplingRate/FrameRate;
-            Ztring SamplesPerFrame;
+            Variant SamplesPerFrame=SamplingRate/FrameRate;
+            const float64 SamplesPerFrameF=SamplesPerFrame;
             if (SamplesPerFrameF>1601 && SamplesPerFrameF<1602)
-                SamplesPerFrame = __T("1601.6"); // Usually this is 29.970 fps PCM. TODO: check if it is OK in all cases
+                SamplesPerFrame=Variant::Decimal(16016, 1); // Usually this is 29.970 fps PCM. TODO: check if it is OK in all cases
             else if (SamplesPerFrameF>800 && SamplesPerFrameF<801)
-                SamplesPerFrame = __T("800.8"); // Usually this is 59.940 fps PCM. TODO: check if it is OK in all cases
+                SamplesPerFrame=Variant::Decimal(8008, 1); // Usually this is 59.940 fps PCM. TODO: check if it is OK in all cases
             else
-                SamplesPerFrame.From_Number(SamplesPerFrameF, 0);
+                SamplesPerFrame=SamplesPerFrame.Rounded();
             Fill(Stream_Audio, Pos, Audio_SamplesPerFrame, SamplesPerFrame);
         }
     }
@@ -5273,13 +5271,13 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     //Duration
     if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Duration))
     {
-        float64 SamplingRate=Retrieve_Value(Stream_Audio, Pos, Audio_SamplingRate);
-        if (SamplingRate)
+        const Variant SamplingRate=Retrieve_Value(Stream_Audio, Pos, Audio_SamplingRate);
+        if (SamplingRate.To_float64())
         {
-            float64 Duration=Retrieve_Value(Stream_Audio, Pos, Audio_SamplingCount).To_float64()*1000/SamplingRate;
-            if (Duration)
+            const Variant Duration=Retrieve_Value(Stream_Audio, Pos, Audio_SamplingCount)*1000/SamplingRate;
+            if (Duration.To_float64())
             {
-                Fill(Stream_Audio, Pos, Audio_Duration, Duration, 0);
+                Fill(Stream_Audio, Pos, Audio_Duration, Duration.Rounded());
                 Ztring Source=Retrieve(Stream_Audio, Pos, "SamplingCount_Source");
                 if (!Source.empty())
                 {
@@ -5291,19 +5289,19 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     }
 
     //Stream size
-    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_StreamSize) && Retrieve(Stream_Audio, Pos, Audio_BitRate_Mode)==__T("CBR"))
+    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_StreamSize) && Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Mode)=="CBR")
     {
-        float64 Duration=Retrieve_Value(Stream_Audio, Pos, Audio_Duration);
-        float64 BitRate=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate);
-        if (Duration && BitRate)
-            Fill(Stream_Audio, Pos, Audio_StreamSize, Duration*BitRate/8/1000, 0, true);
+        const Variant Duration=Retrieve_Value(Stream_Audio, Pos, Audio_Duration);
+        const Variant BitRate=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate);
+        if (Duration.To_float64() && BitRate.To_float64())
+            Fill(Stream_Audio, Pos, Audio_StreamSize, (Duration*BitRate/8000).Rounded(), true);
     }
-    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_StreamSize_Encoded) && !Retrieve_IsEmpty(Stream_Audio, Pos, Audio_BitRate_Encoded) && Retrieve(Stream_Audio, Pos, Audio_BitRate_Mode)==__T("CBR"))
+    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_StreamSize_Encoded) && !Retrieve_IsEmpty(Stream_Audio, Pos, Audio_BitRate_Encoded) && Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Mode)=="CBR")
     {
-        float64 Duration=Retrieve_Value(Stream_Audio, Pos, Audio_Duration);
-        float64 BitRate_Encoded=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Encoded);
-        if (Duration)
-            Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, Duration*BitRate_Encoded/8/1000, 0, true);
+        const Variant Duration=Retrieve_Value(Stream_Audio, Pos, Audio_Duration);
+        const Variant BitRate_Encoded=Retrieve_Value(Stream_Audio, Pos, Audio_BitRate_Encoded);
+        if (Duration.To_float64())
+            Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, (Duration*BitRate_Encoded/8000).Rounded(), true);
     }
 
     //CBR/VBR
@@ -5315,14 +5313,14 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     }
 
     //Commercial name
-    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Format_Commercial_IfAny) && Retrieve(Stream_Audio, Pos, Audio_Format)==__T("USAC") && Retrieve(Stream_Audio, Pos, Audio_Format_Profile).rfind(__T("Extended HE AAC@"), 0)==0)
+    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Format_Commercial_IfAny) && Retrieve_Value(Stream_Audio, Pos, Audio_Format)=="USAC" && Retrieve(Stream_Audio, Pos, Audio_Format_Profile).rfind(__T("Extended HE AAC@"), 0)==0)
     {
         Fill(Stream_Audio, Pos, Audio_Format_Commercial_IfAny, "xHE-AAC");
     }
 
     //Timestamp to timecode
     auto FramesPerSecondF=Retrieve_Value(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate").To_float32();
-    auto DropFrame=Retrieve(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate_DropFrame")==__T("Yes");
+    auto DropFrame=Retrieve_Value(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate_DropFrame")=="Yes";
     auto SamplingRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
     const auto& FirstFrameOfAction=Retrieve(Stream_Audio, 0, "Dolby_Atmos_Metadata FirstFrameOfAction");
     if (!FirstFrameOfAction.empty())
@@ -5351,9 +5349,9 @@ void File__Analyze::Streams_Finish_StreamOnly_Text(size_t Pos)
     if (Retrieve_IsEmpty(Stream_Text, Pos, Text_FrameRate))
     {
         int64u FrameCount=Retrieve_Value(Stream_Text, Pos, Text_FrameCount);
-        float64 Duration=Retrieve_Value(Stream_Text, Pos, Text_Duration).To_float64()/1000;
-        if (FrameCount && Duration)
-           Fill(Stream_Text, Pos, Text_FrameRate, FrameCount/Duration, 3);
+        const Variant Duration=Retrieve_Value(Stream_Text, Pos, Text_Duration);
+        if (FrameCount && Duration.To_float64())
+           Fill(Stream_Text, Pos, Text_FrameRate, Variant(FrameCount)*1000/Duration);
     }
 
     //FrameCount from Duration and FrameRate
@@ -5377,8 +5375,8 @@ void File__Analyze::Streams_Finish_StreamOnly_Image(size_t Pos)
     //Commercial name
     if (Retrieve(Stream_Image, Pos, Image_HDR_Format_Compatibility).rfind(__T("HDR10"), 0)==0
      && ((!Retrieve_IsEmpty(Stream_Image, Pos, Image_BitDepth) && Retrieve_Value(Stream_Image, Pos, Image_BitDepth).To_int64u()<10) //e.g. ProRes has not bitdepth info
-      || Retrieve(Stream_Image, Pos, Image_colour_primaries)!=__T("BT.2020")
-      || Retrieve(Stream_Image, Pos, Image_transfer_characteristics)!=__T("PQ")
+      || Retrieve_Value(Stream_Image, Pos, Image_colour_primaries)!="BT.2020"
+      || Retrieve_Value(Stream_Image, Pos, Image_transfer_characteristics)!="PQ"
       || Retrieve_IsEmpty(Stream_Image, Pos, Image_MasteringDisplay_ColorPrimaries)
         ))
     {
@@ -5516,22 +5514,17 @@ void File__Analyze::Streams_Finish_InterStreams()
     //OverallBitRate if Duration
     if (Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()!=0 && !Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
     {
-        float64 Duration=0;
+        Variant Duration;
         if (Count_Get(Stream_Video)==1 && Retrieve(Stream_General, 0, General_Duration)==Retrieve(Stream_Video, 0, General_Duration) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameRate))
-        {
-            int64u FrameCount=Retrieve_Value(Stream_Video, 0, Video_FrameCount);
-            float64 FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
-            if (FrameCount && FrameRate)
-                Duration=FrameCount*1000/FrameRate; //More precise (example: 1 frame at 29.97 fps)
-        }
-        if (Duration==0)
-            Duration=Retrieve_Value(Stream_General, 0, General_Duration).To_float64();
-        Fill(Stream_General, 0, General_OverallBitRate, Retrieve_Value(Stream_General, 0, General_FileSize).To_int64u()*8*1000/Duration, 0);
+            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, 0, Video_FrameCount), Retrieve_Value(Stream_Video, 0, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
+        if (Duration.empty())
+            Duration=Retrieve_Value(Stream_General, 0, General_Duration);
+        Fill(Stream_General, 0, General_OverallBitRate, (Retrieve_Value(Stream_General, 0, General_FileSize)*8000/Duration).Rounded());
     }
 
     //Duration if OverallBitRate
     if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_Value(Stream_General, 0, General_OverallBitRate).To_int64u()!=0 && !Retrieve_IsEmpty(Stream_General, 0, General_FileSize)) //Unknown file size (e.g. stdin): no duration
-        Fill(Stream_General, 0, General_Duration, Retrieve_Value(Stream_General, 0, General_FileSize).To_float64()*8*1000/Retrieve_Value(Stream_General, 0, General_OverallBitRate).To_float64(), 0);
+        Fill(Stream_General, 0, General_Duration, (Retrieve_Value(Stream_General, 0, General_FileSize)*8000/Retrieve_Value(Stream_General, 0, General_OverallBitRate)).Rounded());
 
     //Video bitrate can be the nominal one if <4s (bitrate estimation is not enough precise
     if (Count_Get(Stream_Video)==1 && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()<4000)
@@ -5714,9 +5707,9 @@ void File__Analyze::Streams_Finish_InterStreams()
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             {
                 IsValid=true;
-                if (Retrieve((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Mode))!=__T("CBR"))
+                if (Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Mode))!="CBR")
                     IsCBR=false;
-                if (Retrieve((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Mode))==__T("VBR"))
+                if (Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_BitRate_Mode))=="VBR")
                     IsVBR=true;
             }
         }

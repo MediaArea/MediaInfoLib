@@ -1687,9 +1687,9 @@ void File_Av2::content_interpretation_obu()
         FullRange = ci_full_range_flag;
     }
     if (ci_chroma_sample_position_present_flag) {
-        Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(ci_chroma_sample_position_top));
+        Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(ci_chroma_sample_position_top));
         if (ci_scan_type_idc != 1 && ci_chroma_sample_position_bottom != ci_chroma_sample_position_top)
-            Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(ci_chroma_sample_position_bottom));
+            Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(ci_chroma_sample_position_bottom));
     }
     if (ci_timing_info_present_flag) {
         Fill(Stream_Video, 0, Video_FrameRate, framerate, 3);

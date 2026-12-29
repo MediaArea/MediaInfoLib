@@ -1329,7 +1329,7 @@ void File_DolbyE::Streams_Fill_ED2()
 
         const substream_mapping& S=substream_mappings[DynObjects.size()+p];
         {
-            Fill(Stream_Audio, 0, (P+" SubtstreamIdChannel").c_str(), Ztring::ToZtring(S.substream_id)+__T('-')+Ztring::ToZtring(S.channel_index));
+            Fill(Stream_Audio, 0, (P+" SubtstreamIdChannel").c_str(), std::to_string(S.substream_id)+'-'+std::to_string(S.channel_index));
             Fill_SetOptions(Stream_Audio, 0, (P+" SubtstreamIdChannel").c_str(), "Y NTY");
         }
     }
@@ -1483,7 +1483,7 @@ void File_DolbyE::Streams_Fill_ED2()
 
         const substream_mapping& S=substream_mappings[p];
         {
-            Fill(Stream_Audio, 0, (P+" SubtstreamIdChannel").c_str(), Ztring::ToZtring(S.substream_id)+__T('-')+Ztring::ToZtring(S.channel_index));
+            Fill(Stream_Audio, 0, (P+" SubtstreamIdChannel").c_str(), std::to_string(S.substream_id)+'-'+std::to_string(S.channel_index));
             Fill_SetOptions(Stream_Audio, 0, (P+" SubtstreamIdChannel").c_str(), "Y NTY");
         }
     }
@@ -3678,7 +3678,7 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                 {
                     Fill(Stream_Audio, program, "AC3_Metadata BitRate", AC3_BitRate[meta[ac3_datarate]]*1000);
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata BitRate", "N NTY");
-                    Fill(Stream_Audio, program, "AC3_Metadata BitRate/String", Ztring::ToZtring(AC3_BitRate[meta[ac3_datarate]])+__T(" kbps"));
+                    Fill(Stream_Audio, program, "AC3_Metadata BitRate/String", std::to_string(AC3_BitRate[meta[ac3_datarate]])+" kbps");
                     Fill_SetOptions(Stream_Audio, program, "AC3_Metadata BitRate/String", "Y NTN");
                 }
                 Fill(Stream_Audio, program, "AC3_Metadata ServiceKind", AC3_Mode[AC3_Mode_Pos(meta[ac3_bsmod], meta[ac3_acmod])]);
@@ -3716,7 +3716,7 @@ void File_DolbyE::ac3_metadata_subsegment(bool xbsi)
                 // Metadata
                 Fill(Stream_Audio, program, "AC3_Metadata dialnorm", meta[ac3_dialnorm]==0?-31:-(int)meta[ac3_dialnorm]);
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata dialnorm", "N NT");
-                Fill(Stream_Audio, program, "AC3_Metadata dialnorm/String", Ztring::ToZtring(meta[ac3_dialnorm]==0?-31:-(int)meta[ac3_dialnorm])+__T(" dB"));
+                Fill(Stream_Audio, program, "AC3_Metadata dialnorm/String", std::to_string(meta[ac3_dialnorm]==0?-31:-(int)meta[ac3_dialnorm])+" dB");
                 Fill_SetOptions(Stream_Audio, program, "AC3_Metadata dialnorm/String", "Y NTN");
                 if (meta[ac3_compre])
                 {

@@ -725,12 +725,12 @@ void File_MpegTs::Streams_Update_Programs()
     //Commercial name
     if (Count_Get(Stream_Video)==1
      && Count_Get(Stream_Audio)==1
-     && Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video")
+     && Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video"
      && Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny).find(__T("HDV"))==0
-     && Retrieve(Stream_Audio, 0, Audio_Format)==__T("MPEG Audio")
-     && Retrieve(Stream_Audio, 0, Audio_Format_Version)==__T("Version 1")
-     && Retrieve(Stream_Audio, 0, Audio_Format_Profile)==__T("Layer 2")
-     && Retrieve(Stream_Audio, 0, Audio_BitRate)==__T("384000"))
+     && Retrieve_Value(Stream_Audio, 0, Audio_Format)=="MPEG Audio"
+     && Retrieve_Value(Stream_Audio, 0, Audio_Format_Version)=="Version 1"
+     && Retrieve_Value(Stream_Audio, 0, Audio_Format_Profile)=="Layer 2"
+     && Retrieve_Value(Stream_Audio, 0, Audio_BitRate)=="384000")
         Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
 }
 
@@ -951,7 +951,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
 
                 //Special case: Preselections
                 string First=Info->first;
-                if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve((stream_t)Stream_Audio, StreamPos, Audio_Format)==__T("AC-4"))
+                if ((stream_t)StreamKind==Stream_Audio && First.rfind("Preselection", 12)==0 && Retrieve_Value((stream_t)Stream_Audio, StreamPos, Audio_Format)=="AC-4")
                 {
                     const Variant& More=(*Stream_More)[Stream_Audio][StreamPos];
                     size_t Count=More.size();
@@ -1068,7 +1068,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
             if (Temp->SubStream_pid!=0x0000) //Wit a substream
             {
                 Ztring Format_Profile=Retrieve(Stream_Video, StreamPos, Video_Format_Profile);
-                Fill(Stream_Video, StreamPos, Video_ID, Ztring::ToZtring(Temp->SubStream_pid)+__T(" / ")+Ztring::ToZtring(StreamID), true);
+                Fill(Stream_Video, StreamPos, Video_ID, std::to_string(Temp->SubStream_pid)+" / "+std::to_string(StreamID), true);
                 Fill(Stream_Video, StreamPos, Video_ID_String, Decimal_Hexa(Temp->SubStream_pid)+__T(" / ")+Decimal_Hexa(StreamID), true);
                 if (!Format_Profile.empty() && Complete_Stream->Streams[Temp->SubStream_pid] && Complete_Stream->Streams[Temp->SubStream_pid]->Parser)
                     Fill(Stream_Video, StreamPos, Video_Format_Profile, Complete_Stream->Streams[Temp->SubStream_pid]->Parser->Retrieve(Stream_Video, 0, Video_Format_Profile)+__T(" / ")+Format_Profile, true);
@@ -1168,7 +1168,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
         {
             std::map<std::string, Ztring>::iterator Info_Format=Teletext->second.Infos.find("Format");
             Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second==__T("Teletext"))?Stream_Other:Stream_Text);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID, Ztring::ToZtring(StreamID)+__T('-')+Ztring::ToZtring(Teletext->first), true);
+            Fill(StreamKind_Last, StreamPos_Last, General_ID, std::to_string(StreamID)+'-'+std::to_string(Teletext->first), true);
             Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Decimal_Hexa(StreamID)+__T('-')+Ztring::ToZtring(Teletext->first), true);
 
             for (size_t Pos=0; Pos<Temp->program_numbers.size(); Pos++)
@@ -1234,7 +1234,7 @@ void File_MpegTs::Streams_Update_Programs_StreamOrder(size_t StreamID, stream_t 
             complete_stream::transport_stream::program &Program=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[program_number];
             for (size_t elementary_PID_Pos=0; elementary_PID_Pos<Program.elementary_PIDs.size(); ++elementary_PID_Pos)
                 if (Program.elementary_PIDs[elementary_PID_Pos]==StreamID)
-                    Fill(StreamKind, StreamPos, General_StreamOrder, Ztring::ToZtring(programs_List_Pos)+__T('-')+Ztring::ToZtring(elementary_PID_Pos));
+                    Fill(StreamKind, StreamPos, General_StreamOrder, std::to_string(programs_List_Pos)+'-'+std::to_string(elementary_PID_Pos));
         }
     }
 }
@@ -1301,7 +1301,7 @@ void File_MpegTs::Streams_Update_Programs_DolbyVision_EL(size_t StreamID, size_t
     DolbyVision_EL_Merge(*EL->Parser, 0, &EL->Infos, StreamPos);
 
     //Identifiers of both PIDs
-    Fill(Stream_Video, StreamPos, Video_ID, Ztring::ToZtring(StreamID)+__T(" / ")+Ztring::ToZtring(EL_pid), true);
+    Fill(Stream_Video, StreamPos, Video_ID, std::to_string(StreamID)+" / "+std::to_string(EL_pid), true);
     Fill(Stream_Video, StreamPos, Video_ID_String, Decimal_Hexa(StreamID)+__T(" / ")+Decimal_Hexa(EL_pid), true);
 }
 

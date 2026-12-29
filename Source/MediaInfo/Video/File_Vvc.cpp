@@ -400,10 +400,10 @@ void File_Vvc::Streams_Fill(const seq_parameter_set_struct& seq_parameter_set_It
     {
         if (vui_parameters_Item.sar_width && vui_parameters_Item.sar_height)
         {
-            auto PixelAspectRatio=((float32)vui_parameters_Item.sar_width)/vui_parameters_Item.sar_height;
-            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
+            const Variant PixelAspectRatio=Variant(vui_parameters_Item.sar_width)/vui_parameters_Item.sar_height;
+            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, true);
             if (Width && Height)
-                Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise
+                Fill(Stream_Video, 0, Video_DisplayAspectRatio, PixelAspectRatio*Width/Height, true); //Exact
         }
 
         if (vui_parameters_Item.colour_description_present_flag)
@@ -414,12 +414,12 @@ void File_Vvc::Streams_Fill(const seq_parameter_set_struct& seq_parameter_set_It
 
         //Chroma sample location, 6 is unspecified
         if (vui_parameters_Item.chroma_sample_loc_type_frame<6)
-            Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ")+Ztring::ToZtring(vui_parameters_Item.chroma_sample_loc_type_frame));
+            Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters_Item.chroma_sample_loc_type_frame));
         else if (vui_parameters_Item.chroma_sample_loc_type_top_field<6)
         {
-            Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ")+Ztring::ToZtring(vui_parameters_Item.chroma_sample_loc_type_top_field));
+            Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters_Item.chroma_sample_loc_type_top_field));
             if (vui_parameters_Item.chroma_sample_loc_type_bottom_field<6 && vui_parameters_Item.chroma_sample_loc_type_bottom_field!=vui_parameters_Item.chroma_sample_loc_type_top_field)
-                Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ")+Ztring::ToZtring(vui_parameters_Item.chroma_sample_loc_type_bottom_field));
+                Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters_Item.chroma_sample_loc_type_bottom_field));
         }
     }
 
@@ -428,11 +428,11 @@ void File_Vvc::Streams_Fill(const seq_parameter_set_struct& seq_parameter_set_It
         const auto& hrd_parameters_Item=seq_parameter_set_Item.hrd_parameters;
         if (hrd_parameters_Item.num_units_in_tick && hrd_parameters_Item.time_scale)
         {
-            float64 FrameRate=(float64)hrd_parameters_Item.time_scale/hrd_parameters_Item.num_units_in_tick;
+            Variant FrameRate=Variant(hrd_parameters_Item.time_scale)/hrd_parameters_Item.num_units_in_tick;
             if (hrd_parameters_Item.fixed_pic_rate_within_cvs_flag)
-                FrameRate/=hrd_parameters_Item.elemental_duration_in_tc_minus1+1;
+                FrameRate=FrameRate/(hrd_parameters_Item.elemental_duration_in_tc_minus1+1);
             if (seq_parameter_set_Item.field_seq_flag)
-                FrameRate/=2; //The duration is per coded picture, so for separated fields it is the field rate
+                FrameRate=FrameRate/2; //The duration is per coded picture, so for separated fields it is the field rate
             Fill(Stream_Video, 0, Video_FrameRate, FrameRate);
         }
 

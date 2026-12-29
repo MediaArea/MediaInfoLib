@@ -558,9 +558,9 @@ void File_Flv::Streams_Fill()
         Fill(Stream[Stream_Audio].Parser);
 
         //Special case: AAC
-        if (Stream[Stream_Audio].Parser->Retrieve(Stream_Audio, 0, Audio_Format)==__T("AAC")
-         || Stream[Stream_Audio].Parser->Retrieve(Stream_Audio, 0, Audio_Format)==__T("MPEG Audio")
-         || Stream[Stream_Audio].Parser->Retrieve(Stream_Audio, 0, Audio_Format)==__T("Vorbis"))
+        if (Stream[Stream_Audio].Parser->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="AAC"
+         || Stream[Stream_Audio].Parser->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="MPEG Audio"
+         || Stream[Stream_Audio].Parser->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="Vorbis")
             Clear(Stream_Audio, 0, Audio_BitDepth); //Resolution is not valid for AAC / MPEG Audio / Vorbis
     }
 

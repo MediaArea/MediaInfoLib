@@ -125,7 +125,7 @@ void File_Pcx::Read_Buffer_Continue()
         Fill(Stream_Image, 0, Image_Width, XMax-XMin);
         Fill(Stream_Image, 0, Image_Height, YMax-YMin);
         Fill(Stream_Image, 0, Image_BitDepth, BitsPerPixel);
-        Fill(Stream_Image, 0, "DPI", Ztring::ToZtring(VertDPI) + __T(" x ") + Ztring::ToZtring(HorDPI));
+        Fill(Stream_Image, 0, "DPI", std::to_string(VertDPI)+" x "+std::to_string(HorDPI));
         Finish("PCX");
     FILLING_END();
 }

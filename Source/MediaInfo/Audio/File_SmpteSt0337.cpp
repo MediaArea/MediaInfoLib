@@ -362,7 +362,7 @@ void File_SmpteSt0337::Streams_Fill()
                 Fill(Stream_Audio, Pos, Audio_Format, "PCM");
                 Fill(Stream_Audio, Pos, Audio_Channel_s_, 2);
             }
-            if (Endianness=='L' && Retrieve(StreamKind_Last, Pos, "Format_Settings_Endianness")==__T("Little"))
+            if (Endianness=='L' && Retrieve_Value(StreamKind_Last, Pos, "Format_Settings_Endianness")=="Little")
                 Endianness='B';
             switch (Endianness)
             {
@@ -379,7 +379,7 @@ void File_SmpteSt0337::Streams_Fill()
             Fill(StreamKind_Last, Pos, "Format_Settings_Mode", BitDepth);
             if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth)))
                 Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth), Stream_Bits);
-            if (Retrieve(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode))!=__T("CBR"))
+            if (Retrieve_Value(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode))!="CBR")
                 Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode), "CBR");
         }
 

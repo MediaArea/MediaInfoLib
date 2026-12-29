@@ -5407,7 +5407,7 @@ void File__Analyze::Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos,
         }
     }
 
-    if (ReplaceYes && Retrieve(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
+    if (ReplaceYes && Retrieve_Value(StreamKind, StreamPos, Field.c_str()) == "Yes") {
         Clear(StreamKind, StreamPos, Field.c_str());
     }
     const auto IsNew = Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());

@@ -2183,8 +2183,8 @@ void File_Mpegv::Streams_Fill()
     }
     else if (profile_and_level_indication_escape)
     {
-        Fill(Stream_Video, 0, Video_Format_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication(profile_and_level_indication)));
-        Fill(Stream_Video, 0, Video_Codec_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication(profile_and_level_indication)));
+        Fill(Stream_Video, 0, Video_Format_Profile, Mpegv_profile_and_level_indication(profile_and_level_indication));
+        Fill(Stream_Video, 0, Video_Codec_Profile, Mpegv_profile_and_level_indication(profile_and_level_indication));
     }
 
     //Standard
@@ -2333,34 +2333,34 @@ void File_Mpegv::Streams_Fill()
     }
 
     //Commercial name
-    if (Retrieve(Stream_Video, 0, Video_Format_Version)==__T("Version 2")
-     && Retrieve(Stream_Video, 0, Video_DisplayAspectRatio)==__T("1.778")
-     && Retrieve(Stream_Video, 0, Video_BitDepth)==__T("8")
-     && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0"))
+    if (Retrieve_Value(Stream_Video, 0, Video_Format_Version)=="Version 2"
+     && Retrieve_Value(Stream_Video, 0, Video_DisplayAspectRatio)=="1.778"
+     && Retrieve_Value(Stream_Video, 0, Video_BitDepth)=="8"
+     && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0")
     {
         //HDV1
-        if (Retrieve(Stream_Video, 0, Video_Width)==__T("1280")
-         && Retrieve(Stream_Video, 0, Video_Height)==__T("720")
-         && Retrieve(Stream_Video, 0, Video_ScanType)==__T("Progressive")
-         && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("60.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("59.940") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("24.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("23.976") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000"))
-         && (Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High") || Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High 1440"))
+        if (Retrieve_Value(Stream_Video, 0, Video_Width)=="1280"
+         && Retrieve_Value(Stream_Video, 0, Video_Height)=="720"
+         && Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Progressive"
+         && (Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="60.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="59.940" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="30.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="29.970" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="24.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="23.976" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="50.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="25.000")
+         && (Retrieve_Value(Stream_Video, 0, Video_Format_Profile)=="Main@High" || Retrieve_Value(Stream_Video, 0, Video_Format_Profile)=="Main@High 1440")
          && Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u()<20000000 && Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<20000000)
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 720p");
 
         //HDV2
-        if (Retrieve(Stream_Video, 0, Video_Width)==__T("1440")
-         && Retrieve(Stream_Video, 0, Video_Height)==__T("1080")
-         && Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High 1440")
+        if (Retrieve_Value(Stream_Video, 0, Video_Width)=="1440"
+         && Retrieve_Value(Stream_Video, 0, Video_Height)=="1080"
+         && Retrieve_Value(Stream_Video, 0, Video_Format_Profile)=="Main@High 1440"
          && Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u()<27000000 && Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<27000000)
         {
             //Interlaced
-            if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")
-             && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000")))
+            if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"
+             && (Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="30.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="29.970" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="50.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="25.000"))
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 1080i");
 
             //Progressive
-            if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Progressive")
-             && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("24.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("23.976") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000")))
+            if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Progressive"
+             && (Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="30.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="29.970" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="24.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="23.976" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="50.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="25.000"))
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 1080p");
         }
     }

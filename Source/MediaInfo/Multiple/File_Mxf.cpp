@@ -2905,7 +2905,7 @@ void File_Mxf::Streams_Finish()
     {
         bool IsDuplicate=false;
         for (size_t Pos2=0; Pos2<Count_Get(Stream_Other); Pos2++)
-            if (Retrieve(Stream_Other, Pos2, "TimeCode_Source")==__T("SDTI"))
+            if (Retrieve_Value(Stream_Other, Pos2, "TimeCode_Source")=="SDTI")
                 IsDuplicate=true;
         if (!IsDuplicate)
         {
@@ -3303,7 +3303,7 @@ void File_Mxf::Streams_Finish()
     if (DolbyAudioMetadata) //After ADM for having content inside ADM stuff
         ((File_DolbyAudioMetadata*)DolbyAudioMetadata)->Merge(*this, Adm_StreamPos);
     #if defined(MEDIAINFO_ADM_YES)
-    if (Adm && (!DolbyAudioMetadata || !((File_DolbyAudioMetadata*)DolbyAudioMetadata)->HasSegment9) && Retrieve(Stream_Audio, Adm_StreamPos, "AdmProfile_Format")==__T("Dolby Atmos Master"))
+    if (Adm && (!DolbyAudioMetadata || !((File_DolbyAudioMetadata*)DolbyAudioMetadata)->HasSegment9) && Retrieve_Value(Stream_Audio, Adm_StreamPos, "AdmProfile_Format")=="Dolby Atmos Master")
     {
         Clear(Stream_Audio, Adm_StreamPos, "AdmProfile");
         Clear(Stream_Audio, Adm_StreamPos, "AdmProfile_Format");
@@ -10295,7 +10295,7 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
     //Bitstream
     #if defined(MEDIAINFO_IAB_YES)
         const auto Essence=Essences.find(Image.TrackNumber);
-        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Format)!=__T("IAB"))
+        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)!="IAB")
             return;
         const auto& Checks=((File_Iab*)Essence->second.Parsers[0])->Checks;
         if (!Checks.Frame_Count)
@@ -10602,7 +10602,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
     //MGA Frames
     #if defined(MEDIAINFO_MGA_YES)
         const auto Essence=Essences.find(Image.TrackNumber);
-        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Format)!=__T("MGA"))
+        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)!="MGA")
             return;
         const auto& Checks=((File_Mga*)Essence->second.Parsers[0])->Checks;
         if (!Checks.Frame_Count)
@@ -10716,7 +10716,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
     #if defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
         const File_Mga::checks* Checks=nullptr;
         const auto Essence=Essences.find(Image.TrackNumber);
-        if (Essence!=Essences.end() && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Format)==__T("MGA"))
+        if (Essence!=Essences.end() && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="MGA")
             Checks=&((File_Mga*)Essence->second.Parsers[0])->Checks;
     #endif //defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
     map<string, size_t> Programmes_Labels; //Count of MGASoundfieldGroupLabelSubDescriptor per audioProgramme
@@ -11333,7 +11333,7 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
         {
             const auto Wrapping=Descriptor->second.Infos.find("Format_Settings_Wrapping");
             const auto IsCbe=IndexTable_SegmentCount && IndexTable_SegmentCount_Cbe==IndexTable_SegmentCount; //Constant size of edit units, so of the elements
-            const auto IsRaw=Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("EXR") && Retrieve(Stream_Video, StreamPos_Last, Video_Format_Compression)==__T("raw"); //Uncompressed images, with the same byte count for ACES (SMPTE ST 2065-5)
+            const auto IsRaw=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="EXR" && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format_Compression)=="raw"; //Uncompressed images, with the same byte count for ACES (SMPTE ST 2065-5)
             const auto Stream_Size=Essence->second.Element_Size_Constant*Descriptor->second.Duration;
             if ((IsCbe || IsRaw) && Stream_Size<=File_Size && Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.rfind(__T("Frame"), 0)==0)
                 StreamSizes_FromElements.push_back({StreamPos_Last, Retrieve(Stream_Video, StreamPos_Last, Video_ID), Stream_Size, Essence->second.Element_Size_Constant*8*Track->second.EditRate}); //Filled after the check of truncation
@@ -11500,7 +11500,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     }
 
     //Special case - Multiple sub-streams in a stream
-    if (((*Parser)->Retrieve(Stream_General, 0, General_Format)==__T("ChannelGrouping") || (*Parser)->Count_Get(StreamKind_Last)>1) && (*Parser)->Count_Get(Stream_Audio))
+    if (((*Parser)->Retrieve_Value(Stream_General, 0, General_Format)=="ChannelGrouping" || (*Parser)->Count_Get(StreamKind_Last)>1) && (*Parser)->Count_Get(Stream_Audio))
     {
         //Before
         if (StreamKind_Last==Stream_Audio)
@@ -11514,7 +11514,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         stream_t NewKind=StreamKind_Last;
         size_t NewPos1;
         Ztring ID;
-        if ((*Parser)->Retrieve(Stream_General, 0, General_Format)==__T("ChannelGrouping"))
+        if ((*Parser)->Retrieve_Value(Stream_General, 0, General_Format)=="ChannelGrouping")
         {
             //Searching second stream
             size_t StreamPos_Difference=Essence->second.StreamPos-Essence->second.StreamPos_Initial;
@@ -11596,7 +11596,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     else //Normal
     {
         //From descriptor
-        if ((*Parser)->Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM")) // MXF handles channel count only with PCM, not with compressed data
+        if ((*Parser)->Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM") // MXF handles channel count only with PCM, not with compressed data
             for (descriptors::iterator Descriptor=Descriptors.begin(); Descriptor!=Descriptors.end(); ++Descriptor)
                 if (Descriptor->second.LinkedTrackID==Essence->second.TrackID && Descriptor->second.StreamKind==Stream_Audio && StreamKind_Last==Stream_Audio && Descriptor->second.ChannelCount!=(int32u)-1)
                 {
@@ -11604,7 +11604,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                     break;
                 }
         #if defined(MEDIAINFO_IAB_YES)
-        if (!Adm_ForLaterMerge && (*Parser)->Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("IAB"))
+        if (!Adm_ForLaterMerge && (*Parser)->Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="IAB")
             Adm_ForLaterMerge=(File_Iab*)*Parser; // Will be used later for ADM
         #endif //defined(MEDIAINFO_IAB_YES)
 
@@ -11652,7 +11652,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
 
     //Special case - DV
     #if defined(MEDIAINFO_DVDIF_YES)
-        if (StreamKind_Last==Stream_Video && Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("DV"))
+        if (StreamKind_Last==Stream_Video && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="DV")
         {
             if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
                 Fill(Stream_General, 0, General_Recorded_Date, (*Parser)->Retrieve(Stream_General, 0, General_Recorded_Date));
@@ -12162,7 +12162,7 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         if (Descriptor->second.Width!=(int32u)-1 && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_Width))
             Fill(Stream_Video, StreamPos_Last, Video_Width, Descriptor->second.Width, 10, true);
         if (Descriptor->second.Width_Display!=(int32u)-1 && Descriptor->second.Width_Display!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int32u()
-         && !(Retrieve(Stream_Video, StreamPos_Last, Video_Format) == __T("DV") && Descriptor->second.Width_Display == 1920 && (Retrieve(Stream_Video, StreamPos_Last, Video_Width) == __T("1280") || Retrieve(Stream_Video, StreamPos_Last, Video_Width) == __T("1440")))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
+         && !(Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format) == "DV" && Descriptor->second.Width_Display == 1920 && (Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width) == "1280" || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width) == "1440"))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
         {
             Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Width), true);
             if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original))
@@ -12379,13 +12379,13 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                     Fill(StreamKind_Last, StreamPos_Last+Pos, Fill_Parameter(StreamKind_Last, Generic_Format), Format);
 
         //Bitrate (PCM)
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Wrapping).find(__T("D-10"))!=string::npos)
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM" && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Wrapping).find(__T("D-10"))!=string::npos)
         {
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
             if (SamplingRate)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 8*SamplingRate*32);
         }
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
         {
             int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
@@ -12476,7 +12476,7 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             {
                 // Do not trust frame layout info for JP2k 0 a 1, the jp2k parser needs to decide because all is possible (frame layout interlaced of frame, 1 or 2 codestreams per frame)
             }
-            else if (!ScanType.empty() && (ScanType!=Retrieve(Stream_Video, StreamPos_Last, Video_ScanType) && !(Descriptor->second.Is_Interlaced() && Retrieve(Stream_Video, StreamPos_Last, Video_ScanType)==__T("MBAFF"))))
+            else if (!ScanType.empty() && (ScanType!=Retrieve(Stream_Video, StreamPos_Last, Video_ScanType) && !(Descriptor->second.Is_Interlaced() && Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType)=="MBAFF")))
             {
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType_Original, Retrieve(Stream_Video, StreamPos_Last, Video_ScanType));
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType, ScanType, true);
@@ -12721,54 +12721,54 @@ void File_Mxf::Streams_Finish_CommercialNames ()
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
             Fill(Stream_General, 0, General_Format_Commercial, __T("MXF ")+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("DV"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="DV")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DV");
             Fill(Stream_General, 0, General_Format_Commercial, "MXF DV");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("AVC") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && Retrieve(Stream_Video, 0, Video_Format_Settings_SliceCount)==__T("10") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("56064000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="AVC" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_SliceCount)=="10" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="56064000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "AVC-Intra 50");
             Fill(Stream_General, 0, General_Format_Commercial, "MXF AVC-Intra 50");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "AVC-Intra 50");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("AVC") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && Retrieve(Stream_Video, 0, Video_Format_Settings_SliceCount)==__T("10") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("113664000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="AVC" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_SliceCount)=="10" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="113664000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "AVC-Intra 100");
             Fill(Stream_General, 0, General_Format_Commercial, "MXF AVC-Intra 100");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "AVC-Intra 100");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("30000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("30000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("30000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="30000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="30000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="30000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "IMX 30");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "IMX 30");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("40000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("40000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("40000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="40000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="40000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="40000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "IMX 40");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "IMX 40");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("50000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="50000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "IMX 50");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "IMX 50");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("18000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("18000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("18000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="18000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="18000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="18000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD 18");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD 18");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("25000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("25000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("25000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="25000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="25000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="25000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD 25");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD 25");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("35000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("35000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("35000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="35000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="35000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="35000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD 35");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD 35");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("50000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="50000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD422");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD422");
@@ -14731,7 +14731,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
         const Ztring& FrameRate_FromStream=Retrieve(StreamKind_Last, StreamPos_Last, "FrameRate");
         if (FrameRate_FromStream.empty())
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate), EditRate);
-        else if (StreamKind_Last!=Stream_Audio || (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("Dolby E") && EditRate<1000)) //Arbitrary number for detecting frame rate vs sample rate (both are possible with Clip-wrapped MXF PCM e.g. 29.97 or 48000)
+        else if (StreamKind_Last!=Stream_Audio || (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="Dolby E" && EditRate<1000)) //Arbitrary number for detecting frame rate vs sample rate (both are possible with Clip-wrapped MXF PCM e.g. 29.97 or 48000)
         {
             Ztring FrameRate_FromContainer; FrameRate_FromContainer.From_Number(EditRate);
             if (FrameRate_FromStream!=FrameRate_FromContainer)
@@ -15031,7 +15031,7 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                     Fill(Stream_Other, StreamPos_Last, "Genre", AS11->second.Genre);
                                                     Fill(Stream_Other, StreamPos_Last, "Distributor", AS11->second.Distributor);
                                                     if (AS11->second.PictureRatio_D!=(int32u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "PictureRatio", Ztring::ToZtring(AS11->second.PictureRatio_N)+__T(':')+Ztring::ToZtring(AS11->second.PictureRatio_D));
+                                                        Fill(Stream_Other, StreamPos_Last, "PictureRatio", std::to_string(AS11->second.PictureRatio_N)+':'+std::to_string(AS11->second.PictureRatio_D));
                                                     if (AS11->second.ThreeD!=(int8u)-1)
                                                         Fill(Stream_Other, StreamPos_Last, "3D", AS11->second.ThreeD?__T("Yes"):__T("No"));
                                                     if (AS11->second.ThreeDType<Mxf_AS11_3D_Type_Count)
@@ -15051,13 +15051,13 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                         Fill(Stream_Other, StreamPos_Last, "AudioLoudnessStandard", Mxf_AS11_AudioLoudnessStandard[AS11->second.AudioLoudnessStandard]);
                                                     Fill(Stream_Other, StreamPos_Last, "AudioComments", AS11->second.AudioComments);
                                                     if (AS11->second.LineUpStart!=(int64u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "LineUpStart", Ztring().From_UTF8(TimeCode((int64_t)(TC_Temp+AS11->second.LineUpStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString()));
+                                                        Fill(Stream_Other, StreamPos_Last, "LineUpStart", TimeCode((int64_t)(TC_Temp+AS11->second.LineUpStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString());
                                                     if (AS11->second.IdentClockStart!=(int64u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "IdentClockStart", Ztring().From_UTF8(TimeCode((int64_t)(TC_Temp+AS11->second.IdentClockStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString()));
+                                                        Fill(Stream_Other, StreamPos_Last, "IdentClockStart", TimeCode((int64_t)(TC_Temp+AS11->second.IdentClockStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString());
                                                     if (AS11->second.TotalNumberOfParts!=(int16u)-1)
                                                         Fill(Stream_Other, StreamPos_Last, "TotalNumberOfParts", AS11->second.TotalNumberOfParts);
                                                     if (AS11->second.TotalProgrammeDuration!=(int64u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "TotalProgrammeDuration", Ztring().From_UTF8(TimeCode((int64_t)AS11->second.TotalProgrammeDuration, FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString()));
+                                                        Fill(Stream_Other, StreamPos_Last, "TotalProgrammeDuration", TimeCode((int64_t)AS11->second.TotalProgrammeDuration, FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString());
                                                     if (AS11->second.AudioDescriptionPresent!=(int8u)-1)
                                                         Fill(Stream_Other, StreamPos_Last, "AudioDescriptionPresent", AS11->second.AudioDescriptionPresent?__T("Yes"):__T("No"));
                                                     if (AS11->second.AudioDescriptionType<Mxf_AS11_AudioDescriptionType_Count)
@@ -20268,7 +20268,7 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
 
     //Exception - ADM
     #if defined(MEDIAINFO_ADM_YES)
-        if (Elem.Parser && Elem.Parser->Retrieve(Stream_General, 0, General_Format)==__T("ADM"))
+        if (Elem.Parser && Elem.Parser->Retrieve_Value(Stream_General, 0, General_Format)=="ADM")
         {
             ((File_Adm*)Elem.Parser)->chna_Move((File_Adm*)Adm);
             delete Adm;
@@ -20279,7 +20279,7 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
 
     //Exception - Dolby Audio Metadata
     #if 1
-        if (Elem.Parser && Elem.Parser->Retrieve(Stream_General, 0, General_Format)==__T("Dolby Audio Metadata"))
+        if (Elem.Parser && Elem.Parser->Retrieve_Value(Stream_General, 0, General_Format)=="Dolby Audio Metadata")
         {
             delete DolbyAudioMetadata;
             DolbyAudioMetadata=Elem.Parser;
@@ -23901,7 +23901,7 @@ void File_Mxf::PartitionMetadata()
 
     //Version of the file from its last partition, a partition before it and parsed later (e.g. for the caption probe or the compliance tests) does not replace it
     if (Partitions.empty() || Partitions.back().StreamOffset<=File_Offset+Buffer_Offset-Header_Size)
-        Fill(Stream_General, 0, General_Format_Version, Ztring::ToZtring(MajorVersion)+__T('.')+Ztring::ToZtring(MinorVersion), true);
+        Fill(Stream_General, 0, General_Format_Version, std::to_string(MajorVersion)+'.'+std::to_string(MinorVersion), true);
 
     auto PartitionStatus_ToString = [](const int128u& Code) {
         array<string, 2> PartitionStatus;

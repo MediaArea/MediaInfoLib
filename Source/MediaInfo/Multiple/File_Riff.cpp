@@ -309,7 +309,7 @@ void File_Riff::Streams_Finish ()
     if (DolbyAudioMetadata) //After ADM for having content inside ADM stuff
         DolbyAudioMetadata->Merge(*this, 0);
     #if defined(MEDIAINFO_ADM_YES)
-    if (Adm && (!DolbyAudioMetadata || !DolbyAudioMetadata->HasSegment9) && Retrieve(Stream_Audio, 0, "AdmProfile_Format")==__T("Dolby Atmos Master"))
+    if (Adm && (!DolbyAudioMetadata || !DolbyAudioMetadata->HasSegment9) && Retrieve_Value(Stream_Audio, 0, "AdmProfile_Format")=="Dolby Atmos Master")
     {
         Clear(Stream_Audio, 0, "AdmProfile");
         Clear(Stream_Audio, 0, "AdmProfile_Format");
@@ -379,7 +379,7 @@ void File_Riff::Streams_Finish ()
                 //Special case: Compressed audio hidden in PCM
                 if (StreamKind_Last==Stream_Audio
                     && Temp->second.Compression==1
-                    && Retrieve(Stream_General, 0, General_Format)==__T("Wave")
+                    && Retrieve_Value(Stream_General, 0, General_Format)=="Wave"
                     && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Format)!=__T("PCM")) //Some DTS or SMPTE ST 337 streams are coded "1"
                     Clear(Stream_Audio, 0, Audio_Channel_s_);
 
@@ -415,7 +415,7 @@ void File_Riff::Streams_Finish ()
                     //Special case: multiple fmt/data chunks in WAV
                     if (StreamKind_Last==Stream_Audio //TODO: smarter merge
                         && Temp->second.Compression==1
-                        && Retrieve(Stream_General, 0, General_Format)==__T("Wave")
+                        && Retrieve_Value(Stream_General, 0, General_Format)=="Wave"
                         && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Format)==__T("PCM"))
                     {
                         for (size_t i=0; i<StreamPos_Base; i++)
@@ -487,7 +487,7 @@ void File_Riff::Streams_Finish ()
             }
 
             //Hack - SMPTE ST 337, RIFF channels count is wrong
-            if (StreamKind_Last==Stream_Audio && Retrieve(Stream_Audio, StreamPos_Last, Audio_MuxingMode)==__T("SMPTE ST 337") && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Channel_s_).empty())
+            if (StreamKind_Last==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_MuxingMode)=="SMPTE ST 337" && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Channel_s_).empty())
                 Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
 
             //Alignment
@@ -536,16 +536,16 @@ void File_Riff::Streams_Finish ()
 
             //Special case: AAC
             if (StreamKind_Last==Stream_Audio
-             && (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("AAC")
-              || Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("MPEG Audio")
-              || Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("Vorbis")))
+             && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="AAC"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="MPEG Audio"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="Vorbis"))
                 Clear(Stream_Audio, StreamPos_Last, Audio_BitDepth); //Resolution is not valid for AAC / MPEG Audio / Vorbis
 
             //Format specific
             #if defined(MEDIAINFO_DVDIF_YES)
                 if (StreamKind_Last==Stream_Video && (MediaInfoLib::Config.Codec_Get(Ztring().From_CC4(Temp->second.Compression), InfoCodec_KindofCodec).find(__T("DV"))==0
-                                                   || Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("DV")
-                                                   || Retrieve(Stream_Video, StreamPos_Last, Video_Codec)==__T("DV")))
+                                                   || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="DV"
+                                                   || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Codec)=="DV"))
                 {
                     if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
                         Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Recorded_Date));
@@ -590,7 +590,7 @@ void File_Riff::Streams_Finish ()
                 //Duration in case it is missing from header (malformed header...)
                 int64u SamplingCount=0;
                 #if defined(MEDIAINFO_MPEGA_YES)
-                if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("MPEG Audio"))
+                if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="MPEG Audio")
                 {
                     if (Temp->second.Parsers[0] && Temp->second.PacketPos==((File_Mpega*)Temp->second.Parsers[0])->Frame_Count_Valid) //Only for stream with one frame per chunk
                     {
@@ -607,14 +607,14 @@ void File_Riff::Streams_Finish ()
                     }
                 }
                 #endif
-                if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+                if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
                 {
                     int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth);
                     int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
                     if (Resolution>0 && Channels>0)
                         SamplingCount=Temp->second.StreamSize*8/Resolution/Channels;
                 }
-                if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("ADPCM"))
+                if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="ADPCM")
                 {
                     int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth);
                     int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
@@ -697,7 +697,7 @@ void File_Riff::Streams_Finish ()
             }
         }
 
-        if (StreamKind_Last==Stream_Audio && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("MPEG Audio"))
+        if (StreamKind_Last==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="MPEG Audio")
         {
             const Variant Delay = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay);
             const Variant Delay_Original = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay_Original);
@@ -757,22 +757,22 @@ void File_Riff::Streams_Finish ()
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
             Fill(Stream_General, 0, General_Format_Commercial, __T("AVI ")+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("DV"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="DV")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DV");
             Fill(Stream_General, 0, General_Format_Commercial, "AVI DV");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("30000000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="30000000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "MPEG IMX 30");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "MPEG IMX 30");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("40000000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="40000000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "MPEG IMX 40");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "MPEG IMX 40");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("50000000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="50000000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "MPEG IMX 50");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "MPEG IMX 50");
@@ -780,7 +780,7 @@ void File_Riff::Streams_Finish ()
     }
     else if (Count_Get(Stream_Audio)==1)
     {
-        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+        if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
         {
             int64u Resolution=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth);
             if (Resolution==24)

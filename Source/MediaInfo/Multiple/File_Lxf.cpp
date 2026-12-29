@@ -230,7 +230,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
         return;
 
     Fill(Parser);
-    if (Parser->Count_Get(Stream_Audio) && Config->File_Audio_MergeMonoStreams_Get() && Parser->Retrieve(Stream_Audio, 0, Audio_Format)==__T("PCM"))
+    if (Parser->Count_Get(Stream_Audio) && Config->File_Audio_MergeMonoStreams_Get() && Parser->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
     {
         if (Count_Get(Stream_Audio)==0)
         {
@@ -264,7 +264,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
                     for (size_t StreamPos=0; StreamPos<Parser->Count_Get((stream_t)StreamKind); StreamPos++)
                     {
                         Ztring ID;
-                        if (Parser->Count_Get(Stream_Audio) && Parser->Retrieve(Stream_Audio, 0, Audio_MuxingMode)==__T("SMPTE ST 337") && Parser_Pos%2)
+                        if (Parser->Count_Get(Stream_Audio) && Parser->Retrieve_Value(Stream_Audio, 0, Audio_MuxingMode)=="SMPTE ST 337" && Parser_Pos%2)
                             ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos-1)+__T(" / ");
                         ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos);
                         if (!Parser->Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, General_ID))

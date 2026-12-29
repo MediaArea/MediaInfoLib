@@ -1413,7 +1413,7 @@ void File_Mk::Streams_Finish()
             //else Duration_Temp.clear();
 
             #ifdef MEDIAINFO_PCM_YES
-                if (Temp->second.Parser->ParserName=="PCM" && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+                if (Temp->second.Parser->ParserName=="PCM" && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
                 {
                     Temp->second.Parser->Accept();
                     Temp->second.Parser->Fill(); // No need of any content for filling, so filling it even if very quick pass
@@ -1477,7 +1477,7 @@ void File_Mk::Streams_Finish()
 
             //Format specific
             #if defined(MEDIAINFO_DVDIF_YES)
-                if (StreamKind_Last==Stream_Video && Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("DV"))
+                if (StreamKind_Last==Stream_Video && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="DV")
                 {
                     if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
                         Fill(Stream_General, 0, General_Recorded_Date, Temp->second.Parser->Retrieve(Stream_General, 0, General_Recorded_Date));
@@ -1537,25 +1537,25 @@ void File_Mk::Streams_Finish()
 
             //Special case: AAC
             if (StreamKind_Last==Stream_Audio
-             && (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("AAC")
-              || Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("MPEG Audio")
-              || Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("Vorbis")))
+             && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="AAC"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="MPEG Audio"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="Vorbis"))
                 Clear(Stream_Audio, StreamPos_Last, Audio_BitDepth); //Resolution is not valid for AAC / MPEG Audio / Vorbis
 
             //Special case: 5.1
             if (StreamKind_Last==Stream_Audio
-             && (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("AC-3")
-              || Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("E-AC-3")
-              || Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("DTS"))
-             && Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original)==__T("6")
-             && Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_)==__T("5"))
+             && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="AC-3"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="E-AC-3"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="DTS")
+             && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original)=="6"
+             && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_)=="5")
             {
                 Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original);
                 Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 6, 10, true); //Some muxers do not count LFE in the channel count, let's say it is normal
             }
 
             //VFR
-            if (Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate_Mode)==__T("VFR") && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate_Original))
+            if (Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate_Mode)=="VFR" && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate_Original))
             {
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate));
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate);
@@ -2726,7 +2726,7 @@ void File_Mk::Ebml_DocTypeVersion()
 
     //Filling
     FILLING_BEGIN();
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Format_Version));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Format_Version));
     FILLING_END();
 }
 
@@ -2739,7 +2739,7 @@ void File_Mk::Ebml_DocTypeReadVersion()
     //Filling
     FILLING_BEGIN();
         if (UInteger!=Format_Version && MediaInfoLib::Config.LegacyStreamDisplay_Get())
-            Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(UInteger)); //Adding compatible version for info about legacy decoders
+            Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(UInteger)); //Adding compatible version for info about legacy decoders
     FILLING_END();
 }
 
@@ -4458,7 +4458,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Audio_SamplingFrequency()
             return; //First element has the priority
         if (Float)
         {
-            if (Retrieve(Stream_Audio, StreamPos_Last, Audio_SamplingRate)==__T("8000"))
+            if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate)=="8000")
                 Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, Float, 0, true);
             #ifdef MEDIAINFO_AAC_YES
                 if (Stream[TrackNumber].Parser_IsAacRaw && Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID).find(__T("A_AAC/"))==0)
@@ -4686,9 +4686,9 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate__Parse()
     stream& streamItem = Stream[TrackNumber];
     if (streamItem.Parser==NULL)
     {
-        if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_CodecID)==__T("A_MS/ACM"))
+        if (streamItem.StreamKind==Stream_Audio && Retrieve_Value(Stream_Audio, streamItem.StreamPos, Audio_CodecID)=="A_MS/ACM")
             Segment_Tracks_TrackEntry_CodecPrivate_auds();
-        else if (streamItem.StreamKind==Stream_Video && Retrieve(Stream_Video, streamItem.StreamPos, Video_CodecID)==__T("V_MS/VFW/FOURCC"))
+        else if (streamItem.StreamKind==Stream_Video && Retrieve_Value(Stream_Video, streamItem.StreamPos, Video_CodecID)=="V_MS/VFW/FOURCC")
             Segment_Tracks_TrackEntry_CodecPrivate_vids();
         else if (Element_Size>0)
             Skip_XX(Element_Size,                 "Unknown");
@@ -4889,7 +4889,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_vids()
             {
                 if (Resolution==32)
                 {
-                    if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))==__T("RGB")) //Not RLE or PNG
+                    if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))=="RGB") //Not RLE or PNG
                         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "RGBA", Unlimited, true, true);
                     Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGBA", Unlimited, true, true);
                     Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution/4); //With Alpha
@@ -6154,7 +6154,7 @@ void File_Mk::Audio_Manage()
 
     #ifdef MEDIAINFO_PCM_YES
         const stream& streamItem=Stream[TrackNumber];
-        if (streamItem.StreamKind==Stream_Audio && Retrieve(Stream_Audio, streamItem.StreamPos, Audio_Format)==__T("PCM") && streamItem.Parser->ParserName=="PCM")
+        if (streamItem.StreamKind==Stream_Audio && Retrieve_Value(Stream_Audio, streamItem.StreamPos, Audio_Format)=="PCM" && streamItem.Parser->ParserName=="PCM")
         {
             File_Pcm* Parser=(File_Pcm*)streamItem.Parser;
             int8u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);

@@ -715,8 +715,8 @@ void File_Dvdv::Video()
             if (Standard<2)
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate, IFO_FrameRate[Standard]);
             Fill(Stream_Video, StreamPos_Last, Video_BitRate_Mode, IFO_BitRate_Mode[BitRate_Mode]);
-            Fill(Stream_Video, StreamPos_Last, General_ID, __T("224"));
-            Fill(Stream_Video, StreamPos_Last, General_ID_String, __T("224 (0xE0)"), Unlimited, true);
+            Fill(Stream_Video, StreamPos_Last, General_ID, "224");
+            Fill(Stream_Video, StreamPos_Last, General_ID_String, "224 (0xE0)", Unlimited, true, true);
         }
     FILLING_END();
 }
@@ -1424,14 +1424,14 @@ void File_Dvdv::PGC(bool Title)
                 if (Available && Pos<Count_Get(Stream_Audio) && Retrieve_IsEmpty(Stream_Audio, Pos, Text_ID) && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
                 {
                     int8u ToAdd=0;
-                    if (Retrieve(Stream_Audio, Pos, Audio_Format)==__T("AC-3"))
+                    if (Retrieve_Value(Stream_Audio, Pos, Audio_Format)=="AC-3")
                         ToAdd=0x80;
-                    if (Retrieve(Stream_Audio, Pos, Audio_Format)==__T("DTS"))
+                    if (Retrieve_Value(Stream_Audio, Pos, Audio_Format)=="DTS")
                         ToAdd=0x88;
-                    if (Retrieve(Stream_Audio, Pos, Audio_Format)==__T("LPCM"))
+                    if (Retrieve_Value(Stream_Audio, Pos, Audio_Format)=="LPCM")
                         ToAdd=0xA0;
                     auto ID=ToAdd+Number;
-                    Fill(Stream_Audio, Pos, Audio_ID, __T("189-")+Ztring::ToZtring(ID));
+                    Fill(Stream_Audio, Pos, Audio_ID, "189-"+std::to_string(ID));
                     Fill(Stream_Audio, Pos, Audio_ID_String, __T("189 (0xBD)-")+Get_Hex_ID(ID), true);
                 }
             }
@@ -1462,7 +1462,7 @@ void File_Dvdv::PGC(bool Title)
                 if (Available && Pos<Count_Get(Stream_Text) && Retrieve_IsEmpty(Stream_Text, Pos, Text_ID) && Sectors[(size_t)((File_Offset+Buffer_Offset)/2048)]==Sector_VTS_PGCI) //Only for a stream having attributes
                 {
                     auto ID=0x20+Number_Wide;
-                    Fill(Stream_Text, Pos, Text_ID, __T("189-")+Ztring::ToZtring(ID));
+                    Fill(Stream_Text, Pos, Text_ID, "189-"+std::to_string(ID));
                     Fill(Stream_Text, Pos, Text_ID_String, __T("189 (0xBD)-")+Get_Hex_ID(ID), true);
                 }
             }

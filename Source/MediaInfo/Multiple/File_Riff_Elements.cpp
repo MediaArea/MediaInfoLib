@@ -1600,14 +1600,14 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
             Skip_XX(Element_Size-Element_Offset,               "Error");
     }
 
-    if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+    if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
     {
         //BlockAlign
         int32u ComputedBlockAlign=Channels*BitsPerSample/8;
         if (BlockAlign && BlockAlign==(int16u)-1)
         {
             if (BlockAlign!=ComputedBlockAlign)
-                Fill(Stream_Audio, StreamKind_Last, "BlockAlignIssue", Ztring::ToZtring(BlockAlign)+__T(", expected ")+Ztring::ToZtring(ComputedBlockAlign));
+                Fill(Stream_Audio, StreamKind_Last, "BlockAlignIssue", std::to_string(BlockAlign)+", expected "+std::to_string(ComputedBlockAlign));
         }
         else // For WAVE data
             BlockAlign=ComputedBlockAlign;
@@ -1956,7 +1956,7 @@ void File_Riff::AVI__hdlr_strl_strf_vids()
     {
         if (Resolution==32)
         {
-            if (Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))==__T("RGB")) //Not RLE or PNG
+            if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))=="RGB") //Not RLE or PNG
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "RGBA", Unlimited, true, true);
             if (StreamKind_Last==Stream_Video)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGBA", Unlimited, true, true);
@@ -2346,7 +2346,7 @@ void File_Riff::AVI__hdlr_strl_vprp()
 
     FILLING_BEGIN();
         if (FrameAspectRatio_H && FrameAspectRatio_W)
-            Fill(Stream_Video, 0, Video_DisplayAspectRatio, ((float32)FrameAspectRatio_W)/FrameAspectRatio_H, 3);
+            Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant(FrameAspectRatio_W)/FrameAspectRatio_H);
         switch (FieldPerFrame)
         {
             case 1 :
@@ -4422,7 +4422,7 @@ void File_Riff::WAVE_data()
     FILLING_BEGIN();
         int64u StreamSize=Buffer_DataToParse_End?((Buffer_DataToParse_End>File_Size?File_Size:Buffer_DataToParse_End)-Buffer_DataToParse_Begin):(Element_TotalSize_Get()-Alignement_ExtraByte-Element_Offset); //Without the header of the chunk already parsed (offset and blockSize of AIFF SSND)
         Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, StreamSize, 10, true);
-        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && BlockAlign && (Kind!=Kind_Aiff || Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_SamplingCount))) //AIFF numSampleFrames has the priority, SSND may have padding
+        if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM" && BlockAlign && (Kind!=Kind_Aiff || Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_SamplingCount))) //AIFF numSampleFrames has the priority, SSND may have padding
             Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, StreamSize/BlockAlign, 10, true);
         float64 Duration=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Duration);
         float64 BitRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate);
@@ -4557,7 +4557,7 @@ void File_Riff::WAVE_fact()
                     int64u Duration_FromBitRate = Size * 8 * 1000 / BitRate;
                     if (Duration_FromBitRate > Duration*1.02 || Duration_FromBitRate < Duration*0.98)
                     {
-                        if (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format) == __T("PCM"))
+                        if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format) == "PCM")
                             IsOK = false;
                         else
                             Clear(Stream_Audio, StreamPos_Last, Audio_BitRate); // Bit rate is often not precise or wrong for non PCM
@@ -4801,7 +4801,7 @@ void File_Riff::Parser_Pcm(stream& StreamItem, int16u Channels, int16u BitsPerSa
         Parser->Frame_Count_Valid=8;
         Parser->ShouldContinueParsing=true;
         #if MEDIAINFO_DEMUX
-            if (Config->Demux_Unpacketize_Get() && Retrieve(Stream_General, 0, General_Format)==__T("Wave"))
+            if (Config->Demux_Unpacketize_Get() && Retrieve_Value(Stream_General, 0, General_Format)=="Wave")
             {
                 Parser->Demux_Level=2; //Container
                 Parser->Demux_UnpacketizeContainer=true;
@@ -4821,7 +4821,7 @@ void File_Riff::Parser_Pcm(stream& StreamItem, int16u Channels, int16u BitsPerSa
         Parser->Aligned=Channels==2; //With 1 channel, a data burst is in consecutive samples and may start at any of them
         Parser->ShouldContinueParsing=true;
         #if MEDIAINFO_DEMUX
-            if (Config->Demux_Unpacketize_Get() && Retrieve(Stream_General, 0, General_Format)==__T("Wave"))
+            if (Config->Demux_Unpacketize_Get() && Retrieve_Value(Stream_General, 0, General_Format)=="Wave")
             {
                 Parser->Demux_Level=2; //Container
                 Parser->Demux_UnpacketizeContainer=true;

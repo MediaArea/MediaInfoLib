@@ -101,7 +101,7 @@ void File_Caf::FileHeader_Parse()
     FILLING_BEGIN();
         Accept();
         Fill(Stream_General, 0, General_Format, "CAF");
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(FileVersion));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(FileVersion));
         Stream_Prepare(Stream_Audio);
 
         if (FileVersion!=1)

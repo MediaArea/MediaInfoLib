@@ -106,7 +106,7 @@ void File_Flic::FileHeader_Parse()
             Fill(Stream_Video, 0, Video_Codec, "FLI");
             if (DelayBetweenFrames)
             {
-                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, 70.0/DelayBetweenFrames); //multiple of 1/70 per frame
+                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant(70)/DelayBetweenFrames); //multiple of 1/70 per frame
                 Fill(Stream_Video, 0, Video_Duration, Frames*DelayBetweenFrames*1000.0/70);
             }
         }
@@ -116,7 +116,7 @@ void File_Flic::FileHeader_Parse()
             Fill(Stream_Video, 0, Video_Codec, "FLC");
             if (DelayBetweenFrames)
             {
-                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, 1000.0/DelayBetweenFrames); //ms per frame
+                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant(1000)/DelayBetweenFrames); //ms per frame
                 Fill(Stream_Video, 0, Video_Duration, Frames*DelayBetweenFrames);
             }
         }
@@ -124,7 +124,7 @@ void File_Flic::FileHeader_Parse()
         Fill(Stream_Video, StreamPos_Last, Video_Width, Width);
         Fill(Stream_Video, StreamPos_Last, Video_Height, Height);
         if (AspectX && AspectY) //FLC only
-            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, ((float64)AspectY)/AspectX, 3, true); //AspectX by AspectY pixels are a square
+            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Variant(AspectY)/AspectX, true); //AspectX by AspectY pixels are a square
         Fill(Stream_Video, 0, Video_BitDepth, (BitsPerPixel%3)?BitsPerPixel:(BitsPerPixel/3), 10, true); //If not a multiple of 3, the total resolution is filled
         //No more need data
         Finish("FLIC");

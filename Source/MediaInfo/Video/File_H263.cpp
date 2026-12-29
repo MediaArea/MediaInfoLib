@@ -175,7 +175,7 @@ void File_H263::Streams_Fill()
     Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0");
     Fill(Stream_Video, 0, Video_BitDepth, 8);
     if (PAR_W && PAR_H)
-        Fill(Stream_Video, 0, Video_PixelAspectRatio, ((float32)PAR_W)/PAR_H, 3);
+        Fill(Stream_Video, 0, Video_PixelAspectRatio, Variant(PAR_W)/PAR_H);
 }
 
 //---------------------------------------------------------------------------

@@ -444,8 +444,8 @@ void File_Rm::MDPR_realvideo()
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height); //Height
     switch (FrameRate)
     {
-        case 23 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, ((float)24)*1000/1001); break; //Hard-coded frame rate?
-        case 29 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, ((float)30)*1000/1001); break; //Hard-coded frame rate?
+        case 23 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(24000, 1001)); break; //Hard-coded frame rate?
+        case 29 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(30000, 1001)); break; //Hard-coded frame rate?
         default : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, (float)FrameRate);
     }
 }

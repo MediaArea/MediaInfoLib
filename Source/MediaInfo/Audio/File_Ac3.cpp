@@ -1587,11 +1587,11 @@ void File_Ac3::Streams_Fill()
             Fill(Stream_Audio, 0, (P + " control_enabled").c_str(), Presentation_Current.control_enabled ? "Yes" : "No");
             Fill(Stream_Audio, 0, (P + " dialnorm").c_str(), Presentation_Current.dialogue_norm == 0 ? -31 : -Presentation_Current.dialogue_norm);
             Fill_SetOptions(Stream_Audio, 0, (P + " dialnorm").c_str(), "N NT");
-            Fill(Stream_Audio, 0, (P + " dialnorm/String").c_str(), Ztring::ToZtring(Presentation_Current.dialogue_norm == 0 ? -31 : -Presentation_Current.dialogue_norm) + __T(" dB"));
+            Fill(Stream_Audio, 0, (P + " dialnorm/String").c_str(), std::to_string(Presentation_Current.dialogue_norm == 0 ? -31 : -Presentation_Current.dialogue_norm)+" dB");
             Fill_SetOptions(Stream_Audio, 0, (P + " dialnorm/String").c_str(), "Y NTN");
             Fill(Stream_Audio, 0, (P + " mixlevel").c_str(), 70 + Presentation_Current.mix_level);
             Fill_SetOptions(Stream_Audio, 0, (P + " mixlevel").c_str(), "N NT");
-            Fill(Stream_Audio, 0, (P + " mixlevel/String").c_str(), Ztring::ToZtring(70 + Presentation_Current.mix_level) + __T(" dB"));
+            Fill(Stream_Audio, 0, (P + " mixlevel/String").c_str(), std::to_string(70 + Presentation_Current.mix_level)+" dB");
             Fill_SetOptions(Stream_Audio, 0, (P + " mixlevel/String").c_str(), "Y NTN");
         }
     }
@@ -1717,7 +1717,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
 
         Fill(Stream_Audio, StreamPos, "dialnorm", FirstFrame_Dolby[Program].dialnorm==0?-31:-FirstFrame_Dolby[Program].dialnorm);
         Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm", "N NT");
-        Fill(Stream_Audio, StreamPos, "dialnorm/String", Ztring::ToZtring(FirstFrame_Dolby[Program].dialnorm==0?-31:-FirstFrame_Dolby[Program].dialnorm)+__T(" dB"));
+        Fill(Stream_Audio, StreamPos, "dialnorm/String", std::to_string(FirstFrame_Dolby[Program].dialnorm==0?-31:-FirstFrame_Dolby[Program].dialnorm)+" dB");
         Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm/String", "Y NTN");
         if (FirstFrame_Dolby[Program].compre)
         {
@@ -1832,7 +1832,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         Fill(Stream_Audio, StreamPos, Audio_SamplesPerFrame, SamplesPerFrame);
 
     // Commercial name
-    if (Retrieve(Stream_Audio, StreamPos, Audio_Format)==__T("E-AC-3") || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("E-AC-3"))==0)
+    if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="E-AC-3" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("E-AC-3"))==0)
     {
         if (HasJOC)
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby Digital Plus with Dolby Atmos");
@@ -1840,18 +1840,18 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby Digital Plus");
         Fill(Stream_Audio, StreamPos, Audio_InternetMediaType, "audio/eac3", Unlimited, true, true); // Also for an AC-3 core with E-AC-3 substreams
     }
-    else if (Retrieve(Stream_Audio, StreamPos, Audio_Format)==__T("MLP FBA") || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("MLP FBA"))==0)
+    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="MLP FBA" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("MLP FBA"))==0)
     {
         if (HasJOC || HD_HasAtmos)
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby TrueHD with Dolby Atmos");
         else
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby TrueHD");
     }
-    else if (Retrieve(Stream_Audio, StreamPos, Audio_Format)==__T("MLP") || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("MLP"))==0)
+    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="MLP" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("MLP"))==0)
     {
         Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "MLP Lossless");
     }
-    else if (Retrieve(Stream_Audio, StreamPos, Audio_Format)==__T("AC-3"))
+    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="AC-3")
         Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby Digital");
 
     // Other metadata
@@ -2128,11 +2128,11 @@ void File_Ac3::Streams_Finish_PerProgram(size_t StreamPos, int8u Program)
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Average/String", "Y NTN");
             Fill(Stream_Audio, StreamPos, "dialnorm_Minimum", -Minimum_Raw);
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Minimum", "N NT");
-            Fill(Stream_Audio, StreamPos, "dialnorm_Minimum/String", Ztring::ToZtring(-Minimum_Raw) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dialnorm_Minimum/String", std::to_string(-Minimum_Raw)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Minimum/String", "Y NTN");
             Fill(Stream_Audio, StreamPos, "dialnorm_Maximum", -Maximum_Raw);
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Maximum", "N NTN");
-            Fill(Stream_Audio, StreamPos, "dialnorm_Maximum/String", Ztring::ToZtring(-Maximum_Raw) + __T(" dB"));
+            Fill(Stream_Audio, StreamPos, "dialnorm_Maximum/String", std::to_string(-Maximum_Raw)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Maximum/String", "Y NTN");
             Fill(Stream_Audio, StreamPos, "dialnorm_Count", Count);
             Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm_Count", "N NTN");

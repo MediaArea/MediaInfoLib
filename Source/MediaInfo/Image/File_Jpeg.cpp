@@ -2457,7 +2457,7 @@ void File_Jpeg::SIZ()
                 Fill(StreamKind_Last, StreamPos_Last, "ChromaSubsampling", ChromaSubsampling);
 
                 //Not for sure
-                if (ChromaSubsampling==__T("4:4:4") && (Retrieve(StreamKind_Last, StreamPos_Last, "Format_Profile")==__T("D-Cinema 2k") || Retrieve(StreamKind_Last, StreamPos_Last, "Format_Profile")==__T("D-Cinema 4k")))
+                if (ChromaSubsampling==__T("4:4:4") && (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 2k" || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 4k"))
                     Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "XYZ");
                 else if (!IsSub)
                 {
@@ -2588,7 +2588,7 @@ void File_Jpeg::Jp2k_Compression_Mode()
 // Return false if more data is needed
 bool File_Jpeg::Jp2k_Passes_Parse()
 {
-    if (Frame_Count || Field_Count || Retrieve(StreamKind_Last, StreamPos_Last, "Compression_Mode")!=__T("Lossless"))
+    if (Frame_Count || Field_Count || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Compression_Mode")!="Lossless")
         return true;
 
     const size_t Size_Max=64*1024*1024; //Arbitrary

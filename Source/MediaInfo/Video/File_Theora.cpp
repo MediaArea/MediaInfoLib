@@ -102,13 +102,13 @@ void File_Theora::Identification()
         if ((Version&0x030200)!=0x030200) //Version 3.2.x
             return;
         if (FRN && FRD)
-            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, ((float)FRN)/FRD, 3);
-        float PixelRatio=1;
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant(FRN)/FRD);
+        Variant PixelRatio(1);
         if (PARN && PARD)
-            PixelRatio=((float)PARN)/(float)PARD;
+            PixelRatio=Variant(PARN)/PARD;
         Fill(Stream_Video, StreamPos_Last, Video_Width, PICW);
         Fill(Stream_Video, StreamPos_Last, Video_Height, PICH);
-        Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, ((float)PICW)/((float)PICH)*PixelRatio, 3, true);
+        Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, PixelRatio*PICW/PICH, true);
         if (NOMBR)
             Fill(Stream_Video, StreamPos_Last, Video_BitRate_Nominal, NOMBR);
     FILLING_END();

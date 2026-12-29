@@ -2804,9 +2804,9 @@ void File_Mpeg4::mdat_xxxx()
                         int32u Width=Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_Width);
                         int32u Height=Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_Height);
                         int32u Fields;
-                        if (Retrieve(Stream_Video, Stream_Temp.StreamPos, Video_ScanType)==__T("Progressive"))
+                        if (Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_ScanType)=="Progressive")
                             Fields=1;
-                        else if (Retrieve(Stream_Video, Stream_Temp.StreamPos, Video_ScanType)==__T("Interlaced"))
+                        else if (Retrieve_Value(Stream_Video, Stream_Temp.StreamPos, Video_ScanType)=="Interlaced")
                             Fields=2;
                         else
                             Fields=0;
@@ -7909,13 +7909,13 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_tmcd()
         if (const auto First_TimeCode=Streams[moov_trak_tkhd_TrackID].TimeCode)
         {
             if (tc->FrameDuration && (tc->TimeScale!=First_TimeCode->TimeScale || tc->FrameDuration!=First_TimeCode->FrameDuration))
-                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, ((float64)tc->TimeScale)/tc->FrameDuration);
+                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, Variant(tc->TimeScale)/tc->FrameDuration);
             delete tc; //tc=NULL;
             return;
         }
 
         if (tc->FrameDuration)
-            Fill(Stream_Other, StreamPos_Last, Other_FrameRate, ((float64)tc->TimeScale)/tc->FrameDuration);
+            Fill(Stream_Other, StreamPos_Last, Other_FrameRate, Variant(tc->TimeScale)/tc->FrameDuration);
 
         //Filling
         Streams[moov_trak_tkhd_TrackID].TimeCode=tc;
@@ -10091,7 +10091,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_dac3()
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, "", Unlimited, true, true); //Remove the value (is always wrong in the stsd atom)
 
     //Parsing
-    if (Retrieve(Stream_Audio, StreamPos_Last, Audio_CodecID)==__T("sac3"))
+    if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID)=="sac3")
     {
         Element_Info1("Nero specific");
         int8u Version;
@@ -10625,7 +10625,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_glbl()
     Element_Name("Global");
     AddCodecConfigurationBoxInfo();
 
-    if (Retrieve(Stream_Video, StreamPos_Last, Video_MuxingMode)==__T("MXF"))
+    if (Retrieve_Value(Stream_Video, StreamPos_Last, Video_MuxingMode)=="MXF")
     {
         Clear(Stream_Video, StreamPos_Last, Video_MuxingMode);
         #if defined(MEDIAINFO_MPEGV_YES)
@@ -10918,13 +10918,13 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_pasp()
     FILLING_BEGIN();
         if (vSpacing)
         {
-            float32 PixelAspectRatio=(float32)hSpacing/vSpacing;
+            const Variant PixelAspectRatio=Variant(hSpacing)/vSpacing;
             Clear(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio);
-            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
-            const auto Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_float32();
-            const auto Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_float32();
-            if (Width && Height && Retrieve_Value(Stream_Video, StreamPos_Last, Video_PixelAspectRatio).To_float32())
-                Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise than from the rounded PAR
+            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, PixelAspectRatio, true);
+            const Variant Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width);
+            const Variant Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height);
+            if (Width.To_float32() && Height.To_float32() && PixelAspectRatio.Rounded(3).Num()) //No ratio if it is shown as 0
+                Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, PixelAspectRatio*Width/Height, true); //Exact
             Streams[moov_trak_tkhd_TrackID].CleanAperture_PixelAspectRatio=PixelAspectRatio; //This is the PAR of the clean aperture
         }
     FILLING_END();
@@ -11871,7 +11871,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsz()
     }
     Get_B4 (Sample_Count,                                       "Number of entries");
 
-    bool IsTimedText=(StreamKind_Last==Stream_Text) && Retrieve(Stream_Text, StreamPos_Last, Text_Format)==__T("Timed Text");
+    bool IsTimedText=(StreamKind_Last==Stream_Text) && Retrieve_Value(Stream_Text, StreamPos_Last, Text_Format)=="Timed Text";
 
     if (Sample_Size>0)
     {
@@ -13387,7 +13387,7 @@ void File_Mpeg4::moov_udta_xxxx()
                             }
                             else if (value=="forced-subtitle")
                             {
-                                if (Retrieve(StreamKind_Last, StreamPos_Last, "Forced")!=__T("Yes"))
+                                if (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Forced")!="Yes")
                                     Fill(StreamKind_Last, StreamPos_Last, "Forced", "Yes");
                             }
                             else if (value=="subtitle")
@@ -13622,7 +13622,7 @@ void File_Mpeg4::moov_udta_xxxx()
                             }
                             else if (value=="public.subtitles.forced-only")
                             {
-                                if (Retrieve(StreamKind_Last, StreamPos_Last, "Forced")!=__T("Yes"))
+                                if (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Forced")!="Yes")
                                     Fill(StreamKind_Last, StreamPos_Last, "Forced", "Yes");
                             }
                             else if (value=="public.accessibility.transcribes-spoken-dialog")

@@ -145,7 +145,7 @@ void File_SmpteSt0302::Streams_Fill()
     {
         if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
            Fill(Stream_Audio, 0, Audio_BitRate, (4+bits_per_sample)*(1+number_channels)*8*48000);
-        if (Retrieve(Stream_Audio, 0, Audio_Format)==__T("PCM"))
+        if (Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
         {
             Fill(Stream_Audio, 0, Audio_Codec, "SMPTE ST 302", Unlimited, true, true);
             Fill(Stream_Audio, 0, Audio_Codec_String, "SMPTE ST 302", Unlimited, true, true);

@@ -328,7 +328,7 @@ void File_ProRes::Read_Buffer_Continue()
             Accept();
             Fill();
 
-            Fill(Stream_Video, 0, Video_Format_Version, __T("Version ")+Ztring::ToZtring(version));
+            Fill(Stream_Video, 0, Video_Format_Version, "Version "+std::to_string(version));
             Fill(Stream_Video, 0, Video_Width, frameWidth);
             Fill(Stream_Video, 0, Video_Height, frameHeight);
             Fill(Stream_Video, 0, Video_Encoded_Library, ProRes_creatorID(creatorID));

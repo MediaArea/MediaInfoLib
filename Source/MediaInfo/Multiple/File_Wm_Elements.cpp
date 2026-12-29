@@ -507,11 +507,11 @@ void File_Wm::Header_StreamProperties_Video ()
     if (Header_ExtendedContentDescription_AspectRatioX && Header_ExtendedContentDescription_AspectRatioY)
     {
         if (Header_ExtendedContentDescription_AspectRatioX==16 && Header_ExtendedContentDescription_AspectRatioY==9)
-            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, ((float32)16)/9, 3);
+            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Variant::Fraction(16, 9));
         else if (Header_ExtendedContentDescription_AspectRatioX==4 && Header_ExtendedContentDescription_AspectRatioY==3)
-            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, ((float32)4)/3, 3);
+            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Variant::Fraction(4, 3));
         else
-            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, ((float32)Header_ExtendedContentDescription_AspectRatioX)/Header_ExtendedContentDescription_AspectRatioY, 3, true);
+            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Variant(Header_ExtendedContentDescription_AspectRatioX)/Header_ExtendedContentDescription_AspectRatioY, true);
     }
 
     //Creating the parser
@@ -1671,7 +1671,7 @@ void File_Wm::Data_Packet()
 
                 //Codec specific
                 #if defined(MEDIAINFO_VC1_YES)
-                if (Retrieve(StreamItem.StreamKind, StreamItem.StreamPos, Fill_Parameter(StreamItem.StreamKind, Generic_Format))==__T("VC-1"))
+                if (Retrieve_Value(StreamItem.StreamKind, StreamItem.StreamPos, Fill_Parameter(StreamItem.StreamKind, Generic_Format))=="VC-1")
                     ((File_Vc1*)StreamItem.Parser)->FrameIsAlwaysComplete=FrameIsAlwaysComplete;
                 #endif
 

@@ -328,7 +328,7 @@ void File_MpegPs::Streams_Fill()
             if (Time)
             {
                 float64 FrameRate_Container=1000/Time;
-                if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced"))
+                if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced")
                     FrameRate_Container/=2; //PTS is per field
                 float64 FrameRate_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)
@@ -352,7 +352,7 @@ void File_MpegPs::Streams_Fill()
         }
     }
 
-    if (Count_Get(Stream_Video)==1 && Retrieve(Stream_Video, 0, Video_Format_Version)==__T("Version 1"))
+    if (Count_Get(Stream_Video)==1 && Retrieve_Value(Stream_Video, 0, Video_Format_Version)=="Version 1")
         Fill(Stream_General, 0, General_InternetMediaType, "video/mpeg", Unlimited, true, true);
 }
 
