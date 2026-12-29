@@ -637,6 +637,19 @@ void File_Flv::Streams_Finish()
     if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_IsEmpty(Stream_Video, 0, Video_Duration) && meta_duration)
         Fill(Stream_General, 0, General_Duration, meta_duration, 0, true);
 
+    //Without duration in the metadata: the streams may start and end at different times
+    int32u Start=(int32u)-1, End=0;
+    for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
+        if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Stream[StreamKind].Delay<=Stream[StreamKind].TimeStamp)
+        {
+            if (Start>Stream[StreamKind].Delay)
+                Start=Stream[StreamKind].Delay;
+            if (End<Stream[StreamKind].TimeStamp)
+                End=Stream[StreamKind].TimeStamp;
+        }
+    if (Start<End && Retrieve_IsEmpty(Stream_General, 0, General_Duration))
+        Fill(Stream_General, 0, General_Duration, End-Start);
+
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
         Stream.clear();
@@ -657,7 +670,10 @@ void File_Flv::Streams_Finish_PerStream(stream_t StreamKind)
             Stream[StreamKind].TimeStamp+=Duration_Average;
         }
 
-        Fill(StreamKind, 0, "Duration", Stream[StreamKind].TimeStamp, 10, true);
+        int32u Duration=Stream[StreamKind].TimeStamp;
+        if (Stream[StreamKind].Delay<=Duration)
+            Duration-=Stream[StreamKind].Delay;
+        Fill(StreamKind, 0, "Duration", Duration, 10, true);
     }
 }
 
