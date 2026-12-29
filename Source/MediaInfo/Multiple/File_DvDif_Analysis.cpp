@@ -383,7 +383,8 @@ void File_DvDif::Read_Buffer_Continue()
                         //video_sourcecontrol
                         if (PackType==0x61)
                         {
-                            aspect=(Buffer[Buffer_Offset+3+Pos+2]&0x7);
+                            if (!Coherency_Flags[Coherency_video_control] || !(Buffer[Buffer_Offset+1]>>4) || aspect==0x7) //DIF sequences may have different values, priority to the first one
+                                aspect=(Buffer[Buffer_Offset+3+Pos+2]&0x7);
                             Coherency_Flags.set(Coherency_video_control);
                         }
 
@@ -1940,7 +1941,6 @@ void File_DvDif::Errors_Stats_Update()
                                  | ((Coherency_Flags[Coherency_video_source] && Coherency_Flags[Coherency_video_control])?0:(1<<5))
                                  | ((Coherency_Flags[Coherency_audio_source] && Coherency_Flags[Coherency_audio_control])?0:(1<<6))
                                  ;
-            Coherency_Flags.reset();
             Event1.RecordedDateTime2=RecordedDateTime2Fixed;
             Event1.BlockStatus_Count=((DSF?1800:1500)*(FSC_WasSet?2:1));
             Event1.BlockStatus=BlockStatus;
@@ -1958,6 +1958,7 @@ void File_DvDif::Errors_Stats_Update()
             Config->Event_Send(NULL, (const int8u*)&Event, sizeof(MediaInfo_Event_DvDif_Analysis_Frame_0));
             memset(BlockStatus, 0, Event1.BlockStatus_Count);
         #endif //MEDIAINFO_EVENTS
+        Coherency_Flags.reset();
     }
 
     //Speed_TimeCode_Current
