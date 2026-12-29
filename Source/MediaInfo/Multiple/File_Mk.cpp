@@ -1031,6 +1031,7 @@ void File_Mk::Streams_Finish()
                     Item->second.erase(Item2);
                     bool Tags_Verified=false;
                     bool Tags_CopiedByLavf=false;
+                    bool Tags_BeforeCompression=false;
                     {
                         string Hutc = Retrieve_Value(Stream_General, 0, "Encoded_Date").To_UTF8();
                         Text_Remove(Hutc, " UTC");
@@ -1059,6 +1060,11 @@ void File_Mk::Streams_Finish()
                                 HasStats=false;
                             }
                         }
+                        // mkvmerge since version 13 and mkvpropedit since version 21 count the bytes before the compression. Only for video, as its bit rate and size in the file then come from the blocks or are estimated from the overall bit rate
+                        if (StreamKind_Last==Stream_Video && IsCompressed
+                         && ((App.find("mkvmerge v")==0 && Variant(App.substr(10)).To_int32u()>=13)
+                          || (App.find("mkvpropedit v")==0 && Variant(App.substr(13)).To_int32u()>=21)))
+                            Tags_BeforeCompression=true;
                         if (Utc>=Hutc && !Tags_CopiedByLavf)
                             Tags_Verified=true;
                         else
@@ -1083,7 +1089,11 @@ void File_Mk::Streams_Finish()
                                     if (TempTag=="BPS")
                                     {
                                         if (Tags_Verified)
-                                        { Item->second["BitRate"]=TagValue; Set=true; }
+                                        {
+                                            if (!Tags_BeforeCompression)
+                                                Item->second["BitRate"]=TagValue;
+                                            Set=true;
+                                        }
                                         else
                                             TempTag="BitRate";
                                     }
@@ -1135,7 +1145,7 @@ void File_Mk::Streams_Finish()
                                     {
                                         if (Tags_Verified)
                                         {
-                                            Item->second["StreamSize"]=TagValue;
+                                            Item->second[Tags_BeforeCompression?"StreamSize_Demuxed":"StreamSize"]=TagValue;
                                             Set=true;
                                         }
                                         else
