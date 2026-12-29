@@ -1456,6 +1456,8 @@ void MediaInfo_Config_Format (InfoMap &Info)
     "Matroska;;;M;Mk;;mkv mk3d mka mks;;https://matroska.org/downloads/windows.html\n"
     "MMT/TLV;;;M;Tlv;MMT (MPEG Media Transport) over TLV, ARIB STD-B32/B60;mmts\n"
     "TLV;;;M;Tlv;Type Length Value, ITU-R BT.1869, ARIB STD-B32;tlv\n"
+    "TMF;;;M;Tar;TiVo Media Format;tmf\n"
+    "TY;;;M;Ty;TiVo TY;ty ty+\n"
     "Motion JPEG 2000;;;M;Mpeg4;;mj2 mjp2;video/mj2\n"
     "MPEG-PS;;;M;MpegPs;;mpeg mpg m2p vob vro pss evo;video/MP2P\n"
     "MPEG-TS;;;M;MpegTs;;ts m2t m2s m4t m4s tmf ts tp trp ty;video/MP2T\n"

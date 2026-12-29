@@ -427,6 +427,7 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Skm.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Swf.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.cpp" />
+    <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Ty.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Wm.cpp" />
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Wm_Elements.cpp" />
@@ -726,6 +727,7 @@
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Skm.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Swf.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.h" />
+    <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Ty.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Wm.h" />
     <ClInclude Include="..\..\..\Source\MediaInfo\Text\File_AribStdB24B37.h" />

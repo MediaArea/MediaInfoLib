@@ -22,6 +22,9 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Archive/File_Tar.h"
+#if defined(MEDIAINFO_TY_YES)
+    #include "MediaInfo/Multiple/File_Ty.h"
+#endif
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -37,7 +40,10 @@ const char* Names[] =
     "Payload",
     "Data",
     "End of archive",
+    "Data",
 };
+
+static const int64u Member_Chunk_Size = 0x20000; // Size of the chunks of a TY stream, each one given at once to its parser
 
 static std::string TrimNUL(std::string s)
 {
@@ -61,6 +67,16 @@ static int64u ParseOct(int128u z, size_t ValidBytes)
 }
 
 //***************************************************************************
+// Constructor/Destructor
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+File_Tar::~File_Tar()
+{
+    delete Member_Parser;
+}
+
+//***************************************************************************
 // Streams management
 //***************************************************************************
 
@@ -73,6 +89,12 @@ void File_Tar::Streams_Accept()
 //---------------------------------------------------------------------------
 void File_Tar::Streams_Finish()
 {
+    if (Member_Parser && Member_Parser->Status[IsAccepted])
+    {
+        Finish(Member_Parser);
+        Merge(*Member_Parser, Stream_General, 0, 0, false);
+        Merge(*Member_Parser);
+    }
 }
 
 //***************************************************************************
@@ -119,7 +141,25 @@ void File_Tar::Header_Parse()
         break;
 
     case Type_Data:
+        #if defined(MEDIAINFO_TY_YES)
+        if (!Member_Parser && !Member_IsShowing && Size >= 12)
+        {
+            // TY stream of a TiVo Media Format file
+            auto Parser = new File_Ty;
+            Parser->Stream_Size = Size;
+            Parser->Showing = std::move(Showing);
+            Open_Buffer_Init(Parser);
+            Member_Parser = Parser;
+            Member_End = File_Offset + Buffer_Offset + Size;
+            Type = Type_Member;
+            ContentSize = std::min(Size, Member_Chunk_Size);
+            break;
+        }
+        #endif //MEDIAINFO_TY_YES
         ContentSize = 512;
+        break;
+    case Type_Member:
+        ContentSize = std::min(Member_End - (File_Offset + Buffer_Offset), Member_Chunk_Size);
         break;
     case Type_EndOfFile: break; // Never happens
     }
@@ -137,6 +177,7 @@ void File_Tar::Data_Parse()
     case Type_Payload: Payload(); break;
     case Type_Data: Data(); break;
     case Type_EndOfFile: EndOfFile(); break;
+    case Type_Member: Member_Data(); break;
     }
 }
 
@@ -335,6 +376,7 @@ void File_Tar::Header()
         Pending_GNULongLink.clear();
 
         Element_Info1C(Type == Type_Data, FullName);
+        Member_IsShowing = Type == Type_Data && FullName == "showing.xml" && Size <= 1024 * 1024 && Showing.empty();
         Element_Info1C(!LinkName.empty(), LinkName);
     FILLING_END();
 
@@ -451,10 +493,40 @@ void File_Tar::Data()
         Type = Type_Header;
     }
 
+    if (Member_IsShowing)
+    {
+        // Content kept for the parser of the next member
+        Showing.append((const char*)Buffer + Buffer_Offset, (size_t)CurrentSize);
+        Skip_XX(CurrentSize,                                    "File data");
+        Skip_XX(512 - CurrentSize,                              "Padding");
+        if (Type == Type_Header)
+            Member_IsShowing = false;
+        return;
+    }
+
     Skip_XX(CurrentSize,                                        "File data");
     Skip_XX(512 - CurrentSize,                                  "Padding");
 
     Finish(); // We stop there for the moment
+}
+
+//---------------------------------------------------------------------------
+void File_Tar::Member_Data()
+{
+    Open_Buffer_Continue(Member_Parser);
+    if (!Member_Parser->Status[IsAccepted])
+    {
+        if (Member_Parser->Status[IsFinished])
+            Finish(); // Not a supported format, we stop there for the moment as for the other members
+        return;
+    }
+    if (Retrieve(Stream_General, 0, General_Format) != __T("TMF"))
+        Fill(Stream_General, 0, General_Format, "TMF", Unlimited, true, true);
+
+    if (Member_Parser->File_GoTo != (int64u)-1 && Member_Parser->File_GoTo < Member_End)
+        GoTo(Member_Parser->File_GoTo);
+    else if (Member_Parser->Status[IsFinished] || File_Offset + Buffer_Offset + Element_Size >= Member_End)
+        Finish();
 }
 
 //---------------------------------------------------------------------------

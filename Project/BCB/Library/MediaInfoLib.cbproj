@@ -644,6 +644,9 @@
         <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.cpp">
             <BuildOrder>250</BuildOrder>
         </CppCompile>
+        <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Ty.cpp">
+            <BuildOrder>252</BuildOrder>
+        </CppCompile>
         <CppCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.cpp">
             <BuildOrder>180</BuildOrder>
         </CppCompile>
