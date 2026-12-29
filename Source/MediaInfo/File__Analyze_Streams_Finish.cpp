@@ -2397,7 +2397,7 @@ void File__Analyze::Streams_Finish_Global()
         // Cropped
         if (Count_Get(Stream_Video)+Count_Get(Stream_Image) && MediaInfoLib::Config.Enable_FFmpeg_Get())
         {
-            Ztring Command=External_Command_Exists(ffmpeg_PossibleNames);;
+            const string Command=External_Command_Exists(ffmpeg_PossibleNames);
             if (!Command.empty())
             {
                 auto StreamKind=Count_Get(Stream_Video)?Stream_Video:Stream_Image;
@@ -2405,44 +2405,42 @@ void File__Analyze::Streams_Finish_Global()
                     const auto StreamCount=Count_Get(StreamKind);
                     for (size_t StreamPos=0; StreamPos<StreamCount; StreamPos++)
                     {
-                        ZtringList Arguments;
+                        text_list Arguments;
                         if (StreamKind==Stream_Video)
                         {
-                            Arguments.push_back(__T("-noaccurate_seek"));
-                            Arguments.push_back(__T("-ss"));
-                            Arguments.push_back(Ztring::ToZtring(Retrieve_Value(Stream_Video, 0, Video_Duration).To_int64u()/2000));
+                            Arguments.push_back("-noaccurate_seek");
+                            Arguments.push_back("-ss");
+                            Arguments.push_back(To_Text(Retrieve_Value(Stream_Video, 0, Video_Duration).To_int64u()/2000));
                         }
-                        Arguments.push_back(__T("-i"));
-                        Arguments.push_back(Retrieve(Stream_General, 0, General_CompleteName));
+                        Arguments.push_back("-i");
+                        Arguments.push_back(string());
+                        Retrieve_Value(Stream_General, 0, General_CompleteName).Append(Arguments.back()); //Also the bytes which are not valid
                         if (StreamKind==Stream_Video)
                         {
-                            Arguments.push_back(__T("-map"));
-                            Arguments.push_back(__T("v:")+Ztring::ToZtring(StreamPos));
+                            Arguments.push_back("-map");
+                            Arguments.push_back("v:"+To_Text(StreamPos));
                         }
-                        Arguments.push_back(__T("-vf"));
-                        Arguments.push_back(__T("cropdetect=skip=0:round=1"));
+                        Arguments.push_back("-vf");
+                        Arguments.push_back("cropdetect=skip=0:round=1");
                         if (StreamKind==Stream_Video)
                         {
-                            Arguments.back().insert(0, __T("select='eq(pict_type,I)',"));
-                            Arguments.push_back(__T("-copyts"));
-                            Arguments.push_back(__T("-vframes"));
-                            Arguments.push_back(__T("4"));
+                            Arguments.back().insert(0, "select='eq(pict_type,I)',");
+                            Arguments.push_back("-copyts");
+                            Arguments.push_back("-vframes");
+                            Arguments.push_back("4");
                         }
-                        Arguments.push_back(__T("-f"));
-                        Arguments.push_back(__T("null"));
-                        Arguments.push_back(__T("-"));
-                        Ztring Err;
+                        Arguments.push_back("-f");
+                        Arguments.push_back("null");
+                        Arguments.push_back("-");
+                        string Err;
                         External_Command_Run(Command, Arguments, nullptr, &Err);
-                        auto Pos_Start=Err.rfind(__T("[Parsed_cropdetect_"));
+                        auto Pos_Start=Err.rfind("[Parsed_cropdetect_");
                         if (Pos_Start!=string::npos)
                         {
-                            auto Pos_End=Err.find(__T('\n'), Pos_Start);
+                            auto Pos_End=Err.find('\n', Pos_Start);
                             if (Pos_End==string::npos)
                                 Pos_End=Err.size();
-                            Ztring Crop_Line=Err.substr(Pos_Start, Pos_End-Pos_Start);
-                            ZtringList Crop;
-                            Crop.Separator_Set(0, __T(" "));
-                            Crop.Write(Crop_Line);
+                            const text_list Crop=Text_Split_Quotes(Err.substr(Pos_Start, Pos_End-Pos_Start), " ");
                             int32u Values[6];
                             memset(Values, -1, sizeof(Values));
                             int32u Width=Retrieve_Value(StreamKind, StreamPos, "Width");
@@ -2450,12 +2448,12 @@ void File__Analyze::Streams_Finish_Global()
                             for (const auto& Item : Crop)
                             {
                                 if (Item.size()<=3
-                                 || Item[0]<__T('x') || Item[0]>__T('y')
-                                 || Item[1]<__T('1') || Item[1]>__T('2')
-                                 || Item[2]!=__T(':')
-                                 || Item[3]<__T('0') || Item[3]>__T('9'))
+                                 || Item[0]<'x' || Item[0]>'y'
+                                 || Item[1]<'1' || Item[1]>'2'
+                                 || Item[2]!=':'
+                                 || Item[3]<'0' || Item[3]>'9')
                                     continue;
-                                Values[((Item[0]-__T('x'))<<1)|(Item[1]-__T('1'))]=Ztring(Item.substr(3)).To_int32u();
+                                Values[((Item[0]-'x')<<1)|(Item[1]-'1')]=Variant(Item.substr(3)).To_int32u();
                             }
                             if (Values[0]!=(int32u)-1 && Values[1]!=(int32u)-1)
                             {

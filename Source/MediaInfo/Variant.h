@@ -305,6 +305,12 @@ public:
     static Ztring To_Ztring(const std::string& S) {Ztring Out; Unicode_Append(static_cast<tstring&>(Out), S.data(), S.size()); return Out;} //Text in UTF-8, without copy
     Ztring To_Ztring() const {Ztring Out; Append(static_cast<tstring&>(Out)); return Out;}
 
+    //Text of the public API and of the file functions, from and to UTF-8. Lone surrogates are kept in both directions, so a
+    //file name whose bytes are not valid in the encoding of the system stays usable
+    static tstring To_String(const std::string& S) {tstring Out; Unicode_Append(Out, S.data(), S.size()); return Out;}
+    tstring To_String() const {tstring Out; Append(Out); return Out;}
+    static std::string From_String(const tstring& S) {std::string Out; Variant(S).Append(Out); return Out;}
+
     //Value in the type of the variable which receives it, with the result of the matching To_xxx(), e.g.
     //int64u Width=Retrieve_Value(...); a calculation or a comparison with < or > has no such type and needs To_xxx().
     //Not for bool (is it not empty, or not 0?), characters, std::string and std::wstring
