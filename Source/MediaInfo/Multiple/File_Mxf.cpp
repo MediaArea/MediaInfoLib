@@ -14525,31 +14525,31 @@ size_t File_Mxf::CompliantWith_ArdZdf_FromContent (string& Content)
 {
     //Kind of content
     const auto Video_Count=Count_Get(Stream_Video);
-    const auto& Format=Retrieve(Stream_Video, 0, Video_Format);
-    const auto& Height=Retrieve(Stream_Video, 0, Video_Height);
-    const auto& FrameRate=Retrieve(Stream_Video, 0, Video_FrameRate);
-    Content=Video_Count==1?(Format.To_UTF8()+' '+Height.To_UTF8()+" at "+FrameRate.To_UTF8()+" fps"):(to_string(Video_Count)+" video streams");
+    const string Format=Retrieve_Value(Stream_Video, 0, Video_Format).To_UTF8();
+    const Variant Height=Retrieve_Value(Stream_Video, 0, Video_Height);
+    const Variant FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
+    Content=Video_Count==1?(Format+' '+Height.To_UTF8()+" at "+FrameRate.To_UTF8()+" fps"):(to_string(Video_Count)+" video streams");
     if (Video_Count!=1)
         return (size_t)-1;
-    const auto Is=[&](const Char* Format_Expected, int32u Height_Expected, int32u FrameRate_Expected) {
+    const auto Is=[&](const char* Format_Expected, int32u Height_Expected, int32u FrameRate_Expected) {
         return Format==Format_Expected && Height.To_int32u()==Height_Expected && FrameRate.To_float64()==FrameRate_Expected;
     };
 
     //Profile family from the video
     ardzdf_family Family;
-    if (Is(__T("MPEG Video"), 1080, 25))
+    if (Is("MPEG Video", 1080, 25))
         Family=ArdZdf_HDF01; //XDCAM HD422, 1080i/25
-    else if (Is(__T("AVC"), 1080, 25))
+    else if (Is("AVC", 1080, 25))
         Family=ArdZdf_HDF02; //AVC-I 100, 1080i/25
-    else if (Is(__T("AVC"), 720, 50))
+    else if (Is("AVC", 720, 50))
         Family=ArdZdf_HDF03; //AVC-I 100, 720p/50
-    else if (Is(__T("MPEG Video"), 576, 25) || Is(__T("MPEG Video"), 608, 25))
+    else if (Is("MPEG Video", 576, 25) || Is("MPEG Video", 608, 25))
         Family=ArdZdf_SDF01; //D10, 576i/25, 608 lines if the 32 lines of VBI are counted
-    else if (Is(__T("DV"), 576, 25))
+    else if (Is("DV", 576, 25))
         Family=ArdZdf_SDF02; //DVCPRO 50, 576i/25
-    else if (Is(__T("AVC"), 1080, 50))
+    else if (Is("AVC", 1080, 50))
         Family=ArdZdf_XDF01; //XAVC Long GOP, 1080p/50
-    else if (Is(__T("AVC"), 2160, 50))
+    else if (Is("AVC", 2160, 50))
         Family=ArdZdf_XDF02; //XAVC Intra, 2160p/50
     else
         return (size_t)-1;

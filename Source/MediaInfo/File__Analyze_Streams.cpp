@@ -5690,19 +5690,20 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
 
     //Specific stuff
     Variant PixelAspectRatio_Temp, DisplayAspectRatio_Temp, FrameRate_Temp;
-    Ztring Width_Temp, Height_Temp, FrameRate_Num_Temp, FrameRate_Den_Temp, FrameRate_Mode_Temp, ScanType_Temp, ScanOrder_Temp, HDR_Temp[Video_HDR_Format_Compatibility-Video_HDR_Format+1], Channels_Temp[4], Delay_Temp, Delay_DropFrame_Temp, Delay_Source_Temp, Delay_Settings_Temp, Source_Temp, Source_Kind_Temp, Source_Info_Temp, ColorSpace_Temp;
+    Variant Width_Temp, Height_Temp, FrameRate_Num_Temp, FrameRate_Den_Temp, FrameRate_Mode_Temp, ScanType_Temp, ScanOrder_Temp, Delay_Temp, Delay_DropFrame_Temp, Delay_Source_Temp, Delay_Settings_Temp, Source_Temp, Source_Kind_Temp, Source_Info_Temp;
+    Ztring HDR_Temp[Video_HDR_Format_Compatibility-Video_HDR_Format+1], Channels_Temp[4], ColorSpace_Temp;
     if (StreamKind==Stream_Video)
     {
-        Width_Temp=Retrieve(Stream_Video, StreamPos_To, Video_Width);
-        Height_Temp=Retrieve(Stream_Video, StreamPos_To, Video_Height);
+        Width_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_Width);
+        Height_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_Height);
         PixelAspectRatio_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_PixelAspectRatio); //We want to keep the PixelAspectRatio_Temp of the video stream
         DisplayAspectRatio_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_DisplayAspectRatio); //We want to keep the DisplayAspectRatio_Temp of the video stream
         FrameRate_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate); //We want to keep the FrameRate of AVI 120 fps
-        FrameRate_Num_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Num);
-        FrameRate_Den_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Den);
-        FrameRate_Mode_Temp=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Mode); //We want to keep the FrameRate_Mode of AVI 120 fps
-        ScanType_Temp=Retrieve(Stream_Video, StreamPos_To, Video_ScanType);
-        ScanOrder_Temp=Retrieve(Stream_Video, StreamPos_To, Video_ScanOrder);
+        FrameRate_Num_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Num);
+        FrameRate_Den_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Den);
+        FrameRate_Mode_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Mode); //We want to keep the FrameRate_Mode of AVI 120 fps
+        ScanType_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType);
+        ScanOrder_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanOrder);
         ColorSpace_Temp=Retrieve(Stream_Video, StreamPos_To, Video_ColorSpace);
         for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
             HDR_Temp[i-Video_HDR_Format]=Retrieve(Stream_Video, StreamPos_To, i);
@@ -5722,9 +5723,9 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     if (StreamKind==Stream_Text)
     {
         FrameRate_Temp=Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate);
-        FrameRate_Num_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Num);
-        FrameRate_Den_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Den);
-        FrameRate_Mode_Temp=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Mode);
+        FrameRate_Num_Temp=Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Num);
+        FrameRate_Den_Temp=Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Den);
+        FrameRate_Mode_Temp=Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Mode);
     }
     if (StreamKind==Stream_Image)
     {
@@ -5746,14 +5747,14 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     }
     else
     {
-        Delay_Temp=Retrieve(StreamKind, StreamPos_To, "Delay"); //We want to keep the Delay from the stream
-        Delay_Settings_Temp=Retrieve(StreamKind, StreamPos_To, "Delay_Settings"); //We want to keep the Delay_Settings from the stream
-        Delay_DropFrame_Temp=Retrieve(StreamKind, StreamPos_To, "Delay_DropFrame"); //We want to keep the Delay_Source from the stream
-        Delay_Source_Temp=Retrieve(StreamKind, StreamPos_To, "Delay_Source"); //We want to keep the Delay_Source from the stream
+        Delay_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Delay"); //We want to keep the Delay from the stream
+        Delay_Settings_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Delay_Settings"); //We want to keep the Delay_Settings from the stream
+        Delay_DropFrame_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Delay_DropFrame"); //We want to keep the Delay_Source from the stream
+        Delay_Source_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Delay_Source"); //We want to keep the Delay_Source from the stream
     }
-    Source_Temp=Retrieve(StreamKind, StreamPos_To, "Source");
-    Source_Kind_Temp=Retrieve(StreamKind, StreamPos_To, "Source_Kind");
-    Source_Info_Temp=Retrieve(StreamKind, StreamPos_To, "Source_Info");
+    Source_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Source");
+    Source_Kind_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Source_Kind");
+    Source_Info_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Source_Info");
     Ztring BitRate_Temp=Retrieve(StreamKind, StreamPos_To, "BitRate");
     Ztring BitRate_Maximum_Temp=Retrieve(StreamKind, StreamPos_To, "BitRate_Maximum");
     Ztring CodecID_Temp=Retrieve(StreamKind, StreamPos_To, "CodecID");
@@ -5822,13 +5823,13 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         const Variant PixelAspectRatio_Original=Retrieve_Value(Stream_Video, StreamPos_To, Video_PixelAspectRatio);
         const Variant DisplayAspectRatio_Original=Retrieve_Value(Stream_Video, StreamPos_To, Video_DisplayAspectRatio);
 
-        if (!Width_Temp.empty() && Width_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_Width)
-            && !(Retrieve_Value(Stream_Video, StreamPos_To, Video_Format)=="DV" && Width_Temp == __T("1920") && (Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width)=="1280" || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width)=="1440"))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
+        if (!Width_Temp.empty() && !Width_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_Width))
+            && !(Retrieve_Value(Stream_Video, StreamPos_To, Video_Format)=="DV" && Width_Temp == "1920" && (Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width)=="1280" || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width)=="1440"))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
         {
             Fill(Stream_Video, StreamPos_To, Video_Width_Original, (*Stream)[Stream_Video][StreamPos_To][Video_Width].To_Ztring(), true);
             Fill(Stream_Video, StreamPos_To, Video_Width, Width_Temp, true);
         }
-        if (!Height_Temp.empty() && Height_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_Height))
+        if (!Height_Temp.empty() && !Height_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_Height)))
         {
             Fill(Stream_Video, StreamPos_To, Video_Height_Original, (*Stream)[Stream_Video][StreamPos_To][Video_Height].To_Ztring(), true);
             Fill(Stream_Video, StreamPos_To, Video_Height, Height_Temp, true);
@@ -5861,8 +5862,8 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             return FrameRate>FrameRate_Stream*0.99999 && FrameRate<FrameRate_Stream*1.00001; //1/1000 rounding of a 1/1001 rate is 1/1000000
         };
         if (((!FrameRate_Temp.empty() && !FrameRate_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate)))
-          || (!FrameRate_Num_Temp.empty() && FrameRate_Num_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Num))
-          || (!FrameRate_Den_Temp.empty() && FrameRate_Den_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Den)))
+          || (!FrameRate_Num_Temp.empty() && !FrameRate_Num_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Num)))
+          || (!FrameRate_Den_Temp.empty() && !FrameRate_Den_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Den))))
          && !FrameRate_IsRounding())
         {
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Original, ToAdd.Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate), true);
@@ -5877,17 +5878,17 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Num, FrameRate_Num_Temp, true); //Container value
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Den, FrameRate_Den_Temp, true);
         }
-        if (!FrameRate_Mode_Temp.empty() && FrameRate_Mode_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_FrameRate_Mode))
+        if (!FrameRate_Mode_Temp.empty() && !FrameRate_Mode_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Mode)))
         {
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Mode_Original, (*Stream)[Stream_Video][StreamPos_To][Video_FrameRate_Mode].To_Ztring(), true);
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Mode, FrameRate_Mode_Temp, true);
         }
-        if (!ScanType_Temp.empty() && (ScanType_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_ScanType) && !(ScanType_Temp==__T("Interlaced") && Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType)=="MBAFF")))
+        if (!ScanType_Temp.empty() && (!ScanType_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType)) && !(ScanType_Temp=="Interlaced" && Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType)=="MBAFF")))
         {
             Fill(Stream_Video, StreamPos_To, Video_ScanType_Original, (*Stream)[Stream_Video][StreamPos_To][Video_ScanType].To_Ztring(), true);
             Fill(Stream_Video, StreamPos_To, Video_ScanType, ScanType_Temp, true);
         }
-        if (Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType_Original)!="Progressive" && ((!ScanOrder_Temp.empty() && ScanOrder_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_ScanOrder)) || !Retrieve_IsEmpty(Stream_Video, StreamPos_To, Video_ScanType_Original)))
+        if (Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType_Original)!="Progressive" && ((!ScanOrder_Temp.empty() && !ScanOrder_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanOrder))) || !Retrieve_IsEmpty(Stream_Video, StreamPos_To, Video_ScanType_Original)))
         {
             Fill(Stream_Video, StreamPos_To, Video_ScanOrder_Original, (*Stream)[Stream_Video][StreamPos_To][Video_ScanOrder].To_Ztring(), true);
             if (ScanOrder_Temp.empty())
@@ -5979,8 +5980,8 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
                 FrameRate_Temp=FrameRate_Temp*FramesPerContainerBlock;
         }
         if ((!FrameRate_Temp.empty() && !FrameRate_Temp.Text_IsSame(Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate)))
-         || (!FrameRate_Num_Temp.empty() && FrameRate_Num_Temp!=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Num))
-         || (!FrameRate_Den_Temp.empty() && FrameRate_Den_Temp!=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Den)))
+         || (!FrameRate_Num_Temp.empty() && !FrameRate_Num_Temp.Text_IsSame(Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Num)))
+         || (!FrameRate_Den_Temp.empty() && !FrameRate_Den_Temp.Text_IsSame(Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Den))))
         {
             Fill(Stream_Text, StreamPos_To, Text_FrameRate_Original, ToAdd.Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate), true);
             Fill(Stream_Text, StreamPos_To, Text_FrameRate_Original_Num, ToAdd.Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Num), true);
@@ -5989,7 +5990,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Fill(Stream_Text, StreamPos_To, Text_FrameRate_Num, FrameRate_Num_Temp, true);
             Fill(Stream_Text, StreamPos_To, Text_FrameRate_Den, FrameRate_Den_Temp, true);
         }
-        if (!FrameRate_Mode_Temp.empty() && FrameRate_Mode_Temp!=Retrieve(Stream_Text, StreamPos_To, Text_FrameRate_Mode))
+        if (!FrameRate_Mode_Temp.empty() && !FrameRate_Mode_Temp.Text_IsSame(Retrieve_Value(Stream_Text, StreamPos_To, Text_FrameRate_Mode)))
         {
             Fill(Stream_Text, StreamPos_To, Text_FrameRate_Mode_Original, (*Stream)[Stream_Text][StreamPos_To][Text_FrameRate_Mode].To_Ztring(), true);
             Fill(Stream_Text, StreamPos_To, Text_FrameRate_Mode, FrameRate_Mode_Temp, true);
@@ -6008,7 +6009,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Clear(Stream_Image, StreamPos_To, "ColorSpace_ICC");
         }
     }
-    if (!Delay_Source_Temp.empty() && Delay_Source_Temp!=Retrieve(StreamKind, StreamPos_To, "Delay_Source"))
+    if (!Delay_Source_Temp.empty() && !Delay_Source_Temp.Text_IsSame(Retrieve_Value(StreamKind, StreamPos_To, "Delay_Source")))
     {
         Fill(StreamKind, StreamPos_To, "Delay_Original", Retrieve_Value(StreamKind, StreamPos_To, "Delay"), true);
         Fill(StreamKind, StreamPos_To, "Delay", Delay_Temp, true);
@@ -6019,7 +6020,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         Fill(StreamKind, StreamPos_To, "Delay_Original_Source", Retrieve_Value(StreamKind, StreamPos_To, "Delay_Source"), true);
         Fill(StreamKind, StreamPos_To, "Delay_Source", Delay_Source_Temp, true);
     }
-    if (!Source_Temp.empty() && Source_Temp!=Retrieve(StreamKind, StreamPos_To, "Source"))
+    if (!Source_Temp.empty() && !Source_Temp.Text_IsSame(Retrieve_Value(StreamKind, StreamPos_To, "Source")))
     {
         Fill(StreamKind, StreamPos_To, "Source_Original", Retrieve(StreamKind, StreamPos_To, "Source"), true);
         Fill(StreamKind, StreamPos_To, "Source", Source_Temp, true);

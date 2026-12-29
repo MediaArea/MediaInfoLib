@@ -5117,17 +5117,19 @@ std::string File_Avc::ScanOrder_Detect (std::string ScanOrders)
                 ScanOrders.erase(TrimPos+1);
 
             //Finding the longest string
-            ZtringList List; List.Separator_Set(0, __T(" "));
-            List.Write(Ztring().From_UTF8(ScanOrders));
             size_t MaxLength=0;
             size_t MaxLength_Pos=0;
-            for (size_t Pos=0; Pos<List.size(); Pos++)
-                if (List[Pos].size()>MaxLength)
+            for (size_t Begin=0; Begin<ScanOrders.size(); )
+            {
+                const size_t End=min(ScanOrders.find(' ', Begin), ScanOrders.size());
+                if (End-Begin>MaxLength)
                 {
-                    MaxLength=List[Pos].size();
-                    MaxLength_Pos=Pos;
+                    MaxLength=End-Begin;
+                    MaxLength_Pos=Begin;
                 }
-            ScanOrders=List[MaxLength_Pos].To_UTF8();
+                Begin=End+1;
+            }
+            ScanOrders=ScanOrders.substr(MaxLength_Pos, MaxLength);
 
         }
     }

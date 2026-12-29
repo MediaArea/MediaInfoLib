@@ -3166,18 +3166,24 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
     if (Retrieve_IsEmpty(Stream_General, StreamPos, "FileExtension_Invalid"))
     {
         const Variant Name=Retrieve_Value(Stream_General, StreamPos, General_FileName);
-        const Ztring& Extension=Retrieve(Stream_General, StreamPos, General_FileExtension);
-        const Ztring& FormatName=Retrieve(Stream_General, StreamPos, General_Format);
-        auto IsMachOAndEmptyExtension = Extension.empty() && FormatName.rfind(__T("Mach-O"), 0)==0;
+        const string Extension=Retrieve_Value(Stream_General, StreamPos, General_FileExtension).To_UTF8();
+        const string FormatName=Retrieve_Value(Stream_General, StreamPos, General_Format).To_UTF8();
+        auto IsMachOAndEmptyExtension = Extension.empty() && FormatName.rfind("Mach-O", 0)==0;
         if ((!Name.empty() && !IsMachOAndEmptyExtension) || !Extension.empty())
         {
             if (MediaInfoLib::Config.Format_Get().Find(FormatName)!=InfoTable::Unknown)
             {
-                ZtringList ValidExtensions;
-                ValidExtensions.Separator_Set(0, __T(" "));
-                ValidExtensions.Write(Retrieve(Stream_General, StreamPos, General_Format_Extensions));
-                if (!ValidExtensions.empty() && ValidExtensions.Find(Extension)==string::npos)
-                    Fill(Stream_General, StreamPos, "FileExtension_Invalid", ValidExtensions.Read());
+                const string ValidExtensions=Retrieve_Value(Stream_General, StreamPos, General_Format_Extensions).To_UTF8(); //Separated by a space
+                const string Extension_Lower=Ztring().From_UTF8(Extension).MakeLowerCase().To_UTF8();
+                bool IsValid=ValidExtensions.empty();
+                for (size_t Begin=0; !IsValid && Begin<ValidExtensions.size(); )
+                {
+                    const size_t End=min(ValidExtensions.find(' ', Begin), ValidExtensions.size());
+                    IsValid=!ValidExtensions.compare(Begin, End-Begin, Extension_Lower);
+                    Begin=End+1;
+                }
+                if (!IsValid)
+                    Fill(Stream_General, StreamPos, "FileExtension_Invalid", ValidExtensions);
             }
         }
     }
@@ -3211,50 +3217,50 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
     //Positions of the part and of the track: zeros before the number are not useful (e.g. "01" written by some tools)
     for (const size_t Parameter : { General_Part_Position, General_Part_Position_Total, General_Track_Position, General_Track_Position_Total })
     {
-        const auto& Value = Retrieve(Stream_General, StreamPos, Parameter);
-        if (Value.size() > 1 && Value[0] == __T('0') && Value.find_first_not_of(__T("0123456789")) == string::npos)
-            Fill(Stream_General, StreamPos, Parameter, Ztring(Value.substr(min(Value.find_first_not_of(__T('0')), Value.size() - 1))), true);
+        const string Value = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
+        if (Value.size() > 1 && Value[0] == '0' && Value.find_first_not_of("0123456789") == string::npos)
+            Fill(Stream_General, StreamPos, Parameter, Value.substr(min(Value.find_first_not_of('0'), Value.size() - 1)), true);
     }
 
     //Exceptions (empiric)
     {
-        const auto& Application_Name=Retrieve(Stream_General, StreamPos, General_Encoded_Application_Name);
-        if (Application_Name.size()>=5 && Application_Name.find(__T(", LLC"))==Application_Name.size()-5)
+        const string Application_Name=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
+        if (Application_Name.size()>=5 && Application_Name.find(", LLC")==Application_Name.size()-5)
         {
             Fill(Stream_General, 0, General_Encoded_Application_CompanyName, Application_Name.substr(0, Application_Name.size()-5));
             Clear(Stream_General, StreamPos, General_Encoded_Application_Name);
         }
     }
     {
-        const auto& Application_Name=Retrieve(Stream_General, StreamPos, General_Encoded_Application_Name);
-        if (Application_Name.size()>=5 && Application_Name.rfind(__T("Mac OS X "), 0)==0)
+        const string Application_Name=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
+        if (Application_Name.size()>=5 && Application_Name.rfind("Mac OS X ", 0)==0)
         {
             Fill(Stream_General, 0, General_Encoded_Application_Version, Application_Name.substr(9), true);
-            const auto& Application_CompanyName=Retrieve(Stream_General, StreamPos, General_Encoded_Application_CompanyName);
+            const string Application_CompanyName=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_CompanyName).To_UTF8();
             if (Application_CompanyName.empty())
                 Fill(Stream_General, 0, General_Encoded_Application_CompanyName, "Apple");
             Fill(Stream_General, StreamPos, General_Encoded_Application_Name, "Mac OS X", Unlimited, true, true);
         }
-        if (Application_Name.size()>=5 && Application_Name.rfind(__T("Sorenson "), 0)==0)
+        if (Application_Name.size()>=5 && Application_Name.rfind("Sorenson ", 0)==0)
         {
-            auto Application_Name_Max=Application_Name.find(__T(" / "));
+            auto Application_Name_Max=Application_Name.find(" / ");
             if (Application_Name_Max!=(size_t)-1)
                 Application_Name_Max-=9;
             Fill(Stream_General, 0, General_Encoded_Application_Name, Application_Name.substr(9, Application_Name_Max), true);
-            const auto& Application_CompanyName=Retrieve(Stream_General, StreamPos, General_Encoded_Application_CompanyName);
+            const string Application_CompanyName=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_CompanyName).To_UTF8();
             if (Application_CompanyName.empty())
                 Fill(Stream_General, 0, General_Encoded_Application_CompanyName, "Sorenson");
         }
     }
     {
-        const auto& Application_Name=Retrieve(Stream_General, StreamPos, General_Encoded_Application_Name);
-        const auto& OperatingSystem_Version=Retrieve(Stream_General, StreamPos, General_Encoded_OperatingSystem_Version);
-        const auto& Hardware_Name=Retrieve(Stream_General, StreamPos, General_Encoded_Hardware_Name);
-        if (OperatingSystem_Version.empty() && !Application_Name.empty() && Application_Name.find_first_not_of(__T("0123456789."))==string::npos && Hardware_Name.rfind(__T("iPhone "), 0)==0)
+        const string Application_Name=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
+        const string OperatingSystem_Version=Retrieve_Value(Stream_General, StreamPos, General_Encoded_OperatingSystem_Version).To_UTF8();
+        const string Hardware_Name=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
+        if (OperatingSystem_Version.empty() && !Application_Name.empty() && Application_Name.find_first_not_of("0123456789.")==string::npos && Hardware_Name.rfind("iPhone ", 0)==0)
         {
             Fill(Stream_General, 0, General_Encoded_OperatingSystem_Version, Application_Name);
             Fill(Stream_General, 0, General_Encoded_OperatingSystem_Name, "iOS", Unlimited, true, true);
-            const auto& OperatingSystem_CompanyName=Retrieve(Stream_General, StreamPos, General_Encoded_OperatingSystem_CompanyName);
+            const string OperatingSystem_CompanyName=Retrieve_Value(Stream_General, StreamPos, General_Encoded_OperatingSystem_CompanyName).To_UTF8();
             if (OperatingSystem_CompanyName.empty())
                 Fill(Stream_General, 0, General_Encoded_OperatingSystem_CompanyName, "Apple");
             Clear(Stream_General, StreamPos, General_Encoded_Application_Name);
