@@ -1487,6 +1487,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
 
     //format
     Node* Node_Format=new Node("ebucore:format", true);
+    Node* Node_Format_ToDelete=NULL; //If not in the external metadata template
 
     //Use external metadata
     if (UseExternalMetaData)
@@ -1504,10 +1505,11 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
             return string();
         }
 
-        if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig, {"ebucore:ebuCoreMain", "ebucore:coreMetadata"}, "ebucore:format", Node_CoreMetadata, Node_Format))
+        Node_Format_ToDelete=Node_Format;
+        if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig, {"ebucore:ebuCoreMain", "ebucore:coreMetadata"}, "ebucore:format", Node_CoreMetadata, &Node_Format_ToDelete))
         {
             delete Node_CoreMain;
-            delete Node_Format;
+            delete Node_Format_ToDelete;
             return string();
         }
     }
@@ -1864,6 +1866,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     else
         ToReturn=To_XML(*Node_CoreMain, 0, true, true);
     delete Node_CoreMain;
+    delete Node_Format_ToDelete;
 
     return Export_Finish(ToReturn);
 }

@@ -451,6 +451,24 @@ static bool ExternalMetadata_Value(std::string& Value, const std::string& FileNa
 }
 
 //---------------------------------------------------------------------------
+// Remove a node from a tree without deleting it
+static bool Node_Detach(Node* Tree, const Node* ToDetach)
+{
+    for (size_t Pos=0; Pos<Tree->Childs.size(); Pos++)
+    {
+        if (Tree->Childs[Pos]==ToDetach)
+        {
+            Tree->Childs.erase(Tree->Childs.begin()+Pos);
+            return true;
+        }
+        if (Tree->Childs[Pos] && Node_Detach(Tree->Childs[Pos], ToDetach))
+            return true;
+    }
+    return false;
+}
+
+//---------------------------------------------------------------------------
+// *_MI_Info is set to NULL when the node is in the tree, else the caller still owns it
 bool Parse_XML(const std::vector<std::string>& Parents, const std::string& PlaceHolder, const XMLNode* _XmlNode, Node* _Node, Node** _MI_Info, const std::string& FileName, const text_table& Values)
 {
     bool ToReturn = true;
@@ -459,6 +477,7 @@ bool Parse_XML(const std::vector<std::string>& Parents, const std::string& Place
         return ToReturn;
 
     Node* Current=NULL;
+    Node* const MI_Info_Begin=_MI_Info?*_MI_Info:NULL;
 
     const XMLElement* Element = _XmlNode->ToElement();
 
@@ -503,14 +522,18 @@ bool Parse_XML(const std::vector<std::string>& Parents, const std::string& Place
         if (ToReturn)
             _Node->Childs.push_back(Current);
         else
+        {
+            if (MI_Info_Begin && !*_MI_Info && Node_Detach(Current, MI_Info_Begin))
+                *_MI_Info=MI_Info_Begin; //The report is not deleted with this element
             delete Current;
-  }
+        }
+    }
 
     return ToReturn;
 }
 
 //---------------------------------------------------------------------------
-bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMetadata, const std::string& ExternalMetaDataConfig, const std::vector<std::string>& Parents, const std::string& PlaceHolder, Node* Main, Node* MI_Info)
+bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMetadata, const std::string& ExternalMetaDataConfig, const std::vector<std::string>& Parents, const std::string& PlaceHolder, Node* Main, Node** MI_Info)
 {
     if (ExternalMetaDataConfig.empty()) // ExternalMetadata is used in export only if there is ExternalMetadata config (= else it is another format)
         return true;
@@ -539,7 +562,7 @@ bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMe
         return false;
     }
 
-    Parse_XML(Parents, PlaceHolder, Template.RootElement(), Main, &MI_Info, FileName, CSV);
+    Parse_XML(Parents, PlaceHolder, Template.RootElement(), Main, MI_Info, FileName, CSV);
 
     return true;
 }
