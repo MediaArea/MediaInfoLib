@@ -120,6 +120,32 @@ File_Hls::File_Hls()
 }
 
 //***************************************************************************
+// Streams management
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Hls::Streams_Finish()
+{
+    ReferenceFiles_Finish();
+
+    //Duration of all the segments instead of the one of the first segment
+    if (Segments_Duration)
+        for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
+            for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
+            {
+                const auto Duration=Fill_Parameter((stream_t)StreamKind, Generic_Duration);
+                const auto Duration_First=Retrieve_Value((stream_t)StreamKind, StreamPos, Duration).To_float64();
+                if (!Duration_First || Duration_First>=Segments_Duration)
+                    continue;
+                Fill((stream_t)StreamKind, StreamPos, Duration, Segments_Duration, 0, true);
+                Clear((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_FrameCount));
+                Clear((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_StreamSize));
+                if (StreamKind==Stream_Audio)
+                    Clear(Stream_Audio, StreamPos, Audio_SamplingCount);
+            }
+}
+
+//***************************************************************************
 // Buffer - File header
 //***************************************************************************
 
@@ -176,6 +202,9 @@ bool File_Hls::FileHeader_Begin()
     sequence* Sequence=new sequence;
 
     bool IsGroup=false;
+    bool Durations_AreKnown=true;
+    float64 Duration=0; //Next segment
+    float64 Durations=0;
     string PreviousFile;
     std::map<string, sequence*> Variants; //A variant may be listed several times (e.g. once per group of audio renditions), it is parsed once
     std::vector<std::map<string, string> > Renditions; //Added after the variants
@@ -230,6 +259,10 @@ bool File_Hls::FileHeader_Begin()
             {
                 Renditions.push_back(Hls_Attributes(Lines[Line].substr(13)));
             }
+            else if (Lines[Line].find("#EXTINF:")==0)
+            {
+                Duration=Variant(Lines[Line].substr(8, Lines[Line].find(',')-8)).To_float64();
+            }
             else if (Lines[Line][0]=='#')
                 ;
             else
@@ -251,10 +284,18 @@ bool File_Hls::FileHeader_Begin()
                         #endif //MEDIAINFO_EVENTS
                     }
                 }
-                else if (Lines[Line]!=PreviousFile)
+                else
                 {
-                    PreviousFile=Lines[Line];
-                    Sequence->AddFileName(Lines[Line]);
+                    if (Duration>0)
+                        Durations+=Duration;
+                    else
+                        Durations_AreKnown=false; //e.g. -1 in a list of channels
+                    Duration=0;
+                    if (Lines[Line]!=PreviousFile)
+                    {
+                        PreviousFile=Lines[Line];
+                        Sequence->AddFileName(Lines[Line]);
+                    }
                 }
             }
         }
@@ -262,6 +303,9 @@ bool File_Hls::FileHeader_Begin()
 
     if (!Sequence->FileNames.empty())
     {
+        const Ztring &FirstFile=Sequence->FileNames[0];
+        if (Durations_AreKnown && Sequence->FileNames.size()>1 && FirstFile.find(__T("file:")) && (FirstFile.find(__T("://"))!=string::npos || File_Name.find(__T("://"))!=string::npos))
+            Segments_Duration=Durations*1000; //Only the first file of a list of URLs is read
         ReferenceFiles->AddSequence(Sequence);
         Fill(Stream_General, 0, General_Format_Profile, "Media");
     }

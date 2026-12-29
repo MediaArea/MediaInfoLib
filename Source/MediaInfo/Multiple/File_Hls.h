@@ -35,7 +35,7 @@ public :
 
 private :
     //Streams management
-    void Streams_Finish() {ReferenceFiles_Finish();}
+    void Streams_Finish();
 
     //Buffer - Global
     #if MEDIAINFO_SEEK
@@ -44,6 +44,9 @@ private :
 
     //Buffer - File header
     bool FileHeader_Begin();
+
+    //Temp
+    float64 Segments_Duration=0; //In milliseconds, if only the first segment is parsed
 };
 
 } //NameSpace
