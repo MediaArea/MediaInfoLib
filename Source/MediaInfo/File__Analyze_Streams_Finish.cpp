@@ -5553,7 +5553,8 @@ void File__Analyze::Streams_Finish_InterStreams()
         }
 
         //Testing
-        float64 VideoBitRate=Retrieve_Value(Stream_General, 0, General_OverallBitRate).To_float64()*GeneralBitRate_Ratio-GeneralBitRate_Minus;
+        float64 AttachmentsBitRate=((float64)Attachments_Size)*8*1000/Retrieve_Value(Stream_General, 0, General_Duration).To_float64();
+        float64 VideoBitRate=(Retrieve_Value(Stream_General, 0, General_OverallBitRate).To_float64()-AttachmentsBitRate)*GeneralBitRate_Ratio-GeneralBitRate_Minus;
         bool VideobitRateIsValid=true;
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
         {

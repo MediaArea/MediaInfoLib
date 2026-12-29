@@ -576,6 +576,7 @@ void File__Analyze::Attachment(const char* MuxingMode, const std::string& Descri
         }
     }
     size_t Data_Size = (size_t)(Element_Size - Element_Offset);
+    Attachments_Size += Data_Size;
     if (IsCover) {
         auto Type_String = "Type_" + ModifiedType;
         auto Type_String2 = MediaInfoLib::Config.Language_Get(Type_String);

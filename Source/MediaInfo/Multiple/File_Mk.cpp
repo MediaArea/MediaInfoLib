@@ -3082,6 +3082,7 @@ void File_Mk::Segment_Attachments_AttachedFile_FileData()
     if (Size>16*1024*1024) //TODO: option for setting the acceptable maximum size of the attachment
     {
         Skip_XX(Size,                                           "(Data)");
+        Attachments_Size+=Size;
         return;
     }
     {

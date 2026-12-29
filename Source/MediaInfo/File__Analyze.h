@@ -994,6 +994,7 @@ public :
     //***************************************************************************
 
     void Attachment(const char* MuxingMode, const std::string& Description = {}, const std::string& Type = {}, const std::string& MimeType = {}, bool IsCover = {});
+    int64u Attachments_Size{}; //Size in the file of all the attachments
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_VVC_YES)
     // Mastering display color volume as stored by each format: order of the primaries, units, names of the values in the trace
     enum mdcv_format
