@@ -97,7 +97,7 @@ void ComputeSamplingFrequency(Node* Parent, string& Value)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataValues, Ztring ExternalMetaDataConfig)
+string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataValues, Ztring ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
@@ -120,7 +120,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
             {
                 MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File name not found in external metadata file");
                 delete Node_Root;
-                return Ztring();
+                return string();
             }
 
             Node_Extension= new Node("mix:Extension");
@@ -164,7 +164,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                                   Node_CoreMain?Node_CoreMain:Node_Extension, NULL))
             {
                 delete Node_Root;
-                return Ztring();
+                return string();
             }
         }
 
@@ -318,7 +318,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
         delete Node_Root;
     }
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

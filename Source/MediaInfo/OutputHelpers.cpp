@@ -97,11 +97,11 @@ string Text_LowerCase(const string& Text)
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_ToZtring(string& Text)
+string Export_Finish(string& Text)
 {
     if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
         Text_Replace_All(Text, "\n", MediaInfoLib::Config.LineSeparator_Get().To_UTF8());
-    return Variant(Text).To_Ztring();
+    return std::move(Text);
 }
 
 //---------------------------------------------------------------------------

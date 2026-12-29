@@ -1037,7 +1037,7 @@ string Fims_Transform_Metadata(string &ToReturn, MediaInfo_Internal &MI, size_t 
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
+string Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
 {
     size_t As11_Core_Pos=(size_t)-1;
     size_t As11_Segmentation_Pos=(size_t)-1;
@@ -1535,7 +1535,7 @@ Ztring Export_Fims::Transform(MediaInfo_Internal &MI, version Version)
     //bmContent
     ToReturn+="</bms:bmContent>\n";
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

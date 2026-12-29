@@ -30,6 +30,8 @@
 #include "MediaInfo/CountMessages.h"
 #include "MediaInfo/InfoTable.h"
 #include <atomic>
+#include <map>
+#include <memory>
 #include <set>
 #include <bitset>
 using namespace ZenLib;
@@ -217,6 +219,20 @@ public :
           void      Inform_Set (const ZtringListList &NewInform);
           Ztring    Inform_Get ();
           Ztring    Inform_Get (const Ztring &Value);
+    struct inform_view //Same as Custom_View, in UTF-8
+    {
+        std::string Name; //Name of the output, or the custom templates
+        std::map<std::string, std::string> Templates;
+        bool IsCustom=false; //There is a template for at least a kind of stream
+
+        const std::string& operator[](const std::string& Name_) const
+        {
+            static const std::string Empty;
+            const auto Template=Templates.find(Name_);
+            return Template==Templates.end()?Empty:Template->second;
+        }
+    };
+          std::shared_ptr<const inform_view> Inform_View_Get (); //Not modified after, no need of lock
 
           void      Inform_Replace_Set (const ZtringListList &NewInform_Replace);
           ZtringListList Inform_Replace_Get_All ();
@@ -545,6 +561,8 @@ private :
     CountMessages::CatalogRules Language_Count_DefaultRules;
     CountMessages::CatalogRules Language_Count_SelectedRules;
     ZtringListList  Custom_View; //Definition of "General", "Video", "Audio", "Text", "Other", "Image"
+    std::shared_ptr<const inform_view> Custom_View_UTF8;
+    void            Inform_View_Update (); //CS must be locked
     ZtringListList  Custom_View_Replace; //ToReplace;ReplaceBy
     #if MEDIAINFO_FLAG1
         int64u      Flags1;

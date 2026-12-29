@@ -296,6 +296,7 @@ public:
     void Append(std::wstring& Out) const;
     std::string  To_UTF8() const {std::string Out; Append(Out); UTF8_Surrogates_Replace(Out); return Out;}
     std::wstring To_Unicode() const {std::wstring Out; Append(Out); return Out;}
+    static Ztring To_Ztring(const std::string& S) {Ztring Out; Unicode_Append(static_cast<tstring&>(Out), S.data(), S.size()); return Out;} //Text in UTF-8, without copy
     Ztring To_Ztring() const {Ztring Out; Append(static_cast<tstring&>(Out)); return Out;}
 
     //Value in the type of the variable which receives it, with the result of the matching To_xxx(), e.g.
@@ -566,6 +567,7 @@ public:
     static size_t UTF8_Size(const wchar_t* S, size_t Size);
     static void UTF8_Write(const wchar_t* S, size_t Size, char* Out);
     static void Unicode_Append(std::wstring& Out, const char* S, size_t Size);
+    static void Unicode_Append(std::string& Out, const char* S, size_t Size) {Out.append(S, Size);} //Text is UTF-8 without Unicode
     static void UTF8_Surrogates_Replace(std::string& S);
 };
 

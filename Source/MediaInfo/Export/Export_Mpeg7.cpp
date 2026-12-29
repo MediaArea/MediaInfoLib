@@ -2670,7 +2670,7 @@ void Mpeg7_Transform(Node* Node_MultimediaContent, MediaInfo_Internal& MI, size_
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
+string Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
 {
     string Value;
 
@@ -2804,7 +2804,7 @@ Ztring Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
     for (size_t Pos=0; Pos<ToReplace.size(); Pos++)
         Text_Replace_All(ToReturn, ToReplace[Pos][0].To_UTF8(), ToReplace[Pos][1].To_UTF8());
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

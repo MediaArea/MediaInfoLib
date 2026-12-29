@@ -35,7 +35,7 @@ public :
         Version_BestEffort_Extended,
         Version_Extended,
     };
-    Ztring Transform(MediaInfo_Internal &MI, size_t Version=Version_BestEffort_Strict);
+    std::string Transform(MediaInfo_Internal &MI, size_t Version=Version_BestEffort_Strict);
 };
 
 } //NameSpace

@@ -1813,7 +1813,7 @@ public: //TO CHANGE
 public : //TO CHANGE
     int64u Header_Size;             //Size of the header of the current element
     bool   Header_IsProblem;        //The header of the current element is not trusted, its data is not parsed
-    Ztring Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator.To_UTF8(), File_Size) < 0) return Ztring(); return Ztring().From_UTF8(str);}
+    std::string Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator.To_UTF8(), File_Size) < 0) return std::string(); return str;}
     void   Details_Clear();
 protected :
     bool Trace_DoNotSave;

@@ -446,7 +446,7 @@ string ToReturn;
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_PBCore2::Transform(MediaInfo_Internal &MI, version Version)
+string Export_PBCore2::Transform(MediaInfo_Internal &MI, version Version)
 {
     string ToReturn;
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
@@ -644,7 +644,7 @@ Ztring Export_PBCore2::Transform(MediaInfo_Internal &MI, version Version)
 
     ToReturn+=To_XML(Node_Main, 0, true, true);
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

@@ -199,7 +199,7 @@ void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind,
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_PBCore::Transform(MediaInfo_Internal &MI)
+string Export_PBCore::Transform(MediaInfo_Internal &MI)
 {
     bool HideFileName=MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(MI, Stream_General, General_CompleteName);
 
@@ -307,7 +307,7 @@ Ztring Export_PBCore::Transform(MediaInfo_Internal &MI)
     if(Pos!=string::npos)
         ToReturn.insert(Pos, "<!-- Warning: MediaInfo outputs only pbcoreInstantiation, other mandatory PBCore data is junk -->\n");
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

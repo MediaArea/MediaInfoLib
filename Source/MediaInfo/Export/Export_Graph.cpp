@@ -866,7 +866,7 @@ string Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, si
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph, Export_Graph::format Format)
+string Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph, Export_Graph::format Format)
 {
     string ToReturn;
     size_t Level=1;
@@ -924,7 +924,7 @@ Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph
 
     MI.Config.File_ExpandSubs_Set(ExpandSub_Old);
 
-    return Variant(ToReturn).To_Ztring();
+    return ToReturn;
 }
 
 //***************************************************************************

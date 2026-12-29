@@ -387,6 +387,7 @@ void MediaInfo_Config::Init(bool Force)
         CarriageReturnReplace.clear();
         Language.clear();
         Custom_View.clear();
+        Inform_View_Update();
         Custom_View_Replace.clear();
         for (size_t Format=0; Format<InfoCodecID_Format_Max; Format++)
             for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
@@ -2897,6 +2898,36 @@ void MediaInfo_Config::Inform_Set (const ZtringListList &NewValue)
         }
     }
     #endif //defined(MEDIAINFO_FILE_YES)
+
+    Inform_View_Update();
+}
+
+void MediaInfo_Config::Inform_View_Update ()
+{
+    std::shared_ptr<inform_view> View=std::make_shared<inform_view>();
+    Variant(Custom_View.Read()).Append(View->Name);
+    for (size_t Pos=0; Pos<Custom_View.size(); Pos++)
+        if (!Custom_View[Pos].empty())
+        {
+            std::string Name;
+            Variant(Custom_View[Pos][0]).Append(Name);
+            std::string Template;
+            if (Custom_View[Pos].size()>1)
+                Variant(Custom_View[Pos][1]).Append(Template);
+            View->Templates.insert(std::make_pair(Name, Template)); //First one is kept
+        }
+    for (const char* Kind : {"General", "Video", "Audio", "Text", "Other", "Image", "Menu"})
+        if (!(*View)[Kind].empty())
+            View->IsCustom=true;
+    Custom_View_UTF8=View;
+}
+
+std::shared_ptr<const MediaInfo_Config::inform_view> MediaInfo_Config::Inform_View_Get ()
+{
+    CriticalSectionLocker CSL(CS);
+    if (!Custom_View_UTF8)
+        Inform_View_Update();
+    return Custom_View_UTF8;
 }
 
 Ztring MediaInfo_Config::Inform_Get ()

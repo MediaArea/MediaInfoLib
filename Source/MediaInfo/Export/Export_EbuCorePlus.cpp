@@ -1442,7 +1442,7 @@ Export_EbuCorePlus::~Export_EbuCorePlus ()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuCorePlus::Transform(MediaInfo_Internal &MI)
+string Export_EbuCorePlus::Transform(MediaInfo_Internal &MI)
 {
     vector<MediaInfo_Internal*> MIs;
     MIs.push_back(&MI);
@@ -1450,7 +1450,7 @@ Ztring Export_EbuCorePlus::Transform(MediaInfo_Internal &MI)
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuCorePlus::Transform(vector<MediaInfo_Internal*> &MIs)
+string Export_EbuCorePlus::Transform(vector<MediaInfo_Internal*> &MIs)
 {
     jnode Root;
     Context(&Root);
@@ -1481,7 +1481,7 @@ Ztring Export_EbuCorePlus::Transform(vector<MediaInfo_Internal*> &MIs)
     string ToReturn;
     ToReturn=Result;
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

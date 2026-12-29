@@ -1423,7 +1423,7 @@ void EbuCore_Transform_Metadata(Node* Parent, MediaInfo_Internal &MI, size_t Str
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const Ztring& ExternalMetadataValues, const Ztring& ExternalMetaDataConfig)
+string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const Ztring& ExternalMetadataValues, const Ztring& ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
@@ -1508,14 +1508,14 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
             MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File name not found in external metadata file");
             delete Node_CoreMain;
             delete Node_Format;
-            return Ztring();
+            return string();
         }
 
         if (!ExternalMetadata(Variant(FileName).To_Ztring(), ExternalMetadataValues, ExternalMetaDataConfig, ZtringList(__T("ebucore:ebuCoreMain;ebucore:coreMetadata")), __T("ebucore:format"), Node_CoreMetadata, Node_Format))
         {
             delete Node_CoreMain;
             delete Node_Format;
-            return Ztring();
+            return string();
         }
     }
 
@@ -1872,7 +1872,7 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         ToReturn=To_XML(*Node_CoreMain, 0, true, true);
     delete Node_CoreMain;
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

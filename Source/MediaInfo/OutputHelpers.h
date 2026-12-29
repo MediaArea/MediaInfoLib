@@ -238,7 +238,7 @@ std::vector<std::string> Text_Split(const std::string& Text, const std::string& 
 std::string Text_LowerCase(const std::string& Text);
 
 //Result of an export: line separator of the configuration and conversion for the public interface
-ZenLib::Ztring Export_ToZtring(std::string& Text);
+std::string Export_Finish(std::string& Text);
 
 std::string To_XML (Node& Cur_Node, const int& Level, bool Print_Header=false, bool Indent=true);
 std::string To_JSON (Node& Cur_Node, const int& Level, bool Print_Header=false, bool Indent=true, bool Carriage_Returns=true);

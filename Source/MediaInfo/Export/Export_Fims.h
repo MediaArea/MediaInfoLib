@@ -34,7 +34,7 @@ public :
         Version_1_2,
         Version_1_3,
     };
-    Ztring Transform(MediaInfo_Internal &MI, version Version=Version_1_2);
+    std::string Transform(MediaInfo_Internal &MI, version Version=Version_1_2);
 };
 
 } //NameSpace

@@ -48,7 +48,7 @@ public :
 
     //Functions
     static bool Load();
-    ZenLib::Ztring Transform(MediaInfo_Internal &MI, graph Graph, format Format=Format_Dot);
+    std::string Transform(MediaInfo_Internal &MI, graph Graph, format Format=Format_Dot);
 
 private:
     //Types

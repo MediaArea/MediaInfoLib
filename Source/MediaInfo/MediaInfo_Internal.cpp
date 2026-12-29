@@ -2155,19 +2155,6 @@ void MediaInfo_Internal::HumanReadable_Fill()
     Parser.Streams_Finish_HumanReadable();
 }
 
-/*//---------------------------------------------------------------------------
-Ztring MediaInfo_Internal::Inform(size_t)
-{
-    //Info case
-    if (Info)
-        return Info->Inform();
-
-    if (!Info)
-        return MediaInfoLib::Config.EmptyString_Get();
-
-    return Info->Inform();
-} */
-
 //---------------------------------------------------------------------------
 vector<size_t> MediaInfo_Internal::Fields_Get(stream_t StreamKind, size_t StreamPos)
 {
@@ -2532,11 +2519,11 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, cons
     if (Name=="Inform")
     {
         CS.Leave();
-        const Ztring InformZtring=Inform(StreamKind, StreamPos, true);
+        const string Report=Inform(StreamKind, StreamPos, true);
         CS.Enter();
         size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, __T("Inform"));
         if (Pos!=Error)
-            Stream[StreamKind][StreamPos].Set(Pos, Variant::From_Text(InformZtring));
+            Stream[StreamKind][StreamPos].Set(Pos, Variant::From_Text(Report));
     }
 #endif
 
@@ -2780,7 +2767,9 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
     #if MEDIAINFO_ADVANCED
         if (OptionLower.find(__T("file_inform_stringpointer")) == 0)
         {
-            Inform_Cache = Inform(this).To_UTF8();
+            std::vector<MediaInfo_Internal*> Info2(1, this);
+            Inform_Cache = Inform_UTF8(Info2);
+            Variant::UTF8_Surrogates_Replace(Inform_Cache);
             #if MEDIAINFO_COMPRESS
                 if (Value.find(__T("zlib"))==0)
                 {
@@ -2883,8 +2872,16 @@ Ztring MediaInfo_Internal::Inform(MediaInfo_Internal* Info)
 }
 
 //---------------------------------------------------------------------------
+Ztring MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
+{
+    string Text=Inform_UTF8(Info);
+    Text.resize(strlen(Text.c_str())); //Up to the first NUL, as a copy of the C string would be
+    return Variant::To_Ztring(Text);
+}
+
+//---------------------------------------------------------------------------
 // Content may be big (e.g. a trace), if it has room for Result, Result is inserted in Content instead of copying Content
-static void Append_Big(Ztring& Result, Ztring& Content)
+static void Append_Big(string& Result, string Content)
 {
     if (Result.size()<=Content.capacity()-Content.size())
     {
@@ -2897,166 +2894,176 @@ static void Append_Big(Ztring& Result, Ztring& Content)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_XML_YES)
-static Ztring CreatingLibrary(const Ztring& LineSeparator)
+static string CreatingLibrary(const string& LineSeparator)
 {
     if (MediaInfoLib::Config.Inform_HideEnvironment_Get())
-        return Ztring();
-    return __T("<creatingLibrary version=\"")+Ztring(MediaInfo_Version).SubString(__T(" - v"), Ztring())+__T("\" url=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/MediaInfo\">MediaInfoLib</creatingLibrary>")+LineSeparator;
+        return string();
+    return "<creatingLibrary version=\""+Ztring(MediaInfo_Version).SubString(__T(" - v"), Ztring()).To_UTF8()+"\" url=\""+(MediaInfoLib::Config.Https_Get()?"https":"http")+"://mediaarea.net/MediaInfo\">MediaInfoLib</creatingLibrary>"+LineSeparator;
 }
 #endif //defined(MEDIAINFO_XML_YES)
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
+#if defined(MEDIAINFO_XML_YES)
+static string CompleteName_Get(MediaInfo_Internal& MI)
 {
-    Ztring Result;
+    string ToReturn;
+    MI.Retrieve(Stream_General, 0, General_CompleteName).Append(ToReturn); //The bytes which are not valid are kept, the name must be usable
+    return ToReturn;
+}
+#endif //defined(MEDIAINFO_XML_YES)
+
+//---------------------------------------------------------------------------
+string MediaInfo_Internal::Inform_UTF8(std::vector<MediaInfo_Internal*>& Info)
+{
+    string Result;
+    const auto Inform_View=MediaInfoLib::Config.Inform_View_Get();
+    const string& Inform_Name=Inform_View->Name;
+    (void)Inform_Name; //Not used if the outputs are disabled
+    const string LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
+    const string Http=MediaInfoLib::Config.Https_Get()?"https":"http";
 
     #if defined(MEDIAINFO_XML_YES)
-    if (MediaInfoLib::Config.Inform_Get()==__T("MAXML"))
+    if (Inform_Name=="MAXML")
     {
-        Result+=__T("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T('<');
-        Result+=__T("MediaArea");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediaarea\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xsi:schemaLocation=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediaarea http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediaarea/mediaarea_0_1.xsd\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    version=\"0.1\"");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=CreatingLibrary(MediaInfoLib::Config.LineSeparator_Get());
+        Result+="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+LineSeparator;
+        Result+='<';
+        Result+="MediaArea";
+        Result+=LineSeparator;
+        Result+="    xmlns=\""+Http+"://mediaarea.net/mediaarea\"";
+        Result+=LineSeparator;
+        Result+="    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+        Result+=LineSeparator;
+        Result+="    xsi:schemaLocation=\""+Http+"://mediaarea.net/mediaarea "+Http+"://mediaarea.net/mediaarea/mediaarea_0_1.xsd\"";
+        Result+=LineSeparator;
+        Result+="    version=\"0.1\"";
+        Result+=">"+LineSeparator;
+        Result+=CreatingLibrary(LineSeparator);
 
         for (size_t FilePos=0; FilePos<Info.size(); FilePos++)
         {
-            Ztring Inform_File=Info[FilePos]->Inform();
-            Append_Big(Result, Inform_File);
+            Append_Big(Result, Info[FilePos]->Inform());
         }
 
-        if (!Result.empty() && Result[Result.size()-1]!=__T('\r') && Result[Result.size()-1]!=__T('\n'))
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("</MediaArea");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
+        if (!Result.empty() && Result[Result.size()-1]!='\r' && Result[Result.size()-1]!='\n')
+            Result+=LineSeparator;
+        Result+="</MediaArea";
+        Result+=">"+LineSeparator;
     }
 
     else if (MediaInfoLib::Config.Trace_Level_Get() && MediaInfoLib::Config.Trace_Format_Get()==MediaInfoLib::Config.Trace_Format_XML)
     {
-        Result+=__T("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T('<');
-        Result+=__T("MediaTrace");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediatrace\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xsi:schemaLocation=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediatrace http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediatrace/mediatrace_0_2.xsd\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    version=\"0.2\"");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=CreatingLibrary(MediaInfoLib::Config.LineSeparator_Get());
+        Result+="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+LineSeparator;
+        Result+='<';
+        Result+="MediaTrace";
+        Result+=LineSeparator;
+        Result+="    xmlns=\""+Http+"://mediaarea.net/mediatrace\"";
+        Result+=LineSeparator;
+        Result+="    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+        Result+=LineSeparator;
+        Result+="    xsi:schemaLocation=\""+Http+"://mediaarea.net/mediatrace "+Http+"://mediaarea.net/mediatrace/mediatrace_0_2.xsd\"";
+        Result+=LineSeparator;
+        Result+="    version=\"0.2\"";
+        Result+=">"+LineSeparator;
+        Result+=CreatingLibrary(LineSeparator);
 
         for (size_t FilePos=0; FilePos<Info.size(); FilePos++)
         {
-            size_t Modified;
-            Result+=__T("<media");
-            Ztring Options=Info[FilePos]->Get(Stream_General, 0, General_CompleteName, Info_Options);
-            if (InfoOption_ShowInInform<Options.size() && Options[InfoOption_ShowInInform]==__T('Y') && !(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(*Info[FilePos], Stream_General, General_CompleteName)))
-                Result+=__T(" ref=\"")+MediaInfo_Internal::Xml_Content_Escape(Info[FilePos]->Get(Stream_General, 0, General_CompleteName), Modified)+__T("\"");
+            Result+="<media";
+            const string Options=Info[FilePos]->Retrieve(Stream_General, 0, General_CompleteName, Info_Options).To_UTF8();
+            if (InfoOption_ShowInInform<Options.size() && Options[InfoOption_ShowInInform]=='Y' && !(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(*Info[FilePos], Stream_General, General_CompleteName)))
+                Result+=" ref=\""+Xml_Content_Escape(CompleteName_Get(*Info[FilePos]))+"\"";
             if (Info[FilePos] && !Info[FilePos]->ParserName.empty())
-                Result+=__T(" parser=\"")+Info[FilePos]->ParserName+=__T("\"");
-            Result+= __T('>');
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
-            Ztring Inform_File=Info[FilePos]->Inform();
-            Append_Big(Result, Inform_File);
-            if (!Result.empty() && Result[Result.size()-1]!=__T('\r') && Result[Result.size()-1]!=__T('\n'))
-                Result+=MediaInfoLib::Config.LineSeparator_Get();
-            Result+=__T("</media>");
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
+                Result+=" parser=\""+Info[FilePos]->ParserName.To_UTF8()+"\"";
+            Result+= '>';
+            Result+=LineSeparator;
+            Append_Big(Result, Info[FilePos]->Inform());
+            if (!Result.empty() && Result[Result.size()-1]!='\r' && Result[Result.size()-1]!='\n')
+                Result+=LineSeparator;
+            Result+="</media>";
+            Result+=LineSeparator;
         }
 
-        if (!Result.empty() && Result[Result.size()-1]!=__T('\r') && Result[Result.size()-1]!=__T('\n'))
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("</MediaTrace");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
+        if (!Result.empty() && Result[Result.size()-1]!='\r' && Result[Result.size()-1]!='\n')
+            Result+=LineSeparator;
+        Result+="</MediaTrace";
+        Result+=">"+LineSeparator;
     }
 
     else if (MediaInfoLib::Config.Trace_Level_Get() && MediaInfoLib::Config.Trace_Format_Get()==MediaInfoLib::Config.Trace_Format_MICRO_XML)
     {
-        Result+=__T("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T('<');
-        Result+=__T("MicroMediaTrace");
-        Result+=__T(" xmlns=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/micromediatrace\"");
-        Result+=__T(" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"");
-        Result+=__T(" mtsl=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/micromediatrace http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/micromediatrace/micromediatrace.xsd\"");
-        Result+=__T(" version=\"0.1\">");
-        Result+=CreatingLibrary(Ztring());
+        Result+="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+LineSeparator;
+        Result+='<';
+        Result+="MicroMediaTrace";
+        Result+=" xmlns=\""+Http+"://mediaarea.net/micromediatrace\"";
+        Result+=" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+        Result+=" mtsl=\""+Http+"://mediaarea.net/micromediatrace "+Http+"://mediaarea.net/micromediatrace/micromediatrace.xsd\"";
+        Result+=" version=\"0.1\">";
+        Result+=CreatingLibrary(string());
 
         for (size_t FilePos=0; FilePos<Info.size(); FilePos++)
         {
-            size_t Modified;
-            Result+=__T("<media");
-            Ztring Options=Info[FilePos]->Get(Stream_General, 0, General_CompleteName, Info_Options);
-            if (InfoOption_ShowInInform<Options.size() && Options[InfoOption_ShowInInform]==__T('Y') && !(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(*Info[FilePos], Stream_General, General_CompleteName)))
-                Result+=__T(" ref=\"")+MediaInfo_Internal::Xml_Content_Escape(Info[FilePos]->Get(Stream_General, 0, General_CompleteName), Modified)+__T("\"");
+            Result+="<media";
+            const string Options=Info[FilePos]->Retrieve(Stream_General, 0, General_CompleteName, Info_Options).To_UTF8();
+            if (InfoOption_ShowInInform<Options.size() && Options[InfoOption_ShowInInform]=='Y' && !(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(*Info[FilePos], Stream_General, General_CompleteName)))
+                Result+=" ref=\""+Xml_Content_Escape(CompleteName_Get(*Info[FilePos]))+"\"";
             if (Info[FilePos] && !Info[FilePos]->ParserName.empty())
-                Result+=__T(" parser=\"")+Info[FilePos]->ParserName+=__T("\"");
-            Result+= __T('>');
-            Ztring Inform_File=Info[FilePos]->Inform();
-            Append_Big(Result, Inform_File);
-            Result+=__T("</media>");
+                Result+=" parser=\""+Info[FilePos]->ParserName.To_UTF8()+"\"";
+            Result+= '>';
+            Append_Big(Result, Info[FilePos]->Inform());
+            Result+="</media>";
         }
 
-        Result+=__T("</MicroMediaTrace>");
+        Result+="</MicroMediaTrace>";
     }
 
-    else if (MediaInfoLib::Config.Inform_Get().MakeLowerCase()==__T("timecodexml"))
+    else if (Text_LowerCase(Inform_Name)=="timecodexml")
     {
-        Result+=__T("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T('<');
-        Result+=__T("MediaTimecode");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediatimecode\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xsi:schemaLocation=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediatimecode http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/xsd/mediatimecode.xsd\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    version=\"0.0\"");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=CreatingLibrary(MediaInfoLib::Config.LineSeparator_Get());
+        Result+="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+LineSeparator;
+        Result+='<';
+        Result+="MediaTimecode";
+        Result+=LineSeparator;
+        Result+="    xmlns=\""+Http+"://mediaarea.net/mediatimecode\"";
+        Result+=LineSeparator;
+        Result+="    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+        Result+=LineSeparator;
+        Result+="    xsi:schemaLocation=\""+Http+"://mediaarea.net/mediatimecode "+Http+"://mediaarea.net/xsd/mediatimecode.xsd\"";
+        Result+=LineSeparator;
+        Result+="    version=\"0.0\"";
+        Result+=">"+LineSeparator;
+        Result+=CreatingLibrary(LineSeparator);
 
         for (size_t FilePos=0; FilePos<Info.size(); FilePos++)
             Result+=Info[FilePos]->Inform();
 
-        if (!Result.empty() && Result[Result.size()-1]!=__T('\r') && Result[Result.size()-1]!=__T('\n'))
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("</MediaTimecode");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
+        if (!Result.empty() && Result[Result.size()-1]!='\r' && Result[Result.size()-1]!='\n')
+            Result+=LineSeparator;
+        Result+="</MediaTimecode";
+        Result+=">"+LineSeparator;
     }
 
-    else if (MediaInfoLib::Config.Inform_Get()==__T("XML") || MediaInfoLib::Config.Inform_Get()==__T("MIXML"))
+    else if (Inform_Name=="XML" || Inform_Name=="MIXML")
     {
-        Result+=__T("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T('<');
-        Result+=__T("MediaInfo");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediainfo\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    xsi:schemaLocation=\"http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediainfo http")+(MediaInfoLib::Config.Https_Get()?Ztring(__T("s")):Ztring())+__T("://mediaarea.net/mediainfo/mediainfo_2_0.xsd\"");
-        Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("    version=\"2.0\"");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
-        Result+=CreatingLibrary(MediaInfoLib::Config.LineSeparator_Get());
+        Result+="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+LineSeparator;
+        Result+='<';
+        Result+="MediaInfo";
+        Result+=LineSeparator;
+        Result+="    xmlns=\""+Http+"://mediaarea.net/mediainfo\"";
+        Result+=LineSeparator;
+        Result+="    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+        Result+=LineSeparator;
+        Result+="    xsi:schemaLocation=\""+Http+"://mediaarea.net/mediainfo "+Http+"://mediaarea.net/mediainfo/mediainfo_2_0.xsd\"";
+        Result+=LineSeparator;
+        Result+="    version=\"2.0\"";
+        Result+=">"+LineSeparator;
+        Result+=CreatingLibrary(LineSeparator);
 
         for (size_t FilePos=0; FilePos<Info.size(); FilePos++)
             Result+=Info[FilePos]->Inform();
 
-        if (!Result.empty() && Result[Result.size()-1]!=__T('\r') && Result[Result.size()-1]!=__T('\n'))
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
-        Result+=__T("</MediaInfo");
-        Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
+        if (!Result.empty() && Result[Result.size()-1]!='\r' && Result[Result.size()-1]!='\n')
+            Result+=LineSeparator;
+        Result+="</MediaInfo";
+        Result+=">"+LineSeparator;
     }
     else
     #endif //defined(MEDIAINFO_XML_YES)
@@ -3069,70 +3076,68 @@ Ztring MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
     else
     #endif //defined(MEDIAINFO_EBUCORE_YES)
     #if defined(MEDIAINFO_JSON_YES)
-    if (MediaInfoLib::Config.Inform_Get()==__T("JSON"))
+    if (Inform_Name=="JSON")
     {
         if (Info.size() > 1)
-            Result+=__T("[")+MediaInfoLib::Config.LineSeparator_Get();
+            Result+="["+LineSeparator;
         for (size_t FilePos=0; FilePos<Info.size(); FilePos++)
         {
             Result+=Info[FilePos]->Inform();
 
             if (FilePos < Info.size() -1)
-                Result+=__T(",");
+                Result+=",";
 
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
+            Result+=LineSeparator;
         }
         if (Info.size() > 1)
-            Result+=__T("]")+MediaInfoLib::Config.LineSeparator_Get();
+            Result+="]"+LineSeparator;
     }
     else
     #endif //defined(MEDIAINFO_JSON_YES)
     {
         size_t FilePos=0;
-        ZtringListList MediaInfo_Custom_View; MediaInfo_Custom_View.Write(MediaInfoLib::Config.Option(__T("Inform_Get")));
         #if defined(MEDIAINFO_XML_YES)
         bool XML=false;
-        if (MediaInfoLib::Config.Inform_Get()==__T("OLDXML"))
+        if (Inform_Name=="OLDXML")
             XML=true;
         if (XML)
         {
-            Result+=__T("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")+MediaInfoLib::Config.LineSeparator_Get();
+            Result+="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+LineSeparator;
             if (MediaInfoLib::Config.Inform_HideEnvironment_Get())
-                Result+=__T("<Mediainfo>");
+                Result+="<Mediainfo>";
             else
-                Result+=__T("<Mediainfo version=\"")+MediaInfoLib::Config.Info_Version_Get().SubString(__T(" v"), Ztring())+__T("\">");
-            Result+=MediaInfoLib::Config.LineSeparator_Get();
+                Result+="<Mediainfo version=\""+MediaInfoLib::Config.Info_Version_Get().SubString(__T(" v"), Ztring()).To_UTF8()+"\">";
+            Result+=LineSeparator;
         }
         else
         #endif //defined(MEDIAINFO_XML_YES)
-        Result+=MediaInfo_Custom_View("Page_Begin");
+        Result+=(*Inform_View)["Page_Begin"];
         while (FilePos<Info.size())
         {
-            Ztring Inform_File=Info[FilePos]->Inform();
-            Append_Big(Result, Inform_File);
+            Append_Big(Result, Info[FilePos]->Inform());
             if (FilePos<Info.size()-1)
             {
-                Result+=MediaInfo_Custom_View("Page_Middle");
+                Result+=(*Inform_View)["Page_Middle"];
             }
             FilePos++;
         }
         #if defined(MEDIAINFO_XML_YES)
         if (XML)
         {
-            if (!Result.empty() && Result[Result.size()-1]!=__T('\r') && Result[Result.size()-1]!=__T('\n'))
-                Result+=MediaInfoLib::Config.LineSeparator_Get();
-            Result+=__T("</");
+            if (!Result.empty() && Result[Result.size()-1]!='\r' && Result[Result.size()-1]!='\n')
+                Result+=LineSeparator;
+            Result+="</";
             if (MediaInfoLib::Config.Trace_Format_Get()==MediaInfoLib::Config.Trace_Format_XML)
-                Result+=__T("MediaTrace");
+                Result+="MediaTrace";
             else if (MediaInfoLib::Config.Trace_Format_Get()==MediaInfoLib::Config.Trace_Format_MICRO_XML)
-                Result+=__T("MicroMediaTrace");
+                Result+="MicroMediaTrace";
             else
-                Result+=__T("Mediainfo");
-            Result+=__T(">")+MediaInfoLib::Config.LineSeparator_Get();
+                Result+="Mediainfo";
+            Result+=">"+LineSeparator;
         }
         else
         #endif //defined(MEDIAINFO_XML_YES)
-            Result+=MediaInfo_Custom_View("Page_End");//
+            Result+=(*Inform_View)["Page_End"];//
     }
 
     #if MEDIAINFO_COMPRESS
@@ -3140,29 +3145,23 @@ Ztring MediaInfo_Internal::Inform(std::vector<MediaInfo_Internal*>& Info)
         bool base64=MediaInfoLib::Config.FlagsX_Get(Flags_Inform_base64);
         if (zlib || base64)
         {
-            string Inform_Cache = Result.To_UTF8();
             if (zlib)
             {
-                uLongf Compressed_Size=compressBound((uLong)Inform_Cache.size());
+                uLongf Compressed_Size=compressBound((uLong)Result.size());
                 std::unique_ptr<Bytef[]> Compressed(new Bytef[Compressed_Size]);
-                if (compress(Compressed.get(), &Compressed_Size, (const Bytef*)Inform_Cache.c_str(), (uLong)Inform_Cache.size()) < 0)
+                if (compress(Compressed.get(), &Compressed_Size, (const Bytef*)Result.c_str(), (uLong)Result.size()) < 0)
                 {
-                    return __T("Error during zlib compression");
+                    return "Error during zlib compression";
                 }
-                Inform_Cache.assign((char*)Compressed.get(), (size_t)Compressed_Size);
+                Result.assign((char*)Compressed.get(), (size_t)Compressed_Size);
             }
             if (base64)
             {
-                Inform_Cache=Base64::encode(Inform_Cache);
+                Result=Base64::encode(Result);
             }
-            Result.From_UTF8(Inform_Cache);
         }
     #endif //MEDIAINFO_COMPRESS
 
-    //Up to the first NUL, as a copy of the C string would be, but without copy
-    size_t Result_Size=std::char_traits<Char>::length(Result.c_str());
-    if (Result_Size<Result.size())
-        Result.resize(Result_Size);
     return Result;
 }
 

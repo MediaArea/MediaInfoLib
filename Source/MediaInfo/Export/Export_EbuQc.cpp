@@ -960,7 +960,7 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
+string Export_EbuQc::Transform(MediaInfo_Internal &MI)
 {
     const auto HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
     const auto DateTime=DateTime_Now();
@@ -1066,7 +1066,7 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
     string ToReturn;
     ToReturn=To_XML(Node_Report, 0, true, true);
 
-    return Export_ToZtring(ToReturn);
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

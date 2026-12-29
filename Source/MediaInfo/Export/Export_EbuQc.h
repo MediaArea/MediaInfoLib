@@ -28,7 +28,7 @@ public :
     Export_EbuQc ();
     ~Export_EbuQc ();
 
-    ZenLib::Ztring Transform(MediaInfo_Internal &MI);
+    std::string Transform(MediaInfo_Internal &MI);
 
     //Cards of the EBU QC items in the HTML output (Conformance_EbuQcCards option)
     static const char* Html_Style();
