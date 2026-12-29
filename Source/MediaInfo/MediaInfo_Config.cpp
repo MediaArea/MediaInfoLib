@@ -1430,12 +1430,12 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
     }
     if (Option_Lower=="mpegts_maximumscanduration")
     {
-        MpegTs_MaximumScanDuration_Set(float64_int64s(Variant(Text).To_float64()*1000000000));
+        MpegTs_MaximumScanDuration_Set(Text=="-1"?(int64u)-1:float64_int64s(Variant(Text).To_float64()*1000000000));
         return std::string();
     }
     if (Option_Lower=="mpegts_maximumscanduration_get")
     {
-        return MpegTs_MaximumScanDuration_Get()==(int64u)-1?std::string("-1"):To_Text(MpegTs_MaximumOffset_Get());
+        return MpegTs_MaximumScanDuration_Get()==(int64u)-1?std::string("-1"):To_Text(((float64)(int64s)MpegTs_MaximumScanDuration_Get())/1000000000, 9); //In seconds, as the option
     }
     if (Option_Lower=="mpegts_forcestreamdisplay")
     {
