@@ -317,7 +317,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
         }
         Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5to2", Downmix_5to2);
         if (warp_mode!=4) // Avoid "Not indicated"
-            Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5.1.x", warp_mode<warp_mode_Name_Size?warp_mode_Name[warp_mode]:Ztring().ToZtring(warp_mode).To_UTF8().c_str());
+            Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5.1.x", warp_mode<warp_mode_Name_Size?string(warp_mode_Name[warp_mode]?warp_mode_Name[warp_mode]:""):To_Text(warp_mode));
         if (frames_per_second && frames_per_second<frames_per_second_Size)
         {
             string FrameRate=To_Text(frames_per_second_Values[frames_per_second]);
@@ -448,13 +448,12 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
         }
         Element_End0();
     }
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
+    vector<string> List;
     if (TrimAutoSet[0])
-        List.push_back(__T("Manual"));
+        List.push_back("Manual");
     if (TrimAutoSet[1])
     {
-        List.push_back(__T("Automatic"));
+        List.push_back("Automatic");
         if (!TrimAutoSet[0])
         {
             for (int cfg=0; cfg<9; cfg++)
@@ -463,7 +462,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
             }
         }
     }
-    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata TrimMode", List.Read(), true);
+    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata TrimMode", Text_Join(List), true);
 
     if (object_count)
     {
@@ -526,27 +525,22 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         return;
 
     auto TransportEmpty = In.Retrieve_IsEmpty(Stream_Audio, 0, "Transport0");
-    ZtringList TrackUID_Pos;
-    TrackUID_Pos.Separator_Set(0, " + ");
     static const auto BinauralRenderMode_String=" BinauralRenderMode";
     static const auto LinkedTo_TrackUID_Pos_String=" LinkedTo_TrackUID_Pos";
     static const auto TrackUID_String="TrackUID";
 
     for (size_t TrackIndex=0; TrackIndex<BinauralRenderModes.size(); TrackIndex++)
     {
-        if (TransportEmpty)
-            TrackUID_Pos.Write(Ztring().From_Number(TrackIndex)); // Fallback
-        else
-        {
-            TrackUID_Pos.Write(In.Retrieve(Stream_Audio, 0, ("Transport0 TrackIndex"+to_string(TrackIndex)+LinkedTo_TrackUID_Pos_String).c_str()));
-            if (TrackUID_Pos.empty())
-                TrackUID_Pos.Write(Ztring().From_Number(TrackIndex)); // Fallback
-        }
+        vector<string> TrackUID_Pos;
+        if (!TransportEmpty)
+            TrackUID_Pos=Text_Split_Quotes(In.Retrieve_Value(Stream_Audio, 0, ("Transport0 TrackIndex"+to_string(TrackIndex)+LinkedTo_TrackUID_Pos_String).c_str()).To_UTF8(), " + ");
+        if (TrackUID_Pos.empty())
+            TrackUID_Pos.push_back(To_Text(TrackIndex)); // Fallback
         auto binaural_render_mode=BinauralRenderModes[TrackIndex];
-        auto BinauralRenderMode=binaural_render_mode<binaural_render_mode_Name_Size?Ztring().From_UTF8(binaural_render_mode_Name[binaural_render_mode]):Ztring().ToZtring(binaural_render_mode).To_UTF8().c_str();
+        const string BinauralRenderMode=binaural_render_mode<binaural_render_mode_Name_Size?string(binaural_render_mode_Name[binaural_render_mode]):To_Text(binaural_render_mode);
         for (const auto& Pos : TrackUID_Pos)
         {
-            string Name=TrackUID_String+Pos.To_UTF8();
+            string Name=TrackUID_String+Pos;
             if (In.Retrieve_IsEmpty(Stream_Audio, 0, Name.c_str()))
                 In.Fill(Stream_Audio, 0, Name.c_str(), "Yes");
             Name+=BinauralRenderMode_String;
@@ -558,26 +552,22 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
     for (size_t i=0; i<NumberOfObjects; i++)
     {
         string Name="Object"+To_Text(i);
-        const Ztring& LinkedTos=In.Retrieve(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str());
-        ZtringList LinkedToList;
-        LinkedToList.Separator_Set(0, " + ");
-        LinkedToList.Write(LinkedTos);
+        const vector<string> LinkedToList=Text_Split_Quotes(In.Retrieve_Value(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str()).To_UTF8(), " + ");
         if (In.Retrieve_IsEmpty(Stream_Audio, 0, Name.c_str()))
             In.Fill(Stream_Audio, 0, Name.c_str(), "Yes");
         Name+=BinauralRenderMode_String;
-        ZtringList BinauralRenderModes;
-        set<Ztring> BinauralRenderMode_Diffs;
-        BinauralRenderModes.Separator_Set(0, " + ");
+        vector<string> BinauralRenderModes;
+        set<string> BinauralRenderMode_Diffs;
         for (size_t i=0; i<LinkedToList.size(); i++)
         {
-            const auto& LinkedTo=LinkedToList[i].To_UTF8();
-            const Ztring& BinauralRenderMode=In.Retrieve(Stream_Audio, 0, (TrackUID_String+LinkedTo+BinauralRenderMode_String).c_str());
+            const auto& LinkedTo=LinkedToList[i];
+            const string BinauralRenderMode=In.Retrieve_Value(Stream_Audio, 0, (TrackUID_String+LinkedTo+BinauralRenderMode_String).c_str()).To_UTF8();
             BinauralRenderModes.push_back(BinauralRenderMode);
             BinauralRenderMode_Diffs.insert(BinauralRenderMode);
         }
         if (BinauralRenderMode_Diffs.size()==1)
             BinauralRenderModes.resize(1);
-        In.Fill(Stream_Audio, 0, Name.c_str(), BinauralRenderModes.Read());
+        In.Fill(Stream_Audio, 0, Name.c_str(), Text_Join(BinauralRenderModes, " + "));
     }
 }
 

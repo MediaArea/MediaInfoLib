@@ -21,7 +21,6 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include <ZenLib/ZtringListList.h>
 #include <ZenLib/Utils.h>
 #include "MediaInfo/Multiple/File_Rm.h"
 #if defined(MEDIAINFO_ID3_YES)

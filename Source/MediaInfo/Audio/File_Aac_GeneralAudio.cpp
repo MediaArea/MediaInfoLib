@@ -3063,43 +3063,43 @@ void File_Aac::program_config_element(size_t Start)
     Element_End0();
 
     //Filling
-    Ztring Channels_Positions, Channels_Positions2, ChannelLayout;
+    string Channels_Positions, Channels_Positions2, ChannelLayout;
     switch (Channels_Front)
     {
         case  0 : break;
-        case  1 : Channels_Positions+=__T("Front: C"); ChannelLayout+=__T("C "); break;
-        case  2 : Channels_Positions+=__T("Front: L R"); ChannelLayout+=__T("L R "); break;
-        case  3 : Channels_Positions+=__T("Front: L C R"); ChannelLayout+=num_front_channel_elements==2?(front1_element_is_cpe?__T("L R C "):__T("C L R ")):__T("? ? ? "); break;
-        case  5 : Channels_Positions+=__T("Front: L Lc C Rc R"); ChannelLayout+=num_front_channel_elements==3?(front1_element_is_cpe?__T("Lc Rc C L R "):__T("C Lc Rc L R ")):__T("? ? ? ? ? "); break;
-        default : Channels_Positions+=__T("Front:"); Channels_Positions+=Ztring::ToZtring(Channels_Side); for (size_t i=0; i<Channels_Front; i++) ChannelLayout+=__T("? "); //Which config?
+        case  1 : Channels_Positions+="Front: C"; ChannelLayout+="C "; break;
+        case  2 : Channels_Positions+="Front: L R"; ChannelLayout+="L R "; break;
+        case  3 : Channels_Positions+="Front: L C R"; ChannelLayout+=num_front_channel_elements==2?(front1_element_is_cpe?"L R C ":"C L R "):"? ? ? "; break;
+        case  5 : Channels_Positions+="Front: L Lc C Rc R"; ChannelLayout+=num_front_channel_elements==3?(front1_element_is_cpe?"Lc Rc C L R ":"C Lc Rc L R "):"? ? ? ? ? "; break;
+        default : Channels_Positions+="Front:"; Channels_Positions+=To_Text(Channels_Side); for (size_t i=0; i<Channels_Front; i++) ChannelLayout+="? "; //Which config?
     }
     switch (Channels_Side)
     {
         case  0 : break;
-        case  1 : Channels_Positions+=__T(", Side: C"); ChannelLayout+=__T("Cs "); break;
-        case  2 : Channels_Positions+=__T(", Side: L R"); ChannelLayout+=__T("Ls Rs "); break;
-        case  3 : Channels_Positions+=__T(", Side: L C R"); ChannelLayout+=__T("? ? ? "); break;
-        default : Channels_Positions+=__T(", Side: "); Channels_Positions+=Ztring::ToZtring(Channels_Side); for (size_t i=0; i< Channels_Side; i++) ChannelLayout+=__T("? "); //Which config?
+        case  1 : Channels_Positions+=", Side: C"; ChannelLayout+="Cs "; break;
+        case  2 : Channels_Positions+=", Side: L R"; ChannelLayout+="Ls Rs "; break;
+        case  3 : Channels_Positions+=", Side: L C R"; ChannelLayout+="? ? ? "; break;
+        default : Channels_Positions+=", Side: "; Channels_Positions+=To_Text(Channels_Side); for (size_t i=0; i< Channels_Side; i++) ChannelLayout+="? "; //Which config?
     }
     switch (Channels_Back)
     {
         case  0 : break;
-        case  1 : Channels_Positions+=__T(", Back: C"); ChannelLayout+=__T("Cs "); break;
-        case  2 : Channels_Positions+=__T(", Back: L R"); ChannelLayout+=__T("Lrs Rrs "); break;
-        case  3 : Channels_Positions+=__T(", Back: L C R"); ChannelLayout+=__T("Lrs Rrs Cs "); break;
-        default : Channels_Positions+=__T(", Back: "); Channels_Positions+=Ztring::ToZtring(Channels_Back); for (size_t i=0; i< Channels_Back; i++) ChannelLayout+=__T("? "); //Which config?
+        case  1 : Channels_Positions+=", Back: C"; ChannelLayout+="Cs "; break;
+        case  2 : Channels_Positions+=", Back: L R"; ChannelLayout+="Lrs Rrs "; break;
+        case  3 : Channels_Positions+=", Back: L C R"; ChannelLayout+="Lrs Rrs Cs "; break;
+        default : Channels_Positions+=", Back: "; Channels_Positions+=To_Text(Channels_Back); for (size_t i=0; i< Channels_Back; i++) ChannelLayout+="? "; //Which config?
     }
     switch (Channels_LFE)
     {
         case  0 : break;
-        case  1 : Channels_Positions+=__T(", LFE"); ChannelLayout+=__T("LFE "); break;
-        case  2 : Channels_Positions+=__T(", LFE LFE2"); ChannelLayout+=__T("LFE LFE2"); break;
-        default : Channels_Positions+=__T(", LFE: "); Channels_Positions+=Ztring::ToZtring(Channels_LFE); ChannelLayout+=__T("LFE "); for (size_t i=1; i<Channels_LFE; i++) ChannelLayout+=__T("? "); //Which config?
+        case  1 : Channels_Positions+=", LFE"; ChannelLayout+="LFE "; break;
+        case  2 : Channels_Positions+=", LFE LFE2"; ChannelLayout+="LFE LFE2"; break;
+        default : Channels_Positions+=", LFE: "; Channels_Positions+=To_Text(Channels_LFE); ChannelLayout+="LFE "; for (size_t i=1; i<Channels_LFE; i++) ChannelLayout+="? "; //Which config?
     }
-    Channels_Positions2=Ztring::ToZtring(Channels_Front)+__T('/')
-                       +Ztring::ToZtring(Channels_Side)+__T('/')
-                       +Ztring::ToZtring(Channels_Back)
-                       +(Channels_LFE?__T(".1"):__T(""));
+    Channels_Positions2=To_Text(Channels_Front)+'/'
+                       +To_Text(Channels_Side)+'/'
+                       +To_Text(Channels_Back)
+                       +(Channels_LFE?".1":"");
     if (!ChannelLayout.empty())
         ChannelLayout.resize(ChannelLayout.size()-1);
 
@@ -3148,7 +3148,7 @@ void File_Aac::program_config_element(size_t Start)
         }
 
         if (!Infos["Format_Settings_PS"].empty())
-            FillInfosHEAACv2(__T("NBC"));
+            FillInfosHEAACv2("NBC");
     FILLING_END();
 }
 
@@ -4353,34 +4353,34 @@ void File_Aac::hcod(int8u sect_cb, const char* Name)
 
 //---------------------------------------------------------------------------
 // HE-AAC and HE-AACv2 names are only for AAC LC as base audio object type
-Ztring File_Aac::Format_Profile_Sbr(bool PS, bool Legacy, bool ESBR) const
+string File_Aac::Format_Profile_Sbr(bool PS, bool Legacy, bool ESBR) const
 {
     if (audioObjectType==2)
     {
         if (ESBR)
-            return PS?__T("HE-AACv2+eSBR"):__T("HE-AAC+eSBR");
+            return PS?"HE-AACv2+eSBR":"HE-AAC+eSBR";
         if (PS)
-            return Legacy?__T("HE-AACv2 / HE-AAC / LC"):__T("HE-AACv2");
-        return Legacy?__T("HE-AAC / LC"):__T("HE-AAC");
+            return Legacy?"HE-AACv2 / HE-AAC / LC":"HE-AACv2";
+        return Legacy?"HE-AAC / LC":"HE-AAC";
     }
 
-    const Ztring Base=Ztring().From_UTF8(Aac_Format_Profile(audioObjectType));
-    const Ztring Base_Space=Base.empty()?Ztring():(Base+__T(' '));
+    const string Base=Aac_Format_Profile(audioObjectType);
+    const string Base_Space=Base.empty()?string():(Base+' ');
     if (ESBR)
-        return Base_Space+(PS?__T("SBR PS eSBR"):__T("SBR eSBR"));
-    Ztring ToReturn=Base_Space+(PS?__T("SBR PS"):__T("SBR"));
+        return Base_Space+(PS?"SBR PS eSBR":"SBR eSBR");
+    string ToReturn=Base_Space+(PS?"SBR PS":"SBR");
     if (Legacy)
     {
         if (PS)
-            ToReturn+=__T(" / ")+Base_Space+__T("SBR");
+            ToReturn+=" / "+Base_Space+"SBR";
         if (!Base.empty())
-            ToReturn+=__T(" / ")+Base;
+            ToReturn+=" / "+Base;
     }
     return ToReturn;
 }
 
 //---------------------------------------------------------------------------
-void File_Aac::FillInfosHEAACv2(const Ztring& Format_Settings)
+void File_Aac::FillInfosHEAACv2(const string& Format_Settings)
 {
     const bool ESBR = Infos["Format_Profile"].Text_Contains("eSBR");
     Infos["Format_Profile"] = Format_Profile_Sbr(true, false, ESBR);
@@ -4411,11 +4411,10 @@ void File_Aac::FillInfosHEAACv2(const Ztring& Format_Settings)
     }
     if (Infos["Format_Settings"] != Format_Settings)
     {
-        if (!Infos["Format_Settings"].empty())
-            Infos["Format_Settings"].insert(0, __T(" / "));
-        Infos["Format_Settings"].insert(0, Format_Settings);
+        const string Format_Settings_Previous = Infos["Format_Settings"].To_UTF8();
+        Infos["Format_Settings"] = Format_Settings_Previous.empty() ? Format_Settings : (Format_Settings + " / " + Format_Settings_Previous);
     }
-    Infos["Format_Settings_PS"] = __T("Yes (") + Format_Settings + __T(")");
+    Infos["Format_Settings_PS"] = "Yes (" + Format_Settings + ")";
     Infos["Codec"] = Text_FromUTF8(Aac_audioObjectType(audioObjectType), Unlimited)+"-SBR-PS";
 }
 

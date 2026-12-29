@@ -289,8 +289,8 @@ public :
         {
             std::string             Values[16];
         };
-        Ztring                      SamplePeakLevel;
-        Ztring                      TruePeakLevel;
+        string                      SamplePeakLevel;
+        string                      TruePeakLevel;
         measurements                Measurements;
     };
     typedef std::map<drc_id, loudness_info> loudness_infos;

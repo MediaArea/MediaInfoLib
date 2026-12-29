@@ -3182,10 +3182,44 @@ inline void Text_TrimRight(std::string& Text, char ToRemove)
     const size_t Last=Text.find_last_not_of(ToRemove);
     Text.resize(Last==std::string::npos?0:(Last+1)); //No overflow of the size, MSVC with /sdl saturates it
 }
+inline void Text_TrimLeft(std::string& Text, char ToRemove)
+{
+    Text.erase(0, Text.find_first_not_of(ToRemove));
+}
+inline std::string Text_WithoutZeros(std::string Text) //Without the zeros at the end of the decimals, e.g. 1.5 and 2 for 1.500 and 2.000
+{
+    if (Text.find('.')!=std::string::npos)
+    {
+        Text_TrimRight(Text, '0');
+        Text_TrimRight(Text, '.');
+    }
+    return Text;
+}
 inline std::string Text_Trim(const std::string& Text)
 {
     const size_t Begin=Text.find_first_not_of(' ');
     return Begin==std::string::npos?std::string():Text.substr(Begin, Text.find_last_not_of(' ')+1-Begin);
+}
+
+//---------------------------------------------------------------------------
+// Count of characters, and first characters, of a valid UTF-8 text
+inline size_t Text_Length(const std::string& Text)
+{
+    size_t Count=0;
+    for (const auto Character : Text)
+        if (((unsigned char)Character&0xC0)!=0x80)
+            Count++;
+    return Count;
+}
+inline void Text_Resize(std::string& Text, size_t Count_Max)
+{
+    size_t Count=0;
+    for (size_t Pos=0; Pos<Text.size(); Pos++)
+        if (((unsigned char)Text[Pos]&0xC0)!=0x80 && Count++==Count_Max)
+        {
+            Text.resize(Pos);
+            break;
+        }
 }
 
 //---------------------------------------------------------------------------
@@ -3227,14 +3261,14 @@ inline std::string To_Text_Date(const std::string& Date) {return Ztring().Date_F
 inline std::string To_Text_Date_1601(int64u Milliseconds_1601) {return Ztring().Date_From_Milliseconds_1601(Milliseconds_1601).To_UTF8();}
 
 //---------------------------------------------------------------------------
-// Items of a text separated by " / ", with the result of ZtringList (an empty item at the end is not kept, quotes)
-inline std::vector<std::string> Text_Split(const std::string& Text)
+// Items of a text, with the result of ZtringList (an empty item at the end is not kept, quotes)
+inline std::vector<std::string> Text_Split_Quotes(const std::string& Text, const char* Separator)
 {
     std::vector<std::string> ToReturn;
     if (Text.find('"')!=std::string::npos)
     {
         ZtringList List;
-        List.Separator_Set(0, __T(" / "));
+        List.Separator_Set(0, Variant::To_Ztring(Separator));
         List.Write(Variant::To_Ztring(Text));
         for (size_t Pos=0; Pos<List.size(); Pos++)
             ToReturn.push_back(Variant(List[Pos]).To_UTF8());
@@ -3242,14 +3276,15 @@ inline std::vector<std::string> Text_Split(const std::string& Text)
     }
     for (size_t Pos=0; Pos<Text.size(); )
     {
-        size_t End=Text.find(" / ", Pos);
+        size_t End=Text.find(Separator, Pos);
         if (End==std::string::npos)
             End=Text.size();
         ToReturn.push_back(Text.substr(Pos, End-Pos));
-        Pos=End+3;
+        Pos=End+strlen(Separator);
     }
     return ToReturn;
 }
+inline std::vector<std::string> Text_Split(const std::string& Text) {return Text_Split_Quotes(Text, " / ");}
 inline std::vector<std::string> Text_Split(const std::string& Text, char Separator, size_t Count_Max=(size_t)-1) //Without quotes
 {
     std::vector<std::string> ToReturn;

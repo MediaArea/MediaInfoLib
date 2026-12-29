@@ -155,8 +155,8 @@ protected :
     std::string                              maximum_content_light_level;
     std::string                              maximum_frame_average_light_level;
     float64                             ambient_viewing_environment_illuminance;
-    Ztring                              ambient_viewing_environment_illuminance_string;
-    Ztring                              ambient_viewing_environment_chromaticity;
+    std::string                              ambient_viewing_environment_illuminance_string;
+    std::string                              ambient_viewing_environment_chromaticity;
     int8u                               preferred_transfer_characteristics;
 
 private :

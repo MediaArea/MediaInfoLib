@@ -189,7 +189,7 @@ static string Ac4_Language(const string& language_tag_bytes) {
     if (language_tag_bytes == "qaa") {
         return "Original version";
     }
-    return MediaInfoLib::Config.Iso639_Translate(Ztring().From_UTF8(language_tag_bytes)).To_UTF8();
+    return MediaInfoLib::Config.Iso639_Translate(language_tag_bytes);
 }
 
 static const char* Ac4_content_classifier_ext(const string& language_tag_bytes)
@@ -1495,17 +1495,15 @@ void File_Ac4::Streams_Fill()
             }
         }
 
-        ZtringList GroupPos, GroupNum;
+        vector<string> GroupPos, GroupNum;
         for (size_t s=0; s<Presentation_Current.substream_group_info_specifiers.size(); s++)
         {
-            GroupPos.push_back(Ztring::ToZtring(Presentation_Current.substream_group_info_specifiers[s]));
-            GroupNum.push_back(Ztring::ToZtring(Presentation_Current.substream_group_info_specifiers[s]+1));
+            GroupPos.push_back(To_Text(Presentation_Current.substream_group_info_specifiers[s]));
+            GroupNum.push_back(To_Text(Presentation_Current.substream_group_info_specifiers[s]+1));
         }
-        GroupPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (P + (bitstream_version<2?" LinkedTo_Substream_Pos":" LinkedTo_Group_Pos")).c_str(), GroupPos.Read());
+        Fill(Stream_Audio, 0, (P + (bitstream_version<2?" LinkedTo_Substream_Pos":" LinkedTo_Group_Pos")).c_str(), Text_Join(GroupPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, (P+(bitstream_version<2?" LinkedTo_Substream_Pos":" LinkedTo_Group_Pos")).c_str(), "N NIY");
-        GroupNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (P+(bitstream_version<2?" LinkedTo_Substream_Pos/String":" LinkedTo_Group_Pos/String")).c_str(), GroupNum.Read());
+        Fill(Stream_Audio, 0, (P+(bitstream_version<2?" LinkedTo_Substream_Pos/String":" LinkedTo_Group_Pos/String")).c_str(), Text_Join(GroupNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, (P+(bitstream_version<2?" LinkedTo_Substream_Pos/String":" LinkedTo_Group_Pos/String")).c_str(), "Y NIN");
     }
     for (size_t g=0; g<Groups.size(); g++)
@@ -1628,7 +1626,7 @@ void File_Ac4::Streams_Fill()
                 Fill(Stream_Audio, 0, (G+" NumberOfDynamicObjects").c_str(), n_objects-num_channels_in_bed_Total);
         }
 
-        ZtringList SubstreamPos, SubstreamNum;
+        vector<string> SubstreamPos, SubstreamNum;
         for (size_t s=0; s<Group.Substreams.size(); s++)
         {
             const group_substream& GroupInfo=Group.Substreams[s];
@@ -1641,14 +1639,12 @@ void File_Ac4::Streams_Fill()
                     AudioSubstream_Pos++;
             if (Substream_Type_Item==Substream_Type.end())
                 continue;
-            SubstreamPos.push_back(Ztring::ToZtring(AudioSubstream_Pos));
-            SubstreamNum.push_back(Ztring::ToZtring(AudioSubstream_Pos+1));
+            SubstreamPos.push_back(To_Text(AudioSubstream_Pos));
+            SubstreamNum.push_back(To_Text(AudioSubstream_Pos+1));
         }
-        SubstreamPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (G+" LinkedTo_Substream_Pos").c_str(), SubstreamPos.Read());
+        Fill(Stream_Audio, 0, (G+" LinkedTo_Substream_Pos").c_str(), Text_Join(SubstreamPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, (G+" LinkedTo_Substream_Pos").c_str(), "N NIY");
-        SubstreamNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (G+" LinkedTo_Substream_Pos/String").c_str(), SubstreamNum.Read());
+        Fill(Stream_Audio, 0, (G+" LinkedTo_Substream_Pos/String").c_str(), Text_Join(SubstreamNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, (G+" LinkedTo_Substream_Pos/String").c_str(), "Y NIN");
     }
     for (map<int8u, audio_substream>::iterator Substream_Info=AudioSubstreams.begin(); Substream_Info!=AudioSubstreams.end(); ++Substream_Info)

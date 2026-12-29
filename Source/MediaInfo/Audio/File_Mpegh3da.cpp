@@ -21,7 +21,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include "ZenLib/Ztring.h"
+#include "MediaInfo/Variant.h"
 #include <string>
 using namespace ZenLib;
 using namespace std;
@@ -44,7 +44,7 @@ extern string Mpegh3da_Profile_Get(int8u mpegh3daProfileLevelIndication)
     if (!mpegh3daProfileLevelIndication)
         return string();
     if (mpegh3daProfileLevelIndication>=5*Mpegh3da_Profile_Size)
-        return Ztring::ToZtring(mpegh3daProfileLevelIndication).To_UTF8(); // Raw value
+        return To_Text(mpegh3daProfileLevelIndication); // Raw value
     return string(Mpegh3da_Profile[(mpegh3daProfileLevelIndication-1)/5])+"@L"+char('1'+((mpegh3daProfileLevelIndication-1)%5));
 }
 
@@ -422,7 +422,7 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, (p+" ID").c_str(), P.ID);
         for (map<string, string>::const_iterator Desc=P.Description.begin(); Desc!=P.Description.end(); ++Desc)
         {
-            string Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first)).To_UTF8();
+            string Language=MediaInfoLib::Config.Iso639_1_Get(Desc->first);
             if (Language.empty())
                 Language=Desc->first;
             Fill(Stream_Audio, 0, (p+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate("Language_", Language) + ") "+Desc->second);
@@ -452,7 +452,7 @@ void File_Mpegh3da::Streams_Fill()
             }
         }
         /* Disabled for the moment, need more details about how to show it
-        ZtringList IDs;
+        vector<string> IDs;
         if (P.Conditions.size()==1 && P.Conditions[0].ReferenceID==127 && !P.Conditions[0].ConditionOnOff)
         {
             Fill(Stream_Audio, 0, (p+" LinkedTo_Group_Pos").c_str(), "Full user interactivity");
@@ -462,21 +462,19 @@ void File_Mpegh3da::Streams_Fill()
         }
         else
         {
-            ZtringList GroupPos, GroupNum;
+            vector<string> GroupPos, GroupNum;
             for (size_t i=0; i<P.Conditions.size(); i++)
             {
                 for (size_t j=0; j<Groups.size(); j++)
                     if (Groups[j].ID==P.Conditions[i].ReferenceID)
                     {
-                        GroupPos.push_back(Ztring::ToZtring(j));
-                        GroupNum.push_back(Ztring::ToZtring(j+1));
+                        GroupPos.push_back(To_Text(j));
+                        GroupNum.push_back(To_Text(j+1));
                     }
             }
-            GroupPos.Separator_Set(0, __T(" + "));
-            Fill(Stream_Audio, 0, (p+" LinkedTo_Group_Pos").c_str(), GroupPos.Read());
+            Fill(Stream_Audio, 0, (p+" LinkedTo_Group_Pos").c_str(), Text_Join(GroupPos, " + "));
             Fill_SetOptions(Stream_Audio, 0, (p+" LinkedTo_Group_Pos").c_str(), "N NTY");
-            GroupNum.Separator_Set(0, __T(" + "));
-            Fill(Stream_Audio, 0, (p+" LinkedTo_Group_Pos/String").c_str(), GroupNum.Read());
+            Fill(Stream_Audio, 0, (p+" LinkedTo_Group_Pos/String").c_str(), Text_Join(GroupNum, " + "));
             Fill_SetOptions(Stream_Audio, 0, (p+" LinkedTo_Group_Pos/String").c_str(), "Y NTN");
         }
         */
@@ -499,7 +497,7 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, (s+" ID").c_str(), S.ID);
         for (map<string, string>::const_iterator Desc=S.Description.begin(); Desc!=S.Description.end(); ++Desc)
         {
-            string Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first)).To_UTF8();
+            string Language=MediaInfoLib::Config.Iso639_1_Get(Desc->first);
             if (Language.empty())
                 Language=Desc->first;
             Fill(Stream_Audio, 0, (s+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate("Language_", Language) + ") "+Desc->second);
@@ -509,21 +507,19 @@ void File_Mpegh3da::Streams_Fill()
             Fill(Stream_Audio, 0, (s+" Default").c_str(), S.defaultOnOff?"Yes":"No");
         Fill(Stream_Audio, 0, (s+" DefaultGroupID").c_str(), S.DefaultGroupID);
 
-        ZtringList GroupPos, GroupNum;
+        vector<string> GroupPos, GroupNum;
         for (size_t i=0; i<S.MemberID.size(); i++)
         {
             for (size_t j=0; j<Groups.size(); j++)
                 if (Groups[j].ID==S.MemberID[i])
                 {
-                    GroupPos.push_back(Ztring::ToZtring(j));
-                    GroupNum.push_back(Ztring::ToZtring(j+1));
+                    GroupPos.push_back(To_Text(j));
+                    GroupNum.push_back(To_Text(j+1));
                 }
         }
-        GroupPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (s+" LinkedTo_Group_Pos").c_str(), GroupPos.Read());
+        Fill(Stream_Audio, 0, (s+" LinkedTo_Group_Pos").c_str(), Text_Join(GroupPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, (s+" LinkedTo_Group_Pos").c_str(), "N NTY");
-        GroupNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (s+" LinkedTo_Group_Pos/String").c_str(), GroupNum.Read());
+        Fill(Stream_Audio, 0, (s+" LinkedTo_Group_Pos/String").c_str(), Text_Join(GroupNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, (s+" LinkedTo_Group_Pos/String").c_str(), "Y NTN");
     }
 
@@ -544,7 +540,7 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, (g+" ID").c_str(), G.ID);
         for (map<string, string>::const_iterator Desc=G.Description.begin(); Desc!=G.Description.end(); ++Desc)
         {
-             string Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first)).To_UTF8();
+             string Language=MediaInfoLib::Config.Iso639_1_Get(Desc->first);
             if (Language.empty())
                 Language=Desc->first;
             Fill(Stream_Audio, 0, (g+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate("Language_", Language) + ") "+Desc->second);
@@ -606,7 +602,7 @@ void File_Mpegh3da::Streams_Fill()
             }
         }
 
-        ZtringList GroupPos, GroupNum;
+        vector<string> GroupPos, GroupNum;
         for (size_t i=0; i<G.MemberID.size(); i++)
         {
             size_t Signal_Count=0;
@@ -615,8 +611,8 @@ void File_Mpegh3da::Streams_Fill()
                 const signal_group& E=SignalGroups[j];
                 if (Signal_Count==G.MemberID[i])
                 {
-                    GroupPos.push_back(Ztring::ToZtring(j));
-                    GroupNum.push_back(Ztring::ToZtring(j+1));
+                    GroupPos.push_back(To_Text(j));
+                    GroupNum.push_back(To_Text(j+1));
                 }
                 if (Aac_Channels_Get(E.Layout.ChannelLayout))
                     Signal_Count+=Aac_Channels_Get(E.Layout.ChannelLayout);
@@ -624,11 +620,9 @@ void File_Mpegh3da::Streams_Fill()
                     Signal_Count+=E.Layout.numSpeakers;
             }
         }
-        GroupPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (g+" LinkedTo_SignalGroup_Pos").c_str(), GroupPos.Read());
+        Fill(Stream_Audio, 0, (g+" LinkedTo_SignalGroup_Pos").c_str(), Text_Join(GroupPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, (g+" LinkedTo_SignalGroup_Pos").c_str(), "N NTY");
-        GroupNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (g+" LinkedTo_SignalGroup_Pos/String").c_str(), GroupNum.Read());
+        Fill(Stream_Audio, 0, (g+" LinkedTo_SignalGroup_Pos/String").c_str(), Text_Join(GroupNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, (g+" LinkedTo_SignalGroup_Pos/String").c_str(), "Y NTN");
     }
 

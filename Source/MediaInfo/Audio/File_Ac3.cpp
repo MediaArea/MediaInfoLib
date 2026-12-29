@@ -267,12 +267,12 @@ int16u AC3_acmod2chanmap[]=
 };
 
 //---------------------------------------------------------------------------
-Ztring AC3_chanmap_ChannelPositions (int16u chanmap)
+string AC3_chanmap_ChannelPositions (int16u chanmap)
 {
-    Ztring Front;
-    Ztring Side;
-    Ztring Back;
-    Ztring More;
+    string Front;
+    string Side;
+    string Back;
+    string More;
 
     for (int8u Pos=0; Pos<16; Pos++)
     {
@@ -280,73 +280,73 @@ Ztring AC3_chanmap_ChannelPositions (int16u chanmap)
         {
             switch (Pos)
             {
-                case  0 :   Front+=__T(" L"); break;
-                case  1 :   Front+=__T(" C"); break;
-                case  2 :   Front+=__T(" R"); break;
-                case  3 :   Side+=__T(" L"); break;
-                case  4 :   Side+=__T(" R"); break;
+                case  0 :   Front+=" L"; break;
+                case  1 :   Front+=" C"; break;
+                case  2 :   Front+=" R"; break;
+                case  3 :   Side+=" L"; break;
+                case  4 :   Side+=" R"; break;
                 case  5 :   {
                             bool HasR=false;
-                            if (Front.find(__T(" R"))!=string::npos)
+                            if (Front.find(" R")!=string::npos)
                             {
                                 Front.resize(Front.size()-2);
                                 HasR=true;
                             }
-                            Front.insert(Front.find(__T(" L"))==0?2:0, __T(" Lc")); //Lc after L, Rc before R
-                            Front+=__T(" Rc");
+                            Front.insert(Front.find(" L")==0?2:0, " Lc"); //Lc after L, Rc before R
+                            Front+=" Rc";
                             if (HasR)
-                                Front+=__T(" R");
+                                Front+=" R";
                             }
                             break;
-                case  6 :   Back+=__T(" L R"); break;
+                case  6 :   Back+=" L R"; break;
                 case  7 :   if (Back.empty())
-                                Back=__T(" C");
+                                Back=" C";
                             else
-                                Back=__T(" L C R");
+                                Back=" L C R";
                             break;
-                case  8 :   More+=__T(", TopCtrSrrd"); break;
-                case  9 :   More+=__T(", SurroundDirect: L R"); break;
-                case 10 :   More+=__T(", Wide: L R"); break;
-                case 11 :   More+=(chanmap&(1<<(15-12)))?__T(", High: L C R"):__T(", High: L R"); break;
+                case  8 :   More+=", TopCtrSrrd"; break;
+                case  9 :   More+=", SurroundDirect: L R"; break;
+                case 10 :   More+=", Wide: L R"; break;
+                case 11 :   More+=(chanmap&(1<<(15-12)))?", High: L C R":", High: L R"; break;
                 case 12 :   if (!(chanmap&(1<<(15-11))))
-                                More+=__T(", High: C");
+                                More+=", High: C";
                             break;
-                case 13 :   More+=__T(", HiSide: L R"); break;
-                case 15 :   More+=__T(", LFE");
+                case 13 :   More+=", HiSide: L R"; break;
+                case 15 :   More+=", LFE";
                             break;
                 default: ;
             }
         }
     }
     if (chanmap&(1<<1))
-        More+=__T(", LFE2");
+        More+=", LFE2";
 
-    Ztring ToReturn;
+    string ToReturn;
     if (!Front.empty())
     {
-        ToReturn+=__T("Front:")+Front;
+        ToReturn+="Front:"+Front;
     }
     if (!Side.empty())
     {
         if (!ToReturn.empty())
-            ToReturn+=__T(", ");
-        ToReturn+=__T("Side:")+Side;
+            ToReturn+=", ";
+        ToReturn+="Side:"+Side;
     }
     if (!Back.empty())
     {
         if (!ToReturn.empty())
-            ToReturn+=__T(", ");
-        ToReturn+=__T("Back:")+Back;
+            ToReturn+=", ";
+        ToReturn+="Back:"+Back;
     }
     ToReturn+=More;
-    if (ToReturn.find(__T(", "))==0)
+    if (ToReturn.find(", ")==0)
         ToReturn.erase(0, 2); //No front, side or back channel
 
     return ToReturn;
 }
 
 //---------------------------------------------------------------------------
-Ztring AC3_chanmap_ChannelPositions2 (int16u chanmap)
+string AC3_chanmap_ChannelPositions2 (int16u chanmap)
 {
     int8u Front=0, Side=0, Back=0, LFE=0, Height=0;
 
@@ -376,11 +376,11 @@ Ztring AC3_chanmap_ChannelPositions2 (int16u chanmap)
         }
     }
 
-    Ztring ToReturn=Ztring::ToZtring(Front)+__T('/')+Ztring::ToZtring(Side)+__T('/')+Ztring::ToZtring(Back);
+    string ToReturn=To_Text(Front)+'/'+To_Text(Side)+'/'+To_Text(Back);
     if (LFE || Height)
-        ToReturn+=__T('.')+Ztring::ToZtring(LFE);
+        ToReturn+='.'+To_Text(LFE);
     if (Height)
-        ToReturn+=__T('.')+Ztring::ToZtring(Height);
+        ToReturn+='.'+To_Text(Height);
 
     return ToReturn;
 }
@@ -432,17 +432,17 @@ static const char* AC3_chanmap_ChannelLayout_List[16] =
     "LFE2",
     "LFE",
 };
-Ztring AC3_chanmap_ChannelLayout (int16u chanmap, const Ztring &ChannelLayout0)
+string AC3_chanmap_ChannelLayout (int16u chanmap, const string &ChannelLayout0)
 {
-    Ztring ToReturn=ChannelLayout0;
+    string ToReturn=ChannelLayout0;
 
     for (int8u Pos=5; Pos<15; Pos++) // Custom ones only
     {
         if (chanmap&(1<<(15-Pos)))
         {
             if (!ChannelLayout0.empty())
-                ToReturn+=__T(' ');
-            ToReturn+=Ztring().From_UTF8(AC3_chanmap_ChannelLayout_List[Pos]);
+                ToReturn+=' ';
+            ToReturn+=AC3_chanmap_ChannelLayout_List[Pos];
         }
     }
 
@@ -804,7 +804,7 @@ std::string AC3_TrueHD_Channels_Positions(int16u ChannelsMap, bool Bit11=false)
 }
 
 //---------------------------------------------------------------------------
-Ztring AC3_TrueHD_Channels_Positions2(int16u ChannelsMap, bool Bit11=false)
+string AC3_TrueHD_Channels_Positions2(int16u ChannelsMap, bool Bit11=false)
 {
     int8u Front=0, Side=0, Back=0, LFE=0, Height=0;
 
@@ -840,14 +840,14 @@ Ztring AC3_TrueHD_Channels_Positions2(int16u ChannelsMap, bool Bit11=false)
             LFE++;
     }
 
-    Ztring Text;
-    Text+=Ztring::ToZtring(Front);
-    Text+=__T('/')+Ztring::ToZtring(Side);
-    Text+=__T('/')+Ztring::ToZtring(Back);
+    string Text;
+    Text+=To_Text(Front);
+    Text+='/'+To_Text(Side);
+    Text+='/'+To_Text(Back);
     if (LFE || Height)
-        Text+=__T('.')+Ztring::ToZtring(LFE);
+        Text+='.'+To_Text(LFE);
     if (Height)
-        Text+=__T('.')+Ztring::ToZtring(Height);
+        Text+='.'+To_Text(Height);
     return Text;
 }
 
@@ -1470,7 +1470,7 @@ void File_Ac3::Streams_Fill()
         }
 
         int32u Divider=bsid_Max==9?2:1; // Unofficial hack for low sample rate (e.g. 22.05 kHz)
-        if (Ztring::ToZtring(AC3_SamplingRate[fscod]/Divider)!=Retrieve(Stream_Audio, 0, Audio_SamplingRate))
+        if (Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_UTF8()!=To_Text(AC3_SamplingRate[fscod]/Divider))
             Fill(Stream_Audio, 0, Audio_SamplingRate, AC3_SamplingRate[fscod]/Divider);
         if (frmsizecod/2<19)
         {
@@ -1513,7 +1513,7 @@ void File_Ac3::Streams_Fill()
                 ChannelPositions+=", LFE";
                 ChannelPositions2+=".1";
             }
-            if (Ztring::ToZtring(Channels)!=Retrieve(Stream_Audio, 0, Audio_Channel_s_))
+            if (Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_UTF8()!=To_Text(Channels))
                 Fill(Stream_Audio, 0, Audio_Channel_s_, Channels);
             if (ChannelPositions!=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions).To_UTF8())
                 Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions);
@@ -1526,7 +1526,7 @@ void File_Ac3::Streams_Fill()
             Fill(Stream_Audio, 0, Audio_Format_Profile, "AC-3");
         if (!Retrieve_IsEmpty(Stream_Audio, 0, Audio_Codec_Profile))
             Fill(Stream_Audio, 0, Audio_Codec_Profile, "AC-3");
-        if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() && __T("CBR")!=Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)) || Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate_Mode))
+        if ((MediaInfoLib::Config.LegacyStreamDisplay_Get() && Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)!="CBR") || Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate_Mode))
             Fill(Stream_Audio, 0, Audio_BitRate_Mode, "CBR");
     }
 
@@ -1541,9 +1541,7 @@ void File_Ac3::Streams_Fill()
     if (HD_MajorSync_Parsed)
     {
         //Filling Maximum bitrate with the constant core bitrate for better coherancy
-        ZtringList List;
-        List.Separator_Set(0, __T(" / "));
-        List.Write(Retrieve(Stream_Audio, 0, Audio_BitRate));
+        const vector<string> List=Text_Split(Retrieve_Value(Stream_Audio, 0, Audio_BitRate).To_UTF8());
         if (List.size()>=2)
             Fill(Stream_Audio, 0, Audio_BitRate_Maximum, List[1]);
     }
@@ -1670,7 +1668,7 @@ void File_Ac3::Streams_Fill_Eac3(size_t StreamPos, int8u Program)
         Fill(Stream_Audio, StreamPos, Audio_ChannelPositions_String2, AC3_chanmap_ChannelPositions2(chanmap_Final));
         if (MediaInfoLib::Config.LegacyStreamDisplay_Get() || !ChannelLayout_AlreadyFilled)
         {
-            Ztring ChannelLayout; ChannelLayout.From_UTF8(lfeon_Max[Program][0]?AC3_ChannelLayout_lfeon[acmod_Max[Program][0]]:AC3_ChannelLayout_lfeoff[acmod_Max[Program][0]]);
+            const string ChannelLayout=lfeon_Max[Program][0]?AC3_ChannelLayout_lfeon[acmod_Max[Program][0]]:AC3_ChannelLayout_lfeoff[acmod_Max[Program][0]];
             Fill(Stream_Audio, StreamPos, Audio_ChannelLayout, AC3_chanmap_ChannelLayout(chanmap_Final, ChannelLayout));
         }
     }
@@ -2683,7 +2681,7 @@ void File_Ac3::Data_Parse()
                     Core();
                     break;
         case 1 :
-                    Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+                    Element_Info1C((FrameInfo.PTS!=(int64u)-1), "PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                     Element_Info1(Frame_Count);
                     HD();
                     break;
@@ -6271,8 +6269,8 @@ bool File_Ac3::CRC_Compute(size_t Size)
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult)
         {
-            Ztring Format=MI.Retrieve(Stream_General, 0, General_Format);
-            if (Format!=__T("AC-3") && Format!=__T("E-AC-3"))
+            const Variant Format=MI.Retrieve(Stream_General, 0, General_Format);
+            if (Format!="AC-3" && Format!="E-AC-3")
                 IgnoreCrc=false;
         }
         else

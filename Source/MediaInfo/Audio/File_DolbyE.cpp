@@ -1186,7 +1186,7 @@ void File_DolbyE::Streams_Fill_ED2()
             Fill(Stream_Audio, 0, (T+" TargetDeviceConfig").c_str(), default_target_device_config_Value(Target_Current.target_devices_mask));
             Fill_SetOptions(Stream_Audio, 0, (T+" TargetDeviceConfig").c_str(), "N NTY");
 
-            ZtringList GroupPos[2], GroupNum[2];
+            vector<string> GroupPos[2], GroupNum[2];
             for (size_t i=0; i<Target_Current.md_indexes.size(); i++)
             {
                 if (Target_Current.md_indexes[i]!=(int32u)-1)
@@ -1208,25 +1208,23 @@ void File_DolbyE::Streams_Fill_ED2()
                     }
 
                     int j=i<DynObjects.size()?1:0;
-                    GroupPos[j].push_back(Ztring::ToZtring(I1));
-                    GroupNum[j].push_back(Ztring::ToZtring(I1+1));
+                    GroupPos[j].push_back(To_Text(I1));
+                    GroupNum[j].push_back(To_Text(I1+1));
                     if (I2 )
                     {
-                        GroupPos[j][GroupPos[j].size()-1]+=__T('-');
-                        GroupNum[j][GroupNum[j].size()-1]+=__T('-');
-                        GroupPos[j][GroupPos[j].size()-1]+=Ztring::ToZtring(I2-1);
-                        GroupNum[j][GroupNum[j].size()-1]+=Ztring::ToZtring(I2);
+                        GroupPos[j][GroupPos[j].size()-1]+='-';
+                        GroupNum[j][GroupNum[j].size()-1]+='-';
+                        GroupPos[j][GroupPos[j].size()-1]+=To_Text(I2-1);
+                        GroupNum[j][GroupNum[j].size()-1]+=To_Text(I2);
                     }
                 }
             }
 
             for (size_t i=0; i<2; i++)
             {
-                GroupPos[i].Separator_Set(0, __T(" + "));
-                Fill(Stream_Audio, 0, (T+(!i?" LinkedTo_Bed_Pos":" LinkedTo_Object_Pos")).c_str(), GroupPos[i].Read());
+                Fill(Stream_Audio, 0, (T+(!i?" LinkedTo_Bed_Pos":" LinkedTo_Object_Pos")).c_str(), Text_Join(GroupPos[i], " + "));
                 Fill_SetOptions(Stream_Audio, 0, (T+(!i?" LinkedTo_Bed_Pos":" LinkedTo_Object_Pos")).c_str(), "N NIY");
-                GroupNum[i].Separator_Set(0, __T(" + "));
-                Fill(Stream_Audio, 0, (T+(!i?" LinkedTo_Bed_Pos/String":" LinkedTo_Object_Pos/String")).c_str(), GroupNum[i].Read());
+                Fill(Stream_Audio, 0, (T+(!i?" LinkedTo_Bed_Pos/String":" LinkedTo_Object_Pos/String")).c_str(), Text_Join(GroupNum[i], " + "));
                 Fill_SetOptions(Stream_Audio, 0, (T+(!i?" LinkedTo_Bed_Pos/String":" LinkedTo_Object_Pos/String")).c_str(), "Y NIN");
             }
         }
@@ -1875,7 +1873,7 @@ void File_DolbyE::metadata_segment()
                                + Seconds_Units           *1000
                                + (Mpegv_frame_rate[frame_rate_code]?float64_int32s((Frames_Tens*10+Frames_Units)*1000/Mpegv_frame_rate[frame_rate_code]):0));
 
-        Element_Info1(Ztring().Duration_From_Milliseconds(TimeCode));
+        Element_Info1(To_Text_Duration(TimeCode));
 
         //TimeCode
         if (SMPTE_time_code_StartTimecode==(int64u)-1)
@@ -3043,7 +3041,7 @@ void File_DolbyE::mgi_payload()
                         Get_S1(8, preset_description_char,  "preset_description_char");
                         P.description+=(char)preset_description_char;
                     }
-                    if (Ztring().From_UTF8(P.description).empty())
+                    if (Text_FromUTF8(P.description).empty())
                         P.description.clear(); // Problem while parsing
                     Element_Info1(P.description);
                     Element_End0();

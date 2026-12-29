@@ -273,7 +273,7 @@ void File_Exr::Header_Parse()
     Get_L4 (size,                                               "size");
 
     //Filling
-    Header_Fill_Code2(0, Ztring().From_ISO_8859_1(name.c_str()));
+    Header_Fill_Code2(0, Text_FromISO_8859_1(name.c_str(), Unlimited));
     Header_Fill_Size(name_End+1+type_End+1+4+size);
 }
 

@@ -299,10 +299,10 @@ void File_Dvdv::Streams_Finish()
 
         // The IFO is authoritative for stream languages. VOBs do not carry
         // this information, so merging them would otherwise clear it.
-        vector<Ztring> Languages[2];
+        vector<Variant> Languages[2];
         for (size_t StreamKind=Stream_Audio; StreamKind<=Stream_Text; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                Languages[StreamKind-Stream_Audio].push_back(Retrieve((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language)));
+                Languages[StreamKind-Stream_Audio].push_back(Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language)));
 
         MediaInfo_Internal MI;
         MI.Option(__T("File_IsReferenced"), __T("1"));
@@ -354,13 +354,13 @@ void File_Dvdv::Streams_Finish()
     }
 
     //Fill stream duration
-    map<Ztring, int64u> Durations;
+    map<string, int64u> Durations;
     auto Menu_Count=Count_Get(Stream_Menu);
     for (size_t Pos=0; Pos<Menu_Count; Pos++)
     {
         const Variant Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration);
         if (!Duration.empty())
-            Durations[Retrieve(Stream_Menu, Pos, "Source")]+=Duration.To_int64u();
+            Durations[Retrieve_Value(Stream_Menu, Pos, "Source").To_UTF8()]+=Duration.To_int64u();
     }
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
     {
@@ -369,7 +369,7 @@ void File_Dvdv::Streams_Finish()
         auto Count=Count_Get((stream_t)StreamKind);
         for (size_t Pos=0; Pos<Count; Pos++)
         {
-            const auto Duration=Durations.find(Retrieve((stream_t)StreamKind, Pos, "Source"));
+            const auto Duration=Durations.find(Retrieve_Value((stream_t)StreamKind, Pos, "Source").To_UTF8());
             if (Duration!=Durations.end())
                 Fill((stream_t)StreamKind, Pos, Fill_Parameter((stream_t)StreamKind, Generic_Duration), Duration->second, 10, true);
         }
@@ -1242,12 +1242,12 @@ void File_Dvdv::VTS_VOBU_ADMAP ()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring File_Dvdv::Time_ADT(int32u)
+string File_Dvdv::Time_ADT(int32u)
 {
-    return Ztring();
+    return string();
     /*
     if (Sectors_Times.empty())
-        return Ztring(); //TODO: it can be empty?
+        return string(); //TODO: it can be empty?
 
     while (Time_Pos<Sectors_Times[Program_Pos].size() && Sectors_Times[Program_Pos][Time_Pos]<Value)
         Time_Pos++;
@@ -1265,7 +1265,7 @@ Ztring File_Dvdv::Time_ADT(int32u)
         Part/=Sectors_Count; //Percentage
         Time=(int32u)((Time_Pos+1-Part)*Sectors_Times_SecondsPerTime[Program_Pos]*1000);
 
-        return Ztring().Duration_From_Milliseconds(Time*1000);
+        return To_Text_Duration(Time*1000);
     }
     else
     {
@@ -1278,7 +1278,7 @@ Ztring File_Dvdv::Time_ADT(int32u)
         Part+=1; //We were one offset less
         Time=(int32u)((Time_Pos+1-Part)*Sectors_Times_SecondsPerTime[Program_Pos]*1000);
 
-        return Ztring().Duration_From_Milliseconds(Time*1000);
+        return To_Text_Duration(Time*1000);
     }
     */
 }
@@ -1294,7 +1294,7 @@ static unsigned BCD_to_Decimal(unsigned Value)
     return Tens*10+Units;
 }
 
-void File_Dvdv::Get_Duration(TimeCode &Duration, const Ztring &Name)
+void File_Dvdv::Get_Duration(TimeCode &Duration, const char* Name)
 {
     #if !MEDIAINFO_TRACE
         (void)Name;
@@ -1613,7 +1613,7 @@ void File_Dvdv::PGC(bool Title)
                 Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
                 for (int8u Pos=0; Pos<ProgramMap.size(); Pos++)
                 {
-                    Fill(StreamKind_Last, StreamPos_Last, Ztring().Duration_From_Milliseconds((int64s)ProgramTotalDuration.ToMilliseconds()).To_Local().c_str(), std::string("Chapter ")+To_Text(Pos+1));
+                    Fill(StreamKind_Last, StreamPos_Last, To_Text_Duration((int64s)ProgramTotalDuration.ToMilliseconds()).c_str(), std::string("Chapter ")+To_Text(Pos+1));
 
                     int8u End;
                     if (Pos+1>=Program_Count)

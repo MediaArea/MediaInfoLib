@@ -164,19 +164,19 @@ void File_ChannelSplitting::Streams_Fill()
         Merge(*Parsers[0]);
         for (size_t j=0; j<Parsers[0]->Count_Get(Stream_Audio); j++)
         {
-            Ztring ID=Ztring().From_Number(i*2+1)+__T(" / ") + Ztring().From_Number(i*2+2);
-            const Ztring& ID_Parser=Parsers[0]->Retrieve(Stream_Audio, j, Audio_ID);
+            string ID=To_Text(i*2+1)+" / "+To_Text(i*2+2);
+            const string ID_Parser=Parsers[0]->Retrieve_Value(Stream_Audio, j, Audio_ID).To_UTF8();
             if (!ID_Parser.empty())
             {
-                ID+=__T('-');
+                ID+='-';
                 ID+=ID_Parser;
             }
             Fill(Stream_Audio, Pos+j, Audio_ID, ID, true);
-            Ztring MuxingMode=__T("Multiple");
-            const Ztring& MuxingMode_Parser=Parsers[0]->Retrieve(Stream_Audio, j, Audio_MuxingMode);
+            string MuxingMode="Multiple";
+            const string MuxingMode_Parser=Parsers[0]->Retrieve_Value(Stream_Audio, j, Audio_MuxingMode).To_UTF8();
             if (!MuxingMode_Parser.empty())
             {
-                MuxingMode+=__T(" / ");
+                MuxingMode+=" / ";
                 MuxingMode+=MuxingMode_Parser;
             }
             Fill(Stream_Audio, Pos+j, Audio_MuxingMode, MuxingMode, true);

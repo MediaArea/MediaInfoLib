@@ -30,7 +30,7 @@ class File_Adpcm : public File__Analyze
 {
 public :
     //In
-    ZenLib::Ztring Codec;
+    std::string     Codec;
 
 protected :
     //Buffer - Global

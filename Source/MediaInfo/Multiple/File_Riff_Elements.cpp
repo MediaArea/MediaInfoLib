@@ -947,7 +947,7 @@ void File_Riff::AIFF_COMM()
     if (Format=="ADPCM")
     {
         File_Adpcm MI;
-        MI.Codec=Variant::To_Ztring(Codec);
+        MI.Codec=Codec;
         Open_Buffer_Init(&MI);
         Open_Buffer_Continue(&MI, 0);
         Finish(&MI);
@@ -1528,7 +1528,7 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
     {
         //Creating the parser
         File_Adpcm MI;
-        MI.Codec=Variant::To_Ztring(Codec);
+        MI.Codec=Codec;
 
         //Parsing
         Open_Buffer_Init(&MI);
@@ -4831,7 +4831,7 @@ void File_Riff::Parser_Pcm(stream& StreamItem, int16u Channels, int16u BitsPerSa
     if (Channels>=2 && BitsPerSample<=32 && SamplesPerSec==48000) //Some SMPTE ST 337 streams are hidden in PCM stream
     {
         File_ChannelSplitting* Parser=new File_ChannelSplitting;
-        Parser->Codec=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID).To_Ztring();
+        Parser->Codec=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID).To_UTF8();
         Parser->BitDepth=(int8u)BitsPerSample;
         Parser->Endianness=Endianness;
         Parser->Channel_Total=(int8u)Channels;
@@ -4851,12 +4851,12 @@ void File_Riff::Parser_Pcm(stream& StreamItem, int16u Channels, int16u BitsPerSa
 
     #if defined(MEDIAINFO_PCM_YES)
         File_Pcm* Parser=new File_Pcm;
-        Parser->Codec=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID).To_Ztring();
+        Parser->Codec=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_CodecID).To_UTF8();
         if (Endianness)
             Parser->Endianness=Endianness;
         else if (Kind!=Kind_Aiff && BitsPerSample>=16 && BitsPerSample<=32)
             Parser->Endianness='L'; // WAV PCM is little-endian by default, AIFF-C PCM has the endianness of its compression type
-        if (Kind==Kind_Aiff && (Parser->Codec.empty() || Parser->Codec==__T("NONE")))
+        if (Kind==Kind_Aiff && (Parser->Codec.empty() || Parser->Codec=="NONE"))
             Parser->Sign='S'; // AIFF samples are two's complement, also with 8 bits
         int16u StoredBitsPerSample=BitsPerSample;
         if (BitsPerSample%8)

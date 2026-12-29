@@ -382,7 +382,7 @@ void File_Nsv::FileHeader_Parse()
                                 transform(Name2.begin(), Name2.end(), Name2.begin(), asciitolower);
                                 if (Name2=="aspect")
                                 {
-                                    auto Aspect=Ztring().From_UTF8(Value).To_float64(); //Relative height of the pixels
+                                    auto Aspect=Variant(Value).To_float64(); //Relative height of the pixels
                                     if (Aspect>=0.1 && Aspect<=10) //Pixels up to 10 times higher or wider than square pixels, other values are not plausible
                                     {
                                         if (!P->PixelAspectRatio)
@@ -1333,7 +1333,7 @@ void File_StarDiva::Read_Buffer_Continue()
             Element_Info2(HasSpeaker_Count, " speakers");
             #if MEDIAINFO_TRACE
                 for (const auto& Count : Flags_Count)
-                    Element_Info2(Count.second, (Ztring(__T(" Value ")+Ztring::ToZtring(Count.first))).To_UTF8().c_str());
+                    Element_Info2(Count.second, (" Value "+To_Text(Count.first)).c_str());
             #endif //MEDIAINFO_TRACE
         Element_End0();
 

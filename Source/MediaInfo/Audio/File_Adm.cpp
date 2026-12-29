@@ -2586,16 +2586,16 @@ struct Items_Struct {
     size_t Elements_Size{};
 };
 
-static string Apply_Init(File__Analyze& F, const char* Name, size_t i, const Items_Struct& /*audioProgramme_List*/, Ztring Summary) {
+static string Apply_Init(File__Analyze& F, const char* Name, size_t i, const Items_Struct& /*audioProgramme_List*/, const string& Summary) {
     string P = Name + to_string(i);
-    F.Fill(Stream_Audio, 0, P.c_str(), Summary.empty() ? __T("Yes") : Summary);
+    F.Fill(Stream_Audio, 0, P.c_str(), Summary.empty() ? string("Yes") : Summary);
     F.Fill(Stream_Audio, 0, (P + " Pos").c_str(), i);
     F.Fill_SetOptions(Stream_Audio, 0, (P + " Pos").c_str(), "N NIY");
     return P;
 }
 
 static void Apply_SubStreams(File__Analyze& F, const string& P_And_LinkedTo, Item_Struct& Source, size_t i, Items_Struct& Dest, bool NoError) {
-    ZtringList SubstreamPos, SubstreamNum;
+    vector<string> SubstreamPos, SubstreamNum;
     for (size_t j = 0; j < Source.Elements[i].size(); j++) {
         const string& ID = Source.Elements[i][j];
         size_t Pos = -1;
@@ -2652,16 +2652,14 @@ static void Apply_SubStreams(File__Analyze& F, const string& P_And_LinkedTo, Ite
             }
             continue;
         }
-        SubstreamPos.push_back(Ztring::ToZtring(Pos));
-        SubstreamNum.push_back(Ztring::ToZtring(Pos + 1));
+        SubstreamPos.push_back(To_Text(Pos));
+        SubstreamNum.push_back(To_Text(Pos + 1));
     }
     if (SubstreamPos.empty())
         return;
-    SubstreamPos.Separator_Set(0, __T(" + "));
-    F.Fill(Stream_Audio, 0, P_And_LinkedTo.c_str(), SubstreamPos.Read());
+    F.Fill(Stream_Audio, 0, P_And_LinkedTo.c_str(), Text_Join(SubstreamPos, " + "));
     F.Fill_SetOptions(Stream_Audio, 0, P_And_LinkedTo.c_str(), "N NIY");
-    SubstreamNum.Separator_Set(0, __T(" + "));
-    F.Fill(Stream_Audio, 0, (P_And_LinkedTo + "/String").c_str(), SubstreamNum.Read());
+    F.Fill(Stream_Audio, 0, (P_And_LinkedTo + "/String").c_str(), Text_Join(SubstreamNum, " + "));
     F.Fill_SetOptions(Stream_Audio, 0, (P_And_LinkedTo + "/String").c_str(), "Y NIN");
 }
 
@@ -2953,7 +2951,7 @@ public:
             for (const auto End = Track_Pos + Count; Track_Pos < End; Track_Pos++) {
                 auto Index = Tracks[Track_Pos].IsFromElement ? Index_Next : Track_Pos; // Position is already the index if from e.g. BW64 chna
                 if (Track_Pos < WithID_Count) {
-                    const auto trackID = Ztring().From_UTF8(Tracks[Track_Pos].Attributes[audioTrack_trackID].c_str()).To_int32u();
+                    const auto trackID = Variant(Tracks[Track_Pos].Attributes[audioTrack_trackID]).To_int32u();
                     if (trackID && trackID <= 0x10000) {
                         Index = trackID - 1;
                     }
@@ -3441,8 +3439,7 @@ static void CheckErrors_Attributes(file_adm_private* File_Adm_Private, item Item
             Attributes_Present[j] = true;
             const auto& Attribute = Attributes[j];
             if (Attribute.size() > 64) {
-                auto Attribute_Unicode = Ztring().From_UTF8(Attribute).To_Unicode();
-                if (Attribute_Unicode.size() > 64) {
+                if (Text_Length(Attribute) > 64) {
                     Item.AddError(Warning, Item_Type, i, Adm_Message(conformance::Adm_AttributeValue_NotRecommendedLength, {{"name", string(Info.Name)}, {"actual", Attribute}}));
                 }
             }
@@ -3494,8 +3491,7 @@ static void CheckErrors_Elements(file_adm_private* File_Adm_Private, item Item_T
         for (size_t k = 0; k < Element.size(); k++) {
             const auto& Elem = Element[k];
             if (Elem.size() > 64) {
-                auto Elem_Unicode = Ztring().From_UTF8(Elem).To_Unicode();
-                if (Elem_Unicode.size() > 64) {
+                if (Text_Length(Elem) > 64) {
                     Item.AddError(Warning, Item_Type, i, Adm_Message(conformance::Adm_ElementValue_NotRecommendedLength, {{"name", string(Info.Name)}, {"actual", Elem}}));
                 }
             }
@@ -8139,7 +8135,7 @@ void File_Adm::Streams_Fill()
 
     #define FILL_START(NAME,ATTRIBUTE) \
         for (size_t i = 0; i < File_Adm_Private->Items[item_##NAME].Items.size(); i++) { \
-            Ztring Summary = Ztring().From_UTF8(File_Adm_Private->Items[item_##NAME].Items[i].Attributes[NAME##_##ATTRIBUTE]); \
+            string Summary = File_Adm_Private->Items[item_##NAME].Items[i].Attributes[NAME##_##ATTRIBUTE]; \
             string P = Apply_Init(*this, item_Infos[item_##NAME].Name, i, File_Adm_Private->Items[item_##NAME], Summary); \
 
     #define FILL_START_SUB_OFFSET(NAME,ELEMENT__,OFFSET) \
@@ -8152,10 +8148,9 @@ void File_Adm::Streams_Fill()
 
     #define FILL_E(NAME,ATTRIBUTE,FIELD) \
         { \
-        ZtringList List; \
-        List.Separator_Set(0, " + "); \
+        vector<string> List; \
         for (size_t j = 0; j < File_Adm_Private->Items[item_##NAME].Items[i].Elements[NAME##_##ATTRIBUTE].size(); j++) { \
-            List.push_back(Ztring().From_UTF8(File_Adm_Private->Items[item_##NAME].Items[i].Elements[NAME##_##ATTRIBUTE][j].c_str())); \
+            List.push_back(File_Adm_Private->Items[item_##NAME].Items[i].Elements[NAME##_##ATTRIBUTE][j]); \
         } \
         string FieldName = P; \
         if (FIELD) \
@@ -8163,21 +8158,20 @@ void File_Adm::Streams_Fill()
             FieldName += ' '; \
             FieldName += FIELD; \
         } \
-        Fill(Stream_Audio, StreamPos_Last, FieldName.c_str(), List.Read(), FIELD == nullptr || List.size() > 1); \
+        Fill(Stream_Audio, StreamPos_Last, FieldName.c_str(), Text_Join(List, " + "), FIELD == nullptr || List.size() > 1); \
         } \
 
     #define FILL_LOUDNESS(NAME) \
         { \
-        ZtringList List; \
-        List.Separator_Set(0, " + "); \
+        vector<string> List; \
         FILL_START_SUB_OFFSET(NAME, loudnessMetadata, loudnessMetadata_Pos) \
             for (const auto& Value : File_Adm_Private->Items[item_loudnessMetadata].Items[i].Elements[loudnessMetadata_integratedLoudness]) { \
                 if (!Value.empty()) { \
-                    List.push_back(Ztring().From_UTF8(Value.c_str())); \
+                    List.push_back(Value); \
                 } \
             } \
         } \
-        Fill(Stream_Audio, StreamPos_Last, (P + " IntegratedLoudness").c_str(), List.Read(), List.size() > 1); \
+        Fill(Stream_Audio, StreamPos_Last, (P + " IntegratedLoudness").c_str(), Text_Join(List, " + "), List.size() > 1); \
         } \
 
     #define LINK(NAME,FIELD,VECTOR,TARGET) \
@@ -8467,13 +8461,12 @@ void File_Adm::Streams_Fill()
                 Beds.resize(1); // All beds have the same configuration
             }
             vector<string> BedChannelCounts, BedChannelCount_Strings;
-            ZtringList BedChannelConfigurations;
-            BedChannelConfigurations.Separator_Set(0, __T(" / "));
+            vector<string> BedChannelConfigurations;
             for (const auto& Bed : Beds) {
                 BedChannelCounts.push_back(To_Text(Bed.first));
                 BedChannelCount_Strings.push_back(MediaInfoLib::Config.Language_Get(To_Text(Bed.first), " channel"));
                 if (!Bed.second.empty()) {
-                    BedChannelConfigurations.push_back(Ztring().From_UTF8(Bed.second));
+                    BedChannelConfigurations.push_back(Bed.second);
                 }
             }
             Fill(Stream_Audio, 0, "BedChannelCount", Text_Join(BedChannelCounts));
@@ -8481,7 +8474,7 @@ void File_Adm::Streams_Fill()
             Fill(Stream_Audio, 0, "BedChannelCount/String", Text_Join(BedChannelCount_Strings));
             Fill_SetOptions(Stream_Audio, 0, "BedChannelCount/String", "Y NIN");
             if (BedChannelConfigurations.size() == Beds.size()) {
-                Fill(Stream_Audio, 0, "BedChannelConfiguration", BedChannelConfigurations.Read());
+                Fill(Stream_Audio, 0, "BedChannelConfiguration", Text_Join(BedChannelConfigurations));
             }
         }
     }
@@ -8547,12 +8540,9 @@ void File_Adm::Streams_Fill()
             LINK(referenceLayout, "PackFormat", audioPackFormatIDRef, audioPackFormat);
             }
         }
-        const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
+        const string Label = Retrieve_Value(StreamKind_Last, StreamPos_Last, (P + " Label").c_str()).To_UTF8();
         if (!Label.empty()) {
-            Summary += __T(' ');
-            Summary += __T('(');
-            Summary += Label;
-            Summary += __T(')');
+            Summary += " (" + Label + ')';
             Fill(StreamKind_Last, StreamPos_Last, P.c_str(), Summary, true);
         }
     }
@@ -8650,12 +8640,9 @@ void File_Adm::Streams_Fill()
         }
         FILL_LOUDNESS(audioContent);
         LINK(audioContent, "Object", audioObjectIDRef, audioObject);
-        const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
+        const string Label = Retrieve_Value(StreamKind_Last, StreamPos_Last, (P + " Label").c_str()).To_UTF8();
         if (!Label.empty()) {
-            Summary += __T(' ');
-            Summary += __T('(');
-            Summary += Label;
-            Summary += __T(')');
+            Summary += " (" + Label + ')';
             Fill(StreamKind_Last, StreamPos_Last, P.c_str(), Summary, true);
         }
     }
@@ -8789,7 +8776,7 @@ void File_Adm::Streams_Fill()
                     }
                 }
                 const auto Index = Stream == chna_Streams.end() ? Track.first : (size_t)(Stream->second.second - 1);
-                const auto P = Apply_Init(*this, (Transport + " TrackIndex").c_str(), Index, File_Adm_Private->Items[item_audioTrack], Ztring().From_UTF8(Tracks[i].Attributes[audioTrack_formatDefinition]));
+                const auto P = Apply_Init(*this, (Transport + " TrackIndex").c_str(), Index, File_Adm_Private->Items[item_audioTrack], Tracks[i].Attributes[audioTrack_formatDefinition]);
                 FILL_E(audioTrack, audioTrackUIDRef, nullptr);
                 if (Full)
                     LINK(audioTrack, "TrackUID", audioTrackUIDRef, audioTrackUID);
@@ -8814,7 +8801,7 @@ void File_Adm::Streams_Fill()
                 const auto i = Track.second;
                 if (!Tracks[i].Elements[audioTrack_audioTrackUIDRef].empty() || Tracks[i].IsFromElement) {
                     IsFound = true;
-                    const auto P = Apply_Init(*this, (Transport + " TrackIndex").c_str(), Track.first, File_Adm_Private->Items[item_audioTrack], Ztring().From_UTF8(Tracks[i].Attributes[audioTrack_formatDefinition]));
+                    const auto P = Apply_Init(*this, (Transport + " TrackIndex").c_str(), Track.first, File_Adm_Private->Items[item_audioTrack], Tracks[i].Attributes[audioTrack_formatDefinition]);
                     FILL_E(audioTrack, audioTrackUIDRef, nullptr);
                     if (Full)
                         LINK(audioTrack, "TrackUID", audioTrackUIDRef, audioTrackUID);

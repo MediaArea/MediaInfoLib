@@ -150,7 +150,7 @@ void File_Ivf::FileHeader_Parse()
         if (version==0 && header_size>=32)
         {
             Stream_Prepare(Stream_Video);
-            CodecID_Fill(Ztring().From_CC4(fourcc), Stream_Video, 0, InfoCodecID_Format_Riff);
+            CodecID_Fill(To_Text_CC4(fourcc), Stream_Video, 0, InfoCodecID_Format_Riff);
             if (frame_rate_den)
                 Fill(Stream_Video, 0, Video_FrameRate, Variant(frame_rate_num)/frame_rate_den);
             Fill(Stream_Video, 0, Video_FrameCount, frame_count);

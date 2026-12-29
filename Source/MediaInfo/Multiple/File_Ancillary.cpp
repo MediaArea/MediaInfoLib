@@ -302,8 +302,8 @@ void File_Ancillary::Streams_Finish()
             for (size_t StreamPos=0; StreamPos<Cdp_Parser->Count_Get(Stream_Text); StreamPos++)
             {
                 Merge(*Cdp_Parser, Stream_Text, StreamPos, StreamPos_Base+StreamPos);
-                Ztring MuxingMode=Cdp_Parser->Retrieve(Stream_Text, StreamPos, "MuxingMode");
-                Fill(Stream_Text, StreamPos_Last, "MuxingMode", __T("Ancillary data / ")+MuxingMode, true);
+                const string MuxingMode=Cdp_Parser->Retrieve_Value(Stream_Text, StreamPos, "MuxingMode").To_UTF8();
+                Fill(Stream_Text, StreamPos_Last, "MuxingMode", "Ancillary data / "+MuxingMode, true);
                 WrappingType_Fill(Stream_Text, StreamPos_Last, 0x6101);
             }
 
@@ -346,8 +346,8 @@ void File_Ancillary::Streams_Finish()
             for (size_t StreamPos=0; StreamPos<AribStdB34B37_Parser->Count_Get(Stream_Text); StreamPos++)
             {
                 Merge(*AribStdB34B37_Parser, Stream_Text, StreamPos, StreamPos_Base+StreamPos);
-                Ztring MuxingMode=AribStdB34B37_Parser->Retrieve(Stream_Text, StreamPos, "MuxingMode");
-                Fill(Stream_Text,StreamPos_Last, "MuxingMode", MuxingMode.empty()?Ztring(__T("Ancillary data")):(__T("Ancillary data / ")+MuxingMode), true);
+                const string MuxingMode=AribStdB34B37_Parser->Retrieve_Value(Stream_Text, StreamPos, "MuxingMode").To_UTF8();
+                Fill(Stream_Text,StreamPos_Last, "MuxingMode", MuxingMode.empty()?string("Ancillary data"):("Ancillary data / "+MuxingMode), true);
                 WrappingType_Fill(Stream_Text, StreamPos_Last, 0x5F00, 0xFF00);
             }
         }
@@ -357,12 +357,12 @@ void File_Ancillary::Streams_Finish()
         if (Sdp_Parser && !Sdp_Parser->Status[IsFinished] && Sdp_Parser->Status[IsAccepted])
         {
             Finish(Sdp_Parser);
-            Ztring MuxingMode=Sdp_Parser->Retrieve(Stream_General, 0, General_Format);
+            const string MuxingMode=Sdp_Parser->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8();
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<Sdp_Parser->Count_Get((stream_t)StreamKind); StreamPos++)
                 {
                     Merge(*Sdp_Parser, (stream_t)StreamKind, StreamPos, StreamPos);
-                    Fill((stream_t)StreamKind, StreamPos_Last, "MuxingMode", __T("Ancillary data / OP-47 / ")+MuxingMode, true);
+                    Fill((stream_t)StreamKind, StreamPos_Last, "MuxingMode", "Ancillary data / OP-47 / "+MuxingMode, true);
                     WrappingType_Fill((stream_t)StreamKind, StreamPos_Last, 0x4302);
                 }
         }
@@ -936,8 +936,8 @@ void File_Ancillary::Data_Parse()
                                         {
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Type"]="Time code";
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["Format"]="SMPTE ATC";
-                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_FirstFrame"]=Ztring().From_UTF8(Parser.TimeCode_FirstFrame.c_str());
-                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_Settings"]=Ztring().From_UTF8(Parser.Settings.c_str());
+                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_FirstFrame"]=Parser.TimeCode_FirstFrame;
+                                            Unknown[DataID][SecondaryDataID][Unique].Infos["TimeCode_Settings"]=Parser.Settings;
                                             Unknown[DataID][SecondaryDataID][Unique].Infos["MuxingMode"]="Ancillary data / SMPTE RP 188";
                                             if (LineNumber!=(int32u)-1)
                                                 Unknown[DataID][SecondaryDataID][Unique].Infos["ID"]="Line"+To_Text(LineNumber);
@@ -1091,7 +1091,7 @@ void File_Ancillary::Data_Parse()
             default   :
                         if (TestAndPrepare())
                         {
-                            Unknown[DataID][(DataID<0x80?SecondaryDataID:0)][string()].Infos["Format"]=Ztring().From_CC1(DataID)+((DataID<0x80)?(__T('-')+Ztring().From_CC1(SecondaryDataID)):Ztring());
+                            Unknown[DataID][(DataID<0x80?SecondaryDataID:0)][string()].Infos["Format"]=DataID<0x80?(To_Text_CC1(DataID)+'-'+To_Text_CC1(SecondaryDataID)):To_Text_CC1(DataID);
                         }
         }
     FILLING_END();

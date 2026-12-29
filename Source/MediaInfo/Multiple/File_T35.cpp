@@ -347,8 +347,7 @@ void File_T35::GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingM
 
         for (size_t Pos=0; Pos<Target->Count_Get(Stream_Text); Pos++)
         {
-            Ztring MuxingMode_Parser=Target->Retrieve(Stream_Text, Pos, "MuxingMode");
-            Target->Fill(Stream_Text, Pos, "MuxingMode", Ztring().From_UTF8(MuxingMode)+__T(" / ")+MuxingMode_Parser, true);
+            Target->Fill(Stream_Text, Pos, "MuxingMode", MuxingMode+string(" / ")+Target->Retrieve_Value(Stream_Text, Pos, "MuxingMode").To_UTF8(), true);
             if (!Target->IsSub && !Config->IsFinishing)
                 Target->Clear(Stream_Text, Pos, Text_Duration); //Only the start of a raw stream is parsed, it must not be used as the duration of the stream
         }

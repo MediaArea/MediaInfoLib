@@ -311,13 +311,12 @@ bool File_MiXml::FileHeader_Begin()
                                         else if (MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(Ztring().From_UTF8(Element->Name()), Info_Measure) == __T(" ms"))
                                         {
                                             //Converting seconds to milliseconds while keeping precision
-                                            Ztring N;
-                                            N.From_UTF8(Element->GetText());
+                                            const string N(Element->GetText()?Element->GetText():"");
                                             size_t Dot = N.find('.');
                                             size_t Precision = 0;
                                             if (Dot != string::npos)
                                             {
-                                                size_t End = N.find_first_not_of(__T("0123456789"), Dot + 1);
+                                                size_t End = N.find_first_not_of("0123456789", Dot + 1);
                                                 if (End == string::npos)
                                                     End = N.size();
                                                 Precision = End - (Dot + 1);
@@ -327,7 +326,7 @@ bool File_MiXml::FileHeader_Begin()
                                                     Precision -= 3;
                                             }
                                             
-                                            Fill(StreamKind_Last, StreamPos_Last, Element->Name(), N.To_float64()*1000, Precision, true);
+                                            Fill(StreamKind_Last, StreamPos_Last, Element->Name(), Variant(N).To_float64()*1000, Precision, true);
                                         }
                                         else if (Name != "extra")
                                         {
@@ -435,7 +434,7 @@ bool File_MiXml::FileHeader_Begin()
 
                                                 if (!strcmp(Extra->Name(), "dsurmod"))
                                                 {
-                                                    size_t dsurmod=Ztring().From_UTF8(Extra->GetText()).To_int32u();
+                                                    size_t dsurmod=Variant(Extra->GetText()).To_int32u();
                                                     if (dsurmod<4)
                                                     {
                                                         Fill(StreamKind_Last, StreamPos_Last, (LastNested->Name + "dsurmod/String").c_str(), AC3_Surround[dsurmod]);
@@ -459,14 +458,12 @@ bool File_MiXml::FileHeader_Begin()
                                                     string Name=Extra->Name();
                                                     if (Name.find("_Pos", Name.size() - 4) == Name.size() - 4)
                                                     {
-                                                        ZtringList List;
-                                                        List.Separator_Set(0, __T(" + "));
-                                                        List.Write(Ztring().From_UTF8(Extra->GetText()));
+                                                        vector<string> List=Text_Split_Quotes(Extra->GetText()?Extra->GetText():"", " + ");
                                                         for (size_t i = 0; i < List.size(); i++)
-                                                            if (!List[i].empty() && List[i].find_first_not_of(__T("0123456789")) == string::npos)
-                                                                List[i].From_Number(List[i].To_int64u() + 1);
+                                                            if (!List[i].empty() && List[i].find_first_not_of("0123456789") == string::npos)
+                                                                List[i]=To_Text(Variant(List[i]).To_int64u() + 1);
                                                         Fill_SetOptions(StreamKind_Last, StreamPos_Last, (LastNested->Name + Extra->Name()).c_str(), "N NTY");
-                                                        Fill(StreamKind_Last, StreamPos_Last, (LastNested->Name + Extra->Name() + "/String").c_str(), List.Read());
+                                                        Fill(StreamKind_Last, StreamPos_Last, (LastNested->Name + Extra->Name() + "/String").c_str(), Text_Join(List, " + "));
                                                         Fill_SetOptions(StreamKind_Last, StreamPos_Last, (LastNested->Name + Extra->Name() + "/String").c_str(), "Y NTN");
                                                     }
                                                 }
@@ -511,18 +508,18 @@ bool File_MiXml::FileHeader_Begin()
     Variant MajorBrand=Retrieve_Value(Stream_General, 0, General_CodecID);
     if (!MajorBrand.empty())
     {
-        Ztring CodecID_String=MajorBrand;
-        Ztring Compatible=Retrieve(Stream_General, 0, General_CodecID_Compatible);
+        string CodecID_String=MajorBrand.To_UTF8();
+        const string Compatible=Retrieve_Value(Stream_General, 0, General_CodecID_Compatible).To_UTF8();
         if (MajorBrand == "qt  ")
         {
-            CodecID_String += __T(' ');
-            CodecID_String += Retrieve(Stream_General, 0, General_CodecID_Version);
+            CodecID_String += ' ';
+            CodecID_String += Retrieve_Value(Stream_General, 0, General_CodecID_Version).To_UTF8();
         }
         if (!Compatible.empty())
         {
-            CodecID_String += __T(" (");
+            CodecID_String += " (";
             CodecID_String += Compatible;
-            CodecID_String += __T(')');
+            CodecID_String += ')';
         }
         Fill(Stream_General, 0, General_CodecID_String, CodecID_String, true);
     }

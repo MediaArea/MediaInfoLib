@@ -193,7 +193,7 @@ void File_Ape::FileHeader_Parse()
         File__Tags_Helper::Stream_Prepare(Stream_Audio);
         File__Tags_Helper::Streams_Fill();
         Fill(Stream_Audio, 0, Audio_Format, "Monkey's Audio");
-        auto VersionS = Ztring::ToZtring(Version/1000.0, 3);
+        const string VersionS = To_Text(Version/1000.0, 3);
         Fill(Stream_General, 0, General_Format_Version, VersionS);
         Fill(Stream_Audio, 0, Audio_Format_Version, VersionS);
         if (Identifier==0x4D414346)

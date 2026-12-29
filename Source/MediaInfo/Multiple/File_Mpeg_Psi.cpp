@@ -1281,15 +1281,13 @@ void File_Mpeg_Psi::Table_02()
 
                 if (FileWithRightPID_Pos!=(size_t)-1)
                 {
-                    ZtringList ID_List;
-                    ID_List.Separator_Set(0, __T(" / "));
-                    ID_List.Write(MIs[FileWithRightPID_Pos]->Retrieve(Stream_Video, 0, Video_ID));
+                    const vector<string> ID_List=Text_Split(MIs[FileWithRightPID_Pos]->Retrieve(Stream_Video, 0, Video_ID).To_UTF8());
                     if (ID_List.size()==2)
                     {
-                        Complete_Stream->Streams[ID_List[1].To_int16u()]->SubStream_pid=elementary_PID;
-                        Complete_Stream->Streams[elementary_PID]->SubStream_pid=ID_List[1].To_int16u();
+                        Complete_Stream->Streams[Variant(ID_List[1]).To_int16u()]->SubStream_pid=elementary_PID;
+                        Complete_Stream->Streams[elementary_PID]->SubStream_pid=Variant(ID_List[1]).To_int16u();
 
-                        elementary_PID=ID_List[1].To_int16u();
+                        elementary_PID=Variant(ID_List[1]).To_int16u();
                         stream_type=0x1B;
 
                         bool IsAlreadyPresent=false;

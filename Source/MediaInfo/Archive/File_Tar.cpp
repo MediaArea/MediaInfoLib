@@ -520,7 +520,7 @@ void File_Tar::Member_Data()
             Finish(); // Not a supported format, we stop there for the moment as for the other members
         return;
     }
-    if (Retrieve(Stream_General, 0, General_Format) != __T("TMF"))
+    if (Retrieve_Value(Stream_General, 0, General_Format) != "TMF")
         Fill(Stream_General, 0, General_Format, "TMF", Unlimited, true, true);
 
     if (Member_Parser->File_GoTo != (int64u)-1 && Member_Parser->File_GoTo < Member_End)

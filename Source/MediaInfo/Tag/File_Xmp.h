@@ -92,7 +92,7 @@ private :
     string GainMap_Apple_Headroom;
 
     //Temp
-    Ztring ModifyDate, CreateDate;
+    std::string ModifyDate, CreateDate;
     string gimp_version, pdfaid, pdfaid_part, pdfaid_conformance;
     string History_SoftwareAgent; //Of the last event of the history having one, so the last tool which wrote the file
     string DateCreated, DateTimeOriginal; //photoshop:DateCreated (without the time 00:00) and exif:DateTimeOriginal, for the date of the original

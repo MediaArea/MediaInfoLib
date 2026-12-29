@@ -215,7 +215,6 @@ void File_Caf::info()
     //Parsing
     int32u NumEntries;
     Get_B4 (NumEntries,                                         "NumEntries");
-    ZtringList List;
     std::map<string, string> ListList;
     const int8u* Buffer_Max = Buffer+(size_t)(Buffer_Offset+Element_Size);
     while (Element_Offset<Element_Size)

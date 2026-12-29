@@ -481,7 +481,7 @@ void File_Pac::Data_Parse()
                 if (Pac_MetadataMap_Pos == 1) {
                     Pac_Convert(Language_Unicode, Pac_CodePages[0]);
                 }
-                string Language = Ztring().From_Unicode(Language_Unicode).To_UTF8();
+                string Language = Variant::From_Text(Language_Unicode).To_UTF8();
                 auto LanguageS = Language;
                 for (size_t i = 0; i < Pac_CodePages_Size; i++) {
                     const auto& CodePage = Pac_CodePages[i];
@@ -517,7 +517,7 @@ void File_Pac::Data_Parse()
                     }
                 Fill(Stream_Text, 0, Text_Language, Language, true);
                 for (const auto& Item : More) {
-                    string Value = Ztring().From_Unicode(Item.second).To_UTF8();
+                    string Value = Variant::From_Text(Item.second).To_UTF8();
                     if (false) {
                     }
                     else if (Item.first == L"STORY") {
@@ -527,7 +527,7 @@ void File_Pac::Data_Parse()
                         Fill(Stream_General, 0, General_Title, Value, true);
                     }
                     else {
-                        Fill(Stream_General, 0, Ztring().From_Unicode(Item.first).To_UTF8().c_str(), Value, true);
+                        Fill(Stream_General, 0, Variant::From_Text(Item.first).To_UTF8().c_str(), Value, true);
                     }
                 }
             }
@@ -543,7 +543,7 @@ void File_Pac::Data_Parse()
                 if (Line.rfind(L"FRAME ", 0) == 0 && Line.find_first_not_of(L"0123456789", 6) == string::npos) {
                     IsFrameNumber = true;
                     if (!Delay) {
-                        Delay = Ztring().From_Unicode(Line.substr(6)).To_int64u(); //No exception in case of empty or too big value
+                        Delay = Variant::From_Text(Line.substr(6)).To_int64u(); //No exception in case of empty or too big value
                         Time_Delay = Time_Start_Command_Temp;
                     }
                 }

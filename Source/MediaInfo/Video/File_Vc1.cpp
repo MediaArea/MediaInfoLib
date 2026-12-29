@@ -779,8 +779,8 @@ void File_Vc1::FrameHeader()
     Element_Info1(std::string("Frame "+To_Text(Frame_Count)));
     if (FrameRate)
     {
-        Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000+Frame_Count_InThisBlock*1000/FrameRate)));
-        Element_Info1C((FrameInfo.DTS!=(int64u)-1), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+        Element_Info1C((FrameInfo.PTS!=(int64u)-1), "PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000+Frame_Count_InThisBlock*1000/FrameRate)));
+        Element_Info1C((FrameInfo.DTS!=(int64u)-1), "DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
     }
 
     //Counting

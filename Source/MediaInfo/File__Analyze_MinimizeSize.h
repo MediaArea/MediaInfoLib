@@ -863,7 +863,7 @@ public :
     bool DolbyVision_EL_IsHalfResolution{}; //The stream is a Dolby Vision enhancement layer alone (base layer in another stream) with half the resolution of the base layer, from the RPU
     bool DolbyVision2_FromConfiguration{}; //dv_feature_flags of the Dolby Vision configuration, for the group filled by the stream parser
     #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_VVC_YES)
-    void Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, Ztring& AmbientViewingEnvironment_Illuminance_string, Ztring& AmbientViewingEnvironment_Chromaticity);
+    void Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, std::string& AmbientViewingEnvironment_Illuminance_string, std::string& AmbientViewingEnvironment_Chromaticity);
     #endif
     #if defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_T35_YES)
     void Get_SMPTE_ST_2094_40(int8u& application_version, bool& IsHDRplus, bool& tone_mapping_flag);
@@ -1331,7 +1331,7 @@ public :
     inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, int            Value, const Ztring& Measure, int8u Radix=10, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Measure, Replace);}
     inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, const Ztring& Measure, int8u AfterComma=3, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, AfterComma), Measure, Replace);}
     void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
-    void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, ZtringList &Value, ZtringList& Id, bool Replace=false);
+    void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::vector<std::string> &Value, const std::vector<std::string> &Id, bool Replace=false);
     inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Replace=false) {Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value.c_str(), Value.size()), Replace);}
     template<typename T, typename std::enable_if<std::is_same<T, Variant>::value, int>::type=0>
     inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const T       &Value, bool Replace=false) {Fill_Value(StreamKind, StreamPos, Parameter, Value, Replace);} //Without conversion, e.g. a fraction keeps its numerator and denominator

@@ -792,7 +792,7 @@ void File__Analyze::Get_MasteringDisplayColorVolume(std::string &MasteringDispla
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_VVC_YES)
-void File__Analyze::Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, Ztring& AmbientViewingEnvironment_Illuminance_string, Ztring& AmbientViewingEnvironment_Chromaticity)
+void File__Analyze::Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, std::string& AmbientViewingEnvironment_Illuminance_string, std::string& AmbientViewingEnvironment_Chromaticity)
 {
     struct ambientviewingenvironmentchromaticity_values {
         int16u Values_x;
@@ -809,19 +809,19 @@ void File__Analyze::Get_AmbientViewingEnvironment(float64& AmbientViewingEnviron
     int32u ambient_illuminance;
     int16u ambient_light_x, ambient_light_y;
     float64 ambient_illuminance_f;
-    Ztring ambient_illuminance_s, ambient_light_x_s, ambient_light_y_s;
+    string ambient_illuminance_s, ambient_light_x_s, ambient_light_y_s;
 
     Get_B4(ambient_illuminance,                                 "ambient_illuminance");
     ambient_illuminance_f = ambient_illuminance * 0.0001;
-    ambient_illuminance_s = Ztring::ToZtring(ambient_illuminance_f, 4) + __T(" lux");
+    ambient_illuminance_s = To_Text(ambient_illuminance_f, 4) + " lux";
     Param_Info1(ambient_illuminance_s);
 
     Get_B2(ambient_light_x,                                     "ambient_light_x");
-    ambient_light_x_s = Ztring::ToZtring(ambient_light_x * 0.00002, 5);
+    ambient_light_x_s = To_Text(ambient_light_x * 0.00002, 5);
     Param_Info1(ambient_light_x_s);
 
     Get_B2(ambient_light_y,                                     "ambient_light_y");
-    ambient_light_y_s = Ztring::ToZtring(ambient_light_y * 0.00002, 5);
+    ambient_light_y_s = To_Text(ambient_light_y * 0.00002, 5);
     Param_Info1(ambient_light_y_s);
 
     FILLING_BEGIN_PRECISE();
@@ -831,13 +831,13 @@ void File__Analyze::Get_AmbientViewingEnvironment(float64& AmbientViewingEnviron
             // +/- 0.00005 (4 digits after comma)
             if (ambient_light_x > AmbientViewingEnvironmentChromaticity_Values[i].Values_x - 3 && ambient_light_x < AmbientViewingEnvironmentChromaticity_Values[i].Values_x + 3
                 && ambient_light_y > AmbientViewingEnvironmentChromaticity_Values[i].Values_y - 3 && ambient_light_y < AmbientViewingEnvironmentChromaticity_Values[i].Values_y + 3) {
-                AmbientViewingEnvironment_Chromaticity = Ztring().From_UTF8(AmbientViewingEnvironmentChromaticity_Values[i].Name);
+                AmbientViewingEnvironment_Chromaticity = AmbientViewingEnvironmentChromaticity_Values[i].Name;
             }
         }
         if (AmbientViewingEnvironment_Chromaticity.empty()) {
-            AmbientViewingEnvironment_Chromaticity = __T("x=") + ambient_light_x_s + __T(", y=") + ambient_light_y_s;
+            AmbientViewingEnvironment_Chromaticity = "x=" + ambient_light_x_s + ", y=" + ambient_light_y_s;
         }
-        Element_Info1(AmbientViewingEnvironment_Illuminance_string + __T(", ") + AmbientViewingEnvironment_Chromaticity);
+        Element_Info1(AmbientViewingEnvironment_Illuminance_string + ", " + AmbientViewingEnvironment_Chromaticity);
     FILLING_END();
 }
 #endif
@@ -3766,6 +3766,8 @@ std::string File__Analyze::Text_FromZtring (const Ztring& Value)
 //---------------------------------------------------------------------------
 std::string File__Analyze::Text_FromISO_8859_1 (const char* Value, size_t Value_Size)
 {
+    if (Value_Size==Unlimited)
+        Value_Size=strlen(Value);
     std::string ToReturn;
     ToReturn.reserve(Value_Size);
     for (size_t Pos=0; Pos<Value_Size && Value[Pos]; Pos++) //Up to the first zero byte, as Ztring does
@@ -5143,7 +5145,7 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, ZtringList &Value, ZtringList& Id, bool Replace)
+void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::vector<std::string> &Value, const std::vector<std::string> &Id, bool Replace)
 {
     //Test if not empty
     size_t Value_Size=Value.size();
@@ -5156,17 +5158,15 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Par
 
     if (Value.size()!=Id.size())
     {
-        Value.Separator_Set(0, __T(" / "));
-        Fill(StreamKind, StreamPos, Parameter, Value.Read(), Replace);
+        Fill(StreamKind, StreamPos, Parameter, Text_Join(Value), Replace);
         return;
     }
 
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
+    std::vector<std::string> List;
     for (size_t i=0; i<Value.size(); i++)
         if (!Value[i].empty()) // Only if there is a content
-            List.push_back(Value[i]+(Id[i].empty()?Ztring():(__T(" (")+Id[i]+__T(')'))));
-    Fill(StreamKind, StreamPos, Parameter, List.Read(), Replace);
+            List.push_back(Id[i].empty()?Value[i]:(Value[i]+" ("+Id[i]+')'));
+    Fill(StreamKind, StreamPos, Parameter, Text_Join(List), Replace);
 }
 
 //---------------------------------------------------------------------------

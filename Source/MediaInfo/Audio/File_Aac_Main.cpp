@@ -938,7 +938,7 @@ void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u 
         Infos["Format_Settings_SBR"]="No (Explicit)";
 
     if (psPresentFlag || !Infos["Format_Settings_PS"].empty())
-        FillInfosHEAACv2(psData ? __T("Explicit") : __T("NBC")); // "Not Backward Compatible");
+        FillInfosHEAACv2(psData ? "Explicit" : "NBC"); // "Not Backward Compatible");
     else if (psData)
         Infos["Format_Settings_PS"]="No (Explicit)";
 }

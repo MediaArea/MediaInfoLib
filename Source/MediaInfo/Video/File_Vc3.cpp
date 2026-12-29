@@ -537,8 +537,8 @@ void File_Vc3::Streams_Finish()
             for (size_t StreamPos=0; StreamPos<Cdp_Parser->Count_Get(Stream_Text); StreamPos++)
             {
                 Merge(*Cdp_Parser, Stream_Text, StreamPos, StreamPos);
-                Ztring MuxingMode=Cdp_Parser->Retrieve(Stream_Text, StreamPos, "MuxingMode");
-                Fill(Stream_Text, StreamPos, "MuxingMode", __T("VC-3 / Nexio user data / ")+MuxingMode, true);
+                string MuxingMode=Cdp_Parser->Retrieve_Value(Stream_Text, StreamPos, "MuxingMode").To_UTF8();
+                Fill(Stream_Text, StreamPos, "MuxingMode", "VC-3 / Nexio user data / "+MuxingMode, true);
             }
 
             Variant LawRating=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);

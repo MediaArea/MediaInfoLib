@@ -415,8 +415,8 @@ protected :
     bool                            gain_control_data_present_AtLeastOnce;
 
 private :
-    void FillInfosHEAACv2(const Ztring& Format_Settings);
-    Ztring Format_Profile_Sbr(bool PS, bool Legacy, bool ESBR=false) const;
+    void FillInfosHEAACv2(const string& Format_Settings);
+    string Format_Profile_Sbr(bool PS, bool Legacy, bool ESBR=false) const;
 };
 
 } //NameSpace

@@ -1021,18 +1021,16 @@ void File_Mk::Streams_Finish()
                                     {
                                         if (Tags_Verified || Tags_CopiedByLavf)
                                         {
-                                            ZtringList Parts;
-                                            Parts.Separator_Set(0, __T(":"));
-                                            Parts.Write(Variant::To_Ztring(TagValue));
+                                            const vector<string> Parts=Text_Split(TagValue, ':');
                                             Statistics_Duration=0;
                                             if (Parts.size()>=1)
-                                                Statistics_Duration += Parts[0].To_float64()*60*60;
+                                                Statistics_Duration += Variant(Parts[0]).To_float64()*60*60;
                                             if (Parts.size()>=2)
-                                                Statistics_Duration += Parts[1].To_float64()*60;
+                                                Statistics_Duration += Variant(Parts[1]).To_float64()*60;
                                             int8u Rounding=0; //Default is rounding to milliseconds, TODO: rounding to less than millisecond when "Duration" field is changed to seconds.
                                             if (Parts.size()>=3)
                                             {
-                                                Statistics_Duration += Parts[2].To_float64();
+                                                Statistics_Duration += Variant(Parts[2]).To_float64();
                                                 if (Parts[2].size()>6) //More than milliseconds
                                                     Rounding=Parts[2].size()-6;
                                             }
@@ -1416,8 +1414,8 @@ void File_Mk::Streams_Finish()
             //Several audio streams in the track (e.g. programs), each one is merged in its own stream
             const size_t Parser_Count=StreamKind_Last==Stream_Audio?Temp->second.Parser->Count_Get(Stream_Audio):0;
             string Track_ID;
-            ZtringList StreamSave;
-            ZtringListList StreamMoreSave;
+            Variant StreamSave;
+            Variant StreamMoreSave;
             if (Parser_Count>1)
             {
                 //Content of the track is for all the streams, content from each stream is preferred
@@ -1428,8 +1426,8 @@ void File_Mk::Streams_Finish()
                 Clear(Stream_Audio, StreamPos_Last, Audio_StreamSize);
                 Clear(Stream_Audio, StreamPos_Last, Audio_StreamSize_Encoded);
                 Track_ID=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ID).To_UTF8();
-                StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[Stream_Audio][StreamPos_Last]).Read());
-                StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[Stream_Audio][StreamPos_Last]).Read());
+                StreamSave=(*File__Analyze::Stream)[Stream_Audio][StreamPos_Last];
+                StreamMoreSave=(*Stream_More)[Stream_Audio][StreamPos_Last];
             }
 
             Merge(*Temp->second.Parser, StreamKind_Last, 0, StreamPos_Last);
@@ -1452,8 +1450,8 @@ void File_Mk::Streams_Finish()
                             Fill(Stream_Audio, StreamPos, Pos, StreamSave[Pos]);
                     for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
                     {
-                        Fill(Stream_Audio, StreamPos, StreamMoreSave(Pos, 0).To_UTF8().c_str(), StreamMoreSave(Pos, 1));
-                        Fill_SetOptions(Stream_Audio, StreamPos, StreamMoreSave(Pos, 0).To_UTF8().c_str(), StreamMoreSave(Pos, Info_Options).To_UTF8().c_str());
+                        Fill(Stream_Audio, StreamPos, StreamMoreSave[Pos][Info_Name].To_UTF8().c_str(), StreamMoreSave[Pos][Info_Text]);
+                        Fill_SetOptions(Stream_Audio, StreamPos, StreamMoreSave[Pos][Info_Name].To_UTF8().c_str(), StreamMoreSave[Pos][Info_Options].To_UTF8().c_str());
                     }
 
                     Merge(*Temp->second.Parser, Stream_Audio, Parser_Pos, StreamPos);
@@ -4797,7 +4795,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_auds_ExtensibleWave(int16u 
             if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, To_Text(LegacyCodecID, 16))=="PCM" && TrackNumber!=(int64u)-1 && !Stream[TrackNumber].Parser)
             {
                 File_Pcm* Parser=new File_Pcm;
-                Parser->Codec=Variant::To_Ztring(To_Text_GUID(SubFormat));
+                Parser->Codec=To_Text_GUID(SubFormat);
                 Parser->BitDepth=(int8u)BitsPerSample;
                 if (ValidBitsPerSample!=BitsPerSample)
                     Parser->BitDepth_Significant=(int8u)ValidBitsPerSample;
@@ -6093,7 +6091,7 @@ void File_Mk::CodecID_Manage()
         if (AudioBitDepth!=(int64u)-1)
             parser->BitDepth=AudioBitDepth;
         streamItem.Parser = parser;
-        parser->Codec=Variant::To_Ztring(CodecID);
+        parser->Codec=CodecID;
     }
     #endif
     #if defined(MEDIAINFO_RM_YES)

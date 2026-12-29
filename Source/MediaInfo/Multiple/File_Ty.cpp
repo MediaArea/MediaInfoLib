@@ -244,7 +244,7 @@ void File_Ty::Showing_Parse()
                         else
                             continue;
                         if (!tfsxml_value(&p, &v))
-                            Fill(Stream_General, 0, Parameter, Ztring().From_UTF8(tfsxml_decode(v)), true);
+                            Fill(Stream_General, 0, Parameter, tfsxml_decode(v), true);
                     }
                 }
             }
@@ -261,15 +261,16 @@ void File_Ty::Showing_Parse()
         }
 
         //Recording date, in days and seconds since 1970
-        int64u Days=Ztring().From_UTF8(StartDate).To_int64u();
-        int64u Seconds=Ztring().From_UTF8(StartTime).To_int64u();
+        int64u Days=Variant(StartDate).To_int64u();
+        int64u Seconds=Variant(StartTime).To_int64u();
         if (Days && Seconds<86400)
         {
-            Ztring Time=Ztring().Date_From_Seconds_1970((int32u)(Days*86400+Seconds));
+            string Time=To_Text_Date((int64s)(int32u)(Days*86400+Seconds));
             if (!Time.empty())
             {
-                Time.FindAndReplace(__T("UTC "), __T(""));
-                Time+=__T(" UTC");
+                if (!Time.compare(0, 4, "UTC "))
+                    Time.erase(0, 4);
+                Time+=" UTC";
                 Fill(Stream_General, 0, General_Recorded_Date, Time);
             }
         }
@@ -376,7 +377,7 @@ void File_Ty::Master()
         {
             int64u TimeStamp;
             Element_Begin1("Entry");
-            Get_B8 (TimeStamp,                                  "Time stamp"); Element_Info1(Ztring().Duration_From_Milliseconds(TimeStamp/1000000));
+            Get_B8 (TimeStamp,                                  "Time stamp"); Element_Info1(To_Text_Duration(TimeStamp/1000000));
             Skip_XX(Map_Size,                                   "Chunk map");
             Element_End0();
             if (!i)
@@ -492,7 +493,7 @@ void File_Ty::Chunk()
         BS_End();
         Skip_B1(                                                "Type");
         Skip_B4(                                                "Unknown");
-        Info_B8(TimeStamp,                                      "Time stamp"); Param_Info1(Ztring().Duration_From_Milliseconds(TimeStamp/1000000));
+        Info_B8(TimeStamp,                                      "Time stamp"); Param_Info1(To_Text_Duration(TimeStamp/1000000));
         Element_End0();
     }
     Element_End0();
@@ -548,7 +549,7 @@ void File_Ty::Record_Pes(size_t Stream_Pos, int8u stream_id, int64u Size)
         {
             const int8u* P=B+9;
             int64u PTS=(((int64u)(P[0]>>1)&0x07)<<30)|((int64u)P[1]<<22)|((int64u)(P[2]>>1)<<15)|((int64u)P[3]<<7)|(P[4]>>1);
-            Element_Info1(Ztring().Duration_From_Milliseconds(PTS/90));
+            Element_Info1(To_Text_Duration(PTS/90));
             if (!Jumped && (Stream.PTS_Begin==(int64u)-1 || PTS<Stream.PTS_Begin))
                 Stream.PTS_Begin=PTS;
             if (Stream.PTS_End==(int64u)-1 || PTS>Stream.PTS_End)

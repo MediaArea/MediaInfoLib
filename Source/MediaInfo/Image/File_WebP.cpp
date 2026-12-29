@@ -91,8 +91,8 @@ void File_WebP::Streams_Finish()
     }
     if (HasAlpha) {
         auto ColorSpace = Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace));
-        if (!ColorSpace.empty() && ColorSpace.back() != __T('A')) {
-            ColorSpace += __T('A');
+        if (!ColorSpace.empty() && ColorSpace.back() != 'A') {
+            ColorSpace += 'A';
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), ColorSpace, true);
         }
     }

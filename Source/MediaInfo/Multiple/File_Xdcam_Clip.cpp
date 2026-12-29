@@ -120,11 +120,11 @@ bool File_Xdcam_Clip::FileHeader_Begin()
 
                         //Commercial names
                         Fill(Stream_General, 0, General_Format_Commercial_IfAny, MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny));
-                        Ztring Format_Commercial=MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny);
+                        string Format_Commercial=MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny).To_UTF8();
                         if (!Format_Commercial.empty())
                         {
-                            Format_Commercial.FindAndReplace(__T("XDCAM "), Ztring());
-                            Fill(Stream_General, 0, General_Format_Commercial, __T("XDCAM Clip ")+Format_Commercial, true);
+                            Text_Remove(Format_Commercial, "XDCAM ");
+                            Fill(Stream_General, 0, General_Format_Commercial, "XDCAM Clip "+Format_Commercial, true);
                         }
                     }
                     //else

@@ -617,9 +617,8 @@ void File_Eia608::XDS_Current_ProgramName()
     string ValueS;
     for (size_t Pos=2; Pos<XDS_Data[XDS_Level].size()-2; Pos++)
         ValueS.append(1, (char)(XDS_Data[XDS_Level][Pos]));
-    Ztring Value;
-    Value.From_UTF8(ValueS.c_str());
-    Element_Info1(__T("Program Name=")+Value);
+    const string Value=Text_FromUTF8(ValueS.c_str());
+    Element_Info1("Program Name="+Value);
     if (Retrieve_IsEmpty(Stream_General, 0, General_Title))
         Fill(Stream_General, 0, General_Title, Value);
 }

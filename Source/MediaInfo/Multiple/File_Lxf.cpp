@@ -513,7 +513,7 @@ size_t File_Lxf::Read_Buffer_Seek (size_t Method, int64u Value, int64u)
         size_t MiOpenResult=MI.Open(File_Name);
         MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!=__T("LXF"))
+        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="LXF")
             return 0;
         for (time_offsets::iterator TimeOffset=((File_Lxf*)MI.Info)->TimeOffsets.begin(); TimeOffset!=((File_Lxf*)MI.Info)->TimeOffsets.end(); ++TimeOffset)
             TimeOffsets[TimeOffset->first]=TimeOffset->second;

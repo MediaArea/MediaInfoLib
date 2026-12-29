@@ -1216,7 +1216,7 @@ protected :
     //Locator
     struct locator
     {
-        Ztring      EssenceLocator;
+        std::string EssenceLocator;
         stream_t    StreamKind;
         size_t      StreamPos;
         int32u      LinkedTrackID;

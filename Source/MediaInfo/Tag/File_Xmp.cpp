@@ -445,12 +445,11 @@ bool File_Xmp::FileHeader_Begin()
 
     //Leaf: the model is followed by the serial number and the camera, e.g. "Leaf Aptus 75(LI400146   )/Large Format"
     {
-        Ztring Model = Retrieve(Stream_General, 0, General_Encoded_Hardware_Model);
-        const auto Serial = Model.find(__T('('));
-        if (!Model.rfind(__T("Leaf "), 0) && Serial != string::npos) {
+        string Model = Retrieve_Value(Stream_General, 0, General_Encoded_Hardware_Model).To_UTF8();
+        const auto Serial = Model.find('(');
+        if (!Model.rfind("Leaf ", 0) && Serial != string::npos) {
             Model.resize(Serial);
-            Model.Trim(__T(' '));
-            Fill(Stream_General, 0, General_Encoded_Hardware_Model, Model, true);
+            Fill(Stream_General, 0, General_Encoded_Hardware_Model, Text_Trim(Model), true);
         }
     }
 
@@ -570,7 +569,7 @@ void File_Xmp::hdrgm(const string& name, const string& value, const int count)
         }
         return;
     }
-    auto Value = Ztring().From_UTF8(value).To_float32();
+    auto Value = Variant(value).To_float32();
     if (name == "hdrgm:HDRCapacityMin") {
         GainMap.HDRCapacityMin = Value;
         GainMap.HasHDRCapacity = true;
@@ -633,25 +632,19 @@ void File_Xmp::HDRToneMap(const string& name, const string& value, const int cou
 }
 
 //---------------------------------------------------------------------------
-static Ztring GainMap_Value(float32 Value)
+static string GainMap_Value(float32 Value)
 {
-    Ztring ToReturn = Ztring::ToZtring(Value, 6);
-    if (ToReturn.find(__T('.')) != Ztring::npos) {
-        ToReturn.TrimRight(__T('0'));
-        ToReturn.TrimRight(__T('.'));
-    }
-    if (ToReturn == __T("-0"))
-        ToReturn = __T("0");
-    return ToReturn;
+    const string ToReturn = Text_WithoutZeros(To_Text(Value, 6));
+    return ToReturn == "-0" ? string("0") : ToReturn;
 }
 
 //---------------------------------------------------------------------------
-static Ztring GainMap_Values(const float32* Values, int ChannelCount)
+static string GainMap_Values(const float32* Values, int ChannelCount)
 {
-    Ztring ToReturn;
+    string ToReturn;
     for (int ch = 0; ch < ChannelCount; ++ch) {
         if (ch)
-            ToReturn += __T(" / ");
+            ToReturn += " / ";
         ToReturn += GainMap_Value(Values[ch]);
     }
     return ToReturn;
@@ -693,7 +686,7 @@ void File_Xmp::GainMap_Fill()
     if (!GainMap_Apple_Version.empty()) {
         Stream_Prepare(GainMap_StreamKind);
         Fill(GainMap_StreamKind, StreamPos_Last, "GainMap_Format", "Apple XMP");
-        auto Headroom = Ztring().From_UTF8(GainMap_Apple_Headroom).To_float64();
+        auto Headroom = Variant(GainMap_Apple_Headroom).To_float64();
         if (Headroom > 0)
             Fill(GainMap_StreamKind, StreamPos_Last, "GainMap_AlternateHeadroom", GainMap_Value((float32)log2(Headroom)));
         else if (GainMap_Apple_Exif_Present && GainMap_Apple_Exif_Headroom > 0)
@@ -754,13 +747,13 @@ void File_Xmp::xmp(const string& name, const string& value)
 {
     const bool IsNotSet = !value.compare(0, 10, "1970-01-01"); //Some tools write this date (0 as Unix time) when the date is not known
     if (name == "xmp:CreateDate" && !IsNotSet) {
-        Ztring CreateDateT = Ztring().From_UTF8(value);
+        const string CreateDateT = Text_FromUTF8(value);
         if (CreateDateT > CreateDate) CreateDate = CreateDateT;
         if (CreateDate > ModifyDate)
             Fill(Stream_General, 0, General_Encoded_Date, CreateDate, true);
     }
     if (name == "xmp:ModifyDate" && !IsNotSet) {
-        ModifyDate = Ztring().From_UTF8(value);
+        ModifyDate = Text_FromUTF8(value);
         if (ModifyDate > CreateDate)
             Fill(Stream_General, 0, General_Encoded_Date, ModifyDate, true);
     }

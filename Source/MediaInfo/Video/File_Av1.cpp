@@ -1003,8 +1003,7 @@ std::string File_Av1::GOP_Detect (std::string PictureTypes)
                 PictureTypes.erase(TrimPos+1);
 
             //Finding the longest string
-            ZtringList List; List.Separator_Set(0, __T(" "));
-            List.Write(Ztring().From_UTF8(PictureTypes));
+            const vector<string> List=Text_Split(PictureTypes, ' ');
             size_t MaxLength=0;
             size_t MaxLength_Pos=0;
             for (size_t Pos=0; Pos<List.size(); Pos++)
@@ -1013,13 +1012,13 @@ std::string File_Av1::GOP_Detect (std::string PictureTypes)
                     MaxLength=List[Pos].size();
                     MaxLength_Pos=Pos;
                 }
-            PictureTypes=List[MaxLength_Pos].To_Local();
+            PictureTypes=List[MaxLength_Pos];
 
         }
     }
 
     //Creating all GOP values
-    std::vector<Ztring> GOPs;
+    std::vector<std::string> GOPs;
     size_t GOP_Frame_Count=0;
     size_t GOP_BFrames_Max=0;
     size_t I_Pos1=PictureTypes.find('I');
@@ -1039,7 +1038,7 @@ std::string File_Av1::GOP_Detect (std::string PictureTypes)
             while (P_Position<I_Pos2);
             if (P_Positions.size()>1 && P_Positions[0]>I_Pos1+1 && P_Positions[P_Positions.size()-1]==I_Pos2-1)
                 P_Positions.resize(P_Positions.size()-1); //Removing last P-Frame for next test, this is often a terminating P-Frame replacing a B-Frame
-            Ztring GOP;
+            string GOP;
             bool IsOK=true;
             if (!P_Positions.empty())
             {
@@ -1052,18 +1051,18 @@ std::string File_Av1::GOP_Detect (std::string PictureTypes)
                     }
                 if (IsOK)
                 {
-                    GOP+=__T("M=")+Ztring::ToZtring(P_Positions[0]-I_Pos1)+__T(", ");
+                    GOP+="M="+To_Text(P_Positions[0]-I_Pos1)+", ";
                     if (P_Positions[0]-I_Pos1>GOP_BFrames_Max)
                         GOP_BFrames_Max=P_Positions[0]-I_Pos1;
                 }
             }
             if (IsOK)
             {
-                GOP+=__T("N=")+Ztring::ToZtring(I_Pos2-I_Pos1);
+                GOP+="N="+To_Text(I_Pos2-I_Pos1);
                 GOPs.push_back(GOP);
             }
             else
-                GOPs.push_back(Ztring()); //There is a problem, blank
+                GOPs.push_back(string()); //There is a problem, blank
             GOP_Frame_Count+=I_Pos2-I_Pos1;
         }
         I_Pos1=I_Pos2;
@@ -1086,7 +1085,7 @@ std::string File_Av1::GOP_Detect (std::string PictureTypes)
                 break;
             }
         if (IsOK)
-            return GOPs[0].To_Local();
+            return GOPs[0];
     }
 
     return string();

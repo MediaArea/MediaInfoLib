@@ -11501,8 +11501,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         {
             Clear(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Sign);
         }
-        ZtringList StreamSave; StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last]).Read());
-        ZtringListList StreamMoreSave; StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[StreamKind_Last][StreamPos_Last]).Read());
+        const Variant StreamSave=(*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last];
+        const Variant StreamMoreSave=(*Stream_More)[StreamKind_Last][StreamPos_Last];
 
         //Erasing former streams data
         stream_t NewKind=StreamKind_Last;
@@ -11570,10 +11570,10 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             }
             for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
             {
-                Fill(StreamKind_Last, StreamPos_Last, StreamMoreSave(Pos, 0).To_UTF8().c_str(), StreamMoreSave(Pos, 1));
-                if (StreamMoreSave(Pos, Info_Name)==__T("Delay_SDTI"))
+                Fill(StreamKind_Last, StreamPos_Last, StreamMoreSave[Pos][Info_Name].To_UTF8().c_str(), StreamMoreSave[Pos][Info_Text]);
+                if (StreamMoreSave[Pos][Info_Name]=="Delay_SDTI")
                     Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Delay_SDTI", "N NT");
-                if (StreamMoreSave(Pos, Info_Name)==__T("Delay_SystemScheme1"))
+                if (StreamMoreSave[Pos][Info_Name]=="Delay_SystemScheme1")
                     Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Delay_SystemScheme1", "N NT");
             }
 
@@ -12239,24 +12239,24 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         memset(&MasteringMeta, 0xFF, sizeof(MasteringMeta));
         if (Info_MasteringDisplay_Primaries!= Descriptor->second.Infos.end())
         {
-            ZtringList Primaries (Info_MasteringDisplay_Primaries->second);
+            const vector<string> Primaries=Text_Split(Info_MasteringDisplay_Primaries->second.To_UTF8(), ';');
             if (Primaries.size() == 6)
             {
-                MasteringMeta.Primaries[0] = Primaries[0].To_int16u();
-                MasteringMeta.Primaries[1] = Primaries[1].To_int16u();
-                MasteringMeta.Primaries[2] = Primaries[2].To_int16u();
-                MasteringMeta.Primaries[3] = Primaries[3].To_int16u();
-                MasteringMeta.Primaries[4] = Primaries[4].To_int16u();
-                MasteringMeta.Primaries[5] = Primaries[5].To_int16u();
+                MasteringMeta.Primaries[0] = Variant(Primaries[0]).To_int16u();
+                MasteringMeta.Primaries[1] = Variant(Primaries[1]).To_int16u();
+                MasteringMeta.Primaries[2] = Variant(Primaries[2]).To_int16u();
+                MasteringMeta.Primaries[3] = Variant(Primaries[3]).To_int16u();
+                MasteringMeta.Primaries[4] = Variant(Primaries[4]).To_int16u();
+                MasteringMeta.Primaries[5] = Variant(Primaries[5]).To_int16u();
             }
         }
         if (Info_MasteringDisplay_WhitePointChromaticity!= Descriptor->second.Infos.end())
         {
-            ZtringList WhitePoint (Info_MasteringDisplay_WhitePointChromaticity->second);
+            const vector<string> WhitePoint=Text_Split(Info_MasteringDisplay_WhitePointChromaticity->second.To_UTF8(), ';');
             if (WhitePoint.size() == 2)
             {
-                MasteringMeta.Primaries[6] = WhitePoint[0].To_int16u();
-                MasteringMeta.Primaries[7] = WhitePoint[1].To_int16u();
+                MasteringMeta.Primaries[6] = Variant(WhitePoint[0]).To_int16u();
+                MasteringMeta.Primaries[7] = Variant(WhitePoint[1]).To_int16u();
             }
         }
         if (MasteringDisplay_Luminance_Min!=Descriptor->second.Infos.end())
@@ -15920,7 +15920,7 @@ bool File_Mxf::DetectDuration ()
     size_t MiOpenResult=MI.Open(File_Name);
     MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
     MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-    if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!=__T("MXF"))
+    if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="MXF")
         return false;
     Partitions=((File_Mxf*)MI.Info)->Partitions;
     std::sort(Partitions.begin(), Partitions.end());
@@ -15939,7 +15939,7 @@ bool File_Mxf::DetectDuration ()
     Tracks=((File_Mxf*)MI.Info)->Tracks; //In one file (*-009.mxf), the TrackNumber is known only at the end of the file (Open and incomplete header/footer)
     for (tracks::iterator Track=Tracks.begin(); Track!=Tracks.end(); ++Track)
         Track->second.Stream_Finish_Done=false; //Reseting the value, it is not done in this instance
-    if (MI.Retrieve(Stream_General, 0, General_OverallBitRate_Mode)==__T("CBR") && Partitions.size()==2 && Partitions[0].FooterPartition==Partitions[1].StreamOffset && !Descriptors.empty())
+    if (MI.Retrieve(Stream_General, 0, General_OverallBitRate_Mode)=="CBR" && Partitions.size()==2 && Partitions[0].FooterPartition==Partitions[1].StreamOffset && !Descriptors.empty())
     {
         //Searching duration
         int64u Duration=0;
@@ -19989,12 +19989,8 @@ void File_Mxf::Arri_BinaryPack_Header()
             continue;
         if (Name=="UserInfo") //"Key:Value;Key:Value"
         {
-            ZtringList Items;
-            Items.Separator_Set(0, __T(";"));
-            Items.Write(Variant::To_Ztring(Value));
-            for (size_t j=0; j<Items.size(); j++)
+            for (const string& Item : Text_Split(Value, ';'))
             {
-                const string Item=Variant(Items[j]).To_UTF8();
                 size_t Colon=Item.find(':');
                 if (Colon!=string::npos && Colon+1<Item.size())
                     ArriBinaryFields.push_back(std::make_pair(Item.substr(0, Colon), Item.substr(Colon+1)));
@@ -23712,7 +23708,7 @@ void File_Mxf::NetworkLocator_URLString()
     Get_UTF16B(Length2, Data,                                   "Essence Locator"); Element_Info1(Data);
 
     FILLING_BEGIN();
-        Locators[InstanceUID].EssenceLocator=Variant::To_Ztring(Data);
+        Locators[InstanceUID].EssenceLocator=Data;
     FILLING_END();
 }
 
@@ -24521,7 +24517,7 @@ void File_Mxf::TextLocator_LocatorName()
     string Data;
     Get_UTF16B (Length2, Data,                                  "Data"); Element_Info1(Data);
 
-    Locators[InstanceUID].EssenceLocator=Variant::To_Ztring(Data);
+    Locators[InstanceUID].EssenceLocator=Data;
     Locators[InstanceUID].IsTextLocator=true;
 }
 
@@ -28581,7 +28577,7 @@ void File_Mxf::Locators_Test()
             if (!Locator->second.IsTextLocator && !Locator->second.EssenceLocator.empty())
             {
                 sequence* Sequence=new sequence;
-                Sequence->AddFileName(Locator->second.EssenceLocator);
+                Sequence->AddFileName(Variant::To_Ztring(Locator->second.EssenceLocator));
                 Sequence->StreamKind=Locator->second.StreamKind;
                 Sequence->StreamPos=Locator->second.StreamPos;
                 if (Locator->second.LinkedTrackID!=(int32u)-1)

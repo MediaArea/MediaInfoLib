@@ -22,6 +22,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Text/File_OtherText.h"
+#include <algorithm>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -41,122 +42,124 @@ void File_OtherText::Read_Buffer_Continue()
 
     Element_Offset=File_Size-(File_Offset+Buffer_Offset);
 
-    Ztring Format, FormatMore, Codec;
-    Ztring File;
-    ZtringList Lines;
+    string Format, FormatMore, Codec;
+    string File;
+    vector<string> Lines;
 
     //Feed File and Lines
-    File.From_UTF8((const char*)Buffer, Buffer_Size>65536?65536:Buffer_Size);
+    File=Text_FromUTF8((const char*)Buffer, Buffer_Size>65536?65536:Buffer_Size);
     if (File.empty())
         #ifdef WINDOWS
-        File.From_Local((const char*)Buffer, Buffer_Size>65536?65536:Buffer_Size);
+        File=Text_FromLocal((const char*)Buffer, Buffer_Size>65536?65536:Buffer_Size);
         #else //WINDOWS
-        File.From_ISO_8859_1((const char*)Buffer, Buffer_Size>65536?65536:Buffer_Size);
+        File=Text_FromISO_8859_1((const char*)Buffer, Buffer_Size>65536?65536:Buffer_Size);
         #endif //WINDOWS
-    if (File.size()<0x100)
+    if (Text_Length(File)<0x100)
     {
-        File.From_UTF16((const char*)Buffer, 0, Buffer_Size>16384?16384:Buffer_Size); //Unicode with BOM
+        File=Text_FromUTF16((const char*)Buffer, Buffer_Size>16384?16384:Buffer_Size); //Unicode with BOM
         //TODO: Order of bytes (big or Little endian)
-        if (File.size()<0x100)
+        if (Text_Length(File)<0x100)
         {
             Reject("Other text");
             return;
         }
     }
-    if (File.size()>0x1000)
-        File.resize(0x1000); //Do not work on too big
-    File.FindAndReplace(__T("\r\n"), __T("\n"), 0, Ztring_Recursive);
-    File.FindAndReplace(__T("\r"), __T("\n"), 0, Ztring_Recursive);
-    Lines.Separator_Set(0, __T("\n"));
-    Lines.Write(File);
+    Text_Resize(File, 0x1000); //Do not work on too big
+    Text_Replace_All(File, "\r\n", "\n");
+    Text_Replace_All(File, "\r", "\n");
+    Lines=Text_Split(File, '\n');
     Lines.resize(0x20);
-	const bool Is_Script_Info = Lines[0] == __T("[Script Info]");
+    const auto HasLine=[&](const char* Line)
+    {
+        return Text_Find_NoCase(Lines, Line)!=(size_t)-1;
+    };
+	const bool Is_Script_Info = Lines[0] == "[Script Info]";
          if (Is_Script_Info
-          && (Lines.Find(__T("ScriptType: v4.00"))!=Error || Lines.Find(__T("Script Type: V4.00"))!=Error)
-          && Lines.Find(__T("[V4 Styles]"))!=Error
+          && (HasLine("ScriptType: v4.00") || HasLine("Script Type: V4.00"))
+          && HasLine("[V4 Styles]")
           )
     {
-       Format=__T("SSA");
-       FormatMore=__T("SubStation Alpha");
+       Format="SSA";
+       FormatMore="SubStation Alpha";
        Codec=Format;
     }
     else if (Is_Script_Info
-          && (Lines.Find(__T("ScriptType: v4.00+"))!=Error || Lines.Find(__T("Script Type: V4.00+"))!=Error)
-          && Lines.Find(__T("[V4+ Styles]"))!=Error
+          && (HasLine("ScriptType: v4.00+") || HasLine("Script Type: V4.00+"))
+          && HasLine("[V4+ Styles]")
           )
     {
-       Format=__T("ASS");
-       FormatMore=__T("Advanced SubStation Alpha");
-       Codec=__T("ASS");
+       Format="ASS";
+       FormatMore="Advanced SubStation Alpha";
+       Codec="ASS";
     }
     else if (Lines[0].size()>24
-          && Lines[0][ 0]==__T('0') && Lines[0][ 1]==__T('0')
-          && Lines[0][ 2]==__T(':') && Lines[0][ 5]==__T(':') && Lines[0][ 8]==__T(':')
-          && Lines[0][11]==__T(' ')
-          && Lines[0][12]==__T('0') && Lines[0][13]==__T('0')
-          && Lines[0][14]==__T(':') && Lines[0][17]==__T(':') && Lines[0][20]==__T(':')
-          && Lines[0][23]==__T(' ')
+          && Lines[0][ 0]=='0' && Lines[0][ 1]=='0'
+          && Lines[0][ 2]==':' && Lines[0][ 5]==':' && Lines[0][ 8]==':'
+          && Lines[0][11]==' '
+          && Lines[0][12]=='0' && Lines[0][13]=='0'
+          && Lines[0][14]==':' && Lines[0][17]==':' && Lines[0][20]==':'
+          && Lines[0][23]==' '
           )
     {
-       Format=__T("Adobe encore DVD");
-       Codec=__T("Adobe");
+       Format="Adobe encore DVD";
+       Codec="Adobe";
     }
     else if (Lines[0].size()==11
-          && Lines[0][0]==__T('-') && Lines[0][1]==__T('-') && Lines[0][2]==__T('>') && Lines[0][3]==__T('>') && Lines[0][4]==__T(' ')
-          && Lines[0][5]==__T('0')
+          && Lines[0][0]=='-' && Lines[0][1]=='-' && Lines[0][2]=='>' && Lines[0][3]=='>' && Lines[0][4]==' '
+          && Lines[0][5]=='0'
           && Lines[1].empty()!=true
           )
     {
-       Format=__T("AQTitle");
+       Format="AQTitle";
        Codec=Format;
     }
     else if (Lines[0].size()>28
-          && Lines[0][ 0]==__T('0') && Lines[0][ 1]==__T('0')
-          && Lines[0][ 2]==__T(':') && Lines[0][ 5]==__T(':') && Lines[0][ 8]==__T(':')
-          && Lines[0][11]==__T(' ') && Lines[0][12]==__T(',') && Lines[0][13]==__T(' ')
-          && Lines[0][14]==__T('0') && Lines[0][15]==__T('0')
-          && Lines[0][16]==__T(':') && Lines[0][19]==__T(':') && Lines[0][22]==__T(':')
-          && Lines[0][25]==__T(' ') && Lines[0][16]==__T(',') && Lines[0][27]==__T(' ')
+          && Lines[0][ 0]=='0' && Lines[0][ 1]=='0'
+          && Lines[0][ 2]==':' && Lines[0][ 5]==':' && Lines[0][ 8]==':'
+          && Lines[0][11]==' ' && Lines[0][12]==',' && Lines[0][13]==' '
+          && Lines[0][14]=='0' && Lines[0][15]=='0'
+          && Lines[0][16]==':' && Lines[0][19]==':' && Lines[0][22]==':'
+          && Lines[0][25]==' ' && Lines[0][16]==',' && Lines[0][27]==' '
           )
     {
-       Format=__T("Captions 32");
-       Codec=__T("Caption 32");
+       Format="Captions 32";
+       Codec="Caption 32";
     }
     else if (Lines[0].size()==23
-          && Lines[0]==__T("*Timecode type: PAL/EBU")
+          && Lines[0]=="*Timecode type: PAL/EBU"
           && Lines[1].empty()
           && Lines[2].size()==23
-          && Lines[2][ 0]==__T('0') && Lines[2][ 1]==__T('0')
-          && Lines[2][ 2]==__T(':') && Lines[2][ 5]==__T(':') && Lines[2][ 8]==__T(':')
-          && Lines[2][11]==__T(' ')
-          && Lines[2][12]==__T('0') && Lines[2][13]==__T('0')
-          && Lines[2][14]==__T(':') && Lines[2][17]==__T(':') && Lines[2][20]==__T(':')
+          && Lines[2][ 0]=='0' && Lines[2][ 1]=='0'
+          && Lines[2][ 2]==':' && Lines[2][ 5]==':' && Lines[2][ 8]==':'
+          && Lines[2][11]==' '
+          && Lines[2][12]=='0' && Lines[2][13]=='0'
+          && Lines[2][14]==':' && Lines[2][17]==':' && Lines[2][20]==':'
           && Lines[2].size()>0
           )
     {
-       Format=__T("Captions Inc");
+       Format="Captions Inc";
        Codec=Format;
     }
     else if (Lines[0].size()>1
-          && Lines[0][0]==__T('*')
-          && Lines.Find(__T("** Caption Number 1"))!=Error
+          && Lines[0][0]=='*'
+          && HasLine("** Caption Number 1")
     )
     {
-       Format=__T("Cheeta");
+       Format="Cheeta";
     }
     else if (Lines[0].size()>10
-          && Lines[0][0]==__T('~') && Lines[0][1]==__T('C') && Lines[0][2]==__T('P') && Lines[0][3]==__T('C') && Lines[0][9]==__T('~')
+          && Lines[0][0]=='~' && Lines[0][1]=='C' && Lines[0][2]=='P' && Lines[0][3]=='C' && Lines[0][9]=='~'
           && Lines.size()>1 && Lines[1].size()>8
-          && Lines[1][ 0]==__T('0') && Lines[1][ 1]==__T('0')
-          && Lines[1][ 2]==__T(':') && Lines[1][ 5]==__T(':') && Lines[1][ 8]==__T(':')
+          && Lines[1][ 0]=='0' && Lines[1][ 1]=='0'
+          && Lines[1][ 2]==':' && Lines[1][ 5]==':' && Lines[1][ 8]==':'
     )
     {
-       Format=__T("CPC Captioning");
+       Format="CPC Captioning";
        Codec=Format;
     }
-    else if (Lines[0].find(__T("<SAMI>"))==0)
+    else if (Lines[0].find("<SAMI>")==0)
     {
-       Format=__T("SAMI");
+       Format="SAMI";
     }
     else
         return;

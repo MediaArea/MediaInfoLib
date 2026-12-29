@@ -220,7 +220,7 @@ void File_Pdf::Data_Parse()
     Get_String(ObjectHeader_Size?ObjectHeader_Size:SizeOfLine(), Line, "Header");
 
     size_t Space_Pos=Line.find(' ');
-    int32u ObjectNumber=Ztring().From_UTF8(Line.substr(0, Space_Pos)).To_int32u();
+    int32u ObjectNumber=Variant(Line.substr(0, Space_Pos)).To_int32u();
     Element_Info1(ObjectNumber);
     objects::iterator Object=Objects.find(ObjectNumber);
     if (Objects_Current!=Objects.end() && Objects_Current->second.ObjectStream!=(int32u)-1 && Objects_Current->second.ObjectStream==ObjectNumber)
@@ -403,10 +403,9 @@ void File_Pdf::xref()
 }
 
 //---------------------------------------------------------------------------
-static vector<int64u> Pdf_Numbers(const Ztring& Array)
+static vector<int64u> Pdf_Numbers(const string& Text)
 {
     vector<int64u> Numbers;
-    const string Text=Array.To_UTF8();
     for (size_t Pos=0; Pos<Text.size(); Pos++)
     {
         if (Text[Pos]<'0' || Text[Pos]>'9')
@@ -439,7 +438,7 @@ void File_Pdf::xref_Stream()
     }
 
     int64u Prev=(int64u)-1;
-    Ztring Root, Info;
+    string Root, Info;
     if (!IsStream)
         Skip_XX(Element_Size-Element_Offset,                        "(Problem)");
     else
@@ -451,8 +450,8 @@ void File_Pdf::xref_Stream()
             Trusted_IsNot("Stream is not complete");
         else if (Get_Stream_Decoded(Stream))
         {
-            const vector<int64u> W=Pdf_Numbers(Stream.Dictionary["W"]);
-            vector<int64u> Index=Pdf_Numbers(Stream.Dictionary["Index"]);
+            const vector<int64u> W=Pdf_Numbers(Stream.Dictionary["W"].To_UTF8());
+            vector<int64u> Index=Pdf_Numbers(Stream.Dictionary["Index"].To_UTF8());
             if (W.size()!=3 || W[0]>8 || !W[1] || W[1]>8 || W[2]>8)
                 Trusted_IsNot("Sizes of the fields of the entries are not valid");
             else
@@ -497,11 +496,11 @@ void File_Pdf::xref_Stream()
         }
 
         //The dictionary of the stream has the content of a trailer
-        Root=Stream.Dictionary["Root"];
-        Info=Stream.Dictionary["Info"];
+        Root=Stream.Dictionary["Root"].To_UTF8();
+        Info=Stream.Dictionary["Info"].To_UTF8();
         if (Stream.Dictionary.find("Encrypt")!=Stream.Dictionary.end())
             IsEncrypted=true;
-        const Ztring& Previous=Stream.Dictionary["Prev"];
+        const Variant& Previous=Stream.Dictionary["Prev"];
         if (!Previous.empty())
             Prev=Previous.To_int64u();
         if (Prev!=(int64u)-1 && find(xref_Offsets.begin(), xref_Offsets.end(), Prev)!=xref_Offsets.end())
@@ -520,16 +519,16 @@ void File_Pdf::xref_Stream()
 }
 
 //---------------------------------------------------------------------------
-void File_Pdf::xref_End(int64u Prev, const Ztring &Root, const Ztring &Info)
+void File_Pdf::xref_End(int64u Prev, const string &Root, const string &Info)
 {
     //Catalog and document information, the ones of the last version of the file (its section is the first one parsed)
     if (!Root.empty() && Objects.find((int32u)-1)==Objects.end())
         for (size_t Pos=0; Pos<2; Pos++)
         {
-            const Ztring& Value=Pos?Info:Root;
+            const string& Value=Pos?Info:Root;
             if (Value.empty())
                 continue;
-            const int32u ObjectNumber=Value.To_int32u();
+            const int32u ObjectNumber=Variant(Value).To_int32u();
             Objects[ObjectNumber].Type=Pos?Type_Info:Type_Root;
             Objects[ObjectNumber].TopObject=(int32u)-1;
             Objects[(int32u)-1].Bottoms.push_back(ObjectNumber);
@@ -566,7 +565,7 @@ void File_Pdf::trailer()
     //Parsing
     int64u Prev=(int64u)-1;
     string Key;
-    Ztring Value, Root, Info;
+    string Value, Root, Info;
     Get_String(SizeOfLine(), Key,                                   "Object name");
     if (Key!="trailer")
     {
@@ -586,19 +585,19 @@ void File_Pdf::trailer()
                 else if (Key=="Root")
                 {
                     Root=Value;
-                    Param_Info1(__T("Document Catalog is at offset 0x"+Ztring().From_Number(Objects[Value.To_int32u()].Offset, 16)));
+                    Param_Info1("Document Catalog is at offset 0x"+To_Text(Objects[Variant(Value).To_int32u()].Offset, 16));
                 }
                 else if (Key=="Info")
                 {
                     Info=Value;
-                    Param_Info1(__T("Info is at offset 0x"+Ztring().From_Number(Objects[Value.To_int32u()].Offset, 16)));
+                    Param_Info1("Info is at offset 0x"+To_Text(Objects[Variant(Value).To_int32u()].Offset, 16));
                 }
                 else if (Key=="Encrypt")
                     IsEncrypted=true;
                 else if (Key=="Prev")
                 {
-                    Prev=Value.To_int64u();
-                    Param_Info1(__T("Previous Cross-Reference Table is at offset 0x"+Ztring().From_Number(Prev, 16)));
+                    Prev=Variant(Value).To_int64u();
+                    Param_Info1("Previous Cross-Reference Table is at offset 0x"+To_Text(Prev, 16));
                 }
             }
 
@@ -667,7 +666,7 @@ void File_Pdf::Object_Root()
 
     //Parsing
     string Key;
-    Ztring Value;
+    string Value;
     while (Element_Offset<Element_Size)
     {
         if (Get_Next(Key, Value))
@@ -679,7 +678,7 @@ void File_Pdf::Object_Root()
                     break;
                 else if (Key=="Metadata")
                 {
-                    int32u ObjectNumber=Value.To_int32u();
+                    int32u ObjectNumber=Variant(Value).To_int32u();
                     object& Metadata=Objects[ObjectNumber];
                     if (Metadata.Type==Type_Root || Metadata.Type==Type_Info)
                     {
@@ -692,7 +691,7 @@ void File_Pdf::Object_Root()
                         Metadata.TopObject=Objects_Current->first;
                         Objects_Current->second.Bottoms.push_back(ObjectNumber);
                     }
-                    Param_Info1(__T("Metadata is at offset 0x"+Ztring().From_Number(Objects[ObjectNumber].Offset)));
+                    Param_Info1("Metadata is at offset 0x"+To_Text(Objects[ObjectNumber].Offset));
                 }
             }
 
@@ -705,7 +704,7 @@ void File_Pdf::Object_Root()
 }
 
 //---------------------------------------------------------------------------
-static Ztring Pdf_String(const string& Raw)
+static string Pdf_String(const string& Raw)
 {
     string Bytes;
     if (Raw.size()>=2 && Raw[0]=='(')
@@ -770,27 +769,23 @@ static Ztring Pdf_String(const string& Raw)
     }
 
     //Encoding
-    Ztring Text;
     if (Bytes.size()>=2 && (int8u)Bytes[0]==0xFE && (int8u)Bytes[1]==0xFF)
-        Text.From_UTF16BE(Bytes.c_str()+2, Bytes.size()-2);
-    else if (Bytes.size()>=3 && (int8u)Bytes[0]==0xEF && (int8u)Bytes[1]==0xBB && (int8u)Bytes[2]==0xBF)
-        Text.From_UTF8(Bytes.c_str()+3, Bytes.size()-3);
-    else
-        Text.From_ISO_8859_1(Bytes.c_str(), Bytes.size()); //PDFDocEncoding, which is ISO 8859-1 for most of the characters
-    return Text;
+        return File__Analyze::Text_FromUTF16BE(Bytes.c_str()+2, Bytes.size()-2);
+    if (Bytes.size()>=3 && (int8u)Bytes[0]==0xEF && (int8u)Bytes[1]==0xBB && (int8u)Bytes[2]==0xBF)
+        return File__Analyze::Text_FromUTF8(Bytes.c_str()+3, Bytes.size()-3);
+    return File__Analyze::Text_FromISO_8859_1(Bytes.c_str(), Bytes.size()); //PDFDocEncoding, which is ISO 8859-1 for most of the characters
 }
 
 //---------------------------------------------------------------------------
-static Ztring Pdf_Date(const Ztring& Value)
+static string Pdf_Date(const string& Date)
 {
     //"D:YYYYMMDDHHmmSS" then "Z" or the offset from UTC as +HH'mm', everything after the year may be missing
-    const string Date=Value.To_UTF8();
     size_t Pos=Date.compare(0, 2, "D:")?0:2;
     size_t Digits=min(Date.find_first_not_of("0123456789", Pos), Date.size())-Pos;
     if (Digits==16 && Pos+16<Date.size() && Date[Pos+16]=='\'')
         Digits=14; //Offset from UTC without its sign (e.g. "D:2010052812143202'00'"), which is then not known
     if (Digits<4 || Digits>14 || Digits%2)
-        return Value;
+        return Date;
     static const char Separators[]="-- ::";
     string Result=Date.substr(Pos, 4);
     for (size_t Part=0; 4+Part*2<Digits; Part++)
@@ -816,7 +811,7 @@ static Ztring Pdf_Date(const Ztring& Value)
                 Result+="00";
         }
     }
-    return Ztring().From_UTF8(Result);
+    return Result;
 }
 
 //---------------------------------------------------------------------------
@@ -868,7 +863,7 @@ void File_Pdf::Object_Info()
 
     //Parsing
     string Key, Raw;
-    Ztring Value;
+    string Value;
     while (Element_Offset<Element_Size)
     {
         if (Get_Next(Key, Value, &Raw))
@@ -911,8 +906,8 @@ void File_Pdf::Object_Info()
 void File_Pdf::Object_Info_Fill(const string &Key, const string &Raw)
 {
     const size_t Parameter=Pdf_Info_Parameter(Key);
-    const Ztring Text=Pdf_String(Raw);
-    if (Parameter==General_Keywords && Text.find_first_not_of(__T(" ,;"))==string::npos)
+    const string Text=Pdf_String(Raw);
+    if (Parameter==General_Keywords && Text.find_first_not_of(" ,;")==string::npos)
         return; //Only separators, e.g. ", " written by some tools for no keyword
     if (Parameter!=General_Encoded_Date)
         Fill(Stream_General, 0, Parameter, Text);
@@ -1111,7 +1106,7 @@ int64u File_Pdf::SizeOfObjectHeader()
 }
 
 //---------------------------------------------------------------------------
-bool File_Pdf::Get_Next(string &Key, Ztring &Value, string* Raw)
+bool File_Pdf::Get_Next(string &Key, string &Value, string* Raw)
 {
     Key.clear();
     Value.clear();
@@ -1242,7 +1237,7 @@ bool File_Pdf::Get_Next(string &Key, Ztring &Value, string* Raw)
     Key.assign((const char*)Data+1, Key_End-1);
     if (Raw)
         Raw->assign((const char*)Data+Value_Begin, Value_End-Value_Begin);
-    Value.From_UTF8((const char*)Data+Value_Begin, Value_End-Value_Begin);
+    Value=Text_FromUTF8((const char*)Data+Value_Begin, Value_End-Value_Begin);
     Skip_String(Value_End,                                      "Key-Value");
     return false;
 }
@@ -1253,7 +1248,7 @@ bool File_Pdf::Get_Stream(stream_data &Stream)
     //Dictionary
     const size_t Catalog_Level_Base=Catalog_Level;
     string Key, Parent;
-    Ztring Value;
+    string Value;
     for (;;)
     {
         if (Element_Offset>=Element_Size)
@@ -1286,8 +1281,8 @@ bool File_Pdf::Get_Stream(stream_data &Stream)
     Stream.Offset=Element_Offset;
     Stream.Data=Buffer+Buffer_Offset+(size_t)Element_Offset;
     const size_t Size_Max=(size_t)(Element_Size-Element_Offset);
-    const Ztring& Length=Stream.Dictionary["Length"];
-    if (!Length.empty() && Length.find_first_not_of(__T("0123456789"))==string::npos && Length.To_int64u()<=Size_Max)
+    const Variant& Length=Stream.Dictionary["Length"];
+    if (!Length.empty() && Length.To_UTF8().find_first_not_of("0123456789")==string::npos && Length.To_int64u()<=Size_Max)
         Stream.Size=(size_t)Length.To_int64u();
     else
     {
@@ -1314,7 +1309,7 @@ void File_Pdf::Skip_Stream(const stream_data &Stream)
 
     //End of the stream and of the object
     string Key;
-    Ztring Value;
+    string Value;
     while (Element_Offset<Element_Size && !Get_Next(Key, Value) && !Key.empty());
 }
 

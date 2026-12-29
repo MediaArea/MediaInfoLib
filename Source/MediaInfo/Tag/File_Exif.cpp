@@ -1767,7 +1767,7 @@ void File_Exif::Streams_Finish()
                     ShutterSpeed_Time = "1/" + std::to_string(static_cast<int>(round(1 / exposure_time)));
                 }
                 else {
-                    ShutterSpeed_Time = Ztring().From_Number(exposure_time, 6, Ztring_NoZero).To_UTF8();
+                    ShutterSpeed_Time = Text_WithoutZeros(To_Text(exposure_time, 6));
                 }
                 Value = Item.second.Read();
                 ParameterS = !ShutterSpeed_Time.empty() ? ShutterSpeed_Time + " s" : "";

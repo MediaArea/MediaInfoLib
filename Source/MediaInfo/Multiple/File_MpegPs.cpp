@@ -760,7 +760,7 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
             size_t Text_Count=Temp.Parsers[0]->Count_Get(Stream_Text);
             for (size_t Parser_Pos=0; Parser_Pos<Text_Count; Parser_Pos++)
             {
-                Ztring ID=Retrieve(Stream_Video, Temp.StreamPos, Video_ID)+__T("-")+Temp.Parsers[0]->Retrieve(Stream_Text, Parser_Pos, Text_ID);
+                const string ID=Retrieve_Value(Stream_Video, Temp.StreamPos, Video_ID).To_UTF8()+"-"+Temp.Parsers[0]->Retrieve_Value(Stream_Text, Parser_Pos, Text_ID).To_UTF8();
                 StreamPos_Last=(size_t)-1;
                 for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
                     if (Retrieve_Value(Stream_Text, Pos, Text_ID)==ID && Retrieve_Value(Stream_Video, Temp.StreamPos, "MuxingMode").Text_IsSame(Temp.Parsers[0]->Retrieve_Value(Stream_Text, Parser_Pos, "MuxingMode")))
@@ -850,7 +850,7 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
                     {
                         float64 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
                         if (FrameRate!=0)
-                            Duration+=Ztring::ToZtring(90*1000/FrameRate, 0).To_int64u(); //We imagine that there is one frame in it
+                            Duration+=Variant(To_Text(90*1000/FrameRate, 0)).To_int64u(); //We imagine that there is one frame in it
                     }
                     Duration/=90;
 
@@ -3369,7 +3369,15 @@ void File_MpegPs::private_stream_2_TSHV_A1()
     Skip_XX(Element_Size-Element_Offset,                        "Unknown");
 
     FILLING_BEGIN();
-        Ztring Date_Time=Ztring().Date_From_Numbers(year/0x10*10+year%0x10, month/0x10*10+month%0x10, day/0x10*10+day%0x10, hour/0x10*10+hour%0x10, minute/0x10*10+minute%0x10, second/0x10*10+second%0x10);
+        const auto Digits=[](int8u Value) //BCD, 2 digits
+        {
+            const string Text=To_Text((int8u)(Value/0x10*10+Value%0x10));
+            return Text.size()<2?('0'+Text):Text;
+        };
+        string Date_Time=Digits(year);
+        if (Date_Time.size()<3)
+            Date_Time="20"+Date_Time;
+        Date_Time="UTC "+Date_Time+'-'+Digits(month)+'-'+Digits(day)+' '+Digits(hour)+':'+Digits(minute)+':'+Digits(second);
         if (Retrieve_IsEmpty(Stream_General, 0, General_Encoded_Date))
         {
             Fill(Stream_General, 0, General_Encoded_Date, Date_Time);

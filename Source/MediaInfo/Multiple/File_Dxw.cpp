@@ -66,7 +66,7 @@ bool File_Dxw::FileHeader_Begin()
         if (Root)
         {
             const char* Attribute=Root->Attribute("xmlns");
-            if (Attribute==NULL || Ztring().From_UTF8(Attribute)!=__T("urn:digimetrics-xml-wrapper"))
+            if (Attribute==NULL || strcmp(Attribute, "urn:digimetrics-xml-wrapper"))
             {
                 Reject("DXW");
                 return false;
@@ -122,7 +122,7 @@ bool File_Dxw::FileHeader_Begin()
                     Attribute=Track->Attribute("framerate");
                     if (Attribute)
                     {
-                        Sequence->FrameRate_Set(Ztring().From_UTF8(Attribute).To_float64());
+                        Sequence->FrameRate_Set(Variant(Attribute).To_float64());
 
                         Attribute=Track->Attribute("type");
                         if (Attribute)

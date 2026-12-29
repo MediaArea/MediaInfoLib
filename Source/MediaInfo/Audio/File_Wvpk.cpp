@@ -685,57 +685,57 @@ void File_Wvpk::id_25()
 
     //Filling
     if (flags&0x000001)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x000002)
-        Encoded_Library_Settings+=__T(" -f");
+        Encoded_Library_Settings+=" -f";
     if (flags&0x000004)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x000008)
-        Encoded_Library_Settings+=__T(" -h");
+        Encoded_Library_Settings+=" -h";
     if (flags&0x000010)
-        Encoded_Library_Settings+=__T(" -hh");
+        Encoded_Library_Settings+=" -hh";
     if (flags&0x000020)
-        Encoded_Library_Settings+=__T(" -?(bitrate is kbps, not bits/sample)");
+        Encoded_Library_Settings+=" -?(bitrate is kbps, not bits/sample)";
     if (flags&0x000040)
-        Encoded_Library_Settings+=__T(" -?(automatic noise shaping)");
+        Encoded_Library_Settings+=" -?(automatic noise shaping)";
     if (flags&0x000080)
-        Encoded_Library_Settings+=__T(" -sn");
+        Encoded_Library_Settings+=" -sn";
     if (flags&0x000100)
-        Encoded_Library_Settings+=__T(" -jn");
+        Encoded_Library_Settings+=" -jn";
     if (flags&0x000200)
-        Encoded_Library_Settings+=__T(" -use-dns");
+        Encoded_Library_Settings+=" -use-dns";
     if (flags&0x000400)
-        Encoded_Library_Settings+=__T(" -e");
+        Encoded_Library_Settings+=" -e";
     if (flags&0x000800)
-        Encoded_Library_Settings+=__T(" -c");
+        Encoded_Library_Settings+=" -c";
     if (flags&0x001000)
-        Encoded_Library_Settings+=__T(" -cc");
+        Encoded_Library_Settings+=" -cc";
     if (flags&0x002000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x004000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x008000)
-        Encoded_Library_Settings+=__T(" -n");
+        Encoded_Library_Settings+=" -n";
     if (flags&0x010000)
-        Encoded_Library_Settings+=__T(" -?(lossy mode)");
+        Encoded_Library_Settings+=" -?(lossy mode)";
     if (flags&0x020000)
     {
-        Encoded_Library_Settings+=__T(" -x");
+        Encoded_Library_Settings+=" -x";
         if (extra)
-            Encoded_Library_Settings+=Ztring::ToZtring(extra);
+            Encoded_Library_Settings+=To_Text(extra);
     }
     if (flags&0x04000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x080000)
-        Encoded_Library_Settings+=__T(" -m");
+        Encoded_Library_Settings+=" -m";
     if (flags&0x100000)
-        Encoded_Library_Settings+=__T(" --merge-blocks");
+        Encoded_Library_Settings+=" --merge-blocks";
     if (flags&0x200000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x400000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x800000)
-        Encoded_Library_Settings+=__T(" --optimize-mono");
+        Encoded_Library_Settings+=" --optimize-mono";
     if (!Encoded_Library_Settings.empty())
         Encoded_Library_Settings.erase(Encoded_Library_Settings.begin());
 }

@@ -195,7 +195,7 @@ void File_Iab::Streams_Fill_ForAdm()
 
     //Beds and dynamic objects, as named by Dolby (a bed is a Bed Definition element)
     size_t DynamicObjects_Count=0;
-    vector<pair<size_t, Ztring> > Beds; //Channel count and channel layout
+    vector<pair<size_t, string> > Beds; //Channel count and channel layout
     for (const auto& Object : Frame.Objects)
     {
         if (Object.ChannelLayout.empty())
@@ -203,35 +203,36 @@ void File_Iab::Streams_Fill_ForAdm()
             DynamicObjects_Count++;
             continue;
         }
-        ZtringList ChannelLayout;
-        ChannelLayout.Separator_Set(0, __T(" "));
+        vector<string> ChannelLayout;
         for (const auto& ChannelID : Object.ChannelLayout)
             ChannelLayout.push_back(Iab_Channel(ChannelID));
-        Beds.emplace_back(Object.ChannelLayout.size(), ChannelLayout.Read());
+        Beds.emplace_back(Object.ChannelLayout.size(), Text_Join(ChannelLayout, " "));
     }
     Fill(Stream_Audio, 0, "NumberOfDynamicObjects", DynamicObjects_Count);
     if (!Beds.empty())
     {
         Fill(Stream_Audio, 0, "NumberOfBeds", Beds.size());
-        if (find_if(Beds.begin(), Beds.end(), [&](const pair<size_t, Ztring>& Bed) { return Bed!=Beds.front(); })==Beds.end())
+        if (find_if(Beds.begin(), Beds.end(), [&](const pair<size_t, string>& Bed) { return Bed!=Beds.front(); })==Beds.end())
             Beds.resize(1); //All beds have the same configuration
         vector<string> BedChannelCounts, BedChannelCount_Strings;
-        ZtringList BedChannelConfigurations;
-        BedChannelConfigurations.Separator_Set(0, __T(" / "));
-        BedChannelConfigurations.Quote_Set(Ztring()); //Channel names with spaces are already quoted in each channel layout
+        string BedChannelConfigurations; //Not Text_Join(), channel names with spaces are already quoted in each channel layout
+        bool BedChannelConfigurations_AreKnown=true;
         for (const auto& Bed : Beds)
         {
             BedChannelCounts.push_back(To_Text(Bed.first));
             BedChannelCount_Strings.push_back(MediaInfoLib::Config.Language_Get(To_Text(Bed.first), " channel"));
-            if (!Bed.second.empty())
-                BedChannelConfigurations.push_back(Bed.second);
+            if (Bed.second.empty())
+                BedChannelConfigurations_AreKnown=false;
+            if (!BedChannelConfigurations.empty())
+                BedChannelConfigurations+=" / ";
+            BedChannelConfigurations+=Bed.second;
         }
         Fill(Stream_Audio, 0, "BedChannelCount", Text_Join(BedChannelCounts));
         Fill_SetOptions(Stream_Audio, 0, "BedChannelCount", "N NIY");
         Fill(Stream_Audio, 0, "BedChannelCount/String", Text_Join(BedChannelCount_Strings));
         Fill_SetOptions(Stream_Audio, 0, "BedChannelCount/String", "Y NIN");
-        if (BedChannelConfigurations.size()==Beds.size())
-            Fill(Stream_Audio, 0, "BedChannelConfiguration", BedChannelConfigurations.Read());
+        if (BedChannelConfigurations_AreKnown)
+            Fill(Stream_Audio, 0, "BedChannelConfiguration", BedChannelConfigurations);
     }
 
     {
@@ -251,19 +252,17 @@ void File_Iab::Streams_Fill_ForAdm()
         Fill(Stream_Audio, 0, O, "Yes");
         Fill(Stream_Audio, 0, (string(O) + " Pos").c_str(), 0);
         Fill_SetOptions(Stream_Audio, 0, (string(O) + " Pos").c_str(), "N NIY");
-        ZtringList SubstreamPos, SubstreamNum;
+        vector<string> SubstreamPos, SubstreamNum;
         for (size_t i=0; i<Frame.Objects.size(); i++)
         {
-            SubstreamPos.push_back(Ztring::ToZtring(i));
-            SubstreamNum.push_back(Ztring::ToZtring(i+1));
+            SubstreamPos.push_back(To_Text(i));
+            SubstreamNum.push_back(To_Text(i+1));
         }
         auto Object="Content0 LinkedTo_Object_Pos";
-        SubstreamPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, Object, SubstreamPos.Read());
+        Fill(Stream_Audio, 0, Object, Text_Join(SubstreamPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, Object, "N NIY");
         auto Object_String="Content0 LinkedTo_Object_Pos/String";
-        SubstreamNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, Object_String, SubstreamNum.Read());
+        Fill(Stream_Audio, 0, Object_String, Text_Join(SubstreamNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, Object_String, "Y NIN");
     }
 
@@ -280,28 +279,26 @@ void File_Iab::Streams_Fill_ForAdm()
         Fill_SetOptions(Stream_Audio, 0, PackFormat.c_str(), "N NIY");
         Fill(Stream_Audio, 0, (PackFormat+"/String").c_str(), i+1);
         Fill_SetOptions(Stream_Audio, 0, (PackFormat+"/String").c_str(), "Y NIN");
-        ZtringList SubstreamPos, SubstreamNum;
+        vector<string> SubstreamPos, SubstreamNum;
         if (Object.ChannelLayout.empty())
         {
-            SubstreamPos.push_back(Ztring::ToZtring(numberOfChannelFormats));
-            SubstreamNum.push_back(Ztring::ToZtring(numberOfChannelFormats+1));
+            SubstreamPos.push_back(To_Text(numberOfChannelFormats));
+            SubstreamNum.push_back(To_Text(numberOfChannelFormats+1));
             numberOfChannelFormats++;
         }
         else
         {
             for (size_t j=0; j<Object.ChannelLayout.size(); j++)
             {
-                SubstreamPos.push_back(Ztring::ToZtring(numberOfChannelFormats));
-                SubstreamNum.push_back(Ztring::ToZtring(numberOfChannelFormats+1));
+                SubstreamPos.push_back(To_Text(numberOfChannelFormats));
+                SubstreamNum.push_back(To_Text(numberOfChannelFormats+1));
                 numberOfChannelFormats++;
             }
         }
         O+=" LinkedTo_TrackUID_Pos";
-        SubstreamPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, O.c_str(), SubstreamPos.Read());
+        Fill(Stream_Audio, 0, O.c_str(), Text_Join(SubstreamPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, O.c_str(), "N NIY");
-        SubstreamNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (O+"/String").c_str(), SubstreamNum.Read());
+        Fill(Stream_Audio, 0, (O+"/String").c_str(), Text_Join(SubstreamNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, (O+"/String").c_str(), "Y NIN");
     }
 
@@ -313,32 +310,29 @@ void File_Iab::Streams_Fill_ForAdm()
         Fill(Stream_Audio, 0, O.c_str(), "Yes");
         Fill(Stream_Audio, 0, (O + " Pos").c_str(), i);
         Fill_SetOptions(Stream_Audio, 0, (O + " Pos").c_str(), "N NIY");
-        ZtringList SubstreamPos, SubstreamNum, ChannelLayout;
+        vector<string> SubstreamPos, SubstreamNum, ChannelLayout;
         if (Object.ChannelLayout.empty())
         {
-            SubstreamPos.push_back(Ztring::ToZtring(numberOfChannelFormats));
-            SubstreamNum.push_back(Ztring::ToZtring(numberOfChannelFormats+1));
+            SubstreamPos.push_back(To_Text(numberOfChannelFormats));
+            SubstreamNum.push_back(To_Text(numberOfChannelFormats+1));
             numberOfChannelFormats++;
         }
         else
         {
             for (size_t j=0; j<Object.ChannelLayout.size(); j++)
             {
-                SubstreamPos.push_back(Ztring::ToZtring(numberOfChannelFormats));
-                SubstreamNum.push_back(Ztring::ToZtring(numberOfChannelFormats+1));
+                SubstreamPos.push_back(To_Text(numberOfChannelFormats));
+                SubstreamNum.push_back(To_Text(numberOfChannelFormats+1));
                 numberOfChannelFormats++;
                 ChannelLayout.push_back(Iab_Channel(Object.ChannelLayout[j]));
             }
         }
         Fill(Stream_Audio, 0, (O+" TypeDefinition").c_str(), Object.ChannelLayout.empty()?"Objects":"DirectSpeakers");
-        ChannelLayout.Separator_Set(0, __T(" "));
-        Fill(Stream_Audio, 0, (O+" ChannelLayout").c_str(), ChannelLayout.Read());
+        Fill(Stream_Audio, 0, (O+" ChannelLayout").c_str(), Text_Join(ChannelLayout, " "));
         O+=" LinkedTo_ChannelFormat_Pos";
-        SubstreamPos.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, O.c_str(), SubstreamPos.Read());
+        Fill(Stream_Audio, 0, O.c_str(), Text_Join(SubstreamPos, " + "));
         Fill_SetOptions(Stream_Audio, 0, O.c_str(), "N NIY");
-        SubstreamNum.Separator_Set(0, __T(" + "));
-        Fill(Stream_Audio, 0, (O+"/String").c_str(), SubstreamNum.Read());
+        Fill(Stream_Audio, 0, (O+"/String").c_str(), Text_Join(SubstreamNum, " + "));
         Fill_SetOptions(Stream_Audio, 0, (O+"/String").c_str(), "Y NIN");
     }
 
