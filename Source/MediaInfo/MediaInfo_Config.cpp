@@ -1745,7 +1745,7 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
             return "Libcurl support is disabled due to compilation options";
         #endif // defined(MEDIAINFO_LIBCURL_YES)
     }
-    if (Option_Lower=="ssl_certificateFormat")
+    if (Option_Lower=="ssl_certificateformat")
     {
         #if defined(MEDIAINFO_LIBCURL_YES)
             Ssl_CertificateFormat_Set(Value);
