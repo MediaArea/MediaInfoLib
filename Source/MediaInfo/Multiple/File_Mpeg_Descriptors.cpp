@@ -1188,6 +1188,14 @@ extern const int8u  AC3_Channels[]; //In Audio/File_Ac3.cpp
 extern const char*  AC3_Mode[]; //In Audio/File_Ac3.cpp
 extern const char*  AC3_Surround[]; //In Audio/File_Ac3.cpp
 
+//---------------------------------------------------------------------------
+#ifdef MEDIAINFO_OPUS_YES
+extern const size_t Opus_ChannelLayout_Max; //In Audio/File_Opus.cpp
+extern const char*  Opus_ChannelPositions[]; //In Audio/File_Opus.cpp
+extern const char*  Opus_ChannelPositions2[]; //In Audio/File_Opus.cpp
+extern const char*  Opus_ChannelLayout[]; //In Audio/File_Opus.cpp
+#endif //MEDIAINFO_OPUS_YES
+
 static const char* Mpeg_Descriptors_AC3_Channels[]=
 {
     "1",
@@ -1724,6 +1732,10 @@ File_Mpeg_Descriptors::File_Mpeg_Descriptors()
     event_id_IsValid=false;
 
     //Out
+
+    //Temp
+    Opus_channel_count=0;
+    Opus_mapping_family=0;
 }
 
 //***************************************************************************
@@ -2162,6 +2174,7 @@ void File_Mpeg_Descriptors::Descriptor_05()
                                 Complete_Stream->Streams[elementary_PID]->Infos["Format"]="KLV";
                                 Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[table_id_extension].HasNotDisplayableStreams=true;
                             }
+                            Opus_Fill();
                             //Coherency
                             if (stream_type==0x81 && Complete_Stream->Streams[elementary_PID]->registration_format_identifier==Elements::BSSD)
                                 Complete_Stream->Streams[elementary_PID]->registration_format_identifier=0x00000000; //Reseting it, this combinaision is not possible but a stream has it
@@ -3601,10 +3614,13 @@ void File_Mpeg_Descriptors::Descriptor_7F()
         case 0x0F : Descriptor_7F_0F(); break;
         case 0x15 : Descriptor_7F_15(); break;
         case 0x19 : Descriptor_7F_19(); break;
-        default   : Skip_XX(Element_Size-Element_Offset,        "Unknown");
+        case 0x80 : Descriptor_7F_80(); [[fallthrough]];
+        default   : if (Element_Offset<Element_Size)
+                        Skip_XX(Element_Size-Element_Offset,    "Unknown");
                     if (elementary_PID_IsValid)
                     {
                         Complete_Stream->Streams[elementary_PID]->Infos["descriptor_tag_extension"].Text_Add(To_Text(descriptor_tag_extension), " / ");
+                        Opus_Fill();
                     }
     }
 }
@@ -3805,6 +3821,40 @@ void File_Mpeg_Descriptors::Descriptor_7F_19()
                 Infos_Pos++;
             }
         }
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg_Descriptors::Descriptor_7F_80()
+{
+    //User defined, the registration descriptor (before or after this one) tells if it is Opus
+    //Parsing
+    int8u channel_config_code, channel_count, mapping_family;
+    Get_B1 (channel_config_code,                                "channel_config_code");
+    if (channel_config_code==0x81)
+    {
+        Get_B1 (channel_count,                                  "channel_count");
+        Get_B1 (mapping_family,                                 "mapping_family");
+    }
+    else if ((channel_config_code&0x7F)>8)
+    {
+        channel_count=0; //Reserved
+        mapping_family=0;
+    }
+    else if (channel_config_code&0x7F)
+    {
+        channel_count=channel_config_code&0x7F;
+        mapping_family=channel_count>2?1:0;
+    }
+    else
+    {
+        channel_count=2; //Dual mono
+        mapping_family=255;
+    }
+
+    FILLING_BEGIN();
+        Opus_channel_count=channel_count;
+        Opus_mapping_family=mapping_family;
     FILLING_END();
 }
 
@@ -4589,6 +4639,29 @@ string File_Mpeg_Descriptors::OrbitalPosition_DVB__BCD(int32u OrbitalPosition)
                   + ((OrbitalPosition>> 4)&0xF)*      10
                   + ((OrbitalPosition    )&0xF)         ;
     return To_Text(((float)ToReturn)/10, 1);
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg_Descriptors::Opus_Fill()
+{
+    complete_stream::stream& Stream=*Complete_Stream->Streams[elementary_PID];
+    if (!Opus_channel_count || Stream.registration_format_identifier!=Elements::Opus)
+        return;
+
+    const auto Extension=Stream.Infos.find("descriptor_tag_extension");
+    if (Extension!=Stream.Infos.end() && Extension->second=="128")
+        Stream.Infos.erase(Extension); //No more unknown
+
+    Stream.Infos["SamplingRate"]=Variant(48000);
+    Stream.Infos["Channel(s)"]=Variant(Opus_channel_count);
+    #ifdef MEDIAINFO_OPUS_YES
+        if (Opus_mapping_family<=1 && Opus_channel_count<=(Opus_mapping_family?Opus_ChannelLayout_Max:(size_t)2))
+        {
+            Stream.Infos["ChannelPositions"]=Opus_ChannelPositions[Opus_channel_count-1];
+            Stream.Infos["ChannelPositions/String2"]=Opus_ChannelPositions2[Opus_channel_count-1];
+            Stream.Infos["ChannelLayout"]=Opus_ChannelLayout[Opus_channel_count-1];
+        }
+    #endif //MEDIAINFO_OPUS_YES
 }
 
 //***************************************************************************

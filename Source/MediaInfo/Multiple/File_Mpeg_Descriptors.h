@@ -856,6 +856,7 @@ private :
     void Descriptor_7F_0F();
     void Descriptor_7F_15();
     void Descriptor_7F_19();
+    void Descriptor_7F_80();
     void Descriptor_80() {Skip_XX(Element_Size, "Data");};
     void Descriptor_81();
     void Descriptor_86();
@@ -889,6 +890,11 @@ private :
     static std::string TimeHHMM_BCD(int16u Time);
     static std::string Frequency_DVB__BCD(int32u Frequency);
     static std::string OrbitalPosition_DVB__BCD(int32u OrbitalPosition);
+    void Opus_Fill();
+
+    //Temp
+    int8u Opus_channel_count;
+    int8u Opus_mapping_family;
 };
 
 } //NameSpace

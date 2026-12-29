@@ -37,8 +37,8 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
-static const size_t Opus_ChannelLayout_Max=8;
-static const char*  Opus_ChannelPositions[Opus_ChannelLayout_Max]=
+extern const size_t Opus_ChannelLayout_Max=8;
+const char*  Opus_ChannelPositions[Opus_ChannelLayout_Max]=
 {
     "Front: C",
     "Front: L R",
@@ -51,7 +51,7 @@ static const char*  Opus_ChannelPositions[Opus_ChannelLayout_Max]=
 };
 
 //---------------------------------------------------------------------------
-static const char*  Opus_ChannelPositions2[Opus_ChannelLayout_Max]=
+const char*  Opus_ChannelPositions2[Opus_ChannelLayout_Max]=
 {
     "1/0/0",
     "2/0/0",
@@ -64,7 +64,7 @@ static const char*  Opus_ChannelPositions2[Opus_ChannelLayout_Max]=
 };
 
 //---------------------------------------------------------------------------
-static const char*  Opus_ChannelLayout[Opus_ChannelLayout_Max]=
+const char*  Opus_ChannelLayout[Opus_ChannelLayout_Max]=
 {
     "M",
     "L R",
