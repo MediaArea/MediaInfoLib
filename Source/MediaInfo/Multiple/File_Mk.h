@@ -481,6 +481,7 @@ private :
     //Temp - TrackEntry
     int8u*   CodecPrivate;
     size_t   CodecPrivate_Size{};
+    int64u   CodecPrivate_Offset{}; //In the file
     void     CodecPrivate_Manage();
     void     Audio_Manage();
     std::string   CodecID;
