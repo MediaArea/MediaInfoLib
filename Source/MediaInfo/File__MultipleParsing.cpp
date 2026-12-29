@@ -495,7 +495,7 @@ File__MultipleParsing::File__MultipleParsing()
     #endif
     #if defined(MEDIAINFO_BDAV_YES)
         {File_MpegTs* Temp=new File_MpegTs(); Temp->BDAV_Size=4; Parser.push_back(Temp);}
-        {File_MpegTs* Temp=new File_MpegTs(); Temp->BDAV_Size=4; Temp->NoPatPmt=true; Parser.push_back(Temp);}
+        {File_MpegTs* Temp=new File_MpegTs(); Temp->BDAV_Size=4; Temp->NoPatPmt=true; Temp->NoPatPmt_Wait=true; Parser.push_back(Temp);}
     #endif
     #if defined(MEDIAINFO_BDMV_YES)
         Parser.push_back(new File_Bdmv());
@@ -568,11 +568,11 @@ File__MultipleParsing::File__MultipleParsing()
     #endif
     #if defined(MEDIAINFO_MPEGTS_YES)
         Parser.push_back(new File_MpegTs());
-        {File_MpegTs* Temp=new File_MpegTs(); Temp->NoPatPmt=true; Parser.push_back(Temp);}
+        {File_MpegTs* Temp=new File_MpegTs(); Temp->NoPatPmt=true; Temp->NoPatPmt_Wait=true; Parser.push_back(Temp);}
     #endif
     #if defined(MEDIAINFO_TSP_YES)
         {File_MpegTs* Temp=new File_MpegTs(); Temp->TSP_Size=16; Parser.push_back(Temp);}
-        {File_MpegTs* Temp=new File_MpegTs(); Temp->TSP_Size=16; Temp->NoPatPmt=true; Parser.push_back(Temp);}
+        {File_MpegTs* Temp=new File_MpegTs(); Temp->TSP_Size=16; Temp->NoPatPmt=true; Temp->NoPatPmt_Wait=true; Parser.push_back(Temp);}
     #endif
     #if defined(MEDIAINFO_MXF_YES)
         Parser.push_back(new File_Mxf());
@@ -1042,6 +1042,16 @@ void File__MultipleParsing::Read_Buffer_Continue()
 }
 
 //---------------------------------------------------------------------------
+#if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_TSP_YES)
+static File_MpegTs* NoPatPmt_Get(File__Analyze* Parser)
+{
+    if (Parser->ParserName!="MpegTs" || !((File_MpegTs*)Parser)->NoPatPmt)
+        return NULL;
+    return (File_MpegTs*)Parser;
+}
+#endif
+
+//---------------------------------------------------------------------------
 void File__MultipleParsing::Read_Buffer_Continue_Block(const int8u* Block, size_t Block_Size, bool Block_IsLast)
 {
     for (size_t Pos=0; Pos<Parser.size(); Pos++)
@@ -1071,10 +1081,29 @@ void File__MultipleParsing::Read_Buffer_Continue_Block(const int8u* Block, size_
         {
             delete Parser[Pos];
             Parser.erase(Parser.begin()+Pos);
+            #if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_TSP_YES)
+                //The parser without PAT/PMT is just after the one using PAT/PMT
+                File_MpegTs* NoPatPmt=Pos<Parser.size()?NoPatPmt_Get(Parser[Pos]):NULL;
+                if (NoPatPmt)
+                    NoPatPmt->NoPatPmt_Wait=false;
+            #endif
             Pos--; //for the next position
         }
         else
         {
+            #if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_TSP_YES)
+                //MPEG-TS is found, only the presence of PAT/PMT is not yet known: the parsers of the other formats are erased
+                File_MpegTs* NoPatPmt=Parser.size()>2?NoPatPmt_Get(Parser[Pos]):NULL;
+                if (NoPatPmt && NoPatPmt->NoPatPmt_IsFound && NoPatPmt->NoPatPmt_Wait)
+                {
+                    for (size_t To_Delete_Pos=0; To_Delete_Pos<Parser.size(); To_Delete_Pos++)
+                        if (To_Delete_Pos!=Pos-1 && To_Delete_Pos!=Pos)
+                            delete Parser[To_Delete_Pos]; //Parser[Pos]=NULL
+                    Parser={Parser[Pos-1], Parser[Pos]};
+                    Pos=1;
+                }
+            #endif
+
             //If Parser is found, erasing all the other parsers
             if (Parser.size()>1 && Parser[Pos]->Status[IsAccepted])
             {

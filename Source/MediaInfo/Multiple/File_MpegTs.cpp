@@ -2275,6 +2275,14 @@ void File_MpegTs::Read_Buffer_AfterParsing()
     if (Complete_Stream==NULL)
         return; //No synchronization yet
 
+    //Found without PAT/PMT, accepted only if the parser using PAT/PMT is rejected
+    if (NoPatPmt_IsFound && !Status[IsAccepted])
+    {
+        if (NoPatPmt_Wait)
+            return;
+        Accept("MPEG-TS");
+    }
+
     //Stop parsing if sream is not coherent
     if (!Status[IsAccepted] && Buffer_TotalBytes-Buffer_TotalBytes_FirstSynched>=MpegTs_JumpTo_Begin/4)
     {
@@ -3470,7 +3478,11 @@ void File_MpegTs::PES_Parse_Finish()
 
     //Test if parsing of headers is OK
     if (NoPatPmt && !Status[IsAccepted] && Stream->Parser->Status[IsAccepted])
-        Accept("MPEG-TS");
+    {
+        NoPatPmt_IsFound=true;
+        if (!NoPatPmt_Wait)
+            Accept("MPEG-TS");
+    }
 
     if (Stream->Parser->Status[IsUpdated])
     {
