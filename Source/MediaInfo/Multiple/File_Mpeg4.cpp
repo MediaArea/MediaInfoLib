@@ -944,7 +944,7 @@ void File_Mpeg4::Streams_Finish()
                     Fill(StreamKind_Last, StreamPos_Last, "FrameCount", FrameCount, 10, true);
 
                 if (Temp->second.stsz_Total.empty())
-                    Fill(StreamKind_Last, StreamPos_Last, "StreamSize", FrameCount*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier);
+                    Fill(StreamKind_Last, StreamPos_Last, "StreamSize", FrameCount*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier/Temp->second.stsz_SamplesPerPacket);
                 else if (FrameCount<=Temp->second.stsz_Total.size())
                 {
                     int64u StreamSize=0;
@@ -2755,7 +2755,8 @@ void File_Mpeg4::stream::SplitAudio(File_Mpeg4::stream& Video, int32u moov_mvhd_
         || !stsz.empty()                //Audio stsz must be empty
         || Video.mdhd_TimeScale == 0    //mdhd_TimeScale must be valid
         || mdhd_TimeScale == 0          //mdhd_TimeScale must be valid
-        || stsz_Sample_Multiplier == 0) //stsz_Sample_Multiplier must be valid
+        || stsz_Sample_Multiplier == 0  //stsz_Sample_Multiplier must be valid
+        || stsz_SamplesPerPacket != 1)  //Packets of compressed audio can not be split
         return;
 
     int32u FirstChunk_Offset = Video.stsc[0].FirstChunk;
@@ -2908,6 +2909,7 @@ bool File_Mpeg4::BookMark_Needed()
     if (!IsSecondPass && !Adpcm_SizesAreFixed)
         for (std::map<int32u, stream>::iterator Temp=Streams.begin(); Temp!=Streams.end(); ++Temp)
             if (Temp->second.StreamKind==Stream_Audio
+             && Temp->second.stsz_SamplesPerPacket==1 //Else the sizes are already right
              && (Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_CodecID)=="ima4"
               || Retrieve_Value(Stream_Audio, Temp->second.StreamPos, Audio_CodecID)=="11"))
             {
@@ -3040,6 +3042,7 @@ bool File_Mpeg4::BookMark_Needed()
                         while (stsc_Current + 1 < stsc_Max && Chunk_Number >= (stsc_Current + 1)->FirstChunk)
                             stsc_Current++;
 
+                        const int64u Chunk_Size = stsc_Current->SamplesPerChunk*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier/Temp->second.stsz_SamplesPerPacket;
                         if (Temp->second.stsz_Sample_Size == 0 && stsc_Current && !Temp->second.stsz.empty())
                         {
                             //Each sample has its own size
@@ -3071,13 +3074,13 @@ bool File_Mpeg4::BookMark_Needed()
                             if (stsz_Current >= stsz_Max)
                                 break;
                         }
-                        else if (Temp->second.IsPcm && (!Sample_ByteSize || Temp->second.stsz_Sample_Size <= Sample_ByteSize) && stsc_Current && stsc_Current->SamplesPerChunk*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier < 0x1000000)
+                        else if ((Temp->second.IsPcm || (Temp->second.stsz_SamplesPerPacket > 1 && Chunk_Size)) && (!Sample_ByteSize || Temp->second.stsz_Sample_Size <= Sample_ByteSize) && stsc_Current && Chunk_Size < 0x1000000)
                         {
                             //Same size per sample, but granularity is too small
                             mdat_Pos_Type mdat_Pos_Temp2;
                             mdat_Pos_Temp2.Offset = *stco_Current;
                             mdat_Pos_Temp2.StreamID = Temp->first;
-                            mdat_Pos_Temp2.Size = stsc_Current->SamplesPerChunk*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier;
+                            mdat_Pos_Temp2.Size = Chunk_Size;
                             mdat_Pos.push_back(mdat_Pos_Temp2);
                             if (HandleAllContent)
                                 mdat_Pos_Caption.push_back(mdat_Pos_Temp2);
@@ -3103,9 +3106,9 @@ bool File_Mpeg4::BookMark_Needed()
                         }
                         else if (stsc_Current < stsc_Max)
                         {
-                            //Same size per sample
+                            //Same size per sample or packet
                             int64u Chunk_Offset = 0;
-                            for (size_t Pos = 0; Pos < stsc_Current->SamplesPerChunk; Pos++)
+                            for (size_t Pos = 0; Pos < stsc_Current->SamplesPerChunk/Temp->second.stsz_SamplesPerPacket; Pos++)
                                 if (Temp->second.stsz_Sample_Size && Temp->second.stsz_Sample_Multiplier)
                                 {
                                 int64u Size = Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier;
