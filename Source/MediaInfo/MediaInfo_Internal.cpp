@@ -2018,6 +2018,7 @@ size_t MediaInfo_Internal::Open_Buffer_Finalize ()
         ParserName=Ztring().From_UTF8(Info->ParserName); //Keep it in memory in case we need it after delete of Info
         #endif //MEDIAINFO_TRACE
         delete Info; Info=NULL;
+        Info_IsMultipleParsing=false;
     }
     if (Config.File_Names_Pos>=Config.File_Names.size())
     {
@@ -2090,6 +2091,7 @@ void MediaInfo_Internal::Close()
     Stream_More.clear();
     Stream_More.resize(Stream_Max);
     delete Info; Info=NULL;
+    Info_IsMultipleParsing=false;
     Config.HumanReadable_IsPending=false;
     #if !defined(MEDIAINFO_READER_NO)
         delete Reader; Reader=NULL;
@@ -2587,6 +2589,7 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
     {
         CreateDummy (Value);
         delete Info; Info=NULL;
+        Info_IsMultipleParsing=false;
         return __T("");
     }
     else if (OptionLower==__T("thread"))
