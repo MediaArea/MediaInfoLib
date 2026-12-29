@@ -300,8 +300,8 @@ public :
     ZtringListList SubFile_Config_Get ();
     void          SubFile_StreamID_Set(int64u Value);
     int64u        SubFile_StreamID_Get();
-    void          SubFile_IDs_Set(Ztring Value);
-    Ztring        SubFile_IDs_Get();
+    void          SubFile_IDs_Set(const std::string& Value);
+    std::string   SubFile_IDs_Get();
     #endif //MEDIAINFO_EVENTS
 
     #if MEDIAINFO_EVENTS
@@ -615,7 +615,7 @@ private :
     ZtringListList          SubFile_Config;
     int64u                  SubFile_StreamID;
     bool                    ParseUndecodableFrames;
-    Ztring                  SubFile_IDs;
+    std::string             SubFile_IDs;
     int64u                      Events_TimestampShift_Reference_PTS;
     int64u                      Events_TimestampShift_Reference_ID;
     std::vector<event_delayed*> Events_TimestampShift_Delayed;

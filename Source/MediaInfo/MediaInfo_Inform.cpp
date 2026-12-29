@@ -250,7 +250,7 @@ void MediaInfo_Internal::ConvertRetour(std::string& Retour)
         Text_Replace_All(Retour, "\r\n", "\n");
         Text_Replace_All(Retour, "\r", "\n");
     }
-    const std::string LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
+    const std::string LineSeparator=MediaInfoLib::Config.LineSeparator_Get();
     if (LineSeparator!="\n")
         Text_Replace_All(Retour, "\n", LineSeparator);
 }
@@ -559,7 +559,7 @@ string MediaInfo_Internal::Inform()
     Node* Node_MI=NULL;
     #endif //MEDIAINFO_XML_YES || MEDIAINFO_JSON_YES
     std::string Retour; //UTF-8
-    const std::string LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
+    const std::string LineSeparator=MediaInfoLib::Config.LineSeparator_Get();
     bool HTML=false;
     bool XML=false;
     bool XML_0_7_78_MA=false;
@@ -924,7 +924,7 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
     const string& Inform_Name=Inform_View->Name;
     (void)Inform_Name; //Not used if the outputs are disabled
     string Retour; //UTF-8
-    const string LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
+    const string LineSeparator=MediaInfoLib::Config.LineSeparator_Get();
     #if defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
     bool XML=false;
     bool XML_0_7_78=false;
@@ -1000,8 +1000,8 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
     {
         if (Champ_Pos<Info_Size)
         {
-            const Ztring& Options=MediaInfoLib::Config.Info_Get(StreamKind, Champ_Pos, Info_Options);
-            return Option<Options.size()?(char)Options[Option]:'\0';
+            const std::string& Options=MediaInfoLib::Config.Info_Get(StreamKind, Champ_Pos, Info_Options);
+            return Option<Options.size()?Options[Option]:'\0';
         }
         const string Options=Retrieve(StreamKind, StreamPos, Champ_Pos, Info_Options).To_UTF8();
         return Option<Options.size()?Options[Option]:'\0';
@@ -1190,7 +1190,7 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
             }
 
             #if defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
-                if ((XML_0_7_78 || JSON) && Champ_Pos<Info_Size && MediaInfoLib::Config.Info_Get(StreamKind, Champ_Pos, Info_Measure)==__T(" ms"))
+                if ((XML_0_7_78 || JSON) && Champ_Pos<Info_Size && MediaInfoLib::Config.Info_Get(StreamKind, Champ_Pos, Info_Measure)==" ms")
                     Valeur=Ms_To_Seconds(Valeur);
             #endif // defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
             Text_Replace_All(Valeur, "\\", "|SC1|");
@@ -1230,7 +1230,7 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
                         Retour += "Cover image :</td>\n        <td>";
 
                         string cover_data = Retrieve(StreamKind, StreamPos, "Cover_Data").To_UTF8();
-                        const string delimiter = MediaInfoLib::Config.TagSeparator_Get().To_UTF8();
+                        const string delimiter = MediaInfoLib::Config.TagSeparator_Get();
                         std::vector<string> cover_data_vec;
                         size_t pos = 0;
                         while ((pos = cover_data.find(delimiter)) != std::string::npos) {

@@ -742,7 +742,7 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
     long http_code=0;
     if (curl_easy_getinfo(((Reader_libcurl_curl_data_getregion*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)!=CURLE_OK || http_code!=200)
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb)).To_UTF8());
         ((Reader_libcurl_curl_data_getregion*)data)->Http_Error=true;
         return 0;
     }
@@ -765,7 +765,7 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
     //Error is displayed if region is not filled
     if (((Reader_libcurl_curl_data_getregion*)data)->Amazon_AWS_Region.empty())
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", Amazon S3 region not found in the answer"));
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", Amazon S3 region not found in the answer")).To_UTF8());
         ((Reader_libcurl_curl_data_getregion*)data)->Region_NotFound=true;
         return 0;
     }
@@ -1017,7 +1017,7 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
             if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)==CURLE_OK && http_code!=200 && http_code!=206) //206 when the transfer is started again from an offset
             {
                 //The body of the response is not the file
-                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb)).To_UTF8());
                 ((Reader_libcurl::curl_data*)data)->Http_Error=true;
                 ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
                 return 0;
@@ -1267,7 +1267,7 @@ void Reader_libcurl::Curl_Log(int Result, const Ztring &Message)
 {
 #if MEDIAINFO_EVENTS
     if (Result == CURLE_UNKNOWN_OPTION)
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0xF1010102, Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name) + Message);
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0xF1010102, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name) + Message).To_UTF8());
     else
     {
         Curl_Log(Result);
@@ -1290,7 +1290,7 @@ void Reader_libcurl::Curl_Log(int Result)
     case CURLE_SSL_CACERT                   : MessageCode = 0xF1010105; break;
     default                                 : MessageCode = 0;
     }
-    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name) + __T(", ") + MessageString);
+    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name) + __T(", ") + MessageString).To_UTF8());
 #endif
 }
 
@@ -1491,8 +1491,8 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
         curl_easy_setopt(Curl_Data->Curl, CURLOPT_USERAGENT, MI->Config.File_Curl_Get(__T("UserAgent")).To_Local().c_str());
     else {
         auto Info_Version = Config.Info_Version_Get();
-        Info_Version.FindAndReplace(__T(" - v"), __T("/"));
-        curl_easy_setopt(Curl_Data->Curl, CURLOPT_USERAGENT, Info_Version.To_Local().c_str());
+        Text_Replace(Info_Version, " - v", "/");
+        curl_easy_setopt(Curl_Data->Curl, CURLOPT_USERAGENT, Info_Version.c_str());
     }
     if (!MI->Config.File_Curl_Get(__T("Proxy")).empty())
         curl_easy_setopt(Curl_Data->Curl, CURLOPT_PROXY, MI->Config.File_Curl_Get(__T("Proxy")).To_Local().c_str());
@@ -1882,7 +1882,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                         }
                     }
                     Curl_Data->ErrorBuffer[0]='\0';
-                    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name)+__T(", ")+MessageString);
+                    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name)+__T(", ")+MessageString).To_UTF8());
                 #endif //MEDIAINFO_EVENTS
             }
 
@@ -1983,7 +1983,7 @@ bool Reader_libcurl::Load(const Ztring &File_Name)
             {
                 #if MEDIAINFO_EVENTS
                     if (!File_Name.empty())
-                        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(File_Name)+__T(", Libcurl library is not found"));
+                        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(File_Name)+__T(", Libcurl library is not found")).To_UTF8());
                 #endif //MEDIAINFO_EVENTS
                 return 0;
             }
@@ -2008,7 +2008,7 @@ bool Reader_libcurl::Load(const Ztring &File_Name)
             {
                 #if MEDIAINFO_EVENTS
                     if (!File_Name.empty())
-                        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Reader_libcurl_FileNameWithoutPasswordAndParameters(File_Name)+__T(", Libcurl library is not correctly loaded"));
+                        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(File_Name)+__T(", Libcurl library is not correctly loaded")).To_UTF8());
                 #endif //MEDIAINFO_EVENTS
                 return 0;
             }

@@ -2749,7 +2749,7 @@ string Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
     if (!HideEnvironment)
     {
         Node* Node_Instrument=Node_DescriptionMetadata->Add_Child("mpeg7:Instrument");
-        Node_Instrument->Add_Child("mpeg7:Tool")->Add_Child("mpeg7:Name", MediaInfoLib::Config.Info_Version_Get().To_UTF8());
+        Node_Instrument->Add_Child("mpeg7:Tool")->Add_Child("mpeg7:Name", MediaInfoLib::Config.Info_Version_Get());
     }
 
     //Description - CreationDescription
@@ -2796,9 +2796,8 @@ string Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
     delete Node_Mpeg7;
 
     //Find and replace
-    ZtringListList ToReplace=MediaInfoLib::Config.Inform_Replace_Get_All();
-    for (size_t Pos=0; Pos<ToReplace.size(); Pos++)
-        Text_Replace_All(ToReturn, ToReplace[Pos][0].To_UTF8(), ToReplace[Pos][1].To_UTF8());
+    for (const auto& Line : MediaInfoLib::Config.Inform_Replace_Get_All())
+        Text_Replace_All(ToReturn, Line[0], Line[1]);
 
     return Export_Finish(ToReturn);
 }

@@ -1125,7 +1125,7 @@ Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &V
     else if (Option_Lower==__T("file_subfile_ids_set"))
     {
         #if MEDIAINFO_EVENTS
-            SubFile_IDs_Set(Value);
+            SubFile_IDs_Set(Variant(Value).To_UTF8());
             return Ztring();
         #else //MEDIAINFO_EVENTS
             return __T("Event manager is disabled due to compilation options");
@@ -1651,10 +1651,10 @@ bool MediaInfo_Config_MediaInfo::File_ExpandSubs_Get ()
 class expandsubs_index
 {
 public:
-    expandsubs_index(const std::vector<Ztring>& Names_) : Names(Names_) {}
+    expandsubs_index(const std::vector<std::string>& Names_) : Names(Names_) {}
 
     // First line with this name from this position, (size_t)-1 if there is none
-    size_t Find(const Ztring& Name, size_t Pos)
+    size_t Find(const std::string& Name, size_t Pos)
     {
         if (First.empty())
         {
@@ -1677,23 +1677,23 @@ public:
     }
 
 private:
-    const std::vector<Ztring>& Names;
+    const std::vector<std::string>& Names;
     std::vector<size_t> First; // First line per hash
     std::vector<size_t> Next; // Per line, next line with the same hash
 
-    size_t Hash(const Ztring& Name) const { return std::hash<tstring>()(Name)&(First.size()-1); }
+    size_t Hash(const std::string& Name) const { return std::hash<std::string>()(Name)&(First.size()-1); }
 };
 
 //---------------------------------------------------------------------------
 // Links ("xxx LinkedTo_yyy_Pos") are replaced by the elements they link to, for one level of links
 // Names are the ones of the lines, return value is false if there is nothing to replace
-static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
+static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<std::string>& Names)
 {
     const Variant& Lines=Lines_;
     const size_t Lines_Size=Names.size();
     bool IsNeeded=false;
     for (size_t Pos=0; Pos<Lines_Size && !IsNeeded; Pos++)
-        IsNeeded=Lines[Pos].size()<=Info_Name_Text || Names[Pos].find(__T(" LinkedTo_"))!=string::npos;
+        IsNeeded=Lines[Pos].size()<=Info_Name_Text || Names[Pos].find(" LinkedTo_")!=string::npos;
     if (!IsNeeded)
         return false;
 
@@ -1701,12 +1701,12 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
     {
         size_t  Line; // Position of the original line
         size_t  Text; // Position of the line having the text, (size_t)-1 if it is the original line
-        Ztring  Name; // Empty if it is the name of the original line
+        std::string  Name; // Empty if it is the name of the original line
         bool    IsHidden;
     };
     std::vector<expanded_line> Expanded;
     std::vector<bool> IsHidden(Lines_Size);
-    const auto Append=[&](size_t Line, const Ztring& Name, size_t Text)
+    const auto Append=[&](size_t Line, const std::string& Name, size_t Text)
     {
         Expanded.push_back({Line, Text, Name, IsHidden[Line]});
     };
@@ -1720,48 +1720,47 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
             IsModified=true;
             continue;
         }
-        const Ztring& Name=Names[Pos];
+        const std::string& Name=Names[Pos];
 
         // Tree
-        const size_t Up_Pos=Name.find(__T(" LinkedTo_"));
-        if (Up_Pos==string::npos || Name.find(__T("_Pos"), Name.size()-4)!=Name.size()-4)
+        const size_t Up_Pos=Name.find(" LinkedTo_");
+        if (Up_Pos==string::npos || Name.find("_Pos", Name.size()-4)!=Name.size()-4)
         {
-            if (Up_Pos==string::npos || Name.size()<=11 || Name.find(__T("_Pos/String"), Name.size()-11)==Name.size()-11)
-                Append(Pos, Ztring(), (size_t)-1);
+            if (Up_Pos==string::npos || Name.size()<=11 || Name.find("_Pos/String", Name.size()-11)==Name.size()-11)
+                Append(Pos, std::string(), (size_t)-1);
             else
                 IsModified=true;
             continue;
         }
         IsModified=true;
-        Ztring Up=Name.substr(Up_Pos);
-        const auto IsComplementary=Up.FindAndReplace(__T("Complementary"), Ztring());
+        std::string Up=Name.substr(Up_Pos);
+        const bool IsComplementary=Up.find("Complementary")!=string::npos;
+        Text_Replace(Up, "Complementary", std::string());
 
         // Hide
-        const size_t ToHide=Index.Find(Name+__T("/String"), Pos+1);
+        const size_t ToHide=Index.Find(Name+"/String", Pos+1);
         if (ToHide!=(size_t)-1)
             IsHidden[ToHide]=true;
 
         // Expand
         size_t SpacesCount=1;
         size_t SpacesTestPos=Name.size()-Up.size();
-        while (SpacesTestPos && (SpacesTestPos=Name.rfind(__T(' '), SpacesTestPos-1))!=string::npos)
+        while (SpacesTestPos && (SpacesTestPos=Name.rfind(' ', SpacesTestPos-1))!=string::npos)
             SpacesCount++;
-        ZtringList L;
-        L.Separator_Set(0, __T(" + "));
-        L.Write(Lines[Pos][Info_Text].To_Ztring());
+        const auto L=Text_Split_Quotes(Lines[Pos][Info_Text].To_UTF8(), " + ");
         for (size_t i=0; i<L.size(); i++)
         {
-            Ztring ID=L[i];
-            const size_t ID_DashPos=ID.find(__T('-'));
-            Ztring ID2;
+            std::string ID=L[i];
+            const size_t ID_DashPos=ID.find('-');
+            std::string ID2;
             if (ID_DashPos!=string::npos)
             {
                 ID2=ID.substr(ID_DashPos+1);
                 ID.resize(ID_DashPos);
             }
-            const Ztring ToSearch=Up.substr(10, Up.find('_', 10)-10)+ID;
-            const Ztring ToSearchAlt=ToSearch+__T(" Alt");
-            Ztring ToSearch2=ToSearch;
+            const std::string ToSearch=Up.substr(10, Up.find('_', 10)-10)+ID;
+            const std::string ToSearchAlt=ToSearch+" Alt";
+            std::string ToSearch2=ToSearch;
             if (!ID2.empty())
                 ToSearch2=ToSearchAlt+ID2;
 
@@ -1771,27 +1770,27 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
                 // Append the sub-elements of the linked element
                 for (; j<Lines_Size; j++)
                 {
-                    const Ztring& Line_Name=Names[j];
+                    const std::string& Line_Name=Names[j];
 
                     // Stop if not the linked element
-                    if (Line_Name.rfind(ToSearch, 0)==string::npos && Line_Name[0]!=__T(' '))
+                    if (Line_Name.rfind(ToSearch, 0)==string::npos && Line_Name[0]!=' ')
                         break;
 
                     // Manage Alt parts when it is inside a list
                     if (Line_Name.rfind(ToSearchAlt, 0)!=string::npos)
                     {
-                        const size_t NextChar=Line_Name.find_first_not_of(__T("0123456789"), ToSearchAlt.size());
-                        if (NextChar==string::npos || Line_Name[NextChar]==__T(' '))
+                        const size_t NextChar=Line_Name.find_first_not_of("0123456789", ToSearchAlt.size());
+                        if (NextChar==string::npos || Line_Name[NextChar]==' ')
                         {
                             // Check if content is not in main and we have the right Alt
                             if (!ID2.empty() && Line_Name.rfind(ToSearch2, 0)==0)
                             {
-                                Ztring Name_Main=ToSearch;
+                                std::string Name_Main=ToSearch;
                                 if (Line_Name.size()>ToSearch2.size())
-                                    Name_Main+=__T(' ')+Line_Name.substr(ToSearch2.size()+1);
+                                    Name_Main+=' '+Line_Name.substr(ToSearch2.size()+1);
                                 if (Index.Find(Name_Main, Pos+1)>=j)
                                 {
-                                    Name_Main.insert(0, SpacesCount, __T(' '));
+                                    Name_Main.insert(0, SpacesCount, ' ');
                                     Append(j, Name_Main, (size_t)-1);
                                 }
                             }
@@ -1803,10 +1802,10 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
                     size_t Found=(size_t)-1;
                     if (!ID2.empty())
                     {
-                        const size_t Space=Line_Name.rfind(__T(' '));
+                        const size_t Space=Line_Name.rfind(' ');
                         if (Space!=string::npos || Line_Name==ToSearch)
                         {
-                            Ztring ToSearch3=ToSearch2;
+                            std::string ToSearch3=ToSearch2;
                             if (Space!=string::npos)
                                 ToSearch3+=Line_Name.substr(Space);
                             for (size_t k=Index.Find(ToSearch3, Pos+1); k!=(size_t)-1; k=Index.Find(ToSearch3, k+1))
@@ -1814,10 +1813,10 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
                                 Found=k;
                                 if (!Expanded.empty())
                                 {
-                                    const Ztring& Last=Expanded.back().Name.empty()?Names[Expanded.back().Line]:Expanded.back().Name;
-                                    if (Last.rfind(__T(" ChannelLayout" ))+14==Last.size()
-                                     && Names[k  ].rfind(__T(" Position_Polar"))+15==Names[k  ].size()
-                                     && Names[k-1].rfind(__T(" ChannelLayout" ))+14!=Names[k-1].size())
+                                    const std::string& Last=Expanded.back().Name.empty()?Names[Expanded.back().Line]:Expanded.back().Name;
+                                    if (Last.rfind(" ChannelLayout")+14==Last.size()
+                                     && Names[k  ].rfind(" Position_Polar")+15==Names[k  ].size()
+                                     && Names[k-1].rfind(" ChannelLayout")+14!=Names[k-1].size())
                                         Expanded.pop_back();
                                 }
                             }
@@ -1827,12 +1826,12 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
                     }
 
                     // Append
-                    Ztring Name_New=Line_Name;
+                    std::string Name_New=Line_Name;
                     if (!ID2.empty())
-                        Name_New.insert(ToSearch.size(), __T("-Alt")+ID2);
-                    Name_New.insert(0, SpacesCount, __T(' '));
+                        Name_New.insert(ToSearch.size(), "-Alt"+ID2);
+                    Name_New.insert(0, SpacesCount, ' ');
                     if (IsComplementary)
-                        Name_New.FindAndReplace(__T(" Object"), __T("ComplementaryObject"));
+                        Text_Replace(Name_New, " Object", "ComplementaryObject");
                     Append(j, Name_New, Found);
                 }
             }
@@ -1843,19 +1842,19 @@ static bool File_ExpandSubs_Level(Variant& Lines_, std::vector<Ztring>& Names)
 
     Variant Lines_New;
     Lines_New.reserve(Expanded.size());
-    std::vector<Ztring> Names_New;
+    std::vector<std::string> Names_New;
     Names_New.reserve(Expanded.size());
     for (auto& Item : Expanded)
     {
         Variant Line=Lines[Item.Line];
         if (Item.IsHidden)
-            Line(Info_Options)=Variant(Ztring(__T("N NT")));
+            Line(Info_Options)="N NT";
         if (Item.Text!=(size_t)-1)
             Line(Info_Text)=Lines[Item.Text][Info_Text];
         if (Item.Name.empty())
             Item.Name=Names[Item.Line];
         else
-            Line(Info_Name)=Variant(Item.Name);
+            Line(Info_Name)=Item.Name;
         Lines_New.push_back(std::move(Line));
         Names_New.push_back(std::move(Item.Name));
     }
@@ -1883,7 +1882,7 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
     }
     
     //Names of the lines, by kind of stream then by stream
-    std::vector<std::vector<std::vector<Ztring> > > Names(Source_More->size());
+    std::vector<std::vector<std::vector<std::string> > > Names(Source_More->size());
     for (size_t StreamKind=0; StreamKind<Source_More->size(); StreamKind++)
         for (const Variant& Lines : (*Source_More)[StreamKind])
         {
@@ -1892,7 +1891,7 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
             const size_t Lines_Size=Lines.size();
             Lines_Names.reserve(Lines_Size);
             for (size_t Pos=0; Pos<Lines_Size; Pos++)
-                Lines_Names.push_back(Lines[Pos][Info_Name].To_Ztring());
+                Lines_Names.push_back(Lines[Pos][Info_Name].To_UTF8());
         }
 
     if (File_ExpandSubs_Backup)
@@ -1921,19 +1920,19 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
         {
             Variant& Track=(*Source_More)[StreamKind][StreamPos];
             const size_t Track_Size=Track.size();
-            const std::vector<Ztring>& Track_Names=Names[StreamKind][StreamPos];
+            const std::vector<std::string>& Track_Names=Names[StreamKind][StreamPos];
             for (size_t Pos=0; Pos<Track_Size; Pos++)
             {
                 if (Track[Pos].size()>Info_Name_Text)
                 {
                     // Text
-                    Ztring Name=Track_Names[Pos];
+                    std::string Name=Track_Names[Pos];
                     size_t Spaces=0;
                     size_t i=0;
                     bool Nested=false;
                     for (;;)
                     {
-                        size_t j=Name.find(__T(' '), i);
+                        size_t j=Name.find(' ', i);
                         if (!j)
                             Nested=true;
                         if (j==(size_t)-1)
@@ -1951,29 +1950,27 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                         size_t PosPrevious=Pos;
                         if (PosPrevious)
                             PosPrevious--;
-                        while (PosPrevious && Track_Names[PosPrevious][0]==__T(' ')) // avoid injected lines
+                        while (PosPrevious && Track_Names[PosPrevious][0]==' ') // avoid injected lines
                             PosPrevious--;
                         if (!Nested && Pos && i>j && Name[i-j]==' ' && Track_Names[PosPrevious].size()>= i-j && (Track_Names[PosPrevious].size()==i-j || Track_Names[PosPrevious][i-j]==' ') && Name.substr(0, i-j) == Track_Names[PosPrevious].substr(0, i-j))
                             Nested=true;
                         if (Nested)
                             Name.erase(0, i);
-                        ZtringList Names;
+                        std::vector<std::string> Names;
                         vector<size_t> Numbers;
                         if (!Name.empty() && Pos+1<Track_Size)
                         {
-                            const Ztring& Name1=Track_Names[Pos+1];
+                            const std::string& Name1=Track_Names[Pos+1];
                             size_t Name1_SpacePos=i+Name.size();
-                            if (Name1_SpacePos<Name1.size() && Name1[Name1_SpacePos]==__T(' ') && Name==Name1.substr(i, Name.size()))
+                            if (Name1_SpacePos<Name1.size() && Name1[Name1_SpacePos]==' ' && Name==Name1.substr(i, Name.size()))
                             {
-                                ZtringList List;
-                                List.Separator_Set(0, __T("-"));
-                                List.Write(Name);
+                                const auto List=Text_Split_Quotes(Name, "-");
                                 for (size_t i=0; i<List.size(); i++)
                                 {
-                                    size_t Text_End=List[i].find_last_not_of(__T("0123456789"))+1;
+                                    size_t Text_End=List[i].find_last_not_of("0123456789")+1;
                                     if (Text_End!=List[i].size())
                                     {
-                                        Numbers.push_back(Ztring(List[i].substr(Text_End)).To_int64u()+1);
+                                        Numbers.push_back(Variant(List[i].substr(Text_End)).To_int64u()+1);
                                         Names.push_back(List[i].substr(0, Text_End));
                                     }
                                 }
@@ -1987,12 +1984,12 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                         for (size_t i=0; i<Names.size(); i++)
                         {
                             auto& Name=Names[i];
-                            Ztring TranslatedName=MediaInfoLib::Config.Language_Get(Name);
+                            std::string TranslatedName=MediaInfoLib::Config.Language_Get(Name);
                             if (!TranslatedName.empty())
                                 Name=TranslatedName;
                             if (Nested && !i)
-                                Name.insert(0, Spaces, __T(' '));
-                            if (Name.size()>1 && Name.back()==__T('_'))
+                                Name.insert(0, Spaces, ' ');
+                            if (Name.size()>1 && Name.back()=='_')
                             {
                                 auto Last2=Name[Name.size()-2];
                                 if (Last2>='0' && Last2<='9')
@@ -2000,11 +1997,16 @@ void MediaInfo_Config_MediaInfo::File_ExpandSubs_Update(void** Source)
                             }
                             auto& Number=Numbers[i];
                             if (Number)
-                                Name+=MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag"))+Ztring::ToZtring(Number);
+                                Name+=MediaInfoLib::Config.Language_Get("  Config_Text_NumberTag")+To_Text(Number);
                         }
-                        Names.Separator_Set(0, __T(" "));
-                        Names.Quote_Set(__T(""));
-                        Track(Pos)(Info_Name_Text)=Variant(Names.Read());
+                        std::string Name_Text;
+                        for (size_t i=0; i<Names.size(); i++)
+                        {
+                            if (i)
+                                Name_Text+=' ';
+                            Name_Text+=Names[i];
+                        }
+                        Track(Pos)(Info_Name_Text)=Name_Text;
                     }
                 }
             }
@@ -3062,7 +3064,7 @@ int64u MediaInfo_Config_MediaInfo::SubFile_StreamID_Get ()
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_MediaInfo::SubFile_IDs_Set (Ztring Value)
+void MediaInfo_Config_MediaInfo::SubFile_IDs_Set (const std::string& Value)
 {
     CriticalSectionLocker CSL(CS);
 
@@ -3070,7 +3072,7 @@ void MediaInfo_Config_MediaInfo::SubFile_IDs_Set (Ztring Value)
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config_MediaInfo::SubFile_IDs_Get ()
+std::string MediaInfo_Config_MediaInfo::SubFile_IDs_Get ()
 {
     CriticalSectionLocker CSL(CS);
 

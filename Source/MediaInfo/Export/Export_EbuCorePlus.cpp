@@ -1402,7 +1402,7 @@ void Provenance(jnode* Parent)
     jnode* Child=Parent->Object("ec:hasProvenance", "ec:Provenance");
     string Name="MediaInfoLib";
     if (!HideEnvironment)
-        Name+=' '+MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()).To_UTF8();
+        Name+=' '+Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string());
     Child->Object("ec:isAttributedTo", "ec:Agent")->String("ec:name", Name);
     if (!HideEnvironment)
     {
@@ -1420,7 +1420,7 @@ void Provenance(jnode* Parent)
 //---------------------------------------------------------------------------
 bool Export_EbuCorePlus_IsRequested()
 {
-    return MediaInfoLib::Config.Inform_Get()==__T("EBUCore+");
+    return MediaInfoLib::Config.Inform_Get()=="EBUCore+";
 }
 
 //***************************************************************************

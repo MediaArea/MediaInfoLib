@@ -171,24 +171,24 @@ Ztring File__Base::Get (stream_t StreamKind, size_t StreamNumber, size_t Paramet
 {
     //Check integrity
     if (StreamKind>=Stream_Max || StreamNumber>=(*Stream)[StreamKind].size() || Parameter>=MediaInfoLib::Config.Info_Get(StreamKind).size()+(StreamNumber>=(*Stream_More)[StreamKind].size()?0:(*Stream_More)[StreamKind][StreamNumber].size()) || KindOfInfo>=Info_Max)
-        return MediaInfoLib::Config.EmptyString_Get(); //Parameter is unknown
+        return Ztring(); //Parameter is unknown
 
     else if (Parameter<MediaInfoLib::Config.Info_Get(StreamKind).size())
     {
         //Optimization : KindOfInfo>Info_Text is in static lists
         if (KindOfInfo!=Info_Text)
-            return MediaInfoLib::Config.Info_Get(StreamKind)[Parameter][KindOfInfo]; //look for static information only
+            return Variant::To_Ztring(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo)); //look for static information only
         else if (Parameter<(*Stream)[StreamKind][StreamNumber].size())
             return (*Stream)[StreamKind][StreamNumber][Parameter].To_Ztring();
         else
-            return MediaInfoLib::Config.EmptyString_Get(); //This parameter is known, but not filled
+            return Ztring(); //This parameter is known, but not filled
     }
     else
     {
         if (((size_t)(Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()))<(*Stream_More)[StreamKind][StreamNumber].size() && ((size_t)KindOfInfo)<(*Stream_More)[StreamKind][StreamNumber][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()].size())
             return (*Stream_More)[StreamKind][StreamNumber][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()][KindOfInfo].To_Ztring();
         else
-            return MediaInfoLib::Config.EmptyString_Get(); //Not filled
+            return Ztring(); //Not filled
     }
 }
 
@@ -199,12 +199,12 @@ Ztring File__Base::Get (stream_t StreamKind, size_t StreamPos, const Ztring &Par
 
     //Check integrity
     if (StreamKind>=Stream_Max || StreamPos>=(*Stream)[StreamKind].size() || KindOfInfo>=Info_Max)
-        return MediaInfoLib::Config.EmptyString_Get();
-    if ((ParameterI=MediaInfoLib::Config.Info_Find(StreamKind, Parameter, KindOfSearch))==Error)
+        return Ztring();
+    if ((ParameterI=MediaInfoLib::Config.Info_Find(StreamKind, Variant(Parameter).To_UTF8(), KindOfSearch))==Error)
     {
         ParameterI=Stream_More_Line_Find((*Stream_More)[StreamKind][StreamPos], Parameter, KindOfSearch);
         if (ParameterI==Error)
-            return MediaInfoLib::Config.EmptyString_Get(); //Parameter is unknown
+            return Ztring(); //Parameter is unknown
         return (*Stream_More)[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_Ztring();
     }
 

@@ -603,7 +603,7 @@ void File__Analyze::Attachment(const char* MuxingMode, const std::string& Descri
     // MIME type without sub-type (e.g. "image/" in ID3v2), the one of the detected format is used
     std::string MimeType2(MimeType);
     if (!MimeType2.empty() && MimeType2.back() == '/') {
-        const auto Detected = Variant(MediaInfoLib::Config.Format_Get(MI.Retrieve(Stream_General, 0, General_Format), InfoFormat_InternetMediaType)).To_UTF8();
+        const auto Detected = MediaInfoLib::Config.Format_Get(MI.Retrieve(Stream_General, 0, General_Format).To_UTF8(), InfoFormat_InternetMediaType);
         if (!Detected.compare(0, MimeType2.size(), MimeType2))
             MimeType2 = Detected;
     }
@@ -3184,8 +3184,8 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
 
     //Filling basic info
     Fill(StreamKind_Last, StreamPos_Last, (size_t)General_Count, Count_Get(StreamKind_Last, StreamPos_Last));
-    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind, Variant(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text)));
-    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind_String, MediaInfoLib::Config.Language_Get(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text).To_UTF8()), true);
+    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind, MediaInfoLib::Config.Info_Get(StreamKind_Last, General_StreamKind, Info_Text));
+    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind_String, MediaInfoLib::Config.Language_Get(MediaInfoLib::Config.Info_Get(StreamKind_Last, General_StreamKind, Info_Text)), true);
     size_t Count=Count_Get(StreamKind_Last);
     for (size_t Pos=Count==2?0:StreamPos_Last; Pos<Count; Pos++) //Only the shifted streams, or all streams if the position is no longer alone
     {
@@ -3416,13 +3416,13 @@ struct File__Analyze::fill_value
     //One more value in a field, which has at least one value
     void Add_To(Variant& Item)
     {
-        const Ztring Separator=MediaInfoLib::Config.TagSeparator_Get();
-        if (Separator!=__T(" / "))
+        const std::string Separator=MediaInfoLib::Config.TagSeparator_Get();
+        if (Separator!=" / ")
         {
             //The text of a list is always with the default separator
             std::string Whole;
             Item.Append(Whole);
-            Variant(Separator).Append(Whole);
+            Whole+=Separator;
             Whole+=operator()();
             Item=Variant::From_Text(Whole);
             return;
@@ -3599,7 +3599,7 @@ static bool Fill_IsCompared(stream_t StreamKind, size_t Parameter)
 //---------------------------------------------------------------------------
 static bool Fill_IsDeprecated(stream_t StreamKind, size_t Parameter)
 {
-    return !MediaInfoLib::Config.Legacy_Get() && MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Info)==__T("Deprecated");
+    return !MediaInfoLib::Config.Legacy_Get() && MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Info)=="Deprecated";
 }
 
 //---------------------------------------------------------------------------
@@ -3620,6 +3620,7 @@ static std::string CarriageReturn_Replace(std::string Value, const std::string& 
 
 //---------------------------------------------------------------------------
 // Text as it is stored: UTF-8, a lone surrogate (e.g. a byte of a file name which is not valid) is kept as 3 bytes
+#ifdef WINDOWS
 static std::string Text_Stored(const Ztring& Value)
 {
     #if defined(UNICODE) || defined (_UNICODE)
@@ -3634,6 +3635,7 @@ static std::string Text_Stored(const Ztring& Value)
         return Value;
     #endif
 }
+#endif //WINDOWS
 
 //---------------------------------------------------------------------------
 // Bytes of the character if it is valid as it is (no overlong sequence, no surrogate, no value after U+10FFFF), else 0
@@ -4138,10 +4140,10 @@ void File__Analyze::Fill_Text (stream_t StreamKind, size_t StreamPos, size_t Par
     //Handling values with \r\n inside
     if (Value.find_first_of("\r\n")!=string::npos)
     {
-        const Ztring CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
+        const std::string CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
         if (!CarriageReturnReplace.empty())
         {
-            Fill_Text(StreamKind, StreamPos, Parameter, CarriageReturn_Replace(Value, Text_Stored(CarriageReturnReplace)), Replace);
+            Fill_Text(StreamKind, StreamPos, Parameter, CarriageReturn_Replace(Value, CarriageReturnReplace), Replace);
             return;
         }
     }
@@ -5012,10 +5014,10 @@ void File__Analyze::Fill_Text (stream_t StreamKind, size_t StreamPos, const char
     //Handling values with \r\n inside
     if (Value.find_first_of("\r\n")!=string::npos)
     {
-        const Ztring CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
+        const std::string CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
         if (!CarriageReturnReplace.empty())
         {
-            Fill_Text(StreamKind, StreamPos, Parameter, CarriageReturn_Replace(Value, Text_Stored(CarriageReturnReplace)), Replace);
+            Fill_Text(StreamKind, StreamPos, Parameter, CarriageReturn_Replace(Value, CarriageReturnReplace), Replace);
             return;
         }
     }
@@ -5690,24 +5692,24 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, size_t Paramet
         if (MediaInfoLib::Config.ReadByHuman_Get())
         {
             //Strings
-            const Ztring &List_Measure_Value=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
-                 if (List_Measure_Value==__T(" byte"))
+            const std::string &List_Measure_Value=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure);
+                 if (List_Measure_Value==" byte")
             {
-                const Ztring &Temp=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Name);
-                size_t List_Size=Temp.find(__T("StreamSize"))==string::npos?5:7; //for /String5, with percentage, and proportion
+                const std::string &Temp=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Name);
+                size_t List_Size=Temp.find("StreamSize")==string::npos?5:7; //for /String5, with percentage, and proportion
                 for (size_t Pos=Parameter+1; Pos<=Parameter+List_Size; Pos++)
                     (*Stream)[StreamKind][StreamPos].Clear(Pos);
             }
-            else if (List_Measure_Value==__T(" bps") || List_Measure_Value==__T(" Hz"))
+            else if (List_Measure_Value==" bps" || List_Measure_Value==" Hz")
             {
                 (*Stream)[StreamKind][StreamPos].Clear(Parameter+1);
             }
-            else if (List_Measure_Value==__T(" ms"))
+            else if (List_Measure_Value==" ms")
             {
                 for (size_t Pos=Parameter+1; Pos<=Parameter+6; Pos++)
                     (*Stream)[StreamKind][StreamPos].Clear(Pos);
             }
-            else if (List_Measure_Value==__T("Yes"))
+            else if (List_Measure_Value=="Yes")
             {
                 (*Stream)[StreamKind][StreamPos].Clear(Parameter+1);
             }
@@ -5715,7 +5717,7 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, size_t Paramet
             {
                 (*Stream)[StreamKind][StreamPos].Clear(Parameter+1);
             }
-            else if (Parameter+1<(*Stream)[StreamKind][StreamPos].size() && MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter+1, Info_Name).find(__T("/String"))!=string::npos)
+            else if (Parameter+1<(*Stream)[StreamKind][StreamPos].size() && MediaInfoLib::Config.Info_Get(StreamKind, Parameter+1, Info_Name).find("/String")!=string::npos)
             {
                 (*Stream)[StreamKind][StreamPos].Clear(Parameter+1);
             }
@@ -5982,7 +5984,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
                     if (ToFill_Value==ToFill_FromContainer)
                     {
                         if (!Retrieve_Value(StreamKind, StreamPos_To, Pos1).Text_IsSame(ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos1)))
-                            Fill(StreamKind, StreamPos_To, Pos1, Retrieve_Value(StreamKind, StreamPos_To, Pos1).To_UTF8()+MediaInfoLib::Config.TagSeparator_Get().To_UTF8()+ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos1).To_UTF8(), true);
+                            Fill(StreamKind, StreamPos_To, Pos1, Retrieve_Value(StreamKind, StreamPos_To, Pos1).To_UTF8()+MediaInfoLib::Config.TagSeparator_Get()+ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos1).To_UTF8(), true);
                     }
                     else
                     {
@@ -6123,7 +6125,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             {
                 const auto& Value=ToAdd.Retrieve(Stream_Image, StreamPos_From, i);
                 if (!Value.empty())
-                    HDR_ToAdd[MediaInfoLib::Config.Info_Get(Stream_Image, i, Info_Name).To_UTF8()]=Value;
+                    HDR_ToAdd[MediaInfoLib::Config.Info_Get(Stream_Image, i, Info_Name)]=Value;
             }
             Fill(Stream_Image, StreamPos_To, i, HDR_Temp[i-Image_HDR_Format], true);
         }
@@ -7286,7 +7288,7 @@ void File__Analyze::Streams_Finish_Tags()
             Tags();
             for (size_t Pos=0; Format && Pos<Titles_Size; Pos++)
                 if (WasEmpty[Pos] && !Retrieve_IsEmpty(Stream_General, 0, Titles[Pos]))
-                    Sources[MediaInfoLib::Config.Info_Get(Stream_General, Titles[Pos], Info_Name).To_UTF8()]=(tags_format)(Format-1);
+                    Sources[MediaInfoLib::Config.Info_Get(Stream_General, Titles[Pos], Info_Name)]=(tags_format)(Format-1);
         }
         for (tags_item& Item : Tags_ToMerge)
         {
@@ -8028,7 +8030,7 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
             }
             if (!BitRateS.empty())
             {
-                std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure);
                 Measure.insert(1, "K");
                 List2.push_back(MediaInfoLib::Config.Language_Get(BitRateS, Measure, true));
             }
@@ -8037,24 +8039,24 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
                 //Standard
                 if (BitRate>10000000000LL)
                 {
-                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure);
                     Measure.insert(1, "G");
                     List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(((float)BitRate)/1000000000, BitRate>100000000000LL?0:1), Measure, true));
                 }
                 else if (BitRate>10000000)
                 {
-                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure);
                     Measure.insert(1, "M");
                     List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(((float)BitRate)/1000000, BitRate>100000000?0:1), Measure, true));
                 }
                 else if (BitRate>10000)
                 {
-                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure);
                     Measure.insert(1, "K");
                     List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(((float)BitRate)/1000, BitRate>100000?0:1), Measure, true));
                 }
                 else
-                    List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(BitRate), MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8(), true));
+                    List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(BitRate), MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure), true));
             }
         }
     }
@@ -8084,7 +8086,7 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
     for (size_t Pos=0; Pos<List.size(); Pos++)
     {
         //Filling
-        List2.push_back(MediaInfoLib::Config.Language_Get(List[Pos], MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8()));
+        List2.push_back(MediaInfoLib::Config.Language_Get(List[Pos], MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure)));
 
         //Special case : Audio Channels with ChannelMode
         if (StreamKind==Stream_Audio && Parameter==Audio_Channel_s_)

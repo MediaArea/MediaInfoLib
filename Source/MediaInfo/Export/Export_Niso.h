@@ -27,7 +27,7 @@ public :
     Export_Niso ();
     ~Export_Niso ();
 
-    std::string Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataValues=Ztring(), Ztring ExternalMetaDataConfig=Ztring());
+    std::string Transform(MediaInfo_Internal &MI, const std::string& ExternalMetadataValues=std::string(), const std::string& ExternalMetaDataConfig=std::string());
 };
 
 } //NameSpace

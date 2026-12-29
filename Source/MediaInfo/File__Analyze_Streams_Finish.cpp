@@ -2286,13 +2286,10 @@ void File__Analyze::Streams_Finish_Global()
     #if MEDIAINFO_ADVANCED
         if (MediaInfoLib::Config.ExternalMetaDataConfig_Get().empty()) // ExternalMetadata is used directly only if there is no ExternalMetadata config (=another format)
         {
-            Ztring ExternalMetadata=MediaInfoLib::Config.ExternalMetadata_Get();
+            const std::string ExternalMetadata=MediaInfoLib::Config.ExternalMetadata_Get();
             if (!ExternalMetadata.empty())
             {
-                ZtringListList List;
-                List.Separator_Set(0, MediaInfoLib::Config.LineSeparator_Get());
-                List.Separator_Set(1, __T(";"));
-                List.Write(ExternalMetadata);
+                const text_table List=Text_Table(ExternalMetadata, MediaInfoLib::Config.LineSeparator_Get());
 
                 for (size_t i=0; i<List.size(); i++)
                 {
@@ -2308,7 +2305,7 @@ void File__Analyze::Streams_Finish_Global()
                         continue;
                     }
 
-                    Ztring StreamKindZ=Ztring(List[i][0]).MakeLowerCase();
+                    const std::string StreamKindS=Text_LowerCase(List[i][0]);
                     stream_t StreamKind;
                     size_t   Offset;
                     if (List[i].size()<4)
@@ -2319,23 +2316,23 @@ void File__Analyze::Streams_Finish_Global()
                     else
                     {
                         Offset=0;
-                             if (StreamKindZ==__T("general"))   StreamKind=Stream_General;
-                        else if (StreamKindZ==__T("video"))     StreamKind=Stream_Video;
-                        else if (StreamKindZ==__T("audio"))     StreamKind=Stream_Audio;
-                        else if (StreamKindZ==__T("text"))      StreamKind=Stream_Text;
-                        else if (StreamKindZ==__T("other"))     StreamKind=Stream_Other;
-                        else if (StreamKindZ==__T("image"))     StreamKind=Stream_Image;
-                        else if (StreamKindZ==__T("menu"))      StreamKind=Stream_Menu;
+                             if (StreamKindS=="general")   StreamKind=Stream_General;
+                        else if (StreamKindS=="video")     StreamKind=Stream_Video;
+                        else if (StreamKindS=="audio")     StreamKind=Stream_Audio;
+                        else if (StreamKindS=="text")      StreamKind=Stream_Text;
+                        else if (StreamKindS=="other")     StreamKind=Stream_Other;
+                        else if (StreamKindS=="image")     StreamKind=Stream_Image;
+                        else if (StreamKindS=="menu")      StreamKind=Stream_Menu;
                         else
                         {
                             MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "Invalid column 0 for external metadata");
                             continue;
                         }
                     }
-                    size_t StreamPos=(size_t)List[i][1].To_int64u();
-                    bool ShouldReplace=List[i].size()>4-Offset && List[i][4-Offset].To_int64u();
-                    if (ShouldReplace || Retrieve_IsEmpty(StreamKind, StreamPos, List[i][2-Offset].To_UTF8().c_str()))
-                        Fill(StreamKind, StreamPos, List[i][2-Offset].To_UTF8().c_str(), Variant(List[i][3-Offset]), ShouldReplace);
+                    size_t StreamPos=(size_t)Variant(List[i][1]).To_int64u();
+                    bool ShouldReplace=List[i].size()>4-Offset && Variant(List[i][4-Offset]).To_int64u();
+                    if (ShouldReplace || Retrieve_IsEmpty(StreamKind, StreamPos, List[i][2-Offset].c_str()))
+                        Fill(StreamKind, StreamPos, List[i][2-Offset].c_str(), List[i][3-Offset], ShouldReplace);
                 }
             }
         }
@@ -5777,14 +5774,14 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
     const string Value=Retrieve_Value(StreamKind, StreamPos, Parameter).To_UTF8();
 
     //Strings
-    const Ztring &List_Measure_Value=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
-            if (List_Measure_Value==__T(" byte"))
+    const std::string &List_Measure_Value=MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Measure);
+            if (List_Measure_Value==" byte")
         FileSize_FileSize123(StreamKind, StreamPos, Parameter);
-    else if (List_Measure_Value==__T(" bps") || List_Measure_Value==__T(" Hz"))
+    else if (List_Measure_Value==" bps" || List_Measure_Value==" Hz")
         Kilo_Kilo123(StreamKind, StreamPos, Parameter);
-    else if (List_Measure_Value==__T(" ms"))
+    else if (List_Measure_Value==" ms")
         Duration_Duration123(StreamKind, StreamPos, Parameter);
-    else if (List_Measure_Value==__T("Yes"))
+    else if (List_Measure_Value=="Yes")
         YesNo_YesNo(StreamKind, StreamPos, Parameter);
     else
         Value_Value123(StreamKind, StreamPos, Parameter);

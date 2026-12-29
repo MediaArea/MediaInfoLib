@@ -749,7 +749,7 @@ void File_MpegTs::Streams_Update_Programs_Reset()
         while (size_t Count=Count_Get((stream_t)StreamKind))
             Stream_Erase((stream_t)StreamKind, Count-1);
         if (!IsSub)
-            Clear(Stream_General, 0, (Variant(MediaInfoLib::Config.Info_Get((stream_t)StreamKind).Read(General_StreamKind, Info_Text)).To_UTF8()+"Count").c_str());
+            Clear(Stream_General, 0, (MediaInfoLib::Config.Info_Get((stream_t)StreamKind, General_StreamKind, Info_Text)+"Count").c_str());
         IsReset=true;
     }
     if (!IsReset)

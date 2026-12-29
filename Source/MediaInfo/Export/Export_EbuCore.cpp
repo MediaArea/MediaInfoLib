@@ -1416,7 +1416,7 @@ void EbuCore_Transform_Metadata(Node* Parent, MediaInfo_Internal &MI, size_t Str
 }
 
 //---------------------------------------------------------------------------
-string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const Ztring& ExternalMetadataValues, const Ztring& ExternalMetaDataConfig)
+string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const std::string& ExternalMetadataValues, const std::string& ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
@@ -1472,7 +1472,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         Node_CoreMain->Add_Attribute("version", "1.8");
         Node_CoreMain->Add_Attribute("writingLibraryName", "MediaInfoLib");
         if (!HideEnvironment)
-            Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()).To_UTF8());
+            Node_CoreMain->Add_Attribute("writingLibraryVersion", Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string()));
     }
     if (!HideEnvironment)
     {
@@ -1504,7 +1504,7 @@ string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
             return string();
         }
 
-        if (!ExternalMetadata(Variant(FileName).To_Ztring(), ExternalMetadataValues, ExternalMetaDataConfig, ZtringList(__T("ebucore:ebuCoreMain;ebucore:coreMetadata")), __T("ebucore:format"), Node_CoreMetadata, Node_Format))
+        if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig, {"ebucore:ebuCoreMain", "ebucore:coreMetadata"}, "ebucore:format", Node_CoreMetadata, Node_Format))
         {
             delete Node_CoreMain;
             delete Node_Format;

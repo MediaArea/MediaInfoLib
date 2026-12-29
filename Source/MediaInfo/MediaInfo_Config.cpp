@@ -141,9 +141,8 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 const Char*  MediaInfo_Version=__T("MediaInfoLib - v26.12");
 const Char*  MediaInfo_Url=__T("http://MediaArea.net/MediaInfo");
-      Ztring EmptyZtring;       //Use it when we can't return a reference to a true Ztring
-const Ztring EmptyZtring_Const; //Use it when we can't return a reference to a true Ztring, const version
-const ZtringListList EmptyZtringListList_Const; //Use it when we can't return a reference to a true ZtringListList, const version
+static const std::string EmptyString_Const; //Use it when we can't return a reference to a true string
+static const text_table EmptyTable_Const; //Use it when we can't return a reference to a true table
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -299,14 +298,14 @@ void MediaInfo_Config_Codec                   (InfoTable &Info);
 void MediaInfo_Config_DefaultLanguage         (InfoTable &Info);
 void MediaInfo_Config_Iso639_1                (InfoTable &Info);
 void MediaInfo_Config_Iso639_2                (InfoTable &Info);
-void MediaInfo_Config_General                 (ZtringListList &Info);
-void MediaInfo_Config_Video                   (ZtringListList &Info);
-void MediaInfo_Config_Audio                   (ZtringListList &Info);
-void MediaInfo_Config_Text                    (ZtringListList &Info);
-void MediaInfo_Config_Other                   (ZtringListList &Info);
-void MediaInfo_Config_Image                   (ZtringListList &Info);
-void MediaInfo_Config_Menu                    (ZtringListList &Info);
-void MediaInfo_Config_Summary                 (ZtringListList &Info);
+void MediaInfo_Config_General                 (text_table &Info);
+void MediaInfo_Config_Video                   (text_table &Info);
+void MediaInfo_Config_Audio                   (text_table &Info);
+void MediaInfo_Config_Text                    (text_table &Info);
+void MediaInfo_Config_Other                   (text_table &Info);
+void MediaInfo_Config_Image                   (text_table &Info);
+void MediaInfo_Config_Menu                    (text_table &Info);
+void MediaInfo_Config_Summary                 (text_table &Info);
 void MediaInfo_Config_Format                  (InfoTable &Info);
 void MediaInfo_Config_Library_DivX            (InfoTable &Info);
 void MediaInfo_Config_Library_XviD            (InfoTable &Info);
@@ -455,8 +454,8 @@ void MediaInfo_Config::Init(bool Force)
         AcquisitionDataOutputMode=Export_EbuCore::AcquisitionDataOutputMode_Default;
     #endif //defined(MEDIAINFO_EBUCORE_YES)
     #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES)
-        ExternalMetadata=Ztring();
-        ExternalMetaDataConfig=Ztring();
+        ExternalMetadata.clear();
+        ExternalMetaDataConfig.clear();
     #endif //defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES)
 
     Complete=0;
@@ -485,13 +484,13 @@ void MediaInfo_Config::Init(bool Force)
     LegacyStreamDisplay=false;
     SkipBinaryData=false;
     Demux=0;
-    LineSeparator=EOL;
-    ColumnSeparator=__T(";");
-    TagSeparator=__T(" / ");
-    Quote=__T("\"");
-    DecimalPoint=__T(".");
-    ThousandsPoint=Ztring();
-    CarriageReturnReplace=__T(" / ");
+    LineSeparator=Variant(EOL).To_UTF8();
+    ColumnSeparator=";";
+    TagSeparator=" / ";
+    Quote="\"";
+    DecimalPoint=".";
+    ThousandsPoint.clear();
+    CarriageReturnReplace=" / ";
     #if MEDIAINFO_CONFORMANCE
         Conformance_Limit=32;
         Conformance_Structured=false;
@@ -529,7 +528,7 @@ void MediaInfo_Config::Init(bool Force)
 
     }
 
-    ZtringListList ZLL1; Language_Set(ZLL1);
+    Language_Set(text_table());
 }
 
 //***************************************************************************
@@ -667,11 +666,13 @@ static String _DecodeEscapeC(String::const_iterator first, String::const_iterato
     return decoded;
 }
 
+static std::string Text_Table_Join_NoQuotes(const text_table& Table, const char* LineSeparator, const char* Separator);
+
 Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
 {
     {
     CriticalSectionLocker CSL(CS);
-    SubFile_Config(Option)=Value_Raw;
+    Text_Table_Set(SubFile_Config, Variant(Option).To_UTF8(), Variant(Value_Raw).To_UTF8());
     }
 
     String Option_Lower(Option);
@@ -713,6 +714,8 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     }
     else
         Value=Value_Raw;
+
+    const std::string Text=Variant(Value).To_UTF8(); //The configuration is in UTF-8
 
     if (Option_Lower.empty())
     {
@@ -814,7 +817,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("parseonlyknownextensions"))
     {
         #if MEDIAINFO_ADVANCED
-            ParseOnlyKnownExtensions_Set(Value);
+            ParseOnlyKnownExtensions_Set(Text);
             return Ztring();
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
@@ -823,7 +826,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("parseonlyknownextensions_get"))
     {
         #if MEDIAINFO_ADVANCED
-            return ParseOnlyKnownExtensions_Get();
+            return Variant::To_Ztring(ParseOnlyKnownExtensions_Get());
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
         #endif // MEDIAINFO_ADVANCED
@@ -831,7 +834,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("parseonlyknownextensions_getlist"))
     {
         #if MEDIAINFO_ADVANCED
-            return ParseOnlyKnownExtensions_GetList_String();
+            return Variant::To_Ztring(ParseOnlyKnownExtensions_GetList_String());
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
         #endif // MEDIAINFO_ADVANCED
@@ -840,9 +843,9 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     {
         #if MEDIAINFO_ADVANCED
             if (Value==__T("0"))
-                ParseOnlyKnownExtensions_Set(__T("1"));
+                ParseOnlyKnownExtensions_Set("1");
             else
-                ParseOnlyKnownExtensions_Set(Ztring());
+                ParseOnlyKnownExtensions_Set(std::string());
             return Ztring();
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
@@ -861,7 +864,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     }
     if (Option_Lower==__T("showfiles_set"))
     {
-        ShowFiles_Set(Value.c_str());
+        ShowFiles_Set(Text_Table(Text));
         return Ztring();
     }
     if (Option_Lower==__T("readbyhuman"))
@@ -920,129 +923,127 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     }
     if (Option_Lower==__T("lineseparator"))
     {
-        LineSeparator_Set(Value);
+        LineSeparator_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("lineseparator_get"))
     {
-        return LineSeparator_Get();
+        return Variant::To_Ztring(LineSeparator_Get());
     }
     if (Option_Lower==__T("version"))
     {
-        Version_Set(Value);
+        Version_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("version_get"))
     {
-        return Version_Get();
+        return Variant::To_Ztring(Version_Get());
     }
     if (Option_Lower==__T("columnseparator"))
     {
-        ColumnSeparator_Set(Value);
+        ColumnSeparator_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("columnseparator_get"))
     {
-        return ColumnSeparator_Get();
+        return Variant::To_Ztring(ColumnSeparator_Get());
     }
     if (Option_Lower==__T("tagseparator"))
     {
-        TagSeparator_Set(Value);
+        TagSeparator_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("tagseparator_get"))
     {
-        return TagSeparator_Get();
+        return Variant::To_Ztring(TagSeparator_Get());
     }
     if (Option_Lower==__T("quote"))
     {
-        Quote_Set(Value);
+        Quote_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("quote_get"))
     {
-        return Quote_Get();
+        return Variant::To_Ztring(Quote_Get());
     }
     if (Option_Lower==__T("decimalpoint"))
     {
-        DecimalPoint_Set(Value);
+        DecimalPoint_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("decimalpoint_get"))
     {
-        return DecimalPoint_Get();
+        return Variant::To_Ztring(DecimalPoint_Get());
     }
     if (Option_Lower==__T("thousandspoint"))
     {
-        ThousandsPoint_Set(Value);
+        ThousandsPoint_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("thousandspoint_get"))
     {
-        return ThousandsPoint_Get();
+        return Variant::To_Ztring(ThousandsPoint_Get());
     }
     if (Option_Lower==__T("carriagereturnreplace"))
     {
         if (Value.find_first_of(__T("\r\n"))!=string::npos)
             return __T("\\r or \\n in CarriageReturnReplace is not supported");
-        CarriageReturnReplace_Set(Value);
+        CarriageReturnReplace_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("carriagereturnreplace_get"))
     {
-        return CarriageReturnReplace_Get();
+        return Variant::To_Ztring(CarriageReturnReplace_Get());
     }
     if (Option_Lower==__T("streammax"))
     {
-        ZtringListList StreamMax=Value.c_str();
-        StreamMax_Set(StreamMax);
+        StreamMax_Set(Text_Table(Text));
         return Ztring();
     }
     if (Option_Lower==__T("streammax_get"))
     {
-        return StreamMax_Get();
+        return Variant::To_Ztring(StreamMax_Get());
     }
     if (Option_Lower==__T("language"))
     {
-        ZtringListList Language=Value.c_str();
-        Language_Set(Language);
+        Language_Set(Text_Table(Text));
         return Ztring();
     }
     if (Option_Lower==__T("language_format"))
     {
         if (Value.empty()) return __T("1"); // Interface version, also usable with older DLLs.
-        return Language_Format(ZtringListList(Value));
+        return Variant::To_Ztring(Language_Format(Text_Table(Text)));
     }
     if (Option_Lower==__T("language_get"))
     {
-        return Language_Get();
+        return Variant::To_Ztring(Language_Get());
     }
     if (Option_Lower==__T("inform"))
     {
-        Inform_Set(Value.c_str());
+        Inform_Set(Text_Table(Text));
         return Ztring();
     }
     if (Option_Lower==__T("output"))
     {
-        Inform_Set(Value.c_str());
+        Inform_Set(Text_Table(Text));
         return Ztring();
     }
     if (Option_Lower==__T("inform_get"))
     {
-        return Inform_Get();
+        return Variant::To_Ztring(Inform_Get());
     }
     if (Option_Lower==__T("output_get"))
     {
-        return Inform_Get();
+        return Variant::To_Ztring(Inform_Get());
     }
     if (Option_Lower==__T("inform_replace"))
     {
-        Inform_Replace_Set(Value.c_str());
+        Inform_Replace_Set(Text_Table(Text));
         return Ztring();
     }
     if (Option_Lower==__T("inform_replace_get"))
     {
-        return Inform_Get();
+        return Variant::To_Ztring(Inform_Get());
     }
     if (Option_Lower==__T("inform_version"))
     {
@@ -1083,15 +1084,15 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     #if MEDIAINFO_ADVANCED
         if (Option_Lower==__T("cover_data"))
         {
-            return Cover_Data_Set(Value.c_str());
+            return Variant::To_Ztring(Cover_Data_Set(Text));
         }
         if (Option_Lower==__T("cover_data_get"))
         {
-            return Cover_Data_Get();
+            return Variant::To_Ztring(Cover_Data_Get());
         }
         if (Option_Lower==__T("mesh_vertex_data"))
         {
-            return Flags_Enable_Mesh_Vertex_Data_Set(Value.c_str());
+            return Variant::To_Ztring(Flags_Enable_Mesh_Vertex_Data_Set(Text));
         }
         if (Option_Lower==__T("mesh_vertex_data_get"))
         {
@@ -1101,7 +1102,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     #if MEDIAINFO_ADVANCED && defined(MEDIAINFO_FILE_YES)
         if (Option_Lower==__T("enable_ffmpeg"))
         {
-            return Enable_FFmpeg_Set(Value.To_int8u()?true:false);
+            return Variant::To_Ztring(Enable_FFmpeg_Set(Value.To_int8u()?true:false));
         }
         if (Option_Lower==__T("enable_ffmpeg_get"))
         {
@@ -1111,19 +1112,19 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     #if MEDIAINFO_COMPRESS
         if (Option_Lower==__T("inform_compress"))
         {
-            return Inform_Compress_Set(Value.c_str());
+            return Variant::To_Ztring(Inform_Compress_Set(Text));
         }
         if (Option_Lower==__T("inform_compress_get"))
         {
-            return Inform_Compress_Get();
+            return Variant::To_Ztring(Inform_Compress_Get());
         }
         if (Option_Lower==__T("input_compressed"))
         {
-            return Input_Compressed_Set(Value.c_str());
+            return Variant::To_Ztring(Input_Compressed_Set(Text));
         }
         if (Option_Lower==__T("input_compressed_get"))
         {
-            return Input_Compressed_Get();
+            return Variant::To_Ztring(Input_Compressed_Get());
         }
     #endif //MEDIAINFO_COMPRESS
     if (Option_Lower==__T("details")) //Legacy for trace_level
@@ -1146,17 +1147,17 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     }
     if (Option_Lower==__T("trace_level"))
     {
-        Trace_Level_Set(Value);
-        if (Inform_Get()==__T("MAXML"))
+        Trace_Level_Set(Text_Table(Text));
+        if (Inform_Get()=="MAXML")
             Trace_Format_Set(Trace_Format_XML); // All must be XML
-        if (Inform_Get()==__T("XML") || Inform_Get()==__T("MAXML"))
+        if (Inform_Get()=="XML" || Inform_Get()=="MAXML")
         {
-            Inform_Set(Ztring());
+            Inform_Set(text_table());
             Trace_Format_Set(Trace_Format_XML); // TODO: better coherency in options
         }
-        if (Inform_Get()==__T("MICRO_XML"))
+        if (Inform_Get()=="MICRO_XML")
         {
-            Inform_Set(Ztring());
+            Inform_Set(text_table());
             Trace_Format_Set(Trace_Format_MICRO_XML);
         }
         return Ztring();
@@ -1221,68 +1222,66 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     }
     if (Option_Lower==__T("detailsmodificator"))
     {
-        Trace_Modificator_Set(Value);
+        Trace_Modificator_Set(Text_Split_Quotes(Text, ";"));
         return Ztring();
     }
     if (Option_Lower==__T("detailsmodificator_get"))
     {
-        return Trace_Modificator_Get(Value);
+        return Variant::To_Ztring(Trace_Modificator_Get(Text));
     }
     if (Option_Lower==__T("hideparameter"))
     {
-        return HideShowParameter(Value, __T('N'));
+        return Variant::To_Ztring(HideShowParameter(Text, 'N'));
     }
     if (Option_Lower==__T("showparameter"))
     {
-        return HideShowParameter(Value, __T('Y'));
+        return Variant::To_Ztring(HideShowParameter(Text, 'Y'));
     }
     if (Option_Lower==__T("info_parameters"))
     {
-        ZtringListList ToReturn=Info_Parameters_Get();
+        text_table ToReturn=Info_Parameters_Get();
 
         //Adapt first column
-        for (size_t Pos=0; Pos<ToReturn.size(); Pos++)
+        for (auto& Line : ToReturn)
         {
-            Ztring &C1=ToReturn(Pos, 0);
-            if (!ToReturn(Pos, 1).empty())
+            if (Line.size()<2)
+                Line.resize(2);
+            if (!Line[1].empty())
             {
-                C1.resize(25, ' ');
-                ToReturn(Pos, 0)=C1 + __T(" :");
+                Line[0].resize(25, ' ');
+                Line[0]+=" :";
             }
         }
 
-        ToReturn.Separator_Set(0, LineSeparator_Get());
-        ToReturn.Separator_Set(1, __T(" "));
-        ToReturn.Quote_Set(Ztring());
-        return ToReturn.Read();
+        return Variant::To_Ztring(Text_Table_Join_NoQuotes(ToReturn, LineSeparator_Get().c_str(), " "));
     }
     if (Option_Lower==__T("info_outputformats"))
     {
-        return Info_OutputFormats_Get(BasicFormat_Text);
+        return Variant::To_Ztring(Info_OutputFormats_Get(BasicFormat_Text));
     }
     if (Option_Lower==__T("info_outputformats_csv"))
     {
-        return Info_OutputFormats_Get(BasicFormat_CSV);
+        return Variant::To_Ztring(Info_OutputFormats_Get(BasicFormat_CSV));
     }
     if (Option_Lower==__T("info_outputformats_json"))
     {
-        return Info_OutputFormats_Get(BasicFormat_JSON);
+        return Variant::To_Ztring(Info_OutputFormats_Get(BasicFormat_JSON));
     }
     if (Option_Lower==__T("info_parameters_csv"))
     {
-        return Info_Parameters_Get(Value==__T("Complete"));
+        return Variant::To_Ztring(Text_Table_Join(Info_Parameters_Get(Text=="Complete")));
     }
     if (Option_Lower==__T("info_codecs"))
     {
-        return Info_Codecs_Get();
+        return Variant::To_Ztring(Info_Codecs_Get());
     }
     if (Option_Lower==__T("info_version"))
     {
-        return Info_Version_Get();
+        return Variant::To_Ztring(Info_Version_Get());
     }
     if (Option_Lower==__T("info_url"))
     {
-        return Info_Url_Get();
+        return Variant::To_Ztring(Info_Url_Get());
     }
     if (Option_Lower==__T("formatdetection_maximumoffset"))
     {
@@ -1485,7 +1484,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("maxml_streamkinds"))
     {
         #if MEDIAINFO_ADVANCED
-            return MAXML_StreamKinds_Get();
+            return Variant::To_Ztring(MAXML_StreamKinds_Get());
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
         #endif // MEDIAINFO_ADVANCED
@@ -1493,20 +1492,20 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("maxml_fields"))
     {
         #if MEDIAINFO_ADVANCED
-            return MAXML_Fields_Get(Value);
+            return Variant::To_Ztring(MAXML_Fields_Get(Text));
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
         #endif // MEDIAINFO_ADVANCED
     }
     if (Option_Lower==__T("custommapping"))
     {
-        CustomMapping_Set(Value);
+        CustomMapping_Set(Text);
         return Ztring();
     }
     if (Option_Lower==__T("conformance_limit"))
     {
         #if MEDIAINFO_CONFORMANCE
-            Conformance_Limit_Set(Value);
+            Conformance_Limit_Set(Text);
             return Ztring();
         #else // MEDIAINFO_CONFORMANCE
             return __T("advanced features are disabled due to compilation options");
@@ -1515,7 +1514,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("conformance_output"))
     {
         #if MEDIAINFO_CONFORMANCE
-            return Conformance_Output_Set(Value);
+            return Variant::To_Ztring(Conformance_Output_Set(Text));
         #else // MEDIAINFO_CONFORMANCE
             return __T("conformance features are disabled due to compilation options");
         #endif // MEDIAINFO_CONFORMANCE
@@ -1548,7 +1547,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("collection_trigger"))
     {
         #if MEDIAINFO_ADVANCED
-            Collection_Trigger_Set(Value);
+            Collection_Trigger_Set(Text);
             return Ztring();
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
@@ -1559,7 +1558,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
         #if MEDIAINFO_ADVANCED
             String Value_Lower(Value);
             transform(Value_Lower.begin(), Value_Lower.end(), Value_Lower.begin(), ToLower_ASCII);
-            return Collection_Display_Set(Value_Lower);
+            return Variant::To_Ztring(Collection_Display_Set(Variant(Value_Lower).To_UTF8()));
         #else // MEDIAINFO_ADVANCED
             return __T("advanced features are disabled due to compilation options");
         #endif // MEDIAINFO_ADVANCED
@@ -1636,7 +1635,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("externalmetadata"))
     {
         #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES)
-            ExternalMetadata_Set(Value);
+            ExternalMetadata_Set(Text);
             return Ztring();
         #else // MEDIAINFO_EBUCORE_YES || defined(MEDIAINFO_NISO_YES)
             return __T("Feature disabled due to compilation options");
@@ -1645,7 +1644,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("externalmetadataconfig"))
     {
         #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES)
-            ExternalMetaDataConfig_Set(Value);
+            ExternalMetaDataConfig_Set(Text);
             return Ztring();
         #else // MEDIAINFO_EBUCORE_YES || defined(MEDIAINFO_NISO_YES)
             return __T("Features disabled due to compilation options");
@@ -1654,7 +1653,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
     if (Option_Lower==__T("event_callbackfunction"))
     {
         #if MEDIAINFO_EVENTS
-            return Event_CallBackFunction_Set(Value);
+            return Variant::To_Ztring(Event_CallBackFunction_Set(Text));
         #else //MEDIAINFO_EVENTS
             return __T("Event manager is disabled due to compilation options");
         #endif //MEDIAINFO_EVENTS
@@ -1700,7 +1699,7 @@ Ztring MediaInfo_Config::Option (const String &Option, const String &Value_Raw)
      || Option_Lower==__T("usacprofile"))
     {
         #if MEDIAINFO_CONFORMANCE
-            return Ztring().From_UTF8(Profile(Value));
+            return Ztring().From_UTF8(Profile(Text));
         #else // MEDIAINFO_CONFORMANCE
             return __T("conformance features are disabled due to compilation options");
         #endif // MEDIAINFO_CONFORMANCE
@@ -1906,13 +1905,13 @@ size_t MediaInfo_Config::MultipleValues_Get ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED
-void MediaInfo_Config::ParseOnlyKnownExtensions_Set(const Ztring &NewValue)
+void MediaInfo_Config::ParseOnlyKnownExtensions_Set(const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     ParseOnlyKnownExtensions=NewValue;
 }
 
-Ztring MediaInfo_Config::ParseOnlyKnownExtensions_Get()
+std::string MediaInfo_Config::ParseOnlyKnownExtensions_Get()
 {
     CriticalSectionLocker CSL(CS);
     return ParseOnlyKnownExtensions;
@@ -1924,21 +1923,21 @@ bool MediaInfo_Config::ParseOnlyKnownExtensions_IsSet()
     return !ParseOnlyKnownExtensions.empty();
 }
 
-set<Ztring> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
+std::set<std::string> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
 {
     // Example: "+M,-dat" add all extensions for Containers (M) except "dat"
 
     if (!ParseOnlyKnownExtensions_IsSet())
-        return set<Ztring>();
+        return std::set<std::string>();
 
-    Ztring Value=ParseOnlyKnownExtensions_Get();
-    Ztring StreamKinds;
+    std::string Value=ParseOnlyKnownExtensions_Get();
+    std::string StreamKinds;
     bool DefaultList;
-    set<Ztring> List;
-    set<Ztring> Excluded;
+    std::set<std::string> List;
+    std::set<std::string> Excluded;
 
     // Know extensions
-    if (Value.empty() || (Value[0]==__T('1') && (Value.size()==1 || Value[1]==__T(',') || Value[1]==__T(';'))))
+    if (Value.empty() || (Value[0]=='1' && (Value.size()==1 || Value[1]==',' || Value[1]==';')))
     {
         DefaultList=true;
         if (Value.size()>=2)
@@ -1952,14 +1951,13 @@ set<Ztring> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
     //With custom list
     if (!Value.empty())
     {
-        ZtringList ValidExtensions;
-        size_t SeparatorPos=Value.find_first_of(__T(",;"));
+        text_list ValidExtensions;
+        size_t SeparatorPos=Value.find_first_of(",;");
         if (SeparatorPos==string::npos)
             List.insert(Value);
         else
         {
-            ValidExtensions.Separator_Set(0, Ztring(1, Value[SeparatorPos]));
-            ValidExtensions.Write(Value);
+            ValidExtensions=Text_Split_Quotes(Value, std::string(1, Value[SeparatorPos]).c_str());
         }
         for (size_t i = 0; i<ValidExtensions.size(); i++)
         {
@@ -1967,11 +1965,11 @@ set<Ztring> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
             {
                 switch (ValidExtensions[i][0])
                 {
-                    case __T('+'):
+                    case '+':
                                     StreamKinds+=ValidExtensions[i].substr(1);
                                     DefaultList=true;
                                     continue;
-                    case __T('-'):
+                    case '-':
                                     Excluded.insert(ValidExtensions[i].substr(1));
                                     DefaultList=true;
                                     continue;
@@ -1988,18 +1986,16 @@ set<Ztring> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
         const InfoTable &FormatList=MediaInfoLib::Config.Format_Get();
         for (size_t Format=0; Format<FormatList.size(); Format++)
         {
-            const ZtringList Line=FormatList.Get(Format);
-            if (InfoFormat_Extensions<Line.size())
+            const char* Extensions_Begin;
+            const char* Extensions_End;
+            if (FormatList.Field(Format, InfoFormat_Extensions, Extensions_Begin, Extensions_End))
             {
-                if (!StreamKinds.empty() && Line[InfoFormat_KindofFormat].find_first_of(StreamKinds)==string::npos)
+                if (!StreamKinds.empty() && FormatList.Text(Format, InfoFormat_KindofFormat).find_first_of(StreamKinds)==string::npos)
                     continue;
 
-                ZtringList ValidExtensions;
-                ValidExtensions.Separator_Set(0, __T(" "));
-                ValidExtensions.Write(Line[InfoFormat_Extensions]);
-                for (size_t i=0; i<ValidExtensions.size(); i++)
-                    if (Excluded.find(ValidExtensions[i])==Excluded.end())
-                        List.insert(ValidExtensions[i]);
+                for (const auto& Extension : Text_Split_Quotes(std::string(Extensions_Begin, Extensions_End), " "))
+                    if (Excluded.find(Extension)==Excluded.end())
+                        List.insert(Extension);
             }
         }
     }
@@ -2007,14 +2003,13 @@ set<Ztring> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
     return List;
 }
 
-Ztring MediaInfo_Config::ParseOnlyKnownExtensions_GetList_String()
+std::string MediaInfo_Config::ParseOnlyKnownExtensions_GetList_String()
 {
-    set<Ztring> Extensions=ParseOnlyKnownExtensions_GetList_Set();
-    Ztring List;
-    for (set<Ztring>::iterator Extension=Extensions.begin(); Extension!=Extensions.end(); ++Extension)
+    std::string List;
+    for (const auto& Extension : ParseOnlyKnownExtensions_GetList_Set())
     {
-        List+=*Extension;
-        List+=__T(',');
+        List+=Extension;
+        List+=',';
     }
     if (!List.empty())
         List.resize(List.size()-1);
@@ -2024,22 +2019,22 @@ Ztring MediaInfo_Config::ParseOnlyKnownExtensions_GetList_String()
 #endif //MEDIAINFO_ADVANCED
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::ShowFiles_Set (const ZtringListList &NewShowFiles)
+void MediaInfo_Config::ShowFiles_Set (const text_table &NewShowFiles)
 {
     CriticalSectionLocker CSL(CS);
     for  (size_t Pos=0; Pos<NewShowFiles.size(); Pos++)
     {
-        const Ztring& Object=NewShowFiles.Read(Pos, 0);
-             if (Object==__T("Nothing"))
-            ShowFiles_Nothing=NewShowFiles.Read(Pos, 1).empty()?1:0;
-        else if (Object==__T("VideoAudio"))
-            ShowFiles_VideoAudio=NewShowFiles.Read(Pos, 1).empty()?1:0;
-        else if (Object==__T("VideoOnly"))
-            ShowFiles_VideoOnly=NewShowFiles.Read(Pos, 1).empty()?1:0;
-        else if (Object==__T("AudioOnly"))
-            ShowFiles_AudioOnly=NewShowFiles.Read(Pos, 1).empty()?1:0;
-        else if (Object==__T("TextOnly"))
-            ShowFiles_TextOnly=NewShowFiles.Read(Pos, 1).empty()?1:0;
+        const std::string Object=Text_Table_Get(NewShowFiles, Pos, 0);
+             if (Object=="Nothing")
+            ShowFiles_Nothing=Text_Table_Get(NewShowFiles, Pos, 1).empty()?1:0;
+        else if (Object=="VideoAudio")
+            ShowFiles_VideoAudio=Text_Table_Get(NewShowFiles, Pos, 1).empty()?1:0;
+        else if (Object=="VideoOnly")
+            ShowFiles_VideoOnly=Text_Table_Get(NewShowFiles, Pos, 1).empty()?1:0;
+        else if (Object=="AudioOnly")
+            ShowFiles_AudioOnly=Text_Table_Get(NewShowFiles, Pos, 1).empty()?1:0;
+        else if (Object=="TextOnly")
+            ShowFiles_TextOnly=Text_Table_Get(NewShowFiles, Pos, 1).empty()?1:0;
     }
 }
 
@@ -2152,14 +2147,14 @@ bool MediaInfo_Config::SkipBinaryData_Get ()
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Trace_Level_Set (const ZtringListList &NewTrace_Level)
+void MediaInfo_Config::Trace_Level_Set (const text_table &NewTrace_Level)
 {
     CriticalSectionLocker CSL(CS);
 
     //Global
     if (NewTrace_Level.size()==1 && NewTrace_Level[0].size()==1)
     {
-        Trace_Level=NewTrace_Level[0][0].To_float32();
+        Trace_Level=Variant(NewTrace_Level[0][0]).To_float32();
         if (Trace_Layers.to_ulong()==0) //if not set to a specific layer
             Trace_Layers.set();
         return;
@@ -2173,8 +2168,8 @@ void MediaInfo_Config::Trace_Level_Set (const ZtringListList &NewTrace_Level)
         {
             if (NewTrace_Level[Pos].size()==2)
             {
-                if (NewTrace_Level[Pos][0]==__T("Container1"))
-                    Trace_Layers.set(0, NewTrace_Level[Pos][1].To_int64u()?true:false);
+                if (NewTrace_Level[Pos][0]=="Container1")
+                    Trace_Layers.set(0, Variant(NewTrace_Level[Pos][1]).To_int64u()?true:false);
             }
         }
     }
@@ -2246,25 +2241,25 @@ MediaInfo_Config::trace_Format MediaInfo_Config::Trace_Format_Get ()
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Trace_Modificator_Set (const ZtringList &NewValue)
+void MediaInfo_Config::Trace_Modificator_Set (const text_list &NewValue)
 {
-    ZtringList List(NewValue);
+    text_list List(NewValue);
     if (List.size()!=2)
         return;
     transform(List[0].begin(), List[0].end(), List[0].begin(), ToLower_ASCII);
 
     CriticalSectionLocker CSL(CS);
-    Trace_Modificators[List[0]]=List[1]==__T("1");
+    Trace_Modificators[List[0]]=List[1]=="1";
 }
 
-Ztring MediaInfo_Config::Trace_Modificator_Get (const Ztring &Value)
+std::string MediaInfo_Config::Trace_Modificator_Get (const std::string &Value)
 {
     CriticalSectionLocker CSL(CS);
-    std::map<Ztring, bool>::iterator ToReturn=Trace_Modificators.find(Value);
+    std::map<std::string, bool>::iterator ToReturn=Trace_Modificators.find(Value);
     if (ToReturn!=Trace_Modificators.end())
-        return ToReturn->second?__T("1"):__T("0");
+        return ToReturn->second?"1":"0";
     else
-        return Ztring();
+        return std::string();
 }
 
 //---------------------------------------------------------------------------
@@ -2281,137 +2276,137 @@ int8u MediaInfo_Config::Demux_Get ()
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::LineSeparator_Set (const Ztring &NewValue)
+void MediaInfo_Config::LineSeparator_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     LineSeparator=NewValue;
 }
 
-Ztring MediaInfo_Config::LineSeparator_Get ()
+std::string MediaInfo_Config::LineSeparator_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return LineSeparator;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Version_Set (const Ztring &NewValue)
+void MediaInfo_Config::Version_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
-    Version=ZtringListList(NewValue).Read(0); //Only the 1st value
+    const text_table Values=Text_Table(NewValue);
+    Version=Values.empty()?std::string():Text_Join(Values[0], ";"); //Only the 1st value
 }
 
-Ztring MediaInfo_Config::Version_Get ()
+std::string MediaInfo_Config::Version_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return Version;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::ColumnSeparator_Set (const Ztring &NewValue)
+void MediaInfo_Config::ColumnSeparator_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     ColumnSeparator=NewValue;
 }
 
-Ztring MediaInfo_Config::ColumnSeparator_Get ()
+std::string MediaInfo_Config::ColumnSeparator_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return ColumnSeparator;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::TagSeparator_Set (const Ztring &NewValue)
+void MediaInfo_Config::TagSeparator_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     TagSeparator=NewValue;
 }
 
-Ztring MediaInfo_Config::TagSeparator_Get ()
+std::string MediaInfo_Config::TagSeparator_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return TagSeparator;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Quote_Set (const Ztring &NewValue)
+void MediaInfo_Config::Quote_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     Quote=NewValue;
 }
 
-Ztring MediaInfo_Config::Quote_Get ()
+std::string MediaInfo_Config::Quote_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return Quote;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::DecimalPoint_Set (const Ztring &NewValue)
+void MediaInfo_Config::DecimalPoint_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     DecimalPoint=NewValue;
 }
 
-Ztring MediaInfo_Config::DecimalPoint_Get ()
+std::string MediaInfo_Config::DecimalPoint_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return DecimalPoint;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::ThousandsPoint_Set (const Ztring &NewValue)
+void MediaInfo_Config::ThousandsPoint_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     ThousandsPoint=NewValue;
 }
 
-Ztring MediaInfo_Config::ThousandsPoint_Get ()
+std::string MediaInfo_Config::ThousandsPoint_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return ThousandsPoint;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::CarriageReturnReplace_Set (const Ztring &NewValue)
+void MediaInfo_Config::CarriageReturnReplace_Set (const std::string &NewValue)
 {
     CriticalSectionLocker CSL(CS);
     CarriageReturnReplace=NewValue;
 }
 
-Ztring MediaInfo_Config::CarriageReturnReplace_Get ()
+std::string MediaInfo_Config::CarriageReturnReplace_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return CarriageReturnReplace;
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::StreamMax_Set (const ZtringListList &)
+void MediaInfo_Config::StreamMax_Set (const text_table &)
 {
     CriticalSectionLocker CSL(CS);
     //TODO : implementation
 }
 
-Ztring MediaInfo_Config::StreamMax_Get ()
+std::string MediaInfo_Config::StreamMax_Get ()
 {
     CriticalSectionLocker CSL(CS);
-    ZtringListList StreamMax;
     //TODO : implementation
-    return StreamMax.Read();
+    return std::string();
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
+void MediaInfo_Config::Language_Set (const text_table &NewValue)
 {
     CriticalSectionLocker CSL(CS);
 
     Language_Count_Selected.clear();
     for (size_t Pos=0; Pos<NewValue.size(); ++Pos)
         if (NewValue[Pos].size()>=2 && !NewValue[Pos][1].empty())
-            Language_Count_Selected.Set(NewValue[Pos][0].To_UTF8(), NewValue[Pos][1].To_UTF8());
+            Language_Count_Selected.Set(NewValue[Pos][0], NewValue[Pos][1]);
     // An empty thousands separator is intentional, unlike an empty translation.
     for (size_t Pos=0; Pos<NewValue.size(); ++Pos)
-        if (!NewValue[Pos].empty() && NewValue[Pos][0]==__T("  Config_Text_ThousandsSeparator"))
-            Language_Count_Selected.Set(NewValue[Pos][0].To_UTF8(), NewValue[Pos].size()>1?NewValue[Pos][1].To_UTF8():std::string());
+        if (!NewValue[Pos].empty() && NewValue[Pos][0]=="  Config_Text_ThousandsSeparator")
+            Language_Count_Selected.Set(NewValue[Pos][0], NewValue[Pos].size()>1?NewValue[Pos][1]:std::string());
     Language_Count_SelectedRules.Load(Language_Count_Selected);
     if (Language_Default.empty())
     {
@@ -2422,7 +2417,7 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
 
     //Which language to choose?
     //-Raw
-         if (NewValue.size()==1 && NewValue[0].size()==1 && NewValue[0][0]==__T("raw"))
+         if (NewValue.size()==1 && NewValue[0].size()==1 && NewValue[0][0]=="raw")
     {
         Language_Raw=true;
         Language.clear();
@@ -2443,9 +2438,9 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
         //Add custom language to English language
         for (size_t Pos=0; Pos<NewValue.size(); Pos++)
             if (NewValue[Pos].size()>=2)
-                Language.Set(NewValue[Pos][0].To_UTF8(), NewValue[Pos][1].To_UTF8());
-            else if (NewValue[Pos].size()==1 && NewValue[0]==__T("  Config_Text_ThousandsSeparator")) // Only the thousands separator is authorized to be empty, else empty content means keeping default value
-                Language.Set(NewValue[Pos][0].To_UTF8(), std::string());
+                Language.Set(NewValue[Pos][0], NewValue[Pos][1]);
+            else if (NewValue[Pos].size()==1 && NewValue[0].size()==1 && NewValue[0][0]=="  Config_Text_ThousandsSeparator") // Only the thousands separator is authorized to be empty, else empty content means keeping default value
+                Language.Set(NewValue[Pos][0], std::string());
     }
 
     //Fill Info
@@ -2460,18 +2455,6 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
 
 const size_t InfoTable::Unknown;
 const int16u InfoTable::Index_Empty;
-
-//---------------------------------------------------------------------------
-// Texts of the tables have only ASCII characters most of the time
-static Ztring InfoTable_Text(const char* Begin, const char* End)
-{
-    for (const char* C=Begin; C<End; C++)
-        if (*C&0x80)
-            return Ztring().From_UTF8(Begin, End-Begin);
-    Ztring ToReturn;
-    ToReturn.assign(Begin, End);
-    return ToReturn;
-}
 
 //---------------------------------------------------------------------------
 void InfoTable::Load(const char* Text, size_t Text_Size)
@@ -2514,12 +2497,8 @@ bool InfoTable::Key_IsBefore(size_t Line1, size_t Line2) const
 }
 
 //---------------------------------------------------------------------------
-// Key in UTF-8, or in wide characters if they are all ASCII
-template<typename T>
-size_t InfoTable::Index_Find(const T* Key, size_t Key_Size) const
+size_t InfoTable::Index_Find(const char* Key, size_t Key_Size) const
 {
-    typedef typename std::make_unsigned<T>::type uchar;
-
     int32u Hash=0x811C9DC5; //FNV-1a
     for (size_t i=0; i<Key_Size; i++)
         Hash=(Hash^(int8u)Key[i])*0x01000193;
@@ -2528,12 +2507,7 @@ size_t InfoTable::Index_Find(const T* Key, size_t Key_Size) const
         if (Index[Pos]==Index_Empty)
             return Pos;
         const line& Line=Lines[Index[Pos]];
-        if ((size_t)(Line.Key_End-Line.Begin)!=Key_Size)
-            continue;
-        size_t i=0;
-        while (i<Key_Size && (int32u)(uchar)Key[i]==(int32u)(int8u)Line.Begin[i])
-            i++;
-        if (i==Key_Size)
+        if ((size_t)(Line.Key_End-Line.Begin)==Key_Size && !memcmp(Line.Begin, Key, Key_Size))
             return Pos;
     }
 }
@@ -2552,25 +2526,6 @@ void InfoTable::Index_Fill()
         if (Item==Index_Empty) //First one is kept
             Item=(int16u)Line;
     }
-}
-
-//---------------------------------------------------------------------------
-size_t InfoTable::Find(const Ztring& Key) const
-{
-    if (Lines.empty())
-        return Unknown;
-    size_t Pos;
-    size_t i=0;
-    while (i<Key.size() && Key[i]>0 && Key[i]<0x80)
-        i++;
-    if (i==Key.size())
-        Pos=Index_Find(Key.c_str(), Key.size());
-    else
-    {
-        const std::string Key_UTF8=Key.To_UTF8();
-        Pos=Index_Find(Key_UTF8.c_str(), Key_UTF8.size());
-    }
-    return Index[Pos]==Index_Empty?Unknown:Index[Pos];
 }
 
 //---------------------------------------------------------------------------
@@ -2612,34 +2567,6 @@ bool InfoTable::Field(size_t Line, size_t Pos, const char*& Begin, const char*& 
 }
 
 //---------------------------------------------------------------------------
-Ztring InfoTable::Get(size_t Line, size_t Pos) const
-{
-    const char* Begin;
-    const char* End;
-    if (!Field(Line, Pos, Begin, End))
-        return Ztring();
-    return InfoTable_Text(Begin, End);
-}
-
-//---------------------------------------------------------------------------
-ZtringList InfoTable::Get(size_t Line) const
-{
-    ZtringList ToReturn;
-    const char* Begin;
-    const char* End;
-    for (size_t Pos=0; Field(Line, Pos, Begin, End); Pos++)
-        ToReturn.push_back(InfoTable_Text(Begin, End));
-    return ToReturn;
-}
-
-//---------------------------------------------------------------------------
-Ztring InfoTable::Get(const Ztring& Key, size_t Pos) const
-{
-    const size_t Line=Find(Key);
-    return Line==Unknown?Ztring():Get(Line, Pos);
-}
-
-//---------------------------------------------------------------------------
 std::string InfoTable::Get(const std::string& Key, size_t Pos) const
 {
     const size_t Line=Find(Key);
@@ -2662,7 +2589,7 @@ void InfoTable_Load(InfoTable& Info, const char* Text, size_t Text_Size)
 }
 
 //---------------------------------------------------------------------------
-void InfoTable_Load(ZtringListList& Info, const char* Text, size_t Text_Size)
+void InfoTable_Load(text_table& Info, const char* Text, size_t Text_Size)
 {
     Info.clear();
 
@@ -2679,14 +2606,14 @@ void InfoTable_Load(ZtringListList& Info, const char* Text, size_t Text_Size)
         if (!Line_End)
             Line_End=Text_End;
         Info.emplace_back();
-        ZtringList& Line=Info.back();
+        text_list& Line=Info.back();
         Line.reserve(Info_Max); //Translated texts are added
         for (;;)
         {
             const char* Field_End=(const char*)memchr(Text, ';', Line_End-Text);
             if (!Field_End)
                 Field_End=Line_End;
-            Line.push_back(InfoTable_Text(Text, Field_End));
+            Line.emplace_back(Text, Field_End);
             if (Field_End==Line_End)
                 break;
             Text=Field_End+1;
@@ -2695,6 +2622,113 @@ void InfoTable_Load(ZtringListList& Info, const char* Text, size_t Text_Size)
             Line.pop_back(); //Empty fields at the end are not kept
         Text=Line_End+1;
     }
+}
+
+//***************************************************************************
+// Lines of texts
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+text_table Text_Table(const std::string& Text, const std::string& LineSeparator, char Separator)
+{
+    std::string EndOfLine(LineSeparator);
+    if (EndOfLine.empty() || Variant(EOL).To_UTF8()==EndOfLine)
+    {
+        const size_t Pos=Text.find_first_of("\r\n");
+        EndOfLine=(Pos!=string::npos && Text[Pos]=='\r')?(Text.compare(Pos, 2, "\r\n")?"\r":"\r\n"):"\n";
+    }
+    const char Stops[]={'"', Separator, EndOfLine[0], '\0'};
+
+    text_table Table;
+    size_t Line=0, Item=0;
+    bool InQuotes=false;
+    for (size_t Pos=0; Pos<Text.size(); )
+    {
+        if (Text[Pos]=='"')
+        {
+            if (!InQuotes || Pos+1>=Text.size() || Text[Pos+1]!='"')
+            {
+                Pos++;
+                InQuotes=!InQuotes;
+                continue;
+            }
+            Pos++; //Doubled quote, the second one is in the item
+        }
+        else if (!InQuotes)
+        {
+            if (!Text.compare(Pos, EndOfLine.size(), EndOfLine))
+            {
+                Pos+=EndOfLine.size();
+                Line++;
+                Item=0;
+                continue;
+            }
+            if (Text[Pos]==Separator)
+            {
+                Pos++;
+                Item++;
+                continue;
+            }
+        }
+
+        //This character and the next ones up to the next one which may begin a quote or a separator
+        size_t End=InQuotes?Text.find('"', Pos+1):Text.find_first_of(Stops, Pos+1);
+        if (End==string::npos)
+            End=Text.size();
+        if (Line>=Table.size())
+            Table.resize(Line+1);
+        if (Item>=Table[Line].size())
+            Table[Line].resize(Item+1);
+        Table[Line][Item].append(Text, Pos, End-Pos);
+        Pos=End;
+    }
+    return Table;
+}
+
+//---------------------------------------------------------------------------
+std::string Text_Table_Join(const text_table& Table, const char* LineSeparator, const char* Separator)
+{
+    const std::string EndOfLine=LineSeparator?std::string(LineSeparator):Variant(EOL).To_UTF8();
+    std::string ToReturn;
+    for (size_t Pos=0; Pos<Table.size(); Pos++)
+    {
+        if (Pos)
+            ToReturn+=EndOfLine;
+        ToReturn+=Text_Join(Table[Pos], Separator);
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+static std::string Text_Table_Join_NoQuotes(const text_table& Table, const char* LineSeparator, const char* Separator) //For the display
+{
+    std::string ToReturn;
+    for (size_t Pos=0; Pos<Table.size(); Pos++)
+    {
+        if (Pos)
+            ToReturn+=LineSeparator;
+        for (size_t Item=0; Item<Table[Pos].size(); Item++)
+        {
+            if (Item)
+                ToReturn+=Separator;
+            ToReturn+=Table[Pos][Item];
+        }
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+void Text_Table_Set(text_table& Table, const std::string& Key, const std::string& Value)
+{
+    for (auto& Line : Table)
+        if (!Line.empty() && Line[0]==Key)
+        {
+            if (Line.size()<2)
+                Line.resize(2);
+            Line[1]=Value;
+            return;
+        }
+    Table.push_back({Key, Value});
 }
 
 //***************************************************************************
@@ -2723,27 +2757,6 @@ bool InfoTranslation::Get(const std::string& Key, std::string& Value) const
 }
 
 //---------------------------------------------------------------------------
-bool InfoTranslation::Get(const Ztring& Key, Ztring& Value) const
-{
-    if (!Custom.empty())
-    {
-        const auto Item=Custom.find(Key.To_UTF8());
-        if (Item!=Custom.end())
-        {
-            Value.From_UTF8(Item->second);
-            return true;
-        }
-    }
-    if (!Default)
-        return false;
-    const size_t Line=Default->Find(Key);
-    if (Line==InfoTable::Unknown)
-        return false;
-    Value=Default->Get(Line, 1);
-    return true;
-}
-
-//---------------------------------------------------------------------------
 std::vector<std::string> InfoTranslation::Keys(const std::string& Prefix) const
 {
     std::vector<std::string> ToReturn;
@@ -2761,10 +2774,9 @@ std::vector<std::string> InfoTranslation::Keys(const std::string& Prefix) const
 
 //---------------------------------------------------------------------------
 // Translated text, or the text itself if there is no translation. Unknown texts (names of fields, values...) are not added to the table
-template<typename T>
-static T Language_Find(const InfoTranslation& Language, const T& Value)
+static std::string Language_Find(const InfoTranslation& Language, const std::string& Value)
 {
-    T ToReturn(Value);
+    std::string ToReturn(Value);
     Language.Get(Value, ToReturn);
     return ToReturn;
 }
@@ -2778,48 +2790,44 @@ void MediaInfo_Config::Language_Set (stream_t StreamKind)
     for (size_t Pos=0; Pos<Info[StreamKind].size(); Pos++)
     {
         //Strings - Info_Name_Text
-        ZtringList& Line=Info[StreamKind][Pos];
-        Ztring ToReplace=Line(Info_Name);
-        size_t Slash_Pos=Language_Raw?string::npos:ToReplace.find(__T('/'));
+        text_list& Line=Info[StreamKind][Pos];
+        if (Line.size()<=Info_Measure_Text || Line.size()<=Info_Name_Text)
+            Line.resize(std::max(Info_Measure_Text, Info_Name_Text)+1);
+        std::string ToReplace=Line[Info_Name];
+        size_t Slash_Pos=Language_Raw?string::npos:ToReplace.find('/');
         if (Slash_Pos!=string::npos)
         {
-            const size_t String_Pos=ToReplace.find(__T("/String"), Slash_Pos);
+            const size_t String_Pos=ToReplace.find("/String", Slash_Pos);
             if (String_Pos!=string::npos)
             {
                 size_t String_Size=7;
-                if (String_Pos+String_Size<ToReplace.size() && ToReplace[String_Pos+String_Size]>=__T('1') && ToReplace[String_Pos+String_Size]<=__T('9'))
+                if (String_Pos+String_Size<ToReplace.size() && ToReplace[String_Pos+String_Size]>='1' && ToReplace[String_Pos+String_Size]<='9')
                     String_Size++; // "/String1" to "/String9"
                 ToReplace.erase(String_Pos, String_Size);
-                Slash_Pos=ToReplace.find(__T('/'));
+                Slash_Pos=ToReplace.find('/');
             }
         }
-        Ztring Name_Text;
+        std::string Name_Text;
         if (Slash_Pos!=string::npos) //Complex values, like XXX/YYY --> We translate both XXX and YYY
         {
-            Name_Text=Language_Find<Ztring>(Language, ToReplace.substr(0, Slash_Pos));
-            Name_Text+=__T('/');
-            Name_Text+=Language_Find<Ztring>(Language, ToReplace.substr(Slash_Pos+1));
+            Name_Text=Language_Find(Language, ToReplace.substr(0, Slash_Pos));
+            Name_Text+='/';
+            Name_Text+=Language_Find(Language, ToReplace.substr(Slash_Pos+1));
         }
         else
             Name_Text=Language_Find(Language, ToReplace);
-        Line(Info_Name_Text)=Name_Text;
+        Line[Info_Name_Text]=Name_Text;
 
         //Strings - Info_Measure_Text
-        const Ztring Measure=Line(Info_Measure);
-        Line(Info_Measure_Text)=Measure.empty()?Measure:Language_Find(Language, Measure);
+        const std::string Measure=Line[Info_Measure];
+        Line[Info_Measure_Text]=Measure.empty()?Measure:Language_Find(Language, Measure);
     }
 }
 
-Ztring MediaInfo_Config::Language_Get ()
+std::string MediaInfo_Config::Language_Get ()
 {
     CriticalSectionLocker CSL(CS);
-    Ztring ToReturn;//TODO =Language.Read();
-    return ToReturn;
-}
-
-Ztring MediaInfo_Config::Language_Get_Translate(const Ztring &Par, const Ztring &Value)
-{
-    return Ztring().From_UTF8(Language_Get_Translate(Par.To_UTF8(), Value.To_UTF8()));
+    return std::string(); //TODO =Language.Read();
 }
 
 std::string MediaInfo_Config::Language_Get_Translate(const std::string &Par, const std::string &Value)
@@ -2835,11 +2843,6 @@ std::string MediaInfo_Config::Language_Get_Translate(const std::string &Par, con
 
     const std::string Translated=Language_Get(Par+Value);
     return Translated.compare(0, Par.size(), Par)?Translated:Value;
-}
-
-Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
-{
-    return Ztring().From_UTF8(Language_Get(Value.To_UTF8()));
 }
 
 std::string MediaInfo_Config::Language_Get (const std::string &Value)
@@ -2861,11 +2864,6 @@ std::string MediaInfo_Config::Language_Get (const std::string &Value)
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Language_Get (const Ztring &Count, const Ztring &Value, bool ValueIsAlwaysSame)
-{
-    return Ztring().From_UTF8(Language_Get(Count.To_UTF8(), Value.To_UTF8(), ValueIsAlwaysSame));
-}
-
 std::string MediaInfo_Config::Language_Get (const std::string &Count, const std::string &Value, bool ValueIsAlwaysSame)
 {
     CriticalSectionLocker CSL(CS);
@@ -2876,30 +2874,31 @@ std::string MediaInfo_Config::Language_Get (const std::string &Count, const std:
     return CountMessages::FormatUnit(Language_Count_Selected, Language_Count_Default, Language_Count_SelectedRules, Language_Count_DefaultRules, Count, Value, ValueIsAlwaysSame);
 }
 
-Ztring MediaInfo_Config::Language_Format (const ZtringListList &Request)
+std::string MediaInfo_Config::Language_Format (const text_table &Request)
 {
     CriticalSectionLocker CSL(CS);
-    return Ztring().From_UTF8(CountMessages::Format(Language_Count_Selected, Language_Count_Default, Language_Count_SelectedRules, Language_Count_DefaultRules, Request));
+    return CountMessages::Format(Language_Count_Selected, Language_Count_Default, Language_Count_SelectedRules, Language_Count_DefaultRules, Request);
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Inform_Set (const ZtringListList &NewValue)
+void MediaInfo_Config::Inform_Set (const text_table &NewValue)
 {
-    if (NewValue.Read(0, 0)==__T("Details"))
-        Trace_Level_Set(NewValue.Read(0, 1));
-    else if (Trace_Level_Get() && NewValue.Read(0, 0)==__T("XML"))
+    const std::string Kind=Text_Table_Get(NewValue, 0, 0);
+    if (Kind=="Details")
+        Trace_Level_Set(Text_Table(Text_Table_Get(NewValue, 0, 1)));
+    else if (Trace_Level_Get() && Kind=="XML")
     {
         Trace_Format_Set(Trace_Format_XML); // TODO: better coherency in options
         return;
     }
-    else if (Trace_Level_Get() && NewValue.Read(0, 0)==__T("MICRO_XML"))
+    else if (Trace_Level_Get() && Kind=="MICRO_XML")
     {
         Trace_Format_Set(Trace_Format_MICRO_XML);
         return;
     }
     else
     {
-        if (NewValue.Read(0, 0)==__T("MAXML"))
+        if (Kind=="MAXML")
             Trace_Format_Set(Trace_Format_XML); //All must be XML
         else
             Trace_Format_Set(Trace_Format_Tree); // TODO: better coherency in options
@@ -2907,7 +2906,7 @@ void MediaInfo_Config::Inform_Set (const ZtringListList &NewValue)
         CriticalSectionLocker CSL(CS);
 
         //Inform
-        if (NewValue==__T("Summary"))
+        if (NewValue.size()==1 && NewValue[0].size()==1 && Kind=="Summary")
             MediaInfo_Config_Summary(Custom_View);
         else
             Custom_View=NewValue;
@@ -2919,10 +2918,10 @@ void MediaInfo_Config::Inform_Set (const ZtringListList &NewValue)
     #if defined(MEDIAINFO_FILE_YES)
     for (size_t Pos=0; Pos<Custom_View.size(); Pos++)
     {
-        if (Custom_View[Pos].size()>1 && Custom_View(Pos, 1).find(__T("file://"))==0)
+        if (Custom_View[Pos].size()>1 && Custom_View[Pos][1].find("file://")==0)
         {
             //Open
-            Ztring FileName(Custom_View(Pos, 1), 7, Ztring::npos);
+            const Ztring FileName=Variant::To_Ztring(Custom_View[Pos][1].substr(7));
             File F(FileName.c_str());
 
             //Read
@@ -2933,13 +2932,13 @@ void MediaInfo_Config::Inform_Set (const ZtringListList &NewValue)
             size_t F_Offset=F.Read(Buffer, (size_t)Size);
             F.Close();
             Buffer[F_Offset]='\0';
-            Ztring FromFile; FromFile.From_UTF8((char*)Buffer);
+            std::string FromFile=Variant(Ztring().From_UTF8((char*)Buffer)).To_UTF8(); //Empty if it is not valid
             delete[] Buffer; //Buffer=NULL;
 
             //Merge
-            FromFile.FindAndReplace(__T("\r\n"), __T("\\r\\n"), 0, Ztring_Recursive);
-            FromFile.FindAndReplace(__T("\n"), __T("\\r\\n"), 0, Ztring_Recursive);
-            Custom_View(Pos, 1)=FromFile;
+            Text_Replace_All(FromFile, "\r\n", "\n");
+            Text_Replace_All(FromFile, "\n", "\\r\\n");
+            Custom_View[Pos][1]=FromFile;
         }
     }
     #endif //defined(MEDIAINFO_FILE_YES)
@@ -2950,16 +2949,11 @@ void MediaInfo_Config::Inform_Set (const ZtringListList &NewValue)
 void MediaInfo_Config::Inform_View_Update ()
 {
     std::shared_ptr<inform_view> View=std::make_shared<inform_view>();
-    Variant(Custom_View.Read()).Append(View->Name);
+    View->Name=Text_Table_Join(Custom_View);
     for (size_t Pos=0; Pos<Custom_View.size(); Pos++)
         if (!Custom_View[Pos].empty())
         {
-            std::string Name;
-            Variant(Custom_View[Pos][0]).Append(Name);
-            std::string Template;
-            if (Custom_View[Pos].size()>1)
-                Variant(Custom_View[Pos][1]).Append(Template);
-            View->Templates.insert(std::make_pair(Name, Template)); //First one is kept
+            View->Templates.insert(std::make_pair(Custom_View[Pos][0], Text_Table_Get(Custom_View, Pos, 1))); //First one is kept
         }
     for (const char* Kind : {"General", "Video", "Audio", "Text", "Other", "Image", "Menu"})
         if (!(*View)[Kind].empty())
@@ -2975,23 +2969,23 @@ std::shared_ptr<const MediaInfo_Config::inform_view> MediaInfo_Config::Inform_Vi
     return Custom_View_UTF8;
 }
 
-Ztring MediaInfo_Config::Inform_Get ()
+std::string MediaInfo_Config::Inform_Get ()
 {
     CriticalSectionLocker CSL(CS);
-    return Custom_View.Read();
+    return Text_Table_Join(Custom_View);
 }
 
-Ztring MediaInfo_Config::Inform_Get (const Ztring &Value)
+std::string MediaInfo_Config::Inform_Get (const std::string &Value)
 {
     CriticalSectionLocker CSL(CS);
-    size_t Pos=Custom_View.Find(Value);
-    if (Pos==Error || 1>=Custom_View[Pos].size())
-        return EmptyString_Get();
-    return Custom_View[Pos][1];
+    for (const auto& Line : Custom_View)
+        if (!Line.empty() && Line[0]==Value)
+            return Line.size()>1?Line[1]:std::string();
+    return std::string();
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config::Inform_Replace_Set (const ZtringListList &NewValue_Replace)
+void MediaInfo_Config::Inform_Replace_Set (const text_table &NewValue_Replace)
 {
     CriticalSectionLocker CSL(CS);
 
@@ -2999,11 +2993,11 @@ void MediaInfo_Config::Inform_Replace_Set (const ZtringListList &NewValue_Replac
     for (size_t Pos=0; Pos<NewValue_Replace.size(); Pos++)
     {
         if (NewValue_Replace[Pos].size()==2)
-            Custom_View_Replace(NewValue_Replace[Pos][0])=NewValue_Replace[Pos][1];
+            Text_Table_Set(Custom_View_Replace, NewValue_Replace[Pos][0], NewValue_Replace[Pos][1]);
     }
 }
 
-ZtringListList MediaInfo_Config::Inform_Replace_Get_All ()
+text_table MediaInfo_Config::Inform_Replace_Get_All ()
 {
     CriticalSectionLocker CSL(CS);
     return Custom_View_Replace;
@@ -3063,31 +3057,31 @@ bool MediaInfo_Config::Inform_HideEnvironment_Get ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED
-Ztring MediaInfo_Config::Cover_Data_Set (const Ztring &NewValue_)
+std::string MediaInfo_Config::Cover_Data_Set (const std::string &NewValue_)
 {
-    Ztring NewValue(NewValue_);
+    std::string NewValue(NewValue_);
     transform(NewValue.begin(), NewValue.end(), NewValue.begin(), ToLower_ASCII);
     const int64u Mask=~((1<<Flags_Cover_Data_base64));
     int64u Value;
     if (NewValue.empty())
         Value=0;
-    else if (NewValue==__T("base64"))
+    else if (NewValue=="base64")
         Value=(1<< Flags_Cover_Data_base64);
     else
-        return __T("Unsupported");
+        return "Unsupported";
 
     CriticalSectionLocker CSL(CS);
     Flags1&=Mask;
     Flags1|=Value;
-    return Ztring();
+    return std::string();
 }
 
-Ztring MediaInfo_Config::Cover_Data_Get ()
+std::string MediaInfo_Config::Cover_Data_Get ()
 {
     CriticalSectionLocker CSL(CS);
-    Ztring ToReturn;
+    std::string ToReturn;
     if (Flags1&(1<< Flags_Cover_Data_base64))
-        ToReturn=__T("base64");
+        ToReturn="base64";
 
     return ToReturn;
 }
@@ -3096,23 +3090,23 @@ Ztring MediaInfo_Config::Cover_Data_Get ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED
-Ztring MediaInfo_Config::Flags_Enable_Mesh_Vertex_Data_Set (const Ztring &NewValue_)
+std::string MediaInfo_Config::Flags_Enable_Mesh_Vertex_Data_Set (const std::string &NewValue_)
 {
-    Ztring NewValue(NewValue_);
+    std::string NewValue(NewValue_);
     transform(NewValue.begin(), NewValue.end(), NewValue.begin(), ToLower_ASCII);
     const int64u Mask=~((1<<Flags_Enable_Mesh_Vertex_Data));
     int64u Value;
     if (NewValue.empty())
         Value=0;
-    else if (NewValue==__T("1"))
+    else if (NewValue=="1")
         Value=(1<<Flags_Enable_Mesh_Vertex_Data);
     else
-        return __T("Unsupported");
+        return "Unsupported";
 
     CriticalSectionLocker CSL(CS);
     Flags1&=Mask;
     Flags1|=Value;
-    return Ztring();
+    return std::string();
 }
 
 bool MediaInfo_Config::Flags_Enable_Mesh_Vertex_Data_Get()
@@ -3124,7 +3118,7 @@ bool MediaInfo_Config::Flags_Enable_Mesh_Vertex_Data_Get()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED && defined(MEDIAINFO_FILE_YES)
-Ztring MediaInfo_Config::Enable_FFmpeg_Set (bool NewValue)
+std::string MediaInfo_Config::Enable_FFmpeg_Set (bool NewValue)
 {
     const int64u Mask=~((1<<Flags_Enable_FFmpeg));
     int64u Value;
@@ -3136,7 +3130,7 @@ Ztring MediaInfo_Config::Enable_FFmpeg_Set (bool NewValue)
     CriticalSectionLocker CSL(CS);
     Flags1&=Mask;
     Flags1|=Value;
-    return Ztring();
+    return std::string();
 }
 
 bool MediaInfo_Config::Enable_FFmpeg_Get ()
@@ -3148,38 +3142,38 @@ bool MediaInfo_Config::Enable_FFmpeg_Get ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_COMPRESS
-Ztring MediaInfo_Config::Inform_Compress_Set (const Ztring &NewValue_)
+std::string MediaInfo_Config::Inform_Compress_Set (const std::string &NewValue_)
 {
-    Ztring NewValue(NewValue_);
+    std::string NewValue(NewValue_);
     transform(NewValue.begin(), NewValue.end(), NewValue.begin(), ToLower_ASCII);
     const int64u Mask=~((1<<Flags_Inform_zlib)|(1<<Flags_Inform_base64));
     int64u Value;
     if (NewValue.empty())
         Value=0;
-    else if (NewValue== __T("base64"))
+    else if (NewValue== "base64")
         Value=(1<<Flags_Inform_base64);
-    else if (NewValue== __T("zlib+base64"))
+    else if (NewValue== "zlib+base64")
         Value=(1<<Flags_Inform_zlib)|(1<<Flags_Inform_base64);
     else
-        return __T("Unsupported");
+        return "Unsupported";
 
     CriticalSectionLocker CSL(CS);
     FlagsX&=Mask;
     FlagsX|=Value;
-    return Ztring();
+    return std::string();
 }
 
-Ztring MediaInfo_Config::Inform_Compress_Get ()
+std::string MediaInfo_Config::Inform_Compress_Get ()
 {
     CriticalSectionLocker CSL(CS);
-    Ztring ToReturn;
+    std::string ToReturn;
     if (FlagsX&(1<<Flags_Inform_zlib))
-        ToReturn=__T("zlib");
+        ToReturn="zlib";
     if (FlagsX&(1<<Flags_Inform_base64))
     {
         if (!ToReturn.empty())
-            ToReturn+=__T('+');
-        ToReturn+=__T("base64");
+            ToReturn+='+';
+        ToReturn+="base64";
     }
 
     return ToReturn;
@@ -3188,40 +3182,40 @@ Ztring MediaInfo_Config::Inform_Compress_Get ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_COMPRESS
-Ztring MediaInfo_Config::Input_Compressed_Set (const Ztring &NewValue_)
+std::string MediaInfo_Config::Input_Compressed_Set (const std::string &NewValue_)
 {
-    Ztring NewValue(NewValue_);
+    std::string NewValue(NewValue_);
     transform(NewValue.begin(), NewValue.end(), NewValue.begin(), ToLower_ASCII);
     const int64u Mask=~((1<<Flags_Input_zlib)|(1<<Flags_Input_base64));
     int64u Value;
     if (NewValue.empty())
         Value=0;
-    else if (NewValue== __T("zlib"))
+    else if (NewValue== "zlib")
         Value=(1<<Flags_Input_zlib);
-    else if (NewValue== __T("base64"))
+    else if (NewValue== "base64")
         Value=(1<<Flags_Input_base64);
-    else if (NewValue== __T("zlib+base64"))
+    else if (NewValue== "zlib+base64")
         Value=(1<<Flags_Input_zlib)|(1<<Flags_Input_base64);
     else
-        return __T("Unsupported");
+        return "Unsupported";
 
     CriticalSectionLocker CSL(CS);
     FlagsX&=Mask;
     FlagsX|=Value;
-    return Ztring();
+    return std::string();
 }
 
-Ztring MediaInfo_Config::Input_Compressed_Get ()
+std::string MediaInfo_Config::Input_Compressed_Get ()
 {
     CriticalSectionLocker CSL(CS);
-    Ztring ToReturn;
+    std::string ToReturn;
     if (FlagsX&(1<<Flags_Input_zlib))
-        ToReturn=__T("zlib");
+        ToReturn="zlib";
     if (FlagsX&(1<<Flags_Input_base64))
     {
         if (!ToReturn.empty())
-            ToReturn+=__T('+');
-        ToReturn+=__T("base64");
+            ToReturn+='+';
+        ToReturn+="base64";
     }
 
     return ToReturn;
@@ -3264,11 +3258,10 @@ void MediaInfo_Config::Format_Load()
 }
 
 //---------------------------------------------------------------------------
-size_t MediaInfo_Config::Format_FromExtension(const Ztring &Extension)
+size_t MediaInfo_Config::Format_FromExtension(const std::string &Extension)
 {
     if (Extension.empty())
         return InfoTable::Unknown;
-    const std::string ToFind=Extension.To_UTF8();
 
     const InfoTable &FormatList=Format_Get();
     for (size_t Line=0; Line<FormatList.size(); Line++)
@@ -3282,7 +3275,7 @@ size_t MediaInfo_Config::Format_FromExtension(const Ztring &Extension)
             const char* Item_End=(const char*)memchr(Begin, ' ', End-Begin);
             if (!Item_End)
                 Item_End=End;
-            if ((size_t)(Item_End-Begin)==ToFind.size() && !memcmp(Begin, ToFind.c_str(), ToFind.size()))
+            if ((size_t)(Item_End-Begin)==Extension.size() && !memcmp(Begin, Extension.c_str(), Extension.size()))
                 return Line;
             Begin=Item_End+1;
         }
@@ -3499,7 +3492,7 @@ void MediaInfo_Config::Language_Set_Internal(stream_t KindOfStream)
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Info_Get (stream_t KindOfStream, const Ztring &Value, info_t KindOfInfo)
+const std::string &MediaInfo_Config::Info_Get (stream_t KindOfStream, const std::string &Value, info_t KindOfInfo)
 {
     if (KindOfStream<0 || KindOfStream>=Stream_Max)
         return EmptyString_Get();
@@ -3509,7 +3502,7 @@ const Ztring &MediaInfo_Config::Info_Get (stream_t KindOfStream, const Ztring &V
     return Info[KindOfStream][Pos][KindOfInfo];
 }
 
-const Ztring &MediaInfo_Config::Info_Get (stream_t KindOfStream, size_t Pos, info_t KindOfInfo)
+const std::string &MediaInfo_Config::Info_Get (stream_t KindOfStream, size_t Pos, info_t KindOfInfo)
 {
     Language_Set_All(KindOfStream);
 
@@ -3520,10 +3513,10 @@ const Ztring &MediaInfo_Config::Info_Get (stream_t KindOfStream, size_t Pos, inf
     return Info[KindOfStream][Pos][KindOfInfo];
 }
 
-const ZtringListList &MediaInfo_Config::Info_Get(stream_t KindOfStream)
+const text_table &MediaInfo_Config::Info_Get(stream_t KindOfStream)
 {
     if (KindOfStream<0 || KindOfStream>=Stream_Max)
-        return EmptyStringListList_Get();
+        return EmptyTable_Const;
 
     Language_Set_All(KindOfStream);
 
@@ -3532,14 +3525,9 @@ const ZtringListList &MediaInfo_Config::Info_Get(stream_t KindOfStream)
 
 //---------------------------------------------------------------------------
 // Item of the hash table with this name, or the empty item where it would be
-// The names of the fields have only ASCII characters, so their hash is the same whatever the type of character is
 static const int16u Info_Index_Empty=(int16u)-1;
-template<typename T>
-static size_t Info_Index_Find(const std::vector<int16u>& Index, const ZtringListList& Fields, const T* Name, size_t Name_Size)
+static size_t Info_Index_Find(const std::vector<int16u>& Index, const text_table& Fields, const char* Name, size_t Name_Size)
 {
-    typedef typename std::make_unsigned<T>::type uchar;
-    typedef std::make_unsigned<Char>::type field_uchar;
-
     int32u Hash=0x811C9DC5; //FNV-1a
     for (size_t i=0; i<Name_Size; i++)
         Hash=(Hash^(int8u)Name[i])*0x01000193;
@@ -3547,24 +3535,30 @@ static size_t Info_Index_Find(const std::vector<int16u>& Index, const ZtringList
     {
         if (Index[Pos]==Info_Index_Empty)
             return Pos;
-        const Ztring& Field=Fields[Index[Pos]][Info_Name];
-        if (Field.size()!=Name_Size)
-            continue;
-        size_t i=0;
-        while (i<Name_Size && (int32u)(uchar)Name[i]==(int32u)(field_uchar)Field[i])
-            i++;
-        if (i==Name_Size)
+        const std::string& Field=Fields[Index[Pos]][Info_Name];
+        if (Field.size()==Name_Size && !memcmp(Field.c_str(), Name, Name_Size))
             return Pos;
     }
 }
 
 //---------------------------------------------------------------------------
-template<typename T>
-size_t MediaInfo_Config::Info_Find_Internal(stream_t KindOfStream, const T* Name, size_t Name_Size)
+size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const char* ToFind, size_t KindOfSearch)
 {
+    if (KindOfStream<0 || KindOfStream>=Stream_Max)
+        return Error;
+    if (KindOfSearch!=Info_Name)
+    {
+        const text_table& Fields=Info_Get(KindOfStream);
+        for (size_t Pos=0; Pos<Fields.size(); Pos++)
+            if (Fields[Pos].size()>KindOfSearch && Fields[Pos][KindOfSearch]==ToFind)
+                return Pos;
+        return Error;
+    }
+
+    //Same without comparing with each name
     CriticalSectionLocker CSL(CS);
     Language_Set_Internal(KindOfStream);
-    const ZtringListList& Fields=Info[KindOfStream];
+    const text_table& Fields=Info[KindOfStream];
     std::vector<int16u>& Index=Info_Index[KindOfStream];
     if (Index.empty())
     {
@@ -3576,45 +3570,31 @@ size_t MediaInfo_Config::Info_Find_Internal(stream_t KindOfStream, const T* Name
         for (size_t Pos=0; Pos<Fields.size(); Pos++)
             if (Fields[Pos].size()>Info_Name)
             {
-                const Ztring& Field=Fields[Pos][Info_Name];
+                const std::string& Field=Fields[Pos][Info_Name];
                 auto& Item=Index[Info_Index_Find(Index, Fields, Field.c_str(), Field.size())];
                 if (Item==Info_Index_Empty) //First one is kept
                     Item=(int16u)Pos;
             }
     }
 
-    const int16u ToReturn=Index[Info_Index_Find(Index, Fields, Name, Name_Size)];
+    const int16u ToReturn=Index[Info_Index_Find(Index, Fields, ToFind, strlen(ToFind))];
     return ToReturn==Info_Index_Empty?Error:ToReturn;
 }
 
 //---------------------------------------------------------------------------
-// Same as Info_Get(KindOfStream).Find(ToFind, KindOfSearch) without comparing with each name
-size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const Ztring &ToFind, size_t KindOfSearch)
+// Item of the line of the field with this name, empty if there is none
+static std::string Info_Read(const text_table& Fields, const char* Name, size_t KindOfInfo)
 {
-    if (KindOfStream<0 || KindOfStream>=Stream_Max)
-        return Error;
-    if (KindOfSearch!=Info_Name)
-        return Info_Get(KindOfStream).Find(ToFind, KindOfSearch);
-    return Info_Find_Internal(KindOfStream, ToFind.c_str(), ToFind.size());
+    for (const auto& Field : Fields)
+        if (!Field.empty() && Field[Info_Name]==Name)
+            return KindOfInfo<Field.size()?Field[KindOfInfo]:std::string();
+    return std::string();
 }
 
 //---------------------------------------------------------------------------
-size_t MediaInfo_Config::Info_Find(stream_t KindOfStream, const char* ToFind)
+text_table MediaInfo_Config::Info_Parameters_Get (bool Complete)
 {
-    if (KindOfStream<0 || KindOfStream>=Stream_Max)
-        return Error;
-    size_t Size=0;
-    while (ToFind[Size] && !(ToFind[Size]&0x80))
-        Size++;
-    if (ToFind[Size])
-        return Info_Find(KindOfStream, Ztring().From_UTF8(ToFind));
-    return Info_Find_Internal(KindOfStream, ToFind, Size);
-}
-
-//---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Info_Parameters_Get (bool Complete)
-{
-    ZtringListList ToReturn;
+    text_table ToReturn;
     {
     CriticalSectionLocker CSL(CS);
 
@@ -3628,54 +3608,46 @@ Ztring MediaInfo_Config::Info_Parameters_Get (bool Complete)
     MediaInfo_Config_Menu(Info[Stream_Menu]);
 
     //Building
-    size_t ToReturn_Pos=0;
-
     for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
     {
-        ToReturn(ToReturn_Pos, 0)=Info[StreamKind].Read(__T("StreamKind"), Info_Text);
-        ToReturn_Pos++;
-        for (size_t Pos=0; Pos<Info[StreamKind].size(); Pos++)
-            if (!Info[StreamKind].Read(Pos, Info_Name).empty())
+        if (StreamKind)
+            ToReturn.emplace_back(); //Separation of the kinds of stream
+        ToReturn.push_back({Info_Read(Info[StreamKind], "StreamKind", Info_Text)});
+        for (const auto& Field : Info[StreamKind])
+            if (!Field.empty() && !Field[Info_Name].empty())
             {
                 if (Complete)
-                    ToReturn.push_back(Info[StreamKind].Read(Pos));
+                    ToReturn.push_back(Field);
                 else
-                {
-                    ToReturn(ToReturn_Pos, 0)=Info[StreamKind].Read(Pos, Info_Name);
-                    ToReturn(ToReturn_Pos, 1)=Info[StreamKind].Read(Pos, Info_Info);
-                }
-                ToReturn_Pos++;
+                    ToReturn.push_back({Field[Info_Name], Info_Info<Field.size()?Field[Info_Info]:std::string()});
             }
-        ToReturn_Pos++;
     }
     }
 
     //Reset of language file
-    Language_Set(Ztring()); //TODO: it is reseted to English, it should actually not modify the language config (MediaInfo_Config_xxx() modifies the language config)
+    Language_Set(text_table()); //TODO: it is reseted to English, it should actually not modify the language config (MediaInfo_Config_xxx() modifies the language config)
 
-    return ToReturn.Read();
+    return ToReturn;
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::HideShowParameter(const Ztring &Value, Char Show)
+std::string MediaInfo_Config::HideShowParameter(const std::string &Value, char Show)
 {
-    ZtringList List;
-    List.Separator_Set(0, __T(","));
-    List.Write(Value);
+    text_list List=Text_Split_Quotes(Value, ",");
 
     for (size_t j=0; j<List.size(); j++)
     {
-        String KindOfStreamS=List[j].substr(0, List[j].find(__T('_')));
+        const std::string KindOfStreamS=List[j].substr(0, List[j].find('_'));
         stream_t StreamKind=Stream_Max;
-        if (KindOfStreamS==__T("General")) StreamKind=Stream_General;
-        if (KindOfStreamS==__T("Video")) StreamKind=Stream_Video;
-        if (KindOfStreamS==__T("Audio")) StreamKind= Stream_Audio;
-        if (KindOfStreamS==__T("Text")) StreamKind= Stream_Text;
-        if (KindOfStreamS==__T("Other")) StreamKind= Stream_Other;
-        if (KindOfStreamS==__T("Image")) StreamKind= Stream_Image;
-        if (KindOfStreamS==__T("Menu")) StreamKind= Stream_Menu;
+        if (KindOfStreamS=="General") StreamKind=Stream_General;
+        if (KindOfStreamS=="Video") StreamKind=Stream_Video;
+        if (KindOfStreamS=="Audio") StreamKind= Stream_Audio;
+        if (KindOfStreamS=="Text") StreamKind= Stream_Text;
+        if (KindOfStreamS=="Other") StreamKind= Stream_Other;
+        if (KindOfStreamS=="Image") StreamKind= Stream_Image;
+        if (KindOfStreamS=="Menu") StreamKind= Stream_Menu;
         if (StreamKind==Stream_Max)
-            return List[j]+=__T(" is unknown");
+            return List[j]+=" is unknown";
 
         //Loading codec table if not yet done
         {
@@ -3694,14 +3666,14 @@ Ztring MediaInfo_Config::HideShowParameter(const Ztring &Value, Char Show)
             }
         }
 
-        String FieldName=List[j].substr(List[j].find(__T('_'))+1);
+        const std::string FieldName=List[j].substr(List[j].find('_')+1);
         bool Found=false;
         for (size_t i=0; i<Info[StreamKind].size(); i++)
-            if (Info[StreamKind][i](Info_Name)==FieldName)
+            if (!Info[StreamKind][i].empty() && Info[StreamKind][i][Info_Name]==FieldName)
             {
                 if (Info_Options<Info[StreamKind][i].size())
                 {
-                    Info[StreamKind][i][Info_Options].resize(InfoOption_Max, __T(' '));
+                    Info[StreamKind][i][Info_Options].resize(InfoOption_Max, ' ');
                     Info[StreamKind][i][Info_Options][InfoOption_ShowInInform]=Show;
                     Info[StreamKind][i][Info_Options][InfoOption_ShowInXml]=Show;
                 }
@@ -3709,52 +3681,37 @@ Ztring MediaInfo_Config::HideShowParameter(const Ztring &Value, Char Show)
                 break;
             }
         if (!Found)
-            return List[j]+=__T(" is unknown");
+            return List[j]+=" is unknown";
     }
 
-    return Ztring();
+    return std::string();
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Info_OutputFormats_Get(basicformat Format)
+std::string MediaInfo_Config::Info_OutputFormats_Get(basicformat Format)
 {
     switch (Format)
     {
         case BasicFormat_Text:
-                                {
-                                ZtringListList ToReturn;
-                                for (size_t i = 0; i < output_formats_size; i++)
-                                    for (size_t j = 0; j < output_formats_item_size; j++)
-                                        ToReturn(i, j).From_UTF8(OutputFormats[i][j]);
-
-                                size_t max_len = 0;
-                                for (size_t i = 0; i < ToReturn.size(); i++)
-                                    max_len = std::max(max_len, ToReturn(i, 0).size());
-                                //Adapt first column
-                                for (size_t Pos = 0; Pos<ToReturn.size(); Pos++)
-                                {
-                                    Ztring &C1 = ToReturn(Pos, 0);
-                                    if (!ToReturn(Pos, 1).empty())
-                                    {
-                                        C1.resize(max_len + 1, ' ');
-                                        C1 += __T(':');
-                                    }
-                                }
-                                ToReturn.Separator_Set(0, LineSeparator_Get());
-                                ToReturn.Separator_Set(1, __T(" "));
-                                ToReturn.Quote_Set(Ztring());
-                                return ToReturn.Read();
-                                }
         case BasicFormat_CSV:
                                 {
-                                ZtringListList ToReturn;
+                                text_table ToReturn(output_formats_size);
                                 for (size_t i = 0; i < output_formats_size; i++)
-                                    for (size_t j = 0; j < output_formats_item_size; j++)
-                                        ToReturn(i, j).From_UTF8(OutputFormats[i][j]);
+                                    ToReturn[i].assign(OutputFormats[i], OutputFormats[i]+output_formats_item_size);
+                                if (Format==BasicFormat_CSV)
+                                    return Text_Table_Join(ToReturn, nullptr, ",");
 
-                                ToReturn.Separator_Set(0, EOL);
-                                ToReturn.Separator_Set(1, ",");
-                                return ToReturn.Read();
+                                //Adapt first column
+                                size_t max_len = 0;
+                                for (const auto& Line : ToReturn)
+                                    max_len = std::max(max_len, Line[0].size());
+                                for (auto& Line : ToReturn)
+                                    if (!Line[1].empty())
+                                    {
+                                        Line[0].resize(max_len + 1, ' ');
+                                        Line[0] += ':';
+                                    }
+                                return Text_Table_Join_NoQuotes(ToReturn, LineSeparator_Get().c_str(), " ");
                                 }
         case BasicFormat_JSON:
                                 {
@@ -3773,19 +3730,19 @@ Ztring MediaInfo_Config::Info_OutputFormats_Get(basicformat Format)
                                     ToReturn += (i + 1 < output_formats_size)?"},":"}";
                                 }
                                 ToReturn += "]}";
-                                return Ztring().From_UTF8(ToReturn.c_str());
+                                return ToReturn;
                                 }
-        default: return String();
+        default: return std::string();
     }
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config::Info_Tags_Get () const
+std::string MediaInfo_Config::Info_Tags_Get () const
 {
-    return Ztring();
+    return std::string();
 }
 
-Ztring MediaInfo_Config::Info_Codecs_Get ()
+std::string MediaInfo_Config::Info_Codecs_Get ()
 {
     CriticalSectionLocker CSL(CS);
 
@@ -3795,34 +3752,31 @@ Ztring MediaInfo_Config::Info_Codecs_Get ()
     Codec_Sorted.Sort();
 
     //Building
-    Ztring ToReturn;
+    text_table ToReturn(Codec_Sorted.size()+1); //With an end of line at the end
     for (size_t Line=0; Line<Codec_Sorted.size(); Line++)
     {
-        ToReturn+=Codec_Sorted.Get(Line).Read();
-        ToReturn+=EOL;
+        const char* Begin;
+        const char* End;
+        for (size_t Pos=0; Codec_Sorted.Field(Line, Pos, Begin, End); Pos++)
+            ToReturn[Line].emplace_back(Begin, End);
     }
 
-    return ToReturn;
+    return Text_Table_Join(ToReturn);
 }
 
-Ztring MediaInfo_Config::Info_Version_Get () const
+std::string MediaInfo_Config::Info_Version_Get () const
 {
-    return MediaInfo_Version;
+    return Variant(MediaInfo_Version).To_UTF8();
 }
 
-Ztring MediaInfo_Config::Info_Url_Get () const
+std::string MediaInfo_Config::Info_Url_Get () const
 {
-    return MediaInfo_Url;
+    return Variant(MediaInfo_Url).To_UTF8();
 }
 
-const Ztring &MediaInfo_Config::EmptyString_Get () const
+const std::string &MediaInfo_Config::EmptyString_Get () const
 {
-    return EmptyZtring_Const;
-}
-
-const ZtringListList &MediaInfo_Config::EmptyStringListList_Get () const
-{
-    return EmptyZtringListList_Const;
+    return EmptyString_Const;
 }
 
 void MediaInfo_Config::FormatDetection_MaximumOffset_Set (int64u Value)
@@ -4011,24 +3965,23 @@ bool MediaInfo_Config::MpegTs_ForceTextStreamDisplay_Get()
 }
 
 #if MEDIAINFO_ADVANCED
-Ztring MediaInfo_Config::MAXML_StreamKinds_Get ()
+std::string MediaInfo_Config::MAXML_StreamKinds_Get ()
 {
-    ZtringList List;
+    text_list List;
     CriticalSectionLocker CSL(CS);
     for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
     {
         Language_Set_Internal(stream_t(StreamKind));
-        List.push_back(Info[StreamKind](__T("StreamKind"), Info_Name, Info_Text));
+        List.push_back(Info_Read(Info[StreamKind], "StreamKind", Info_Text));
     }
 
-    List.Separator_Set(0, __T(","));
-    return List.Read();
+    return Text_Join(List, ",");
 }
 #endif // MEDIAINFO_ADVANCED
 
 #if MEDIAINFO_ADVANCED
 extern string Xml_Name_Escape_0_7_78 (const string& Name);
-Ztring MediaInfo_Config::MAXML_Fields_Get (const Ztring &StreamKind_String)
+std::string MediaInfo_Config::MAXML_Fields_Get (const std::string &StreamKind_String)
 {
     CriticalSectionLocker CSL(CS);
 
@@ -4037,22 +3990,21 @@ Ztring MediaInfo_Config::MAXML_Fields_Get (const Ztring &StreamKind_String)
     {
         Language_Set_Internal(stream_t(StreamKind));
 
-        if (StreamKind_String==Info[StreamKind](__T("StreamKind"), Info_Name, Info_Text))
+        if (StreamKind_String==Info_Read(Info[StreamKind], "StreamKind", Info_Text))
             break;
     }
 
     if (StreamKind>=Stream_Max)
-        return Ztring();
+        return std::string();
 
-    ZtringList List;
+    text_list List;
     for (size_t FieldPos = 0; FieldPos < Info[StreamKind].size(); FieldPos++)
         if (Info_Options < Info[StreamKind][FieldPos].size()
          && InfoOption_ShowInXml < Info[StreamKind][FieldPos][Info_Options].size()
-         && Info[StreamKind][FieldPos][Info_Options][InfoOption_ShowInXml]==__T('Y'))
-            List.push_back(Ztring().From_UTF8(Xml_Name_Escape_0_7_78(Info[StreamKind][FieldPos][Info_Name].To_UTF8())));
+         && Info[StreamKind][FieldPos][Info_Options][InfoOption_ShowInXml]=='Y')
+            List.push_back(Xml_Name_Escape_0_7_78(Info[StreamKind][FieldPos][Info_Name]));
 
-    List.Separator_Set(0, __T(","));
-    return List.Read();
+    return Text_Join(List, ",");
 }
 #endif // MEDIAINFO_ADVANCED
 
@@ -4061,7 +4013,7 @@ Ztring MediaInfo_Config::MAXML_Fields_Get (const Ztring &StreamKind_String)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-ZtringListList MediaInfo_Config::SubFile_Config_Get ()
+text_table MediaInfo_Config::SubFile_Config_Get ()
 {
     CriticalSectionLocker CSL(CS);
 
@@ -4074,18 +4026,18 @@ ZtringListList MediaInfo_Config::SubFile_Config_Get ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_CONFORMANCE
-Ztring MediaInfo_Config::Conformance_Limit_Set(const Ztring& Value)
+std::string MediaInfo_Config::Conformance_Limit_Set(const std::string& Value)
 {
     int64s ValueI;
     auto Value_Lower(Value);
     transform(Value_Lower.begin(), Value_Lower.end(), Value_Lower.begin(), ToLower_ASCII);
-    if (Value_Lower==__T("inf"))
+    if (Value_Lower=="inf")
         ValueI=-1;
     else
     {
-        ValueI=Value.To_int64s();
-        if ((!ValueI && Value != __T("0")) || ValueI<0)
-            return __T("Invalid Conformance_Limit value");
+        ValueI=Variant(Value).To_int64s();
+        if ((!ValueI && Value != "0") || ValueI<0)
+            return "Invalid Conformance_Limit value";
     }
 
     CriticalSectionLocker CSL(CS);
@@ -4100,17 +4052,17 @@ int64u MediaInfo_Config::Conformance_Limit_Get()
     return Conformance_Limit;
 }
 
-Ztring MediaInfo_Config::Conformance_Output_Set(const Ztring& Value)
+std::string MediaInfo_Config::Conformance_Output_Set(const std::string& Value)
 {
     auto Value_Lower(Value);
     transform(Value_Lower.begin(), Value_Lower.end(), Value_Lower.begin(), ToLower_ASCII);
     bool NewValue;
-    if (Value_Lower.empty() || Value_Lower==__T("text"))
+    if (Value_Lower.empty() || Value_Lower=="text")
         NewValue=false;
-    else if (Value_Lower==__T("structured"))
+    else if (Value_Lower=="structured")
         NewValue=true;
     else
-        return __T("Invalid Conformance_Output value, permitted values are Text and Structured");
+        return "Invalid Conformance_Output value, permitted values are Text and Structured";
 
     CriticalSectionLocker CSL(CS);
     Conformance_Structured=NewValue;
@@ -4142,13 +4094,13 @@ bool MediaInfo_Config::Conformance_EbuQcCards_Get()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED
-void MediaInfo_Config::Collection_Trigger_Set(const Ztring& Value)
+void MediaInfo_Config::Collection_Trigger_Set(const std::string& Value)
 {
     int64s ValueI;
-    if (!Value.empty() && Value.back()==__T('x'))
-        ValueI=-Value.To_int64s();
+    if (!Value.empty() && Value.back()=='x')
+        ValueI=-Variant(Value).To_int64s();
     else
-        ValueI=(int64s)(Value.To_float32()*1000);
+        ValueI=(int64s)(Variant(Value).To_float32()*1000);
 
     CriticalSectionLocker CSL(CS);
 
@@ -4165,24 +4117,24 @@ int64s MediaInfo_Config::Collection_Trigger_Get()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED
-Ztring MediaInfo_Config::Collection_Display_Set(const Ztring& Value)
+std::string MediaInfo_Config::Collection_Display_Set(const std::string& Value)
 {
     display_if ValueI;
-    if (Value==__T("never"))
+    if (Value=="never")
         ValueI=display_if::Never;
-    else if (Value==__T("needed"))
+    else if (Value=="needed")
         ValueI=display_if::Needed;
-    else if (Value.empty() || Value==__T("supported"))
+    else if (Value.empty() || Value=="supported")
         ValueI=display_if::Supported;
-    else if (Value==__T("always"))
+    else if (Value=="always")
         ValueI=display_if::Always;
     else
-        return __T("Unknown Collection_Display value");
+        return "Unknown Collection_Display value";
 
     CriticalSectionLocker CSL(CS);
 
     Collection_Display=ValueI;
-    return Ztring();
+    return std::string();
 }
 
 display_if MediaInfo_Config::Collection_Display_Get()
@@ -4197,10 +4149,9 @@ display_if MediaInfo_Config::Collection_Display_Get()
 // Custom mapping
 //***************************************************************************
 
-void MediaInfo_Config::CustomMapping_Set (const Ztring &Value)
+void MediaInfo_Config::CustomMapping_Set (const std::string &Value)
 {
-    ZtringList List; List.Separator_Set(0, __T(","));
-    List.Write(Value);
+    const text_list List=Text_Split_Quotes(Value, ",");
     if (List.size()==3)
     {
         CriticalSectionLocker CSL(CS);
@@ -4208,19 +4159,19 @@ void MediaInfo_Config::CustomMapping_Set (const Ztring &Value)
     }
 }
 
-Ztring MediaInfo_Config::CustomMapping_Get (const Ztring &Format, const Ztring &Field)
+std::string MediaInfo_Config::CustomMapping_Get (const std::string &Format, const std::string &Field)
 {
     CriticalSectionLocker CSL(CS);
     return CustomMapping[Format][Field];
 }
 
-bool MediaInfo_Config::CustomMapping_IsPresent(const Ztring &Format, const Ztring &Field)
+bool MediaInfo_Config::CustomMapping_IsPresent(const std::string &Format, const std::string &Field)
 {
     CriticalSectionLocker CSL(CS);
-    std::map<Ztring, std::map<Ztring, Ztring> >::iterator PerFormat=CustomMapping.find(Format);
+    std::map<std::string, std::map<std::string, std::string> >::iterator PerFormat=CustomMapping.find(Format);
     if (PerFormat==CustomMapping.end())
         return false;
-    std::map<Ztring, Ztring>::iterator PerField=PerFormat->second.find(Field);
+    std::map<std::string, std::string>::iterator PerField=PerFormat->second.find(Field);
     if (PerField==PerFormat->second.end())
         return false;
     return true;
@@ -4284,10 +4235,10 @@ size_t MediaInfo_Config::AcquisitionDataOutputMode_Get ()
 }
 #endif // MEDIAINFO_EBUCORE_YES
 #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES) || MEDIAINFO_ADVANCED
-void MediaInfo_Config::ExternalMetadata_Set(Ztring Value)
+void MediaInfo_Config::ExternalMetadata_Set(std::string Value)
 {
     CriticalSectionLocker CSL(CS);
-    if (!ExternalMetadata.empty() && !Value.empty() && Value.find_first_of(__T("\r\n"))==string::npos) //Exception: if new value is on a single line, we add content to the previous content
+    if (!ExternalMetadata.empty() && !Value.empty() && Value.find_first_of("\r\n")==string::npos) //Exception: if new value is on a single line, we add content to the previous content
     {
         ExternalMetadata+=LineSeparator;
         ExternalMetadata+=Value;
@@ -4296,19 +4247,19 @@ void MediaInfo_Config::ExternalMetadata_Set(Ztring Value)
     ExternalMetadata=Value;
 }
 
-Ztring MediaInfo_Config::ExternalMetadata_Get ()
+std::string MediaInfo_Config::ExternalMetadata_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return ExternalMetadata;
 }
 
-void MediaInfo_Config::ExternalMetaDataConfig_Set(Ztring Value)
+void MediaInfo_Config::ExternalMetaDataConfig_Set(std::string Value)
 {
     CriticalSectionLocker CSL(CS);
     ExternalMetaDataConfig=Value;
 }
 
-Ztring MediaInfo_Config::ExternalMetaDataConfig_Get ()
+std::string MediaInfo_Config::ExternalMetaDataConfig_Get ()
 {
     CriticalSectionLocker CSL(CS);
     return ExternalMetaDataConfig;
@@ -4331,9 +4282,9 @@ bool MediaInfo_Config::Event_CallBackFunction_IsSet ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_EVENTS
-Ztring MediaInfo_Config::Event_CallBackFunction_Set (const Ztring &Value)
+std::string MediaInfo_Config::Event_CallBackFunction_Set (const std::string &Value)
 {
-    ZtringList List=Value;
+    const text_list List=Text_Split_Quotes(Value, ";");
 
     CriticalSectionLocker CSL(CS);
 
@@ -4345,27 +4296,27 @@ Ztring MediaInfo_Config::Event_CallBackFunction_Set (const Ztring &Value)
     else
         for (size_t Pos=0; Pos<List.size(); Pos++)
         {
-            if (List[Pos].find(__T("CallBack=memory://"))==0)
-                Event_CallBackFunction=(MediaInfo_Event_CallBackFunction*)Ztring(List[Pos].substr(18, std::string::npos)).To_int64u();
-            else if (List[Pos].find(__T("UserHandle=memory://"))==0)
-                Event_UserHandler=(void*)Ztring(List[Pos].substr(20, std::string::npos)).To_int64u();
-            else if (List[Pos].find(__T("UserHandler=memory://"))==0)
-                Event_UserHandler=(void*)Ztring(List[Pos].substr(21, std::string::npos)).To_int64u();
+            if (List[Pos].find("CallBack=memory://")==0)
+                Event_CallBackFunction=(MediaInfo_Event_CallBackFunction*)Variant(List[Pos].substr(18)).To_int64u();
+            else if (List[Pos].find("UserHandle=memory://")==0)
+                Event_UserHandler=(void*)Variant(List[Pos].substr(20)).To_int64u();
+            else if (List[Pos].find("UserHandler=memory://")==0)
+                Event_UserHandler=(void*)Variant(List[Pos].substr(21)).To_int64u();
             else
-                return("Problem during Event_CallBackFunction value parsing");
+                return "Problem during Event_CallBackFunction value parsing";
         }
 
-    return Ztring();
+    return std::string();
 }
 #endif //MEDIAINFO_EVENTS
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_EVENTS
-Ztring MediaInfo_Config::Event_CallBackFunction_Get ()
+std::string MediaInfo_Config::Event_CallBackFunction_Get ()
 {
     CriticalSectionLocker CSL(CS);
 
-    return __T("CallBack=memory://")+Ztring::ToZtring((size_t)Event_CallBackFunction)+__T(";UserHandler=memory://")+Ztring::ToZtring((size_t)Event_UserHandler);
+    return "CallBack=memory://"+To_Text((size_t)Event_CallBackFunction)+";UserHandler=memory://"+To_Text((size_t)Event_UserHandler);
 }
 #endif //MEDIAINFO_EVENTS
 
@@ -4390,26 +4341,7 @@ void MediaInfo_Config::Event_Send (const int8u* Data_Content, size_t Data_Size)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_EVENTS
-void MediaInfo_Config::Event_Send (const int8u* Data_Content, size_t Data_Size, const Ztring &/*File_Name*/)
-{
-    CriticalSectionLocker CSL(CS);
-
-    if (Event_CallBackFunction)
-    {
-        MEDIAINFO_DEBUG1(   "Event",
-                            Debug+=", EventID=";Debug+=To_Text(LittleEndian2int32u(Data_Content), 16);)
-
-        Event_CallBackFunction ((unsigned char*)Data_Content, Data_Size, Event_UserHandler);
-
-        MEDIAINFO_DEBUG2(   "Event",
-                            )
-    }
-}
-#endif //MEDIAINFO_EVENTS
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_EVENTS
-void MediaInfo_Config::Log_Send (int8u Type, int8u Severity, int32u MessageCode, const Ztring &Message)
+void MediaInfo_Config::Log_Send (int8u Type, int8u Severity, int32u MessageCode, const std::string &Message)
 {
     struct MediaInfo_Event_Log_0 Event;
     Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_Log, 0);
@@ -4419,8 +4351,8 @@ void MediaInfo_Config::Log_Send (int8u Type, int8u Severity, int32u MessageCode,
     Event.Reserved3=(int8u)-1;
     Event.MessageCode=MessageCode;
     Event.Reserved4=(int32u)-1;
-    wstring MessageU=Message.To_Unicode();
-    string MessageA=Message.To_Local();
+    const wstring MessageU=Variant(Message).To_Unicode();
+    const string MessageA=Variant::To_Ztring(Message).To_Local();
     Event.MessageStringU=MessageU.c_str();
     Event.MessageStringA=MessageA.c_str();
     Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));
@@ -4519,7 +4451,7 @@ static size_t Profile_Find(const string& Item, const char* const (&Names)[Size])
 #endif //MEDIAINFO_CONFORMANCE
 
 #if MEDIAINFO_CONFORMANCE
-string MediaInfo_Config::Profile(const Ztring& Value)
+string MediaInfo_Config::Profile(const std::string& Value)
 {
     CriticalSectionLocker CSL(CS);
     if (Value.empty())
@@ -4536,12 +4468,9 @@ string MediaInfo_Config::Profile(const Ztring& Value)
     auto Mxf=Mxf_Profile;
     auto Usac=Usac_Profile;
     auto DolbyVision=DolbyVision_Profile;
-    ZtringList List;
-    List.Separator_Set(0, __T(","));
-    List.Write(Value);
-    for (const auto& ItemZ : List)
+    for (const auto& Item_Text : Text_Split_Quotes(Value, ","))
     {
-        const auto Item=Profile_Normalize(ItemZ.To_UTF8());
+        const auto Item=Profile_Normalize(Item_Text);
         size_t Pos;
         if ((Pos=Profile_Find(Item, AdmProfile_Names))!=(size_t)-1)
         {
@@ -4558,7 +4487,7 @@ string MediaInfo_Config::Profile(const Ztring& Value)
                 while (TypeLetters[TypeLetters_Pos] && TypeLetters[TypeLetters_Pos]!=Item[i])
                     TypeLetters_Pos++;
                 if (!TypeLetters[TypeLetters_Pos])
-                    return "Unknown profile "+ItemZ.To_UTF8()+" (type combination letters shall be from \"dmohb\" and in this order)";
+                    return "Unknown profile "+Item_Text+" (type combination letters shall be from \"dmohb\" and in this order)";
                 Types|=(int8u)(1<<(TypeLetters_Pos+1));
                 TypeLetters_Pos++;
             }
@@ -4593,7 +4522,7 @@ string MediaInfo_Config::Profile(const Ztring& Value)
                     break;
             }
             if (AudioProfileLevelIndication==0xFF)
-                return "Unknown profile "+ItemZ.To_UTF8();
+                return "Unknown profile "+Item_Text;
             if (Usac!=(int8u)-1 && Usac!=AudioProfileLevelIndication)
                 return "Only one USAC profile can be requested";
             Usac=AudioProfileLevelIndication;
@@ -4615,7 +4544,7 @@ string MediaInfo_Config::Profile(const Ztring& Value)
 string MediaInfo_Config::Profile_List()
 {
     string Result;
-    const auto LineSep=LineSeparator_Get().To_UTF8();
+    const auto LineSep=LineSeparator_Get();
     const auto Add=[&](const string& Name)
     {
         if (!Result.empty())

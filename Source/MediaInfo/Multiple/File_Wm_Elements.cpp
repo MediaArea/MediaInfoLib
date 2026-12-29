@@ -1314,7 +1314,7 @@ void File_Wm::Header_ExtendedContentDescription()
             {
                 if (Value.empty() || Value[0]!=';') //Test if there is only the separator
                 {
-                    Text_Replace(Value, ";", Variant(MediaInfoLib::Config.TagSeparator_Get()).To_UTF8());
+                    Text_Replace(Value, ";", MediaInfoLib::Config.TagSeparator_Get());
                     Fill(Stream_General, 0, General_UniqueID, Value);
                 }
             }

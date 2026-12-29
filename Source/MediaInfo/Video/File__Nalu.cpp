@@ -192,7 +192,7 @@ static void Nalu_RemoveRepetitions(const Variant& Before, Variant& After, const 
 }
 void File__Nalu::Streams_RemoveRepetitions(const std::vector<Variant>& Before, const std::vector<Variant>& Before_More, std::vector<Variant>& After, std::vector<Variant>& After_More)
 {
-    const auto Separator=MediaInfoLib::Config.TagSeparator_Get().To_UTF8();
+    const auto Separator=MediaInfoLib::Config.TagSeparator_Get();
     for (size_t StreamPos=0; StreamPos<After.size() && StreamPos<Before.size(); StreamPos++)
         Nalu_RemoveRepetitions(Before[StreamPos], After[StreamPos], Separator);
     for (size_t StreamPos=0; StreamPos<After_More.size() && StreamPos<Before_More.size(); StreamPos++)

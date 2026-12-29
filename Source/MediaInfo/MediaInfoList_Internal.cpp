@@ -105,10 +105,10 @@ size_t MediaInfoList_Internal::Open(const String &File_Name, const fileoptions_t
         #if MEDIAINFO_ADVANCED
             if (MediaInfoLib::Config.ParseOnlyKnownExtensions_IsSet())
             {
-                set<Ztring> ExtensionsList=MediaInfoLib::Config.ParseOnlyKnownExtensions_GetList_Set();
+                const std::set<std::string> ExtensionsList=MediaInfoLib::Config.ParseOnlyKnownExtensions_GetList_Set();
                 for (size_t i=List.size()-1; i!=(size_t)-1; i--)
                 {
-                    if (ExtensionsList.find(FileName::Extension_Get(List[i]))==ExtensionsList.end())
+                    if (ExtensionsList.find(Variant(FileName::Extension_Get(List[i])).To_UTF8())==ExtensionsList.end())
                         List.erase(List.begin()+i);
                 }
             }
@@ -414,7 +414,7 @@ String MediaInfoList_Internal::Inform(size_t FilePos, size_t)
     CriticalSectionLocker CSL(CS);
 
     if (FilePos>=Info.size() || Info[FilePos]==NULL || Info[FilePos]->Count_Get(Stream_General)==0)
-        return MediaInfoLib::Config.EmptyString_Get();
+        return String();
 
     return MediaInfo_Internal::Inform(Info[FilePos]);
 }
@@ -424,7 +424,7 @@ String MediaInfoList_Internal::Get(size_t FilePos, stream_t KindOfStream, size_t
 {
     CriticalSectionLocker CSL(CS);
     if (FilePos==Error || FilePos>=Info.size() || Info[FilePos]==NULL || Info[FilePos]->Count_Get(Stream_General)==0)
-        return MediaInfoLib::Config.EmptyString_Get();
+        return String();
 
     return Info[FilePos]->Get(KindOfStream, StreamNumber, Parameter, KindOfInfo);
 }
@@ -434,7 +434,7 @@ String MediaInfoList_Internal::Get(size_t FilePos, stream_t KindOfStream, size_t
 {
     CriticalSectionLocker CSL(CS);
     if (FilePos==Error || FilePos>=Info.size() || Info[FilePos]==NULL || Info[FilePos]->Count_Get(Stream_General)==0)
-        return MediaInfoLib::Config.EmptyString_Get();
+        return String();
 
     return Info[FilePos]->Get(KindOfStream, StreamNumber, Parameter, KindOfInfo, KindOfSearch);
 }

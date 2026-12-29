@@ -170,7 +170,7 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     //event as its parsing does not begin (each start event has an end event)
     if (!File().Open(File_Name))
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, __T("File can not be opened: ")+File_Name);
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File can not be opened: "+Variant(File_Name).To_UTF8());
         return 0;
     }
 
@@ -207,15 +207,14 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     size_t Format=InfoTable::Unknown;
     if (!MI->Config.File_ForceParser_Get().empty())
     {
-        const Ztring ForceParser=MI->Config.File_ForceParser_Get();
-        Format=FormatList.Find(ForceParser==__T("MPEG-4")?Ztring(__T("MP4")):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
+        const std::string ForceParser=Variant(MI->Config.File_ForceParser_Get()).To_UTF8();
+        Format=FormatList.Find(ForceParser=="MPEG-4"?std::string("MP4"):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
     }
     if (Format==InfoTable::Unknown)
-        Format=MediaInfoLib::Config.Format_FromExtension(Extension);
+        Format=MediaInfoLib::Config.Format_FromExtension(Variant(Extension).To_UTF8());
     if (Format!=InfoTable::Unknown)
     {
-        const Ztring Parser=FormatList.Get(Format, InfoFormat_Parser);
-        if (MI->SelectFromExtension(Parser))
+        if (MI->SelectFromExtension(Variant::To_Ztring(FormatList.Text(Format, InfoFormat_Parser))))
         {
             //Test the theorical format
             if (Format_Test_PerParser(MI, File_Name)>0)

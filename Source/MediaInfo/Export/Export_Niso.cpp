@@ -97,7 +97,7 @@ void ComputeSamplingFrequency(Node* Parent, string& Value)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataValues, Ztring ExternalMetaDataConfig)
+string Export_Niso::Transform(MediaInfo_Internal &MI, const std::string& ExternalMetadataValues, const std::string& ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
@@ -126,7 +126,7 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
             Node_Extension= new Node("mix:Extension");
             Node* Node_CoreMain=NULL;
 
-            if (ExternalMetaDataConfig.find(__T("<ebucore:ebuCoreMain"))<100)
+            if (ExternalMetaDataConfig.find("<ebucore:ebuCoreMain")<100)
             {
                 //TODO: merge with EBUCore code
                 //Current date/time is ISO format
@@ -150,7 +150,7 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     Node_CoreMain->Add_Attribute("version", "1.8");
                     Node_CoreMain->Add_Attribute("writingLibraryName", "MediaInfoLib");
                     if (!HideEnvironment)
-                        Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()).To_UTF8());
+                        Node_CoreMain->Add_Attribute("writingLibraryVersion", Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string()));
                 }
                 if (!HideEnvironment)
                 {
@@ -159,8 +159,8 @@ string Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                 }
             }
 
-            if (!ExternalMetadata(Variant(FileName).To_Ztring(), ExternalMetadataValues, ExternalMetaDataConfig,
-                                  ZtringList(__T("mix:Extension;ebucore:ebuCoreMain")), Ztring(),
+            if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig,
+                                  {"mix:Extension", "ebucore:ebuCoreMain"}, std::string(),
                                   Node_CoreMain?Node_CoreMain:Node_Extension, NULL))
             {
                 delete Node_Root;

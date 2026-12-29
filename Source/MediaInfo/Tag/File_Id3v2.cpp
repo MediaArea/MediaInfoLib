@@ -1252,9 +1252,9 @@ void File_Id3v2::XOLY()
 void File_Id3v2::Fill_Name()
 {
     string Value=To_Text_CC4((int32u)Element_Code);
-    if (MediaInfoLib::Config.CustomMapping_IsPresent(__T("Id3v2"), Variant::To_Ztring(Value)))
+    if (MediaInfoLib::Config.CustomMapping_IsPresent("Id3v2", Value))
     {
-        Fill(Stream_General, 0, MediaInfoLib::Config.CustomMapping_Get(__T("Id3v2"), Variant::To_Ztring(Value)).To_UTF8().c_str(), Element_Value);
+        Fill(Stream_General, 0, MediaInfoLib::Config.CustomMapping_Get("Id3v2", Value).c_str(), Element_Value);
         return;
     }
 

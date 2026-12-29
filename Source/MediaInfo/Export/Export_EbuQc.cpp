@@ -1038,7 +1038,7 @@ string Export_EbuQc::Transform(MediaInfo_Internal &MI)
     Node_ToolInformation->Add_Child("ToolName", string("MediaInfoLib"));
     Node_ToolInformation->Add_Child("Vendor", string("MediaArea"));
     if (!HideEnvironment)
-        Node_ToolInformation->Add_Child("Version", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()).To_UTF8());
+        Node_ToolInformation->Add_Child("Version", Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string()));
 
     //Profile
     auto Node_Profile=Node_Report.Add_Child("Profile");

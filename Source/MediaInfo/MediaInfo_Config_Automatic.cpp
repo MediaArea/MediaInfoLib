@@ -4286,7 +4286,7 @@ void MediaInfo_Config_Codec (InfoTable &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Generic (ZtringListList &Info)
+void MediaInfo_Config_Generic (text_table &Info)
 {
     InfoTable_Write(Info,
     "Format\n"
@@ -4428,7 +4428,7 @@ void MediaInfo_Config_Generic (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_General (ZtringListList &Info)
+void MediaInfo_Config_General (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -4795,7 +4795,7 @@ void MediaInfo_Config_General (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Video (ZtringListList &Info)
+void MediaInfo_Config_Video (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -5201,7 +5201,7 @@ void MediaInfo_Config_Video (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Audio (ZtringListList &Info)
+void MediaInfo_Config_Audio (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -5493,7 +5493,7 @@ void MediaInfo_Config_Audio (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Text (ZtringListList &Info)
+void MediaInfo_Config_Text (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -5805,7 +5805,7 @@ void MediaInfo_Config_Text (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Other (ZtringListList &Info)
+void MediaInfo_Config_Other (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -6005,7 +6005,7 @@ void MediaInfo_Config_Other (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Image (ZtringListList &Info)
+void MediaInfo_Config_Image (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -6194,7 +6194,7 @@ void MediaInfo_Config_Image (ZtringListList &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Menu (ZtringListList &Info)
+void MediaInfo_Config_Menu (text_table &Info)
 {
     InfoTable_Write(Info,
     "Count;;;N NI\n"
@@ -6911,7 +6911,7 @@ void MediaInfo_Config_Library_VorbisCom (InfoTable &Info)
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Summary (ZtringListList &Info)
+void MediaInfo_Config_Summary (text_table &Info)
 {
     InfoTable_Write(Info,
     "General;[%Format/String%][ (%Format_Profile%)][ (%Format_Commercial_IfAny%)]$if(%Format/String%,$: $)%FileSize/String%[, %Duration/String%]$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"

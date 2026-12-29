@@ -260,15 +260,15 @@ inline std::string FormatUnit(const Translation& Selected, const Translation& En
 }
 
 inline std::string Format(const Translation& Selected, const Translation& English,
-                     const CatalogRules& SelectedRules, const CatalogRules& EnglishRules, const ZenLib::ZtringListList& Request)
+                     const CatalogRules& SelectedRules, const CatalogRules& EnglishRules, const std::vector<std::vector<std::string> >& Request)
 {
     std::string Message, Count, Kind, Formats;
     unsigned Seen=0;
     for (size_t Pos=0; Pos<Request.size(); ++Pos)
     {
         if (Request[Pos].empty() || Request[Pos].size()>2) return std::string();
-        const std::string Key=Request[Pos][0].To_UTF8();
-        std::string Value=Request[Pos].size()>1?Request[Pos][1].To_UTF8():std::string();
+        const std::string Key=Request[Pos][0];
+        std::string Value=Request[Pos].size()>1?Request[Pos][1]:std::string();
         unsigned Bit=0;
         if (Key=="Message") { Message=Value; Bit=1; }
         else if (Key=="Count") { Count=Value; Bit=2; }

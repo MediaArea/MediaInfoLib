@@ -314,7 +314,7 @@ bool File_MiXml::FileHeader_Begin()
                                             if (Element->GetText())
                                                 Fill(StreamKind_Last, StreamPos_Last, Element->Name(), string("Version ")+Element->GetText(), true, true);
                                         }
-                                        else if (MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(Ztring().From_UTF8(Element->Name()), Info_Measure) == __T(" ms"))
+                                        else if (MediaInfoLib::Config.Info_Get(StreamKind_Last, std::string(Element->Name()), Info_Measure) == " ms")
                                         {
                                             //Converting seconds to milliseconds while keeping precision
                                             const string N(Element->GetText()?Element->GetText():"");

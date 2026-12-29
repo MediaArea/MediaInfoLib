@@ -3669,9 +3669,9 @@ File_Mpeg4::method File_Mpeg4::Metadata_Get(std::string &Parameter, int64u Meta)
     }
 
     const char Meta_Bytes[]={(char)(Meta>>24), (char)(Meta>>16), (char)(Meta>>8), (char)Meta};
-    const Ztring Value=Variant::To_Ztring(Text_FromISO_8859_1(Meta_Bytes, 4)); //Can not use To_Text_CC4 because there is sometimes the (C) character
-    if (MediaInfoLib::Config.CustomMapping_IsPresent(__T("MP4"), Value))
-        Parameter=MediaInfoLib::Config.CustomMapping_Get(__T("MP4"), Value).To_UTF8();
+    const std::string Value=Text_FromISO_8859_1(Meta_Bytes, 4); //Can not use To_Text_CC4 because there is sometimes the (C) character
+    if (MediaInfoLib::Config.CustomMapping_IsPresent("MP4", Value))
+        Parameter=MediaInfoLib::Config.CustomMapping_Get("MP4", Value);
     
     //Cleanup of the parameter, removing anything not ANSI 7-bit
     for (size_t i=0; i<Parameter.size();)

@@ -49,8 +49,8 @@ vector<string> Text_Split(const string& Text, const string& Separator)
 //---------------------------------------------------------------------------
 string Export_Finish(string& Text)
 {
-    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
-        Text_Replace_All(Text, "\n", MediaInfoLib::Config.LineSeparator_Get().To_UTF8());
+    if (MediaInfoLib::Config.LineSeparator_Get()!="\n")
+        Text_Replace_All(Text, "\n", MediaInfoLib::Config.LineSeparator_Get());
     return std::move(Text);
 }
 
@@ -140,7 +140,7 @@ string To_XML (Node& Cur_Node, const int& Level, bool Print_Header, bool Indent)
             Result+=TimeS;
         }
         Result+=" by ";
-        Result+=MediaInfoLib::Config.Info_Version_Get().To_UTF8();
+        Result+=MediaInfoLib::Config.Info_Version_Get();
         Result+=" -->\n";
     }
 
@@ -420,7 +420,30 @@ string To_JSON (Node& Cur_Node, const int& Level, bool Print_Header, bool Indent
 }
 
 //---------------------------------------------------------------------------
-bool Parse_XML(const ZtringList& Parents, const Ztring& PlaceHolder, const XMLNode* _XmlNode, Node* _Node, Node** _MI_Info, const Ztring& FileName, ZtringListList& Values)
+// Line of the file in the external metadata, the first line is the header
+static size_t ExternalMetadata_Line(const std::string& FileName, const text_table& Values)
+{
+    const std::string FileName_Lower=Text_LowerCase(FileName);
+    for (size_t Line=1; Line<Values.size(); Line++)
+        if (!Values[Line].empty() && Text_LowerCase(Values[Line][0])==FileName_Lower)
+            return Line;
+    return (size_t)-1;
+}
+
+//---------------------------------------------------------------------------
+// "%name%" is replaced by the item of the column with this name in the line of the file, false if there is none
+static bool ExternalMetadata_Value(std::string& Value, const std::string& FileName, const text_table& Values)
+{
+    if (Value.size()<=3 || Value[0]!='%' || Value[1]=='%' || Value[Value.size()-1]!='%')
+        return true;
+
+    const size_t Column=Text_Find_NoCase(Values[0], Value.substr(1, Value.size()-2));
+    Value=Text_Table_Get(Values, ExternalMetadata_Line(FileName, Values), Column);
+    return !Value.empty();
+}
+
+//---------------------------------------------------------------------------
+bool Parse_XML(const std::vector<std::string>& Parents, const std::string& PlaceHolder, const XMLNode* _XmlNode, Node* _Node, Node** _MI_Info, const std::string& FileName, const text_table& Values)
 {
     bool ToReturn = true;
 
@@ -434,9 +457,9 @@ bool Parse_XML(const ZtringList& Parents, const Ztring& PlaceHolder, const XMLNo
     if (!Element)
         return ToReturn;
 
-    if (Parents.Find(Ztring(Element->Value()))==string::npos)
+    if (Text_Find_NoCase(Parents, Element->Value())==(size_t)-1)
     {
-        if (PlaceHolder==Ztring(Element->Value()) && Element->FirstChild() == NULL && _MI_Info && *_MI_Info)
+        if (PlaceHolder==Element->Value() && Element->FirstChild() == NULL && _MI_Info && *_MI_Info)
         {
             //Replace placeholder by MediaInfo report
             _Node->Childs.push_back(*_MI_Info);
@@ -444,30 +467,22 @@ bool Parse_XML(const ZtringList& Parents, const Ztring& PlaceHolder, const XMLNo
         }
         else
         {
-            Ztring Value=Ztring(Element->GetText()?Element->GetText():"");
-            if (Value.length()>3 && Value.at(0)=='%' && Value.at(1)!='%' && Value.at(Value.length()-1)=='%')
-            {
-                Value=Values.FindValue(FileName, Values(0).Find(Value.substr(1, Value.length()-2)), 0, 1);
-                if (Value.empty())
-                    return false;
-            }
+            std::string Value(Element->GetText()?Element->GetText():"");
+            if (!ExternalMetadata_Value(Value, FileName, Values))
+                return false;
 
-            Current=new Node(Element->Value(), Value.To_UTF8(), true);
+            Current=new Node(Element->Value(), Value, true);
 
             for (const XMLAttribute* Attribute = Element->FirstAttribute(); Attribute; Attribute = Attribute->Next())
             {
-                Ztring Value=Ztring(Attribute->Value());
-                if (Value.length()>3 && Value.at(0)=='%' && Value.at(1)!='%' && Value.at(Value.length()-1)=='%')
+                std::string Value(Attribute->Value());
+                if (!ExternalMetadata_Value(Value, FileName, Values))
                 {
-                    Value=Values.FindValue(FileName, Values(0).Find(Value.substr(1, Value.length()-2)), 0, 1);
-                    if (Value.empty())
-                    {
-                        delete Current;
-                        return false;
-                    }
+                    delete Current;
+                    return false;
                 }
 
-                Current->Add_Attribute(Attribute->Name(), Value.To_UTF8());
+                Current->Add_Attribute(Attribute->Name(), Value);
             }
         }
     }
@@ -487,15 +502,12 @@ bool Parse_XML(const ZtringList& Parents, const Ztring& PlaceHolder, const XMLNo
 }
 
 //---------------------------------------------------------------------------
-bool ExternalMetadata(const Ztring& FileName, const Ztring& ExternalMetadata, const Ztring& ExternalMetaDataConfig, const ZtringList& Parents, const Ztring& PlaceHolder, Node* Main, Node* MI_Info)
+bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMetadata, const std::string& ExternalMetaDataConfig, const std::vector<std::string>& Parents, const std::string& PlaceHolder, Node* Main, Node* MI_Info)
 {
     if (ExternalMetaDataConfig.empty()) // ExternalMetadata is used in export only if there is ExternalMetadata config (= else it is another format)
         return true;
 
-    ZtringListList CSV;
-    CSV.Separator_Set(0, EOL);
-    CSV.Separator_Set(1, __T(";"));
-    CSV.Write(ExternalMetadata);
+    const text_table CSV=Text_Table(ExternalMetadata);
 
     //Check if the CSV contains at least the header + one entry
     if (CSV.size()<2)
@@ -505,7 +517,7 @@ bool ExternalMetadata(const Ztring& FileName, const Ztring& ExternalMetadata, co
     }
 
     //Check if the file is present in the CSV
-    if (CSV.FindValue(FileName, 0, 0, 1).empty())
+    if (Text_Table_Get(CSV, ExternalMetadata_Line(FileName, CSV), 0).empty())
     {
         MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File name not found in external metadata file");
         return false;
@@ -513,7 +525,7 @@ bool ExternalMetadata(const Ztring& FileName, const Ztring& ExternalMetadata, co
 
     //Parse XML template
     XMLDocument Template;
-    if (Template.Parse(ExternalMetaDataConfig.To_UTF8().c_str()) != XML_SUCCESS)
+    if (Template.Parse(ExternalMetaDataConfig.c_str()) != XML_SUCCESS)
     {
         MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "Invalid XML template for external metadata");
         return false;

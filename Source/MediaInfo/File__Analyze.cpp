@@ -688,7 +688,7 @@ File__Analyze::File__Analyze ()
         Trace_Layers_Update();
     #endif //MEDIAINFO_TRACE
     Config_Demux=MediaInfoLib::Config.Demux_Get();
-    Config_LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
+    Config_LineSeparator=MediaInfoLib::Config.LineSeparator_Get();
     IsSub=false;
     StreamSource=IsContainer;
     StreamSource_IsShared=false;
@@ -956,10 +956,7 @@ void File__Analyze::Open_Buffer_Init (int64u File_Size_)
             StreamIDs[StreamIDs_Size-1]=(int64u)-1;
         if (!IsSub)
         {
-            ZtringListList SubFile_IDs;
-            SubFile_IDs.Separator_Set(0, EOL);
-            SubFile_IDs.Separator_Set(1, __T(","));
-            SubFile_IDs.Write(Config->SubFile_IDs_Get());
+            const text_table SubFile_IDs=Text_Table(Config->SubFile_IDs_Get(), std::string(), ',');
             if (!SubFile_IDs.empty() && SubFile_IDs.size()<sizeof(StreamIDs)/sizeof(*StreamIDs)-1)
             {
                 StreamIDs_Size=1+SubFile_IDs.size();
@@ -968,9 +965,9 @@ void File__Analyze::Open_Buffer_Init (int64u File_Size_)
                 ParserIDs[SubFile_IDs.size()]=ParserIDs[0];
                 for (size_t Pos=0; Pos<SubFile_IDs.size(); Pos++)
                 {
-                    StreamIDs[Pos]=SubFile_IDs[Pos](0).To_int64u();
-                    StreamIDs_Width[Pos]=SubFile_IDs[Pos](1).To_int8u();
-                    ParserIDs[Pos]=SubFile_IDs[Pos](2).To_int8u();
+                    StreamIDs[Pos]=Variant(Text_Table_Get(SubFile_IDs, Pos, 0)).To_int64u();
+                    StreamIDs_Width[Pos]=(int8u)Variant(Text_Table_Get(SubFile_IDs, Pos, 1)).To_int8u();
+                    ParserIDs[Pos]=(int8u)Variant(Text_Table_Get(SubFile_IDs, Pos, 2)).To_int8u();
                 }
             }
         }
@@ -981,7 +978,7 @@ void File__Analyze::Open_Buffer_Init (int64u File_Size_)
             IbiStream=new ibi::stream;
     #endif //MEDIAINFO_IBIUSAGE
     #if MEDIAINFO_ADVANCED
-        if (!IsSub && !Config->TimeCode_Dumps && MediaInfoLib::Config.Inform_Get().MakeLowerCase()==__T("timecodexml"))
+        if (!IsSub && !Config->TimeCode_Dumps && Text_LowerCase(MediaInfoLib::Config.Inform_Get())=="timecodexml")
         {
             Config->TimeCode_Dumps=new map<string, MediaInfo_Config_MediaInfo::timecode_dump>;
             Config->TimeCode_Dumps_Parsed.clear();
@@ -5887,45 +5884,42 @@ void File__Analyze::Ibi_Stream_Finish ()
             Ibi.Streams[(int64u)-1]=new ibi::stream(*IbiStream);
 
         //Inform_Data
-        ZtringListList Content;
+        text_table Content;
         for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; ++StreamKind)
         {
-            ZtringListList Source=MediaInfoLib::Config.Info_Get((stream_t)StreamKind);
+            const text_table& Source=MediaInfoLib::Config.Info_Get((stream_t)StreamKind);
 
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); ++StreamPos)
             {
-                ZtringList KindAndPos;
-                KindAndPos.push_back(Retrieve((stream_t)StreamKind, StreamPos, "StreamKind"));
-                Content.push_back(KindAndPos);
+                Content.push_back({Retrieve((stream_t)StreamKind, StreamPos, "StreamKind").To_UTF8()});
 
                 //Standard
                 for (size_t Pos=0; Pos<Source.size(); ++Pos)
                 {
-                    Ztring &Options=Source[Pos](Info_Options);
-                    if (InfoOption_ShowInSupported<Options.size() && Options[InfoOption_ShowInSupported]==__T('Y') && Pos<(*Stream)[StreamKind][StreamPos].size() && !(*Stream)[StreamKind][StreamPos][Pos].empty())
-                    {
-                        ZtringList Line;
-                        Line.push_back(Source[Pos][Info_Name]);
-                        Line.push_back((*Stream)[StreamKind][StreamPos][Pos].To_Ztring());
-                        Content.push_back(Line);
-                    }
+                    const std::string Options=Text_Table_Get(Source, Pos, Info_Options);
+                    if (InfoOption_ShowInSupported<Options.size() && Options[InfoOption_ShowInSupported]=='Y' && Pos<(*Stream)[StreamKind][StreamPos].size() && !(*Stream)[StreamKind][StreamPos][Pos].empty())
+                        Content.push_back({Source[Pos][Info_Name], (*Stream)[StreamKind][StreamPos][Pos].To_UTF8()});
                 }
 
                 //Additional
                 for (size_t Pos=0; Pos<(*Stream_More)[StreamKind][StreamPos].size(); ++Pos)
                 {
-                    ZtringList Line=Stream_Texts((*Stream_More)[StreamKind][StreamPos][Pos]);
-                    Line.resize(Info_Options+1);
+                    text_list Line(Info_Options+1);
+                    (*Stream_More)[StreamKind][StreamPos][Pos].ForEach([&](size_t Item_Pos, const Variant& Item)
+                    {
+                        if (Item_Pos<Line.size())
+                            Line[Item_Pos]=Item.To_UTF8();
+                    });
                     Content.push_back(Line);
                 }
 
                 //Separator
-                Content.push_back(Ztring());
+                Content.emplace_back();
             }
         }
         if (!Content.empty())
             Content.resize(Content.size()-1);
-        Ibi.Inform_Data=Content.Read().To_UTF8();
+        Ibi.Inform_Data=Text_Table_Join(Content);
 
         //IBI Creation
         File_Ibi_Creation IbiCreation(Ibi);

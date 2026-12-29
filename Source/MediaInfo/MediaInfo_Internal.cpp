@@ -1680,7 +1680,7 @@ void MediaInfo_Internal::Entry()
     #endif //MEDIAINFO_ADVANCED && defined(MEDIAINFO_FILE_YES) && !defined(WINDOWS_UWP) && !defined(__BORLANDC__)
     #if defined(MEDIAINFO_FILE_YES)
         else
-            MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, __T("File not found: ")+Config.File_Names[0]);
+            MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File not found: "+Variant(Config.File_Names[0]).To_UTF8());
     #endif //MEDIAINFO_FILE_YES
 
     Config.State_Set(1);
@@ -2115,8 +2115,8 @@ bool MediaInfo_Internal::HumanReadable_IsIn(stream_t StreamKind, size_t Paramete
     const auto& Fields=MediaInfoLib::Config.Info_Get(StreamKind);
     if (Parameter==General_Count || Parameter>=Fields.size())
         return true; //There may be additional fields
-    const Ztring& Name=Fields.Read(Parameter, Info_Name);
-    return Name.find(__T("/String"))!=string::npos || Name.find(__T("_Proportion"))!=string::npos;
+    const std::string& Name=Fields[Parameter][Info_Name];
+    return Name.find("/String")!=string::npos || Name.find("_Proportion")!=string::npos;
 }
 
 //---------------------------------------------------------------------------
@@ -2508,14 +2508,14 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, cons
         CS.Leave();
         const string Report=Inform(StreamKind, StreamPos, true);
         CS.Enter();
-        size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, __T("Inform"));
+        size_t Pos=MediaInfoLib::Config.Info_Find(StreamKind, "Inform");
         if (Pos!=Error)
             Stream[StreamKind][StreamPos].Set(Pos, Variant::From_Text(Report));
     }
 #endif
 
     //Case of specific info
-    size_t ParameterI=KindOfSearch==Info_Name?MediaInfoLib::Config.Info_Find(StreamKind, Name.c_str()):MediaInfoLib::Config.Info_Find(StreamKind, Variant(Name).To_Ztring(), KindOfSearch);
+    size_t ParameterI=MediaInfoLib::Config.Info_Find(StreamKind, Name, KindOfSearch);
     if (ParameterI==Error)
     {
         HumanReadable_Fill();
@@ -2622,8 +2622,7 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
         if (!Info || Info->Get(Stream_General, 0, __T("CompleteName"))==__T(""))
             return __T("");
 
-        ZtringListList Language=Value.c_str();
-        MediaInfoLib::Config.Language_Set(Language);
+        MediaInfoLib::Config.Language_Set(Text_Table(Variant(Value).To_UTF8()));
 
         return __T("");
     }
@@ -2746,7 +2745,7 @@ String MediaInfo_Internal::Option (const String &Option, const String &Value)
         #endif //MEDIAINFO_SEEK
     }
     #if MEDIAINFO_TRACE
-        if (OptionLower.find(__T("file_details_stringpointer")) == 0 && MediaInfoLib::Config.Inform_Get()!=__T("MAXML") && (MediaInfoLib::Config.Trace_Level_Get() || MediaInfoLib::Config.Inform_Get()==__T("Details")) && !Details.empty())
+        if (OptionLower.find(__T("file_details_stringpointer")) == 0 && MediaInfoLib::Config.Inform_Get()!="MAXML" && (MediaInfoLib::Config.Trace_Level_Get() || MediaInfoLib::Config.Inform_Get()=="Details") && !Details.empty())
         {
             return Ztring::ToZtring((int64u)Details.data())+__T(':')+Ztring::ToZtring((int64u)Details.size());
         }
@@ -2906,7 +2905,7 @@ string MediaInfo_Internal::Inform_UTF8(std::vector<MediaInfo_Internal*>& Info)
     const auto Inform_View=MediaInfoLib::Config.Inform_View_Get();
     const string& Inform_Name=Inform_View->Name;
     (void)Inform_Name; //Not used if the outputs are disabled
-    const string LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
+    const string LineSeparator=MediaInfoLib::Config.LineSeparator_Get();
     const string Http=MediaInfoLib::Config.Https_Get()?"https":"http";
 
     #if defined(MEDIAINFO_XML_YES)
@@ -3093,7 +3092,7 @@ string MediaInfo_Internal::Inform_UTF8(std::vector<MediaInfo_Internal*>& Info)
             if (MediaInfoLib::Config.Inform_HideEnvironment_Get())
                 Result+="<Mediainfo>";
             else
-                Result+="<Mediainfo version=\""+MediaInfoLib::Config.Info_Version_Get().SubString(__T(" v"), Ztring()).To_UTF8()+"\">";
+                Result+="<Mediainfo version=\""+Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " v", std::string())+"\">";
             Result+=LineSeparator;
         }
         else
