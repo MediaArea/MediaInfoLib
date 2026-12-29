@@ -389,6 +389,8 @@ File__ReferenceFilesHelper::File__ReferenceFilesHelper(File__Analyze* MI_, Media
 
     //Private
     Sequences_Current=0;
+    State_Count=0;
+    State=0;
     MI=MI_;
     Config=Config_;
     #ifdef __WINDOWS__
@@ -1183,7 +1185,7 @@ void File__ReferenceFilesHelper::ParseReferences()
             ParseReference();
 
         //State
-        if (!(Sequences_Current%State_Interval)
+        if (!(State_Count++%State_Interval)
             #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
                 || DTS_Interval!=(int64u)-1
             #endif //MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
@@ -1235,8 +1237,9 @@ void File__ReferenceFilesHelper::ParseReferences()
                 else
                     FileSize_Parsed+=(*ReferenceTemp)->FileSize;
             }
-            Config->State_Set(((float)FileSize_Parsed)/MI->Config->File_Size);
+            State=((float)FileSize_Parsed)/MI->Config->File_Size;
         }
+        Config->State_Set(State); //Also when not computed, the parsing of the main file changes it between 2 calls
 
         #if MEDIAINFO_EVENTS
             struct MediaInfo_Event_General_SubFile_End_0 Event;

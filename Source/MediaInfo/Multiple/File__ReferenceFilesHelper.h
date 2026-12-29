@@ -89,6 +89,8 @@ private :
     size_t                          CountOfReferences_ForReadSize;
     float64                         FrameRate;
     float64                         Duration;
+    size_t                          State_Count;
+    float                           State;
     stream_t                        StreamKind_Last;
     size_t                          StreamPos_From;
     size_t                          StreamPos_To;
