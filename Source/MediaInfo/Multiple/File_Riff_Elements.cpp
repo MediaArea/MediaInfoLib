@@ -904,7 +904,8 @@ void File_Riff::AIFF_COMM()
 
     //Filling
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, numChannels);
-    Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, sampleSize);
+    if (sampleSize)
+        Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, sampleSize);
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, sampleRate, 0);
 
     //Compute the current codec ID
