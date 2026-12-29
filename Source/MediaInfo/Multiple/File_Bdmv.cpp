@@ -143,6 +143,7 @@ static const char* Clpi_Format(int8u StreamType)
         case 0x04 : return "MPEG-2 Audio";
         case 0x1B : return "AVC";
         case 0x20 : return "AVC";
+        case 0x24 : return "HEVC";
         case 0x80 : return "PCM";
         case 0x81 : return "AC-3";
         case 0x82 : return "DTS";
@@ -183,6 +184,7 @@ static stream_t Clpi_Type(int8u StreamType)
         case 0x04 : return Stream_Audio;
         case 0x1B : return Stream_Video;
         case 0x20 : return Stream_Video;
+        case 0x24 : return Stream_Video;
         case 0x80 : return Stream_Audio;
         case 0x81 : return Stream_Audio;
         case 0x82 : return Stream_Audio;
@@ -212,6 +214,7 @@ static const char* Clpi_Video_Format[]=
     "720p",
     "1080p",
     "576p",
+    "2160p",
     "",
     "",
     "",
@@ -219,7 +222,24 @@ static const char* Clpi_Video_Format[]=
     "",
     "",
     "",
+};
+#endif //MEDIAINFO_TRACE
+
+//---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
+static const char* Clpi_Video_DynamicRange[]=
+{
+    "SDR",
+    "HDR10",
+    "Dolby Vision",
+};
+
+//---------------------------------------------------------------------------
+static const char* Clpi_Video_ColorSpace[]=
+{
     "",
+    "BT.709",
+    "BT.2020",
 };
 #endif //MEDIAINFO_TRACE
 
@@ -234,7 +254,7 @@ static const char* Clpi_Video_Interlacement[]=
     "PPF",
     "PPF",
     "PPF",
-    "",
+    "PPF",
     "",
     "",
     "",
@@ -276,7 +296,7 @@ static const int16u Clpi_Video_Width[]=
     1280,
     1920,
     720,
-    0,
+    3840,
     0,
     0,
     0,
@@ -297,7 +317,7 @@ static const int16u Clpi_Video_Height[]=
     720,
     1080,
     576,
-    0,
+    2160,
     0,
     0,
     0,
@@ -1405,7 +1425,10 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table()
             case Stream_Text  : Mpls_PlayList_PlayItem_STN_table_Text() ; break;
             default           : StreamKind_Last=Stream_Max;
         }
-        Get_UTF8(3, language,                               "language"); Element_Info1(language);
+        if (stream_type!=0x24) //HEVC, attributes instead
+        {
+            Get_UTF8(3, language,                           "language"); Element_Info1(language);
+        }
 
         if (IDs_End-Element_Offset)
             Skip_XX(IDs_End-Element_Offset,                 "unknown");
@@ -1438,6 +1461,14 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table_Video()
     BS_Begin();
     Get_S1 (4, Format,                                          "format"); Param_Info1(Clpi_Video_Format[Format]);
     Get_S1 (4, FrameRate,                                       "frame_rate"); Param_Info1(Clpi_Video_FrameRate[FrameRate]);
+    if (stream_type==0x24) //HEVC
+    {
+        Info_S1(4, dynamic_range_type,                          "dynamic_range_type"); Param_Info1C((dynamic_range_type<3), Clpi_Video_DynamicRange[dynamic_range_type]);
+        Info_S1(4, color_space,                                 "color_space"); Param_Info1C((color_space<3), Clpi_Video_ColorSpace[color_space]);
+        Skip_SB(                                                "cr_flag");
+        Skip_SB(                                                "hdr_plus_flag");
+        Skip_S1(6,                                              "reserved");
+    }
     BS_End();
 
     FILLING_BEGIN();
@@ -1723,7 +1754,18 @@ void File_Bdmv::StreamCodingInfo_Video()
     Get_S1 (4, Format,                                          "Format"); Param_Info1(Clpi_Video_Format[Format]);
     Get_S1 (4, FrameRate,                                       "Frame rate"); Param_Info1(Clpi_Video_FrameRate[FrameRate]);
     Get_S1 (4, AspectRatio,                                     "Aspect ratio"); Param_Info1(Clpi_Video_AspectRatio[AspectRatio]);
-    Skip_BS(4,                                                  "Reserved");
+    if (stream_type==0x24) //HEVC
+    {
+        Skip_S1(2,                                              "Reserved");
+        Skip_SB(                                                "oc_flag");
+        Skip_SB(                                                "cr_flag");
+        Info_S1(4, dynamic_range_type,                          "Dynamic range type"); Param_Info1C((dynamic_range_type<3), Clpi_Video_DynamicRange[dynamic_range_type]);
+        Info_S1(4, color_space,                                 "Color space"); Param_Info1C((color_space<3), Clpi_Video_ColorSpace[color_space]);
+        Skip_SB(                                                "hdr_plus_flag");
+        Skip_S1(7,                                              "Reserved");
+    }
+    else
+        Skip_BS(4,                                              "Reserved");
     BS_End();
 
     FILLING_BEGIN();
