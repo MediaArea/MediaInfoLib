@@ -883,7 +883,7 @@ void File_Png::mDCV()
     Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance, MdcvFormat_Png);
 
     FILLING_BEGIN();
-        Fill_HDR_Format(StreamKind_Last, StreamPos_Last, {{"HDR_Format", __T("SMPTE ST 2086")}, {"HDR_Format_Compatibility", __T("HDR10")}}, false); //After the dynamic metadata
+        Fill_HDR_Format(StreamKind_Last, StreamPos_Last, {{"HDR_Format", "SMPTE ST 2086"}, {"HDR_Format_Compatibility", "HDR10"}}, false); //After the dynamic metadata
         Fill(StreamKind_Last, StreamPos_Last, "MasteringDisplay_ColorPrimaries", MasteringDisplay_ColorPrimaries);
         Fill(StreamKind_Last, StreamPos_Last, "MasteringDisplay_Luminance", MasteringDisplay_Luminance);
     FILLING_END();
@@ -989,7 +989,7 @@ void File_Png::tIME()
 void File_Png::Textual(bitset8 Method)
 {
     //Parsing
-    Ztring Keyword, Language, Text;
+    string Keyword, Language, Text;
     size_t Zero=(size_t)Element_Offset;
     for (; Zero<Element_Size; Zero++)
         if (!Buffer[Buffer_Offset+Zero])
@@ -1081,9 +1081,9 @@ void File_Png::Textual(bitset8 Method)
             auto Buffer_Size=(size_t)strm.total_out;
             inflateEnd(&strm);
             if (Method[IsUTF8])
-                Text.From_UTF8(Buffer, Buffer_Size);
+                Text=Text_FromUTF8(Buffer, Buffer_Size);
             else
-                Text.From_ISO_8859_1(Buffer, Buffer_Size);
+                Text=Text_FromISO_8859_1(Buffer, Buffer_Size);
             inflateEnd(&strm);
             delete[](strm.next_out - strm.total_out);
         }
@@ -1102,13 +1102,13 @@ void File_Png::Textual(bitset8 Method)
     }
 
     FILLING_BEGIN()
-        auto Keyword_UTF8=Keyword.To_UTF8();
+        auto Keyword_UTF8=Keyword;
         for (const auto& Key : Keywords_Mapping)
         {
             if (Keyword_UTF8==Key[0])
                 Keyword_UTF8=Key[1];
         }
-        if (Keyword_UTF8=="Comment" && Text.rfind(__T("Created with "), 0)==0) //Some tools e.g. GIMP do that
+        if (Keyword_UTF8=="Comment" && Text.rfind("Created with ", 0)==0) //Some tools e.g. GIMP do that
         {
             Keyword_UTF8="Encoded_Application";
             Text.erase(0, 13);
@@ -1116,7 +1116,7 @@ void File_Png::Textual(bitset8 Method)
         if (Keyword_UTF8=="XML:com.adobe.xmp")
         {
             #if defined(MEDIAINFO_XMP_YES)
-            auto Text_UTF8=Text.To_UTF8();
+            auto Text_UTF8=Text;
             File_Xmp MI;
             MI.NoTrace = true; //Already have trace (Text string) from above
             Open_Buffer_Init(&MI, Text_UTF8.size());
@@ -1129,11 +1129,11 @@ void File_Png::Textual(bitset8 Method)
         }
         else if (Keyword_UTF8.rfind("Raw profile type ", 0) == 0)
         {
-            Decode_RawProfile(Text.To_UTF8().c_str(), Text.To_UTF8().size(), Keyword_UTF8.substr(17));
+            Decode_RawProfile(Text.c_str(), Text.size(), Keyword_UTF8.substr(17));
             Text.clear();
         }
         else if (!Language.empty())
-            Text.insert(0, __T('(')+Language+__T(')'));
+            Text.insert(0, '('+Language+')');
         Fill(Stream_General, 0, Keyword_UTF8.c_str(), Text);
     FILLING_END()
 }

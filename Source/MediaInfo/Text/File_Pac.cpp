@@ -351,7 +351,7 @@ void File_Pac::Data_Parse()
         auto Size = Element_Middle - Element_Offset;
         switch (Format) {
         case Format_8bit: {
-            Ztring Value;
+            string Value;
             if (Size) {
                 int8u Probe;
                 Peek_B1(Probe);
@@ -361,7 +361,7 @@ void File_Pac::Data_Parse()
                 }
             }
             Get_ISO_8859_1(Size, Value,                         "Content");
-            auto Value_Unicode = Value.To_Unicode(); // One character per byte
+            auto Value_Unicode = Variant::To_Ztring(Value).To_Unicode(); // One character per byte
             bool Is8bit = false;
             for (const auto& Character : Value_Unicode) {
                 if ((unsigned)Character >= 0x80) {
@@ -387,9 +387,9 @@ void File_Pac::Data_Parse()
             for (; Element_UTF8End < Element_Middle; ++Element_UTF8End) {
                 const auto Data = Buffer[Buffer_Offset + Element_UTF8End];
                 if (Data == 0x2E || Data == 0xFF) {
-                    Ztring Value;
+                    string Value;
                     Get_UTF8(Element_UTF8End - Element_Offset, Value, "Content");
-                    Content.back() += Value.To_Unicode();
+                    Content.back() += Variant::To_Ztring(Value).To_Unicode();
                     if (Data == 0xFF) {
                         Skip_L1(                                "Dot");
                         Content.back() += L'.';
@@ -481,8 +481,8 @@ void File_Pac::Data_Parse()
                 if (Pac_MetadataMap_Pos == 1) {
                     Pac_Convert(Language_Unicode, Pac_CodePages[0]);
                 }
-                Ztring Language = Ztring().From_Unicode(Language_Unicode);
-                auto LanguageS = Language.To_UTF8();
+                string Language = Ztring().From_Unicode(Language_Unicode).To_UTF8();
+                auto LanguageS = Language;
                 for (size_t i = 0; i < Pac_CodePages_Size; i++) {
                     const auto& CodePage = Pac_CodePages[i];
                     if (CodePage.Name != LanguageS) {
@@ -510,14 +510,14 @@ void File_Pac::Data_Parse()
                         More.erase(Item);
                     }
                 }
-                Language.MakeLowerCase();
+                Language=Text_LowerCase(Language);
                 for (const auto Item : Pac_LangMap)
-                    if (Language.To_UTF8() == Item.From) {
-                        Language.From_UTF8(Item.To);
+                    if (Language == Item.From) {
+                        Language=Text_FromUTF8(Item.To);
                     }
                 Fill(Stream_Text, 0, Text_Language, Language, true);
                 for (const auto& Item : More) {
-                    Ztring Value = Ztring().From_Unicode(Item.second);
+                    string Value = Ztring().From_Unicode(Item.second).To_UTF8();
                     if (false) {
                     }
                     else if (Item.first == L"STORY") {

@@ -1997,7 +1997,7 @@ void File_Mpegv::Streams_Update()
             for (size_t Pos=0; Pos<(*Text_Positions[Text_Positions_Pos].Parser)->Count_Get(Stream_Text); Pos++)
             {
                 //Saving previous Muxing mode
-                Ztring MuxingMode=Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                string MuxingMode=Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
 
                 bool IsNewStream=false;
                 if (Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Get(Stream_Text, Pos, Text_ID))
@@ -2008,10 +2008,10 @@ void File_Mpegv::Streams_Update()
                     IsNewStream=true;
                 }
                 Merge(*(*Text_Positions[Text_Positions_Pos].Parser), Stream_Text, Pos, Text_Positions[Text_Positions_Pos].StreamPos+Pos);
-                Ztring LawRating=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve(Stream_General, 0, General_LawRating);
+                string LawRating=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve_Value(Stream_General, 0, General_LawRating).To_UTF8();
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                Ztring Title=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve(Stream_General, 0, General_Title);
+                string Title=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve_Value(Stream_General, 0, General_Title).To_UTF8();
                 if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
@@ -2019,15 +2019,15 @@ void File_Mpegv::Streams_Update()
                 {
                     #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
                         if ((*Text_Positions[Text_Positions_Pos].Parser)==GA94_03_Parser)
-                            MuxingMode=__T("A/53 / ")+Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                            MuxingMode="A/53 / "+Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
                     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
                     #if defined(MEDIAINFO_SCTE20_YES)
                         if ((*Text_Positions[Text_Positions_Pos].Parser)==Scte_Parser)
-                            MuxingMode=Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                            MuxingMode=Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
                     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
                     #if defined(MEDIAINFO_GXF_YES) && defined(MEDIAINFO_CDP_YES)
                         if ((*Text_Positions[Text_Positions_Pos].Parser)==Cdp_Parser)
-                            MuxingMode=__T("Ancillary data / ")+Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                            MuxingMode="Ancillary data / "+Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
                     #endif //defined(MEDIAINFO_GXF_YES) && defined(MEDIAINFO_CDP_YES)
                 }
                 Fill(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode", MuxingMode, true);
@@ -2438,7 +2438,7 @@ void File_Mpegv::Streams_Finish()
                 size_t M=1;
                 size_t M_Max=1;
                 for (size_t Pos=1; Pos<MaxCount_type.size(); Pos++)
-                    if (MaxCount_type[Pos]==__T('B'))
+                    if (MaxCount_type[Pos]=='B')
                     {
                         M++;
                         if (M>M_Max)
@@ -3515,9 +3515,9 @@ void File_Mpegv::slice_start()
                 Element_Info1("picture_coding_type "+Text_FromUTF8(Mpegv_picture_coding_type[picture_coding_type]));
                 Element_Info1("temporal_reference "+To_Text(temporal_reference));
                 if (FrameInfo.PTS!=(int64u)-1)
-                    Element_Info1(__T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+                    Element_Info1("PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                 if (FrameInfo.DTS!=(int64u)-1)
-                    Element_Info1(__T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+                    Element_Info1("DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
                 if (Time_End_Seconds!=Error)
                 {
                     int64u Time_End  =Time_End_Seconds  *1000;
@@ -4237,7 +4237,7 @@ void File_Mpegv::user_data_start()
         Library_End_Offset++;
 
     //Parsing
-    Ztring Temp;
+    string Temp;
     if (Library_Start_Offset>0)
         Skip_XX(Library_Start_Offset,                           "junk");
     if (Library_End_Offset-Library_Start_Offset)
@@ -4246,57 +4246,57 @@ void File_Mpegv::user_data_start()
         Skip_XX(Element_Size-Element_Offset,                    "junk");
 
     //Cleanup
-    while(Temp.size()>3 && Temp[1]==__T('e') && Temp[2]==__T('n') && Temp[3]==__T('c'))
+    while(Temp.size()>3 && Temp[1]=='e' && Temp[2]=='n' && Temp[3]=='c')
         Temp.erase(0, 1);
-    while(Temp.size()>5 && Temp[3]==__T('M') && Temp[4]==__T('P') && Temp[5]==__T('E'))
+    while(Temp.size()>5 && Temp[3]=='M' && Temp[4]=='P' && Temp[5]=='E')
         Temp.erase(0, 1);
 
     //Cleanup
-    while(!Temp.empty() && Temp[0]==__T('0'))
+    while(!Temp.empty() && Temp[0]=='0')
         Temp.erase(0, 1);
 
     FILLING_BEGIN();
         if (!Temp.empty())
         {
-            if (Temp.find(__T("build"))==0)
-                Library+=Ztring(__T(" "))+Temp;
+            if (Temp.find("build")==0)
+                Library+=string(" ")+Temp;
             else
                 Library=Temp;
 
             //Library
-            if (Temp.find(__T("Created with Nero"))==0)
+            if (Temp.find("Created with Nero")==0)
             {
-                Library_Name=__T("Ahead Nero");
+                Library_Name="Ahead Nero";
             }
-            else if (Library.find(__T("encoded by avi2mpg1 ver "))==0)
+            else if (Library.find("encoded by avi2mpg1 ver ")==0)
             {
-                Library_Name=__T("avi2mpg1");
-                Library_Version=Library.SubString(__T("encoded by avi2mpg1 ver "), __T(""));
+                Library_Name="avi2mpg1";
+                Library_Version=Text_SubString(Library, "encoded by avi2mpg1 ver ", "");
             }
-            else if (Library.find(__T("encoded by TMPGEnc (ver. "))==0)
+            else if (Library.find("encoded by TMPGEnc (ver. ")==0)
             {
-                Library_Name=__T("TMPGEnc");
-                Library_Version=Library.SubString(__T("encoded by TMPGEnc (ver. "), __T(")"));
+                Library_Name="TMPGEnc";
+                Library_Version=Text_SubString(Library, "encoded by TMPGEnc (ver. ", ")");
             }
-            else if (Library.find(__T("encoded by TMPGEnc 4.0 XPress Version. "))==0)
+            else if (Library.find("encoded by TMPGEnc 4.0 XPress Version. ")==0)
             {
-                Library_Name=__T("TMPGEnc XPress");
-                Library_Version=Library.SubString(__T("encoded by TMPGEnc 4.0 XPress Version. "), __T(""));
+                Library_Name="TMPGEnc XPress";
+                Library_Version=Text_SubString(Library, "encoded by TMPGEnc 4.0 XPress Version. ", "");
             }
-            else if (Library.find(__T("encoded by TMPGEnc MPEG Editor "))==0)
+            else if (Library.find("encoded by TMPGEnc MPEG Editor ")==0)
             {
-                Library_Name=__T("TMPGEnc MPEG Editor");
-                Library_Version=Library.SubString(__T("Version. "), __T(""));
+                Library_Name="TMPGEnc MPEG Editor";
+                Library_Version=Text_SubString(Library, "Version. ", "");
             }
-            else if (Library.find(__T("encoded by TMPGEnc "))==0)
+            else if (Library.find("encoded by TMPGEnc ")==0)
             {
-                Library_Name=__T("TMPGEnc");
-                Library_Version=Library.SubString(__T("encoded by TMPGEnc "), __T(""));
+                Library_Name="TMPGEnc";
+                Library_Version=Text_SubString(Library, "encoded by TMPGEnc ", "");
             }
-            else if (Library.find(__T("MPEG Encoder v"))==0)
+            else if (Library.find("MPEG Encoder v")==0)
             {
-                Library_Name=__T("MPEG Encoder by Tristan Savatier");
-                Library_Version=Library.SubString(__T("MPEG Encoder v"), __T(" by"));
+                Library_Name="MPEG Encoder by Tristan Savatier";
+                Library_Version=Text_SubString(Library, "MPEG Encoder v", " by");
             }
             else
                 Library_Name=Library;
@@ -4680,9 +4680,9 @@ void File_Mpegv::sequence_header()
             #endif //defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
             if (FillMatrix)
             {
-                Ztring Value=Ztring::ToZtring(intra_quantiser, 16);
+                string Value=To_Text(intra_quantiser, 16);
                 if (Value.size()==1)
-                    Value.insert(0, __T("0"));
+                    Value.insert(0, "0");
                 Matrix_intra+=Value;
             }
         }
@@ -4695,9 +4695,9 @@ void File_Mpegv::sequence_header()
             Get_S1 (8, non_intra_quantiser,                     "non_intra_quantiser");
             if (FillMatrix)
             {
-                Ztring Value=Ztring::ToZtring(non_intra_quantiser, 16);
+                string Value=To_Text(non_intra_quantiser, 16);
                 if (Value.size()==1)
-                    Value.insert(0, __T("0"));
+                    Value.insert(0, "0");
                 Matrix_nonintra+=Value;
             }
         }

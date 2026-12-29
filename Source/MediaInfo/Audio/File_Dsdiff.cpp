@@ -477,7 +477,7 @@ void File_Dsdiff::DSD__DIIN_DITI()
     Element_Name("Title");
 
     //Parsing
-    Ztring title;
+    string title;
     int32u count;
     Get_B4 (count,                                              "count");
     Get_Local(count, title,                                     "titleText");

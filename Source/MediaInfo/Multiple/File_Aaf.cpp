@@ -343,7 +343,7 @@ void File_Aaf::Directory_Entry()
     //Parsing
     Element_Begin1("Directory entry");
     Element_Info1(Directory_Pos);
-    Ztring ab;
+    string ab;
     int64u Size;
     int32u SectStart;
     int8u  mse;
@@ -356,8 +356,8 @@ void File_Aaf::Directory_Entry()
     Skip_L4(                                                    mse==2?"0":"Child SID"); //Zero if stream
     Skip_L16(                                                   mse==2?"0":"clsId");//Zero if stream
     Skip_L4(                                                    "UserFlags");
-    Info_L8(CreationTime,                                       mse==2?"0":"Create time"); if (mse!=2) {Param_Info1(CreationTime?Ztring().Date_From_Milliseconds_1601(CreationTime/10000):Ztring());} //Zero if stream
-    Info_L8(ModificationTime,                                   mse==2?"0":"Modify time"); if (mse!=2) {Param_Info1(CreationTime?Ztring().Date_From_Milliseconds_1601(ModificationTime/10000):Ztring());} //Zero if stream
+    Info_L8(CreationTime,                                       mse==2?"0":"Create time"); if (mse!=2) {Param_Info1(CreationTime?To_Text_Date_1601(CreationTime/10000):string());} //Zero if stream
+    Info_L8(ModificationTime,                                   mse==2?"0":"Modify time"); if (mse!=2) {Param_Info1(CreationTime?To_Text_Date_1601(ModificationTime/10000):string());} //Zero if stream
     Get_L4 (SectStart,                                          mse==1?"0":"SectStart"); //Zero if storage
     if (SectorShift<=9)
     {
@@ -509,7 +509,7 @@ void File_Aaf::StreamElement_Parse()
     Element_Info1(Streams[Streams_Pos]->Directory_Pos);
     Element_Info1(Streams[Streams_Pos]->Name);
     int8u ByteOrder=0;
-    if (Streams[Streams_Pos]->Name==__T("properties")) //The other streams (indexes of sets and vectors, referenced properties, data) have another layout
+    if (Streams[Streams_Pos]->Name=="properties") //The other streams (indexes of sets and vectors, referenced properties, data) have another layout
         Peek_L1(ByteOrder);
     int16u Count=0;
     if (ByteOrder==0x4C) //Little endian, the big endian form (0x42) is not parsed
@@ -683,12 +683,12 @@ void File_Aaf::Locked()
 //---------------------------------------------------------------------------
 void File_Aaf::NetworkLocator()
 {
-    Ztring Data;
+    string Data;
     Get_UTF16L(xxxSize, Data,                                   "Data");
 
     #if defined(MEDIAINFO_REFERENCES_YES)
     sequence* Sequence=new sequence;
-    Sequence->AddFileName(Data);
+    Sequence->AddFileName(Variant::To_Ztring(Data));
     ReferenceFiles->AddSequence(Sequence);
     #endif //MEDIAINFO_REFERENCES_YES
 

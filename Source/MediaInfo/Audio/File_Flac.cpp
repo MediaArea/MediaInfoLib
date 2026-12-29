@@ -431,7 +431,7 @@ void File_Flac::PICTURE()
 {
     //Parsing
     int32u PictureType, MimeType_Size, Description_Size, Data_Size;
-    Ztring MimeType, Description;
+    string MimeType, Description;
     Get_B4 (PictureType,                                        "Picture type"); Element_Info1(Id3v2_PictureType((int8u)PictureType));
     Get_B4 (MimeType_Size,                                      "MIME type size");
     Get_UTF8(MimeType_Size, MimeType,                           "MIME type");

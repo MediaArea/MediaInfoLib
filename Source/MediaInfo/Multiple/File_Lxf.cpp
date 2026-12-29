@@ -206,7 +206,7 @@ bool File_Lxf::FileHeader_Begin()
 //---------------------------------------------------------------------------
 void File_Lxf::Streams_Fill()
 {
-    Fill(Stream_General, 0, General_Format_Version, __T("Version "+Ztring::ToZtring(Version)));
+    Fill(Stream_General, 0, General_Format_Version, "Version "+To_Text(Version));
 
     for (size_t Pos=2; Pos<Videos.size(); Pos++) //TODO: better handling of fill/finish for Ancillary data
         if (Videos[Pos].Parsers.size()==1)
@@ -263,12 +263,12 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
                 for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                     for (size_t StreamPos=0; StreamPos<Parser->Count_Get((stream_t)StreamKind); StreamPos++)
                     {
-                        Ztring ID;
+                        string ID;
                         if (Parser->Count_Get(Stream_Audio) && Parser->Retrieve_Value(Stream_Audio, 0, Audio_MuxingMode)=="SMPTE ST 337" && Parser_Pos%2)
-                            ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos-1)+__T(" / ");
-                        ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos);
+                            ID+=To_Text(0x100*Container_StreamKind+Parser_Pos-1)+" / ";
+                        ID+=To_Text(0x100*Container_StreamKind+Parser_Pos);
                         if (!Parser->Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, General_ID))
-                            ID+=__T('-')+Parser->Retrieve((stream_t)StreamKind, StreamPos, General_ID);
+                            ID+='-'+Parser->Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
                         Fill((stream_t)StreamKind, Count_Get((stream_t)StreamKind)-Parser->Count_Get((stream_t)StreamKind)+StreamPos, General_ID, ID, true);
                     }
         #endif //MEDIAINFO_DEMUX
@@ -644,7 +644,7 @@ void File_Lxf::Header_Parse()
     if (Video_Sizes_Pos<Video_Sizes.size())
     {
         //Filling
-        Header_Fill_Code2(0x100+Video_Sizes_Pos, __T("Stream"));
+        Header_Fill_Code2(0x100+Video_Sizes_Pos, "Stream");
         Header_Fill_Size(Video_Sizes[Video_Sizes_Pos]);
         Video_Sizes_Pos++;
         return;
@@ -654,7 +654,7 @@ void File_Lxf::Header_Parse()
     if (Audio_Sizes_Pos<Audio_Sizes.size())
     {
         //Filling
-        Header_Fill_Code2(0x200+Audio_Sizes_Pos, __T("Stream"));
+        Header_Fill_Code2(0x200+Audio_Sizes_Pos, "Stream");
         Header_Fill_Size(Audio_Sizes[Audio_Sizes_Pos]);
         Audio_Sizes_Pos++;
         return;
@@ -1143,7 +1143,7 @@ void File_Lxf::Header_Meta()
                             break;
                 case 12 :   //Extended Description
                             {
-                            Ztring Title;
+                            string Title;
                             Get_UTF16L(Size, Title,             "Extended Description");
                             Fill(Stream_General, 0, General_Title, Title);
                             }

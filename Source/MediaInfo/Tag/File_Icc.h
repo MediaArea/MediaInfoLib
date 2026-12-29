@@ -71,8 +71,8 @@ private :
     void Get_para(int32u Size, size_t Pos);
     void Get_XYZ(int32u Size, const char* Name, size_t Pos);
     void Get_s15Fixed16Number(float64& Value, const char* Name);
-    void Get_desc(int32u Size, Ztring& Value);
-    void Get_mluc(int32u Size, Ztring& Value);
+    void Get_desc(int32u Size, std::string& Value);
+    void Get_mluc(int32u Size, std::string& Value);
     void Skip_text(int32u Size);
     void Skip_XYZ(int32u Size, const char* Name);
     void Skip_s15Fixed16Number(const char* Name);

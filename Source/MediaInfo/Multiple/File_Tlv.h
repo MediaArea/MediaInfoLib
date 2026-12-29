@@ -124,7 +124,7 @@ private :
 
     //Parsing strategy
     bool                    Tail_IsParsing=false;
-    Ztring                  Network_Name;
+    std::string                  Network_Name;
 };
 
 } //NameSpace

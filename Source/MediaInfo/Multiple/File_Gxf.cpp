@@ -283,10 +283,10 @@ void File_Gxf::Streams_Finish()
     {
         if (Gxf_MediaTypes_StreamKind(Streams[StreamID].MediaType)==Stream_Video)
         {
-            Ztring Title=Streams[StreamID].MediaName;
-            size_t Title_Extension_Offset=Title.rfind(__T(".M0"));
+            string Title=Streams[StreamID].MediaName;
+            size_t Title_Extension_Offset=Title.rfind(".M0");
             if (Title_Extension_Offset==std::string::npos || Title_Extension_Offset!=Title.size()-3)
-                Title_Extension_Offset=Title.rfind(__T(".H0"));
+                Title_Extension_Offset=Title.rfind(".H0");
             if (Title_Extension_Offset!=std::string::npos && Title_Extension_Offset==Title.size()-3)
             {
                 Title.resize(Title.size()-3);
@@ -295,14 +295,14 @@ void File_Gxf::Streams_Finish()
         }
         if (Gxf_MediaTypes_StreamKind(Streams[StreamID].MediaType)==Stream_Audio && Config->File_Audio_MergeMonoStreams_Get())
         {
-            Ztring Title=Streams[StreamID].MediaName;
-            size_t Title_Extension_Offset=Title.rfind(__T(".A0"));
+            string Title=Streams[StreamID].MediaName;
+            size_t Title_Extension_Offset=Title.rfind(".A0");
             if (Title_Extension_Offset!=std::string::npos && Title_Extension_Offset==Title.size()-3)
             {
                 Title.resize(Title.size()-3);
                 for (size_t StreamID2=StreamID+1; StreamID2<Streams.size(); StreamID2++)
                 {
-                    if (Streams[StreamID2].MediaName==Title+__T(".A")+Ztring::ToZtring(StreamID2-StreamID))
+                    if (Streams[StreamID2].MediaName==Title+".A"+To_Text(StreamID2-StreamID))
                     {
                         Streams[StreamID].MediaName=Title;
                         if (Streams[StreamID].Parsers.size()==1 && Streams[StreamID2].Parsers.size()==1)
@@ -513,15 +513,15 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
 
                 Merge(*Temp.Parsers[0], Stream_Audio, Pos, StreamPos_Last, false);
 
-                Ztring ID;
+                string ID;
                 if (Temp.IsChannelGrouping)
-                    ID=Ztring::ToZtring(StreamID-1)+__T(" / "); //First half of the channel grouping
-                ID+=Ztring::ToZtring(StreamID); //Second half of the channel grouping or standalone
-                Ztring ID_String=ID;
+                    ID=To_Text(StreamID-1)+" / "; //First half of the channel grouping
+                ID+=To_Text(StreamID); //Second half of the channel grouping or standalone
+                string ID_String=ID;
                 if (!Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_ID))
                 {
-                    ID+=__T('-')+Retrieve(Stream_Audio, StreamPos_Last, Audio_ID);
-                    ID_String+=__T('-')+Retrieve(Stream_Audio, StreamPos_Last, Audio_ID_String);
+                    ID+='-'+Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ID).To_UTF8();
+                    ID_String+='-'+Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ID_String).To_UTF8();
                 }
                 Fill(Stream_Audio, StreamPos_Last, Audio_ID, ID, true);
                 Fill(Stream_Audio, StreamPos_Last, Audio_ID_String, ID_String, true);
@@ -907,7 +907,7 @@ void File_Gxf::map()
             {
                 case 0x40 : //Media file name of material
                             {
-                            Ztring MediaFileName;
+                            string MediaFileName;
                             Get_UTF8(DataLength, MediaFileName, "Content");
                             Fill(Stream_General, 0, General_Title, MediaFileName, true);
                             }

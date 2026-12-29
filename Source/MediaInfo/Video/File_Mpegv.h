@@ -229,11 +229,11 @@ private :
     #endif //defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
 
     //Temp
-    Ztring Library;
-    Ztring Library_Name;
-    Ztring Library_Version;
-    Ztring Matrix_intra;
-    Ztring Matrix_nonintra;
+    std::string Library;
+    std::string Library_Name;
+    std::string Library_Version;
+    std::string Matrix_intra;
+    std::string Matrix_nonintra;
     string TimeCode_FirstFrame;
     size_t BVOP_Count;
     size_t progressive_frame_Count;

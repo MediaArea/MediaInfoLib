@@ -1076,7 +1076,7 @@ void File_Flv::video()
                 File__Analyze::Stream_Prepare(Stream_Video);
             if (isExVideoHeader)
             {
-                CodecID_Fill(Ztring().From_CC4(videoFourCc), Stream_Video, 0, InfoCodecID_Format_Mpeg4);
+                CodecID_Fill(To_Text_CC4(videoFourCc), Stream_Video, 0, InfoCodecID_Format_Mpeg4);
             }
             else
             {
@@ -1745,7 +1745,7 @@ void File_Flv::meta_SCRIPTDATAVALUE(const std::string &StringData)
 void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
 {
     std::string StringDataModified(StringData);
-    if (!StringDataModified.empty() && StringDataModified[0]==__T('_'))
+    if (!StringDataModified.empty() && StringDataModified[0]=='_')
         StringDataModified.erase(StringDataModified.begin());
 
     //Parsing
@@ -1837,18 +1837,18 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 Get_B2 (Value_Size,                             "Value_Size");
                 if (Value_Size)
                 {
-                    Ztring Value;
+                    string Value;
                     Get_UTF8(Value_Size, Value,                 "Value");
                     size_t ToFill=(size_t)-1;
                     std::string ToFillS;
                          if (StringDataModified=="creator") {ToFill=General_Encoded_Application;}
-                    else if (StringDataModified=="creationdate") {ToFill=General_Encoded_Date; Value.Date_From_String(Value.To_UTF8().c_str());}
+                    else if (StringDataModified=="creationdate") {ToFill=General_Encoded_Date; Value=To_Text_Date(Value);}
                     else if (StringDataModified=="encoder") {ToFill=General_Encoded_Application;}
                     else if (StringDataModified=="Encoded_With") {ToFill=General_Encoded_Application;}
                     else if (StringDataModified=="Encoded_By") {ToFill=General_Encoded_Application;}
                     else if (StringDataModified=="metadatacreator") {ToFill=General_Tagged_Application;}
                     else if (StringDataModified=="title") {ToFill=General_Title;}
-                    else if (StringDataModified=="creation_time") {ToFill=General_Encoded_Date; Value+=__T(" UTC");}
+                    else if (StringDataModified=="creation_time") {ToFill=General_Encoded_Date; Value+=" UTC";}
                     else if (StringDataModified=="sourcedata") {}
                     else if (StringDataModified=="audiocodecid") {}
                     else if (StringDataModified=="videocodecid") {}
@@ -1856,10 +1856,10 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                             || StringDataModified=="minor_version"
                             || StringDataModified=="compatible_brands"))
                         ToFillS=StringData;
-                    if (Value.find(__T('\r'))!=std::string::npos)
-                        Value.resize(Value.find(__T('\r')));
-                    if (Value.find(__T('\n'))!=std::string::npos)
-                        Value.resize(Value.find(__T('\n')));
+                    if (Value.find('\r')!=std::string::npos)
+                        Value.resize(Value.find('\r'));
+                    if (Value.find('\n')!=std::string::npos)
+                        Value.resize(Value.find('\n'));
                     Element_Info1(Value);
                     if (ToFill!=(size_t)-1)
                         Fill(Stream_General, 0, ToFill, Value, true);
@@ -1947,8 +1947,8 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
             {
                 float64 Value;
                 Get_BF8(Value,                                 "Value");
-                Ztring ValueS;
-                ValueS.Date_From_Seconds_1970(float64_int64s(Value/1000, false));
+                string ValueS;
+                ValueS=To_Text_Date(float64_int64s(Value/1000, false));
                 Param_Info1(ValueS);
                 Skip_B2(                                        "Local_Offset_Minutes");
                 std::string ToFill;
@@ -1957,8 +1957,8 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 Element_Info1(ValueS);
                 if (!ValueS.empty())
                 {
-                    ValueS.FindAndReplace(__T("UTC "), __T(""));
-                    ValueS +=__T(" UTC");
+                    Text_Remove(ValueS, "UTC ");
+                    ValueS +=" UTC";
                 }
                 Fill(Stream_General, 0, ToFill.c_str(), ValueS, true);
             }
@@ -1970,13 +1970,13 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 Get_B4 (Value_Size,                             "Value_Size");
                 if (Value_Size)
                 {
-                    Ztring Value;
+                    string Value;
                     Get_UTF16B(Value_Size, Value,               "Value");
                     std::string ToFill;
                          if (StringData=="creator") {ToFill="Encoded_Application";}
                     else if (StringData=="liveXML") {}
                     else if (StringData=="metadatacreator") {ToFill="Tagged_Application";}
-                    else if (StringData=="creationdate") {ToFill="Encoded_Date"; Value.Date_From_String(Value.To_UTF8().c_str());}
+                    else if (StringData=="creationdate") {ToFill="Encoded_Date"; Value=To_Text_Date(Value);}
                     else {ToFill=StringData;}
                     Element_Info1(Value);
                     if (!ToFill.empty())

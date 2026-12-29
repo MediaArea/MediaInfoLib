@@ -377,12 +377,12 @@ void File_Mmt::Streams_Fill()
         int64s Start=Mmt_DateTime_To_Seconds(Event.StartDate, Event.StartTime);
         if (Start>=0)
         {
-            Ztring Time=Ztring().Date_From_Seconds_1970(Start-Mmt_JST_Offset_Seconds);
-            Time.FindAndReplace(__T("UTC "), __T(""));
-            Time+=__T(" UTC");
-            Ztring Value=Event.Name+__T(" / ")+Event.Text+__T(" /  /  / ")+Ztring().From_UTF8(Time_BCD(Event.Duration))+__T(" / ");
+            string Time=To_Text_Date(Start-Mmt_JST_Offset_Seconds);
+            Text_Remove(Time, "UTC ");
+            Time+=" UTC";
+            string Value=Event.Name+" / "+Event.Text+" /  /  / "+Text_FromUTF8(Time_BCD(Event.Duration))+" / ";
             Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
-            Fill(Stream_Menu, StreamPos_Last, Time.To_UTF8().c_str(), Value, true);
+            Fill(Stream_Menu, StreamPos_Last, Time.c_str(), Value, true);
             Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_End, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
         }
     }
@@ -485,7 +485,7 @@ void File_Mmt::Streams_Finish()
 
     //Clock
     if (Now_First>=0)
-        Fill(Stream_General, 0, General_Duration_Start, Ztring().Date_From_Seconds_1970(Now_First));
+        Fill(Stream_General, 0, General_Duration_Start, To_Text_Date(Now_First));
 
     //Duration
     //The presentation time stamps are more precise than the clock
@@ -501,7 +501,7 @@ void File_Mmt::Streams_Finish()
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
             Fill(Stream_Audio, Pos, Audio_Duration, Duration, 3);
         if (Now_First>=0)
-            Fill(Stream_General, 0, General_Duration_End, Ztring().Date_From_Seconds_1970(Now_First+(int64s)(Duration/1000+0.5))); //Coherent with the start and the duration
+            Fill(Stream_General, 0, General_Duration_End, To_Text_Date(Now_First+(int64s)(Duration/1000+0.5))); //Coherent with the start and the duration
     }
 }
 

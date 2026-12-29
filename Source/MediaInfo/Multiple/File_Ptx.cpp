@@ -97,15 +97,15 @@ bool File_Ptx::FileHeader_Begin()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-bool File_Ptx::Is_FileName_Exception(const Ztring& FileName)
+bool File_Ptx::Is_FileName_Exception(const string& FileName)
 {
-    return FileName != __T("1 kHz @ -20dB.wav") //Exception?
-        && FileName != __T("1K@-20db.wav") //Exception?
-        && FileName != __T("1K@0VU-20REF.wav") //Exception?
-        && FileName != __T("1k@0vu -20.wav") //Exception?
-        && FileName != __T("1Khz@-20dB.wav") //Exception?
-        && FileName.find(__T(".1Khz.wav")) == string::npos //Exception?
-        && FileName.find(__T("_1KTONE_")) == string::npos; //Exception?
+    return FileName != "1 kHz @ -20dB.wav" //Exception?
+        && FileName != "1K@-20db.wav" //Exception?
+        && FileName != "1K@0VU-20REF.wav" //Exception?
+        && FileName != "1k@0vu -20.wav" //Exception?
+        && FileName != "1Khz@-20dB.wav" //Exception?
+        && FileName.find(".1Khz.wav") == string::npos //Exception?
+        && FileName.find("_1KTONE_") == string::npos; //Exception?
 }
 //---------------------------------------------------------------------------
 void File_Ptx::Read_Buffer_Continue()
@@ -118,8 +118,8 @@ void File_Ptx::Read_Buffer_Continue()
     }
 
     //Parsing
-    ZtringList Names;
-    Ztring LibraryName, LibraryVersion, Format, Directory;
+    vector<string> Names;
+    string LibraryName, LibraryVersion, Format, Directory;
     int32u LibraryName_Length, LibraryVersion_Length, LibraryRelease_Length, Format_Length, Platform_Length, Info_Count, Names_Count, Info_Length, Name_Length, FileName_Count, Directory_Length;
     int32u Opaque2_Length, Audio_Count;
     int16u Opaque1_Length;
@@ -152,7 +152,7 @@ void File_Ptx::Read_Buffer_Continue()
         Skip_L1(                                                "0x00 [1]");
         Get_L4 (Format_Length,                                  "Format length");
         Get_UTF8(Format_Length, Format,                         "Format");
-        if (Format!=__T("Pro Tools Session File"))
+        if (Format!="Pro Tools Session File")
         {
             Element_End();
             Reject();
@@ -299,9 +299,9 @@ void File_Ptx::Read_Buffer_Continue()
         Element_Info1(Name);
         Element_End();
 
-        if (Name==__T("Lf")) //Exception? Typo?
-            Name=__T("Lfe");
-        Name.MakeLowerCase();
+        if (Name=="Lf") //Exception? Typo?
+            Name="Lfe";
+        Name=Text_LowerCase(Name);
         Names.push_back(Name);
     }
     Element_End();
@@ -436,12 +436,12 @@ void File_Ptx::Read_Buffer_Continue()
     Skip_L4(                                                    "0x00000000 [11]");
     Element_Begin1("File names");
     vector<int8u> Roles;
-    vector<Ztring> FileNames;
-    vector<Ztring> FileNamesLowerCase;
+    vector<string> FileNames;
+    vector<string> FileNamesLowerCase;
     vector<int32u> Purposes;
     for (int32u Pos=0; Pos<FileName_Count; Pos++)
     {
-        Ztring FileName;
+        string FileName;
         int32u FileName_Length, Purpose;
         int8u  Role; //
         Element_Begin1("File names");
@@ -454,7 +454,7 @@ void File_Ptx::Read_Buffer_Continue()
 
         Roles.push_back(Role);
         FileNames.push_back(FileName);
-        FileName.MakeLowerCase();
+        FileName=Text_LowerCase(FileName);
         FileNamesLowerCase.push_back(FileName);
         Purposes.push_back(Purpose);
     }
@@ -480,12 +480,12 @@ void File_Ptx::Read_Buffer_Continue()
                  && Purposes[Pos]==0x45564157 //"EWAV"
                  && Pos-Pos_Offset<Names.size()
                  && Is_FileName_Exception(FileNames[Pos])
-                 && FileNamesLowerCase[Pos].find(Names[Pos-Pos_Offset]+__T(".wav"))!=string::npos
-                 && FileNamesLowerCase[Pos].find(Names[Pos-Pos_Offset]+__T(".wav"))+Names[Pos-Pos_Offset].size()+4==FileNames[Pos].size())
+                 && FileNamesLowerCase[Pos].find(Names[Pos-Pos_Offset]+".wav")!=string::npos
+                 && FileNamesLowerCase[Pos].find(Names[Pos-Pos_Offset]+".wav")+Names[Pos-Pos_Offset].size()+4==FileNames[Pos].size())
                 {
                     sequence* Sequence=new sequence;
                     Sequence->StreamKind=Stream_Audio;
-                    Sequence->AddFileName(Directory+__T('/')+FileNames[Pos]);
+                    Sequence->AddFileName(Variant::To_Ztring(Directory+'/'+FileNames[Pos]));
                     ReferenceFiles->AddSequence(Sequence);
                 }
                 else if (!ReferenceFiles->Sequences_Size())
@@ -506,16 +506,16 @@ void File_Ptx::Read_Buffer_Continue()
                     && Pos-Pos_Offset<Names.size()
                     && Is_FileName_Exception(FileNames[Pos]))
                 {
-                     Ztring FileName=FileNames[Pos];
-                     Ztring Name=Names[Pos-Pos_Offset];
-                     FileName.MakeLowerCase();
-                     Name.MakeLowerCase();
+                     string FileName=FileNames[Pos];
+                     string Name=Names[Pos-Pos_Offset];
+                     FileName=Text_LowerCase(FileName);
+                     Name=Text_LowerCase(Name);
                      if (FileName.find(Name)==0
-                        || FileName.find(Name+__T(".wav"))+5==Name.size())
+                        || FileName.find(Name+".wav")+5==Name.size())
                     {
                         sequence* Sequence=new sequence;
                         Sequence->StreamKind=Stream_Audio;
-                        Sequence->AddFileName(Directory+__T('/')+FileNames[Pos]);
+                        Sequence->AddFileName(Variant::To_Ztring(Directory+'/'+FileNames[Pos]));
                         ReferenceFiles->AddSequence(Sequence);
                     }
                     else if (!ReferenceFiles->Sequences_Size())
@@ -543,7 +543,7 @@ void File_Ptx::Read_Buffer_Continue()
                         {
                             sequence* Sequence=new sequence;
                             Sequence->StreamKind=Stream_Audio;
-                            Sequence->AddFileName(Directory+__T('/')+FileNames[Pos]);
+                            Sequence->AddFileName(Variant::To_Ztring(Directory+'/'+FileNames[Pos]));
                             ReferenceFiles->AddSequence(Sequence);
                             break;
                         }
@@ -562,7 +562,7 @@ void File_Ptx::Read_Buffer_Continue()
                 {
                     sequence* Sequence=new sequence;
                     Sequence->StreamKind=Stream_Audio;
-                    Sequence->AddFileName(Directory+__T('/')+FileNames[Pos]);
+                    Sequence->AddFileName(Variant::To_Ztring(Directory+'/'+FileNames[Pos]));
                     ReferenceFiles->AddSequence(Sequence);
                 }
             }
@@ -578,7 +578,7 @@ void File_Ptx::Read_Buffer_Continue()
                 {
                     sequence* Sequence=new sequence;
                     Sequence->StreamKind=Stream_Audio;
-                    Sequence->AddFileName(Directory+__T('/')+FileNames[Pos]);
+                    Sequence->AddFileName(Variant::To_Ztring(Directory+'/'+FileNames[Pos]));
                     ReferenceFiles->AddSequence(Sequence);
                 }
             }

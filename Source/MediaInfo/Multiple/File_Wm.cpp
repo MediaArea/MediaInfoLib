@@ -84,7 +84,7 @@ File_Wm::File_Wm()
 void File_Wm::Streams_Finish()
 {
     //Encryption management
-    /*const Ztring& Encryption=Retrieve(Stream_General, 0, General_Encryption);
+    /*const string& Encryption=Retrieve_Value(Stream_General, 0, General_Encryption).To_UTF8();
     if (!Encryption.empty())
     {
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
@@ -184,11 +184,11 @@ void File_Wm::Streams_Finish()
                     Temp->second.StreamKind=StreamKind_Last;
                     Temp->second.StreamPos=StreamPos_Last;
                 }
-            Ztring Format_Profile;
+            string Format_Profile;
             if (Temp->second.StreamKind==Stream_Video)
-                Format_Profile=Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format_Profile);
+                Format_Profile=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format_Profile).To_UTF8();
             Finish(Temp->second.Parser);
-            if (Temp->second.Parser->Get(Stream_Video, 0, Video_Format)==__T("MPEG Video"))
+            if (Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video")
                 {
                     //Width/Height are junk
                     Clear(Stream_Video, Temp->second.StreamPos, Video_Width);
@@ -206,7 +206,7 @@ void File_Wm::Streams_Finish()
 
 
             Merge(*Temp->second.Parser, Temp->second.StreamKind, 0, Temp->second.StreamPos);
-            if (!Format_Profile.empty() && Format_Profile.find(Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format_Profile))==0)
+            if (!Format_Profile.empty() && Format_Profile.find(Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format_Profile).To_UTF8())==0)
                 Fill(Stream_Video, Temp->second.StreamPos, Video_Format_Profile, Format_Profile, true);
         }
 

@@ -57,7 +57,7 @@ bool File_ExtendedModule::FileHeader_Begin()
 void File_ExtendedModule::Read_Buffer_Continue()
 {
     //Parsing
-    Ztring ModuleName, TrackerName;
+    string ModuleName, TrackerName;
     int32u HeaderSize;
     int16u Length, Channels, Patterns, Instruments, Flags, Tempo, BPM;
     int8u  VersionMinor, VersionMajor;
@@ -83,8 +83,8 @@ void File_ExtendedModule::Read_Buffer_Continue()
 
         Fill(Stream_General, 0, General_Format, "Extended Module");
         Fill(Stream_General, 0, General_Format_Version, std::to_string(VersionMajor)+"."+std::to_string(VersionMinor/10)+std::to_string(VersionMinor%10));
-        Fill(Stream_General, 0, General_Track, ModuleName.Trim(__T(' ')));
-        Fill(Stream_General, 0, General_Encoded_Application, TrackerName.Trim(__T(' ')));
+        Fill(Stream_General, 0, General_Track, Text_Trim(ModuleName));
+        Fill(Stream_General, 0, General_Encoded_Application, Text_Trim(TrackerName));
         Fill(Stream_General, 0, "Tempo", Tempo);
         Fill(Stream_General, 0, "BPM", BPM);
 

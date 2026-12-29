@@ -529,7 +529,7 @@ bool DateTime_Adapt(string& Value_)
 
 
 //---------------------------------------------------------------------------
-void File__Analyze::Attachment(const char* MuxingMode, const Ztring& Description, const Ztring& Type, const Ztring& MimeType, bool IsCover)
+void File__Analyze::Attachment(const char* MuxingMode, const std::string& Description, const std::string& Type, const std::string& MimeType, bool IsCover)
 {
     if (Element_Offset >= Element_Size) {
         return;
@@ -555,11 +555,9 @@ void File__Analyze::Attachment(const char* MuxingMode, const Ztring& Description
         return false;
     };
 
-    Ztring ModifiedType(Type);
-    if (ModifiedType.empty() && (IsCover || MimeType.empty() || MimeType.rfind(__T("image/"), 0) == 0)) {
-        auto Description_Lower(Description);
-        Description_Lower.MakeLowerCase();
-        auto Description_String = Description_Lower.To_UTF8();
+    std::string ModifiedType(Type);
+    if (ModifiedType.empty() && (IsCover || MimeType.empty() || MimeType.rfind("image/", 0) == 0)) {
+        const auto Description_String = Text_LowerCase(Description);
         if (containsWord(Description_String, "thumbnail") && Description_String.find("c2pa.thumbnail") == string::npos) {
             IsCover = true;
             ModifiedType = "Thumbnail";
@@ -579,7 +577,7 @@ void File__Analyze::Attachment(const char* MuxingMode, const Ztring& Description
     }
     size_t Data_Size = (size_t)(Element_Size - Element_Offset);
     if (IsCover) {
-        auto Type_String = __T("Type_") + ModifiedType;
+        auto Type_String = "Type_" + ModifiedType;
         auto Type_String2 = MediaInfoLib::Config.Language_Get(Type_String);
         if (Type_String2 == Type_String)
             Type_String2 = ModifiedType;
@@ -603,9 +601,9 @@ void File__Analyze::Attachment(const char* MuxingMode, const Ztring& Description
     Element_Show(); //TODO: why is it needed?
 
     // MIME type without sub-type (e.g. "image/" in ID3v2), the one of the detected format is used
-    Ztring MimeType2(MimeType);
-    if (!MimeType2.empty() && MimeType2.back() == __T('/')) {
-        const Ztring& Detected = MediaInfoLib::Config.Format_Get(MI.Retrieve(Stream_General, 0, General_Format), InfoFormat_InternetMediaType);
+    std::string MimeType2(MimeType);
+    if (!MimeType2.empty() && MimeType2.back() == '/') {
+        const auto Detected = Variant(MediaInfoLib::Config.Format_Get(MI.Retrieve(Stream_General, 0, General_Format), InfoFormat_InternetMediaType)).To_UTF8();
         if (!Detected.compare(0, MimeType2.size(), MimeType2))
             MimeType2 = Detected;
     }
@@ -3673,6 +3671,74 @@ static inline size_t UTF8_Char_IsValid(const unsigned char* S, size_t Size)
 }
 
 //---------------------------------------------------------------------------
+static inline void Text_Append(std::string& Text, int32u Character)
+{
+    if (Character<0x80)
+        Text+=(char)Character;
+    else if (Character<0x800)
+    {
+        Text+=(char)(0xC0|(Character>>6));
+        Text+=(char)(0x80|(Character&0x3F));
+    }
+    else if (Character<0x10000)
+    {
+        Text+=(char)(0xE0|(Character>>12));
+        Text+=(char)(0x80|((Character>>6)&0x3F));
+        Text+=(char)(0x80|(Character&0x3F));
+    }
+    else
+    {
+        Text+=(char)(0xF0|(Character>>18));
+        Text+=(char)(0x80|((Character>>12)&0x3F));
+        Text+=(char)(0x80|((Character>>6)&0x3F));
+        Text+=(char)(0x80|(Character&0x3F));
+    }
+}
+
+//---------------------------------------------------------------------------
+// Same as Ztring::From_UTF8(): an overlong sequence is the character, a value after U+10FFFF is U+FFFD, else a sequence which is not valid means an empty text
+static std::string UTF8_Repair(const unsigned char* Value, size_t Value_Size)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size);
+    for (size_t Pos=0; Pos<Value_Size; )
+    {
+        int32u Character=Value[Pos];
+        size_t Char_Size;
+        if (Character<0x80)
+            Char_Size=1;
+        else if ((Character&0xE0)==0xC0)
+        {
+            Char_Size=2;
+            Character&=0x1F;
+        }
+        else if ((Character&0xF0)==0xE0)
+        {
+            Char_Size=3;
+            Character&=0x0F;
+        }
+        else if ((Character&0xF8)==0xF0)
+        {
+            Char_Size=4;
+            Character&=0x07;
+        }
+        else
+            return std::string();
+        if (Char_Size>Value_Size-Pos)
+            return std::string();
+        for (size_t i=1; i<Char_Size; i++)
+        {
+            if ((Value[Pos+i]&0xC0)!=0x80)
+                return std::string();
+            Character=(Character<<6)|(Value[Pos+i]&0x3F);
+        }
+        Text_Append(ToReturn, Character>0x10FFFF?0xFFFD:Character);
+        Pos+=Char_Size;
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
 std::string File__Analyze::Text_FromUTF8 (const char* Value, size_t Value_Size)
 {
     if (!Value)
@@ -3685,7 +3751,7 @@ std::string File__Analyze::Text_FromUTF8 (const char* Value, size_t Value_Size)
     {
         const size_t Char_Size=UTF8_Char_IsValid((const unsigned char*)Value+Pos, Value_Size-Pos);
         if (!Char_Size)
-            return Text_Stored(Ztring().From_UTF8(Value, Value_Size)); //Rare, same handling of what is not valid as everywhere else
+            return UTF8_Repair((const unsigned char*)Value, Value_Size); //Rare
         Pos+=Char_Size;
     }
     return std::string(Value, Value_Size);
@@ -3714,6 +3780,205 @@ std::string File__Analyze::Text_FromISO_8859_1 (const char* Value, size_t Value_
         }
     }
     return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromLocal (const char* Value, size_t Value_Size)
+{
+    #ifdef WINDOWS
+        for (size_t Pos=0; Pos<Value_Size && Value[Pos]; Pos++)
+            if ((unsigned char)Value[Pos]>=0x80)
+                return Text_Stored(Ztring().From_Local(Value, Value_Size)); //The code page is known only by the system
+    #endif //WINDOWS
+    return Text_FromISO_8859_1(Value, Value_Size); //Trying with the most commonly used charset before UTF8
+}
+
+//---------------------------------------------------------------------------
+static const int16u ISO_8859_2_Table[]=
+{
+    0x00A0, 0x0104, 0x02D8, 0x0141, 0x00A4, 0x013D, 0x015A, 0x00A7, //A0
+    0x00A8, 0x0160, 0x015E, 0x0164, 0x0179, 0x00AD, 0x017D, 0x017B, //A8
+    0x00B0, 0x0105, 0x02DB, 0x0142, 0x00B4, 0x013E, 0x015B, 0x02C7, //B0
+    0x00B8, 0x0161, 0x015F, 0x0165, 0x017A, 0x02DD, 0x017E, 0x017C, //B8
+    0x0154, 0x00C1, 0x00C2, 0x0102, 0x00C4, 0x0139, 0x0106, 0x00C7, //C0
+    0x010C, 0x00C9, 0x0118, 0x00CB, 0x011A, 0x00CD, 0x00CE, 0x010E, //C8
+    0x0110, 0x0143, 0x0147, 0x00D3, 0x00D4, 0x0150, 0x00D6, 0x00D7, //D0
+    0x0158, 0x016E, 0x00DA, 0x0170, 0x00DC, 0x00DD, 0x0162, 0x00DF, //D8
+    0x0155, 0x00E1, 0x00E2, 0x0103, 0x00E4, 0x013A, 0x0107, 0x00E7, //E0
+    0x010D, 0x00E9, 0x0119, 0x00EB, 0x011B, 0x00ED, 0x00EE, 0x010F, //E8
+    0x0111, 0x0144, 0x0148, 0x00F3, 0x00F4, 0x0151, 0x00F6, 0x00F7, //F0
+    0x0159, 0x016F, 0x00FA, 0x0171, 0x00FC, 0x00FD, 0x0163, 0x02D9, //F8
+};
+std::string File__Analyze::Text_FromISO_8859_2 (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size);
+    for (size_t Pos=0; Pos<Value_Size && Value[Pos]; Pos++) //Up to the first zero byte, as Ztring does
+    {
+        const unsigned char Character=(unsigned char)Value[Pos];
+        Text_Append(ToReturn, Character<0xA0?Character:ISO_8859_2_Table[Character-0xA0]);
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromISO_8859_5 (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size);
+    for (size_t Pos=0; Pos<Value_Size; Pos++)
+    {
+        const unsigned char Character=(unsigned char)Value[Pos];
+        switch (Character)
+        {
+            case 0x00 : break;
+            case 0xAD : Text_Append(ToReturn, 0x00AD); break;
+            case 0xF0 : Text_Append(ToReturn, 0x2116); break;
+            case 0xFD : Text_Append(ToReturn, 0x00A7); break;
+            default   : Text_Append(ToReturn, (Character<=0xA0?0x0000:0x0360)+Character);
+        }
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromISO_8859_9 (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size);
+    for (size_t Pos=0; Pos<Value_Size; Pos++)
+    {
+        const unsigned char Character=(unsigned char)Value[Pos];
+        switch (Character)
+        {
+            case 0x00 : break;
+            case 0xD0 : Text_Append(ToReturn, 0x011E); break;
+            case 0xDD : Text_Append(ToReturn, 0x0130); break;
+            case 0xDE : Text_Append(ToReturn, 0x015E); break;
+            case 0xF0 : Text_Append(ToReturn, 0x011F); break;
+            case 0xFD : Text_Append(ToReturn, 0x0131); break;
+            case 0xFE : Text_Append(ToReturn, 0x015F); break;
+            default   : Text_Append(ToReturn, Character);
+        }
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+extern const wchar_t ISO_6937_2_Tables[];
+static const int16u ISO_6937_2_Table[]= //The character, or the combining diacritical mark for C1 to CF
+{
+    0x00A0, 0x00A1, 0x00A2, 0x00A3, 0x00A4, 0x00A5, 0x00A6, 0x00A7, //A0
+    0x00A8, 0x2018, 0x201C, 0x00AB, 0x2190, 0x2191, 0x2192, 0x2193, //A8
+    0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x00D7, 0x00B5, 0x00B6, 0x00B7, //B0
+    0x00F7, 0x2019, 0x201D, 0x00BB, 0x00BC, 0x00BD, 0x00BE, 0x00BF, //B8
+    0x0000, 0x0300, 0x0301, 0x0302, 0x0303, 0x0304, 0x0306, 0x0307, //C0
+    0x0308, 0x0000, 0x030A, 0x0327, 0x0000, 0x030B, 0x0328, 0x030C, //C8
+    0x2015, 0x00B9, 0x00AE, 0x00A9, 0x2122, 0x266A, 0x00AC, 0x00A6, //D0
+    0x0000, 0x0000, 0x0000, 0x0000, 0x215B, 0x215C, 0x215D, 0x215E, //D8
+    0x2126, 0x00C6, 0x0110, 0x00AA, 0x0126, 0x0000, 0x0132, 0x013F, //E0
+    0x0141, 0x00D8, 0x0152, 0x00BA, 0x00DE, 0x0166, 0x014A, 0x0149, //E8
+    0x0138, 0x00E6, 0x0111, 0x00F0, 0x0127, 0x0131, 0x0133, 0x0140, //F0
+    0x0142, 0x00F8, 0x0153, 0x0153, 0x00FE, 0x00FE, 0x014B, 0x00AD, //F8
+};
+std::string File__Analyze::Text_FromISO_6937_2 (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size);
+    for (size_t Pos=0; Pos<Value_Size; Pos++)
+    {
+        const unsigned char Character=(unsigned char)Value[Pos];
+        const int32u Unicode=Character<0xA0?Character:ISO_6937_2_Table[Character-0xA0];
+        if (!Unicode)
+            continue;
+        if (Character>0xC0 && Character<=0xCF)
+        {
+            //The diacritical mark is before the letter
+            Pos++;
+            if (Pos>=Value_Size)
+                break;
+            const unsigned char Letter=(unsigned char)Value[Pos];
+            if (Letter>=0x40 && Letter<=0x7F)
+                Text_Append(ToReturn, (int32u)ISO_6937_2_Tables[(Character-0xC0)*0x40+(Letter-0x40)]);
+            else
+            {
+                Text_Append(ToReturn, Letter);
+                Text_Append(ToReturn, Unicode);
+            }
+        }
+        else
+            Text_Append(ToReturn, Unicode);
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+extern const int16u Ztring_MacRoman[128];
+std::string File__Analyze::Text_FromMacRoman (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size);
+    for (size_t Pos=0; Pos<Value_Size && Value[Pos]; Pos++) //Up to the first zero byte, as Ztring does
+    {
+        const unsigned char Character=(unsigned char)Value[Pos];
+        Text_Append(ToReturn, Character<0x80?Character:Ztring_MacRoman[Character-0x80]);
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+static std::string Text_FromUTF16_Decode (const char* Value, size_t Value_Size, bool IsBigEndian)
+{
+    std::string ToReturn;
+    ToReturn.reserve(Value_Size/2);
+    Value_Size&=~(size_t)1;
+    const unsigned char* Unit=(const unsigned char*)Value;
+    #define UTF16_UNIT(_POS) ((int32u)(IsBigEndian?((Unit[_POS]<<8)|Unit[_POS+1]):((Unit[_POS+1]<<8)|Unit[_POS])))
+    for (size_t Pos=0; Pos<Value_Size; Pos+=2)
+    {
+        int32u Character=UTF16_UNIT(Pos);
+        if (!Character)
+            break; //Up to the first zero character, as Ztring does
+        if (Character>=0xD800 && Character<0xE000)
+        {
+            const int32u Next=Character<0xDC00 && Pos+2<Value_Size?UTF16_UNIT(Pos+2):0;
+            if (Next>=0xDC00 && Next<0xE000)
+            {
+                Character=0x10000+((Character-0xD800)<<10)+(Next-0xDC00);
+                Pos+=2;
+            }
+            else
+                Character=0xFFFD; //Surrogate which is not in a pair
+        }
+        Text_Append(ToReturn, Character);
+    }
+    #undef UTF16_UNIT
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromUTF16BE (const char* Value, size_t Value_Size)
+{
+    return Text_FromUTF16_Decode(Value, Value_Size, true);
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromUTF16LE (const char* Value, size_t Value_Size)
+{
+    return Text_FromUTF16_Decode(Value, Value_Size, false);
+}
+
+//---------------------------------------------------------------------------
+std::string File__Analyze::Text_FromUTF16 (const char* Value, size_t Value_Size)
+{
+    if (Value_Size>=2)
+    {
+        if ((unsigned char)Value[0]==0xFE && (unsigned char)Value[1]==0xFF)
+            return Text_FromUTF16BE(Value+2, Value_Size-2);
+        if ((unsigned char)Value[0]==0xFF && (unsigned char)Value[1]==0xFE)
+            return Text_FromUTF16LE(Value+2, Value_Size-2);
+    }
+    return Text_FromUTF16LE(Value, Value_Size); //Not sure, default
 }
 
 //---------------------------------------------------------------------------
@@ -5179,19 +5444,19 @@ void File__Analyze::Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const
 
 //---------------------------------------------------------------------------
 // Personal rating, e.g. "4 stars (196/255, MusicBee)" whatever the format (ID3v2 POPM, Vorbis comment, XMP, Exif)
-void File__Analyze::Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const Ztring& Value, int16u Scale, const Ztring& Source)
+void File__Analyze::Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const std::string& Value, int16u Scale, const std::string& Source)
 {
     if (Stars<=0 || Value.empty() || !Scale)
         return;
 
     //Display
     Stars=float64_int64s(Stars*2)/2.0; //Half stars at most
-    const auto Stars_String=Ztring::ToZtring(Stars, Stars==(int64s)Stars?0:1);
-    auto Details=Value+__T('/')+Ztring::ToZtring(Scale);
+    const auto Stars_String=To_Text(Stars, Stars==(int64s)Stars?0:1);
+    auto Details=Value+'/'+To_Text(Scale);
     if (!Source.empty())
-        Details+=__T(", ")+Source;
-    const auto Display=MediaInfoLib::Config.Language_Get(Stars_String, __T(" star"))+__T(" (")+Details+__T(')');
-    if (Retrieve(StreamKind, StreamPos, "Rating").find(Display)!=string::npos)
+        Details+=", "+Source;
+    const auto Display=MediaInfoLib::Config.Language_Get(Stars_String, std::string(" star"))+" ("+Details+')';
+    if (Retrieve_Value(StreamKind, StreamPos, "Rating").To_UTF8().find(Display)!=string::npos)
         return; //Same rating in another metadata block of the file
     Fill(StreamKind, StreamPos, "Rating", Display);
 
@@ -5702,7 +5967,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     //Specific stuff
     Variant PixelAspectRatio_Temp, DisplayAspectRatio_Temp, FrameRate_Temp;
     Variant Width_Temp, Height_Temp, FrameRate_Num_Temp, FrameRate_Den_Temp, FrameRate_Mode_Temp, ScanType_Temp, ScanOrder_Temp, Delay_Temp, Delay_DropFrame_Temp, Delay_Source_Temp, Delay_Settings_Temp, Source_Temp, Source_Kind_Temp, Source_Info_Temp;
-    Ztring HDR_Temp[Video_HDR_Format_Compatibility-Video_HDR_Format+1], Channels_Temp[4], ColorSpace_Temp;
+    std::string HDR_Temp[Video_HDR_Format_Compatibility-Video_HDR_Format+1], Channels_Temp[4], ColorSpace_Temp;
     if (StreamKind==Stream_Video)
     {
         Width_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_Width);
@@ -5715,21 +5980,21 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         FrameRate_Mode_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_FrameRate_Mode); //We want to keep the FrameRate_Mode of AVI 120 fps
         ScanType_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType);
         ScanOrder_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanOrder);
-        ColorSpace_Temp=Retrieve(Stream_Video, StreamPos_To, Video_ColorSpace);
+        ColorSpace_Temp=Retrieve_Value(Stream_Video, StreamPos_To, Video_ColorSpace).To_UTF8();
         for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
-            HDR_Temp[i-Video_HDR_Format]=Retrieve(Stream_Video, StreamPos_To, i);
+            HDR_Temp[i-Video_HDR_Format]=Retrieve_Value(Stream_Video, StreamPos_To, i).To_UTF8();
     }
     if (StreamKind==Stream_Image)
     {
         for (size_t i=Image_HDR_Format; i<=Image_HDR_Format_Compatibility; i++)
-            HDR_Temp[i-Image_HDR_Format]=Retrieve(Stream_Image, StreamPos_To, i);
+            HDR_Temp[i-Image_HDR_Format]=Retrieve_Value(Stream_Image, StreamPos_To, i).To_UTF8();
     }
     if (StreamKind==Stream_Audio)
     {
-        Channels_Temp[0]=Retrieve(Stream_Audio, StreamPos_To, Audio_Channel_s_);
-        Channels_Temp[2]=Retrieve(Stream_Audio, StreamPos_To, Audio_ChannelPositions);
-        Channels_Temp[3]=Retrieve(Stream_Audio, StreamPos_To, Audio_ChannelPositions_String2);
-        Channels_Temp[1]=Retrieve(Stream_Audio, StreamPos_To, Audio_ChannelLayout);
+        Channels_Temp[0]=Retrieve_Value(Stream_Audio, StreamPos_To, Audio_Channel_s_).To_UTF8();
+        Channels_Temp[2]=Retrieve_Value(Stream_Audio, StreamPos_To, Audio_ChannelPositions).To_UTF8();
+        Channels_Temp[3]=Retrieve_Value(Stream_Audio, StreamPos_To, Audio_ChannelPositions_String2).To_UTF8();
+        Channels_Temp[1]=Retrieve_Value(Stream_Audio, StreamPos_To, Audio_ChannelLayout).To_UTF8();
     }
     if (StreamKind==Stream_Text)
     {
@@ -5740,7 +6005,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     }
     if (StreamKind==Stream_Image)
     {
-        ColorSpace_Temp=Retrieve(Stream_Image, StreamPos_To, Image_ColorSpace);
+        ColorSpace_Temp=Retrieve_Value(Stream_Image, StreamPos_To, Image_ColorSpace).To_UTF8();
     }
     if (ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Fill_Parameter(StreamKind, Generic_Delay_Source))=="Container")
     {
@@ -5910,15 +6175,15 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             else
                 Fill(Stream_Video, StreamPos_To, Video_ScanOrder, ScanOrder_Temp, true);
         }
-        if (!ColorSpace_Temp.empty() && ColorSpace_Temp!=Retrieve(Stream_Video, StreamPos_To, Video_ColorSpace) && ColorSpace_Temp.rfind(Retrieve(Stream_Video, StreamPos_To, Video_ColorSpace), 0) && Retrieve(Stream_Video, StreamPos_To, Video_ColorSpace).rfind(ColorSpace_Temp, 0)) // e.g. RGB ICC for RGBA
+        if (!ColorSpace_Temp.empty() && ColorSpace_Temp!=Retrieve_Value(Stream_Video, StreamPos_To, Video_ColorSpace).To_UTF8() && ColorSpace_Temp.rfind(Retrieve_Value(Stream_Video, StreamPos_To, Video_ColorSpace).To_UTF8(), 0) && Retrieve_Value(Stream_Video, StreamPos_To, Video_ColorSpace).To_UTF8().rfind(ColorSpace_Temp, 0)) // e.g. RGB ICC for RGBA
         {
             Fill(Stream_Video, StreamPos_To, "ColorSpace_Original", Retrieve_Value(StreamKind, StreamPos_To, Video_ColorSpace), true);
             Fill(Stream_Video, StreamPos_To, Video_ColorSpace, ColorSpace_Temp, true);
         }
-        Ztring HDR_ToAdd[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
+        std::string HDR_ToAdd[Video_HDR_Format_Compatibility-Video_HDR_Format+1];
         for (size_t i=Video_HDR_Format; i<=Video_HDR_Format_Compatibility; i++)
-            HDR_ToAdd[i-Video_HDR_Format]=ToAdd.Retrieve(Stream_Video, StreamPos_From, i);
-        Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve(Stream_Video, StreamPos_From, Video_colour_range), ToAdd.Retrieve(Stream_Video, StreamPos_From, Video_matrix_coefficients), ToAdd.Retrieve(Stream_Video, StreamPos_From, Video_transfer_characteristics));
+            HDR_ToAdd[i-Video_HDR_Format]=ToAdd.Retrieve_Value(Stream_Video, StreamPos_From, i).To_UTF8();
+        Merge_HDR(StreamPos_To, HDR_Temp, HDR_ToAdd, ToAdd.Retrieve_Value(Stream_Video, StreamPos_From, Video_colour_range).To_UTF8(), ToAdd.Retrieve_Value(Stream_Video, StreamPos_From, Video_matrix_coefficients).To_UTF8(), ToAdd.Retrieve_Value(Stream_Video, StreamPos_From, Video_transfer_characteristics).To_UTF8());
     }
     if (StreamKind==Stream_Image && !HDR_Temp[0].empty() && !ToAdd.Retrieve_IsEmpty(Stream_Image, StreamPos_From, Image_HDR_Format))
     {
@@ -5944,13 +6209,11 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             if (!Channels_Temp[i].empty())
             {
                 //Test with legacy streams information
-                bool IsOk=(Channels_Temp[i]==Retrieve(Stream_Audio, StreamPos_To, AudioField[i]));
+                bool IsOk=(Channels_Temp[i]==Retrieve_Value(Stream_Audio, StreamPos_To, AudioField[i]).To_UTF8());
                 if (!IsOk)
                 {
-                    ZtringList Temp; Temp.Separator_Set(0, __T(" / "));
-                    Temp.Write(Retrieve(Stream_Audio, StreamPos_To, AudioField[i]));
-                    for (size_t Pos=0; Pos<Temp.size(); Pos++)
-                        if (Channels_Temp[i]==Temp[Pos])
+                    for (const auto& Item : Text_Split(Retrieve_Value(Stream_Audio, StreamPos_To, AudioField[i]).To_UTF8()))
+                        if (Channels_Temp[i]==Item)
                             IsOk=true;
                 }
 
@@ -5964,20 +6227,20 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
 
         //Special case with an extension of the format: the container may not see the channels added by the extension (e.g. the channels of DTS:X after the bed, the ones of XLL or XXCH after the core of DTS, the one of PS for AAC), more channels in the stream are accepted
         if (!IsOkGlobal && !Channels_Temp[0].empty()
-         && Retrieve_Value(Stream_Audio, StreamPos_To, Audio_Channel_s_).To_int64u()>Channels_Temp[0].To_int64u()
+         && Retrieve_Value(Stream_Audio, StreamPos_To, Audio_Channel_s_).To_int64u()>Variant(Channels_Temp[0]).To_int64u()
          && Audio_Format_HasExtension((*ToAdd.Stream)[Stream_Audio][StreamPos_From]))
             IsOkGlobal=true;
 
         if (!IsOkGlobal)
             for (size_t i=0; i<4; i++)
-                if (Channels_Temp[i]!=(*Stream)[Stream_Audio][StreamPos_To][AudioField[i]].To_Ztring())
+                if (Channels_Temp[i]!=(*Stream)[Stream_Audio][StreamPos_To][AudioField[i]].To_UTF8())
                 {
                     string Original=Retrieve(Stream_Audio, StreamPos_To, AudioField[i], Info_Name).To_UTF8();
                     size_t Original_Insert=Original.find('/');
                     if (Original_Insert==(size_t)-1)
                         Original_Insert=Original.size();
                     Original.insert(Original_Insert, "_Original");
-                    Fill(Stream_Audio, StreamPos_To, Original.c_str(), (*Stream)[Stream_Audio][StreamPos_To][AudioField[i]].To_Ztring(), true);
+                    Fill(Stream_Audio, StreamPos_To, Original.c_str(), (*Stream)[Stream_Audio][StreamPos_To][AudioField[i]].To_UTF8(), true);
                     Fill_SetOptions(Stream_Audio, StreamPos_To, Original.c_str(), Retrieve(Stream_Audio, StreamPos_To, AudioField[i], Info_Options).To_UTF8().c_str());
                     Fill(Stream_Audio, StreamPos_To, AudioField[i], Channels_Temp[i], true);
                 }
@@ -6009,12 +6272,12 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     }
     if (StreamKind==Stream_Image)
     {
-        if (!ColorSpace_Temp.empty() && ColorSpace_Temp!=Retrieve(Stream_Image, StreamPos_To, Image_ColorSpace) && ColorSpace_Temp.rfind(Retrieve(Stream_Image, StreamPos_To, Image_ColorSpace), 0) && Retrieve(Stream_Image, StreamPos_To, Image_ColorSpace).rfind(ColorSpace_Temp, 0)) // e.g. RGB ICC for RGBA
+        if (!ColorSpace_Temp.empty() && ColorSpace_Temp!=Retrieve_Value(Stream_Image, StreamPos_To, Image_ColorSpace).To_UTF8() && ColorSpace_Temp.rfind(Retrieve_Value(Stream_Image, StreamPos_To, Image_ColorSpace).To_UTF8(), 0) && Retrieve_Value(Stream_Image, StreamPos_To, Image_ColorSpace).To_UTF8().rfind(ColorSpace_Temp, 0)) // e.g. RGB ICC for RGBA
         {
             Fill(Stream_Image, StreamPos_To, "ColorSpace_Original", Retrieve_Value(StreamKind, StreamPos_To, Image_ColorSpace), true);
             Fill(Stream_Image, StreamPos_To, Image_ColorSpace, ColorSpace_Temp, true);
         }
-        Ztring ColorSpace_ICC=Retrieve(Stream_Image, StreamPos_To, "ColorSpace_ICC");
+        const auto ColorSpace_ICC=Retrieve_Value(Stream_Image, StreamPos_To, "ColorSpace_ICC").To_UTF8();
         if (!ColorSpace_Temp.empty() && ColorSpace_Temp!=ColorSpace_ICC && (!ColorSpace_Temp.rfind(ColorSpace_ICC, 0) || !ColorSpace_ICC.rfind(ColorSpace_Temp, 0))) // e.g. RGB ICC for RGBA
         {
             Clear(Stream_Image, StreamPos_To, "ColorSpace_ICC");
@@ -6075,13 +6338,13 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients, const Ztring& ToAdd_transfer_characteristics)
+void File__Analyze::Merge_HDR(size_t StreamPos_To, const std::string* Container, const std::string* ToAdd, const std::string& ToAdd_colour_range, const std::string& ToAdd_matrix_coefficients, const std::string& ToAdd_transfer_characteristics)
 {
     ZtringList Container_Formats, Stream_Formats;
     Container_Formats.Separator_Set(0, __T(" / "));
     Stream_Formats.Separator_Set(0, __T(" / "));
-    Container_Formats.Write(Container[0]);
-    Stream_Formats.Write(ToAdd[0]);
+    Container_Formats.Write(Variant::To_Ztring(Container[0]));
+    Stream_Formats.Write(Variant::To_Ztring(ToAdd[0]));
     auto Container_DolbyVision=DolbyVision_FormatPos(Container_Formats);
     auto Stream_DolbyVision=DolbyVision_FormatPos(Stream_Formats);
     if (!Container[0].empty() && !ToAdd[0].empty())
@@ -6094,8 +6357,8 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
             auto& Stream_Value=Stream_Values[i-Video_HDR_Format];
             Container_Value.Separator_Set(0, __T(" / "));
             Stream_Value.Separator_Set(0, __T(" / "));
-            Container_Value.Write(Container[i-Video_HDR_Format]);
-            Stream_Value.Write(ToAdd[i-Video_HDR_Format]);
+            Container_Value.Write(Variant::To_Ztring(Container[i-Video_HDR_Format]));
+            Stream_Value.Write(Variant::To_Ztring(ToAdd[i-Video_HDR_Format]));
             Container_Value.resize(Container_Formats.size());
             Stream_Value.resize(Stream_Formats.size());
         }
@@ -6198,7 +6461,7 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
         {
             ZtringList Container_Profiles;
             Container_Profiles.Separator_Set(0, __T(" / "));
-            Container_Profiles.Write(Container[Video_HDR_Format_Profile-Video_HDR_Format]);
+            Container_Profiles.Write(Variant::To_Ztring(Container[Video_HDR_Format_Profile-Video_HDR_Format]));
             Container_Profiles.resize(Container_Formats.size());
             const auto& Container_Profile=Container_Profiles[Container_DolbyVision];
             const auto Container_Profile_Is=[&](const Char* Suffix) {
@@ -6206,16 +6469,16 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
             };
             ZtringList Container_Compatibilities;
             Container_Compatibilities.Separator_Set(0, __T(" / "));
-            Container_Compatibilities.Write(Container[Video_HDR_Format_Compatibility-Video_HDR_Format]);
+            Container_Compatibilities.Write(Variant::To_Ztring(Container[Video_HDR_Format_Compatibility-Video_HDR_Format]));
             Container_Compatibilities.resize(Container_Formats.size());
             const auto& Container_Compatibility=Container_Compatibilities[Container_DolbyVision];
             const char* Profile_NoCompatibility=Container_Profile_Is(__T(".05"))?"5":((Container_Profile_Is(__T(".20")) && Container_Compatibility.empty())?"20":nullptr); //Profile 20 without compatibility has the VUI of profile 5
             if (Profile_NoCompatibility)
             {
                 //Profile 5 VUI is either 1,2,2,2,0 or 1,9,16,15,0, profile 20 VUI is 1,9,16,15,2 with matrix_coeffs 2 tolerated (Dolby Vision Profiles and Levels v1.4) (video_full_range_flag, colour_primaries, transfer_characteristics, matrix_coeffs, chroma_sample_loc_type)
-                if (ToAdd_colour_range==__T("Limited"))
+                if (ToAdd_colour_range=="Limited")
                     Fill_Conformance(conformance::DolbyVision_dv_profile_NotPermittedVideoFullRangeFlag, {{"dv_profile", Profile_NoCompatibility}, {"actual", 0}, {"expected", 1}}, {}, Stream_Video, StreamPos_To);
-                if (!ToAdd_matrix_coefficients.empty() && ToAdd_matrix_coefficients!=__T("IPT-PQ-C2"))
+                if (!ToAdd_matrix_coefficients.empty() && ToAdd_matrix_coefficients!="IPT-PQ-C2")
                     Fill_Conformance(conformance::DolbyVision_dv_profile_NotPermittedMatrixCoeffs, {{"dv_profile", Profile_NoCompatibility}, {"actual", ToAdd_matrix_coefficients}, {"expected", "IPT-PQ-C2"}}, {}, Stream_Video, StreamPos_To);
             }
             if (!Container_Compatibility.empty() && DolbyVision_Conformance())
@@ -6223,7 +6486,7 @@ void File__Analyze::Merge_HDR(size_t StreamPos_To, const Ztring* Container, cons
                 //The base layer signal compatibility of the configuration against the VUI
                 for (size_t i=0; i<DolbyVision_Compatibility_Size; i++)
                     if (DolbyVision_Compatibility[i] && Container_Compatibility==Ztring().From_UTF8(DolbyVision_Compatibility[i]))
-                        if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch((int8u)i, ToAdd_transfer_characteristics.To_UTF8()))
+                        if (const char* Expected=DolbyVision_Compatibility_VUI_Mismatch((int8u)i, ToAdd_transfer_characteristics))
                             Fill_Conformance(conformance::DolbyVision_dv_bl_signal_compatibility_id_MismatchTransferCharacteristics, {{"dv_bl_signal_compatibility_id", Container_Compatibility}, {"actual", ToAdd_transfer_characteristics}, {"expected", Expected}}, {}, Stream_Video, StreamPos_To);
             }
         }

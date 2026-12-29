@@ -654,7 +654,7 @@ void File_Mpeg4_Descriptors::Descriptor_01()
                         switch (i)
                         {
                             case  2 :   ES_ID_Info.StreamKind=Stream_Audio; 
-                                        ES_ID_Info.ProfileLevelString.From_UTF8(Mpeg4_Descriptors_AudioProfileLevelString(ProfileLevel[i]));
+                                        ES_ID_Info.ProfileLevelString=Text_FromUTF8(Mpeg4_Descriptors_AudioProfileLevelString(ProfileLevel[i]));
                                         break;
                             case  3 :
                                         ES_ID_Info.StreamKind=Stream_Video;
@@ -663,7 +663,7 @@ void File_Mpeg4_Descriptors::Descriptor_01()
                             default :   ;
                         }
                         if (ES_ID_Info.ProfileLevelString.empty() && ProfileLevel[i]!=0xFE)
-                            ES_ID_Info.ProfileLevelString.From_Number(ProfileLevel[i]);
+                            ES_ID_Info.ProfileLevelString=To_Text(ProfileLevel[i]);
                     }
                 }
             }

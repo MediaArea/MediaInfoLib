@@ -2750,11 +2750,11 @@ void File_Avc::slice_header()
                 if ((*seq_parameter_set_Item)->vui_parameters && (*seq_parameter_set_Item)->vui_parameters->flags[fixed_frame_rate_flag])
                 {
                     if (FrameInfo.PCR!=(int64u)-1)
-                        Element_Info1(__T("PCR ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PCR)/1000000)));
+                        Element_Info1("PCR "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PCR)/1000000)));
                     if (FrameInfo.DTS!=(int64u)-1)
-                        Element_Info1(__T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+                        Element_Info1("DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
                     if (FrameInfo.PTS!=(int64u)-1)
-                        Element_Info1(__T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+                        Element_Info1("PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                 }
                 if ((*seq_parameter_set_Item)->pic_order_cnt_type==0)
                     Element_Info1("pic_order_cnt_lsb "+To_Text(pic_order_cnt_lsb));
@@ -3577,7 +3577,7 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
             Encoded_Library_Settings.clear();
             do
             {
-                size_t Options_Pos=Data.find(__T(' '), Options_Pos_Before);
+                size_t Options_Pos=Data.find(' ', Options_Pos_Before);
                 if (Options_Pos==std::string::npos)
                     Options_Pos=Data.size();
                 string option;
@@ -3600,10 +3600,10 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
                 if (option!="options:")
                 {
                     if (!Encoded_Library_Settings.empty())
-                        Encoded_Library_Settings+=__T(" / ");
-                    Encoded_Library_Settings+=Ztring().From_UTF8(option.c_str());
+                        Encoded_Library_Settings+=" / ";
+                    Encoded_Library_Settings+=Text_FromUTF8(option.c_str());
                     if (option.find("bitrate=")==0)
-                        BitRate_Nominal.From_UTF8(option.substr(8)+"000"); //After "bitrate="
+                        BitRate_Nominal=Text_FromUTF8(option.substr(8)+"000"); //After "bitrate="
                 }
             }
             while (Options_Pos_Before!=Data.size());
@@ -3623,12 +3623,12 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
                     Value.erase(Value.begin());
                 while (!Value.empty() && Value[Value.size()-1]<0x30)
                     Value.erase(Value.end()-1);
-                Encoded_Library.From_UTF8(Value.c_str());
+                Encoded_Library=Text_FromUTF8(Value.c_str());
             }
-            if (Loop==1 && Encoded_Library.find(__T("x264"))==0)
+            if (Loop==1 && Encoded_Library.find("x264")==0)
             {
-                Encoded_Library+=__T(" - ");
-                Encoded_Library+=Ztring().From_UTF8(Value.c_str());
+                Encoded_Library+=" - ";
+                Encoded_Library+=Text_FromUTF8(Value.c_str());
             }
         }
         Data_Pos_Before=Data_Pos;
@@ -3643,20 +3643,20 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
     while (Data_Pos_Before!=Data.size());
 
     //Encoded_Library
-    if (Encoded_Library.find(__T("eavc "))==0)
+    if (Encoded_Library.find("eavc ")==0)
     {
-        Encoded_Library_Name=__T("eavc");
-        Encoded_Library_Version=Encoded_Library.SubString(__T("eavc "), __T(""));
+        Encoded_Library_Name="eavc";
+        Encoded_Library_Version=Text_SubString(Encoded_Library, "eavc ", "");
     }
-    else if (Encoded_Library.find(__T("x264 - "))==0)
+    else if (Encoded_Library.find("x264 - ")==0)
     {
-        Encoded_Library_Name=__T("x264");
-        Encoded_Library_Version=Encoded_Library.SubString(__T("x264 - "), __T(""));
+        Encoded_Library_Name="x264";
+        Encoded_Library_Version=Text_SubString(Encoded_Library, "x264 - ", "");
     }
-    else if (Encoded_Library.find(__T("SUPER(C) by eRightSoft "))==0)
+    else if (Encoded_Library.find("SUPER(C) by eRightSoft ")==0)
     {
-        Encoded_Library_Name=__T("SUPER(C) by eRightSoft");
-        Encoded_Library_Date=Encoded_Library.SubString(__T("2000-"), __T(" "));
+        Encoded_Library_Name="SUPER(C) by eRightSoft";
+        Encoded_Library_Date=Text_SubString(Encoded_Library, "2000-", " ");
     }
     else
         Encoded_Library_Name=Encoded_Library;
@@ -3864,11 +3864,11 @@ void File_Avc::consumer_camera_1()
     FILLING_BEGIN();
         if (!Frame_Count)
         {
-            Ztring Settings;
-            if (ae_mode<0x0F) Settings+=__T("ae mode=")+Ztring(Dv_consumer_camera_1_ae_mode[ae_mode])+__T(", ");
-            if (wb_mode<0x08) Settings+=__T("wb mode=")+Ztring(Dv_consumer_camera_1_wb_mode[wb_mode])+__T(", ");
-            if (wb_mode<0x1F) Settings+=__T("white balance=")+Ztring(Dv_consumer_camera_1_white_balance(white_balance))+__T(", ");
-            Settings+=__T("fcm=")+Ztring(Dv_consumer_camera_1_fcm[fcm]);
+            string Settings;
+            if (ae_mode<0x0F) Settings+="ae mode="+string(Dv_consumer_camera_1_ae_mode[ae_mode])+", ";
+            if (wb_mode<0x08) Settings+="wb mode="+string(Dv_consumer_camera_1_wb_mode[wb_mode])+", ";
+            if (wb_mode<0x1F) Settings+="white balance="+string(Dv_consumer_camera_1_white_balance(white_balance))+", ";
+            Settings+="fcm="+string(Dv_consumer_camera_1_fcm[fcm]);
             Fill(Stream_Video, 0, "Camera_Settings", Settings);
         }
     FILLING_END();
@@ -3921,9 +3921,9 @@ void File_Avc::sei_message_mainconcept(int32u payloadSize)
 
     if (Text.find("produced by MainConcept H.264/AVC Codec v")!=std::string::npos)
     {
-        Encoded_Library=Ztring().From_UTF8(Text).SubString(__T("produced by "), __T(" MainConcept AG"));
-        Encoded_Library_Name=__T("MainConcept H.264/AVC Codec");
-        Encoded_Library_Version= Ztring().From_UTF8(Text).SubString(__T("produced by MainConcept H.264/AVC Codec v"), __T(" (c) "));
+        Encoded_Library=Text_SubString(Text_FromUTF8(Text), "produced by ", " MainConcept AG");
+        Encoded_Library_Name="MainConcept H.264/AVC Codec";
+        Encoded_Library_Version= Text_SubString(Text_FromUTF8(Text), "produced by MainConcept H.264/AVC Codec v", " (c) ");
         Encoded_Library_Date=MediaInfoLib::Config.Library_Get(InfoLibrary_Format_MainConcept_Avc, Encoded_Library_Version, InfoLibrary_Date);
     }
 }
@@ -4990,8 +4990,7 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
                 PictureTypes.erase(TrimPos+1);
 
             //Finding the longest string
-            ZtringList List; List.Separator_Set(0, __T(" "));
-            List.Write(Ztring().From_UTF8(PictureTypes));
+            const auto List=Text_Split(PictureTypes, ' ');
             size_t MaxLength=0;
             size_t MaxLength_Pos=0;
             for (size_t Pos=0; Pos<List.size(); Pos++)
@@ -5000,7 +4999,7 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
                     MaxLength=List[Pos].size();
                     MaxLength_Pos=Pos;
                 }
-            PictureTypes=List[MaxLength_Pos].To_UTF8();
+            PictureTypes=List.empty()?string():string(List[MaxLength_Pos]);
 
         }
     }

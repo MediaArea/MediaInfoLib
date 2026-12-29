@@ -965,20 +965,7 @@ public :
     // Text
     //***************************************************************************
 
-    void Get_Local  (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_ISO_6937_2(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_1(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_2(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_5(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_9(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_MacRoman(int64u Bytes, Ztring& Info, const char* Name);
     void Get_String (int64u Bytes, std::string &Info, const char* Name);
-    void Get_UTF8   (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_UTF16  (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_UTF16B (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_UTF16L (int64u Bytes, Ztring      &Info, const char* Name);
-    void Peek_Local (int64u Bytes, Ztring      &Info);
-    void Peek_UTF8  (int64u Bytes, Ztring      &Info);
     void Peek_String(int64u Bytes, std::string &Info);
     void Skip_Local (int64u Bytes,                    const char* Name);
     void Skip_ISO_6937_2(int64u Bytes,                const char* Name);
@@ -987,11 +974,11 @@ public :
     void Skip_UTF8  (int64u Bytes,                    const char* Name);
     void Skip_UTF16B(int64u Bytes,                    const char* Name);
     void Skip_UTF16L(int64u Bytes,                    const char* Name);
-    #define Info_Local(_BYTES, _INFO, _NAME)  Ztring _INFO; Get_Local (_BYTES, _INFO, _NAME)
-    #define Info_ISO_6937_2(_BYTES, _INFO, _NAME)  Ztring _INFO; Get_ISO_6937_2 (_BYTES, _INFO, _NAME)
-    #define Info_UTF8(_BYTES, _INFO, _NAME)   Ztring _INFO; Get_UTF8  (_BYTES, _INFO, _NAME)
-    #define Info_UTF16B(_BYTES, _INFO, _NAME) Ztring _INFO; Get_UTF16B(_BYTES, _INFO, _NAME)
-    #define Info_UTF16L(_BYTES, _INFO, _NAME) Ztring _INFO; Get_UTF16L(_BYTES, _INFO, _NAME)
+    #define Info_Local(_BYTES, _INFO, _NAME)  std::string _INFO; Get_Local (_BYTES, _INFO, _NAME)
+    #define Info_ISO_6937_2(_BYTES, _INFO, _NAME)  std::string _INFO; Get_ISO_6937_2 (_BYTES, _INFO, _NAME)
+    #define Info_UTF8(_BYTES, _INFO, _NAME)   std::string _INFO; Get_UTF8  (_BYTES, _INFO, _NAME)
+    #define Info_UTF16B(_BYTES, _INFO, _NAME) std::string _INFO; Get_UTF16B(_BYTES, _INFO, _NAME)
+    #define Info_UTF16L(_BYTES, _INFO, _NAME) std::string _INFO; Get_UTF16L(_BYTES, _INFO, _NAME)
     size_t SizeUpTo0(size_t Size=(size_t)-1);
     //In UTF-8, whatever the encoding in the file
     void Get_Local  (int64u Bytes, std::string &Info, const char* Name);
@@ -999,14 +986,14 @@ public :
     void Get_UTF8   (int64u Bytes, std::string &Info, const char* Name);
     void Peek_Local (int64u Bytes, std::string &Info);
     void Peek_UTF8  (int64u Bytes, std::string &Info);
-    void Get_ISO_6937_2(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_ISO_6937_2(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_ISO_8859_2(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_ISO_8859_2(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_ISO_8859_5(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_ISO_8859_5(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_ISO_8859_9(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_ISO_8859_9(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_MacRoman(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_MacRoman(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_UTF16(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_UTF16(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_UTF16B(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_UTF16B(Bytes, Text, Name); Info=Text_FromZtring(Text);}
-    void Get_UTF16L(int64u Bytes, std::string &Info, const char* Name) {Ztring Text; Get_UTF16L(Bytes, Text, Name); Info=Text_FromZtring(Text);}
+    void Get_ISO_6937_2(int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_2(int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_5(int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_9(int64u Bytes, std::string &Info, const char* Name);
+    void Get_MacRoman(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF16(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF16B(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF16L(int64u Bytes, std::string &Info, const char* Name);
 
     //***************************************************************************
     // PAscal strings
@@ -1015,13 +1002,13 @@ public :
     void Get_PA (std::string &Info, const char* Name);
     void Peek_PA(std::string &Info);
     void Skip_PA(                   const char* Name);
-    #define Info_PA(_INFO, _NAME) Ztring _INFO; Get_PA (_INFO, _NAME)
+    #define Info_PA(_INFO, _NAME) std::string _INFO; Get_PA (_INFO, _NAME)
 
     //***************************************************************************
     // Others, specialized
     //***************************************************************************
 
-    void Attachment(const char* MuxingMode, const Ztring& Description = {}, const Ztring& Type = {}, const Ztring& MimeType = {}, bool IsCover = {});
+    void Attachment(const char* MuxingMode, const std::string& Description = {}, const std::string& Type = {}, const std::string& MimeType = {}, bool IsCover = {});
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_VVC_YES)
     // Mastering display color volume as stored by each format: order of the primaries, units, names of the values in the trace
     enum mdcv_format
@@ -1470,7 +1457,16 @@ public :
     static std::string Text_FromZtring (const Ztring& Value);
     static std::string Text_FromUTF8 (const std::string& Value) {return Text_FromUTF8(Value.c_str(), Value.size());}
     static std::string Text_FromUTF8 (const char* Value) {return Text_FromUTF8(Value, Unlimited);}
+    static std::string Text_FromLocal (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_6937_2 (const char* Value, size_t Value_Size);
     static std::string Text_FromISO_8859_1 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_2 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_5 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_9 (const char* Value, size_t Value_Size);
+    static std::string Text_FromMacRoman (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF16 (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF16BE (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF16LE (const char* Value, size_t Value_Size);
     static std::string Text_FromUTF8 (const char* Value, size_t Value_Size); //Text as it is stored, from a text which may be not valid
     void Fill_Text (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string& Value, bool Replace); //Text as it is stored (UTF-8, valid except lone surrogates)
     void Fill_Text (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string& Value, bool Replace);
@@ -1518,7 +1514,7 @@ public :
         Variant Value;
     };
     void Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const char* Parameter, const char* Options);
-    void Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const Ztring& Value, int16u Scale, const Ztring& Source=Ztring()); //Personal rating
+    void Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const std::string& Value, int16u Scale, const std::string& Source=std::string()); //Personal rating
     vector<fill_temp_item> Fill_Temp[Stream_Max+1]; // +1 because Fill_Temp[Stream_Max] is used when StreamKind is unknown
     map<string, string> Fill_Temp_Options[Stream_Max+1]; // +1 because Fill_Temp[Stream_Max] is used when StreamKind is unknown
     #if MEDIAINFO_CONFORMANCE
@@ -1621,7 +1617,7 @@ public :
     size_t Merge(MediaInfo_Internal &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, bool Erase=true); //Merge 2 streams
     size_t Merge(File__Analyze &ToAdd, bool Erase=true); //Merge 2 File_Base
     size_t Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, bool Erase=true); //Merge 2 streams
-    void Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients, const Ztring& ToAdd_transfer_characteristics); //Merge HDR formats of a container and of a stream, from Video_HDR_Format to Video_HDR_Format_Compatibility
+    void Merge_HDR(size_t StreamPos_To, const std::string* Container, const std::string* ToAdd, const std::string& ToAdd_colour_range, const std::string& ToAdd_matrix_coefficients, const std::string& ToAdd_transfer_characteristics); //Merge HDR formats of a container and of a stream, from Video_HDR_Format to Video_HDR_Format_Compatibility
 
     //Tags in a format which is not the one of the container, in the order of their priority: audio formats then image formats, the formats with the most limits (size of the fields, no character encoding, no fraction of second) are the last ones
     enum tags_format

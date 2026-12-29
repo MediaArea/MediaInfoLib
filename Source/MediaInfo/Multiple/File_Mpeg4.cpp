@@ -1770,7 +1770,7 @@ void File_Mpeg4::Streams_Finish()
         if (!Vendor_Version.empty())
         {
             VendorS+=' ';
-            VendorS+=Text_FromZtring(Vendor_Version);
+            VendorS+=Vendor_Version;
         }
         Fill(Stream_General, 0, General_Encoded_Library, VendorS);
         Fill(Stream_General, 0, General_Encoded_Library_Name, Mpeg4_Encoded_Library(Vendor));

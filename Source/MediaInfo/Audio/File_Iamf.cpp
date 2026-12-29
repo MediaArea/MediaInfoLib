@@ -524,8 +524,8 @@ void File_Iamf::ia_codec_config()
         Get_leb128 (    num_samples_per_frame,                  "num_samples_per_frame");
         Get_B2 (        audio_roll_distance,                    "audio_roll_distance"); Param_Info1(static_cast<int16s>(audio_roll_distance));
         FILLING_BEGIN();
-            auto CodecID = Ztring::ToZtring_From_CC4(codec_id);
-            if (CodecID != Retrieve(Stream_Audio, 0, Audio_CodecID)) {
+            auto CodecID = To_Text_CC4(codec_id);
+            if (CodecID != Retrieve_Value(Stream_Audio, 0, Audio_CodecID).To_UTF8()) {
                 Fill(Stream_Audio, 0, Audio_CodecID, CodecID);
             }
         FILLING_END();
@@ -1469,22 +1469,21 @@ void File_Iamf::metadata_iamf_tags()
     int8u num_tags;
     Get_B1(num_tags,                                            "num_tags");
 
-    ZtringListList tags;
+    std::vector<std::pair<string, string>> tags;
     for (int8u i = 0; i < num_tags; ++i) {
         Element_Begin1("tag");
-        Ztring tag_name, tag_value;
+        string tag_name, tag_value;
         Get_UTF8(SizeUpTo0(), tag_name,                         "tag_name");
         Skip_B1("zero");
         Get_UTF8(SizeUpTo0(), tag_value,                        "tag_value");
         Skip_B1("zero");
-        tags(i, 0) = tag_name;
-        tags(i, 1) = tag_value;
+        tags.emplace_back(std::move(tag_name), std::move(tag_value));
         Element_End0();
     }
 
     FILLING_BEGIN_PRECISE();
-    for (int8u i = 0; i < tags.size(); ++i) {
-        Fill(IsSub ? Stream_Audio : Stream_General, 0, tags(i, 0).To_UTF8().c_str(), tags(i, 1));
+    for (const auto& tag : tags) {
+        Fill(IsSub ? Stream_Audio : Stream_General, 0, tag.first.c_str(), tag.second);
     }
     FILLING_END();
 }

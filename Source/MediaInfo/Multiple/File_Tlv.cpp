@@ -319,10 +319,10 @@ void File_Tlv::Streams_Finish()
         Finish(Parser);
         if (!HasContent)
         {
-            Ztring Format=Parser->Retrieve(Stream_General, 0, General_Format);
+            string Format=Parser->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8();
             Merge(*Parser, Stream_General, 0, 0);
             if (!Format.empty())
-                Fill(Stream_General, 0, General_Format, Format+__T("/TLV"), true);
+                Fill(Stream_General, 0, General_Format, Format+"/TLV", true);
             HasContent=true;
         }
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
@@ -356,10 +356,10 @@ void File_Tlv::Streams_Finish()
     //Clock
     if (Ntp_First!=-1 && Retrieve_IsEmpty(Stream_General, 0, General_Duration_Start))
     {
-        Fill(Stream_General, 0, General_Duration_Start, Ztring().Date_From_Seconds_1970(Ntp_First));
+        Fill(Stream_General, 0, General_Duration_Start, To_Text_Date(Ntp_First));
         if (Ntp_Last>Ntp_First)
         {
-            Fill(Stream_General, 0, General_Duration_End, Ztring().Date_From_Seconds_1970(Ntp_Last));
+            Fill(Stream_General, 0, General_Duration_End, To_Text_Date(Ntp_Last));
             if (Retrieve_IsEmpty(Stream_General, 0, General_Duration))
                 Fill(Stream_General, 0, General_Duration, (Ntp_Last-Ntp_First)*1000);
         }
@@ -913,7 +913,7 @@ void File_Tlv::Descriptors(int16u Length)
         {
             case 0x40 : //network_name_descriptor
                         {
-                        Ztring Name;
+                        string Name;
                         Get_UTF8(Descriptor_End-Element_Offset, Name, "network_name");
                         if (Network_Name.empty())
                             Network_Name=Name;
@@ -1080,7 +1080,7 @@ void File_Tlv::NTP()
             return;
         int64s Utc=(int64s)Seconds-Ntp_To_Unix_Epoch;
         #if MEDIAINFO_TRACE
-            Element_Info1(Ztring().Date_From_Seconds_1970(Utc));
+            Element_Info1(To_Text_Date(Utc));
         #endif //MEDIAINFO_TRACE
         if (Ntp_First==-1 || Utc<Ntp_First)
             Ntp_First=Utc;

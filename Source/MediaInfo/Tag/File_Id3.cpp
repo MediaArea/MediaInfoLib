@@ -43,10 +43,10 @@ void File_Id3::Read_Buffer_Continue()
 
     int32u Magic;
     Peek_B4(Magic);
-    Ztring TitleAddition;
-    Ztring ArtistAddition;
-    Ztring AlbumAddition;
-    Ztring GenreAddition;
+    string TitleAddition;
+    string ArtistAddition;
+    string AlbumAddition;
+    string GenreAddition;
     if (Magic==0x5441472B)
     {
         if (Buffer_Size<227+128)
@@ -64,22 +64,25 @@ void File_Id3::Read_Buffer_Continue()
         Skip_Local(6,                                               "Start time"); //mmm:ss
         Skip_Local(6,                                               "End time"); //mmm:ss
 
-        TitleAddition.TrimRight();
-        ArtistAddition.TrimRight();
-        AlbumAddition.TrimRight();
-        GenreAddition.TrimRight();
+        Text_TrimRight(TitleAddition, ' ');
+        Text_TrimRight(ArtistAddition, ' ');
+        Text_TrimRight(AlbumAddition, ' ');
+        Text_TrimRight(GenreAddition, ' ');
     }
 
     //Parsing
-    Ztring Title, Artist, Album, Year, Comment;
+    string Title, Artist, Album, Year, Comment;
     int8u Track=0, Genre;
     Skip_C3   (                                                 "ID");
     Get_Local (30, Title,                                       "Title");
     Get_Local (30, Artist,                                      "Artist");
     Get_Local (30, Album,                                       "Album");
     Get_Local ( 4, Year,                                        "Year");
+    int8u Comment_Size=0; //In bytes
+    while (Comment_Size<30 && Element_Offset+Comment_Size<Element_Size && Buffer[Buffer_Offset+(size_t)Element_Offset+Comment_Size])
+        Comment_Size++;
     Get_Local (30, Comment,                                     "Comment");
-    if (Comment.size()<29) //Id3v1.1 specifications : Track number addition
+    if (Comment_Size<29) //Id3v1.1 specifications : Track number addition
     {
         Element_Offset-=2;
         int8u Zero;
@@ -96,13 +99,13 @@ void File_Id3::Read_Buffer_Continue()
 
     FILLING_BEGIN();
         if (TitleAddition.empty())
-            Title.TrimRight();
+            Text_TrimRight(Title, ' ');
         if (ArtistAddition.empty())
-            Artist.TrimRight();
+            Text_TrimRight(Artist, ' ');
         if (AlbumAddition.empty())
-            Album.TrimRight();
-        Year.TrimRight();
-        Comment.TrimRight();
+            Text_TrimRight(Album, ' ');
+        Text_TrimRight(Year, ' ');
+        Text_TrimRight(Comment, ' ');
 
         Accept("Id3");
 
@@ -110,7 +113,7 @@ void File_Id3::Read_Buffer_Continue()
         Fill(Stream_General, 0, General_Album, Album+AlbumAddition);
         Fill(Stream_General, 0, General_Track, Title+TitleAddition);
         Fill(Stream_General, 0, General_Performer, Artist+ArtistAddition);
-        if (Comment.find(__T("ExactAudioCopy"))==0)
+        if (Comment.find("ExactAudioCopy")==0)
             Fill(Stream_General, 0, General_Encoded_Application, Comment);
         else
             Fill(Stream_General, 0, General_Comment, Comment);

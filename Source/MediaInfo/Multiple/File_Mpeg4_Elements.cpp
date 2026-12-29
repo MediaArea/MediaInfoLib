@@ -5289,7 +5289,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
 
     //Parsing
     int32u Kind, Language;
-    Ztring Value;
+    std::string Value;
     Get_B4(Kind,                                                  "Kind"); Param_Info1(Mpeg4_Meta_Kind(Kind));
     Get_B4(Language,                                            "Language");
 
@@ -5388,7 +5388,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                                 }
                             }
                             Skip_XX(Element_Size-Element_Offset,"To decode!");
-                            Value=__T("(Binary)");
+                            Value="(Binary)";
                     }
                     break;
         case 0x01 : //UTF-8
@@ -5398,7 +5398,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                             {
                             std::string ValueS;
                             Get_String(Element_Size-Element_Offset, ValueS, "Value");
-                            Value.Date_From_String(ValueS.c_str(), ValueS.size());
+                            Value=To_Text_Date(ValueS);
                             }
                             break;
                         default:
@@ -5406,7 +5406,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     }
                      break;
         case 0x02 : //UTF-16
-                    Value=__T("UTF-16 encoding not yet supported");
+                    Value="UTF-16 encoding not yet supported";
                     break;
         case 0x03 : //Mac String
                     Get_UTF8(Element_Size-Element_Offset, Value, "Value");
@@ -5421,7 +5421,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                             }
                             return;
                         default:
-                            Value=__T("(Binary)");
+                            Value="(Binary)";
                     }
                     break;
         case 0x0E : //PNG
@@ -5434,18 +5434,18 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                             }
                             return;
                         default:
-                            Value=__T("(Binary)");
+                            Value="(Binary)";
                     }
                     break;
         case 0x15 : //Signed Integer
                     {
                     switch (Element_Size-Element_Offset)
                     {
-                        case 1 : {int8u  ValueI; Get_B1(ValueI, "Value"); Value.From_Number((int8s) ValueI);}; break;
-                        case 2 : {int16u ValueI; Get_B2(ValueI, "Value"); Value.From_Number((int16s)ValueI);}; break;
-                        case 4 : {int32u ValueI; Get_B4(ValueI, "Value"); Value.From_Number((int32s)ValueI);}; break;
-                        case 8 : {int64u ValueI; Get_B8(ValueI, "Value"); Value.From_Number((int64s)ValueI);}; break;
-                        default  : Value=__T("Unknown kind of integer value!");
+                        case 1 : {int8u  ValueI; Get_B1(ValueI, "Value"); Value=To_Text((int8s) ValueI);}; break;
+                        case 2 : {int16u ValueI; Get_B2(ValueI, "Value"); Value=To_Text((int16s)ValueI);}; break;
+                        case 4 : {int32u ValueI; Get_B4(ValueI, "Value"); Value=To_Text((int32s)ValueI);}; break;
+                        case 8 : {int64u ValueI; Get_B8(ValueI, "Value"); Value=To_Text((int64s)ValueI);}; break;
+                        default  : Value="Unknown kind of integer value!";
                     }
                     }
                     break;
@@ -5453,11 +5453,11 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     {
                     switch (Element_Size-Element_Offset)
                     {
-                        case 1 : {int8u  ValueI; Get_B1(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        case 2 : {int16u ValueI; Get_B2(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        case 4 : {int32u ValueI; Get_B4(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        case 8 : {int64u ValueI; Get_B8(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        default  : Value=__T("Unknown kind of integer value!");
+                        case 1 : {int8u  ValueI; Get_B1(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        case 2 : {int16u ValueI; Get_B2(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        case 4 : {int32u ValueI; Get_B4(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        case 8 : {int64u ValueI; Get_B8(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        default  : Value="Unknown kind of integer value!";
                     }
                     }
                     break;
@@ -5465,39 +5465,38 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     {
                     float32 Data;
                     Get_BF4(Data,                               "Data");
-                    Value.From_Number(Data);
+                    Value=To_Text(Data);
                     }
                     break;
         case 0x18 : //Float 64
                     {
                     float64 Data;
                     Get_BF8(Data,                               "Data");
-                    Value.From_Number(Data);
+                    Value=To_Text(Data);
                     }
                     break;
         case 0x47 : // Blackmagic RAW - 32-bit Float Array
                     {
                         int64u ArrayTotalSize = Element_Size - Element_Offset;
                         int64u ArrayElementCount = ArrayTotalSize / 4;
-                        ZtringList ValueList = ZtringList();
-                        ValueList.Separator_Set(0, ",");
                         for (int64u ElementIndex = 0; ElementIndex < ArrayElementCount; ElementIndex++) {
                             float32 Element;
                             Get_BF4(Element, "Element");
-                            ValueList.push_back(Ztring().From_Number(Element));
+                            if (ElementIndex)
+                                Value += ',';
+                            Value += To_Text(Element);
                         }
-                        Value = ValueList.Read();
                         break;
                     }
         case 0x4C: // Blackmagic RAW - Signed Integer
                     {
                         switch (Element_Size - Element_Offset)
                         {
-                        case 1: {int8u  ValueI; Get_B1(ValueI, "Value"); Value.From_Number((int8s)ValueI);}; break;
-                        case 2: {int16u ValueI; Get_B2(ValueI, "Value"); Value.From_Number((int16s)ValueI);}; break;
-                        case 4: {int32u ValueI; Get_B4(ValueI, "Value"); Value.From_Number((int32s)ValueI);}; break;
-                        case 8: {int64u ValueI; Get_B8(ValueI, "Value"); Value.From_Number((int64s)ValueI);}; break;
-                        default: Value = __T("Unknown kind of integer value!");
+                        case 1: {int8u  ValueI; Get_B1(ValueI, "Value"); Value=To_Text((int8s)ValueI);}; break;
+                        case 2: {int16u ValueI; Get_B2(ValueI, "Value"); Value=To_Text((int16s)ValueI);}; break;
+                        case 4: {int32u ValueI; Get_B4(ValueI, "Value"); Value=To_Text((int32s)ValueI);}; break;
+                        case 8: {int64u ValueI; Get_B8(ValueI, "Value"); Value=To_Text((int64s)ValueI);}; break;
+                        default: Value = "Unknown kind of integer value!";
                         }
                     }
                     break;
@@ -5505,15 +5504,15 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     {
                         switch (Element_Size - Element_Offset)
                         {
-                        case 1: {int8u  ValueI; Get_B1(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        case 2: {int16u ValueI; Get_B2(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        case 4: {int32u ValueI; Get_B4(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        case 8: {int64u ValueI; Get_B8(ValueI, "Value"); Value.From_Number(ValueI);}; break;
-                        default: Value = __T("Unknown kind of integer value!");
+                        case 1: {int8u  ValueI; Get_B1(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        case 2: {int16u ValueI; Get_B2(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        case 4: {int32u ValueI; Get_B4(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        case 8: {int64u ValueI; Get_B8(ValueI, "Value"); Value=To_Text(ValueI);}; break;
+                        default: Value = "Unknown kind of integer value!";
                         }
                     }
         break;
-        default: Value=__T("Unknown kind of value!");
+        default: Value="Unknown kind of value!";
    }
 
     switch (moov_meta_hdlr_Type)
@@ -5541,146 +5540,146 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                         Metadata_Get(Parameter, Element_Code_Get(Element_Level-1));
                     if (Parameter=="Encoded_Application")
                     {
-                        if (Value.find(__T("Nero AAC codec"))==0)
+                        if (Value.find("Nero AAC codec")==0)
                         {
-                            ZtringList List; List.Separator_Set(0, __T(" / "));
-                            List.Write(Value);
+                            auto List=Text_Split(Value);
+                            List.resize(2);
                             Element_Info1(Parameter.c_str());
-                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, List(0), true);
-                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Version, List(1), true);
+                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, List[0], true);
+                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Version, List[1], true);
                             Parameter.clear(); //Set as already filled
                         }
                     }
                     if (Parameter=="cdec")
                     {
-                        if (Value.find(__T("ndaudio "))==0)
+                        if (Value.find("ndaudio ")==0)
                         {
-                            ZtringList List; List.Separator_Set(0, __T(" / "));
-                            List.Write(Value);
+                            auto List=Text_Split(Value);
+                            List.resize(2);
                             Element_Info1(Parameter.c_str());
                             Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, "Nero AAC codec", Unlimited, true, true);
-                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, List(0).substr(8, string::npos), true);
-                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Settings, List(1), true);
+                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Name, List[0].substr(8, string::npos), true);
+                            Fill(Stream_Audio, StreamPos_Last, Audio_Encoded_Library_Settings, List[1], true);
                             Parameter.clear(); //Set as already filled
                         }
                     }
                     if (Parameter=="Compilation" || Parameter=="HDVideo" || Parameter=="iTunesU" || Parameter=="Podcast")
                     {
-                        if (Value==__T("1"))
-                            Value=__T("Yes");
+                        if (Value=="1")
+                            Value="Yes";
                         else
                             Value.clear(); //This is usually set to 0 even if the user did not explicitely indicated something (default)
                     }
                     if (Parameter=="BPM")
                     {
-                        if (Value==__T("0"))
+                        if (Value=="0")
                             Value.clear();
                     }
                     if (Parameter=="ContentType")
                     {
-                             if (Value==__T("0"))  Value=__T("Movie");
-                        else if (Value==__T("1"))  Value=__T("Music");
-                        else if (Value==__T("2"))  Value=__T("Audiobook");
-                        else if (Value==__T("5"))  Value=__T("Whacked Bookmark");
-                        else if (Value==__T("6"))  Value=__T("Music Video");
-                        else if (Value==__T("9"))  Value=__T("Short Film");
-                        else if (Value==__T("10")) Value=__T("TV Show");
-                        else if (Value==__T("11")) Value=__T("Booklet");
-                        else if (Value==__T("14")) Value=__T("Ringtone");
-                        else if (Value==__T("21")) Value=__T("Podcast");
-                        else Value=__T("Unknown Type");
+                             if (Value=="0")  Value="Movie";
+                        else if (Value=="1")  Value="Music";
+                        else if (Value=="2")  Value="Audiobook";
+                        else if (Value=="5")  Value="Whacked Bookmark";
+                        else if (Value=="6")  Value="Music Video";
+                        else if (Value=="9")  Value="Short Film";
+                        else if (Value=="10") Value="TV Show";
+                        else if (Value=="11") Value="Booklet";
+                        else if (Value=="14") Value="Ringtone";
+                        else if (Value=="21") Value="Podcast";
+                        else Value="Unknown Type";
                         Fill(Stream_General, 0, General_ContentType, Value);
                     }
                     if (Parameter=="AppleStoreAccountType")
                     {
-                        if (Value==__T("0"))
-                            Value=__T("iTunes");
+                        if (Value=="0")
+                            Value="iTunes";
                         else
-                            Value=__T("AOL");
+                            Value="AOL";
                         Fill(Stream_General, 0, General_ServiceName, Value);
                     }
                     if (Parameter=="Rating")
                     {
-                             if (Value==__T("0")) Value=__T("None");
-                        else if (Value==__T("2")) Value=__T("Clean");
-                        else Value=__T("Explicit");
+                             if (Value=="0") Value="None";
+                        else if (Value=="2") Value="Clean";
+                        else Value="Explicit";
                     }
                     if (Parameter=="AppleStoreCountry")
                     {
-                             if (Value==__T("143441")) Value=__T("United States");
-                        else if (Value==__T("143442")) Value=__T("France");
-                        else if (Value==__T("143443")) Value=__T("Germany");
-                        else if (Value==__T("143444")) Value=__T("United Kingdom");
-                        else if (Value==__T("143445")) Value=__T("Austria");
-                        else if (Value==__T("143446")) Value=__T("Belgium");
-                        else if (Value==__T("143447")) Value=__T("Finland");
-                        else if (Value==__T("143448")) Value=__T("Greece");
-                        else if (Value==__T("143449")) Value=__T("Ireland");
-                        else if (Value==__T("143450")) Value=__T("Italy");
-                        else if (Value==__T("143451")) Value=__T("Luxembourg");
-                        else if (Value==__T("143452")) Value=__T("Netherlands");
-                        else if (Value==__T("143453")) Value=__T("Portugal");
-                        else if (Value==__T("143454")) Value=__T("Spain");
-                        else if (Value==__T("143455")) Value=__T("Canada");
-                        else if (Value==__T("143456")) Value=__T("Sweden");
-                        else if (Value==__T("143457")) Value=__T("Norway");
-                        else if (Value==__T("143458")) Value=__T("Denmark");
-                        else if (Value==__T("143459")) Value=__T("Switzerland");
-                        else if (Value==__T("143460")) Value=__T("Australia");
-                        else if (Value==__T("143461")) Value=__T("New Zealand");
-                        else if (Value==__T("143462")) Value=__T("Japan");
-                        else if (Value==__T("143463")) Value=__T("Hong Kong");
-                        else if (Value==__T("143464")) Value=__T("Singapore");
-                        else if (Value==__T("143466")) Value=__T("South Korea");
-                        else if (Value==__T("143467")) Value=__T("India");
-                        else if (Value==__T("143468")) Value=__T("Mexico");
-                        else if (Value==__T("143469")) Value=__T("Russia");
-                        else if (Value==__T("143470")) Value=__T("Taiwan");
-                        else if (Value==__T("143471")) Value=__T("Vietnam");
-                        else if (Value==__T("143473")) Value=__T("Malaysia");
-                        else if (Value==__T("143474")) Value=__T("Philippines");
-                        else if (Value==__T("143475")) Value=__T("Thailand");
-                        else if (Value==__T("143476")) Value=__T("Indonesia");
-                        else if (Value==__T("143479")) Value=__T("Saudi Arabia");
-                        else if (Value==__T("143480")) Value=__T("Turkey");
-                        else if (Value==__T("143481")) Value=__T("United Arab Emirates");
-                        else if (Value==__T("143482")) Value=__T("Hungary");
-                        else if (Value==__T("143483")) Value=__T("Chile");
-                        else if (Value==__T("143485")) Value=__T("Panama");
-                        else if (Value==__T("143487")) Value=__T("Romania");
-                        else if (Value==__T("143488")) Value=__T("Maldives");
-                        else if (Value==__T("143489")) Value=__T("Czech Republic");
-                        else if (Value==__T("143492")) Value=__T("Ukraine");
-                        else if (Value==__T("143494")) Value=__T("Croatia");
-                        else if (Value==__T("143495")) Value=__T("Costa Rica");
-                        else if (Value==__T("143498")) Value=__T("Qatar");
-                        else if (Value==__T("143501")) Value=__T("Colombia");
-                        else if (Value==__T("143502")) Value=__T("Venezuela");
-                        else if (Value==__T("143503")) Value=__T("Brazil");
-                        else if (Value==__T("143504")) Value=__T("Guatemala");
-                        else if (Value==__T("143505")) Value=__T("Argentina");
-                        else if (Value==__T("143506")) Value=__T("El Salvador");
-                        else if (Value==__T("143507")) Value=__T("Peru");
-                        else if (Value==__T("143508")) Value=__T("Dominican Republic");
-                        else if (Value==__T("143509")) Value=__T("Ecuador");
-                        else if (Value==__T("143510")) Value=__T("Honduras");
-                        else if (Value==__T("143511")) Value=__T("Jamaica");
-                        else if (Value==__T("143512")) Value=__T("Nicaragua");
-                        else if (Value==__T("143513")) Value=__T("Paraguay");
-                        else if (Value==__T("143514")) Value=__T("Uruguay");
-                        else if (Value==__T("143516")) Value=__T("Egypt");
-                        else if (Value==__T("143520")) Value=__T("Lithuania");
-                        else if (Value==__T("143526")) Value=__T("Bulgaria");
-                        else if (Value==__T("143529")) Value=__T("Kenya");
-                        else if (Value==__T("143539")) Value=__T("The Bahamas");
-                        else if (Value==__T("143541")) Value=__T("Barbados");
-                        else if (Value==__T("143553")) Value=__T("Guyana");
-                        else if (Value==__T("143555")) Value=__T("Belize");
-                        else if (Value==__T("143556")) Value=__T("Bolivia");
-                        else if (Value==__T("143558")) Value=__T("Iceland");
-                        else if (Value==__T("143565")) Value=__T("Belarus");
-                        else if (Value==__T("143583")) Value=__T("Fiji Islands");
-                        else if (Value==__T("143597")) Value=__T("Papua New Guinea");
+                             if (Value=="143441") Value="United States";
+                        else if (Value=="143442") Value="France";
+                        else if (Value=="143443") Value="Germany";
+                        else if (Value=="143444") Value="United Kingdom";
+                        else if (Value=="143445") Value="Austria";
+                        else if (Value=="143446") Value="Belgium";
+                        else if (Value=="143447") Value="Finland";
+                        else if (Value=="143448") Value="Greece";
+                        else if (Value=="143449") Value="Ireland";
+                        else if (Value=="143450") Value="Italy";
+                        else if (Value=="143451") Value="Luxembourg";
+                        else if (Value=="143452") Value="Netherlands";
+                        else if (Value=="143453") Value="Portugal";
+                        else if (Value=="143454") Value="Spain";
+                        else if (Value=="143455") Value="Canada";
+                        else if (Value=="143456") Value="Sweden";
+                        else if (Value=="143457") Value="Norway";
+                        else if (Value=="143458") Value="Denmark";
+                        else if (Value=="143459") Value="Switzerland";
+                        else if (Value=="143460") Value="Australia";
+                        else if (Value=="143461") Value="New Zealand";
+                        else if (Value=="143462") Value="Japan";
+                        else if (Value=="143463") Value="Hong Kong";
+                        else if (Value=="143464") Value="Singapore";
+                        else if (Value=="143466") Value="South Korea";
+                        else if (Value=="143467") Value="India";
+                        else if (Value=="143468") Value="Mexico";
+                        else if (Value=="143469") Value="Russia";
+                        else if (Value=="143470") Value="Taiwan";
+                        else if (Value=="143471") Value="Vietnam";
+                        else if (Value=="143473") Value="Malaysia";
+                        else if (Value=="143474") Value="Philippines";
+                        else if (Value=="143475") Value="Thailand";
+                        else if (Value=="143476") Value="Indonesia";
+                        else if (Value=="143479") Value="Saudi Arabia";
+                        else if (Value=="143480") Value="Turkey";
+                        else if (Value=="143481") Value="United Arab Emirates";
+                        else if (Value=="143482") Value="Hungary";
+                        else if (Value=="143483") Value="Chile";
+                        else if (Value=="143485") Value="Panama";
+                        else if (Value=="143487") Value="Romania";
+                        else if (Value=="143488") Value="Maldives";
+                        else if (Value=="143489") Value="Czech Republic";
+                        else if (Value=="143492") Value="Ukraine";
+                        else if (Value=="143494") Value="Croatia";
+                        else if (Value=="143495") Value="Costa Rica";
+                        else if (Value=="143498") Value="Qatar";
+                        else if (Value=="143501") Value="Colombia";
+                        else if (Value=="143502") Value="Venezuela";
+                        else if (Value=="143503") Value="Brazil";
+                        else if (Value=="143504") Value="Guatemala";
+                        else if (Value=="143505") Value="Argentina";
+                        else if (Value=="143506") Value="El Salvador";
+                        else if (Value=="143507") Value="Peru";
+                        else if (Value=="143508") Value="Dominican Republic";
+                        else if (Value=="143509") Value="Ecuador";
+                        else if (Value=="143510") Value="Honduras";
+                        else if (Value=="143511") Value="Jamaica";
+                        else if (Value=="143512") Value="Nicaragua";
+                        else if (Value=="143513") Value="Paraguay";
+                        else if (Value=="143514") Value="Uruguay";
+                        else if (Value=="143516") Value="Egypt";
+                        else if (Value=="143520") Value="Lithuania";
+                        else if (Value=="143526") Value="Bulgaria";
+                        else if (Value=="143529") Value="Kenya";
+                        else if (Value=="143539") Value="The Bahamas";
+                        else if (Value=="143541") Value="Barbados";
+                        else if (Value=="143553") Value="Guyana";
+                        else if (Value=="143555") Value="Belize";
+                        else if (Value=="143556") Value="Bolivia";
+                        else if (Value=="143558") Value="Iceland";
+                        else if (Value=="143565") Value="Belarus";
+                        else if (Value=="143583") Value="Fiji Islands";
+                        else if (Value=="143597") Value="Papua New Guinea";
                     }
                     if (Parameter=="DISCSUBTITLE")
                     {
@@ -5690,7 +5689,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     if (!Parameter.empty())
                     {
                         Element_Info1(Parameter.c_str());
-                        if (Value!=Retrieve(Stream_General, 0, Parameter.c_str()))
+                        if (Value!=Retrieve_Value(Stream_General, 0, Parameter.c_str()).To_UTF8())
                             Fill(Stream_General, 0, Parameter.c_str(), Value);
                     }
                 FILLING_END();
@@ -5704,15 +5703,15 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                     int64u keys_Pos=Element_Code_Get(Element_Level-1);
                     if (keys_Pos && keys_Pos<=moov_udta_meta_keys_List.size())
                         Metadata_Get(Parameter, moov_udta_meta_keys_List[keys_Pos-1]);
-                    if (Parameter=="Recorded_Date" && Value.size()>=10 && Value[4]==__T(':') && Value[7]==__T(':'))
+                    if (Parameter=="Recorded_Date" && Value.size()>=10 && Value[4]==':' && Value[7]==':')
                     {
-                        Value[4]=__T('-');
-                        Value[7]=__T('-');
+                        Value[4]='-';
+                        Value[7]='-';
                     }
                     if (Parameter=="com.apple.quicktime.version")
-                        Vendor_Version=Value.SubString(__T(""), __T(" "));
+                        Vendor_Version=Text_SubString(Value, "", " ");
                     else if (Parameter=="com.apple.quicktime.player.version")
-                        Vendor_Version=Value.SubString(__T(""), __T(" "));
+                        Vendor_Version=Text_SubString(Value, "", " ");
                     else if (Parameter=="com.apple.quicktime.comment")
                         Fill(Stream_General, 0, General_Comment, Value, true);
                     else if (Parameter=="com.apple.quicktime.description")
@@ -5749,7 +5748,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                         Fill_SetOptions(Stream_General, 0, "UniversalAdID_Registry", "N NTY");
                         if (!Retrieve_IsEmpty(Stream_General, 0, "UniversalAdID_Value"))
                         {
-                            Fill(Stream_General, 0, "UniversalAdID/String", Value+__T(" (")+Retrieve(Stream_General, 0, "UniversalAdID_Registry")+__T(")"), true);
+                            Fill(Stream_General, 0, "UniversalAdID/String", Value+" ("+Retrieve_Value(Stream_General, 0, "UniversalAdID_Registry").To_UTF8()+")", true);
                             Fill_SetOptions(Stream_General, 0, "UniversalAdID/String", "Y NTN");
                         }
                     }
@@ -5759,7 +5758,7 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                         Fill_SetOptions(Stream_General, 0, "UniversalAdID_Value", "N NTY");
                         if (!Retrieve_IsEmpty(Stream_General, 0, "UniversalAdID_Registry"))
                         {
-                            Fill(Stream_General, 0, "UniversalAdID/String", Value+__T(" (")+Retrieve(Stream_General, 0, "UniversalAdID_Registry")+__T(")"), true);
+                            Fill(Stream_General, 0, "UniversalAdID/String", Value+" ("+Retrieve_Value(Stream_General, 0, "UniversalAdID_Registry").To_UTF8()+")", true);
                             Fill_SetOptions(Stream_General, 0, "UniversalAdID/String", "Y NTN");
                         }
                     }
@@ -5772,11 +5771,11 @@ void File_Mpeg4::moov_meta_ilst_xxxx_data()
                         DisplayAspectRatio=Value;
                         size_t i=DisplayAspectRatio.find(':');
                         if (i!=string::npos)
-                            DisplayAspectRatio.From_Number(Ztring(DisplayAspectRatio.substr(0, i)).To_float64()/Ztring(DisplayAspectRatio.substr(i+1)).To_float64(), 3);
+                            DisplayAspectRatio=To_Text(Variant(DisplayAspectRatio.substr(0, i)).To_float64()/Variant(DisplayAspectRatio.substr(i+1)).To_float64(), 3);
                     }
                     else if (Parameter=="Encoded_With")
                     {
-                        if (Value!=Retrieve(Stream_General, 0, General_Encoded_Application_Name))
+                        if (Value!=Retrieve_Value(Stream_General, 0, General_Encoded_Application_Name).To_UTF8())
                             Fill(Stream_General, 0, General_Encoded_Application_Name, Value);
                     }
                     else if (!Parameter.empty())
@@ -6434,7 +6433,7 @@ void File_Mpeg4::moov_trak_mdia_hdlr()
     NAME_VERSION_FLAG("Handler Reference", 0);
 
     //Parsing
-    Ztring Title;
+    string Title;
     int32u Type, SubType, Manufacturer;
     Get_C4 (Type,                                               "Component type");
     Get_C4 (SubType,                                            "Component subtype");
@@ -6501,7 +6500,7 @@ void File_Mpeg4::moov_trak_mdia_hdlr()
             }
         }
         
-        if (Title.find(__T("Handler"))!=string::npos || Title.find(__T(" handler"))!=string::npos || Title.find(__T("Gestionnaire "))==0 || Title.find(__T("Module "))==0 || Title.find(__T("Gestor "))==0 || Title.find(__T("Procedura "))==0)
+        if (Title.find("Handler")!=string::npos || Title.find(" handler")!=string::npos || Title.find("Gestionnaire ")==0 || Title.find("Module ")==0 || Title.find("Gestor ")==0 || Title.find("Procedura ")==0)
             Title.clear(); //This is not a Title
     }
 
@@ -6762,14 +6761,14 @@ void File_Mpeg4::moov_trak_mdia_minf_code_sean_RU_A()
     Element_Name("RU*A (found in Avid?)");
 
     //Parsing
-    Ztring Path;
+    string Path;
     Skip_B4(                                                    "Unknown");
     Skip_B4(                                                    "Unknown");
     Skip_B4(                                                    "Unknown");
     Get_UTF8(Element_Size-Element_Offset, Path,                 "Path?");
 
     FILLING_BEGIN();
-        Streams[moov_trak_tkhd_TrackID].File_Name=Path;
+        Streams[moov_trak_tkhd_TrackID].File_Name=Variant::To_Ztring(Path);
     FILLING_END();
 }
 
@@ -6839,7 +6838,7 @@ void File_Mpeg4::moov_trak_mdia_minf_dinf_dref_alis()
         return; //Internal stream, no alias
 
     //Parsing
-    Ztring file_name_string, volume_name_string, Directory_Name;
+    string file_name_string, volume_name_string, Directory_Name;
     int16u record_size, record_version, alias_kind;
     int8u volume_name_string_length, file_name_string_length;
     Element_Begin1("Mac OS Alias Record");
@@ -6983,10 +6982,10 @@ void File_Mpeg4::moov_trak_mdia_minf_dinf_dref_alis()
         {
             if (!Directory_Name.empty())
             {
-                Streams[moov_trak_tkhd_TrackID].File_Name+=Directory_Name;
+                Streams[moov_trak_tkhd_TrackID].File_Name+=Variant::To_Ztring(Directory_Name);
                 Streams[moov_trak_tkhd_TrackID].File_Name+=__T('/'); //"/" on every platform, as Source
             }
-            Streams[moov_trak_tkhd_TrackID].File_Name+=file_name_string;
+            Streams[moov_trak_tkhd_TrackID].File_Name+=Variant::To_Ztring(file_name_string);
         }
     FILLING_END();
 }
@@ -7969,7 +7968,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_tmcd_name()
     Element_Name("Name (TimeCode)");
 
     //Parsing
-    Ztring Value;
+    string Value;
     int16u Size, Language;
     Get_B2(Size,                                                "Size");
     Get_B2(Language,                                            "Language"); Param_Info1(Language_Get(Language));

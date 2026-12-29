@@ -30,6 +30,7 @@
 #endif //MEDIAINFO_EVENTS
 #include "ZenLib/Conf.h"
 #include "ZenLib/Utils.h"
+#include <algorithm>
 using namespace ZenLib;
 
 namespace MediaInfoLib
@@ -619,32 +620,34 @@ void File_Mpeg4v::Streams_Fill()
         Fill(Stream_Video, 0, Video_Encoded_Library_Version, Library_Version);
         Fill(Stream_Video, 0, Video_Encoded_Library_Date, Library_Date);
     }
-    for (size_t Pos=0; Pos<user_data_start_SNC_Data.size(); Pos++)
+    for (const auto& SNC_Item : user_data_start_SNC_Data)
     {
-        if (user_data_start_SNC_Data[Pos][0]==__T("CamTim"))
-            Fill(Stream_General, 0, General_Recorded_Date, Ztring().Date_From_String(user_data_start_SNC_Data[Pos][1].To_UTF8().c_str()));
-        if (user_data_start_SNC_Data[Pos][0]==__T("FrmRate"))
-            Fill(Stream_Video, 0, Video_FrameRate, user_data_start_SNC_Data[Pos][1].To_float32(), 3);
-        if (user_data_start_SNC_Data[Pos][0]==__T("TimStamp"))
+        const auto& SNC_Name=SNC_Item.first;
+        const auto& SNC_Value=SNC_Item.second;
+        if (SNC_Name=="CamTim")
+            Fill(Stream_General, 0, General_Recorded_Date, To_Text_Date(SNC_Value));
+        if (SNC_Name=="FrmRate")
+            Fill(Stream_Video, 0, Video_FrameRate, Variant(SNC_Value).To_float32(), 3);
+        if (SNC_Name=="TimStamp")
         {
-            Fill(Stream_Video, 0, Video_Delay, user_data_start_SNC_Data[Pos][1].To_int64u());
+            Fill(Stream_Video, 0, Video_Delay, Variant(SNC_Value).To_int64u());
             Fill(Stream_Video, 0, Video_Delay_Source, "Stream");
         }
-        if (user_data_start_SNC_Data[Pos][0]==__T("CamPos") && user_data_start_SNC_Data[Pos][1].size()==16)
+        if (SNC_Name=="CamPos" && SNC_Value.size()==16)
         {
             //16-bit hexadecimal values, 0 is the center for pan and tilt
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)Ztring(user_data_start_SNC_Data[Pos][1].substr( 3, 4)).To_int16u(16));
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)Ztring(user_data_start_SNC_Data[Pos][1].substr( 7, 4)).To_int16u(16));
-            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(11, 4)).To_int16u(16));
-            if (user_data_start_SNC_Data[Pos][1][15]==__T('M'))
+            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)(int16u)strtoul(SNC_Value.substr( 3, 4).c_str(), nullptr, 16));
+            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16s)(int16u)strtoul(SNC_Value.substr( 7, 4).c_str(), nullptr, 16));
+            Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", (int16u)strtoul(SNC_Value.substr(11, 4).c_str(), nullptr, 16));
+            if (SNC_Value[15]=='M')
                 Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", "Move");
-            else if (user_data_start_SNC_Data[Pos][1][15]==__T('S'))
+            else if (SNC_Value[15]=='S')
                 Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", "Stop");
             else
-                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", Ztring(user_data_start_SNC_Data[Pos][1].substr(15)));
+                Fill(Stream_Video, 0, "Pan / Tilt / Zoom / Status", SNC_Value.substr(15));
         }
-        if (user_data_start_SNC_Data[Pos][0]==__T("AlmEvent") && user_data_start_SNC_Data[Pos][1].size()==16)
-            Fill(Stream_Video, 0, "Alarm event", user_data_start_SNC_Data[Pos][1]);
+        if (SNC_Name=="AlmEvent" && SNC_Value.size()==16)
+            Fill(Stream_Video, 0, "Alarm event", SNC_Value);
     }
     if (!(profile_and_level_indication >= B8(11100001) && profile_and_level_indication <= B8(11101000)) && video_object_layer_start_IsParsed && shape!=2)
     {
@@ -660,8 +663,8 @@ void File_Mpeg4v::Streams_Fill()
     //BVOPs
     if (BVOP_Count_Max)
     {
-        Ztring Format_Settings=Retrieve(Stream_Video, 0, Video_Format_Settings);
-        Format_Settings.FindAndReplace(__T("BVOP"), __T("BVOP")+Ztring::ToZtring(BVOP_Count_Max));
+        string Format_Settings=Retrieve_Value(Stream_Video, 0, Video_Format_Settings).To_UTF8();
+        Text_Replace(Format_Settings, "BVOP", "BVOP"+To_Text(BVOP_Count_Max));
         Fill(Stream_Video, 0, Video_Format_Settings, Format_Settings, true);
         Fill(Stream_Video, 0, Video_Format_Settings_BVOP, BVOP_Count_Max, 10, true);
     }
@@ -1130,15 +1133,15 @@ void File_Mpeg4v::video_object_layer_start()
                     {
                         if (Matrix_intra.size()<2)
                             break; //There is a problem
-                        Ztring Value=Matrix_intra.substr(Matrix_intra.size()-2, 2);
+                        string Value=Matrix_intra.substr(Matrix_intra.size()-2, 2);
                         for (;Pos<64; Pos++)
                             Matrix_intra+=Value;
                     }
                     else
                     {
-                        Ztring Value=Ztring::ToZtring(intra_quant_mat, 16);
+                        string Value=To_Text(intra_quant_mat, 16);
                         if (Value.size()==1)
-                            Value.insert(0, __T("0"));
+                            Value.insert(0, "0");
                         Matrix_intra+=Value;
                     }
                 }
@@ -1154,15 +1157,15 @@ void File_Mpeg4v::video_object_layer_start()
                     {
                         if (Matrix_nonintra.size()<2)
                             break; //There is a problem
-                        Ztring Value=Matrix_nonintra.substr(Matrix_nonintra.size()-2, 2);
+                        string Value=Matrix_nonintra.substr(Matrix_nonintra.size()-2, 2);
                         for (;Pos<64; Pos++)
                             Matrix_nonintra+=Value;
                     }
                     else
                     {
-                        Ztring Value=Ztring::ToZtring(nonintra_quant_mat, 16);
+                        string Value=To_Text(nonintra_quant_mat, 16);
                         if (Value.size()==1)
-                            Value.insert(0, __T("0"));
+                            Value.insert(0, "0");
                         Matrix_nonintra+=Value;
                     }
                 }
@@ -1452,41 +1455,41 @@ void File_Mpeg4v::user_data_start()
         Skip_XX(Element_Size-Element_Offset,                    "junk");
 
     //Cleanup
-    while(Temp.size()>3 && Temp[1]==__T('e') && Temp[2]==__T('n') && Temp[3]==__T('c'))
+    while(Temp.size()>3 && Temp[1]=='e' && Temp[2]=='n' && Temp[3]=='c')
         Temp.erase(0, 1);
-    while(Temp.size()>5 && Temp[3]==__T('M') && Temp[4]==__T('P') && Temp[5]==__T('E'))
+    while(Temp.size()>5 && Temp[3]=='M' && Temp[4]=='P' && Temp[5]=='E')
         Temp.erase(0, 1);
 
     FILLING_BEGIN();
         if (Temp.size()>=4)
         {
             if (Temp.find("build")==0)
-                Library+=Ztring().From_UTF8(" "+Temp);
+                Library+=Text_FromUTF8(" "+Temp);
             else
-                Library.From_UTF8(Temp);
+                Library=Text_FromUTF8(Temp);
 
             //Library
-            if (Library.find(__T("DivX50"))==0)
+            if (Library.find("DivX50")==0)
             {
-                Library_Name=__T("DivX");
-                Ztring Version=Library.SubString(__T("Build"), __T(""));
+                Library_Name="DivX";
+                string Version=Text_SubString(Library, "Build", "");
                 if (Version.empty())
-                    Version=Library.SubString(__T("b"), __T("p"));
+                    Version=Text_SubString(Library, "b", "p");
                 if (Version.empty())
-                    Version=Library.SubString(__T("b"), __T(""));
+                    Version=Text_SubString(Library, "b", "");
                 Library_Version=MediaInfoLib::Config.Library_Get(InfoLibrary_Format_DivX, Version, InfoLibrary_Version);
                 if (Library_Version.empty())
                     Library_Version=Version;
                 Library_Date=MediaInfoLib::Config.Library_Get(InfoLibrary_Format_DivX, Version, InfoLibrary_Date);
             }
-            if (Library.find(__T("XviD"))==0)
+            if (Library.find("XviD")==0)
             {
-                Library_Name=__T("XviD");
-                if (Library.find(__T("build="))==std::string::npos)
+                Library_Name="XviD";
+                if (Library.find("build=")==std::string::npos)
                 {
-                    Ztring Version=Library.SubString(__T("XviD"), __T(""));
-                    Version.FindAndReplace(__T("C"), __T(""));
-                    Version.TrimLeft(__T('0'));
+                    string Version=Text_SubString(Library, "XviD", "");
+                    Text_Remove(Version, "C");
+                    Version.erase(0, Version.find_first_not_of('0'));
                     Library_Version=MediaInfoLib::Config.Library_Get(InfoLibrary_Format_XviD, Version, InfoLibrary_Version);
                     if (Library_Version.empty())
                         Library_Version=Version;
@@ -1494,13 +1497,13 @@ void File_Mpeg4v::user_data_start()
                 }
                 else
                 {
-                    Library_Version=Library.SubString(__T("XviD"), __T(""));
-                    Ztring Date=Library.SubString(__T(" build="), __T(""));
+                    Library_Version=Text_SubString(Library, "XviD", "");
+                    string Date=Text_SubString(Library, " build=", "");
                     if (Date.size()==10)
                     {
-                        Date[4]=__T('-');
-                        Date[7]=__T('-');
-                        Library_Date=Date+__T(" UTC");
+                        Date[4]='-';
+                        Date[7]='-';
+                        Library_Date=Date+" UTC";
                     }
                 }
             }
@@ -1521,16 +1524,23 @@ void File_Mpeg4v::user_data_start_SNC()
     }
 
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Element_Size, Value,                               "Value");
-    ZtringListList List;
-    List.Separator_Set(0, __T("\r\n"));
-    List.Separator_Set(1, __T(": "));
-    List.Write(Value);
-    for (size_t Pos=0; Pos<List.size(); Pos++)
+    for (size_t Pos=0; Pos<Value.size(); )
     {
-        if (List[Pos].size()==2)
-            user_data_start_SNC_Data(List[Pos][0])=List[Pos][1];
+        size_t End=Value.find("\r\n", Pos);
+        if (End==string::npos)
+            End=Value.size();
+        const auto Line=Value.substr(Pos, End-Pos);
+        Pos=End+2;
+        const auto Separator=Line.find(": ");
+        if (Separator==string::npos || Separator+2==Line.size() || Line.find(": ", Separator+2)!=string::npos)
+            continue; //Not a name and a value
+        const auto Name=Line.substr(0, Separator);
+        auto Item=std::find_if(user_data_start_SNC_Data.begin(), user_data_start_SNC_Data.end(), [&](const std::pair<string, string>& Item) {return Item.first==Name;});
+        if (Item==user_data_start_SNC_Data.end())
+            Item=user_data_start_SNC_Data.emplace(user_data_start_SNC_Data.end(), Name, string());
+        Item->second=Line.substr(Separator+2);
     }
 }
 
@@ -1643,7 +1653,7 @@ void File_Mpeg4v::visual_object_start()
 void File_Mpeg4v::vop_start()
 {
     Element_Name("vop_start");
-    Element_Info1C( (FrameInfo.DTS!=(int64u)-1), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+    Element_Info1C( (FrameInfo.DTS!=(int64u)-1), "DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
     Element_Info1(std::string("Frame " + To_Text(Frame_Count)));
 
     //Counting
@@ -1948,7 +1958,7 @@ void File_Mpeg4v::vop_start()
             if (Time_Begin_MilliSeconds==(int16u)-1)
                 Time_Begin_MilliSeconds=Time_End_MilliSeconds;
 
-            Element_Info1C((Time_End_Seconds!=(int32u)-1), Ztring().Duration_From_Milliseconds((int64u)(Time_End_Seconds*1000+Time_End_MilliSeconds)));
+            Element_Info1C((Time_End_Seconds!=(int32u)-1), To_Text_Duration((int64u)(Time_End_Seconds*1000+Time_End_MilliSeconds)));
 
             if (FrameInfo.DTS!=(int64u)-1)
             {

@@ -426,33 +426,31 @@ static const char* ChannelLayout_2018_Aac[][2] =
     { "Rtr", "Tbr" }, // Merged with Rhr ("top" vs "high")
 };
 static const size_t ChannelLayout_2018_Aac_Size=sizeof(ChannelLayout_2018_Aac)/sizeof(decltype(*ChannelLayout_2018_Aac));
-Ztring ChannelLayout_2018_Rename(const Ztring& Channels, const Ztring& Format)
+string ChannelLayout_2018_Rename(const string& Channels, const string& Format)
 {
-    ZtringList List;
-    List.Separator_Set(0, __T(" "));
-    List.Write(Channels);
+    auto List=Text_Split(Channels, ' ');
     size_t LfePos[3];
     memset(LfePos, -1, sizeof(LfePos));
-    bool IsAac=(Format==__T("AAC") || Format==__T("USAC") || Format==__T("MPEG-H 3D Audio") || Format==__T("DTS-UHD"));
+    bool IsAac=(Format=="AAC" || Format=="USAC" || Format=="MPEG-H 3D Audio" || Format=="DTS-UHD");
     for (size_t i=0; i<List.size(); i++)
     {
-        Ztring& ChannelName=List[i];
-        string ChannelNameS=ChannelName.To_UTF8();
+        string& ChannelName=List[i];
+        const string ChannelNameS=ChannelName;
         for (size_t j=0; j<ChannelLayout_2018_Size; j++)
             if (!strcmp(ChannelNameS.c_str(), ChannelLayout_2018[j][0]))
-                ChannelName.From_UTF8(ChannelLayout_2018[j][1]);
+                ChannelName=ChannelLayout_2018[j][1];
         if (IsAac)
         {
             for (size_t j=0; j< ChannelLayout_2018_Aac_Size; j++)
                 if (!strcmp(ChannelNameS.c_str(), ChannelLayout_2018_Aac[j][0]))
-                    ChannelName.From_UTF8(ChannelLayout_2018_Aac[j][1]);
+                    ChannelName=ChannelLayout_2018_Aac[j][1];
             if (ChannelNameS.size()>=3 && ChannelNameS[0]=='L' && ChannelNameS[1]=='F' && ChannelNameS[2]=='E')
             {
                 if (LfePos[0] && ChannelNameS.size()==3)
                     LfePos[0]=i;
-                if (LfePos[1] && ChannelNameS.size()==4 && ChannelNameS[3]==__T('2'))
+                if (LfePos[1] && ChannelNameS.size()==4 && ChannelNameS[3]=='2')
                     LfePos[1]=i;
-                if (LfePos[2] && ChannelNameS.size()==4 && ChannelNameS[3]==__T('3'))
+                if (LfePos[2] && ChannelNameS.size()==4 && ChannelNameS[3]=='3')
                     LfePos[2]=i;
             }
         }
@@ -462,8 +460,11 @@ Ztring ChannelLayout_2018_Rename(const Ztring& Channels, const Ztring& Format)
         List[LfePos[1]].resize(3); // LFE2 --> LFE
         List[LfePos[2]][3]--; // LFE3 --> LFE2
     }
-    Ztring ToReturn=List.Read();
-    return ToReturn;
+    return Text_Join(List, " ");
+}
+static inline Ztring ChannelLayout_2018_Rename(const Ztring& Channels, const Ztring& Format)
+{
+    return Variant::To_Ztring(ChannelLayout_2018_Rename(Channels.To_UTF8(), Format.To_UTF8()));
 }
 Ztring ChannelLayout_2018_Rename(stream_t StreamKind, size_t Parameter, const Variant& Info, const Ztring& StreamFormat, bool &ShouldReturn)
 {

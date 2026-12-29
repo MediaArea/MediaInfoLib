@@ -172,7 +172,7 @@ File__Nalu::nalu_framing File__Nalu::NaluFraming_Probe(const int8u* Buffer, size
 
 //---------------------------------------------------------------------------
 //Value after the filling is the value before it, or this value repeated (e.g. "8" then "8 / 8")
-static bool Nalu_IsRepetition(const Ztring& Before, const Ztring& After, const Ztring& Separator)
+static bool Nalu_IsRepetition(const string& Before, const string& After, const string& Separator)
 {
     if (After==Before)
         return true;
@@ -180,19 +180,19 @@ static bool Nalu_IsRepetition(const Ztring& Before, const Ztring& After, const Z
     return Size && After.size()==Size*2+Separator.size() && !After.compare(0, Size, Before) && !After.compare(Size, Separator.size(), Separator) && !After.compare(Size+Separator.size(), Size, Before);
 }
 //Values of a stream by parameter, or values of one of its rows
-static void Nalu_RemoveRepetitions(const Variant& Before, Variant& After, const Ztring& Separator)
+static void Nalu_RemoveRepetitions(const Variant& Before, Variant& After, const string& Separator)
 {
     for (size_t Pos=0; Pos<After.size() && Pos<Before.size(); Pos++)
     {
         const Variant& Before_Item=Before[Pos];
         const Variant& After_Item=After[Pos];
-        if (!Before_Item.empty() && !After_Item.empty() && Before_Item!=After_Item && Nalu_IsRepetition(Before_Item.To_Ztring(), After_Item.To_Ztring(), Separator))
+        if (!Before_Item.empty() && !After_Item.empty() && Before_Item!=After_Item && Nalu_IsRepetition(Before_Item.To_UTF8(), After_Item.To_UTF8(), Separator))
             After(Pos)=Before_Item;
     }
 }
 void File__Nalu::Streams_RemoveRepetitions(const std::vector<Variant>& Before, const std::vector<Variant>& Before_More, std::vector<Variant>& After, std::vector<Variant>& After_More)
 {
-    const auto Separator=MediaInfoLib::Config.TagSeparator_Get();
+    const auto Separator=MediaInfoLib::Config.TagSeparator_Get().To_UTF8();
     for (size_t StreamPos=0; StreamPos<After.size() && StreamPos<Before.size(); StreamPos++)
         Nalu_RemoveRepetitions(Before[StreamPos], After[StreamPos], Separator);
     for (size_t StreamPos=0; StreamPos<After_More.size() && StreamPos<Before_More.size(); StreamPos++)

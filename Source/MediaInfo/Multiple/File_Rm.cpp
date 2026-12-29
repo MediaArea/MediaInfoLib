@@ -102,7 +102,7 @@ void File_Rm::Header_Parse()
     if (FromMKV_StreamType!=Stream_Max)
     {
         //Filling
-        Header_Fill_Code2(0, __T("Real Media Header"));
+        Header_Fill_Code2(0, "Real Media Header");
         Header_Fill_Size(Element_Size);
         return;
     }
@@ -218,7 +218,7 @@ void File_Rm::CONT()
     INTEGRITY_VERSION(0);
 
     //Parsing
-    Ztring title, author, copyright, comment;
+    string title, author, copyright, comment;
     int16u title_len, author_len, copyright_len, comment_len;
     Get_B2 (title_len,                                          "title_len"); //The length of the title data in bytes.
     Get_Local(title_len, title,                                 "title"); //An array of ASCII characters that represents the title information for the RealMedia file.
@@ -351,7 +351,7 @@ void File_Rm::MDPR()
     else if (mime_type=="audio/X-MP3-draft-00")
     {
         Stream_Prepare(Stream_Audio);
-        CodecID_Fill(Ztring(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "MPEG1AL3");
     }
     else if (mime_type=="audio/x-pn-realaudio")
@@ -364,13 +364,13 @@ void File_Rm::MDPR()
     else if (mime_type=="audio/x-ralf-mpeg4")
     {
         Stream_Prepare(Stream_Audio);
-        CodecID_Fill(Ztring(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "ralf");
     }
     else if (mime_type=="audio/x-ralf-mpeg4-generic")
     {
         Stream_Prepare(Stream_Audio);
-        CodecID_Fill(Ztring(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "ralf");
     }
     else if (mime_type.find("audio/")==0)
@@ -438,7 +438,7 @@ void File_Rm::MDPR_realvideo()
 
     Stream_Prepare(Stream_Video);
     if (FromMKV_StreamType==Stream_Max) //Using the one from the container
-        CodecID_Fill(Ztring().From_CC4(Codec), Stream_Video, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(To_Text_CC4(Codec), Stream_Video, StreamPos_Last, InfoCodecID_Format_Real);
     Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Codec));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width); //Width
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height); //Height
@@ -463,7 +463,7 @@ void File_Rm::MDPR_realaudio()
     INTEGRITY_VERSION(5);
     if (Version==3)
     {
-        Ztring title, author, copyright, comment;
+        string title, author, copyright, comment;
         int32u length;
         int8u title_len, author_len, copyright_len, comment_len;
         Skip_B2(                                                "Header size"); //Header size, after this tag.
@@ -572,7 +572,7 @@ void File_Rm::MDPR_realaudio()
     if (Version==5)
     {
         if (FromMKV_StreamType==Stream_Max) //Using the one from the container
-            CodecID_Fill(Ztring().From_CC4(FourCC5), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+            CodecID_Fill(To_Text_CC4(FourCC5), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, To_Text_CC4(FourCC5));
     }
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, Samplerate);

@@ -231,9 +231,6 @@ struct Node
 };
 
 //Text in UTF-8, same behavior as the functions of ZenLib::Ztring
-void Text_Replace(std::string& Text, const std::string& ToFind, const std::string& ReplaceBy); //The first one only
-void Text_Replace_All(std::string& Text, const std::string& ToFind, const std::string& ReplaceBy);
-std::string Text_SubString(const std::string& Text, const std::string& Begin, const std::string& End);
 std::vector<std::string> Text_Split(const std::string& Text, const std::string& Separator);
 
 //Result of an export: line separator of the configuration and conversion for the public interface

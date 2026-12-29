@@ -28,50 +28,6 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
-void Text_Replace(string& Text, const string& ToFind, const string& ReplaceBy)
-{
-    const size_t Pos=ToFind.empty()?string::npos:Text.find(ToFind);
-    if (Pos!=string::npos)
-        Text.replace(Pos, ToFind.size(), ReplaceBy);
-}
-
-//---------------------------------------------------------------------------
-void Text_Replace_All(string& Text, const string& ToFind, const string& ReplaceBy)
-{
-    size_t Pos=ToFind.empty()?string::npos:Text.find(ToFind);
-    if (Pos==string::npos)
-        return;
-    string Result;
-    Result.reserve(Text.size());
-    size_t Begin=0;
-    do
-    {
-        Result.append(Text, Begin, Pos-Begin);
-        Result+=ReplaceBy;
-        Begin=Pos+ToFind.size();
-        Pos=Text.find(ToFind, Begin);
-    }
-    while (Pos!=string::npos);
-    Result.append(Text, Begin, string::npos);
-    Text.swap(Result);
-}
-
-//---------------------------------------------------------------------------
-string Text_SubString(const string& Text, const string& Begin, const string& End)
-{
-    size_t Begin_Pos=Text.find(Begin);
-    if (Begin_Pos==string::npos)
-        return string();
-    Begin_Pos+=Begin.size();
-    if (End.empty())
-        return Text.substr(Begin_Pos);
-    const size_t End_Pos=Text.find(End, Begin_Pos);
-    if (End_Pos==string::npos)
-        return string();
-    return Text.substr(Begin_Pos, End_Pos-Begin_Pos);
-}
-
-//---------------------------------------------------------------------------
 vector<string> Text_Split(const string& Text, const string& Separator)
 {
     vector<string> Items;

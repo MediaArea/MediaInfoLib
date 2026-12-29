@@ -241,10 +241,10 @@ void File_Riff::Streams_Finish ()
             Stream_Prepare(Stream_General);
             Finish(*Ancillary);
             Merge(**Ancillary);
-            Ztring LawRating=(*Ancillary)->Retrieve(Stream_General, 0, General_LawRating);
+            string LawRating=(*Ancillary)->Retrieve_Value(Stream_General, 0, General_LawRating).To_UTF8();
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=(*Ancillary)->Retrieve(Stream_General, 0, General_Title);
+            string Title=(*Ancillary)->Retrieve_Value(Stream_General, 0, General_Title).To_UTF8();
             if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
             return;
@@ -278,9 +278,9 @@ void File_Riff::Streams_Finish ()
             {
                 if (Value_String.empty())
                     return;
-                Ztring Current=Retrieve(Stream_General, 0, Parameter);
+                string Current=Retrieve_Value(Stream_General, 0, Parameter).To_UTF8();
                 Fill(Stream_General, 0, Parameter, Value_String, true, true);
-                const auto& New=Retrieve(Stream_General, 0, Parameter);
+                const auto& New=Retrieve_Value(Stream_General, 0, Parameter).To_UTF8();
                 if (!Current.empty() && Current!=New)
                 {
                     const char* Legacy=IsText?(ubxt_Present?"ubxt":"bext"):(bext_Present?"bext":"ubxt");
@@ -318,9 +318,9 @@ void File_Riff::Streams_Finish ()
     #endif //defined(MEDIAINFO_ADM_YES)
 
     //Time codes
-    TimeCode_Fill(__T("ISMP"), INFO_ISMP);
-    TimeCode_Fill(__T("Adobe tc_A"), Tdat_tc_A);
-    TimeCode_Fill(__T("Adobe tc_O"), Tdat_tc_O);
+    TimeCode_Fill("ISMP", INFO_ISMP);
+    TimeCode_Fill("Adobe tc_A", Tdat_tc_A);
+    TimeCode_Fill("Adobe tc_O", Tdat_tc_O);
 
     //For each stream
     std::map<int32u, stream>::iterator Temp=Stream.begin();
@@ -347,9 +347,9 @@ void File_Riff::Streams_Finish ()
         if (PAR && StreamKind_Last==Stream_Video)
             Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, PAR);
 
-        Ztring ID;
+        string ID;
         if (Temp->first!=(int32u)-1)
-            ID.From_Number(((Temp->first>>24)-'0')*10+(((Temp->first>>16)&0xFF)-'0'));
+            ID=To_Text(((Temp->first>>24)-'0')*10+(((Temp->first>>16)&0xFF)-'0'));
 
         //Parser specific
         if (Temp->second.Parsers.size()==1)
@@ -358,13 +358,13 @@ void File_Riff::Streams_Finish ()
             Temp->second.Parsers[0]->ShouldContinueParsing=false;
 
             //Hack - Before
-            Ztring StreamSize, Codec_Temp, Duration_Temp;
+            string StreamSize, Codec_Temp, Duration_Temp;
             if (StreamKind_Last==Stream_Video)
             {
-                Codec_Temp=Retrieve(Stream_Video, StreamPos_Last, Video_Codec); //We want to keep the 4CC of AVI
-                Duration_Temp=Retrieve(Stream_Video, StreamPos_Last, Video_Duration); //We want to keep the duration of AVI, it includes the frames without data
+                Codec_Temp=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Codec).To_UTF8(); //We want to keep the 4CC of AVI
+                Duration_Temp=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Duration).To_UTF8(); //We want to keep the duration of AVI, it includes the frames without data
             }
-            StreamSize=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)); //We want to keep the 4CC of AVI
+            StreamSize=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_UTF8(); //We want to keep the 4CC of AVI
 
             //Merging
             if (Config->ParseSpeed<1.0)
@@ -380,11 +380,11 @@ void File_Riff::Streams_Finish ()
                 if (StreamKind_Last==Stream_Audio
                     && Temp->second.Compression==1
                     && Retrieve_Value(Stream_General, 0, General_Format)=="Wave"
-                    && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Format)!=__T("PCM")) //Some DTS or SMPTE ST 337 streams are coded "1"
+                    && Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)!="PCM") //Some DTS or SMPTE ST 337 streams are coded "1"
                     Clear(Stream_Audio, 0, Audio_Channel_s_);
 
                 size_t StreamPos_Base=StreamPos_Last;
-                if (StreamKind_Last==Stream_Audio && (Temp->second.Parsers[0]->Count_Get(Stream_Audio)>1 || (!Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_MuxingMode).empty() && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_MuxingMode)!=__T("ADTS"))))
+                if (StreamKind_Last==Stream_Audio && (Temp->second.Parsers[0]->Count_Get(Stream_Audio)>1 || (!Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_MuxingMode).empty() && Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_MuxingMode)!="ADTS")))
                 {
                     //Content from underlying format is preffered
                     Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
@@ -396,18 +396,18 @@ void File_Riff::Streams_Finish ()
                 }
                 for (size_t Pos=0; Pos<Temp->second.Parsers[0]->Count_Get(StreamKind_Last); Pos++)
                 {
-                    Ztring Temp_ID=ID;
+                    string Temp_ID=ID;
                     Merge(*Temp->second.Parsers[0], StreamKind_Last, Pos, StreamPos_Base+Pos);
                     if (!Duration_Temp.empty())
                         Fill(Stream_Video, StreamPos_Last, Video_Duration, Duration_Temp, true);
                     if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, General_ID))
                     {
                         if (!Temp_ID.empty())
-                            Temp_ID+=__T('-');
-                        Temp_ID+=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
+                            Temp_ID+='-';
+                        Temp_ID+=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
                     }
                     Fill(StreamKind_Last, StreamPos_Last, General_ID, Temp_ID, true);
-                    auto Temp_ID_DashPos=Temp_ID.find(__T('-'));
+                    auto Temp_ID_DashPos=Temp_ID.find('-');
                     if (Temp_ID_DashPos!=string::npos)
                         Temp_ID.resize(Temp_ID_DashPos);
                     Fill(StreamKind_Last, StreamPos_Last, General_StreamOrder, Temp_ID, true);
@@ -416,7 +416,7 @@ void File_Riff::Streams_Finish ()
                     if (StreamKind_Last==Stream_Audio //TODO: smarter merge
                         && Temp->second.Compression==1
                         && Retrieve_Value(Stream_General, 0, General_Format)=="Wave"
-                        && Temp->second.Parsers[0]->Get(Stream_Audio, 0, Audio_Format)==__T("PCM"))
+                        && Temp->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
                     {
                         for (size_t i=0; i<StreamPos_Base; i++)
                             Merge(*Temp->second.Parsers[0], Stream_Audio, i, i);
@@ -435,10 +435,10 @@ void File_Riff::Streams_Finish ()
                             Temp->second.Parsers[0]->Finish();
                             Merge(*Temp->second.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
                             Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve_Value(Stream_Video, StreamPos_Video, Video_Duration), true);
-                            Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-                            Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID)+__T("-")+ID, true);
-                            Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String)+__T("-")+ID, true);
-                            Fill(Stream_Text, StreamPos_Last, Text_Title, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Title), true);
+                            string ID=Retrieve_Value(Stream_Text, StreamPos_Last, Text_ID).To_UTF8();
+                            Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_ID).To_UTF8()+"-"+ID, true);
+                            Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String).To_UTF8()+"-"+ID, true);
+                            Fill(Stream_Text, StreamPos_Last, Text_Title, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Title).To_UTF8(), true);
                             Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Count_Get(Stream_Video)), true);
                         }
 
@@ -543,7 +543,7 @@ void File_Riff::Streams_Finish ()
 
             //Format specific
             #if defined(MEDIAINFO_DVDIF_YES)
-                if (StreamKind_Last==Stream_Video && (MediaInfoLib::Config.Codec_Get(Ztring().From_CC4(Temp->second.Compression), InfoCodec_KindofCodec).find(__T("DV"))==0
+                if (StreamKind_Last==Stream_Video && (MediaInfoLib::Config.Codec_Get(To_Text_CC4(Temp->second.Compression), InfoCodec_KindofCodec).find("DV")==0
                                                    || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="DV"
                                                    || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Codec)=="DV"))
                 {
@@ -562,8 +562,8 @@ void File_Riff::Streams_Finish ()
                         Fill(Stream_Audio, Pos, Audio_Duration, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Duration), true);
                         Fill(Stream_Audio, Pos, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Temp->second.StreamPos+1));
                         Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
-                        Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
-                        Fill(Stream_Audio, Pos, Audio_ID, Retrieve(Stream_Video, Temp->second.StreamPos, Video_ID)+__T("-")+ID, true);
+                        string ID=Retrieve_Value(Stream_Audio, Pos, Audio_ID).To_UTF8();
+                        Fill(Stream_Audio, Pos, Audio_ID, Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_ID).To_UTF8()+"-"+ID, true);
                     }
 
                     StreamKind_Last=Stream_Video;
@@ -805,13 +805,13 @@ void File_Riff::Streams_Finish ()
             Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
             for (const auto& Cue_Point : Cue_Points_Sorted)
             {
-                Ztring Time=Ztring().Duration_From_Milliseconds((int64u)Cue_Point.first*1000/SamplesPerSec);
-                Ztring Text;
+                string Time=To_Text_Duration((int64u)Cue_Point.first*1000/SamplesPerSec);
+                string Text;
                 for (const auto Item : { &Cue_Point.second->Label, &Cue_Point.second->Text, &Cue_Point.second->Note })
                 {
                     bool IsText=!Item->empty();
                     for (const auto C : *Item)
-                        if (((int32u)C<0x20 && C!=__T('\t')) || C==0x7F)
+                        if (((int32u)C<0x20 && C!='\t') || C==0x7F)
                         {
                             IsText=false; //e.g. private data with key/value pairs, not a human readable marker
                             break;
@@ -824,7 +824,7 @@ void File_Riff::Streams_Finish ()
                 }
                 if (Text.empty())
                     Text=Time;
-                Fill(Stream_Menu, StreamPos_Last, Time.To_UTF8().c_str(), Text);
+                Fill(Stream_Menu, StreamPos_Last, Time.c_str(), Text);
             }
             Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_End, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
         }
@@ -1256,7 +1256,7 @@ void File_Riff::Header_Parse()
     if (File_Offset+Buffer_Offset+8+Size_Complete>File_Size)
     {
         if (Element_Level<=2) //Incoherencies info only at the top level chunk
-            IsTruncated(File_Offset+Buffer_Offset+8+Size_Complete, Element_Offset!=8, Ztring().From_CC4(Name).Trim().To_UTF8().c_str());
+            IsTruncated(File_Offset+Buffer_Offset+8+Size_Complete, Element_Offset!=8, Text_Trim(To_Text_CC4(Name)).c_str());
     }
 
     //Alignment
@@ -1368,14 +1368,14 @@ string File_Riff::CreateElementName()
 {
     string Result;
     for (size_t i = 1; i < Element_Level; i++) {
-        Result += Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
+        Result += Text_Trim(To_Text_CC4(Element[i].Code));
         if (Result.empty()) {
             Result = "0x20202020"; // Full of spaces
         }
         else if (Result.back() >= '0' && Result.back() <= '9') {
             Result += '_';
         }
-        Result += __T(' ');
+        Result += ' ';
     }
     if (!Result.empty())
         Result.pop_back();
@@ -1388,7 +1388,7 @@ string File_Riff::CreateElementName()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File_Riff::TimeCode_Fill(const Ztring &Name, const Ztring &Value)
+void File_Riff::TimeCode_Fill(const string &Name, const string &Value)
 {
     if (Value.empty())
         return;

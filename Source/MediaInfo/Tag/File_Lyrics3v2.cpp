@@ -93,12 +93,12 @@ void File_Lyrics3v2::Header_Parse()
     }
 
     //Parsing
-    Ztring SizeT;
+    string SizeT;
     int64u Size;
     int32u Field;
     Get_C3 (Field,                                           "Field");
     Get_Local(5, SizeT,                                      "Size");
-    Size=8+SizeT.To_int64u();
+    Size=8+Variant(SizeT).To_int64u();
 
     //Filling
     if (Size+15>TotalSize)
@@ -171,7 +171,7 @@ void File_Lyrics3v2::EAR()
 void File_Lyrics3v2::ETT()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_Local(Element_Size, Value,                              "Value");
 
     //Filling

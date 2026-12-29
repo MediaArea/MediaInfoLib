@@ -152,9 +152,9 @@ private :
         int16u StartDate=0;
         int32u StartTime=0;
         int32u Duration=0;
-        Ztring Name;
-        Ztring Text;
-        Ztring Language;
+        std::string Name;
+        std::string Text;
+        std::string Language;
     };
     event  Event;
     event  Event_Ended;                     //Last event found already ended, used if there is no other event
@@ -167,9 +167,9 @@ private :
 
     //Temp - Service
     bool   Sdt_IsParsed=false;
-    Ztring ServiceName;
-    Ztring ServiceProvider;
-    Ztring ServiceType;
+    std::string ServiceName;
+    std::string ServiceProvider;
+    std::string ServiceType;
     int32s TlvStreamId=-1;                  //-1 if not known
 
     //Temp - Clock, in seconds since 1970 (UTC), -1 if not known

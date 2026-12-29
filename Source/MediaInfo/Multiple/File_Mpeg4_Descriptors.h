@@ -84,7 +84,7 @@ public :
     struct es_id_info
     {
         stream_t    StreamKind;
-        Ztring      ProfileLevelString;
+        std::string      ProfileLevelString;
         int8u       ProfileLevel[5];
 
         es_id_info() :

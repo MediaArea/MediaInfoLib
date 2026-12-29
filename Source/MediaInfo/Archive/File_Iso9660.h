@@ -60,7 +60,7 @@ private :
     {
         int32u Location;
         int32u Length;
-        Ztring Name;
+        std::string Name;
         int8u  Flags;
     };
     typedef std::map<int32u, std::vector<record> > records; // Key is location of extent
@@ -70,13 +70,13 @@ private :
     struct file_info
     {
         record* Record_Current;
-        Ztring Name;
+        std::string Name;
     };
-    typedef std::map<Ztring, record*> file_infos; // Key is complete file name
+    typedef std::map<std::string, record*> file_infos; // Key is complete file name
     file_infos MI_MasterFileInfos;
     file_infos MI_DataFileInfos;
-    std::map<Ztring, MediaInfo_Internal*> MI_MasterFiles; // Key is complete file name
-    std::map<Ztring, MediaInfo_Internal*> MI_DataFiles; // Key is complete file name
+    std::map<std::string, MediaInfo_Internal*> MI_MasterFiles; // Key is complete file name
+    std::map<std::string, MediaInfo_Internal*> MI_DataFiles; // Key is complete file name
     MediaInfo_Internal* MI_Current=nullptr;
     int64u MI_Current_StartOffset;
     int64u MI_Current_EndOffset;
@@ -92,7 +92,7 @@ private :
     void Manage_MasterFiles();
     void Manage_DataFiles();
     void Skip_DateTime(const char* Info) { Get_DateTime(nullptr, Info); }
-    void Get_DateTime(Ztring* Value, const char* Info);
+    void Get_DateTime(std::string* Value, const char* Info);
 };
 
 } //NameSpace

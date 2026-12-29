@@ -148,17 +148,17 @@ private :
     struct cue_point
     {
         int32u                  SampleOffset=(int32u)-1;
-        Ztring                  Label;
-        Ztring                  Note;
-        Ztring                  Text;
+        std::string                  Label;
+        std::string                  Note;
+        std::string                  Text;
     };
     std::map<int32u, cue_point> Cue_Points; //Key is the cue point ID
     bool bext_Present;
     bool ubxt_Present;
-    Ztring INFO_ISMP;
-    Ztring Tdat_tc_A;
-    Ztring Tdat_tc_O;
-    ZtringList MD5s;
+    std::string INFO_ISMP;
+    std::string Tdat_tc_A;
+    std::string Tdat_tc_O;
+    std::vector<std::string> MD5s;
     File_DolbyAudioMetadata* DolbyAudioMetadata;
     #if defined(MEDIAINFO_ADM_YES)
     File_Adm* Adm;
@@ -212,8 +212,8 @@ private :
         int32u rcrd_fld__anc__pos__LineNumber;
     #endif //defined(MEDIAINFO_GXF_YES)
 
-    void TimeCode_Fill(const Ztring &Name, const Ztring &Value);
-    void Get_Text(int64u Bytes, Ztring& Value, const char* Name);
+    void TimeCode_Fill(const std::string &Name, const std::string &Value);
+    void Get_Text(int64u Bytes, std::string& Value, const char* Name);
 
     //Chunks
     void AIFC ();

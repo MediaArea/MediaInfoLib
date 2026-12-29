@@ -556,7 +556,7 @@ private :
 
     //Temp
     DV_RPU                              DV_RPU_data;
-    Ztring                              BitRate_Nominal;
+    std::string                         BitRate_Nominal;
     string                              PictureTypes_PreviousFrames;
     int64u                              tc;
     int64s                              pic_order_cnt_Delta;

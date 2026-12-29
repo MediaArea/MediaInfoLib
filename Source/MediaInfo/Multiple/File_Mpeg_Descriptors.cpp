@@ -2095,7 +2095,7 @@ void File_Mpeg_Descriptors::Descriptor_02()
                         {
                             if (!multiple_frame_rate_flag && !frame_rate_extension_flag && frame_rate_code)
                                 Complete_Stream->Streams[elementary_PID]->Infos["FrameRate"]=To_Text(Mpegv_frame_rate[frame_rate_code]);
-                            Complete_Stream->Streams[elementary_PID]->Infos["Format_Version"]=MPEG_1_only_flag?__T("Version 1"):__T("Version 2");
+                            Complete_Stream->Streams[elementary_PID]->Infos["Format_Version"]=MPEG_1_only_flag?"Version 1":"Version 2";
                             Complete_Stream->Streams[elementary_PID]->Infos["ChromaSubsampling"]=Mpegv_chroma_format[chroma_format];
                             if (profile_and_level_indication_profile)
                             {
@@ -2126,8 +2126,8 @@ void File_Mpeg_Descriptors::Descriptor_03()
     FILLING_BEGIN();
         if (elementary_PID_IsValid)
         {
-            Complete_Stream->Streams[elementary_PID]->Infos["BitRate_Mode"]=variable_rate_audio_indicator?__T("VBR"):__T("CBR");
-            Complete_Stream->Streams[elementary_PID]->Infos["Codec"]=Ztring(Mpega_Version[ID])+Ztring(Mpega_Layer[layer]);
+            Complete_Stream->Streams[elementary_PID]->Infos["BitRate_Mode"]=variable_rate_audio_indicator?"VBR":"CBR";
+            Complete_Stream->Streams[elementary_PID]->Infos["Codec"]=string(Mpega_Version[ID])+string(Mpega_Layer[layer]);
             Complete_Stream->Streams[elementary_PID]->Infos["Format"]="MPEG Audio";
             Complete_Stream->Streams[elementary_PID]->Infos["Format_Version"]=Mpega_Format_Profile_Version[ID];
             Complete_Stream->Streams[elementary_PID]->Infos["Format_Profile"]=Mpega_Format_Profile_Layer[layer];
@@ -2863,7 +2863,7 @@ void File_Mpeg_Descriptors::Descriptor_3F_14()
                     Profile+='@';
                     Profile+=Level;
                 }
-                Complete_Stream->Streams[elementary_PID]->Infos["Format_Profile"]=Ztring().From_UTF8(Profile.c_str());
+                Complete_Stream->Streams[elementary_PID]->Infos["Format_Profile"]=Text_FromUTF8(Profile.c_str());
             }
             if (max_buffer_size)
                 Complete_Stream->Streams[elementary_PID]->Infos["BufferSize"]=Variant(max_buffer_size*1000000);
@@ -2882,7 +2882,7 @@ void File_Mpeg_Descriptors::Descriptor_3F_14()
 void File_Mpeg_Descriptors::Descriptor_40()
 {
     //Parsing
-    Ztring network_name;
+    string network_name;
     Get_DVB_Text(Element_Size, 0, network_name,                 "network_name");
 
     FILLING_BEGIN();
@@ -2932,7 +2932,7 @@ void File_Mpeg_Descriptors::Descriptor_43()
     FILLING_BEGIN();
         complete_stream::transport_stream& transportStream = Complete_Stream->Transport_Streams[transport_stream_id];
         transportStream.Infos["Frequency"]=Frequency_DVB__BCD(frequency);
-        transportStream.Infos["OrbitalPosition"]=OrbitalPosition_DVB__BCD(orbital_position)+(west_east_flag?__T('E'):__T('W'));
+        transportStream.Infos["OrbitalPosition"]=OrbitalPosition_DVB__BCD(orbital_position)+(west_east_flag?'E':'W');
     FILLING_END();
 }
 
@@ -2940,7 +2940,7 @@ void File_Mpeg_Descriptors::Descriptor_43()
 void File_Mpeg_Descriptors::Descriptor_48()
 {
     //Parsing
-    Ztring service_provider_name, service_name;
+    string service_provider_name, service_name;
     int8u service_type, service_provider_name_length, service_name_length;
     Get_B1 (service_type,                                       "service_type"); Param_Info1(Mpeg_Descriptors_dvb_service_type(service_type));
     Get_B1 (service_provider_name_length,                       "service_provider_name_length");
@@ -2977,7 +2977,7 @@ void File_Mpeg_Descriptors::Descriptor_4A()
 void File_Mpeg_Descriptors::Descriptor_4D()
 {
     //Parsing
-    Ztring event_name, text;
+    string event_name, text;
     int32u ISO_639_language_code;
     int8u event_name_length, text_length;
     Get_C3 (ISO_639_language_code,                              "ISO_639_language_code");
@@ -2991,12 +2991,12 @@ void File_Mpeg_Descriptors::Descriptor_4D()
         {
             if (event_id_IsValid)
             {
-                Ztring ISO_639_2; ISO_639_2.From_CC3(ISO_639_language_code);
-                const Ztring& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
+                string ISO_639_2; ISO_639_2=To_Text_CC3(ISO_639_language_code);
+                const string& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
                 complete_stream::transport_stream::program& progItem = Complete_Stream->Transport_Streams[transport_stream_id].Programs[table_id_extension];
                 complete_stream::transport_stream::program::dvb_epg_block::event& eventItem = progItem.DVB_EPG_Blocks[table_id].Events[event_id];
-                eventItem.short_event.event_name=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+__T(':')+event_name;
-                eventItem.short_event.text=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+__T(':')+text;
+                eventItem.short_event.event_name=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+':'+event_name;
+                eventItem.short_event.text=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+':'+text;
                 progItem.DVB_EPG_Blocks_IsUpdated=true;
                 Complete_Stream->Programs_IsUpdated=true;
             }
@@ -3081,7 +3081,7 @@ void File_Mpeg_Descriptors::Descriptor_54()
             if (event_id_IsValid)
             {
                 complete_stream::transport_stream::program& progItem = Complete_Stream->Transport_Streams[transport_stream_id].Programs[table_id_extension];
-                progItem.DVB_EPG_Blocks[table_id].Events[event_id].content=Ztring().From_UTF8(Mpeg_Descriptors_content_nibble_level_2(content_nibble_level_1, content_nibble_level_2))+__T(", ");
+                progItem.DVB_EPG_Blocks[table_id].Events[event_id].content=Text_FromUTF8(Mpeg_Descriptors_content_nibble_level_2(content_nibble_level_1, content_nibble_level_2))+", ";
                 progItem.DVB_EPG_Blocks_IsUpdated=true;
                 Complete_Stream->Programs_IsUpdated=true;
             }
@@ -3184,10 +3184,10 @@ void File_Mpeg_Descriptors::Descriptor_58()
         Info_B2(next_time_offset,                                   "next_time_offset"); Param_Info1(TimeHHMM_BCD(next_time_offset));
 
         FILLING_BEGIN();
-            Ztring Country; Country.From_CC3(country_code);
+            string Country; Country=To_Text_CC3(country_code);
             if (country_region_id)
-                Country+=__T(" (")+Ztring::ToZtring(country_region_id)+__T(")");
-            Complete_Stream->TimeZones[Country]=(local_time_offset_polarity?__T('-'):__T('+'))+TimeHHMM_BCD(local_time_offset);
+                Country+=" ("+To_Text(country_region_id)+")";
+            Complete_Stream->TimeZones[Country]=(local_time_offset_polarity?'-':'+')+TimeHHMM_BCD(local_time_offset);
         FILLING_END();
     }
 }
@@ -3273,10 +3273,10 @@ void File_Mpeg_Descriptors::Descriptor_5A()
 void File_Mpeg_Descriptors::Descriptor_5D()
 {
     //Parsing
-    Ztring ServiceProvider, ServiceName;
+    string ServiceProvider, ServiceName;
     while (Element_Offset<Element_Size)
     {
-        Ztring service_provider_name, service_name;
+        string service_provider_name, service_name;
         int32u ISO_639_language_code;
         int8u  service_provider_name_length, service_name_length;
         Get_C3 (ISO_639_language_code,                          "ISO_639_language_code");
@@ -3287,10 +3287,10 @@ void File_Mpeg_Descriptors::Descriptor_5D()
 
         //Filling
         FILLING_BEGIN();
-            Ztring ISO_639_2=Ztring().From_CC3(ISO_639_language_code);
-            const Ztring& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
-            ServiceProvider+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+__T(':')+service_provider_name+__T( " - ");
-            ServiceName+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+__T(':')+service_name+__T( " - ");
+            string ISO_639_2=To_Text_CC3(ISO_639_language_code);
+            const string& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
+            ServiceProvider+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+':'+service_provider_name+" - ";
+            ServiceName+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+':'+service_name+" - ";
         FILLING_END();
     }
 
@@ -3421,7 +3421,7 @@ void File_Mpeg_Descriptors::Descriptor_6A()
                         if (elementary_PID_IsValid)
                         {
                             Complete_Stream->Streams[elementary_PID]->StreamKind_FromDescriptor=Stream_Audio;
-                            Complete_Stream->Streams[elementary_PID]->Infos["Format"]=enhanced_ac3?__T("E-AC-3"):__T("AC-3");
+                            Complete_Stream->Streams[elementary_PID]->Infos["Format"]=enhanced_ac3?"E-AC-3":"AC-3";
                             Complete_Stream->Streams[elementary_PID]->Infos["Codec"]="AC3+";
                             if (Complete_Stream->Streams[elementary_PID]->registration_format_identifier==Elements::BSSD)
                                 Complete_Stream->Streams[elementary_PID]->registration_format_identifier=0x00000000; //Reseting it, this combinaision is not possible but an stream has it
@@ -3505,7 +3505,7 @@ void File_Mpeg_Descriptors::Descriptor_7A()
                         if (elementary_PID_IsValid)
                         {
                             Complete_Stream->Streams[elementary_PID]->StreamKind_FromDescriptor=Stream_Audio;
-                            Complete_Stream->Streams[elementary_PID]->Infos["Format"]=enhanced_ac3?__T("E-AC-3"):__T("AC-3");
+                            Complete_Stream->Streams[elementary_PID]->Infos["Format"]=enhanced_ac3?"E-AC-3":"AC-3";
                             Complete_Stream->Streams[elementary_PID]->Infos["Codec"]="AC3+";
                         }
                         break;
@@ -3629,7 +3629,7 @@ void File_Mpeg_Descriptors::Descriptor_7F_06()
     FILLING_BEGIN();
         if (elementary_PID_IsValid)
         {
-            Complete_Stream->Streams[elementary_PID]->Infos["MixType"]=Ztring().From_UTF8(mix_type?"Independent":"Dependent");;
+            Complete_Stream->Streams[elementary_PID]->Infos["MixType"]=Text_FromUTF8(mix_type?"Independent":"Dependent");;
             Complete_Stream->Streams[elementary_PID]->Infos["EditorialClassification"]=Mpeg_Descriptors_editorial_classification(editorial_classification);
             if (!Language.empty())
             {
@@ -3644,7 +3644,7 @@ void File_Mpeg_Descriptors::Descriptor_7F_06()
 void File_Mpeg_Descriptors::Descriptor_7F_08()
 {
     //Parsing
-    Ztring text_char;
+    string text_char;
     int32u ISO_639_language_code;
     int8u message_id;
     Get_B1 (message_id,                                         "message_id");
@@ -3706,7 +3706,7 @@ struct Descriptor_7F_19_Info
     bool text_label_present;
     int8u message_id;
     int8u num_aux_components;
-    Ztring Language;
+    string Language;
 };
 const size_t audio_rendering_indication_Size=4;
 const char* audio_rendering_indication[audio_rendering_indication_Size]=
@@ -3786,9 +3786,9 @@ void File_Mpeg_Descriptors::Descriptor_7F_19()
                 string Prefix="Preselection"+To_Text(Info->first);
                 if (Info->second.preselection_id!=Infos_Pos)
                     Complete_Stream->Streams[elementary_PID]->Infos[Prefix+" ID"]=Variant(Info->second.preselection_id);
-                Complete_Stream->Streams[elementary_PID]->Infos[Prefix]=Ztring::ToZtring(Info->first);
+                Complete_Stream->Streams[elementary_PID]->Infos[Prefix]=To_Text(Info->first);
                 if (Info->second.audio_rendering_indication)
-                    Complete_Stream->Streams[elementary_PID]->Infos[Prefix + " AudioRenderingIndication"]=Info->second.audio_rendering_indication<=audio_rendering_indication_Size?Ztring().From_UTF8(audio_rendering_indication[Info->second.audio_rendering_indication-1]):Ztring::ToZtring(Info->second.audio_rendering_indication);
+                    Complete_Stream->Streams[elementary_PID]->Infos[Prefix + " AudioRenderingIndication"]=Info->second.audio_rendering_indication<=audio_rendering_indication_Size?Text_FromUTF8(audio_rendering_indication[Info->second.audio_rendering_indication-1]):To_Text(Info->second.audio_rendering_indication);
                 Complete_Stream->Streams[elementary_PID]->Infos[Prefix+" AudioDescription"]=Info->second.audio_description?"Yes":"No";
                 Complete_Stream->Streams[elementary_PID]->Infos[Prefix+" SpokenSubtitles"]=Info->second.spoken_subtitles?"Yes":"No";
                 Complete_Stream->Streams[elementary_PID]->Infos[Prefix+" DialogueEnhancement"]=Info->second.dialogue_enhancement?"Yes":"No";
@@ -3812,7 +3812,7 @@ void File_Mpeg_Descriptors::Descriptor_7F_19()
 void File_Mpeg_Descriptors::Descriptor_81()
 {
     //Parsing
-    Ztring Text, Language1, Language2;
+    string Text, Language1, Language2;
     int8u sample_rate_code, bit_rate_code, surround_mode, bsmod, num_channels, langcod, textlen, text_code;
     bool language_flag, language_flag_2;
     BS_Begin();
@@ -3927,7 +3927,7 @@ void File_Mpeg_Descriptors::Descriptor_86()
     #endif
 
     //Parsing
-    Ztring Text, Language1, Language2;
+    string Text, Language1, Language2;
     int8u number_of_services;
     BS_Begin();
     Skip_S1(3,                                                  "reserved");
@@ -4062,7 +4062,7 @@ void File_Mpeg_Descriptors::Descriptor_87()
 void File_Mpeg_Descriptors::Descriptor_A0()
 {
     //Parsing
-    Ztring title;
+    string title;
     ATSC_multiple_string_structure(title,                       "title");
 
     FILLING_BEGIN(); //Can be more
@@ -4115,7 +4115,7 @@ void File_Mpeg_Descriptors::Descriptor_A1()
 void File_Mpeg_Descriptors::Descriptor_A3()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     ATSC_multiple_string_structure(Value,                       "name");
 
     FILLING_BEGIN();
@@ -4254,9 +4254,9 @@ void File_Mpeg_Descriptors::Descriptor_E9()
         Element_End0();
 
         FILLING_BEGIN();
-            Complete_Stream->Streams[elementary_PID]->Infos["EBP_Mode"]=EBP_data_explicit_flag?__T("Explicit"):__T("Implicit");
+            Complete_Stream->Streams[elementary_PID]->Infos["EBP_Mode"]=EBP_data_explicit_flag?"Explicit":"Implicit";
             if (EBP_distance!=(int64u)-1)
-                Complete_Stream->Streams[elementary_PID]->Infos["EBP_Distance"]=ticks_per_second==1?Ztring::ToZtring(EBP_distance):Ztring::ToZtring(((float64)EBP_distance)/ticks_per_second, 3);
+                Complete_Stream->Streams[elementary_PID]->Infos["EBP_Distance"]=ticks_per_second==1?To_Text(EBP_distance):To_Text(((float64)EBP_distance)/ticks_per_second, 3);
         FILLING_END();
     }
 }
@@ -4387,7 +4387,7 @@ void File_Mpeg_Descriptors::CUEI_02()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File_Mpeg_Descriptors::ATSC_multiple_string_structure(Ztring &Value, const char* Name)
+void File_Mpeg_Descriptors::ATSC_multiple_string_structure(string &Value, const char* Name)
 {
     #if !MEDIAINFO_TRACE
         (void)Name;
@@ -4399,14 +4399,14 @@ void File_Mpeg_Descriptors::ATSC_multiple_string_structure(Ztring &Value, const 
     for (int8u string_Pos=0; string_Pos<number_strings; string_Pos++)
     {
         Element_Begin1("String");
-        Ztring string;
+        string Text;
         int32u ISO_639_language_code;
         Get_C3(ISO_639_language_code,                           "ISO_639_language_code");
         Get_B1(number_segments,                                 "number_segments");
         for (int8u segment_Pos=0; segment_Pos<number_segments; segment_Pos++)
         {
             Element_Begin1("Segment");
-            Ztring segment;
+            string segment;
             int8u compression_type, mode, number_bytes;
             Get_B1 (compression_type,                           "compression_type");
             Get_B1 (mode,                                       "mode");
@@ -4419,29 +4419,29 @@ void File_Mpeg_Descriptors::ATSC_multiple_string_structure(Ztring &Value, const 
                                 case 0x00 : Get_Local(number_bytes, segment, "string"); break;
                                 case 0x3F : Get_UTF16B(number_bytes, segment, "string"); break;
                                 default   : Skip_XX(number_bytes, "Unknown");
-                                            segment=__T("(Encoded with mode=0x")+Ztring::ToZtring(mode, 16)+__T(')');
+                                            segment="(Encoded with mode=0x"+To_Text(mode, 16)+')';
                             }
                             break;
                 default   : Skip_XX(number_bytes,               "(Compressed)");
-                            segment=__T("(Compressed)");
+                            segment="(Compressed)";
             }
             Element_End0();
 
             FILLING_BEGIN();
-                if (segment.find_first_not_of(__T("\t\n "))!=std::string::npos)
-                    string+=segment+__T(" - ");
+                if (segment.find_first_not_of("\t\n ")!=std::string::npos)
+                    Text+=segment+" - ";
             FILLING_END();
         }
 
         FILLING_BEGIN();
-            if (!string.empty())
-                string.resize(string.size()-3);
-            Ztring ISO_639_2=Ztring().From_CC3(ISO_639_language_code);
-            const Ztring& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
-            Value+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+__T(':')+string+__T(" - ");
+            if (!Text.empty())
+                Text.resize(Text.size()-3);
+            string ISO_639_2=To_Text_CC3(ISO_639_language_code);
+            const string& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
+            Value+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+':'+Text+" - ";
         FILLING_END();
 
-        Element_Info1(string);
+        Element_Info1(Text);
         Element_End1("String");
     }
 
@@ -4453,7 +4453,7 @@ void File_Mpeg_Descriptors::ATSC_multiple_string_structure(Ztring &Value, const 
 }
 
 //---------------------------------------------------------------------------
-void File_Mpeg_Descriptors::Get_DVB_Text(int64u Size, int32u LanguageCode, Ztring &Value, const char* Info)
+void File_Mpeg_Descriptors::Get_DVB_Text(int64u Size, int32u LanguageCode, string &Value, const char* Info)
 {
     if (!Size)
     {
@@ -4554,15 +4554,15 @@ void File_Mpeg_Descriptors::Get_DVB_Text(int64u Size, int32u LanguageCode, Ztrin
 
 //---------------------------------------------------------------------------
 //Form: HHMM, BCD
-Ztring File_Mpeg_Descriptors::TimeHHMM_BCD(int16u Time)
+string File_Mpeg_Descriptors::TimeHHMM_BCD(int16u Time)
 {
-    return (((Time>> 8)&0xFF)<10?__T("0"):__T("")) + Ztring::ToZtring((Time>> 8)&0xFF, 16)+__T(":") //BCD
-         + (((Time    )&0xFF)<10?__T("0"):__T("")) + Ztring::ToZtring((Time    )&0xFF, 16)+__T(":00"); //BCD
+    return (((Time>> 8)&0xFF)<10?"0":"") + To_Text((Time>> 8)&0xFF, 16)+":" //BCD
+         + (((Time    )&0xFF)<10?"0":"") + To_Text((Time    )&0xFF, 16)+":00"; //BCD
 }
 
 //---------------------------------------------------------------------------
 //Form: Frequency in 10 KHz
-Ztring File_Mpeg_Descriptors::Frequency_DVB__BCD(int32u Frequency)
+string File_Mpeg_Descriptors::Frequency_DVB__BCD(int32u Frequency)
 {
     int64u ToReturn=((((int64u)Frequency)>>28)&0xF)*10000000
                   + ((((int64u)Frequency)>>24)&0xF)* 1000000
@@ -4572,18 +4572,18 @@ Ztring File_Mpeg_Descriptors::Frequency_DVB__BCD(int32u Frequency)
                   + ((((int64u)Frequency)>> 8)&0xF)*     100
                   + ((((int64u)Frequency)>> 4)&0xF)*      10
                   + ((((int64u)Frequency)    )&0xF)*       1;
-    return Ztring::ToZtring(ToReturn*10000);
+    return To_Text(ToReturn*10000);
 }
 
 //---------------------------------------------------------------------------
 //Form: Orbital Position
-Ztring File_Mpeg_Descriptors::OrbitalPosition_DVB__BCD(int32u OrbitalPosition)
+string File_Mpeg_Descriptors::OrbitalPosition_DVB__BCD(int32u OrbitalPosition)
 {
     int64u ToReturn=((OrbitalPosition>>12)&0xF)*    1000
                   + ((OrbitalPosition>> 8)&0xF)*     100
                   + ((OrbitalPosition>> 4)&0xF)*      10
                   + ((OrbitalPosition    )&0xF)         ;
-    return Ztring::ToZtring(((float)ToReturn)/10, 1);
+    return To_Text(((float)ToReturn)/10, 1);
 }
 
 //***************************************************************************

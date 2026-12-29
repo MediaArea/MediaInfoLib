@@ -54,26 +54,26 @@ private :
     int32u user_comment_list_length;
     struct chapter
     {
-        Ztring Time;
-        Ztring Name;
+        std::string Time;
+        std::string Name;
     };
-    std::map<Ztring, chapter> Chapters; //Key is the chapter number
-    ZtringList Performers;
-    ZtringList Artists;
-    ZtringList Accompaniments;
-    ZtringList AlbumArtists;
-    Ztring Encoded_Date;
-    Ztring Encoded_Time;
-    Ztring TimeReference_High;
-    Ztring TimeReference_Low;
+    std::map<std::string, chapter> Chapters; //Key is the chapter number
+    std::vector<std::string> Performers;
+    std::vector<std::string> Artists;
+    std::vector<std::string> Accompaniments;
+    std::vector<std::string> AlbumArtists;
+    std::string Encoded_Date;
+    std::string Encoded_Time;
+    std::string TimeReference_High;
+    std::string TimeReference_Low;
     struct cover
     {
-        Ztring Mime;
-        Ztring Type;
-        Ztring Link;
+        std::string Mime;
+        std::string Type;
+        std::string Link;
         string Data;
     };
-    std::map<Ztring, cover> Covers;
+    std::map<std::string, cover> Covers;
 
     //Utils
     void PICTURE();

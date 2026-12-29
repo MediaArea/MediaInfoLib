@@ -517,9 +517,9 @@ private :
     size_t                                  moov_udta_meta_keys_ilst_Pos;
     int32u                                  moov_mvhd_TimeScale;
     int32u                                  Vendor;
-    Ztring                                  Vendor_Version;
-    Ztring                                  DisplayAspectRatio;
-    Ztring                                  FrameRate_Real;
+    std::string                             Vendor_Version;
+    std::string                             DisplayAspectRatio;
+    std::string                             FrameRate_Real;
     int64u                                  FirstMdatPos;
     int64u                                  LastMdatPos; //This is the position of the byte after the last byte of mdat
     int64u                                  FirstMoovPos;

@@ -167,7 +167,7 @@ void File_Opus::Identification()
     Element_Name("Identification");
 
     //Parsing
-    Ztring opus_version, Channels_Positions;
+    string opus_version, Channels_Positions;
     int8u Opus_version_id, ch_count, ch_map;
     int16u preskip;
     int32u sample_rate;

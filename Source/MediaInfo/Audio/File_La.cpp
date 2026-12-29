@@ -89,7 +89,7 @@ bool File_La::FileHeader_Begin()
 void File_La::FileHeader_Parse()
 {
     //Parsing
-    Ztring Major, Minor;
+    string Major, Minor;
     int32u SampleRate, Samples, BytesPerSecond, UnCompSize, WAVEChunk, FmtSize, FmtChunk, CRC32;
     int16u RawFormat, Channels, BytesPerSample, BitsPerSample;
 
@@ -122,12 +122,12 @@ void File_La::FileHeader_Parse()
             return;
 
         File__Tags_Helper::Accept("LA");
-        Fill(Stream_General, 0, General_Format_Version, Major+__T('.')+Minor);
+        Fill(Stream_General, 0, General_Format_Version, Major+'.'+Minor);
 
         File__Tags_Helper::Stream_Prepare(Stream_Audio);
         Fill(Stream_Audio, 0, Audio_Format, "LA");
         Fill(Stream_Audio, 0, Audio_Codec, "LA");
-        Fill(Stream_Audio, 0, Audio_Format_Version, Major+__T('.')+Minor);
+        Fill(Stream_Audio, 0, Audio_Format_Version, Major+'.'+Minor);
         Fill(Stream_Audio, 0, Audio_BitDepth, BitsPerSample);
         Fill(Stream_Audio, 0, Audio_Channel_s_, Channels);
         Fill(Stream_Audio, 0, Audio_SamplingRate, SampleRate);

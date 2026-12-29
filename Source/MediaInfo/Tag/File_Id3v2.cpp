@@ -350,22 +350,22 @@ void File_Id3v2::Streams_Fill()
     //Specific formats (multiple Id3v2 tags for one MI tag)
     if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date) && !Year.empty())
     {
-        Ztring Recorded_Date=Year;
+        string Recorded_Date=Year;
         if (!Month.empty())
         {
-            Recorded_Date+=__T('-');
+            Recorded_Date+='-';
             Recorded_Date+=Month;
             if (!Day.empty())
             {
-                Recorded_Date+=__T('-');
+                Recorded_Date+='-';
                 Recorded_Date+=Day;
                 if (!Hour.empty())
                 {
-                    Recorded_Date+=__T(' ');
+                    Recorded_Date+=' ';
                     Recorded_Date+=Hour;
                     if (!Minute.empty())
                     {
-                        Recorded_Date+=__T(':');
+                        Recorded_Date+=':';
                         Recorded_Date+=Minute;
                     }
                 }
@@ -606,7 +606,8 @@ void File_Id3v2::Data_Parse()
 
     //Parsing
     Element_Value.clear();
-    Element_Values.clear();
+    Element_Values[0].clear();
+    Element_Values[1].clear();
     switch (Element_Code)
     {
         CASE_INFO(AENC,                                         "Audio encryption");
@@ -815,8 +816,8 @@ void File_Id3v2::T___()
     //Exceptions
     if (Element_Code==Elements::TCMP || Element_Code==Elements::TCP)
     {
-        if (Element_Value==__T("0")) Element_Value.clear(); //This is usually set to 0 even if the user did not explicitely indicated something (default)
-        if (Element_Value==__T("1")) Element_Value=__T("Yes");
+        if (Element_Value=="0") Element_Value.clear(); //This is usually set to 0 even if the user did not explicitely indicated something (default)
+        if (Element_Value=="1") Element_Value="Yes";
     }
 
     //Filling
@@ -832,8 +833,8 @@ void File_Id3v2::T__X()
     //Integrity
     if (Element_Size<(Elements::TXXX?4:1))
     {
-        Element_Values(1).clear();
-        Element_Values(0).clear();
+        Element_Values[1].clear();
+        Element_Values[0].clear();
         return;
     }
 
@@ -852,15 +853,15 @@ void File_Id3v2::T__X()
                     return; //Problem
                 switch (Encoding)
                 {
-                    case 0 : Get_ISO_8859_1 (Value0_Size, Element_Values(0), "Short_content_descrip"); break;
-                    case 3 : Get_UTF8       (Value0_Size, Element_Values(0), "Short_content_descrip"); break;
+                    case 0 : Get_ISO_8859_1 (Value0_Size, Element_Values[0], "Short_content_descrip"); break;
+                    case 3 : Get_UTF8       (Value0_Size, Element_Values[0], "Short_content_descrip"); break;
                     default : ;
                 }
                 Skip_B1(                                        "Null");
                 switch (Encoding)
                 {
-                    case 0 : Get_ISO_8859_1 (Element_Size-Element_Offset, Element_Values(1), "The_actual_text"); break;
-                    case 3 : Get_UTF8       (Element_Size-Element_Offset, Element_Values(1), "The_actual_text"); break;
+                    case 0 : Get_ISO_8859_1 (Element_Size-Element_Offset, Element_Values[1], "The_actual_text"); break;
+                    case 3 : Get_UTF8       (Element_Size-Element_Offset, Element_Values[1], "The_actual_text"); break;
                     default : ;
                 }
                 break;
@@ -874,15 +875,15 @@ void File_Id3v2::T__X()
                     return; //Problem
                 switch (Encoding)
                 {
-                    case 1 : Get_UTF16 (Value0_Size, Element_Values(0), "Short_content_descrip"); break;
-                    case 2 : Get_UTF16B(Value0_Size, Element_Values(0), "Short_content_descrip"); break;
+                    case 1 : Get_UTF16 (Value0_Size, Element_Values[0], "Short_content_descrip"); break;
+                    case 2 : Get_UTF16B(Value0_Size, Element_Values[0], "Short_content_descrip"); break;
                     default : ;
                 }
                 Skip_B2(                                        "Null");
                 switch (Encoding)
                 {
-                    case 1 : Get_UTF16 (Element_Size-Element_Offset, Element_Values(1), "The_actual_text"); break;
-                    case 2 : Get_UTF16B(Element_Size-Element_Offset, Element_Values(1), "The_actual_text"); break;
+                    case 1 : Get_UTF16 (Element_Size-Element_Offset, Element_Values[1], "The_actual_text"); break;
+                    case 2 : Get_UTF16B(Element_Size-Element_Offset, Element_Values[1], "The_actual_text"); break;
                     default : ;
                 }
                 break;
@@ -911,30 +912,33 @@ void File_Id3v2::W__X()
     Get_B1 (Encoding,                                           "Text_encoding");
     switch (Encoding)
     {
-        case 0 : Get_ISO_8859_1 (Element_Size-1, Element_Values(0),  "Description"); break;
-        case 1 : Get_UTF16      (Element_Size-1, Element_Values(0),  "Description"); break;
-        case 2 : Get_UTF16B     (Element_Size-1, Element_Values(0),  "Description"); break;
-        case 3 : Get_UTF8       (Element_Size-1, Element_Values(0),  "Description"); break;
+        case 0 : Get_ISO_8859_1 (Element_Size-1, Element_Values[0],  "Description"); break;
+        case 1 : Get_UTF16      (Element_Size-1, Element_Values[0],  "Description"); break;
+        case 2 : Get_UTF16B     (Element_Size-1, Element_Values[0],  "Description"); break;
+        case 3 : Get_UTF8       (Element_Size-1, Element_Values[0],  "Description"); break;
         default : ;
     }
     Element_Offset=1;
-    switch (Encoding)
+    if (Encoding<=3)
     {
-        case 0 : Element_Offset+=Element_Values(0).size()+1; break; //NULL
-        case 1 : Element_Offset+=Element_Values(0).size()*2+4; break; //UTF-16 BOM + UTF-16 NULL
-        case 2 : Element_Offset+=Element_Values(0).size()*2+2; break; //UTF-16 NULL
-        case 3 : Element_Offset+=Element_Values(0).To_UTF8().size()+1; break; //UTF-8 NULL
-        default : ;
+        //Up to the end of the description, its NULL included
+        const size_t Char_Size=(Encoding==1 || Encoding==2)?2:1; //UTF-16 or not
+        const int8u* const Description=Buffer+Buffer_Offset;
+        while (Element_Offset+Char_Size<=Element_Size && (Description[Element_Offset] || Description[Element_Offset+Char_Size-1]))
+            Element_Offset+=Char_Size;
+        Element_Offset+=Char_Size;
+        if (Element_Offset>Element_Size)
+            Element_Offset=Element_Size;
     }
     if (Element_Offset<Element_Size)
-        Get_ISO_8859_1(Element_Size-Element_Offset, Element_Values(1), "URL");
+        Get_ISO_8859_1(Element_Size-Element_Offset, Element_Values[1], "URL");
 }
 
 //---------------------------------------------------------------------------
 void File_Id3v2::APIC()
 {
     int8u Encoding, PictureType;
-    Ztring Mime, Description;
+    string Mime, Description;
     Get_B1 (Encoding,                                           "Text_encoding");
     if (Id3v2_Version==2)
     {
@@ -974,32 +978,32 @@ void File_Id3v2::COMM()
     T__X();
 
     //Testing
-    const auto Name=Ztring(Element_Values(0)).MakeLowerCase();
-         if (Name==__T("itunes_cddb_ids")) return;
-    else if (Name==__T("itunnorm")) return;
-    else if (Name==__T("itunsmpb")) return;
-    else if (Name==__T("songs-db_tempo")) return;
-    else if (Name==__T("songs-db_preference")) return;
-    else if (Name==__T("musicmatch_tempo")) return;
-    else if (Name==__T("musicmatch_mood"))
+    const auto Name=Text_LowerCase(Element_Values[0]);
+         if (Name=="itunes_cddb_ids") return;
+    else if (Name=="itunnorm") return;
+    else if (Name=="itunsmpb") return;
+    else if (Name=="songs-db_tempo") return;
+    else if (Name=="songs-db_preference") return;
+    else if (Name=="musicmatch_tempo") return;
+    else if (Name=="musicmatch_mood")
     {
         if (Retrieve_IsEmpty(Stream_General, 0, General_Mood))
-            Element_Values(0)=__T("Mood");
+            Element_Values[0]="Mood";
         else
             return;
     }
-    else if (Name==__T("musicmatch_preference")) return;
+    else if (Name=="musicmatch_preference") return;
 
     //Filling
-    if (Element_Values(0).empty())
+    if (Element_Values[0].empty())
     {
-        if (Element_Values(1).find(__T("ExactAudioCopy"))==0)
+        if (Element_Values[1].find("ExactAudioCopy")==0)
         {
-            Fill(Stream_General, 0, General_Encoded_Application, Element_Values(1));
+            Fill(Stream_General, 0, General_Encoded_Application, Element_Values[1]);
             return;
         }
 
-        Element_Values(0)=__T("Comment");
+        Element_Values[0]="Comment";
     }
     Fill_Name();
 }
@@ -1047,7 +1051,7 @@ void File_Id3v2::RGAD()
 //---------------------------------------------------------------------------
 void File_Id3v2::POPM()
 {
-    Ztring Owner;
+    string Owner;
     size_t Owner_Size=0;
     int8u Rating;
     while (Element_Offset+Owner_Size<Element_Size && Buffer[Buffer_Offset+(size_t)Element_Offset+Owner_Size]!='\0')
@@ -1071,7 +1075,7 @@ void File_Id3v2::POPM()
             int8u Stars = 1;
             while (Stars < 5 && Rating > Limits[Stars - 1])
                 Stars++;
-            Fill_Rating(Stream_General, 0, Stars, Ztring::ToZtring(Rating), 255, Owner);
+            Fill_Rating(Stream_General, 0, Stars, To_Text(Rating), 255, Owner);
         }
     FILLING_END();
 }
@@ -1117,9 +1121,9 @@ void File_Id3v2::USLT()
     T__X();
 
     //Filling
-    if (!Element_Values(0).empty())
-        Element_Values(1)=Element_Values(0)+MediaInfoLib::Config.Language_Get(__T(": "))+Element_Values(1);
-    Element_Values(0)=__T("Lyrics");
+    if (!Element_Values[0].empty())
+        Element_Values[1]=Element_Values[0]+MediaInfoLib::Config.Language_Get(": ")+Element_Values[1];
+    Element_Values[0]="Lyrics";
 
     Fill_Name();
 }
@@ -1130,8 +1134,8 @@ void File_Id3v2::TXXX()
     T__X();
 
     //Filling
-    if (Element_Values(0).empty())
-        Element_Values(0)=__T("Comment");
+    if (Element_Values[0].empty())
+        Element_Values[0]="Comment";
     Fill_Name();
 }
 
@@ -1168,10 +1172,10 @@ void File_Id3v2::WXXX()
     W__X();
 
     //Filling
-    if (Element_Values(1).empty())
+    if (Element_Values[1].empty())
         return;
-    if (Element_Values(0).empty())
-        Element_Values(0)=__T("URL");
+    if (Element_Values[0].empty())
+        Element_Values[0]="URL";
     Fill_Name();
 }
 
@@ -1247,10 +1251,10 @@ void File_Id3v2::XOLY()
 //---------------------------------------------------------------------------
 void File_Id3v2::Fill_Name()
 {
-    Ztring Value=Ztring().From_CC4((int32u)Element_Code);
-    if (MediaInfoLib::Config.CustomMapping_IsPresent(__T("Id3v2"), Value))
+    string Value=To_Text_CC4((int32u)Element_Code);
+    if (MediaInfoLib::Config.CustomMapping_IsPresent(__T("Id3v2"), Variant::To_Ztring(Value)))
     {
-        Fill(Stream_General, 0, MediaInfoLib::Config.CustomMapping_Get(__T("Id3v2"), Value).To_Local().c_str(), Element_Value);
+        Fill(Stream_General, 0, MediaInfoLib::Config.CustomMapping_Get(__T("Id3v2"), Variant::To_Ztring(Value)).To_UTF8().c_str(), Element_Value);
         return;
     }
 
@@ -1259,7 +1263,7 @@ void File_Id3v2::Fill_Name()
         case Elements::AENC : break;
         case Elements::APIC : break;
         case Elements::ASPI : break;
-        case Elements::COMM : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::COMM : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         case Elements::COMR : Fill(Stream_General, 0, "Commercial frame", Element_Value); break;
         case Elements::ENCR : break;
         case Elements::EQU2 : break;
@@ -1290,9 +1294,9 @@ void File_Id3v2::Fill_Name()
         case Elements::TCOM : Fill(Stream_General, 0, General_Composer, Element_Value); break;
         case Elements::TCON :
                               {
-                                if (Element_Value.find(__T('('))==0)
-                                    Element_Value=Element_Value.SubString(__T("("), __T(")")); //Replace (nn) by nn
-                                if (Element_Value==__T("255"))
+                                if (Element_Value.find('(')==0)
+                                    Element_Value=Text_SubString(Element_Value, "(", ")"); //Replace (nn) by nn
+                                if (Element_Value=="255")
                                     Element_Value.clear();
                                 Fill(Stream_General, 0, General_Genre, Element_Value);
                               }
@@ -1343,22 +1347,22 @@ void File_Id3v2::Fill_Name()
         case Elements::TPE4 : Fill(Stream_General, 0, General_RemixedBy, Element_Value); break;
         case Elements::TPOS :
                               {
-                                ZtringList List; List.Separator_Set(0, __T("/")); List.Write(Element_Value);
-                                if (!List(0).empty())
-                                    Fill(Stream_General, 0, General_Part_Position, List(0));
-                                if (!List(1).empty())
-                                    Fill(Stream_General, 0, General_Part_Position_Total, List(1));
+                                const auto List=Text_Split(Element_Value, '/');
+                                if (List.size()>0 && !List[0].empty())
+                                    Fill(Stream_General, 0, General_Part_Position, List[0]);
+                                if (List.size()>1 && !List[1].empty())
+                                    Fill(Stream_General, 0, General_Part_Position_Total, List[1]);
                               }
                               break;
         case Elements::TPRO : Fill(Stream_General, 0, General_Producer_Copyright, Element_Value); break;
         case Elements::TPUB : Fill(Stream_General, 0, General_Publisher, Element_Value); break;
         case Elements::TRCK :
                               {
-                                ZtringList List; List.Separator_Set(0, __T("/")); List.Write(Element_Value);
-                                if (!List(0).empty())
-                                    Fill(Stream_General, 0, General_Track_Position, List(0));
-                                if (!List(1).empty())
-                                    Fill(Stream_General, 0, General_Track_Position_Total, List(1));
+                                const auto List=Text_Split(Element_Value, '/');
+                                if (List.size()>0 && !List[0].empty())
+                                    Fill(Stream_General, 0, General_Track_Position, List[0]);
+                                if (List.size()>1 && !List[1].empty())
+                                    Fill(Stream_General, 0, General_Track_Position_Total, List[1]);
                               }
                               break;
         case Elements::TRDA : Normalize_Date(Element_Value); Fill(Stream_General, 0, "Recorded_Date", Element_Value); break;
@@ -1374,37 +1378,37 @@ void File_Id3v2::Fill_Name()
         case Elements::TSSE : Fill(Stream_General, 0, General_Encoded_Library, Element_Value); break;
         case Elements::TSST : Fill(Stream_General, 0, General_Part, Element_Value); break;
         case Elements::TXXX : {
-                         const auto Name=Ztring(Element_Values(0)).MakeLowerCase();
-                              if (Name==__T("accurateripresult"))      ;
-                         else if (Name==__T("accurateripdiscid"))      ;
-                         else if (Name==__T("ct_gapless_data"))        ;
-                         else if (Name==__T("discnumber"))             Fill(Stream_General, 0, General_Part_Position,           Element_Values(1), true);
-                         else if (Name==__T("disctotal"))              Fill(Stream_General, 0, General_Part_Position_Total,     Element_Values(1), true);
-                         else if (Name==__T("first_played_timestamp")) Fill(Stream_General, 0, General_Played_First_Date,       Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
-                         else if (Name==__T("last_played_timestamp"))  Fill(Stream_General, 0, General_Played_Last_Date,        Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
-                         else if (Name==__T("play_count"))             Fill(Stream_General, 0, General_Played_Count,            Element_Values(1).To_int64u());
-                         else if (Name==__T("added_timestamp"))        Fill(Stream_General, 0, General_Added_Date,              Ztring().Date_From_Milliseconds_1601(Element_Values(1).To_int64u()/10000));
-                         else if (Name==__T("replaygain_album_gain"))  Fill(Stream_General, 0, General_Album_ReplayGain_Gain,   Element_Values(1).To_float64(), 2, true);
-                         else if (Name==__T("replaygain_album_peak"))  Fill(Stream_General, 0, General_Album_ReplayGain_Peak,   Element_Values(1).To_float64(), 6, true);
-                         else if (Name==__T("replaygain_track_gain"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Gain,           Element_Values(1).To_float64(), 2, true);
-                         else if (Name==__T("replaygain_track_peak"))  Fill(Stream_Audio,   0, Audio_ReplayGain_Peak,           Element_Values(1).To_float64(), 6, true);
-                         else if (Name==__T("tracktotal"))             Fill(Stream_General, 0, General_Track_Position_Total,    Element_Values(1), true);
-                         else if (Name==__T("omg_agenr"))              ; //Duplicate of Genre
-                         else if (Name==__T("omg_albms"))              ; //Duplicate of Album
-                         else if (Name==__T("omg_asgtm"))              ; //?
-                         else if (Name==__T("omg_atpe1"))              ; //Duplicate of Title
-                         else if (Name==__T("omg_tit2s"))              ; //Duplicate of Title
-                         else if (Name==__T("omg_tpe1s"))              ; //Duplicate of Artist
-                         else if (Name==__T("omg_track"))              Fill(Stream_General, 0, General_Track_Position,          Element_Values(1), true);
-                         else if (Name==__T("omg_trlda"))              ; //Duplicate of Date
+                         const auto Name=Text_LowerCase(Element_Values[0]);
+                              if (Name=="accurateripresult")      ;
+                         else if (Name=="accurateripdiscid")      ;
+                         else if (Name=="ct_gapless_data")        ;
+                         else if (Name=="discnumber")             Fill(Stream_General, 0, General_Part_Position,           Element_Values[1], true);
+                         else if (Name=="disctotal")              Fill(Stream_General, 0, General_Part_Position_Total,     Element_Values[1], true);
+                         else if (Name=="first_played_timestamp") Fill(Stream_General, 0, General_Played_First_Date,       To_Text_Date_1601(Variant(Element_Values[1]).To_int64u()/10000));
+                         else if (Name=="last_played_timestamp")  Fill(Stream_General, 0, General_Played_Last_Date,        To_Text_Date_1601(Variant(Element_Values[1]).To_int64u()/10000));
+                         else if (Name=="play_count")             Fill(Stream_General, 0, General_Played_Count,            Variant(Element_Values[1]).To_int64u());
+                         else if (Name=="added_timestamp")        Fill(Stream_General, 0, General_Added_Date,              To_Text_Date_1601(Variant(Element_Values[1]).To_int64u()/10000));
+                         else if (Name=="replaygain_album_gain")  Fill(Stream_General, 0, General_Album_ReplayGain_Gain,   Variant(Element_Values[1]).To_float64(), 2, true);
+                         else if (Name=="replaygain_album_peak")  Fill(Stream_General, 0, General_Album_ReplayGain_Peak,   Variant(Element_Values[1]).To_float64(), 6, true);
+                         else if (Name=="replaygain_track_gain")  Fill(Stream_Audio,   0, Audio_ReplayGain_Gain,           Variant(Element_Values[1]).To_float64(), 2, true);
+                         else if (Name=="replaygain_track_peak")  Fill(Stream_Audio,   0, Audio_ReplayGain_Peak,           Variant(Element_Values[1]).To_float64(), 6, true);
+                         else if (Name=="tracktotal")             Fill(Stream_General, 0, General_Track_Position_Total,    Element_Values[1], true);
+                         else if (Name=="omg_agenr")              ; //Duplicate of Genre
+                         else if (Name=="omg_albms")              ; //Duplicate of Album
+                         else if (Name=="omg_asgtm")              ; //?
+                         else if (Name=="omg_atpe1")              ; //Duplicate of Title
+                         else if (Name=="omg_tit2s")              ; //Duplicate of Title
+                         else if (Name=="omg_tpe1s")              ; //Duplicate of Artist
+                         else if (Name=="omg_track")              Fill(Stream_General, 0, General_Track_Position,          Element_Values[1], true);
+                         else if (Name=="omg_trlda")              ; //Duplicate of Date
                          else
-                            Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1));
+                            Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]);
                          }
                          break;
         case Elements::TYER : Year=Element_Value; break;
         case Elements::UFID : Fill(Stream_Audio,   0, "UID", Element_Value); break;
         case Elements::USER : Fill(Stream_General, 0, General_TermsOfUse, Element_Value); break;
-        case Elements::USLT : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::USLT : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         case Elements::WCOM : Fill(Stream_General, 0, "Commercial information", Element_Value); break;
         case Elements::WCOP : Fill(Stream_General, 0, "Copyright/Legal information", Element_Value); break;
         case Elements::WOAF : Fill(Stream_General, 0, "Official audio file webpage", Element_Value); break;
@@ -1413,10 +1417,10 @@ void File_Id3v2::Fill_Name()
         case Elements::WORS : Fill(Stream_General, 0, General_Service_Url, Element_Value); break;
         case Elements::WPAY : Fill(Stream_General, 0, "Payment", Element_Value); break;
         case Elements::WPUB : Fill(Stream_General, 0, "Publisher/Url", Element_Value); break;
-        case Elements::WXXX : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::WXXX : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         case Elements::BUF  : break;
         case Elements::CNT  : break;
-        case Elements::COM  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::COM  : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         case Elements::CRA  : break;
         case Elements::CRM  : break;
         case Elements::EQU  : break;
@@ -1437,9 +1441,9 @@ void File_Id3v2::Fill_Name()
         case Elements::TCM  : Fill(Stream_General, 0, "Composer", Element_Value); break;
         case Elements::TCO  :
                               {
-                                if (Element_Value.find(__T('('))==0)
-                                    Element_Value=Element_Value.SubString(__T("("), __T(")")); //Replace (nn) by nn
-                                if (Element_Value==__T("255"))
+                                if (Element_Value.find('(')==0)
+                                    Element_Value=Text_SubString(Element_Value, "(", ")"); //Replace (nn) by nn
+                                if (Element_Value=="255")
                                     Element_Value.clear();
                                 if (!Element_Value.empty())
                                     Fill(Stream_General, 0, General_Genre, Element_Value);
@@ -1464,11 +1468,11 @@ void File_Id3v2::Fill_Name()
         case Elements::TP4  : Fill(Stream_General, 0, "RemixedBy", Element_Value); break;
         case Elements::TPA  :
                               {
-                                ZtringList List; List.Separator_Set(0, __T("/")); List.Write(Element_Value);
-                                if (!List(0).empty())
-                                    Fill(Stream_General, 0, General_Part_Position, List(0));
-                                if (!List(1).empty())
-                                    Fill(Stream_General, 0, General_Part_Position_Total, List(1));
+                                const auto List=Text_Split(Element_Value, '/');
+                                if (List.size()>0 && !List[0].empty())
+                                    Fill(Stream_General, 0, General_Part_Position, List[0]);
+                                if (List.size()>1 && !List[1].empty())
+                                    Fill(Stream_General, 0, General_Part_Position_Total, List[1]);
                               }
                               break;
         case Elements::TPB  : Fill(Stream_General, 0, "Publisher", Element_Value); break;
@@ -1476,11 +1480,11 @@ void File_Id3v2::Fill_Name()
         case Elements::TRD  : Normalize_Date(Element_Value); Fill(Stream_General, 0, "Recorded_Date", Element_Value); break;
         case Elements::TRK  :
                               {
-                                ZtringList List; List.Separator_Set(0, __T("/")); List.Write(Element_Value);
-                                if (!List(0).empty())
-                                    Fill(Stream_General, 0, General_Track_Position, List(0));
-                                if (!List(1).empty())
-                                    Fill(Stream_General, 0, General_Track_Position_Total, List(1));
+                                const auto List=Text_Split(Element_Value, '/');
+                                if (List.size()>0 && !List[0].empty())
+                                    Fill(Stream_General, 0, General_Track_Position, List[0]);
+                                if (List.size()>1 && !List[1].empty())
+                                    Fill(Stream_General, 0, General_Track_Position_Total, List[1]);
                               }
                               break;
         case Elements::TSI  : break;
@@ -1489,28 +1493,28 @@ void File_Id3v2::Fill_Name()
         case Elements::TT2  : Fill(Stream_General, 0, "Track", Element_Value); break;
         case Elements::TT3  : Fill(Stream_General, 0, "Track_More", Element_Value); break;
         case Elements::TXT  : Fill(Stream_General, 0, "Lyricist", Element_Value); break;
-        case Elements::TXX  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::TXX  : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         case Elements::TYE  : Year=Element_Value; break;
         case Elements::UFI  : Fill(Stream_Audio,   0, "UID", Element_Value); break;
-        case Elements::ULT  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::ULT  : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         case Elements::WAF  : break;
         case Elements::WAR  : Fill(Stream_General, 0, General_Service_Url, Element_Value); break;
         case Elements::WAS  : Fill(Stream_General, 0, "Official audio source webpage", Element_Value); break;
         case Elements::WCM  : Fill(Stream_General, 0, "Commercial information", Element_Value); break;
         case Elements::WCP  : Fill(Stream_General, 0, "Copyright/Legal information", Element_Value); break;
         case Elements::WPB  : Fill(Stream_General, 0, "Publisher/Url", Element_Value); break;
-        case Elements::WXX  : Fill(Stream_General, 0, Element_Values(0).To_UTF8().c_str(), Element_Values(1)); break;
+        case Elements::WXX  : Fill(Stream_General, 0, Element_Values[0].c_str(), Element_Values[1]); break;
         default : ;
     }
 }
 
 //---------------------------------------------------------------------------
-void File_Id3v2::Normalize_Date(Ztring& Date)
+void File_Id3v2::Normalize_Date(string& Date)
 {
-    if (Date.size()<=11 || Date[4]!=__T('-') || Date[7]!=__T('-'))
+    if (Date.size()<=11 || Date[4]!='-' || Date[7]!='-')
         return; //Format unknown or without time
-    Date[10]=__T(' '); //could be "T"
-    Date+=__T(" UTC"); //Id3v2 specify a UTC date
+    Date[10]=' '; //could be "T"
+    Date+=" UTC"; //Id3v2 specify a UTC date
 }
 
 //***************************************************************************

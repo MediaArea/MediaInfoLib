@@ -189,7 +189,7 @@ void File_Caf::desc()
     FILLING_BEGIN();
         if (SampleRate)
             Fill(Stream_Audio, 0, Audio_SamplingRate, SampleRate);
-        CodecID_Fill(Ztring().From_CC4(FormatID), Stream_Audio, 0, InfoCodecID_Format_Mpeg4);
+        CodecID_Fill(To_Text_CC4(FormatID), Stream_Audio, 0, InfoCodecID_Format_Mpeg4);
         if (ChannelsPerFrame)
             Fill(Stream_Audio, 0, Audio_Channel_s_, ChannelsPerFrame);
         if (BitsPerChannel)
@@ -216,7 +216,7 @@ void File_Caf::info()
     int32u NumEntries;
     Get_B4 (NumEntries,                                         "NumEntries");
     ZtringList List;
-    std::map<Ztring, Ztring> ListList;
+    std::map<string, string> ListList;
     const int8u* Buffer_Max = Buffer+(size_t)(Buffer_Offset+Element_Size);
     while (Element_Offset<Element_Size)
     {
@@ -228,7 +228,7 @@ void File_Caf::info()
         while (Buffer_End<Buffer_Max && *Buffer_End)
             ++Buffer_End;
 
-        Ztring Key, Value;
+        string Key, Value;
         Get_UTF8(Buffer_Middle-Buffer_Begin, Key,               "Key");
         Skip_B1 (                                               "Zero");
         Get_UTF8(Buffer_End-(Buffer_Middle+1), Value,           "Value");
@@ -241,8 +241,8 @@ void File_Caf::info()
     if (ListList.size()!=NumEntries)
         return;
 
-    for (std::map<Ztring, Ztring>::iterator Item=ListList.begin(); Item!=ListList.end(); ++Item)
-        Fill(Stream_General, 0, Item->first.To_UTF8().c_str(), Item->second);
+    for (std::map<string, string>::iterator Item=ListList.begin(); Item!=ListList.end(); ++Item)
+        Fill(Stream_General, 0, Item->first.c_str(), Item->second);
 }
 
 //---------------------------------------------------------------------------

@@ -291,7 +291,7 @@ void File_Mz::Read_Buffer_Continue()
         Element_Begin1("COFF File Header");
         Get_L2 (Machine,                                        "Machine"); Param_Info1(Mz_Machine(Machine));
         Get_L2 (NumberOfSections,                               "NumberOfSections");
-        Get_L4 (TimeDateStamp,                                  "TimeDateStamp"); Param_Info1(Ztring().Date_From_Seconds_1970(TimeDateStamp));
+        Get_L4 (TimeDateStamp,                                  "TimeDateStamp"); Param_Info1(To_Text_Date(TimeDateStamp));
         Skip_L4(                                                "PointerToSymbolTable");
         Skip_L4(                                                "NumberOfSymbols");
         Get_L2 (SizeOfOptionalHeader,                           "SizeOfOptionalHeader");
@@ -433,11 +433,11 @@ void File_Mz::Read_Buffer_Continue()
         Fill(Stream_General, 0, General_Format_Profile, Mz_Machine(Machine));
         if (TimeDateStamp)
         {
-            Ztring Time=Ztring().Date_From_Seconds_1970(TimeDateStamp);
+            string Time=To_Text_Date(TimeDateStamp);
             if (!Time.empty())
             {
-                Time.FindAndReplace(__T("UTC "), __T(""));
-                Time+=__T(" UTC");
+                Text_Remove(Time, "UTC ");
+                Time+=" UTC";
             }
             Fill(Stream_General, 0, General_Encoded_Date, Time);
         }
@@ -575,7 +575,7 @@ void File_Mz::Parse_Resources(size_t Depth) {
     for (int16u i = 0; i < num_name; ++i) {
         Element_Begin1("Resource Directory Entry");
         int32u NameOffset, OffsetToDirectory;
-        Ztring name;
+        string name;
         Get_L4(NameOffset,                                      "NameOffset");
         Get_L4(OffsetToDirectory,                               "OffsetToDirectory");
         bool DataIsDirectory = OffsetToDirectory & (1U << 31);
@@ -640,7 +640,7 @@ void File_Mz::Parse_Resources(size_t Depth) {
         Skip_L4(                                                "CodePage");
         Skip_L4(                                                "Reserved");
         Element_End0();
-        if (resource_name_ != Named_Resource.end() && resource_name_->second == __T("BOOTMGRSECURITYVERSIONNUMBER")) {
+        if (resource_name_ != Named_Resource.end() && resource_name_->second == "BOOTMGRSECURITYVERSIONNUMBER") {
             if (OffsetToData > rsrc.virtual_address && OffsetToData < rsrc.virtual_address + rsrc.size) {
                 Element_Offset = ((int64u)OffsetToData - rsrc.virtual_address + rsrc.offset) - Buffer_Offset - File_Offset;
                 if (Element_Offset > Element_Size) Element_Offset = Element_Size;
@@ -705,7 +705,7 @@ bool File_Mz::Parse_StringFileInfo(int8u level) {
             return Buffer_Current - Buffer_Begin;
         };
     int16u wLength, wValueLength;
-    Ztring szKey, Value;
+    string szKey, Value;
     Get_L2 (wLength,                                            "wLength");
     auto Offset_End = Element_Offset + wLength - 2;
     if (Offset_End > Element_Size)
@@ -715,7 +715,7 @@ bool File_Mz::Parse_StringFileInfo(int8u level) {
     Get_UTF16L(SizeUpTo0_16(), szKey,                           "szKey");
     if (2 <= Element_Size - Element_Offset) Element_Offset += 2;
     Skip_XX((~(File_Offset + Buffer_Offset + Element_Offset) + 1) & 3, "Padding");
-    if (szKey == __T("StringFileInfo")) {
+    if (szKey == "StringFileInfo") {
         Element_Name("StringFileInfo");
         Element_Begin1("StringTable");
         Parse_StringFileInfo(1);
@@ -736,7 +736,7 @@ bool File_Mz::Parse_StringFileInfo(int8u level) {
     FILLING_BEGIN();
     if (level == 2) {
         string Key;
-        string szKey_utf8{ szKey.To_UTF8() };
+        string szKey_utf8{ szKey };
         if (szKey_utf8 == "CompanyName") Key = "Software_CompanyName";
         else if (szKey_utf8 == "FileDescription") Key = "Software_Description";
         else if (szKey_utf8 == "FileVersion") Key = "Software_Version";

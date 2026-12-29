@@ -615,7 +615,7 @@ void File_Hevc::Streams_Finish()
         T35_Pictures_Fill();
     #endif //defined(MEDIAINFO_T35_YES)
 
-    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve(Stream_Video, 0, Video_Format_Profile).rfind(__T("Multiview Main"), 0)==0)
+    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve_Value(Stream_Video, 0, Video_Format_Profile).To_UTF8().rfind("Multiview Main", 0)==0)
         DV_RPU_data.Profile_Forced=20; //Dolby Vision profile 20 is MV-HEVC with 3D reference displays, the RPU has the signature of the single view equivalent
     DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_HEVC);
 
@@ -2941,10 +2941,10 @@ void File_Hevc::sei_message_user_data_unregistered_Ateme(int32u payloadSize)
     Get_UTF8 (payloadSize, Encoded_Library,                     "Library name");
 
     //Encoded_Library
-    if (Encoded_Library.find(__T("ATEME "))==0)
+    if (Encoded_Library.find("ATEME ")==0)
     {
-        size_t Pos=Encoded_Library.find_first_of(__T("0123456789"));
-        if (Pos!=std::string::npos && Encoded_Library[Pos-1]==__T(' '))
+        size_t Pos=Encoded_Library.find_first_of("0123456789");
+        if (Pos!=std::string::npos && Encoded_Library[Pos-1]==' ')
         {
             Encoded_Library_Name=Encoded_Library.substr(0, Pos-1);
             Encoded_Library_Version=Encoded_Library.substr(Pos);
@@ -2978,7 +2978,7 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
             Encoded_Library_Settings.clear();
             while (Options_Pos_Before!=Data.size())
             {
-                size_t Options_Pos=Data.find(__T(' '), Options_Pos_Before);
+                size_t Options_Pos=Data.find(' ', Options_Pos_Before);
                 if (Options_Pos==std::string::npos)
                     Options_Pos=Data.size();
                 string option;
@@ -3001,8 +3001,8 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
                 if (option!="options:" && !(!option.empty() && option[0]>='0' && option[0]<='9') && option.find("fps=")!=0 && option.find("bitdepth=")!=0) //Ignoring redundant information e.g. width, height, frame rate, bit depth
                 {
                     if (!Encoded_Library_Settings.empty())
-                        Encoded_Library_Settings+=__T(" / ");
-                    Encoded_Library_Settings+=Ztring().From_UTF8(option.c_str());
+                        Encoded_Library_Settings+=" / ";
+                    Encoded_Library_Settings+=Text_FromUTF8(option.c_str());
                 }
             }
             Element_End0();
@@ -3021,19 +3021,19 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
                     Value.erase(Value.begin());
                 while (!Value.empty() && Value[Value.size()-1]<0x30)
                     Value.erase(Value.end()-1);
-                size_t Value_Pos=Value.find(__T(' '));
+                size_t Value_Pos=Value.find(' ');
                 if (Value_Pos!=string::npos)
                     Value.resize(Value_Pos);
-                Encoded_Library.From_UTF8(Value.c_str());
+                Encoded_Library=Text_FromUTF8(Value.c_str());
             }
-            if (Loop==1 && Encoded_Library.find(__T("x265"))==0)
+            if (Loop==1 && Encoded_Library.find("x265")==0)
             {
                 size_t Value_Pos=Value.find(" 8bpp");
                 if (Value_Pos!=string::npos)
                     Value.resize(Value_Pos);
 
-                Encoded_Library+=__T(" - ");
-                Encoded_Library+=Ztring().From_UTF8(Value.c_str());
+                Encoded_Library+=" - ";
+                Encoded_Library+=Text_FromUTF8(Value.c_str());
             }
         }
         Data_Pos_Before=Data_Pos;
@@ -3048,10 +3048,10 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
     while (Data_Pos_Before!=Data.size());
 
     //Encoded_Library
-    if (Encoded_Library.find(__T("x265 - "))==0)
+    if (Encoded_Library.find("x265 - ")==0)
     {
-        Encoded_Library_Name=__T("x265");
-        Encoded_Library_Version=Encoded_Library.SubString(__T("x265 - "), Ztring());
+        Encoded_Library_Name="x265";
+        Encoded_Library_Version=Text_SubString(Encoded_Library, "x265 - ", "");
     }
     else
         Encoded_Library_Name=Encoded_Library;

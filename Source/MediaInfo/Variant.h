@@ -3131,11 +3131,100 @@ inline std::string Text_LowerCase(const std::string& Text)
     }
     return ToReturn;
 }
+inline std::string Text_UpperCase(const std::string& Text)
+{
+    std::string ToReturn(Text);
+    for (auto& Character : ToReturn)
+    {
+        if ((unsigned char)Character>=0x80)
+            return Variant(Variant::To_Ztring(Text).MakeUpperCase()).To_UTF8();
+        if (Character>='a' && Character<='z')
+            Character-='a'-'A';
+    }
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+// First occurrence of a part of a text, trailing characters
+inline void Text_Remove(std::string& Text, const char* ToRemove)
+{
+    const size_t Pos=Text.find(ToRemove);
+    if (Pos!=std::string::npos)
+        Text.erase(Pos, strlen(ToRemove));
+}
+inline void Text_Replace(std::string& Text, const std::string& ToFind, const std::string& ReplaceBy) //The first one only
+{
+    const size_t Pos=ToFind.empty()?std::string::npos:Text.find(ToFind);
+    if (Pos!=std::string::npos)
+        Text.replace(Pos, ToFind.size(), ReplaceBy);
+}
+inline void Text_Replace_All(std::string& Text, const std::string& ToFind, const std::string& ReplaceBy)
+{
+    size_t Pos=ToFind.empty()?std::string::npos:Text.find(ToFind);
+    if (Pos==std::string::npos)
+        return;
+    std::string Result;
+    Result.reserve(Text.size());
+    size_t Begin=0;
+    do
+    {
+        Result.append(Text, Begin, Pos-Begin);
+        Result+=ReplaceBy;
+        Begin=Pos+ToFind.size();
+        Pos=Text.find(ToFind, Begin);
+    }
+    while (Pos!=std::string::npos);
+    Result.append(Text, Begin, std::string::npos);
+    Text.swap(Result);
+}
 inline void Text_TrimRight(std::string& Text, char ToRemove)
 {
     const size_t Last=Text.find_last_not_of(ToRemove);
     Text.resize(Last==std::string::npos?0:(Last+1)); //No overflow of the size, MSVC with /sdl saturates it
 }
+inline std::string Text_Trim(const std::string& Text)
+{
+    const size_t Begin=Text.find_first_not_of(' ');
+    return Begin==std::string::npos?std::string():Text.substr(Begin, Text.find_last_not_of(' ')+1-Begin);
+}
+
+//---------------------------------------------------------------------------
+// Between the first Begin and the End after it (up to the end if End is empty), empty if one of them is not there
+inline std::string Text_SubString(const std::string& Text, const std::string& Begin, const std::string& End)
+{
+    size_t Pos=Text.find(Begin);
+    if (Pos==std::string::npos)
+        return std::string();
+    Pos+=Begin.size();
+    if (End.empty())
+        return Text.substr(Pos);
+    const size_t Pos_End=Text.find(End, Pos);
+    return Pos_End==std::string::npos?std::string():Text.substr(Pos, Pos_End-Pos);
+}
+
+//---------------------------------------------------------------------------
+// hh:mm:ss.mmm (hours are modulo 256, as Ztring), and dates
+inline std::string To_Text_Duration(int64u Milliseconds)
+{
+    const int64u Seconds=Milliseconds/1000;
+    const int64u Values[]={(int8u)(Seconds/3600), Seconds/60-(int64u)(int8u)(Seconds/3600)*60, Seconds%60, Milliseconds%1000};
+    std::string ToReturn;
+    for (size_t Pos=0; Pos<4; Pos++)
+    {
+        const std::string Value=To_Text(Values[Pos]);
+        const size_t Size=Pos==3?3:2;
+        if (Pos)
+            ToReturn+=Pos==3?'.':':';
+        if (Value.size()<Size)
+            ToReturn.append(Size-Value.size(), '0');
+        ToReturn+=Value;
+    }
+    return ToReturn;
+}
+inline std::string To_Text_Duration(int64s Milliseconds) {return Milliseconds<0?('-'+To_Text_Duration((int64u)0-(int64u)Milliseconds)):To_Text_Duration((int64u)Milliseconds);}
+inline std::string To_Text_Date(int64s Seconds_1970) {return Ztring().Date_From_Seconds_1970(Seconds_1970).To_UTF8();}
+inline std::string To_Text_Date(const std::string& Date) {return Ztring().Date_From_String(Date.c_str(), Date.size()).To_UTF8();} //From a date in another format
+inline std::string To_Text_Date_1601(int64u Milliseconds_1601) {return Ztring().Date_From_Milliseconds_1601(Milliseconds_1601).To_UTF8();}
 
 //---------------------------------------------------------------------------
 // Items of a text separated by " / ", with the result of ZtringList (an empty item at the end is not kept, quotes)
@@ -3161,21 +3250,42 @@ inline std::vector<std::string> Text_Split(const std::string& Text)
     }
     return ToReturn;
 }
-inline std::string Text_Join(const std::vector<std::string>& Items)
+inline std::vector<std::string> Text_Split(const std::string& Text, char Separator, size_t Count_Max=(size_t)-1) //Without quotes
+{
+    std::vector<std::string> ToReturn;
+    for (size_t Pos=0; Pos<Text.size(); )
+    {
+        size_t End=ToReturn.size()+1<Count_Max?Text.find(Separator, Pos):std::string::npos;
+        if (End==std::string::npos)
+            End=Text.size();
+        ToReturn.push_back(Text.substr(Pos, End-Pos));
+        Pos=End+1;
+    }
+    return ToReturn;
+}
+inline size_t Text_Find_NoCase(const std::vector<std::string>& Items, const std::string& Item) //Same without looking at the case
+{
+    const std::string Item_Lower=Text_LowerCase(Item);
+    for (size_t Pos=0; Pos<Items.size(); Pos++)
+        if (Text_LowerCase(Items[Pos])==Item_Lower)
+            return Pos;
+    return (size_t)-1;
+}
+inline std::string Text_Join(const std::vector<std::string>& Items, const char* Separator=" / ")
 {
     std::string ToReturn;
     for (size_t Pos=0; Pos<Items.size(); Pos++)
     {
-        if (Items[Pos].find_first_of("\"\r\n")!=std::string::npos || Items[Pos].find(" / ")!=std::string::npos)
+        if (Items[Pos].find_first_of("\"\r\n")!=std::string::npos || Items[Pos].find(Separator)!=std::string::npos)
         {
             ZtringList List;
-            List.Separator_Set(0, __T(" / "));
+            List.Separator_Set(0, Variant::To_Ztring(Separator));
             for (const auto& Item : Items)
                 List.push_back(Variant::To_Ztring(Item));
             return Variant(List.Read()).To_UTF8();
         }
         if (Pos)
-            ToReturn+=" / ";
+            ToReturn+=Separator;
         ToReturn+=Items[Pos];
     }
     return ToReturn;

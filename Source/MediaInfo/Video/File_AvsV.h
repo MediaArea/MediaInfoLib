@@ -71,10 +71,10 @@ private :
     size_t Interlaced_Bottom;
 
     //From user_data
-    Ztring Library;
-    Ztring Library_Name;
-    Ztring Library_Version;
-    Ztring Library_Date;
+    std::string Library;
+    std::string Library_Name;
+    std::string Library_Version;
+    std::string Library_Date;
 
     //Temp
     int32u  bit_rate;                           //From video_sequence_start

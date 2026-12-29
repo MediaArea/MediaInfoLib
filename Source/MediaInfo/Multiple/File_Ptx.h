@@ -45,7 +45,7 @@ private :
 
     //Buffer - File header
     bool FileHeader_Begin();
-    static bool Is_FileName_Exception(const Ztring& FileName);
+    static bool Is_FileName_Exception(const std::string& FileName);
 };
 
 } //NameSpace

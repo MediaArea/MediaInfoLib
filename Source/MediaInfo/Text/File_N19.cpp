@@ -479,7 +479,7 @@ void File_N19::FileHeader_Parse()
     Element_Name("General Subtitle Information");
 
     //Parsing
-    Ztring OPT, OET, TPT, TET, TN, TCO, SLR, PUB, EN, ECD;
+    string OPT, OET, TPT, TET, TN, TCO, SLR, PUB, EN, ECD;
     int64u DFC, CD, RD, TNB, TNS, TCP, TCF;
     int32u CPN, CO;
     int16u CCT, LC, RN, MNC, MNR;
@@ -521,9 +521,11 @@ void File_N19::FileHeader_Parse()
 
         Accept("N19");
 
+        for (auto Value : {&OPT, &OET, &TN, &TCO, &SLR, &EN, &ECD, &PUB})
+            *Value=Text_Trim(*Value);
         Fill(Stream_General, 0, General_Format, "N19");
-        Fill(Stream_General, 0, General_Title, OPT.Trim());
-        if (OPT!=OET.Trim())
+        Fill(Stream_General, 0, General_Title, OPT);
+        if (OPT!=OET)
             Fill(Stream_General, 0, General_Title, OET);
         if (RN!=0x2030 && RN!=0x3030)
         {
@@ -538,16 +540,16 @@ void File_N19::FileHeader_Parse()
                 Fill(Stream_General, 0, "Revision", RN_Text);
             }
         }
-        Fill(Stream_General, 0, General_EncodedBy, TN.Trim());
-        Fill(Stream_General, 0, General_EncodedBy, TCO.Trim());
+        Fill(Stream_General, 0, General_EncodedBy, TN);
+        Fill(Stream_General, 0, General_EncodedBy, TCO);
         Fill(Stream_General, 0, General_Encoded_Date, N19_YYMMDD_String(CD));
         Fill(Stream_General, 0, General_Tagged_Date, N19_YYMMDD_String(RD));
-        Fill(Stream_General, 0, General_CatalogNumber, SLR.Trim());
-        Fill(Stream_General, 0, General_Country, Ztring().From_CC3(CO).MakeUpperCase());
-        Fill(Stream_General, 0, General_EditedBy, EN.Trim());
-        if (EN!=ECD.Trim())
+        Fill(Stream_General, 0, General_CatalogNumber, SLR);
+        Fill(Stream_General, 0, General_Country, Text_UpperCase(To_Text_CC3(CO)));
+        Fill(Stream_General, 0, General_EditedBy, EN);
+        if (EN!=ECD)
             Fill(Stream_General, 0, General_EditedBy, ECD);
-        Fill(Stream_General, 0, General_Publisher, PUB.Trim());
+        Fill(Stream_General, 0, General_Publisher, PUB);
         auto CPN0=(char)(CPN>>16);
         auto CPN1=(char)(CPN>> 8);
         auto CPN2=(char)(CPN    );
@@ -604,7 +606,7 @@ void File_N19::FileHeader_Parse()
             for (int8u Row_Pos=0; Row_Pos<Row_Max; ++Row_Pos)
             {
                 Row_Values[Row_Pos]=new wchar_t[Column_Max+1];
-                Row_Values[Row_Pos][Column_Max]=__T('\0');
+                Row_Values[Row_Pos][Column_Max]='\0';
             }
         #endif //MEDIAINFO_DEMUX
         if (TCS!=0x31)
@@ -641,14 +643,14 @@ void File_N19::Header_Parse()
 {
     //Filling
     Header_Fill_Size(128);
-    Header_Fill_Code2(0, __T("TTI"));
+    Header_Fill_Code2(0, "TTI");
 }
 
 //---------------------------------------------------------------------------
 void File_N19::Data_Parse()
 {
     //Parsing
-    Ztring TF;
+    string TF_Text;
     int32u TCI, TCO;
     int8u  EBN, VP, JC;
     Skip_B1   (                                                 "SGN - Subtitle Group Number");
@@ -671,16 +673,17 @@ void File_N19::Data_Parse()
     switch (CharSet)
     {
         case 0 :        //Latin ISO 6937-2
-                        Get_ISO_6937_2(112, TF,                 "TF - Text Field");
+                        Get_ISO_6937_2(112, TF_Text,            "TF - Text Field");
                         break;
         case 1 :        //Latin ISO 8859-5
-                        Get_ISO_8859_5(112, TF,                 "TF - Text Field");
+                        Get_ISO_8859_5(112, TF_Text,            "TF - Text Field");
                         break;
         default:
                         //Not yet supported, basic default
-                        Get_ISO_8859_1(112, TF,                 "TF - Text Field");
+                        Get_ISO_8859_1(112, TF_Text,            "TF - Text Field");
     }
     //Count
+    Ztring TF=Variant::To_Ztring(TF_Text); //One item per character, for the control codes and the display cells
     TF.TrimRight((Char)0x8F);
     if (EBN<0xF0 || EBN==0xFF)
     {
@@ -745,7 +748,7 @@ void File_N19::Data_Parse()
             int8u Row_Pos=0;
             for (; Row_Pos<Row_Max; ++Row_Pos)
                 for (int8u Column_Pos=0; Column_Pos<Column_Max; ++Column_Pos)
-                    Row_Values[Row_Pos][Column_Pos]=__T(' ');
+                    Row_Values[Row_Pos][Column_Pos]=' ';
 
             if (TCO_Previous!=(int32u)-1 && TCI!=TCO_Previous)
             {

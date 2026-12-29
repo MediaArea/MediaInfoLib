@@ -147,11 +147,11 @@ protected :
 
     //Temp
     hdr                                 HDR;
-    Ztring                              Encoded_Library;
-    Ztring                              Encoded_Library_Name;
-    Ztring                              Encoded_Library_Version;
-    Ztring                              Encoded_Library_Date;
-    Ztring                              Encoded_Library_Settings;
+    std::string                         Encoded_Library;
+    std::string                         Encoded_Library_Name;
+    std::string                         Encoded_Library_Version;
+    std::string                         Encoded_Library_Date;
+    std::string                         Encoded_Library_Settings;
     std::string                              maximum_content_light_level;
     std::string                              maximum_frame_average_light_level;
     float64                             ambient_viewing_environment_illuminance;

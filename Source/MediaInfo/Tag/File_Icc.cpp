@@ -549,8 +549,8 @@ void File_Icc::Streams_Finish()
     }
 
     //Profile description, if the same as the color primaries
-    const auto& Description=Retrieve(StreamKind, 0, "colour_primaries_ICC_Description");
-    if (!Description.empty() && Description==Retrieve(StreamKind, 0, "colour_primaries"))
+    const auto& Description=Retrieve_Value(StreamKind, 0, "colour_primaries_ICC_Description").To_UTF8();
+    if (!Description.empty() && Description==Retrieve_Value(StreamKind, 0, "colour_primaries").To_UTF8())
         Clear(StreamKind, 0, "colour_primaries_ICC_Description");
 }
 
@@ -764,7 +764,7 @@ void File_Icc::cicp(int32u Format, int32u Size)
 //---------------------------------------------------------------------------
 void File_Icc::cprt(int32u Format, int32u Size)
 {
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::text: Skip_text(Size); break;
@@ -777,7 +777,7 @@ void File_Icc::cprt(int32u Format, int32u Size)
 void File_Icc::desc(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -795,7 +795,7 @@ void File_Icc::desc(int32u Format, int32u Size)
 void File_Icc::dmdd(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -808,7 +808,7 @@ void File_Icc::dmdd(int32u Format, int32u Size)
 void File_Icc::dmnd(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -821,7 +821,7 @@ void File_Icc::dmnd(int32u Format, int32u Size)
 void File_Icc::vued(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -899,7 +899,7 @@ void File_Icc::Get_para(int32u Size, size_t Pos)
 }
 
 //---------------------------------------------------------------------------
-void File_Icc::Get_desc(int32u Size, Ztring& Value)
+void File_Icc::Get_desc(int32u Size, string& Value)
 {
     if (Size<4)
         return;
@@ -911,7 +911,7 @@ void File_Icc::Get_desc(int32u Size, Ztring& Value)
 }
 
 //---------------------------------------------------------------------------
-void File_Icc::Get_mluc(int32u Size, Ztring& Value)
+void File_Icc::Get_mluc(int32u Size, string& Value)
 {
     if (Size<8)
         return;
@@ -932,7 +932,7 @@ void File_Icc::Get_mluc(int32u Size, Ztring& Value)
         Lengths.push_back(Length);
         Element_End0();
     }
-    Ztring Desc;
+    string Desc;
     for (int32u i=0; i<Count; i++)
     {
         Get_UTF16B (Lengths[i], Desc,                           "Description");
