@@ -1499,30 +1499,10 @@ void File_Dts::Streams_Fill()
     string DtsXBedChannelPositions2;
     size_t DtsXBedChannelCount=0;
 
-    // IMAX DTS:X
-    if (Presence[presence_Extended_IMAX])
-    {
-        Data[Profiles].push_back("IMAX");
-        Streams_Fill_Extension();
-        if (DtsXObjectCount)
-        {
-            Data[NumberOfDynamicObjects].assign(1, To_Text(DtsXObjectCount));
-        }
-        Data[BitRate].pop_back();
-        Data[BitRate_Mode].pop_back();
-        Data[BitRate].push_back("Unknown");
-        Data[BitRate_Mode].push_back("VBR");
-        if (Presence[presence_Extended_XLL])
-        {
-            Data[Compression_Mode].pop_back();
-            Data[Compression_Mode].push_back("Lossless");
-        }
-    }
-
-    // DTS:X
+    // DTS:X, IMAX is a flag of it
     if (Presence[presence_Extended_X])
     {
-        Data[Profiles].push_back("X");
+        Data[Profiles].push_back(Presence[presence_Extended_IMAX]?"X IMAX":"X");
         Streams_Fill_Extension();
         if (DtsXSupplementalChannelCount && HD_SpeakerActivityMask_IsSet &&!Data[ChannelLayout].back().empty() && !Data[Channels].back().empty())
         {
@@ -1536,17 +1516,12 @@ void File_Dts::Streams_Fill()
             DtsXBedChannelPositions2=DTS_HD_SpeakerActivityMask2(Extension_SpeakerActivityMask|SupplementalMask);
             DtsXBedChannelCount=Variant(Data[Channels].back()).To_int64u()+DtsXSupplementalChannelCount;
 
-            for (int8u pos = 0; pos < (Presence[presence_Extended_IMAX] ? 2 : 1); ++pos) {
-                for (const auto Kind : {Channels, ChannelLayout, ChannelPositions, ChannelPositions2})
-                    if (Data[Kind].size()<=pos)
-                        Data[Kind].resize(pos+1);
-                Data[Channels][pos]=To_Text(DtsXBedChannelCount, 10);
-                Data[ChannelLayout][pos]=DtsXBedChannelConfiguration;
-                if (!DtsXBedChannelPositions.empty())
-                    Data[ChannelPositions][pos]=DtsXBedChannelPositions;
-                if (!DtsXBedChannelPositions2.empty())
-                    Data[ChannelPositions2][pos]=DtsXBedChannelPositions2;
-            }
+            Data[Channels].back()=To_Text(DtsXBedChannelCount, 10);
+            Data[ChannelLayout].back()=DtsXBedChannelConfiguration;
+            if (!DtsXBedChannelPositions.empty())
+                Data[ChannelPositions].back()=DtsXBedChannelPositions;
+            if (!DtsXBedChannelPositions2.empty())
+                Data[ChannelPositions2].back()=DtsXBedChannelPositions2;
         }
         if (DtsXObjectCount)
         {

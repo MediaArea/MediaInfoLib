@@ -607,7 +607,7 @@ string HighestFormat(stream_t StreamKind, size_t Parameter, const Variant& Strea
     static const char* LCSBRPSESBR="LC SBR PS eSBR";
     static const char* LTP="LTP";
     static const char* X="X";
-    static const char* IMAX="IMAX";
+    static const char* XIMAX="X IMAX";
     static const char* MA="MA";
     static const char* Main="Main";
     static const char* MLP="MLP";
@@ -878,7 +878,7 @@ string HighestFormat(stream_t StreamKind, size_t Parameter, const Variant& Strea
                         else
                             Value="DTS:X";
                     }
-                    else if (Profile==IMAX)
+                    else if (Profile==XIMAX)
                     {
                         if (HasXLL)
                             Value="DTS-HD MA + IMAX Enhanced";
