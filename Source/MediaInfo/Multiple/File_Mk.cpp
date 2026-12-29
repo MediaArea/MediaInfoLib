@@ -616,8 +616,34 @@ static const int32u Mk_CRC32_Table[256] =
 };
 
 //---------------------------------------------------------------------------
+// Slicing-by-8: 8 bytes per loop, table N is the CRC of a byte followed by N zero bytes
+struct mk_crc32_slices
+{
+    int32u Table[8][256];
+    mk_crc32_slices()
+    {
+        for (size_t i=0; i<256; i++)
+        {
+            Table[0][i]=Mk_CRC32_Table[i];
+            for (size_t Slice=1; Slice<8; Slice++)
+                Table[Slice][i]=(Table[Slice-1][i]>>8)^Mk_CRC32_Table[Table[Slice-1][i]&0xFF];
+        }
+    }
+};
 static void Matroska_CRC32_Compute(int32u &CRC32, const int8u* Buffer_Current, const int8u* Buffer_End)
 {
+    if (Buffer_End>Buffer_Current && Buffer_End-Buffer_Current>=64)
+    {
+        static const mk_crc32_slices Slices;
+        const auto& T=Slices.Table;
+        for (; Buffer_End-Buffer_Current>=8; Buffer_Current+=8)
+        {
+            const int32u A=CRC32^LittleEndian2int32u(Buffer_Current);
+            const int32u B=LittleEndian2int32u(Buffer_Current+4);
+            CRC32=T[7][A&0xFF]^T[6][(A>>8)&0xFF]^T[5][(A>>16)&0xFF]^T[4][A>>24]
+                 ^T[3][B&0xFF]^T[2][(B>>8)&0xFF]^T[1][(B>>16)&0xFF]^T[0][B>>24];
+        }
+    }
     while (Buffer_Current<Buffer_End)
         CRC32 = (CRC32 >> 8) ^ Mk_CRC32_Table[(CRC32 & 0xFF) ^ *Buffer_Current++];
 }
