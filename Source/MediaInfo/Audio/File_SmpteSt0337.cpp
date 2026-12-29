@@ -471,7 +471,7 @@ size_t File_SmpteSt0337::Read_Buffer_Seek (size_t Method, int64u Value, int64u I
         if (!MiOpenResult)
             return 0;
 
-        FrameRate=MI.Get(Stream_Audio, 0, __T("FrameRate")).To_float64();
+        FrameRate=MI.Retrieve(Stream_Audio, 0, "FrameRate").To_float64();
 
         Duration_Detected=true;
     }

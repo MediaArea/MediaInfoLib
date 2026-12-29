@@ -685,7 +685,7 @@ void File_Bdmv::BDMV()
             MIs[Pos]->Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
             MIs[Pos]->Option(__T("File_IsReferenced"), __T("1"));
             MIs[Pos]->Open(List[Pos]);
-            int64u Duration=Ztring(MIs[Pos]->Get(Stream_General, 0, General_Duration)).To_int64u();
+            int64u Duration=MIs[Pos]->Retrieve(Stream_General, 0, General_Duration).To_int64u();
             if (Duration>MaxDuration)
             {
                 MaxDuration=Duration;
@@ -1519,12 +1519,12 @@ void File_Bdmv::Mpls_PlayList_SubPlayItem(int8u SubPath_type, int16u Pos)
                         Ztring Format_Profile=Retrieve(Stream_Video, Pos, Video_Format_Profile);
                         Ztring BitRate=Retrieve(Stream_Video, Pos, Video_BitRate);
                         Ztring Source=Retrieve(Stream_Video, Pos, "Source");
-                        Fill(Stream_Video, Pos, Video_ID, MI.Get(Stream_Video, 0, Video_ID)+__T(" / ")+ID, true);
-                        Fill(Stream_Video, Pos, Video_ID_String, MI.Get(Stream_Video, 0, Video_ID_String)+__T(" / ")+ID_String, true);
+                        Fill(Stream_Video, Pos, Video_ID, MI.Retrieve(Stream_Video, 0, Video_ID).To_Ztring()+__T(" / ")+ID, true);
+                        Fill(Stream_Video, Pos, Video_ID_String, MI.Retrieve(Stream_Video, 0, Video_ID_String).To_Ztring()+__T(" / ")+ID_String, true);
                         if (!Format_Profile.empty())
-                            Fill(Stream_Video, Pos, Video_Format_Profile, MI.Get(Stream_Video, 0, Video_Format_Profile)+__T(" / ")+Format_Profile, true);
+                            Fill(Stream_Video, Pos, Video_Format_Profile, MI.Retrieve(Stream_Video, 0, Video_Format_Profile).To_Ztring()+__T(" / ")+Format_Profile, true);
                         if (!BitRate.empty())
-                            Fill(Stream_Video, Pos, Video_BitRate, Ztring::ToZtring(BitRate.To_int32u()+MI.Get(Stream_Video, 0, Video_BitRate).To_int32u())+__T(" / ")+BitRate, true);
+                            Fill(Stream_Video, Pos, Video_BitRate, Ztring::ToZtring(BitRate.To_int32u()+MI.Retrieve(Stream_Video, 0, Video_BitRate).To_int32u())+__T(" / ")+BitRate, true);
                         if (!Source.empty())
                             Fill(Stream_Video, Pos, "Source", __T("../STREAM/")+Clip_Information_file_name+__T(".m2ts / ")+Source, true);
                     }

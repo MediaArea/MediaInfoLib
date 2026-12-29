@@ -159,6 +159,7 @@ public:
     ~Variant() {if (IsHeap()) Release();}
     Variant& operator=(const Variant& v) {if (this!=&v) {Variant Temp(v); swap(Temp);} return *this;}
     Variant& operator=(Variant&& v) noexcept {if (this!=&v) {if (IsHeap()) Release(); W=v.W; v.W=0;} return *this;}
+    Variant Detached() const {Variant v; v.W=W; if (IsHeap()) v.Copy_Heap(false); return v;} //Copy without anything shared with this value, for another thread or out of the lock
     void swap(Variant& v) noexcept {int64u Temp=W; W=v.W; v.W=Temp;}
     void clear() {if (IsHeap()) Release(); W=0;}
 
@@ -453,7 +454,7 @@ private:
     //Helpers
     [[noreturn]] static void Fail_Size(); //A size which can not be allocated
     static void* Block_New(size_t Size);
-    void Copy_Heap();
+    void Copy_Heap(bool Share=true);
     void Release();
     void Set_Int(int64s v) {if (v>=-Int_Limit && v<Int_Limit) W=((int64u)v<<Int_Shift)|Tag_Int; else Set_Int_Out(v);}
     void Set_UInt(int64u v) {if (v<(int64u)Int_Limit) W=(v<<Int_Shift)|Tag_Int; else Set_UInt_Out(v);}
@@ -1121,17 +1122,17 @@ inline void* Variant::Block_New(size_t Size)
 }
 
 //---------------------------------------------------------------------------
-inline void Variant::Copy_Heap()
+inline void Variant::Copy_Heap(bool Share)
 {
     switch (Tag())
     {
         case Tag_String:
             {
             string_block* B=String_Block();
-            if (B->Count!=(int32u)-1)
+            if (Share && B->Count!=(int32u)-1)
                 B->Count++;
             else
-                memcpy(Set_String(B->Size), String_Data(B), B->Size); //Too many users for a count, new block
+                memcpy(Set_String(B->Size), String_Data(B), B->Size); //Not shared or too many users for a count, new block
             }
             break;
         case Tag_List:
@@ -1142,11 +1143,11 @@ inline void Variant::Copy_Heap()
             object_block* B=Object_Block();
             if (B->Kind==Object_Table)
                 Table_Copy();
-            else if (B->Count!=(int32u)-1)
+            else if (Share && B->Count!=(int32u)-1)
                 B->Count++;
             else
             {
-                //Too many users for a count, new block
+                //Not shared or too many users for a count, new block
                 int8u Bits_=B->Bits;
                 W=Object_New((object)B->Kind, B->Decimals, B+1, Object_Size(B->Kind));
                 Object_Block()->Bits=Bits_;

@@ -40,18 +40,18 @@ extern MediaInfo_Config Config;
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring PBCore_MediaType(MediaInfo_Internal &MI)
+string PBCore_MediaType(MediaInfo_Internal &MI)
 {
          if (MI.Count_Get(Stream_Video))
-        return __T("Video");
+        return "Video";
     else if (MI.Count_Get(Stream_Audio))
-        return __T("Sound");
+        return "Sound";
     else if (MI.Count_Get(Stream_Image))
-        return __T("Static Image");
+        return "Static Image";
     else if (MI.Count_Get(Stream_Text))
-        return __T("Text");
+        return "Text";
     else
-        return Ztring();
+        return string();
 }
 
 //***************************************************************************
@@ -76,32 +76,32 @@ Export_PBCore::~Export_PBCore ()
 void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos)
 {
     //Menu: only if TimeCode
-    if (StreamKind==Stream_Menu && MI.Get(Stream_Menu, StreamPos, Menu_Format)!=__T("TimeCode"))
+    if (StreamKind==Stream_Menu && MI.Retrieve(Stream_Menu, StreamPos, Menu_Format)!="TimeCode")
         return;
 
     //essenceTrackType
-    Ztring essenceTrackType;
+    string essenceTrackType;
     switch (StreamKind)
     {
         case Stream_Video:
-                            essenceTrackType=__T("Video");
+                            essenceTrackType="Video";
                             break;
         case Stream_Audio:
-                            essenceTrackType=__T("Audio");
+                            essenceTrackType="Audio";
                             break;
         case Stream_Text:
                             {
-                            Ztring Format=MI.Get(Stream_Text, StreamPos, Text_Format);
-                            if (Format==__T("EIA-608") || Format==__T("EIA-708"))
-                                essenceTrackType=__T("CC");
+                            string Format=MI.Retrieve(Stream_Text, StreamPos, Text_Format).To_UTF8();
+                            if (Format=="EIA-608" || Format=="EIA-708")
+                                essenceTrackType="CC";
                             else
-                                essenceTrackType=__T("Text");
+                                essenceTrackType="Text";
                             }
                             break;
         case Stream_Menu:
-                            if (MI.Get(Stream_Menu, StreamPos, Menu_Format)==__T("TimeCode"))
+                            if (MI.Retrieve(Stream_Menu, StreamPos, Menu_Format)=="TimeCode")
                             {
-                                essenceTrackType=__T("TimeCode");
+                                essenceTrackType="TimeCode";
                                 break;
                             }
                             else
@@ -114,19 +114,19 @@ void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind,
     Node_EssenceTrack->Add_Child("essenceTrackType", essenceTrackType);
 
     //essenceTrackIdentifier
-    if (!MI.Get(StreamKind, StreamPos, __T("ID")).empty())
+    if (!MI.Retrieve(StreamKind, StreamPos, "ID").empty())
     {
-        Node_EssenceTrack->Add_Child("essenceTrackIdentifier", MI.Get(StreamKind, StreamPos, __T("ID")));
+        Node_EssenceTrack->Add_Child("essenceTrackIdentifier", MI.Retrieve(StreamKind, StreamPos, "ID").To_UTF8());
         Node_EssenceTrack->Add_Child("essenceTrackIdentifierSource", "ID (Mediainfo)");
     }
-    else if (!MI.Get(StreamKind, StreamPos, __T("UniqueID")).empty())
+    else if (!MI.Retrieve(StreamKind, StreamPos, "UniqueID").empty())
     {
-        Node_EssenceTrack->Add_Child("essenceTrackIdentifier", MI.Get(StreamKind, StreamPos, __T("UniqueID")));
+        Node_EssenceTrack->Add_Child("essenceTrackIdentifier", MI.Retrieve(StreamKind, StreamPos, "UniqueID").To_UTF8());
         Node_EssenceTrack->Add_Child("essenceTrackIdentifierSource", "UniqueID (Mediainfo)");
     }
-    else if (!MI.Get(StreamKind, StreamPos, __T("StreamKindID")).empty())
+    else if (!MI.Retrieve(StreamKind, StreamPos, "StreamKindID").empty())
     {
-        Node_EssenceTrack->Add_Child("essenceTrackIdentifier", MI.Get(StreamKind, StreamPos, __T("StreamKindID")));
+        Node_EssenceTrack->Add_Child("essenceTrackIdentifier", MI.Retrieve(StreamKind, StreamPos, "StreamKindID").To_UTF8());
         Node_EssenceTrack->Add_Child("essenceTrackIdentifierSource", "StreamKindID (Mediainfo)");
     }
 
@@ -135,31 +135,31 @@ void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind,
         Node_EssenceTrack->Add_Child_IfNotEmpty(MI, Stream_Video, StreamPos, Video_Standard, "essenceTrackStandard");
 
     //essenceTrackEncoding
-    if (!MI.Get(StreamKind, StreamPos, __T("Format")).empty())
+    if (!MI.Retrieve(StreamKind, StreamPos, "Format").empty())
     {
-        Ztring Format=MI.Get(StreamKind, StreamPos, __T("Format"));
-        if (!MI.Get(StreamKind, StreamPos, __T("Format_Profile")).empty())
-            Format+=__T(' ')+MI.Get(StreamKind, StreamPos, __T("Format_Profile"));
-        if (!MI.Get(StreamKind, StreamPos, __T("CodecID")).empty())
-            Format+=__T(" (")+MI.Get(StreamKind, StreamPos, __T("CodecID"))+__T(')');
+        string Format=MI.Retrieve(StreamKind, StreamPos, "Format").To_UTF8();
+        if (!MI.Retrieve(StreamKind, StreamPos, "Format_Profile").empty())
+            Format+=' '+MI.Retrieve(StreamKind, StreamPos, "Format_Profile").To_UTF8();
+        if (!MI.Retrieve(StreamKind, StreamPos, "CodecID").empty())
+            Format+=" ("+MI.Retrieve(StreamKind, StreamPos, "CodecID").To_UTF8()+')';
         Node_EssenceTrack->Add_Child("essenceTrackEncoding", Format);
     }
 
     //essenceTrackDataRate
-    if (!MI.Get(StreamKind, StreamPos, __T("BitRate")).empty())
+    if (!MI.Retrieve(StreamKind, StreamPos, "BitRate").empty())
     {
-        Ztring BitRate=MI.Get(StreamKind, StreamPos, __T("BitRate"));
-        if (!MI.Get(StreamKind, StreamPos, __T("BitRate_Mode")).empty())
-            BitRate+=__T(' ')+MI.Get(StreamKind, StreamPos, __T("BitRate_Mode"));
+        string BitRate=MI.Retrieve(StreamKind, StreamPos, "BitRate").To_UTF8();
+        if (!MI.Retrieve(StreamKind, StreamPos, "BitRate_Mode").empty())
+            BitRate+=' '+MI.Retrieve(StreamKind, StreamPos, "BitRate_Mode").To_UTF8();
         Node_EssenceTrack->Add_Child("essenceTrackDataRate", BitRate);
     }
 
     //essenceTrackFrameRate
-    if (StreamKind==Stream_Video && !MI.Get(Stream_Video, StreamPos, Video_FrameRate).empty())
+    if (StreamKind==Stream_Video && !MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate).empty())
     {
-        Ztring FrameRate=MI.Get(Stream_Video, StreamPos, Video_FrameRate);
-        if (!MI.Get(Stream_Video, StreamPos, Video_FrameRate_Mode).empty())
-            FrameRate+=__T(' ')+MI.Get(Stream_Video, StreamPos, Video_FrameRate_Mode);
+        string FrameRate=MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate).To_UTF8();
+        if (!MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate_Mode).empty())
+            FrameRate+=' '+MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate_Mode).To_UTF8();
         Node_EssenceTrack->Add_Child("essenceTrackFrameRate", FrameRate);
     }
 
@@ -171,8 +171,8 @@ void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind,
     Node_EssenceTrack->Add_Child_IfNotEmpty(MI, StreamKind, StreamPos, "BitDepth", "essenceTrackBitDepth", "version", std::string("PBCoreXSD_Ver_1.2_D1"));
 
     //essenceTrackFrameSize
-    if (StreamKind==Stream_Video && !MI.Get(Stream_Video, StreamPos, Video_Width).empty())
-        Node_EssenceTrack->Add_Child("essenceTrackFrameSize", MI.Get(Stream_Video, StreamPos, Video_Width)+__T('x')+MI.Get(Stream_Video, StreamPos, Video_Height));
+    if (StreamKind==Stream_Video && !MI.Retrieve(Stream_Video, StreamPos, Video_Width).empty())
+        Node_EssenceTrack->Add_Child("essenceTrackFrameSize", MI.Retrieve(Stream_Video, StreamPos, Video_Width).To_UTF8()+'x'+MI.Retrieve(Stream_Video, StreamPos, Video_Height).To_UTF8());
 
     //essenceTrackAspectRatio
     if (StreamKind==Stream_Video)
@@ -182,15 +182,15 @@ void PBCore_Transform(Node *Parent, MediaInfo_Internal &MI, stream_t StreamKind,
     Node_EssenceTrack->Add_Child_IfNotEmpty(MI, StreamKind, StreamPos, "Duration", "essenceTrackDuration");
 
     //essenceTrackLanguage
-    if (!MI.Get(StreamKind, StreamPos, __T("Language")).empty())
-        Node_EssenceTrack->Add_Child("essenceTrackLanguage", MediaInfoLib::Config.Iso639_2_Get(MI.Get(StreamKind, StreamPos, __T("Language"))));
+    if (!MI.Retrieve(StreamKind, StreamPos, "Language").empty())
+        Node_EssenceTrack->Add_Child("essenceTrackLanguage", MediaInfoLib::Config.Iso639_2_Get(MI.Retrieve(StreamKind, StreamPos, "Language").To_Ztring()));
 
     //essenceTrackAnnotation - all fields (except *_String*) separated by |
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
-    Ztring Temp;
+    string Temp;
     for (size_t Pos=0; Pos<MI.Count_Get(StreamKind, StreamPos); Pos++)
-        if (MI.Get(StreamKind, StreamPos, Pos, Info_Name).find(__T("String"))==std::string::npos && !MI.Get(StreamKind, StreamPos, Pos).empty() && !(HideEnvironment && Field_IsEnvironment(MI, StreamKind, Pos)))
-            Temp+=MI.Get(StreamKind, StreamPos, Pos, Info_Name)+__T(": ")+MI.Get(StreamKind, StreamPos, Pos)+__T('|');
+        if (MI.Retrieve(StreamKind, StreamPos, Pos, Info_Name).To_UTF8().find("String")==std::string::npos && !MI.Retrieve(StreamKind, StreamPos, Pos).empty() && !(HideEnvironment && Field_IsEnvironment(MI, StreamKind, Pos)))
+            Temp+=MI.Retrieve(StreamKind, StreamPos, Pos, Info_Name).To_UTF8()+": "+MI.Retrieve(StreamKind, StreamPos, Pos).To_UTF8()+'|';
     if (!Temp.empty())
     {
         Temp.resize(Temp.size()-1);
@@ -222,50 +222,50 @@ Ztring Export_PBCore::Transform(MediaInfo_Internal &MI)
     //pbcoreFormatID
     Node* Node_FormatID = Node_Instantiation->Add_Child("pbcoreFormatID");
     //formatIdentifier
-    Node_FormatID->Add_Child("formatIdentifier", HideFileName?Ztring():MI.Get(Stream_General, 0, General_FileName));
+    Node_FormatID->Add_Child("formatIdentifier", HideFileName?string():MI.Retrieve(Stream_General, 0, General_FileName).To_UTF8());
     //formatIdentifierSource
     Node_FormatID->Add_Child("formatIdentifierSource", "File Name", "version", "PBCoreXSD_Ver_1.2_D1");
 
     //formatDigital
     //TODO: how to implement formats without Media Type?
-    Ztring Format;
-    if (!MI.Get(Stream_General, 0, General_InternetMediaType).empty())
-        Format=Ztring(MI.Get(Stream_General, 0, General_InternetMediaType));
+    string Format;
+    if (!MI.Retrieve(Stream_General, 0, General_InternetMediaType).empty())
+        Format=string(MI.Retrieve(Stream_General, 0, General_InternetMediaType).To_UTF8());
     else if (MI.Count_Get(Stream_Video))
-        Format=__T("video/x-")+Ztring(MI.Get(Stream_General, 0, __T("Format"))).MakeLowerCase();
+        Format="video/x-"+Text_LowerCase(MI.Retrieve(Stream_General, 0, "Format").To_UTF8());
     else if (MI.Count_Get(Stream_Image))
-        Format=__T("image/x-")+Ztring(MI.Get(Stream_General, 0, __T("Format"))).MakeLowerCase();
+        Format="image/x-"+Text_LowerCase(MI.Retrieve(Stream_General, 0, "Format").To_UTF8());
     else if (MI.Count_Get(Stream_Audio))
-        Format=__T("audio/x-")+Ztring(MI.Get(Stream_General, 0, __T("Format"))).MakeLowerCase();
+        Format="audio/x-"+Text_LowerCase(MI.Retrieve(Stream_General, 0, "Format").To_UTF8());
     else
-        Format=__T("application/x-")+Ztring(MI.Get(Stream_General, 0, __T("Format"))).MakeLowerCase();
+        Format="application/x-"+Text_LowerCase(MI.Retrieve(Stream_General, 0, "Format").To_UTF8());
     Node_Instantiation->Add_Child("formatDigital", Format);
 
     //formatLocation
-    Node_Instantiation->Add_Child("formatLocation", HideFileName?Ztring():MI.Get(Stream_General, 0, General_CompleteName));
+    Node_Instantiation->Add_Child("formatLocation", HideFileName?string():MI.Retrieve(Stream_General, 0, General_CompleteName).To_UTF8());
 
     //dateCreated
-    if (!MI.Get(Stream_General, 0, General_Encoded_Date).empty())
+    if (!MI.Retrieve(Stream_General, 0, General_Encoded_Date).empty())
     {
-        Ztring dateCreated=MI.Get(Stream_General, 0, General_Recorded_Date);
-        dateCreated.FindAndReplace(__T("UTC"), __T("-"));
-        dateCreated.FindAndReplace(__T(" "), __T("T"));
-        dateCreated+=__T('Z');
+        string dateCreated=MI.Retrieve(Stream_General, 0, General_Recorded_Date).To_UTF8();
+        Text_Replace(dateCreated, "UTC", "-");
+        Text_Replace(dateCreated, " ", "T");
+        dateCreated+='Z';
         Node_Instantiation->Add_Child("dateCreated", dateCreated);
     }
 
     //dateIssued
-    if (!MI.Get(Stream_General, 0, General_Recorded_Date).empty())
+    if (!MI.Retrieve(Stream_General, 0, General_Recorded_Date).empty())
     {
-        Ztring dateIssued=MI.Get(Stream_General, 0, General_Recorded_Date);
-        dateIssued.FindAndReplace(__T("UTC"), __T("-"));
-        dateIssued.FindAndReplace(__T(" "), __T("T"));
-        dateIssued+=__T('Z');
+        string dateIssued=MI.Retrieve(Stream_General, 0, General_Recorded_Date).To_UTF8();
+        Text_Replace(dateIssued, "UTC", "-");
+        Text_Replace(dateIssued, " ", "T");
+        dateIssued+='Z';
         Node_Instantiation->Add_Child("dateIssued", dateIssued);
     }
 
     //formatMediaType
-    Node_Instantiation->Add_Child("formatMediaType", PBCore_MediaType(MI).empty()?Ztring(__T("application/octet-stream")):PBCore_MediaType(MI), "version", "PBCoreXSD_Ver_1.2_D1");
+    Node_Instantiation->Add_Child("formatMediaType", PBCore_MediaType(MI).empty()?string("application/octet-stream"):PBCore_MediaType(MI), "version", "PBCoreXSD_Ver_1.2_D1");
 
     //formatGenerations
     Node_Instantiation->Add_Child("formatGenerations", "","version", "PBCoreXSD_Ver_1.2_D1");
@@ -274,44 +274,40 @@ Ztring Export_PBCore::Transform(MediaInfo_Internal &MI)
     Node_Instantiation->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_FileSize, "formatFileSize");
 
     //formatTimeStart
-    if (!MI.Get(Stream_Video, 0, Video_Delay_Original_String3).empty())
-        Node_Instantiation->Add_Child("formatTimeStart", MI.Get(Stream_Video, 0, Video_Delay_Original_String3));
-    else if (!MI.Get(Stream_Video, 0, Video_Delay_String3).empty())
-        Node_Instantiation->Add_Child("formatTimeStart", MI.Get(Stream_Video, 0, Video_Delay_String3));
+    if (!MI.Retrieve(Stream_Video, 0, Video_Delay_Original_String3).empty())
+        Node_Instantiation->Add_Child("formatTimeStart", MI.Retrieve(Stream_Video, 0, Video_Delay_Original_String3).To_UTF8());
+    else if (!MI.Retrieve(Stream_Video, 0, Video_Delay_String3).empty())
+        Node_Instantiation->Add_Child("formatTimeStart", MI.Retrieve(Stream_Video, 0, Video_Delay_String3).To_UTF8());
 
     //formatDuration
     Node_Instantiation->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_Duration_String3, "formatDuration");
 
     //formatDataRate
-    if (!MI.Get(Stream_General, 0, General_OverallBitRate).empty())
+    if (!MI.Retrieve(Stream_General, 0, General_OverallBitRate).empty())
     {
-        Ztring formatDataRate=MI.Get(Stream_General, 0, General_OverallBitRate);
-        if (!MI.Get(Stream_General, 0, General_OverallBitRate_Mode).empty())
-            formatDataRate+=__T(' ')+MI.Get(Stream_General, 0, General_OverallBitRate_Mode);
+        string formatDataRate=MI.Retrieve(Stream_General, 0, General_OverallBitRate).To_UTF8();
+        if (!MI.Retrieve(Stream_General, 0, General_OverallBitRate_Mode).empty())
+            formatDataRate+=' '+MI.Retrieve(Stream_General, 0, General_OverallBitRate_Mode).To_UTF8();
         Node_Instantiation->Add_Child("formatDataRate", formatDataRate);
     }
 
     //formatTracks
-    Node_Instantiation->Add_Child("formatTracks", Ztring::ToZtring(MI.Count_Get(Stream_Video)+MI.Count_Get(Stream_Audio)+MI.Count_Get(Stream_Image)+MI.Count_Get(Stream_Text)));
+    Node_Instantiation->Add_Child("formatTracks", Ztring::ToZtring(MI.Count_Get(Stream_Video)+MI.Count_Get(Stream_Audio)+MI.Count_Get(Stream_Image)+MI.Count_Get(Stream_Text)).To_UTF8());
 
-    Ztring ToReturn;
+    string ToReturn;
 
     //Streams
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
         for (size_t StreamPos=0; StreamPos<MI.Count_Get((stream_t)StreamKind); StreamPos++)
             PBCore_Transform(Node_Instantiation, MI, (stream_t)StreamKind, StreamPos);
 
-    ToReturn+=Ztring().From_UTF8(To_XML(Node_Main, 0, true, true).c_str());
+    ToReturn+=To_XML(Node_Main, 0, true, true);
 
-    size_t Pos=ToReturn.find(__T("<PBCoreDescriptionDocument"));
-    if(Pos!=Ztring::npos)
-        ToReturn.insert(Pos, __T("<!-- Warning: MediaInfo outputs only pbcoreInstantiation, other mandatory PBCore data is junk -->\n"));
+    size_t Pos=ToReturn.find("<PBCoreDescriptionDocument");
+    if(Pos!=string::npos)
+        ToReturn.insert(Pos, "<!-- Warning: MediaInfo outputs only pbcoreInstantiation, other mandatory PBCore data is junk -->\n");
 
-    //Carriage return
-    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
-        ToReturn.FindAndReplace(__T("\n"), MediaInfoLib::Config.LineSeparator_Get(), 0, Ztring_Recursive);
-
-    return ToReturn;
+    return Export_ToZtring(ToReturn);
 }
 
 //***************************************************************************

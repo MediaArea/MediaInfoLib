@@ -28,6 +28,83 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
+void Text_Replace(string& Text, const string& ToFind, const string& ReplaceBy)
+{
+    const size_t Pos=ToFind.empty()?string::npos:Text.find(ToFind);
+    if (Pos!=string::npos)
+        Text.replace(Pos, ToFind.size(), ReplaceBy);
+}
+
+//---------------------------------------------------------------------------
+void Text_Replace_All(string& Text, const string& ToFind, const string& ReplaceBy)
+{
+    size_t Pos=ToFind.empty()?string::npos:Text.find(ToFind);
+    if (Pos==string::npos)
+        return;
+    string Result;
+    Result.reserve(Text.size());
+    size_t Begin=0;
+    do
+    {
+        Result.append(Text, Begin, Pos-Begin);
+        Result+=ReplaceBy;
+        Begin=Pos+ToFind.size();
+        Pos=Text.find(ToFind, Begin);
+    }
+    while (Pos!=string::npos);
+    Result.append(Text, Begin, string::npos);
+    Text.swap(Result);
+}
+
+//---------------------------------------------------------------------------
+string Text_SubString(const string& Text, const string& Begin, const string& End)
+{
+    size_t Begin_Pos=Text.find(Begin);
+    if (Begin_Pos==string::npos)
+        return string();
+    Begin_Pos+=Begin.size();
+    if (End.empty())
+        return Text.substr(Begin_Pos);
+    const size_t End_Pos=Text.find(End, Begin_Pos);
+    if (End_Pos==string::npos)
+        return string();
+    return Text.substr(Begin_Pos, End_Pos-Begin_Pos);
+}
+
+//---------------------------------------------------------------------------
+vector<string> Text_Split(const string& Text, const string& Separator)
+{
+    vector<string> Items;
+    if (Text.empty())
+        return Items;
+    size_t Begin=0;
+    for (;;)
+    {
+        const size_t End=Text.find(Separator, Begin);
+        if (End==string::npos)
+            break;
+        Items.push_back(Text.substr(Begin, End-Begin));
+        Begin=End+Separator.size();
+    }
+    Items.push_back(Text.substr(Begin));
+    return Items;
+}
+
+//---------------------------------------------------------------------------
+string Text_LowerCase(const string& Text)
+{
+    return Ztring().From_UTF8(Text).MakeLowerCase().To_UTF8();
+}
+
+//---------------------------------------------------------------------------
+Ztring Export_ToZtring(string& Text)
+{
+    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
+        Text_Replace_All(Text, "\n", MediaInfoLib::Config.LineSeparator_Get().To_UTF8());
+    return Variant(Text).To_Ztring();
+}
+
+//---------------------------------------------------------------------------
 Ztring XML_Encode (const Ztring& Data)
 {
     Ztring Result;
@@ -589,203 +666,203 @@ bool Field_IsEnvironment(MediaInfo_Internal& MI, stream_t StreamKind, size_t Par
 extern const char* Avc_profile_idc_Name(size_t Index);
 extern string Avc_level_idc_Name(size_t Index);
 extern const char* ProRes_Profile_Name(size_t Index);
-Ztring VideoCompressionCodeCS_Name(int32u termID, MediaInfo_Internal& MI, size_t StreamPos) //xxyyzz: xx=main number, yy=sub-number, zz=sub-sub-number
+string VideoCompressionCodeCS_Name(int32u termID, MediaInfo_Internal& MI, size_t StreamPos) //xxyyzz: xx=main number, yy=sub-number, zz=sub-sub-number
 {
     switch (termID/10000)
     {
-        case 1 : return __T("MPEG-1 Video");
+        case 1 : return "MPEG-1 Video";
         case 2 :    switch ((termID%10000)/100)
                     {
                         case 1 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video Simple Profile @ Main Level");
-                                        default: return __T("MPEG-2 Video Simple Profile");
+                                        case 1 : return "MPEG-2 Video Simple Profile @ Main Level";
+                                        default: return "MPEG-2 Video Simple Profile";
                                     }
                         case 2 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video Main Profile @ Low Level");
-                                        case 2 : return __T("MPEG-2 Video Main Profile @ Main Level");
-                                        case 3 : return __T("MPEG-2 Video Main Profile @ High 1440 Level");
-                                        case 4 : return __T("MPEG-2 Video Main Profile @ High Level");
-                                        default: return __T("MPEG-2 Video Main Profile");
+                                        case 1 : return "MPEG-2 Video Main Profile @ Low Level";
+                                        case 2 : return "MPEG-2 Video Main Profile @ Main Level";
+                                        case 3 : return "MPEG-2 Video Main Profile @ High 1440 Level";
+                                        case 4 : return "MPEG-2 Video Main Profile @ High Level";
+                                        default: return "MPEG-2 Video Main Profile";
                                     }
                         case 3 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video SNR Scalable Profile @ Low Level");
-                                        case 2 : return __T("MPEG-2 Video SNR Scalable Profile @ Main Level");
-                                        default: return __T("MPEG-2 Video SNR Scalable Profile");
+                                        case 1 : return "MPEG-2 Video SNR Scalable Profile @ Low Level";
+                                        case 2 : return "MPEG-2 Video SNR Scalable Profile @ Main Level";
+                                        default: return "MPEG-2 Video SNR Scalable Profile";
                                     }
                         case 4 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video Spatial Scalable Profile @ Main Level");
-                                        case 2 : return __T("MPEG-2 Video Spatial Scalable Profile @ High 1440 Level");
-                                        case 3 : return __T("MPEG-2 Video Spatial Scalable Profile @ High Level");
-                                        default: return __T("MPEG-2 Video Spatial Scalable Profile");
+                                        case 1 : return "MPEG-2 Video Spatial Scalable Profile @ Main Level";
+                                        case 2 : return "MPEG-2 Video Spatial Scalable Profile @ High 1440 Level";
+                                        case 3 : return "MPEG-2 Video Spatial Scalable Profile @ High Level";
+                                        default: return "MPEG-2 Video Spatial Scalable Profile";
                                     }
                         case 5 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video High Profile @ Main Level");
-                                        case 2 : return __T("MPEG-2 Video High Profile @ High 1440 Level");
-                                        case 3 : return __T("MPEG-2 Video High Profile @ High Level");
-                                        default: return __T("MPEG-2 Video High Profile");
+                                        case 1 : return "MPEG-2 Video High Profile @ Main Level";
+                                        case 2 : return "MPEG-2 Video High Profile @ High 1440 Level";
+                                        case 3 : return "MPEG-2 Video High Profile @ High Level";
+                                        default: return "MPEG-2 Video High Profile";
                                     }
                         case 6 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video Multiview Profile @ Main Level");
-                                        default: return __T("MPEG-2 Video Multiview Profile");
+                                        case 1 : return "MPEG-2 Video Multiview Profile @ Main Level";
+                                        default: return "MPEG-2 Video Multiview Profile";
                                     }
                         case 7 :    switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-2 Video 4:2:2 Profile @ Main Level");
-                                        default: return __T("MPEG-2 Video 4:2:2 Profile");
+                                        case 1 : return "MPEG-2 Video 4:2:2 Profile @ Main Level";
+                                        default: return "MPEG-2 Video 4:2:2 Profile";
                                     }
-                        default: return __T("MPEG-2 Video");
+                        default: return "MPEG-2 Video";
                     }
         case 3 :    switch ((termID%10000)/100)
                     {
                         case  1 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Simple Profile @ Level 0");
-                                        case 2 : return __T("MPEG-4 Visual Simple Profile @ Level 1");
-                                        case 3 : return __T("MPEG-4 Visual Simple Profile @ Level 2");
-                                        case 4 : return __T("MPEG-4 Visual Simple Profile @ Level 3");
-                                        default: return __T("MPEG-4 Visual Simple Profile");
+                                        case 1 : return "MPEG-4 Visual Simple Profile @ Level 0";
+                                        case 2 : return "MPEG-4 Visual Simple Profile @ Level 1";
+                                        case 3 : return "MPEG-4 Visual Simple Profile @ Level 2";
+                                        case 4 : return "MPEG-4 Visual Simple Profile @ Level 3";
+                                        default: return "MPEG-4 Visual Simple Profile";
                                     }
                         case  2 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Simple Scalable Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Simple Scalable Profile @ Level 2");
-                                        default: return __T("MPEG-4 Visual Simple Scalable Profile");
+                                        case 1 : return "MPEG-4 Visual Simple Scalable Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Simple Scalable Profile @ Level 2";
+                                        default: return "MPEG-4 Visual Simple Scalable Profile";
                                     }
                         case  3 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Advanced Visual Simple Profile @ Level 0");
-                                        case 2 : return __T("MPEG-4 Advanced Visual Simple Profile @ Level 1");
-                                        case 3 : return __T("MPEG-4 Advanced Visual Simple Profile @ Level 2");
-                                        case 4 : return __T("MPEG-4 Advanced Visual Simple Profile @ Level 3");
-                                        case 5 : return __T("MPEG-4 Advanced Visual Simple Profile @ Level 4");
-                                        case 6 : return __T("MPEG-4 Advanced Visual Simple Profile @ Level 5");
-                                        default: return __T("MPEG-4 Advanced Visual Simple Profile");
+                                        case 1 : return "MPEG-4 Advanced Visual Simple Profile @ Level 0";
+                                        case 2 : return "MPEG-4 Advanced Visual Simple Profile @ Level 1";
+                                        case 3 : return "MPEG-4 Advanced Visual Simple Profile @ Level 2";
+                                        case 4 : return "MPEG-4 Advanced Visual Simple Profile @ Level 3";
+                                        case 5 : return "MPEG-4 Advanced Visual Simple Profile @ Level 4";
+                                        case 6 : return "MPEG-4 Advanced Visual Simple Profile @ Level 5";
+                                        default: return "MPEG-4 Advanced Visual Simple Profile";
                                     }
                         case  4 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Core Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Core Profile @ Level 2");
-                                        default: return __T("MPEG-4 Visual Core Profile");
+                                        case 1 : return "MPEG-4 Visual Core Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Core Profile @ Level 2";
+                                        default: return "MPEG-4 Visual Core Profile";
                                     }
                         case  5 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Core-Scalable Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Core-Scalable Profile @ Level 2");
-                                        case 3 : return __T("MPEG-4 Visual Core-Scalable Profile @ Level 3");
-                                        default: return __T("MPEG-4 Visual Core-Scalable Profile");
+                                        case 1 : return "MPEG-4 Visual Core-Scalable Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Core-Scalable Profile @ Level 2";
+                                        case 3 : return "MPEG-4 Visual Core-Scalable Profile @ Level 3";
+                                        default: return "MPEG-4 Visual Core-Scalable Profile";
                                     }
                         case  6 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual AdvancedCore Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual AdvancedCore Profile @ Level 2");
-                                        default: return __T("MPEG-4 Visual AdvancedCore Profile");
+                                        case 1 : return "MPEG-4 Visual AdvancedCore Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual AdvancedCore Profile @ Level 2";
+                                        default: return "MPEG-4 Visual AdvancedCore Profile";
                                     }
                         case  7 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Main Profile @ Level 2");
-                                        case 2 : return __T("MPEG-4 Visual Main Profile @ Level 3");
-                                        case 3 : return __T("MPEG-4 Visual Main Profile @ Level 4");
-                                        default: return __T("MPEG-4 Visual Main Profile");
+                                        case 1 : return "MPEG-4 Visual Main Profile @ Level 2";
+                                        case 2 : return "MPEG-4 Visual Main Profile @ Level 3";
+                                        case 3 : return "MPEG-4 Visual Main Profile @ Level 4";
+                                        default: return "MPEG-4 Visual Main Profile";
                                     }
                         case  8 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual N-bit Profile @ Level 2");
-                                        default: return __T("MPEG-4 Visual Main Profile");
+                                        case 1 : return "MPEG-4 Visual N-bit Profile @ Level 2";
+                                        default: return "MPEG-4 Visual Main Profile";
                                     }
                         case  9 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Advanced Real Time Simple Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Advanced Real Time Simple Profile @ Level 2");
-                                        case 3 : return __T("MPEG-4 Visual Advanced Real Time Simple Profile @ Level 3");
-                                        case 4 : return __T("MPEG-4 Visual Advanced Real Time Simple Profile @ Level 4");
-                                        default: return __T("MPEG-4 Visual Advanced Real Time Simple Profile");
+                                        case 1 : return "MPEG-4 Visual Advanced Real Time Simple Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Advanced Real Time Simple Profile @ Level 2";
+                                        case 3 : return "MPEG-4 Visual Advanced Real Time Simple Profile @ Level 3";
+                                        case 4 : return "MPEG-4 Visual Advanced Real Time Simple Profile @ Level 4";
+                                        default: return "MPEG-4 Visual Advanced Real Time Simple Profile";
                                     }
                         case 10 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 2");
-                                        case 3 : return __T("MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 3");
-                                        case 4 : return __T("MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 4");
-                                        default: return __T("MPEG-4 Visual Advanced Coding Efficiency Profile");
+                                        case 1 : return "MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 2";
+                                        case 3 : return "MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 3";
+                                        case 4 : return "MPEG-4 Visual Advanced Coding Efficiency Profile @ Level 4";
+                                        default: return "MPEG-4 Visual Advanced Coding Efficiency Profile";
                                     }
                         case 11 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Simple Studio Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Simple Studio Profile @ Level 2");
-                                        case 3 : return __T("MPEG-4 Visual Simple Studio Profile @ Level 3");
-                                        case 4 : return __T("MPEG-4 Visual Simple Studio Profile @ Level 4");
-                                        default: return __T("MPEG-4 Visual Simple Studio Profile");
+                                        case 1 : return "MPEG-4 Visual Simple Studio Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Simple Studio Profile @ Level 2";
+                                        case 3 : return "MPEG-4 Visual Simple Studio Profile @ Level 3";
+                                        case 4 : return "MPEG-4 Visual Simple Studio Profile @ Level 4";
+                                        default: return "MPEG-4 Visual Simple Studio Profile";
                                     }
                         case 12 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Core Studio Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Core Studio Profile @ Level 2");
-                                        case 3 : return __T("MPEG-4 Visual Core Studio Profile @ Level 3");
-                                        case 4 : return __T("MPEG-4 Visual Core Studio Profile @ Level 4");
-                                        default: return __T("MPEG-4 Visual Core Studio Profile");
+                                        case 1 : return "MPEG-4 Visual Core Studio Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Core Studio Profile @ Level 2";
+                                        case 3 : return "MPEG-4 Visual Core Studio Profile @ Level 3";
+                                        case 4 : return "MPEG-4 Visual Core Studio Profile @ Level 4";
+                                        default: return "MPEG-4 Visual Core Studio Profile";
                                     }
                         case 13 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Fine Granularity Scalable Profile @ Level 0");
-                                        case 2 : return __T("MPEG-4 Visual Fine Granularity Scalable Profile @ Level 1");
-                                        case 3 : return __T("MPEG-4 Visual Fine Granularity Scalable Profile @ Level 2");
-                                        case 4 : return __T("MPEG-4 Visual Fine Granularity Scalable Profile @ Level 3");
-                                        case 5 : return __T("MPEG-4 Visual Fine Granularity Scalable Profile @ Level 4");
-                                        case 6 : return __T("MPEG-4 Visual Fine Granularity Scalable Profile @ Level 5");
-                                        default: return __T("MPEG-4 Visual Fine Granularity Scalable Profile");
+                                        case 1 : return "MPEG-4 Visual Fine Granularity Scalable Profile @ Level 0";
+                                        case 2 : return "MPEG-4 Visual Fine Granularity Scalable Profile @ Level 1";
+                                        case 3 : return "MPEG-4 Visual Fine Granularity Scalable Profile @ Level 2";
+                                        case 4 : return "MPEG-4 Visual Fine Granularity Scalable Profile @ Level 3";
+                                        case 5 : return "MPEG-4 Visual Fine Granularity Scalable Profile @ Level 4";
+                                        case 6 : return "MPEG-4 Visual Fine Granularity Scalable Profile @ Level 5";
+                                        default: return "MPEG-4 Visual Fine Granularity Scalable Profile";
                                     }
                         case 14 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Simple Face Animation Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Simple Face Animation Profile @ Level 2");
-                                        default: return __T("MPEG-4 Simple Face Animation Profile");
+                                        case 1 : return "MPEG-4 Simple Face Animation Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Simple Face Animation Profile @ Level 2";
+                                        default: return "MPEG-4 Simple Face Animation Profile";
                                     }
                         case 15 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Simple FBA Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Simple FBA Profile @ Level 2");
-                                        default: return __T("MPEG-4 Simple FBA Profile");
+                                        case 1 : return "MPEG-4 Simple FBA Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Simple FBA Profile @ Level 2";
+                                        default: return "MPEG-4 Simple FBA Profile";
                                     }
                         case 16 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Basic Animated Texture Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Basic Animated Texture Profile @ Level 2");
-                                        default: return __T("MPEG-4 Basic Animated Texture Profile");
+                                        case 1 : return "MPEG-4 Basic Animated Texture Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Basic Animated Texture Profile @ Level 2";
+                                        default: return "MPEG-4 Basic Animated Texture Profile";
                                     }
                         case 17 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Advanced Scalable Texture Profile @ Level 1");
-                                        default: return __T("MPEG-4 Advanced Scalable Texture Profile");
+                                        case 1 : return "MPEG-4 Advanced Scalable Texture Profile @ Level 1";
+                                        default: return "MPEG-4 Advanced Scalable Texture Profile";
                                     }
                         case 18 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Advanced Scalable Texture Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Advanced Scalable Texture Profile @ Level 2");
-                                        case 3 : return __T("MPEG-4 Visual Advanced Scalable Texture Profile @ Level 3");
-                                        default: return __T("MPEG-4 Visual Advanced Scalable Texture Profile");
+                                        case 1 : return "MPEG-4 Visual Advanced Scalable Texture Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Advanced Scalable Texture Profile @ Level 2";
+                                        case 3 : return "MPEG-4 Visual Advanced Scalable Texture Profile @ Level 3";
+                                        default: return "MPEG-4 Visual Advanced Scalable Texture Profile";
                                     }
                         case 19 :   switch (termID%100)
                                     {
-                                        case 1 : return __T("MPEG-4 Visual Hybrid Profile @ Level 1");
-                                        case 2 : return __T("MPEG-4 Visual Hybrid Profile @ Level 2");
-                                        default: return __T("MPEG-4 Visual Hybrid Profile");
+                                        case 1 : return "MPEG-4 Visual Hybrid Profile @ Level 1";
+                                        case 2 : return "MPEG-4 Visual Hybrid Profile @ Level 2";
+                                        default: return "MPEG-4 Visual Hybrid Profile";
                                     }
-                        default: return __T("MPEG-4 Visual");
+                        default: return "MPEG-4 Visual";
                     }
-        case 4 :    return __T("JPEG");
-        case 5 :    return __T("MJPEG");
-        case 6 :    return __T("JPEG2000");
-        case 7 :    return __T("H261");
-        case 8 :    return __T("H263");
+        case 4 :    return "JPEG";
+        case 5 :    return "MJPEG";
+        case 6 :    return "JPEG2000";
+        case 7 :    return "H261";
+        case 8 :    return "H263";
         default:
                     {
-                    auto Result=MI.Get(Stream_Video, StreamPos, Video_Format);
+                    auto Result=MI.Retrieve(Stream_Video, StreamPos, Video_Format).To_UTF8();
                     auto Profile=((termID%10000)/100);
                     if (Profile)
                     {
@@ -794,15 +871,15 @@ Ztring VideoCompressionCodeCS_Name(int32u termID, MediaInfo_Internal& MI, size_t
                         switch (termID/10000)
                         {
                             case 50:    
-                                        Result+=Ztring().From_UTF8(Avc_profile_idc_Name(Profile));
+                                        Result+=Avc_profile_idc_Name(Profile);
                                         if (auto Level=termID%100)
                                         {
                                             Level--;
-                                            Result+=Ztring().From_UTF8(" @ Level "+Avc_level_idc_Name(Level));
+                                            Result+=" @ Level "+Avc_level_idc_Name(Level);
                                         }
                                         break;
                             case 54:
-                                        Result+=Ztring().From_UTF8(ProRes_Profile_Name(Profile));
+                                        Result+=ProRes_Profile_Name(Profile);
                                         break;
                         }
                     }

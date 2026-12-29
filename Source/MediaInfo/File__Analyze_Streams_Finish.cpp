@@ -2775,7 +2775,7 @@ void File__Analyze::TestDirectory()
         if (MI.Open(List[i]))
         {
             IsModified=true;
-            Ztring AudioFileName=MI.Get(Stream_General, 0, General_CompleteName);
+            Ztring AudioFileName=MI.Retrieve(Stream_General, 0, General_CompleteName);
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<MI.Count_Get((stream_t)StreamKind); StreamPos++)
                 {
@@ -2783,17 +2783,17 @@ void File__Analyze::TestDirectory()
                     Merge(MI, (stream_t)StreamKind, StreamPos_Last, StreamPos);
                     if (AudioFileName.size()>ContainerDirName.size())
                         Fill((stream_t)StreamKind, StreamPos_Last, "Source", AudioFileName.substr(ContainerDirName.size()));
-                    Fill((stream_t)StreamKind, StreamPos_Last, "MuxingMode", MI.Get(Stream_General, 0, General_Format));
+                    Fill((stream_t)StreamKind, StreamPos_Last, "MuxingMode", MI.Retrieve(Stream_General, 0, General_Format));
                     if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos_Last, "Encoded_Application"))
-                        Fill((stream_t)StreamKind, StreamPos_Last, "Encoded_Application", MI.Get(Stream_General, 0, General_Encoded_Application));
+                        Fill((stream_t)StreamKind, StreamPos_Last, "Encoded_Application", MI.Retrieve(Stream_General, 0, General_Encoded_Application));
                     if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos_Last, "Encoded_Library"))
-                        Fill((stream_t)StreamKind, StreamPos_Last, "Encoded_Library", MI.Get(Stream_General, 0, General_Encoded_Library));
+                        Fill((stream_t)StreamKind, StreamPos_Last, "Encoded_Library", MI.Retrieve(Stream_General, 0, General_Encoded_Library));
                 }
             #if MEDIAINFO_ADVANCED
                 if (!Config->File_IgnoreSequenceFileSize_Get())
             #endif //MEDIAINFO_ADVANCED
             {
-                File_Size+=MI.Get(Stream_General, 0, General_FileSize).To_int64u();
+                File_Size+=MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u();
             }
         }
     }
@@ -3892,9 +3892,9 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     RemoveLegal(General_Encoded_Library_CompanyName);
     RemoveLegal(General_Encoded_Application_CompanyName);
     auto General_StreamPos_Count = Count_Get(Stream_General, StreamPos);
-    for (size_t i = 0; i < General_StreamPos_Count; i++) {
-        const auto Name = Retrieve(Stream_General, StreamPos, i, Info_Name).To_UTF8();
-        if (Name == "LensMake") {
+    for (size_t i = MediaInfoLib::Config.Info_Get(Stream_General).size(); i < General_StreamPos_Count; i++) { // Not a predefined field
+        const auto Name = Retrieve(Stream_General, StreamPos, i, Info_Name);
+        if (Name == __T("LensMake")) {
             RemoveLegal(i);
         }
     }
@@ -5786,12 +5786,16 @@ void File__Analyze::Streams_Finish_HumanReadable()
     //Generic
     for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; StreamKind++)
         for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
+        {
+            bool IsEmpty=false; //The current field is known as empty, from the previous test
             for (size_t Parameter=0; Parameter<Count_Get((stream_t)StreamKind, StreamPos); Parameter++)
             {
-                if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Parameter) && Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Parameter+1))
+                IsEmpty=(IsEmpty || Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Parameter)) && Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, Parameter+1);
+                if (IsEmpty)
                     continue; //Nothing to convert, and no previous text of this field (it follows the field) to remove
                 Streams_Finish_HumanReadable_PerStream((stream_t)StreamKind, StreamPos, Parameter);
             }
+        }
 }
 
 //---------------------------------------------------------------------------

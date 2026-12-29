@@ -1031,11 +1031,11 @@ size_t File_DvDif::Read_Buffer_Seek (size_t Method, int64u Value, int64u /*ID*/)
         size_t MiOpenResult=MI.Open(File_Name);
         MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-        if (!MiOpenResult || MI.Get(Stream_General, 0, General_Format)!=__T("DV"))
+        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!=__T("DV"))
             return 0;
 
-        TotalFrames=Ztring(MI.Get(Stream_Video, 0, Video_FrameCount)).To_int64u();
-        int64u VideoBitRate=Ztring(MI.Get(Stream_Video, 0, Video_BitRate)).To_int64u();
+        TotalFrames=MI.Retrieve(Stream_Video, 0, Video_FrameCount).To_int64u();
+        int64u VideoBitRate=MI.Retrieve(Stream_Video, 0, Video_BitRate).To_int64u();
         if (VideoBitRate==0 || VideoBitRate>=50000000)
         {
             FSC_WasSet=true;
@@ -1043,7 +1043,7 @@ size_t File_DvDif::Read_Buffer_Seek (size_t Method, int64u Value, int64u /*ID*/)
         }
         else if (VideoBitRate>=30000000)
             FSC_WasSet=true;
-        float32 FrameRate=Ztring(MI.Get(Stream_Video, 0, Video_FrameRate)).To_float32();
+        float32 FrameRate=MI.Retrieve(Stream_Video, 0, Video_FrameRate).To_float32();
         if (FrameRate>=24.0 && FrameRate<26.0)
             DSF=system=true;
         if (FrameRate>=29.0 && FrameRate<31.0)

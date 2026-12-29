@@ -157,12 +157,20 @@ string uint128toString(uint128 ii, int radix)
     char sz[256];
     memset(sz, 0, 256);
 
-    uint128 r;
+    //Division per 32-bit parts, uint128 division is per bit
+    const int64u Value[2]={(ii>>64).toUint64(), ii.toUint64()};
+    int32u Parts[4]={(int32u)(Value[0]>>32), (int32u)Value[0], (int32u)(Value[1]>>32), (int32u)Value[1]};
     int i = 255;
 
-    while (!!ii && i) {
-        ii = ii.div(radix, r);
-        sz[--i] = (char)(r.toUint() + ((r.toUint() > 9) ? 'A' - 10 : '0'));
+    while ((Parts[0] || Parts[1] || Parts[2] || Parts[3]) && i) {
+        int64u r=0;
+        for (auto& Part : Parts)
+        {
+            r=(r<<32)|Part;
+            Part=(int32u)(r/radix);
+            r%=radix;
+        }
+        sz[--i] = (char)(r + ((r > 9) ? 'A' - 10 : '0'));
     };
 
     return string(&sz[i]);

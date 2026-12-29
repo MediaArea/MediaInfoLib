@@ -15430,13 +15430,13 @@ void File_Mxf::Read_Buffer_CheckFileModifications()
                                         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
                                         if (MiOpenResult)
                                         {
-                                            Fill(Stream_General, 0, General_Format_Settings, MI.Get(Stream_General, 0, General_Format_Settings), true);
-                                            Fill(Stream_General, 0, General_Duration, MI.Get(Stream_General, 0, General_Duration), true);
-                                            Fill(Stream_General, 0, General_FileSize, MI.Get(Stream_General, 0, General_FileSize), true);
-                                            Fill(Stream_General, 0, General_StreamSize, MI.Get(Stream_General, 0, General_StreamSize), true);
+                                            Fill(Stream_General, 0, General_Format_Settings, MI.Retrieve(Stream_General, 0, General_Format_Settings), true);
+                                            Fill(Stream_General, 0, General_Duration, MI.Retrieve(Stream_General, 0, General_Duration), true);
+                                            Fill(Stream_General, 0, General_FileSize, MI.Retrieve(Stream_General, 0, General_FileSize), true);
+                                            Fill(Stream_General, 0, General_StreamSize, MI.Retrieve(Stream_General, 0, General_StreamSize), true);
                                             if (Buffer_End_Unlimited)
                                             {
-                                                Buffer_End=MI.Get(Stream_General, 0, General_FileSize).To_int64u()-MI.Get(Stream_General, 0, General_FooterSize).To_int64u();
+                                                Buffer_End=MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u()-MI.Retrieve(Stream_General, 0, General_FooterSize).To_int64u();
                                                 Buffer_End_IsUpdated=true;
                                             }
                                             #if defined(MEDIAINFO_REFERENCES_YES)
@@ -15925,7 +15925,7 @@ bool File_Mxf::DetectDuration ()
     size_t MiOpenResult=MI.Open(File_Name);
     MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
     MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-    if (!MiOpenResult || MI.Get(Stream_General, 0, General_Format)!=__T("MXF"))
+    if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!=__T("MXF"))
         return false;
     Partitions=((File_Mxf*)MI.Info)->Partitions;
     std::sort(Partitions.begin(), Partitions.end());
@@ -15944,7 +15944,7 @@ bool File_Mxf::DetectDuration ()
     Tracks=((File_Mxf*)MI.Info)->Tracks; //In one file (*-009.mxf), the TrackNumber is known only at the end of the file (Open and incomplete header/footer)
     for (tracks::iterator Track=Tracks.begin(); Track!=Tracks.end(); ++Track)
         Track->second.Stream_Finish_Done=false; //Reseting the value, it is not done in this instance
-    if (MI.Get(Stream_General, 0, General_OverallBitRate_Mode)==__T("CBR") && Partitions.size()==2 && Partitions[0].FooterPartition==Partitions[1].StreamOffset && !Descriptors.empty())
+    if (MI.Retrieve(Stream_General, 0, General_OverallBitRate_Mode)==__T("CBR") && Partitions.size()==2 && Partitions[0].FooterPartition==Partitions[1].StreamOffset && !Descriptors.empty())
     {
         //Searching duration
         int64u Duration=0;

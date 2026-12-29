@@ -52,62 +52,66 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring NewLine(size_t Level)
+string NewLine(size_t Level)
 {
-    return __T('\n')+Ztring(4*Level, __T(' '));
+    return '\n'+string(4*Level, ' ');
 }
 
 //---------------------------------------------------------------------------
-Ztring Element2Html(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, Ztring Element, Ztring Format, Ztring FG, Ztring BG, Ztring HFG, Ztring HBG, bool HasNestedObjects=false)
+string Element2Html(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, string Element, string Format, string FG, string BG, string HFG, string HBG, bool HasNestedObjects=false)
 {
-    Ztring ToReturn;
-    ToReturn+=__T("<table border='0' cellborder='0' cellspacing='0'>");
-    ToReturn+=__T("<tr>");
-    ToReturn+=__T("<td colspan='2' bgcolor='")+HBG+__T("'>");
-    ToReturn+=__T("<font color='")+HFG+__T("'>");
-    ToReturn+=__T("<b>")+XML_Encode(MI.Get(StreamKind, StreamPos, Element, Info_Name_Text))+__T("</b>");
-    Ztring Sub=XML_Encode(MI.Get(StreamKind, StreamPos, Element, Info_Text));
-    if (!HasNestedObjects || Sub!=__T("Yes"))
+    string ToReturn;
+    ToReturn+="<table border='0' cellborder='0' cellspacing='0'>";
+    ToReturn+="<tr>";
+    ToReturn+="<td colspan='2' bgcolor='"+HBG+"'>";
+    ToReturn+="<font color='"+HFG+"'>";
+    ToReturn+="<b>"+XML_Encode(MI.Retrieve(StreamKind, StreamPos, Element, Info_Name_Text).To_UTF8())+"</b>";
+    string Sub=XML_Encode(MI.Retrieve(StreamKind, StreamPos, Element, Info_Text).To_UTF8());
+    if (!HasNestedObjects || Sub!="Yes")
     {
-        ToReturn+=__T("<br/>");
-        if (Sub.size() && Sub[Sub.size()-1]==__T(')'))
+        ToReturn+="<br/>";
+        if (Sub.size() && Sub[Sub.size()-1]==')')
         {
-            if (Sub.FindAndReplace(__T("("), __T("<br/>"), 0))
+            const size_t Sub_Pos=Sub.find('(');
+            if (Sub_Pos!=string::npos)
+            {
+                Sub.replace(Sub_Pos, 1, "<br/>");
                 Sub.erase(Sub.size()-1);
+            }
         }
-        Sub.FindAndReplace(__T(" / "), __T("<br/>"), 0, Ztring_Recursive);
+        Text_Replace_All(Sub, " / ", "<br/>");
         ToReturn+=Sub;
     }
-    ToReturn+=__T("</font>");
-    ToReturn+=__T("</td>");
-    ToReturn+=__T("</tr>");
+    ToReturn+="</font>";
+    ToReturn+="</td>";
+    ToReturn+="</tr>";
 
     for (size_t Pos=0; Pos<MI.Count_Get(StreamKind, StreamPos); Pos++)
     {
-        Ztring Name=MI.Get(StreamKind, StreamPos, Pos, Info_Name);
-        if (Name.find(Element+__T(" "))==0 && Name.SubString(Element+__T(" "), __T("")).find(__T(" "))==string::npos)
+        string Name=MI.Retrieve(StreamKind, StreamPos, Pos, Info_Name).To_UTF8();
+        if (Name.find(Element+" ")==0 && Text_SubString(Name, Element+" ", "").find(" ")==string::npos)
         {
-            Ztring Text=XML_Encode(MI.Get(StreamKind, StreamPos, Pos, Info_Text));
-            Text.FindAndReplace(__T(" / "), __T("<br align='left'/>"), 0, Ztring_Recursive);
+            string Text=XML_Encode(MI.Retrieve(StreamKind, StreamPos, Pos, Info_Text).To_UTF8());
+            Text_Replace_All(Text, " / ", "<br align='left'/>");
 
             if (Text.empty() ||
-                Name.find(Element+__T(" LinkedTo_"))==0 ||
-                Name.find(Element+__T(" Title"))==0 ||
-                (Format==__T("ED2") && Name.find(Element+__T(" Target"))==0) ||
-                (MI.Get(StreamKind, StreamPos, Pos, Info_Options)[InfoOption_ShowInInform]!=__T('Y') && !MediaInfoLib::Config.Complete_Get()))
+                Name.find(Element+" LinkedTo_")==0 ||
+                Name.find(Element+" Title")==0 ||
+                (Format=="ED2" && Name.find(Element+" Target")==0) ||
+                (MI.Retrieve(StreamKind, StreamPos, Pos, Info_Options).To_UTF8()[InfoOption_ShowInInform]!='Y' && !MediaInfoLib::Config.Complete_Get()))
                 continue;
 
-            ToReturn+=__T("<tr>");
-            ToReturn+=__T("<td align='text' bgcolor='")+BG+__T("' port='")+XML_Encode(Name.SubString(Element+__T(" "), __T("")))+__T("'>");
-            ToReturn+=__T("<font color='")+FG+__T("'>")+XML_Encode(MI.Get(StreamKind, StreamPos, Pos, Info_Name_Text))+=__T("</font><br align='left'/>");
-            ToReturn+=__T("</td>");
-            ToReturn+=__T("<td align='text' bgcolor='")+BG+__T("'>");
-            ToReturn+=__T("<font color='")+FG+__T("'>")+Text+=__T("</font><br align='left'/>");
-            ToReturn+=__T("</td>");
-            ToReturn+=__T("</tr>");
+            ToReturn+="<tr>";
+            ToReturn+="<td align='text' bgcolor='"+BG+"' port='"+XML_Encode(Text_SubString(Name, Element+" ", ""))+"'>";
+            ToReturn+="<font color='"+FG+"'>"+XML_Encode(MI.Retrieve(StreamKind, StreamPos, Pos, Info_Name_Text).To_UTF8())+="</font><br align='left'/>";
+            ToReturn+="</td>";
+            ToReturn+="<td align='text' bgcolor='"+BG+"'>";
+            ToReturn+="<font color='"+FG+"'>"+Text+="</font><br align='left'/>";
+            ToReturn+="</td>";
+            ToReturn+="</tr>";
         }
     }
-    ToReturn+=__T("</table>");
+    ToReturn+="</table>";
 
     return ToReturn;
 }
@@ -214,10 +218,8 @@ static void Pango_Fontconfig_Setup()
         DWORD LocalAppData_Size=GetEnvironmentVariableW(L"LOCALAPPDATA", LocalAppData, MAX_PATH+1);
         if (LocalAppData_Size && LocalAppData_Size<=MAX_PATH)
         {
-            Ztring UserFonts;
-            UserFonts.From_Unicode(LocalAppData);
-            UserFonts+=__T("\\Microsoft\\Windows\\Fonts");
-            Config+="<dir>"+XML_Encode(UserFonts).To_UTF8()+"</dir>"; // Fonts installed for the current user
+            const string UserFonts=Variant(LocalAppData).To_UTF8()+"\\Microsoft\\Windows\\Fonts";
+            Config+="<dir>"+XML_Encode(UserFonts)+"</dir>"; // Fonts installed for the current user
         }
         Config+=
             "<cachedir>LOCAL_APPDATA_FONTCONFIG_CACHE</cachedir>"
@@ -333,9 +335,9 @@ static const lt_symlist_t* gvPlugins_Load(GVC_t* gvc)
 }
 #endif //MEDIAINFO_GRAPHVIZ_PLUGINS_WITHOUTCONFIG
 
-Ztring Dot2Svg(const Ztring& Dot)
+string Dot2Svg(const string& Dot)
 {
-    Ztring ToReturn;
+    string ToReturn;
     GVC_t* Context{};
     graph_t* Graph{};
     char* Buffer{};
@@ -374,7 +376,7 @@ Ztring Dot2Svg(const Ztring& Dot)
 
     Cairo=gvPlugin_IsAvailable(Context, "render", "cairo");
 
-    Graph=agmemread(Dot.To_UTF8().c_str()); 
+    Graph=agmemread(Dot.c_str()); 
     if (!Graph)
     {
         gvFinalize(Context);
@@ -393,7 +395,7 @@ Ztring Dot2Svg(const Ztring& Dot)
     gvRenderData_dispatch(Context, Graph, Cairo ? "svg:cairo" : "svg", &Buffer, &Size);
 
     if (Buffer && Size)
-        ToReturn=Ztring().From_UTF8(Buffer);
+        ToReturn=Buffer;
 
     gvFreeRenderData(Buffer);
     gvFreeLayout(Context, Graph);
@@ -504,64 +506,60 @@ bool Export_Graph::Load()
 
 #define OBJECT_START(NAME, COUNTER, FOREGROUND_COLOR, BACKGROUND_COLOR, TITLE_FOREGROUND_COLOR, TITLE_BACKGROUND_COLOR) \
     {\
-        Temp+=NewLine(Level++)+__T("rank=same {"); \
-        size_t NAME##s=MI.Get(Stream_Audio, StreamPos, __T(COUNTER), Info_Text).To_int64u(); \
+        Temp+=NewLine(Level++)+"rank=same {"; \
+        size_t NAME##s=MI.Retrieve(Stream_Audio, StreamPos, COUNTER, Info_Text).To_int64u(); \
         if (NAME##s) Empty=false; \
         for (size_t NAME##Pos=NAME##s; NAME##Pos; NAME##Pos--) \
         {\
-            Ztring Object=__T(#NAME)+Ztring().Ztring::ToZtring(NAME##Pos-1); \
-            Temp+=NewLine(Level++)+Stream+__T("_")+Object+__T(" ["); \
-            Temp+=NewLine(Level)+__T("shape=plaintext"); \
-            Temp+=NewLine(Level)+__T("label=<"); \
-            Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object, Format, __T(FOREGROUND_COLOR), __T(BACKGROUND_COLOR), __T(TITLE_FOREGROUND_COLOR), __T(TITLE_BACKGROUND_COLOR), true); \
-            Temp+=__T(">");\
-            Temp+=NewLine(--Level)+__T("]");
+            string Object=#NAME+Ztring::ToZtring(NAME##Pos-1).To_UTF8(); \
+            Temp+=NewLine(Level++)+Stream+"_"+Object+" ["; \
+            Temp+=NewLine(Level)+"shape=plaintext"; \
+            Temp+=NewLine(Level)+"label=<"; \
+            Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object, Format, FOREGROUND_COLOR, BACKGROUND_COLOR, TITLE_FOREGROUND_COLOR, TITLE_BACKGROUND_COLOR, true); \
+            Temp+=">";\
+            Temp+=NewLine(--Level)+"]";
 
 #define OBJECT_LINK_TO(NAME, COLOR) \
             { \
-                ZtringList Linked##NAME##s; \
-                Linked##NAME##s.Separator_Set(0, __T(" + ")); \
-                Linked##NAME##s.Write(MI.Get(Stream_Audio, StreamPos, Object+__T(" LinkedTo_" #NAME "_Pos"), Info_Text)); \
+                const vector<string> Linked##NAME##s=Text_Split(MI.Retrieve(Stream_Audio, StreamPos, Object+" LinkedTo_" #NAME "_Pos", Info_Text).To_UTF8(), " + "); \
                 for (size_t NAME##Pos=0; NAME##Pos<Linked##NAME##s.size(); NAME##Pos++) \
-                    Relations.push_back(relation(Stream+__T("_")+Object, Stream+__T("_" #NAME)+Linked##NAME##s[NAME##Pos], __T("[color=\"" COLOR "\"]"))); \
+                    Relations.push_back(relation(Stream+"_"+Object, Stream+"_" #NAME+Linked##NAME##s[NAME##Pos], "[color=\"" COLOR "\"]")); \
             }
 
 #define OBJECT_LINK_TO2(NAME, NAME2, COLOR) \
             { \
-                ZtringList Linked##NAME##s; \
-                Linked##NAME##s.Separator_Set(0, __T(" + ")); \
-                Linked##NAME##s.Write(MI.Get(Stream_Audio, StreamPos, Object+__T(" LinkedTo_" #NAME2 "_Pos"), Info_Text)); \
+                const vector<string> Linked##NAME##s=Text_Split(MI.Retrieve(Stream_Audio, StreamPos, Object+" LinkedTo_" #NAME2 "_Pos", Info_Text).To_UTF8(), " + "); \
                 for (size_t NAME##Pos=0; NAME##Pos<Linked##NAME##s.size(); NAME##Pos++) \
-                    Relations.push_back(relation(Stream+__T("_")+Object, Stream+__T("_" #NAME)+Linked##NAME##s[NAME##Pos], __T("[color=\"" COLOR "\", style=\"dashed\"]"))); \
+                    Relations.push_back(relation(Stream+"_"+Object, Stream+"_" #NAME+Linked##NAME##s[NAME##Pos], "[color=\"" COLOR "\", style=\"dashed\"]")); \
             }
 
 #define OBJECT_END() \
         } \
-        Temp+=NewLine(--Level)+__T("}"); \
+        Temp+=NewLine(--Level)+"}"; \
     }
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_AC4_YES)
-Ztring Export_Graph::Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
+string Export_Graph::Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
 {
-    Ztring ToReturn;
-    if (MI.Get(Stream_Audio, StreamPos, Audio_Format)!=__T("AC-4"))
+    string ToReturn;
+    if (MI.Retrieve(Stream_Audio, StreamPos, Audio_Format)!="AC-4")
         return ToReturn;
 
-    Ztring Format=__T("AC4");
+    string Format="AC4";
 
     vector<relation> Relations;
-    Ztring Stream=MI.Get(Stream_Audio, StreamPos, __T("StreamKind"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
-    int8u Version=MI.Get(Stream_Audio, StreamPos, __T("Format_Version"), Info_Text).SubString(__T("Version "), __T("")).To_int8u();
+    string Stream=MI.Retrieve(Stream_Audio, StreamPos, "StreamKind").To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+    int8u Version=Variant::From_Text(Text_SubString(MI.Retrieve(Stream_Audio, StreamPos, "Format_Version", Info_Text).To_UTF8(), "Version ", "")).To_int8u();
 
     bool Empty=true;
-    Ztring Temp;
+    string Temp;
 
-    Temp+=NewLine(Level++)+__T("subgraph cluster_")+Ztring().From_Number(StreamPos)+__T(" {");
-    Temp+=NewLine(Level)+__T("label=<<b>")+MI.Get(Stream_Audio, StreamPos, __T("StreamKind/String"));
-    if (!MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos")).empty())
-        Temp+=__T(" ")+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
-    Temp+=__T(" (")+MI.Get(Stream_Audio, StreamPos, Audio_Format)+__T(")</b>>");
+    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
+    if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
+        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+    Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(Presentation, "NumberOfPresentations", "#000000", "#c5cae9", "#ffffff", "#303f9f")
     if (Version<2)
@@ -581,9 +579,9 @@ Ztring Export_Graph::Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     OBJECT_END()
 
     for (size_t Pos=0; Pos<Relations.size(); Pos++)
-        Temp+=NewLine(Level)+Relations[Pos].Src+__T("--")+Relations[Pos].Dst+__T(" ")+Relations[Pos].Opts;
+        Temp+=NewLine(Level)+Relations[Pos].Src+"--"+Relations[Pos].Dst+" "+Relations[Pos].Opts;
 
-    Temp+=NewLine(--Level)+__T("}");
+    Temp+=NewLine(--Level)+"}";
 
     if (!Empty)
         ToReturn+=Temp;
@@ -594,81 +592,77 @@ Ztring Export_Graph::Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_DOLBYE_YES)
-Ztring Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
+string Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
 {
-    Ztring ToReturn;
-    if (MI.Get(Stream_Audio, StreamPos, Audio_Format)!=__T("Dolby ED2"))
+    string ToReturn;
+    if (MI.Retrieve(Stream_Audio, StreamPos, Audio_Format)!="Dolby ED2")
         return ToReturn;
 
-    Ztring Format=__T("ED2");
+    string Format="ED2";
 
     vector<relation> Relations;
-    Ztring Stream=MI.Get(Stream_Audio, StreamPos, __T("StreamKind"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
+    string Stream=MI.Retrieve(Stream_Audio, StreamPos, "StreamKind").To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
 
     bool Empty=true;
-    Ztring Temp;
+    string Temp;
 
-    Temp+=NewLine(Level++)+__T("subgraph cluster_")+Ztring().From_Number(StreamPos)+__T(" {");
-    Temp+=NewLine(Level)+__T("label=<<b>")+MI.Get(Stream_Audio, StreamPos, __T("StreamKind/String"));
-    if (!MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos")).empty())
-        Temp+=__T(" ")+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
-    Temp+=__T(" (")+MI.Get(Stream_Audio, StreamPos, Audio_Format)+__T(")</b>>");
+    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
+    if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
+        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+    Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(Presentation, "NumberOfPresentations", "#000000", "#c5cae9", "#ffffff", "#303f9f")
     OBJECT_END()
 
     // Targets
     {
-        Temp+=NewLine(Level++)+__T("rank=same {");
-        size_t Presentations=MI.Get(Stream_Audio, StreamPos,__T("NumberOfPresentations"), Info_Text).To_int64u();
+        Temp+=NewLine(Level++)+"rank=same {";
+        size_t Presentations=MI.Retrieve(Stream_Audio, StreamPos,"NumberOfPresentations", Info_Text).To_int64u();
         for (size_t PresentationPos=Presentations; PresentationPos; PresentationPos--)
         {
-            Ztring Object=__T("Presentation")+Ztring().Ztring::ToZtring(PresentationPos-1);
-            size_t Targets=MI.Get(Stream_Audio, StreamPos, Object+__T(" NumberOfTargets"), Info_Text).To_int64u();
+            string Object="Presentation"+Ztring::ToZtring(PresentationPos-1).To_UTF8();
+            size_t Targets=MI.Retrieve(Stream_Audio, StreamPos, Object+" NumberOfTargets", Info_Text).To_int64u();
             for (size_t TargetPos=Targets; TargetPos; TargetPos--)
             {
-                Ztring SubObject=__T("Target")+Ztring().Ztring::ToZtring(TargetPos-1);
-                Temp+=NewLine(Level++)+Stream+__T("_")+Object+__T("_")+SubObject+__T(" [");
-                Temp+=NewLine(Level)+__T("shape=plaintext");
-                Temp+=NewLine(Level)+__T("label=<");
-                Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object + __T(" ") + SubObject, __T("#000000"), Format, __T("#bbdefb"), __T("#ffffff"), __T("#1976d2"));
-                Temp+=__T(">");
-                Temp+=NewLine(--Level)+__T("]");
+                string SubObject="Target"+Ztring::ToZtring(TargetPos-1).To_UTF8();
+                Temp+=NewLine(Level++)+Stream+"_"+Object+"_"+SubObject+" [";
+                Temp+=NewLine(Level)+"shape=plaintext";
+                Temp+=NewLine(Level)+"label=<";
+                Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object + " " + SubObject, "#000000", Format, "#bbdefb", "#ffffff", "#1976d2");
+                Temp+=">";
+                Temp+=NewLine(--Level)+"]";
 
-                Relations.push_back(relation(Stream+__T("_")+Object, Stream+__T("_")+Object+__T("_")+SubObject, __T("[color=\"#c5cae9\"]")));
+                Relations.push_back(relation(Stream+"_"+Object, Stream+"_"+Object+"_"+SubObject, "[color=\"#c5cae9\"]"));
 
-                ZtringList LinkedBeds;
-                LinkedBeds.Separator_Set(0, __T(" + "));
-                LinkedBeds.Write(MI.Get(Stream_Audio, StreamPos, Object+__T(" ")+SubObject+__T(" LinkedTo_Bed_Pos"), Info_Text));
+                const vector<string> LinkedBeds=Text_Split(MI.Retrieve(Stream_Audio, StreamPos, Object+" "+SubObject+" LinkedTo_Bed_Pos", Info_Text).To_UTF8(), " + ");
                 for (size_t BedPos=0; BedPos<LinkedBeds.size(); BedPos++)
                 {
-                    if (LinkedBeds[BedPos].find(__T("-"), 0)==string::npos)
-                        Relations.push_back(relation(Stream+__T("_")+Object+__T("_")+SubObject, Stream+__T("_Bed")+LinkedBeds[BedPos], __T("[color=\"#bbdefb\"]")));
+                    if (LinkedBeds[BedPos].find("-", 0)==string::npos)
+                        Relations.push_back(relation(Stream+"_"+Object+"_"+SubObject, Stream+"_Bed"+LinkedBeds[BedPos], "[color=\"#bbdefb\"]"));
                     else
                     {
-                        Ztring Bed=LinkedBeds[BedPos].SubString(__T(""), __T("-"));
-                        Ztring Alt=LinkedBeds[BedPos].SubString(__T("-"), __T(""));
-                        Relations.push_back(relation(Stream+__T("_")+Object+__T("_")+SubObject, Stream+__T("_Bed")+Bed+__T(":Alt")+Alt, __T("[color=\"#bbdefb\"]")));
+                        string Bed=Text_SubString(LinkedBeds[BedPos], "", "-");
+                        string Alt=Text_SubString(LinkedBeds[BedPos], "-", "");
+                        Relations.push_back(relation(Stream+"_"+Object+"_"+SubObject, Stream+"_Bed"+Bed+":Alt"+Alt, "[color=\"#bbdefb\"]"));
                     }
                 }
 
-                ZtringList LinkedObjects;
-                LinkedObjects.Separator_Set(0, __T(" + "));
-                LinkedObjects.Write(MI.Get(Stream_Audio, StreamPos, Object+__T(" ")+SubObject+__T(" LinkedTo_Object_Pos"), Info_Text));
+                const vector<string> LinkedObjects=Text_Split(MI.Retrieve(Stream_Audio, StreamPos, Object+" "+SubObject+" LinkedTo_Object_Pos", Info_Text).To_UTF8(), " + ");
                 for (size_t ObjectPos=0; ObjectPos<LinkedObjects.size(); ObjectPos++)
                 {
-                    if (LinkedObjects[ObjectPos].find(__T("-"), 0)==string::npos)
-                        Relations.push_back(relation(Stream+__T("_")+Object+__T("_")+SubObject, Stream+__T("_Object")+LinkedObjects[ObjectPos], __T("[color=\"#bbdefb\"]")));
+                    if (LinkedObjects[ObjectPos].find("-", 0)==string::npos)
+                        Relations.push_back(relation(Stream+"_"+Object+"_"+SubObject, Stream+"_Object"+LinkedObjects[ObjectPos], "[color=\"#bbdefb\"]"));
                     else
                     {
-                        Ztring Obj=LinkedObjects[ObjectPos].SubString(__T(""), __T("-"));
-                        Ztring Alt=LinkedObjects[ObjectPos].SubString(__T("-"), __T(""));
-                        Relations.push_back(relation(Stream+__T("_")+Object+__T("_")+SubObject, Stream+__T("_Object")+Obj+__T(":Alt")+Alt, __T("[color=\"#bbdefb\"]")));
+                        string Obj=Text_SubString(LinkedObjects[ObjectPos], "", "-");
+                        string Alt=Text_SubString(LinkedObjects[ObjectPos], "-", "");
+                        Relations.push_back(relation(Stream+"_"+Object+"_"+SubObject, Stream+"_Object"+Obj+":Alt"+Alt, "[color=\"#bbdefb\"]"));
                     }
                 }
             }
         }
-        Temp+=NewLine(--Level)+__T("}");
+        Temp+=NewLine(--Level)+"}";
     }
 
 
@@ -678,26 +672,26 @@ Ztring Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
 
     // Beds Alts
     {
-        Temp+=NewLine(Level++)+__T("rank=same {");
-        size_t Beds=MI.Get(Stream_Audio, StreamPos,__T("NumberOfBeds"), Info_Text).To_int64u();
+        Temp+=NewLine(Level++)+"rank=same {";
+        size_t Beds=MI.Retrieve(Stream_Audio, StreamPos,"NumberOfBeds", Info_Text).To_int64u();
         for (size_t BedPos=Beds; BedPos; BedPos--)
         {
-            Ztring Object=__T("Bed")+Ztring().Ztring::ToZtring(BedPos-1);
-            size_t Alts=MI.Get(Stream_Audio, StreamPos, Object+__T(" NumberOfAlts"), Info_Text).To_int64u();
+            string Object="Bed"+Ztring::ToZtring(BedPos-1).To_UTF8();
+            size_t Alts=MI.Retrieve(Stream_Audio, StreamPos, Object+" NumberOfAlts", Info_Text).To_int64u();
             for (size_t AltPos=Alts; AltPos; AltPos--)
             {
-                Ztring SubObject=__T("Alt")+Ztring().Ztring::ToZtring(AltPos-1);
-                Temp+=NewLine(Level++)+Stream+__T("_")+Object+__T("_")+SubObject+__T(" [");
-                Temp+=NewLine(Level)+__T("shape=plaintext");
-                Temp+=NewLine(Level)+__T("label=<");
-                Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object + __T(" ") + SubObject, Format, __T("#000000"), __T("#b2ebf2"), __T("#ffffff"), __T("#00796b"));
-                Temp+=__T(">");
-                Temp+=NewLine(--Level)+__T("]");
+                string SubObject="Alt"+Ztring::ToZtring(AltPos-1).To_UTF8();
+                Temp+=NewLine(Level++)+Stream+"_"+Object+"_"+SubObject+" [";
+                Temp+=NewLine(Level)+"shape=plaintext";
+                Temp+=NewLine(Level)+"label=<";
+                Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object + " " + SubObject, Format, "#000000", "#b2ebf2", "#ffffff", "#00796b");
+                Temp+=">";
+                Temp+=NewLine(--Level)+"]";
 
-                Relations.push_back(relation(Stream+__T("_")+Object, Stream+__T("_")+Object+__T("_")+SubObject, __T("[color=\"#b3e5fc\"]")));
+                Relations.push_back(relation(Stream+"_"+Object, Stream+"_"+Object+"_"+SubObject, "[color=\"#b3e5fc\"]"));
             }
         }
-        Temp+=NewLine(--Level)+__T("}");
+        Temp+=NewLine(--Level)+"}";
     }
 
     OBJECT_START(Object, "NumberOfObjects", "#000000", "#b3e5fc", "#ffffff", "#0288d1")
@@ -705,32 +699,32 @@ Ztring Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
 
     // Objects Alts
     {
-        Temp+=NewLine(Level++)+__T("rank=same {");
-        size_t Objects=MI.Get(Stream_Audio, StreamPos,__T("NumberOfObjects"), Info_Text).To_int64u();
+        Temp+=NewLine(Level++)+"rank=same {";
+        size_t Objects=MI.Retrieve(Stream_Audio, StreamPos,"NumberOfObjects", Info_Text).To_int64u();
         for (size_t ObjectPos=Objects; ObjectPos; ObjectPos--)
         {
-            Ztring Object=__T("Object")+Ztring().Ztring::ToZtring(ObjectPos-1);
-            size_t Alts=MI.Get(Stream_Audio, StreamPos, Object+__T(" NumberOfAlts"), Info_Text).To_int64u();
+            string Object="Object"+Ztring::ToZtring(ObjectPos-1).To_UTF8();
+            size_t Alts=MI.Retrieve(Stream_Audio, StreamPos, Object+" NumberOfAlts", Info_Text).To_int64u();
             for (size_t AltPos=Alts; AltPos; AltPos--)
             {
-                Ztring SubObject=__T("Alt")+Ztring().Ztring::ToZtring(AltPos-1);
-                Temp+=NewLine(Level++)+Stream+__T("_")+Object+__T("_")+SubObject+__T(" [");
-                Temp+=NewLine(Level)+__T("shape=plaintext");
-                Temp+=NewLine(Level)+__T("label=<");
-                Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object + __T(" ") + SubObject, Format, __T("#000000"), __T("#b2dfdb"), __T("#ffffff"), __T("#0288d1"));
-                Temp+=__T(">");
-                Temp+=NewLine(--Level)+__T("]");
+                string SubObject="Alt"+Ztring::ToZtring(AltPos-1).To_UTF8();
+                Temp+=NewLine(Level++)+Stream+"_"+Object+"_"+SubObject+" [";
+                Temp+=NewLine(Level)+"shape=plaintext";
+                Temp+=NewLine(Level)+"label=<";
+                Temp+=Element2Html(MI, Stream_Audio, StreamPos, Object + " " + SubObject, Format, "#000000", "#b2dfdb", "#ffffff", "#0288d1");
+                Temp+=">";
+                Temp+=NewLine(--Level)+"]";
 
-                Relations.push_back(relation(Stream+__T("_")+Object, Stream+__T("_")+Object+__T("_")+SubObject, __T("[color=\"#b2ebf2\"]")));
+                Relations.push_back(relation(Stream+"_"+Object, Stream+"_"+Object+"_"+SubObject, "[color=\"#b2ebf2\"]"));
             }
         }
-        Temp+=NewLine(--Level)+__T("}");
+        Temp+=NewLine(--Level)+"}";
     }
 
     for (size_t Pos=0; Pos<Relations.size(); Pos++)
-        Temp+=NewLine(Level)+Relations[Pos].Src+__T("--")+Relations[Pos].Dst+__T(" ")+Relations[Pos].Opts;
+        Temp+=NewLine(Level)+Relations[Pos].Src+"--"+Relations[Pos].Dst+" "+Relations[Pos].Opts;
 
-    Temp+=NewLine(--Level)+__T("}");
+    Temp+=NewLine(--Level)+"}";
 
     if (!Empty)
         ToReturn+=Temp;
@@ -741,28 +735,28 @@ Ztring Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_ADM_YES)
-Ztring Export_Graph::Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
+string Export_Graph::Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
 {
-    Ztring ToReturn;
-    if (MI.Get(Stream_Audio, StreamPos, __T("Metadata_Format")).find(__T("ADM, "), 0)!=0
-     && MI.Get(Stream_Audio, StreamPos, __T("Metadata_Format")).find(__T("S-ADM, "), 0)!=0
-     && MI.Get(Stream_Audio, StreamPos, __T("Format"))!=__T("MGA")
-     && MI.Get(Stream_Audio, StreamPos, __T("Format"))!=__T("IAB"))
+    string ToReturn;
+    if (MI.Retrieve(Stream_Audio, StreamPos, "Metadata_Format").To_UTF8().find("ADM, ", 0)!=0
+     && MI.Retrieve(Stream_Audio, StreamPos, "Metadata_Format").To_UTF8().find("S-ADM, ", 0)!=0
+     && MI.Retrieve(Stream_Audio, StreamPos, "Format")!="MGA"
+     && MI.Retrieve(Stream_Audio, StreamPos, "Format")!="IAB")
         return ToReturn;
 
-    Ztring Format=__T("ADM");
+    string Format="ADM";
 
     vector<relation> Relations;
-    Ztring Stream=MI.Get(Stream_Audio, StreamPos, __T("StreamKind"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
+    string Stream=MI.Retrieve(Stream_Audio, StreamPos, "StreamKind").To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
 
     bool Empty=true;
-    Ztring Temp;
+    string Temp;
 
-    Temp+=NewLine(Level++)+__T("subgraph cluster_")+Ztring().From_Number(StreamPos)+__T(" {");
-    Temp+=NewLine(Level)+__T("label=<<b>")+MI.Get(Stream_Audio, StreamPos, __T("StreamKind/String"));
-    if (!MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos")).empty())
-        Temp+=__T(" ")+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
-    Temp+=__T(" (")+MI.Get(Stream_Audio, StreamPos, Audio_Format)+__T(")</b>>");
+    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
+    if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
+        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+    Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(Programme, "NumberOfProgrammes", "#000000", "#c5cae9", "#ffffff", "#303f9f")
     OBJECT_LINK_TO(Content, "#c5cae9")
@@ -811,9 +805,9 @@ Ztring Export_Graph::Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     }
 
     for (size_t Pos=0; Pos<Relations.size(); Pos++)
-        Temp+=NewLine(Level)+Relations[Pos].Src+__T("--")+Relations[Pos].Dst+__T(" ")+Relations[Pos].Opts;
+        Temp+=NewLine(Level)+Relations[Pos].Src+"--"+Relations[Pos].Dst+" "+Relations[Pos].Opts;
 
-    Temp+=NewLine(--Level)+__T("}");
+    Temp+=NewLine(--Level)+"}";
 
     if (!Empty)
         ToReturn+=Temp;
@@ -824,25 +818,25 @@ Ztring Export_Graph::Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_MPEGH3DA_YES)
-Ztring Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
+string Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level)
 {
-    Ztring ToReturn;
-    if (MI.Get(Stream_Audio, StreamPos, Audio_Format)!=__T("MPEG-H 3D Audio"))
+    string ToReturn;
+    if (MI.Retrieve(Stream_Audio, StreamPos, Audio_Format)!="MPEG-H 3D Audio")
         return ToReturn;
 
-    Ztring Format=__T("MPEG3DA");
+    string Format="MPEG3DA";
 
     vector<relation> Relations;
-    Ztring Stream=MI.Get(Stream_Audio, StreamPos, __T("StreamKind"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
+    string Stream=MI.Retrieve(Stream_Audio, StreamPos, "StreamKind").To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
 
     bool Empty=true;
-    Ztring Temp;
+    string Temp;
 
-    Temp+=NewLine(Level++)+__T("subgraph cluster_")+Ztring().From_Number(StreamPos)+__T(" {");
-    Temp+=NewLine(Level)+__T("label=<<b>")+MI.Get(Stream_Audio, StreamPos, __T("StreamKind/String"));
-    if (!MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos")).empty())
-        Temp+=__T(" ")+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag"))+MI.Get(Stream_Audio, StreamPos, __T("StreamKindPos"));
-    Temp+=__T(" (")+MI.Get(Stream_Audio, StreamPos, Audio_Format)+__T(")</b>>");
+    Temp+=NewLine(Level++)+"subgraph cluster_"+Ztring::ToZtring(StreamPos).To_UTF8()+" {";
+    Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
+    if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
+        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+    Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(SwitchGroup, "SwitchGroupCount", "#000000", "#c5cae9", "#ffffff", "#303f9f")
     OBJECT_LINK_TO(Group, "#c5cae9")
@@ -856,9 +850,9 @@ Ztring Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, si
     OBJECT_END()
 
     for (size_t Pos=0; Pos<Relations.size(); Pos++)
-        Temp+=NewLine(Level)+Relations[Pos].Src+__T("--")+Relations[Pos].Dst+__T(" ")+Relations[Pos].Opts;
+        Temp+=NewLine(Level)+Relations[Pos].Src+"--"+Relations[Pos].Dst+" "+Relations[Pos].Opts;
 
-    Temp+=NewLine(--Level)+__T("}");
+    Temp+=NewLine(--Level)+"}";
 
     if (!Empty)
         ToReturn+=Temp;
@@ -874,25 +868,25 @@ Ztring Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, si
 //---------------------------------------------------------------------------
 Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph, Export_Graph::format Format)
 {
-    Ztring ToReturn;
+    string ToReturn;
     size_t Level=1;
 
     bool ExpandSub_Old=MI.Config.File_ExpandSubs_Get();
     MI.Config.File_ExpandSubs_Set(false);
 
-    Ztring FileName;
+    string FileName;
     if (!(MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(MI, Stream_General, General_FileNameExtension)))
-        FileName=XML_Encode(MI.Get(Stream_General, 0, General_FileNameExtension));
+        FileName=XML_Encode(MI.Retrieve(Stream_General, 0, General_FileNameExtension).To_UTF8());
     if (FileName.empty())
-        FileName=__T("&nbsp;");
+        FileName="&nbsp;";
 
-    ToReturn+=__T("graph {");
-    ToReturn+=NewLine(Level)+__T("color=\"#1565c0\"");
-    ToReturn+=NewLine(Level)+__T("fontcolor=\"#1565c0\"");
-    ToReturn+=NewLine(Level)+__T("labelloc=t");
-    ToReturn+=NewLine(Level)+__T("label=<<b>")+FileName+__T("</b>>");
+    ToReturn+="graph {";
+    ToReturn+=NewLine(Level)+"color=\"#1565c0\"";
+    ToReturn+=NewLine(Level)+"fontcolor=\"#1565c0\"";
+    ToReturn+=NewLine(Level)+"labelloc=t";
+    ToReturn+=NewLine(Level)+"label=<<b>"+FileName+"</b>>";
 
-    Ztring Temp;
+    string Temp;
     #if !defined(MEDIAINFO_AC4_YES) && !defined(MEDIAINFO_DOLBYE_YES) && !defined(MEDIAINFO_ADM_YES) && !defined(MEDIAINFO_MPEGH3DA_YES)
         (void)Graph;
     #endif
@@ -918,8 +912,8 @@ Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph
     if (!Temp.empty())
         ToReturn+=Temp;
     else
-        ToReturn+=NewLine(Level)+__T("message [shape=plaintext, fontcolor=\"#1565c0\", label=<<b>Graphs are currently available for AC-4, MPEG-H, Dolby ED2, IAB and ADM formats.</b>>]");
-    ToReturn+=__T("\n}");
+        ToReturn+=NewLine(Level)+"message [shape=plaintext, fontcolor=\"#1565c0\", label=<<b>Graphs are currently available for AC-4, MPEG-H, Dolby ED2, IAB and ADM formats.</b>>]";
+    ToReturn+="\n}";
 
 #ifdef MEDIAINFO_GRAPHVIZ_YES
     if (Format==Format_Svg)
@@ -930,7 +924,7 @@ Ztring Export_Graph::Transform(MediaInfo_Internal &MI, Export_Graph::graph Graph
 
     MI.Config.File_ExpandSubs_Set(ExpandSub_Old);
 
-    return ToReturn;
+    return Variant(ToReturn).To_Ztring();
 }
 
 //***************************************************************************

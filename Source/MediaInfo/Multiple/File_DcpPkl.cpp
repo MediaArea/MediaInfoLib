@@ -223,8 +223,8 @@ bool File_DcpPkl::FileHeader_Begin()
             MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
             MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
             if (MiOpenResult
-                && (MI.Get(Stream_General, 0, General_Format)==__T("DCP AM")
-                || MI.Get(Stream_General, 0, General_Format)==__T("IMF AM")))
+                && (MI.Retrieve(Stream_General, 0, General_Format)==__T("DCP AM")
+                || MI.Retrieve(Stream_General, 0, General_Format)==__T("IMF AM")))
             {
                 MergeFromAm(((File_DcpAm*)MI.Info)->Streams);
                 #if MEDIAINFO_CONFORMANCE

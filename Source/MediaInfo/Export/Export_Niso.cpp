@@ -67,23 +67,23 @@ Node* Transform_Header()
 }
 
 //---------------------------------------------------------------------------
-void ComputeSamplingFrequency(Node* Parent, Ztring& Value)
+void ComputeSamplingFrequency(Node* Parent, string& Value)
 {
-    if (Value.find(__T('.'))!=std::string::npos)
+    if (Value.find('.')!=std::string::npos)
     {
-        while (Value.size()>0 && Value[Value.size()-1]==__T('0'))
+        while (Value.size()>0 && Value[Value.size()-1]=='0')
             Value.resize(Value.size()-1);
-        if (Value.size()>0 && Value[Value.size()-1]==__T('.'))
+        if (Value.size()>0 && Value[Value.size()-1]=='.')
             Value.resize(Value.size()-1);
     }
 
-    Ztring SamplingFrequencyDenominator;
-    size_t Dot=Value.find(__T('.'));
+    string SamplingFrequencyDenominator;
+    size_t Dot=Value.find('.');
     if (Dot!=std::string::npos)
     {
         Value.erase(Dot, 1);
-        SamplingFrequencyDenominator.assign(1, __T('1'));
-        SamplingFrequencyDenominator.append(Value.size()-Dot, __T('0'));
+        SamplingFrequencyDenominator.assign(1, '1');
+        SamplingFrequencyDenominator.append(Value.size()-Dot, '0');
     }
 
     Parent->Add_Child("mix:numerator", Value);
@@ -102,7 +102,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
 
-    Ztring ToReturn;
+    string ToReturn;
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Image); Pos++)
     {
         Node* Node_Root=Transform_Header();
@@ -111,11 +111,11 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
         //Use external metadata
         if (UseExternalMetaData)
         {
-            Ztring FileName;
-            if (!MI.Get(Stream_General, 0, General_FileName).empty())
-                FileName=MI.Get(Stream_General, 0, General_FileName);
-            if (!MI.Get(Stream_General, 0, General_FileExtension).empty())
-                FileName+=__T('.')+MI.Get(Stream_General, 0, General_FileExtension);
+            string FileName;
+            if (!MI.Retrieve(Stream_General, 0, General_FileName).empty())
+                FileName=MI.Retrieve(Stream_General, 0, General_FileName).To_UTF8();
+            if (!MI.Retrieve(Stream_General, 0, General_FileExtension).empty())
+                FileName+='.'+MI.Retrieve(Stream_General, 0, General_FileExtension).To_UTF8();
             if (FileName.empty())
             {
                 MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File name not found in external metadata file");
@@ -131,14 +131,14 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                 //TODO: merge with EBUCore code
                 //Current date/time is ISO format
                 time_t Seconds=time(NULL);
-                Ztring DateTime; DateTime.Date_From_Seconds_1970((int32u)Seconds);
-                if (DateTime.size() >= 4 && DateTime[0] == __T('U') && DateTime[1] == __T('T') && DateTime[2] == __T('C') && DateTime[3] == __T(' '))
+                string DateTime=Ztring().Date_From_Seconds_1970((int32u)Seconds).To_UTF8();
+                if (DateTime.size() >= 4 && DateTime[0] == 'U' && DateTime[1] == 'T' && DateTime[2] == 'C' && DateTime[3] == ' ')
                 {
                     DateTime.erase(0, 4);
-                    DateTime += __T('Z');
+                    DateTime += 'Z';
                 }
-                Ztring Date=DateTime.substr(0, 10);
-                Ztring Time=DateTime.substr(11);
+                string Date=DateTime.substr(0, 10);
+                string Time=DateTime.substr(11);
 
                 Node_CoreMain=Node_Extension->Add_Child("ebucore:ebuCoreMain");
                 Node_CoreMain->Add_Attribute("xmlns:dc", "http://purl.org/dc/elements/1.1/");
@@ -150,7 +150,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     Node_CoreMain->Add_Attribute("version", "1.8");
                     Node_CoreMain->Add_Attribute("writingLibraryName", "MediaInfoLib");
                     if (!HideEnvironment)
-                        Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()));
+                        Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()).To_UTF8());
                 }
                 if (!HideEnvironment)
                 {
@@ -159,8 +159,8 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                 }
             }
 
-            if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig,
-                                  ZtringList(__T("mix:Extension;ebucore:ebuCoreMain")), __T(""),
+            if (!ExternalMetadata(Variant(FileName).To_Ztring(), ExternalMetadataValues, ExternalMetaDataConfig,
+                                  ZtringList(__T("mix:Extension;ebucore:ebuCoreMain")), Ztring(),
                                   Node_CoreMain?Node_CoreMain:Node_Extension, NULL))
             {
                 delete Node_Root;
@@ -176,23 +176,23 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
         if (!(HideEnvironment && Field_IsEnvironment(MI, Stream_General, General_CompleteName)))
             Node_ObjectIdentifier->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_CompleteName, "mix:objectIdentifierValue");
 
-        if (MI.Get(Stream_General, 0, General_FileSize).To_int64u()>0)
-            Node_BasicDigitalObjectInformation->Add_Child("mix:fileSize", MI.Get(Stream_General, 0, General_FileSize));
+        if (MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u()>0)
+            Node_BasicDigitalObjectInformation->Add_Child("mix:fileSize", MI.Retrieve(Stream_General, 0, General_FileSize).To_UTF8());
 
-        if (MI.Get(Stream_General, 0, General_Format)==__T("TIFF"))
+        if (MI.Retrieve(Stream_General, 0, General_Format)=="TIFF")
              Node_BasicDigitalObjectInformation->Add_Child("mix:FormatDesignation")->Add_Child("mix:formatName", std::string("image/tiff"));
 
-        std::string byteOrder=MI.Get(Stream_Image, Pos, Image_Format_Settings_Endianness).To_UTF8();
+        std::string byteOrder=MI.Retrieve(Stream_Image, Pos, Image_Format_Settings_Endianness).To_UTF8();
         if (!byteOrder.empty())
             Node_BasicDigitalObjectInformation->Add_Child("mix:byteOrder", byteOrder=="Little"?std::string("little endian"):(byteOrder=="Big"?std::string("big endian"): byteOrder));
 
-        std::string CompressionScheme=MI.Get(Stream_Image, Pos, Image_Format).To_UTF8();
+        std::string CompressionScheme=MI.Retrieve(Stream_Image, Pos, Image_Format).To_UTF8();
         if (!CompressionScheme.empty())
             Node_BasicDigitalObjectInformation->Add_Child("mix:Compression")->Add_Child("mix:compressionScheme", CompressionScheme=="Raw"?std::string("Uncompressed"):CompressionScheme);
 
-        if (!MI.Get(Stream_Image, Pos, Image_Width).empty() ||
-            !MI.Get(Stream_Image, Pos, Image_Height).empty() ||
-            !MI.Get(Stream_Image, Pos, Image_ColorSpace).empty())
+        if (!MI.Retrieve(Stream_Image, Pos, Image_Width).empty() ||
+            !MI.Retrieve(Stream_Image, Pos, Image_Height).empty() ||
+            !MI.Retrieve(Stream_Image, Pos, Image_ColorSpace).empty())
         {
             Node* Node_BasicImageCharacteristics=Node_Root->Add_Child("mix:BasicImageInformation")->Add_Child("mix:BasicImageCharacteristics");
 
@@ -200,7 +200,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
             Node_BasicImageCharacteristics->Add_Child_IfNotEmpty(MI, Stream_Image, Pos, Image_Height, "mix:imageHeight");
 
             //ReferenceBlackWhite
-            std::string ColorSpace=MI.Get(Stream_Image, Pos, Image_ColorSpace).To_UTF8();
+            std::string ColorSpace=MI.Retrieve(Stream_Image, Pos, Image_ColorSpace).To_UTF8();
             if (!ColorSpace.empty())
             {
                 Node* Node_PhotometricInterpretation=Node_BasicImageCharacteristics->Add_Child("mix:PhotometricInterpretation");
@@ -212,22 +212,22 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     Node* Component=ReferenceBlackWhite->Add_Child("mix:Component");
                     Component->Add_Child("mix:componentPhotometricInterpretation", string(1, ColorSpace[i]));
                     Node* footroom=Component->Add_Child("mix:footroom");
-                    footroom->Add_Child("mix:numerator", Ztring::ToZtring(0));
-                    int8u BitDepth=MI.Get(Stream_Image, Pos, Image_BitDepth).To_int8u();
+                    footroom->Add_Child("mix:numerator", Ztring::ToZtring(0).To_UTF8());
+                    int8u BitDepth=MI.Retrieve(Stream_Image, Pos, Image_BitDepth).To_int8u();
                     if (BitDepth && BitDepth<64)
                     {
                         Node* headroom=Component->Add_Child("mix:headroom");
-                        headroom->Add_Child("mix:numerator", Ztring::ToZtring((((int64u)1)<<BitDepth)-1));
+                        headroom->Add_Child("mix:numerator", Ztring::ToZtring((((int64u)1)<<BitDepth)-1).To_UTF8());
                     }
                 }
             }
         }
 
         //ImageCaptureMetadata
-        std::string Make=MI.Get(Stream_General, 0, General_Encoded_Application_CompanyName).To_UTF8();
-        std::string Model=MI.Get(Stream_General, 0, General_Encoded_Library_Name).To_UTF8();
-        std::string Software=MI.Get(Stream_General, 0, General_Encoded_Application_Name).To_UTF8();
-        std::string Encoded_Date=MI.Get(Stream_Image, Pos, Image_Encoded_Date).To_UTF8();
+        std::string Make=MI.Retrieve(Stream_General, 0, General_Encoded_Application_CompanyName).To_UTF8();
+        std::string Model=MI.Retrieve(Stream_General, 0, General_Encoded_Library_Name).To_UTF8();
+        std::string Software=MI.Retrieve(Stream_General, 0, General_Encoded_Application_Name).To_UTF8();
+        std::string Encoded_Date=MI.Retrieve(Stream_Image, Pos, Image_Encoded_Date).To_UTF8();
         if (!Make.empty() || !Model.empty() || !Software.empty() || !Encoded_Date.empty())
         {
             Node* Node_ImageCaptureMetadata=Node_Root->Add_Child("mix:ImageCaptureMetadata");
@@ -256,16 +256,16 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
             }
         }
 
-        if (!MI.Get(Stream_Image, Pos, __T("Density_X")).empty() ||
-            !MI.Get(Stream_Image, Pos, __T("Density_Y")).empty() ||
-            !MI.Get(Stream_Image, Pos, Image_ColorSpace).empty())
+        if (!MI.Retrieve(Stream_Image, Pos, "Density_X").empty() ||
+            !MI.Retrieve(Stream_Image, Pos, "Density_Y").empty() ||
+            !MI.Retrieve(Stream_Image, Pos, Image_ColorSpace).empty())
         {
             Node* Node_ImageAssessmentMetadata=Node_Root->Add_Child("mix:ImageAssessmentMetadata");
 
             //SpatialMetrics
-            string samplingFrequencyUnit=MI.Get(Stream_Image, Pos, __T("Density_Unit")).To_UTF8();
-            Ztring xSamplingFrequency=MI.Get(Stream_Image, Pos, __T("Density_X"));
-            Ztring ySamplingFrequency=MI.Get(Stream_Image, Pos, __T("Density_Y"));
+            string samplingFrequencyUnit=MI.Retrieve(Stream_Image, Pos, "Density_Unit").To_UTF8();
+            string xSamplingFrequency=MI.Retrieve(Stream_Image, Pos, "Density_X").To_UTF8();
+            string ySamplingFrequency=MI.Retrieve(Stream_Image, Pos, "Density_Y").To_UTF8();
             if (!xSamplingFrequency.empty() || !ySamplingFrequency.empty())
             {
                 Node* Node_SpatialMetrics=Node_ImageAssessmentMetadata->Add_Child("mix:SpatialMetrics");
@@ -283,7 +283,7 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     ComputeSamplingFrequency(Node_SpatialMetrics->Add_Child("mix:ySamplingFrequency"), ySamplingFrequency);
             }
 
-            size_t SamplesPerPixel=MI.Get(Stream_Image, Pos, Image_ColorSpace).length();
+            size_t SamplesPerPixel=MI.Retrieve(Stream_Image, Pos, Image_ColorSpace).To_UTF8().length();
             if (SamplesPerPixel)
             {
                 Node* Node_ImageColorEncoding=Node_ImageAssessmentMetadata->Add_Child("mix:ImageColorEncoding");
@@ -300,29 +300,25 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                 else
                    delete Node_BitsPerSample;
 
-                Node_ImageColorEncoding->Add_Child("mix:samplesPerPixel", Ztring().From_Number(SamplesPerPixel).To_UTF8());
+                Node_ImageColorEncoding->Add_Child("mix:samplesPerPixel", Ztring::ToZtring(SamplesPerPixel).To_UTF8());
             }
         }
 
         if (Node_Extension)
             Node_Root->Childs.push_back(Node_Extension);
 
-        ToReturn+=Ztring().From_UTF8(To_XML(*Node_Root, 0, true, true).c_str());
+        ToReturn+=To_XML(*Node_Root, 0, true, true);
         delete Node_Root;
     }
 
     if (ToReturn.empty())
     {
         Node* Node_Root=Transform_Header();
-        ToReturn+=Ztring().From_UTF8(To_XML(*Node_Root, 0, true, true).c_str())+=__T("\n");
+        ToReturn+=To_XML(*Node_Root, 0, true, true)+="\n";
         delete Node_Root;
     }
 
-    //Carriage return
-    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
-        ToReturn.FindAndReplace(__T("\n"), MediaInfoLib::Config.LineSeparator_Get(), 0, Ztring_Recursive);
-
-    return ToReturn;
+    return Export_ToZtring(ToReturn);
 }
 
 //***************************************************************************

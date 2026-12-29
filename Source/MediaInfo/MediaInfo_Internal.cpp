@@ -192,6 +192,19 @@ namespace MediaInfo_Debug_MediaInfo_Internal
         return _METHOD;
 #endif //MEDIAINFO_DEBUG_CONFIG
 
+#ifdef MEDIAINFO_DEBUG_CONFIG
+    #define EXECUTE_VALUE(_METHOD,_DEBUGB) \
+        { \
+            Variant Value_ToReturn=_METHOD; \
+            Ztring ToReturn=Value_ToReturn.To_Ztring(); \
+            MEDIAINFO_DEBUG_CONFIG_TEXT(_DEBUGB) \
+            return Value_ToReturn; \
+        }
+#else //MEDIAINFO_DEBUG_CONFIG
+    #define EXECUTE_VALUE(_METHOD,_DEBUGB) \
+        return _METHOD;
+#endif //MEDIAINFO_DEBUG_CONFIG
+
 #ifdef MEDIAINFO_DEBUG_BUFFER
     #define MEDIAINFO_DEBUG_BUFFER_SAVE(_BUFFER, _SIZE) \
         { \
@@ -2156,7 +2169,52 @@ Ztring MediaInfo_Internal::Inform(size_t)
 } */
 
 //---------------------------------------------------------------------------
+vector<size_t> MediaInfo_Internal::Fields_Get(stream_t StreamKind, size_t StreamPos)
+{
+    Count_Get(StreamKind, StreamPos); //Updates the content if needed
+    vector<size_t> Fields;
+
+    CriticalSectionLocker CSL(CS);
+    HumanReadable_Fill();
+    if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size())
+        return Fields;
+
+    //Fields computed by Retrieve() if they are empty, all of them for the list of streams in General
+    const size_t Info_Size=MediaInfoLib::Config.Info_Get(StreamKind).size();
+    vector<bool> MayBeFilled(Info_Size, StreamKind==Stream_General);
+    const auto Add=[&](size_t Parameter)
+    {
+        if (Parameter<Info_Size)
+            MayBeFilled[Parameter]=true;
+    };
+    Add(General_StreamCount);
+    Add(File__Analyze::Fill_Parameter(StreamKind, Generic_Format_String));
+    if (StreamKind==Stream_Audio)
+        for (const auto Parameter : {Audio_Format, Audio_Format_String, Audio_Format_Info, Audio_Format_Commercial, Audio_Format_Commercial_IfAny, Audio_Format_Profile, Audio_Format_Level, Audio_Format_AdditionalFeatures, Audio_ChannelLayout, Audio_ChannelLayout_Original})
+            Add(Parameter); //See HighestFormat() and ChannelLayout_2018_Rename()
+    Stream[StreamKind][StreamPos].ForEach([&](size_t Parameter, const Variant& Item)
+    {
+        if (!Item.empty())
+            Add(Parameter);
+    });
+
+    for (size_t Parameter=0; Parameter<Info_Size; Parameter++)
+        if (MayBeFilled[Parameter])
+            Fields.push_back(Parameter);
+    const size_t Size=Info_Size+Stream_More[StreamKind][StreamPos].size();
+    for (size_t Parameter=Info_Size; Parameter<Size; Parameter++)
+        Fields.push_back(Parameter);
+    return Fields;
+}
+
+//---------------------------------------------------------------------------
 Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
+{
+    return Retrieve(StreamKind, StreamPos, Parameter, KindOfInfo).To_Ztring();
+}
+
+//---------------------------------------------------------------------------
+Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
 {
     #if MEDIAINFO_ADVANCED
     if (StreamKind==Stream_General && KindOfInfo==Info_Text)
@@ -2172,21 +2230,21 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                 if (!MediaInfoLib::Config.Legacy_Get())
                 {
                     // MediaInfo GUI is using them by default in one of its old templates, using the "Format" ones.
-                    return Get(StreamKind, StreamPos, Parameter-2, Info_Text);
+                    return Retrieve(StreamKind, StreamPos, Parameter-2, Info_Text);
                 }
                 {
                 Ztring ParameterName=Get(Stream_General, 0, Parameter, Info_Name);
                 stream_t StreamKind2=Text2StreamT(ParameterName, 12);
                 size_t Parameter2=File__Analyze::Fill_Parameter(StreamKind2, Generic_Codec_String);
-                Ztring Temp;
+                string Temp;
                 size_t Count=Count_Get(StreamKind2);
                 for (size_t i=0; i<Count; i++)
                 {
                     if (i)
-                        Temp+=__T(" / ");
-                    Temp+=Get(StreamKind2, i, Parameter2, Info_Text);
+                        Temp+=" / ";
+                    Temp+=Retrieve(StreamKind2, i, Parameter2, Info_Text).To_UTF8();
                 }
-                return (Temp.size()>(Count-1)*3)?Temp:Ztring();
+                return (Temp.size()>(Count-1)*3)?Variant(Temp):Variant();
                 }
                 break;
             case General_Video_Format_List: 
@@ -2199,15 +2257,15 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                 Ztring ParameterName=Get(Stream_General, 0, Parameter, Info_Name);
                 stream_t StreamKind2=Text2StreamT(ParameterName, 12);
                 size_t Parameter2=File__Analyze::Fill_Parameter(StreamKind2, Generic_Format_String);
-                Ztring Temp;
+                string Temp;
                 size_t Count=Count_Get(StreamKind2);
                 for (size_t i=0; i<Count; i++)
                 {
                     if (i)
-                        Temp+=__T(" / ");
-                    Temp+=Get(StreamKind2, i, Parameter2, Info_Text);
+                        Temp+=" / ";
+                    Temp+=Retrieve(StreamKind2, i, Parameter2, Info_Text).To_UTF8();
                 }
-                return (Temp.size()>(Count-1)*3)?Temp:Ztring();
+                return (Temp.size()>(Count-1)*3)?Variant(Temp):Variant();
                 }
             case General_Video_Format_WithHint_List:
             case General_Audio_Format_WithHint_List:
@@ -2219,22 +2277,22 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                 Ztring ParameterName=Get(Stream_General, 0, Parameter, Info_Name);
                 stream_t StreamKind2=Text2StreamT(ParameterName, 21);
                 size_t Parameter2=File__Analyze::Fill_Parameter(StreamKind2, Generic_Format_String);
-                Ztring Temp;
+                string Temp;
                 size_t Count=Count_Get(StreamKind2);
                 for (size_t i=0; i<Count; i++)
                 {
                     if (i)
-                        Temp+=__T(" / ");
-                    Temp+=Get(StreamKind2, i, Parameter2, Info_Text);
-                    Ztring Hint=Get(StreamKind2, i, File__Analyze::Fill_Parameter(StreamKind2, Generic_CodecID_Hint), Info_Text);
+                        Temp+=" / ";
+                    Temp+=Retrieve(StreamKind2, i, Parameter2, Info_Text).To_UTF8();
+                    const string Hint=Retrieve(StreamKind2, i, File__Analyze::Fill_Parameter(StreamKind2, Generic_CodecID_Hint), Info_Text).To_UTF8();
                     if (!Hint.empty())
                     {
-                        Temp+=__T(" (");
+                        Temp+=" (";
                         Temp+=Hint;
-                        Temp+=__T(')');
+                        Temp+=')';
                     }
                 }
-                return (Temp.size()>(Count-1)*3)?Temp:Ztring();
+                return (Temp.size()>(Count-1)*3)?Variant(Temp):Variant();
                 }
             case General_Video_Language_List:
             case General_Audio_Language_List:
@@ -2246,15 +2304,15 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                 Ztring ParameterName=Get(Stream_General, 0, Parameter, Info_Name);
                 stream_t StreamKind2=Text2StreamT(ParameterName, 14);
                 size_t Parameter2=File__Analyze::Fill_Parameter(StreamKind2, Generic_Language)+1;
-                Ztring Temp;
+                string Temp;
                 size_t Count=Count_Get(StreamKind2);
                 for (size_t i=0; i<Count; i++)
                 {
                     if (i)
-                        Temp+=__T(" / ");
-                    Temp+=Get(StreamKind2, i, Parameter2, Info_Text);
+                        Temp+=" / ";
+                    Temp+=Retrieve(StreamKind2, i, Parameter2, Info_Text).To_UTF8();
                 }
-                return (Temp.size()>(Count-1)*3)?Temp:Ztring();
+                return (Temp.size()>(Count-1)*3)?Variant(Temp):Variant();
                 }
             case General_VideoCount: 
             case General_AudioCount: 
@@ -2265,10 +2323,7 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                 {
                 stream_t StreamKind2=Text2StreamT(Get(Stream_General, 0, Parameter, Info_Name), 5);
                 size_t Count=Count_Get(StreamKind2);
-                if (Count)
-                    return Ztring::ToZtring(Count);
-                else
-                    return Ztring();
+                return Count?Variant(Count):Variant();
                 }
             default:;
         }
@@ -2290,18 +2345,20 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
 
     //Check integrity
     if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size() || Parameter>=MediaInfoLib::Config.Info_Get(StreamKind).size()+Stream_More[StreamKind][StreamPos].size() || KindOfInfo>=Info_Max)
-        return MediaInfoLib::Config.EmptyString_Get(); //Parameter is unknown
+        return Variant(); //Parameter is unknown
 
-    else if (Parameter<MediaInfoLib::Config.Info_Get(StreamKind).size())
+    const Variant& Stream_Item=Stream[StreamKind][StreamPos];
+    if (Parameter<MediaInfoLib::Config.Info_Get(StreamKind).size())
     {
         //Optimization : KindOfInfo>Info_Text is in static lists
         if (KindOfInfo!=Info_Text)
-            EXECUTE_STRING(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;) //look for static information only
+            EXECUTE_VALUE(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;) //look for static information only
         else if (Parameter==General_StreamCount)
-            EXECUTE_STRING(Ztring::ToZtring(Stream[StreamKind].size()), Debug+=__T("Get, will return ");Debug+=ToReturn;) //Not stored, storing it in all streams of this kind at each new stream is too slow for files with thousands of streams
-        else if (Parameter<Stream[StreamKind][StreamPos].size())
+            EXECUTE_VALUE(Variant(Stream[StreamKind].size()), Debug+=__T("Get, will return ");Debug+=ToReturn;) //Not stored, storing it in all streams of this kind at each new stream is too slow for files with thousands of streams
+        else if (Parameter<Stream_Item.size())
         {
             bool ShouldReturn=false;
+            if (StreamKind==Stream_Audio || StreamKind==Stream_General)
             #if MEDIAINFO_ADVANCED
             if (Config.File_HighestFormat_Get())
             #endif //MEDIAINFO_ADVANCED
@@ -2316,33 +2373,34 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
                     if (ShouldReturn)
                     {
                         Ztring ToReturn=List.Read();
-                        EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return "); Debug+=ToReturn;)
+                        EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return "); Debug+=ToReturn;)
                     }
                 }
                 else
                 {
-                    Ztring ToReturn=HighestFormat(StreamKind, Parameter, Stream[StreamKind][StreamPos], ShouldReturn);
+                    Ztring ToReturn=HighestFormat(StreamKind, Parameter, Stream_Item, ShouldReturn);
                     if (ShouldReturn)
-                        EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return "); Debug+=ToReturn;)
+                        EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return "); Debug+=ToReturn;)
                 }
             }
             size_t Format_Pos=File__Analyze::Fill_Parameter(StreamKind, Generic_Format);
+            if (StreamKind==Stream_Audio && (Parameter==Audio_ChannelLayout || Parameter==Audio_ChannelLayout_Original)) //The other fields are not renamed
             #if MEDIAINFO_ADVANCED
             if (Config.File_ChannelLayout_Get())
             #endif //MEDIAINFO_ADVANCED
             {
                 Ztring ToReturn;
-                if (Format_Pos<Stream[StreamKind][StreamPos].size())
-                    ToReturn=ChannelLayout_2018_Rename(StreamKind, Parameter, Stream[StreamKind][StreamPos], Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
+                if (Format_Pos<Stream_Item.size())
+                    ToReturn=ChannelLayout_2018_Rename(StreamKind, Parameter, Stream_Item, Stream_Item[Format_Pos].To_Ztring(), ShouldReturn);
                 if (ShouldReturn)
-                    EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return "); Debug += ToReturn;)
+                    EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return "); Debug += ToReturn;)
             }
-            if (Format_Pos<Stream[StreamKind][StreamPos].size() && Stream[StreamKind][StreamPos][Parameter].empty() && Parameter==File__Analyze::Fill_Parameter(StreamKind, Generic_Format_String))
-                EXECUTE_STRING(Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), Debug += __T("Get, will return "); Debug+=ToReturn;)
-            EXECUTE_STRING(Stream[StreamKind][StreamPos][Parameter].To_Ztring(), Debug += __T("Get, will return "); Debug+=ToReturn;)
+            if (Format_Pos<Stream_Item.size() && Stream_Item[Parameter].empty() && Parameter==File__Analyze::Fill_Parameter(StreamKind, Generic_Format_String))
+                EXECUTE_VALUE(Stream_Item[Format_Pos].Detached(), Debug += __T("Get, will return "); Debug+=ToReturn;)
+            EXECUTE_VALUE(Stream_Item[Parameter].Detached(), Debug += __T("Get, will return "); Debug+=ToReturn;)
         }
         else
-            EXECUTE_STRING(MediaInfoLib::Config.EmptyString_Get(), Debug+=__T("Get, will return ");Debug+=ToReturn;) //This parameter is known, but not filled
+            EXECUTE_VALUE(Variant(), Debug+=__T("Get, will return ");Debug+=ToReturn;) //This parameter is known, but not filled
     }
     else
     {
@@ -2353,91 +2411,101 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, size_t Par
             size_t Format_Pos=File__Analyze::Fill_Parameter(StreamKind, Generic_Format);
             Ztring ToReturn;
             bool ShouldReturn=false;
-            if (Format_Pos<Stream[StreamKind][StreamPos].size())
+            if (StreamKind==Stream_Audio && Format_Pos<Stream_Item.size())
             {
                 const Ztring Name=Stream_More[StreamKind][StreamPos][Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size()][Info_Name].To_Ztring(); //Before the item of the line is created if needed
-                ToReturn=ChannelLayout_2018_Rename(StreamKind, Name, Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).To_Ztring(), Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
+                ToReturn=ChannelLayout_2018_Rename(StreamKind, Name, Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).To_Ztring(), Stream_Item[Format_Pos].To_Ztring(), ShouldReturn);
             }
             if (ShouldReturn)
-                EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
+                EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
         }
-        EXECUTE_STRING(Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).To_Ztring(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+        EXECUTE_VALUE(Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).Detached(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
     }
 }
 
 //---------------------------------------------------------------------------
 Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const String &Parameter, info_t KindOfInfo, info_t KindOfSearch)
 {
+    string Name;
+    Variant(Parameter).Append(Name);
+    return Retrieve(StreamKind, StreamPos, Name, KindOfInfo, KindOfSearch).To_Ztring();
+}
+
+//---------------------------------------------------------------------------
+namespace
+{
+struct legacy_name
+{
+    const char* Name;
+    const char* Name_Current;
+    bool        IsGeneral; //Only for Stream_General
+};
+const legacy_name Legacy_Names[]=
+{
+    {"Channels", "Channel(s)", false},
+    {"Artist", "Performer", false},
+    {"AspectRatio", "DisplayAspectRatio", false},
+    {"AspectRatio/String", "DisplayAspectRatio/String", false},
+    {"Choregrapher", "Choreographer", false},
+    {"Chroma", "Colorimetry", false},
+    {"PlayTime", "Duration", false},
+    {"PlayTime/String", "Duration/String", false},
+    {"PlayTime/String1", "Duration/String1", false},
+    {"PlayTime/String2", "Duration/String2", false},
+    {"PlayTime/String3", "Duration/String3", false},
+    {"BitRate", "OverallBitRate", true},
+    {"BitRate/String", "OverallBitRate/String", true},
+    {"BitRate_Minimum", "OverallBitRate_Minimum", true},
+    {"BitRate_Minimum/String", "OverallBitRate_Minimum/String", true},
+    {"BitRate_Nominal", "OverallBitRate_Nominal", true},
+    {"BitRate_Nominal/String", "OverallBitRate_Nominal/String", true},
+    {"BitRate_Maximum", "OverallBitRate_Maximum", true},
+    {"BitRate_Maximum/String", "OverallBitRate_Maximum/String", true},
+    {"AFD", "ActiveFormatDescription", false},
+};
+}
+
+//---------------------------------------------------------------------------
+Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo, info_t KindOfSearch)
+{
+    if (!Parameter)
+        return Variant();
+    string Name(Parameter);
+
     //Legacy
-    if (Parameter.find(__T("_String"))!=Error)
-    {
-        Ztring S1=Parameter;
-        S1.FindAndReplace(__T("_String"), __T("/String"));
-        return Get(StreamKind, StreamPos, S1, KindOfInfo, KindOfSearch);
-    }
-    if (Parameter==__T("Channels"))
-        return Get(StreamKind, StreamPos, __T("Channel(s)"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Artist"))
-        return Get(StreamKind, StreamPos, __T("Performer"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("AspectRatio"))
-        return Get(StreamKind, StreamPos, __T("DisplayAspectRatio"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("AspectRatio/String"))
-        return Get(StreamKind, StreamPos, __T("DisplayAspectRatio/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Choregrapher"))
-        return Get(StreamKind, StreamPos, __T("Choreographer"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Chroma"))
-        return Get(StreamKind, StreamPos, __T("Colorimetry"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("PlayTime"))
-        return Get(StreamKind, StreamPos, __T("Duration"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("PlayTime/String"))
-        return Get(StreamKind, StreamPos, __T("Duration/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("PlayTime/String1"))
-        return Get(StreamKind, StreamPos, __T("Duration/String1"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("PlayTime/String2"))
-        return Get(StreamKind, StreamPos, __T("Duration/String2"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("PlayTime/String3"))
-        return Get(StreamKind, StreamPos, __T("Duration/String3"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate/String"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate/String"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate_Minimum"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate_Minimum"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate_Minimum/String"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate_Minimum/String"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate_Nominal"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate_Nominal"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate_Nominal/String"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate_Nominal/String"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate_Maximum"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate_Maximum"), KindOfInfo, KindOfSearch);
-    if (StreamKind==Stream_General && Parameter==__T("BitRate_Maximum/String"))
-        return Get(Stream_General, StreamPos, __T("OverallBitRate_Maximum/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("AFD"))
-        return Get(StreamKind, StreamPos, __T("ActiveFormatDescription"), KindOfInfo, KindOfSearch);
+    for (size_t Pos=0; (Pos=Name.find("_String", Pos))!=string::npos; Pos+=7)
+        Name[Pos]='/';
+    for (const auto& Legacy_Name : Legacy_Names)
+        if (Name==Legacy_Name.Name && (!Legacy_Name.IsGeneral || StreamKind==Stream_General))
+        {
+            Name=Legacy_Name.Name_Current;
+            break;
+        }
     if (Info && Config.HumanReadable_IsPending)
     {
         CriticalSectionLocker CSL(CS);
         HumanReadable_Fill();
     }
-    if (Parameter==__T("Encoded_Application") && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Application/String"))
-        return Get(StreamKind, StreamPos, __T("Encoded_Application/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Library") && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Library/String"))
-        return Get(StreamKind, StreamPos, __T("Encoded_Library/String"), KindOfInfo, KindOfSearch);
-    if (Parameter==__T("Encoded_Library/String") && !MediaInfoLib::Config.ReadByHuman_Get())
+    if (Name=="Encoded_Application" && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Application/String"))
+        return Retrieve(StreamKind, StreamPos, "Encoded_Application/String", KindOfInfo, KindOfSearch);
+    if (Name=="Encoded_Library" && Info && !Info->Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Library/String"))
+        return Retrieve(StreamKind, StreamPos, "Encoded_Library/String", KindOfInfo, KindOfSearch);
+    if (Name=="Encoded_Library/String" && !MediaInfoLib::Config.ReadByHuman_Get())
     {
         //TODO: slight duplicate of content in Streams_Finish_HumanReadable_PerStream, should be refactorized
         Ztring CompanyName=Get(StreamKind, StreamPos, __T("Encoded_Library_CompanyName"));
-        Ztring Name=Get(StreamKind, StreamPos, __T("Encoded_Library_Name"));
+        Ztring Library_Name=Get(StreamKind, StreamPos, __T("Encoded_Library_Name"));
         Ztring Version=Get(StreamKind, StreamPos, __T("Encoded_Library_Version"));
         Ztring Date=Get(StreamKind, StreamPos, __T("Encoded_Library_Date"));
         Ztring Encoded_Library=Get(StreamKind, StreamPos, __T("Encoded_Library"));
-        return File__Analyze_Encoded_Library_String(CompanyName, Name, Version, Date, Encoded_Library);
+        return File__Analyze_Encoded_Library_String(CompanyName, Library_Name, Version, Date, Encoded_Library);
     }
-    if (!Parameter.compare(0, 11, __T("DolbyVision")))
+    if (!Name.compare(0, 11, "DolbyVision"))
     {
-        Ztring Temp=Get(StreamKind, StreamPos, __T("HDR_Format")+Parameter.substr(11), KindOfInfo, KindOfSearch).substr(14);
-        return Temp.substr(0, Temp.find(__T(" / ")));
+        const string Temp=Retrieve(StreamKind, StreamPos, "HDR_Format"+Name.substr(11), KindOfInfo, KindOfSearch).To_UTF8();
+        if (Temp.size()<14)
+            return Variant();
+        return Temp.substr(14, Temp.find(" / ", 14)-14);
     }
 
     CS.Enter();
@@ -2455,13 +2523,13 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
     if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size() || KindOfInfo>=Info_Max)
     {
         CS.Leave();
-        EXECUTE_STRING(MediaInfoLib::Config.EmptyString_Get(), Debug+=__T("Get, stream and/or pos is invalid will return empty string");) //Parameter is unknown
+        EXECUTE_VALUE(Variant(), Debug+=__T("Get, stream and/or pos is invalid will return empty string");) //Parameter is unknown
     }
 
     //Special cases
     //-Inform for a stream
 #if defined(MEDIAINFO_TEXT_YES) || defined(MEDIAINFO_HTML_YES) || defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_CSV_YES) || defined(MEDIAINFO_CUSTOM_YES)
-    if (Parameter==__T("Inform"))
+    if (Name=="Inform")
     {
         CS.Leave();
         const Ztring InformZtring=Inform(StreamKind, StreamPos, true);
@@ -2473,20 +2541,20 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
 #endif
 
     //Case of specific info
-    size_t ParameterI=MediaInfoLib::Config.Info_Find(StreamKind, Parameter, KindOfSearch);
+    size_t ParameterI=KindOfSearch==Info_Name?MediaInfoLib::Config.Info_Find(StreamKind, Name.c_str()):MediaInfoLib::Config.Info_Find(StreamKind, Variant(Name).To_Ztring(), KindOfSearch);
     if (ParameterI==Error)
     {
         HumanReadable_Fill();
-        ParameterI=File__Base::Stream_More_Line_Find(Stream_More[StreamKind][StreamPos], Parameter, KindOfSearch);
+        ParameterI=File__Base::Stream_More_Line_Find(Stream_More[StreamKind][StreamPos], Variant(Name), KindOfSearch);
         if (ParameterI==Error)
         {
             #ifdef MEDIAINFO_DEBUG_WARNING_GET
-                if (Ztring(Parameter)!=__T("SCTE35_PID")) //TODO: define a special interface for parser-specific parameters
-                    std::cerr<<"MediaInfo: Warning, Get(), parameter \""<<Ztring(Parameter).To_Local()<<"\""<<std::endl;
+                if (Name!="SCTE35_PID") //TODO: define a special interface for parser-specific parameters
+                    std::cerr<<"MediaInfo: Warning, Get(), parameter \""<<Name<<"\""<<std::endl;
             #endif //MEDIAINFO_DEBUG_WARNING_GET
 
             CS.Leave();
-            EXECUTE_STRING(MediaInfoLib::Config.EmptyString_Get(), Debug+=__T("Get, parameter is unknown, will return empty string");) //Parameter is unknown
+            EXECUTE_VALUE(Variant(), Debug+=__T("Get, parameter is unknown, will return empty string");) //Parameter is unknown
         }
         CS.Leave();
         CriticalSectionLocker CSL(CS);
@@ -2499,18 +2567,18 @@ Ztring MediaInfo_Internal::Get(stream_t StreamKind, size_t StreamPos, const Stri
             bool ShouldReturn=false;
             if (Format_Pos<Stream[StreamKind][StreamPos].size())
             {
-                const Ztring Name=Stream_More[StreamKind][StreamPos][ParameterI][Info_Name].To_Ztring(); //Before the item of the line is created if needed
-                ToReturn=ChannelLayout_2018_Rename(StreamKind, Name, Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_Ztring(), Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
+                const Ztring Line_Name=Stream_More[StreamKind][StreamPos][ParameterI][Info_Name].To_Ztring(); //Before the item of the line is created if needed
+                ToReturn=ChannelLayout_2018_Rename(StreamKind, Line_Name, Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_Ztring(), Stream[StreamKind][StreamPos][Format_Pos].To_Ztring(), ShouldReturn);
             }
             if (ShouldReturn)
-                EXECUTE_STRING(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
+                EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
         }
-        EXECUTE_STRING(Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_Ztring(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+        EXECUTE_VALUE(Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).Detached(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
     }
 
     CS.Leave();
 
-    EXECUTE_STRING(Get(StreamKind, StreamPos, ParameterI, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+    EXECUTE_VALUE(Retrieve(StreamKind, StreamPos, ParameterI, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;)
 }
 
 //***************************************************************************

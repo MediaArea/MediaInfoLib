@@ -116,11 +116,11 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                         if (Retrieve_IsEmpty(Stream_General, 0, General_Tagged_Date))
                             Fill(Stream_General, 0, General_Tagged_Date, Tagged_Date_Temp);
                         Fill(Stream_Video, StreamPos_Last, "Source", FileName::FullName_Get(MXF_File)); //From the folder of the file, the essence is next to it
-                        File_Size_Total+=Ztring(MI.Get(Stream_General, 0, General_FileSize)).To_int64u();
+                        File_Size_Total+=MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u();
 
                         //Commercial names
-                        Fill(Stream_General, 0, General_Format_Commercial_IfAny, MI.Get(Stream_General, 0, General_Format_Commercial_IfAny));
-                        Ztring Format_Commercial=MI.Get(Stream_General, 0, General_Format_Commercial_IfAny);
+                        Fill(Stream_General, 0, General_Format_Commercial_IfAny, MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny));
+                        Ztring Format_Commercial=MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny);
                         if (!Format_Commercial.empty())
                         {
                             Format_Commercial.FindAndReplace(__T("XDCAM "), Ztring());

@@ -6271,7 +6271,7 @@ bool File_Ac3::CRC_Compute(size_t Size)
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult)
         {
-            Ztring Format=MI.Get(Stream_General, 0, General_Format);
+            Ztring Format=MI.Retrieve(Stream_General, 0, General_Format);
             if (Format!=__T("AC-3") && Format!=__T("E-AC-3"))
                 IgnoreCrc=false;
         }

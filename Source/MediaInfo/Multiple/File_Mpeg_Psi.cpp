@@ -1270,7 +1270,7 @@ void File_Mpeg_Psi::Table_02()
                     MIs[Pos]->Open(List[Pos]);
                     if (MIs[Pos]->Count_Get(Stream_Video)==1)
                     {
-                        int16u pid=Ztring(MIs[Pos]->Get(Stream_Video, 0, Video_ID)).To_int16u();
+                        int16u pid=MIs[Pos]->Retrieve(Stream_Video, 0, Video_ID).To_int16u();
                         if (pid==elementary_PID)
                         {
                             FileWithRightPID_Pos=Pos;
@@ -1283,7 +1283,7 @@ void File_Mpeg_Psi::Table_02()
                 {
                     ZtringList ID_List;
                     ID_List.Separator_Set(0, __T(" / "));
-                    ID_List.Write(MIs[FileWithRightPID_Pos]->Get(Stream_Video, 0, Video_ID));
+                    ID_List.Write(MIs[FileWithRightPID_Pos]->Retrieve(Stream_Video, 0, Video_ID));
                     if (ID_List.size()==2)
                     {
                         Complete_Stream->Streams[ID_List[1].To_int16u()]->SubStream_pid=elementary_PID;

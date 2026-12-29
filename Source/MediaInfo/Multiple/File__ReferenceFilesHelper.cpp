@@ -338,7 +338,7 @@ static Ztring File__ReferenceFilesHelper_ReferencedFolderPath(const sequence* Se
 static Ztring File__ReferenceFilesHelper_ReferencedSourcePath(const sequence* Sequence)
 {
     Ztring Path=File__ReferenceFilesHelper_ReferencedFolderPath(Sequence);
-    if (Sequence->MI->Get(Stream_General, 0, General_Format)!=__T("Directory"))
+    if (Sequence->MI->Retrieve(Stream_General, 0, General_Format)!=__T("Directory"))
         return Path;
     Ztring Folder=Path.substr(0, Path.empty()?0:(Path.size()-1));
     Ztring Parent=File__ReferenceFilesHelper_FolderPath(Folder);
@@ -1923,16 +1923,16 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
 
     if (!HasMainFile_Filled && Sequences[Sequences_Current]->IsMain)
     {
-        MI->Fill(Stream_General, 0, General_Format, Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format) , true);
-        MI->Fill(Stream_General, 0, General_CompleteName, Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_CompleteName) , true);
+        MI->Fill(Stream_General, 0, General_Format, Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_Format) , true);
+        MI->Fill(Stream_General, 0, General_CompleteName, Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_CompleteName) , true);
         MI->Config->File_Environment_CompleteName_Set(Sequences[Sequences_Current]->MI->Config.File_Environment_CompleteName_Get());
-        MI->Fill(Stream_General, 0, General_FileExtension, Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_FileExtension) , true);
+        MI->Fill(Stream_General, 0, General_FileExtension, Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_FileExtension) , true);
         HasMainFile=true;
         HasMainFile_Filled=true;
     }
     if (Sequences[Sequences_Current]->IsMain)
     {
-        int64u ID_New=Sequences[Sequences_Current]->MI->Get(StreamKind_Last, StreamPos_From, General_ID).To_int64u();
+        int64u ID_New=Sequences[Sequences_Current]->MI->Retrieve(StreamKind_Last, StreamPos_From, General_ID).To_int64u();
         if (ID_Max<ID_New)
             ID_Max=ID_New;
     }
@@ -2104,7 +2104,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         CodecID+=MI->Retrieve(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID));
         MI->Fill(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID), CodecID, true);
     }
-    if (!Sequences[Sequences_Current]->IsMain && Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1 && Sequences[Sequences_Current]->MI->Get(Stream_Video, 0, Video_Format)!=__T("DV") && Sequences[Sequences_Current]->MI->Get(Stream_Audio, 0, Audio_Format)!=__T("Dolby E"))
+    if (!Sequences[Sequences_Current]->IsMain && Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1 && Sequences[Sequences_Current]->MI->Retrieve(Stream_Video, 0, Video_Format)!=__T("DV") && Sequences[Sequences_Current]->MI->Retrieve(Stream_Audio, 0, Audio_Format)!=__T("Dolby E"))
     {
         if (StreamKind_Last==Stream_Menu)
         {
@@ -2127,8 +2127,8 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
                 MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, General_ID, ID_Base);
                 MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, "Source", Sequences[Sequences_Current]->Source);
             }
-            Ztring List=Sequences[Sequences_Current]->MI->Get(StreamKind_Last, StreamPos_From, General_ID);
-            Ztring List_String=Sequences[Sequences_Current]->MI->Get(StreamKind_Last, StreamPos_From, General_ID_String);
+            Ztring List=Sequences[Sequences_Current]->MI->Retrieve(StreamKind_Last, StreamPos_From, General_ID);
+            Ztring List_String=Sequences[Sequences_Current]->MI->Retrieve(StreamKind_Last, StreamPos_From, General_ID_String);
             if (!ID_Base.empty())
             {
                 List.insert(0, ID_Base+__T("-"));
@@ -2138,7 +2138,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, Menu_List_String, List_String);
         }
     }
-    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, General_ID))
+    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, General_ID))
     {
         if (!ID.empty())
             ID+=__T('-');
@@ -2233,27 +2233,26 @@ void File__ReferenceFilesHelper::List_Compute()
             for (size_t Hash_Pos=0; Hash_Pos<HashWrapper::HashFunction_Max; ++Hash_Pos)
             {
             string Hash_Name(HashWrapper::Name((HashWrapper::HashFunction)Hash_Pos));
-            Ztring Hash_NameU; Hash_NameU.From_UTF8(Hash_Name.c_str());
-            if (!Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")).empty())
+            if (!Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, Hash_Name+"_Generated").empty())
             {
                 if (Sequences[Sequences_Current]->MI->Config.File_Names.size()==1)
                 {
                     if (MI->Retrieve_IsEmpty(StreamKind_Target, StreamPos_Target, "Source"))
                         MI->Fill(StreamKind_Target, StreamPos_Target, "Source", File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->MI->Config.File_Names[0]));
-                    MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")));
+                    MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, Hash_Name+"_Generated"));
                     MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), "N NT");
                 }
-                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")));
+                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, Hash_Name+"_Generated"));
                 MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), "N NT");
             }
-            if (!Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List_")+Hash_NameU+__T("_Generated")).empty())
+            if (!Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List_"+Hash_Name+"_Generated").empty())
             {
-                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List_")+Hash_NameU+__T("_Generated")));
+                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List_"+Hash_Name+"_Generated"));
                 MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), "N NT");
             }
-            else if (!Sequences[Sequences_Current]->MI->Get(StreamKind, StreamPos, __T("Source_List_")+Hash_NameU+__T("_Generated")).empty())
+            else if (!Sequences[Sequences_Current]->MI->Retrieve(StreamKind, StreamPos, "Source_List_"+Hash_Name+"_Generated").empty())
             {
-                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(StreamKind, StreamPos, __T("Source_List_")+Hash_NameU+__T("_Generated")));
+                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(StreamKind, StreamPos, "Source_List_"+Hash_Name+"_Generated"));
                 MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), "N NT");
             }
             }
@@ -2266,12 +2265,12 @@ void File__ReferenceFilesHelper::List_Compute()
         {
             for (size_t Pos=0; Pos<Sequences[Sequences_Current]->FileNames.size(); Pos++)
                 MI->Fill(StreamKind_Target, StreamPos_Target, "Source_List", File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->FileNames[Pos], Pos));
-            if (!Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List")).empty())
+            if (!Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List").empty())
             {
                 const Ztring Referenced_FolderPath=File__ReferenceFilesHelper_ReferencedFolderPath(Sequences[Sequences_Current]);
                 ZtringList List;
                 List.Separator_Set(0, __T(" / "));
-                List.Write(Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List")));
+                List.Write(Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List"));
                 for (size_t Pos=0; Pos<List.size(); Pos++)
                     MI->Fill(StreamKind_Target, StreamPos_Target, "Source_List", File__ReferenceFilesHelper_FromReferencedFolder(List[Pos], Referenced_FolderPath));
             }

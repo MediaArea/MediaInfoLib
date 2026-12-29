@@ -316,7 +316,7 @@ void File_Dvdv::Streams_Finish()
                         Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Language), Languages[StreamKind-Stream_Audio][StreamPos], true);
         }
         auto FileSize=Retrieve_Value(Stream_General, 0, General_FileSize).To_int64u();
-        FileSize+=MI.Get(Stream_General, 0, General_FileSize).To_int64u();
+        FileSize+=MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u();
         Fill(Stream_General, 0, General_FileSize, FileSize, 10, true);
         VOB_File=FileName::FullName_Get(VOB_File);
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)

@@ -58,7 +58,7 @@ public :
 
 ZenLib::int32u EbuCore_VideoCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t StreamPos);
 ZenLib::int32u EbuCore_AudioCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t StreamPos);
-ZenLib::Ztring EbuCore_AudioCompressionCodeCS_Name(ZenLib::int32u termID, MediaInfo_Internal &MI, size_t StreamPos);
+std::string EbuCore_AudioCompressionCodeCS_Name(ZenLib::int32u termID, MediaInfo_Internal &MI, size_t StreamPos);
 
 } //NameSpace
 #endif

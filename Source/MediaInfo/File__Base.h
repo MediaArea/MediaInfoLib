@@ -78,7 +78,7 @@ public : //TODO:put it as private
     bool Stream_MustBeDeleted;
     static ZtringList Stream_Texts(const Variant& Stream_Item); //Texts of the values of a stream by parameter, or of a line by kind of information
     static ZtringListList Stream_More_Texts(const Variant& Lines); //Texts of the extra parameters of a stream, by line then by kind of information
-    static size_t Stream_More_Line_Find(const Variant& Lines, const Ztring& ToFind, size_t KindOfSearch); //First line with this text for this kind of information, Error if there is none
+    static size_t Stream_More_Line_Find(const Variant& Lines, const Variant& ToFind, size_t KindOfSearch); //First line with this text for this kind of information, Error if there is none
 protected :
     stream_t StreamKind_Last;
     size_t   StreamPos_Last;

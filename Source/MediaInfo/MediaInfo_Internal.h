@@ -89,6 +89,11 @@ public :
     Ztring Get (stream_t StreamKind, size_t StreamNumber, size_t Parameter, info_t InfoKind=Info_Text);
     Ztring Get (stream_t StreamKind, size_t StreamNumber, const String &Parameter, info_t InfoKind=Info_Text, info_t SearchKind=Info_Name);
 
+    //Get, internal: the value (its text is in UTF-8, a number keeps its numerator and denominator), sharing nothing with the stored one
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text, info_t KindOfSearch=Info_Name);
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, const std::string& Parameter, info_t KindOfInfo=Info_Text, info_t KindOfSearch=Info_Name) {return Retrieve(StreamKind, StreamPos, Parameter.c_str(), KindOfInfo, KindOfSearch);}
+
     //Set
     size_t Set (const String &ToSet, stream_t StreamKind, size_t StreamNumber, size_t Parameter, const String &OldValue=__T(""));
     size_t Set (const String &ToSet, stream_t StreamKind, size_t StreamNumber, const String &Parameter, const String &OldValue=__T(""));
@@ -146,7 +151,11 @@ private :
     MediaInfo_Internal &operator =(const MediaInfo_Internal &);
 
     static void ConvertRetour(Ztring& Retour);
+    static void ConvertRetour(std::string& Retour);
+    std::vector<size_t> Fields_Get(stream_t StreamKind, size_t StreamPos); //Positions of the fields which may be not empty, in order
+    std::string Inform_Stream(stream_t StreamKind, size_t StreamPos); //All about a specific stream, without custom template
     static void ConvertRetourSCX(Ztring& Retour);
+    static void ConvertRetourSCX(std::string& Retour);
 
     //Open Buffer
     bool Info_IsMultipleParsing;
@@ -183,8 +192,7 @@ public :
     #endif //defined(MEDIAINFO_XML_YES)
 
     #if defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
-    static Ztring Xml_Name_Escape(const Ztring &Name);
-    static Ztring &Content_Encode_Modifying(Ztring &Content, size_t &Modified);
+    static void Content_Encode_Modifying(std::string &Content, size_t &Modified);
     #endif //defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
 
 private :

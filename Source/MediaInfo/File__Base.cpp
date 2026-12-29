@@ -154,13 +154,13 @@ ZtringListList File__Base::Stream_More_Texts(const Variant& Lines)
 }
 
 //---------------------------------------------------------------------------
-size_t File__Base::Stream_More_Line_Find(const Variant& Lines, const Ztring& ToFind, size_t KindOfSearch)
+size_t File__Base::Stream_More_Line_Find(const Variant& Lines, const Variant& ToFind, size_t KindOfSearch)
 {
     const size_t Lines_Size=Lines.size();
     for (size_t Pos=0; Pos<Lines_Size; Pos++)
     {
         const Variant& Line=Lines[Pos];
-        if (Line.size()>KindOfSearch && Line[KindOfSearch]==ToFind)
+        if (Line.size()>KindOfSearch && Line[KindOfSearch].Text_IsSame(ToFind))
             return Pos;
     }
     return Error;

@@ -1484,7 +1484,7 @@ void File_Mpeg4::Streams_Finish()
             const Ztring Source=Retrieve(StreamKind_Last, StreamPos_Last, "Source");
 
             Merge(*Temp->second.MI->Info, Temp->second.StreamKind, 0, Temp->second.StreamPos);
-            File_Size_Total+=Ztring(Temp->second.MI->Get(Stream_General, 0, General_FileSize)).To_int64u();
+            File_Size_Total+=Temp->second.MI->Retrieve(Stream_General, 0, General_FileSize).To_int64u();
 
             //Hacks - After
             if (CodecID!=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID)))
@@ -1513,7 +1513,7 @@ void File_Mpeg4::Streams_Finish()
             }
 
             //Muxing Mode
-            Fill(StreamKind_Last, StreamPos_Last, "MuxingMode", Temp->second.MI->Get(Stream_General, 0, General_Format));
+            Fill(StreamKind_Last, StreamPos_Last, "MuxingMode", Temp->second.MI->Retrieve(Stream_General, 0, General_Format));
 
             //Special case: DV with Audio or/and Text in the video stream
             if (StreamKind_Last==Stream_Video && Temp->second.MI->Info && (Temp->second.MI->Info->Count_Get(Stream_Audio) || Temp->second.MI->Info->Count_Get(Stream_Text)))

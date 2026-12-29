@@ -219,8 +219,8 @@ bool File_DcpAm::FileHeader_Begin()
         MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
         MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
         if (MiOpenResult
-            && (MI.Get(Stream_General, 0, General_Format)==__T("DCP PKL")
-            ||  MI.Get(Stream_General, 0, General_Format)==__T("IMF PKL")))
+            && (MI.Retrieve(Stream_General, 0, General_Format)==__T("DCP PKL")
+            ||  MI.Retrieve(Stream_General, 0, General_Format)==__T("IMF PKL")))
         {
             MergeFromPkl(((File_DcpPkl*)MI.Info)->Streams);
 

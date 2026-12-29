@@ -54,25 +54,25 @@ private:
     //Types
     struct relation
     {
-        Ztring Src;
-        Ztring Dst;
-        Ztring Opts;
-        relation(Ztring Src, Ztring Dst, Ztring Opts) : Src(Src), Dst(Dst), Opts(Opts)
+        std::string Src;
+        std::string Dst;
+        std::string Opts;
+        relation(std::string Src, std::string Dst, std::string Opts) : Src(Src), Dst(Dst), Opts(Opts)
         {};
     };
 
     //Functions
     #if defined(MEDIAINFO_AC4_YES)
-    Ztring Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
+    std::string Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
     #endif //defined(MEDIAINFO_AC4_YES)
     #if defined(MEDIAINFO_DOLBYE_YES)
-    Ztring Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
+    std::string Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
     #endif //defined(MEDIAINFO_DOLBYE_YES)
     #if defined(MEDIAINFO_ADM_YES)
-    Ztring Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
+    std::string Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
     #endif //defined(MEDIAINFO_ADM_YES)
     #if defined(MEDIAINFO_MPEGH3DA_YES)
-    Ztring Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
+    std::string Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t Level);
     #endif //defined(MEDIAINFO_MPEGH3DA_YES )
 };
 
