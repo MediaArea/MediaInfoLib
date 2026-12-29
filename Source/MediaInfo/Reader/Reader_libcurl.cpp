@@ -1257,7 +1257,7 @@ Reader_libcurl::~Reader_libcurl ()
 //---------------------------------------------------------------------------
 size_t Reader_libcurl::Format_Test(MediaInfo_Internal* MI, String File_Name)
 {
-    if (!Load())
+    if (!Load(Variant::From_String(File_Name))) //With the name, for the message if the library is not usable
         return 0;
 
     #if MEDIAINFO_EVENTS
