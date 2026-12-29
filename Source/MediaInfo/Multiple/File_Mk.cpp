@@ -962,6 +962,21 @@ void File_Mk::Streams_Finish()
                     Fill(Stream_General, 0, Tag->first.c_str(), Tag->second);
         }
 
+    //With a collection, the generic code considers that the title is not the one of a movie, only true for formats storing the name of a series there
+    if (Count_Get(Stream_Video) && !Retrieve_IsEmpty(Stream_General, 0, General_Collection))
+    {
+        static const size_t Movie_From_Title[][2]=
+        {
+            { General_Title, General_Movie },
+            { General_Title_More, General_Movie_More },
+            { General_Title_Url, General_Movie_Url },
+            { General_Country, General_Movie_Country },
+        };
+        for (const auto& Item : Movie_From_Title)
+            if (Retrieve_IsEmpty(Stream_General, 0, Item[1]))
+                Fill(Stream_General, 0, Item[1], Retrieve_Value(Stream_General, 0, Item[0]));
+    }
+
     for (std::map<int64u, stream>::iterator Temp=Stream.begin(); Temp!=Stream.end(); ++Temp)
     {
         StreamKind_Last=Temp->second.StreamKind;
@@ -4109,6 +4124,8 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_Assign()
     for (size_t Pos=0; Pos<Segment_Tag_SimpleTag_TagNames.size(); Pos++)
     {
         if (Segment_Tag_SimpleTag_TagNames[Pos]=="BARCODE") Segment_Tag_SimpleTag_TagNames[Pos]="BarCode";
+        if (Segment_Tag_SimpleTag_TagNames[Pos]=="CATALOG_NUMBER") Segment_Tag_SimpleTag_TagNames[Pos]="CatalogNumber";
+        if (Segment_Tag_SimpleTag_TagNames[Pos]=="COLLECTION") Segment_Tag_SimpleTag_TagNames[Pos]="Collection";
         if (Segment_Tag_SimpleTag_TagNames[Pos]=="COMMENT") Segment_Tag_SimpleTag_TagNames[Pos]="Comment";
         if (Segment_Tag_SimpleTag_TagNames[Pos]=="ORIGINAL") Segment_Tag_SimpleTag_TagNames[Pos]="Original";
         if (Segment_Tag_SimpleTag_TagNames[Pos]=="URL") Segment_Tag_SimpleTag_TagNames[Pos]="Url";
