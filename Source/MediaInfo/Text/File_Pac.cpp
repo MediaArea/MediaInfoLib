@@ -106,8 +106,7 @@ void File_Pac::Streams_Finish()
         const auto FrameRate = FrameRate_FromConfig ? FrameRate_FromConfig : FrameRate_FromFrameMax;
         const auto FrameRateIsGuessed = FrameRate_FromConfig == 0;
         const auto DropFrame = Config->File_DefaultTimeCodeDropFrame_Get() == 1;
-        const auto FrameRate_Diff = float64_int64s(FrameRate_FromFrameMax / (FrameRate_FromFrameMax - FrameRate));
-        const auto Is1001 = FrameRate_Diff == 1001;
+        const auto Is1001 = fabs(FrameRate - FrameRate_FromFrameMax / 1.001) < 0.001; // The value may be rounded, e.g. 23.976
     #else //MEDIAINFO_ADVANCED
         const uint32_t FrameMax = FF_Max <= 23 ? 23 : FF_Max <= 24 ? 24 : FF_Max <= 30 ? 30 : FF_Max;
         const auto FrameRate_FromFrameMax = (float32)FrameMax + 1;
