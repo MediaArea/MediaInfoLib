@@ -276,11 +276,8 @@ void MediaInfoList_Internal::Entry()
                                     if (!Dir.empty() && Dir[Dir.size()-1]!=__T('/') && Dir[Dir.size()-1]!=__T('\\'))
                                         Dir=ZenLib::FileName::FromFolder_Get(Dir, Ztring());
                                     size_t i;
-                                    if (PathSeparator!=__T('/'))
+                                    if (PathSeparator!=__T('/')) //Else "\" is a character of the name of the file
                                         while ((i=Source.find(__T('/')))!=string::npos)
-                                            Source[i]=PathSeparator;
-                                    if (PathSeparator!=__T('\\'))
-                                        while ((i=Source.find(__T('\\')))!=string::npos)
                                             Source[i]=PathSeparator;
                                     Source=ZenLib::FileName::Absolute_Get(Dir+Source);
                                     i=0;
