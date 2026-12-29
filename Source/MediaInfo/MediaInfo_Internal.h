@@ -24,6 +24,7 @@
 //#define MEDIAINFO_DEBUG_WARNING_GET
 // For developer: customization of traces
 #ifdef MEDIAINFO_DEBUG_BUFFER
+    #include <cstddef>
     const size_t MEDIAINFO_DEBUG_BUFFER_SAVE_FileSize=128*1024*1024;
 #endif //MEDIAINFO_DEBUG_BUFFER
 //---------------------------------------------------------------------------

@@ -122,35 +122,36 @@ namespace MediaInfo_Debug_MediaInfo_Internal
 
 #if defined (MEDIAINFO_DEBUG_CONFIG) || defined (MEDIAINFO_DEBUG_BUFFER) || defined (MEDIAINFO_DEBUG_OUTPUT)
     #ifdef WINDOWS
-        const Char* MediaInfo_Debug_Name=__T("MediaInfo_Debug");
+        static const char* const MediaInfo_Debug_Name="MediaInfo_Debug";
     #else
-        const Char* MediaInfo_Debug_Name=__T("/tmp/MediaInfo_Debug");
+        static const char* const MediaInfo_Debug_Name="/tmp/MediaInfo_Debug";
     #endif
+
+    //Beginning of the names of the debug files of an instance, with the name of the file without its folder if there is one
+    static std::string Debug_Name(const void* Instance, const String &File_Name=String())
+    {
+        std::string ToReturn=MediaInfo_Debug_Name+('.'+To_Text((size_t)Instance, 16));
+        if (!File_Name.empty())
+            ToReturn+='.'+Variant::From_String(File_Name.substr(File_Name.find_last_of(__T("\\/"))+1));
+        return ToReturn;
+    }
+
+    static void Debug_Create(File &F, const std::string &Name)
+    {
+        F.Create(Variant::To_Ztring(Name)); //The functions of ZenLib need it
+    }
 #endif
 
 #ifdef MEDIAINFO_DEBUG_CONFIG
     #define MEDIAINFO_DEBUG_CONFIG_TEXT(_TOAPPEND) \
         { \
-            Ztring Debug; \
+            std::string Debug; \
             _TOAPPEND; \
-            Debug+=__T("\r\n"); \
+            Debug+="\r\n"; \
             if (!Debug_Config.Opened_Get()) \
-            { \
-                if (Config.File_Names.empty()) \
-                    Debug_Config.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Config.txt")); \
-                else \
-                { \
-                    Ztring File_Temp; \
-                    if (Config.File_Names[0].rfind(__T('\\'))!=string::npos) \
-                        File_Temp=Config.File_Names[0].substr(Config.File_Names[0].rfind(__T('\\'))+1, string::npos); \
-                    else if (Config.File_Names[0].rfind(__T('/'))!=string::npos) \
-                        File_Temp=Config.File_Names[0].substr(Config.File_Names[0].rfind(__T('/'))+1, string::npos); \
-                    else \
-                        File_Temp=Config.File_Names[0]; \
-                    Debug_Config.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".")+File_Temp+__T(".Config.txt")); \
-                } \
-            } \
-            Debug_Config.Write(Debug); \
+                Debug_Create(Debug_Config, Debug_Name(this, Config.File_Names.empty()?String():Config.File_Names[0])+".Config.txt"); \
+            Variant::UTF8_Surrogates_Replace(Debug); \
+            Debug_Config.Write((const int8u*)Debug.c_str(), Debug.size()); \
         }
 #else // MEDIAINFO_DEBUG_CONFIG
     #define MEDIAINFO_DEBUG_CONFIG_TEXT(_TOAPPEND)
@@ -196,7 +197,7 @@ namespace MediaInfo_Debug_MediaInfo_Internal
     #define EXECUTE_VALUE(_METHOD,_DEBUGB) \
         { \
             Variant Value_ToReturn=_METHOD; \
-            Ztring ToReturn=Value_ToReturn.To_Ztring(); \
+            std::string ToReturn=Value_ToReturn.To_UTF8(); \
             MEDIAINFO_DEBUG_CONFIG_TEXT(_DEBUGB) \
             return Value_ToReturn; \
         }
@@ -208,35 +209,12 @@ namespace MediaInfo_Debug_MediaInfo_Internal
 #ifdef MEDIAINFO_DEBUG_BUFFER
     #define MEDIAINFO_DEBUG_BUFFER_SAVE(_BUFFER, _SIZE) \
         { \
+            const std::string Debug_Buffer_Name=Debug_Name(this, Config.File_Names.empty()?String():Config.File_Names[0])+".Buffer."; \
             if (!Debug_Buffer_Stream.Opened_Get()) \
             { \
-                if (Config.File_Names.empty()) \
-                    Debug_Buffer_Stream.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Buffer.Stream.0000000000000000")); \
-                else \
-                { \
-                    Ztring File_Temp; \
-                    if (Config.File_Names[0].rfind(__T('\\'))!=string::npos) \
-                        File_Temp=Config.File_Names[0].substr(Config.File_Names[0].rfind(__T('\\'))+1, string::npos); \
-                    else if (Config.File_Names[0].rfind(__T('/'))!=string::npos) \
-                        File_Temp=Config.File_Names[0].substr(Config.File_Names[0].rfind(__T('/'))+1, string::npos); \
-                    else \
-                        File_Temp=Config.File_Names[0]; \
-                    Debug_Buffer_Stream.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".")+File_Temp+__T(".Buffer.Stream.0000000000000000")); \
-                } \
+                Debug_Create(Debug_Buffer_Stream, Debug_Buffer_Name+"Stream.0000000000000000"); \
+                Debug_Create(Debug_Buffer_Sizes, Debug_Buffer_Name+"Sizes.0000000000000000"); \
                 Debug_Buffer_Stream_Order=0; \
-                if (Config.File_Names.empty()) \
-                    Debug_Buffer_Sizes.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Buffer.Sizes.0000000000000000")); \
-                else \
-                { \
-                    Ztring File_Temp; \
-                    if (Config.File_Names[0].rfind(__T('\\'))!=string::npos) \
-                        File_Temp=Config.File_Names[0].substr(Config.File_Names[0].rfind(__T('\\'))+1, string::npos); \
-                    else if (Config.File_Names[0].rfind(__T('/'))!=string::npos) \
-                        File_Temp=Config.File_Names[0].substr(Config.File_Names[0].rfind(__T('/'))+1, string::npos); \
-                    else \
-                        File_Temp=Config.File_Names[0]; \
-                    Debug_Buffer_Sizes.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".")+File_Temp+__T(".Buffer.Sizes.0000000000000000")); \
-                } \
                 Debug_Buffer_Sizes_Count=0; \
             } \
             Debug_Buffer_Stream.Write(_BUFFER, _SIZE); \
@@ -246,16 +224,19 @@ namespace MediaInfo_Debug_MediaInfo_Internal
             { \
                 Debug_Buffer_Stream.Close(); \
                 Debug_Buffer_Sizes.Close(); \
-                Ztring Before=Ztring::ToZtring(Debug_Buffer_Stream_Order-1); \
-                while (Before.size()<16) \
-                    Before.insert(0, 1, __T('0')); \
-                Ztring Next=Ztring::ToZtring(Debug_Buffer_Stream_Order+1); \
-                while (Next.size()<16) \
-                    Next.insert(0, 1, __T('0')); \
-                Debug_Buffer_Stream.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Buffer.Stream.")+Next); \
-                Debug_Buffer_Sizes.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Buffer.Sizes.")+Next); \
-                File::Delete(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Buffer.Stream.")+Before); \
-                File::Delete(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Buffer.Sizes.")+Before); \
+                if (Debug_Buffer_Stream_Order) \
+                { \
+                    std::string Before=To_Text(Debug_Buffer_Stream_Order-1); \
+                    if (Before.size()<16) \
+                        Before.insert(0, 16-Before.size(), '0'); \
+                    File::Delete(Variant::To_Ztring(Debug_Buffer_Name+"Stream."+Before)); \
+                    File::Delete(Variant::To_Ztring(Debug_Buffer_Name+"Sizes."+Before)); \
+                } \
+                std::string Next=To_Text(Debug_Buffer_Stream_Order+1); \
+                if (Next.size()<16) \
+                    Next.insert(0, 16-Next.size(), '0'); \
+                Debug_Create(Debug_Buffer_Stream, Debug_Buffer_Name+"Stream."+Next); \
+                Debug_Create(Debug_Buffer_Sizes, Debug_Buffer_Name+"Sizes."+Next); \
                 Debug_Buffer_Stream_Order++; \
                 Debug_Buffer_Sizes_Count=0; \
             } \
@@ -291,15 +272,15 @@ namespace MediaInfo_Debug_MediaInfo_Internal
     #define MEDIAINFO_DEBUG_OUTPUT_VALUE(_VALUE, _METHOD) \
         { \
             size_t ByteCount=Info->Output_Buffer_Get(Variant(Value).To_UTF8()); \
-            void* ValueH=(void*)Ztring(Value).SubString(__T("memory://"), __T(":")).To_int64u(); \
+            void* ValueH=(void*)Variant(Text_SubString(Variant::From_String(Value), "memory://", ":")).To_int64u(); \
             map<void*, File>::iterator F_Stream=Debug_Output_Value_Stream.find(ValueH); \
             if (F_Stream!=Debug_Output_Value_Stream.end()) \
             { \
                 map<void*, File>::iterator F_Sizes=Debug_Output_Value_Stream.find(ValueH); \
                 if (!F_Stream->second.Opened_Get()) \
                 { \
-                    F_Stream->second.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Output.")+Ztring::ToZtring((size_t)ValueH, 16)+__T(".Stream")); \
-                    F_Sizes->second.Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Output.")+Ztring::ToZtring((size_t)ValueH, 16)+__T(".Sizes")); \
+                    Debug_Create(F_Stream->second, Debug_Name(this)+".Output."+To_Text((size_t)ValueH, 16)+".Stream"); \
+                    Debug_Create(F_Sizes->second, Debug_Name(this)+".Output."+To_Text((size_t)ValueH, 16)+".Sizes"); \
                 } \
                 F_Stream->second.Write((int8u*)ValueH, ByteCount); \
                 F_Sizes->second.Write((int8u*)&ByteCount, sizeof(ByteCount)); \
@@ -319,8 +300,8 @@ namespace MediaInfo_Debug_MediaInfo_Internal
             { \
                 if (!Debug_Output_Pos_Stream[_POS]->Opened_Get()) \
                 { \
-                    Debug_Output_Pos_Stream[_POS]->Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Output.")+Ztring::ToZtring(Pos, 16)+__T(".Stream")); \
-                    Debug_Output_Pos_Sizes[_POS]->Create(Ztring(MediaInfo_Debug_Name)+__T(".")+Ztring::ToZtring((size_t)this, 16)+__T(".Output.")+Ztring::ToZtring(Pos, 16)+__T(".Sizes")); \
+                    Debug_Create(*Debug_Output_Pos_Stream[_POS], Debug_Name(this)+".Output."+To_Text(Pos, 16)+".Stream"); \
+                    Debug_Create(*Debug_Output_Pos_Sizes[_POS], Debug_Name(this)+".Output."+To_Text(Pos, 16)+".Sizes"); \
                 } \
                 Debug_Output_Pos_Stream[_POS]->Write((int8u*)Debug_Output_Pos_Pointer[_POS], ByteCount); \
                 Debug_Output_Pos_Sizes[_POS]->Write((int8u*)&ByteCount, sizeof(ByteCount)); \
@@ -1165,7 +1146,7 @@ MediaInfo_Internal::MediaInfo_Internal()
 {
     CriticalSectionLocker CSL(CS);
 
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Construction");)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Construction";)
 
     MediaInfoLib::Config.Init(); //Initialize Configuration
 
@@ -1192,7 +1173,7 @@ MediaInfo_Internal::~MediaInfo_Internal()
 
     CriticalSectionLocker CSL(CS);
 
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Destruction");)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Destruction";)
 
     delete Info; //Info=NULL;
     #if !defined(MEDIAINFO_READER_NO)
@@ -1244,7 +1225,7 @@ size_t MediaInfo_Internal::Open(const String &File_Name_Given)
     {
     CriticalSectionLocker CSL(CS);
 
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open, File=");Debug+=Ztring(File_Name_).c_str();)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Open, File=";Debug+=Variant::From_String(File_Name_);)
     Config.File_Names.clear();
     if (Config.File_FileNameFormat_Get()=="CSV")
     {
@@ -1304,7 +1285,7 @@ size_t MediaInfo_Internal::Open_FileNames()
 //---------------------------------------------------------------------------
 void MediaInfo_Internal::Entry()
 {
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Entry");)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Entry";)
     Config.State_Set(0);
 
     if ((Config.File_Names[0].size()>=6
@@ -1764,7 +1745,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, const String &Fi
 //---------------------------------------------------------------------------
 size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, int64u File_Offset_)
 {
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open_Buffer_Init, File_Size=");Debug+=Ztring::ToZtring(File_Size_);Debug+=__T(", File_Offset=");Debug+=Ztring::ToZtring(File_Offset_);)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Open_Buffer_Init, File_Size=";Debug+=To_Text(File_Size_);Debug+=", File_Offset=";Debug+=To_Text(File_Offset_);)
     #ifdef MEDIAINFO_DEBUG_BUFFER
         if (Info && File_Offset_>Info->File_Offset)
         {
@@ -1819,14 +1800,14 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, int64u File_Offs
         }
     #endif //MEDIAINFO_EVENTS
 
-    EXECUTE_SIZE_T(1, Debug+=__T("Open_Buffer_Init, will return 1");)
+    EXECUTE_SIZE_T(1, Debug+="Open_Buffer_Init, will return 1";)
 }
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_ADVANCED2
 size_t MediaInfo_Internal::Open_Buffer_SegmentChange ()
 {
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open_Buffer_SegmentChange"))
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Open_Buffer_SegmentChange")
 
     if (Info == NULL)
         return 0;
@@ -1839,7 +1820,7 @@ size_t MediaInfo_Internal::Open_Buffer_SegmentChange ()
 //---------------------------------------------------------------------------
 void MediaInfo_Internal::Open_Buffer_Unsynch ()
 {
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open_Buffer_Unsynch");)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Open_Buffer_Unsynch";)
 
     if (Info==NULL)
         return;
@@ -1920,7 +1901,7 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
     {
         Info->Open_Buffer_Finalize(true);
         Info->File_GoTo=(int64u)-1;
-        MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open_Buffer_Continue, will return 0");)
+        MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Open_Buffer_Continue, will return 0";)
         return 0;
     }
 
@@ -2003,7 +1984,7 @@ size_t MediaInfo_Internal::Open_Buffer_Seek (size_t Method, int64u Value, int64u
 size_t MediaInfo_Internal::Open_Buffer_Finalize ()
 {
     CriticalSectionLocker CSL(CS);
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Open_Buffer_Finalize");)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Open_Buffer_Finalize";)
     if (Info==NULL)
         return 0;
 
@@ -2034,7 +2015,7 @@ size_t MediaInfo_Internal::Open_Buffer_Finalize ()
         }
     #endif //MEDIAINFO_EVENTS
 
-    EXECUTE_SIZE_T(1, Debug+=__T("Open_Buffer_Finalize, will return 1"))
+    EXECUTE_SIZE_T(1, Debug+="Open_Buffer_Finalize, will return 1")
 }
 
 //---------------------------------------------------------------------------
@@ -2087,7 +2068,7 @@ void MediaInfo_Internal::Close()
     }
 
     CriticalSectionLocker CSL(CS);
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Close");)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Close";)
     Stream.clear();
     Stream.resize(Stream_Max);
     Stream_More.clear();
@@ -2307,7 +2288,7 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size
     #endif //MEDIAINFO_ADVANCED
 
     CriticalSectionLocker CSL(CS);
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Get, StreamKind=");Debug+=Ztring::ToZtring((size_t)StreamKind);Debug+=__T(", StreamPos=");Debug+=Ztring::ToZtring(StreamPos);Debug+=__T(", Parameter=");Debug+=Ztring::ToZtring(Parameter);)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Get, StreamKind=";Debug+=To_Text((size_t)StreamKind);Debug+=", StreamPos=";Debug+=To_Text(StreamPos);Debug+=", Parameter=";Debug+=To_Text(Parameter);)
 
     if (Info && Info->Status[File__Analyze::IsUpdated])
     {
@@ -2328,9 +2309,9 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size
     {
         //Optimization : KindOfInfo>Info_Text is in static lists
         if (KindOfInfo!=Info_Text)
-            EXECUTE_VALUE(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;) //look for static information only
+            EXECUTE_VALUE(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo), Debug+="Get, will return ";Debug+=ToReturn;) //look for static information only
         else if (Parameter==General_StreamCount)
-            EXECUTE_VALUE(Variant(Stream[StreamKind].size()), Debug+=__T("Get, will return ");Debug+=ToReturn;) //Not stored, storing it in all streams of this kind at each new stream is too slow for files with thousands of streams
+            EXECUTE_VALUE(Variant(Stream[StreamKind].size()), Debug+="Get, will return ";Debug+=ToReturn;) //Not stored, storing it in all streams of this kind at each new stream is too slow for files with thousands of streams
         else if (Parameter<Stream_Item.size())
         {
             bool ShouldReturn=false;
@@ -2347,14 +2328,14 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size
                     if (ShouldReturn)
                     {
                         Variant ToReturn(Text_Join(List));
-                        EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return "); Debug+=ToReturn;)
+                        EXECUTE_VALUE(ToReturn, Debug+="Get, will return "; Debug+=ToReturn;)
                     }
                 }
                 else
                 {
                     Variant ToReturn(HighestFormat(StreamKind, Parameter, Stream_Item, ShouldReturn));
                     if (ShouldReturn)
-                        EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return "); Debug+=ToReturn;)
+                        EXECUTE_VALUE(ToReturn, Debug+="Get, will return "; Debug+=ToReturn;)
                 }
             }
             size_t Format_Pos=File__Analyze::Fill_Parameter(StreamKind, Generic_Format);
@@ -2367,14 +2348,14 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size
                 if (Format_Pos<Stream_Item.size())
                     ToReturn=ChannelLayout_2018_Rename(StreamKind, Parameter, Stream_Item, Stream_Item[Format_Pos].To_UTF8(), ShouldReturn);
                 if (ShouldReturn)
-                    EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return "); Debug += ToReturn;)
+                    EXECUTE_VALUE(ToReturn, Debug+="Get, will return "; Debug += ToReturn;)
             }
             if (Format_Pos<Stream_Item.size() && Stream_Item[Parameter].empty() && Parameter==File__Analyze::Fill_Parameter(StreamKind, Generic_Format_String))
-                EXECUTE_VALUE(Stream_Item[Format_Pos].Detached(), Debug += __T("Get, will return "); Debug+=ToReturn;)
-            EXECUTE_VALUE(Stream_Item[Parameter].Detached(), Debug += __T("Get, will return "); Debug+=ToReturn;)
+                EXECUTE_VALUE(Stream_Item[Format_Pos].Detached(), Debug += "Get, will return "; Debug+=ToReturn;)
+            EXECUTE_VALUE(Stream_Item[Parameter].Detached(), Debug += "Get, will return "; Debug+=ToReturn;)
         }
         else
-            EXECUTE_VALUE(Variant(), Debug+=__T("Get, will return ");Debug+=ToReturn;) //This parameter is known, but not filled
+            EXECUTE_VALUE(Variant(), Debug+="Get, will return ";Debug+=ToReturn;) //This parameter is known, but not filled
     }
     else
     {
@@ -2391,9 +2372,9 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, size
                 ToReturn=ChannelLayout_2018_Rename(StreamKind, Name, Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).To_UTF8(), Stream_Item[Format_Pos].To_UTF8(), ShouldReturn);
             }
             if (ShouldReturn)
-                EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
+                EXECUTE_VALUE(ToReturn, Debug+="Get, will return ";Debug+=ToReturn;)
         }
-        EXECUTE_VALUE(Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).Detached(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+        EXECUTE_VALUE(Stream_More[StreamKind][StreamPos](Parameter-MediaInfoLib::Config.Info_Get(StreamKind).size())(KindOfInfo).Detached(), Debug+="Get, will return ";Debug+=ToReturn;)
     }
 }
 
@@ -2481,7 +2462,7 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, cons
     }
 
     CS.Enter();
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Get, StreamKind=");Debug+=Ztring::ToZtring((size_t)StreamKind);Debug+=__T(", StreamKind=");Debug+=Ztring::ToZtring(StreamPos);Debug+=__T(", Parameter=");Debug+=Ztring(Parameter);)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Get, StreamKind=";Debug+=To_Text((size_t)StreamKind);Debug+=", StreamKind=";Debug+=To_Text(StreamPos);Debug+=", Parameter=";Debug+=Parameter;)
 
     if (Info && Info->Status[File__Analyze::IsUpdated])
     {
@@ -2495,7 +2476,7 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, cons
     if (StreamKind>=Stream_Max || StreamPos>=Stream[StreamKind].size() || KindOfInfo>=Info_Max)
     {
         CS.Leave();
-        EXECUTE_VALUE(Variant(), Debug+=__T("Get, stream and/or pos is invalid will return empty string");) //Parameter is unknown
+        EXECUTE_VALUE(Variant(), Debug+="Get, stream and/or pos is invalid will return empty string";) //Parameter is unknown
     }
 
     //Special cases
@@ -2526,7 +2507,7 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, cons
             #endif //MEDIAINFO_DEBUG_WARNING_GET
 
             CS.Leave();
-            EXECUTE_VALUE(Variant(), Debug+=__T("Get, parameter is unknown, will return empty string");) //Parameter is unknown
+            EXECUTE_VALUE(Variant(), Debug+="Get, parameter is unknown, will return empty string";) //Parameter is unknown
         }
         CS.Leave();
         CriticalSectionLocker CSL(CS);
@@ -2543,14 +2524,14 @@ Variant MediaInfo_Internal::Retrieve(stream_t StreamKind, size_t StreamPos, cons
                 ToReturn=ChannelLayout_2018_Rename(StreamKind, Line_Name, Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).To_UTF8(), Stream[StreamKind][StreamPos][Format_Pos].To_UTF8(), ShouldReturn);
             }
             if (ShouldReturn)
-                EXECUTE_VALUE(ToReturn, Debug+=__T("Get, will return ");Debug+=ToReturn;)
+                EXECUTE_VALUE(ToReturn, Debug+="Get, will return ";Debug+=ToReturn;)
         }
-        EXECUTE_VALUE(Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).Detached(), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+        EXECUTE_VALUE(Stream_More[StreamKind][StreamPos](ParameterI)(KindOfInfo).Detached(), Debug+="Get, will return ";Debug+=ToReturn;)
     }
 
     CS.Leave();
 
-    EXECUTE_VALUE(Retrieve(StreamKind, StreamPos, ParameterI, KindOfInfo), Debug+=__T("Get, will return ");Debug+=ToReturn;)
+    EXECUTE_VALUE(Retrieve(StreamKind, StreamPos, ParameterI, KindOfInfo), Debug+="Get, will return ";Debug+=ToReturn;)
 }
 
 //***************************************************************************
@@ -2617,7 +2598,7 @@ String MediaInfo_Internal::Option (const String &Option_, const String &Value)
 std::string MediaInfo_Internal::Option (const char* Option, const std::string &Value)
 {
     CriticalSectionLocker CSL(CS);
-    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+=__T("Option, Option=");Debug+=Variant::To_Ztring(Option);Debug+=__T(", Value=");Debug+=Variant::To_Ztring(Value);)
+    MEDIAINFO_DEBUG_CONFIG_TEXT(Debug+="Option, Option=";Debug+=Option;Debug+=", Value=";Debug+=Value;)
     const std::string OptionLower=Text_LowerCase(Option);
     if (OptionLower.empty())
         return std::string();
@@ -2789,10 +2770,10 @@ std::string MediaInfo_Internal::Option (const char* Option, const std::string &V
         if (Info)
             Info->Option_Manage();
 
-        MEDIAINFO_DEBUG_OUTPUT_INIT(ToReturn2, Debug+=__T("Option, will return ");Debug+=Variant::To_Ztring(ToReturn);)
+        MEDIAINFO_DEBUG_OUTPUT_INIT(ToReturn2, Debug+="Option, will return ";Debug+=ToReturn;)
     }
     else
-        EXECUTE_STRING(MediaInfoLib::Config.Option(Option, Value), Debug+=__T("Option, will return ");Debug+=Variant::To_Ztring(ToReturn);)
+        EXECUTE_STRING(MediaInfoLib::Config.Option(Option, Value), Debug+="Option, will return ";Debug+=ToReturn;)
 }
 
 //---------------------------------------------------------------------------

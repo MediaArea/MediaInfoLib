@@ -38,20 +38,21 @@ namespace MediaInfo_Debug_MediaInfo
 
 #if defined (MEDIAINFO_DEBUG_CONFIG) || defined (MEDIAINFO_DEBUG_BUFFER) || defined (MEDIAINFO_DEBUG_OUTPUT)
     #ifdef WINDOWS
-        const Char* MediaInfo_Debug_Name=__T("MediaInfo_Debug");
+        static const char* const MediaInfo_Debug_Name="MediaInfo_Debug";
     #else
-        const Char* MediaInfo_Debug_Name=__T("/tmp/MediaInfo_Debug");
+        static const char* const MediaInfo_Debug_Name="/tmp/MediaInfo_Debug";
     #endif
 #endif
 
 #ifdef MEDIAINFO_DEBUG_CONFIG
     #define MEDIAINFO_DEBUG_STATIC(_TOAPPEND) \
         { \
-            File F(Ztring(MediaInfo_Debug_Name)+__T(".Config.static.txt"), File::Access_Write_Append); \
-            Ztring Debug; \
+            File F(Variant::To_Ztring(MediaInfo_Debug_Name+std::string(".Config.static.txt")), File::Access_Write_Append); \
+            std::string Debug; \
             _TOAPPEND; \
-            Debug+=__T("\r\n"); \
-            F.Write(Debug); \
+            Debug+="\r\n"; \
+            Variant::UTF8_Surrogates_Replace(Debug); \
+            F.Write((const int8u*)Debug.c_str(), Debug.size()); \
             F.Close(); \
         }
 #else // MEDIAINFO_DEBUG_CONFIG
@@ -214,7 +215,7 @@ String MediaInfo::Option (const String &Option, const String &Value)
 //---------------------------------------------------------------------------
 String MediaInfo::Option_Static (const String &Option, const String &Value)
 {
-    MEDIAINFO_DEBUG_STATIC(Debug+=__T("Option_Static, Option=");Debug+=Ztring(Option);Debug+=__T(", Value=");Debug+=Ztring(Value);)
+    MEDIAINFO_DEBUG_STATIC(Debug+="Option_Static, Option=";Debug+=Variant::From_String(Option);Debug+=", Value=";Debug+=Variant::From_String(Value);)
     MediaInfoLib::Config.Init(); //Initialize Configuration
 
     if (Option==__T("Info_Capacities"))
