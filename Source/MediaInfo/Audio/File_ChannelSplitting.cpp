@@ -234,6 +234,7 @@ void File_ChannelSplitting::Read_Buffer_Init()
                     File_SmpteSt0337* Parser=new File_SmpteSt0337;
                     Parser->BitDepth=BitDepth;
                     Parser->Endianness=Endianness;
+                    Parser->Channels=(int8u)(1+c);
                     Parser->Aligned=Aligned;
                     Parsers.push_back(Parser);
                 }

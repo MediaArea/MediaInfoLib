@@ -85,7 +85,7 @@ private :
     #if MEDIAINFO_CONFORMANCE
         struct burst_preamble
         {
-            int64u  Begin; // Offset of Pa
+            int64u  Begin; // Offset of Pa in the stream, other data may be between 2 bursts in the file
             int64u  Size; // Size of the burst with its preamble
             int32u  length_code;
             int32u  extended_data_type; // Pe, (int32u)-1 if not present
