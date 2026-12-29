@@ -6104,6 +6104,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     const auto StreamSize_Pos=Fill_Parameter(StreamKind, Generic_StreamSize);
     if (Retrieve_IsEmpty(StreamKind, StreamPos_To, StreamSize_Pos) && !ToAdd.Retrieve_IsEmpty(StreamKind, StreamPos_From, StreamSize_Pos))
         Fill(StreamKind, StreamPos_To, StreamSize_Pos, ToAdd.Retrieve(StreamKind, StreamPos_From, StreamSize_Pos)); //Before the bit rates, compared with it
+    size_t Size_Extra_To=Count_Get(StreamKind, StreamPos_To)-Size_NotExtra; //The merged extra fields are added after them
     for (size_t Pos=General_Inform; Pos<Size; Pos++)
     {
         const string ToFill_Value=ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos).To_UTF8();
@@ -6146,7 +6147,9 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         }
         else if (!ToFill_Value.empty() && (Erase || (Pos < Size_NotExtra && Retrieve_IsEmpty(StreamKind, StreamPos_To, Pos)) || (Pos >= Size_NotExtra && Stream_More_IsEmpty(StreamKind, StreamPos_To, ToAdd.Retrieve(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str()))))
         {
-            if (Pos<Size_NotExtra)
+            if (StreamKind==Stream_Menu && (Pos==Menu_Chapters_Pos_Begin || Pos==Menu_Chapters_Pos_End))
+                Fill(StreamKind, StreamPos_To, Pos, ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos).To_int64u()+Size_Extra_To, 10, true);
+            else if (Pos<Size_NotExtra)
                 Fill(StreamKind, StreamPos_To, Pos, ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos), true); //Not the text, a fraction is kept
             else
             {
