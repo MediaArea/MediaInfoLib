@@ -529,7 +529,7 @@ void File_Exr::framesPerSecond()
 
     //Filling
     if (Frame_Count==1)
-        Fill(StreamKind_Last, 0, "FrameRate", ((float)n)/d);
+        Fill(StreamKind_Last, 0, "FrameRate", Variant(n)/d);
 }
 
 //---------------------------------------------------------------------------

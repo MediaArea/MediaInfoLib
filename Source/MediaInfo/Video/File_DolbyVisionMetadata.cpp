@@ -1455,12 +1455,12 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             for (XMLElement* Rate_Item = DolbyVisionGlobalData_Item->FirstChildElement(); Rate_Item; Rate_Item = Rate_Item->NextSiblingElement())
             {
                 if (Is(Rate_Item, "d"))
-                    d = Ztring().From_UTF8(Rate_Item->GetText()).To_float32();
+                    d = Variant::From_Text(Rate_Item->GetText()).To_int64u();
                 if (Is(Rate_Item, "n"))
-                    n = Ztring().From_UTF8(Rate_Item->GetText()).To_float32();
+                    n = Variant::From_Text(Rate_Item->GetText()).To_int64u();
             }
             if (n && d)
-                Fill(Stream_Video, Video_Pos, Video_FrameRate, ((float32)n) / d);
+                Fill(Stream_Video, Video_Pos, Video_FrameRate, Variant(n) / d);
         }
         if (Is(DolbyVisionGlobalData_Item, "TrackName"))
         {
@@ -1486,10 +1486,10 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             DV.FrameRange_End = Shot_Out - 1;
 
             // First frame of the frame range as delay
-            auto FrameRate = Retrieve_Value(Stream_Video, Video_Pos, Video_FrameRate).To_float64();
-            if (FrameRate)
+            const Variant FrameRate = Retrieve_Value(Stream_Video, Video_Pos, Video_FrameRate);
+            if (FrameRate.To_float64())
             {
-                Fill(Stream_Video, Video_Pos, Video_Delay, Shot_In * 1000 / FrameRate, 3);
+                Fill(Stream_Video, Video_Pos, Video_Delay, Variant(Shot_In) * 1000 / FrameRate);
                 Fill(Stream_Video, Video_Pos, Video_Delay_Source, "Container");
             }
         }

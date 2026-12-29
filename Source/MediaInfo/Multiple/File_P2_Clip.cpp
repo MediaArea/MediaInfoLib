@@ -123,7 +123,7 @@ bool File_P2_Clip::FileHeader_Begin()
                 int64u EditUnit_Numerator=EditUnit.SubString(Ztring(), __T("/")).To_int64u();
                 int64u EditUnit_Denominator=EditUnit.SubString(__T("/"), Ztring()).To_int64u();
                 if (Duration_Frames && EditUnit_Numerator && EditUnit_Denominator)
-                    Fill(Stream_General, 0, General_Duration, ((float32)Duration_Frames)*1000*EditUnit_Numerator/EditUnit_Denominator, 0);
+                    Fill(Stream_General, 0, General_Duration, (Variant(Duration_Frames)*1000*EditUnit_Numerator/EditUnit_Denominator).WithDecimals(0));
 
                 //EssenceList
                 XMLElement* EssenceList=ClipContent->FirstChildElement("EssenceList");

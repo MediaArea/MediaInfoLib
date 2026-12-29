@@ -78,7 +78,7 @@ bool File_Xdcam_Clip::FileHeader_Begin()
             int64u Duration_Frames=Duration.To_int64u();
             int64u EditUnit_Denominator=EditUnit.To_int64u();
             if (Duration_Frames && EditUnit_Denominator)
-                Fill(Stream_General, 0, General_Duration, ((float32)Duration_Frames)*1000/EditUnit_Denominator, 0);
+                Fill(Stream_General, 0, General_Duration, (Variant(Duration_Frames)*1000/EditUnit_Denominator).WithDecimals(0));
 
             int64u File_Size_Total=File_Size;
 

@@ -885,7 +885,7 @@ void File_Mpeg4::Streams_Finish()
         if (IsFragmented)
         {
             if (Temp->second.mdhd_TimeScale)
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Temp->second.stts_Duration/((float)Temp->second.mdhd_TimeScale)*1000, 0, true);
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), (Variant(Temp->second.stts_Duration)*1000/Temp->second.mdhd_TimeScale).WithDecimals(0), true);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount), Temp->second.stts_FrameCount, 10, true);
             if (Temp->second.StreamKind==Stream_Text && Retrieve_Value(Stream_Text, StreamPos_Last, Text_Format)=="Timed Text")
                 Fill(Stream_Text, StreamPos_Last, Text_Events_Total, Temp->second.stsz_MoreThan2_Count, 10, true);
@@ -894,19 +894,20 @@ void File_Mpeg4::Streams_Finish()
         //Duration/StreamSize
         if (moov_mvhd_TimeScale && Temp->second.TimeCode==NULL && Temp->second.mdhd_TimeScale)
         {
-            Ztring Duration_stts_FirstFrame, Duration_stts_LastFrame;
+            Variant Duration_stts_FirstFrame, Duration_stts_LastFrame;
             if (Temp->second.stts_Duration_FirstFrame)
-                Duration_stts_FirstFrame.From_Number(((float32)(((int32s)Temp->second.stts_Duration_FirstFrame)-((int32s)Temp->second.stts[1].SampleDuration)))*1000/Temp->second.mdhd_TimeScale, 0); //The duration of the frame minus 1 normal frame duration
+                Duration_stts_FirstFrame=(Variant(((int32s)Temp->second.stts_Duration_FirstFrame)-((int32s)Temp->second.stts[1].SampleDuration))*1000/Temp->second.mdhd_TimeScale).WithDecimals(0); //The duration of the frame minus 1 normal frame duration
             if (Temp->second.stts_Duration_LastFrame)
-                Duration_stts_LastFrame.From_Number(((float32)(((int32s)Temp->second.stts_Duration_LastFrame)-((int32s)Temp->second.stts[Temp->second.stts_Duration_FirstFrame?1:0].SampleDuration)))*1000/Temp->second.mdhd_TimeScale, 0); //The duration of the frame minus 1 normal frame duration
+                Duration_stts_LastFrame=(Variant(((int32s)Temp->second.stts_Duration_LastFrame)-((int32s)Temp->second.stts[Temp->second.stts_Duration_FirstFrame?1:0].SampleDuration))*1000/Temp->second.mdhd_TimeScale).WithDecimals(0); //The duration of the frame minus 1 normal frame duration
 
-            float32 Duration_tkhd_H=((float32)(Temp->second.tkhd_Duration+1))/moov_mvhd_TimeScale;
-            float32 Duration_tkhd_L=((float32)(Temp->second.tkhd_Duration-1))/moov_mvhd_TimeScale;
-            float32 Duration_stts=((float32)Temp->second.stts_Duration)/Temp->second.mdhd_TimeScale;
+            float64 Duration_tkhd_H=((float64)(Temp->second.tkhd_Duration+1))/moov_mvhd_TimeScale;
+            float64 Duration_tkhd_L=((float64)(Temp->second.tkhd_Duration-1))/moov_mvhd_TimeScale;
+            float64 Duration_stts=((float64)Temp->second.stts_Duration)/Temp->second.mdhd_TimeScale;
+            const Variant Duration_stts_ms=(Variant(Temp->second.stts_Duration)*1000/Temp->second.mdhd_TimeScale).WithDecimals(0);
             if (!IsFragmented && Duration_stts && !(Duration_stts>=Duration_tkhd_L && Duration_stts<=Duration_tkhd_H))
             {
                 //There is a difference between media/stts atom and track atom
-                Fill(StreamKind_Last, StreamPos_Last, "Source_Duration", Duration_stts*1000, 0);
+                Fill(StreamKind_Last, StreamPos_Last, "Source_Duration", Duration_stts_ms);
                 Fill(StreamKind_Last, StreamPos_Last, "Source_Duration_FirstFrame", Duration_stts_FirstFrame);
                 Fill(StreamKind_Last, StreamPos_Last, "Source_Duration_LastFrame", Duration_stts_LastFrame);
                 if ((Temp->second.stts.size()!=1 || Temp->second.mdhd_TimeScale<100 || Temp->second.stts[0].SampleDuration!=1) && !Temp->second.IsPcm)
@@ -916,7 +917,7 @@ void File_Mpeg4::Streams_Finish()
                     Fill(StreamKind_Last, StreamPos_Last, "Source_StreamSize", Temp->second.stsz_StreamSize);
 
                 //Calculating new properties based on track duration
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), ((float32)Temp->second.tkhd_Duration)/moov_mvhd_TimeScale*1000, 0, true);
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), (Variant(Temp->second.tkhd_Duration)*1000/moov_mvhd_TimeScale).WithDecimals(0), true);
                 //Fill(StreamKind_Last, StreamPos_Last, "Duration_FirstFrame", Duration_stts_FirstFrame);
                 Clear(StreamKind_Last, StreamPos_Last, "Duration_LastFrame"); //TODO
 
@@ -959,7 +960,7 @@ void File_Mpeg4::Streams_Finish()
             {
                 //Normal
                 if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration)))
-                    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_stts*1000, 0);
+                    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_stts_ms);
                 Fill(StreamKind_Last, StreamPos_Last, "Duration_FirstFrame", Duration_stts_FirstFrame);
                 Fill(StreamKind_Last, StreamPos_Last, "Duration_LastFrame", Duration_stts_LastFrame);
                 if ((Temp->second.stts.size()!=1 || Temp->second.mdhd_TimeScale<100 || Temp->second.stts[0].SampleDuration!=1) && !Temp->second.IsPcm)
@@ -980,8 +981,8 @@ void File_Mpeg4::Streams_Finish()
             PresentationTime_First=(int64s)Temp->second.tfdt_First; //Same as the decoding time
 
         //Edit Lists
-        float64 Delay=0; //Position of the media time 0 in the presentation timeline, in seconds
-        float64 Start=0; //Presentation time of the first displayed sample, in seconds
+        Variant Delay=Variant::Fraction(0, 1); //Position of the media time 0 in the presentation timeline, in seconds
+        Variant Start=Variant::Fraction(0, 1); //Presentation time of the first displayed sample, in seconds
         int64s MediaTime=0; //Media time presented first
         bool IsSupported=false;
         switch (Temp->second.edts.size())
@@ -993,22 +994,22 @@ void File_Mpeg4::Streams_Finish()
                     if (Temp->second.edts_IsWholeTrack(Temp->second.edts[0].Duration, IsFragmented) && Temp->second.edts[0].Rate==0x00010000 && moov_mvhd_TimeScale)
                     {
                         MediaTime=Temp->second.edts[0].Delay;
-                        Delay=-((float64)MediaTime);
+                        Delay=Delay-MediaTime;
                         if (Temp->second.mdhd_TimeScale)
-                            Delay/=Temp->second.mdhd_TimeScale; //In seconds
+                            Delay=Delay/Temp->second.mdhd_TimeScale; //In seconds
                         IsSupported=true;
                     }
                     break;
             case 2 :
                     if (Temp->second.edts[0].Delay==-1 && Temp->second.edts_IsWholeTrack(Temp->second.edts[0].Duration+Temp->second.edts[1].Duration, IsFragmented) && Temp->second.edts[0].Rate==0x00010000 && Temp->second.edts[1].Rate==0x00010000 && moov_mvhd_TimeScale)
                     {
-                        Start=((float64)Temp->second.edts[0].Duration)/moov_mvhd_TimeScale; //In seconds
+                        Start=Variant(Temp->second.edts[0].Duration)/moov_mvhd_TimeScale; //In seconds
                         if (Temp->second.tkhd_Duration>=Temp->second.edts[0].Duration) //Not with a last edit of 0 in fragments
                             Temp->second.tkhd_Duration-=Temp->second.edts[0].Duration;
                         MediaTime=Temp->second.edts[1].Delay;
                         Delay=Start;
                         if (Temp->second.mdhd_TimeScale)
-                            Delay-=((float64)MediaTime)/Temp->second.mdhd_TimeScale;
+                            Delay=Delay-Variant(MediaTime)/Temp->second.mdhd_TimeScale;
                         IsSupported=true;
                     }
                     break;
@@ -1016,25 +1017,28 @@ void File_Mpeg4::Streams_Finish()
                     break; //TODO: handle more complex Edit Lists
         }
         if (IsSupported && Temp->second.mdhd_TimeScale && PresentationTime_First!=INT64_MAX && PresentationTime_First>MediaTime)
-            Start+=((float64)PresentationTime_First-(float64)MediaTime)/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
-        if (Delay && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Source_Duration"))
+            Start=Start+(Variant(PresentationTime_First)-MediaTime)/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
+        const Variant Delay_TimeCode=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay));
+        if (Delay.To_float64() && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Source_Duration"))
         {
-            Delay+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //TODO: use TimeCode value directly instead of the rounded value
+            if (!Delay_TimeCode.empty())
+                Delay=Delay+Delay_TimeCode/1000; //TODO: use TimeCode value directly instead of the rounded value
             if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)) && Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source))!="Container")
             {
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)));
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Source), Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)));
             }
-            Fill(StreamKind_Last, StreamPos_Last, "Source_Delay", Delay*1000, 0, true);
+            Fill(StreamKind_Last, StreamPos_Last, "Source_Delay", (Delay*1000).WithDecimals(0), true);
             Fill(StreamKind_Last, StreamPos_Last, "Source_Delay_Source", "Container", Unlimited, true, true);
             Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Source_Delay", "N NT");
             Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Source_Delay_Source", "N NT");
         }
-        if (Start && Temp->second.TimeCode==NULL) //Delay of time code tracks is the time code
+        if (Start.To_float64() && Temp->second.TimeCode==NULL) //Delay of time code tracks is the time code
         {
-            Start+=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //Time code
-            Start=float64_int64s(Start*1000000)/1000.0; //In milliseconds, rounded to the microsecond
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), Start, Start==float64_int64s(Start)?0:3, true);
+            Start=Start*1000; //In milliseconds
+            if (!Delay_TimeCode.empty())
+                Start=Start+Delay_TimeCode; //Time code
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), Start.WithDecimals(Start.Rounded(3).Num()%1000?3:0), true);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container", Unlimited, true, true);
         }
 
@@ -1086,7 +1090,7 @@ void File_Mpeg4::Streams_Finish()
         if (!IsFragmented && Temp->second.stts_Duration!=Temp->second.mdhd_Duration && Temp->second.mdhd_TimeScale)
         {
             //There is a difference between media/mdhd atom and track atom
-            Fill(StreamKind_Last, StreamPos_Last, "mdhd_Duration", ((float32)Temp->second.mdhd_Duration)/Temp->second.mdhd_TimeScale*1000, 0);
+            Fill(StreamKind_Last, StreamPos_Last, "mdhd_Duration", (Variant(Temp->second.mdhd_Duration)*1000/Temp->second.mdhd_TimeScale).WithDecimals(0));
         }
 
         //When there are few frames, difficult to detect PCM

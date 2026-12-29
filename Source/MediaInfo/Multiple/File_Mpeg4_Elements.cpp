@@ -6723,7 +6723,7 @@ void File_Mpeg4::moov_trak_mdia_mdhd()
             float64 Ratio=((float64)TimeScale)/((float64)moov_mvhd_TimeScale);
             Streams[moov_trak_tkhd_TrackID].tkhd_Duration=float64_int64s(Streams[moov_trak_tkhd_TrackID].tkhd_Duration/Ratio);
             Clear(StreamKind_Last, StreamPos_Last, "Duration_Source");
-            Fill(StreamKind_Last, StreamPos_Last, "Duration", float64_int64s(((float64)Streams[moov_trak_tkhd_TrackID].tkhd_Duration)*1000/((float64)moov_mvhd_TimeScale)), 10, true);
+            Fill(StreamKind_Last, StreamPos_Last, "Duration", (Variant(Streams[moov_trak_tkhd_TrackID].tkhd_Duration)*1000/moov_mvhd_TimeScale).WithDecimals(0), true);
         }
     FILLING_END();
 }
@@ -12368,7 +12368,7 @@ void File_Mpeg4::moov_trak_tkhd()
         Streams[moov_trak_tkhd_TrackID].IsEnabled = Enabled;
         if (Alternate_Group) Fill(StreamKind_Last, StreamPos_Last, "AlternateGroup", Alternate_Group);
         if (moov_mvhd_TimeScale && Duration!=((Version==0)?(int32u)-1:(int64u)-1))
-            Fill(StreamKind_Last, StreamPos_Last, "Duration", float64_int64s(((float64)Duration)*1000/moov_mvhd_TimeScale));
+            Fill(StreamKind_Last, StreamPos_Last, "Duration", (Variant(Duration)*1000/moov_mvhd_TimeScale).WithDecimals(0));
         if (!Date_Created.empty())
         {
             Date_Created.FindAndReplace(__T("UTC "), Ztring());

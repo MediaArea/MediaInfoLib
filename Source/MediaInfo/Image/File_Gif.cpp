@@ -247,7 +247,7 @@ void File_Gif::Read_Buffer_Continue()
         Stream_Prepare(DelayTime_Total?Stream_Video:Stream_Image);
         if (DelayTime_Total)
         {
-            Fill(Stream_Video, 0, Video_Duration, ((float)DelayTime_Total)*10);
+            Fill(Stream_Video, 0, Video_Duration, Variant::Fraction(((int64s)DelayTime_Total)*10, 1));
             Fill(Stream_Video, 0, Video_FrameCount, Frame_Count);
         }
         Fill(StreamKind_Last, 0, "Width", Width);

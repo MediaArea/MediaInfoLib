@@ -233,7 +233,7 @@ void File_Dsdiff::Streams_Finish()
         int64u DSDsoundData_Size=Retrieve_Value(Stream_Audio, 0, Audio_StreamSize);
         int16u numChannels=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_);
         if (DSDsoundData_Size && sampleRate && numChannels)
-            Fill(Stream_Audio, 0, Audio_Duration, ((float64)DSDsoundData_Size)*8*1000/numChannels/sampleRate, 3);
+            Fill(Stream_Audio, 0, Audio_Duration, Variant(DSDsoundData_Size)*8*1000/numChannels/sampleRate);
     }
 
     for (int64u Multiplier=64; Multiplier<=512; Multiplier*=2)
@@ -566,7 +566,7 @@ void File_Dsdiff::DSD__DST__FRTE()
     FILLING_BEGIN_PRECISE();
         Fill(Stream_Audio, 0, Audio_FrameRate, frameRate);
         Fill(Stream_Audio, 0, Audio_FrameCount, numFrames);
-        Fill(Stream_Audio, 0, Audio_Duration, ((float32)numFrames)*1000/frameRate);
+        Fill(Stream_Audio, 0, Audio_Duration, Variant(numFrames)*1000/frameRate);
 
         GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get(1));
     FILLING_END();

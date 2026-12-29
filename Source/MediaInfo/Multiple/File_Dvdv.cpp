@@ -1631,7 +1631,7 @@ void File_Dvdv::PGC(bool Title)
                 Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_End, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
                 auto FrameRate=TotalDuration.GetFramesMax()+1;
                 Fill(Stream_Menu, StreamPos_Last, Menu_Duration, (int64s)TotalDuration.ToMilliseconds());
-                Fill(Stream_Menu, StreamPos_Last, Menu_FrameRate, FrameRate/(TotalDuration.Is1001fps()?1.001:1));
+                Fill(Stream_Menu, StreamPos_Last, Menu_FrameRate, TotalDuration.Is1001fps()?Variant::Fraction(((int64s)FrameRate)*1000, 1001):Variant::Fraction(FrameRate, 1));
                 Fill(Stream_Menu, StreamPos_Last, Menu_FrameRate_Num, FrameRate*(TotalDuration.Is1001fps()?1000:1));
                 Fill(Stream_Menu, StreamPos_Last, Menu_FrameRate_Den, TotalDuration.Is1001fps()?1001:1);
                 Fill(Stream_Menu, StreamPos_Last, Menu_FrameCount, (int64s)TotalDuration.ToFrames());

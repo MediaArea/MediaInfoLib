@@ -931,7 +931,7 @@ void File_Riff::AIFF_COMM()
     if (SamplesPerFrame)
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, ((int64u)numSampleFrames)*SamplesPerFrame);
     if (sampleRate)
-        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((float64)numSampleFrames)*(SamplesPerFrame?SamplesPerFrame:1)/sampleRate*1000, 0);
+        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(numSampleFrames)*(SamplesPerFrame?SamplesPerFrame:1)*1000/((sampleRate>0 && sampleRate<4294967296.0 && sampleRate==std::floor(sampleRate))?Variant((int64u)sampleRate):Variant::Float(sampleRate, 3))).WithDecimals(0));
 
     #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES) || MEDIAINFO_DEMUX
     const bool sampleRate_IsInRange=sampleRate>=0 && sampleRate<4294967296.0; //Else not convertible to a 32-bit integer
@@ -1484,7 +1484,7 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
     StreamItem.AvgBytesPerSec=AvgBytesPerSec; //Saving bitrate for each stream
     if (SamplesPerSec && TimeReference!=(int64u)-1)
     {
-        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, ((float64)TimeReference)*1000/SamplesPerSec, 6);
+        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Variant(TimeReference)*1000/SamplesPerSec).WithDecimals(6));
         Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, "Container (bext)");
     }
 
@@ -2238,6 +2238,7 @@ void File_Riff::AVI__hdlr_strl_strh()
 
     //Filling
     float32 FrameRate=0;
+    Variant FrameRate_Exact; //Only if it is a well known value
     if (Rate>0 && Scale>0)
     {
         //FrameRate (without known value detection)
@@ -2246,35 +2247,48 @@ void File_Riff::AVI__hdlr_strl_strh()
         {
             float32 Rest=FrameRate-(int32u)FrameRate;
             if (Rest<0.01)
+            {
                 FrameRate-=Rest;
+                FrameRate_Exact=Variant::Fraction((int32u)FrameRate, 1);
+            }
             else if (Rest>0.99)
+            {
                 FrameRate+=1-Rest;
+                FrameRate_Exact=Variant::Fraction((int64s)float32_int64s(FrameRate), 1);
+            }
             else
             {
-                float32 Rest1001=FrameRate*1001/1000-(int32u)(FrameRate*1001/1000);
+                const int32u FrameRate1001=(int32u)(FrameRate*1001/1000);
+                float32 Rest1001=FrameRate*1001/1000-FrameRate1001;
                 if (Rest1001<0.001)
-                    FrameRate=(float32)((int32u)(FrameRate*1001/1000))*1000/1001;
+                    FrameRate_Exact=Variant::Fraction(((int64s)FrameRate1001)*1000, 1001);
                 if (Rest1001>0.999)
-                    FrameRate=(float32)((int32u)(FrameRate*1001/1000)+1)*1000/1001;
+                    FrameRate_Exact=Variant::Fraction(((int64s)FrameRate1001+1)*1000, 1001);
+                if (!FrameRate_Exact.empty())
+                    FrameRate=FrameRate_Exact.To_float32();
             }
         }
 
         //Duration
         if (FrameRate)
         {
-            int64u Duration=float32_int64s((1000*(float32)Length)/FrameRate);
+            const Variant Duration_Exact=(Variant(Length)*1000/(FrameRate_Exact.empty()?Variant(Rate)/Scale:FrameRate_Exact)).WithDecimals(0);
+            const int64u Duration=Duration_Exact.To_int64u();
             if (avih_TotalFrame>0 //avih_TotalFrame is here because some files have a wrong Audio Duration if TotalFrame==0 (which is a bug, of course!)
             && (avih_FrameRate==0 || Duration<((float32)avih_TotalFrame)/avih_FrameRate*1000*1.10)  //Some file have a nearly perfect header, except that the value is false, trying to detect it (false if 10% more than 1st video)
             && (avih_FrameRate==0 || Duration>((float32)avih_TotalFrame)/avih_FrameRate*1000*0.90)) //Some file have a nearly perfect header, except that the value is false, trying to detect it (false if 10% less than 1st video)
             {
-                Fill(StreamKind_Last, StreamPos_Last, "Duration", Duration);
+                Fill(StreamKind_Last, StreamPos_Last, "Duration", Duration_Exact);
             }
         }
     }
     switch (fccType)
     {
         case Elements::AVI__hdlr_strl_strh_vids :
-            if (FrameRate>0)  Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate, 3);
+            if (!FrameRate_Exact.empty())
+                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate_Exact);
+            else if (FrameRate>0)
+                Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate, 3);
             if (Right-Left>0) Fill(Stream_Video, StreamPos_Last, Video_Width,  Right-Left, 10, true);
             if (Bottom-Top>0) Fill(Stream_Video, StreamPos_Last, Video_Height, Bottom-Top, 10, true);
             break;
@@ -3289,8 +3303,8 @@ void File_Riff::CDDA_fmt_()
         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 1411200);
         Fill(Stream_Audio, StreamPos_Last, Audio_Compression_Mode, "Lossless");
         Fill(Stream_Audio, StreamPos_Last, Audio_FrameCount, TDuration);
-        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, float32_int32s(((float32)TDuration)*1000/75));
-        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, float32_int32s(((float32)TPosition)*1000/75));
+        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(TDuration)*1000/75).WithDecimals(0));
+        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Variant(TPosition)*1000/75).WithDecimals(0));
 
         //No more need data
         Finish("CDDA");
@@ -4288,7 +4302,7 @@ void File_Riff::WAVE_bext_ubxt(bool IsUbxt)
             Fill(Stream_General, 0, General_Encoded_Date, OriginationDate+__T(' ')+OriginationTime, ReplaceOther);
             if (SamplesPerSec && TimeReference!=(int64u)-1)
             {
-                Fill(Stream_Audio, StreamPos_Last, Audio_Delay, ((float64)TimeReference*1000/SamplesPerSec), 6, ReplaceOther);
+                Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Variant(TimeReference)*1000/SamplesPerSec).WithDecimals(6), ReplaceOther);
                 Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, "Container (bext)", Unlimited, true, ReplaceOther);
             }
             if (Version>=1 && UMID1 != 0 && UMID2 != 0)

@@ -274,6 +274,10 @@ public:
     template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator*(T) const=delete;
     template<typename T, typename std::enable_if<std::is_floating_point<T>::value, int>::type=0> Variant operator/(T) const=delete;
 
+    //Same value with another count of decimals in the text, e.g. a duration which is shown in milliseconds but which
+    //stays exact for the next calculations
+    Variant WithDecimals(int8u Decimals) const;
+
     //Integer or decimal number, rounded once from the exact value (half to even)
     Variant Rounded(int8u Decimals=0) const;
 
@@ -2204,6 +2208,24 @@ inline Variant Variant::Add(const Variant& v, bool Subtract) const
     if (Calculate128(*this, v, Subtract?'-':'+', Result))
         return Result;
     return Float(Subtract?To_float64()-v.To_float64():To_float64()+v.To_float64());
+}
+
+//---------------------------------------------------------------------------
+inline Variant Variant::WithDecimals(int8u Decimals_) const
+{
+    if (Type()==Type_Fraction || Type()==Type_Decimal)
+    {
+        if (const int64u Den_=Den())
+            return Fraction(Num(), Den_, Decimals_);
+        fraction128_content Content;
+        memcpy(&Content, Object_Block()+1, sizeof(Content));
+        Variant Result;
+        Result.W=Object_New(Object_Fraction128, Decimals_, &Content, sizeof(Content));
+        return Result;
+    }
+    if (Type()==Type_Float)
+        return Variant(To_float64(), Decimals_);
+    return *this;
 }
 
 //---------------------------------------------------------------------------

@@ -107,7 +107,7 @@ void File_Flic::FileHeader_Parse()
             if (DelayBetweenFrames)
             {
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant(70)/DelayBetweenFrames); //multiple of 1/70 per frame
-                Fill(Stream_Video, 0, Video_Duration, Frames*DelayBetweenFrames*1000.0/70);
+                Fill(Stream_Video, 0, Video_Duration, Variant(Frames)*DelayBetweenFrames*1000/70);
             }
         }
         else

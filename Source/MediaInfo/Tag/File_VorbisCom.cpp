@@ -110,7 +110,7 @@ void File_VorbisCom::Streams_Fill()
     if (SamplingRate && !TimeReference_High.empty() && !TimeReference_Low.empty())
     {
         int64u TimeReference=TimeReference_High.To_int64u()*0x100000000LL+TimeReference_Low.To_int64u();
-        Fill(StreamKind_Specific, 0, "Delay", (float64)TimeReference*1000/SamplingRate, 6);
+        Fill(StreamKind_Specific, 0, "Delay", (Variant(TimeReference)*1000/SamplingRate).WithDecimals(6));
         Fill(StreamKind_Specific, 0, "Delay_Source", "Container (bext)");
     }
 }

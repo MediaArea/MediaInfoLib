@@ -141,25 +141,25 @@ void File_Ty::Streams_Finish()
         //Timing from the PES time stamps
         if (Stream.PTS_Begin!=(int64u)-1)
         {
-            Fill(StreamKind, StreamPos_Last, Fill_Parameter(StreamKind, Generic_Delay), ((float64)Stream.PTS_Begin)/90, 6, true);
+            Fill(StreamKind, StreamPos_Last, Fill_Parameter(StreamKind, Generic_Delay), (Variant(Stream.PTS_Begin)/90).WithDecimals(6), true);
             Fill(StreamKind, StreamPos_Last, Fill_Parameter(StreamKind, Generic_Delay_Source), "Container", Unlimited, true, true);
             if (Stream.PTS_End>Stream.PTS_Begin)
             {
-                float64 Duration=((float64)(Stream.PTS_End-Stream.PTS_Begin))/90;
+                Variant Duration=Variant(Stream.PTS_End-Stream.PTS_Begin)/90; //Exact, rounded only when it is filled
                 if (StreamKind==Stream_Video)
                 {
-                    float64 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_float64();
-                    if (FrameRate)
-                        Duration+=1000/FrameRate;
+                    const Variant FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
+                    if (FrameRate.To_float64())
+                        Duration=Duration+Variant(1000)/FrameRate;
                 }
                 else
                 {
-                    float64 SamplesPerFrame=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame).To_float64();
-                    float64 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_float64();
-                    if (SamplesPerFrame && SamplingRate)
-                        Duration+=SamplesPerFrame*1000/SamplingRate;
+                    const Variant SamplesPerFrame=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame);
+                    const Variant SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
+                    if (SamplesPerFrame.To_float64() && SamplingRate.To_float64())
+                        Duration=Duration+SamplesPerFrame*1000/SamplingRate;
                 }
-                Fill(StreamKind, StreamPos_Last, Fill_Parameter(StreamKind, Generic_Duration), Duration, 0, true);
+                Fill(StreamKind, StreamPos_Last, Fill_Parameter(StreamKind, Generic_Duration), Duration.WithDecimals(0), true);
                 if (StreamKind==Stream_Video)
                 {
                     //Computed by the video parser from the parsed part only

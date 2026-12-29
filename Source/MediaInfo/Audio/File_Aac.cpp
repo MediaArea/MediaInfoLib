@@ -301,7 +301,7 @@ void File_Aac::Streams_Finish()
                 Fill(Stream_Audio, 0, Audio_BitRate_Minimum, ((float64)FrameSize_Min)/frame_length*Frequency_b*8, 0);
                 Fill(Stream_Audio, 0, Audio_BitRate_Maximum, ((float64)FrameSize_Max)/frame_length*Frequency_b*8, 0);
                 Fill(Stream_Audio, 0, Audio_SamplingCount, Frame_Count*frame_length);
-                Fill(Stream_Audio, 0, Audio_Duration, ((float64)Frame_Count)*frame_length/Frequency_b*1000, 0);
+                Fill(Stream_Audio, 0, Audio_Duration, (Variant(Frame_Count)*frame_length*1000/Frequency_b).WithDecimals(0));
             }
         }
         else if (Config->ParseSpeed>=1.0)
@@ -334,7 +334,7 @@ void File_Aac::Streams_Finish()
         else
             FrameLength_IsKnown=true;
         if (FrameLength_IsKnown)
-            Fill(Stream_Audio, 0, Audio_Duration, ((float64)Frame_Count_NotParsedIncluded)*frame_length/Frequency_b*1000, 0);
+            Fill(Stream_Audio, 0, Audio_Duration, (Variant(Frame_Count_NotParsedIncluded)*frame_length*1000/Frequency_b).WithDecimals(0));
     }
 
     if (Mode==Mode_ADTS && !ChannelCount_Temp && ChannelPos_Temp && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Channel_s_))

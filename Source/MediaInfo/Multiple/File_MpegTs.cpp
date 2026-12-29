@@ -1538,7 +1538,7 @@ void File_MpegTs::Streams_Update_Duration_Update()
                         {
                             int16u program_number=(*Stream)->program_numbers[Pos];
                             if (Transport_Stream->second.Programs[program_number].IsRegistered) //Only if the menu is already displayed
-                                Fill(Stream_Menu, Transport_Stream->second.Programs[program_number].StreamPos, Menu_Duration, ((float64)Duration)/27000, 6, true);
+                                Fill(Stream_Menu, Transport_Stream->second.Programs[program_number].StreamPos, Menu_Duration, (Variant(Duration)/27000).WithDecimals(6), true);
                         }
                     }
                 }
@@ -1572,7 +1572,7 @@ void File_MpegTs::Streams_Update_Duration_Update()
         //Filling Duration and bitrate with an average of content from all streams with PCR
         //Min and Max are based on a a 1 byte precision in the computed byte count + +/- 500 ns tolerance for hte PCR vale
         auto OverallBitRate = Bytes_Sum / (((float64)Duration_Sum) / ( 8 * 27000000) ); // 8-bit per byte and 27 MHz duration
-        Fill(Stream_General, 0, General_Duration, File_Size / (OverallBitRate / 8000), 6, true);
+        Fill(Stream_General, 0, General_Duration, (Variant(File_Size)*Duration_Sum/Bytes_Sum/27000).WithDecimals(6), true);
         Fill(Stream_General, 0, General_OverallBitRate, OverallBitRate, 0, true);
         Fill(Stream_General, 0, "OverallBitRate_Precision_Min", (Bytes_Sum - Duration_Count) * 8 / (((float64)(Duration_Sum + 13500 * Duration_Count)) / 27000000), 0, true);
         Fill_SetOptions(Stream_General, 0, "OverallBitRate_Precision_Min", "N NT");
@@ -1580,7 +1580,7 @@ void File_MpegTs::Streams_Update_Duration_Update()
         Fill_SetOptions(Stream_General, 0, "OverallBitRate_Precision_Max", "N NT");
     }
     else if (Duration_Max)
-        Fill(Stream_General, 0, General_Duration, ((float64)Duration_Max) / 27000, 6, true);
+        Fill(Stream_General, 0, General_Duration, (Variant(Duration_Max)/27000).WithDecimals(6), true);
 
     if (IsVbr)
         Fill(Stream_General, 0, General_OverallBitRate_Mode, "VBR", Unlimited, true, true);
@@ -1601,17 +1601,17 @@ void File_MpegTs::Streams_Update_Duration_Update()
                 Clear(Stream_General, 0, General_OverallBitRate_Maximum);
             if (TimeStamp_Distance_Count)
             {
-                Fill(Stream_General, 0, "PCR_Distance_Average", ((float64)TimeStamp_Distance_Total)/27000000/TimeStamp_Distance_Count, 9, true);
+                Fill(Stream_General, 0, "PCR_Distance_Average", (Variant(TimeStamp_Distance_Total)/27000000/TimeStamp_Distance_Count).WithDecimals(9), true);
                 Fill_SetOptions(Stream_General, 0, "PCR_Distance_Average", "N NT");
             }
             if (TimeStamp_Distance_Min!=(int64u)-1)
             {
-                Fill(Stream_General, 0, "PCR_Distance_Min", ((float64)TimeStamp_Distance_Min)/27000000, 9, true);
+                Fill(Stream_General, 0, "PCR_Distance_Min", (Variant(TimeStamp_Distance_Min)/27000000).WithDecimals(9), true);
                 Fill_SetOptions(Stream_General, 0, "PCR_Distance_Min", "N NT");
             }
             if (TimeStamp_Distance_Max)
             {
-                Fill(Stream_General, 0, "PCR_Distance_Max", ((float64)TimeStamp_Distance_Max)/27000000, 9, true);
+                Fill(Stream_General, 0, "PCR_Distance_Max", (Variant(TimeStamp_Distance_Max)/27000000).WithDecimals(9), true);
                 Fill_SetOptions(Stream_General, 0, "PCR_Distance_Max", "N NT");
             }
             {

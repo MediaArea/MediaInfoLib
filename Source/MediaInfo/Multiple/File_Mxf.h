@@ -117,7 +117,7 @@ protected :
     void Streams_Finish_Descriptor (const int128u DescriptorUID, const int128u PackageUID);
     void Streams_Finish_Locator (const int128u DescriptorUID, const int128u LocatorUID);
     void Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int64u PreCharge, int64u RollOut);
-    void Streams_Finish_Component (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence);
+    void Streams_Finish_Component (const int128u ComponentUID, const Variant& EditRate_Exact, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence);
     void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const Ztring& TrackName);
     void Streams_Finish_Component_ForAS11 (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin);
     void Streams_Finish_Identification (const int128u IdentificationUID);
@@ -712,7 +712,7 @@ protected :
     void PHDRSimplePayloadSID();
 
     //Basic types
-    void Get_Rational(float64 &Value);
+    void Get_Rational(float64 &Value, Variant* Exact=nullptr);
     void Skip_Rational();
     void Info_Rational();
     void Get_Timestamp (Ztring &Value);
@@ -752,15 +752,18 @@ protected :
         {
             return RoundedTimecodeBase && StartTimecode != (int64u)-1;
         }
-        float64 Get_TimeCode_StartTimecode_Temp(const int64u& File_IgnoreEditsBefore, bool Is1001=false) const
+        //Exact, in milliseconds
+        Variant Get_TimeCode_StartTimecode_ms(const int64u& File_IgnoreEditsBefore, bool Is1001=false) const
         {
             if (RoundedTimecodeBase)
             {
                 TimeCode TimeCode_StartTimecode_Temp((uint64_t)(StartTimecode + File_IgnoreEditsBefore), RoundedTimecodeBase - 1, TimeCode::flags().DropFrame(DropFrame).FPS1001(Is1001));
-                return TimeCode_StartTimecode_Temp.ToSeconds();
+                if (!TimeCode_StartTimecode_Temp.IsSet())
+                    return Variant::Fraction(0, 1);
+                return Variant(TimeCode_StartTimecode_Temp.ToFrames())*(Is1001?1001:1000)/RoundedTimecodeBase;
             }
             else
-                return 0.0;
+                return Variant::Fraction(0, 1);
         }
     };
 
@@ -879,6 +882,7 @@ protected :
         int32u TrackNumber;
         float64 EditRate_Real; //Before demux adaptation
         float64 EditRate;
+        Variant EditRate_Exact; //Before demux adaptation
         int64s  Origin;
         bool   Stream_Finish_Done;
 

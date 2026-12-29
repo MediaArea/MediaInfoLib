@@ -309,12 +309,12 @@ void File_Caf::pakt()
     Skip_XX(Element_Size-Element_Offset,                        "Packet sizes");
 
     FILLING_BEGIN();
-        float64 SampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
+        const Variant SampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
         Fill(Stream_Audio, 0, Audio_FrameCount, NumberPackets);
-        Fill(Stream_Audio, 0, Audio_Duration, NumberValidFrames/SampleRate*1000, 0);
+        Fill(Stream_Audio, 0, Audio_Duration, (Variant(NumberValidFrames)*1000/SampleRate).WithDecimals(0));
         if (PrimingFrames && RemainderFrames)
-            Fill(Stream_Audio, 0, Audio_Source_Duration, (PrimingFrames+NumberValidFrames+RemainderFrames)/SampleRate*1000, 0);
-        Fill(Stream_Audio, 0, Audio_Delay, PrimingFrames/SampleRate*1000, 0);
+            Fill(Stream_Audio, 0, Audio_Source_Duration, (Variant(PrimingFrames+NumberValidFrames+RemainderFrames)*1000/SampleRate).WithDecimals(0));
+        Fill(Stream_Audio, 0, Audio_Delay, (Variant(PrimingFrames)*1000/SampleRate).WithDecimals(0));
     FILLING_END();
 }
 

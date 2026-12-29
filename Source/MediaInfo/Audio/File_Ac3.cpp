@@ -1494,7 +1494,7 @@ void File_Ac3::Streams_Fill()
             }
             if (CalculateDelay && Buffer_TotalBytes_FirstSynched>100 && BitRate>0)
             {
-                Fill(Stream_Audio, 0, Audio_Delay, (float)Buffer_TotalBytes_FirstSynched*8*1000/BitRate, 0);
+                Fill(Stream_Audio, 0, Audio_Delay, (Variant(Buffer_TotalBytes_FirstSynched)*8*1000/BitRate).WithDecimals(0));
                 Fill(Stream_Audio, 0, Audio_Delay_Source, "Stream");
             }
         }
@@ -1990,7 +1990,7 @@ void File_Ac3::Streams_Finish()
                     if (FrameDuration)
                     {
                         int64u SamplingCount=Frame_Count_HD*FrameDuration;
-                        Fill(Stream_Audio, 0, Audio_Duration, SamplingCount/(((float64)HD_SamplingRate)/1000), 0);
+                        Fill(Stream_Audio, 0, Audio_Duration, (Variant(SamplingCount)*1000/HD_SamplingRate).WithDecimals(0));
                         Fill(Stream_Audio, 0, Audio_SamplingCount, SamplingCount);
                         Fill(Stream_Audio, 0, Audio_BitRate, ((float64)(File_Size-File_Offset_FirstSynched))*8*HD_SamplingRate/SamplingCount, 0);
                     }
@@ -2018,10 +2018,10 @@ void File_Ac3::Streams_Finish()
                         {
                             int64u SamplingCount=Frame_Count_Program*SamplesPerFrame;
                             Fill(Stream_Audio, StreamPos, Audio_SamplingCount, SamplingCount);
-                            Fill(Stream_Audio, StreamPos, Audio_Duration, ((float64)SamplingCount)*1000/SamplingRate, 0);
+                            Fill(Stream_Audio, StreamPos, Audio_Duration, (Variant(SamplingCount)*1000/SamplingRate).WithDecimals(0));
                             if (Frame_First_Program && Frame_First_Program!=(int64u)-1 && Retrieve_IsEmpty(Stream_Audio, StreamPos, Audio_Delay))
                             {
-                                Fill(Stream_Audio, StreamPos, Audio_Delay, ((float64)Frame_First_Program)*SamplesPerFrame*1000/SamplingRate, 0);
+                                Fill(Stream_Audio, StreamPos, Audio_Delay, (Variant(Frame_First_Program)*SamplesPerFrame*1000/SamplingRate).WithDecimals(0));
                                 Fill(Stream_Audio, StreamPos, Audio_Delay_Source, "Stream");
                             }
                         }

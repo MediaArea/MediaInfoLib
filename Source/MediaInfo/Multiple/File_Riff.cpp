@@ -581,7 +581,7 @@ void File_Riff::Streams_Finish ()
             {
                 //Duration in case it is missing from header (malformed header...)
                 if (Temp->second.indx_Duration && Temp->second.Rate)
-                    Fill(Stream_Video, StreamPos_Last, Video_Duration, ((float64)Temp->second.indx_Duration)*1000*Temp->second.Scale/Temp->second.Rate, 0, true);
+                    Fill(Stream_Video, StreamPos_Last, Video_Duration, (Variant(Temp->second.indx_Duration)*1000*Temp->second.Scale/Temp->second.Rate).WithDecimals(0), true);
                 else
                     Fill(Stream_Video, StreamPos_Last, Video_FrameCount, Temp->second.PacketCount, 10, true);
             }
@@ -631,21 +631,21 @@ void File_Riff::Streams_Finish ()
                 //One AC-3 frame is 32 ms
                 //One DTS frame is 21 ms
 
-                float32 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
-                if (SamplingCount>0 && SamplingRate>0)
-                    Fill(Stream_Audio, StreamPos_Last, Audio_Duration, SamplingCount*1000/SamplingRate, 0, true);
+                const Variant SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
+                if (SamplingCount>0 && SamplingRate.To_float32()>0)
+                    Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(SamplingCount)*1000/SamplingRate).WithDecimals(0), true);
                 else if (Temp->second.indx_Duration && Temp->second.Rate)
-                    Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((float64)Temp->second.indx_Duration)*1000*Temp->second.Scale/Temp->second.Rate, 0, true);
+                    Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(Temp->second.indx_Duration)*1000*Temp->second.Scale/Temp->second.Rate).WithDecimals(0), true);
                 else if (Temp->second.Rate && Temp->second.Scale!=1) //Note: some files with Scale==1 are buggy
-                    Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((float64)Temp->second.Length)*1000*Temp->second.Scale/Temp->second.Rate, 0, true);
+                    Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(Temp->second.Length)*1000*Temp->second.Scale/Temp->second.Rate).WithDecimals(0), true);
 
                 //Interleave
                 if (Stream[0x30300000].PacketCount && Temp->second.PacketCount)
                 {
-                    Fill(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames", (float)Stream[0x30300000].PacketCount/Temp->second.PacketCount, 2);
+                    Fill(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames", (Variant(Stream[0x30300000].PacketCount)/Temp->second.PacketCount).WithDecimals(2));
                     if (Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float32())
                     {
-                        Fill(Stream_Audio, StreamPos_Last, "Interleave_Duration", (float)Stream[0x30300000].PacketCount/Temp->second.PacketCount*1000/Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float32(), 0);
+                        Fill(Stream_Audio, StreamPos_Last, "Interleave_Duration", (Variant(Stream[0x30300000].PacketCount)*1000/Temp->second.PacketCount/Retrieve_Value(Stream_Video, 0, Video_FrameRate)).WithDecimals(0));
                         Ztring Interleave_Duration_String;
                         Interleave_Duration_String+=Retrieve(Stream_Audio, StreamPos_Last, "Interleave_Duration");
                         Interleave_Duration_String+=__T(" ");
@@ -678,21 +678,22 @@ void File_Riff::Streams_Finish ()
             if (Temp->second.PacketCount && Temp->second.Length!=Temp->second.PacketCount)
             {
                 if (StreamKind_Last==Stream_Video && Temp->second.Rate)
-                    Fill(Stream_Video, StreamPos_Last, Video_Source_Duration, ((float64)Temp->second.PacketCount)*1000*Temp->second.Scale/Temp->second.Rate, 0);
+                    Fill(Stream_Video, StreamPos_Last, Video_Source_Duration, (Variant(Temp->second.PacketCount)*1000*Temp->second.Scale/Temp->second.Rate).WithDecimals(0));
                 if (StreamKind_Last==Stream_Audio && Temp->second.Rate && Temp->second.AvgBytesPerSec)
                 {
-                    float64 Duration_Source=((float64)Temp->second.StreamSize)*1000/Temp->second.AvgBytesPerSec;
+                    const Variant Duration_Source_Exact=(Variant(Temp->second.StreamSize)*1000/Temp->second.AvgBytesPerSec).WithDecimals(0);
+                    float64 Duration_Source=Duration_Source_Exact.To_float64();
                     float64 Duration_Header=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Duration);
                     float64 Difference=Duration_Source-Duration_Header;
                     float64 Duration_Video=(avih_TotalFrame && avih_FrameRate)?(((float64)avih_TotalFrame)*1000/avih_FrameRate):0;
                     if (Temp->second.Scale!=1 && float64_int64s(Duration_Header/Duration_Source)==Temp->second.Scale)
-                        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration_Source, 0, true); //Found 1 stream with Scale not being right
+                        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration_Source_Exact, true); //Found 1 stream with Scale not being right
                     else if (Duration_Video && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_SamplingCount)
                           && (Duration_Header<Duration_Video*0.90 || Duration_Header>Duration_Video*1.10)
                           && Duration_Source>Duration_Video*0.90 && Duration_Source<Duration_Video*1.10)
-                        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration_Source, 0, true); //Header far from the video duration while the stream size matches it, same rule as the strh duration
+                        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, Duration_Source_Exact, true); //Header far from the video duration while the stream size matches it, same rule as the strh duration
                     else if (Difference<-2 || Difference>2) //+/- 2 ms
-                        Fill(Stream_Audio, StreamPos_Last, Audio_Source_Duration, Duration_Source, 0, true);
+                        Fill(Stream_Audio, StreamPos_Last, Audio_Source_Duration, Duration_Source_Exact, true);
                 }
             }
         }
@@ -703,7 +704,7 @@ void File_Riff::Streams_Finish ()
             const Variant Delay_Original = Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Delay_Original);
             if (!Delay.empty() && !Delay_Original.empty())
             {
-                Fill(Stream_Audio, StreamPos_Last, Audio_Delay, Delay.To_float64()+ Delay_Original.To_float64(), 0, true);
+                Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Delay+Delay_Original).WithDecimals(0), true);
                 Ztring Delay_Source = Retrieve(Stream_Audio, StreamPos_Last, Audio_Delay_Source);
                 Ztring Delay_Original_Source = Retrieve(Stream_Audio, StreamPos_Last, Audio_Delay_Original_Source);
                 Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, Delay_Source+__T(" + ")+Delay_Original_Source, true);

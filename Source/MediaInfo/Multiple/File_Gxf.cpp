@@ -162,20 +162,26 @@ static stream_t Gxf_MediaTypes_StreamKind(int8u Type)
 }
 
 //---------------------------------------------------------------------------
-double Gxf_FrameRate(int32u Content)
+static Variant Gxf_FrameRate_Exact(int32u Content)
 {
     switch (Content)
     {
-        case 1 : return 60.000;
-        case 2 : return 60000.0/1001;
-        case 3 : return 50.000;
-        case 4 : return 30.000;
-        case 5 : return 30000.0/1001;
-        case 6 : return 25.000;
-        case 7 : return 24.000;
-        case 8 : return 24000.0/1001;
-        default: return  0.000;
+        case 1 : return Variant::Fraction(60, 1);
+        case 2 : return Variant::Fraction(60000, 1001);
+        case 3 : return Variant::Fraction(50, 1);
+        case 4 : return Variant::Fraction(30, 1);
+        case 5 : return Variant::Fraction(30000, 1001);
+        case 6 : return Variant::Fraction(25, 1);
+        case 7 : return Variant::Fraction(24, 1);
+        case 8 : return Variant::Fraction(24000, 1001);
+        default: return Variant();
     }
+}
+
+//---------------------------------------------------------------------------
+double Gxf_FrameRate(int32u Content)
+{
+    return Gxf_FrameRate_Exact(Content).To_float64();
 }
 
 //---------------------------------------------------------------------------
@@ -323,7 +329,7 @@ void File_Gxf::Streams_Finish()
         int64u FrameCount=(Material_Fields_Last+1-Material_Fields_First)/Material_Fields_FieldsPerFrame;
         Fill(Stream_Video, 0, Video_FrameCount, FrameCount, 10, true);
         if (Gxf_FrameRate(Streams[0x00].FrameRate_Code))
-            Fill(Stream_Video, 0, Video_Duration, ((float64)FrameCount)/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0, true); //In milliseconds
+            Fill(Stream_Video, 0, Video_Duration, (Variant(FrameCount)*1000/Gxf_FrameRate_Exact(Streams[0x00].FrameRate_Code)).WithDecimals(0), true); //In milliseconds
 
         //We trust more the MPEG Video bitrate thant the rest
         //TODO: Chech why there is incohenrency (mainly about Material File size info in the sample)
@@ -400,7 +406,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 {
                     if (Material_Fields_First_IsValid && Gxf_FrameRate(Streams[0x00].FrameRate_Code))
                     {
-                        Fill(Stream_Video, StreamPos_Last, Video_Delay, ((float64)(Material_Fields_First/Material_Fields_FieldsPerFrame))/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0);
+                        Fill(Stream_Video, StreamPos_Last, Video_Delay, (Variant(Material_Fields_First/Material_Fields_FieldsPerFrame)*1000/Gxf_FrameRate_Exact(Streams[0x00].FrameRate_Code)).WithDecimals(0));
                         Fill(Stream_Video, StreamPos_Last, Video_Delay_Source, "Container");
                     }
                 }
@@ -475,7 +481,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 {
                     if (Material_Fields_First_IsValid && Gxf_FrameRate(Streams[0x00].FrameRate_Code))
                     {
-                        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, ((float64)(Material_Fields_First/Material_Fields_FieldsPerFrame))/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0);
+                        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Variant(Material_Fields_First/Material_Fields_FieldsPerFrame)*1000/Gxf_FrameRate_Exact(Streams[0x00].FrameRate_Code)).WithDecimals(0));
                         Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, "Container");
                     }
                 }

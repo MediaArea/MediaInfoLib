@@ -11319,7 +11319,7 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
 
     //Sequence
     IndexSID_Track=IndexSID_FromTrack(TrackUID);
-    Streams_Finish_Component(Track->second.Sequence, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.TrackID, Track->second.Origin, StreamCount_BeforeEssence);
+    Streams_Finish_Component(Track->second.Sequence, Track->second.EditRate_Exact, Track->second.TrackID, Track->second.Origin, StreamCount_BeforeEssence);
     IndexSID_Track=0;
 
     //Stream size from the size of frame wrapped video elements, if constant
@@ -11467,8 +11467,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             }
         }
 
-        const float64 TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_Temp(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
-        Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp*1000, 0, true);
+        const Variant TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_ms(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
+        Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp.WithDecimals(0), true);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_DropFrame), MxfTimeCodeForDelay.DropFrame?"Yes":"No");
 
@@ -11687,8 +11687,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                         }
                     }
 
-                    const float64 TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_Temp(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
-                    Fill(Stream_Audio, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp*1000, 0, true);
+                    const Variant TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_ms(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
+                    Fill(Stream_Audio, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp.WithDecimals(0), true);
                     Fill(Stream_Audio, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
                 }
                 Merge(*(*Parser), Stream_Audio, Audio_Pos, StreamPos_Last);
@@ -11742,8 +11742,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                     }
                 }
 
-                const float64 TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_Temp(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
-                Fill(Stream_Text, Parser_Text_Pos, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp*1000, 0, true);
+                const Variant TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_ms(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
+                Fill(Stream_Text, Parser_Text_Pos, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp.WithDecimals(0), true);
                 Fill(Stream_Text, Parser_Text_Pos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
             }
             Merge(*(*Parser), Stream_Text, Parser_Text_Pos, StreamPos_Last);
@@ -14584,8 +14584,9 @@ void File_Mxf::Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int6
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 EditRate, int32u /*TrackID*/, int64s Origin, const size_t* StreamCount_BeforeEssence)
+void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, const Variant& EditRate_Exact, int32u /*TrackID*/, int64s Origin, const size_t* StreamCount_BeforeEssence)
 {
+    float64 EditRate=EditRate_Exact.To_float64();
     components::iterator Component=Components.find(ComponentUID);
     if (Component==Components.end())
         return;
@@ -14651,8 +14652,8 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
         }
         if (StreamPos_Last==(size_t)-1 && Count_Get(StreamKind_Last)==1)
             StreamPos_Last=0; // TODO: remove this hack
-        const float64 Duration_Content=FrameCount*1000/EditRate; //Before the frame count in frames instead of fields, exact
-        const float64 Duration_Source=FrameCount_Source*1000/EditRate;
+        const Variant Duration_Content=(Variant(FrameCount)*1000/EditRate_Exact).WithDecimals(0); //Before the frame count in frames instead of fields, exact
+        const Variant Duration_Source=(Variant(FrameCount_Source)*1000/EditRate_Exact).WithDecimals(0);
 
         // Hack, TODO: find a correct method for detecting fiel/frame differene
         if (StreamKind_Last==Stream_Video)
@@ -14673,13 +14674,13 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
         auto Fill_Source=[&](stream_t StreamKind, size_t StreamPos)
         {
             //Stored essence, with the precharge and the rollout
-            Fill(StreamKind, StreamPos, "Source_Duration", Duration_Source, 0, true);
+            Fill(StreamKind, StreamPos, "Source_Duration", Duration_Source, true);
             Fill(StreamKind, StreamPos, "Source_FrameCount", FrameCount_Source, 10, true);
             Fill_PreChargeRollOut(StreamKind, StreamPos, PreCharge, RollOut);
         };
         auto Fill_Duration=[&](size_t StreamPos)
         {
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_Content, 0, true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_Content, true);
             if (!PreCharge && !RollOut)
                 return;
             const auto FrameCount_Parameter=Fill_Parameter(StreamKind_Last, Generic_FrameCount);
@@ -14708,7 +14709,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
             if (StreamKind2!=StreamKind_Last)
                 for (size_t StreamPos2=StreamCount_BeforeEssence[StreamKind2]; StreamPos2<Count_Get((stream_t)StreamKind2); StreamPos2++)
                 {
-                    Fill((stream_t)StreamKind2, StreamPos2, Fill_Parameter((stream_t)StreamKind2, Generic_Duration), Duration_Content, 0, true);
+                    Fill((stream_t)StreamKind2, StreamPos2, Fill_Parameter((stream_t)StreamKind2, Generic_Duration), Duration_Content, true);
                     if (PreCharge || RollOut)
                         Fill_Source((stream_t)StreamKind2, StreamPos2);
                 }
@@ -14852,7 +14853,7 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
             #endif //MEDIAINFO_ADVANCED
 
             if (Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<=(int8u)-1) // Found files with RoundedTimecodeBase of 0x8000
-                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, Component2->second.MxfTimeCode.RoundedTimecodeBase/(Is1001?1.001:1.000));
+                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, Variant(Component2->second.MxfTimeCode.RoundedTimecodeBase)*(Is1001?Variant::Fraction(1000, 1001):Variant::Fraction(1, 1)));
             TC.Set1001fps(Is1001);
             Fill(Stream_Other, StreamPos_Last, Other_TimeCode_FirstFrame, TC.ToString().c_str());
             auto& TimecodeCache=TimecodeCaches[Component2->first];
@@ -24624,9 +24625,11 @@ void File_Mxf::Track_EditRate()
 {
     //Parsing
     float64 Data;
-    Get_Rational(Data); Element_Info1(Data);
+    Variant Exact;
+    Get_Rational(Data, &Exact); Element_Info1(Data);
 
     Tracks[InstanceUID].EditRate=Data;
+    Tracks[InstanceUID].EditRate_Exact=Exact;
     if (Data!=floor(Data))
         Is1001=true;
 }
@@ -26634,7 +26637,7 @@ void File_Mxf::PHDRSimplePayloadSID()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File_Mxf::Get_Rational(float64 &Value)
+void File_Mxf::Get_Rational(float64 &Value, Variant* Exact)
 {
     //Parsing
     int32u N, D;
@@ -26644,6 +26647,8 @@ void File_Mxf::Get_Rational(float64 &Value)
         Value=((float64)N)/D;
     else
         Value=0; //Error
+    if (Exact)
+        *Exact=Variant(N)/D;
 }
 
 //---------------------------------------------------------------------------

@@ -484,7 +484,7 @@ void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Tem
             int64u Delay=Temp.TimeStamp_Start.PTS.TimeStamp;
             if (Config->File_MpegPs_PTS_Begin_IsBelowZero && Delay<0x100000000LL)
                 Delay+=0x200000000LL; //A stream starts below 0, its delay is its time stamp, which includes a loop of the 33-bit time stamps: the others include it too, for the offsets between streams
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay), ((float64)Delay)/90, 6, true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay), (Variant(Delay)/90).WithDecimals(6), true);
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
         }
 

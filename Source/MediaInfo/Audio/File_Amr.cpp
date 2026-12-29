@@ -141,7 +141,7 @@ void File_Amr::Streams_Fill()
             Fill(Stream_General, 0, General_OverallBitRate, Amr_BitRate[FrameType]);
             if (File_Size!=(int64u)-1)
             {
-                Fill(Stream_Audio, 0, Audio_Duration, ((float32)(File_Size-Header_Size))*8*1000/Amr_BitRate[FrameType]);
+                Fill(Stream_Audio, 0, Audio_Duration, Variant(File_Size-Header_Size)*8*1000/Amr_BitRate[FrameType]);
             }
         }
     }

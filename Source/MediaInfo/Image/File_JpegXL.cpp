@@ -1293,7 +1293,7 @@ void File_JpegXL::Streams_Finish()
     if (!IsSub && File_Size != (int64u)-1)
         Fill(Stream_Video, 0, Video_StreamSize, File_Size);
     if (Tps_Numerator && Tps_Denominator) {
-        Fill(Stream_Video, 0, Video_Duration, ((float64)Duration_Ticks) * 1000 * Tps_Denominator / Tps_Numerator, 3);
+        Fill(Stream_Video, 0, Video_Duration, Variant(Duration_Ticks) * 1000 * Tps_Denominator / Tps_Numerator);
         if (Duration_Min == Duration_Max && Duration_Min) {
             Fill(Stream_Video, 0, Video_FrameRate_Mode, "CFR");
             Fill(Stream_Video, 0, Video_FrameRate, Variant(Tps_Numerator)/Tps_Denominator/Duration_Min);
