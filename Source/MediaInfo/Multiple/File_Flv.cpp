@@ -1037,6 +1037,7 @@ void File_Flv::Data_Parse()
     }
     else if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected
           && (!Count_Get(Stream_Video) || Stream[Stream_Video].Delay!=(int32u)-1) && (!Count_Get(Stream_Audio) || Stream[Stream_Audio].Delay!=(int32u)-1) //The first time stamps are not available after the jump
+          && ((Count_Get(Stream_Video) && Count_Get(Stream_Audio)) || Stream[Stream_Video].PacketCount+Stream[Stream_Audio].PacketCount>=16) //The header may not announce a stream, so its first tags are searched
           && File_Offset+1024*1024*2<File_Size && Config->ParseSpeed<1.0) //All streams are parsed
     {
         Fill();
@@ -1058,6 +1059,13 @@ void File_Flv::video()
     Element_Name("Video");
     Stream[Stream_Video].PacketCount++;
     Element_Info1(Stream[Stream_Video].PacketCount);
+
+    //Stream not announced in the header, a command frame has no video data
+    if (!video_stream_Count && !Count_Get(Stream_Video) && Element_Size && ((Buffer[Buffer_Offset]>>4)&0x7)!=Command && !Status[IsFilled])
+    {
+        video_stream_Count=true;
+        video_stream_FrameRate_Detected=false;
+    }
 
     //Handling FrameRate
     if (!video_stream_FrameRate_Detected)
@@ -1564,6 +1572,10 @@ void File_Flv::audio()
         Element_Info1("Null");
         return;
     }
+
+    //Stream not announced in the header
+    if (!Count_Get(Stream_Audio) && !Status[IsFilled])
+        audio_stream_Count=true;
 
     //Needed?
     if (!audio_stream_Count && Config->ParseSpeed<1.0)
