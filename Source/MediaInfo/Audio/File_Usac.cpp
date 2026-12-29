@@ -57,12 +57,22 @@ struct sbgp_struct
     int32u                      group_description_index;
     int32u                      PatternLength;
     int32u                      RunLength;
+    bool                        IsCompact;
 
     bool operator==(int64u SamplePos) const
     {
         return SamplePos>=FirstSample && SamplePos<LastSample && (!PatternLength || (SamplePos-FirstSample)%PatternLength<RunLength);
     }
 };
+
+#if MEDIAINFO_CONFORMANCE
+static conformance::args Sbgp_Args(const sbgp_struct& Sbgp)
+{
+    if (Sbgp.IsCompact)
+        return {{"element", "csgp"}, {"field", "sample_group_description_index"}};
+    return {{"element", "sbgp"}, {"field", "group_description_index"}};
+}
+#endif
 
 //***************************************************************************
 //---------------------------------------------------------------------------
@@ -3506,13 +3516,13 @@ void File_Usac::UsacFrame(size_t BitsNotIncluded)
             if (Immediate_FramePos && roll_distance_FramePos)
             {
                 auto ContainerSaysImmediate = (Immediate_FramePos_IsPresent && !*Immediate_FramePos_IsPresent) || find(Immediate_FramePos->begin(), Immediate_FramePos->end(), Frame_Count_NotParsedIncluded) != Immediate_FramePos->end();
-                auto ContainerSaysNonImmediate = find(roll_distance_FramePos->begin(), roll_distance_FramePos->end(), Frame_Count_NotParsedIncluded) != roll_distance_FramePos->end();
+                auto Sbgp = find(roll_distance_FramePos->begin(), roll_distance_FramePos->end(), Frame_Count_NotParsedIncluded);
                 if (!usacIndependencyFlag) //Signaling of independent frames is optional
                 {
                     if (ContainerSaysImmediate)
                         Fill_Conformance(conformance::Usac_usacIndependencyFlag_MismatchStss, {});
-                    if (ContainerSaysNonImmediate && roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent)
-                        Fill_Conformance(conformance::Usac_usacIndependencyFlag_MismatchSbgp, {});
+                    if (Sbgp != roll_distance_FramePos->end() && roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent)
+                        Fill_Conformance(conformance::Usac_usacIndependencyFlag_MismatchSbgp, Sbgp_Args(*Sbgp));
                 }
             }
             if (!Frame_Count_NotParsedIncluded && !usacIndependencyFlag)
@@ -3654,14 +3664,14 @@ void File_Usac::UsacFrame(size_t BitsNotIncluded)
                 if (Immediate_FramePos)
                 {
                     auto ContainerSaysImmediate = (Immediate_FramePos_IsPresent && !*Immediate_FramePos_IsPresent) || find(Immediate_FramePos->begin(), Immediate_FramePos->end(), Frame_Count_NotParsedIncluded) != Immediate_FramePos->end();
-                    auto ContainerSaysNonImmediate = find(roll_distance_FramePos->begin(), roll_distance_FramePos->end(), Frame_Count_NotParsedIncluded) != roll_distance_FramePos->end();
+                    auto Sbgp = find(roll_distance_FramePos->begin(), roll_distance_FramePos->end(), Frame_Count_NotParsedIncluded);
                     if (F.numPreRollFrames != (int32u)-1)
                     {
                         //Immediate
                         if (!ContainerSaysImmediate)
                             Fill_Conformance(conformance::Usac_AudioPreRoll_PresentWithoutStss, {});
-                        if (ContainerSaysNonImmediate && roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent)
-                            Fill_Conformance(conformance::Usac_AudioPreRoll_PresentWithSbgp, {});
+                        if (Sbgp != roll_distance_FramePos->end() && roll_distance_FramePos_IsPresent && *roll_distance_FramePos_IsPresent)
+                            Fill_Conformance(conformance::Usac_AudioPreRoll_PresentWithSbgp, Sbgp_Args(*Sbgp));
                     }
                     else
                     {
