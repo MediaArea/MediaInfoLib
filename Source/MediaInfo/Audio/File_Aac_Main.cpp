@@ -380,9 +380,9 @@ static const char* const Aac_OutputChannelPosition[Aac_OutputChannelPosition_Siz
     "Rvss",
     "Ts",
     "LFE2",
-    "Lb",
-    "Rb",
-    "Cb",
+    "Bfl", // Lb (bottom) in the specification, but Lb is back in the other formats
+    "Bfr",
+    "Bfc",
     "Lvs",
     "Rvs",
     //MPEG-H 3D Audio

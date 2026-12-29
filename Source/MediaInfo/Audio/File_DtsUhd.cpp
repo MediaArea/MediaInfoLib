@@ -1190,19 +1190,19 @@ struct DTSUHD_ChannelMaskInfo DTSUHD_DecodeChannelMask(int32u ChannelMask)
             Info.ChannelPositionsText+=", LowFront:";
             if (ChannelMask & 0x04000000)
             {
-                Info.ChannelLayoutText+=" Lb";
+                Info.ChannelLayoutText+=" Bfl";
                 Info.ChannelPositionsText+=" L";
                 Info.CountLows++;
             }
             if (ChannelMask & 0x02000000)
             {
-                Info.ChannelLayoutText+=" Cb";
+                Info.ChannelLayoutText+=" Bfc";
                 Info.ChannelPositionsText+=" C";
                 Info.CountLows++;
             }
             if (ChannelMask & 0x08000000)
             {
-                Info.ChannelLayoutText+=" Rb";
+                Info.ChannelLayoutText+=" Bfr";
                 Info.ChannelPositionsText+=" R";
                 Info.CountLows++;
             }
