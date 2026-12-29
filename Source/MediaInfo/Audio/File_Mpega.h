@@ -61,6 +61,7 @@ private :
     void audio_data_Layer3();
 
     //Element
+    void error_check();
     bool Header_Xing();
     bool Header_VBRI();
     bool Header_Encoders();
