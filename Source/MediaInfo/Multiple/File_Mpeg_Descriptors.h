@@ -885,6 +885,7 @@ private :
     //Helpers
     void ATSC_multiple_string_structure(std::string &Value, const char* Info);
     void Get_DVB_Text(int64u Size, int32u LanguageCode, std::string &Value, const char* Info);
+    void Get_DVB_Text_ISO_8859(int64u Size, int16u Part, std::string &Value, const char* Info);
     void Skip_DVB_Text(int64u Size, int32u LanguageCode, const char* Info) {std::string Temp; Get_DVB_Text(Size, LanguageCode, Temp, Info);};
     static std::string TimeHHMM_BCD(int16u Time);
     static std::string Frequency_DVB__BCD(int32u Frequency);
