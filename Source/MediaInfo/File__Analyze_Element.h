@@ -303,6 +303,7 @@ struct element_details
         void set_Option(int8u c) {Option = c;}
         void Set_Output_Format(Value_Output_Format v) {format_out = v;}
         void Append(Element_Node_Output& Out) const; //Append the value to Out, in the current output format
+        void Append_Xml_Element(Element_Node_Output& Out) const; //Append the end of the start tag then the value to Out
 
         static void get_hexa_from_deci_limited_by_bits(std::string& val, int8u bits, int8u default_bits);
 
