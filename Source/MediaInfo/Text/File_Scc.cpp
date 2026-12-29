@@ -340,7 +340,7 @@ void File_Scc::Header_Parse()
 
     //Filling
     Header_Fill_Size(End-Buffer_Offset);
-    Header_Fill_Code2(0, __T("Block"));
+    Header_Fill_Code2(0, "Block");
 }
 
 //---------------------------------------------------------------------------

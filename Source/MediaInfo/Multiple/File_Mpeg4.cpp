@@ -3811,7 +3811,7 @@ void File_Mpeg4::TimeCode_Associate(int32u TrackID)
             }
             if (Strea->second.StreamKind!=Stream_Other)
             {
-                Fill(Strea->second.StreamKind, Strea->second.StreamPos, "Delay", Streams[TrackID].Parsers[0]->Get(Stream_General, 0, "Delay"));
+                Fill(Strea->second.StreamKind, Strea->second.StreamPos, "Delay", Streams[TrackID].Parsers[0]->Retrieve(Stream_General, 0, "Delay"));
                 Fill(Strea->second.StreamKind, Strea->second.StreamPos, "Delay_DropFrame", Streams[TrackID].TimeCode->DropFrame?"Yes":"No");
                 Fill(Strea->second.StreamKind, Strea->second.StreamPos, "Delay_Source", "Container");
             }

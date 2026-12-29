@@ -2636,7 +2636,7 @@ void File_Mk::CRC32()
         }
         else
         {
-            Param_Info1(__T("Not tested ")+Ztring::ToZtring(Element_Level-1)+__T(' ')+Ztring::ToZtring(CRC32Compute[Element_Level-1].Expected));
+            Param_Info1("Not tested "+To_Text(Element_Level-1)+' '+To_Text(CRC32Compute[Element_Level-1].Expected));
             CRC32Compute[Element_Level-1].Computed=0xFFFFFFFF;
             CRC32Compute[Element_Level-1].Pos = File_Offset + Buffer_Offset;
             CRC32Compute[Element_Level-1].From = File_Offset + Buffer_Offset + Element_Size;

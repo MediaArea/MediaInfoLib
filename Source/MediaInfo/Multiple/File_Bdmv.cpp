@@ -755,9 +755,9 @@ void File_Bdmv::BDMV()
     Ztring Disc_Name=FileName::FolderName_Get(File_Name+PathSeparator, 1); //Also for "." or ".."
     File_Name=FileName::FolderPath_Get(File_Name+PathSeparator, 1); //Removing "BDMV", ".." for "."
     Fill(Stream_General, 0, General_Format, "Blu-ray movie", Unlimited, true, true);
-    Fill(Stream_General, 0, General_CompleteName, File_Name, true);
-    Fill(Stream_General, 0, General_FolderName, FileName::Path_Get(File_Name), true);
-    Fill(Stream_General, 0, General_FileName, Disc_Name, true);
+    Fill(Stream_General, 0, General_CompleteName, Variant(File_Name), true);
+    Fill(Stream_General, 0, General_FolderName, Variant(FileName::Path_Get(File_Name)), true);
+    Fill(Stream_General, 0, General_FileName, Variant(Disc_Name), true);
     File_Name.clear();
 
     ForceFinish("BDMV"); //The folder is parsed (Finish() would continue the parsing with ParseSpeed>=1)

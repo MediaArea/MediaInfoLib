@@ -81,7 +81,7 @@ void File_Sdp::Streams_Finish()
                 for (size_t StreamPos=0; StreamPos<Stream->second.Parser->Count_Get((stream_t)StreamKind); StreamPos++)
                 {
                     Merge(*Stream->second.Parser, (stream_t)StreamKind, StreamPos, StreamPos);
-                    Fill((stream_t)StreamKind, StreamPos, General_ID, Stream->second.Parser->Get((stream_t)StreamKind, StreamPos, General_ID), true);
+                    Fill((stream_t)StreamKind, StreamPos, General_ID, Stream->second.Parser->Retrieve((stream_t)StreamKind, StreamPos, General_ID), true);
                 }
         }
     }

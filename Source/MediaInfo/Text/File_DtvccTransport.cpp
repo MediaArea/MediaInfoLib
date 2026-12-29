@@ -120,7 +120,7 @@ void File_DtvccTransport::Streams_Update_PerStream(size_t Pos)
         {
             Stream_Prepare(Stream_Text);
             Merge(*Streams[Pos]->Parser, Stream_Text, Pos2, StreamPos_Last);
-            Fill(Stream_Text, StreamPos_Last, "MuxingMode", Format==Format_DVD?__T("DVD-Video"):__T("DTVCC Transport"));
+            Fill(Stream_Text, StreamPos_Last, "MuxingMode", Format==Format_DVD?"DVD-Video":"DTVCC Transport");
             Fill(Stream_Text, StreamPos_Last, Text_ID, Streams[Pos]->Parser->Retrieve_Value(Stream_Text, Pos2, Text_ID), true);
         }
 

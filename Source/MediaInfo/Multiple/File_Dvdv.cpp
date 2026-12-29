@@ -321,7 +321,7 @@ void File_Dvdv::Streams_Finish()
         VOB_File=FileName::FullName_Get(VOB_File);
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                Fill((stream_t)StreamKind, StreamPos, "Source", VOB_File);
+                Fill((stream_t)StreamKind, StreamPos, "Source", Variant(VOB_File));
     }
 
     //Remove menus with short duration

@@ -261,14 +261,20 @@ bool File_MiXml::FileHeader_Begin()
                         File_Name.From_UTF8(Attribute);
                         Config->File_Names.clear();
                         
-                        Fill(Stream_General, 0, General_CompleteName, File_Name, true); //TODO: merge with generic code
-                        Fill(Stream_General, 0, General_FolderName, FileName::Path_Get(File_Name), true);
-                        Fill(Stream_General, 0, General_FileName, FileName::Name_Get(File_Name), true);
-                        Fill(Stream_General, 0, General_FileExtension, FileName::Extension_Get(File_Name), true);
+                        Fill(Stream_General, 0, General_CompleteName, Variant(File_Name), true); //TODO: merge with generic code
+                        Fill(Stream_General, 0, General_FolderName, Variant(FileName::Path_Get(File_Name)), true);
+                        Fill(Stream_General, 0, General_FileName, Variant(FileName::Name_Get(File_Name)), true);
+                        Fill(Stream_General, 0, General_FileExtension, Variant(FileName::Extension_Get(File_Name)), true);
                         if (Retrieve_IsEmpty(Stream_General, 0, General_FileExtension))
                             Fill(Stream_General, 0, General_FileNameExtension, Retrieve(Stream_General, 0, General_FileName), true);
                         else
-                            Fill(Stream_General, 0, General_FileNameExtension, Retrieve(Stream_General, 0, General_FileName)+__T('.')+Retrieve(Stream_General, 0, General_FileExtension), true);
+                        {
+                            string Name;
+                            Retrieve(Stream_General, 0, General_FileName).Append(Name); //Also the bytes which are not valid
+                            Name+='.';
+                            Retrieve(Stream_General, 0, General_FileExtension).Append(Name);
+                            Fill(Stream_General, 0, General_FileNameExtension, Variant(Name), true);
+                        }
                     }
 
                     XMLElement* Track = Media->FirstChildElement();

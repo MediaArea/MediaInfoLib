@@ -2568,7 +2568,7 @@ void File_Riff::AVI__INFO_xxxx()
         case Elements::AVI__INFO_IWRI : Parameter=General_WrittenBy; break;
         default                       : ;
     }
-    Element_Name(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Name));
+    Element_Name(Variant(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, Info_Name)).To_UTF8());
     Element_Info1(Value);
 
     //Value already there, e.g. the same INFO list several times in the file

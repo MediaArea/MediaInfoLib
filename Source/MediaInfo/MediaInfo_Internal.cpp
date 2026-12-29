@@ -1512,12 +1512,12 @@ void MediaInfo_Internal::Entry()
                             const FileName Main(Config.File_Names[0]);
                             if (Info->Retrieve(Stream_General, 0, General_CompleteName)==Dxw_Name)
                             {
-                                Info->Fill(Stream_General, 0, General_CompleteName, Main, true);
+                                Info->Fill(Stream_General, 0, General_CompleteName, Variant(Main), true);
                                 Config.File_Environment_CompleteName_Set(Main);
-                                Info->Fill(Stream_General, 0, General_FileExtension, Main.Extension_Get(), true);
+                                Info->Fill(Stream_General, 0, General_FileExtension, Variant(Main.Extension_Get()), true);
                             }
-                            Info->Fill(Stream_General, 0, General_FileName, Main.Name_Get(), true);
-                            Info->Fill(Stream_General, 0, General_FileNameExtension, Main.Extension_Get().empty()?Main.Name_Get():Ztring(Main.Name_Get()+__T('.')+Main.Extension_Get()), true);
+                            Info->Fill(Stream_General, 0, General_FileName, Variant(Main.Name_Get()), true);
+                            Info->Fill(Stream_General, 0, General_FileNameExtension, Variant(Main.Extension_Get().empty()?Main.Name_Get():Ztring(Main.Name_Get()+__T('.')+Main.Extension_Get())), true);
                             Info->Clear(Stream_General, 0, General_File_Created_Date);
                             Info->Clear(Stream_General, 0, General_File_Created_Date_Local);
                             Info->Clear(Stream_General, 0, General_File_Modified_Date);

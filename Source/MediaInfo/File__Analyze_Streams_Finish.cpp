@@ -2335,7 +2335,7 @@ void File__Analyze::Streams_Finish_Global()
                     size_t StreamPos=(size_t)List[i][1].To_int64u();
                     bool ShouldReplace=List[i].size()>4-Offset && List[i][4-Offset].To_int64u();
                     if (ShouldReplace || Retrieve_IsEmpty(StreamKind, StreamPos, List[i][2-Offset].To_UTF8().c_str()))
-                        Fill(StreamKind, StreamPos, List[i][2-Offset].To_UTF8().c_str(), List[i][3-Offset], ShouldReplace);
+                        Fill(StreamKind, StreamPos, List[i][2-Offset].To_UTF8().c_str(), Variant(List[i][3-Offset]), ShouldReplace);
                 }
             }
         }
@@ -2694,26 +2694,32 @@ void File__Analyze::TestContinuousFileNames(size_t CountOfFiles, Ztring FileExte
         if (!Config->File_IgnoreSequenceFilesCount_Get())
     #endif //MEDIAINFO_ADVANCED
     {
-        Fill (Stream_General, 0, General_CompleteName_Last, Config->File_Names[Config->File_Names.size()-1], true);
-        Fill (Stream_General, 0, General_FolderName_Last, FileName::Path_Get(Config->File_Names[Config->File_Names.size()-1]), true);
-        Fill (Stream_General, 0, General_FileName_Last, FileName::Name_Get(Config->File_Names[Config->File_Names.size()-1]), true);
-        Fill (Stream_General, 0, General_FileExtension_Last, FileName::Extension_Get(Config->File_Names[Config->File_Names.size()-1]), true);
+        Fill (Stream_General, 0, General_CompleteName_Last, Variant(Config->File_Names[Config->File_Names.size()-1]), true);
+        Fill (Stream_General, 0, General_FolderName_Last, Variant(FileName::Path_Get(Config->File_Names[Config->File_Names.size()-1])), true);
+        Fill (Stream_General, 0, General_FileName_Last, Variant(FileName::Name_Get(Config->File_Names[Config->File_Names.size()-1])), true);
+        Fill (Stream_General, 0, General_FileExtension_Last, Variant(FileName::Extension_Get(Config->File_Names[Config->File_Names.size()-1])), true);
         if (Retrieve_IsEmpty(Stream_General, 0, General_FileExtension_Last))
             Fill(Stream_General, 0, General_FileNameExtension_Last, Retrieve(Stream_General, 0, General_FileName_Last));
         else
-            Fill(Stream_General, 0, General_FileNameExtension_Last, Retrieve(Stream_General, 0, General_FileName_Last)+__T('.')+Retrieve(Stream_General, 0, General_FileExtension_Last));
+        {
+            string Name;
+            Retrieve(Stream_General, 0, General_FileName_Last).Append(Name); //Also the bytes which are not valid
+            Name+='.';
+            Retrieve(Stream_General, 0, General_FileExtension_Last).Append(Name);
+            Fill(Stream_General, 0, General_FileNameExtension_Last, Variant(Name));
+        }
     }
 
     #if MEDIAINFO_ADVANCED
         if (Config->File_Source_List_Get())
         {
-            const Ztring& CompleteName=Retrieve(Stream_General, 0, General_CompleteName);
+            const Ztring CompleteName=Retrieve(Stream_General, 0, General_CompleteName);
             size_t SourcePath_Size=CompleteName.size()-FileName::FullName_Get(CompleteName).size();
             for (size_t Pos=0; Pos<Config->File_Names.size(); Pos++)
             {
                 Ztring Temp=Config->File_Names[Pos];
                 Temp.erase(0, SourcePath_Size);
-                Fill(Stream_General, 0, "Source_List", Temp);
+                Fill(Stream_General, 0, "Source_List", Variant(Temp));
             }
             Fill_SetOptions(Stream_General, 0, "Source_List", "N NT");
         }
@@ -2782,7 +2788,7 @@ void File__Analyze::TestDirectory()
                     Stream_Prepare((stream_t)StreamKind);
                     Merge(MI, (stream_t)StreamKind, StreamPos_Last, StreamPos);
                     if (AudioFileName.size()>ContainerDirName.size())
-                        Fill((stream_t)StreamKind, StreamPos_Last, "Source", AudioFileName.substr(ContainerDirName.size()));
+                        Fill((stream_t)StreamKind, StreamPos_Last, "Source", Variant(AudioFileName.substr(ContainerDirName.size())));
                     Fill((stream_t)StreamKind, StreamPos_Last, "MuxingMode", MI.Retrieve(Stream_General, 0, General_Format));
                     if (Retrieve_IsEmpty((stream_t)StreamKind, StreamPos_Last, "Encoded_Application"))
                         Fill((stream_t)StreamKind, StreamPos_Last, "Encoded_Application", MI.Retrieve(Stream_General, 0, General_Encoded_Application));
@@ -2803,14 +2809,14 @@ void File__Analyze::TestDirectory()
         Ztring VideoFileName_Last=Retrieve(Stream_General, 0, General_CompleteName_Last);
         Variant VideoMuxingMode=Retrieve_Value(Stream_General, 0, General_Format);
         if (!VideoFileName.empty())
-            Fill(Stream_Video, 0, "Source", FileName::FolderName_Get(VideoFileName)+__T('/')+FileName::FullName_Get(VideoFileName)); //"/" on every platform
+            Fill(Stream_Video, 0, "Source", Variant(FileName::FolderName_Get(VideoFileName)+__T('/')+FileName::FullName_Get(VideoFileName))); //"/" on every platform
         if (!VideoFileName_Last.empty())
-            Fill(Stream_Video, 0, "Source_Last", FileName::FolderName_Get(VideoFileName_Last)+__T('/')+FileName::FullName_Get(VideoFileName_Last));
+            Fill(Stream_Video, 0, "Source_Last", Variant(FileName::FolderName_Get(VideoFileName_Last)+__T('/')+FileName::FullName_Get(VideoFileName_Last)));
         Fill(Stream_Video, 0, Video_MuxingMode, VideoMuxingMode);
 
         if (ContainerDirName.empty())
             ContainerDirName=__T("./"); //Built by MediaInfo, the same name on every platform
-        Fill(Stream_General, 0, General_CompleteName, ContainerDirName, true);
+        Fill(Stream_General, 0, General_CompleteName, Variant(ContainerDirName), true);
         Fill(Stream_General, 0, General_FileSize, File_Size, 10, true);
         Fill(Stream_General, 0, General_Format, "Directory", Unlimited, true, true);
 
@@ -3884,7 +3890,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     RemoveLegal(General_Encoded_Application_CompanyName);
     auto General_StreamPos_Count = Count_Get(Stream_General, StreamPos);
     for (size_t i = MediaInfoLib::Config.Info_Get(Stream_General).size(); i < General_StreamPos_Count; i++) { // Not a predefined field
-        const auto Name = Retrieve_Info(Stream_General, StreamPos, i, Info_Name).To_UTF8();
+        const auto Name = Retrieve(Stream_General, StreamPos, i, Info_Name).To_UTF8();
         if (Name == "LensMake") {
             RemoveLegal(i);
         }
@@ -5498,7 +5504,7 @@ void File__Analyze::Streams_Finish_InterStreams()
     }
 
     //Video bitrate if we have all audio bitrates and overal bitrate
-    if (Count_Get(Stream_Video)==1 && Retrieve(Stream_General, 0, General_OverallBitRate).size()>4 && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate_Encoded) && Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()>=1000) //BitRate is > 10 000 and Duration>10s, to avoid strange behavior
+    if (Count_Get(Stream_Video)==1 && Retrieve(Stream_General, 0, General_OverallBitRate).To_UTF8().size()>4 && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate_Encoded) && Retrieve_Value(Stream_General, 0, General_Duration).To_int64u()>=1000) //BitRate is > 10 000 and Duration>10s, to avoid strange behavior
     {
         double GeneralBitRate_Ratio=0.98;  //Default container overhead=2%
         int32u GeneralBitRate_Minus=5000;  //5000 bps because of a "classic" stream overhead
@@ -5767,7 +5773,7 @@ void File__Analyze::Streams_Finish_HumanReadable()
 //---------------------------------------------------------------------------
 void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, size_t StreamPos, size_t Parameter)
 {
-    const string ParameterName=Retrieve_Info(StreamKind, StreamPos, Parameter, Info_Name).To_UTF8();
+    const string ParameterName=Retrieve(StreamKind, StreamPos, Parameter, Info_Name).To_UTF8();
     const string Value=Retrieve_Value(StreamKind, StreamPos, Parameter).To_UTF8();
 
     //Strings

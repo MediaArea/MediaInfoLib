@@ -223,7 +223,7 @@ bool File_Hls::FileHeader_Begin()
                             }
                             #endif
                         }
-                        Fill(Stream_General, 0, General_Encryption, List[Pos](1));
+                        Fill(Stream_General, 0, General_Encryption, Variant(List[Pos](1)));
                     }
                 }
             }

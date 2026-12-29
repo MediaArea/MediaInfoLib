@@ -1830,7 +1830,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         Fill(Stream_Audio, StreamPos, Audio_SamplesPerFrame, SamplesPerFrame);
 
     // Commercial name
-    if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="E-AC-3" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("E-AC-3"))==0)
+    if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="E-AC-3" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).To_UTF8().find("E-AC-3")==0)
     {
         if (HasJOC)
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby Digital Plus with Dolby Atmos");
@@ -1838,14 +1838,14 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby Digital Plus");
         Fill(Stream_Audio, StreamPos, Audio_InternetMediaType, "audio/eac3", Unlimited, true, true); // Also for an AC-3 core with E-AC-3 substreams
     }
-    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="MLP FBA" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("MLP FBA"))==0)
+    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="MLP FBA" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).To_UTF8().find("MLP FBA")==0)
     {
         if (HasJOC || HD_HasAtmos)
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby TrueHD with Dolby Atmos");
         else
             Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby TrueHD");
     }
-    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="MLP" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).find(__T("MLP"))==0)
+    else if (Retrieve_Value(Stream_Audio, StreamPos, Audio_Format)=="MLP" || Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).To_UTF8().find("MLP")==0)
     {
         Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "MLP Lossless");
     }

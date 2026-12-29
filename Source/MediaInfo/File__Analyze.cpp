@@ -4261,7 +4261,7 @@ void File__Analyze::Accept (const char* ParserName_Char)
                 std::memset(Event.Name, 0, 16);
             if (!ParserName.empty()) {
                 MEDIAINFO_MSVC_SUPPRESS(4996, justification: "ensured it is null terminated") //'strncpy': This function or variable may be unsafe.
-                strncpy(Event.Name, Ztring().From_UTF8(ParserName).To_Local().c_str(), 15);
+                strncpy(Event.Name, ParserName.c_str(), 15);
                 Event.Name[15] = '\0';
             }
             EVENT_END   ()

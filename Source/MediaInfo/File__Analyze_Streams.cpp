@@ -2277,9 +2277,9 @@ void File__Analyze::DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Po
     auto Count=Source.Count_Get(Stream_Video, Source_Pos);
     for (size_t i=0; i<Count; i++)
     {
-        const string Name=Source.Retrieve_Info(Stream_Video, Source_Pos, i, Info_Name).To_UTF8();
+        const string Name=Source.Retrieve(Stream_Video, Source_Pos, i, Info_Name).To_UTF8();
         string Value=Source.Retrieve_Value(Stream_Video, Source_Pos, i).To_UTF8();
-        const string Options=Source.Retrieve_Info(Stream_Video, Source_Pos, i, Info_Options).To_UTF8();
+        const string Options=Source.Retrieve(Stream_Video, Source_Pos, i, Info_Options).To_UTF8();
         if (Name=="DolbyVision" || !Name.rfind("DolbyVision ", 0))
         {
             Fill(Stream_Video, StreamPos, Name.c_str(), Value, true);
@@ -2356,7 +2356,7 @@ void File__Analyze::DolbyVision_Metadata_Check(File__Analyze& Video, size_t Vide
             IsSame=Metadata_Number>=Video_Number-Tolerance && Metadata_Number<=Video_Number+Tolerance;
         }
         else
-            IsSame=Video_Value==Metadata_Value;
+            IsSame=Video_Value.To_UTF8()==Metadata_Value.To_UTF8();
         if (!IsSame)
         {
             string Name(strncmp(Item.Name, "DolbyVision ", 12)?Item.Name:(Item.Name+12));
@@ -3184,7 +3184,7 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
 
     //Filling basic info
     Fill(StreamKind_Last, StreamPos_Last, (size_t)General_Count, Count_Get(StreamKind_Last, StreamPos_Last));
-    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind, MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text));
+    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind, Variant(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text)));
     Fill(StreamKind_Last, StreamPos_Last, General_StreamKind_String, MediaInfoLib::Config.Language_Get(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text).To_UTF8()), true);
     size_t Count=Count_Get(StreamKind_Last);
     for (size_t Pos=Count==2?0:StreamPos_Last; Pos<Count; Pos++) //Only the shifted streams, or all streams if the position is no longer alone
@@ -3209,10 +3209,10 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
         //File name
         if (File_Name.find(__T("://"))==string::npos)
         {
-            Fill (Stream_General, 0, General_CompleteName, File_Name);
-            Fill (Stream_General, 0, General_FolderName, FileName::Path_Get(File_Name));
-            Fill (Stream_General, 0, General_FileName, FileName::Name_Get(File_Name));
-            Fill (Stream_General, 0, General_FileExtension, FileName::Extension_Get(File_Name));
+            Fill (Stream_General, 0, General_CompleteName, Variant(File_Name));
+            Fill (Stream_General, 0, General_FolderName, Variant(FileName::Path_Get(File_Name)));
+            Fill (Stream_General, 0, General_FileName, Variant(FileName::Name_Get(File_Name)));
+            Fill (Stream_General, 0, General_FileExtension, Variant(FileName::Extension_Get(File_Name)));
         }
         else
         {
@@ -3221,36 +3221,42 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
             size_t End=FileName_Modified.find(__T('@'));
             if (Begin!=string::npos && End!=string::npos && Begin<End)
                 FileName_Modified.erase(Begin, End-Begin);
-            Fill (Stream_General, 0, General_CompleteName, FileName_Modified);
+            Fill (Stream_General, 0, General_CompleteName, Variant(FileName_Modified));
             size_t Query=FileName_Modified.find(__T('?'));
             if (Query!=string::npos)
                 FileName_Modified.erase(Query);
             size_t FileName_Modified_PathSeparatorOffset=FileName_Modified.find_last_of(__T("/\\"));
             if (FileName_Modified_PathSeparatorOffset!=string::npos)
             {
-                Fill (Stream_General, 0, General_FolderName, FileName_Modified.substr(0, FileName_Modified_PathSeparatorOffset));
+                Fill (Stream_General, 0, General_FolderName, Variant(FileName_Modified.substr(0, FileName_Modified_PathSeparatorOffset)));
                 size_t FileName_Modified_ExtensionSeparatorOffset=FileName_Modified.find_last_of(__T('.'));
                 if (FileName_Modified_ExtensionSeparatorOffset!=string::npos && FileName_Modified_ExtensionSeparatorOffset>FileName_Modified_PathSeparatorOffset)
                 {
-                    Fill (Stream_General, 0, General_FileName, FileName_Modified.substr(FileName_Modified_PathSeparatorOffset+1, FileName_Modified_ExtensionSeparatorOffset-(FileName_Modified_PathSeparatorOffset+1)));
-                    Fill (Stream_General, 0, General_FileExtension, FileName_Modified.substr(FileName_Modified_ExtensionSeparatorOffset+1));
+                    Fill (Stream_General, 0, General_FileName, Variant(FileName_Modified.substr(FileName_Modified_PathSeparatorOffset+1, FileName_Modified_ExtensionSeparatorOffset-(FileName_Modified_PathSeparatorOffset+1))));
+                    Fill (Stream_General, 0, General_FileExtension, Variant(FileName_Modified.substr(FileName_Modified_ExtensionSeparatorOffset+1)));
                 }
                 else
-                    Fill (Stream_General, 0, General_FileName, FileName_Modified.substr(FileName_Modified_PathSeparatorOffset+1));
+                    Fill (Stream_General, 0, General_FileName, Variant(FileName_Modified.substr(FileName_Modified_PathSeparatorOffset+1)));
             }
         }
         if (Retrieve_IsEmpty(Stream_General, 0, General_FileExtension))
             Fill(Stream_General, 0, General_FileNameExtension, Retrieve(Stream_General, 0, General_FileName));
         else
-            Fill(Stream_General, 0, General_FileNameExtension, Retrieve(Stream_General, 0, General_FileName)+__T('.')+Retrieve(Stream_General, 0, General_FileExtension));
+        {
+            string Name;
+            Retrieve(Stream_General, 0, General_FileName).Append(Name); //Also the bytes which are not valid
+            Name+='.';
+            Retrieve(Stream_General, 0, General_FileExtension).Append(Name);
+            Fill(Stream_General, 0, General_FileNameExtension, Variant(Name));
+        }
 
         //File dates
         #if defined(MEDIAINFO_FILE_YES)
         File F(File_Name);
-        Fill (Stream_General, 0, General_File_Created_Date, F.Created_Get());
-        Fill (Stream_General, 0, General_File_Created_Date_Local, F.Created_Local_Get());
-        Fill (Stream_General, 0, General_File_Modified_Date, F.Modified_Get());
-        Fill (Stream_General, 0, General_File_Modified_Date_Local, F.Modified_Local_Get());
+        Fill (Stream_General, 0, General_File_Created_Date, Variant(F.Created_Get()));
+        Fill (Stream_General, 0, General_File_Created_Date_Local, Variant(F.Created_Local_Get()));
+        Fill (Stream_General, 0, General_File_Modified_Date, Variant(F.Modified_Get()));
+        Fill (Stream_General, 0, General_File_Modified_Date_Local, Variant(F.Modified_Local_Get()));
         #endif //defined(MEDIAINFO_FILE_YES)
     }
 
@@ -3736,12 +3742,6 @@ std::string File__Analyze::Text_FromUTF8 (const char* Value, size_t Value_Size)
 }
 
 //---------------------------------------------------------------------------
-std::string File__Analyze::Text_FromZtring (const Ztring& Value)
-{
-    return Text_Stored(Value);
-}
-
-//---------------------------------------------------------------------------
 std::string File__Analyze::Text_FromISO_8859_1 (const char* Value, size_t Value_Size)
 {
     if (Value_Size==Unlimited)
@@ -3959,12 +3959,6 @@ std::string File__Analyze::Text_FromUTF16 (const char* Value, size_t Value_Size)
             return Text_FromUTF16LE(Value+2, Value_Size-2);
     }
     return Text_FromUTF16LE(Value, Value_Size); //Not sure, default
-}
-
-//---------------------------------------------------------------------------
-void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Ztring &Value, bool Replace)
-{
-    Fill_Text(StreamKind, StreamPos, Parameter, Text_Stored(Value), Replace);
 }
 
 //---------------------------------------------------------------------------
@@ -5003,15 +4997,9 @@ static const char* Stored_Text(const char* Text, string& Buffer, bool IsUtf8=tru
         Char++;
     if (!*Char)
         return Text;
-    Buffer.clear();
-    Variant(IsUtf8?Ztring().From_UTF8(Text):Ztring().From_ISO_8859_1(Text)).Append(Buffer); //Not To_UTF8(), which replaces the lone surrogates
+    const size_t Text_Size=(Char-Text)+strlen(Char);
+    Buffer=IsUtf8?File__Analyze::Text_FromUTF8(Text, Text_Size):File__Analyze::Text_FromISO_8859_1(Text, Text_Size);
     return Buffer.c_str();
-}
-
-//---------------------------------------------------------------------------
-void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring &Value, bool Replace)
-{
-    Fill_Text(StreamKind, StreamPos, Parameter, Text_Stored(Value), Replace);
 }
 
 //---------------------------------------------------------------------------
@@ -5517,72 +5505,7 @@ string File__Analyze::Retrieve_Conformance(stream_t StreamKind, size_t StreamPos
 #endif //MEDIAINFO_CONFORMANCE
 
 //---------------------------------------------------------------------------
-Ztring File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
-{
-    //Integrity
-    if (StreamKind>=Stream_Max
-     || StreamPos>=(*Stream)[StreamKind].size()
-     || Parameter>=MediaInfoLib::Config.Info_Get(StreamKind).size()+(*Stream_More)[StreamKind][StreamPos].size())
-    {
-        if ((size_t)StreamKind<sizeof(Fill_Temp)/sizeof(*Fill_Temp))
-        {
-            if (const Variant* Value=Fill_Temp_Find(StreamKind, std::to_string(Parameter)))
-                return Value->To_Ztring();
-        }
-
-        return MediaInfoLib::Config.EmptyString_Get();
-    }
-
-    if (Parameter>=MediaInfoLib::Config.Info_Get(StreamKind).size())
-    {
-        Parameter-=MediaInfoLib::Config.Info_Get(StreamKind).size();
-        if ((size_t)KindOfInfo>=(*Stream_More)[StreamKind][StreamPos][Parameter].size())
-            return MediaInfoLib::Config.EmptyString_Get();
-        return (*Stream_More)[StreamKind][StreamPos][Parameter][KindOfInfo].To_Ztring();
-    }
-
-    if (KindOfInfo!=Info_Text)
-        return MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo);
-
-    if ((size_t)StreamKind>=(*Stream).size() || StreamPos>=(*Stream)[StreamKind].size() || Parameter>=(*Stream)[StreamKind][StreamPos].size())
-        return MediaInfoLib::Config.EmptyString_Get();
-    return (*Stream)[StreamKind][StreamPos][Parameter].To_Ztring();
-}
-
-//---------------------------------------------------------------------------
-Ztring File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo)
-{
-    //Integrity
-    if (StreamKind>=Stream_Max
-     || Parameter==NULL
-     || Parameter[0]=='\0')
-        return MediaInfoLib::Config.EmptyString_Get();
-
-    if (KindOfInfo!=Info_Text)
-        return MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo);
-    size_t Parameter_Pos=MediaInfoLib::Config.Info_Find(StreamKind, Parameter);
-    if (Parameter_Pos==Error)
-    {
-        if (StreamPos==(*Stream)[StreamKind].size() && !Fill_Temp[StreamKind].empty())
-        {
-            if (const Variant* Value=Fill_Temp_Find(StreamKind, Text_FromUTF8(Parameter, Unlimited)))
-                return Value->To_Ztring();
-        }
-        if (StreamPos>=(*Stream)[StreamKind].size())
-            return MediaInfoLib::Config.EmptyString_Get();
-        string Name_Buffer;
-        Parameter_Pos=Stream_More_Find(StreamKind, StreamPos, Stored_Text(Parameter, Name_Buffer));
-        if (Parameter_Pos==Error)
-            return MediaInfoLib::Config.EmptyString_Get();
-        return (*Stream_More)[StreamKind][StreamPos][Parameter_Pos][Info_Text].To_Ztring();
-    }
-    if ((size_t)StreamKind>=(*Stream).size() || StreamPos>=(*Stream)[StreamKind].size() || Parameter_Pos>=(*Stream)[StreamKind][StreamPos].size())
-        return MediaInfoLib::Config.EmptyString_Get();
-    return (*Stream)[StreamKind][StreamPos][Parameter_Pos].To_Ztring();
-}
-
-//---------------------------------------------------------------------------
-Variant File__Analyze::Retrieve_Info (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
+Variant File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
 {
     if (KindOfInfo==Info_Text)
         return Retrieve_Value(StreamKind, StreamPos, Parameter);
@@ -5596,6 +5519,16 @@ Variant File__Analyze::Retrieve_Info (stream_t StreamKind, size_t StreamPos, siz
     if (Parameter>=Lines.size() || (size_t)KindOfInfo>=Lines[Parameter].size())
         return Variant();
     return Lines[Parameter][KindOfInfo];
+}
+
+//---------------------------------------------------------------------------
+Variant File__Analyze::Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo)
+{
+    if (KindOfInfo==Info_Text)
+        return Retrieve_Value(StreamKind, StreamPos, Parameter);
+    if (StreamKind>=Stream_Max || Parameter==NULL || Parameter[0]=='\0')
+        return Variant();
+    return Variant(MediaInfoLib::Config.Info_Get(StreamKind, Parameter, KindOfInfo));
 }
 
 //---------------------------------------------------------------------------
@@ -6070,15 +6003,15 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         {
             //Ignore
         }
-        else if (!ToFill_Value.empty() && (Erase || (Pos < Size_NotExtra && Retrieve_IsEmpty(StreamKind, StreamPos_To, Pos)) || (Pos >= Size_NotExtra && Stream_More_IsEmpty(StreamKind, StreamPos_To, ToAdd.Retrieve_Info(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str()))))
+        else if (!ToFill_Value.empty() && (Erase || (Pos < Size_NotExtra && Retrieve_IsEmpty(StreamKind, StreamPos_To, Pos)) || (Pos >= Size_NotExtra && Stream_More_IsEmpty(StreamKind, StreamPos_To, ToAdd.Retrieve(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str()))))
         {
             if (Pos<Size_NotExtra)
                 Fill(StreamKind, StreamPos_To, Pos, ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos), true); //Not the text, a fraction is kept
             else
             {
-                const auto Name=ToAdd.Retrieve_Info(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8();
+                const auto Name=ToAdd.Retrieve(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8();
                 Fill(StreamKind, StreamPos_To, Name.c_str(), ToFill_Value, true);
-                Fill_SetOptions(StreamKind, StreamPos_To, Name.c_str(), ToAdd.Retrieve_Info(StreamKind, StreamPos_From, Pos, Info_Options).To_UTF8().c_str());
+                Fill_SetOptions(StreamKind, StreamPos_To, Name.c_str(), ToAdd.Retrieve(StreamKind, StreamPos_From, Pos, Info_Options).To_UTF8().c_str());
                 #if MEDIAINFO_CONFORMANCE
                     const auto& ToAdd_Line=(*ToAdd.Stream_More)[StreamKind][StreamPos_From][Pos-MediaInfoLib::Config.Info_Get(StreamKind).size()];
                     if (ToAdd_Line.size()>Info_Max && !ToAdd_Line[Info_Max].empty())
@@ -7065,11 +6998,11 @@ void File__Analyze::Merge_Tags(File__Analyze &ToAdd, tags_format Format)
             continue;
         tags_item Item;
         Item.Format=Format;
-        Item.Name=ToAdd.Retrieve_Info(Stream_General, 0, Pos, Info_Name).To_UTF8();
+        Item.Name=ToAdd.Retrieve(Stream_General, 0, Pos, Info_Name).To_UTF8();
         if (FromTags.find(Item.Name)!=FromTags.end())
             continue;
         if (Pos>=Size_NotExtra)
-            Item.Options=ToAdd.Retrieve_Info(Stream_General, 0, Pos, Info_Options).To_UTF8();
+            Item.Options=ToAdd.Retrieve(Stream_General, 0, Pos, Info_Options).To_UTF8();
         Item.Value=Value;
         Add(Item, Items_Size);
     }
@@ -7746,7 +7679,7 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
         Fill(StreamKind, StreamPos, Parameter+3, DurationString2); // /String2
         Fill(StreamKind, StreamPos, Parameter+4, DurationString3); // /String3
 
-        if (HH<=0xFF && Retrieve_Info(StreamKind, StreamPos, Parameter+6, Info_Name)==Retrieve_Info(StreamKind, StreamPos, Parameter, Info_Name).To_UTF8()+"/String5")
+        if (HH<=0xFF && Retrieve(StreamKind, StreamPos, Parameter+6, Info_Name)==Retrieve(StreamKind, StreamPos, Parameter, Info_Name).To_UTF8()+"/String5")
         {
             std::string DurationString4;
             Variant FrameRateS;

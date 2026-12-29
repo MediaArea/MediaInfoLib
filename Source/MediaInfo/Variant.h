@@ -63,7 +63,6 @@
 
 //---------------------------------------------------------------------------
 #include "ZenLib/Ztring.h"
-#include "ZenLib/ZtringList.h"
 #ifndef FMT_UNICODE
     #define FMT_UNICODE 0 //Before the first include of fmt, else MSVC requires /utf-8
 #endif //FMT_UNICODE
@@ -77,6 +76,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <new>
 #include <string>
 #include <type_traits>
@@ -3118,14 +3118,21 @@ inline std::string To_Text_CC4(int32u Value) {return To_Text_CC(Value, 4);}
 inline std::string To_Text_CC3(int32u Value) {return To_Text_CC(Value, 3);}
 
 //---------------------------------------------------------------------------
-// Lower case, as Ztring if there are characters which are not ASCII
+// Lower case and upper case, by wide character if there are characters which are not ASCII
+inline std::string Text_Case(const std::string& Text, bool IsUpper)
+{
+    std::wstring Wide=Variant(Text).To_Unicode();
+    for (auto& Character : Wide)
+        Character=(wchar_t)(IsUpper?towupper(Character):towlower(Character));
+    return Variant(Wide).To_UTF8();
+}
 inline std::string Text_LowerCase(const std::string& Text)
 {
     std::string ToReturn(Text);
     for (auto& Character : ToReturn)
     {
         if ((unsigned char)Character>=0x80)
-            return Variant(Variant::To_Ztring(Text).MakeLowerCase()).To_UTF8();
+            return Text_Case(Text, false);
         if (Character>='A' && Character<='Z')
             Character+='a'-'A';
     }
@@ -3137,7 +3144,7 @@ inline std::string Text_UpperCase(const std::string& Text)
     for (auto& Character : ToReturn)
     {
         if ((unsigned char)Character>=0x80)
-            return Variant(Variant::To_Ztring(Text).MakeUpperCase()).To_UTF8();
+            return Text_Case(Text, true);
         if (Character>='a' && Character<='z')
             Character-='a'-'A';
     }
@@ -3269,31 +3276,130 @@ inline std::string To_Text_Duration(int64u Milliseconds)
     return ToReturn;
 }
 inline std::string To_Text_Duration(int64s Milliseconds) {return Milliseconds<0?('-'+To_Text_Duration((int64u)0-(int64u)Milliseconds)):To_Text_Duration((int64u)Milliseconds);}
-inline std::string To_Text_Date(int64s Seconds_1970) {return Ztring().Date_From_Seconds_1970(Seconds_1970).To_UTF8();}
-inline std::string To_Text_Date(const std::string& Date) {return Ztring().Date_From_String(Date.c_str(), Date.size()).To_UTF8();} //From a date in another format
-inline std::string To_Text_Date_1601(int64u Milliseconds_1601) {return Ztring().Date_From_Milliseconds_1601(Milliseconds_1601).To_UTF8();}
+inline std::string To_Text_Date(int64s Seconds_1970) //UTC YYYY-MM-DD HH:MM:SS, Gregorian calendar, empty if the year is out of the range of int
+{
+    int64s Days=Seconds_1970/86400, Seconds=Seconds_1970%86400;
+    if (Seconds<0)
+    {
+        Seconds+=86400;
+        Days--;
+    }
+
+    //From the 1st of March of the year 0, so the leap day is the last one of a year
+    Days+=719468;
+    const int64s Era=(Days>=0?Days:(Days-146096))/146097; //400 years
+    const int64s Day_Era=Days-Era*146097;
+    const int64s Year_Era=(Day_Era-Day_Era/1460+Day_Era/36524-Day_Era/146096)/365;
+    const int64s Day_Year=Day_Era-(Year_Era*365+Year_Era/4-Year_Era/100);
+    const int64s Month_March=(Day_Year*5+2)/153;
+    const int64s Month=Month_March<10?(Month_March+3):(Month_March-9);
+    const int64s Year=Era*400+Year_Era+(Month<=2);
+    if (Year>0x7FFFFFFFLL+1900 || Year<-0x80000000LL+1900)
+        return std::string();
+
+    const int64s Values[]={Month, Day_Year-(Month_March*153+2)/5+1, Seconds/3600, Seconds/60%60, Seconds%60};
+    std::string ToReturn("UTC "+To_Text(Year));
+    for (size_t Pos=0; Pos<5; Pos++)
+    {
+        ToReturn+="-- ::"[Pos];
+        ToReturn+=(char)('0'+Values[Pos]/10);
+        ToReturn+=(char)('0'+Values[Pos]%10);
+    }
+    return ToReturn;
+}
+inline std::string To_Text_Date_1601(int64u Milliseconds_1601)
+{
+    if (Milliseconds_1601<11644473600000ULL)
+        return std::string(); //Values <1970 are not supported
+    std::string Milliseconds=To_Text(Milliseconds_1601%1000);
+    Milliseconds.resize(3, '0');
+    return To_Text_Date((int64s)(int32u)((Milliseconds_1601-11644473600000ULL)/1000))+'.'+Milliseconds;
+}
+inline std::string To_Text_Date(const std::string& Date) //From a date in another format, the text itself if this format is not known
+{
+    //Up to the first zero byte, positions are the ones of characters and not the ones of bytes
+    const std::string Text(Date.c_str());
+    std::string Shape; //1 byte per character
+    std::vector<size_t> Begins;
+    for (size_t Pos=0; Pos<Text.size(); Pos++)
+    {
+        const unsigned char Character=(unsigned char)Text[Pos];
+        if ((Character&0xC0)==0x80)
+            continue;
+        Begins.push_back(Pos);
+        Shape+=Character<0x80?(char)Character:'?';
+        if (Shape.size()>25)
+            return Text;
+    }
+    Begins.push_back(Text.size());
+    const auto Part=[&](size_t Pos, size_t Count) {return Text.substr(Begins[Pos], Begins[Pos+Count]-Begins[Pos]);};
+    const auto HasPattern=[&Shape](const char* Pattern) //'0' is any digit, '.' is any character
+    {
+        for (size_t Pos=0; Pos<Shape.size(); Pos++)
+            if (Pattern[Pos]=='0'?(Shape[Pos]<'0' || Shape[Pos]>'9'):(Pattern[Pos]!='.' && Pattern[Pos]!=Shape[Pos]))
+                return false;
+        return true;
+    };
+
+    //Www Mmm DD HH:MM:SS YYYY, with or without an end of line
+    if ((Shape.size()==24 || Shape.size()==25) && HasPattern("................... .0.0\n"))
+    {
+        static const char Months[]="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec ";
+        for (size_t Month=0; Month<12; Month++)
+            if (!Shape.compare(4, 4, Months+Month*4, 4))
+            {
+                std::string ToReturn(Part(20, 4));
+                ToReturn+='-';
+                ToReturn+=(char)('0'+(Month+1)/10);
+                ToReturn+=(char)('0'+(Month+1)%10);
+                return ToReturn+'-'+Part(8, 2)+' '+Part(11, 2)+':'+Part(14, 2)+':'+Part(17, 2);
+            }
+        return Text;
+    }
+
+    //ISO 8601
+    if (Shape.size()==20 && HasPattern("....-..-..T..:..:..Z"))
+        return "UTC "+Part(0, 10)+' '+Part(11, 8);
+
+    //With the day of the week, not UTC
+    if (Shape.size()==23 && HasPattern("....-..-.. ... ..:..:.."))
+        return Part(0, 10)+Part(14, 9);
+
+    return Text;
+}
 
 //---------------------------------------------------------------------------
 // Items of a text, with the result of ZtringList (an empty item at the end is not kept, quotes)
 inline std::vector<std::string> Text_Split_Quotes(const std::string& Text, const char* Separator)
 {
     std::vector<std::string> ToReturn;
-    if (Text.find('"')!=std::string::npos)
-    {
-        ZtringList List;
-        List.Separator_Set(0, Variant::To_Ztring(Separator));
-        List.Write(Variant::To_Ztring(Text));
-        for (size_t Pos=0; Pos<List.size(); Pos++)
-            ToReturn.push_back(Variant(List[Pos]).To_UTF8());
-        return ToReturn;
-    }
+    const bool HasQuote=Text.find('"')!=std::string::npos;
     for (size_t Pos=0; Pos<Text.size(); )
     {
-        size_t End=Text.find(Separator, Pos);
-        if (End==std::string::npos)
-            End=Text.size();
-        ToReturn.push_back(Text.substr(Pos, End-Pos));
-        Pos=End+strlen(Separator);
+        size_t End;
+        if (Text[Pos]=='"')
+        {
+            //Up to the quote which is not doubled
+            End=++Pos;
+            while (End<Text.size() && (Text[End]!='"' || (End+1<Text.size() && Text[End+1]=='"')))
+                End+=Text[End]=='"'?2:1;
+            if (End>Text.size())
+                End=Text.size();
+            ToReturn.push_back(Text.substr(Pos, End-Pos));
+            Pos=End+2; //The quote and a character
+            while (Pos<Text.size() && ((unsigned char)Text[Pos]&0xC0)==0x80)
+                Pos++;
+        }
+        else
+        {
+            End=Text.find(Separator, Pos);
+            if (End==std::string::npos)
+                End=Text.size();
+            ToReturn.push_back(Text.substr(Pos, End-Pos));
+            Pos=End+strlen(Separator);
+        }
+        if (HasQuote)
+            Text_Replace_All(ToReturn.back(), "\"\"", "\"");
     }
     return ToReturn;
 }
@@ -3331,17 +3437,16 @@ inline std::string Text_Join(const std::vector<std::string>& Items, const char* 
     std::string ToReturn;
     for (size_t Pos=0; Pos<Items.size(); Pos++)
     {
-        if (Items[Pos].find_first_of("\"\r\n")!=std::string::npos || Items[Pos].find(Separator)!=std::string::npos)
-        {
-            ZtringList List;
-            List.Separator_Set(0, Variant::To_Ztring(Separator));
-            for (const auto& Item : Items)
-                List.push_back(Variant::To_Ztring(Item));
-            return Variant(List.Read()).To_UTF8();
-        }
         if (Pos)
             ToReturn+=Separator;
-        ToReturn+=Items[Pos];
+        if (Items[Pos].find_first_of("\"\r\n")!=std::string::npos || Items[Pos].find(Separator)!=std::string::npos)
+        {
+            std::string Item(Items[Pos]);
+            Text_Replace_All(Item, "\"", "\"\"");
+            ToReturn+='"'+Item+'"';
+        }
+        else
+            ToReturn+=Items[Pos];
     }
     return ToReturn;
 }

@@ -90,7 +90,7 @@ void File_WebP::Streams_Finish()
         Fill(Stream_Video, 0, Video_Duration, TotalDuration);
     }
     if (HasAlpha) {
-        auto ColorSpace = Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace));
+        auto ColorSpace = Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace)).To_UTF8();
         if (!ColorSpace.empty() && ColorSpace.back() != 'A') {
             ColorSpace += 'A';
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), ColorSpace, true);
