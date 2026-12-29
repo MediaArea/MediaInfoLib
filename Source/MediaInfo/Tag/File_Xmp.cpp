@@ -463,7 +463,7 @@ bool File_Xmp::FileHeader_Begin()
         tags_item Item;
         Item.Format = Tags_Xmp;
         Item.Name = "Encoded_Application_Last";
-        Item.Value.From_UTF8(History_SoftwareAgent);
+        Item.Value=History_SoftwareAgent;
         Tags_ToMerge.push_back(Item);
     }
 

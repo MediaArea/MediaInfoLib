@@ -2685,7 +2685,7 @@ void File_MpegTs::Header_Parse()
         else
             Data_Info("    ");
         */
-        Data_Info(Variant::To_Ztring(Complete_Stream->Streams[pid]->Element_Info1));
+        Data_Info(Complete_Stream->Streams[pid]->Element_Info1);
 
         //Adaptation
         if (adaptation)

@@ -3144,6 +3144,19 @@ inline std::string Text_UpperCase(const std::string& Text)
     return ToReturn;
 }
 
+inline std::string Text_UpperCase_SameSize(const std::string& Text) //The positions are the ones of the text, only the ASCII letters if a character has another size in upper case
+{
+    std::string ToReturn=Text_UpperCase(Text);
+    if (ToReturn.size()!=Text.size())
+    {
+        ToReturn=Text;
+        for (auto& Character : ToReturn)
+            if (Character>='a' && Character<='z')
+                Character-='a'-'A';
+    }
+    return ToReturn;
+}
+
 //---------------------------------------------------------------------------
 // First occurrence of a part of a text, trailing characters
 inline void Text_Remove(std::string& Text, const char* ToRemove)
@@ -3297,6 +3310,13 @@ inline std::vector<std::string> Text_Split(const std::string& Text, char Separat
         Pos=End+1;
     }
     return ToReturn;
+}
+inline size_t Text_Find(const std::vector<std::string>& Items, const std::string& Item) //Position of the item, (size_t)-1 if it is not there
+{
+    for (size_t Pos=0; Pos<Items.size(); Pos++)
+        if (Items[Pos]==Item)
+            return Pos;
+    return (size_t)-1;
 }
 inline size_t Text_Find_NoCase(const std::vector<std::string>& Items, const std::string& Item) //Same without looking at the case
 {

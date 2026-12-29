@@ -383,8 +383,8 @@ protected :
     virtual void Data_Parse ()                                                  {};
 
     //Data - Info
-    void Data_Info (const Ztring &Parameter);
-    inline void Data_Info_From_Milliseconds (int64u Parameter)                  {Data_Info(Ztring().Duration_From_Milliseconds(Parameter));}
+    void Data_Info (const std::string& Parameter);
+    inline void Data_Info_From_Milliseconds (int64u Parameter)                  {Data_Info(To_Text_Duration(Parameter));}
 
     //Data - Get info
     size_t Data_Remain ()                                                       {return (size_t)(Element_Size-(Element_Offset+BS->Offset_Get()));};
@@ -1047,7 +1047,7 @@ public :
     #endif
     void Fill_Orientation(stream_t StreamKind, size_t StreamPos, int8u Orientation, bool RotationIfZero=true); //Fills the rotation and mirror fields of a video or image stream from an Exif orientation value (1 to 8)
     bool Fill_HDR_Format(stream_t StreamKind, size_t StreamPos, const std::map<std::string, Variant>& Values, bool Before=true); //Adds an HDR format (values of HDR_Format and HDR_Format_xxx fields) before or after the HDR formats already in a video or image stream, the values are aligned with " / ", false if the same HDR format with the same values is already there
-    Ztring DolbyVision_EL_Layers(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container=nullptr); //Dolby Vision layers of a video stream of Source, from the container configuration if any
+    std::string DolbyVision_EL_Layers(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container=nullptr); //Dolby Vision layers of a video stream of Source, from the container configuration if any
     bool DolbyVision_EL_IsAlone(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container=nullptr); //Dolby Vision enhancement layer without base layer
     void DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container, size_t StreamPos); //Dolby Vision enhancement layer of a video stream of Source merged in the base layer video stream StreamPos
     bool DolbyVision_EL_IsHalfResolution{}; //The stream is a Dolby Vision enhancement layer alone (base layer in another stream) with half the resolution of the base layer, from the RPU
@@ -1480,12 +1480,11 @@ public :
     void Fill_More (stream_t StreamKind, size_t StreamPos, const char* Parameter, fill_value& Value, bool Replace);
     void Fill_Same (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace=false);
     void Fill_Source (stream_t StreamKind, size_t StreamPos, size_t Parameter);
-    void Fill_After (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace, const Ztring& Format_Previous);
+    void Fill_After (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace, const std::string& Format_Previous);
     void Fill_Dup (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant &Value, bool Replace=false);
-    void Fill_Measure (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, const Ztring& Measure, bool Replace=false);
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string&  Value, const Ztring& Measure, bool /*Utf8*/=true, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Measure, Replace);}
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, int            Value, const Ztring& Measure, int8u Radix=10, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Measure, Replace);}
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, const Ztring& Measure, int8u AfterComma=3, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, AfterComma), Measure, Replace);}
+    void Fill_Measure (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string& Value, const char* Measure, bool Replace=false);
+    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, int            Value, const char* Measure, int8u Radix=10, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Measure, Replace);}
+    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, const char* Measure, int8u AfterComma=3, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, To_Text(Value, AfterComma), Measure, Replace);}
     void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
     void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::vector<std::string> &Value, const std::vector<std::string> &Id, bool Replace=false);
     inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Replace=false) {Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value.c_str(), Value.size()), Replace);}
@@ -1548,7 +1547,7 @@ public :
     size_t Stream_More_Find(stream_t StreamKind, size_t StreamPos, const char* Name); // Name is in UTF-8, as it is stored
     void Stream_More_Insert(stream_t StreamKind, size_t StreamPos, size_t Pos, Variant&& Line);
     void Stream_More_Erase(stream_t StreamKind, size_t StreamPos, size_t Pos);
-    bool Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, const Ztring& Name);
+    bool Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, const char* Name);
     void Fill_Flush ();
     static size_t Fill_Parameter(stream_t StreamKind, generic StreamPos);
 
@@ -1556,6 +1555,7 @@ public :
     Ztring Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Value as it is stored, a number is not converted to a text
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
+    Variant Retrieve_Info (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo); //e.g. the name or the options of the parameter
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Is there no value? Without a copy of the value
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, const char* Parameter);
     const Variant* Retrieve_Find (stream_t StreamKind, size_t StreamPos, size_t Parameter);
@@ -1638,7 +1638,7 @@ public :
         tags_format Format;
         string Name;
         string Options; //Of a parameter which is not in the list of the parameters of the stream kind
-        Ztring Value;
+        std::string Value;
         bool IsFilled=false; //The parameter of this parser is filled from this item
     };
     vector<tags_item> Tags_ToMerge;
@@ -1711,7 +1711,7 @@ protected :
     std::bitset<32>                 Config_Trace_Layers;
     MediaInfo_Config::trace_Format  Config_Trace_Format;
     int8u                           Config_Demux;
-    Ztring                          Config_LineSeparator;
+    std::string                          Config_LineSeparator;
     enum stream_source
     {
         IsContainer,
@@ -1832,7 +1832,7 @@ public: //TO CHANGE
 public : //TO CHANGE
     int64u Header_Size;             //Size of the header of the current element
     bool   Header_IsProblem;        //The header of the current element is not trusted, its data is not parsed
-    std::string Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator.To_UTF8(), File_Size) < 0) return std::string(); return str;}
+    std::string Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator, File_Size) < 0) return std::string(); return str;}
     void   Details_Clear();
 protected :
     bool Trace_DoNotSave;
@@ -2059,11 +2059,11 @@ public :
 
 //---------------------------------------------------------------------------
 // Dolby Vision HDR format name, "Dolby Vision 2" when Dolby Vision 2 is signaled (dv_feature_flags of the configuration or Level 15 in the RPU)
-inline bool DolbyVision_IsFormat(const Ztring& Format)
+inline bool DolbyVision_IsFormat(const std::string& Format)
 {
-    return Format==__T("Dolby Vision") || Format==__T("Dolby Vision 2");
+    return Format=="Dolby Vision" || Format=="Dolby Vision 2";
 }
-inline size_t DolbyVision_FormatPos(const ZtringList& Formats)
+inline size_t DolbyVision_FormatPos(const std::vector<std::string>& Formats)
 {
     for (size_t i=0; i<Formats.size(); i++)
         if (DolbyVision_IsFormat(Formats[i]))

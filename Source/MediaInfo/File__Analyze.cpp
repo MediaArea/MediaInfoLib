@@ -688,7 +688,7 @@ File__Analyze::File__Analyze ()
         Trace_Layers_Update();
     #endif //MEDIAINFO_TRACE
     Config_Demux=MediaInfoLib::Config.Demux_Get();
-    Config_LineSeparator=MediaInfoLib::Config.LineSeparator_Get();
+    Config_LineSeparator=MediaInfoLib::Config.LineSeparator_Get().To_UTF8();
     IsSub=false;
     StreamSource=IsContainer;
     StreamSource_IsShared=false;
@@ -2059,7 +2059,7 @@ void File__Analyze::Open_Buffer_Finalize (bool NoBufferModification)
 
     #if MEDIAINFO_TRACE
     if (Details && Details->empty())
-        Element[0].TraceNode.Print(Config_Trace_Format, *Details, Config_LineSeparator.To_UTF8(), File_Size);
+        Element[0].TraceNode.Print(Config_Trace_Format, *Details, Config_LineSeparator, File_Size);
     #endif //MEDIAINFO_TRACE
 
     #if MEDIAINFO_EVENTS
@@ -3492,7 +3492,7 @@ bool File__Analyze::Data_Manage()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Data_Info (const Ztring &Parameter)
+void File__Analyze::Data_Info (const std::string& Parameter)
 {
     size_t Element_Level_Temp=Element_Level;
     Element_Level=Data_Level;
