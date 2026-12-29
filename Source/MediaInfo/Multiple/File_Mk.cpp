@@ -2596,6 +2596,10 @@ void File_Mk::Data_Parse()
                 ATOM_END_MK
             ATOM_END_MK
         ATOM_END_MK
+    case Elements::Void : //Not ATOM(), it would wait for the whole content
+            Element_Name("Void");
+            Skip_XX(Element_TotalSize_Get(), "Data");
+            break;
     DATA_END
 
     if (!Element_IsWaitingForMoreData() && !CRC32Compute.empty())
