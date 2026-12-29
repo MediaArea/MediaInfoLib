@@ -63,6 +63,7 @@
 
 //---------------------------------------------------------------------------
 #include "ZenLib/Ztring.h"
+#include "ZenLib/ZtringList.h"
 #ifndef FMT_UNICODE
     #define FMT_UNICODE 0 //Before the first include of fmt, else MSVC requires /utf-8
 #endif //FMT_UNICODE
@@ -80,6 +81,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 #if __cplusplus >= 201703 || (defined(_MSC_VER) && _MSC_VER >= 1910 && _MSVC_LANG >= 201703)
     //C++17, used if there but not required
     #define MEDIAINFO_VARIANT_CPP17
@@ -3091,6 +3093,50 @@ inline std::string To_Text_CC(int32u Value, int8u Count)
 }
 inline std::string To_Text_CC4(int32u Value) {return To_Text_CC(Value, 4);}
 inline std::string To_Text_CC3(int32u Value) {return To_Text_CC(Value, 3);}
+
+//---------------------------------------------------------------------------
+// Items of a text separated by " / ", with the result of ZtringList (an empty item at the end is not kept, quotes)
+inline std::vector<std::string> Text_Split(const std::string& Text)
+{
+    std::vector<std::string> ToReturn;
+    if (Text.find('"')!=std::string::npos)
+    {
+        ZtringList List;
+        List.Separator_Set(0, __T(" / "));
+        List.Write(Variant::To_Ztring(Text));
+        for (size_t Pos=0; Pos<List.size(); Pos++)
+            ToReturn.push_back(Variant(List[Pos]).To_UTF8());
+        return ToReturn;
+    }
+    for (size_t Pos=0; Pos<Text.size(); )
+    {
+        size_t End=Text.find(" / ", Pos);
+        if (End==std::string::npos)
+            End=Text.size();
+        ToReturn.push_back(Text.substr(Pos, End-Pos));
+        Pos=End+3;
+    }
+    return ToReturn;
+}
+inline std::string Text_Join(const std::vector<std::string>& Items)
+{
+    std::string ToReturn;
+    for (size_t Pos=0; Pos<Items.size(); Pos++)
+    {
+        if (Items[Pos].find_first_of("\"\r\n")!=std::string::npos || Items[Pos].find(" / ")!=std::string::npos)
+        {
+            ZtringList List;
+            List.Separator_Set(0, __T(" / "));
+            for (const auto& Item : Items)
+                List.push_back(Variant::To_Ztring(Item));
+            return Variant(List.Read()).To_UTF8();
+        }
+        if (Pos)
+            ToReturn+=" / ";
+        ToReturn+=Items[Pos];
+    }
+    return ToReturn;
+}
 
 } //NameSpace
 

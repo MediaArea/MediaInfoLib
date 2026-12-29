@@ -215,6 +215,11 @@ public :
           Ztring    Language_Get (const Ztring &Value);
           Ztring    Language_Get_Translate(const Ztring &Par, const Ztring &Value);
           Ztring    Language_Get (const Ztring &Count, const Ztring &Value, bool ValueIsAlwaysSame=false);
+          std::string Language_Get (const std::string &Value); //In UTF-8
+          std::string Language_Get (const char* Value) {return Language_Get(std::string(Value));}
+          std::string Language_Get_Translate(const std::string &Par, const std::string &Value);
+          std::string Language_Get_Translate(const char* Par, const std::string &Value) {return Language_Get_Translate(std::string(Par), Value);}
+          std::string Language_Get (const std::string &Count, const std::string &Value, bool ValueIsAlwaysSame=false);
 
           void      Inform_Set (const ZtringListList &NewInform);
           Ztring    Inform_Get ();

@@ -23,6 +23,7 @@
 //---------------------------------------------------------------------------
 #include "ZenLib/ZtringListList.h"
 #include <map>
+#include <string>
 #include <vector>
 //---------------------------------------------------------------------------
 
@@ -47,12 +48,15 @@ public:
     bool empty() const {return Lines.empty();}
     size_t size() const {return Lines.size();}
     size_t Find(const ZenLib::Ztring& Key) const; //First line with this key, Unknown if there is none
+    size_t Find(const std::string& Key) const {return Find(Key.data(), Key.size());} //In UTF-8
+    size_t Find(const char* Key, size_t Key_Size) const;
     size_t Find_Next(size_t Line) const; //Next line with the same key
     bool Key_IsBefore(size_t Line1, size_t Line2) const;
 
     //Fields of a line
     bool Field(size_t Line, size_t Pos, const char*& Begin, const char*& End) const; //False if there is no such field
     ZenLib::Ztring Get(size_t Line, size_t Pos) const;
+    std::string Text(size_t Line, size_t Pos) const {const char* Begin; const char* End; return Field(Line, Pos, Begin, End)?std::string(Begin, End):std::string();} //In UTF-8, as it is in the table
     ZenLib::ZtringList Get(size_t Line) const;
 
     //Field of the first line with this key, and with another field having this value, empty if there is none
@@ -80,7 +84,7 @@ void InfoTable_Load(ZenLib::ZtringListList& Info, const char* Text, size_t Text_
 template<typename T, size_t Size> void InfoTable_Write(T& Info, const char (&Text)[Size]) {InfoTable_Load(Info, Text, Size-1);}
 
 //***************************************************************************
-// Translation
+// Translation (texts in UTF-8)
 //***************************************************************************
 
 class InfoTranslation
@@ -89,15 +93,16 @@ public:
     InfoTranslation() : Default(NULL) {}
 
     void Default_Set(const InfoTable* NewDefault) {Default=NewDefault;} //Texts which are not in the custom ones, NULL if there is none. The table is not copied
-    void Set(const ZenLib::Ztring& Key, const ZenLib::Ztring& Value) {Custom[Key]=Value;}
+    void Set(const std::string& Key, const std::string& Value) {Custom[Key]=Value;}
     void clear() {Default=NULL; Custom.clear();}
 
-    bool Get(const ZenLib::Ztring& Key, ZenLib::Ztring& Value) const; //False and Value unchanged if there is no such text
-    std::vector<ZenLib::Ztring> Keys(const ZenLib::Ztring& Prefix) const; //Keys with this prefix
+    bool Get(const std::string& Key, std::string& Value) const; //False and Value unchanged if there is no such text
+    bool Get(const ZenLib::Ztring& Key, ZenLib::Ztring& Value) const;
+    std::vector<std::string> Keys(const std::string& Prefix) const; //Keys with this prefix
 
 private:
     const InfoTable*    Default;
-    std::map<ZenLib::Ztring, ZenLib::Ztring> Custom;
+    std::map<std::string, std::string> Custom;
 };
 
 } //NameSpace

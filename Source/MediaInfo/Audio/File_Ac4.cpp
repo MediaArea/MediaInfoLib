@@ -1614,10 +1614,9 @@ void File_Ac4::Streams_Fill()
         {
             Ztring BedChannelConfiguration=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(nonstd_bed_channel_assignment_mask);
             int8u num_channels_in_bed=AC4_nonstd_bed_channel_assignment_mask_2_num_channels_in_bed(nonstd_bed_channel_assignment_mask);
-            Ztring Count=Ztring::ToZtring(num_channels_in_bed);
             Fill(Stream_Audio, 0, (G+" BedChannelCount").c_str(), num_channels_in_bed);
             Fill_SetOptions(Stream_Audio, 0, (G+" BedChannelCount").c_str(), "N NIY");
-            Fill(Stream_Audio, 0, (G+" BedChannelCount/String").c_str(), MediaInfoLib::Config.Language_Get(Count, __T(" channel")));
+            Fill(Stream_Audio, 0, (G+" BedChannelCount/String").c_str(), MediaInfoLib::Config.Language_Get(To_Text(num_channels_in_bed), " channel"));
             Fill_SetOptions(Stream_Audio, 0, (G+" BedChannelCount/String").c_str(), "Y NIN");
             Fill(Stream_Audio, 0, (G+" BedChannelConfiguration").c_str(), BedChannelConfiguration);
             Fill(Stream_Audio, 0, (G+" ChannelMode").c_str(), Ac4_nonstd_2_ch_mode_String(nonstd_bed_channel_assignment_mask));
@@ -1776,7 +1775,7 @@ void File_Ac4::Streams_Fill()
                         if (!GroupInfo.b_ajoc)
                         {
                             n_objects=objs_to_n_objects(GroupInfo.n_objects_code, GroupInfo.b_lfe);
-                            Fill_Dup(Stream_Audio, 0, (S+" NumberOfObjects").c_str(), Ztring::ToZtring(n_objects));
+                            Fill_Dup(Stream_Audio, 0, (S+" NumberOfObjects").c_str(), Variant(n_objects));
                             //b_de_data_present=Substream_Info->second.b_dialog;
                             //if (b_de_data_present)
                             //{
@@ -1789,10 +1788,10 @@ void File_Ac4::Streams_Fill()
                             Ztring BedChannelConfiguration=AC4_nonstd_bed_channel_assignment_mask_ChannelLayout(GroupInfo.nonstd_bed_channel_assignment_mask, Groups.size());
                             int8u num_channels_in_bed=AC4_nonstd_bed_channel_assignment_mask_2_num_channels_in_bed(GroupInfo.nonstd_bed_channel_assignment_mask);
                             if (!GroupInfo.b_ajoc && n_objects>num_channels_in_bed)
-                                Fill_Dup(Stream_Audio, 0, (S+" NumberOfDynamicObjects").c_str(), Ztring::ToZtring(n_objects-num_channels_in_bed));
-                            Fill_Dup(Stream_Audio, 0, (S+" BedChannelCount").c_str(), Ztring::ToZtring(num_channels_in_bed));
+                                Fill_Dup(Stream_Audio, 0, (S+" NumberOfDynamicObjects").c_str(), Variant(n_objects-num_channels_in_bed));
+                            Fill_Dup(Stream_Audio, 0, (S+" BedChannelCount").c_str(), Variant(num_channels_in_bed));
                             Fill_SetOptions(Stream_Audio, 0, (S+" BedChannelCount").c_str(), "N NIY");
-                            Fill_Dup(Stream_Audio, 0, (S+" BedChannelCount/String").c_str(), MediaInfoLib::Config.Language_Get(Ztring::ToZtring(num_channels_in_bed), __T(" channel")));
+                            Fill_Dup(Stream_Audio, 0, (S+" BedChannelCount/String").c_str(), MediaInfoLib::Config.Language_Get(To_Text(num_channels_in_bed), " channel"));
                             Fill_SetOptions(Stream_Audio, 0, (S+" BedChannelCount/String").c_str(), "Y NIN");
                             Fill_Dup(Stream_Audio, 0, (S+" BedChannelConfiguration").c_str(), BedChannelConfiguration);
                         }

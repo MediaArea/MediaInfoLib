@@ -1430,7 +1430,7 @@ void File_Ac3::Streams_Fill()
                 }
             Fill(Stream_Audio, 0, "BedChannelCount", BedChannelCount);
             Fill_SetOptions(Stream_Audio, 0, "BedChannelCount", "N NIY");
-            Fill(Stream_Audio, 0, "BedChannelCount/String", MediaInfoLib::Config.Language_Get(Ztring::ToZtring(BedChannelCount), __T(" channel")));
+            Fill(Stream_Audio, 0, "BedChannelCount/String", MediaInfoLib::Config.Language_Get(To_Text(BedChannelCount), " channel"));
             Fill_SetOptions(Stream_Audio, 0, "BedChannelCount/String", "Y NIN");
             Fill(Stream_Audio, 0, "BedChannelConfiguration", BedChannelConfiguration);
         }

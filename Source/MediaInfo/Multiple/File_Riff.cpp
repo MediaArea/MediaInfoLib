@@ -494,7 +494,7 @@ void File_Riff::Streams_Finish ()
             if (StreamKind_Last==Stream_Audio && Count_Get(Stream_Video)>0) //Only if this is not a WAV file
             {
                 Fill(Stream_Audio, StreamPos_Last, Audio_Alignment, Temp->second.ChunksAreComplete?"Aligned":"Split");
-                Fill(Stream_Audio, StreamPos_Last, Audio_Alignment_String, MediaInfoLib::Config.Language_Get(Temp->second.ChunksAreComplete?__T("Alignment_Aligned"):__T("Alignment_Split")));
+                Fill(Stream_Audio, StreamPos_Last, Audio_Alignment_String, MediaInfoLib::Config.Language_Get(Temp->second.ChunksAreComplete?"Alignment_Aligned":"Alignment_Split"));
             }
 
             //Delay
@@ -646,15 +646,14 @@ void File_Riff::Streams_Finish ()
                     if (Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float32())
                     {
                         Fill(Stream_Audio, StreamPos_Last, "Interleave_Duration", (Variant(Stream[0x30300000].PacketCount)*1000/Temp->second.PacketCount/Retrieve_Value(Stream_Video, 0, Video_FrameRate)).WithDecimals(0));
-                        Ztring Interleave_Duration_String;
-                        Interleave_Duration_String+=Retrieve(Stream_Audio, StreamPos_Last, "Interleave_Duration");
-                        Interleave_Duration_String+=__T(" ");
-                        Interleave_Duration_String+=MediaInfoLib::Config.Language_Get(__T("ms"));
+                        string Interleave_Duration_String=Retrieve_Value(Stream_Audio, StreamPos_Last, "Interleave_Duration").To_UTF8();
+                        Interleave_Duration_String+=' ';
+                        Interleave_Duration_String+=MediaInfoLib::Config.Language_Get("ms");
                         if (!Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames"))
                         {
-                            Interleave_Duration_String+=__T(" (");
-                            Interleave_Duration_String+=MediaInfoLib::Config.Language_Get(Retrieve(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames"), __T(" video frames"));
-                            Interleave_Duration_String+=__T(")");
+                            Interleave_Duration_String+=" (";
+                            Interleave_Duration_String+=MediaInfoLib::Config.Language_Get(Retrieve_Value(Stream_Audio, StreamPos_Last, "Interleave_VideoFrames").To_UTF8(), " video frames");
+                            Interleave_Duration_String+=')';
                         }
                         Fill(Stream_Audio, StreamPos_Last, "Interleave_Duration/String", Interleave_Duration_String);
                     }
@@ -669,7 +668,7 @@ void File_Riff::Streams_Finish ()
                     if (Audio_FirstBytes && Temp->second.AvgBytesPerSec)
                     {
                         Fill(Stream_Audio, StreamPos_Last, "Interleave_Preload", Audio_FirstBytes*1000/Temp->second.AvgBytesPerSec);
-                        Fill(Stream_Audio, StreamPos_Last, "Interleave_Preload/String", Retrieve(Stream_Audio, StreamPos_Last, "Interleave_Preload")+__T(" ")+MediaInfoLib::Config.Language_Get(__T("ms")));
+                        Fill(Stream_Audio, StreamPos_Last, "Interleave_Preload/String", Retrieve_Value(Stream_Audio, StreamPos_Last, "Interleave_Preload").To_UTF8()+' '+MediaInfoLib::Config.Language_Get("ms"));
                     }
                 }
             }

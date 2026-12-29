@@ -422,10 +422,10 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, (p+" ID").c_str(), P.ID);
         for (map<string, string>::const_iterator Desc=P.Description.begin(); Desc!=P.Description.end(); ++Desc)
         {
-            Ztring Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first));
+            string Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first)).To_UTF8();
             if (Language.empty())
-                Language=Ztring().From_UTF8(Desc->first);
-            Fill(Stream_Audio, 0, (p+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate(__T("Language_"), Language).To_UTF8() + ") "+Desc->second);
+                Language=Desc->first;
+            Fill(Stream_Audio, 0, (p+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate("Language_", Language) + ") "+Desc->second);
         }
         if (P.Kind<Mpegh3da_groupPresetKind_Size)
             Fill(Stream_Audio, 0, (p+" Kind").c_str(), Mpegh3da_groupPresetKind[P.Kind]);
@@ -499,10 +499,10 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, (s+" ID").c_str(), S.ID);
         for (map<string, string>::const_iterator Desc=S.Description.begin(); Desc!=S.Description.end(); ++Desc)
         {
-            Ztring Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first));
+            string Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first)).To_UTF8();
             if (Language.empty())
-                Language=Ztring().From_UTF8(Desc->first);
-            Fill(Stream_Audio, 0, (s+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate(__T("Language_"), Language).To_UTF8() + ") "+Desc->second);
+                Language=Desc->first;
+            Fill(Stream_Audio, 0, (s+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate("Language_", Language) + ") "+Desc->second);
         }
         Fill(Stream_Audio, 0, (s+" Allow").c_str(), S.allowOnOff?"Yes":"No");
         if (S.allowOnOff)
@@ -544,10 +544,10 @@ void File_Mpegh3da::Streams_Fill()
         Fill(Stream_Audio, 0, (g+" ID").c_str(), G.ID);
         for (map<string, string>::const_iterator Desc=G.Description.begin(); Desc!=G.Description.end(); ++Desc)
         {
-             Ztring Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first));
+             string Language=MediaInfoLib::Config.Iso639_1_Get(Ztring().From_UTF8(Desc->first)).To_UTF8();
             if (Language.empty())
-                Language=Ztring().From_UTF8(Desc->first);
-            Fill(Stream_Audio, 0, (g+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate(__T("Language_"), Language).To_UTF8() + ") "+Desc->second);
+                Language=Desc->first;
+            Fill(Stream_Audio, 0, (g+" Title").c_str(), '('+MediaInfoLib::Config.Language_Get_Translate("Language_", Language) + ") "+Desc->second);
         }
         if (!G.Language.empty())
         {
@@ -2176,7 +2176,7 @@ void File_Mpegh3da::Streams_Fill_ChannelLayout(const string& Prefix, const speak
             Fill_SetOptions(Stream_Audio, 0, (Prefix + "Channel(s)").c_str(), "N NTY");
         if (!Prefix.empty())
         {
-            string ChannelString=MediaInfoLib::Config.Language_Get(Ztring().From_UTF8(Aac_Channels_GetString(Layout.ChannelLayout)), __T(" channel")).To_UTF8();
+            string ChannelString=MediaInfoLib::Config.Language_Get(string(Aac_Channels_GetString(Layout.ChannelLayout)), " channel");
             string ChannelMode=Aac_ChannelMode_GetString(Layout.ChannelLayout, true);
             if (ChannelMode.size()>3 || (ChannelMode.size()==3 && ChannelMode[2]!='0'))
                 ChannelString+=" ("+Aac_ChannelMode_GetString(Layout.ChannelLayout, true)+")";
@@ -2199,14 +2199,14 @@ void File_Mpegh3da::Streams_Fill_ChannelLayout(const string& Prefix, const speak
         {
             Fill(Stream_Audio, 0, (Prefix+"NumberOfObjects").c_str(), Layout.numSpeakers);
             Fill_SetOptions(Stream_Audio, 0, (Prefix+"NumberOfObjects").c_str(), "N YTY");
-            Fill(Stream_Audio, 0, (Prefix + "NumberOfObjects/String").c_str(), MediaInfoLib::Config.Language_Get(Ztring::ToZtring(Layout.numSpeakers), __T(" object")));
+            Fill(Stream_Audio, 0, (Prefix + "NumberOfObjects/String").c_str(), MediaInfoLib::Config.Language_Get(To_Text(Layout.numSpeakers), " object"));
             Fill_SetOptions(Stream_Audio, 0, (Prefix+"NumberOfObjects/String").c_str(), "Y YTN");
         }
         else
         {
             Fill(Stream_Audio, 0, (Prefix+"Channel(s)").c_str(), Layout.numSpeakers);
             Fill_SetOptions(Stream_Audio, 0, (Prefix+"Channel(s)").c_str(), "N YTY");
-            Fill(Stream_Audio, 0, (Prefix + "Channel(s)/String").c_str(), MediaInfoLib::Config.Language_Get(Ztring::ToZtring(Layout.numSpeakers), __T(" channel")));
+            Fill(Stream_Audio, 0, (Prefix + "Channel(s)/String").c_str(), MediaInfoLib::Config.Language_Get(To_Text(Layout.numSpeakers), " channel"));
             Fill_SetOptions(Stream_Audio, 0, (Prefix+"Channel(s)/String").c_str(), "Y YTN");
         }
         if (!Layout.CICPspeakerIdxs.empty())

@@ -628,39 +628,42 @@ void File__Analyze::Attachment(const char* MuxingMode, const Ztring& Description
 
 //---------------------------------------------------------------------------
 // Display aspect ratio with its usual name (e.g. 16:9, 2.39:1, portrait 9:16, 1:2.39)
-static Ztring DisplayAspectRatio_String(float DAR)
+static std::string DisplayAspectRatio_String(float DAR)
 {
     //Portrait: name of the inverted ratio, mirrored
     bool IsPortrait=DAR>0 && DAR<1;
     float DAR_Landscape=IsPortrait?(1/DAR):DAR;
 
-    Ztring DARS;
-         if (DAR_Landscape>=(float)1.23 && DAR_Landscape<(float)1.27)   DARS=__T("5:4");
-    else if (DAR_Landscape>=(float)1.30 && DAR_Landscape<(float)1.37)   DARS=__T("4:3");
-    else if (DAR_Landscape>=(float)1.45 && DAR_Landscape<(float)1.55)   DARS=__T("3:2");
-    else if (DAR_Landscape>=(float)1.55 && DAR_Landscape<(float)1.65)   DARS=__T("16:10");
-    else if (DAR_Landscape>=(float)1.65 && DAR_Landscape<(float)1.70)   DARS=__T("5:3");
-    else if (DAR_Landscape>=(float)1.74 && DAR_Landscape<(float)1.82)   DARS=__T("16:9");
-    else if (DAR_Landscape>=(float)1.82 && DAR_Landscape<(float)1.88)   DARS=__T("1.85:1");
-    else if (DAR_Landscape>=(float)2.15 && DAR_Landscape<(float)2.22)   DARS=__T("2.2:1");
-    else if (DAR_Landscape>=(float)2.23 && DAR_Landscape<(float)2.30)   DARS=__T("2.25:1");
-    else if (DAR_Landscape>=(float)2.30 && DAR_Landscape<(float)2.37)   DARS=__T("2.35:1");
-    else if (DAR_Landscape>=(float)2.37 && DAR_Landscape<(float)2.395)  DARS=__T("2.39:1");
-    else if (DAR_Landscape>=(float)2.395 && DAR_Landscape<(float)2.45)  DARS=__T("2.40:1");
+    std::string DARS;
+         if (DAR_Landscape>=(float)1.23 && DAR_Landscape<(float)1.27)   DARS="5:4";
+    else if (DAR_Landscape>=(float)1.30 && DAR_Landscape<(float)1.37)   DARS="4:3";
+    else if (DAR_Landscape>=(float)1.45 && DAR_Landscape<(float)1.55)   DARS="3:2";
+    else if (DAR_Landscape>=(float)1.55 && DAR_Landscape<(float)1.65)   DARS="16:10";
+    else if (DAR_Landscape>=(float)1.65 && DAR_Landscape<(float)1.70)   DARS="5:3";
+    else if (DAR_Landscape>=(float)1.74 && DAR_Landscape<(float)1.82)   DARS="16:9";
+    else if (DAR_Landscape>=(float)1.82 && DAR_Landscape<(float)1.88)   DARS="1.85:1";
+    else if (DAR_Landscape>=(float)2.15 && DAR_Landscape<(float)2.22)   DARS="2.2:1";
+    else if (DAR_Landscape>=(float)2.23 && DAR_Landscape<(float)2.30)   DARS="2.25:1";
+    else if (DAR_Landscape>=(float)2.30 && DAR_Landscape<(float)2.37)   DARS="2.35:1";
+    else if (DAR_Landscape>=(float)2.37 && DAR_Landscape<(float)2.395)  DARS="2.39:1";
+    else if (DAR_Landscape>=(float)2.395 && DAR_Landscape<(float)2.45)  DARS="2.40:1";
     else
     {
-        DARS.From_Number(DAR);
+        DARS=To_Text(DAR);
         IsPortrait=false;
     }
-      DARS.FindAndReplace(__T("."), MediaInfoLib::Config.Language_Get(__T("  Config_Text_FloatSeparator")));
-    if (MediaInfoLib::Config.Language_Get(__T("  Language_ISO639"))==__T("fr") &&   DARS.find(__T(":1"))==string::npos)
-          DARS.FindAndReplace(__T(":"), __T("/"));
+    size_t Dot_Pos=DARS.find('.');
+    if (Dot_Pos!=string::npos)
+        DARS.replace(Dot_Pos, 1, MediaInfoLib::Config.Language_Get("  Config_Text_FloatSeparator"));
+    size_t Colon_Pos=DARS.find(':');
+    if (Colon_Pos!=string::npos && DARS.find(":1")==string::npos && MediaInfoLib::Config.Language_Get("  Language_ISO639")=="fr")
+        DARS[Colon_Pos]='/';
     if (IsPortrait)
     {
-        size_t Separator_Pos=DARS.find_first_of(__T(":/"));
+        size_t Separator_Pos=DARS.find_first_of(":/");
         if (Separator_Pos!=string::npos)
         {
-            Ztring Mirrored=DARS.substr(Separator_Pos+1);
+            std::string Mirrored=DARS.substr(Separator_Pos+1);
             Mirrored+=DARS[Separator_Pos];
             Mirrored+=DARS.substr(0, Separator_Pos);
             DARS=Mirrored;
@@ -2956,23 +2959,21 @@ void File__Analyze::DolbyVision_Streams_Fill(DV_RPU& Data, dv_source Source, siz
         }
         sort(AspectRatios.begin(), AspectRatios.end());
         // Numeric value for XML/JSON, value with its usual name for text
-        ZtringList List, List_String;
-        List.Separator_Set(0, __T(" / "));
-        List_String.Separator_Set(0, __T(" / "));
+        vector<string> List, List_String;
         for (auto AspectRatio : AspectRatios)
         {
-            auto Value=Ztring::ToZtring(AspectRatio, 3);
-            if (List.Find(Value)==Error)
+            auto Value=To_Text(AspectRatio, 3);
+            if (find(List.begin(), List.end(), Value)==List.end())
                 List.push_back(Value);
             auto Value_String=DisplayAspectRatio_String((float)AspectRatio);
-            if (List_String.Find(Value_String)==Error)
+            if (find(List_String.begin(), List_String.end(), Value_String)==List_String.end())
                 List_String.push_back(Value_String);
         }
         if (!List.empty())
         {
-            Fill(Stream_Video, StreamPos, "DolbyVision Active_DisplayAspectRatio", List.Read());
+            Fill(Stream_Video, StreamPos, "DolbyVision Active_DisplayAspectRatio", Text_Join(List));
             Fill_SetOptions(Stream_Video, StreamPos, "DolbyVision Active_DisplayAspectRatio", "N NFY");
-            Fill(Stream_Video, StreamPos, "DolbyVision Active_DisplayAspectRatio/String", List_String.Read());
+            Fill(Stream_Video, StreamPos, "DolbyVision Active_DisplayAspectRatio/String", Text_Join(List_String));
             Fill_SetOptions(Stream_Video, StreamPos, "DolbyVision Active_DisplayAspectRatio/String", "Y NTN");
         }
     }
@@ -3222,7 +3223,7 @@ size_t File__Analyze::Stream_Prepare (stream_t KindOfStream, size_t StreamPos)
     //Filling basic info
     Fill(StreamKind_Last, StreamPos_Last, (size_t)General_Count, Count_Get(StreamKind_Last, StreamPos_Last));
     Fill(StreamKind_Last, StreamPos_Last, General_StreamKind, MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text));
-    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind_String, MediaInfoLib::Config.Language_Get(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text)), true);
+    Fill(StreamKind_Last, StreamPos_Last, General_StreamKind_String, MediaInfoLib::Config.Language_Get(MediaInfoLib::Config.Info_Get(StreamKind_Last).Read(General_StreamKind, Info_Text).To_UTF8()), true);
     size_t Count=Count_Get(StreamKind_Last);
     for (size_t Pos=Count==2?0:StreamPos_Last; Pos<Count; Pos++) //Only the shifted streams, or all streams if the position is no longer alone
     {
@@ -4688,10 +4689,9 @@ void File__Analyze::Fill (stream_t StreamKind, size_t StreamPos, size_t Paramete
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Fill_Dup(stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring& Value, bool Replace)
+void File__Analyze::Fill_Dup(stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Value, bool Replace)
 {
-    const Ztring& OldValue=Retrieve(StreamKind, StreamPos, Parameter);
-    if (Value!=OldValue)
+    if (!Value.Text_IsSame(Retrieve_Value(StreamKind, StreamPos, Parameter)))
         Fill(StreamKind, StreamPos, Parameter, Value, Replace);
 }
 
@@ -4708,7 +4708,7 @@ void File__Analyze::Fill_Measure(stream_t StreamKind, size_t StreamPos, const ch
 
 //---------------------------------------------------------------------------
 // Line of an extra parameter with a value
-static Variant Stream_More_Line(const char* Name, Variant Value, const Ztring& Name_Text)
+static Variant Stream_More_Line(const char* Name, Variant Value, const string& Name_Text)
 {
     Variant Line;
     Line.resize(max(max(Info_Name, Info_Text),max(Info_Options,Info_Name_Text))+1);
@@ -4851,7 +4851,7 @@ void File__Analyze::Fill_More (stream_t StreamKind, size_t StreamPos, const char
         const char* Space=strrchr(Name, ' ');
         const auto Group=Space?Stream_More_Index_Find(StreamKind, StreamPos, Name, Space-Name):nullptr;
         const size_t Pos=Group?(size_t)Group->Last+1:(*Stream_More)[StreamKind][StreamPos].size();
-        Stream_More_Insert(StreamKind, StreamPos, Pos, Stream_More_Line(Name, Value.Stored(), MediaInfoLib::Config.Language_Get(Ztring().From_UTF8(Parameter))));
+        Stream_More_Insert(StreamKind, StreamPos, Pos, Stream_More_Line(Name, Value.Stored(), MediaInfoLib::Config.Language_Get(Text_FromUTF8(Parameter, Unlimited))));
         if (Group)
             return;
     }
@@ -7390,11 +7390,11 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
     {
         int64s HH, MS;
         int32s MM, Sec;
-        Ztring DurationString1, DurationString2, DurationString3;
+        std::string DurationString1, DurationString2, DurationString3;
         bool Negative=false;
-        if (!List[Pos].IsNumber() && List[Pos].To_Ztring().find_first_not_of(__T("0123456789.+-"))!=string::npos)
+        if (!List[Pos].IsNumber() && List[Pos].To_UTF8().find_first_not_of("0123456789.+-")!=string::npos)
         {
-            Fill(StreamKind, StreamPos, Parameter+1, List[Pos].To_Ztring()); // /String
+            Fill(StreamKind, StreamPos, Parameter+1, List[Pos].To_UTF8()); // /String
             continue;
         }
         MS=List[Pos].To_int64s(); //in ms
@@ -7408,17 +7408,17 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
         HH=MS/1000/60/60; //h
         if (HH>0)
         {
-            DurationString1+=Ztring::ToZtring(HH)+MediaInfoLib::Config.Language_Get(__T("h"));
-            DurationString2+=Ztring::ToZtring(HH)+MediaInfoLib::Config.Language_Get(__T("h"));
+            DurationString1+=To_Text(HH)+MediaInfoLib::Config.Language_Get("h");
+            DurationString2+=To_Text(HH)+MediaInfoLib::Config.Language_Get("h");
             if (HH<10)
-                DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(HH)+__T(":");
+                DurationString3+="0"+To_Text(HH)+":";
             else
-                DurationString3+=Ztring::ToZtring(HH)+__T(":");
+                DurationString3+=To_Text(HH)+":";
             MS-=HH*60*60*1000;
         }
         else
         {
-            DurationString3+=__T("00:");
+            DurationString3+="00:";
         }
 
         //Minutes
@@ -7426,20 +7426,20 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
         if (MM>0 || HH>0)
         {
             if (DurationString1.size()>0)
-                DurationString1+=__T(" ");
-            DurationString1+=Ztring::ToZtring(MM)+MediaInfoLib::Config.Language_Get(__T("mn"));
+                DurationString1+=" ";
+            DurationString1+=To_Text(MM)+MediaInfoLib::Config.Language_Get("mn");
             if (DurationString2.size()>0)
-                DurationString2+=__T(" ");
-            DurationString2+=Ztring::ToZtring(MM)+MediaInfoLib::Config.Language_Get(__T("mn"));
+                DurationString2+=" ";
+            DurationString2+=To_Text(MM)+MediaInfoLib::Config.Language_Get("mn");
             if (MM<10)
-                DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MM)+__T(":");
+                DurationString3+="0"+To_Text(MM)+":";
             else
-                DurationString3+=Ztring::ToZtring(MM)+__T(":");
+                DurationString3+=To_Text(MM)+":";
             MS-=MM*60*1000;
         }
         else
         {
-            DurationString3+=__T("00:");
+            DurationString3+="00:";
         }
 
         //Seconds
@@ -7447,47 +7447,47 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
         if (Sec>0 || MM>0 || HH>0)
         {
             if (DurationString1.size()>0)
-                DurationString1+=__T(" ");
-            DurationString1+=Ztring::ToZtring(Sec)+MediaInfoLib::Config.Language_Get(__T("s"));
+                DurationString1+=" ";
+            DurationString1+=To_Text(Sec)+MediaInfoLib::Config.Language_Get("s");
             if (HH==0)
             {
                 if (DurationString2.size()>0)
-                    DurationString2+=__T(" ");
-                DurationString2+=Ztring::ToZtring(Sec)+MediaInfoLib::Config.Language_Get(__T("s"));
+                    DurationString2+=" ";
+                DurationString2+=To_Text(Sec)+MediaInfoLib::Config.Language_Get("s");
             }
             if (Sec<10)
-                DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(Sec)+__T(".");
+                DurationString3+="0"+To_Text(Sec)+".";
             else
-                DurationString3+=Ztring::ToZtring(Sec)+__T(".");
+                DurationString3+=To_Text(Sec)+".";
             MS-=Sec*1000;
         }
         else
         {
-            DurationString3+=__T("00.");
+            DurationString3+="00.";
         }
 
         //Milliseconds (always present, so a duration of 0 is not an empty string)
         if (DurationString1.size()>0)
-            DurationString1+=__T(" ");
-        DurationString1+=Ztring::ToZtring(MS)+MediaInfoLib::Config.Language_Get(__T("ms"));
+            DurationString1+=" ";
+        DurationString1+=To_Text(MS)+MediaInfoLib::Config.Language_Get("ms");
         if (HH==0 && MM==0)
         {
             if (DurationString2.size()>0)
-                DurationString2+=__T(" ");
-            DurationString2+=Ztring::ToZtring(MS)+MediaInfoLib::Config.Language_Get(__T("ms"));
+                DurationString2+=" ";
+            DurationString2+=To_Text(MS)+MediaInfoLib::Config.Language_Get("ms");
         }
         if (MS<10)
-            DurationString3+=Ztring(__T("00"))+Ztring::ToZtring(MS);
+            DurationString3+="00"+To_Text(MS);
         else if (MS<100)
-            DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MS);
+            DurationString3+="0"+To_Text(MS);
         else
-            DurationString3+=Ztring::ToZtring(MS);
+            DurationString3+=To_Text(MS);
 
         if (Negative)
         {
-            DurationString1=Ztring(__T("-"))+DurationString1;
-            DurationString2=Ztring(__T("-"))+DurationString2;
-            DurationString3=Ztring(__T("-"))+DurationString3;
+            DurationString1="-"+DurationString1;
+            DurationString2="-"+DurationString2;
+            DurationString3="-"+DurationString3;
         }
 
         Fill(StreamKind, StreamPos, Parameter+1, DurationString2); // /String
@@ -7497,7 +7497,7 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
 
         if (HH<=0xFF && Retrieve(StreamKind, StreamPos, Parameter+6, Info_Name)==Retrieve(StreamKind, StreamPos, Parameter, Info_Name)+__T("/String5"))
         {
-            Ztring DurationString4;
+            std::string DurationString4;
             Variant FrameRateS;
             if (FrameRateS.empty() && StreamKind==Stream_Audio)
                 FrameRateS=Retrieve_Value(Stream_Audio, StreamPos, "TimeCode_FirstFrame_FrameRate");
@@ -7535,16 +7535,16 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                 // Testing delay
                 if (!DropFrame_IsValid)
                 {
-                    Ztring TC=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Delay_Original_DropFrame));
-                    if (TC.size()>=11 && TC[2]==__T(':') && TC[5]==__T(':'))
+                    const std::string TC=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Delay_Original_DropFrame)).To_UTF8();
+                    if (TC.size()>=11 && TC[2]==':' && TC[5]==':')
                     {
                         switch (TC[8])
                         {
-                            case __T(':'):
+                            case ':':
                                             DropFrame=false;
                                             DropFrame_IsValid=true;
                                             break;
-                            case __T(';'):
+                            case ';':
                                             DropFrame=true;
                                             DropFrame_IsValid=true;
                                             break;
@@ -7562,16 +7562,16 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                             if (Retrieve_Value(Stream_Other, TC_Pos, Other_Type)=="Time code"
                              && (Step || Retrieve_Value(Stream_Other, TC_Pos, Other_TimeCode_Settings)=="Source Package"))
                             {
-                                Ztring TC=Retrieve(Stream_Other, TC_Pos, Other_TimeCode_FirstFrame);
-                                if (TC.size()>=11 && TC[2]==__T(':') && TC[5]==__T(':'))
+                                const std::string TC=Retrieve_Value(Stream_Other, TC_Pos, Other_TimeCode_FirstFrame).To_UTF8();
+                                if (TC.size()>=11 && TC[2]==':' && TC[5]==':')
                                 {
                                     switch (TC[8])
                                     {
-                                        case __T(':'):
+                                        case ':':
                                                         DropFrame=false;
                                                         DropFrame_IsValid=true;
                                                         break;
-                                        case __T(';'):
+                                        case ';':
                                                         DropFrame=true;
                                                         DropFrame_IsValid=true;
                                                         break;
@@ -7591,16 +7591,16 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                 // Testing time code
                 if (!DropFrame_IsValid)
                 {
-                    Ztring TC=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_TimeCode_FirstFrame));
-                    if (TC.size()>=11 && TC[2]==__T(':') && TC[5]==__T(':'))
+                    const std::string TC=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_TimeCode_FirstFrame)).To_UTF8();
+                    if (TC.size()>=11 && TC[2]==':' && TC[5]==':')
                     {
                         switch (TC[8])
                         {
-                            case __T(':'):
+                            case ':':
                                             DropFrame=false;
                                             DropFrame_IsValid=true;
                                             break;
-                            case __T(';'):
+                            case ';':
                                             DropFrame=true;
                                             DropFrame_IsValid=true;
                                             break;
@@ -7619,16 +7619,16 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                         size_t Count=Count_Get((stream_t)i);
                         for (size_t j=0; j<Count; j++)
                         {
-                            Ztring TC=Retrieve((stream_t)i, j, Fill_Parameter((stream_t)i, Generic_TimeCode_FirstFrame));
-                            if (TC.size()>=11 && TC[2]==__T(':') && TC[5]==__T(':'))
+                            const std::string TC=Retrieve_Value((stream_t)i, j, Fill_Parameter((stream_t)i, Generic_TimeCode_FirstFrame)).To_UTF8();
+                            if (TC.size()>=11 && TC[2]==':' && TC[5]==':')
                             {
                                 switch (TC[8])
                                 {
-                                    case __T(':'):
+                                    case ':':
                                                     DropFrame=false;
                                                     DropFrame_IsValid=true;
                                                     break;
-                                    case __T(';'):
+                                    case ';':
                                                     DropFrame=true;
                                                     DropFrame_IsValid=true;
                                                     break;
@@ -7684,17 +7684,17 @@ void File__Analyze::Duration_Duration123(stream_t StreamKind, size_t StreamPos, 
                 }
 
                 TimeCode TC((int64_t)FrameCountS.To_int64s(), (uint32_t)float32_int32s(FrameRateS.To_float32()-1), TimeCode::DropFrame(DropFrame).FPS1001(FrameRateI!=FrameRateF));
-                DurationString4.From_UTF8(TC.ToString());
+                DurationString4=TC.ToString();
 
                 Fill(StreamKind, StreamPos, Parameter+5, DurationString4); // /String4
             }
-            Ztring DurationString5(DurationString3);
+            std::string DurationString5(DurationString3);
             if (!DurationString4.empty())
             {
-                DurationString5+=__T(' ');
-                DurationString5+=__T('(');
+                DurationString5+=' ';
+                DurationString5+='(';
                 DurationString5+=DurationString4;
-                DurationString5+=__T(')');
+                DurationString5+=')';
             }
             Fill(StreamKind, StreamPos, Parameter+6, DurationString5); // /String5
         }
@@ -7737,50 +7737,50 @@ void File__Analyze::FileSize_FileSize123(stream_t StreamKind, size_t StreamPos, 
         I3=2;
         I4=3;
     }
-    Ztring Measure; bool MeasureIsAlwaysSame;
+    std::string Measure; bool MeasureIsAlwaysSame;
     switch (Pow3)
     {
-        case  0 : Measure=__T(" Byte"); MeasureIsAlwaysSame=false; break;
-        case  1 : Measure=__T(" KiB");  MeasureIsAlwaysSame=true;  break;
-        case  2 : Measure=__T(" MiB");  MeasureIsAlwaysSame=true;  break;
-        case  3 : Measure=__T(" GiB");  MeasureIsAlwaysSame=true;  break;
-        case  4 : Measure=__T(" TiB");  MeasureIsAlwaysSame=true;  break;
-        case  5 : Measure=__T(" PiB");  MeasureIsAlwaysSame=true;  break;
-        case  6 : Measure=__T(" EiB");  MeasureIsAlwaysSame=true;  break;
-        default : Measure=__T(" ?iB");  MeasureIsAlwaysSame=true;
+        case  0 : Measure=" Byte"; MeasureIsAlwaysSame=false; break;
+        case  1 : Measure=" KiB";  MeasureIsAlwaysSame=true;  break;
+        case  2 : Measure=" MiB";  MeasureIsAlwaysSame=true;  break;
+        case  3 : Measure=" GiB";  MeasureIsAlwaysSame=true;  break;
+        case  4 : Measure=" TiB";  MeasureIsAlwaysSame=true;  break;
+        case  5 : Measure=" PiB";  MeasureIsAlwaysSame=true;  break;
+        case  6 : Measure=" EiB";  MeasureIsAlwaysSame=true;  break;
+        default : Measure=" ?iB";  MeasureIsAlwaysSame=true;
     }
-    Fill(StreamKind, StreamPos, Parameter+2, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1,  0), Measure, MeasureIsAlwaysSame), true); // /String1
-    Fill(StreamKind, StreamPos, Parameter+3, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I2), Measure, MeasureIsAlwaysSame), true); // /String2
-    Fill(StreamKind, StreamPos, Parameter+4, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame), true); // /String3
-    Fill(StreamKind, StreamPos, Parameter+5, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I4), Measure, MeasureIsAlwaysSame), true); // /String4
+    Fill(StreamKind, StreamPos, Parameter+2, MediaInfoLib::Config.Language_Get(To_Text(F1,  0), Measure, MeasureIsAlwaysSame), true); // /String1
+    Fill(StreamKind, StreamPos, Parameter+3, MediaInfoLib::Config.Language_Get(To_Text(F1, I2), Measure, MeasureIsAlwaysSame), true); // /String2
+    Fill(StreamKind, StreamPos, Parameter+4, MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame), true); // /String3
+    Fill(StreamKind, StreamPos, Parameter+5, MediaInfoLib::Config.Language_Get(To_Text(F1, I4), Measure, MeasureIsAlwaysSame), true); // /String4
     float64 F2=(float)Retrieve_Value(StreamKind, StreamPos, Parameter).To_float64();
     float64 File_Size_WithReferencedFiles=(float)Retrieve_Value(Stream_General, 0, General_FileSize).To_float64();
     if (File_Size_WithReferencedFiles>0 && Parameter==Fill_Parameter(StreamKind, Generic_StreamSize) && F2*100/File_Size_WithReferencedFiles<=100)
     {
         Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_StreamSize_Proportion), F2/File_Size_WithReferencedFiles, 5, true);
-        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true); // /String5
-        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true);
+        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true); // /String5
+        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true);
     }
     else if (File_Size_WithReferencedFiles>0 && Parameter==Fill_Parameter(StreamKind, Generic_StreamSize_Encoded) && F2*100/File_Size_WithReferencedFiles<=100)
     {
         Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_StreamSize_Encoded_Proportion), F2/File_Size_WithReferencedFiles, 5, true);
-        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true); // /String5
-        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true);
+        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true); // /String5
+        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true);
     }
     else if (File_Size_WithReferencedFiles>0 && Parameter==Fill_Parameter(StreamKind, Generic_Source_StreamSize) && F2*100/File_Size_WithReferencedFiles<=100)
     {
         Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Source_StreamSize_Proportion), F2/File_Size_WithReferencedFiles, 5, true);
-        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true); // /String5
-        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true);
+        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true); // /String5
+        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true);
     }
     else if (File_Size_WithReferencedFiles>0 && Parameter==Fill_Parameter(StreamKind, Generic_Source_StreamSize_Encoded) && F2*100/File_Size_WithReferencedFiles<=100)
     {
         Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Source_StreamSize_Encoded_Proportion), F2/File_Size_WithReferencedFiles, 5, true);
-        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true); // /String5
-        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame)+__T(" (")+Ztring::ToZtring(F2*100/File_Size_WithReferencedFiles, 0)+__T("%)"), true);
+        Fill(StreamKind, StreamPos, Parameter+6, MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true); // /String5
+        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame)+" ("+To_Text(F2*100/File_Size_WithReferencedFiles, 0)+"%)", true);
     }
     else
-        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(Ztring::ToZtring(F1, I3), Measure, MeasureIsAlwaysSame), true);
+        Fill(StreamKind, StreamPos, Parameter+1,  MediaInfoLib::Config.Language_Get(To_Text(F1, I3), Measure, MeasureIsAlwaysSame), true);
 }
 
 //---------------------------------------------------------------------------
@@ -7795,8 +7795,7 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
 
     //Retrieving multiple values
     const auto List=Values_Split(Retrieve_Value(StreamKind, StreamPos, Parameter));
-    ZtringList List2;
-    List2.Separator_Set(0, __T(" / "));
+    std::vector<std::string> List2;
 
     //Per value
     for (size_t Pos=0; Pos<List.size(); Pos++)
@@ -7804,15 +7803,15 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
         int64u BitRate=List[Pos].To_int64u();
 
         //Text
-        const Ztring Text=List[Pos].IsNumber()?Ztring():List[Pos].To_Ztring();
-        if (BitRate==0 && !List[Pos].IsNumber() && (Text.empty() || Text[0]>__T('9')))
+        const std::string Text=List[Pos].IsNumber()?std::string():List[Pos].To_UTF8();
+        if (BitRate==0 && !List[Pos].IsNumber() && (Text.empty() || (unsigned char)Text[0]>'9'))
         {
             List2.push_back(MediaInfoLib::Config.Language_Get(Text));
         }
         else
         {
             //Well known values
-            Ztring BitRateS;
+            std::string BitRateS;
             if (StreamKind==Stream_Audio)
             {
                 if (Parameter==Audio_BitRate
@@ -7845,8 +7844,8 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
             }
             if (!BitRateS.empty())
             {
-                Ztring Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
-                Measure.insert(1, __T("K"));
+                std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                Measure.insert(1, "K");
                 List2.push_back(MediaInfoLib::Config.Language_Get(BitRateS, Measure, true));
             }
             else
@@ -7854,29 +7853,29 @@ void File__Analyze::Kilo_Kilo123(stream_t StreamKind, size_t StreamPos, size_t P
                 //Standard
                 if (BitRate>10000000000LL)
                 {
-                    Ztring Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
-                    Measure.insert(1, __T("G"));
-                    List2.push_back(MediaInfoLib::Config.Language_Get(Ztring::ToZtring(((float)BitRate)/1000000000, BitRate>100000000000LL?0:1), Measure, true));
+                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                    Measure.insert(1, "G");
+                    List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(((float)BitRate)/1000000000, BitRate>100000000000LL?0:1), Measure, true));
                 }
                 else if (BitRate>10000000)
                 {
-                    Ztring Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
-                    Measure.insert(1, __T("M"));
-                    List2.push_back(MediaInfoLib::Config.Language_Get(Ztring::ToZtring(((float)BitRate)/1000000, BitRate>100000000?0:1), Measure, true));
+                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                    Measure.insert(1, "M");
+                    List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(((float)BitRate)/1000000, BitRate>100000000?0:1), Measure, true));
                 }
                 else if (BitRate>10000)
                 {
-                    Ztring Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
-                    Measure.insert(1, __T("K"));
-                    List2.push_back(MediaInfoLib::Config.Language_Get(Ztring::ToZtring(((float)BitRate)/1000, BitRate>100000?0:1), Measure, true));
+                    std::string Measure=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8();
+                    Measure.insert(1, "K");
+                    List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(((float)BitRate)/1000, BitRate>100000?0:1), Measure, true));
                 }
                 else
-                    List2.push_back(MediaInfoLib::Config.Language_Get(Ztring::ToZtring(BitRate), MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure), true));
+                    List2.push_back(MediaInfoLib::Config.Language_Get(To_Text(BitRate), MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8(), true));
             }
         }
     }
 
-    Fill(StreamKind, StreamPos, Parameter+1, List2.Read());
+    Fill(StreamKind, StreamPos, Parameter+1, Text_Join(List2));
 }
 
 //---------------------------------------------------------------------------
@@ -7894,27 +7893,24 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
     Clear(StreamKind, StreamPos, Parameter+1);
 
     //Retrieving multiple values
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
-    List.Write(Retrieve(StreamKind, StreamPos, Parameter));
-    ZtringList List2;
-    List2.Separator_Set(0, __T(" / "));
+    const auto List=Text_Split(Retrieve_Value(StreamKind, StreamPos, Parameter).To_UTF8());
+    std::vector<std::string> List2;
 
     //Per value
     for (size_t Pos=0; Pos<List.size(); Pos++)
     {
         //Filling
-        List2.push_back(MediaInfoLib::Config.Language_Get(List[Pos], MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure)));
+        List2.push_back(MediaInfoLib::Config.Language_Get(List[Pos], MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure).To_UTF8()));
 
         //Special case : Audio Channels with ChannelMode
         if (StreamKind==Stream_Audio && Parameter==Audio_Channel_s_)
         {
-            const Ztring& ChannelMode=Retrieve(Stream_Audio, StreamPos, "ChannelMode");
-            if (ChannelMode.size()>3 || (ChannelMode.size()==3 && ChannelMode[2]!=__T('0')))
+            const std::string ChannelMode=Retrieve_Value(Stream_Audio, StreamPos, "ChannelMode").To_UTF8();
+            if (ChannelMode.size()>3 || (ChannelMode.size()==3 && ChannelMode[2]!='0'))
             {
-                List2[List2.size()-1]+=__T(" (");
+                List2[List2.size()-1]+=" (";
                 List2[List2.size()-1]+=ChannelMode;
-                List2[List2.size()-1]+=__T(")");
+                List2[List2.size()-1]+=")";
             }
         }
 
@@ -7922,17 +7918,14 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
         auto FrameRate_Index=Fill_Parameter(StreamKind, Generic_FrameRate);
         if (Parameter==FrameRate_Index)
         {
-            ZtringList Temp;
-            Temp.Separator_Set(0, __T(" / "));
-            Temp.Write(Retrieve(StreamKind, StreamPos, FrameRate_Index));
-            const auto& FrameRate=Temp.Read(List2.size()-1);
-            const auto& FrameRate_Num=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Num));
-            const auto& FrameRate_Den=Retrieve(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Den));
+            const std::string FrameRate=List2.size()<=List.size()?List[List2.size()-1]:std::string();
+            const Variant FrameRate_Num=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Num));
+            const Variant FrameRate_Den=Retrieve_Value(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_FrameRate_Den));
             if (!FrameRate.empty()
              && !FrameRate_Num.empty()
              && !FrameRate_Den.empty()
              && FrameRate_Den.To_int32u()!=1)
-                List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(FrameRate+__T(" (")+FrameRate_Num+__T("/")+FrameRate_Den+__T(")"), __T(" fps"));
+                List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(FrameRate+" ("+FrameRate_Num.To_UTF8()+"/"+FrameRate_Den.To_UTF8()+")", " fps");
         }
         if (StreamKind==Stream_Video
          && Parameter==Video_FrameRate_Original
@@ -7940,14 +7933,14 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
          && !Retrieve_IsEmpty(StreamKind, StreamPos, Video_FrameRate_Original_Num)
          && !Retrieve_IsEmpty(StreamKind, StreamPos, Video_FrameRate_Original_Den)
          && Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original_Den).To_int32u()!=1)
-            List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve(StreamKind, StreamPos, Video_FrameRate_Original)+__T(" (")+Retrieve(StreamKind, StreamPos, Video_FrameRate_Original_Num)+__T("/")+Retrieve(StreamKind, StreamPos, Video_FrameRate_Original_Den)+__T(")"), __T(" fps"));
+            List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original).To_UTF8()+" ("+Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original_Num).To_UTF8()+"/"+Retrieve_Value(StreamKind, StreamPos, Video_FrameRate_Original_Den).To_UTF8()+")", " fps");
         if (StreamKind==Stream_Text
          && Parameter==Text_FrameRate_Original
          && !Retrieve_IsEmpty(StreamKind, StreamPos, Text_FrameRate_Original)
          && !Retrieve_IsEmpty(StreamKind, StreamPos, Text_FrameRate_Original_Num)
          && !Retrieve_IsEmpty(StreamKind, StreamPos, Text_FrameRate_Original_Den)
          && Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original_Den).To_int32u()!=1)
-            List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve(StreamKind, StreamPos, Text_FrameRate_Original)+__T(" (")+Retrieve(StreamKind, StreamPos, Text_FrameRate_Original_Num)+__T("/")+Retrieve(StreamKind, StreamPos, Text_FrameRate_Original_Den)+__T(")"), __T(" fps"));
+            List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original).To_UTF8()+" ("+Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original_Num).To_UTF8()+"/"+Retrieve_Value(StreamKind, StreamPos, Text_FrameRate_Original_Den).To_UTF8()+")", " fps");
 
         //Special cases - 120 fps 24/30 mode
         if (StreamKind==Stream_Video
@@ -7955,17 +7948,14 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
          && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate).To_int32u()==120
          && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Minimum).To_int32u()==24
          && Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Maximum).To_int32u()==30)
-            List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve(Stream_Video, StreamPos, Video_FrameRate)+__T(" (24/30)"), __T(" fps"));
+            List2[List2.size()-1]=MediaInfoLib::Config.Language_Get(Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate).To_UTF8()+" (24/30)", " fps");
 
         //Special case : audio with samples per frames
         if (StreamKind==Stream_Audio && Parameter==Audio_FrameRate)
         {
-            const Ztring &SamplesPerFrame = Retrieve(Stream_Audio, StreamPos, Audio_SamplesPerFrame);
-            if (!SamplesPerFrame.empty())
+            auto SamplesPerFrame_List=Text_Split(Retrieve_Value(Stream_Audio, StreamPos, Audio_SamplesPerFrame).To_UTF8());
+            if (!SamplesPerFrame_List.empty())
             {
-                ZtringList SamplesPerFrame_List;
-                SamplesPerFrame_List.Separator_Set(0, __T(" / "));
-                SamplesPerFrame_List.Write(SamplesPerFrame);
                 size_t i=List2.size()-1;
                 while (List2.size()<SamplesPerFrame_List.size())
                     List2.push_back(List2[List2.size()-1]);
@@ -7973,15 +7963,15 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
                     SamplesPerFrame_List.push_back(SamplesPerFrame_List[SamplesPerFrame_List.size()-1]);
                 for (; i<List2.size(); i++)
                 {
-                    List2[i]+=__T(" (");
+                    List2[i]+=" (";
                     List2[i]+=SamplesPerFrame_List[i];
-                    List2[i]+=__T(" SPF)");
+                    List2[i]+=" SPF)";
                 }
             }
         }
     }
 
-    Fill(StreamKind, StreamPos, Parameter+1, List2.Read(), true);
+    Fill(StreamKind, StreamPos, Parameter+1, Text_Join(List2), true);
 }
 
 //---------------------------------------------------------------------------
@@ -7989,7 +7979,7 @@ void File__Analyze::Value_Value123(stream_t StreamKind, size_t StreamPos, size_t
 void File__Analyze::YesNo_YesNo(stream_t StreamKind, size_t StreamPos, size_t Parameter)
 {
     //Filling
-    Fill(StreamKind, StreamPos, Parameter+1, MediaInfoLib::Config.Language_Get(Retrieve(StreamKind, StreamPos, Parameter)), true);
+    Fill(StreamKind, StreamPos, Parameter+1, MediaInfoLib::Config.Language_Get(Retrieve_Value(StreamKind, StreamPos, Parameter).To_UTF8()), true);
 }
 
 //---------------------------------------------------------------------------

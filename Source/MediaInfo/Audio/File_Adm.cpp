@@ -8466,20 +8466,19 @@ void File_Adm::Streams_Fill()
             if (find_if(Beds.begin(), Beds.end(), [&](const pair<size_t, string>& Bed) { return Bed != Beds.front(); }) == Beds.end()) {
                 Beds.resize(1); // All beds have the same configuration
             }
-            ZtringList BedChannelCounts, BedChannelCount_Strings, BedChannelConfigurations;
-            BedChannelCounts.Separator_Set(0, __T(" / "));
-            BedChannelCount_Strings.Separator_Set(0, __T(" / "));
+            vector<string> BedChannelCounts, BedChannelCount_Strings;
+            ZtringList BedChannelConfigurations;
             BedChannelConfigurations.Separator_Set(0, __T(" / "));
             for (const auto& Bed : Beds) {
-                BedChannelCounts.push_back(Ztring::ToZtring(Bed.first));
-                BedChannelCount_Strings.push_back(MediaInfoLib::Config.Language_Get(Ztring::ToZtring(Bed.first), __T(" channel")));
+                BedChannelCounts.push_back(To_Text(Bed.first));
+                BedChannelCount_Strings.push_back(MediaInfoLib::Config.Language_Get(To_Text(Bed.first), " channel"));
                 if (!Bed.second.empty()) {
                     BedChannelConfigurations.push_back(Ztring().From_UTF8(Bed.second));
                 }
             }
-            Fill(Stream_Audio, 0, "BedChannelCount", BedChannelCounts.Read());
+            Fill(Stream_Audio, 0, "BedChannelCount", Text_Join(BedChannelCounts));
             Fill_SetOptions(Stream_Audio, 0, "BedChannelCount", "N NIY");
-            Fill(Stream_Audio, 0, "BedChannelCount/String", BedChannelCount_Strings.Read());
+            Fill(Stream_Audio, 0, "BedChannelCount/String", Text_Join(BedChannelCount_Strings));
             Fill_SetOptions(Stream_Audio, 0, "BedChannelCount/String", "Y NIN");
             if (BedChannelConfigurations.size() == Beds.size()) {
                 Fill(Stream_Audio, 0, "BedChannelConfiguration", BedChannelConfigurations.Read());

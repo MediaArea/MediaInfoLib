@@ -2407,11 +2407,11 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
     Language_Count_Selected.clear();
     for (size_t Pos=0; Pos<NewValue.size(); ++Pos)
         if (NewValue[Pos].size()>=2 && !NewValue[Pos][1].empty())
-            Language_Count_Selected.Set(NewValue[Pos][0], NewValue[Pos][1]);
+            Language_Count_Selected.Set(NewValue[Pos][0].To_UTF8(), NewValue[Pos][1].To_UTF8());
     // An empty thousands separator is intentional, unlike an empty translation.
     for (size_t Pos=0; Pos<NewValue.size(); ++Pos)
         if (!NewValue[Pos].empty() && NewValue[Pos][0]==__T("  Config_Text_ThousandsSeparator"))
-            Language_Count_Selected.Set(NewValue[Pos][0], NewValue[Pos].size()>1?NewValue[Pos][1]:Ztring());
+            Language_Count_Selected.Set(NewValue[Pos][0].To_UTF8(), NewValue[Pos].size()>1?NewValue[Pos][1].To_UTF8():std::string());
     Language_Count_SelectedRules.Load(Language_Count_Selected);
     if (Language_Default.empty())
     {
@@ -2427,11 +2427,11 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
         Language_Raw=true;
         Language.clear();
         //Exceptions
-        Language.Set(__T("  Config_Text_ColumnSize"), __T("32"));
-        Language.Set(__T("  Config_Text_Separator"), __T(" : "));
-        Language.Set(__T("  Config_Text_NumberTag"), __T(" #"));
-        Language.Set(__T("  Config_Text_FloatSeparator"), __T("."));
-        Language.Set(__T("  Config_Text_ThousandsSeparator"), Ztring());
+        Language.Set("  Config_Text_ColumnSize", "32");
+        Language.Set("  Config_Text_Separator", " : ");
+        Language.Set("  Config_Text_NumberTag", " #");
+        Language.Set("  Config_Text_FloatSeparator", ".");
+        Language.Set("  Config_Text_ThousandsSeparator", std::string());
     }
     //-Add custom language to English language
     else
@@ -2443,9 +2443,9 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
         //Add custom language to English language
         for (size_t Pos=0; Pos<NewValue.size(); Pos++)
             if (NewValue[Pos].size()>=2)
-                Language.Set(NewValue[Pos][0], NewValue[Pos][1]);
+                Language.Set(NewValue[Pos][0].To_UTF8(), NewValue[Pos][1].To_UTF8());
             else if (NewValue[Pos].size()==1 && NewValue[0]==__T("  Config_Text_ThousandsSeparator")) // Only the thousands separator is authorized to be empty, else empty content means keeping default value
-                Language.Set(NewValue[Pos][0], Ztring());
+                Language.Set(NewValue[Pos][0].To_UTF8(), std::string());
     }
 
     //Fill Info
@@ -2574,6 +2574,15 @@ size_t InfoTable::Find(const Ztring& Key) const
 }
 
 //---------------------------------------------------------------------------
+size_t InfoTable::Find(const char* Key, size_t Key_Size) const
+{
+    if (Lines.empty())
+        return Unknown;
+    const size_t Pos=Index_Find(Key, Key_Size);
+    return Index[Pos]==Index_Empty?Unknown:Index[Pos];
+}
+
+//---------------------------------------------------------------------------
 size_t InfoTable::Find_Next(size_t Line) const
 {
     const char* Key=Lines[Line].Begin;
@@ -2686,7 +2695,7 @@ void InfoTable_Load(ZtringListList& Info, const char* Text, size_t Text_Size)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-bool InfoTranslation::Get(const Ztring& Key, Ztring& Value) const
+bool InfoTranslation::Get(const std::string& Key, std::string& Value) const
 {
     if (!Custom.empty())
     {
@@ -2702,20 +2711,41 @@ bool InfoTranslation::Get(const Ztring& Key, Ztring& Value) const
     const size_t Line=Default->Find(Key);
     if (Line==InfoTable::Unknown)
         return false;
+    Value=Default->Text(Line, 1);
+    return true;
+}
+
+//---------------------------------------------------------------------------
+bool InfoTranslation::Get(const Ztring& Key, Ztring& Value) const
+{
+    if (!Custom.empty())
+    {
+        const auto Item=Custom.find(Key.To_UTF8());
+        if (Item!=Custom.end())
+        {
+            Value.From_UTF8(Item->second);
+            return true;
+        }
+    }
+    if (!Default)
+        return false;
+    const size_t Line=Default->Find(Key);
+    if (Line==InfoTable::Unknown)
+        return false;
     Value=Default->Get(Line, 1);
     return true;
 }
 
 //---------------------------------------------------------------------------
-std::vector<Ztring> InfoTranslation::Keys(const Ztring& Prefix) const
+std::vector<std::string> InfoTranslation::Keys(const std::string& Prefix) const
 {
-    std::vector<Ztring> ToReturn;
+    std::vector<std::string> ToReturn;
     for (auto Item=Custom.lower_bound(Prefix); Item!=Custom.end() && !Item->first.compare(0, Prefix.size(), Prefix); ++Item)
         ToReturn.push_back(Item->first);
     if (Default)
         for (size_t Line=0; Line<Default->size(); Line++)
         {
-            const Ztring Key=Default->Get(Line, 0);
+            const std::string Key=Default->Text(Line, 0);
             if (!Key.compare(0, Prefix.size(), Prefix))
                 ToReturn.push_back(Key);
         }
@@ -2724,9 +2754,10 @@ std::vector<Ztring> InfoTranslation::Keys(const Ztring& Prefix) const
 
 //---------------------------------------------------------------------------
 // Translated text, or the text itself if there is no translation. Unknown texts (names of fields, values...) are not added to the table
-static Ztring Language_Find(const InfoTranslation& Language, const Ztring& Value)
+template<typename T>
+static T Language_Find(const InfoTranslation& Language, const T& Value)
 {
-    Ztring ToReturn(Value);
+    T ToReturn(Value);
     Language.Get(Value, ToReturn);
     return ToReturn;
 }
@@ -2758,9 +2789,9 @@ void MediaInfo_Config::Language_Set (stream_t StreamKind)
         Ztring Name_Text;
         if (Slash_Pos!=string::npos) //Complex values, like XXX/YYY --> We translate both XXX and YYY
         {
-            Name_Text=Language_Find(Language, ToReplace.substr(0, Slash_Pos));
+            Name_Text=Language_Find<Ztring>(Language, ToReplace.substr(0, Slash_Pos));
             Name_Text+=__T('/');
-            Name_Text+=Language_Find(Language, ToReplace.substr(Slash_Pos+1));
+            Name_Text+=Language_Find<Ztring>(Language, ToReplace.substr(Slash_Pos+1));
         }
         else
             Name_Text=Language_Find(Language, ToReplace);
@@ -2781,50 +2812,57 @@ Ztring MediaInfo_Config::Language_Get ()
 
 Ztring MediaInfo_Config::Language_Get_Translate(const Ztring &Par, const Ztring &Value)
 {
+    return Ztring().From_UTF8(Language_Get_Translate(Par.To_UTF8(), Value.To_UTF8()));
+}
+
+std::string MediaInfo_Config::Language_Get_Translate(const std::string &Par, const std::string &Value)
+{
     //Each value of a list is translated, e.g. "VFR / CFR"
-    if (Value.find(__T(" / "))!=string::npos)
+    if (Value.find(" / ")!=string::npos)
     {
-        ZtringList List;
-        List.Separator_Set(0, __T(" / "));
-        List.Write(Value);
-        for (size_t Pos=0; Pos<List.size(); Pos++)
-            List[Pos]=Language_Get_Translate(Par, List[Pos]);
-        return List.Read();
+        auto List=Text_Split(Value);
+        for (auto& Item : List)
+            Item=Language_Get_Translate(Par, Item);
+        return Text_Join(List);
     }
 
-    const Ztring Translated = Language_Get(Par + Value);
-    return Translated.find(Par.c_str()) ? Translated : Value;
+    const std::string Translated=Language_Get(Par+Value);
+    return Translated.compare(0, Par.size(), Par)?Translated:Value;
 }
 
 Ztring MediaInfo_Config::Language_Get (const Ztring &Value)
 {
+    return Ztring().From_UTF8(Language_Get(Value.To_UTF8()));
+}
+
+std::string MediaInfo_Config::Language_Get (const std::string &Value)
+{
     CriticalSectionLocker CSL(CS);
 
-    if (Value.find(__T(" / "))==string::npos)
+    if (Value.find(" / ")==string::npos)
     {
-        if (Language_Raw || Value.size()<7 || Value.find(__T("/String"))+7!=Value.size())
+        if (Language_Raw || Value.size()<7 || Value.compare(Value.size()-7, 7, "/String"))
             return Language_Find(Language, Value);
-        Ztring Temp(Value);
-        Temp.resize(Value.size()-7);
-        return Language_Find(Language, Temp);
+        return Language_Find(Language, Value.substr(0, Value.size()-7));
     }
 
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
-    List.Write(Value);
-
     //Per value
-    for (size_t Pos=0; Pos<List.size(); Pos++)
-        List[Pos]=Language_Find(Language, List[Pos]);
-
-    return List.Read();
+    auto List=Text_Split(Value);
+    for (auto& Item : List)
+        Item=Language_Find(Language, Item);
+    return Text_Join(List);
 }
 
 //---------------------------------------------------------------------------
 Ztring MediaInfo_Config::Language_Get (const Ztring &Count, const Ztring &Value, bool ValueIsAlwaysSame)
 {
+    return Ztring().From_UTF8(Language_Get(Count.To_UTF8(), Value.To_UTF8(), ValueIsAlwaysSame));
+}
+
+std::string MediaInfo_Config::Language_Get (const std::string &Count, const std::string &Value, bool ValueIsAlwaysSame)
+{
     CriticalSectionLocker CSL(CS);
-    if (Count.empty() || Count.find_first_not_of(__T("0123456789.+-/*() "))!=string::npos)
+    if (Count.empty() || Count.find_first_not_of("0123456789.+-/*() ")!=string::npos)
         return Count;
     if (Language_Raw)
         return Count+Value;
@@ -2834,7 +2872,7 @@ Ztring MediaInfo_Config::Language_Get (const Ztring &Count, const Ztring &Value,
 Ztring MediaInfo_Config::Language_Format (const ZtringListList &Request)
 {
     CriticalSectionLocker CSL(CS);
-    return CountMessages::Format(Language_Count_Selected, Language_Count_Default, Language_Count_SelectedRules, Language_Count_DefaultRules, Request);
+    return Ztring().From_UTF8(CountMessages::Format(Language_Count_Selected, Language_Count_Default, Language_Count_SelectedRules, Language_Count_DefaultRules, Request));
 }
 
 //---------------------------------------------------------------------------

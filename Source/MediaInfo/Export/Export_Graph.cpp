@@ -558,7 +558,7 @@ string Export_Graph::Ac4_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
-        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+        Temp+=" "+MediaInfoLib::Config.Language_Get("  Config_Text_NumberTag")+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
     Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(Presentation, "NumberOfPresentations", "#000000", "#c5cae9", "#ffffff", "#303f9f")
@@ -609,7 +609,7 @@ string Export_Graph::Ed2_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
-        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+        Temp+=" "+MediaInfoLib::Config.Language_Get("  Config_Text_NumberTag")+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
     Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(Presentation, "NumberOfPresentations", "#000000", "#c5cae9", "#ffffff", "#303f9f")
@@ -755,7 +755,7 @@ string Export_Graph::Adm_Graph(MediaInfo_Internal &MI, size_t StreamPos, size_t 
     Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
-        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+        Temp+=" "+MediaInfoLib::Config.Language_Get("  Config_Text_NumberTag")+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
     Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(Programme, "NumberOfProgrammes", "#000000", "#c5cae9", "#ffffff", "#303f9f")
@@ -835,7 +835,7 @@ string Export_Graph::Mpegh3da_Graph(MediaInfo_Internal &MI, size_t StreamPos, si
     Temp+=NewLine(Level++)+"subgraph cluster_"+To_Text(StreamPos)+" {";
     Temp+=NewLine(Level)+"label=<<b>"+MI.Retrieve(Stream_Audio, StreamPos, "StreamKind/String").To_UTF8();
     if (!MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").empty())
-        Temp+=" "+MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8()+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
+        Temp+=" "+MediaInfoLib::Config.Language_Get("  Config_Text_NumberTag")+MI.Retrieve(Stream_Audio, StreamPos, "StreamKindPos").To_UTF8();
     Temp+=" ("+MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8()+")</b>>";
 
     OBJECT_START(SwitchGroup, "SwitchGroupCount", "#000000", "#c5cae9", "#ffffff", "#303f9f")

@@ -598,7 +598,7 @@ string MediaInfo_Internal::Inform()
 
     if (HTML)
         Retour+="<!DOCTYPE html>\n"
-            "<html lang=\"" + MediaInfoLib::Config.Language_Get(__T("  Language_ISO639")).To_UTF8() + "\">\n"
+            "<html lang=\"" + MediaInfoLib::Config.Language_Get("  Language_ISO639") + "\">\n"
             "  <head>\n"
             "    <meta charset=\"utf-8\">\n"
             "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
@@ -690,7 +690,7 @@ string MediaInfo_Internal::Inform()
                     if (CSV)
                         A+=',';
                     else
-                        A+=MediaInfoLib::Config.Language_Get(__T("  Config_Text_NumberTag")).To_UTF8();
+                        A+=MediaInfoLib::Config.Language_Get("  Config_Text_NumberTag");
                     A+=B;
                 }
                 Retour+=A;
@@ -742,23 +742,23 @@ string MediaInfo_Internal::Inform()
     {
         if (MediaInfoLib::Config.Inform_Version_Get())
         {
-            string Name=MediaInfoLib::Config.Language_Get(__T("ReportBy")).To_UTF8();
-            int8u Name_Size=MediaInfoLib::Config.Language_Get(__T("  Config_Text_ColumnSize")).To_int8u();
+            string Name=MediaInfoLib::Config.Language_Get("ReportBy");
+            int8u Name_Size=(int8u)Variant(MediaInfoLib::Config.Language_Get("  Config_Text_ColumnSize")).To_int64u();
             if (Name_Size==0)
                 Name_Size=32; //Default
             Resize_InCharacters(Name, Name_Size);
 
             Retour+=Name;
-            Retour+=MediaInfoLib::Config.Language_Get(__T("  Config_Text_Separator")).To_UTF8();
+            Retour+=MediaInfoLib::Config.Language_Get("  Config_Text_Separator");
             Retour+=Ztring(MediaInfo_Version).To_UTF8();
             Retour+=LineSeparator;
         }
 
         if (MediaInfoLib::Config.Inform_Timestamp_Get())
         {
-            string Name=MediaInfoLib::Config.Language_Get(__T("CreatedOn")).To_UTF8();
+            string Name=MediaInfoLib::Config.Language_Get("CreatedOn");
 
-            int8u Name_Size=MediaInfoLib::Config.Language_Get(__T("  Config_Text_ColumnSize")).To_int8u();
+            int8u Name_Size=(int8u)Variant(MediaInfoLib::Config.Language_Get("  Config_Text_ColumnSize")).To_int64u();
             if (Name_Size==0)
                 Name_Size=32; //Default
             Resize_InCharacters(Name, Name_Size);
@@ -766,7 +766,7 @@ string MediaInfo_Internal::Inform()
             const string Date=Ztring().Date_From_Seconds_1970((int64s)time(NULL)).To_UTF8();
 
             Retour+=Name;
-            Retour+=MediaInfoLib::Config.Language_Get(__T("  Config_Text_Separator")).To_UTF8();
+            Retour+=MediaInfoLib::Config.Language_Get("  Config_Text_Separator");
             Retour+=Date;
             Retour+=LineSeparator;
         }
@@ -992,12 +992,12 @@ string MediaInfo_Internal::Inform_Stream (stream_t StreamKind, size_t StreamPos)
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
 
     //Layout of the text, from the language
-    int8u Nom_Size=MediaInfoLib::Config.Language_Get(__T("  Config_Text_ColumnSize")).To_int8u();
+    int8u Nom_Size=(int8u)Variant(MediaInfoLib::Config.Language_Get("  Config_Text_ColumnSize")).To_int64u();
     if (Nom_Size==0)
         Nom_Size=32; //Default
-    const string Separator=MediaInfoLib::Config.Language_Get(__T("  Config_Text_Separator")).To_UTF8();
-    const Ztring lang=MediaInfoLib::Config.Language_Get(__T("  Language_ISO639"));
-    const bool IsCjk=!lang.compare(__T("ja")) || !lang.compare(__T("ko")) || !lang.compare(__T("zh-CN")) || !lang.compare(__T("zh-HK")) || !lang.compare(__T("zh-TW"));
+    const string Separator=MediaInfoLib::Config.Language_Get("  Config_Text_Separator");
+    const string lang=MediaInfoLib::Config.Language_Get("  Language_ISO639");
+    const bool IsCjk=lang=="ja" || lang=="ko" || lang=="zh-CN" || lang=="zh-HK" || lang=="zh-TW";
 
     const size_t Info_Size=MediaInfoLib::Config.Info_Get(StreamKind).size();
     const auto Option_Get=[&](size_t Champ_Pos, size_t Option) -> char //NUL if there is no such option
@@ -1590,7 +1590,7 @@ string MediaInfo_Internal::Inform (stream_t StreamKind, size_t StreamPos, bool I
         const size_t Pos_End=Retour.find('$', Pos+1);
         if (Pos_End!=string::npos && Retour.size()>Pos+2 && Retour.compare(Pos+1, 3, "if(")) //To keep out "$" without any signification, or "$if(..."
         {
-            const string ReplacedBy=MediaInfoLib::Config.Language_Get(Variant::To_Ztring(Retour.substr(Pos+1, Pos_End-Pos-1))).To_UTF8(); //TODO : case sensitive
+            const string ReplacedBy=MediaInfoLib::Config.Language_Get(Retour.substr(Pos+1, Pos_End-Pos-1)); //TODO : case sensitive
             Retour.replace(Pos, Pos_End+1-Pos, ReplacedBy);
             Pos+=ReplacedBy.size();
         }

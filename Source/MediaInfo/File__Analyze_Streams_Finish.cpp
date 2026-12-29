@@ -5802,7 +5802,7 @@ void File__Analyze::Streams_Finish_HumanReadable()
 void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, size_t StreamPos, size_t Parameter)
 {
     const Ztring ParameterName=Retrieve(StreamKind, StreamPos, Parameter, Info_Name);
-    const Ztring Value=Retrieve(StreamKind, StreamPos, Parameter, Info_Text);
+    const string Value=Retrieve_Value(StreamKind, StreamPos, Parameter).To_UTF8();
 
     //Strings
     const Ztring &List_Measure_Value=MediaInfoLib::Config.Info_Get(StreamKind).Read(Parameter, Info_Measure);
@@ -5822,16 +5822,14 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
     {
         Clear(StreamKind, StreamPos, StreamKind==Stream_General?"OverallBitRate_Mode/String":"BitRate_Mode/String");
 
-        ZtringList List;
-        List.Separator_Set(0, __T(" / "));
-        List.Write(Retrieve(StreamKind, StreamPos, Parameter));
+        auto List=Text_Split(Value);
 
         //Per value
-        for (size_t Pos=0; Pos<List.size(); Pos++)
-            List[Pos]=MediaInfoLib::Config.Language_Get(Ztring(__T("BitRate_Mode_"))+List[Pos]);
+        for (auto& Item : List)
+            Item=MediaInfoLib::Config.Language_Get("BitRate_Mode_"+Item);
 
-        const Ztring Translated=List.Read();
-        Fill(StreamKind, StreamPos, StreamKind==Stream_General?"OverallBitRate_Mode/String":"BitRate_Mode/String", Translated.find(__T("BitRate_Mode_"))?Translated:Value);
+        const string Translated=Text_Join(List);
+        Fill(StreamKind, StreamPos, StreamKind==Stream_General?"OverallBitRate_Mode/String":"BitRate_Mode/String", Translated.compare(0, 13, "BitRate_Mode_")?Translated:Value);
     }
 
     //Encoded_Application
@@ -5842,26 +5840,26 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
          || ParameterName==__T("Encoded_Application_Date"))
         && Retrieve_IsEmpty(StreamKind, StreamPos, "Encoded_Application/String"))
     {
-        Variant CompanyName=Retrieve_Value(StreamKind, StreamPos, "Encoded_Application_CompanyName");
-        Ztring Name=Retrieve(StreamKind, StreamPos, "Encoded_Application_Name");
-        Ztring Version=Retrieve(StreamKind, StreamPos, "Encoded_Application_Version");
-        Ztring Date=Retrieve(StreamKind, StreamPos, "Encoded_Application_Date");
+        const string CompanyName=Retrieve_Value(StreamKind, StreamPos, "Encoded_Application_CompanyName").To_UTF8();
+        const string Name=Retrieve_Value(StreamKind, StreamPos, "Encoded_Application_Name").To_UTF8();
+        const string Version=Retrieve_Value(StreamKind, StreamPos, "Encoded_Application_Version").To_UTF8();
+        const string Date=Retrieve_Value(StreamKind, StreamPos, "Encoded_Application_Date").To_UTF8();
         if (!CompanyName.empty() || !Name.empty())
         {
-            Ztring String=CompanyName;
+            string String=CompanyName;
             if (!CompanyName.empty() && !Name.empty())
                 String+=' ';
             String+=Name;
             if (!Version.empty())
             {
-                String+=__T(" ");
+                String+=' ';
                 String+=Version;
             }
             if (!Date.empty())
             {
-                String+=__T(" (");
+                String+=" (";
                 String+=Date;
-                String+=__T(")");
+                String+=')';
             }
             Fill(StreamKind, StreamPos, "Encoded_Application/String", String, true);
         }
@@ -5888,47 +5886,47 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
     //Format_Settings_Matrix
     if (StreamKind==Stream_Video && Parameter==Video_Format_Settings_Matrix)
     {
-        Fill(Stream_Video, StreamPos, Video_Format_Settings_Matrix_String, MediaInfoLib::Config.Language_Get_Translate(__T("Format_Settings_Matrix_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_Format_Settings_Matrix_String, MediaInfoLib::Config.Language_Get_Translate("Format_Settings_Matrix_", Value), true);
     }
 
     //Scan type
     if (StreamKind==Stream_Video && Parameter==Video_ScanType)
     {
-        Fill(Stream_Video, StreamPos, Video_ScanType_String, MediaInfoLib::Config.Language_Get_Translate(__T("Interlaced_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_ScanType_String, MediaInfoLib::Config.Language_Get_Translate("Interlaced_", Value), true);
     }
     if (StreamKind==Stream_Video && Parameter==Video_ScanType_Original)
     {
-        Fill(Stream_Video, StreamPos, Video_ScanType_Original_String, MediaInfoLib::Config.Language_Get_Translate(__T("Interlaced_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_ScanType_Original_String, MediaInfoLib::Config.Language_Get_Translate("Interlaced_", Value), true);
     }
     if (StreamKind==Stream_Video && Parameter==Video_ScanType_StoreMethod)
     {
-        Ztring ToTranslate=Ztring(__T("StoreMethod_"))+Value;
+        string ToTranslate="StoreMethod_"+Value;
         if (!Retrieve_IsEmpty(Stream_Video, StreamPos, Video_ScanType_StoreMethod_FieldsPerBlock))
-            ToTranslate+=__T('_')+Retrieve(Stream_Video, StreamPos, Video_ScanType_StoreMethod_FieldsPerBlock);
-        Ztring Translated=MediaInfoLib::Config.Language_Get(ToTranslate);
-        Fill(Stream_Video, StreamPos, Video_ScanType_StoreMethod_String, Translated.find(__T("StoreMethod_"))?Translated:Value, true);
+            ToTranslate+='_'+Retrieve_Value(Stream_Video, StreamPos, Video_ScanType_StoreMethod_FieldsPerBlock).To_UTF8();
+        const string Translated=MediaInfoLib::Config.Language_Get(ToTranslate);
+        Fill(Stream_Video, StreamPos, Video_ScanType_StoreMethod_String, Translated.compare(0, 12, "StoreMethod_")?Translated:Value, true);
     }
 
     //Scan order
     if (StreamKind==Stream_Video && Parameter==Video_ScanOrder)
     {
-        Fill(Stream_Video, StreamPos, Video_ScanOrder_String, MediaInfoLib::Config.Language_Get_Translate(__T("Interlaced_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_ScanOrder_String, MediaInfoLib::Config.Language_Get_Translate("Interlaced_", Value), true);
     }
     if (StreamKind==Stream_Video && Parameter==Video_ScanOrder_Stored)
     {
-        Fill(Stream_Video, StreamPos, Video_ScanOrder_Stored_String, MediaInfoLib::Config.Language_Get_Translate(__T("Interlaced_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_ScanOrder_Stored_String, MediaInfoLib::Config.Language_Get_Translate("Interlaced_", Value), true);
     }
     if (StreamKind==Stream_Video && Parameter==Video_ScanOrder_Original)
     {
-        Fill(Stream_Video, StreamPos, Video_ScanOrder_Original_String, MediaInfoLib::Config.Language_Get_Translate(__T("Interlaced_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_ScanOrder_Original_String, MediaInfoLib::Config.Language_Get_Translate("Interlaced_", Value), true);
     }
 
     //Interlacement
     if (StreamKind==Stream_Video && Parameter==Video_Interlacement)
     {
-        const Ztring &Z1=Retrieve(Stream_Video, StreamPos, Video_Interlacement);
+        const string Z1=Retrieve_Value(Stream_Video, StreamPos, Video_Interlacement).To_UTF8();
         if (Z1.size()==3)
-            Fill(Stream_Video, StreamPos, Video_Interlacement_String, MediaInfoLib::Config.Language_Get(Ztring(__T("Interlaced_"))+Z1));
+            Fill(Stream_Video, StreamPos, Video_Interlacement_String, MediaInfoLib::Config.Language_Get("Interlaced_"+Z1));
         else
             Fill(Stream_Video, StreamPos, Video_Interlacement_String, MediaInfoLib::Config.Language_Get(Z1));
         if (Retrieve_IsEmpty(Stream_Video, StreamPos, Video_Interlacement_String))
@@ -5938,25 +5936,25 @@ void File__Analyze::Streams_Finish_HumanReadable_PerStream(stream_t StreamKind, 
     //FrameRate_Mode
     if (StreamKind==Stream_Video && Parameter==Video_FrameRate_Mode)
     {
-        Fill(Stream_Video, StreamPos, Video_FrameRate_Mode_String, MediaInfoLib::Config.Language_Get_Translate(__T("FrameRate_Mode_"), Value), true);
+        Fill(Stream_Video, StreamPos, Video_FrameRate_Mode_String, MediaInfoLib::Config.Language_Get_Translate("FrameRate_Mode_", Value), true);
     }
 
     //Compression_Mode
     if (Parameter==Fill_Parameter(StreamKind, Generic_Compression_Mode))
     {
-        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Compression_Mode_String), MediaInfoLib::Config.Language_Get_Translate(__T("Compression_Mode_"), Value), true);
+        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Compression_Mode_String), MediaInfoLib::Config.Language_Get_Translate("Compression_Mode_", Value), true);
     }
 
     //Delay_Source
     if (Parameter==Fill_Parameter(StreamKind, Generic_Delay_Source))
     {
-        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Delay_Source_String), MediaInfoLib::Config.Language_Get_Translate(__T("Delay_Source_"), Value), true);
+        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Delay_Source_String), MediaInfoLib::Config.Language_Get_Translate("Delay_Source_", Value), true);
     }
 
     //Gop_OpenClosed
     if (StreamKind==Stream_Video && (Parameter==Video_Gop_OpenClosed || Parameter==Video_Gop_OpenClosed_FirstFrame))
     {
-        Fill(Stream_Video, StreamPos, Parameter+1, MediaInfoLib::Config.Language_Get_Translate(__T("Gop_OpenClosed_"), Value), true);
+        Fill(Stream_Video, StreamPos, Parameter+1, MediaInfoLib::Config.Language_Get_Translate("Gop_OpenClosed_", Value), true);
     }
 }
 
