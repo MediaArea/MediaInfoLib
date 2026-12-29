@@ -572,7 +572,7 @@ void File_Png::MHDR()
             Fill(Stream_Video, 0, Video_Width, Width);
             Fill(Stream_Video, 0, Video_Height, Height);
             if (Frequency && Duration && Duration != (int32u)-1) {
-                Fill(Stream_Video, 0, Video_Height, ((float32)Duration) / Frequency);
+                Fill(Stream_Video, 0, Video_Duration, (Variant(Duration)*1000/Frequency).WithDecimals(0));
             }
             if (FrameCount) {
                 Fill(Stream_Video, 0, Video_FrameCount, FrameCount);
