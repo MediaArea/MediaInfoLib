@@ -52,7 +52,8 @@ public :
     ~MediaInfo_Config_PerPackage();
 
     //General
-    Ztring Option (const String &Option, const String &Value=Ztring());
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
     #if MEDIAINFO_EVENTS
     void   Unsynch();
     #endif //MEDIAINFO_EVENTS

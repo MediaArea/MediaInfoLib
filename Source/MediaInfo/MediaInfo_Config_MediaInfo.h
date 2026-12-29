@@ -107,8 +107,8 @@ public :
     bool          RequestTerminate;
 
     //General
-    Ztring Option (const String &Option, const String &Value=Ztring());
-    std::string Option (const char* Option, const std::string &Value=std::string()); //Same, internal use
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
 
     void          File_IsSeekable_Set (bool NewValue);
     bool          File_IsSeekable_Get ();
@@ -402,9 +402,9 @@ public :
     void          File_GrowingFile_Force_Set(bool Value);
     bool          File_GrowingFile_Force_Get();
     #if defined(MEDIAINFO_LIBCURL_YES)
-    void          File_Curl_Set (const Ztring &NewValue);
-    void          File_Curl_Set (const Ztring &Field, const Ztring &NewValue);
-    Ztring        File_Curl_Get (const Ztring &Field);
+    void          File_Curl_Set (const std::string &NewValue); //"Field,Value" or "Field;Value"
+    void          File_Curl_Set (const std::string &Field, const std::string &NewValue);
+    std::string   File_Curl_Get (const std::string &Field);
     #endif //defined(MEDIAINFO_LIBCURL_YES)
     #if defined(MEDIAINFO_LIBMMS_YES)
     void          File_Mmsh_Describe_Only_Set (bool NewValue);
@@ -685,7 +685,7 @@ private :
 
     //Generic
     #if defined(MEDIAINFO_LIBCURL_YES)
-    std::map<Ztring, Ztring> Curl;
+    std::map<std::string, std::string> Curl;
     #endif //defined(MEDIAINFO_LIBCURL_YES)
 
     ZenLib::CriticalSection CS;

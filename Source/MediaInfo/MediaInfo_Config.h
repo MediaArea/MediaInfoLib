@@ -105,7 +105,8 @@ public :
     void Init(bool Force=false); //Must be called instead of constructor
 
     //General
-    Ztring Option (const String &Option, const String &Value=Ztring());
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
 
     //Info
           void      Complete_Set (size_t NewValue);
@@ -454,28 +455,28 @@ public :
           };
           void      URLEncode_Set(urlencode NewValue);
           urlencode URLEncode_Get();
-          void      Ssh_PublicKeyFileName_Set (const Ztring &NewValue);
-          Ztring    Ssh_PublicKeyFileName_Get ();
-          void      Ssh_PrivateKeyFileName_Set (const Ztring &NewValue);
-          Ztring    Ssh_PrivateKeyFileName_Get ();
+          void      Ssh_PublicKeyFileName_Set (const std::string &NewValue);
+          std::string Ssh_PublicKeyFileName_Get ();
+          void      Ssh_PrivateKeyFileName_Set (const std::string &NewValue);
+          std::string Ssh_PrivateKeyFileName_Get ();
           void      Ssh_IgnoreSecurity_Set (bool NewValue);
-          void      Ssh_KnownHostsFileName_Set (const Ztring &NewValue);
-          Ztring    Ssh_KnownHostsFileName_Get ();
+          void      Ssh_KnownHostsFileName_Set (const std::string &NewValue);
+          std::string Ssh_KnownHostsFileName_Get ();
           bool      Ssh_IgnoreSecurity_Get ();
-          void      Ssl_CertificateFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateFileName_Get ();
-          void      Ssl_CertificateFormat_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateFormat_Get ();
-          void      Ssl_PrivateKeyFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_PrivateKeyFileName_Get ();
-          void      Ssl_PrivateKeyFormat_Set (const Ztring &NewValue);
-          Ztring    Ssl_PrivateKeyFormat_Get ();
-          void      Ssl_CertificateAuthorityFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateAuthorityFileName_Get ();
-          void      Ssl_CertificateAuthorityPath_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateAuthorityPath_Get ();
-          void      Ssl_CertificateRevocationListFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateRevocationListFileName_Get ();
+          void      Ssl_CertificateFileName_Set (const std::string &NewValue);
+          std::string Ssl_CertificateFileName_Get ();
+          void      Ssl_CertificateFormat_Set (const std::string &NewValue);
+          std::string Ssl_CertificateFormat_Get ();
+          void      Ssl_PrivateKeyFileName_Set (const std::string &NewValue);
+          std::string Ssl_PrivateKeyFileName_Get ();
+          void      Ssl_PrivateKeyFormat_Set (const std::string &NewValue);
+          std::string Ssl_PrivateKeyFormat_Get ();
+          void      Ssl_CertificateAuthorityFileName_Set (const std::string &NewValue);
+          std::string Ssl_CertificateAuthorityFileName_Get ();
+          void      Ssl_CertificateAuthorityPath_Set (const std::string &NewValue);
+          std::string Ssl_CertificateAuthorityPath_Get ();
+          void      Ssl_CertificateRevocationListFileName_Set (const std::string &NewValue);
+          std::string Ssl_CertificateRevocationListFileName_Get ();
           void      Ssl_IgnoreSecurity_Set (bool NewValue);
           bool      Ssl_IgnoreSecurity_Get ();
     #endif //defined(MEDIAINFO_LIBCURL_YES)
@@ -629,17 +630,17 @@ private :
 
     #if defined(MEDIAINFO_LIBCURL_YES)
           urlencode URLEncode;
-          Ztring    Ssh_PublicKeyFileName;
-          Ztring    Ssh_PrivateKeyFileName;
-          Ztring    Ssh_KnownHostsFileName;
+          std::string Ssh_PublicKeyFileName;
+          std::string Ssh_PrivateKeyFileName;
+          std::string Ssh_KnownHostsFileName;
           bool      Ssh_IgnoreSecurity;
-          Ztring    Ssl_CertificateFileName;
-          Ztring    Ssl_CertificateFormat;
-          Ztring    Ssl_PrivateKeyFileName;
-          Ztring    Ssl_PrivateKeyFormat;
-          Ztring    Ssl_CertificateAuthorityFileName;
-          Ztring    Ssl_CertificateAuthorityPath;
-          Ztring    Ssl_CertificateRevocationListFileName;
+          std::string Ssl_CertificateFileName;
+          std::string Ssl_CertificateFormat;
+          std::string Ssl_PrivateKeyFileName;
+          std::string Ssl_PrivateKeyFormat;
+          std::string Ssl_CertificateAuthorityFileName;
+          std::string Ssl_CertificateAuthorityPath;
+          std::string Ssl_CertificateRevocationListFileName;
           bool      Ssl_IgnoreSecurity;
     #endif //defined(MEDIAINFO_LIBCURL_YES)
 

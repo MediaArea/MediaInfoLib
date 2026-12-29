@@ -48,25 +48,31 @@ MediaInfo_Config_PerPackage::~MediaInfo_Config_PerPackage()
 // Info
 //***************************************************************************
 
-Ztring MediaInfo_Config_PerPackage::Option (const String &Option, const String &Value)
+std::string MediaInfo_Config_PerPackage::Option (const char* Option, const std::string &Value)
 {
-    String Option_Lower(Option);
-    size_t Egal_Pos=Option_Lower.find(__T('='));
+    std::string Option_Lower(Option);
+    size_t Egal_Pos=Option_Lower.find('=');
     if (Egal_Pos==string::npos)
         Egal_Pos=Option_Lower.size();
     transform(Option_Lower.begin(), Option_Lower.begin()+Egal_Pos, Option_Lower.begin(), ToLower_ASCII);
 
-    if (Option_Lower==__T("file_event_callbackfunction"))
+    if (Option_Lower=="file_event_callbackfunction")
     {
         #if MEDIAINFO_EVENTS
-            return Variant::To_Ztring(Event_CallBackFunction_Set(Variant(Value).To_UTF8()));
+            return Event_CallBackFunction_Set(Value);
         #else //MEDIAINFO_EVENTS
             (void)Value;
-            return __T("Event manager is disabled due to compilation options");
+            return "Event manager is disabled due to compilation options";
         #endif //MEDIAINFO_EVENTS
     }
     else
-        return __T("Option not known");
+        return "Option not known";
+}
+
+//---------------------------------------------------------------------------
+String MediaInfo_Config_PerPackage::Option (const String &Option_, const String &Value)
+{
+    return Variant::To_String(Option(Variant::From_String(Option_).c_str(), Variant::From_String(Value)));
 }
 
 //---------------------------------------------------------------------------

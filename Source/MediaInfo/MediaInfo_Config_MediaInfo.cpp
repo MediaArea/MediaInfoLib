@@ -423,283 +423,284 @@ MediaInfo_Config_MediaInfo::~MediaInfo_Config_MediaInfo()
 // Info
 //***************************************************************************
 
-std::string MediaInfo_Config_MediaInfo::Option (const char* Option_, const std::string &Value)
+String MediaInfo_Config_MediaInfo::Option (const String &Option_, const String &Value)
 {
-    return Variant(Option(Variant::To_Ztring(Option_), Variant::To_Ztring(Value))).To_UTF8();
+    return Variant::To_String(Option(Variant::From_String(Option_).c_str(), Variant::From_String(Value)));
 }
 
 //---------------------------------------------------------------------------
-Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &Value)
+std::string MediaInfo_Config_MediaInfo::Option (const char* Option, const std::string &Value)
 {
     #if MEDIAINFO_EVENTS
-        Text_Table_Set(SubFile_Config, Variant(Option).To_UTF8(), Variant(Value).To_UTF8());
+        Text_Table_Set(SubFile_Config, Option, Value);
     #endif //MEDIAINFO_EVENTS
 
-    String Option_Lower(Option);
-    size_t Egal_Pos=Option_Lower.find(__T('='));
+    std::string Option_Lower(Option);
+    size_t Egal_Pos=Option_Lower.find('=');
     if (Egal_Pos==string::npos)
         Egal_Pos=Option_Lower.size();
     transform(Option_Lower.begin(), Option_Lower.begin()+Egal_Pos, Option_Lower.begin(), ToLower_ASCII);
 
-    const std::string Text=Variant(Value).To_UTF8();
+    std::string Text(Value); //Value has also the bytes of the names of files which are not valid
+    Variant::UTF8_Surrogates_Replace(Text);
 
-    if (Option_Lower==__T("file_requestterminate"))
+    if (Option_Lower=="file_requestterminate")
     {
         RequestTerminate=true;
-        return Ztring();
+        return std::string();
     }
-    if (Option_Lower==__T("file_isseekable"))
+    if (Option_Lower=="file_isseekable")
     {
         File_IsSeekable_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_isseekable_get"))
+    else if (Option_Lower=="file_isseekable_get")
     {
         return File_IsSeekable_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_issub"))
+    if (Option_Lower=="file_issub")
     {
         File_IsSub_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_issub_get"))
+    else if (Option_Lower=="file_issub_get")
     {
         return File_IsSub_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_parsespeed"))
+    if (Option_Lower=="file_parsespeed")
     {
         File_ParseSpeed_Set(Variant(Text).To_float32());
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_parsespeed_get"))
+    else if (Option_Lower=="file_parsespeed_get")
     {
-        return Variant::To_Ztring(To_Text(File_ParseSpeed_Get(), 1));
+        return To_Text(File_ParseSpeed_Get(), 1);
     }
-    if (Option_Lower==__T("file_isdetectingduration"))
+    if (Option_Lower=="file_isdetectingduration")
     {
         File_IsDetectingDuration_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_isdetectingduration_get"))
+    else if (Option_Lower=="file_isdetectingduration_get")
     {
         return File_IsDetectingDuration_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_isreferenced"))
+    if (Option_Lower=="file_isreferenced")
     {
         File_IsReferenced_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_isreferenced_get"))
+    else if (Option_Lower=="file_isreferenced_get")
     {
         return File_IsReferenced_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_testcontinuousfilenames"))
+    if (Option_Lower=="file_testcontinuousfilenames")
     {
         File_TestContinuousFileNames_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_testcontinuousfilenames_get"))
+    else if (Option_Lower=="file_testcontinuousfilenames_get")
     {
         return File_TestContinuousFileNames_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_testdirectory"))
+    if (Option_Lower=="file_testdirectory")
     {
         File_TestDirectory_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_testdirectory_get"))
+    else if (Option_Lower=="file_testdirectory_get")
     {
         return File_TestDirectory_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_keepinfo"))
+    if (Option_Lower=="file_keepinfo")
     {
         File_KeepInfo_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_keepinfo_get"))
+    else if (Option_Lower=="file_keepinfo_get")
     {
         return File_KeepInfo_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_stopafterfilled"))
+    if (Option_Lower=="file_stopafterfilled")
     {
         File_StopAfterFilled_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_stopafterfilled_get"))
+    else if (Option_Lower=="file_stopafterfilled_get")
     {
         return File_StopAfterFilled_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_stopsubstreamafterfilled"))
+    if (Option_Lower=="file_stopsubstreamafterfilled")
     {
         File_StopSubStreamAfterFilled_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_stopsubstreamafterfilled_get"))
+    else if (Option_Lower=="file_stopsubstreamafterfilled_get")
     {
         return File_StopSubStreamAfterFilled_Get()?"1":"0";
     }
-    if (Option_Lower==__T("file_audio_mergemonostreams"))
+    if (Option_Lower=="file_audio_mergemonostreams")
     {
         File_Audio_MergeMonoStreams_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_audio_mergemonostreams_get"))
+    else if (Option_Lower=="file_audio_mergemonostreams_get")
     {
         return File_Audio_MergeMonoStreams_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_demux_interleave"))
+    else if (Option_Lower=="file_demux_interleave")
     {
         File_Demux_Interleave_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_demux_interleave_get"))
+    else if (Option_Lower=="file_demux_interleave_get")
     {
         return File_Demux_Interleave_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_id_onlyroot"))
+    else if (Option_Lower=="file_id_onlyroot")
     {
         File_ID_OnlyRoot_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_expandsubs"))
+    else if (Option_Lower=="file_expandsubs")
     {
         File_ExpandSubs_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_id_onlyroot_get"))
+    else if (Option_Lower=="file_id_onlyroot_get")
     {
         return File_ID_OnlyRoot_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_ignoresequencefilesize"))
+    else if (Option_Lower=="file_ignoresequencefilesize")
     {
         #if MEDIAINFO_ADVANCED
             File_IgnoreSequenceFileSize_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Disabled due to compilation options");
+            return "Disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_ignoresequencefilescount"))
+    else if (Option_Lower=="file_ignoresequencefilescount")
     {
         #if MEDIAINFO_ADVANCED
             File_IgnoreSequenceFilesCount_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Disabled due to compilation options");
+            return "Disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_sequencefilesskipframes") || Option_Lower==__T("file_sequencefileskipframes"))
+    else if (Option_Lower=="file_sequencefilesskipframes" || Option_Lower=="file_sequencefileskipframes")
     {
         #if MEDIAINFO_ADVANCED
             File_SequenceFilesSkipFrames_Set(Variant(Text).To_int64u());
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Disabled due to compilation options");
+            return "Disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_defaultframerate"))
+    else if (Option_Lower=="file_defaultframerate")
     {
         #if MEDIAINFO_ADVANCED
             File_DefaultFrameRate_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("File_DefaultFrameRate is disabled due to compilation options");
+            return "File_DefaultFrameRate is disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_defaulttimecode"))
+    else if (Option_Lower=="file_defaulttimecode")
     {
         #if MEDIAINFO_ADVANCED
             File_DefaultTimeCode_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("File_DefaultTimeCode is disabled due to compilation options");
+            return "File_DefaultTimeCode is disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_defaulttimecodedropframe"))
+    else if (Option_Lower=="file_defaulttimecodedropframe")
     {
         #if MEDIAINFO_ADVANCED
-            return Variant::To_Ztring(File_DefaultTimeCodeDropFrame_Set(Text));
+            return File_DefaultTimeCodeDropFrame_Set(Text);
         #else //MEDIAINFO_ADVANCED
-            return __T("File_DefaultTimeCodeDropFrame is disabled due to compilation options");
+            return "File_DefaultTimeCodeDropFrame is disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_source_list"))
+    else if (Option_Lower=="file_source_list")
     {
         #if MEDIAINFO_ADVANCED
             File_Source_List_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("File_Source_List_Set is disabled due to compilation options");
+            return "File_Source_List_Set is disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_riskybitrateestimation"))
+    else if (Option_Lower=="file_riskybitrateestimation")
     {
         #if MEDIAINFO_ADVANCED
             File_RiskyBitRateEstimation_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Advanced features are disabled due to compilation options");
+            return "Advanced features are disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_mergebitrateinfo"))
+    else if (Option_Lower=="file_mergebitrateinfo")
     {
         #if MEDIAINFO_ADVANCED
             File_MergeBitRateInfo_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Advanced features are disabled due to compilation options");
+            return "Advanced features are disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_highestformat"))
+    else if (Option_Lower=="file_highestformat")
     {
         #if MEDIAINFO_ADVANCED
             File_HighestFormat_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Advanced features are disabled due to compilation options");
+            return "Advanced features are disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_channellayout"))
+    else if (Option_Lower=="file_channellayout")
     {
         #if MEDIAINFO_ADVANCED
-            File_ChannelLayout_Set(Value==__T("2018"));
-            return Ztring();
+            File_ChannelLayout_Set(Text=="2018");
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Advanced features are disabled due to compilation options");
+            return "Advanced features are disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_frameisalwayscomplete"))
+    else if (Option_Lower=="file_frameisalwayscomplete")
     {
         #if MEDIAINFO_ADVANCED
             File_FrameIsAlwaysComplete_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_ADVANCED
-            return __T("Advanced features are disabled due to compilation options");
+            return "Advanced features are disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_demux_unpacketize_streamlayoutchange_skip"))
+    else if (Option_Lower=="file_demux_unpacketize_streamlayoutchange_skip")
     {
         #if MEDIAINFO_DEMUX
             #if MEDIAINFO_ADVANCED
                 File_Demux_Unpacketize_StreamLayoutChange_Skip_Set(!(Text=="0" || Text.empty()));
-                return Ztring();
+                return std::string();
             #else //MEDIAINFO_ADVANCED
-                return __T("Advanced features disabled due to compilation options");
+                return "Advanced features disabled due to compilation options";
             #endif //MEDIAINFO_ADVANCED
         #else //MEDIAINFO_ADVANCED
-            return __T("Advanced features disabled due to compilation options");
+            return "Advanced features disabled due to compilation options";
         #endif //MEDIAINFO_ADVANCED
     }
-    else if (Option_Lower==__T("file_md5"))
+    else if (Option_Lower=="file_md5")
     {
         #if MEDIAINFO_MD5
             File_Md5_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_MD5
-            return __T("MD5 is disabled due to compilation options");
+            return "MD5 is disabled due to compilation options";
         #endif //MEDIAINFO_MD5
     }
-    else if (Option_Lower==__T("file_hash"))
+    else if (Option_Lower=="file_hash")
     {
         #if MEDIAINFO_HASH
             const text_list List=Text_Split_Quotes(Text, ",");
@@ -721,14 +722,14 @@ Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &V
             File_Hash_Set(Functions);
 
             if (ToReturn.empty())
-                return Ztring();
+                return std::string();
             else
-                return Variant::To_Ztring(Text_Table_Join({ToReturn}, nullptr, ",")+" hash functions are unknown or disabled due to compilation options");
+                return Text_Table_Join({ToReturn}, nullptr, ",")+" hash functions are unknown or disabled due to compilation options";
         #else //MEDIAINFO_HASH
-            return __T("Hash functions are disabled due to compilation options");
+            return "Hash functions are disabled due to compilation options";
         #endif //MEDIAINFO_HASH
     }
-    else if (Option_Lower==__T("file_hash_get"))
+    else if (Option_Lower=="file_hash_get")
     {
         #if MEDIAINFO_HASH
             text_list List;
@@ -736,98 +737,98 @@ Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &V
             for (size_t i=0; i<HashWrapper::HashFunction_Max; ++i)
                 if (Functions[i])
                     List.push_back(HashWrapper::Name((HashWrapper::HashFunction)i));
-            return Variant::To_Ztring(Text_Join(List, ","));
+            return Text_Join(List, ",");
         #else //MEDIAINFO_HASH
-            return __T("Hash functions are disabled due to compilation options");
+            return "Hash functions are disabled due to compilation options";
         #endif //MEDIAINFO_HASH
     }
-    else if (Option_Lower==__T("file_checksidecarfiles"))
+    else if (Option_Lower=="file_checksidecarfiles")
     {
         #if defined(MEDIAINFO_REFERENCES_YES)
             File_CheckSideCarFiles_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //defined(MEDIAINFO_REFERENCES_YES)
-            return __T("Disabled due to compilation options");
+            return "Disabled due to compilation options";
         #endif //defined(MEDIAINFO_REFERENCES_YES)
     }
-    else if (Option_Lower==__T("file_filename"))
+    else if (Option_Lower=="file_filename")
     {
-        File_FileName_Set(Value);
-        return __T("");
+        File_FileName_Set(Variant::To_Ztring(Value));
+        return std::string();
     }
-    else if (Option_Lower==__T("file_filename_get"))
+    else if (Option_Lower=="file_filename_get")
     {
-        return File_FileName_Get();
+        return Variant::From_String(File_FileName_Get());
     }
-    else if (Option_Lower==__T("file_filenameformat"))
+    else if (Option_Lower=="file_filenameformat")
     {
         File_FileNameFormat_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_filenameformat_get"))
+    else if (Option_Lower=="file_filenameformat_get")
     {
-        return Variant::To_Ztring(File_FileNameFormat_Get());
+        return File_FileNameFormat_Get();
     }
-    else if (Option_Lower==__T("file_timetolive"))
+    else if (Option_Lower=="file_timetolive")
     {
         File_TimeToLive_Set(Variant(Text).To_float64());
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_timetolive_get"))
+    else if (Option_Lower=="file_timetolive_get")
     {
-        return Variant::To_Ztring(To_Text(File_TimeToLive_Get(), 9));
+        return To_Text(File_TimeToLive_Get(), 9);
     }
-    else if (Option_Lower==__T("file_partial_begin"))
+    else if (Option_Lower=="file_partial_begin")
     {
         File_Partial_Begin_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_partial_begin_get"))
+    else if (Option_Lower=="file_partial_begin_get")
     {
-        return Variant::To_Ztring(File_Partial_Begin_Get());
+        return File_Partial_Begin_Get();
     }
-    else if (Option_Lower==__T("file_partial_end"))
+    else if (Option_Lower=="file_partial_end")
     {
         File_Partial_End_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_partial_end_get"))
+    else if (Option_Lower=="file_partial_end_get")
     {
-        return Variant::To_Ztring(File_Partial_End_Get());
+        return File_Partial_End_Get();
     }
-    else if (Option_Lower==__T("file_forceparser"))
+    else if (Option_Lower=="file_forceparser")
     {
         File_ForceParser_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_forceparser_get"))
+    else if (Option_Lower=="file_forceparser_get")
     {
-        return Variant::To_Ztring(File_ForceParser_Get());
+        return File_ForceParser_Get();
     }
-    else if (Option_Lower==__T("file_forceparser_config"))
+    else if (Option_Lower=="file_forceparser_config")
     {
         File_ForceParser_Config_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_buffer_size_hint_pointer"))
+    else if (Option_Lower=="file_buffer_size_hint_pointer")
     {
         File_Buffer_Size_Hint_Pointer_Set((size_t*)Variant(Text).To_int64u());
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_buffer_size_hint_pointer_get"))
+    else if (Option_Lower=="file_buffer_size_hint_pointer_get")
     {
-        return Variant::To_Ztring(To_Text((size_t)File_Buffer_Size_Hint_Pointer_Get()));
+        return To_Text((size_t)File_Buffer_Size_Hint_Pointer_Get());
     }
-    else if (Option_Lower==__T("file_buffer_read_size"))
+    else if (Option_Lower=="file_buffer_read_size")
     {
         File_Buffer_Read_Size_Set((size_t)Variant(Text).To_int64u());
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_buffer_read_size_get"))
+    else if (Option_Lower=="file_buffer_read_size_get")
     {
-        return Variant::To_Ztring(To_Text((size_t)File_Buffer_Read_Size_Get()));
+        return To_Text((size_t)File_Buffer_Read_Size_Get());
     }
-    else if (Option_Lower==__T("file_filter"))
+    else if (Option_Lower=="file_filter")
     {
         #if MEDIAINFO_FILTER
             const std::string ValueLowerCase=Text_LowerCase(Text);
@@ -835,129 +836,129 @@ Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &V
                 File_Filter_Audio_Set(true);
             else
                 File_Filter_Set(Variant(ValueLowerCase).To_int64u());
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_FILTER
-            return __T("Filter manager is disabled due to compilation options");
+            return "Filter manager is disabled due to compilation options";
         #endif //MEDIAINFO_FILTER
     }
-    else if (Option_Lower==__T("file_filter_get"))
+    else if (Option_Lower=="file_filter_get")
     {
         #if MEDIAINFO_FILTER
-            return Ztring();//.From_Number(File_Filter_Get());
+            return std::string();//.From_Number(File_Filter_Get());
         #else //MEDIAINFO_FILTER
-            return __T("Filter manager is disabled due to compilation options");
+            return "Filter manager is disabled due to compilation options";
         #endif //MEDIAINFO_FILTER
     }
-    else if (Option_Lower==__T("file_duplicate"))
+    else if (Option_Lower=="file_duplicate")
     {
         #if MEDIAINFO_DUPLICATE
-            return Variant::To_Ztring(File_Duplicate_Set(Text));
+            return File_Duplicate_Set(Value); //Also the bytes of the names of files which are not valid
         #else //MEDIAINFO_DUPLICATE
-            return __T("Duplicate manager is disabled due to compilation options");
+            return "Duplicate manager is disabled due to compilation options";
         #endif //MEDIAINFO_DUPLICATE
     }
-    else if (Option_Lower==__T("file_duplicate_get"))
+    else if (Option_Lower=="file_duplicate_get")
     {
         #if MEDIAINFO_DUPLICATE
             //if (File_Duplicate_Get())
-                return __T("1");
+                return "1";
             //else
-            //    return __T("");
+            //    return std::string();
         #else //MEDIAINFO_DUPLICATE
-            return __T("Duplicate manager is disabled due to compilation options");
+            return "Duplicate manager is disabled due to compilation options";
         #endif //MEDIAINFO_DUPLICATE
     }
-    else if (Option_Lower==__T("file_demux_forceids"))
+    else if (Option_Lower=="file_demux_forceids")
     {
         #if MEDIAINFO_DEMUX
             if (Variant(Text).To_int64u()==0)
                 Demux_ForceIds_Set(false);
             else
                 Demux_ForceIds_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_pcm_20bitto16bit"))
+    else if (Option_Lower=="file_demux_pcm_20bitto16bit")
     {
         #if MEDIAINFO_DEMUX
             if (Variant(Text).To_int64u()==0)
                 Demux_PCM_20bitTo16bit_Set(false);
             else
                 Demux_PCM_20bitTo16bit_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_pcm_20bitto24bit"))
+    else if (Option_Lower=="file_demux_pcm_20bitto24bit")
     {
         #if MEDIAINFO_DEMUX
             if (Variant(Text).To_int64u()==0)
                 Demux_PCM_20bitTo24bit_Set(false);
             else
                 Demux_PCM_20bitTo24bit_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_avc_transcode_iso14496_15_to_iso14496_10"))
+    else if (Option_Lower=="file_demux_avc_transcode_iso14496_15_to_iso14496_10")
     {
         #if MEDIAINFO_DEMUX
             if (Variant(Text).To_int64u()==0)
                 Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10_Set(false);
             else
                 Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_hevc_transcode_iso14496_15_to_annexb"))
+    else if (Option_Lower=="file_demux_hevc_transcode_iso14496_15_to_annexb")
     {
         #if MEDIAINFO_DEMUX
             if (Variant(Text).To_int64u()==0)
                 Demux_Hevc_Transcode_Iso14496_15_to_AnnexB_Set(false);
             else
                 Demux_Hevc_Transcode_Iso14496_15_to_AnnexB_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_unpacketize"))
+    else if (Option_Lower=="file_demux_unpacketize")
     {
         #if MEDIAINFO_DEMUX
             if (Variant(Text).To_int64u()==0)
                 Demux_Unpacketize_Set(false);
             else
                 Demux_Unpacketize_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_splitaudioblocks"))
+    else if (Option_Lower=="file_demux_splitaudioblocks")
     {
         #if MEDIAINFO_DEMUX
             Demux_SplitAudioBlocks_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_rate"))
+    else if (Option_Lower=="file_demux_rate")
     {
         #if 1 //MEDIAINFO_DEMUX
             Demux_Rate_Set(Variant(Text).To_float64());
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_firstdts"))
+    else if (Option_Lower=="file_demux_firstdts")
     {
         #if MEDIAINFO_DEMUX
             int64u ValueInt64u;
@@ -986,421 +987,421 @@ Ztring MediaInfo_Config_MediaInfo::Option (const String &Option, const String &V
             else
                 ValueInt64u=Variant(Text).To_int64u();
             Demux_FirstDts_Set(ValueInt64u);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_firstframenumber"))
+    else if (Option_Lower=="file_demux_firstframenumber")
     {
         #if MEDIAINFO_DEMUX
             Demux_FirstFrameNumber_Set(Variant(Text).To_int64u());
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_demux_initdata"))
+    else if (Option_Lower=="file_demux_initdata")
     {
         #if MEDIAINFO_DEMUX
             const std::string Value_Lower=Text_LowerCase(Text);
                  if (Value_Lower=="event") Demux_InitData_Set(0);
             else if (Value_Lower=="field") Demux_InitData_Set(1);
-            else return __T("Invalid value");
-            return Ztring();
+            else return "Invalid value";
+            return std::string();
         #else //MEDIAINFO_DEMUX
-            return __T("Demux manager is disabled due to compilation options");
+            return "Demux manager is disabled due to compilation options";
         #endif //MEDIAINFO_DEMUX
     }
-    else if (Option_Lower==__T("file_ibi"))
+    else if (Option_Lower=="file_ibi")
     {
         #if MEDIAINFO_IBIUSAGE
             Ibi_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_IBIUSAGE
-            return __T("IBI support is disabled due to compilation options");
+            return "IBI support is disabled due to compilation options";
         #endif //MEDIAINFO_IBIUSAGE
     }
-    else if (Option_Lower==__T("file_ibi_create"))
+    else if (Option_Lower=="file_ibi_create")
     {
         #if MEDIAINFO_IBIUSAGE
             if (Variant(Text).To_int64u()==0)
                 Ibi_Create_Set(false);
             else
                 Ibi_Create_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_IBIUSAGE
-            return __T("IBI support is disabled due to compilation options");
+            return "IBI support is disabled due to compilation options";
         #endif //MEDIAINFO_IBIUSAGE
     }
-    else if (Option_Lower==__T("file_ibi_useibiinfoifavailable"))
+    else if (Option_Lower=="file_ibi_useibiinfoifavailable")
     {
         #if MEDIAINFO_IBIUSAGE
             if (Variant(Text).To_int64u()==0)
                 Ibi_UseIbiInfoIfAvailable_Set(false);
             else
                 Ibi_UseIbiInfoIfAvailable_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_IBIUSAGE
-            return __T("IBI support is disabled due to compilation options");
+            return "IBI support is disabled due to compilation options";
         #endif //MEDIAINFO_IBIUSAGE
     }
-    else if (Option_Lower==__T("file_encryption_format"))
+    else if (Option_Lower=="file_encryption_format")
     {
         #if MEDIAINFO_AES
             Encryption_Format_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_AES
-            return __T("Encryption manager is disabled due to compilation options");
+            return "Encryption manager is disabled due to compilation options";
         #endif //MEDIAINFO_AES
     }
-    else if (Option_Lower==__T("file_encryption_key"))
+    else if (Option_Lower=="file_encryption_key")
     {
         #if MEDIAINFO_AES
             Encryption_Key_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_AES
-            return __T("Encryption manager is disabled due to compilation options");
+            return "Encryption manager is disabled due to compilation options";
         #endif //MEDIAINFO_AES
     }
-    else if (Option_Lower==__T("file_encryption_method"))
+    else if (Option_Lower=="file_encryption_method")
     {
         #if MEDIAINFO_AES
             Encryption_Method_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_AES
-            return __T("Encryption manager is disabled due to compilation options");
+            return "Encryption manager is disabled due to compilation options";
         #endif //MEDIAINFO_AES
     }
-    else if (Option_Lower==__T("file_encryption_mode") || Option_Lower==__T("file_encryption_modeofoperation"))
+    else if (Option_Lower=="file_encryption_mode" || Option_Lower=="file_encryption_modeofoperation")
     {
         #if MEDIAINFO_AES
             Encryption_Mode_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_AES
-            return __T("Encryption manager is disabled due to compilation options");
+            return "Encryption manager is disabled due to compilation options";
         #endif //MEDIAINFO_AES
     }
-    else if (Option_Lower==__T("file_encryption_padding"))
+    else if (Option_Lower=="file_encryption_padding")
     {
         #if MEDIAINFO_AES
             Encryption_Padding_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_AES
-            return __T("Encryption manager is disabled due to compilation options");
+            return "Encryption manager is disabled due to compilation options";
         #endif //MEDIAINFO_AES
     }
-    else if (Option_Lower==__T("file_encryption_initializationvector"))
+    else if (Option_Lower=="file_encryption_initializationvector")
     {
         #if MEDIAINFO_AES
             Encryption_InitializationVector_Set(Text);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_AES
-            return __T("Encryption manager is disabled due to compilation options");
+            return "Encryption manager is disabled due to compilation options";
         #endif //MEDIAINFO_AES
     }
-    else if (Option_Lower==__T("file_nextpacket"))
+    else if (Option_Lower=="file_nextpacket")
     {
         #if MEDIAINFO_NEXTPACKET
             if (Variant(Text).To_int64u()==0)
                 NextPacket_Set(false);
             else
                 NextPacket_Set(true);
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_NEXTPACKET
-            return __T("NextPacket manager is disabled due to compilation options");
+            return "NextPacket manager is disabled due to compilation options";
         #endif //MEDIAINFO_NEXTPACKET
     }
-    else if (Option_Lower==__T("file_subfile_streamid_set"))
+    else if (Option_Lower=="file_subfile_streamid_set")
     {
         #if MEDIAINFO_EVENTS
             SubFile_StreamID_Set(Text.empty()?(int64u)-1:Variant(Text).To_int64u());
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_EVENTS
-            return __T("Event manager is disabled due to compilation options");
+            return "Event manager is disabled due to compilation options";
         #endif //MEDIAINFO_EVENTS
     }
-    else if (Option_Lower==__T("file_subfile_ids_set"))
+    else if (Option_Lower=="file_subfile_ids_set")
     {
         #if MEDIAINFO_EVENTS
             SubFile_IDs_Set(Variant(Value).To_UTF8());
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_EVENTS
-            return __T("Event manager is disabled due to compilation options");
+            return "Event manager is disabled due to compilation options";
         #endif //MEDIAINFO_EVENTS
     }
-    else if (Option_Lower==__T("file_parseundecodableframes"))
+    else if (Option_Lower=="file_parseundecodableframes")
     {
         #if MEDIAINFO_EVENTS
             ParseUndecodableFrames_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_EVENTS
-            return __T("Event manager is disabled due to compilation options");
+            return "Event manager is disabled due to compilation options";
         #endif //MEDIAINFO_EVENTS
     }
-    else if (Option_Lower==__T("file_mpegts_forcemenu"))
+    else if (Option_Lower=="file_mpegts_forcemenu")
     {
         File_MpegTs_ForceMenu_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mpegts_forcemenu_get"))
+    else if (Option_Lower=="file_mpegts_forcemenu_get")
     {
         return File_MpegTs_ForceMenu_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_mpegts_stream_type_trust"))
+    else if (Option_Lower=="file_mpegts_stream_type_trust")
     {
         File_MpegTs_stream_type_Trust_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mpegts_stream_type_trust_get"))
+    else if (Option_Lower=="file_mpegts_stream_type_trust_get")
     {
         return File_MpegTs_stream_type_Trust_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_mpegts_atsc_transport_stream_id_trust"))
+    else if (Option_Lower=="file_mpegts_atsc_transport_stream_id_trust")
     {
         File_MpegTs_Atsc_transport_stream_id_Trust_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mpegts_atsc_transport_stream_id_trust_get"))
+    else if (Option_Lower=="file_mpegts_atsc_transport_stream_id_trust_get")
     {
         return File_MpegTs_Atsc_transport_stream_id_Trust_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_mpegts_realtime"))
+    else if (Option_Lower=="file_mpegts_realtime")
     {
         File_MpegTs_RealTime_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mpegts_realtime_get"))
+    else if (Option_Lower=="file_mpegts_realtime_get")
     {
         return File_MpegTs_RealTime_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_mxf_timecodefrommaterialpackage"))
+    else if (Option_Lower=="file_mxf_timecodefrommaterialpackage")
     {
         File_Mxf_TimeCodeFromMaterialPackage_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mxf_timecodefrommaterialpackage_get"))
+    else if (Option_Lower=="file_mxf_timecodefrommaterialpackage_get")
     {
         return File_Mxf_TimeCodeFromMaterialPackage_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_mxf_trackfileid"))
+    else if (Option_Lower=="file_mxf_trackfileid")
     {
         File_Mxf_TrackFileId_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mxf_declaredprofiles"))
+    else if (Option_Lower=="file_mxf_declaredprofiles")
     {
         File_Mxf_DeclaredProfiles_Set(Text);
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mxf_parseindex"))
+    else if (Option_Lower=="file_mxf_parseindex")
     {
         File_Mxf_ParseIndex_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_mxf_parseindex_get"))
+    else if (Option_Lower=="file_mxf_parseindex_get")
     {
         return File_Mxf_ParseIndex_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_bdmv_parsetargetedfile"))
+    else if (Option_Lower=="file_bdmv_parsetargetedfile")
     {
         File_Bdmv_ParseTargetedFile_Set(!(Text=="0" || Text.empty()));
-        return __T("");
+        return std::string();
     }
-    else if (Option_Lower==__T("file_bdmv_parsetargetedfile_get"))
+    else if (Option_Lower=="file_bdmv_parsetargetedfile_get")
     {
         return File_Bdmv_ParseTargetedFile_Get()?"1":"0";
     }
-    else if (Option_Lower==__T("file_dvdif_disableaudioifisincontainer"))
+    else if (Option_Lower=="file_dvdif_disableaudioifisincontainer")
     {
         #if defined(MEDIAINFO_DVDIF_YES)
             File_DvDif_DisableAudioIfIsInContainer_Set(!(Text=="0" || Text.empty()));
-            return __T("");
+            return std::string();
         #else //defined(MEDIAINFO_DVDIF_YES)
-            return __T("DVDIF is disabled due to compilation options");
+            return "DVDIF is disabled due to compilation options";
         #endif //defined(MEDIAINFO_DVDIF_YES)
     }
-    else if (Option_Lower==__T("file_dvdif_disableaudioifisincontainer_get"))
+    else if (Option_Lower=="file_dvdif_disableaudioifisincontainer_get")
     {
         #if defined(MEDIAINFO_DVDIF_YES)
             return File_DvDif_DisableAudioIfIsInContainer_Get()?"1":"0";
         #else //defined(MEDIAINFO_DVDIF_YES)
-            return __T("DVDIF is disabled due to compilation options");
+            return "DVDIF is disabled due to compilation options";
         #endif //defined(MEDIAINFO_DVDIF_YES)
     }
-    else if (Option_Lower==__T("file_dvdif_ignoretransmittingflags"))
+    else if (Option_Lower=="file_dvdif_ignoretransmittingflags")
     {
         #if defined(MEDIAINFO_DVDIF_YES)
             File_DvDif_IgnoreTransmittingFlags_Set(!(Text=="0" || Text.empty()));
-            return __T("");
+            return std::string();
         #else //defined(MEDIAINFO_DVDIF_YES)
-            return __T("DVDIF is disabled due to compilation options");
+            return "DVDIF is disabled due to compilation options";
         #endif //defined(MEDIAINFO_DVDIF_YES)
     }
-    else if (Option_Lower==__T("file_dvdif_ignoretransmittingflags_get"))
+    else if (Option_Lower=="file_dvdif_ignoretransmittingflags_get")
     {
         #if defined(MEDIAINFO_DVDIF_YES)
             return File_DvDif_IgnoreTransmittingFlags_Get()?"1":"0";
         #else //defined(MEDIAINFO_DVDIF_YES)
-            return __T("DVDIF is disabled due to compilation options");
+            return "DVDIF is disabled due to compilation options";
         #endif //defined(MEDIAINFO_DVDIF_YES)
     }
-    else if (Option_Lower==__T("file_dvdif_analysis"))
+    else if (Option_Lower=="file_dvdif_analysis")
     {
         #if defined(MEDIAINFO_DVDIF_ANALYZE_YES)
             File_DvDif_Analysis_Set(!(Text=="0" || Text.empty()));
-            return __T("");
+            return std::string();
         #else //defined(MEDIAINFO_DVDIF_ANALYZE_YES)
-            return __T("DVDIF Analysis is disabled due to compilation options");
+            return "DVDIF Analysis is disabled due to compilation options";
         #endif //defined(MEDIAINFO_DVDIF_ANALYZE_YES)
     }
-    else if (Option_Lower==__T("file_dvdif_analysis_get"))
+    else if (Option_Lower=="file_dvdif_analysis_get")
     {
         #if defined(MEDIAINFO_DVDIF_ANALYZE_YES)
             return File_DvDif_Analysis_Get()?"1":"0";
         #else //defined(MEDIAINFO_DVDIF_ANALYZE_YES)
-            return __T("DVDIF Analysis is disabled due to compilation options");
+            return "DVDIF Analysis is disabled due to compilation options";
         #endif //defined(MEDIAINFO_DVDIF_ANALYZE_YES)
     }
-    else if (Option_Lower==__T("file_macroblocks_parse"))
+    else if (Option_Lower=="file_macroblocks_parse")
     {
         #if MEDIAINFO_MACROBLOCKS
             File_Macroblocks_Parse_Set(Variant(Text).To_int32s());
-            return __T("");
+            return std::string();
         #else //MEDIAINFO_MACROBLOCKS
-            return __T("Macroblock parsing is disabled due to compilation options");
+            return "Macroblock parsing is disabled due to compilation options";
         #endif //MEDIAINFO_MACROBLOCKS
     }
-    else if (Option_Lower==__T("file_macroblocks_parse_get"))
+    else if (Option_Lower=="file_macroblocks_parse_get")
     {
         #if MEDIAINFO_MACROBLOCKS
-            return Variant::To_Ztring(To_Text(File_Macroblocks_Parse_Get()));
+            return To_Text(File_Macroblocks_Parse_Get());
         #else //MEDIAINFO_MACROBLOCKS
-            return __T("Macroblock parsing is disabled due to compilation options");
+            return "Macroblock parsing is disabled due to compilation options";
         #endif //MEDIAINFO_MACROBLOCKS
     }
-    else if (Option_Lower==__T("file_growingfile_delay"))
+    else if (Option_Lower=="file_growingfile_delay")
     {
         File_GrowingFile_Delay_Set(Variant(Text).To_float64());
-        return Ztring();
+        return std::string();
     }
-    else if (Option_Lower==__T("file_growingfile_delay_get"))
+    else if (Option_Lower=="file_growingfile_delay_get")
     {
-        return Variant::To_Ztring(To_Text(File_GrowingFile_Delay_Get()));
+        return To_Text(File_GrowingFile_Delay_Get());
     }
-    else if (Option_Lower==__T("file_growingfile_force"))
+    else if (Option_Lower=="file_growingfile_force")
     {
         File_GrowingFile_Force_Set(Variant(Text).To_float64());
-        return Ztring();
+        return std::string();
     }
-    else if (Option_Lower==__T("file_curl"))
+    else if (Option_Lower=="file_curl")
     {
         #if defined(MEDIAINFO_LIBCURL_YES)
             File_Curl_Set(Value);
-            return __T("");
+            return std::string();
         #else //defined(MEDIAINFO_LIBCURL_YES)
-            return __T("Libcurl support is disabled due to compilation options");
+            return "Libcurl support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_LIBCURL_YES)
     }
-    else if (Option_Lower==__T("file_trytofix"))
+    else if (Option_Lower=="file_trytofix")
     {
         #if MEDIAINFO_FIXITY
             TryToFix_Set(!(Text=="0" || Text.empty()));
-            return Ztring();
+            return std::string();
         #else //MEDIAINFO_FIXITY
-            return __T("Fixity support is disabled due to compilation options");
+            return "Fixity support is disabled due to compilation options";
         #endif //MEDIAINFO_FIXITY
     }
-    else if (Option_Lower.find(__T("file_curl,"))==0 || Option_Lower.find(__T("file_curl;"))==0)
+    else if (Option_Lower.find("file_curl,")==0 || Option_Lower.find("file_curl;")==0)
     {
         #if defined(MEDIAINFO_LIBCURL_YES)
-            File_Curl_Set(Option.substr(10), Value);
-            return __T("");
+            File_Curl_Set(Option+10, Value);
+            return std::string();
         #else //defined(MEDIAINFO_LIBCURL_YES)
-            return __T("Libcurl support is disabled due to compilation options");
+            return "Libcurl support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_LIBCURL_YES)
     }
-    else if (Option_Lower==__T("file_curl_get"))
+    else if (Option_Lower=="file_curl_get")
     {
         #if defined(MEDIAINFO_LIBCURL_YES)
             return File_Curl_Get(Value);
         #else //defined(MEDIAINFO_LIBCURL_YES)
-            return __T("Libcurl support is disabled due to compilation options");
+            return "Libcurl support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_LIBCURL_YES)
     }
-    else if (Option_Lower==__T("file_mmsh_describe_only"))
+    else if (Option_Lower=="file_mmsh_describe_only")
     {
         #if defined(MEDIAINFO_LIBMMS_YES)
             File_Mmsh_Describe_Only_Set(!(Text=="0" || Text.empty()));
-            return __T("");
+            return std::string();
         #else //defined(MEDIAINFO_LIBMMS_YES)
-            return __T("Libmms support is disabled due to compilation options");
+            return "Libmms support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_LIBMMS_YES)
     }
-    else if (Option_Lower==__T("file_mmsh_describe_only_get"))
+    else if (Option_Lower=="file_mmsh_describe_only_get")
     {
         #if defined(MEDIAINFO_LIBMMS_YES)
             return File_Mmsh_Describe_Only_Get()?"1":"0";
         #else //defined(MEDIAINFO_LIBMMS_YES)
-            return __T("Libmms support is disabled due to compilation options");
+            return "Libmms support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_LIBMMS_YES)
     }
-    else if (Option_Lower==__T("file_displaycaptions"))
+    else if (Option_Lower=="file_displaycaptions")
     {
-        return Variant::To_Ztring(File_DisplayCaptions_Set(Text));
+        return File_DisplayCaptions_Set(Text);
     }
-    else if (Option_Lower==__T("file_displaycaptions_get"))
+    else if (Option_Lower=="file_displaycaptions_get")
     {
-        return Variant::To_Ztring(DisplayCaptions_Strings[File_DisplayCaptions_Get()]);
+        return DisplayCaptions_Strings[File_DisplayCaptions_Get()];
     }
-    else if (Option_Lower==__T("file_eia708_displayemptystream"))
+    else if (Option_Lower=="file_eia708_displayemptystream")
     {
-        return Variant::To_Ztring(File_DisplayCaptions_Set(DisplayCaptions_Strings[Text=="0"?DisplayCaptions_Command:DisplayCaptions_Stream]));
+        return File_DisplayCaptions_Set(DisplayCaptions_Strings[Text=="0"?DisplayCaptions_Command:DisplayCaptions_Stream]);
     }
-    else if (Option_Lower==__T("file_eia608_displayemptystream"))
+    else if (Option_Lower=="file_eia608_displayemptystream")
     {
-        return Variant::To_Ztring(File_DisplayCaptions_Set(DisplayCaptions_Strings[Text=="0"?DisplayCaptions_Command:DisplayCaptions_Stream]));
+        return File_DisplayCaptions_Set(DisplayCaptions_Strings[Text=="0"?DisplayCaptions_Command:DisplayCaptions_Stream]);
     }
-    else if (Option_Lower==__T("file_commandonlymeansempty"))
+    else if (Option_Lower=="file_commandonlymeansempty")
     {
-        return Variant::To_Ztring(File_DisplayCaptions_Set(DisplayCaptions_Strings[Text=="0"?DisplayCaptions_Command:DisplayCaptions_Content]));
-        return __T("");
+        return File_DisplayCaptions_Set(DisplayCaptions_Strings[Text=="0"?DisplayCaptions_Command:DisplayCaptions_Content]);
+        return std::string();
     }
-    else if (Option_Lower==__T("file_probecaption"))
+    else if (Option_Lower=="file_probecaption")
     {
-        return Variant::To_Ztring(File_ProbeCaption_Set(Text));
+        return File_ProbeCaption_Set(Text);
     }
-    else if (Option_Lower==__T("file_probecaption_get"))
+    else if (Option_Lower=="file_probecaption_get")
     {
-        return Variant::To_Ztring(File_ProbeCaption_Get());
+        return File_ProbeCaption_Get();
     }
-    else if (Option_Lower==__T("file_ac3_ignorecrc"))
+    else if (Option_Lower=="file_ac3_ignorecrc")
     {
         #if defined(MEDIAINFO_AC3_YES)
             File_Ac3_IgnoreCrc_Set(!(Text=="0" || Text.empty()));
-            return __T("");
+            return std::string();
         #else //defined(MEDIAINFO_AC3_YES)
-            return __T("AC-3 support is disabled due to compilation options");
+            return "AC-3 support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_AC3_YES)
     }
-    else if (Option_Lower==__T("file_ac3_ignorecrc_get"))
+    else if (Option_Lower=="file_ac3_ignorecrc_get")
     {
         #if defined(MEDIAINFO_AC3_YES)
             return File_Ac3_IgnoreCrc_Get()?"1":"0";
         #else //defined(MEDIAINFO_AC3_YES)
-            return __T("AC-3 support is disabled due to compilation options");
+            return "AC-3 support is disabled due to compilation options";
         #endif //defined(MEDIAINFO_AC3_YES)
     }
-    else if (Option_Lower==__T("file_event_callbackfunction"))
+    else if (Option_Lower=="file_event_callbackfunction")
     {
         #if MEDIAINFO_EVENTS
-            return Variant::To_Ztring(Event_CallBackFunction_Set(Text));
+            return Event_CallBackFunction_Set(Text);
         #else //MEDIAINFO_EVENTS
-            return __T("Event manager is disabled due to compilation options");
+            return "Event manager is disabled due to compilation options";
         #endif //MEDIAINFO_EVENTS
     }
     else
-        return __T("Option not known");
+        return "Option not known";
 }
 
 //***************************************************************************
@@ -3804,36 +3805,26 @@ bool MediaInfo_Config_MediaInfo::File_GrowingFile_Force_Get ()
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_LIBCURL_YES)
-void MediaInfo_Config_MediaInfo::File_Curl_Set (const Ztring &NewValue)
+void MediaInfo_Config_MediaInfo::File_Curl_Set (const std::string &NewValue)
 {
-    size_t Pos=NewValue.find(__T(','));
+    size_t Pos=NewValue.find(',');
     if (Pos==string::npos)
-        Pos=NewValue.find(__T(';'));
+        Pos=NewValue.find(';');
     if (Pos!=string::npos)
-    {
-        Ztring Field=NewValue.substr(0, Pos); Field.MakeLowerCase();
-        Ztring Value=NewValue.substr(Pos+1, string::npos);
-        CriticalSectionLocker CSL(CS);
-        Curl[Field]=Value;
-    }
+        File_Curl_Set(NewValue.substr(0, Pos), NewValue.substr(Pos+1));
 }
 
-void MediaInfo_Config_MediaInfo::File_Curl_Set (const Ztring &Field_, const Ztring &NewValue)
+void MediaInfo_Config_MediaInfo::File_Curl_Set (const std::string &Field, const std::string &NewValue)
 {
-    Ztring Field=Field_; Field.MakeLowerCase();
     CriticalSectionLocker CSL(CS);
-    Curl[Field]=NewValue;
+    Curl[Text_LowerCase(Field)]=NewValue;
 }
 
-Ztring MediaInfo_Config_MediaInfo::File_Curl_Get (const Ztring &Field_)
+std::string MediaInfo_Config_MediaInfo::File_Curl_Get (const std::string &Field)
 {
-    Ztring Field=Field_; Field.MakeLowerCase();
     CriticalSectionLocker CSL(CS);
-    std::map<Ztring, Ztring>::iterator Value=Curl.find(Field);
-    if (Value==Curl.end())
-        return Ztring();
-    else
-        return Curl[Field];
+    const auto Value=Curl.find(Text_LowerCase(Field));
+    return Value==Curl.end()?std::string():Value->second;
 }
 #endif //defined(MEDIAINFO_LIBCURL_YES)
 

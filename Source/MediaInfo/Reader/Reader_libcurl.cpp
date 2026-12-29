@@ -398,16 +398,6 @@ static MediaInfo_Config::urlencode Reader_libcurl_UrlEncode(Http::Url& File_URL,
         UrlEncode=DetectPercentEncode(File_URL.Path, true);
         if (UrlEncode!=MediaInfo_Config::URLEncode_No && DetectPercentEncode(File_URL.Host)==MediaInfo_Config::URLEncode_No)
             UrlEncode=MediaInfo_Config::URLEncode_No;
-        if (UrlEncode!=MediaInfo_Config::URLEncode_No)
-        {
-            ZtringListList List;
-            List.Separator_Set(0, "&");
-            List.Separator_Set(1, "=");
-            for (size_t i=0; i<List.size(); i++)
-                for (size_t j=0; j<List[i].size(); j++)
-                    if (DetectPercentEncode(File_URL.Query)==MediaInfo_Config::URLEncode_No)
-                        UrlEncode=MediaInfo_Config::URLEncode_No;
-        }
         if (UrlEncode!=MediaInfo_Config::URLEncode_No && DetectPercentEncode(File_URL.Fragment)==MediaInfo_Config::URLEncode_No)
             UrlEncode=MediaInfo_Config::URLEncode_No;
     }
@@ -441,27 +431,61 @@ static MediaInfo_Config::urlencode Reader_libcurl_UrlEncode(Http::Url& File_URL,
 }
 
 //---------------------------------------------------------------------------
-Ztring Reader_libcurl_UrlEncoded(const Ztring& Url)
+// URL in UTF-8, without the bytes of a file name which are not valid
+static Http::Url Reader_libcurl_Url(const string& Url)
 {
-    Http::Url File_URL(Url.To_UTF8());
-    bool IsModified=false;
-    Reader_libcurl_UrlEncode(File_URL, IsModified);
-    return IsModified?Ztring().From_UTF8(File_URL.ToString()):Url;
+    string Url_Valid(Url);
+    Variant::UTF8_Surrogates_Replace(Url_Valid);
+    return Http::Url(Url_Valid);
 }
 
-Ztring Reader_libcurl_FileNameWithoutPasswordAndParameters(const Ztring &FileName)
+//---------------------------------------------------------------------------
+string Reader_libcurl_UrlEncoded(const string& Url)
 {
-    Ztring FileName_Modified(FileName);
-    size_t Begin=FileName_Modified.find(__T(':'), 6);
-    size_t End=FileName_Modified.find(__T('@'));
+    Http::Url File_URL=Reader_libcurl_Url(Url);
+    bool IsModified=false;
+    Reader_libcurl_UrlEncode(File_URL, IsModified);
+    return IsModified?File_URL.ToString():Url;
+}
+
+static string Reader_libcurl_FileNameWithoutPasswordAndParameters(const string &FileName)
+{
+    string FileName_Modified(FileName);
+    size_t Begin=FileName_Modified.find(':', 6);
+    size_t End=FileName_Modified.find('@');
     if (Begin!=string::npos && End!=string::npos && Begin<End)
         FileName_Modified.erase(Begin, End-Begin);
 
-    size_t Parameters_Begin=FileName_Modified.find(__T('?'));
+    size_t Parameters_Begin=FileName_Modified.find('?');
     if (Parameters_Begin!=string::npos)
         FileName_Modified.erase(Parameters_Begin);
 
     return FileName_Modified;
+}
+
+//---------------------------------------------------------------------------
+// Texts in the encoding of the locale for libcurl, which has no other one than the URL in UTF-8
+static string Reader_libcurl_Local(const string &Text)
+{
+    return Variant::To_Ztring(Text).To_Local();
+}
+static string Reader_libcurl_Native(const string &FileName)
+{
+    return FileName_To_Native(Variant::To_Ztring(FileName));
+}
+
+//---------------------------------------------------------------------------
+static string Reader_libcurl_ErrorMessage(const char* ErrorBuffer, CURLcode Result)
+{
+    return Variant::From_String(Ztring().From_Local(ErrorBuffer[0]?ErrorBuffer:curl_easy_strerror(Result)));
+}
+
+//---------------------------------------------------------------------------
+static void Reader_libcurl_Log(int32u MessageCode, const string &FileName, const string &Message)
+{
+    string Text=Reader_libcurl_FileNameWithoutPasswordAndParameters(FileName)+Message;
+    Variant::UTF8_Surrogates_Replace(Text);
+    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Text);
 }
 
 //***************************************************************************
@@ -482,7 +506,7 @@ struct Reader_libcurl::curl_data
     #endif //MEDIAINFO_NEXTPACKET
     struct curl_slist*  HttpHeader;
     std::bitset<32>     Status;
-    String              File_Name;
+    std::string         File_Name; //In UTF-8
     std::string         Ssl_CertificateFileName;
     std::string         Ssl_CertificateFormat;
     std::string         Ssl_PrivateKeyFileName;
@@ -672,7 +696,7 @@ static CURLcode Reader_libcurl_Protocols_Set(CURL* Curl)
 //---------------------------------------------------------------------------
 // Message of an HTTP status code not giving the file, with its reason phrase for the most common ones
 // and the code and message of an Amazon S3 error
-static Ztring Reader_libcurl_HttpError(long Code, const void* Body, size_t Body_Size)
+static string Reader_libcurl_HttpError(long Code, const void* Body, size_t Body_Size)
 {
     const char* Reason;
     switch (Code)
@@ -722,14 +746,14 @@ static Ztring Reader_libcurl_HttpError(long Code, const void* Body, size_t Body_
             }
         }
     }
-    return Ztring().From_UTF8(Message);
+    return Variant(Message).To_UTF8(); //The message of the server may have bytes which are not valid
 }
 
 //---------------------------------------------------------------------------
 struct Reader_libcurl_curl_data_getregion
 {
     CURL*               Curl{};
-    Ztring              File_Name;
+    std::string         File_Name; //In UTF-8
     std::string         Amazon_AWS_Region;
     bool                Http_Error{}; //The location request is refused, the file is requested without signature
     bool                Region_NotFound{};
@@ -742,7 +766,7 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
     long http_code=0;
     if (curl_easy_getinfo(((Reader_libcurl_curl_data_getregion*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)!=CURLE_OK || http_code!=200)
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb)).To_UTF8());
+        Reader_libcurl_Log(0, ((Reader_libcurl_curl_data_getregion*)data)->File_Name, ", "+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
         ((Reader_libcurl_curl_data_getregion*)data)->Http_Error=true;
         return 0;
     }
@@ -765,7 +789,7 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
     //Error is displayed if region is not filled
     if (((Reader_libcurl_curl_data_getregion*)data)->Amazon_AWS_Region.empty())
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl_curl_data_getregion*)data)->File_Name)+__T(", Amazon S3 region not found in the answer")).To_UTF8());
+        Reader_libcurl_Log(0, ((Reader_libcurl_curl_data_getregion*)data)->File_Name, ", Amazon S3 region not found in the answer");
         ((Reader_libcurl_curl_data_getregion*)data)->Region_NotFound=true;
         return 0;
     }
@@ -774,7 +798,7 @@ size_t libcurl_WriteData_CallBack_Amazon_AWS_Region(void *ptr, size_t size, size
 }
 
 //---------------------------------------------------------------------------
-void Amazon_AWS_Sign(struct curl_slist* &HttpHeader, const Http::Url &File_URL, const string &regionName, const string &serviceName, const ZtringList& ExternalHttpHeaders)
+void Amazon_AWS_Sign(struct curl_slist* &HttpHeader, const Http::Url &File_URL, const string &regionName, const string &serviceName, const text_list& ExternalHttpHeaders)
 {
     // Amazon AWS Authorization Header v4
     // See http://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-header-based-auth.html
@@ -836,7 +860,7 @@ void Amazon_AWS_Sign(struct curl_slist* &HttpHeader, const Http::Url &File_URL, 
     string HeadersToSign;
     for (size_t i=0; i<ExternalHttpHeaders.size(); i++)
     {
-        string ExternalHttpHeader=ExternalHttpHeaders[i].To_UTF8();
+        const string& ExternalHttpHeader=ExternalHttpHeaders[i];
         if (!ExternalHttpHeader.find("x-amz-")) //contains "x-amz-" so must be signed
         {
             size_t Colon=ExternalHttpHeader.find(':');
@@ -872,7 +896,7 @@ void Amazon_AWS_Sign(struct curl_slist* &HttpHeader, const Http::Url &File_URL, 
     HttpHeader=curl_slist_append(HttpHeader, ("x-amz-date: "+timeStamp).c_str());
     for (size_t i=0; i<ExternalHttpHeaders.size(); i++)
     {
-        string ExternalHttpHeader=ExternalHttpHeaders[i].To_UTF8();
+        const string& ExternalHttpHeader=ExternalHttpHeaders[i];
         if (!ExternalHttpHeader.find("x-amz-")) //contains "x-amz-" so must be signed by Amazon algorithm, postponing the injectiong of Amazon related headers
         {
             size_t Colon=ExternalHttpHeader.find(':');
@@ -883,7 +907,7 @@ void Amazon_AWS_Sign(struct curl_slist* &HttpHeader, const Http::Url &File_URL, 
 };
 
 //---------------------------------------------------------------------------
-size_t Amazon_AWS_GetRegion(const string &serviceName, const string &bucketName, const Http::Url &File_URL, Reader_libcurl* Reader_Curl, const ZtringList& ExternalHttpHeaders, string& RegionName)
+size_t Amazon_AWS_GetRegion(const string &serviceName, const string &bucketName, const Http::Url &File_URL, Reader_libcurl* Reader_Curl, const text_list& ExternalHttpHeaders, string& RegionName)
 {
     //Transform the URL to a location request URL
     Http::Url File_URL2=File_URL;
@@ -899,12 +923,11 @@ size_t Amazon_AWS_GetRegion(const string &serviceName, const string &bucketName,
     Curl_Data2.Curl=Curl;
     File_URL2.User.clear();
     File_URL2.Password.clear();
-    Curl_Data2.File_Name.From_UTF8(File_URL2.ToString());
-    string FileName_String=Curl_Data2.File_Name.To_UTF8();
+    Curl_Data2.File_Name=File_URL2.ToString();
     curl_easy_setopt(Curl, CURLOPT_WRITEFUNCTION, &libcurl_WriteData_CallBack_Amazon_AWS_Region);
     curl_easy_setopt(Curl, CURLOPT_WRITEDATA, &Curl_Data2);
     curl_easy_setopt(Curl, CURLOPT_HTTPHEADER, HttpHeader);
-    curl_easy_setopt(Curl, CURLOPT_URL, FileName_String.c_str());
+    curl_easy_setopt(Curl, CURLOPT_URL, Curl_Data2.File_Name.c_str());
     size_t ToReturn=0;
     if (Reader_Curl->SetOptions())
         ToReturn=1;
@@ -931,7 +954,7 @@ size_t Amazon_AWS_GetRegion(const string &serviceName, const string &bucketName,
     return 0;
 }
 
-size_t Amazon_AWS_Manage(Http::Url &File_URL, Reader_libcurl* Reader_Curl, const ZtringList& ExternalHttpHeaders)
+size_t Amazon_AWS_Manage(Http::Url &File_URL, Reader_libcurl* Reader_Curl, const text_list& ExternalHttpHeaders)
 {
     // Looking for style of URL (Virtual-hosted-style URL Path-style URL), service name, region name
     // Format:
@@ -993,7 +1016,7 @@ size_t Amazon_AWS_Manage(Http::Url &File_URL, Reader_libcurl* Reader_Curl, const
         //Removing the login/pass FTP-style, not usable by libcurl
         File_URL.User.clear();
         File_URL.Password.clear();
-        Reader_Curl->Curl_Data->File_Name=Ztring().From_UTF8(File_URL.ToString());
+        Reader_Curl->Curl_Data->File_Name=File_URL.ToString();
     }
 
     return 0;
@@ -1010,14 +1033,14 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
     //Init
     if (!((Reader_libcurl::curl_data*)data)->Init_AlreadyDone)
     {
-        Http::Url File_URL=Http::Url(Ztring(((Reader_libcurl::curl_data*)data)->File_Name).To_UTF8());
+        Http::Url File_URL=Reader_libcurl_Url(((Reader_libcurl::curl_data*)data)->File_Name);
         if (File_URL.Protocol=="http" || File_URL.Protocol=="https")
         {
             long http_code = 0;
             if (curl_easy_getinfo (((Reader_libcurl::curl_data*)data)->Curl, CURLINFO_RESPONSE_CODE, &http_code)==CURLE_OK && http_code!=200 && http_code!=206) //206 when the transfer is started again from an offset
             {
                 //The body of the response is not the file
-                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(((Reader_libcurl::curl_data*)data)->File_Name)+__T(", ")+Reader_libcurl_HttpError(http_code, ptr, size*nmemb)).To_UTF8());
+                Reader_libcurl_Log(0, ((Reader_libcurl::curl_data*)data)->File_Name, ", "+Reader_libcurl_HttpError(http_code, ptr, size*nmemb));
                 ((Reader_libcurl::curl_data*)data)->Http_Error=true;
                 ((Reader_libcurl::curl_data*)data)->Write_Stopped=true;
                 return 0;
@@ -1073,13 +1096,13 @@ size_t libcurl_WriteData_CallBack(void *ptr, size_t size, size_t nmemb, void *da
             {
                 //First time
                 ((Reader_libcurl::curl_data*)data)->FileSize=File_Size;
-                ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init(File_Size, ((Reader_libcurl::curl_data*)data)->File_Name);
+                ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init(File_Size, Variant::To_String(((Reader_libcurl::curl_data*)data)->File_Name));
                 ((Reader_libcurl::curl_data*)data)->FileOffset=0;
             }
         }
         else
         {
-            ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init((int64u)-1, ((Reader_libcurl::curl_data*)data)->File_Name);
+            ((Reader_libcurl::curl_data*)data)->MI->Open_Buffer_Init((int64u)-1, Variant::To_String(((Reader_libcurl::curl_data*)data)->File_Name));
             ((Reader_libcurl::curl_data*)data)->FileOffset=0;
         }
         ((Reader_libcurl::curl_data*)data)->Init_AlreadyDone=true;
@@ -1168,7 +1191,7 @@ CURLcode Reader_libcurl_Restart(Reader_libcurl::curl_data* Curl_Data, int64u Off
     return curl_easy_setopt(Curl_Data->Curl, CURLOPT_RESUME_FROM_LARGE, Offset_Off);
 }
 
-bool Reader_libcurl_HomeIsSet()
+static bool Reader_libcurl_HomeIsSet()
 {
     #ifdef WINDOWS_UWP
         return false; //Environment is not aviable
@@ -1178,26 +1201,20 @@ bool Reader_libcurl_HomeIsSet()
     #endif
 }
 
-Ztring Reader_libcurl_ExpandFileName(const Ztring &FileName)
+static string Reader_libcurl_ExpandFileName(const string &FileName)
 {
     #ifdef WINDOWS_UWP
         return FileName; //Environment is not aviable
     #else
-        Ztring FileName_Modified(FileName);
-        if (FileName_Modified.find(__T("$HOME"))==0)
-        {
-            MEDIAINFO_MSVC_SUPPRESS(4996) //'getenv': This function or variable may be unsafe.
-            char* env=getenv("HOME");
-            if (env)
-                FileName_Modified.FindAndReplace(__T("$HOME"), FileName_From_Native(env));
-        }
-        if (FileName_Modified.find(__T('~'))==0)
-        {
-            MEDIAINFO_MSVC_SUPPRESS(4996) //'getenv': This function or variable may be unsafe.
-            char* env=getenv("HOME");
-            if (env)
-                FileName_Modified.FindAndReplace(__T("~"), FileName_From_Native(env));
-        }
+        string FileName_Modified(FileName);
+        for (const char* ToFind : {"$HOME", "~"})
+            if (FileName_Modified.find(ToFind)==0)
+            {
+                MEDIAINFO_MSVC_SUPPRESS(4996) //'getenv': This function or variable may be unsafe.
+                char* env=getenv("HOME");
+                if (env)
+                    Text_Replace(FileName_Modified, ToFind, Variant::From_String(FileName_From_Native(env)));
+            }
         return FileName_Modified;
     #endif
 }
@@ -1246,7 +1263,7 @@ size_t Reader_libcurl::Format_Test(MediaInfo_Internal* MI, String File_Name)
     #if MEDIAINFO_EVENTS
         {
             string File_Name_Local=FileName_To_Native(File_Name);
-            wstring File_Name_Unicode=Ztring(File_Name).To_Unicode();
+            wstring File_Name_Unicode=Variant(File_Name).To_Unicode();
             struct MediaInfo_Event_General_Start_0 Event;
             memset(&Event, 0xFF, sizeof(struct MediaInfo_Event_General_Start_0));
             Event.StreamIDs_Size=0;
@@ -1263,11 +1280,11 @@ size_t Reader_libcurl::Format_Test(MediaInfo_Internal* MI, String File_Name)
 }
 
 //---------------------------------------------------------------------------
-void Reader_libcurl::Curl_Log(int Result, const Ztring &Message)
+void Reader_libcurl::Curl_Log(int Result, const string &Message)
 {
 #if MEDIAINFO_EVENTS
     if (Result == CURLE_UNKNOWN_OPTION)
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0xF1010102, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name) + Message).To_UTF8());
+        Reader_libcurl_Log(0xF1010102, Curl_Data->File_Name, Message);
     else
     {
         Curl_Log(Result);
@@ -1280,17 +1297,13 @@ void Reader_libcurl::Curl_Log(int Result, const Ztring &Message)
 void Reader_libcurl::Curl_Log(int Result)
 {
 #if MEDIAINFO_EVENTS
-    Ztring MessageString;
-    MessageString.From_Local(Curl_Data->ErrorBuffer);
-    if (MessageString.empty())
-        MessageString.From_Local(curl_easy_strerror(CURLcode(Result)));
     int32u MessageCode;
     switch (Result)
     {
     case CURLE_SSL_CACERT                   : MessageCode = 0xF1010105; break;
     default                                 : MessageCode = 0;
     }
-    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name) + __T(", ") + MessageString).To_UTF8());
+    Reader_libcurl_Log(MessageCode, Curl_Data->File_Name, ", "+Reader_libcurl_ErrorMessage(Curl_Data->ErrorBuffer, CURLcode(Result)));
 #endif
 }
 
@@ -1406,22 +1419,22 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
     #endif //defined MEDIAINFO_LIBCURL_DLL_RUNTIME
 
     Curl_Data=new curl_data();
-    Curl_Data->Ssl_CertificateFileName=FileName_To_Native(MediaInfoLib::Config.Ssl_CertificateFileName_Get());
-    Curl_Data->Ssl_CertificateFormat=MediaInfoLib::Config.Ssl_CertificateFormat_Get().To_Local();
-    Curl_Data->Ssl_PrivateKeyFileName=FileName_To_Native(MediaInfoLib::Config.Ssl_PrivateKeyFileName_Get());
-    Curl_Data->Ssl_PrivateKeyFormat=MediaInfoLib::Config.Ssl_PrivateKeyFormat_Get().To_Local();
-    Curl_Data->Ssl_CertificateAuthorityFileName=FileName_To_Native(MediaInfoLib::Config.Ssl_CertificateAuthorityFileName_Get());
-    Curl_Data->Ssl_CertificateAuthorityPath=FileName_To_Native(MediaInfoLib::Config.Ssl_CertificateAuthorityPath_Get());
-    Curl_Data->Ssl_CertificateRevocationListFileName=FileName_To_Native(MediaInfoLib::Config.Ssl_CertificateRevocationListFileName_Get());
+    Curl_Data->Ssl_CertificateFileName=Reader_libcurl_Native(MediaInfoLib::Config.Ssl_CertificateFileName_Get());
+    Curl_Data->Ssl_CertificateFormat=Reader_libcurl_Local(MediaInfoLib::Config.Ssl_CertificateFormat_Get());
+    Curl_Data->Ssl_PrivateKeyFileName=Reader_libcurl_Native(MediaInfoLib::Config.Ssl_PrivateKeyFileName_Get());
+    Curl_Data->Ssl_PrivateKeyFormat=Reader_libcurl_Local(MediaInfoLib::Config.Ssl_PrivateKeyFormat_Get());
+    Curl_Data->Ssl_CertificateAuthorityFileName=Reader_libcurl_Native(MediaInfoLib::Config.Ssl_CertificateAuthorityFileName_Get());
+    Curl_Data->Ssl_CertificateAuthorityPath=Reader_libcurl_Native(MediaInfoLib::Config.Ssl_CertificateAuthorityPath_Get());
+    Curl_Data->Ssl_CertificateRevocationListFileName=Reader_libcurl_Native(MediaInfoLib::Config.Ssl_CertificateRevocationListFileName_Get());
     Curl_Data->Ssl_IgnoreSecurity=MediaInfoLib::Config.Ssl_IgnoreSecurity_Get();
-    Curl_Data->Ssh_PublicKeyFileName=FileName_To_Native(Reader_libcurl_ExpandFileName(MediaInfoLib::Config.Ssh_PublicKeyFileName_Get()));
+    Curl_Data->Ssh_PublicKeyFileName=Reader_libcurl_Native(Reader_libcurl_ExpandFileName(MediaInfoLib::Config.Ssh_PublicKeyFileName_Get()));
     if (Curl_Data->Ssh_PublicKeyFileName.empty())
     {
         if (Reader_libcurl_HomeIsSet())
         {
-            Ztring Temp=Reader_libcurl_ExpandFileName(__T("$HOME/.ssh/id_rsa.pub"));
-            if (File::Exists(Temp))
-                Curl_Data->Ssh_PublicKeyFileName=FileName_To_Native(Temp);
+            const string Temp=Reader_libcurl_ExpandFileName("$HOME/.ssh/id_rsa.pub");
+            if (File::Exists(Variant::To_Ztring(Temp)))
+                Curl_Data->Ssh_PublicKeyFileName=Reader_libcurl_Native(Temp);
         }
         else
         {
@@ -1429,14 +1442,14 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
                 Curl_Data->Ssh_PublicKeyFileName="id_rsa.pub";
         }
     }
-    Curl_Data->Ssh_PrivateKeyFileName=FileName_To_Native(Reader_libcurl_ExpandFileName(MediaInfoLib::Config.Ssh_PrivateKeyFileName_Get()));
+    Curl_Data->Ssh_PrivateKeyFileName=Reader_libcurl_Native(Reader_libcurl_ExpandFileName(MediaInfoLib::Config.Ssh_PrivateKeyFileName_Get()));
     if (Curl_Data->Ssh_PrivateKeyFileName.empty())
     {
         if (Reader_libcurl_HomeIsSet())
         {
-            Ztring Temp=Reader_libcurl_ExpandFileName(__T("$HOME/.ssh/id_rsa"));
-            if (File::Exists(Temp))
-                Curl_Data->Ssh_PrivateKeyFileName=FileName_To_Native(Temp);
+            const string Temp=Reader_libcurl_ExpandFileName("$HOME/.ssh/id_rsa");
+            if (File::Exists(Variant::To_Ztring(Temp)))
+                Curl_Data->Ssh_PrivateKeyFileName=Reader_libcurl_Native(Temp);
         }
         else
         {
@@ -1444,11 +1457,11 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
                 Curl_Data->Ssh_PrivateKeyFileName = "id_rsa";
         }
     }
-    Curl_Data->Ssh_KnownHostsFileName=FileName_To_Native(Reader_libcurl_ExpandFileName(MediaInfoLib::Config.Ssh_KnownHostsFileName_Get()));
+    Curl_Data->Ssh_KnownHostsFileName=Reader_libcurl_Native(Reader_libcurl_ExpandFileName(MediaInfoLib::Config.Ssh_KnownHostsFileName_Get()));
     if (Curl_Data->Ssh_KnownHostsFileName.empty())
     {
         if (Reader_libcurl_HomeIsSet())
-            Curl_Data->Ssh_KnownHostsFileName=FileName_To_Native(Reader_libcurl_ExpandFileName(__T("$HOME/.ssh/known_hosts")));
+            Curl_Data->Ssh_KnownHostsFileName=Reader_libcurl_Native(Reader_libcurl_ExpandFileName("$HOME/.ssh/known_hosts"));
         else
             Curl_Data->Ssh_KnownHostsFileName="known_hosts";
     }
@@ -1476,7 +1489,7 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
         }
     #endif //MEDIAINFO_NEXTPACKET
     Curl_Data->MI=MI;
-    Curl_Data->File_Name=File_Name;
+    Curl_Data->File_Name=Variant::From_String(File_Name);
     {
         CURLcode Result=Reader_libcurl_Protocols_Set(Curl_Data->Curl);
         if (Result)
@@ -1487,15 +1500,15 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
     }
     if (MI->Config.File_TimeToLive_Get())
         Curl_Data->Time_Max=time(0)+(time_t)MI->Config.File_TimeToLive_Get();
-    if (!MI->Config.File_Curl_Get(__T("UserAgent")).empty())
-        curl_easy_setopt(Curl_Data->Curl, CURLOPT_USERAGENT, MI->Config.File_Curl_Get(__T("UserAgent")).To_Local().c_str());
+    if (!MI->Config.File_Curl_Get("UserAgent").empty())
+        curl_easy_setopt(Curl_Data->Curl, CURLOPT_USERAGENT, Reader_libcurl_Local(MI->Config.File_Curl_Get("UserAgent")).c_str());
     else {
         auto Info_Version = Config.Info_Version_Get();
         Text_Replace(Info_Version, " - v", "/");
         curl_easy_setopt(Curl_Data->Curl, CURLOPT_USERAGENT, Info_Version.c_str());
     }
-    if (!MI->Config.File_Curl_Get(__T("Proxy")).empty())
-        curl_easy_setopt(Curl_Data->Curl, CURLOPT_PROXY, MI->Config.File_Curl_Get(__T("Proxy")).To_Local().c_str());
+    if (!MI->Config.File_Curl_Get("Proxy").empty())
+        curl_easy_setopt(Curl_Data->Curl, CURLOPT_PROXY, Reader_libcurl_Local(MI->Config.File_Curl_Get("Proxy")).c_str());
     #if MEDIAINFO_LIBCURL_HTTPS_PROXY
         //Not in SetOptions(): the proxy may come from the environment and be used with any protocol. The result is not checked: a libcurl without HTTPS proxy support refuses these options.
         if (!Curl_Data->Ssl_CertificateAuthorityFileName.empty())
@@ -1508,21 +1521,17 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
             curl_easy_setopt(Curl_Data->Curl, CURLOPT_PROXY_SSL_VERIFYHOST, 0);
         }
     #endif //MEDIAINFO_LIBCURL_HTTPS_PROXY
-    ZtringList HttpHeaderStrings; HttpHeaderStrings.Separator_Set(0, EOL); //End of line is set depending of the platform: \n on Linux, \r on Mac, or \r\n on Windows
-    HttpHeaderStrings.Write(MI->Config.File_Curl_Get(__T("HttpHeader")));
-    if (!HttpHeaderStrings.empty())
-    {
-        for (size_t Pos=0; Pos<HttpHeaderStrings.size(); Pos++)
-            if (HttpHeaderStrings[Pos].find(__T("x-amz-"))) //Ignore headers begining with "x-amz-", as they must be signed by Amazon algo
-                Curl_Data->HttpHeader=curl_slist_append(Curl_Data->HttpHeader, HttpHeaderStrings[Pos].To_Local().c_str());
-    }
+    const text_list HttpHeaderStrings=Text_Split_Quotes(MI->Config.File_Curl_Get("HttpHeader"), Variant(EOL).To_UTF8().c_str()); //End of line is set depending of the platform: \n on Linux, \r on Mac, or \r\n on Windows
+    for (const string& HttpHeaderString : HttpHeaderStrings)
+        if (HttpHeaderString.find("x-amz-")) //Ignore headers begining with "x-amz-", as they must be signed by Amazon algo
+            Curl_Data->HttpHeader=curl_slist_append(Curl_Data->HttpHeader, Reader_libcurl_Local(HttpHeaderString).c_str());
 
     // URL encoding
-    Http::Url File_URL=Http::Url(Ztring(Curl_Data->File_Name).To_UTF8());
+    Http::Url File_URL=Reader_libcurl_Url(Curl_Data->File_Name);
     bool IsModified=false;
     MediaInfo_Config::urlencode UrlEncode=Reader_libcurl_UrlEncode(File_URL, IsModified);
     if (IsModified)
-        Curl_Data->File_Name=Ztring().From_UTF8(File_URL.ToString());
+        Curl_Data->File_Name=File_URL.ToString();
 
     //Special cases
     if (!File_URL.Protocol.empty())
@@ -1549,7 +1558,7 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
                 CURLcode Result=curl_easy_setopt(Curl_Data->Curl, CURLOPT_SSH_PUBLIC_KEYFILE, Curl_Data->Ssh_PublicKeyFileName.c_str());
                 if (Result)
                 {
-                    Curl_Log(Result, __T(", The Curl library you use has no support for secure connections."));
+                    Curl_Log(Result, ", The Curl library you use has no support for secure connections.");
                     return 0;
                 }
             }
@@ -1559,7 +1568,7 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
                 CURLcode Result=curl_easy_setopt(Curl_Data->Curl, CURLOPT_SSH_PRIVATE_KEYFILE, Curl_Data->Ssh_PrivateKeyFileName.c_str());
                 if (Result)
                 {
-                    Curl_Log(Result, __T(", The Curl library you use has no support for secure connections."));
+                    Curl_Log(Result, ", The Curl library you use has no support for secure connections.");
                     return 0;
                 }
             }
@@ -1580,7 +1589,7 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
                 #endif //MEDIAINFO_LIBCURL_CURLOPT_SSH_KNOWNHOSTS
                 if (Result)
                 {
-                    Curl_Log(Result, __T(", The Curl library you use has no support for known_host security file, transfer would not be secure."));
+                    Curl_Log(Result, ", The Curl library you use has no support for known_host security file, transfer would not be secure.");
                     return 0;
                 }
             }
@@ -1592,9 +1601,9 @@ size_t Reader_libcurl::Format_Test_PerParser(MediaInfo_Internal* MI, const Strin
                 return 0;
         }
     }
-    string FileName_String=Ztring(Curl_Data->File_Name).To_UTF8();
-    Curl_Data->File_Name=File_Name;
-    curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, FileName_String.c_str());
+    Variant::UTF8_Surrogates_Replace(Curl_Data->File_Name);
+    curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, Curl_Data->File_Name.c_str());
+    Curl_Data->File_Name=Variant::From_String(File_Name);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_FOLLOWLOCATION, 1);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_MAXREDIRS, 3);
     curl_easy_setopt(Curl_Data->Curl, CURLOPT_WRITEFUNCTION, &libcurl_WriteData_CallBack);
@@ -1672,7 +1681,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                         {
                             //Not possible to get the file with UTF-8, trying local code page
                             Curl_Data->Init_NotAFile=false;
-                            string FileName_String=Ztring(Curl_Data->File_Name).To_Local();
+                            string FileName_String=Reader_libcurl_Local(Curl_Data->File_Name);
                             curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, FileName_String.c_str());
                             CodeM=curl_multi_perform(Curl_Data->CurlM, &running_handles);
                         }
@@ -1771,7 +1780,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
                 {
                     //Not possible to get the file with UTF-8, trying local code page
                     Curl_Data->Init_NotAFile=false;
-                    string FileName_String=Ztring(Curl_Data->File_Name).To_Local();
+                    string FileName_String=Reader_libcurl_Local(Curl_Data->File_Name);
                     curl_easy_setopt(Curl_Data->Curl, CURLOPT_URL, FileName_String.c_str());
                     Result=Reader_libcurl_Perform(Curl_Data);
                 }
@@ -1856,33 +1865,28 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
             if (Result!=CURLE_OK && Result!=CURLE_WRITE_ERROR)
             {
                 #if MEDIAINFO_EVENTS
-                    Ztring MessageString;
                     int32u MessageCode=0;
-                    MessageString.From_Local(Curl_Data->ErrorBuffer);
-                    if (MessageString.empty())
-                        MessageString.From_Local(curl_easy_strerror(Result));
+                    string MessageString=Reader_libcurl_ErrorMessage(Curl_Data->ErrorBuffer, Result);
                     if (Result==CURLE_PEER_FAILED_VERIFICATION)
                     {
-                        size_t Protocol_Limit=Curl_Data->File_Name.find(__T(':'));
+                        size_t Protocol_Limit=Curl_Data->File_Name.find(':');
                         if (Protocol_Limit!=string::npos)
                         {
-                            Ztring Protocol=Curl_Data->File_Name;
-                            Protocol.resize(Protocol_Limit);
-                            Protocol.MakeLowerCase();
-                            if (Protocol==__T("sftp") || Protocol==__T("scp"))
+                            const string Protocol=Text_LowerCase(Curl_Data->File_Name.substr(0, Protocol_Limit));
+                            if (Protocol=="sftp" || Protocol=="scp")
                             {
-                                MessageString=__T("The remote server's SSH fingerprint was deemed not OK (not in your known_host file).");
+                                MessageString="The remote server's SSH fingerprint was deemed not OK (not in your known_host file).";
                                 MessageCode=0xF1010103;
                             }
-                            else if (Protocol==__T("https") || Protocol==__T("ftps"))
+                            else if (Protocol=="https" || Protocol=="ftps")
                             {
-                                MessageString=__T("The remote server's SSL certificate was deemed not OK.");
+                                MessageString="The remote server's SSL certificate was deemed not OK.";
                                 MessageCode=0xF1010104;
                             }
                         }
                     }
                     Curl_Data->ErrorBuffer[0]='\0';
-                    MediaInfoLib::Config.Log_Send(0xC0, 0xFF, MessageCode, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(Curl_Data->File_Name)+__T(", ")+MessageString).To_UTF8());
+                    Reader_libcurl_Log(MessageCode, Curl_Data->File_Name, ", "+MessageString);
                 #endif //MEDIAINFO_EVENTS
             }
 
@@ -1937,7 +1941,7 @@ size_t Reader_libcurl::Format_Test_PerParser_Seek (MediaInfo_Internal* MI, size_
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-bool Reader_libcurl::Load(const Ztring &File_Name)
+bool Reader_libcurl::Load(const string &File_Name)
 {
     #if !defined MEDIAINFO_LIBCURL_DLL_RUNTIME || !MEDIAINFO_EVENTS
         (void)File_Name;
@@ -1983,7 +1987,7 @@ bool Reader_libcurl::Load(const Ztring &File_Name)
             {
                 #if MEDIAINFO_EVENTS
                     if (!File_Name.empty())
-                        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(File_Name)+__T(", Libcurl library is not found")).To_UTF8());
+                        Reader_libcurl_Log(0, File_Name, ", Libcurl library is not found");
                 #endif //MEDIAINFO_EVENTS
                 return 0;
             }
@@ -2008,7 +2012,7 @@ bool Reader_libcurl::Load(const Ztring &File_Name)
             {
                 #if MEDIAINFO_EVENTS
                     if (!File_Name.empty())
-                        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, Variant(Reader_libcurl_FileNameWithoutPasswordAndParameters(File_Name)+__T(", Libcurl library is not correctly loaded")).To_UTF8());
+                        Reader_libcurl_Log(0, File_Name, ", Libcurl library is not correctly loaded");
                 #endif //MEDIAINFO_EVENTS
                 return 0;
             }

@@ -874,7 +874,7 @@ void File__ReferenceFilesHelper::ParseReferences()
             //File names added to an URL are encoded, after the folder encoded as the URL reader does, so a name is not mixed with the folder
             //(e.g. "?" in a name is not the start of a query); names which are URIs are already encoded
             const bool IsEncodedUrl=!NamesAreUris && File_Path.find(__T("://"))!=string::npos && MediaInfoLib::Config.URLEncode_Get()!=MediaInfo_Config::URLEncode_No;
-            const Ztring File_Path_Encoded=IsEncodedUrl?Reader_libcurl_UrlEncoded(File_Path):File_Path;
+            const Ztring File_Path_Encoded=IsEncodedUrl?Variant::To_Ztring(Reader_libcurl_UrlEncoded(Variant::From_String(File_Path))):File_Path;
         #endif //MEDIAINFO_LIBCURL_YES
         Sequences_Current=0;
         while (Sequences_Current<Sequences.size())
@@ -1349,7 +1349,7 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
                         int64u FrameCount=MI2.Retrieve(Sequences[Sequences_Current]->StreamKind, 0, "FrameCount").To_int64u();
                         if (Pos==0)
                         {
-                            int64u Delay=MI2.Get(Stream_Video, 0, Video_Delay).To_int64u()*1000000;
+                            int64u Delay=MI2.Retrieve(Stream_Video, 0, Video_Delay).To_int64u()*1000000;
                             if (Sequences[Sequences_Current]->StreamKind==Stream_Video && Offset_Video_DTS==0)
                                 Offset_Video_DTS=Delay;
                             Sequences[Sequences_Current]->Resources[0]->Demux_Offset_DTS=Offset_Video_DTS;
@@ -2505,7 +2505,7 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                 MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                                 if (!MiOpenResult)
                                     return (size_t)-1;
-                                Duration=MI2.Get(Stream_General, 0, General_Duration).To_float64()/1000;
+                                Duration=MI2.Retrieve(Stream_General, 0, General_Duration).To_float64()/1000;
                             }
 
                             //Time percentage
@@ -2600,7 +2600,7 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                             MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                             if (!MiOpenResult)
                                 return (size_t)-1;
-                            Duration=MI2.Get(Stream_General, 0, General_Duration).To_float64()/1000;
+                            Duration=MI2.Retrieve(Stream_General, 0, General_Duration).To_float64()/1000;
                         }
 
                         //Time percentage
