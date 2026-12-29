@@ -28,6 +28,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
+#include <set>
 #include <vector>
 using namespace std;
 //---------------------------------------------------------------------------
@@ -366,17 +367,39 @@ void File_Dvdv::Streams_Finish()
         if (Duration>=MaxDuration)
             Pos++;
         else
+        {
             Stream_Erase(Stream_Menu, Pos);
+            if (Pos<Titles_Cells.size())
+                Titles_Cells.erase(Titles_Cells.begin()+Pos);
+        }
     }
 
-    //Fill stream duration
+    //Fill stream duration, without the cells already played by another title
     map<string, int64u> Durations;
+    set<int32u> Cells_Counted;
     auto Menu_Count=Count_Get(Stream_Menu);
     for (size_t Pos=0; Pos<Menu_Count; Pos++)
     {
         const Variant Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration);
-        if (!Duration.empty())
-            Durations[Retrieve_Value(Stream_Menu, Pos, "Source").To_UTF8()]+=Duration.To_int64u();
+        if (Duration.empty())
+            continue;
+        int64s Duration_New=Duration.To_int64s();
+        if (Pos<Titles_Cells.size() && !Titles_Cells[Pos].empty())
+        {
+            bool HasNew=false;
+            TimeCode Duration_Counted;
+            for (const auto& Cell : Titles_Cells[Pos])
+                if (Cells_Counted.count(Cell.Sector_In))
+                    Duration_Counted+=Cell.Duration;
+                else
+                    HasNew=true;
+            Duration_New-=Duration_Counted.ToMilliseconds();
+            if (!HasNew || Duration_New<0) //The duration of a title may differ from the sum of its cells
+                Duration_New=0;
+            for (const auto& Cell : Titles_Cells[Pos])
+                Cells_Counted.insert(Cell.Sector_In);
+        }
+        Durations[Retrieve_Value(Stream_Menu, Pos, "Source").To_UTF8()]+=Duration_New;
     }
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
     {
