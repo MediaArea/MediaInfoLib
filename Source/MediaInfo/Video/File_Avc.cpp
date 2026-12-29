@@ -2559,8 +2559,7 @@ void File_Avc::slice_header()
             if (TemporalReferences_Min>TemporalReferences_Offset_pic_order_cnt_lsb_Last)
                 TemporalReferences_Min=TemporalReferences_Offset_pic_order_cnt_lsb_Last;
             #if defined(MEDIAINFO_T35_YES)
-                const auto T35_HasPicture=T35_Parser && T35_Parser->Picture_Decoded;
-                if (T35_HasPicture)
+                if (T35_Parser && T35_Parser->Picture_Decoded)
                 {
                     if (TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last] && TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->T35)
                         T35_Parser->Picture_Fill(*TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->T35); //Not output
@@ -2575,8 +2574,8 @@ void File_Avc::slice_header()
             TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->IsTop=!bottom_field_flag;
             TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]->IsField=field_pic_flag;
             #if defined(MEDIAINFO_T35_YES)
-                if (T35_HasPicture)
-                    T35_Pictures_Output(**seq_parameter_set_Item);
+                if (T35_Parser)
+                    T35_Pictures_Output(**seq_parameter_set_Item); //For each picture, as the next picture with a message may be too far for the pictures waiting
             #endif //defined(MEDIAINFO_T35_YES)
 
             if (first_mb_in_slice==0)
