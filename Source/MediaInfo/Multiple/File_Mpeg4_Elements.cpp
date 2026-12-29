@@ -2030,6 +2030,11 @@ void File_Mpeg4::cdat()
             Open_Buffer_Continue(Streams[(int32u)Element_Code].Parsers[Pos], Buffer+Buffer_Offset+(size_t)Element_Offset, 2);
         Element_Offset+=2;
     }
+
+    if (!Status[IsFilled] && Config->ParseSpeed<1.0)
+        for (const auto Parser : Streams[(int32u)Element_Code].Parsers)
+            if (Parser->Frame_Count>=1024)
+                Fill(); //Same limit as CDP, the remaining content is for the caption probe
 }
 
 //---------------------------------------------------------------------------
