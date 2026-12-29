@@ -867,6 +867,11 @@ void File_Ffv1::Read_Buffer_Continue()
 
         //SliceContent
         #if MEDIAINFO_TRACE || MEDIAINFO_MACROBLOCKS
+        if (ParseContent && (ParseCompletely || Trace_Activated) && current_slice->w>0x200000) //Line buffers would be too big, FFmpeg does not support such width
+        {
+            ParseContent=false;
+            BuggySlices=true;
+        }
         if (ParseContent && (ParseCompletely || Trace_Activated) && current_slice->w && current_slice->h
          && bits_per_raw_sample<=30 && h_chroma_subsample_log2<=30 && v_chroma_subsample_log2<=30) // Parse slice only if trace feature is activated, and if values are supported (shifts on 32-bit integers)
         {
@@ -1463,10 +1468,10 @@ bool File_Ffv1::SliceHeader(states &States)
     current_slice->slice_h = slice_y2;
 
     //Computing boundaries, being careful about how are computed boundaries when there is not an integral number for Width  / num_h_slices or Height / num_v_slices (the last slice has more pixels)
-    current_slice->x = slice_x  * Width  / num_h_slices;
-    current_slice->y = slice_y  * Height / num_v_slices;
-    current_slice->w = slice_x2 * Width  / num_h_slices - current_slice->x;
-    current_slice->h = slice_y2 * Height / num_v_slices - current_slice->y;
+    current_slice->x = (int32u)((int64u)slice_x  * Width  / num_h_slices);
+    current_slice->y = (int32u)((int64u)slice_y  * Height / num_v_slices);
+    current_slice->w = (int32u)((int64u)slice_x2 * Width  / num_h_slices) - current_slice->x;
+    current_slice->h = (int32u)((int64u)slice_y2 * Height / num_v_slices) - current_slice->y;
 
 
     for (int8u i = 0; i < quant_table_index_count; i++)
