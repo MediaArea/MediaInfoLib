@@ -1211,6 +1211,7 @@ void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd_Size)
 {
     //Deleyed events
+    bool Events_AreDelayed=false;
     #if MEDIAINFO_DEMUX
         if (Config->Events_Delayed_CurrentSource)
         {
@@ -1218,7 +1219,11 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
             Config->Events_Delayed_CurrentSource=NULL;
             Config->Event_Accepted(Temp);
             if (Config->Events_Delayed_CurrentSource)
-                return;
+            {
+                if (!ToAdd_Size)
+                    return;
+                Events_AreDelayed=true; //The new data is kept, it is parsed after the delayed events
+            }
         }
     #endif //MEDIAINFO_DEMUX
 
@@ -1435,7 +1440,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
         else if (Config->File_Names.size()>1)
             Config->State_Set(((float)Config->File_Names_Pos)/Config->File_Names.size());
     }
-    if (Buffer_Size>=Buffer_MinimumSize || File_Offset+Buffer_Size==File_Size) //Parsing only if we have enough buffer
+    if (!Events_AreDelayed && (Buffer_Size>=Buffer_MinimumSize || File_Offset+Buffer_Size==File_Size)) //Parsing only if we have enough buffer
     {
         SubStream_IsEnding=SubStream_IsEnding && File_Offset+Buffer_Size>=File_Size;
         Buffer_NeededSize=0;
@@ -1646,7 +1651,11 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     }
 
     //Is it OK?
-    if (Buffer_Size>Buffer_MaximumSize && (!Packet_RemainingSize || Buffer_Size>Packet_Buffer_Size_Max))
+    if (Buffer_Size>Buffer_MaximumSize && (!Packet_RemainingSize || Buffer_Size>Packet_Buffer_Size_Max)
+       #if MEDIAINFO_DEMUX
+         && !Config->Demux_EventWasSent //Else the data waits for the next packet to be requested
+       #endif //MEDIAINFO_DEMUX
+         )
     {
         ForceFinish();
         return;
