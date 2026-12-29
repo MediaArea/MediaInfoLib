@@ -1314,6 +1314,16 @@ void File_MpegPs::Read_Buffer_Continue()
 
         //Look for next Sync word
         size_t Buffer_Offset_Temp=Buffer_Offset;
+        if (Buffer_Size-Buffer_Offset>=32)
+        {
+            //Fast search from the 0x01 byte, up to the last bytes which are always tested below
+            const int8u* const End=Buffer+Buffer_Size-16;
+            const int8u* Current=Buffer+Buffer_Offset+2;
+            while ((Current=(const int8u*)memchr(Current, 0x01, End-Current))!=NULL
+                && (Current[-1]!=0x00 || Current[-2]!=0x00 || Current[1]<0xB9))
+                Current++;
+            Buffer_Offset_Temp=(Current?Current:End)-2-Buffer;
+        }
         while (Buffer_Offset_Temp+4<=Buffer_Size
             && (Buffer[Buffer_Offset_Temp  ]!=0x00
              || Buffer[Buffer_Offset_Temp+1]!=0x00
