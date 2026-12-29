@@ -30,7 +30,7 @@ implementation
 
 procedure TForm1.FormCreate(Sender: TObject);
 var
-  Handle: Cardinal;
+  Handle: THandle;
   To_Display: WideString;
   CR: WideString;
 begin
