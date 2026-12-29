@@ -773,7 +773,7 @@ void File_Bdmv::Clpi_ProgramInfo()
     {
         if (Bdmv_IsInFolder(File_Name, __T("CLIPINF")))
         {
-            const string file=Ztring(File_Name.substr(File_Name.size()-10, 5)).To_UTF8();
+            const string file=Variant::From_String(File_Name.substr(File_Name.size()-10, 5));
             string M2TS_File="STREAM";
             M2TS_File+=PathSeparator;
             M2TS_File+=file;

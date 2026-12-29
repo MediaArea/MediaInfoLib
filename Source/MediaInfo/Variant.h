@@ -3125,6 +3125,16 @@ inline std::string To_Text_CC4(int32u Value) {return To_Text_CC(Value, 4);}
 inline std::string To_Text_CC3(int32u Value) {return To_Text_CC(Value, 3);}
 
 //---------------------------------------------------------------------------
+// Number with at least Digits digits, e.g. "0042" with 4, for the names of the files of a sequence
+inline std::string To_Text_Digits(int64u Value, size_t Digits, int8u Radix=10)
+{
+    std::string ToReturn=To_Text(Value, Radix);
+    if (ToReturn.size()<Digits)
+        ToReturn.insert(0, Digits-ToReturn.size(), '0');
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
 // Lower case and upper case, by wide character if there are characters which are not ASCII
 inline std::string Text_Case(const std::string& Text, bool IsUpper)
 {

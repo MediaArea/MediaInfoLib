@@ -3421,20 +3421,13 @@ void MediaInfo_Config_MediaInfo::Event_Send (File__Analyze* Source, const int8u*
             else for (size_t Pos=0; Pos<Event->StreamIDs_Size; Pos++)
             {
                 if (Event->StreamIDs_Width[Pos]==17)
-                {
-                    Ztring ID;
-                    ID.From_CC4((int32u)Event->StreamIDs[Pos]);
-                    File_Name_Final+=__T('.')+ID;
-                }
+                    File_Name_Final+=Variant::To_String('.'+To_Text_CC4((int32u)Event->StreamIDs[Pos]));
                 else if (Event->StreamIDs_Width[Pos])
                 {
-                    Ztring ID;
-                    ID.From_Number(Event->StreamIDs[Pos], 16);
-                    while (ID.size()<Event->StreamIDs_Width[Pos])
-                        ID.insert(0,  1, __T('0'));
+                    std::string ID=To_Text_Digits(Event->StreamIDs[Pos], Event->StreamIDs_Width[Pos], 16);
                     if (ID.size()>Event->StreamIDs_Width[Pos])
                         ID.erase(0, ID.size()-Event->StreamIDs_Width[Pos]);
-                    File_Name_Final+=__T('.')+ID;
+                    File_Name_Final+=Variant::To_String('.'+ID);
                 }
                 else
                     File_Name_Final+=__T(".raw");

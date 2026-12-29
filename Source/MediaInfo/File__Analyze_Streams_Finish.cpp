@@ -2545,27 +2545,14 @@ void File__Analyze::TestContinuousFileNames(size_t CountOfFiles, Ztring FileExte
     if (FileNameToTest_Pos!=FileToTest_Name.size() && FileNameToTest_Pos!=FileNameToTest_End)
     {
         size_t Numbers_Size=FileNameToTest_End-FileNameToTest_Pos;
-        int64u Pos=Ztring(FileToTest_Name.substr(FileNameToTest_Pos)).To_int64u();
+        int64u Pos=Variant(FileToTest_Name.substr(FileNameToTest_Pos, Numbers_Size)).To_int64u();
         FileToTest_Name.resize(FileNameToTest_Pos);
         FileToTest_Name_After.erase(0, FileToTest_Name.size()+Numbers_Size);
-
-        /*
-        for (;;)
-        {
-            Pos++;
-            Ztring Pos_Ztring; Pos_Ztring.From_Number(Pos);
-            if (Numbers_Size>Pos_Ztring.size())
-                Pos_Ztring.insert(0, Numbers_Size-Pos_Ztring.size(), __T('0'));
-            Ztring Next=FileToTest.Path_Get()+PathSeparator+FileToTest_Name+Pos_Ztring+__T('.')+(FileExtension.empty()?FileToTest.Extension_Get():FileExtension);
-            if (!File::Exists(Next))
-                break;
-            Config->File_Names.push_back(Next);
-        }
-        */
 
         //Detecting with a smarter algo (but missing frames are not detected)
         Ztring FileToTest_Name_Begin=FileToTest.FromFolder_Get(FileToTest_Name);
         Ztring FileToTest_Name_End=FileToTest_Name_After+__T('.')+(FileExtension.empty()?FileToTest.Extension_Get():FileExtension);
+        const auto FileToTest_Number=[&](size_t Number) {return FileToTest_Name_Begin+Variant::To_String(To_Text_Digits(Number, Numbers_Size))+FileToTest_Name_End;};
         Pos_Base = (size_t)Pos;
         size_t Pos_Add_Max = 1;
         #if MEDIAINFO_ADVANCED
@@ -2579,10 +2566,7 @@ void File__Analyze::TestContinuousFileNames(size_t CountOfFiles, Ztring FileExte
                     size_t Pos_Add_Max_Old=Pos_Add_Max;
                     for (size_t TempPos=Pos_Add_Max; TempPos<=Pos_Add_Max+SequenceFileSkipFrames; TempPos++)
                     {
-                        Ztring Pos_Ztring; Pos_Ztring.From_Number(Pos_Base+TempPos);
-                        if (Numbers_Size>Pos_Ztring.size())
-                            Pos_Ztring.insert(0, Numbers_Size-Pos_Ztring.size(), __T('0'));
-                        Ztring Next=FileToTest_Name_Begin+Pos_Ztring+FileToTest_Name_End;
+                        const Ztring Next=FileToTest_Number(Pos_Base+TempPos);
                         if (File::Exists(Next))
                         {
                             Pos_Add_Max=TempPos+1;
@@ -2598,10 +2582,7 @@ void File__Analyze::TestContinuousFileNames(size_t CountOfFiles, Ztring FileExte
         #endif //MEDIAINFO_ADVANCED
         for (;;)
         {
-            Ztring Pos_Ztring; Pos_Ztring.From_Number(Pos_Base+Pos_Add_Max);
-            if (Numbers_Size>Pos_Ztring.size())
-                Pos_Ztring.insert(0, Numbers_Size-Pos_Ztring.size(), __T('0'));
-            Ztring Next=FileToTest_Name_Begin+Pos_Ztring+FileToTest_Name_End;
+            const Ztring Next=FileToTest_Number(Pos_Base+Pos_Add_Max);
             if (!File::Exists(Next))
                 break;
             Pos_Add_Max<<=1;
@@ -2614,10 +2595,7 @@ void File__Analyze::TestContinuousFileNames(size_t CountOfFiles, Ztring FileExte
         while (Pos_Add_Min+1<Pos_Add_Max)
         {
             size_t Pos_Add_Middle = Pos_Add_Min + ((Pos_Add_Max - Pos_Add_Min) >> 1);
-            Ztring Pos_Ztring; Pos_Ztring.From_Number(Pos_Base+Pos_Add_Middle);
-            if (Numbers_Size>Pos_Ztring.size())
-                Pos_Ztring.insert(0, Numbers_Size-Pos_Ztring.size(), __T('0'));
-            Ztring Next=FileToTest_Name_Begin+Pos_Ztring+FileToTest_Name_End;
+            const Ztring Next=FileToTest_Number(Pos_Base+Pos_Add_Middle);
             if (File::Exists(Next))
                 Pos_Add_Min=Pos_Add_Middle;
             else
@@ -2632,10 +2610,7 @@ void File__Analyze::TestContinuousFileNames(size_t CountOfFiles, Ztring FileExte
         Config->File_Names.reserve(Pos_Add_Max);
         for (Pos=Pos_Base+1; Pos<Pos_Max; ++Pos)
         {
-            Ztring Pos_Ztring; Pos_Ztring.From_Number(Pos);
-            if (Numbers_Size>Pos_Ztring.size())
-                Pos_Ztring.insert(0, Numbers_Size-Pos_Ztring.size(), __T('0'));
-            Config->File_Names.push_back(FileToTest_Name_Begin+Pos_Ztring+FileToTest_Name_End);
+            Config->File_Names.push_back(FileToTest_Number(Pos));
         }
 
         if (!Config->File_IsReferenced_Get() && Config->File_Names.size()<CountOfFiles && AlreadyPresent)

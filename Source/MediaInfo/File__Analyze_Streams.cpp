@@ -3895,7 +3895,7 @@ std::string File__Analyze::Text_FromISO_6937_2 (const char* Value, size_t Value_
 }
 
 //---------------------------------------------------------------------------
-extern const int16u Ztring_MacRoman[128];
+extern const int16u Text_MacRoman[128];
 std::string File__Analyze::Text_FromMacRoman (const char* Value, size_t Value_Size)
 {
     std::string ToReturn;
@@ -3903,7 +3903,7 @@ std::string File__Analyze::Text_FromMacRoman (const char* Value, size_t Value_Si
     for (size_t Pos=0; Pos<Value_Size && Value[Pos]; Pos++) //Up to the first zero byte, as Ztring does
     {
         const unsigned char Character=(unsigned char)Value[Pos];
-        Text_Append(ToReturn, Character<0x80?Character:Ztring_MacRoman[Character-0x80]);
+        Text_Append(ToReturn, Character<0x80?Character:Text_MacRoman[Character-0x80]);
     }
     return ToReturn;
 }

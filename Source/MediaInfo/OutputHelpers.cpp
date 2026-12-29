@@ -73,7 +73,11 @@ string XML_Encode (const string& Data)
 {
     #if !defined(UNICODE) && !defined(_UNICODE)
         if (HasSurrogate(Data))
-            return XML_Encode(Ztring(Data).To_UTF8());
+        {
+            string Valid(Data);
+            Variant::UTF8_Surrogates_Replace(Valid);
+            return XML_Encode(Valid);
+        }
     #endif //!defined(UNICODE) && !defined(_UNICODE)
     string Result;
     for (string::size_type Pos=0; Pos<Data.size(); Pos++)
@@ -237,7 +241,11 @@ string JSON_Encode (const string& Data)
 {
     #if !defined(UNICODE) && !defined(_UNICODE)
         if (HasSurrogate(Data))
-            return JSON_Encode(Ztring(Data).To_UTF8());
+        {
+            string Valid(Data);
+            Variant::UTF8_Surrogates_Replace(Valid);
+            return JSON_Encode(Valid);
+        }
     #endif //!defined(UNICODE) && !defined(_UNICODE)
     string Result;
     for (string::size_type Pos=0; Pos<Data.size(); Pos++)

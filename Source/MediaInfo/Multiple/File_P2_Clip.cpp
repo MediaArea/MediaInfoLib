@@ -263,10 +263,7 @@ bool File_P2_Clip::FileHeader_Begin()
 
                                     MXF_File+=__T('/');
                                     MXF_File+=file;
-                                    Ztring Pos=Ztring::ToZtring(Audio_Count);
-                                    if (Pos.size()<2)
-                                        Pos.insert(0, 1, __T('0'));
-                                    MXF_File+=Pos;
+                                    MXF_File+=Variant::To_String(To_Text_Digits(Audio_Count, 2));
 
                                     Dirs=Dir::GetAllFileNames(FileName::FromFolder_Get(File_Name, MXF_File+__T(".MXF")), Dir::Include_Files);
                                     Exists=false;

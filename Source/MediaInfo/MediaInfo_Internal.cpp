@@ -128,11 +128,12 @@ namespace MediaInfo_Debug_MediaInfo_Internal
     #endif
 
     //Beginning of the names of the debug files of an instance, with the name of the file without its folder if there is one
+    //(found by ZenLib: "\" is a path separator only on Windows, and it may be the second byte of a character of a code page)
     static std::string Debug_Name(const void* Instance, const String &File_Name=String())
     {
         std::string ToReturn=MediaInfo_Debug_Name+('.'+To_Text((size_t)Instance, 16));
         if (!File_Name.empty())
-            ToReturn+='.'+Variant::From_String(File_Name.substr(File_Name.find_last_of(__T("\\/"))+1));
+            ToReturn+='.'+Variant::From_String(FileName::FullName_Get(File_Name));
         return ToReturn;
     }
 
@@ -226,15 +227,11 @@ namespace MediaInfo_Debug_MediaInfo_Internal
                 Debug_Buffer_Sizes.Close(); \
                 if (Debug_Buffer_Stream_Order) \
                 { \
-                    std::string Before=To_Text(Debug_Buffer_Stream_Order-1); \
-                    if (Before.size()<16) \
-                        Before.insert(0, 16-Before.size(), '0'); \
+                    const std::string Before=To_Text_Digits(Debug_Buffer_Stream_Order-1, 16); \
                     File::Delete(Variant::To_Ztring(Debug_Buffer_Name+"Stream."+Before)); \
                     File::Delete(Variant::To_Ztring(Debug_Buffer_Name+"Sizes."+Before)); \
                 } \
-                std::string Next=To_Text(Debug_Buffer_Stream_Order+1); \
-                if (Next.size()<16) \
-                    Next.insert(0, 16-Next.size(), '0'); \
+                const std::string Next=To_Text_Digits(Debug_Buffer_Stream_Order+1, 16); \
                 Debug_Create(Debug_Buffer_Stream, Debug_Buffer_Name+"Stream."+Next); \
                 Debug_Create(Debug_Buffer_Sizes, Debug_Buffer_Name+"Sizes."+Next); \
                 Debug_Buffer_Stream_Order++; \
@@ -2868,7 +2865,7 @@ static string CreatingLibrary(const string& LineSeparator)
 {
     if (MediaInfoLib::Config.Inform_HideEnvironment_Get())
         return string();
-    return "<creatingLibrary version=\""+Ztring(MediaInfo_Version).SubString(__T(" - v"), Ztring()).To_UTF8()+"\" url=\""+(MediaInfoLib::Config.Https_Get()?"https":"http")+"://mediaarea.net/MediaInfo\">MediaInfoLib</creatingLibrary>"+LineSeparator;
+    return "<creatingLibrary version=\""+Text_SubString(Variant(MediaInfo_Version).To_UTF8(), " - v", string())+"\" url=\""+(MediaInfoLib::Config.Https_Get()?"https":"http")+"://mediaarea.net/MediaInfo\">MediaInfoLib</creatingLibrary>"+LineSeparator;
 }
 #endif //defined(MEDIAINFO_XML_YES)
 

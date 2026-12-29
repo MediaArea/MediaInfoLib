@@ -115,6 +115,7 @@
 //---------------------------------------------------------------------------
 //---------------------------------------------------------------------------
 #include "MediaInfo/MediaInfo_Config.h"
+#include "MediaInfo/File__Analyze.h"
 #include "MediaInfo/MediaInfo_Conformance.h"
 #include "ZenLib/ZtringListListF.h"
 #if defined(MEDIAINFO_FILE_YES)
@@ -146,7 +147,7 @@ static const text_table EmptyTable_Const; //Use it when we can't return a refere
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-extern const int16u Ztring_MacRoman[128]=
+extern const int16u Text_MacRoman[128]=
 {
     0x00C4,
     0x00C5,
@@ -673,7 +674,7 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
         size_t Pos=F.Read(Buffer, (size_t)Size);
         F.Close();
         Buffer[Pos]='\0';
-        Value=Variant::From_String(Ztring().From_UTF8((char*)Buffer)); //Empty if it is not valid
+        Value=File__Analyze::Text_FromUTF8((const char*)Buffer, Pos); //Up to the first zero byte, empty if it is not valid
         delete[] Buffer; //Buffer=NULL;
     }
     else
@@ -2908,7 +2909,8 @@ void MediaInfo_Config::Inform_Set (const text_table &NewValue)
             size_t F_Offset=F.Read(Buffer, (size_t)Size);
             F.Close();
             Buffer[F_Offset]='\0';
-            std::string FromFile=Variant(Ztring().From_UTF8((char*)Buffer)).To_UTF8(); //Empty if it is not valid
+            std::string FromFile=File__Analyze::Text_FromUTF8((const char*)Buffer, F_Offset); //Up to the first zero byte, empty if it is not valid
+            Variant::UTF8_Surrogates_Replace(FromFile);
             delete[] Buffer; //Buffer=NULL;
 
             //Merge
