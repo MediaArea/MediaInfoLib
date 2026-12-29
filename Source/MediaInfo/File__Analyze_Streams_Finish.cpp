@@ -3171,9 +3171,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General(size_t StreamPos)
         auto IsMachOAndEmptyExtension = Extension.empty() && FormatName.rfind(__T("Mach-O"), 0)==0;
         if ((!Name.empty() && !IsMachOAndEmptyExtension) || !Extension.empty())
         {
-            InfoMap &FormatList=MediaInfoLib::Config.Format_Get();
-            InfoMap::iterator Format=FormatList.find(FormatName);
-            if (Format!=FormatList.end())
+            if (MediaInfoLib::Config.Format_Get().Find(FormatName)!=InfoTable::Unknown)
             {
                 ZtringList ValidExtensions;
                 ValidExtensions.Separator_Set(0, __T(" "));

@@ -203,29 +203,18 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     Extension.MakeLowerCase();
 
     //Search the theorical format from extension
-    InfoMap &FormatList=MediaInfoLib::Config.Format_Get();
-    InfoMap::iterator Format=FormatList.end();
+    const InfoTable &FormatList=MediaInfoLib::Config.Format_Get();
+    size_t Format=InfoTable::Unknown;
     if (!MI->Config.File_ForceParser_Get().empty())
     {
         const Ztring ForceParser=MI->Config.File_ForceParser_Get();
-        Format=FormatList.find(ForceParser==__T("MPEG-4")?Ztring(__T("MP4")):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
+        Format=FormatList.Find(ForceParser==__T("MPEG-4")?Ztring(__T("MP4")):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
     }
-    if (Format==FormatList.end())
+    if (Format==InfoTable::Unknown)
+        Format=MediaInfoLib::Config.Format_FromExtension(Extension);
+    if (Format!=InfoTable::Unknown)
     {
-        Format=FormatList.begin();
-        while (Format!=FormatList.end())
-        {
-            ZtringList Extensions;
-            Extensions.Separator_Set(0, __T(" "));
-            Extensions.Write(FormatList.Get(Format->first, InfoFormat_Extensions));
-            if (Extensions.Find(Extension)!=ZenLib::Error)
-                break;
-            ++Format;
-        }
-    }
-    if (Format!=FormatList.end())
-    {
-        const Ztring &Parser=Format->second(InfoFormat_Parser);
+        const Ztring Parser=FormatList.Get(Format, InfoFormat_Parser);
         if (MI->SelectFromExtension(Parser))
         {
             //Test the theorical format

@@ -280,25 +280,25 @@ extern const int16u Ztring_MacRoman[128]=
 };
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_General_Mpeg4   (InfoMap &Info);
-void MediaInfo_Config_CodecID_Video_Matroska  (InfoMap &Info);
-void MediaInfo_Config_CodecID_Video_Mpeg4     (InfoMap &Info);
-void MediaInfo_Config_CodecID_Video_Ogg       (InfoMap &Info);
-void MediaInfo_Config_CodecID_Video_Real      (InfoMap &Info);
-void MediaInfo_Config_CodecID_Video_Riff      (InfoMap &Info);
-void MediaInfo_Config_CodecID_Audio_Matroska  (InfoMap &Info);
-void MediaInfo_Config_CodecID_Audio_Mpeg4     (InfoMap &Info);
-void MediaInfo_Config_CodecID_Audio_Ogg       (InfoMap &Info);
-void MediaInfo_Config_CodecID_Audio_Real      (InfoMap &Info);
-void MediaInfo_Config_CodecID_Audio_Riff      (InfoMap &Info);
-void MediaInfo_Config_CodecID_Text_Matroska   (InfoMap &Info);
-void MediaInfo_Config_CodecID_Text_Mpeg4      (InfoMap &Info);
-void MediaInfo_Config_CodecID_Text_Riff       (InfoMap &Info);
-void MediaInfo_Config_CodecID_Other_Mpeg4     (InfoMap &Info);
-void MediaInfo_Config_Codec                   (InfoMap &Info);
-void MediaInfo_Config_DefaultLanguage         (Translation &Info);
-void MediaInfo_Config_Iso639_1                (InfoMap &Info);
-void MediaInfo_Config_Iso639_2                (InfoMap &Info);
+void MediaInfo_Config_CodecID_General_Mpeg4   (InfoTable &Info);
+void MediaInfo_Config_CodecID_Video_Matroska  (InfoTable &Info);
+void MediaInfo_Config_CodecID_Video_Mpeg4     (InfoTable &Info);
+void MediaInfo_Config_CodecID_Video_Ogg       (InfoTable &Info);
+void MediaInfo_Config_CodecID_Video_Real      (InfoTable &Info);
+void MediaInfo_Config_CodecID_Video_Riff      (InfoTable &Info);
+void MediaInfo_Config_CodecID_Audio_Matroska  (InfoTable &Info);
+void MediaInfo_Config_CodecID_Audio_Mpeg4     (InfoTable &Info);
+void MediaInfo_Config_CodecID_Audio_Ogg       (InfoTable &Info);
+void MediaInfo_Config_CodecID_Audio_Real      (InfoTable &Info);
+void MediaInfo_Config_CodecID_Audio_Riff      (InfoTable &Info);
+void MediaInfo_Config_CodecID_Text_Matroska   (InfoTable &Info);
+void MediaInfo_Config_CodecID_Text_Mpeg4      (InfoTable &Info);
+void MediaInfo_Config_CodecID_Text_Riff       (InfoTable &Info);
+void MediaInfo_Config_CodecID_Other_Mpeg4     (InfoTable &Info);
+void MediaInfo_Config_Codec                   (InfoTable &Info);
+void MediaInfo_Config_DefaultLanguage         (InfoTable &Info);
+void MediaInfo_Config_Iso639_1                (InfoTable &Info);
+void MediaInfo_Config_Iso639_2                (InfoTable &Info);
 void MediaInfo_Config_General                 (ZtringListList &Info);
 void MediaInfo_Config_Video                   (ZtringListList &Info);
 void MediaInfo_Config_Audio                   (ZtringListList &Info);
@@ -307,11 +307,11 @@ void MediaInfo_Config_Other                   (ZtringListList &Info);
 void MediaInfo_Config_Image                   (ZtringListList &Info);
 void MediaInfo_Config_Menu                    (ZtringListList &Info);
 void MediaInfo_Config_Summary                 (ZtringListList &Info);
-void MediaInfo_Config_Format                  (InfoMap &Info);
-void MediaInfo_Config_Library_DivX            (InfoMap &Info);
-void MediaInfo_Config_Library_XviD            (InfoMap &Info);
-void MediaInfo_Config_Library_MainConcept_Avc (InfoMap &Info);
-void MediaInfo_Config_Library_VorbisCom       (InfoMap &Info);
+void MediaInfo_Config_Format                  (InfoTable &Info);
+void MediaInfo_Config_Library_DivX            (InfoTable &Info);
+void MediaInfo_Config_Library_XviD            (InfoTable &Info);
+void MediaInfo_Config_Library_MainConcept_Avc (InfoTable &Info);
+void MediaInfo_Config_Library_VorbisCom       (InfoTable &Info);
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -388,7 +388,6 @@ void MediaInfo_Config::Init(bool Force)
         Language.clear();
         Custom_View.clear();
         Custom_View_Replace.clear();
-        Container.clear();
         for (size_t Format=0; Format<InfoCodecID_Format_Max; Format++)
             for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
                 CodecID[Format][StreamKind].clear();
@@ -400,6 +399,7 @@ void MediaInfo_Config::Init(bool Force)
         Iso639_2.clear();
         for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
         {
+            Info_IsLoaded[StreamKind].store(false, std::memory_order_release);
             Info[StreamKind].clear();
             Info_Index[StreamKind].clear();
         }
@@ -1984,20 +1984,23 @@ set<Ztring> MediaInfo_Config::ParseOnlyKnownExtensions_GetList_Set()
     //Default list
     if (DefaultList)
     {
-        InfoMap &FormatList=MediaInfoLib::Config.Format_Get();
-        for (InfoMap::iterator Format=FormatList.begin(); Format!=FormatList.end(); ++Format)
-            if (InfoFormat_Extensions<Format->second.size())
+        const InfoTable &FormatList=MediaInfoLib::Config.Format_Get();
+        for (size_t Format=0; Format<FormatList.size(); Format++)
+        {
+            const ZtringList Line=FormatList.Get(Format);
+            if (InfoFormat_Extensions<Line.size())
             {
-                if (!StreamKinds.empty() && Format->second[InfoFormat_KindofFormat].find_first_of(StreamKinds)==string::npos)
+                if (!StreamKinds.empty() && Line[InfoFormat_KindofFormat].find_first_of(StreamKinds)==string::npos)
                     continue;
 
                 ZtringList ValidExtensions;
                 ValidExtensions.Separator_Set(0, __T(" "));
-                ValidExtensions.Write(Format->second[InfoFormat_Extensions]);
+                ValidExtensions.Write(Line[InfoFormat_Extensions]);
                 for (size_t i=0; i<ValidExtensions.size(); i++)
                     if (Excluded.find(ValidExtensions[i])==Excluded.end())
                         List.insert(ValidExtensions[i]);
             }
+        }
     }
 
     return List;
@@ -2403,15 +2406,16 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
     Language_Count_Selected.clear();
     for (size_t Pos=0; Pos<NewValue.size(); ++Pos)
         if (NewValue[Pos].size()>=2 && !NewValue[Pos][1].empty())
-            Language_Count_Selected[NewValue[Pos][0]]=NewValue[Pos][1];
+            Language_Count_Selected.Set(NewValue[Pos][0], NewValue[Pos][1]);
     // An empty thousands separator is intentional, unlike an empty translation.
     for (size_t Pos=0; Pos<NewValue.size(); ++Pos)
         if (!NewValue[Pos].empty() && NewValue[Pos][0]==__T("  Config_Text_ThousandsSeparator"))
-            Language_Count_Selected[NewValue[Pos][0]]=NewValue[Pos].size()>1?NewValue[Pos][1]:Ztring();
+            Language_Count_Selected.Set(NewValue[Pos][0], NewValue[Pos].size()>1?NewValue[Pos][1]:Ztring());
     Language_Count_SelectedRules.Load(Language_Count_Selected);
-    if (Language_Count_Default.empty())
+    if (Language_Default.empty())
     {
-        MediaInfo_Config_DefaultLanguage(Language_Count_Default);
+        MediaInfo_Config_DefaultLanguage(Language_Default);
+        Language_Count_Default.Default_Set(&Language_Default);
         Language_Count_DefaultRules.Load(Language_Count_Default);
     }
 
@@ -2422,24 +2426,25 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
         Language_Raw=true;
         Language.clear();
         //Exceptions
-        Language.Write(__T("  Config_Text_ColumnSize"), __T("32"));
-        Language.Write(__T("  Config_Text_Separator"), __T(" : "));
-        Language.Write(__T("  Config_Text_NumberTag"), __T(" #"));
-        Language.Write(__T("  Config_Text_FloatSeparator"), __T("."));
-        Language.Write(__T("  Config_Text_ThousandsSeparator"), Ztring());
+        Language.Set(__T("  Config_Text_ColumnSize"), __T("32"));
+        Language.Set(__T("  Config_Text_Separator"), __T(" : "));
+        Language.Set(__T("  Config_Text_NumberTag"), __T(" #"));
+        Language.Set(__T("  Config_Text_FloatSeparator"), __T("."));
+        Language.Set(__T("  Config_Text_ThousandsSeparator"), Ztring());
     }
     //-Add custom language to English language
     else
     {
         Language_Raw=false;
         //Fill base words (with English translation)
-        MediaInfo_Config_DefaultLanguage(Language);
+        Language.clear();
+        Language.Default_Set(&Language_Default);
         //Add custom language to English language
         for (size_t Pos=0; Pos<NewValue.size(); Pos++)
             if (NewValue[Pos].size()>=2)
-                Language.Write(NewValue[Pos][0], NewValue[Pos][1]);
+                Language.Set(NewValue[Pos][0], NewValue[Pos][1]);
             else if (NewValue[Pos].size()==1 && NewValue[0]==__T("  Config_Text_ThousandsSeparator")) // Only the thousands separator is authorized to be empty, else empty content means keeping default value
-                Language.Write(NewValue[Pos][0], Ztring());
+                Language.Set(NewValue[Pos][0], Ztring());
     }
 
     //Fill Info
@@ -2448,12 +2453,281 @@ void MediaInfo_Config::Language_Set (const ZtringListList &NewValue)
             Language_Set((stream_t)StreamKind);
 }
 
+//***************************************************************************
+// Tables
+//***************************************************************************
+
+const size_t InfoTable::Unknown;
+const int16u InfoTable::Index_Empty;
+
+//---------------------------------------------------------------------------
+// Texts of the tables have only ASCII characters most of the time
+static Ztring InfoTable_Text(const char* Begin, const char* End)
+{
+    for (const char* C=Begin; C<End; C++)
+        if (*C&0x80)
+            return Ztring().From_UTF8(Begin, End-Begin);
+    Ztring ToReturn;
+    ToReturn.assign(Begin, End);
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+void InfoTable::Load(const char* Text, size_t Text_Size)
+{
+    clear();
+
+    const char* Text_End=Text+Text_Size;
+    Lines.reserve(Text_Size/32);
+    while (Text<Text_End)
+    {
+        line Line;
+        Line.Begin=Text;
+        Line.End=(const char*)memchr(Text, '\n', Text_End-Text);
+        if (!Line.End)
+            Line.End=Text_End;
+        Line.Key_End=(const char*)memchr(Text, ';', Line.End-Text);
+        if (Line.Key_End && Lines.size()<Index_Empty) //Lines without separator are ignored
+            Lines.push_back(Line);
+        Text=Line.End+1;
+    }
+    Index_Fill();
+}
+
+//---------------------------------------------------------------------------
+void InfoTable::Sort()
+{
+    std::stable_sort(Lines.begin(), Lines.end(), [](const line& A, const line& B) {
+        const size_t A_Size=A.Key_End-A.Begin, B_Size=B.Key_End-B.Begin;
+        const int Compare=memcmp(A.Begin, B.Begin, std::min(A_Size, B_Size));
+        return Compare?Compare<0:A_Size<B_Size;
+    });
+    Index_Fill();
+}
+
+//---------------------------------------------------------------------------
+bool InfoTable::Key_IsBefore(size_t Line1, size_t Line2) const
+{
+    const std::string Key1(Lines[Line1].Begin, Lines[Line1].Key_End), Key2(Lines[Line2].Begin, Lines[Line2].Key_End);
+    return Key1<Key2;
+}
+
+//---------------------------------------------------------------------------
+// Key in UTF-8, or in wide characters if they are all ASCII
+template<typename T>
+size_t InfoTable::Index_Find(const T* Key, size_t Key_Size) const
+{
+    typedef typename std::make_unsigned<T>::type uchar;
+
+    int32u Hash=0x811C9DC5; //FNV-1a
+    for (size_t i=0; i<Key_Size; i++)
+        Hash=(Hash^(int8u)Key[i])*0x01000193;
+    for (size_t Pos=Hash&(Index.size()-1);; Pos=(Pos+1)&(Index.size()-1))
+    {
+        if (Index[Pos]==Index_Empty)
+            return Pos;
+        const line& Line=Lines[Index[Pos]];
+        if ((size_t)(Line.Key_End-Line.Begin)!=Key_Size)
+            continue;
+        size_t i=0;
+        while (i<Key_Size && (int32u)(uchar)Key[i]==(int32u)(int8u)Line.Begin[i])
+            i++;
+        if (i==Key_Size)
+            return Pos;
+    }
+}
+
+//---------------------------------------------------------------------------
+void InfoTable::Index_Fill()
+{
+    //Size is a power of 2 and at least half of the table is empty
+    size_t Size=1;
+    while (Size<Lines.size()*2)
+        Size*=2;
+    Index.assign(Size, Index_Empty);
+    for (size_t Line=0; Line<Lines.size(); Line++)
+    {
+        int16u& Item=Index[Index_Find(Lines[Line].Begin, Lines[Line].Key_End-Lines[Line].Begin)];
+        if (Item==Index_Empty) //First one is kept
+            Item=(int16u)Line;
+    }
+}
+
+//---------------------------------------------------------------------------
+size_t InfoTable::Find(const Ztring& Key) const
+{
+    if (Lines.empty())
+        return Unknown;
+    size_t Pos;
+    size_t i=0;
+    while (i<Key.size() && Key[i]>0 && Key[i]<0x80)
+        i++;
+    if (i==Key.size())
+        Pos=Index_Find(Key.c_str(), Key.size());
+    else
+    {
+        const std::string Key_UTF8=Key.To_UTF8();
+        Pos=Index_Find(Key_UTF8.c_str(), Key_UTF8.size());
+    }
+    return Index[Pos]==Index_Empty?Unknown:Index[Pos];
+}
+
+//---------------------------------------------------------------------------
+size_t InfoTable::Find_Next(size_t Line) const
+{
+    const char* Key=Lines[Line].Begin;
+    const size_t Key_Size=Lines[Line].Key_End-Key;
+    for (Line++; Line<Lines.size(); Line++)
+        if ((size_t)(Lines[Line].Key_End-Lines[Line].Begin)==Key_Size && !memcmp(Lines[Line].Begin, Key, Key_Size))
+            return Line;
+    return Unknown;
+}
+
+//---------------------------------------------------------------------------
+bool InfoTable::Field(size_t Line, size_t Pos, const char*& Begin, const char*& End) const
+{
+    const line& Item=Lines[Line];
+    Begin=Item.Begin;
+    End=Item.Key_End;
+    for (; Pos; Pos--)
+    {
+        if (End==Item.End)
+            return false;
+        Begin=End+1;
+        End=(const char*)memchr(Begin, ';', Item.End-Begin);
+        if (!End)
+            End=Item.End;
+    }
+    return true;
+}
+
+//---------------------------------------------------------------------------
+Ztring InfoTable::Get(size_t Line, size_t Pos) const
+{
+    const char* Begin;
+    const char* End;
+    if (!Field(Line, Pos, Begin, End))
+        return Ztring();
+    return InfoTable_Text(Begin, End);
+}
+
+//---------------------------------------------------------------------------
+ZtringList InfoTable::Get(size_t Line) const
+{
+    ZtringList ToReturn;
+    const char* Begin;
+    const char* End;
+    for (size_t Pos=0; Field(Line, Pos, Begin, End); Pos++)
+        ToReturn.push_back(InfoTable_Text(Begin, End));
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+Ztring InfoTable::Get(const Ztring& Key, size_t Pos) const
+{
+    const size_t Line=Find(Key);
+    return Line==Unknown?Ztring():Get(Line, Pos);
+}
+
+//---------------------------------------------------------------------------
+Ztring InfoTable::Get(const Ztring& Key, size_t Pos, const Ztring& WithValue, size_t WithValue_Pos) const
+{
+    for (size_t Line=Find(Key); Line!=Unknown; Line=Find_Next(Line))
+        if (Get(Line, WithValue_Pos)==WithValue)
+            return Get(Line, Pos);
+    return Ztring();
+}
+
+//---------------------------------------------------------------------------
+void InfoTable_Load(InfoTable& Info, const char* Text, size_t Text_Size)
+{
+    Info.Load(Text, Text_Size);
+}
+
+//---------------------------------------------------------------------------
+void InfoTable_Load(ZtringListList& Info, const char* Text, size_t Text_Size)
+{
+    Info.clear();
+
+    const char* Text_End=Text+Text_Size;
+    size_t Lines_Count=0;
+    for (const char* C=Text; C<Text_End; C++)
+        if (*C=='\n')
+            Lines_Count++;
+    Info.reserve(Lines_Count+1);
+
+    while (Text<Text_End)
+    {
+        const char* Line_End=(const char*)memchr(Text, '\n', Text_End-Text);
+        if (!Line_End)
+            Line_End=Text_End;
+        Info.emplace_back();
+        ZtringList& Line=Info.back();
+        Line.reserve(Info_Max); //Translated texts are added
+        for (;;)
+        {
+            const char* Field_End=(const char*)memchr(Text, ';', Line_End-Text);
+            if (!Field_End)
+                Field_End=Line_End;
+            Line.push_back(InfoTable_Text(Text, Field_End));
+            if (Field_End==Line_End)
+                break;
+            Text=Field_End+1;
+        }
+        while (!Line.empty() && Line.back().empty())
+            Line.pop_back(); //Empty fields at the end are not kept
+        Text=Line_End+1;
+    }
+}
+
+//***************************************************************************
+// Translation
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+bool InfoTranslation::Get(const Ztring& Key, Ztring& Value) const
+{
+    if (!Custom.empty())
+    {
+        const auto Item=Custom.find(Key);
+        if (Item!=Custom.end())
+        {
+            Value=Item->second;
+            return true;
+        }
+    }
+    if (!Default)
+        return false;
+    const size_t Line=Default->Find(Key);
+    if (Line==InfoTable::Unknown)
+        return false;
+    Value=Default->Get(Line, 1);
+    return true;
+}
+
+//---------------------------------------------------------------------------
+std::vector<Ztring> InfoTranslation::Keys(const Ztring& Prefix) const
+{
+    std::vector<Ztring> ToReturn;
+    for (auto Item=Custom.lower_bound(Prefix); Item!=Custom.end() && !Item->first.compare(0, Prefix.size(), Prefix); ++Item)
+        ToReturn.push_back(Item->first);
+    if (Default)
+        for (size_t Line=0; Line<Default->size(); Line++)
+        {
+            const Ztring Key=Default->Get(Line, 0);
+            if (!Key.compare(0, Prefix.size(), Prefix))
+                ToReturn.push_back(Key);
+        }
+    return ToReturn;
+}
+
 //---------------------------------------------------------------------------
 // Translated text, or the text itself if there is no translation. Unknown texts (names of fields, values...) are not added to the table
-static Ztring Language_Find(const Translation& Language, const Ztring& Value)
+static Ztring Language_Find(const InfoTranslation& Language, const Ztring& Value)
 {
-    const auto Item=Language.find(Value);
-    return Item==Language.end()?Value:Item->second;
+    Ztring ToReturn(Value);
+    Language.Get(Value, ToReturn);
+    return ToReturn;
 }
 
 //---------------------------------------------------------------------------
@@ -2465,35 +2739,35 @@ void MediaInfo_Config::Language_Set (stream_t StreamKind)
     for (size_t Pos=0; Pos<Info[StreamKind].size(); Pos++)
     {
         //Strings - Info_Name_Text
-        Ztring ToReplace=Info[StreamKind](Pos, Info_Name);
-        if (!Language_Raw && ToReplace.find(__T("/String"))!=Error)
+        ZtringList& Line=Info[StreamKind][Pos];
+        Ztring ToReplace=Line(Info_Name);
+        size_t Slash_Pos=Language_Raw?string::npos:ToReplace.find(__T('/'));
+        if (Slash_Pos!=string::npos)
         {
-            ToReplace.FindAndReplace(__T("/String1"), Ztring());
-            ToReplace.FindAndReplace(__T("/String2"), Ztring());
-            ToReplace.FindAndReplace(__T("/String3"), Ztring());
-            ToReplace.FindAndReplace(__T("/String4"), Ztring());
-            ToReplace.FindAndReplace(__T("/String5"), Ztring());
-            ToReplace.FindAndReplace(__T("/String6"), Ztring());
-            ToReplace.FindAndReplace(__T("/String7"), Ztring());
-            ToReplace.FindAndReplace(__T("/String8"), Ztring());
-            ToReplace.FindAndReplace(__T("/String9"), Ztring());
-            ToReplace.FindAndReplace(__T("/String"),  Ztring());
+            const size_t String_Pos=ToReplace.find(__T("/String"), Slash_Pos);
+            if (String_Pos!=string::npos)
+            {
+                size_t String_Size=7;
+                if (String_Pos+String_Size<ToReplace.size() && ToReplace[String_Pos+String_Size]>=__T('1') && ToReplace[String_Pos+String_Size]<=__T('9'))
+                    String_Size++; // "/String1" to "/String9"
+                ToReplace.erase(String_Pos, String_Size);
+                Slash_Pos=ToReplace.find(__T('/'));
+            }
         }
-        if (!Language_Raw && ToReplace.find(__T('/'))!=Error) //Complex values, like XXX/YYY --> We translate both XXX and YYY
+        Ztring Name_Text;
+        if (Slash_Pos!=string::npos) //Complex values, like XXX/YYY --> We translate both XXX and YYY
         {
-            Ztring ToReplace1=ToReplace.SubString(Ztring(), __T("/"));
-            Ztring ToReplace2=ToReplace.SubString(__T("/"), Ztring());
-            Info[StreamKind](Pos, Info_Name_Text)=Language_Find(Language, ToReplace1);
-            Info[StreamKind](Pos, Info_Name_Text)+=__T("/");
-            Info[StreamKind](Pos, Info_Name_Text)+=Language_Find(Language, ToReplace2);
+            Name_Text=Language_Find(Language, ToReplace.substr(0, Slash_Pos));
+            Name_Text+=__T('/');
+            Name_Text+=Language_Find(Language, ToReplace.substr(Slash_Pos+1));
         }
         else
-            Info[StreamKind](Pos, Info_Name_Text)=Language_Find(Language, ToReplace);
-        //Strings - Info_Measure_Text
-        Info[StreamKind](Pos, Info_Measure_Text).clear(); //I don(t know why, but if I don't do this Delphi/C# debugger make crashing the calling program
-        Info[StreamKind](Pos, Info_Measure_Text)=Language_Find(Language, Info[StreamKind](Pos, Info_Measure));
-        //Slashes
+            Name_Text=Language_Find(Language, ToReplace);
+        Line(Info_Name_Text)=Name_Text;
 
+        //Strings - Info_Measure_Text
+        const Ztring Measure=Line(Info_Measure);
+        Line(Info_Measure_Text)=Measure.empty()?Measure:Language_Find(Language, Measure);
     }
 }
 
@@ -2879,33 +3153,69 @@ Ztring MediaInfo_Config::Input_Compressed_Get ()
 #endif //MEDIAINFO_COMPRESS
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo)
+Ztring MediaInfo_Config::Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo)
 {
     //Loading codec table if not yet done
     {
         CriticalSectionLocker CSL(CS);
     if (Format.empty())
-        MediaInfo_Config_Format(Format);
+        Format_Load();
     }
 
     return Format.Get(Value, KindOfFormatInfo);
 }
 
 //---------------------------------------------------------------------------
-InfoMap &MediaInfo_Config::Format_Get ()
+const InfoTable &MediaInfo_Config::Format_Get ()
 {
     //Loading codec table if not yet done
     {
         CriticalSectionLocker CSL(CS);
     if (Format.empty())
-        MediaInfo_Config_Format(Format);
+        Format_Load();
     }
 
     return Format;
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo)
+void MediaInfo_Config::Format_Load()
+{
+    //CriticalSectionLocker CSL(CS); //No, only used internaly
+
+    MediaInfo_Config_Format(Format);
+    Format.Sort();
+}
+
+//---------------------------------------------------------------------------
+size_t MediaInfo_Config::Format_FromExtension(const Ztring &Extension)
+{
+    if (Extension.empty())
+        return InfoTable::Unknown;
+    const std::string ToFind=Extension.To_UTF8();
+
+    const InfoTable &FormatList=Format_Get();
+    for (size_t Line=0; Line<FormatList.size(); Line++)
+    {
+        const char* Begin;
+        const char* End;
+        if (!FormatList.Field(Line, InfoFormat_Extensions, Begin, End))
+            continue;
+        while (Begin<End)
+        {
+            const char* Item_End=(const char*)memchr(Begin, ' ', End-Begin);
+            if (!Item_End)
+                Item_End=End;
+            if ((size_t)(Item_End-Begin)==ToFind.size() && !memcmp(Begin, ToFind.c_str(), ToFind.size()))
+                return Line;
+            Begin=Item_End+1;
+        }
+    }
+    return InfoTable::Unknown;
+}
+
+//---------------------------------------------------------------------------
+Ztring MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo)
 {
     //Loading codec table if not yet done
     {
@@ -2918,7 +3228,7 @@ const Ztring &MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t Kind
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream)
+Ztring MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream)
 {
     //Loading codec table if not yet done
     {
@@ -2945,10 +3255,10 @@ const Ztring &MediaInfo_Config::Codec_Get (const Ztring &Value, infocodec_t Kind
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo)
+Ztring MediaInfo_Config::CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo)
 {
     if (Format>=InfoCodecID_Format_Max || Format<0 || KindOfStream>=Stream_Max || KindOfStream<0)
-        return EmptyString_Get();
+        return Ztring();
     {
     CriticalSectionLocker CSL(CS);
     if (CodecID[Format][KindOfStream].empty())
@@ -3006,10 +3316,10 @@ const Ztring &MediaInfo_Config::CodecID_Get (stream_t KindOfStream, infocodecid_
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo)
+Ztring MediaInfo_Config::Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo)
 {
     if (Format>=InfoLibrary_Format_Max || Format<0)
-        return EmptyString_Get();
+        return Ztring();
     {
     CriticalSectionLocker CSL(CS);
     if (Library[Format].empty())
@@ -3028,7 +3338,7 @@ const Ztring &MediaInfo_Config::Library_Get (infolibrary_format_t Format, const 
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Iso639_1_Get (const Ztring &Value)
+Ztring MediaInfo_Config::Iso639_1_Get (const Ztring &Value)
 {
     //Loading codec table if not yet done
     {
@@ -3041,7 +3351,7 @@ const Ztring &MediaInfo_Config::Iso639_1_Get (const Ztring &Value)
 }
 
 //---------------------------------------------------------------------------
-const Ztring &MediaInfo_Config::Iso639_2_Get (const Ztring &Value)
+Ztring MediaInfo_Config::Iso639_2_Get (const Ztring &Value)
 {
     //Loading codec table if not yet done
     {
@@ -3056,18 +3366,25 @@ const Ztring &MediaInfo_Config::Iso639_2_Get (const Ztring &Value)
 //---------------------------------------------------------------------------
 const Ztring MediaInfo_Config::Iso639_Find (const Ztring &Value)
 {
-    Translation Info;
-    MediaInfo_Config_DefaultLanguage (Info);
+    CriticalSectionLocker CSL(CS);
+    if (Language_Default.empty())
+        MediaInfo_Config_DefaultLanguage(Language_Default);
     Ztring Value_Lower(Value);
     Value_Lower.MakeLowerCase();
 
-    for (Translation::iterator Trans=Info.begin(); Trans!=Info.end(); ++Trans)
+    size_t Found=InfoTable::Unknown; //First one in the order of the keys
+    for (size_t Line=0; Line<Language_Default.size(); Line++)
     {
-        Trans->second.MakeLowerCase();
-        if (Trans->second==Value_Lower && Trans->first.find(__T("Language_"))==0)
-            return Trans->first.substr(9, string::npos);
+        const char* Begin;
+        const char* End;
+        if (!Language_Default.Field(Line, 0, Begin, End) || End-Begin<9 || strncmp(Begin, "Language_", 9))
+            continue;
+        if (Language_Default.Get(Line, 1).MakeLowerCase()==Value_Lower && (Found==InfoTable::Unknown || Language_Default.Key_IsBefore(Line, Found)))
+            Found=Line;
     }
-    return Ztring();
+    if (Found==InfoTable::Unknown)
+        return Ztring();
+    return Language_Default.Get(Found, 0).substr(9);
 }
 
 //---------------------------------------------------------------------------
@@ -3102,6 +3419,8 @@ void MediaInfo_Config::Language_Set_Internal(stream_t KindOfStream)
             case Stream_Menu :      MediaInfo_Config_Menu(Info[Stream_Menu]);         Language_Set(Stream_Menu); break;
         default:;
         }
+    if (KindOfStream>=0 && KindOfStream<Stream_Max)
+        Info_IsLoaded[KindOfStream].store(true, std::memory_order_release);
 }
 
 //---------------------------------------------------------------------------
@@ -3396,16 +3715,16 @@ Ztring MediaInfo_Config::Info_Codecs_Get ()
     CriticalSectionLocker CSL(CS);
 
     //Loading
-    MediaInfo_Config_Codec(Codec);
+    InfoTable Codec_Sorted;
+    MediaInfo_Config_Codec(Codec_Sorted);
+    Codec_Sorted.Sort();
 
     //Building
     Ztring ToReturn;
-    InfoMap::iterator Temp=Codec.begin();
-    while (Temp!=Codec.end())
+    for (size_t Line=0; Line<Codec_Sorted.size(); Line++)
     {
-        ToReturn+=Temp->second.Read();
+        ToReturn+=Codec_Sorted.Get(Line).Read();
         ToReturn+=EOL;
-        ++Temp;
     }
 
     return ToReturn;

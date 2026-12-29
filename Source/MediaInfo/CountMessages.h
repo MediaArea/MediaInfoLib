@@ -8,20 +8,20 @@
 #define MediaInfo_CountMessagesH
 
 #include "MediaInfo/CountPlural.h"
-#include "ZenLib/Translation.h"
-#include "ZenLib/ZtringListList.h"
+#include "MediaInfo/InfoTable.h"
 
 namespace MediaInfoLib
 {
 namespace CountMessages
 {
 using ZenLib::Ztring;
-using ZenLib::Translation;
+typedef InfoTranslation Translation;
 
 inline Ztring Lookup(const Translation& Catalog, const Ztring& Key)
 {
-    Translation::const_iterator It=Catalog.find(Key);
-    return It==Catalog.end()?Ztring():It->second;
+    Ztring Value;
+    Catalog.Get(Key, Value);
+    return Value;
 }
 
 inline std::string Locale(const Translation& Catalog)
@@ -55,14 +55,14 @@ struct CatalogRules
         *this=CatalogRules();
         if (Lookup(Catalog, __T("  Config_Text_PluralRules"))!=__T("1")) return;
         const Ztring Prefix=__T("  Config_Text_PluralRule.");
-        for (Translation::const_iterator It=Catalog.begin(); It!=Catalog.end(); ++It)
-            if (It->first.find(Prefix)==0)
-            {
-                bool Known=false;
-                for (size_t Pos=0; Pos<5; ++Pos)
-                    if (It->first==Prefix+Ztring().From_UTF8(CountPlural::Name((CountPlural::Category)Pos))) Known=true;
-                if (!Known) return;
-            }
+        const std::vector<Ztring> Keys=Catalog.Keys(Prefix);
+        for (size_t Key=0; Key<Keys.size(); ++Key)
+        {
+            bool Known=false;
+            for (size_t Pos=0; Pos<5; ++Pos)
+                if (Keys[Key]==Prefix+Ztring().From_UTF8(CountPlural::Name((CountPlural::Category)Pos))) Known=true;
+            if (!Known) return;
+        }
         for (size_t Pos=0; Pos<5; ++Pos)
         {
             CountPlural::Category Category=(CountPlural::Category)Pos;
@@ -146,8 +146,9 @@ inline Ztring Number(const Ztring& Count, const Translation& Catalog)
     if (Dot>3 && Result[0]==__T('-')) --Dot;
     if (Dot>3)
     {
-        Translation::const_iterator Separator=Catalog.find(__T("  Config_Text_ThousandsSeparator"));
-        Result.insert(Dot-3, Separator==Catalog.end()?__T(" "):Separator->second);
+        Ztring Separator=__T(" ");
+        Catalog.Get(__T("  Config_Text_ThousandsSeparator"), Separator);
+        Result.insert(Dot-3, Separator);
     }
     return Result;
 }

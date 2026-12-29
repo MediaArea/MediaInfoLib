@@ -28,7 +28,8 @@
 #include "ZenLib/ZtringListList.h"
 #include "ZenLib/Translation.h"
 #include "MediaInfo/CountMessages.h"
-#include "ZenLib/InfoMap.h"
+#include "MediaInfo/InfoTable.h"
+#include <atomic>
 #include <set>
 #include <bitset>
 using namespace ZenLib;
@@ -253,18 +254,19 @@ public :
           bool      FlagsX_Get(config_flagsX Flag) { return FlagsX&(static_cast<int64u>(1) << Flag); }
           #endif //MEDIAINFO_FLAGX
 
-    const Ztring   &Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name);
-          InfoMap  &Format_Get(); //Should not be, but too difficult to hide it
+          Ztring    Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name);
+    const InfoTable &Format_Get(); //Should not be, but too difficult to hide it. Ordered by name
+          size_t    Format_FromExtension(const Ztring &Extension); //First format (ordered by name) with this extension (lower case), InfoTable::Unknown if there is none
 
-    const Ztring   &Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name);
-    const Ztring   &Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream);
+          Ztring    Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name);
+          Ztring    Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream);
 
-    const Ztring   &CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format);
+          Ztring    CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format);
 
-    const Ztring   &Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
+          Ztring    Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
 
-    const Ztring   &Iso639_1_Get (const Ztring &Value);
-    const Ztring   &Iso639_2_Get (const Ztring &Value);
+          Ztring    Iso639_1_Get (const Ztring &Value);
+          Ztring    Iso639_2_Get (const Ztring &Value);
     const Ztring    Iso639_Find (const Ztring &Value);
     const Ztring    Iso639_Translate (const Ztring &Value);
 
@@ -536,9 +538,10 @@ private :
     Ztring          DecimalPoint;
     Ztring          ThousandsPoint;
     Ztring          CarriageReturnReplace;
-    Translation     Language; //ex. : "KB;Ko"
-    Translation     Language_Count_Default;
-    Translation     Language_Count_Selected; // Unmerged catalog: preserves fallback provenance.
+    InfoTable       Language_Default; //English
+    InfoTranslation Language; //ex. : "KB;Ko"
+    InfoTranslation Language_Count_Default;
+    InfoTranslation Language_Count_Selected; // Unmerged catalog: preserves fallback provenance.
     CountMessages::CatalogRules Language_Count_DefaultRules;
     CountMessages::CatalogRules Language_Count_SelectedRules;
     ZtringListList  Custom_View; //Definition of "General", "Video", "Audio", "Text", "Other", "Image"
@@ -551,14 +554,14 @@ private :
     #endif //MEDIAINFO_FLAGX
     trace_Format    Trace_Format;
 
-    InfoMap         Container;
-    InfoMap         CodecID[InfoCodecID_Format_Max][Stream_Max];
-    InfoMap         Format;
-    InfoMap         Codec;
-    InfoMap         Library[InfoLibrary_Format_Max];
-    InfoMap         Iso639_1;
-    InfoMap         Iso639_2;
+    InfoTable       CodecID[InfoCodecID_Format_Max][Stream_Max];
+    InfoTable       Format;
+    InfoTable       Codec;
+    InfoTable       Library[InfoLibrary_Format_Max];
+    InfoTable       Iso639_1;
+    InfoTable       Iso639_2;
     ZtringListList  Info[Stream_Max]; //General info
+    std::atomic<bool> Info_IsLoaded[Stream_Max]; //Info can be read without lock
     std::vector<int16u> Info_Index[Stream_Max]; //Hash table of the names in Info, content is the position in Info
     template<typename T> size_t Info_Find_Internal(stream_t KindOfStream, const T* Name, size_t Name_Size);
 
@@ -580,10 +583,13 @@ private :
 
     ZenLib::CriticalSection CS;
 
+    void      Format_Load();
     void      Language_Set (stream_t StreamKind);
     void      Language_Set_Internal(stream_t KindOfStream);
     void      Language_Set_All(stream_t KindOfStream)
     {
+        if (KindOfStream>=0 && KindOfStream<Stream_Max && Info_IsLoaded[KindOfStream].load(std::memory_order_acquire))
+            return; //Very often called, the lock is not needed as soon as the table is loaded
         CriticalSectionLocker CSL(CS);
         Language_Set_Internal(KindOfStream);
     }
