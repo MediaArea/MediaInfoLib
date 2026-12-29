@@ -3637,9 +3637,8 @@ void File_Usac::UsacFrame(size_t BitsNotIncluded)
                 {
                     auto SampleDuration_FromContainer = (*outputFrameLength)[i - 1].SampleDuration;
                     auto SampleDuration_FromStream = ((int32u)coreSbrFrameLengthIndex_Mapping[C.coreSbrFrameLengthIndex].outputFrameLengthDivided256) * 256;
-                    bool IsLastFrame = i == outputFrameLength->size() && Frame_Count_NotParsedIncluded == outputFrameLength_FrameTotal - 1;
-                    if (SampleDuration_FromContainer != SampleDuration_FromStream && (!IsLastFrame || SampleDuration_FromContainer > SampleDuration_FromStream))
-                        Fill_Conformance(conformance::Usac_SampleDuration_Mismatch, {{"actual", SampleDuration_FromContainer}, {"expected", SampleDuration_FromStream}});
+                    if (SampleDuration_FromContainer > SampleDuration_FromStream) //Shorter is a trim of the output, permitted for any frame, e.g. the last frame of a stream before other frames were appended
+                        Fill_Conformance(conformance::Usac_SampleDuration_TooBig, {{"actual", SampleDuration_FromContainer}, {"expected", SampleDuration_FromStream}});
                 }
             }
             if (roll_distance_FramePos && usacIndependencyFlag)
