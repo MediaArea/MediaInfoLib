@@ -129,6 +129,7 @@ void File_ChannelSplitting::Streams_Fill()
     }
 
     Fill(Stream_General, 0, General_Format, "ChannelSplitting");
+    StreamSource_IsShared=true;
 
     for (size_t i=0; i<Common->SplittedChannels[1].size(); i++)
     {
@@ -187,6 +188,9 @@ void File_ChannelSplitting::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_ChannelSplitting::Streams_Finish()
 {
+    //Blocks of the container, not frames of the first stream
+    Frame_Count=(int64u)-1;
+
     for (int c=0; c<2; c++)
         for (size_t i = 0; i<Common->SplittedChannels[c].size(); i++)
         {
