@@ -1206,6 +1206,11 @@ static string Mxf_ColorPrimaries(const int128u Value)
             case 0x0105 : return "S-Gamut3.Cine";
         }
     }
+    switch (Value.lo) // ARRI
+    {
+        case 0x0E17010203010000LL : return "AWG3";
+        case 0x0E17010203020000LL : return "AWG4";
+    }
 
     return Mxf_Label_Unknown(Value);
 }
@@ -1337,6 +1342,11 @@ static string Mxf_TransferCharacteristic(const int128u Value)
             if (Value3<Mxf_TransferCharacteristic_Sony_Size[Value2])
                 return Mxf_TransferCharacteristic_Sony[Value2][Value3];
         }
+    }
+    switch (Value.lo) // ARRI
+    {
+        case 0x0E17010204010000LL : return "LogC3";
+        case 0x0E17010204020000LL : return "LogC4";
     }
 
     return Mxf_Label_Unknown(Value);
