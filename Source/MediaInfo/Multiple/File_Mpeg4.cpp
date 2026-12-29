@@ -688,15 +688,10 @@ void File_Mpeg4::Streams_Finish()
             }
             if (StreamKind_Last == Stream_Text)
             {
+                if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Forced")) //Else from the characteristics of the track
+                    Fill(StreamKind_Last, StreamPos_Last, "Forced", Temp->second.HasForcedSamples?(Temp->second.AllForcedSamples?"Yes":"Mixed"):"No");
                 if (Temp->second.HasForcedSamples)
                 {
-                    if (Temp->second.AllForcedSamples)
-                    {
-                        if (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Forced")!="Yes")
-                            Fill(StreamKind_Last, StreamPos_Last, "Forced", "Yes");
-                    }
-                    else
-                        Fill(StreamKind_Last, StreamPos_Last, "Forced", "Mixed");
                     if (Temp->second.ForcedFor.size())
                     {
                         for (TrackID = Temp->second.ForcedFor.begin(); TrackID != Temp->second.ForcedFor.end(); ++TrackID)
@@ -708,8 +703,6 @@ void File_Mpeg4::Streams_Finish()
                         TempString.clear();
                     }
                 }
-                else
-                    Fill(StreamKind_Last, StreamPos_Last, "Forced", "No");
                 if (Temp->second.Forced.size())
                 {
                     for (TrackID = Temp->second.Forced.begin(); TrackID != Temp->second.Forced.end(); ++TrackID)
