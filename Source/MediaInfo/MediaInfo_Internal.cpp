@@ -256,6 +256,8 @@ namespace MediaInfo_Debug_MediaInfo_Internal
                     Debug_Output_Pos_Sizes[Pos]=new File(); \
                     Debug_Output_Pos_Pointer.resize(Pos+1); \
                     Debug_Output_Pos_Pointer[Pos]=(void*)Variant(Text_SubString(Value, "memory://", ":")).To_int64u(); \
+                    Debug_Output_Value_Stream[Debug_Output_Pos_Pointer[Pos]]; /*Created, it is filled only for the known outputs*/ \
+                    Debug_Output_Value_Sizes[Debug_Output_Pos_Pointer[Pos]]; \
                 } \
             } \
             EXECUTE_STRING(_VALUE, _DEBUGB) \
@@ -273,7 +275,7 @@ namespace MediaInfo_Debug_MediaInfo_Internal
             map<void*, File>::iterator F_Stream=Debug_Output_Value_Stream.find(ValueH); \
             if (F_Stream!=Debug_Output_Value_Stream.end()) \
             { \
-                map<void*, File>::iterator F_Sizes=Debug_Output_Value_Stream.find(ValueH); \
+                map<void*, File>::iterator F_Sizes=Debug_Output_Value_Sizes.find(ValueH); \
                 if (!F_Stream->second.Opened_Get()) \
                 { \
                     Debug_Create(F_Stream->second, Debug_Name(this)+".Output."+To_Text((size_t)ValueH, 16)+".Stream"); \
