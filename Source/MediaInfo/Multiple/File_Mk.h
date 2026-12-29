@@ -371,6 +371,7 @@ private :
     void Segment_Tags_Tag_SimpleTag_TagName();
     void Segment_Tags_Tag_SimpleTag_TagLanguage();
     void Segment_Tags_Tag_SimpleTag_TagLanguageIETF();
+    void Segment_Tags_Tag_SimpleTag_Language_Set(const std::string& Language, bool IsBCP47);
     void Segment_Tags_Tag_SimpleTag_TagDefault(){UInteger_Info();};
     void Segment_Tags_Tag_SimpleTag_TagString();
     void Segment_Tags_Tag_SimpleTag_TagBinary(){Skip_XX(Element_Size, "Data");};
@@ -572,26 +573,34 @@ private :
         std::vector<int64u> TagEditionUIDs;
         std::vector<int64u> TagChapterUIDs;
         std::vector<int64u> TagAttachmentUIDs;
-        tagspertrack Items;
-        struct title {
+        struct value {
             std::string Language; // Empty is undetermined
             std::string Value;
         };
-        std::vector<title> Titles; // TITLE tags at the first level, with their language
+        typedef std::vector<value> values;
+        std::map<std::string, values> Items; // Without the TITLE tags at the first level
+        values Titles; // TITLE tags at the first level
         std::string Duration_Und; // DURATION tag in the undetermined language
     };
+    std::string Segment_Tags_Tag_Values_Join(const std::string& Name, const tag::values& Values);
+    void Segment_Tags_Tag_Item_Fill(stream_t StreamKind, size_t StreamPos, const std::string& Name, const std::string& Value);
     std::vector<tag> Segment_Tags_Tag_List; // Per Tag element, the targets are known only when all tracks are parsed
     tags    Segment_Tags_Tag_Items; // Per target
     std::map<int64u, tagspertrack> Segment_Tags_Tag_Items_Editions; // Per EditionUID
     std::map<int64u, tagspertrack> Segment_Tags_Tag_Items_Attachments; // Per FileUID
+    std::map<std::string, std::set<std::string> > Segment_Tags_Tag_Titles_Values; // Per title with languages as shown, the texts without the language
     std::map<int64u, std::string> Segment_Tags_Tag_Titles_Tracks; // Per TrackUID, TITLE tag in the undetermined language, equivalent to the Name element
     std::map<int64u, std::string> Segment_Tags_Tag_Durations_Tracks; // Per TrackUID, DURATION tag in the undetermined language, written by libavformat
     std::map<int64u, std::string> Segment_Tags_Tag_Titles_Attachments; // Per FileUID, TITLE tag in the undetermined language, equivalent to the FileDescription element
     std::map<int64u, std::map<std::string, std::string> > Segment_Tags_Tag_Titles_Chapters; // Per ChapterUID and language, TITLE tag equivalent to the ChapString element in this language
     std::string  Segment_Tags_Tag_SimpleTag_TagString_Value;
-    std::string  Segment_Tags_Tag_SimpleTag_Language; // Of the SimpleTag at the first level
-    bool    Segment_Tags_Tag_SimpleTag_HasLanguageBCP47{};
-    size_t  Segment_Tags_Tag_SimpleTag_Title_Pos{(size_t)-1};
+    struct simpletag {
+        std::string Language;
+        bool HasLanguageBCP47{};
+        tag::values* Values{}; // Where its value is stored, at Pos, its language may come later
+        size_t Pos{};
+    };
+    std::vector<simpletag> Segment_Tags_Tag_SimpleTags; // Per nesting level, up to the current one
     string  AttachedFile_FileName;
     string  AttachedFile_FileMimeType;
     string  AttachedFile_FileDescription;
