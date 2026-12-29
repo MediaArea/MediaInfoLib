@@ -1872,8 +1872,14 @@ void File_DvDif::Errors_Stats_Update()
                     Video_StaNonZero=true; // Only if all from the same STA value
             size_t Audio_TotalErrors=0;
             size_t Audio_Errors_PerDseq[16]; //Per Dseq
-            int8u* MoreData=NULL;
-            size_t MoreData_Offset=0;
+            std::vector<int8u> MoreData; //Total size of the blocks (size_t), then the blocks: size of the content (1 byte), type (1 byte), content
+            auto MoreData_AddBlock=[&MoreData](int8u Type, size_t Size)
+            {
+                if (MoreData.empty())
+                    MoreData.resize(sizeof(size_t));
+                MoreData.push_back((int8u)Size);
+                MoreData.push_back(Type);
+            };
             if (Audio_Errors.empty())
             {
                 Event1.Audio_Data_Errors_Count=0;
@@ -1892,16 +1898,22 @@ void File_DvDif::Errors_Stats_Update()
                         bool Is16=(QU==(int8u)-1)?true:(QU==0);
                         if (!Values.empty() && (Values.size()>1 || *Values.begin()!=(0x8000>>(Is16?0:4))))
                         {
-                            if (!MoreData)
-                                MoreData=new int8u[4096] + sizeof(size_t); // TODO: more dynamic allocation
-                            MoreData[MoreData_Offset++]=2+Audio_Errors[ChannelGroup][Dseq].Values.size()*2; // Size of the block
-                            MoreData[MoreData_Offset++]=MediaInfo_Event_Analysis_Frame_AudioErrorValues; // Audio error value par channel group per Dseq
-                            MoreData[MoreData_Offset++]=ChannelGroup;
-                            MoreData[MoreData_Offset++]=Dseq;
-                            for (std::set<int16u>::iterator Value=Audio_Errors[ChannelGroup][Dseq].Values.begin(); Value!=Audio_Errors[ChannelGroup][Dseq].Values.end(); ++Value)
+                            const size_t Block_MaxCount=(0xFF-2)/2;
+                            size_t Remain=Values.size();
+                            size_t Block_Remain=0;
+                            for (std::set<int16u>::iterator Value=Values.begin(); Value!=Values.end(); ++Value)
                             {
-                                *((int16u*)(MoreData+MoreData_Offset))=*Value&0xFFFF;
-                                MoreData_Offset+=2;
+                                if (!Block_Remain)
+                                {
+                                    Block_Remain=Remain>Block_MaxCount?Block_MaxCount:Remain;
+                                    MoreData_AddBlock(MediaInfo_Event_Analysis_Frame_AudioErrorValues, 2+Block_Remain*2); // Audio error value par channel group per Dseq
+                                    MoreData.push_back((int8u)ChannelGroup);
+                                    MoreData.push_back((int8u)Dseq);
+                                }
+                                const int16u Value16=*Value;
+                                MoreData.insert(MoreData.end(), (const int8u*)&Value16, (const int8u*)&Value16+sizeof(Value16));
+                                Block_Remain--;
+                                Remain--;
                             }
                         }
                     }
@@ -1910,16 +1922,13 @@ void File_DvDif::Errors_Stats_Update()
                 Event1.Audio_Data_Errors_Count=16;
                 Event1.Audio_Data_Errors=Audio_Errors_PerDseq;
             }
-            if (!DirectionSpeed.empty())
+            for (size_t Pos=0; Pos<DirectionSpeed.size();)
             {
-                if (!MoreData)
-                    MoreData=new int8u[4096]+sizeof(size_t); // TODO: more dynamic allocation
-                MoreData[MoreData_Offset++]=DirectionSpeed.size();
-                MoreData[MoreData_Offset++]=MediaInfo_Event_Analysis_Frame_DirectionSpeed; // DirectionSpeed values
-                for (std::vector<int8u>::iterator DirectionSpeed_Item=DirectionSpeed.begin(); DirectionSpeed_Item!=DirectionSpeed.end(); ++DirectionSpeed_Item)
-                {
-                    MoreData[MoreData_Offset++]=*DirectionSpeed_Item;
-                }
+                const size_t Remain=DirectionSpeed.size()-Pos;
+                const size_t Block_Size=Remain>0xFF?0xFF:Remain;
+                MoreData_AddBlock(MediaInfo_Event_Analysis_Frame_DirectionSpeed, Block_Size); // DirectionSpeed values
+                MoreData.insert(MoreData.end(), DirectionSpeed.begin()+Pos, DirectionSpeed.begin()+Pos+Block_Size);
+                Pos+=Block_Size;
             }
             Event1.Captions_Errors=Captions_Flags[1]?1:0;
             Captions_Flags.reset(1);
@@ -1939,16 +1948,15 @@ void File_DvDif::Errors_Stats_Update()
             Event1.MoreFlags=MoreFlags;
             if (!FrameIsNotFake)
                 Event1.MoreFlags|=1<<3;
-            if (MoreData)
+            if (!MoreData.empty())
             {
-                Event1.MoreData=MoreData-sizeof(size_t);
-                *((size_t*)Event1.MoreData)=MoreData_Offset;
+                const size_t MoreData_Size=MoreData.size()-sizeof(size_t);
+                memcpy(MoreData.data(), &MoreData_Size, sizeof(size_t));
+                Event1.MoreData=MoreData.data();
             }
             Config->Event_Send(NULL, (const int8u*)&Event1, sizeof(MediaInfo_Event_DvDif_Analysis_Frame_1));
             Config->Event_Send(NULL, (const int8u*)&Event, sizeof(MediaInfo_Event_DvDif_Analysis_Frame_0));
             memset(BlockStatus, 0, Event1.BlockStatus_Count);
-            if (MoreData)
-                delete[] (MoreData-sizeof(size_t));
         #endif //MEDIAINFO_EVENTS
     }
 

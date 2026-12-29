@@ -8160,12 +8160,22 @@ void File_Adm::Streams_Fill()
         { \
             FieldName += ' '; \
             FieldName += FIELD; \
-            const auto& Previous = Retrieve(Stream_Audio, StreamPos_Last, FieldName.c_str()); \
-            if (!Previous.empty() && Previous != __T("Yes")) { \
-                List.insert(List.begin(), Previous); \
-            } \
         } \
         Fill(Stream_Audio, StreamPos_Last, FieldName.c_str(), List.Read(), FIELD == nullptr || List.size() > 1); \
+        } \
+
+    #define FILL_LOUDNESS(NAME) \
+        { \
+        ZtringList List; \
+        List.Separator_Set(0, " + "); \
+        FILL_START_SUB_OFFSET(NAME, loudnessMetadata, loudnessMetadata_Pos) \
+            for (const auto& Value : File_Adm_Private->Items[item_loudnessMetadata].Items[i].Elements[loudnessMetadata_integratedLoudness]) { \
+                if (!Value.empty()) { \
+                    List.push_back(Ztring().From_UTF8(Value.c_str())); \
+                } \
+            } \
+        } \
+        Fill(Stream_Audio, StreamPos_Last, (P + " IntegratedLoudness").c_str(), List.Read(), List.size() > 1); \
         } \
 
     #define LINK(NAME,FIELD,VECTOR,TARGET) \
@@ -8522,9 +8532,7 @@ void File_Adm::Streams_Fill()
         while (loudnessMetadata_Pos < File_Adm_Private->loudnessMetadata_Source.size() && File_Adm_Private->loudnessMetadata_Source[loudnessMetadata_Pos] != 'P') {
             loudnessMetadata_Pos++;
         }
-        FILL_START_SUB_OFFSET(audioProgramme, loudnessMetadata, loudnessMetadata_Pos)
-            FILL_E(loudnessMetadata, integratedLoudness, "IntegratedLoudness");
-        }
+        FILL_LOUDNESS(audioProgramme);
         LINK(audioProgramme, "Content", audioContentIDRef, audioContent);
         FILL_START_SUB_OFFSET(audioProgramme, authoringInformation, authoringInformation_Pos)
             //FILL_START_SUB_OFFSET(authoringInformation, referenceLayout, referenceLayout_Pos)
@@ -8636,9 +8644,7 @@ void File_Adm::Streams_Fill()
         while (loudnessMetadata_Pos < File_Adm_Private->loudnessMetadata_Source.size() && File_Adm_Private->loudnessMetadata_Source[loudnessMetadata_Pos] != 'C') {
             loudnessMetadata_Pos++;
         }
-        FILL_START_SUB_OFFSET(audioContent, loudnessMetadata, loudnessMetadata_Pos)
-            FILL_E(loudnessMetadata, integratedLoudness, "IntegratedLoudness");
-        }
+        FILL_LOUDNESS(audioContent);
         LINK(audioContent, "Object", audioObjectIDRef, audioObject);
         const Ztring& Label = Retrieve(StreamKind_Last, StreamPos_Last, (P + " Label").c_str());
         if (!Label.empty()) {
