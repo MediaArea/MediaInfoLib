@@ -280,7 +280,6 @@ struct element_details
         Element_Node_Data& operator=(const Element_Node_Data&);
         void operator=(const std::string& v);
         void operator=(const char* v);
-        void operator=(const Ztring& v);
         void operator=(const Element_Node_String& v); //Shared if not stored in the node
         void operator=(bool v);
         void operator=(int8u v);

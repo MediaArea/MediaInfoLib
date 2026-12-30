@@ -42,15 +42,15 @@ void File_Adpcm::Read_Buffer_Continue()
     Stream_Prepare(Stream_Audio);
     Fill(Stream_General, 0, Audio_Format, "ADPCM");
     Fill(Stream_General, 0, Audio_Codec, "ADPCM");
-    Ztring Profile, Firm;
-         if (Codec==__T("alaw") || Codec==__T("ALAW")) {Profile=__T("A-Law");}
-    else if (Codec==__T("ulaw") || Codec==__T("ULAW")) {Profile=__T("U-Law");}
-    else if (Codec==__T("ima4"))             {                     Firm=__T("IMA");}
-    else if (Codec==__T("6"))                {Profile=__T("A-Law");}
-    else if (Codec==__T("7"))                {Profile=__T("U-Law");}
-    else if (Codec==__T("102"))              {Profile=__T("A-Law");}
-    else if (Codec==__T("171"))              {Profile=__T("U-Law"); Firm=__T("Unisys");}
-    else if (Codec==__T("172"))              {Profile=__T("A-Law"); Firm=__T("Unisys");}
+    string Profile, Firm;
+         if (Codec=="alaw" || Codec=="ALAW") {Profile="A-Law";}
+    else if (Codec=="ulaw" || Codec=="ULAW") {Profile="U-Law";}
+    else if (Codec=="ima4")             {                     Firm="IMA";}
+    else if (Codec=="6")                {Profile="A-Law";}
+    else if (Codec=="7")                {Profile="U-Law";}
+    else if (Codec=="102")              {Profile="A-Law";}
+    else if (Codec=="171")              {Profile="U-Law"; Firm="Unisys";}
+    else if (Codec=="172")              {Profile="A-Law"; Firm="Unisys";}
 
     if (!Profile.empty())
         Fill(Stream_Audio, 0, Audio_Format_Profile, Profile);

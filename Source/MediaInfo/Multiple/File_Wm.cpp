@@ -84,7 +84,7 @@ File_Wm::File_Wm()
 void File_Wm::Streams_Finish()
 {
     //Encryption management
-    /*const Ztring& Encryption=Retrieve(Stream_General, 0, General_Encryption);
+    /*const string& Encryption=Retrieve_Value(Stream_General, 0, General_Encryption).To_UTF8();
     if (!Encryption.empty())
     {
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
@@ -98,7 +98,7 @@ void File_Wm::Streams_Finish()
     std::map<int16u, stream>::iterator Temp=Stream.begin();
     while (Temp!=Stream.end())
     {
-        for (std::map<std::string, ZenLib::Ztring>::iterator Info_Temp=Temp->second.Info.begin(); Info_Temp!=Temp->second.Info.end(); ++Info_Temp)
+        for (std::map<std::string, Variant>::iterator Info_Temp=Temp->second.Info.begin(); Info_Temp!=Temp->second.Info.end(); ++Info_Temp)
             Fill(Temp->second.StreamKind, Temp->second.StreamPos, Info_Temp->first.c_str(), Info_Temp->second, true);
 
         //Codec Info
@@ -141,13 +141,13 @@ void File_Wm::Streams_Finish()
              || TimeDiffs.begin()->first==1)
             {
                 if (Temp->second.AverageTimePerFrame>0)
-                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")?2:1)), 3, true);
+                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"?2:1)), 3, true);
             }
             else if (TimeDiffs.size()==1)
             {
                 Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate, 1000/((float64)TimeDiffs.begin()->first), 3, true);
                 if (Temp->second.AverageTimePerFrame>0)
-                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")?2:1)), 3, true);
+                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"?2:1)), 3, true);
             }
             else if (TimeDiffs.size()==2)
             {
@@ -160,13 +160,13 @@ void File_Wm::Streams_Finish()
                 float64 FrameRate_Real=1000/(((PresentationTime_Deltas_1_Value*PresentationTime_Deltas_1_Count)+(PresentationTime_Deltas_2_Value*PresentationTime_Deltas_2_Count))/(PresentationTime_Deltas_1_Count+PresentationTime_Deltas_2_Count));
                 Fill(Temp->second.StreamKind, Temp->second.StreamPos, Video_FrameRate, FrameRate_Real, 3, true);
                 if (Temp->second.AverageTimePerFrame>0)
-                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")?2:1)), 3, true);
+                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"?2:1)), 3, true);
             }
             else
             {
                 Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Mode, "VFR");
                 if (Temp->second.AverageTimePerFrame>0)
-                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")?2:1)), 3, true);
+                    Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"?2:1)), 3, true);
             }
         }
         if (Temp->second.AverageBitRate>0)
@@ -184,11 +184,11 @@ void File_Wm::Streams_Finish()
                     Temp->second.StreamKind=StreamKind_Last;
                     Temp->second.StreamPos=StreamPos_Last;
                 }
-            Ztring Format_Profile;
+            string Format_Profile;
             if (Temp->second.StreamKind==Stream_Video)
-                Format_Profile=Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format_Profile);
+                Format_Profile=Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format_Profile).To_UTF8();
             Finish(Temp->second.Parser);
-            if (Temp->second.Parser->Get(Stream_Video, 0, Video_Format)==__T("MPEG Video"))
+            if (Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video")
                 {
                     //Width/Height are junk
                     Clear(Stream_Video, Temp->second.StreamPos, Video_Width);
@@ -206,7 +206,7 @@ void File_Wm::Streams_Finish()
 
 
             Merge(*Temp->second.Parser, Temp->second.StreamKind, 0, Temp->second.StreamPos);
-            if (!Format_Profile.empty() && Format_Profile.find(Retrieve(Stream_Video, Temp->second.StreamPos, Video_Format_Profile))==0)
+            if (!Format_Profile.empty() && Format_Profile.find(Retrieve_Value(Stream_Video, Temp->second.StreamPos, Video_Format_Profile).To_UTF8())==0)
                 Fill(Stream_Video, Temp->second.StreamPos, Video_Format_Profile, Format_Profile, true);
         }
 
@@ -241,7 +241,7 @@ void File_Wm::Header_Parse()
             Size=File_Size-File_Offset;
 
         //Filling
-        Header_Fill_Code(Name.hi, Ztring().From_GUID(Name));
+        Header_Fill_Code2(Name.hi, To_Text_GUID(Name));
         Header_Fill_Size(Size);
     }
     else

@@ -132,8 +132,8 @@ private :
     //Helpers
     int16u Descriptors_Size;
     void Descriptors();
-    void ATSC_multiple_string_structure(Ztring &Value, const char* Info);
-    void SCTE_multilingual_text_string(int8u Size, Ztring &Value, const char* Info);
+    void ATSC_multiple_string_structure(std::string &Value, const char* Info);
+    void SCTE_multilingual_text_string(int8u Size, std::string &Value, const char* Info);
 
     //Items removal
     void program_number_Update();

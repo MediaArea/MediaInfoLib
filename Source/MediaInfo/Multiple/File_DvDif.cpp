@@ -456,7 +456,7 @@ void File_DvDif::Streams_Fill()
                     break;
         default   : ;
     }
-    Fill(Stream_Video, 0, Video_FrameRate, (system?25.000:(30000.0/1001))*FrameRate_Multiplicator);
+    Fill(Stream_Video, 0, Video_FrameRate, Variant::Fraction((system?25:30000)*(int)FrameRate_Multiplicator, system?1:1001));
     Fill(Stream_Video, 0, Video_FrameRate_Num, (system?25:30000)*(int)FrameRate_Multiplicator, 10, true);
     Fill(Stream_Video, 0, Video_FrameRate_Den, system?1:1001, 10, true);
     Fill(Stream_Video, 0, Video_FrameRate_Mode, "CFR");
@@ -499,13 +499,13 @@ void File_DvDif::Streams_Fill()
         switch (aspect)
         {
             case 0 :
-            case 4 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 4.0/3.0, 3, true); break;
+            case 4 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(4, 3), true); break;
             case 1 :
-            case 2 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 16.0/9.0, 3, true); break;
+            case 2 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(16, 9), true); break;
             case 7 : switch (ssyb_AP3)
                      {
-                        case 0 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 16.0/9.0, 3, true); break;
-                        case 7 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, 4.0/3.0, 3, true); break;
+                        case 0 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(16, 9), true); break;
+                        case 7 : Fill(Stream_Video, 0, Video_DisplayAspectRatio, Variant::Fraction(4, 3), true); break;
                         default: ; //No indication of aspect ratio?
                      }
                      break;
@@ -564,7 +564,7 @@ void File_DvDif::Streams_Fill()
         for (size_t Pos=0; Pos<Streams_Audio.size(); Pos++)
         {
             Stream_Prepare(Stream_Audio);
-            for (std::map<std::string, Ztring>::iterator Info=Streams_Audio[Pos]->Infos.begin(); Info!=Streams_Audio[Pos]->Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Streams_Audio[Pos]->Infos.begin(); Info!=Streams_Audio[Pos]->Infos.end(); ++Info)
                 Fill(Stream_Audio, StreamPos_Last, Info->first.c_str(), Info->second, true);
             if (IsSub)
                 Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, 0);
@@ -608,13 +608,13 @@ void File_DvDif::Streams_Fill()
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
         }
     }
-    else if (audio_locked && Retrieve(Stream_Video, 0, Video_Standard) == __T("PAL") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling) == __T("4:2:0"))
+    else if (audio_locked && Retrieve_Value(Stream_Video, 0, Video_Standard) == "PAL" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling) == "4:2:0")
     {
         Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DVCAM");
         Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "DVCAM");
         Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
     }
-    else if (audio_locked || (Retrieve(Stream_Video, 0, Video_Standard)==__T("PAL") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:1:1")))
+    else if (audio_locked || (Retrieve_Value(Stream_Video, 0, Video_Standard)=="PAL" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:1:1"))
     {
         Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DVCPRO");
         Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "DVCPRO");
@@ -656,7 +656,7 @@ void File_DvDif::Streams_Fill()
                 {
                     Stream_Prepare(Stream_Text);
                     Merge(*CC_Parsers[Pos], Stream_Text, Pos2, StreamPos_Last);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID, CC_Parsers[Pos]->Retrieve(Stream_Text, Pos2, Text_ID), true);
+                    Fill(Stream_Text, StreamPos_Last, Text_ID, CC_Parsers[Pos]->Retrieve_Value(Stream_Text, Pos2, Text_ID), true);
                 }
             }
     #endif //defined(MEDIAINFO_EIA608_YES)
@@ -1023,19 +1023,19 @@ size_t File_DvDif::Read_Buffer_Seek (size_t Method, int64u Value, int64u /*ID*/)
     if (!Duration_Detected)
     {
         MediaInfo_Internal MI;
-        MI.Option(__T("File_KeepInfo"), __T("1"));
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
+        MI.Option("File_KeepInfo", "1");
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
         size_t MiOpenResult=MI.Open(File_Name);
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-        if (!MiOpenResult || MI.Get(Stream_General, 0, General_Format)!=__T("DV"))
+        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
+        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="DV")
             return 0;
 
-        TotalFrames=Ztring(MI.Get(Stream_Video, 0, Video_FrameCount)).To_int64u();
-        int64u VideoBitRate=Ztring(MI.Get(Stream_Video, 0, Video_BitRate)).To_int64u();
+        TotalFrames=MI.Retrieve(Stream_Video, 0, Video_FrameCount).To_int64u();
+        int64u VideoBitRate=MI.Retrieve(Stream_Video, 0, Video_BitRate).To_int64u();
         if (VideoBitRate==0 || VideoBitRate>=50000000)
         {
             FSC_WasSet=true;
@@ -1043,7 +1043,7 @@ size_t File_DvDif::Read_Buffer_Seek (size_t Method, int64u Value, int64u /*ID*/)
         }
         else if (VideoBitRate>=30000000)
             FSC_WasSet=true;
-        float32 FrameRate=Ztring(MI.Get(Stream_Video, 0, Video_FrameRate)).To_float32();
+        float32 FrameRate=MI.Retrieve(Stream_Video, 0, Video_FrameRate).To_float32();
         if (FrameRate>=24.0 && FrameRate<26.0)
             DSF=system=true;
         if (FrameRate>=29.0 && FrameRate<31.0)
@@ -1098,7 +1098,7 @@ void File_DvDif::Header_Parse()
     if (AuxToAnalyze!=0x00)
     {
         SCT=(int8u)-1;
-        Header_Fill_Code(AuxToAnalyze, Ztring::ToZtring(AuxToAnalyze, 16));
+        Header_Fill_Code2(AuxToAnalyze, To_Text(AuxToAnalyze, 16));
         Header_Fill_Size(4);
         return;
     }
@@ -1467,9 +1467,9 @@ void File_DvDif::Element()
         case 0x65 : closed_captions(); break;
         case 0x70 : consumer_camera_1(); break;
         case 0x71 : consumer_camera_2(); break;
-        case 0xFF : Element_Name(Ztring().From_Number(PackType, 16));
+        case 0xFF : Element_Name1(To_Text(PackType, 16));
                     Skip_B4(                                    "Unused"); break;
-        default   : Element_Name(Ztring().From_Number(PackType, 16));
+        default   : Element_Name1(To_Text(PackType, 16));
                     Skip_B4(                                    "Unknown");
     }
     Element_End0();
@@ -1626,17 +1626,17 @@ void File_DvDif::audio_source()
             {
                 if (Streams_Audio[Pos]==NULL)
                     Streams_Audio[Pos]=new stream;
-                Streams_Audio[Pos]->Infos["ID"].From_Number(Pos);
-                Streams_Audio[Pos]->Infos["Format"]=__T("PCM");
-                Streams_Audio[Pos]->Infos["Codec"]=__T("PCM");
-                Streams_Audio[Pos]->Infos["BitRate_Mode"]=__T("CBR");
-                Streams_Audio[Pos]->Infos["Channel(s)"].From_Number(audio_source_stype==3?1:2);
-                Streams_Audio[Pos]->Infos["SamplingRate"].From_Number(Dv_Audio_SamplingRate[SamplingRate]);
-                Streams_Audio[Pos]->Infos["BitDepth"].From_Number(Dv_Audio_BitDepth[Resolution]);
-                Streams_Audio[Pos]->Infos["Format_Settings"] = __T("Big / Signed");
-                Streams_Audio[Pos]->Infos["Format_Settings_Endianness"]=__T("Big");
-                Streams_Audio[Pos]->Infos["Format_Settings_Sign"]=__T("Signed");
-                Streams_Audio[Pos]->Infos["BitRate"].From_Number((audio_source_stype==3?1:2)*Dv_Audio_SamplingRate[SamplingRate]*Dv_Audio_BitDepth[Resolution]);
+                Streams_Audio[Pos]->Infos["ID"]=Variant(Pos);
+                Streams_Audio[Pos]->Infos["Format"]="PCM";
+                Streams_Audio[Pos]->Infos["Codec"]="PCM";
+                Streams_Audio[Pos]->Infos["BitRate_Mode"]="CBR";
+                Streams_Audio[Pos]->Infos["Channel(s)"]=Variant(audio_source_stype==3?1:2);
+                Streams_Audio[Pos]->Infos["SamplingRate"]=Variant(Dv_Audio_SamplingRate[SamplingRate]);
+                Streams_Audio[Pos]->Infos["BitDepth"]=Variant(Dv_Audio_BitDepth[Resolution]);
+                Streams_Audio[Pos]->Infos["Format_Settings"] = "Big / Signed";
+                Streams_Audio[Pos]->Infos["Format_Settings_Endianness"]="Big";
+                Streams_Audio[Pos]->Infos["Format_Settings_Sign"]="Signed";
+                Streams_Audio[Pos]->Infos["BitRate"]=Variant((audio_source_stype==3?1:2)*Dv_Audio_SamplingRate[SamplingRate]*Dv_Audio_BitDepth[Resolution]);
             }
         }
     FILLING_END();
@@ -1881,10 +1881,10 @@ void File_DvDif::consumer_camera_1()
     if (Encoded_Library_Settings.empty())
     {
         //Not for the values without name (reserved or no info)
-        if (Dv_consumer_camera_1_ae_mode[ae_mode][0]) Encoded_Library_Settings+=__T("ae mode=")+Ztring(Dv_consumer_camera_1_ae_mode[ae_mode])+__T(" / ");
-        if (Dv_consumer_camera_1_wb_mode[wb_mode][0]) Encoded_Library_Settings+=__T("wb mode=")+Ztring(Dv_consumer_camera_1_wb_mode[wb_mode])+__T(" / ");
-        if (Dv_consumer_camera_1_white_balance(white_balance)[0]) Encoded_Library_Settings+=__T("white balance=")+Ztring(Dv_consumer_camera_1_white_balance(white_balance))+__T(" / ");
-        Encoded_Library_Settings+=__T("fcm=")+Ztring(Dv_consumer_camera_1_fcm[fcm]);
+        if (Dv_consumer_camera_1_ae_mode[ae_mode][0]) Encoded_Library_Settings+="ae mode="+string(Dv_consumer_camera_1_ae_mode[ae_mode])+" / ";
+        if (Dv_consumer_camera_1_wb_mode[wb_mode][0]) Encoded_Library_Settings+="wb mode="+string(Dv_consumer_camera_1_wb_mode[wb_mode])+" / ";
+        if (Dv_consumer_camera_1_white_balance(white_balance)[0]) Encoded_Library_Settings+="white balance="+string(Dv_consumer_camera_1_white_balance(white_balance))+" / ";
+        Encoded_Library_Settings+="fcm="+string(Dv_consumer_camera_1_fcm[fcm]);
     }
 }
 
@@ -1905,7 +1905,7 @@ void File_DvDif::consumer_camera_2()
     Skip_S1(8,                                                  "focal length");
     Skip_S1(1,                                                  "zen");
     Info_S1(3, zoom_U,                                          "units of e-zoom");
-    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1(__T("zoom=")+Ztring().From_Number(zoom_U+((float32)zoom_U)/10, 2));
+    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1("zoom="+To_Text(zoom_U+((float32)zoom_U)/10, 2));
     BS_End();
 }
 

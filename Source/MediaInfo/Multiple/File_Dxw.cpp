@@ -66,7 +66,7 @@ bool File_Dxw::FileHeader_Begin()
         if (Root)
         {
             const char* Attribute=Root->Attribute("xmlns");
-            if (Attribute==NULL || Ztring().From_UTF8(Attribute)!=__T("urn:digimetrics-xml-wrapper"))
+            if (Attribute==NULL || strcmp(Attribute, "urn:digimetrics-xml-wrapper"))
             {
                 Reject("DXW");
                 return false;
@@ -88,32 +88,32 @@ bool File_Dxw::FileHeader_Begin()
                     Attribute=Track->Attribute("file");
                     if (Attribute)
                     {
-                        Sequence->AddFileName(Ztring().From_UTF8(Attribute));
+                        Sequence->AddFileName(Text_FromUTF8(Attribute));
 
                         Attribute=Track->Attribute("type");
                         if (Attribute)
                         {
-                            Ztring StreamKind; StreamKind.From_UTF8(Attribute);
-                            if (StreamKind==__T("video"))
+                            string StreamKind=Text_FromUTF8(Attribute);
+                            if (StreamKind=="video")
                                  Sequence->StreamKind=Stream_Video;
-                            if (StreamKind==__T("audio"))
+                            if (StreamKind=="audio")
                                  Sequence->StreamKind=Stream_Audio;
-                            if (StreamKind==__T("data"))
+                            if (StreamKind=="data")
                                  Sequence->StreamKind=Stream_Text; //Not sure this is a right mapping, but this is only used when file is missing
                         }
 
                         Attribute=Track->Attribute("source");
                         if (Attribute)
                         {
-                            Ztring StreamKind; StreamKind.From_UTF8(Attribute);
-                            if (StreamKind==__T("main"))
+                            string StreamKind=Text_FromUTF8(Attribute);
+                            if (StreamKind=="main")
                                  Sequence->IsMain=true;
                         }
 
                         Attribute=Track->Attribute("default_timecode");
                         if (Attribute)
                         {
-                            Sequence->Config["File_DefaultTimeCode"].From_UTF8(Attribute);
+                            Sequence->Config["File_DefaultTimeCode"]=Text_FromUTF8(Attribute);
                         }
 
                         Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
@@ -122,17 +122,17 @@ bool File_Dxw::FileHeader_Begin()
                     Attribute=Track->Attribute("framerate");
                     if (Attribute)
                     {
-                        Sequence->FrameRate_Set(Ztring().From_UTF8(Attribute).To_float64());
+                        Sequence->FrameRate_Set(Variant(Attribute).To_float64());
 
                         Attribute=Track->Attribute("type");
                         if (Attribute)
                         {
-                            Ztring StreamKind; StreamKind.From_UTF8(Attribute);
-                            if (StreamKind==__T("video"))
+                            string StreamKind=Text_FromUTF8(Attribute);
+                            if (StreamKind=="video")
                                  Sequence->StreamKind=Stream_Video;
-                            if (StreamKind==__T("audio"))
+                            if (StreamKind=="audio")
                                  Sequence->StreamKind=Stream_Audio;
-                            if (StreamKind==__T("data"))
+                            if (StreamKind=="data")
                                  Sequence->StreamKind=Stream_Text; //Not sure this is a right mapping, but this is only used when file is missing
                         }
 
@@ -143,7 +143,7 @@ bool File_Dxw::FileHeader_Begin()
                             {
                                 Attribute=Frame->Attribute("file");
                                 if (Attribute)
-                                    Sequence->AddFileName(Ztring().From_UTF8(Attribute));
+                                    Sequence->AddFileName(Text_FromUTF8(Attribute));
                             }
 
                             Frame=Frame->NextSiblingElement();

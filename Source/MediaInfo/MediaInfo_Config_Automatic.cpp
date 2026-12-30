@@ -13,9 +13,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/PreComp.h"
-#include "ZenLib/ZtringListList.h"
-#include "ZenLib/InfoMap.h"
-#include "ZenLib/Translation.h"
+#include "MediaInfo/InfoTable.h"
 using namespace ZenLib;
 //---------------------------------------------------------------------------
 
@@ -23,10 +21,9 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_DefaultLanguage (Translation &Info)
+void MediaInfo_Config_DefaultLanguage (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "  Language_ISO639;en\n"
     "  Author_Email;Info@MediaArea.net\n"
     "  Author_Name;Zen\n"
@@ -1418,15 +1415,13 @@ void MediaInfo_Config_DefaultLanguage (Translation &Info)
     "Your system;Your system\n"
     "ZZ_Automatic_Percent;100\n"
     "ZZ_AutomaticLanguage_Percent;100\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Format (InfoMap &Info)
+void MediaInfo_Config_Format (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "AAF;;;M;Aaf;;aaf\n"
     "AIFF;;;M;Riff;Apple/SGI;aiff aifc aif;audio/x-aiff\n"
     "AMV;;;M;Riff;Chinese hack of AVI;amv;;http://en.wikipedia.org/wiki/AMV_video_format\n"
@@ -1624,15 +1619,13 @@ void MediaInfo_Config_Format (InfoMap &Info)
     "WTV;;;M;WTV;Windows Recorded TV Show;wtv;video/wtv\n"
     "VVC;;;V;Vvc;Versatile Video Coding;vvc h266 266;video/H266\n"
     "WebP;;;I;WebP;;webp;image/webp\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_General_Mpeg4 (InfoMap &Info)
+void MediaInfo_Config_CodecID_General_Mpeg4 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "M4V ;MP4\n"
     "isom;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media\n"
     "iso2;MP4;;;http://www.apple.com/quicktime/download/standalone.html;Base Media\n"
@@ -1730,15 +1723,13 @@ void MediaInfo_Config_CodecID_General_Mpeg4 (InfoMap &Info)
     "f4p ;MP4;;;;F4P\n"
     "f4a ;MP4;;;;F4A\n"
     "f4b ;MP4;;;;F4B\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Video_Matroska (InfoMap &Info)
+void MediaInfo_Config_CodecID_Video_Matroska (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "V_UNCOMPRESSED;RGB;;Raw uncompressed video frames\n"
     "V_AV1;AV1;;;http://aomedia.org/\n"
     "V_AV2;AV2;;;http://aomedia.org/\n"
@@ -1769,15 +1760,13 @@ void MediaInfo_Config_CodecID_Video_Matroska (InfoMap &Info)
     "V_THEORA;Theora;;;http://www.theora.org\n"
     "V_VP8;VP8;;;http://www.webmproject.org/\n"
     "V_VP9;VP9;;;http://www.webmproject.org/\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Video_Mpeg4 (InfoMap &Info)
+void MediaInfo_Config_CodecID_Video_Mpeg4 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "2vuy;YUV;;;;;;YUV;4:2:2;8\n"
     "2Vuy;YUV;;;;;;YUV;4:2:2\n"
     "8BPS;RGB;;;;;;RGB;8:8:8\n"
@@ -2008,29 +1997,25 @@ void MediaInfo_Config_CodecID_Video_Mpeg4 (InfoMap &Info)
     "yuvs;YUV;;;;;;YUV;4:2:2\n"
     "yuvu;YUV;;;;;;YUV;4:2:2\n"
     "yuvx;YUV;;;;;;YUV;4:2:2\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Video_Real (InfoMap &Info)
+void MediaInfo_Config_CodecID_Video_Real (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "RV10;RealVideo 1;;Based on H.263, Real Player 5;http://www.real.com\n"
     "RV13;RealVideo 1.3;;Based on H.263, Real Player 5;http://www.real.com\n"
     "RV20;RealVideo 2;;Based on H.263, Real Player 6;http://www.real.com\n"
     "RV30;RealVideo 3;;Between H.263 and AVC (H.264), Real Player 8;http://www.real.com\n"
     "RV40;RealVideo 4;;Based on AVC (H.264), Real Player 9;http://www.real.com\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Video_Riff (InfoMap &Info)
+void MediaInfo_Config_CodecID_Video_Riff (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "0x00000000;RGB;;Basic Windows bitmap format. 1, 4 and 8 bpp versions are palettised. 16, 24 and 32bpp contain raw RGB samples;http://www.fourcc.org/indexrgb.htm\n"
     "0x01000000;RLE;;Run length encoded 8bpp RGB image;http://www.fourcc.org/indexrgb.htm\n"
     "0x02000010;MPEG Video;;;;;;YUV;4:2:0\n"
@@ -2756,15 +2741,13 @@ void MediaInfo_Config_CodecID_Video_Riff (InfoMap &Info)
     "ZMBV;Zip;;Zip Motion Blocks Video\n"
     "ZPEG;Video Zipper;;Metheus Video Zipper\n"
     "ZYGO;ZyGo;;ZyGo Video\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Audio_Matroska (InfoMap &Info)
+void MediaInfo_Config_CodecID_Audio_Matroska (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "A_MPEG/L1;MPEG Audio;MP1;;http://www.iis.fraunhofer.de/amm/index.html\n"
     "A_MPEG/L2;MPEG Audio;MP2;;http://www.iis.fraunhofer.de/amm/index.html\n"
     "A_MPEG/L3;MPEG Audio;MP3;;http://www.iis.fraunhofer.de/amm/index.html\n"
@@ -2801,15 +2784,13 @@ void MediaInfo_Config_CodecID_Audio_Matroska (InfoMap &Info)
     "A_AAC/MPEG4/SSR;AAC\n"
     "A_AAC/MPEG4/LTP;AAC\n"
     "A_ALAC;ALAC;;Apple Lossless Audio Codec;http://www.apple.com/quicktime/download/standalone.html\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Audio_Mpeg4 (InfoMap &Info)
+void MediaInfo_Config_CodecID_Audio_Mpeg4 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     ".mp3;MPEG Audio\n"
     "23ni;PCM\n"
     "42n1;PCM\n"
@@ -2879,15 +2860,13 @@ void MediaInfo_Config_CodecID_Audio_Mpeg4 (InfoMap &Info)
     "VAPC;ADPCM;Nintendo 64;VADPCM\n"
     "vdva;PCM;;;http://www.apple.com/quicktime/download/standalone.html\n"
     "WMA2;WMA;;Windows Media Audio;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;Version 2\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Audio_Real (InfoMap &Info)
+void MediaInfo_Config_CodecID_Audio_Real (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "14.4;VSELP;;Real Player 1;http://www.real.com\n"
     "14_4;VSELP;;Real Player 1;http://www.real.com\n"
     "28.8;G.728;;Real Player 2;http://www.real.com\n"
@@ -2904,15 +2883,13 @@ void MediaInfo_Config_CodecID_Audio_Real (InfoMap &Info)
     "rtrc;RealAudio 8;;;http://www.real.com\n"
     "sipr;ACELP;;Real Player 4;http://www.real.com\n"
     "whrl;RealAudio Multi-Channel;;Real Audio Multi-Channel;http://www.real.com\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Audio_Riff (InfoMap &Info)
+void MediaInfo_Config_CodecID_Audio_Riff (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "0\n"
     "1;PCM;;;http://www.microsoft.com/windows/\n"
     "2;ADPCM;;;http://www.microsoft.com/windows/\n"
@@ -3157,15 +3134,13 @@ void MediaInfo_Config_CodecID_Audio_Riff (InfoMap &Info)
     "AD98D184-AAC3-11D0-A41C-00A0C9223196;VC\n"
     "05589F81-C356-11CE-BF01-00AA0055595A;WaveFormatEx\n"
     "518590A2-A184-11D0-8522-00C04FD9BAF3;DSound\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Text_Matroska (InfoMap &Info)
+void MediaInfo_Config_CodecID_Text_Matroska (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "S_ASS;ASS;;Advanced Sub Station Alpha\n"
     "S_DVBSUB;DVB Subtitle;;Picture based subtitle format used on DVBs\n"
     "S_KATE;KATE;;Karaoke And Text Encapsulation\n"
@@ -3180,15 +3155,13 @@ void MediaInfo_Config_CodecID_Text_Matroska (InfoMap &Info)
     "S_VOBSUB;VobSub;;Picture based subtitle format used on DVDs\n"
     "S_HDMV/PGS;PGS;;Picture based subtitle format used on BDs/HD-DVDs\n"
     "S_HDMV/TEXTST;TEXTST;;Text based subtitle format used on BDs\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Text_Mpeg4 (InfoMap &Info)
+void MediaInfo_Config_CodecID_Text_Mpeg4 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "c608;EIA-608\n"
     "c708;EIA-708\n"
     "subp;VobSub;;The same subtitle format used on DVDs\n"
@@ -3197,38 +3170,32 @@ void MediaInfo_Config_CodecID_Text_Mpeg4 (InfoMap &Info)
     "dfxp;TTML\n"
     "tx3g;Timed text;;;http://www.apple.com/quicktime/download/standalone.html\n"
     "enct;(Encrypted)\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Text_Riff (InfoMap &Info)
+void MediaInfo_Config_CodecID_Text_Riff (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "DXSB;DivX Subtitle;;Subtitle in AVI from DivX networks;http://www.divx.com\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_CodecID_Other_Mpeg4 (InfoMap &Info)
+void MediaInfo_Config_CodecID_Other_Mpeg4 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "mebx;Timed Metadata Sample\n"
     "rtp ;RTP\n"
     "Ovbi;Omneon VBI\n"
     "it35;ITU-T T.35\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Codec (InfoMap &Info)
+void MediaInfo_Config_Codec (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     " BIT;RGB;4CC;V;RGB;;Uncompressed\n"
     " JPG;JPEG;4CC;V;JPEG\n"
     " PNG;PNG;4CC;V;RGB\n"
@@ -4315,15 +4282,13 @@ void MediaInfo_Config_Codec (InfoMap &Info)
     "S_VOBSUB;VobSub;Mk;T;;;Picture based subtitle format used on DVDs\n"
     "S_HDMV/PGS;PGS;Mk;T;;;Picture based subtitle format used on BDs/HD-DVDs\n"
     "S_HDMV/TEXTST;TEXTST;Mk;T;;;Text based subtitle format used on BDs\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Generic (ZtringListList &Info)
+void MediaInfo_Config_Generic (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Format\n"
     "Format/String\n"
     "Format/Info\n"
@@ -4459,15 +4424,13 @@ void MediaInfo_Config_Generic (ZtringListList &Info)
     "Language\n"
     "ServiceName\n"
     "ServiceProvider\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_General (ZtringListList &Info)
+void MediaInfo_Config_General (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -4828,15 +4791,13 @@ void MediaInfo_Config_General (ZtringListList &Info)
     "Played_Count;;;Y YIY\n"
     "EPG_Positions_Begin;;;N YIY\n"
     "EPG_Positions_End;;;N YIY\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Video (ZtringListList &Info)
+void MediaInfo_Config_Video (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -5236,15 +5197,13 @@ void MediaInfo_Config_Video (ZtringListList &Info)
     "MaxFALL_Original;; cd/m2;N NTY\n"
     "MaxFALL_Original/String;;;Y NTN\n"
     "MaxFALL_Original_Source;;;N NTY\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Audio (ZtringListList &Info)
+void MediaInfo_Config_Audio (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -5530,15 +5489,13 @@ void MediaInfo_Config_Audio (ZtringListList &Info)
     "Encoded_Date;;;Y YTY\n"
     "Tagged_Date;;;Y YTY\n"
     "Encryption;;;Y YTY\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Text (ZtringListList &Info)
+void MediaInfo_Config_Text (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -5844,15 +5801,13 @@ void MediaInfo_Config_Text (ZtringListList &Info)
     "Lines_MaxCharacterCount;;;Y YTY\n"
     "FirstDisplay_Delay_Frames;;;Y YTY\n"
     "FirstDisplay_Type;;;Y YTY\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Other (ZtringListList &Info)
+void MediaInfo_Config_Other (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -6046,15 +6001,13 @@ void MediaInfo_Config_Other (ZtringListList &Info)
     "Forced/String;;;Y NT\n"
     "AlternateGroup;;Yes;N YTY\n"
     "AlternateGroup/String;;;Y NT\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Image (ZtringListList &Info)
+void MediaInfo_Config_Image (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -6237,15 +6190,13 @@ void MediaInfo_Config_Image (ZtringListList &Info)
     "MaxFALL_Original;; cd/m2;N NTY\n"
     "MaxFALL_Original/String;;;Y NTN\n"
     "MaxFALL_Original_Source;;;N NTY\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Menu (ZtringListList &Info)
+void MediaInfo_Config_Menu (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Count;;;N NI\n"
     "Status;;;N NI\n"
     "StreamCount;;;N NI\n"
@@ -6347,15 +6298,13 @@ void MediaInfo_Config_Menu (ZtringListList &Info)
     "AlternateGroup/String;;;Y NT\n"
     "Chapters_Pos_Begin;;;N NI\n"
     "Chapters_Pos_End;;;N NI\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Iso639_1 (InfoMap &Info)
+void MediaInfo_Config_Iso639_1 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "aar;aa\n"
     "abk;ab\n"
     "ave;ae\n"
@@ -6565,15 +6514,13 @@ void MediaInfo_Config_Iso639_1 (InfoMap &Info)
     "chi;zh\n"
     "zho;zh\n"
     "zul;zu\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Iso639_2 (InfoMap &Info)
+void MediaInfo_Config_Iso639_2 (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "aa;aar\n"
     "ab;abk\n"
     "ae;ave\n"
@@ -6783,15 +6730,13 @@ void MediaInfo_Config_Iso639_2 (InfoMap &Info)
     "zh;chi\n"
     "zh;zho\n"
     "zu;zul\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Library_DivX (InfoMap &Info)
+void MediaInfo_Config_Library_DivX (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Main source;http://xmm.sourceforge.net/DivX5-6_Xvid_Bitstream_version.php\n"
     "413;5.0.0;2002-03-04\n"
     "450;5.0.1;2002-04-09\n"
@@ -6858,15 +6803,13 @@ void MediaInfo_Config_Library_DivX (InfoMap &Info)
     "2676;6.8.3-6.8.4;2008-06-07\n"
     "2816;6.8.5;2009-08-20\n"
     "2851;6.8.5;2009-08-20\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Library_XviD (InfoMap &Info)
+void MediaInfo_Config_Library_XviD (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Main source;http://xmm.sourceforge.net/DivX5-6_Xvid_Bitstream_version.php\n"
     "1;0.0.01;2002-10-17\n"
     "2;0.0.02;2002-10-30\n"
@@ -6919,25 +6862,21 @@ void MediaInfo_Config_Library_XviD (InfoMap &Info)
     "49;1.2.0.dev49\n"
     "50;1.2.1;2008-12-04\n"
     "55;1.3.0.dev55\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Library_MainConcept_Avc (InfoMap &Info)
+void MediaInfo_Config_Library_MainConcept_Avc (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "2.0.1889;2.0.1889;2006-01-11\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Library_VorbisCom (InfoMap &Info)
+void MediaInfo_Config_Library_VorbisCom (InfoTable &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "Main source;http://wiki.hydrogenaudio.org/index.php?title=Recommended_Ogg_Vorbis\n"
     "Xiphophorus libVorbis I 20000508;1.0 Beta 1/2;2000-05-08\n"
     "Xiphophorus libVorbis I 20001031;1.0 Beta 3;2000-10-31\n"
@@ -6968,23 +6907,20 @@ void MediaInfo_Config_Library_VorbisCom (InfoMap &Info)
     "AO aoTuV pre-beta5 [20060321] (based on Xiph.Org's libVorbis);Beta 5 (preBeta);2006-03-21\n"
     "AO aoTuV b5 [20061024] (based on Xiph.Org's libVorbis);Beta 5;2006-10-24\n"
     "Xiph.Org libVorbis I 20070622;1.2;2007-06-22\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 //---------------------------------------------------------------------------
-void MediaInfo_Config_Summary (ZtringListList &Info)
+void MediaInfo_Config_Summary (text_table &Info)
 {
-    Info.Separator_Set(0, __T("\n"));
-    Info.Write(Ztring().From_UTF8(
+    InfoTable_Write(Info,
     "General;[%Format/String%][ (%Format_Profile%)][ (%Format_Commercial_IfAny%)]$if(%Format/String%,$: $)%FileSize/String%[, %Duration/String%]$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"
     "Video;[%Language/String%, ][%BitRate/String%$if(%BitRate_Nominal/String%, \\(%BitRate_Nominal/String%\\)), ][%Width%*][%Height%][ (%DisplayAspectRatio/String%), ][$at$ %FrameRate/String%, ][%Format/String%][ (%CodecID/Hint%)][ (%Standard%)]$if(%MuxingMode%, \\(%MuxingMode%\\))$if(%Format_Version%, \\(%Format_Version%\\))$if(%Format_Profile%, \\(%Format_Profile%\\))$if(%Format_Settings%, \\(%Format_Settings%\\))[ (%Format_Commercial_IfAny%)][, %HDR_Format_Commercial%]$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"
     "Audio;[%Language/String%, ][%BitRate/String%$if(%BitRate_Nominal/String%, \\(%BitRate_Nominal/String%\\)), ][%SamplingRate/String%, ][%BitDepth/String%, ][%Channel(s)_Original/String%  / ][%Channel(s)/String%, ][%Format/String%][ (%CodecID/Hint%)]$if(%MuxingMode%, \\(%MuxingMode%\\))$if(%Format_Version%, \\(%Format_Version%\\))$if(%Format_Profile%, \\(%Format_Profile%\\))$if(%Format_Settings%, \\(%Format_Settings%\\))[ (%Format_Commercial_IfAny%)][, %NumberOfProgrammes% programmes][, %NumberOfObjects% objects][, %NumberOfPresentations% presentations][, %NumberOfSubstreams% substreams][ (%AdmProfile_Format% ADM profile)]$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"
     "Text;[%Language/String%, ][%Format/String%][ (%Format_Commercial_IfAny%)]$if(%MuxingMode%, \\(%MuxingMode%\\))$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"
     "Image;[%Language/String%, ][%Width%*][%Height%][ (%DisplayAspectRatio/String%)][, %Format/String%]$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"
     "Chapters;[%Language/String%, ]%Total% chapters[, %Format/String%][ (%Format_Commercial_IfAny%)]$if(%ConformanceErrors%, \\(%ConformanceErrors% conformance errors\\))$if(%ConformanceWarnings%, \\(%ConformanceWarnings% conformance warnings\\))\n"
-    ));
-    Info.Separator_Set(0, ZenLib::EOL);
+    );
 }
 
 } //NameSpace

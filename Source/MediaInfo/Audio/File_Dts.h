@@ -192,7 +192,7 @@ private :
         NumberOfDynamicObjects,
         data_Max,
     };
-    ZtringList Data[data_Max];
+    std::vector<std::string> Data[data_Max];
     int8u  Core_Core_AMODE;
     int8u  Core_Core_LFF;
     int8u  Core_XCh_AMODE;

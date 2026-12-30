@@ -132,7 +132,7 @@ bool File_Au::FileHeader_Begin()
 void File_Au::FileHeader_Parse()
 {
     //Parsing
-    Ztring arbitrary;
+    string arbitrary;
     int32u data_start, data_size, sample_format, sample_rate, channels;
     Skip_B4(                                                    "Magic");
     Get_B4 (data_start,                                         "data_start");

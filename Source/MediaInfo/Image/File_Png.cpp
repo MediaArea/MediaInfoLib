@@ -223,8 +223,8 @@ void File_Png::Streams_Finish()
         Fill(StreamKind, 0, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str(), Unlimited, true, true);
         auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
         Fill(StreamKind, 0, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str(), Unlimited, true, true);
-        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve(StreamKind, 0, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
+        string ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
+        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve_Value(StreamKind, 0, "ColorSpace").To_UTF8()) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
             Fill(StreamKind, 0, "ColorSpace", ColorSpace, true);
         Fill(StreamKind, 0, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1), Unlimited, true, true);
     }
@@ -257,7 +257,7 @@ void File_Png::Streams_Finish()
         //In the gain map image, or in this image if it is the gain map image
         size_t GainMap_StreamPos = 0;
         for (size_t StreamPos = Count_Get(Stream_Image); StreamPos--;) {
-            if (Retrieve(Stream_Image, StreamPos, Image_Type) == __T("Gain map")) {
+            if (Retrieve_Value(Stream_Image, StreamPos, Image_Type) == "Gain map") {
                 GainMap_StreamPos = StreamPos;
                 break;
             }
@@ -361,7 +361,7 @@ void File_Png::Header_Parse()
     if (Chunk_Type==Elements::IDAT)
         Element_ThisIsAList(); // No need of the content
     Header_Fill_Size(12+Length); //+4 for CRC
-    Header_Fill_Code(Chunk_Type, Ztring().From_CC4(Chunk_Type));
+    Header_Fill_Code2(Chunk_Type, To_Text_CC4(Chunk_Type));
 }
 
 //---------------------------------------------------------------------------
@@ -596,14 +596,14 @@ void File_Png::acTL()
             if (StreamKind == Stream_Image) {
                 StreamKind = Stream_Video;
                 Stream_Prepare(StreamKind);
-                Fill(StreamKind, 0, "Format_Settings_Packing", Retrieve(Stream_Image, 0, "Format_Settings_Packing"));
-                Fill(StreamKind, 0, "Format_Settings", Retrieve(Stream_Image, 0, "Format_Settings"));
-                Fill(StreamKind, 0, "Width", Retrieve(Stream_Image, 0, "Width"));
-                Fill(StreamKind, 0, "Height", Retrieve(Stream_Image, 0, "Height"));
-                Fill(StreamKind, 0, "ColorSpace", Retrieve(Stream_Image, 0, "ColorSpace"));
-                Fill(StreamKind, 0, "BitDepth", Retrieve(Stream_Image, 0, "BitDepth"));
-                Fill(StreamKind, 0, "PixelAspectRatio", Retrieve(Stream_Image, 0, "PixelAspectRatio"));
-                Fill(StreamKind, 0, "Format_Compression", Retrieve(Stream_Image, 0, "Format_Compression"));
+                Fill(StreamKind, 0, "Format_Settings_Packing", Retrieve_Value(Stream_Image, 0, "Format_Settings_Packing"));
+                Fill(StreamKind, 0, "Format_Settings", Retrieve_Value(Stream_Image, 0, "Format_Settings"));
+                Fill(StreamKind, 0, "Width", Retrieve_Value(Stream_Image, 0, "Width"));
+                Fill(StreamKind, 0, "Height", Retrieve_Value(Stream_Image, 0, "Height"));
+                Fill(StreamKind, 0, "ColorSpace", Retrieve_Value(Stream_Image, 0, "ColorSpace"));
+                Fill(StreamKind, 0, "BitDepth", Retrieve_Value(Stream_Image, 0, "BitDepth"));
+                Fill(StreamKind, 0, "PixelAspectRatio", Retrieve_Value(Stream_Image, 0, "PixelAspectRatio"));
+                Fill(StreamKind, 0, "Format_Compression", Retrieve_Value(Stream_Image, 0, "Format_Compression"));
                 Stream_Erase(Stream_Image, 0);
             }
             isAPNG = true;
@@ -659,7 +659,7 @@ void File_Png::cICP()
 void File_Png::cLLI()
 {
     //Parsing
-    Ztring MaxCLL, MaxFALL;
+    string MaxCLL, MaxFALL;
     Get_LightLevel(MaxCLL, MaxFALL, 10000);
 
     FILLING_BEGIN();
@@ -879,11 +879,11 @@ void File_Png::iCCP()
 //---------------------------------------------------------------------------
 void File_Png::mDCV()
 {
-    Ztring MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
+    string MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
     Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance, MdcvFormat_Png);
 
     FILLING_BEGIN();
-        Fill_HDR_Format(StreamKind_Last, StreamPos_Last, {{"HDR_Format", __T("SMPTE ST 2086")}, {"HDR_Format_Compatibility", __T("HDR10")}}, false); //After the dynamic metadata
+        Fill_HDR_Format(StreamKind_Last, StreamPos_Last, {{"HDR_Format", "SMPTE ST 2086"}, {"HDR_Format_Compatibility", "HDR10"}}, false); //After the dynamic metadata
         Fill(StreamKind_Last, StreamPos_Last, "MasteringDisplay_ColorPrimaries", MasteringDisplay_ColorPrimaries);
         Fill(StreamKind_Last, StreamPos_Last, "MasteringDisplay_Luminance", MasteringDisplay_Luminance);
     FILLING_END();
@@ -904,7 +904,7 @@ void File_Png::pHYs()
         if (X && Y)
         {
             Clear(StreamKind_Last, 0, "DisplayAspectRatio");
-            Fill(StreamKind_Last, 0, "PixelAspectRatio", ((float32)Y) / X, 3, true);
+            Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant(Y)/X, true);
         }
     FILLING_END()
 
@@ -989,7 +989,7 @@ void File_Png::tIME()
 void File_Png::Textual(bitset8 Method)
 {
     //Parsing
-    Ztring Keyword, Language, Text;
+    string Keyword, Language, Text;
     size_t Zero=(size_t)Element_Offset;
     for (; Zero<Element_Size; Zero++)
         if (!Buffer[Buffer_Offset+Zero])
@@ -1081,9 +1081,9 @@ void File_Png::Textual(bitset8 Method)
             auto Buffer_Size=(size_t)strm.total_out;
             inflateEnd(&strm);
             if (Method[IsUTF8])
-                Text.From_UTF8(Buffer, Buffer_Size);
+                Text=Text_FromUTF8(Buffer, Buffer_Size);
             else
-                Text.From_ISO_8859_1(Buffer, Buffer_Size);
+                Text=Text_FromISO_8859_1(Buffer, Buffer_Size);
             inflateEnd(&strm);
             delete[](strm.next_out - strm.total_out);
         }
@@ -1102,13 +1102,13 @@ void File_Png::Textual(bitset8 Method)
     }
 
     FILLING_BEGIN()
-        auto Keyword_UTF8=Keyword.To_UTF8();
+        auto Keyword_UTF8=Keyword;
         for (const auto& Key : Keywords_Mapping)
         {
             if (Keyword_UTF8==Key[0])
                 Keyword_UTF8=Key[1];
         }
-        if (Keyword_UTF8=="Comment" && Text.rfind(__T("Created with "), 0)==0) //Some tools e.g. GIMP do that
+        if (Keyword_UTF8=="Comment" && Text.rfind("Created with ", 0)==0) //Some tools e.g. GIMP do that
         {
             Keyword_UTF8="Encoded_Application";
             Text.erase(0, 13);
@@ -1116,7 +1116,7 @@ void File_Png::Textual(bitset8 Method)
         if (Keyword_UTF8=="XML:com.adobe.xmp")
         {
             #if defined(MEDIAINFO_XMP_YES)
-            auto Text_UTF8=Text.To_UTF8();
+            auto Text_UTF8=Text;
             File_Xmp MI;
             MI.NoTrace = true; //Already have trace (Text string) from above
             Open_Buffer_Init(&MI, Text_UTF8.size());
@@ -1129,11 +1129,11 @@ void File_Png::Textual(bitset8 Method)
         }
         else if (Keyword_UTF8.rfind("Raw profile type ", 0) == 0)
         {
-            Decode_RawProfile(Text.To_UTF8().c_str(), Text.To_UTF8().size(), Keyword_UTF8.substr(17));
+            Decode_RawProfile(Text.c_str(), Text.size(), Keyword_UTF8.substr(17));
             Text.clear();
         }
         else if (!Language.empty())
-            Text.insert(0, __T('(')+Language+__T(')'));
+            Text.insert(0, '('+Language+')');
         Fill(Stream_General, 0, Keyword_UTF8.c_str(), Text);
     FILLING_END()
 }

@@ -31,6 +31,41 @@
 #endif //MEDIAINFO_EVENTS
 using namespace std;
 //---------------------------------------------------------------------------
+static vector<vector<string> > SubRip_Events(const string& Text) // Lines per event, only the empty events and lines at the end are missing
+{
+    vector<vector<string> > Events;
+    size_t Event=0, Line=0;
+    for (size_t Pos=0; Pos<Text.size();)
+    {
+        if (Text[Pos]=='\n')
+        {
+            if (Pos+1<Text.size() && Text[Pos+1]=='\n')
+            {
+                Pos+=2;
+                Event++;
+                Line=0;
+            }
+            else
+            {
+                Pos++;
+                Line++;
+            }
+            continue;
+        }
+        size_t End=Text.find('\n', Pos);
+        if (End==string::npos)
+            End=Text.size();
+        if (Event>=Events.size())
+            Events.resize(Event+1);
+        if (Line>=Events[Event].size())
+            Events[Event].resize(Line+1);
+        Events[Event][Line].assign(Text, Pos, End-Pos);
+        Pos=End;
+    }
+    return Events;
+}
+
+//---------------------------------------------------------------------------
 
 namespace MediaInfoLib
 {
@@ -306,35 +341,37 @@ bool File_SubRip::FileHeader_Begin()
         return false;
     }
 
-    ZtringListList List;
-    List.Separator_Set(0, __T("\n\n"));
-    List.Separator_Set(1, __T("\n"));
-
     if (Buffer_Size>=3
      && Buffer[0]==0xEF
      && Buffer[1]==0xBB
      && Buffer[2]==0xBF)
         HasBOM=true;
     bool IsLocal=false;
-    Ztring Temp;
-    Temp.From_UTF8((const char*)Buffer+(HasBOM?3:0), (Buffer_Size>MaxSize?MaxSize:Buffer_Size)-(HasBOM?3:0));
-    if (Temp.empty())
+    const auto Get_Events=[&](size_t Size) //Events are separated by an empty line
     {
-        #ifdef WINDOWS
-        Temp.From_Local((const char*)Buffer+(HasBOM?3:0), (Buffer_Size>MaxSize?MaxSize:Buffer_Size)-(HasBOM?3:0)); // Trying from local code page
-        #else //WINDOWS
-        Temp.From_ISO_8859_1((const char*)Buffer+(HasBOM?3:0), (Buffer_Size>MaxSize?MaxSize:Buffer_Size)-(HasBOM?3:0));
-        #endif //WINDOWS
-        IsLocal=true;
-    }
-    Temp.FindAndReplace(__T("\r\n"), __T("\n"), 0, Ztring_Recursive);
-    Temp.FindAndReplace(__T("\r"), __T("\n"), 0, Ztring_Recursive);
-    List.Quote_Set(__T("\r")); // Should be empty string for indicating that there is no quote sepcial char, but old versions of ZenLib are buggy
-    List.Write(Temp);
-    Temp = List.Read();
+        const char* Text=(const char*)Buffer+(HasBOM?3:0);
+        Size-=HasBOM?3:0;
+        string Temp;
+        if (!IsLocal)
+        {
+            Temp=Text_FromUTF8(Text, Size);
+            if (Temp.empty() && !Status[IsAccepted])
+                IsLocal=true;
+        }
+        if (IsLocal)
+            #ifdef WINDOWS
+            Temp=Text_FromLocal(Text, Size); // Trying from local code page
+            #else //WINDOWS
+            Temp=Text_FromISO_8859_1(Text, Size);
+            #endif //WINDOWS
+        Text_Replace_All(Temp, "\r\n", "\n");
+        Text_Replace_All(Temp, "\r", "\n");
+        return SubRip_Events(Temp);
+    };
+    vector<vector<string> > List=Get_Events(Buffer_Size>MaxSize?MaxSize:Buffer_Size);
 
-    Ztring const& First=List(0, 0);
-    if (First.rfind(__T("WEBVTT"))==0 && (First.size()==6 || First[6]==' ' || First[6]=='\t'))
+    const string First=List.empty() || List[0].empty()?string():List[0][0];
+    if (First.rfind("WEBVTT")==0 && (First.size()==6 || First[6]==' ' || First[6]=='\t'))
         IsVTT=true;
 
     if (!IsVTT)
@@ -344,7 +381,8 @@ bool File_SubRip::FileHeader_Begin()
         int64u Number=1;
         for (size_t Pos=0; Pos<List.size(); Pos++)
         {
-            int64u NewNumber=List(Pos, 0).To_int64u();
+            const auto& Event_Lines=List[Pos];
+            int64u NewNumber=Event_Lines.empty()?0:Variant(Event_Lines[0]).To_int64u();
             if (NewNumber==Number)
                 IsOk++;
             else
@@ -354,7 +392,7 @@ bool File_SubRip::FileHeader_Begin()
             }
             Number++;
 
-            if (List(Pos, 1).size()>22 && List(Pos, 1)[2]==__T(':') && List(Pos, 1)[5]==__T(':') && List(Pos, 1).find(__T(" --> "))!=string::npos)
+            if (Event_Lines.size()>1 && Event_Lines[1].size()>22 && Event_Lines[1][2]==':' && Event_Lines[1][5]==':' && Event_Lines[1].find(" --> ")!=string::npos)
                 IsOk++;
             else
                 IsNok++;
@@ -382,17 +420,7 @@ bool File_SubRip::FileHeader_Begin()
         Fill(Stream_Text, 0, "Codec", IsVTT?"WebVTT":"SubRip");
     }
 
-    if (IsLocal)
-        #ifdef WINDOWS
-        Temp.From_Local((const char*)Buffer+(HasBOM?3:0), Buffer_Size-(HasBOM?3:0));
-        #else //WINDOWS
-        Temp.From_ISO_8859_1((const char*)Buffer+(HasBOM?3:0), Buffer_Size-(HasBOM?3:0));
-        #endif //WINDOWS
-    else
-        Temp.From_UTF8((const char*)Buffer+(HasBOM?3:0), Buffer_Size-(HasBOM?3:0));
-    Temp.FindAndReplace(__T("\r\n"), __T("\n"), 0, Ztring_Recursive);
-    Temp.FindAndReplace(__T("\r"), __T("\n"), 0, Ztring_Recursive);
-    List.Write(Temp);
+    List=Get_Events(Buffer_Size);
 
     int64u PTS_Begin_Min=(int64u)-1;
     int64u PTS_End_Max=0;
@@ -407,40 +435,40 @@ bool File_SubRip::FileHeader_Begin()
     {
         if (!List[Pos].empty())
         {
-            size_t Separator_Pos=List[Pos][0].find(__T("-->"));
+            size_t Separator_Pos=List[Pos][0].find("-->");
             size_t Data_StartLine;
             if (Separator_Pos==(size_t)-1 && List[Pos].size()>1)
             {
-                Separator_Pos=List[Pos][1].find(__T("-->"));
+                Separator_Pos=List[Pos][1].find("-->");
                 Data_StartLine=1;
             }
             else
                 Data_StartLine=0;
             if (Separator_Pos!=(size_t)-1)
             {
-                Ztring PTS_Begin_String=List[Pos][Data_StartLine].substr(0, Separator_Pos);
+                string PTS_Begin_String=List[Pos][Data_StartLine].substr(0, Separator_Pos);
                 while (!PTS_Begin_String.empty() && (PTS_Begin_String.back()==' ' || PTS_Begin_String.back()=='\t'))
                     PTS_Begin_String.pop_back();
-                Ztring PTS_End_String =List[Pos][Data_StartLine].substr(Separator_Pos+3);
+                string PTS_End_String =List[Pos][Data_StartLine].substr(Separator_Pos+3);
                 while (!PTS_End_String.empty() && (PTS_End_String.front()==' ' || PTS_End_String.front()=='\t'))
                     PTS_End_String.erase(PTS_End_String.begin());
                 Data_StartLine++;
-                size_t Extra_Pos=PTS_End_String.find_first_of(__T("\t "));
+                size_t Extra_Pos=PTS_End_String.find_first_of("\t ");
                 if (Extra_Pos!=string::npos)
                     PTS_End_String.resize(Extra_Pos); //Discarding positioning
-                int64u Time_Begin_New=SubRip_str2timecode(PTS_Begin_String.To_UTF8().c_str());
-                int64u Time_End_New=SubRip_str2timecode(PTS_End_String.To_UTF8().c_str());
+                int64u Time_Begin_New=SubRip_str2timecode(PTS_Begin_String.c_str());
+                int64u Time_End_New=SubRip_str2timecode(PTS_End_String.c_str());
                 size_t LineCount_New=0;
                 #if MEDIAINFO_DEMUX
-                    Ztring Content;
+                    string Content;
+                    const string EndOfLine=Variant(EOL).To_UTF8();
                 #endif //MEDIAINFO_DEMUX
                 for (size_t Pos2=Data_StartLine; Pos2<List[Pos].size(); Pos2++)
                 {
                     #if MEDIAINFO_DEMUX
-                        List[Pos][Pos2].Trim();
-                        Content+=List[Pos][Pos2];
+                        Content+=Text_Trim(List[Pos][Pos2]);
                         if (Pos2+1<List[Pos].size())
-                            Content+=EOL;
+                            Content+=EndOfLine;
                     #endif //MEDIAINFO_DEMUX
                     LineCount_New++;
                 }
@@ -547,7 +575,7 @@ void File_SubRip::Read_Buffer_Continue()
         {
             Frame_Count_NotParsedIncluded=Frame_Count;
             EVENT_BEGIN(Global, SimpleText, 0)
-                std::wstring Content_Unicode{ Items[Items_Pos].Content.To_Unicode() };
+                std::wstring Content_Unicode{ Variant(Items[Items_Pos].Content).To_Unicode() };
                 Event.DTS=Items[Items_Pos].PTS_Begin;
                 Event.PTS=Event.DTS;
                 Event.DUR=Items[Items_Pos].PTS_End-Items[Items_Pos].PTS_Begin;

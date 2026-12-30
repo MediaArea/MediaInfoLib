@@ -70,7 +70,7 @@ struct ibi
     typedef std::map<int64u, stream*>   streams;
     streams                             Streams;
 
-    Ztring                              Inform_Data;
+    std::string                              Inform_Data;
     Ztring                              FileName;
 
     //Constructor/Destructor
@@ -95,7 +95,7 @@ public :
 
     void Set(const ibi &Ibi);
     void Add(int64u ID, const ibi::stream &Stream);
-    Ztring Finish();
+    std::string Finish();
 
 private :
     struct buffer

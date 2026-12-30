@@ -530,7 +530,7 @@ void File_Mpeg4_Descriptors::Header_Parse()
     while (Size_ToAdd&0x80);
 
     //Filling
-    Header_Fill_Code(type, Ztring().From_CC1(type));
+    Header_Fill_Code2(type, To_Text_CC1(type));
     if (Element_Offset+Size>=Element_Size)
         Size=(size_t)(Element_Size-Element_Offset); //Found one file with too big size but content is OK, cutting the block
     Header_Fill_Size(Element_Offset+Size);
@@ -654,7 +654,7 @@ void File_Mpeg4_Descriptors::Descriptor_01()
                         switch (i)
                         {
                             case  2 :   ES_ID_Info.StreamKind=Stream_Audio; 
-                                        ES_ID_Info.ProfileLevelString.From_UTF8(Mpeg4_Descriptors_AudioProfileLevelString(ProfileLevel[i]));
+                                        ES_ID_Info.ProfileLevelString=Text_FromUTF8(Mpeg4_Descriptors_AudioProfileLevelString(ProfileLevel[i]));
                                         break;
                             case  3 :
                                         ES_ID_Info.StreamKind=Stream_Video;
@@ -663,7 +663,7 @@ void File_Mpeg4_Descriptors::Descriptor_01()
                             default :   ;
                         }
                         if (ES_ID_Info.ProfileLevelString.empty() && ProfileLevel[i]!=0xFE)
-                            ES_ID_Info.ProfileLevelString.From_Number(ProfileLevel[i]);
+                            ES_ID_Info.ProfileLevelString=To_Text(ProfileLevel[i]);
                     }
                 }
             }
@@ -830,7 +830,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0xD4 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "DTS", Unlimited, true, true); break;
             case 0xDD : Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "Ogg", Unlimited, true, true); break;
             case 0xDE : Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "Ogg", Unlimited, true, true); break;
-            case 0xE0 : Fill(Stream_Text,     StreamPos_Last, Text_Format,  "VobSub", Unlimited, true, true); CodecID_Fill(__T("subp"), Stream_Text, StreamPos_Last, InfoCodecID_Format_Mpeg4); break;
+            case 0xE0 : Fill(Stream_Text,     StreamPos_Last, Text_Format,  "VobSub", Unlimited, true, true); CodecID_Fill("subp", Stream_Text, StreamPos_Last, InfoCodecID_Format_Mpeg4); break;
             case 0xE1 : Fill(Stream_Audio   , StreamPos_Last, Audio_Format, "QCELP", Unlimited, true, true); Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, 8000, 10, true); Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 1, 10, true);  break;
             default: ;
         }
@@ -876,7 +876,7 @@ void File_Mpeg4_Descriptors::Descriptor_04()
             case 0xE1 : Fill(Stream_Audio   , StreamPos_Last, Audio_Codec, "QCELP", Unlimited, true, true); break;
             default: ;
         }
-        Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID), Ztring().From_CC1(ObjectTypeId), true);
+        Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_CodecID), To_Text_CC1(ObjectTypeId), true);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec_CC), ObjectTypeId, 16, true);
 
         //Bitrate mode

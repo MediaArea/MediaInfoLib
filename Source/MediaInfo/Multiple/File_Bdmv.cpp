@@ -445,7 +445,7 @@ static const char* Mpls_PlayListMarks_Mark_type(int8u type)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-static Ztring Bdmv_Decimal_Hexa(int64u Number)
+static string Bdmv_Decimal_Hexa(int64u Number)
 {
     return Get_Hex_ID(Number);
 }
@@ -682,10 +682,10 @@ void File_Bdmv::BDMV()
         for (size_t Pos=0; Pos<MIs.size(); Pos++)
         {
             MIs[Pos]=new MediaInfo_Internal();
-            MIs[Pos]->Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
-            MIs[Pos]->Option(__T("File_IsReferenced"), __T("1"));
+            MIs[Pos]->Option("File_Bdmv_ParseTargetedFile", "0");
+            MIs[Pos]->Option("File_IsReferenced", "1");
             MIs[Pos]->Open(List[Pos]);
-            int64u Duration=Ztring(MIs[Pos]->Get(Stream_General, 0, General_Duration)).To_int64u();
+            int64u Duration=MIs[Pos]->Retrieve(Stream_General, 0, General_Duration).To_int64u();
             if (Duration>MaxDuration)
             {
                 MaxDuration=Duration;
@@ -698,26 +698,27 @@ void File_Bdmv::BDMV()
     {
         //Merging
         MediaInfo_Internal MI;
-        MI.Option(__T("File_IsReferenced"), __T("1"));
-        MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
+        MI.Option("File_IsReferenced", "1");
+        MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
         MI.Open(List[MaxDuration_Pos]); //Open it again for having the M2TS part
         Merge(MI);
 
         //Names of the streams from the disc folder, the playlist gives them from the PLAYLIST folder (e.g. "../STREAM/00000.m2ts")
-        const Ztring Up(__T("../"));
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             {
-                ZtringList Sources;
-                Sources.Separator_Set(0, __T(" / "));
-                Sources.Quote_Set(Ztring());
-                Sources.Write(Retrieve((stream_t)StreamKind, StreamPos, "Source"));
+                auto Sources=Retrieve_Value((stream_t)StreamKind, StreamPos, "Source").To_UTF8();
                 if (Sources.empty())
                     continue;
-                for (size_t Sources_Pos=0; Sources_Pos<Sources.size(); Sources_Pos++)
-                    if (!Sources[Sources_Pos].compare(0, Up.size(), Up))
-                        Sources[Sources_Pos].replace(0, 2, __T("BDMV"));
-                Fill((stream_t)StreamKind, StreamPos, "Source", Sources.Read(), true);
+                for (size_t Sources_Pos=0; Sources_Pos!=string::npos; )
+                {
+                    if (!Sources.compare(Sources_Pos, 3, "../"))
+                        Sources.replace(Sources_Pos, 2, "BDMV");
+                    Sources_Pos=Sources.find(" / ", Sources_Pos);
+                    if (Sources_Pos!=string::npos)
+                        Sources_Pos+=3;
+                }
+                Fill((stream_t)StreamKind, StreamPos, "Source", Sources, true);
             }
 
         Clear(Stream_General, 0, General_Format);
@@ -754,9 +755,9 @@ void File_Bdmv::BDMV()
     Ztring Disc_Name=FileName::FolderName_Get(File_Name+PathSeparator, 1); //Also for "." or ".."
     File_Name=FileName::FolderPath_Get(File_Name+PathSeparator, 1); //Removing "BDMV", ".." for "."
     Fill(Stream_General, 0, General_Format, "Blu-ray movie", Unlimited, true, true);
-    Fill(Stream_General, 0, General_CompleteName, File_Name, true);
-    Fill(Stream_General, 0, General_FolderName, FileName::Path_Get(File_Name), true);
-    Fill(Stream_General, 0, General_FileName, Disc_Name, true);
+    Fill(Stream_General, 0, General_CompleteName, Variant(File_Name), true);
+    Fill(Stream_General, 0, General_FolderName, Variant(FileName::Path_Get(File_Name)), true);
+    Fill(Stream_General, 0, General_FileName, Variant(Disc_Name), true);
     File_Name.clear();
 
     ForceFinish("BDMV"); //The folder is parsed (Finish() would continue the parsing with ParseSpeed>=1)
@@ -772,22 +773,22 @@ void File_Bdmv::Clpi_ProgramInfo()
     {
         if (Bdmv_IsInFolder(File_Name, __T("CLIPINF")))
         {
-            Ztring file=File_Name.substr(File_Name.size()-10, 5);
-            Ztring M2TS_File=__T("STREAM");
+            const string file=Variant::From_String(File_Name.substr(File_Name.size()-10, 5));
+            string M2TS_File="STREAM";
             M2TS_File+=PathSeparator;
             M2TS_File+=file;
-            M2TS_File+=__T(".m2ts");
+            M2TS_File+=".m2ts";
 
             MediaInfo_Internal MI;
-            MI.Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
-            MI.Option(__T("File_IsReferenced"), __T("1"));
-            MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
-            if (MI.Open(FileName::FromFolder_Get(File_Name, M2TS_File, 1)))
+            MI.Option("File_Bdmv_ParseTargetedFile", "0");
+            MI.Option("File_IsReferenced", "1");
+            MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
+            if (MI.Open(FileName::FromFolder_Get(File_Name, Variant::To_Ztring(M2TS_File), 1)))
             {
                 Merge(MI);
                 for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                     for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                        Fill((stream_t)StreamKind, StreamPos, "Source", __T("../STREAM/")+file+__T(".m2ts")); //From the CLIPINF folder, also from the PLAYLIST folder, with "/" on every platform
+                        Fill((stream_t)StreamKind, StreamPos, "Source", "../STREAM/"+file+".m2ts"); //From the CLIPINF folder, also from the PLAYLIST folder, with "/" on every platform
             }
         }
 
@@ -1039,7 +1040,7 @@ void File_Bdmv::Indx_ExtensionData()
             Items_End_Set(End, ext_Next==exts.end()?Section_Items_End:(Base_Offset+ext_Next->first));
 
             int32u type_indicator;
-            Get_C4(type_indicator,                              "type_indicator"); Element_Info1(Ztring().From_CC4(type_indicator));
+            Get_C4(type_indicator,                              "type_indicator"); Element_Info1(To_Text_CC4(type_indicator));
             switch (type_indicator)
             {
                 case 0x49444558 : Indx_ExtensionData_IDEX(); break;
@@ -1288,7 +1289,7 @@ void File_Bdmv::Mpls_PlayList()
 void File_Bdmv::Mpls_PlayList_PlayItem()
 {
     Element_Begin1("PlayItem");
-    Ztring Clip_Information_file_name;
+    string Clip_Information_file_name;
     int32u Time_In, Time_Out;
     int16u length;
     Get_B2 (length,                                         "length");
@@ -1315,16 +1316,16 @@ void File_Bdmv::Mpls_PlayList_PlayItem()
 
     if (Clip_Information_file_names.find(Clip_Information_file_name)==Clip_Information_file_names.end() && Bdmv_IsInFolder(File_Name, __T("PLAYLIST")))
     {
-        Ztring CLPI_File=__T("CLIPINF");
+        string CLPI_File="CLIPINF";
         CLPI_File+=PathSeparator;
         CLPI_File+=Clip_Information_file_name;
-        CLPI_File+=__T(".clpi");
+        CLPI_File+=".clpi";
 
         MediaInfo_Internal MI;
-        MI.Option(__T("File_Bdmv_ParseTargetedFile"), Config->File_Bdmv_ParseTargetedFile_Get()?__T("1"):__T("0"));
-        MI.Option(__T("File_IsReferenced"), __T("1"));
-        MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
-        if (MI.Open(FileName::FromFolder_Get(File_Name, CLPI_File, 1)))
+        MI.Option("File_Bdmv_ParseTargetedFile", Config->File_Bdmv_ParseTargetedFile_Get()?"1":"0");
+        MI.Option("File_IsReferenced", "1");
+        MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
+        if (MI.Open(FileName::FromFolder_Get(File_Name, Variant::To_Ztring(CLPI_File), 1)))
         {
             for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=0; StreamPos<MI.Count_Get((stream_t)StreamKind); StreamPos++)
@@ -1374,12 +1375,12 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table()
     while (Element_Offset+16<=End)
     {
         Element_Begin0();
-        Ztring language;
+        string language;
         int16u mPID;
         int8u IDs_length;
         Skip_B1(                                            "type");
         Skip_B1(                                            "unknown");
-        Get_B2 (mPID,                                       "mPID"); Element_Name(Ztring::ToZtring(mPID, 16));
+        Get_B2 (mPID,                                       "mPID"); Element_Name1(To_Text(mPID, 16));
         Skip_B2(                                            "SPid");
         Skip_B2(                                            "sCid");
         Skip_B2(                                            "sPID");
@@ -1480,7 +1481,7 @@ void File_Bdmv::Mpls_PlayList_PlayItem_STN_table_Text()
 void File_Bdmv::Mpls_PlayList_SubPlayItem(int8u SubPath_type, int16u Pos)
 {
     Element_Begin1("SubPlayItem");
-    Ztring Clip_Information_file_name;
+    string Clip_Information_file_name;
     int16u length;
     Get_B2 (length,                                             "length");
     int64u End=Item_End(Element_Offset+length);
@@ -1502,31 +1503,31 @@ void File_Bdmv::Mpls_PlayList_SubPlayItem(int8u SubPath_type, int16u Pos)
         {
             if (Bdmv_IsInFolder(File_Name, __T("PLAYLIST")))
             {
-                Ztring CLPI_File=__T("CLIPINF");
+                string CLPI_File="CLIPINF";
                 CLPI_File+=PathSeparator;
                 CLPI_File+=Clip_Information_file_name;
-                CLPI_File+=__T(".clpi");
+                CLPI_File+=".clpi";
 
                 MediaInfo_Internal MI;
-                MI.Option(__T("File_Bdmv_ParseTargetedFile"), Config->File_Bdmv_ParseTargetedFile_Get()?__T("1"):__T("0"));
-                MI.Option(__T("File_IsReferenced"), __T("1"));
-                if (MI.Open(FileName::FromFolder_Get(File_Name, CLPI_File, 1)))
+                MI.Option("File_Bdmv_ParseTargetedFile", Config->File_Bdmv_ParseTargetedFile_Get()?"1":"0");
+                MI.Option("File_IsReferenced", "1");
+                if (MI.Open(FileName::FromFolder_Get(File_Name, Variant::To_Ztring(CLPI_File), 1)))
                 {
                     if (MI.Count_Get(Stream_Video))
                     {
-                        Ztring ID=Retrieve(Stream_Video, Pos, Video_ID);
-                        Ztring ID_String=Retrieve(Stream_Video, Pos, Video_ID_String);
-                        Ztring Format_Profile=Retrieve(Stream_Video, Pos, Video_Format_Profile);
-                        Ztring BitRate=Retrieve(Stream_Video, Pos, Video_BitRate);
-                        Ztring Source=Retrieve(Stream_Video, Pos, "Source");
-                        Fill(Stream_Video, Pos, Video_ID, MI.Get(Stream_Video, 0, Video_ID)+__T(" / ")+ID, true);
-                        Fill(Stream_Video, Pos, Video_ID_String, MI.Get(Stream_Video, 0, Video_ID_String)+__T(" / ")+ID_String, true);
+                        string ID=Retrieve_Value(Stream_Video, Pos, Video_ID).To_UTF8();
+                        string ID_String=Retrieve_Value(Stream_Video, Pos, Video_ID_String).To_UTF8();
+                        string Format_Profile=Retrieve_Value(Stream_Video, Pos, Video_Format_Profile).To_UTF8();
+                        string BitRate=Retrieve_Value(Stream_Video, Pos, Video_BitRate).To_UTF8();
+                        string Source=Retrieve_Value(Stream_Video, Pos, "Source").To_UTF8();
+                        Fill(Stream_Video, Pos, Video_ID, MI.Retrieve(Stream_Video, 0, Video_ID).To_UTF8()+" / "+ID, true);
+                        Fill(Stream_Video, Pos, Video_ID_String, MI.Retrieve(Stream_Video, 0, Video_ID_String).To_UTF8()+" / "+ID_String, true);
                         if (!Format_Profile.empty())
-                            Fill(Stream_Video, Pos, Video_Format_Profile, MI.Get(Stream_Video, 0, Video_Format_Profile)+__T(" / ")+Format_Profile, true);
+                            Fill(Stream_Video, Pos, Video_Format_Profile, MI.Retrieve(Stream_Video, 0, Video_Format_Profile).To_UTF8()+" / "+Format_Profile, true);
                         if (!BitRate.empty())
-                            Fill(Stream_Video, Pos, Video_BitRate, Ztring::ToZtring(BitRate.To_int32u()+MI.Get(Stream_Video, 0, Video_BitRate).To_int32u())+__T(" / ")+BitRate, true);
+                            Fill(Stream_Video, Pos, Video_BitRate, To_Text(Variant(BitRate).To_int32u()+MI.Retrieve(Stream_Video, 0, Video_BitRate).To_int32u())+" / "+BitRate, true);
                         if (!Source.empty())
-                            Fill(Stream_Video, Pos, "Source", __T("../STREAM/")+Clip_Information_file_name+__T(".m2ts / ")+Source, true);
+                            Fill(Stream_Video, Pos, "Source", "../STREAM/"+Clip_Information_file_name+".m2ts / "+Source, true);
                     }
                 }
             }
@@ -1568,7 +1569,7 @@ void File_Bdmv::Mpls_PlayListMarks()
                             time_Pos0=time;
                         if (stream_file_index==0 && type==1) //We currently handle only the first file
                         {
-                            Fill(Stream_Menu, 0, Ztring().Duration_From_Milliseconds((int64u)((time-time_Pos0)/45)).To_UTF8().c_str(), __T("Chapter ")+Ztring::ToZtring(time_Pos));
+                            Fill(Stream_Menu, 0, To_Text_Duration((int64u)((time-time_Pos0)/45)).c_str(), "Chapter "+std::to_string(time_Pos));
                             time_Pos++;
                         }
                     FILLING_END();
@@ -1737,7 +1738,7 @@ void File_Bdmv::StreamCodingInfo_Video()
 void File_Bdmv::StreamCodingInfo_Audio()
 {
     //Parsing
-    Ztring Language;
+    string Language;
     int8u Channels, SamplingRate;
     BS_Begin();
     Get_S1 (4, Channels,                                        "Channel layout"); Param_Info1(Clpi_Audio_Channels[Channels]);
@@ -1764,7 +1765,7 @@ void File_Bdmv::StreamCodingInfo_Audio()
 void File_Bdmv::StreamCodingInfo_Text()
 {
     //Parsing
-    Ztring Language;
+    string Language;
     if (stream_type==0x92) //Subtitle
         Skip_B1(                                                "Unknown");
     Get_UTF8(3, Language,                                       "Language"); Element_Info1(Language);

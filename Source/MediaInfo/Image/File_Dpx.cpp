@@ -786,7 +786,7 @@ void File_Dpx::GenericSectionHeader_Dpx()
             Fill(StreamKind_Last, StreamPos_Last, "Width", Width);
             Fill(StreamKind_Last, StreamPos_Last, "Height", Height);
             if (PAR_V && PAR_H!=(int32u)-1 && PAR_V!=(int32u)-1)
-                Fill(StreamKind_Last, StreamPos_Last, "PixelAspectRatio", ((float)PAR_H)/PAR_V);
+                Fill(StreamKind_Last, StreamPos_Last, "PixelAspectRatio", Variant(PAR_H)/PAR_V);
             else
                 Fill(StreamKind_Last, StreamPos_Last, "PixelAspectRatio", (float)1, 3);
         }

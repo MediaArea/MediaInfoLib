@@ -1997,10 +1997,10 @@ void File_Mpegv::Streams_Update()
             for (size_t Pos=0; Pos<(*Text_Positions[Text_Positions_Pos].Parser)->Count_Get(Stream_Text); Pos++)
             {
                 //Saving previous Muxing mode
-                Ztring MuxingMode=Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                string MuxingMode=Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
 
                 bool IsNewStream=false;
-                if (Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Get(Stream_Text, Pos, Text_ID))
+                if (Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, Text_ID)!=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve_Value(Stream_Text, Pos, Text_ID))
                 {
                     Stream_Prepare(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos);
                     for (size_t Text_Positions_Pos2=Text_Positions_Pos+1; Text_Positions_Pos2<Text_Positions.size(); Text_Positions_Pos2++)
@@ -2008,10 +2008,10 @@ void File_Mpegv::Streams_Update()
                     IsNewStream=true;
                 }
                 Merge(*(*Text_Positions[Text_Positions_Pos].Parser), Stream_Text, Pos, Text_Positions[Text_Positions_Pos].StreamPos+Pos);
-                Ztring LawRating=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve(Stream_General, 0, General_LawRating);
+                string LawRating=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve_Value(Stream_General, 0, General_LawRating).To_UTF8();
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                Ztring Title=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve(Stream_General, 0, General_Title);
+                string Title=(*Text_Positions[Text_Positions_Pos].Parser)->Retrieve_Value(Stream_General, 0, General_Title).To_UTF8();
                 if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
@@ -2019,15 +2019,15 @@ void File_Mpegv::Streams_Update()
                 {
                     #if defined(MEDIAINFO_DTVCCTRANSPORT_YES)
                         if ((*Text_Positions[Text_Positions_Pos].Parser)==GA94_03_Parser)
-                            MuxingMode=__T("A/53 / ")+Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                            MuxingMode="A/53 / "+Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
                     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
                     #if defined(MEDIAINFO_SCTE20_YES)
                         if ((*Text_Positions[Text_Positions_Pos].Parser)==Scte_Parser)
-                            MuxingMode=Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                            MuxingMode=Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
                     #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
                     #if defined(MEDIAINFO_GXF_YES) && defined(MEDIAINFO_CDP_YES)
                         if ((*Text_Positions[Text_Positions_Pos].Parser)==Cdp_Parser)
-                            MuxingMode=__T("Ancillary data / ")+Retrieve(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode");
+                            MuxingMode="Ancillary data / "+Retrieve_Value(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode").To_UTF8();
                     #endif //defined(MEDIAINFO_GXF_YES) && defined(MEDIAINFO_CDP_YES)
                 }
                 Fill(Stream_Text, Text_Positions[Text_Positions_Pos].StreamPos+Pos, "MuxingMode", MuxingMode, true);
@@ -2178,13 +2178,13 @@ void File_Mpegv::Streams_Fill()
      && profile_and_level_indication_profile<sizeof(Mpegv_profile_and_level_indication_profile)/sizeof(*Mpegv_profile_and_level_indication_profile)
      && profile_and_level_indication_level<sizeof(Mpegv_profile_and_level_indication_level)/sizeof(*Mpegv_profile_and_level_indication_level))
     {
-        Fill(Stream_Video, 0, Video_Format_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile])+__T("@")+Ztring().From_UTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level]));
-        Fill(Stream_Video, 0, Video_Codec_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile])+__T("@")+Ztring().From_UTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level]));
+        Fill(Stream_Video, 0, Video_Format_Profile, Text_FromUTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile], Unlimited)+"@"+Text_FromUTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level], Unlimited));
+        Fill(Stream_Video, 0, Video_Codec_Profile, Text_FromUTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile], Unlimited)+"@"+Text_FromUTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level], Unlimited));
     }
     else if (profile_and_level_indication_escape)
     {
-        Fill(Stream_Video, 0, Video_Format_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication(profile_and_level_indication)));
-        Fill(Stream_Video, 0, Video_Codec_Profile, Ztring().From_UTF8(Mpegv_profile_and_level_indication(profile_and_level_indication)));
+        Fill(Stream_Video, 0, Video_Format_Profile, Mpegv_profile_and_level_indication(profile_and_level_indication));
+        Fill(Stream_Video, 0, Video_Codec_Profile, Mpegv_profile_and_level_indication(profile_and_level_indication));
     }
 
     //Standard
@@ -2233,9 +2233,9 @@ void File_Mpegv::Streams_Fill()
         if (FrameRate)
             Time_Begin+=((float64)Time_Begin_Frames)*1000/FrameRate;
         Fill(Stream_Video, 0, Video_Delay, Time_Begin, 0);
-        Fill(Stream_Video, 0, Video_Delay_Settings, Ztring(__T("drop_frame_flag="))+(group_start_drop_frame_flag?__T("1"):__T("0")));
-        Fill(Stream_Video, 0, Video_Delay_Settings, Ztring(__T("closed_gop="))+(group_start_closed_gop?__T("1"):__T("0")));
-        Fill(Stream_Video, 0, Video_Delay_Settings, Ztring(__T("broken_link="))+(group_start_broken_link?__T("1"):__T("0")));
+        Fill(Stream_Video, 0, Video_Delay_Settings, std::string("drop_frame_flag=")+(group_start_drop_frame_flag?"1":"0"));
+        Fill(Stream_Video, 0, Video_Delay_Settings, std::string("closed_gop=")+(group_start_closed_gop?"1":"0"));
+        Fill(Stream_Video, 0, Video_Delay_Settings, std::string("broken_link=")+(group_start_broken_link?"1":"0"));
         Fill(Stream_Video, 0, Video_Delay_Source, "Stream");
         Fill(Stream_Video, 0, Video_Delay_DropFrame, group_start_drop_frame_flag?"Yes":"No");
 
@@ -2312,10 +2312,10 @@ void File_Mpegv::Streams_Fill()
         if (GA94_06_Parser)
         {
             Merge(*GA94_06_Parser, Stream_Video, 0, 0);
-            Ztring LawRating=GA94_06_Parser->Retrieve(Stream_General, 0, General_LawRating);
+            Variant LawRating=GA94_06_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=GA94_06_Parser->Retrieve(Stream_General, 0, General_Title);
+            Variant Title=GA94_06_Parser->Retrieve_Value(Stream_General, 0, General_Title);
             if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }
@@ -2333,34 +2333,34 @@ void File_Mpegv::Streams_Fill()
     }
 
     //Commercial name
-    if (Retrieve(Stream_Video, 0, Video_Format_Version)==__T("Version 2")
-     && Retrieve(Stream_Video, 0, Video_DisplayAspectRatio)==__T("1.778")
-     && Retrieve(Stream_Video, 0, Video_BitDepth)==__T("8")
-     && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0"))
+    if (Retrieve_Value(Stream_Video, 0, Video_Format_Version)=="Version 2"
+     && Retrieve_Value(Stream_Video, 0, Video_DisplayAspectRatio)=="1.778"
+     && Retrieve_Value(Stream_Video, 0, Video_BitDepth)=="8"
+     && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0")
     {
         //HDV1
-        if (Retrieve(Stream_Video, 0, Video_Width)==__T("1280")
-         && Retrieve(Stream_Video, 0, Video_Height)==__T("720")
-         && Retrieve(Stream_Video, 0, Video_ScanType)==__T("Progressive")
-         && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("60.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("59.940") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("24.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("23.976") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000"))
-         && (Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High") || Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High 1440"))
+        if (Retrieve_Value(Stream_Video, 0, Video_Width)=="1280"
+         && Retrieve_Value(Stream_Video, 0, Video_Height)=="720"
+         && Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Progressive"
+         && (Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="60.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="59.940" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="30.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="29.970" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="24.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="23.976" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="50.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="25.000")
+         && (Retrieve_Value(Stream_Video, 0, Video_Format_Profile)=="Main@High" || Retrieve_Value(Stream_Video, 0, Video_Format_Profile)=="Main@High 1440")
          && Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u()<20000000 && Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<20000000)
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 720p");
 
         //HDV2
-        if (Retrieve(Stream_Video, 0, Video_Width)==__T("1440")
-         && Retrieve(Stream_Video, 0, Video_Height)==__T("1080")
-         && Retrieve(Stream_Video, 0, Video_Format_Profile)==__T("Main@High 1440")
+        if (Retrieve_Value(Stream_Video, 0, Video_Width)=="1440"
+         && Retrieve_Value(Stream_Video, 0, Video_Height)=="1080"
+         && Retrieve_Value(Stream_Video, 0, Video_Format_Profile)=="Main@High 1440"
          && Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u()<27000000 && Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum).To_int64u()<27000000)
         {
             //Interlaced
-            if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced")
-             && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000")))
+            if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"
+             && (Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="30.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="29.970" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="50.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="25.000"))
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 1080i");
 
             //Progressive
-            if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Progressive")
-             && (Retrieve(Stream_Video, 0, Video_FrameRate)==__T("30.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("29.970") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("24.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("23.976") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("50.000") || Retrieve(Stream_Video, 0, Video_FrameRate)==__T("25.000")))
+            if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Progressive"
+             && (Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="30.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="29.970" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="24.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="23.976" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="50.000" || Retrieve_Value(Stream_Video, 0, Video_FrameRate)=="25.000"))
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "HDV 1080p");
         }
     }
@@ -2438,7 +2438,7 @@ void File_Mpegv::Streams_Finish()
                 size_t M=1;
                 size_t M_Max=1;
                 for (size_t Pos=1; Pos<MaxCount_type.size(); Pos++)
-                    if (MaxCount_type[Pos]==__T('B'))
+                    if (MaxCount_type[Pos]=='B')
                     {
                         M++;
                         if (M>M_Max)
@@ -2446,15 +2446,15 @@ void File_Mpegv::Streams_Finish()
                     }
                     else
                         M=1;
-                Ztring GOP;
+                string GOP;
                 if (M_Max>1)
                 {
-                    GOP+=__T("M=");
-                    GOP+=Ztring::ToZtring(M_Max);
-                    GOP+=__T(", ");
+                    GOP+="M=";
+                    GOP+=To_Text(M_Max);
+                    GOP+=", ";
                 }
-                GOP+=__T("N=");
-                GOP+=Ztring::ToZtring(MaxCount_type.size());
+                GOP+="N=";
+                GOP+=To_Text(MaxCount_type.size());
                 Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP, true);
             }
             else
@@ -2924,7 +2924,7 @@ void File_Mpegv::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+        Header_Fill_Code2(start_code, To_Text_CC1(start_code));
     }
     else
     {
@@ -2939,7 +2939,7 @@ void File_Mpegv::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+        Header_Fill_Code2(start_code, To_Text_CC1(start_code));
     #if MEDIAINFO_TRACE
     }
     #endif //MEDIAINFO_TRACE
@@ -3509,15 +3509,15 @@ void File_Mpegv::slice_start()
         #if MEDIAINFO_TRACE
             if (Trace_Activated)
             {
-                Element_Info1(__T("Frame (decoding order) ")+Ztring::ToZtring(Frame_Count));
+                Element_Info1("Frame (decoding order) "+To_Text(Frame_Count));
                 if (Frame_Count_LastIFrame!=(int64u)-1)
-                    Element_Info1(__T("Frame (presentation order) ")+Ztring::ToZtring(Frame_Count_LastIFrame+temporal_reference));
-                Element_Info1(__T("picture_coding_type ")+Ztring().From_UTF8(Mpegv_picture_coding_type[picture_coding_type]));
-                Element_Info1(__T("temporal_reference ")+Ztring::ToZtring(temporal_reference));
+                    Element_Info1("Frame (presentation order) "+To_Text(Frame_Count_LastIFrame+temporal_reference));
+                Element_Info1("picture_coding_type "+Text_FromUTF8(Mpegv_picture_coding_type[picture_coding_type]));
+                Element_Info1("temporal_reference "+To_Text(temporal_reference));
                 if (FrameInfo.PTS!=(int64u)-1)
-                    Element_Info1(__T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+                    Element_Info1("PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                 if (FrameInfo.DTS!=(int64u)-1)
-                    Element_Info1(__T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+                    Element_Info1("DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
                 if (Time_End_Seconds!=Error)
                 {
                     int64u Time_End  =Time_End_Seconds  *1000;
@@ -3528,18 +3528,18 @@ void File_Mpegv::slice_start()
                     size_t Seconds=(size_t)(Time_End-(Hours*60*60*1000)-(Minutes*60*1000))/1000;
                     size_t Milli  =(size_t)(Time_End-(Hours*60*60*1000)-(Minutes*60*1000)-(Seconds*1000));
 
-                    Ztring Time;
-                    Time+=Ztring::ToZtring(Hours);
-                    Time+=__T(':');
-                    Time+=Ztring::ToZtring(Minutes);
-                    Time+=__T(':');
-                    Time+=Ztring::ToZtring(Seconds);
+                    string Time;
+                    Time+=To_Text(Hours);
+                    Time+=':';
+                    Time+=To_Text(Minutes);
+                    Time+=':';
+                    Time+=To_Text(Seconds);
                     if (FrameRate!=0)
                     {
-                        Time+=__T('.');
-                        Time+=Ztring::ToZtring(Milli);
+                        Time+='.';
+                        Time+=To_Text(Milli);
                     }
-                    Element_Info1(__T("time_code ")+Time);
+                    Element_Info1("time_code "+Time);
                 }
             }
         #endif //MEDIAINFO_TRACE
@@ -3701,7 +3701,7 @@ void File_Mpegv::slice_start()
             if (Macroblocks_Parse)
             {
                 macroblock_x++;
-                Element_Info1(Ztring::ToZtring(macroblock_x)+__T(" macroblocks"));
+                Element_Info1(To_Text(macroblock_x)+" macroblocks");
                 macroblock_x_PerFrame+=macroblock_x;
                 macroblock_y_PerFrame++;
             }
@@ -3864,14 +3864,14 @@ void File_Mpegv::slice_start_macroblock()
     do
     {
         Get_VL(macroblock_address_increment_Vlc, macroblock_address_increment, "macroblock_address_increment");
-        Element_Info1(__T("macroblock_address_increment=")+Ztring::ToZtring(Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to3));
+        Element_Info1("macroblock_address_increment="+To_Text(Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to3));
         if (macroblock_x!=(int64u)-1)
             macroblock_x+=Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to3;
     }
     while (Mpegv_macroblock_address_increment[macroblock_address_increment].mapped_to1==2); //Escape code
     if (macroblock_x==(int64u)-1)
         macroblock_x=0;
-    Element_Info1(__T("macroblock_x=")+Ztring::ToZtring(macroblock_x));
+    Element_Info1("macroblock_x="+To_Text(macroblock_x));
     Element_Trace_Begin1("macroblock_modes");
         vlc_fast* macroblock_type_X;
         switch(picture_coding_type)
@@ -3893,12 +3893,12 @@ void File_Mpegv::slice_start_macroblock()
             Element_Offset=Element_Size;
             return;
         }
-        Element_Info1(__T("macroblock_quant=")+Ztring::ToZtring(macroblock_type&macroblock_quant));
-        Element_Info1(__T("macroblock_motion_forward=")+Ztring::ToZtring(macroblock_type&macroblock_motion_forward));
-        Element_Info1(__T("macroblock_motion_backward=")+Ztring::ToZtring(macroblock_type&macroblock_motion_backward));
-        Element_Info1(__T("macroblock_pattern=")+Ztring::ToZtring(macroblock_type&macroblock_pattern));
-        Element_Info1(__T("macroblock_intra=")+Ztring::ToZtring(macroblock_type&macroblock_intra));
-        Element_Info1(__T("spatial_temporal_weight_code_flag=")+Ztring::ToZtring(macroblock_type&spatial_temporal_weight_code_flag));
+        Element_Info1("macroblock_quant="+To_Text(macroblock_type&macroblock_quant));
+        Element_Info1("macroblock_motion_forward="+To_Text(macroblock_type&macroblock_motion_forward));
+        Element_Info1("macroblock_motion_backward="+To_Text(macroblock_type&macroblock_motion_backward));
+        Element_Info1("macroblock_pattern="+To_Text(macroblock_type&macroblock_pattern));
+        Element_Info1("macroblock_intra="+To_Text(macroblock_type&macroblock_intra));
+        Element_Info1("spatial_temporal_weight_code_flag="+To_Text(macroblock_type&spatial_temporal_weight_code_flag));
         if (macroblock_type&spatial_temporal_weight_code_flag
          && spatial_temporal_weight_code_table_index)
             Get_S1 (2, spatial_temporal_weight_code,            "spatial_temporal_weight_code");
@@ -4067,7 +4067,7 @@ void File_Mpegv::slice_start_macroblock_coded_block_pattern()
                     break;
         default :   ;
     }
-    Element_Info1(Ztring::ToZtring((int16u)cbp, 2));
+    Element_Info1(To_Text((int16u)cbp, 2));
     Element_Trace_End0();
 }
 #endif //MEDIAINFO_MACROBLOCKS
@@ -4237,7 +4237,7 @@ void File_Mpegv::user_data_start()
         Library_End_Offset++;
 
     //Parsing
-    Ztring Temp;
+    string Temp;
     if (Library_Start_Offset>0)
         Skip_XX(Library_Start_Offset,                           "junk");
     if (Library_End_Offset-Library_Start_Offset)
@@ -4246,57 +4246,57 @@ void File_Mpegv::user_data_start()
         Skip_XX(Element_Size-Element_Offset,                    "junk");
 
     //Cleanup
-    while(Temp.size()>3 && Temp[1]==__T('e') && Temp[2]==__T('n') && Temp[3]==__T('c'))
+    while(Temp.size()>3 && Temp[1]=='e' && Temp[2]=='n' && Temp[3]=='c')
         Temp.erase(0, 1);
-    while(Temp.size()>5 && Temp[3]==__T('M') && Temp[4]==__T('P') && Temp[5]==__T('E'))
+    while(Temp.size()>5 && Temp[3]=='M' && Temp[4]=='P' && Temp[5]=='E')
         Temp.erase(0, 1);
 
     //Cleanup
-    while(!Temp.empty() && Temp[0]==__T('0'))
+    while(!Temp.empty() && Temp[0]=='0')
         Temp.erase(0, 1);
 
     FILLING_BEGIN();
         if (!Temp.empty())
         {
-            if (Temp.find(__T("build"))==0)
-                Library+=Ztring(__T(" "))+Temp;
+            if (Temp.find("build")==0)
+                Library+=string(" ")+Temp;
             else
                 Library=Temp;
 
             //Library
-            if (Temp.find(__T("Created with Nero"))==0)
+            if (Temp.find("Created with Nero")==0)
             {
-                Library_Name=__T("Ahead Nero");
+                Library_Name="Ahead Nero";
             }
-            else if (Library.find(__T("encoded by avi2mpg1 ver "))==0)
+            else if (Library.find("encoded by avi2mpg1 ver ")==0)
             {
-                Library_Name=__T("avi2mpg1");
-                Library_Version=Library.SubString(__T("encoded by avi2mpg1 ver "), __T(""));
+                Library_Name="avi2mpg1";
+                Library_Version=Text_SubString(Library, "encoded by avi2mpg1 ver ", "");
             }
-            else if (Library.find(__T("encoded by TMPGEnc (ver. "))==0)
+            else if (Library.find("encoded by TMPGEnc (ver. ")==0)
             {
-                Library_Name=__T("TMPGEnc");
-                Library_Version=Library.SubString(__T("encoded by TMPGEnc (ver. "), __T(")"));
+                Library_Name="TMPGEnc";
+                Library_Version=Text_SubString(Library, "encoded by TMPGEnc (ver. ", ")");
             }
-            else if (Library.find(__T("encoded by TMPGEnc 4.0 XPress Version. "))==0)
+            else if (Library.find("encoded by TMPGEnc 4.0 XPress Version. ")==0)
             {
-                Library_Name=__T("TMPGEnc XPress");
-                Library_Version=Library.SubString(__T("encoded by TMPGEnc 4.0 XPress Version. "), __T(""));
+                Library_Name="TMPGEnc XPress";
+                Library_Version=Text_SubString(Library, "encoded by TMPGEnc 4.0 XPress Version. ", "");
             }
-            else if (Library.find(__T("encoded by TMPGEnc MPEG Editor "))==0)
+            else if (Library.find("encoded by TMPGEnc MPEG Editor ")==0)
             {
-                Library_Name=__T("TMPGEnc MPEG Editor");
-                Library_Version=Library.SubString(__T("Version. "), __T(""));
+                Library_Name="TMPGEnc MPEG Editor";
+                Library_Version=Text_SubString(Library, "Version. ", "");
             }
-            else if (Library.find(__T("encoded by TMPGEnc "))==0)
+            else if (Library.find("encoded by TMPGEnc ")==0)
             {
-                Library_Name=__T("TMPGEnc");
-                Library_Version=Library.SubString(__T("encoded by TMPGEnc "), __T(""));
+                Library_Name="TMPGEnc";
+                Library_Version=Text_SubString(Library, "encoded by TMPGEnc ", "");
             }
-            else if (Library.find(__T("MPEG Encoder v"))==0)
+            else if (Library.find("MPEG Encoder v")==0)
             {
-                Library_Name=__T("MPEG Encoder by Tristan Savatier");
-                Library_Version=Library.SubString(__T("MPEG Encoder v"), __T(" by"));
+                Library_Name="MPEG Encoder by Tristan Savatier";
+                Library_Version=Text_SubString(Library, "MPEG Encoder v", " by");
             }
             else
                 Library_Name=Library;
@@ -4680,9 +4680,9 @@ void File_Mpegv::sequence_header()
             #endif //defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
             if (FillMatrix)
             {
-                Ztring Value=Ztring::ToZtring(intra_quantiser, 16);
+                string Value=To_Text(intra_quantiser, 16);
                 if (Value.size()==1)
-                    Value.insert(0, __T("0"));
+                    Value.insert(0, "0");
                 Matrix_intra+=Value;
             }
         }
@@ -4695,9 +4695,9 @@ void File_Mpegv::sequence_header()
             Get_S1 (8, non_intra_quantiser,                     "non_intra_quantiser");
             if (FillMatrix)
             {
-                Ztring Value=Ztring::ToZtring(non_intra_quantiser, 16);
+                string Value=To_Text(non_intra_quantiser, 16);
                 if (Value.size()==1)
-                    Value.insert(0, __T("0"));
+                    Value.insert(0, "0");
                 Matrix_nonintra+=Value;
             }
         }
@@ -5050,16 +5050,16 @@ void File_Mpegv::group_start()
         Get_SB (    closed_gop,                                 "closed_gop");
         Get_SB (    broken_link,                                "broken_link");
         BS_End();
-        Ztring Time;
-        Time+=Ztring::ToZtring(Hours);
-        Time+=__T(':');
-        Time+=Ztring::ToZtring(Minutes);
-        Time+=__T(':');
-        Time+=Ztring::ToZtring(Seconds);
+        string Time;
+        Time+=To_Text(Hours);
+        Time+=':';
+        Time+=To_Text(Minutes);
+        Time+=':';
+        Time+=To_Text(Seconds);
         if (FrameRate!=0)
         {
-            Time+=__T('.');
-            Time+=Ztring::ToZtring(Frames*1000/FrameRate, 0);
+            Time+='.';
+            Time+=To_Text(Frames*1000/FrameRate, 0);
         }
         Element_Info1(Time);
     }

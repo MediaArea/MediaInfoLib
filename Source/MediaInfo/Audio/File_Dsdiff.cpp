@@ -65,19 +65,25 @@ static const char*  DSDIFF_lsConfig_ChannelLayout[DSDIFF_lsConfig_Size] =
 };
 
 //---------------------------------------------------------------------------
-static Ztring DSDIFF_CHNL_chID(int32u chID)
+static std::string DSDIFF_CHNL_chID(int32u chID)
 {
     switch (chID)
     {
-        case 0x43202020 : return __T("C");
+        case 0x43202020 : return "C";
         case 0x4D4C4654 :
-        case 0x534C4654 : return __T("L");
+        case 0x534C4654 : return "L";
         case 0x4D524754 :
-        case 0x53524754 : return __T("R");
-        case 0x4C532020 : return __T("Ls");
-        case 0x52532020 : return __T("Rs");
-        case 0x4C464520 : return __T("LFE");
-        default : return Ztring().From_CC4(chID).Trim();
+        case 0x53524754 : return "R";
+        case 0x4C532020 : return "Ls";
+        case 0x52532020 : return "Rs";
+        case 0x4C464520 : return "LFE";
+        default :
+            {
+            string Value=To_Text_CC4(chID);
+            Value.erase(0, Value.find_first_not_of(' '));
+            Text_TrimRight(Value, ' ');
+            return Value;
+            }
     }
 }
 
@@ -98,39 +104,39 @@ static void DSDIFF_CHNL_chID_ChannelPositions(int32u chID, int32u& Mask)
         default : Mask=(int32u)-1; ; //Unknown;
     }
 }
-static Ztring DSDIFF_CHNL_chID_ChannelPositions(int32u Mask)
+static std::string DSDIFF_CHNL_chID_ChannelPositions(int32u Mask)
 {
     if (Mask==(int32u)-1)
-        return Ztring();
+        return std::string();
 
-    Ztring ToReturn;
+    std::string ToReturn;
     if (Mask&((1<<0)|(1<<1)|(1<<2)))
     {
-        ToReturn+=__T("Front: ");
+        ToReturn+="Front: ";
         if (Mask&(1<<0))
-            ToReturn+=__T("L ");
+            ToReturn+="L ";
         if (Mask&(1<<1))
-            ToReturn+=__T("C ");
+            ToReturn+="C ";
         if (Mask&(1<<2))
-            ToReturn+=__T("R ");
+            ToReturn+="R ";
         ToReturn.resize(ToReturn.size()-1);
     }
     if (Mask&((1<<3)|(1<<4)))
     {
         if (!ToReturn.empty())
-            ToReturn+=__T(", ");
-        ToReturn+=__T("Side: ");
+            ToReturn+=", ";
+        ToReturn+="Side: ";
         if (Mask&(1<<3))
-            ToReturn+=__T("L ");
+            ToReturn+="L ";
         if (Mask&(1<<4))
-            ToReturn+=__T("R ");
+            ToReturn+="R ";
         ToReturn.resize(ToReturn.size()-1);
     }
     if (Mask&(1<<5))
     {
         if (!ToReturn.empty())
-            ToReturn+=__T(", ");
-        ToReturn+=__T("LFE");
+            ToReturn+=", ";
+        ToReturn+="LFE";
     }
     return ToReturn;
 }
@@ -151,20 +157,20 @@ static void DSDIFF_CHNL_chID_ChannelPositions2(int32u chID, int32u& Mask)
         default : Mask = (int32u)-1; ; //Unknown;
     }
 }
-static Ztring DSDIFF_CHNL_chID_ChannelPositions2(int32u Mask)
+static std::string DSDIFF_CHNL_chID_ChannelPositions2(int32u Mask)
 {
     if (Mask==(int32u)-1)
-        return Ztring();
+        return std::string();
 
-    Ztring ToReturn=Ztring::ToZtring(Mask&0xFF);
+    std::string ToReturn=To_Text(Mask&0xFF);
     if ((Mask>>8)&0xFFFF)
     {
-        ToReturn+=__T('/')+Ztring::ToZtring((Mask>>8)&0xFF);
+        ToReturn+='/'+To_Text((Mask>>8)&0xFF);
         if ((Mask>>16)&0xFF)
-            ToReturn+=__T('/')+Ztring::ToZtring((Mask>>16)&0xFF);
+            ToReturn+='/'+To_Text((Mask>>16)&0xFF);
     }
     if ((Mask>>24)&0xFF)
-        ToReturn+=__T('.')+Ztring::ToZtring((Mask>>24)&0xFF);
+        ToReturn+='.'+To_Text((Mask>>24)&0xFF);
     return ToReturn;
 }
 
@@ -228,12 +234,12 @@ void File_Dsdiff::Streams_Finish()
 {
     int32u sampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
 
-    if (Retrieve(Stream_Audio, 0, Audio_Format)==__T("DSD"))
+    if (Retrieve_Value(Stream_Audio, 0, Audio_Format)=="DSD")
     {
         int64u DSDsoundData_Size=Retrieve_Value(Stream_Audio, 0, Audio_StreamSize);
         int16u numChannels=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_);
         if (DSDsoundData_Size && sampleRate && numChannels)
-            Fill(Stream_Audio, 0, Audio_Duration, ((float64)DSDsoundData_Size)*8*1000/numChannels/sampleRate, 3);
+            Fill(Stream_Audio, 0, Audio_Duration, Variant(DSDsoundData_Size)*8*1000/numChannels/sampleRate);
     }
 
     for (int64u Multiplier=64; Multiplier<=512; Multiplier*=2)
@@ -241,7 +247,7 @@ void File_Dsdiff::Streams_Finish()
         int64u BaseFrequency=sampleRate/Multiplier;
         if (BaseFrequency==48000 || BaseFrequency==44100)
         {
-            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, __T("DSD")+Ztring::ToZtring(Multiplier));
+            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, "DSD"+std::to_string(Multiplier));
             break;
         }
     }
@@ -308,7 +314,7 @@ void File_Dsdiff::Header_Parse()
     else
         pad=false;
 
-    Header_Fill_Code(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Element_Offset+Size);
 }
 
@@ -384,7 +390,7 @@ void File_Dsdiff::DSD__COMT()
     for (int16u i=0; i<numComments; i++)
     {
         Element_Begin1("comment");
-        Ztring comment;
+        string comment;
         int32u count;
         int16u cmtType, cmtRef;
         Skip_B2(                                                "timeStampYear");
@@ -410,15 +416,15 @@ void File_Dsdiff::DSD__COMT()
                     }
                     break;
                 case 1 : // Channel Comment
-                    Fill(Stream_General, 0, General_Comment, (cmtRef?(__T("Channel ")+Ztring::ToZtring(cmtRef)+__T(": ")):Ztring())+comment); break;
+                    Fill(Stream_General, 0, General_Comment, (cmtRef?("Channel "+To_Text(cmtRef)+": "):std::string())+comment); break;
                     break;
                 case 2 : // Sound Source
                     switch (cmtRef)
                     {
-                        case 0 : Fill(Stream_General, 0, General_OriginalSourceForm, __T("DSD recording, ")+comment); break;
-                        case 1 : Fill(Stream_General, 0, General_OriginalSourceForm, __T("Analogue recording, ")+comment); break;
-                        case 2 : Fill(Stream_General, 0, General_OriginalSourceForm, __T("PCM recording, ")+comment); break;
-                        default: Fill(Stream_General, 0, General_OriginalSourceForm, Ztring::ToZtring(cmtRef)+__T(", ")+comment);
+                        case 0 : Fill(Stream_General, 0, General_OriginalSourceForm, "DSD recording, "+comment); break;
+                        case 1 : Fill(Stream_General, 0, General_OriginalSourceForm, "Analogue recording, "+comment); break;
+                        case 2 : Fill(Stream_General, 0, General_OriginalSourceForm, "PCM recording, "+comment); break;
+                        default: Fill(Stream_General, 0, General_OriginalSourceForm, To_Text(cmtRef)+", "+comment);
                     }
                     break;
                 case 3 : // File History
@@ -429,10 +435,10 @@ void File_Dsdiff::DSD__COMT()
                         case 2 : Fill(Stream_General, 0, General_Encoded_Application, comment); break;
                         case 3 : Fill(Stream_General, 0, "Time zone", comment); break;
                         case 4 : Fill(Stream_General, 0, "Revision", comment); break;
-                        default: Fill(Stream_General, 0, General_Comment, Ztring::ToZtring(cmtRef)+__T(", ")+comment);
+                        default: Fill(Stream_General, 0, General_Comment, To_Text(cmtRef)+", "+comment);
                     }
                     break;
-                default: Fill(Stream_General, 0, General_OriginalSourceForm, Ztring::ToZtring(cmtType)+__T(", ")+Ztring::ToZtring(cmtRef)+__T(", ")+comment);
+                default: Fill(Stream_General, 0, General_OriginalSourceForm, To_Text(cmtType)+", "+To_Text(cmtRef)+", "+comment);
             }
             
         FILLING_END();
@@ -453,7 +459,7 @@ void File_Dsdiff::DSD__DIIN_DIAR()
     Element_Name("Artist");
 
     //Parsing
-    Ztring artist;
+    string artist;
     int32u count;
     Get_B4 (count,                                              "count");
     Get_Local(count, artist,                                    "artistText");
@@ -471,7 +477,7 @@ void File_Dsdiff::DSD__DIIN_DITI()
     Element_Name("Title");
 
     //Parsing
-    Ztring title;
+    string title;
     int32u count;
     Get_B4 (count,                                              "count");
     Get_Local(count, title,                                     "titleText");
@@ -566,7 +572,7 @@ void File_Dsdiff::DSD__DST__FRTE()
     FILLING_BEGIN_PRECISE();
         Fill(Stream_Audio, 0, Audio_FrameRate, frameRate);
         Fill(Stream_Audio, 0, Audio_FrameCount, numFrames);
-        Fill(Stream_Audio, 0, Audio_Duration, ((float32)numFrames)*1000/frameRate);
+        Fill(Stream_Audio, 0, Audio_Duration, Variant(numFrames)*1000/frameRate);
 
         GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get(1));
     FILLING_END();
@@ -594,7 +600,7 @@ void File_Dsdiff::DSD__FVER()
     Get_B1 (version4,                                           "version (4)");
 
     FILLING_BEGIN_PRECISE();
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(version1)+__T('.')+Ztring::ToZtring(version2)+__T('.')+Ztring::ToZtring(version3)+__T('.')+Ztring::ToZtring(version4));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(version1)+'.'+std::to_string(version2)+'.'+std::to_string(version3)+'.'+std::to_string(version4));
     FILLING_END();
 }
 
@@ -698,24 +704,24 @@ void File_Dsdiff::DSD__PROP_CHNL()
         Fill(Stream_Audio, 0, Audio_Channel_s_, numChannels);
         int32u ChannelPositions=0;
         int32u ChannelPositions2=0;
-        ZtringList ChannelLayout;
-        ChannelLayout.Separator_Set(0, __T(" "));
+        string ChannelLayout_New;
         for (size_t i=0; i<chIDs.size(); i++)
         {
             DSDIFF_CHNL_chID_ChannelPositions(chIDs[i], ChannelPositions);
             DSDIFF_CHNL_chID_ChannelPositions2(chIDs[i], ChannelPositions2);
-            ChannelLayout.push_back(DSDIFF_CHNL_chID(chIDs[i]));
+            if (i)
+                ChannelLayout_New+=' ';
+            ChannelLayout_New+=DSDIFF_CHNL_chID(chIDs[i]);
         }
-        Ztring ChannelPositions_New=DSDIFF_CHNL_chID_ChannelPositions(ChannelPositions);
-        const Ztring& ChannelPositions_Old=Retrieve(Stream_Audio, 0, Audio_ChannelPositions);
+        string ChannelPositions_New=DSDIFF_CHNL_chID_ChannelPositions(ChannelPositions);
+        const string ChannelPositions_Old=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions).To_UTF8();
         if (ChannelPositions_New!=ChannelPositions_Old)
             Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions_New);
-        Ztring ChannelPositions2_New=DSDIFF_CHNL_chID_ChannelPositions2(ChannelPositions2);
-        const Ztring& ChannelPositions2_Old=Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2);
+        string ChannelPositions2_New=DSDIFF_CHNL_chID_ChannelPositions2(ChannelPositions2);
+        const string ChannelPositions2_Old=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions_String2).To_UTF8();
         if (ChannelPositions2_New!=ChannelPositions2_Old)
             Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, ChannelPositions2_New);
-        const Ztring& ChannelLayout_New=ChannelLayout.Read();
-        const Ztring& ChannelLayout_Old=Retrieve(Stream_Audio, 0, Audio_ChannelLayout);
+        const string ChannelLayout_Old=Retrieve_Value(Stream_Audio, 0, Audio_ChannelLayout).To_UTF8();
         if (ChannelLayout_New!=ChannelLayout_Old)
             Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout_New);
     FILLING_END();
@@ -738,7 +744,7 @@ void File_Dsdiff::DSD__PROP_CMPR()
         {
             case 0x44534420: Fill(Stream_Audio, 0, Audio_Format, "DSD"); break;
             case 0x44535420: Fill(Stream_Audio, 0, Audio_Format, "DST"); break;
-            default: Fill(Stream_Audio, 0, Audio_Format, Ztring().From_CC4(compressionType));
+            default: Fill(Stream_Audio, 0, Audio_Format, To_Text_CC4(compressionType));
         }
     FILLING_END();
 }
@@ -769,16 +775,16 @@ void File_Dsdiff::DSD__PROP_LSCO()
     FILLING_BEGIN();
         if (lsConfig<DSDIFF_lsConfig_Size)
         {
-            const Ztring& ChannelPositions_Old=Retrieve(Stream_Audio, 0, Audio_ChannelPositions);
-            Ztring ChannelPositions_New=Ztring().From_UTF8(DSDIFF_lsConfig[lsConfig]);
+            const string ChannelPositions_Old=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions).To_UTF8();
+            string ChannelPositions_New=Text_FromUTF8(DSDIFF_lsConfig[lsConfig]);
             if (ChannelPositions_New!=ChannelPositions_Old)
                 Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions_New);
-            const Ztring& ChannelPositions2_Old=Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2);
-            Ztring ChannelPositions2_New=Ztring().From_UTF8(DSDIFF_lsConfig_ChannelPositions2[lsConfig]);
+            const string ChannelPositions2_Old=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions_String2).To_UTF8();
+            string ChannelPositions2_New=Text_FromUTF8(DSDIFF_lsConfig_ChannelPositions2[lsConfig]);
             if (ChannelPositions2_New!=ChannelPositions2_Old)
                 Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, ChannelPositions2_New);
-            Ztring ChannelLayout_New; ChannelLayout_New.From_UTF8(DSDIFF_lsConfig_ChannelLayout[lsConfig]);
-            const Ztring& ChannelLayout_Old=Retrieve(Stream_Audio, 0, Audio_ChannelLayout);
+            string ChannelLayout_New=Text_FromUTF8(DSDIFF_lsConfig_ChannelLayout[lsConfig]);
+            const string ChannelLayout_Old=Retrieve_Value(Stream_Audio, 0, Audio_ChannelLayout).To_UTF8();
             if (ChannelLayout_New!=ChannelLayout_Old)
                 Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout_New);
         }

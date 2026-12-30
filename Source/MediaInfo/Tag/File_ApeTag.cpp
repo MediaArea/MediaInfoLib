@@ -83,7 +83,7 @@ void File_ApeTag::Header_Parse()
     }
 
     //Parsing
-    Ztring Value;
+    string Value;
     int32u Flags, Length;
     Get_L4 (Length,                                         "Length");
     Get_L4 (Flags,                                          "Flags");
@@ -182,12 +182,12 @@ void File_ApeTag::Data_Parse()
         };
 
     //Parsing
-    Ztring Value;
+    string Value;
     if (IsBinary && Key.rfind("Cover Art (", 0) == 0)
     {
         Get_UTF8(SizeUpTo0(), Value,                            "Filename"); Element_Info1(Value);
         Skip_B1(                                                "zero");
-        Attachment("APEv2", Value, Ztring(APEKeyToID3v2(Key).c_str()), {}, true);
+        Attachment("APEv2", Value, APEKeyToID3v2(Key).c_str(), {}, true);
     }
     else
     {
@@ -208,10 +208,10 @@ void File_ApeTag::Data_Parse()
     else if (Key=="COPYRIGHT")      Fill(Stream_General, 0, General_Copyright, Value);
     else if (Key=="DISK" || Key=="DISC")
     {
-                                    if (Value.find(__T('/'))!=Error)
+                                    if (Value.find('/')!=Error)
                                     {
-                                        Fill(Stream_General, 0, General_Part_Position_Total, Value.SubString(__T("/"), __T("")));
-                                        Fill(Stream_General, 0, General_Part_Position, Value.SubString(__T(""), __T("/")));
+                                        Fill(Stream_General, 0, General_Part_Position_Total, Text_SubString(Value, "/", ""));
+                                        Fill(Stream_General, 0, General_Part_Position, Text_SubString(Value, "", "/"));
                                     }
                                     else
                                         Fill(Stream_General, 0, General_Part_Position, Value);
@@ -227,10 +227,10 @@ void File_ApeTag::Data_Parse()
     else if (Key=="TITLE")          Fill(Stream_General, 0, General_Title, Value);
     else if (Key=="TRACK")
     {
-                                    if (Value.find(__T('/'))!=Error)
+                                    if (Value.find('/')!=Error)
                                     {
-                                        Fill(Stream_General, 0, General_Track_Position_Total, Value.SubString(__T("/"), __T("")));
-                                        Fill(Stream_General, 0, General_Track_Position, Value.SubString(__T(""), __T("/")));
+                                        Fill(Stream_General, 0, General_Track_Position_Total, Text_SubString(Value, "/", ""));
+                                        Fill(Stream_General, 0, General_Track_Position, Text_SubString(Value, "", "/"));
                                     }
                                     else
                                         Fill(Stream_General, 0, General_Track_Position, Value);
@@ -243,8 +243,8 @@ void File_ApeTag::Data_Parse()
     else if (Key=="ORIGINAL ARTIST(S)/PERFORMER(S)") Fill(Stream_General, 0, General_Original_Performer, Value);
     else if (Key=="MP3GAIN_MINMAX") Fill(Stream_Audio, 0, "MP3Gain, Min/Max", Value);
     else if (Key=="MP3GAIN_UNDO") Fill(Stream_Audio, 0, "MP3Gain, Undo", Value);
-    else if (Key=="REPLAYGAIN_TRACK_GAIN") Fill(Stream_Audio, 0, Audio_ReplayGain_Gain, Value.To_float64(), 2, true);
-    else if (Key=="REPLAYGAIN_TRACK_PEAK") Fill(Stream_Audio, 0, Audio_ReplayGain_Peak, Value.To_float64(), 6, true);
+    else if (Key=="REPLAYGAIN_TRACK_GAIN") Fill(Stream_Audio, 0, Audio_ReplayGain_Gain, Variant(Value).To_float64(), 2, true);
+    else if (Key=="REPLAYGAIN_TRACK_PEAK") Fill(Stream_Audio, 0, Audio_ReplayGain_Peak, Variant(Value).To_float64(), 6, true);
     else if (IsBinary && Key.rfind("COVER ART (", 0) == 0) { /* Already handled by Attachment */ }
     else                            Fill(Stream_General, 0, Key.c_str(), Value);
 }

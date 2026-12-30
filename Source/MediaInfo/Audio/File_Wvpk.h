@@ -85,7 +85,7 @@ private :
     int32u channel_mask;
     int32u Size;
     int16u version;
-    Ztring Encoded_Library_Settings;
+    string Encoded_Library_Settings;
 };
 
 } //NameSpace

@@ -150,9 +150,9 @@ void File_Exr::FileHeader_Parse()
         #if MEDIAINFO_CONFORMANCE
             Header_Version=Version|(Flags<<8);
         #endif //MEDIAINFO_CONFORMANCE
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Version));
         Fill(StreamKind_Last, 0, "Format", "EXR");
-        Fill(StreamKind_Last, 0, "Format_Version", __T("Version ")+Ztring::ToZtring(Version));
+        Fill(StreamKind_Last, 0, "Format_Version", "Version "+std::to_string(Version));
         Fill(StreamKind_Last, 0, "Format_Profile", (Flags&0x02)?"Tile":"Line");
         if (Deep)
             Fill(Stream_General, 0, "Deep", "Yes");
@@ -273,7 +273,7 @@ void File_Exr::Header_Parse()
     Get_L4 (size,                                               "size");
 
     //Filling
-    Header_Fill_Code(0, Ztring().From_ISO_8859_1(name.c_str()));
+    Header_Fill_Code2(0, Text_FromISO_8859_1(name.c_str(), Unlimited));
     Header_Fill_Size(name_End+1+type_End+1+4+size);
 }
 
@@ -449,7 +449,7 @@ void File_Exr::channels()
 void File_Exr::comments ()
 {
     //Parsing
-    Ztring value;
+    string value;
     Get_UTF8(Element_Size, value,                               "value");
 
     //Filling
@@ -529,7 +529,7 @@ void File_Exr::framesPerSecond()
 
     //Filling
     if (Frame_Count==1)
-        Fill(StreamKind_Last, 0, "FrameRate", ((float)n)/d);
+        Fill(StreamKind_Last, 0, "FrameRate", Variant(n)/d);
 }
 
 //---------------------------------------------------------------------------

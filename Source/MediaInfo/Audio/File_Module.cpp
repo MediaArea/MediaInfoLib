@@ -64,7 +64,7 @@ bool File_Module::FileHeader_Begin()
 void File_Module::Read_Buffer_Continue()
 {
     //Parsing
-    Ztring ModuleName, SamplesName;
+    string ModuleName, SamplesName;
     Get_Local (20, ModuleName,                                  "Module name");
     for (int8u Pos=0; Pos<31; Pos++)
     {

@@ -78,7 +78,7 @@ void File_Speex::Identification()
     Element_Name("Identification");
 
     //Parsing
-    Ztring speex_version;
+    string speex_version;
     int32u Speex_version_id, header_size, rate, nb_channels, bitrate, vbr;
     Skip_Local(8,                                               "speex_string");
     Get_UTF8(20, speex_version,                                 "speex_version");
@@ -129,7 +129,7 @@ void File_Speex::Comment()
 
     while (Element_Offset<Element_Size)
     {
-        Ztring value;
+        string value;
         int32u size;
         if (Element_Size-Element_Offset<4)
         {

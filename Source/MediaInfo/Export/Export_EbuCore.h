@@ -49,7 +49,7 @@ public :
         Format_Max,
     };
 
-    ZenLib::Ztring Transform(MediaInfo_Internal &MI, version Version=version(Version_Max-1), acquisitiondataoutputmode AcquisitionDataOutputMode=AcquisitionDataOutputMode_Default, format Format=Format_XML, const Ztring& ExternalMetadataValues=Ztring(), const Ztring& ExternalMetaDataConfig=Ztring());
+    std::string Transform(MediaInfo_Internal &MI, version Version=version(Version_Max-1), acquisitiondataoutputmode AcquisitionDataOutputMode=AcquisitionDataOutputMode_Default, format Format=Format_XML, const std::string& ExternalMetadataValues=std::string(), const std::string& ExternalMetaDataConfig=std::string());
 };
 
 //***************************************************************************
@@ -58,7 +58,7 @@ public :
 
 ZenLib::int32u EbuCore_VideoCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t StreamPos);
 ZenLib::int32u EbuCore_AudioCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t StreamPos);
-ZenLib::Ztring EbuCore_AudioCompressionCodeCS_Name(ZenLib::int32u termID, MediaInfo_Internal &MI, size_t StreamPos);
+std::string EbuCore_AudioCompressionCodeCS_Name(ZenLib::int32u termID, MediaInfo_Internal &MI, size_t StreamPos);
 
 } //NameSpace
 #endif

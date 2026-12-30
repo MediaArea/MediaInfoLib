@@ -24,6 +24,7 @@
 //#define MEDIAINFO_DEBUG_WARNING_GET
 // For developer: customization of traces
 #ifdef MEDIAINFO_DEBUG_BUFFER
+    #include <cstddef>
     const size_t MEDIAINFO_DEBUG_BUFFER_SAVE_FileSize=128*1024*1024;
 #endif //MEDIAINFO_DEBUG_BUFFER
 //---------------------------------------------------------------------------
@@ -80,14 +81,19 @@ public :
     void Close ();
 
     //General information
-    Ztring  Inform ();
+    std::string Inform (); //UTF-8
 #if defined(MEDIAINFO_TEXT_YES) || defined(MEDIAINFO_HTML_YES) || defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES) || defined(MEDIAINFO_CSV_YES) || defined(MEDIAINFO_CUSTOM_YES)
-    Ztring  Inform (stream_t StreamKind, size_t StreamNumber, bool IsDirect); //All about only a specific stream
+    std::string Inform (stream_t StreamKind, size_t StreamPos, bool IsDirect); //All about only a specific stream, UTF-8
 #endif
 
     //Get
-    Ztring Get (stream_t StreamKind, size_t StreamNumber, size_t Parameter, info_t InfoKind=Info_Text);
-    Ztring Get (stream_t StreamKind, size_t StreamNumber, const String &Parameter, info_t InfoKind=Info_Text, info_t SearchKind=Info_Name);
+    String Get (stream_t StreamKind, size_t StreamNumber, size_t Parameter, info_t InfoKind=Info_Text);
+    String Get (stream_t StreamKind, size_t StreamNumber, const String &Parameter, info_t InfoKind=Info_Text, info_t SearchKind=Info_Name);
+
+    //Get, internal: the value (its text is in UTF-8, a number keeps its numerator and denominator), sharing nothing with the stored one
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text, info_t KindOfSearch=Info_Name);
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, const std::string& Parameter, info_t KindOfInfo=Info_Text, info_t KindOfSearch=Info_Name) {return Retrieve(StreamKind, StreamPos, Parameter.c_str(), KindOfInfo, KindOfSearch);}
 
     //Set
     size_t Set (const String &ToSet, stream_t StreamKind, size_t StreamNumber, size_t Parameter, const String &OldValue=__T(""));
@@ -98,7 +104,8 @@ public :
     size_t Output_Buffer_Get (size_t Pos);
 
     //Info
-    String Option (const String &Option, const String &Value=__T(""));
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
     size_t State_Get ();
     size_t Count_Get (stream_t StreamKind, size_t StreamNumber=(size_t)-1);
 
@@ -106,8 +113,9 @@ public :
 
     //Internal
     static bool LibraryIsModified(); //Is the library has been modified? (#defines...)
-    static Ztring Inform (MediaInfo_Internal* Info); // Central place for XML headers
-    static Ztring Inform (std::vector<MediaInfo_Internal*> &Info); // Central place for XML headers
+    static String Inform (MediaInfo_Internal* Info); // Central place for XML headers
+    static String Inform (std::vector<MediaInfo_Internal*> &Info); // Central place for XML headers
+    static std::string Inform_UTF8 (std::vector<MediaInfo_Internal*> &Info); // Same, without conversion
 
 private :
     size_t Open_FileNames (); //Parsing of the files of Config.File_Names
@@ -145,8 +153,10 @@ private :
     MediaInfo_Internal(const MediaInfo_Internal&); // Copy Constructor
     MediaInfo_Internal &operator =(const MediaInfo_Internal &);
 
-    static void ConvertRetour(Ztring& Retour);
-    static void ConvertRetourSCX(Ztring& Retour);
+    static void ConvertRetour(std::string& Retour);
+    std::vector<size_t> Fields_Get(stream_t StreamKind, size_t StreamPos); //Positions of the fields which may be not empty, in order
+    std::string Inform_Stream(stream_t StreamKind, size_t StreamPos); //All about a specific stream, without custom template
+    static void ConvertRetourSCX(std::string& Retour);
 
     //Open Buffer
     bool Info_IsMultipleParsing;
@@ -158,12 +168,11 @@ private :
     #if MEDIAINFO_ADVANCED
         string Inform_Cache;
     #endif //MEDIAINFO_ADVANCED
-    Ztring ParserName;
+    std::string ParserName;
     bool Inform_InCustomTemplate; //%Inform% in a custom template is the default report of the stream
-    void Traiter(Ztring &C); //enleve les $if...
 
 public :
-    bool SelectFromExtension (const String &Parser); //Select File_* from the parser name
+    bool SelectFromExtension (const std::string &Parser); //Select File_* from the parser name
     #if defined(MEDIAINFO_FILE_YES)
     void TestContinuousFileNames();
     #endif //defined(MEDIAINFO_FILE_YES)
@@ -178,13 +187,11 @@ public :
     MediaInfo_Config_MediaInfo Config;
 
     #if defined(MEDIAINFO_XML_YES)
-    static Ztring Xml_Content_Escape(const Ztring &Content, size_t &Modified);
-    static Ztring &Xml_Content_Escape_Modifying(Ztring &Content, size_t &Modified);
+    static std::string Xml_Content_Escape(const std::string &Content);
     #endif //defined(MEDIAINFO_XML_YES)
 
     #if defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
-    static Ztring Xml_Name_Escape(const Ztring &Name);
-    static Ztring &Content_Encode_Modifying(Ztring &Content, size_t &Modified);
+    static void Content_Encode_Modifying(std::string &Content, size_t &Modified);
     #endif //defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES)
 
 private :

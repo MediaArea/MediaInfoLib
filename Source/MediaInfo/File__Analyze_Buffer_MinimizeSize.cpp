@@ -1227,216 +1227,58 @@ void File__Analyze::Get_C12(int128u& Info)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_Local(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_Local(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    #ifdef WINDOWS
-    Info.From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
-    #else //WINDOWS
-    Info.From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes); //Trying with the most commonly used charset before UTF8
-    #endif //WINDOWS
+    Info=Text_FromLocal((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-extern const wchar_t ISO_6937_2_Tables[];
-void File__Analyze::Get_ISO_6937_2(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_ISO_6937_2(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.clear();
-    size_t End = Buffer_Offset + (size_t)Element_Offset + (size_t)Bytes;
-    for (size_t Pos=Buffer_Offset+(size_t)Element_Offset; Pos<End; ++Pos)
-    {
-        wchar_t EscapeChar=L'\x0000';
-        wchar_t NewChar=L'\x0000';
-        switch (Buffer[Pos])
-        {
-            case 0xA9 :    NewChar=L'\x2018'; break;
-            case 0xAA :    NewChar=L'\x201C'; break;
-            case 0xAC :    NewChar=L'\x2190'; break;
-            case 0xAD :    NewChar=L'\x2191'; break;
-            case 0xAE :    NewChar=L'\x2192'; break;
-            case 0xAF :    NewChar=L'\x2193'; break;
-            case 0xB4 :    NewChar=L'\x00D7'; break;
-            case 0xB8 :    NewChar=L'\x00F7'; break;
-            case 0xB9 :    NewChar=L'\x2019'; break;
-            case 0xBA :    NewChar=L'\x201D'; break;
-            case 0xC1 : EscapeChar=L'\x0300'; break;
-            case 0xC2 : EscapeChar=L'\x0301'; break;
-            case 0xC3 : EscapeChar=L'\x0302'; break;
-            case 0xC4 : EscapeChar=L'\x0303'; break;
-            case 0xC5 : EscapeChar=L'\x0304'; break;
-            case 0xC6 : EscapeChar=L'\x0306'; break;
-            case 0xC7 : EscapeChar=L'\x0307'; break;
-            case 0xC8 : EscapeChar=L'\x0308'; break;
-            case 0xCA : EscapeChar=L'\x030A'; break;
-            case 0xCB : EscapeChar=L'\x0327'; break;
-            case 0xCD : EscapeChar=L'\x030B'; break;
-            case 0xCE : EscapeChar=L'\x0328'; break;
-            case 0xCF : EscapeChar=L'\x030C'; break;
-            case 0xD0 :    NewChar=L'\x2015'; break;
-            case 0xD1 :    NewChar=L'\x00B9'; break;
-            case 0xD2 :    NewChar=L'\x00AE'; break;
-            case 0xD3 :    NewChar=L'\x00A9'; break;
-            case 0xD4 :    NewChar=L'\x2122'; break;
-            case 0xD5 :    NewChar=L'\x266A'; break;
-            case 0xD6 :    NewChar=L'\x00AC'; break;
-            case 0xD7 :    NewChar=L'\x00A6'; break;
-            case 0xDC :    NewChar=L'\x215B'; break;
-            case 0xDD :    NewChar=L'\x215C'; break;
-            case 0xDE :    NewChar=L'\x215D'; break;
-            case 0xDF :    NewChar=L'\x215E'; break;
-            case 0xE0 :    NewChar=L'\x2126'; break;
-            case 0xE1 :    NewChar=L'\x00C6'; break;
-            case 0xE2 :    NewChar=L'\x0110'; break;
-            case 0xE3 :    NewChar=L'\x00AA'; break;
-            case 0xE4 :    NewChar=L'\x0126'; break;
-            case 0xE6 :    NewChar=L'\x0132'; break;
-            case 0xE7 :    NewChar=L'\x013F'; break;
-            case 0xE8 :    NewChar=L'\x0141'; break;
-            case 0xE9 :    NewChar=L'\x00D8'; break;
-            case 0xEA :    NewChar=L'\x0152'; break;
-            case 0xEB :    NewChar=L'\x00BA'; break;
-            case 0xEC :    NewChar=L'\x00DE'; break;
-            case 0xED :    NewChar=L'\x0166'; break;
-            case 0xEE :    NewChar=L'\x014A'; break;
-            case 0xEF :    NewChar=L'\x0149'; break;
-            case 0xF0 :    NewChar=L'\x0138'; break;
-            case 0xF1 :    NewChar=L'\x00E6'; break;
-            case 0xF2 :    NewChar=L'\x0111'; break;
-            case 0xF3 :    NewChar=L'\x00F0'; break;
-            case 0xF4 :    NewChar=L'\x0127'; break;
-            case 0xF5 :    NewChar=L'\x0131'; break;
-            case 0xF6 :    NewChar=L'\x0133'; break;
-            case 0xF7 :    NewChar=L'\x0140'; break;
-            case 0xF8 :    NewChar=L'\x0142'; break;
-            case 0xF9 :    NewChar=L'\x00F8'; break;
-            case 0xFA :    NewChar=L'\x0153'; break;
-            case 0xFB :    NewChar=L'\x0153'; break;
-            case 0xFC :    NewChar=L'\x00FE'; break;
-            case 0xFD :    NewChar=L'\x00FE'; break;
-            case 0xFE :    NewChar=L'\x014B'; break;
-            case 0xFF :    NewChar=L'\x00AD'; break;
-            case 0xC0 :
-            case 0xC9 :
-            case 0xCC :
-            case 0xD8 :
-            case 0xD9 :
-            case 0xDA :
-            case 0xDB :
-            case 0xE5 :
-                                              break;
-            default  : NewChar=(wchar_t)(Buffer[Pos]);
-        }
-
-        if (EscapeChar)
-        {
-            if (Pos+1<End)
-            {
-                if (Buffer[Pos]>=0xC0 && Buffer[Pos]<=0xCF && Buffer[Pos+1]>=0x40 && Buffer[Pos+1]<=0x7F)
-                    Info+=Ztring().From_Unicode(ISO_6937_2_Tables[((Buffer[Pos]-0xC0))*0x40+(Buffer[Pos+1]-0x40)]);
-                else
-                {
-                Info+=Ztring().From_Unicode((wchar_t)Buffer[Pos+1]);
-                Info+=Ztring().From_Unicode(&EscapeChar, 1); //(EscapeChar) after new ZenLib release
-                }
-                EscapeChar=L'\x0000';
-                Pos++;
-            }
-        }
-        else if (NewChar)
-            Info+=Ztring().From_Unicode(&NewChar, 1); //(NewChar) after new ZenLib release
-    }
+    Info=Text_FromISO_6937_2((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_ISO_8859_1(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_ISO_8859_1(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_ISO_8859_2(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_ISO_8859_2(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_ISO_8859_2((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromISO_8859_2((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_ISO_8859_5(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_ISO_8859_5(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.clear();
-    size_t End = Buffer_Offset + (size_t)Element_Offset + (size_t)Bytes;
-    for (size_t Pos=Buffer_Offset+(size_t)Element_Offset; Pos<End; ++Pos)
-    {
-        switch (Buffer[Pos])
-        {
-            case 0xAD : Info+=Ztring().From_Unicode(L"\xAD"); break; //L'\xAD' after new ZenLib release
-            case 0xF0 : Info+=Ztring().From_Unicode(L"\x2116"); break; //L'\x2116' after new ZenLib release
-            case 0xFD : Info+=Ztring().From_Unicode(L"\xA7"); break; //L'\xA7' after new ZenLib release
-            default   :
-                        {
-                        wchar_t NewChar=(Buffer[Pos]<=0xA0?0x0000:0x0360)+Buffer[Pos];
-                        Info+=Ztring().From_Unicode(&NewChar, 1); //(NewChar) after new ZenLib release
-                        }
-        }
-    }
+    Info=Text_FromISO_8859_5((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_ISO_8859_9(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_ISO_8859_9(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.clear();
-    size_t End = Buffer_Offset + (size_t)Element_Offset + (size_t)Bytes;
-    for (size_t Pos=Buffer_Offset+(size_t)Element_Offset; Pos<End; ++Pos)
-    {
-        switch (Buffer[Pos])
-        {
-            case 0xD0 : Info+=Ztring().From_Unicode(L"\x11E"); break;
-            case 0xDD : Info+=Ztring().From_Unicode(L"\x130"); break;
-            case 0xDE : Info+=Ztring().From_Unicode(L"\x15E"); break;
-            case 0xF0 : Info+=Ztring().From_Unicode(L"\x11F"); break;
-            case 0xFD : Info+=Ztring().From_Unicode(L"\x131"); break;
-            case 0xFE : Info+=Ztring().From_Unicode(L"\x15F"); break;
-            default   :
-                        {
-                        wchar_t NewChar=Buffer[Pos];
-                        Info+=Ztring().From_Unicode(&NewChar, 1);
-                        }
-        }
-    }
+    Info=Text_FromISO_8859_9((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-extern const int16u Ztring_MacRoman[128];
-void File__Analyze::Get_MacRoman(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_MacRoman(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-
-    // Use From_MacRoman() after new ZenLib release
-    const int8u* Input =Buffer+Buffer_Offset+(size_t)Element_Offset;
-
-    wchar_t* Temp=new wchar_t[Bytes];
-
-    for (size_t Pos=0; Pos<Bytes; Pos++)
-    {
-        if (Input[Pos]>=0x80)
-            Temp[Pos]=(wchar_t)Ztring_MacRoman[Input[Pos]-0x80];
-        else
-            Temp[Pos]=(wchar_t)Input[Pos];
-    }
-
-    Info.From_Unicode(Temp, Bytes);
-    delete[] Temp;
-
+    Info=Text_FromMacRoman((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
@@ -1449,14 +1291,10 @@ void File__Analyze::Get_String(int64u Bytes, std::string &Info)
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Peek_Local(int64u Bytes, Ztring &Info)
+void File__Analyze::Peek_Local(int64u Bytes, std::string &Info)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    #ifdef WINDOWS
-    Info.From_Local((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
-    #else //WINDOWS
-    Info.From_ISO_8859_1((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes); //Trying with the most commonly used charset before UTF8
-    #endif //WINDOWS
+    Info=Text_FromLocal((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
 }
 
 //---------------------------------------------------------------------------
@@ -1467,41 +1305,41 @@ void File__Analyze::Peek_String(int64u Bytes, std::string &Info)
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_UTF8(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_UTF8(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_UTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Peek_UTF8(int64u Bytes, Ztring& Info)
+void File__Analyze::Peek_UTF8(int64u Bytes, std::string &Info)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_UTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromUTF8((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_UTF16(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_UTF16(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_UTF16((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromUTF16((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_UTF16B(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_UTF16B(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_UTF16BE((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromUTF16BE((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 
 //---------------------------------------------------------------------------
-void File__Analyze::Get_UTF16L(int64u Bytes, Ztring &Info)
+void File__Analyze::Get_UTF16L(int64u Bytes, std::string &Info, const char*)
 {
     INTEGRITY_SIZE_ATLEAST_STRING(Bytes);
-    Info.From_UTF16LE((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
+    Info=Text_FromUTF16LE((const char*)(Buffer+Buffer_Offset+(size_t)Element_Offset), (size_t)Bytes);
     Element_Offset+=Bytes;
 }
 

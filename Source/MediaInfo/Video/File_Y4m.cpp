@@ -125,11 +125,10 @@ bool File_Y4m::FileHeader_Begin()
 void File_Y4m::FileHeader_Parse()
 {
     //Parsing
-    Ztring Header;
+    string Header;
     Get_UTF8(HeaderEnd, Header,                                 "Data");
 
-    ZtringList List; List.Separator_Set(0, " ");
-    List.Write(Header);
+    const auto List=Text_Split(Header, ' ');
     int64u Width=0, Height=0, Multiplier=0, Divisor=1;
     float64 FrameRate=0;
     bool ColorSpace_IsPresent=false;
@@ -141,12 +140,11 @@ void File_Y4m::FileHeader_Parse()
             {
                 case 'A' :  //Pixel aspect ratio
                             {
-                            ZtringList Value; Value.Separator_Set(0, ":");
-                            Value.Write(List[Pos].substr(1));
+                            const auto Value=Text_Split(List[Pos].substr(1), ':');
                             if (Value.size()==2)
                             {
-                                float64 x=Value[0].To_float64();
-                                float64 y=Value[1].To_float64();
+                                float64 x=Variant(Value[0]).To_float64();
+                                float64 y=Variant(Value[1]).To_float64();
                                 if (y)
                                 {
                                     float64 PixelAspectRatio=x/y;
@@ -159,15 +157,15 @@ void File_Y4m::FileHeader_Parse()
                 case 'C' :  //Color space
                             {
                             ColorSpace_IsPresent=true;
-                            Ztring Value=List[Pos].substr(1);
+                            string Value=List[Pos].substr(1);
                             int64u BytesPerSample=1;
-                            size_t Digits_Pos=Value.find_last_not_of(__T("0123456789"));
-                            if (Digits_Pos!=Ztring::npos && Digits_Pos+1<Value.size()) //High bit depth, e.g. 420p10 or mono16
+                            size_t Digits_Pos=Value.find_last_not_of("0123456789");
+                            if (Digits_Pos!=string::npos && Digits_Pos+1<Value.size()) //High bit depth, e.g. 420p10 or mono16
                             {
-                                Ztring Base=Value.substr(0, Value[Digits_Pos]==__T('p')?Digits_Pos:(Digits_Pos+1));
-                                if (Base==__T("420") || Base==__T("422") || Base==__T("444") || Base==__T("mono"))
+                                string Base=Value.substr(0, Value[Digits_Pos]=='p'?Digits_Pos:(Digits_Pos+1));
+                                if (Base=="420" || Base=="422" || Base=="444" || Base=="mono")
                                 {
-                                    int64u BitDepth=Ztring(Value.substr(Digits_Pos+1)).To_int64u();
+                                    int64u BitDepth=Variant(string(Value.substr(Digits_Pos+1))).To_int64u();
                                     if (BitDepth>8 && BitDepth<=16)
                                     {
                                         Fill(Stream_Video, 0, Video_BitDepth, BitDepth);
@@ -178,46 +176,45 @@ void File_Y4m::FileHeader_Parse()
                                         Value.clear(); //Unknown
                                 }
                             }
-                            if (Value==__T("420jpeg") || Value==__T("420paldv") || Value==__T("420mpeg2") || Value==__T("420"))
+                            if (Value=="420jpeg" || Value=="420paldv" || Value=="420mpeg2" || Value=="420")
                             {
                                 Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0");
                                 Multiplier=3;
                                 Divisor=2;
                             }
-                            if (Value==__T("411"))
+                            if (Value=="411")
                             {
                                 Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:1:1");
                                 Multiplier=3;
                                 Divisor=2;
                             }
-                            if (Value==__T("422"))
+                            if (Value=="422")
                             {
                                 Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:2");
                                 Multiplier=2;
                             }
-                            if (Value==__T("444"))
+                            if (Value=="444")
                             {
                                 Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:4:4");
                                 Multiplier=3;
                             }
-                            if (Value==__T("444alpha"))
+                            if (Value=="444alpha")
                             {
                                 Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:4:4");
                                 Multiplier=4;
                             }
-                            if (Value==__T("mono"))
+                            if (Value=="mono")
                                 Multiplier=1;
                             Multiplier*=BytesPerSample;
                             }
                             break;
                 case 'F' :  //Frame rate
                             {
-                            ZtringList Value; Value.Separator_Set(0, ":");
-                            Value.Write(List[Pos].substr(1));
+                            const auto Value=Text_Split(List[Pos].substr(1), ':');
                             if (Value.size()==2)
                             {
-                                float64 N=Value[0].To_float64();
-                                float64 D=Value[1].To_float64();
+                                float64 N=Variant(Value[0]).To_float64();
+                                float64 D=Variant(Value[1]).To_float64();
                                 if (N && D)
                                 {
                                     FrameRate=N/D;
@@ -228,8 +225,8 @@ void File_Y4m::FileHeader_Parse()
                             break;
                 case 'H' :  //Height
                             {
-                            Ztring Value=List[Pos].substr(1);
-                            Height=Value.To_int64u();
+                            string Value=List[Pos].substr(1);
+                            Height=Variant(Value).To_int64u();
                             Fill(Stream_Video, 0, Video_Height, Height);
                             }
                             break;
@@ -246,8 +243,8 @@ void File_Y4m::FileHeader_Parse()
                             break;
                 case 'W' :  //Width
                             {
-                            Ztring Value=List[Pos].substr(1);
-                            Width=Value.To_int64u();
+                            string Value=List[Pos].substr(1);
+                            Width=Variant(Value).To_int64u();
                             Fill(Stream_Video, 0, Video_Width, Width);
                             }
                             break;

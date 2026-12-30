@@ -33,7 +33,7 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include "ZenLib/Ztring.h"
+#include "MediaInfo/Variant.h"
 #include <string>
 using namespace ZenLib;
 using namespace std;
@@ -115,7 +115,7 @@ string Jpeg2000_Rsiz(int16u Rsiz)
                 case 0x0900: return Jpeg_WithLevel("IMFMR8k", (int8u)Rsiz, true); // IMF Single/Multi-tile 8k
                 default:;
             }
-            return Ztring::ToZtring(Rsiz, 16).To_UTF8();
+            return To_Text(Rsiz, 16);
     }
 }
 
@@ -1499,16 +1499,13 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
                 return true;
         return false;
     };
-    auto ToValues = [](const Ztring& Value) {
-        ZtringList List;
-        List.Separator_Set(0, __T(" / "));
-        List.Write(Value);
+    auto ToValues = [](const string& Value) {
         vector<float64> Values;
-        for (const auto& Item : List)
-            Values.push_back(Item.To_float64());
+        for (const auto& Item : Text_Split(Value))
+            Values.push_back(Variant(Item).To_float64());
         return Values;
     };
-    auto IsSame = [&](const Ztring& Value1, const Ztring& Value2) {
+    auto IsSame = [&](const string& Value1, const string& Value2) {
         if (Value1 == Value2)
             return true;
         auto Values1 = ToValues(Value1);
@@ -1538,15 +1535,15 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     if (Reference != (size_t)-1) {
         const auto& Source = Sources[Reference];
         Merge(*Source.first, StreamKind, Source.second, StreamPos);
-        const auto& Reference_Format = Source.first->Retrieve(StreamKind, Source.second, "GainMap_Format");
+        const auto Reference_Format = Source.first->Retrieve_Value(StreamKind, Source.second, "GainMap_Format").To_UTF8();
         for (size_t i = 0; i < Sources.size(); i++) {
             if (i == Reference)
                 continue;
             const auto& Other = Sources[i];
-            const auto& Other_Format = Other.first->Retrieve(StreamKind, Other.second, "GainMap_Format");
+            const auto Other_Format = Other.first->Retrieve_Value(StreamKind, Other.second, "GainMap_Format").To_UTF8();
             for (const auto Field : Fields) {
-                const auto& Value = Retrieve(StreamKind, StreamPos, Field);
-                const auto& Other_Value = Other.first->Retrieve(StreamKind, Other.second, Field);
+                const auto Value = Retrieve_Value(StreamKind, StreamPos, Field).To_UTF8();
+                const auto Other_Value = Other.first->Retrieve_Value(StreamKind, Other.second, Field).To_UTF8();
                 if (Value.empty() || Other_Value.empty() || IsSame(Value, Other_Value))
                     continue;
                 const auto Name = string(Field + 8); // Without "GainMap_"
@@ -1558,7 +1555,7 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
     // List of formats
     bool IsFirst = true;
     for (const auto& Source : Sources) {
-        Fill(StreamKind, StreamPos, "GainMap_Format", Source.first->Retrieve(StreamKind, Source.second, "GainMap_Format"), IsFirst);
+        Fill(StreamKind, StreamPos, "GainMap_Format", Source.first->Retrieve_Value(StreamKind, Source.second, "GainMap_Format"), IsFirst);
         IsFirst = false;
     }
 
@@ -1943,7 +1940,7 @@ void File_Jpeg::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(code, Ztring().From_CC2(code));
+    Header_Fill_Code2(code, To_Text_CC2(code));
     Header_Fill_Size(2+size);
 }
 
@@ -2448,22 +2445,22 @@ void File_Jpeg::SIZ()
                 }
             while (SamplingFactors.size()<3)
                 SamplingFactors.push_back(0);
-            Ztring ChromaSubsampling;
+            string ChromaSubsampling;
             for (size_t Pos=0; Pos<SamplingFactors.size(); Pos++)
-                ChromaSubsampling+=Ztring::ToZtring(SamplingFactors[Pos], 0)+__T(':');
+                ChromaSubsampling+=To_Text(SamplingFactors[Pos], 0)+':';
             if (!ChromaSubsampling.empty())
             {
                 ChromaSubsampling.resize(ChromaSubsampling.size()-1);
                 Fill(StreamKind_Last, StreamPos_Last, "ChromaSubsampling", ChromaSubsampling);
 
                 //Not for sure
-                if (ChromaSubsampling==__T("4:4:4") && (Retrieve(StreamKind_Last, StreamPos_Last, "Format_Profile")==__T("D-Cinema 2k") || Retrieve(StreamKind_Last, StreamPos_Last, "Format_Profile")==__T("D-Cinema 4k")))
+                if (ChromaSubsampling=="4:4:4" && (Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 2k" || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile")=="D-Cinema 4k"))
                     Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "XYZ");
                 else if (!IsSub)
                 {
-                    if (ChromaSubsampling==__T("4:2:0") || ChromaSubsampling==__T("4:2:2"))
+                    if (ChromaSubsampling=="4:2:0" || ChromaSubsampling=="4:2:2")
                         Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
-                    else if (ChromaSubsampling==__T("4:4:4"))
+                    else if (ChromaSubsampling=="4:4:4")
                         Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
                 }
             }
@@ -2588,7 +2585,7 @@ void File_Jpeg::Jp2k_Compression_Mode()
 // Return false if more data is needed
 bool File_Jpeg::Jp2k_Passes_Parse()
 {
-    if (Frame_Count || Field_Count || Retrieve(StreamKind_Last, StreamPos_Last, "Compression_Mode")!=__T("Lossless"))
+    if (Frame_Count || Field_Count || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Compression_Mode")!="Lossless")
         return true;
 
     const size_t Size_Max=64*1024*1024; //Arbitrary
@@ -2651,7 +2648,7 @@ void File_Jpeg::CME()
     case 0x0001: {
         string Comment;
         Get_String(Element_Size - Element_Offset, Comment,      "Comment");
-        Fill(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment", Comment, true, Comment.rfind(Retrieve(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment").To_UTF8(), 0) == 0);
+        Fill(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment", Comment, true, Comment.rfind(Retrieve_Value(IsSub ? StreamKind_Last : Stream_General, IsSub ? StreamPos_Last : 0, "Comment").To_UTF8(), 0) == 0);
         break;
     }
     default: {
@@ -2719,7 +2716,7 @@ void File_Jpeg::SOF_(int8u Encoding)
     {
         Jpeg_samplingfactor SamplingFactor;
         Element_Begin1("Component");
-        Get_B1 (   SamplingFactor.Ci,                           "Ci - Component identifier"); if (SamplingFactor.Ci>Count) Element_Info1(Ztring().append(1, (Char)SamplingFactor.Ci)); else Element_Info1(SamplingFactor.Ci);
+        Get_B1 (   SamplingFactor.Ci,                           "Ci - Component identifier"); if (SamplingFactor.Ci>Count) Element_Info1(To_Text_CC1(SamplingFactor.Ci)); else Element_Info1(SamplingFactor.Ci);
         BS_Begin();
         Get_S1 (4, SamplingFactor.Hi,                           "Hi - Horizontal sampling factor"); Element_Info1(SamplingFactor.Hi);
         Get_S1 (4, SamplingFactor.Vi,                           "Vi - Vertical sampling factor"); Element_Info1(SamplingFactor.Vi);
@@ -2830,7 +2827,7 @@ void File_Jpeg::SOF_(int8u Encoding)
                     case 1 :
                             switch (SamplingFactors[0].Vi)
                             {
-                                case 1 : if (Retrieve(StreamKind_Last, StreamPos_Last, "ColorSpace").find(__T("YUV"))==0) ChromaSubsampling="4:4:4"; break;
+                                case 1 : if (Retrieve_Value(StreamKind_Last, StreamPos_Last, "ColorSpace").Text_StartsWith("YUV")) ChromaSubsampling="4:4:4"; break;
                                 default: ;
                             }
                             break;
@@ -2953,7 +2950,7 @@ void File_Jpeg::SOS()
             }
             if (!WillParse) {
                 auto Size = Item.second.Size ? Item.second.Size : (File_Size - Item.first);
-                Param("(Unknown)", Ztring("(") + Ztring::ToZtring(Size) + Ztring(" bytes)"));
+                Param("(Unknown)", std::string("(") + To_Text(Size) + std::string(" bytes)"));
                 Element_End0(); // TODO: fix element size info in trace
             }
             Element_Offset = Element_Offset_Save;

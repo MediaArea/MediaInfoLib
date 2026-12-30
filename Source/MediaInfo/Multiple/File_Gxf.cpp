@@ -162,20 +162,26 @@ static stream_t Gxf_MediaTypes_StreamKind(int8u Type)
 }
 
 //---------------------------------------------------------------------------
-double Gxf_FrameRate(int32u Content)
+static Variant Gxf_FrameRate_Exact(int32u Content)
 {
     switch (Content)
     {
-        case 1 : return 60.000;
-        case 2 : return 60000.0/1001;
-        case 3 : return 50.000;
-        case 4 : return 30.000;
-        case 5 : return 30000.0/1001;
-        case 6 : return 25.000;
-        case 7 : return 24.000;
-        case 8 : return 24000.0/1001;
-        default: return  0.000;
+        case 1 : return Variant::Fraction(60, 1);
+        case 2 : return Variant::Fraction(60000, 1001);
+        case 3 : return Variant::Fraction(50, 1);
+        case 4 : return Variant::Fraction(30, 1);
+        case 5 : return Variant::Fraction(30000, 1001);
+        case 6 : return Variant::Fraction(25, 1);
+        case 7 : return Variant::Fraction(24, 1);
+        case 8 : return Variant::Fraction(24000, 1001);
+        default: return Variant();
     }
+}
+
+//---------------------------------------------------------------------------
+double Gxf_FrameRate(int32u Content)
+{
+    return Gxf_FrameRate_Exact(Content).To_float64();
 }
 
 //---------------------------------------------------------------------------
@@ -277,10 +283,10 @@ void File_Gxf::Streams_Finish()
     {
         if (Gxf_MediaTypes_StreamKind(Streams[StreamID].MediaType)==Stream_Video)
         {
-            Ztring Title=Streams[StreamID].MediaName;
-            size_t Title_Extension_Offset=Title.rfind(__T(".M0"));
+            string Title=Streams[StreamID].MediaName;
+            size_t Title_Extension_Offset=Title.rfind(".M0");
             if (Title_Extension_Offset==std::string::npos || Title_Extension_Offset!=Title.size()-3)
-                Title_Extension_Offset=Title.rfind(__T(".H0"));
+                Title_Extension_Offset=Title.rfind(".H0");
             if (Title_Extension_Offset!=std::string::npos && Title_Extension_Offset==Title.size()-3)
             {
                 Title.resize(Title.size()-3);
@@ -289,14 +295,14 @@ void File_Gxf::Streams_Finish()
         }
         if (Gxf_MediaTypes_StreamKind(Streams[StreamID].MediaType)==Stream_Audio && Config->File_Audio_MergeMonoStreams_Get())
         {
-            Ztring Title=Streams[StreamID].MediaName;
-            size_t Title_Extension_Offset=Title.rfind(__T(".A0"));
+            string Title=Streams[StreamID].MediaName;
+            size_t Title_Extension_Offset=Title.rfind(".A0");
             if (Title_Extension_Offset!=std::string::npos && Title_Extension_Offset==Title.size()-3)
             {
                 Title.resize(Title.size()-3);
                 for (size_t StreamID2=StreamID+1; StreamID2<Streams.size(); StreamID2++)
                 {
-                    if (Streams[StreamID2].MediaName==Title+__T(".A")+Ztring::ToZtring(StreamID2-StreamID))
+                    if (Streams[StreamID2].MediaName==Title+".A"+To_Text(StreamID2-StreamID))
                     {
                         Streams[StreamID].MediaName=Title;
                         if (Streams[StreamID].Parsers.size()==1 && Streams[StreamID2].Parsers.size()==1)
@@ -323,12 +329,12 @@ void File_Gxf::Streams_Finish()
         int64u FrameCount=(Material_Fields_Last+1-Material_Fields_First)/Material_Fields_FieldsPerFrame;
         Fill(Stream_Video, 0, Video_FrameCount, FrameCount, 10, true);
         if (Gxf_FrameRate(Streams[0x00].FrameRate_Code))
-            Fill(Stream_Video, 0, Video_Duration, ((float64)FrameCount)/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0, true); //In milliseconds
+            Fill(Stream_Video, 0, Video_Duration, (Variant(FrameCount)*1000/Gxf_FrameRate_Exact(Streams[0x00].FrameRate_Code)).WithDecimals(0), true); //In milliseconds
 
         //We trust more the MPEG Video bitrate thant the rest
         //TODO: Chech why there is incohenrency (mainly about Material File size info in the sample)
-        if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video"))
-            Fill(Stream_Video, 0, Video_BitRate, Retrieve(Stream_Video, 0, Video_BitRate_Nominal));
+        if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video")
+            Fill(Stream_Video, 0, Video_BitRate, Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal));
     }
     if (Material_File_Size_IsValid)
     {
@@ -400,7 +406,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 {
                     if (Material_Fields_First_IsValid && Gxf_FrameRate(Streams[0x00].FrameRate_Code))
                     {
-                        Fill(Stream_Video, StreamPos_Last, Video_Delay, ((float64)(Material_Fields_First/Material_Fields_FieldsPerFrame))/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0);
+                        Fill(Stream_Video, StreamPos_Last, Video_Delay, (Variant(Material_Fields_First/Material_Fields_FieldsPerFrame)*1000/Gxf_FrameRate_Exact(Streams[0x00].FrameRate_Code)).WithDecimals(0));
                         Fill(Stream_Video, StreamPos_Last, Video_Delay_Source, "Container");
                     }
                 }
@@ -434,10 +440,10 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 Fill(Stream_Video, StreamPos_Last, Video_ID, StreamID, 10, true);
                 Fill(Stream_Video, StreamPos_Last, "Title", Temp.MediaName);
 
-                Ztring LawRating=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+                Variant LawRating=Temp.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                Ztring Title=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+                Variant Title=Temp.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
                 if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
@@ -450,14 +456,14 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     {
                         Stream_Prepare(Stream_Text);
                         Merge(*Temp.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
-                        Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-                        Ztring ID_Prefix=Ztring::ToZtring(AncillaryData_StreamID==(int8u)-1?StreamID:AncillaryData_StreamID); //In the video stream itself if there is no ancillary data track
-                        Fill(Stream_Text, StreamPos_Last, Text_ID, ID_Prefix+__T("-")+ID, true);
-                        Fill(Stream_Text, StreamPos_Last, Text_ID_String, ID_Prefix+__T("-")+ID, true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Original, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Original_Source, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original_Source), true);
+                        string ID=Retrieve_Value(Stream_Text, StreamPos_Last, Text_ID).To_UTF8();
+                        string ID_Prefix=To_Text(AncillaryData_StreamID==(int8u)-1?StreamID:AncillaryData_StreamID); //In the video stream itself if there is no ancillary data track
+                        Fill(Stream_Text, StreamPos_Last, Text_ID, ID_Prefix+"-"+ID, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_ID_String, ID_Prefix+"-"+ID, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Original, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Delay_Original_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original_Source), true);
                     }
 
                     StreamKind_Last=Stream_Video;
@@ -475,7 +481,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 {
                     if (Material_Fields_First_IsValid && Gxf_FrameRate(Streams[0x00].FrameRate_Code))
                     {
-                        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, ((float64)(Material_Fields_First/Material_Fields_FieldsPerFrame))/Gxf_FrameRate(Streams[0x00].FrameRate_Code)*1000, 0);
+                        Fill(Stream_Audio, StreamPos_Last, Audio_Delay, (Variant(Material_Fields_First/Material_Fields_FieldsPerFrame)*1000/Gxf_FrameRate_Exact(Streams[0x00].FrameRate_Code)).WithDecimals(0));
                         Fill(Stream_Audio, StreamPos_Last, Audio_Delay_Source, "Container");
                     }
                 }
@@ -507,22 +513,22 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
 
                 Merge(*Temp.Parsers[0], Stream_Audio, Pos, StreamPos_Last, false);
 
-                Ztring ID;
+                string ID;
                 if (Temp.IsChannelGrouping)
-                    ID=Ztring::ToZtring(StreamID-1)+__T(" / "); //First half of the channel grouping
-                ID+=Ztring::ToZtring(StreamID); //Second half of the channel grouping or standalone
-                Ztring ID_String=ID;
+                    ID=To_Text(StreamID-1)+" / "; //First half of the channel grouping
+                ID+=To_Text(StreamID); //Second half of the channel grouping or standalone
+                string ID_String=ID;
                 if (!Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_ID))
                 {
-                    ID+=__T('-')+Retrieve(Stream_Audio, StreamPos_Last, Audio_ID);
-                    ID_String+=__T('-')+Retrieve(Stream_Audio, StreamPos_Last, Audio_ID_String);
+                    ID+='-'+Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ID).To_UTF8();
+                    ID_String+='-'+Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_ID_String).To_UTF8();
                 }
                 Fill(Stream_Audio, StreamPos_Last, Audio_ID, ID, true);
                 Fill(Stream_Audio, StreamPos_Last, Audio_ID_String, ID_String, true);
 
-                for (std::map<std::string, Ztring>::iterator Info=Temp.Infos.begin(); Info!=Temp.Infos.end(); ++Info)
+                for (std::map<std::string, Variant>::iterator Info=Temp.Infos.begin(); Info!=Temp.Infos.end(); ++Info)
                     if (Info->first=="BitRate" && Temp.Parsers[0]->Count_Get(Stream_Audio)>1)
-                        Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, Pos?Ztring(__T("0")):Info->second, true); // In case of more than 1 audio sub-stream Encoded bit rate is the bit rate of all streams + overhead
+                        Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Encoded, Pos?Variant(0):Info->second, true); // In case of more than 1 audio sub-stream Encoded bit rate is the bit rate of all streams + overhead
                     else if (Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Info->first.c_str()))
                         Fill(Stream_Audio, StreamPos_Last, Info->first.c_str(), Info->second);
             }
@@ -535,20 +541,20 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                 {
                     Stream_Prepare(Stream_Text);
                     Merge(*Temp.Parsers[0], Stream_Text, Parser_Text_Pos, StreamPos_Last);
-                    Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
-                    Fill(Stream_Text, StreamPos_Last, Text_ID_String, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
-                    Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
-                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
-                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Original, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
-                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Original_Source, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original_Source), true);
+                    string ID=Retrieve_Value(Stream_Text, StreamPos_Last, Text_ID).To_UTF8();
+                    Fill(Stream_Text, StreamPos_Last, Text_ID, To_Text(AncillaryData_StreamID)+"-"+ID, true);
+                    Fill(Stream_Text, StreamPos_Last, Text_ID_String, To_Text(AncillaryData_StreamID)+"-"+ID, true);
+                    Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
+                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
+                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Original, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
+                    Fill(Stream_Text, StreamPos_Last, Text_Delay_Original_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original_Source), true);
                     Fill(Stream_Text, StreamPos_Last, "Title", Temp.MediaName);
                 }
 
-                Ztring LawRating=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+                Variant LawRating=Temp.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
                 if (!LawRating.empty())
                     Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                Ztring Title=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+                Variant Title=Temp.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
                 if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                     Fill(Stream_General, 0, General_Title, Title);
 
@@ -565,14 +571,14 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
                     Stream_Prepare(Stream_Other);
                     Fill(Stream_Other, StreamPos_Last, Other_CodecID, Temp.MediaType);
                     Merge(*Temp.Parsers[0], Stream_Other, Parser_Other_Pos, StreamPos_Last);
-                    Ztring ID=Retrieve(Stream_Other, StreamPos_Last, Other_ID);
-                    Fill(Stream_Other, StreamPos_Last, Other_ID, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
-                    Fill(Stream_Other, StreamPos_Last, Other_ID_String, Ztring::ToZtring(AncillaryData_StreamID)+__T("-")+ID, true);
+                    string ID=Retrieve_Value(Stream_Other, StreamPos_Last, Other_ID).To_UTF8();
+                    Fill(Stream_Other, StreamPos_Last, Other_ID, To_Text(AncillaryData_StreamID)+"-"+ID, true);
+                    Fill(Stream_Other, StreamPos_Last, Other_ID_String, To_Text(AncillaryData_StreamID)+"-"+ID, true);
                     /*
-                    Fill(Stream_Other, StreamPos_Last, Other_Delay, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
-                    Fill(Stream_Other, StreamPos_Last, Other_Delay_Source, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
-                    Fill(Stream_Other, StreamPos_Last, Other_Delay_Original, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
-                    Fill(Stream_Other, StreamPos_Last, Other_Delay_Original_Source, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original_Source), true);
+                    Fill(Stream_Other, StreamPos_Last, Other_Delay, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay), true);
+                    Fill(Stream_Other, StreamPos_Last, Other_Delay_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Source), true);
+                    Fill(Stream_Other, StreamPos_Last, Other_Delay_Original, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original), true);
+                    Fill(Stream_Other, StreamPos_Last, Other_Delay_Original_Source, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Delay_Original_Source), true);
                     */
                     Fill(Stream_Other, StreamPos_Last, "Title", Temp.MediaName);
                 }
@@ -901,7 +907,7 @@ void File_Gxf::map()
             {
                 case 0x40 : //Media file name of material
                             {
-                            Ztring MediaFileName;
+                            string MediaFileName;
                             Get_UTF8(DataLength, MediaFileName, "Content");
                             Fill(Stream_General, 0, General_Title, MediaFileName, true);
                             }
@@ -1170,11 +1176,11 @@ void File_Gxf::map()
                         {
                             case  9 :
                             case 18 :   //24-bit
-                                        Streams[TrackID].Infos["BitDepth"].From_Number(24);
+                                        Streams[TrackID].Infos["BitDepth"]=Variant(24);
                                         break;
                             case 10 :
                             case 17 :   //16-bit
-                                        Streams[TrackID].Infos["BitDepth"].From_Number(16);
+                                        Streams[TrackID].Infos["BitDepth"]=Variant(16);
                                         break;
                             default : ;
                         }
@@ -1184,10 +1190,10 @@ void File_Gxf::map()
                         {
                             case  9 :
                             case 10 :   //Mono
-                                        Streams[TrackID].Infos["Channel(s)"].From_Number(1);
+                                        Streams[TrackID].Infos["Channel(s)"]=Variant(1);
                                         break;
                             case 18 :   //Stereo
-                                        Streams[TrackID].Infos["Channel(s)"].From_Number(2);
+                                        Streams[TrackID].Infos["Channel(s)"]=Variant(2);
                                         break;
                             default : ;
                         }
@@ -1199,7 +1205,7 @@ void File_Gxf::map()
                             case 10 :
                             case 17 :
                             case 18 :   //48000
-                                        Streams[TrackID].Infos["SamplingRate"].From_Number(48000);
+                                        Streams[TrackID].Infos["SamplingRate"]=Variant(48000);
                                         break;
                             default : ;
                         }
@@ -1208,13 +1214,13 @@ void File_Gxf::map()
                         switch (MediaType)
                         {
                             case  9 :   //Mono, 48 KHz, 24-bit (or padded up to 24-bit)
-                                        Streams[TrackID].Infos["BitRate"].From_Number(1*48000*24);
+                                        Streams[TrackID].Infos["BitRate"]=Variant(1*48000*24);
                                         break;
                             case 10 :   //Mono, 48 KHz, 16-bit
-                                        Streams[TrackID].Infos["BitRate"].From_Number(1*48000*16);
+                                        Streams[TrackID].Infos["BitRate"]=Variant(1*48000*16);
                                         break;
                             case 18 :   //Stereo, 48 KHz, 24-bit (or padded up to 24-bit)
-                                        Streams[TrackID].Infos["BitRate"].From_Number(2*48000*24);
+                                        Streams[TrackID].Infos["BitRate"]=Variant(2*48000*24);
                                         break;
                             default : ;
                         }

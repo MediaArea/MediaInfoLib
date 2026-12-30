@@ -30,7 +30,7 @@ class File_Amr : public File__Analyze
 {
 public :
     //In
-    ZenLib::Ztring Codec;
+    std::string     Codec;
 
 public :
     File_Amr();

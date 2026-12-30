@@ -80,7 +80,7 @@ void File_Celt::Identification()
     Element_Name("Identification");
 
     //Parsing
-    Ztring celt_version;
+    string celt_version;
     int32u Celt_version_id, sample_rate, nb_channels;
     Skip_Local(8,                                               "celt_codec_id");
     Get_Local(20, celt_version,                                 "celt_version");
@@ -121,7 +121,7 @@ void File_Celt::Comment()
 
     while (Element_Offset<Element_Size)
     {
-        Ztring value;
+        string value;
         int32u size;
         if (Element_Size-Element_Offset<4)
         {
@@ -138,11 +138,11 @@ void File_Celt::Comment()
             Get_Local(size, value,                              "value");
 
         //Filling
-        if (value.find(__T("CELT "))!=std::string::npos)
+        if (value.find("CELT ")!=std::string::npos)
         {
-            Ztring Version=value.SubString(__T("CELT "), __T(" ("));
-            Fill(Stream_Audio, 0, Audio_Encoded_Library, __T("CELT ")+Version);
-            Fill(Stream_Audio, 0, Audio_Encoded_Library_Name, __T("CELT"));
+            string Version=Text_SubString(value, "CELT ", " (");
+            Fill(Stream_Audio, 0, Audio_Encoded_Library, "CELT "+Version);
+            Fill(Stream_Audio, 0, Audio_Encoded_Library_Name, "CELT");
             Fill(Stream_Audio, 0, Audio_Encoded_Library_Version, Version);
         }
         else if (!value.empty())

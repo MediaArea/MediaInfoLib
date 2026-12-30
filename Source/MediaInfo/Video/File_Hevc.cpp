@@ -273,9 +273,9 @@ void File_Hevc::Streams_Fill()
     }
     if (chroma_sample_loc_type_top_field != (int32u)-1)
     {
-    Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(chroma_sample_loc_type_top_field));
+    Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(chroma_sample_loc_type_top_field));
     if (chroma_sample_loc_type_bottom_field != (int32u)-1 && chroma_sample_loc_type_bottom_field != chroma_sample_loc_type_top_field)
-        Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(chroma_sample_loc_type_bottom_field));
+        Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(chroma_sample_loc_type_bottom_field));
     }
     Streams_Fill_AmbientViewingEnvironment();
 }
@@ -350,7 +350,7 @@ void File_Hevc::Streams_Fill_Profile(const profile_tier_level_struct& p)
             if (p.profile_idc)
                 Profile+='@';
             Profile += 'L';
-            Profile += Ztring().From_Number(((float)p.level_idc) / 30, (p.level_idc % 10) ? 1 : 0).To_UTF8();
+            Profile += To_Text(((float)p.level_idc) / 30, (p.level_idc % 10) ? 1 : 0);
             Profile += '@';
             Profile += Hevc_tier_flag(p.tier_flag);
         }
@@ -536,9 +536,9 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
     }
     if (num_units_in_tick && time_scale)
     {
-        float64 FrameRate=(float64)time_scale / num_units_in_tick;
+        Variant FrameRate=Variant(time_scale)/num_units_in_tick;
         if (Interlacement.SeparatedFields)
-            FrameRate/=2; //The tick is per coded picture, so for separated fields it is the field rate; report the frame rate (e.g. 25 fps for 50 fields/s), as for AVC
+            FrameRate=FrameRate/2; //The tick is per coded picture, so for separated fields it is the field rate; report the frame rate (e.g. 25 fps for 50 fields/s), as for AVC
         Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate);
     }
     if (vui_parameters)
@@ -546,10 +546,10 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
 
         if (vui_parameters->sar_width && vui_parameters->sar_height)
         {
-            auto PixelAspectRatio = ((float32)vui_parameters->sar_width) / vui_parameters->sar_height;
-            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
+            const Variant PixelAspectRatio=Variant(vui_parameters->sar_width)/vui_parameters->sar_height;
+            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, true);
             if (Width && Height)
-                Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise
+                Fill(Stream_Video, 0, Video_DisplayAspectRatio, PixelAspectRatio*Width/Height, true); //Exact
         }
 
         if (vui_parameters->flags[video_signal_type_present_flag])
@@ -615,7 +615,7 @@ void File_Hevc::Streams_Finish()
         T35_Pictures_Fill();
     #endif //defined(MEDIAINFO_T35_YES)
 
-    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve(Stream_Video, 0, Video_Format_Profile).rfind(__T("Multiview Main"), 0)==0)
+    if (DV_RPU_data.Count && three_dimensional_reference_displays_info_IsPresent && Retrieve_Value(Stream_Video, 0, Video_Format_Profile).To_UTF8().rfind("Multiview Main", 0)==0)
         DV_RPU_data.Profile_Forced=20; //Dolby Vision profile 20 is MV-HEVC with 3D reference displays, the RPU has the signature of the single view equivalent
     DolbyVision_Streams_Fill(DV_RPU_data, DV_Source_HEVC);
 
@@ -1217,7 +1217,7 @@ void File_Hevc::Header_Parse()
     //Filling
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Header_Fill_Code(nal_unit_type, Ztring().From_CC1(nal_unit_type));
+            Header_Fill_Code2(nal_unit_type, To_Text_CC1(nal_unit_type));
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);
@@ -1490,7 +1490,7 @@ void File_Hevc::slice_segment_layer()
             //Frame_Count
             if (Frame_Count_NotParsedIncluded<16 && TC_Current.IsSet())
             {
-                TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                TimeCode TC_Previous(Retrieve_Value(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                 if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                     Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                 TC_Current=TimeCode();
@@ -2941,10 +2941,10 @@ void File_Hevc::sei_message_user_data_unregistered_Ateme(int32u payloadSize)
     Get_UTF8 (payloadSize, Encoded_Library,                     "Library name");
 
     //Encoded_Library
-    if (Encoded_Library.find(__T("ATEME "))==0)
+    if (Encoded_Library.find("ATEME ")==0)
     {
-        size_t Pos=Encoded_Library.find_first_of(__T("0123456789"));
-        if (Pos!=std::string::npos && Encoded_Library[Pos-1]==__T(' '))
+        size_t Pos=Encoded_Library.find_first_of("0123456789");
+        if (Pos!=std::string::npos && Encoded_Library[Pos-1]==' ')
         {
             Encoded_Library_Name=Encoded_Library.substr(0, Pos-1);
             Encoded_Library_Version=Encoded_Library.substr(Pos);
@@ -2978,7 +2978,7 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
             Encoded_Library_Settings.clear();
             while (Options_Pos_Before!=Data.size())
             {
-                size_t Options_Pos=Data.find(__T(' '), Options_Pos_Before);
+                size_t Options_Pos=Data.find(' ', Options_Pos_Before);
                 if (Options_Pos==std::string::npos)
                     Options_Pos=Data.size();
                 string option;
@@ -3001,8 +3001,8 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
                 if (option!="options:" && !(!option.empty() && option[0]>='0' && option[0]<='9') && option.find("fps=")!=0 && option.find("bitdepth=")!=0) //Ignoring redundant information e.g. width, height, frame rate, bit depth
                 {
                     if (!Encoded_Library_Settings.empty())
-                        Encoded_Library_Settings+=__T(" / ");
-                    Encoded_Library_Settings+=Ztring().From_UTF8(option.c_str());
+                        Encoded_Library_Settings+=" / ";
+                    Encoded_Library_Settings+=Text_FromUTF8(option.c_str());
                 }
             }
             Element_End0();
@@ -3021,19 +3021,19 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
                     Value.erase(Value.begin());
                 while (!Value.empty() && Value[Value.size()-1]<0x30)
                     Value.erase(Value.end()-1);
-                size_t Value_Pos=Value.find(__T(' '));
+                size_t Value_Pos=Value.find(' ');
                 if (Value_Pos!=string::npos)
                     Value.resize(Value_Pos);
-                Encoded_Library.From_UTF8(Value.c_str());
+                Encoded_Library=Text_FromUTF8(Value.c_str());
             }
-            if (Loop==1 && Encoded_Library.find(__T("x265"))==0)
+            if (Loop==1 && Encoded_Library.find("x265")==0)
             {
                 size_t Value_Pos=Value.find(" 8bpp");
                 if (Value_Pos!=string::npos)
                     Value.resize(Value_Pos);
 
-                Encoded_Library+=__T(" - ");
-                Encoded_Library+=Ztring().From_UTF8(Value.c_str());
+                Encoded_Library+=" - ";
+                Encoded_Library+=Text_FromUTF8(Value.c_str());
             }
         }
         Data_Pos_Before=Data_Pos;
@@ -3048,10 +3048,10 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
     while (Data_Pos_Before!=Data.size());
 
     //Encoded_Library
-    if (Encoded_Library.find(__T("x265 - "))==0)
+    if (Encoded_Library.find("x265 - ")==0)
     {
-        Encoded_Library_Name=__T("x265");
-        Encoded_Library_Version=Encoded_Library.SubString(__T("x265 - "), Ztring());
+        Encoded_Library_Name="x265";
+        Encoded_Library_Version=Text_SubString(Encoded_Library, "x265 - ", "");
     }
     else
         Encoded_Library_Name=Encoded_Library;
@@ -3418,11 +3418,11 @@ void File_Hevc::Dolby_Vision_enhancement_layer()
             case 147:   Element_Info1("transfer_characteristics"); break;
             case 148:   Element_Info1("viewing_environment"); break;
             case 176:   Element_Info1("three_dimensional_reference_displays_info"); break;
-            default :   Element_Info1(Ztring().From_CC1(payload_type_byte)); break;
+            default :   Element_Info1(To_Text_CC1(payload_type_byte)); break;
             }
             break;
         }
-    default: Element_Name(Ztring().From_CC1(nal_unit_type)); break;
+    default: Element_Name1(To_Text_CC1(nal_unit_type)); break;
     }
     Skip_XX(Element_Size - Element_Offset,                      "Data");
     Element_End0();
@@ -3579,7 +3579,7 @@ void File_Hevc::slice_segment_header()
                     prevPicOrderCntLsb=(int32u)-1; //Incoherency, restarting from the next picture, the stream itself may be fine
                     return;
                 }
-                Element_Info1(__T("Offset of ")+Ztring::ToZtring(ToInsert));
+                Element_Info1("Offset of "+To_Text(ToInsert));
                 TemporalReferences.insert(TemporalReferences.begin()+Base, ToInsert, NULL);
                 TemporalReferences_Offset+=ToInsert;
                 TemporalReferences_Offset_pic_order_cnt_lsb_Last += ToInsert;

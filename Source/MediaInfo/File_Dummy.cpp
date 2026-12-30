@@ -34,18 +34,18 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 void File_Dummy::FileHeader_Parse()
 {
-    File_Name=__T("D:\\Example\\"); File_Name+=KindOfDummy;
-         if (KindOfDummy==__T("Album"))
+    File_Name=__T("D:\\Example\\"); File_Name+=Variant::To_Ztring(KindOfDummy);
+         if (KindOfDummy=="Album")
     {
         Fill_Dummy_General();
         Fill_Dummy_Audio();
     }
-    else if (KindOfDummy==__T("Comic"))
+    else if (KindOfDummy=="Comic")
     {
         Fill_Dummy_General();
         Fill_Dummy_Video();
     }
-    else if (KindOfDummy==__T("Movie"))
+    else if (KindOfDummy=="Movie")
     {
         Fill_Dummy_General();
         Fill_Dummy_Video();
@@ -119,7 +119,7 @@ void File_Dummy::Fill_Dummy_General()
     Fill(Stream_General, 0, General_Collection, "Collection");
     Fill(Stream_General, 0, General_Season, "Season");
     Fill(Stream_General, 0, General_Season_Position_Total, "Season/Position_Total");
-         if (KindOfDummy==__T("Album"))
+         if (KindOfDummy=="Album")
     {
         Fill(Stream_General, 0, General_Album, "Album name");
         Fill(Stream_General, 0, General_Album_More, "More information about the album");
@@ -130,12 +130,12 @@ void File_Dummy::Fill_Dummy_General()
         Fill(Stream_General, 0, General_Track_Position, "Track/Position");
         Fill(Stream_General, 0, General_Track_More, "More information about the track");
     }
-    else if (KindOfDummy==__T("Comic"))
+    else if (KindOfDummy=="Comic")
     {
         Fill(Stream_General, 0, General_Comic, "Comic name");
         Fill(Stream_General, 0, General_Comic_More, "More information about the comic");
     }
-    else //if (KindOfDummy==__T("Movie"))
+    else //if (KindOfDummy=="Movie")
     {
         Fill(Stream_General, 0, General_Movie, "Movie name");
         Fill(Stream_General, 0, General_Movie_More, "More information about the movie");
@@ -234,12 +234,12 @@ void File_Dummy::Fill_Dummy_Video()
     Fill(Stream_Video, 0, Video_BitRate_Mode, "BitRate_Mode");
     Fill(Stream_Video, 0, Video_Encoded_Library, "Encoded_Library");
     Fill(Stream_Video, 0, Video_Encoded_Library_Settings, "Encoded_Library_Settings");
-         if (KindOfDummy==__T("Album"))
+         if (KindOfDummy=="Album")
     {
         Fill(Stream_Video, 0, Video_Width, "2000");
         Fill(Stream_Video, 0, Video_Height, "3000");
     }
-    else //if (KindOfDummy==__T("Movie"))
+    else //if (KindOfDummy=="Movie")
     {
         Fill(Stream_Video, 0, Video_DisplayAspectRatio, "2");
         Fill(Stream_Video, 0, Video_FrameRate, "24.976");

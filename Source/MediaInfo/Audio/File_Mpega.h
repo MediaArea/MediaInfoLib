@@ -68,11 +68,11 @@ private :
     void Encoded_Library_Guess();
 
     //Temp
-    Ztring BitRate_Mode;
-    Ztring BitRate_Nominal;
-    Ztring BitRate_Minimum;
+    string BitRate_Mode;
+    string BitRate_Nominal;
+    string BitRate_Minimum;
     string Encoded_Library;
-    Ztring Encoded_Library_Settings;
+    string Encoded_Library_Settings;
     std::map<int16u, size_t> BitRate_Count;
     std::map<int8u, size_t> sampling_frequency_Count;
     std::map<int8u, size_t> mode_Count;

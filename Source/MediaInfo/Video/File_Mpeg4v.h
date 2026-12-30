@@ -173,13 +173,13 @@ private :
     bool   rgb_components;
 
     //From user_data
-    Ztring Library;
-    Ztring Library_Name;
-    Ztring Library_Version;
-    Ztring Library_Date;
-    Ztring Matrix_intra;
-    Ztring Matrix_nonintra;
-    ZtringListList user_data_start_SNC_Data;
+    std::string Library;
+    std::string Library_Name;
+    std::string Library_Version;
+    std::string Library_Date;
+    std::string Matrix_intra;
+    std::string Matrix_nonintra;
+    std::vector<std::pair<std::string, std::string>> user_data_start_SNC_Data; //Name, value
 };
 
 } //NameSpace

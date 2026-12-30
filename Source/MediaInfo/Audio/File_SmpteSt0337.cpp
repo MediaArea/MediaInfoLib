@@ -362,7 +362,7 @@ void File_SmpteSt0337::Streams_Fill()
                 Fill(Stream_Audio, Pos, Audio_Format, "PCM");
                 Fill(Stream_Audio, Pos, Audio_Channel_s_, 2);
             }
-            if (Endianness=='L' && Retrieve(StreamKind_Last, Pos, "Format_Settings_Endianness")==__T("Little"))
+            if (Endianness=='L' && Retrieve_Value(StreamKind_Last, Pos, "Format_Settings_Endianness")=="Little")
                 Endianness='B';
             switch (Endianness)
             {
@@ -379,7 +379,7 @@ void File_SmpteSt0337::Streams_Fill()
             Fill(StreamKind_Last, Pos, "Format_Settings_Mode", BitDepth);
             if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth)))
                 Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitDepth), Stream_Bits);
-            if (Retrieve(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode))!=__T("CBR"))
+            if (Retrieve_Value(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode))!="CBR")
                 Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_BitRate_Mode), "CBR");
         }
 
@@ -397,16 +397,16 @@ void File_SmpteSt0337::Streams_Finish()
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
         {
             if (!Parser->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Duration))
-                Fill(Stream_Audio, Pos, Audio_Duration, Parser->Retrieve(Stream_Audio, Pos, Audio_Duration), true);
+                Fill(Stream_Audio, Pos, Audio_Duration, Parser->Retrieve_Value(Stream_Audio, Pos, Audio_Duration), true);
             if (!Parser->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount))
-                Fill(Stream_Audio, Pos, Audio_FrameCount, Parser->Retrieve(Stream_Audio, Pos, Audio_FrameCount), true);
+                Fill(Stream_Audio, Pos, Audio_FrameCount, Parser->Retrieve_Value(Stream_Audio, Pos, Audio_FrameCount), true);
 
             if (!IsSub)
             {
                 if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(Stream_Audio, Generic_FrameCount)) && File_Size!=(int64u)-1 && FrameSizes.size()==1)
                     Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_FrameCount), File_Size/FrameSizes.begin()->first);
                 if (Retrieve_IsEmpty(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration)))
-                    Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration), Retrieve(Stream_General, 0, General_Duration));
+                    Fill(StreamKind_Last, Pos, Fill_Parameter(StreamKind_Last, Generic_Duration), Retrieve_Value(Stream_General, 0, General_Duration));
             }
         }
     }
@@ -460,18 +460,18 @@ size_t File_SmpteSt0337::Read_Buffer_Seek (size_t Method, int64u Value, int64u I
     if (!Duration_Detected)
     {
         MediaInfo_Internal MI;
-        MI.Option(__T("File_KeepInfo"), __T("1"));
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
+        MI.Option("File_KeepInfo", "1");
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
         size_t MiOpenResult=MI.Open(File_Name);
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); // This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); // This is a global value, need to reset it. TODO: local value
+        MI.Option("ParseSpeed", ParseSpeed_Save); // This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); // This is a global value, need to reset it. TODO: local value
         if (!MiOpenResult)
             return 0;
 
-        FrameRate=MI.Get(Stream_Audio, 0, __T("FrameRate")).To_float64();
+        FrameRate=MI.Retrieve(Stream_Audio, 0, "FrameRate").To_float64();
 
         Duration_Detected=true;
     }

@@ -8,25 +8,24 @@
 #define MediaInfo_CountMessagesH
 
 #include "MediaInfo/CountPlural.h"
-#include "ZenLib/Translation.h"
-#include "ZenLib/ZtringListList.h"
+#include "MediaInfo/InfoTable.h"
 
 namespace MediaInfoLib
 {
 namespace CountMessages
 {
-using ZenLib::Ztring;
-using ZenLib::Translation;
+typedef InfoTranslation Translation;
 
-inline Ztring Lookup(const Translation& Catalog, const Ztring& Key)
+inline std::string Lookup(const Translation& Catalog, const std::string& Key)
 {
-    Translation::const_iterator It=Catalog.find(Key);
-    return It==Catalog.end()?Ztring():It->second;
+    std::string Value;
+    Catalog.Get(Key, Value);
+    return Value;
 }
 
 inline std::string Locale(const Translation& Catalog)
 {
-    std::string Result=Lookup(Catalog, __T("  Language_ISO639")).To_UTF8();
+    std::string Result=Lookup(Catalog, "  Language_ISO639");
     for (size_t Pos=0; Pos<Result.size(); ++Pos)
     {
         if (Result[Pos]>='A' && Result[Pos]<='Z') Result[Pos]+='a'-'A';
@@ -53,22 +52,22 @@ struct CatalogRules
     void Load(const Translation& Catalog)
     {
         *this=CatalogRules();
-        if (Lookup(Catalog, __T("  Config_Text_PluralRules"))!=__T("1")) return;
-        const Ztring Prefix=__T("  Config_Text_PluralRule.");
-        for (Translation::const_iterator It=Catalog.begin(); It!=Catalog.end(); ++It)
-            if (It->first.find(Prefix)==0)
-            {
-                bool Known=false;
-                for (size_t Pos=0; Pos<5; ++Pos)
-                    if (It->first==Prefix+Ztring().From_UTF8(CountPlural::Name((CountPlural::Category)Pos))) Known=true;
-                if (!Known) return;
-            }
+        if (Lookup(Catalog, "  Config_Text_PluralRules")!="1") return;
+        const std::string Prefix="  Config_Text_PluralRule.";
+        const std::vector<std::string> Keys=Catalog.Keys(Prefix);
+        for (size_t Key=0; Key<Keys.size(); ++Key)
+        {
+            bool Known=false;
+            for (size_t Pos=0; Pos<5; ++Pos)
+                if (Keys[Key]==Prefix+CountPlural::Name((CountPlural::Category)Pos)) Known=true;
+            if (!Known) return;
+        }
         for (size_t Pos=0; Pos<5; ++Pos)
         {
             CountPlural::Category Category=(CountPlural::Category)Pos;
-            if (!Plurals.Set(Category, Lookup(Catalog, Prefix+Ztring().From_UTF8(CountPlural::Name(Category))).To_UTF8())) return;
+            if (!Plurals.Set(Category, Lookup(Catalog, Prefix+CountPlural::Name(Category)))) return;
         }
-        const std::string Mapping=Lookup(Catalog, __T("  Config_Text_PluralLegacy")).To_UTF8();
+        const std::string Mapping=Lookup(Catalog, "  Config_Text_PluralLegacy");
         if (!Mapping.empty())
         {
             unsigned Seen=0;
@@ -101,27 +100,27 @@ struct CatalogRules
 
 // Only named arguments are interpreted. Inserted metadata is never parsed again.
 // CountOptional: the text may express the count without the number (e.g. Arabic dual).
-inline bool Expand(const Ztring& Pattern, const Ztring& Count, const Ztring& Formats, bool WithFormats, Ztring& Result, bool CountOptional=false)
+inline bool Expand(const std::string& Pattern, const std::string& Count, const std::string& Formats, bool WithFormats, std::string& Result, bool CountOptional=false)
 {
     Result.clear();
     unsigned Counts=0, FormatLists=0;
     for (size_t Pos=0; Pos<Pattern.size();)
     {
-        ZenLib::Char C=Pattern[Pos++];
-        if (C==__T('{') || C==__T('}'))
+        char C=Pattern[Pos++];
+        if (C=='{' || C=='}')
         {
             if (Pos<Pattern.size() && Pattern[Pos]==C)
             {
                 Result+=C;
                 ++Pos;
             }
-            else if (C==__T('{'))
+            else if (C=='{')
             {
-                size_t End=Pattern.find(__T('}'), Pos);
-                if (End==Ztring::npos) return false;
-                Ztring Name=Pattern.substr(Pos, End-Pos);
-                if (Name==__T("count")) { Result+=Count; ++Counts; }
-                else if (WithFormats && Name==__T("formats")) { Result+=Formats; ++FormatLists; }
+                size_t End=Pattern.find('}', Pos);
+                if (End==std::string::npos) return false;
+                std::string Name=Pattern.substr(Pos, End-Pos);
+                if (Name=="count") { Result+=Count; ++Counts; }
+                else if (WithFormats && Name=="formats") { Result+=Formats; ++FormatLists; }
                 else return false;
                 Pos=End+1;
             }
@@ -132,34 +131,35 @@ inline bool Expand(const Ztring& Pattern, const Ztring& Count, const Ztring& For
     return (Counts==1 || (CountOptional && !Counts)) && FormatLists==(WithFormats?1U:0U);
 }
 
-inline Ztring Number(const Ztring& Count, const Translation& Catalog)
+inline std::string Number(const std::string& Count, const Translation& Catalog)
 {
-    Ztring Result=Count;
-    size_t Dot=Result.find(__T('.'));
-    if (Dot==Ztring::npos) Dot=Result.size();
+    std::string Result=Count;
+    size_t Dot=Result.find('.');
+    if (Dot==std::string::npos) Dot=Result.size();
     else
     {
-        Ztring Separator=Lookup(Catalog, __T("  Config_Text_FloatSeparator"));
+        std::string Separator=Lookup(Catalog, "  Config_Text_FloatSeparator");
         if (!Separator.empty()) Result.replace(Dot, 1, Separator);
     }
     // Keep the existing number-presentation policy; plural selection precedes it.
-    if (Dot>3 && Result[0]==__T('-')) --Dot;
+    if (Dot>3 && Result[0]=='-') --Dot;
     if (Dot>3)
     {
-        Translation::const_iterator Separator=Catalog.find(__T("  Config_Text_ThousandsSeparator"));
-        Result.insert(Dot-3, Separator==Catalog.end()?__T(" "):Separator->second);
+        std::string Separator=" ";
+        Catalog.Get("  Config_Text_ThousandsSeparator", Separator);
+        Result.insert(Dot-3, Separator);
     }
     return Result;
 }
 
-inline Ztring Invariant(const Translation& Catalog, const Ztring& Unit)
+inline std::string Invariant(const Translation& Catalog, const std::string& Unit)
 {
-    Ztring Text=Lookup(Catalog, Unit);
+    std::string Text=Lookup(Catalog, Unit);
     if (!Text.empty()) return Text;
-    Text=Lookup(Catalog, Unit+__T('1'));
-    if (!Text.empty() && Text==Lookup(Catalog, Unit+__T('2')) && Text==Lookup(Catalog, Unit+__T('3')))
+    Text=Lookup(Catalog, Unit+'1');
+    if (!Text.empty() && Text==Lookup(Catalog, Unit+'2') && Text==Lookup(Catalog, Unit+'3'))
         return Text;
-    return Ztring();
+    return std::string();
 }
 
 inline int LegacyForm(const std::string& Locale, CountPlural::Category Category)
@@ -184,47 +184,47 @@ inline int LegacyForm(const std::string& Locale, CountPlural::Category Category)
 }
 
 // Numbers: catalog of the number separators, if not the one of the text (fallback to the English text)
-inline bool Pattern(const Translation& Catalog, const Ztring& Key, CountPlural::Category Category,
-                    const Ztring& Count, const Ztring& Formats, bool WithFormats, Ztring& Result, const Translation* Numbers=NULL)
+inline bool Pattern(const Translation& Catalog, const std::string& Key, CountPlural::Category Category,
+                    const std::string& Count, const std::string& Formats, bool WithFormats, std::string& Result, const Translation* Numbers=NULL)
 {
-    Ztring Other=Lookup(Catalog, Key+__T(".other"));
+    std::string Other=Lookup(Catalog, Key+".other");
     if (Other.empty()) return false;
-    Ztring Text=Lookup(Catalog, Key+__T('.')+Ztring().From_UTF8(CountPlural::Name(Category)));
+    std::string Text=Lookup(Catalog, Key+'.'+CountPlural::Name(Category));
     // One and two may be expressed by the noun alone (e.g. Arabic singular and dual), not the other categories
     const bool CountOptional=!Text.empty() && (Category==CountPlural::One || Category==CountPlural::Two);
     if (Text.empty()) Text=Other;
     return Expand(Text, Number(Count, Numbers?*Numbers:Catalog), Formats, WithFormats, Result, CountOptional);
 }
 
-inline bool Unit(const Translation& Catalog, const CatalogRules& Rules, const std::string& Locale, const Ztring& Count,
-                 const Ztring& Name, bool AlwaysSame, Ztring& Result, const Translation* Numbers=NULL)
+inline bool Unit(const Translation& Catalog, const CatalogRules& Rules, const std::string& Locale, const std::string& Count,
+                 const std::string& Name, bool AlwaysSame, std::string& Result, const Translation* Numbers=NULL)
 {
     const Translation& NumberCatalog=Numbers?*Numbers:Catalog;
-    CountPlural::Result Plural=Rules.Select(Locale, Count.To_UTF8());
-    Ztring Same=Invariant(Catalog, Name);
+    CountPlural::Result Plural=Rules.Select(Locale, Count);
+    std::string Same=Invariant(Catalog, Name);
     if (!Plural.Valid)
     {
         // Legacy frame-rate expressions are labels, not numbers to evaluate.
-        if (Count.empty() || Count.find_first_not_of(__T("0123456789.+-/*() "))!=Ztring::npos || Same.empty())
+        if (Count.empty() || Count.find_first_not_of("0123456789.+-/*() ")!=std::string::npos || Same.empty())
             return false;
         Result=Count+Same;
         return true;
     }
     if (AlwaysSame)
     {
-        Ztring Text=Lookup(Catalog, Name);
+        std::string Text=Lookup(Catalog, Name);
         if (Text.empty()) Text=Same;
         if (Text.empty()) return false;
         Result=Number(Count, NumberCatalog)+Text;
         return true;
     }
-    Ztring Zero=Lookup(Catalog, Name+__T('0'));
-    if (Count==__T("0") && !Zero.empty())
+    std::string Zero=Lookup(Catalog, Name+'0');
+    if (Count=="0" && !Zero.empty())
     {
         Result=Zero;
         return true;
     }
-    if (Plural.KnownLocale && Pattern(Catalog, Name, Plural.Value, Count, Ztring(), false, Result, Numbers)) return true;
+    if (Plural.KnownLocale && Pattern(Catalog, Name, Plural.Value, Count, std::string(), false, Result, Numbers)) return true;
     if (!Same.empty())
     {
         Result=Number(Count, NumberCatalog)+Same;
@@ -232,92 +232,92 @@ inline bool Unit(const Translation& Catalog, const CatalogRules& Rules, const st
     }
     if (!Plural.KnownLocale) return false;
     int Form=Rules.HasRules?Rules.Legacy[Plural.Value]:LegacyForm(Locale, Plural.Value);
-    Ztring Text=Form?Lookup(Catalog, Name+ZenLib::Char(__T('0')+Form)):Ztring();
-    const size_t Dot=Count.find(__T('.'));
-    if (Text.empty() && Dot!=Ztring::npos)
+    std::string Text=Form?Lookup(Catalog, Name+char('0'+Form)):std::string();
+    const size_t Dot=Count.find('.');
+    if (Text.empty() && Dot!=std::string::npos)
     {
         // Catalog without the form of decimal numbers: form of the integer part, as before.
-        const CountPlural::Result Integer=Rules.Select(Locale, Ztring(Count.substr(0, Dot)).To_UTF8());
+        const CountPlural::Result Integer=Rules.Select(Locale, std::string(Count.substr(0, Dot)));
         Form=Rules.HasRules?Rules.Legacy[Integer.Value]:LegacyForm(Locale, Integer.Value);
-        if (Form) Text=Lookup(Catalog, Name+ZenLib::Char(__T('0')+Form));
+        if (Form) Text=Lookup(Catalog, Name+char('0'+Form));
     }
     if (Text.empty()) return false;
     Result=Number(Count, NumberCatalog)+Text;
     return true;
 }
 
-inline Ztring FormatUnit(const Translation& Selected, const Translation& English,
-                         const CatalogRules& SelectedRules, const CatalogRules& EnglishRules, const Ztring& Count, const Ztring& Name, bool AlwaysSame)
+inline std::string FormatUnit(const Translation& Selected, const Translation& English,
+                         const CatalogRules& SelectedRules, const CatalogRules& EnglishRules, const std::string& Count, const std::string& Name, bool AlwaysSame)
 {
-    Ztring Result;
+    std::string Result;
     if (Unit(Selected, SelectedRules, Locale(Selected), Count, Name, AlwaysSame, Result) ||
         Unit(English, EnglishRules, "en", Count, Name, AlwaysSame, Result, &Selected)) //English text, numbers as in the rest of the output
         return Result;
     // Measures may be literal symbols absent from catalogs (e.g. TiB or cd/m2).
-    if (AlwaysSame || (Lookup(Selected, Name+__T('1')).empty() && Lookup(English, Name+__T('1')).empty()))
-        return (CountPlural::Select("en", Count.To_UTF8()).Valid?Number(Count, Selected):Count)+Name;
+    if (AlwaysSame || (Lookup(Selected, Name+'1').empty() && Lookup(English, Name+'1').empty()))
+        return (CountPlural::Select("en", Count).Valid?Number(Count, Selected):Count)+Name;
     return Count;
 }
 
-inline Ztring Format(const Translation& Selected, const Translation& English,
-                     const CatalogRules& SelectedRules, const CatalogRules& EnglishRules, const ZenLib::ZtringListList& Request)
+inline std::string Format(const Translation& Selected, const Translation& English,
+                     const CatalogRules& SelectedRules, const CatalogRules& EnglishRules, const std::vector<std::vector<std::string> >& Request)
 {
-    Ztring Message, Count, Kind, Formats;
+    std::string Message, Count, Kind, Formats;
     unsigned Seen=0;
     for (size_t Pos=0; Pos<Request.size(); ++Pos)
     {
-        if (Request[Pos].empty() || Request[Pos].size()>2) return Ztring();
-        const Ztring& Key=Request[Pos][0];
-        Ztring Value=Request[Pos].size()>1?Request[Pos][1]:Ztring();
+        if (Request[Pos].empty() || Request[Pos].size()>2) return std::string();
+        const std::string Key=Request[Pos][0];
+        std::string Value=Request[Pos].size()>1?Request[Pos][1]:std::string();
         unsigned Bit=0;
-        if (Key==__T("Message")) { Message=Value; Bit=1; }
-        else if (Key==__T("Count")) { Count=Value; Bit=2; }
-        else if (Key==__T("Kind")) { Kind=Value; Bit=4; }
-        else if (Key==__T("Formats")) { Formats=Value; Bit=8; }
-        else return Ztring();
-        if (Seen&Bit) return Ztring();
+        if (Key=="Message") { Message=Value; Bit=1; }
+        else if (Key=="Count") { Count=Value; Bit=2; }
+        else if (Key=="Kind") { Kind=Value; Bit=4; }
+        else if (Key=="Formats") { Formats=Value; Bit=8; }
+        else return std::string();
+        if (Seen&Bit) return std::string();
         Seen|=Bit;
     }
-    bool IsFile=Message==__T("FileCount");
-    bool WithFormats=Message==__T("StreamSummary");
-    bool More=Message==__T("StreamSummaryMore");
-    if (!IsFile && !WithFormats && !More && Message!=__T("StreamCount")) return Ztring();
-    if (Seen!=(IsFile?3U:WithFormats?15U:7U) || Count.empty() || Count.find_first_not_of(__T("0123456789"))!=Ztring::npos)
-        return Ztring();
+    bool IsFile=Message=="FileCount";
+    bool WithFormats=Message=="StreamSummary";
+    bool More=Message=="StreamSummaryMore";
+    if (!IsFile && !WithFormats && !More && Message!="StreamCount") return std::string();
+    if (Seen!=(IsFile?3U:WithFormats?15U:7U) || Count.empty() || Count.find_first_not_of("0123456789")!=std::string::npos)
+        return std::string();
 
-    Ztring Noun;
-    if (IsFile) Noun=__T(" file");
-    else if (Kind==__T("Audio")) Noun=__T(" audio stream");
-    else if (Kind==__T("Video")) Noun=__T(" video stream");
-    else if (Kind==__T("Text")) Noun=__T(" text stream");
-    else if (Kind==__T("Image")) Noun=__T(" image stream");
-    else if (Kind==__T("Other")) Noun=__T(" other stream");
-    else if (Kind==__T("Menu")) Noun=__T(" menu stream");
-    else return Ztring();
+    std::string Noun;
+    if (IsFile) Noun=" file";
+    else if (Kind=="Audio") Noun=" audio stream";
+    else if (Kind=="Video") Noun=" video stream";
+    else if (Kind=="Text") Noun=" text stream";
+    else if (Kind=="Image") Noun=" image stream";
+    else if (Kind=="Other") Noun=" other stream";
+    else if (Kind=="Menu") Noun=" menu stream";
+    else return std::string();
 
     std::string SelectedLocale=Locale(Selected);
-    CountPlural::Result Plural=SelectedRules.Select(SelectedLocale, Count.To_UTF8());
-    Ztring Key=Message+(IsFile?Ztring():__T(".")+Kind);
-    Ztring Result;
+    CountPlural::Result Plural=SelectedRules.Select(SelectedLocale, Count);
+    std::string Key=Message+(IsFile?std::string():"."+Kind);
+    std::string Result;
     if (Plural.KnownLocale && Pattern(Selected, Key, Plural.Value, Count, Formats, WithFormats, Result))
         return Result;
 
     // Legacy fragments are resolved as a family, without borrowing English suffixes.
     bool Local=Unit(Selected, SelectedRules, SelectedLocale, Count, Noun, false, Result);
-    Ztring Below=Local?Lookup(Selected, __T("see below")):Ztring();
+    std::string Below=Local?Lookup(Selected, "see below"):std::string();
     if (More && Below.empty()) Local=false;
     if (!Local)
     {
-        CountPlural::Result En=EnglishRules.Select("en", Count.To_UTF8());
+        CountPlural::Result En=EnglishRules.Select("en", Count);
         if (Pattern(English, Key, En.Value, Count, Formats, WithFormats, Result)) return Result;
         if (!Unit(English, EnglishRules, "en", Count, Noun, false, Result))
-            Result=Number(Count, English)+Noun+(En.Value==CountPlural::One?Ztring():__T("s"));
-        Below=__T("see below");
+            Result=Number(Count, English)+Noun+(En.Value==CountPlural::One?std::string():"s");
+        Below="see below";
     }
     if (WithFormats || More)
     {
-        Ztring Key=WithFormats?__T(": "):__T(", ");
-        Ztring Separator=Local?Lookup(Selected, Key):Ztring();
+        std::string Key=WithFormats?": ":", ";
+        std::string Separator=Local?Lookup(Selected, Key):std::string();
         if (Separator.empty()) Separator=Key;
         Result+=Separator+(WithFormats?Formats:Below);
     }

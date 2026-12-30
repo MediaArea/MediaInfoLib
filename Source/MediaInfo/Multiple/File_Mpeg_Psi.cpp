@@ -600,7 +600,7 @@ static string Mpeg_Psi_atsc_modulation_mode(int8u modulation_mode)
         case 0x03 : return "SCTE_mode_2";
         case 0x04 : return "ATSC (8 VSB)";
         case 0x05 : return "ATSC (16 VSB)";
-        default   : return Ztring::ToZtring(modulation_mode).To_UTF8();
+        default   : return To_Text(modulation_mode);
     }
 }
 
@@ -861,7 +861,7 @@ void File_Mpeg_Psi::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(table_id, Ztring().From_Number(table_id, 16));
+    Header_Fill_Code2(table_id, To_Text(table_id, 16));
     Header_Fill_Size(3+section_length);
 }
 
@@ -879,13 +879,13 @@ void File_Mpeg_Psi::Data_Parse()
     if (section_syntax_indicator)
     {
         Element_Size-=4; //Reserving size of CRC32
-        Get_B2(     table_id_extension,                         Mpeg_Psi_table_id_extension(table_id)); Element_Name(Ztring(Mpeg_Psi_table_id_extension(table_id))+__T("=")+Ztring::ToZtring_From_CC2(table_id_extension));
+        Get_B2(     table_id_extension,                         Mpeg_Psi_table_id_extension(table_id)); Element_Name1(string(Mpeg_Psi_table_id_extension(table_id))+"="+To_Text_CC2(table_id_extension));
         BS_Begin();
         Skip_S1( 2,                                             "reserved");
-        Get_S1 ( 5, version_number,                             "version_number"); Element_Info1(__T("Version=")+Ztring::ToZtring(version_number));
+        Get_S1 ( 5, version_number,                             "version_number"); Element_Info1("Version="+To_Text(version_number));
         Get_SB (    current_next_indicator,                     "current_next_indicator");
         BS_End();
-        Info_B1(    section_number,                             "section_number"); Element_Info1(__T("Section=")+Ztring::ToZtring(section_number));
+        Info_B1(    section_number,                             "section_number"); Element_Info1("Section="+To_Text(section_number));
         Skip_B1(                                                "last_section_number");
     }
     else if (table_id==0xC1)
@@ -1097,7 +1097,7 @@ void File_Mpeg_Psi::program_stream_map()
         Get_B1 (elementary_stream_id,                           "elementary_stream_id");
         Get_B2 (ES_info_length,                                 "ES_info_length");
         Descriptors_Size=ES_info_length;
-        Element_Name(Ztring::ToZtring(elementary_stream_id, 16));
+        Element_Name1(To_Text(elementary_stream_id, 16));
         if (elementary_stream_id==0xFD && !single_extension_stream_flag)
         {
             Skip_S1(8,                                          "pseudo_descriptor_tag");
@@ -1118,7 +1118,7 @@ void File_Mpeg_Psi::program_stream_map()
 
         FILLING_BEGIN();
             Complete_Stream->Streams[elementary_stream_id]->stream_type=stream_type;
-            Complete_Stream->Streams[elementary_stream_id]->Infos["CodecID"].From_Number(stream_type);
+            Complete_Stream->Streams[elementary_stream_id]->Infos["CodecID"]=Variant(stream_type);
         FILLING_END();
     }
 }
@@ -1162,7 +1162,7 @@ void File_Mpeg_Psi::Table_00()
         Get_B2 (    program_number,                             "program_number");
         BS_Begin();
         Skip_S1( 3,                                             "reserved");
-        Get_S2 ( 13, elementary_PID,                            program_number?"program_map_PID":"network_PID"); Element_Info1(Ztring::ToZtring_From_CC2(elementary_PID));
+        Get_S2 ( 13, elementary_PID,                            program_number?"program_map_PID":"network_PID"); Element_Info1(To_Text_CC2(elementary_PID));
         BS_End();
         Element_End0();
 
@@ -1266,11 +1266,11 @@ void File_Mpeg_Psi::Table_02()
                 for (size_t Pos=0; Pos<MIs.size(); Pos++)
                 {
                     MIs[Pos]=new MediaInfo_Internal();
-                    MIs[Pos]->Option(__T("File_Bdmv_ParseTargetedFile"), __T("0"));
+                    MIs[Pos]->Option("File_Bdmv_ParseTargetedFile", "0");
                     MIs[Pos]->Open(List[Pos]);
                     if (MIs[Pos]->Count_Get(Stream_Video)==1)
                     {
-                        int16u pid=Ztring(MIs[Pos]->Get(Stream_Video, 0, Video_ID)).To_int16u();
+                        int16u pid=MIs[Pos]->Retrieve(Stream_Video, 0, Video_ID).To_int16u();
                         if (pid==elementary_PID)
                         {
                             FileWithRightPID_Pos=Pos;
@@ -1281,15 +1281,13 @@ void File_Mpeg_Psi::Table_02()
 
                 if (FileWithRightPID_Pos!=(size_t)-1)
                 {
-                    ZtringList ID_List;
-                    ID_List.Separator_Set(0, __T(" / "));
-                    ID_List.Write(MIs[FileWithRightPID_Pos]->Get(Stream_Video, 0, Video_ID));
+                    const vector<string> ID_List=Text_Split(MIs[FileWithRightPID_Pos]->Retrieve(Stream_Video, 0, Video_ID).To_UTF8());
                     if (ID_List.size()==2)
                     {
-                        Complete_Stream->Streams[ID_List[1].To_int16u()]->SubStream_pid=elementary_PID;
-                        Complete_Stream->Streams[elementary_PID]->SubStream_pid=ID_List[1].To_int16u();
+                        Complete_Stream->Streams[Variant(ID_List[1]).To_int16u()]->SubStream_pid=elementary_PID;
+                        Complete_Stream->Streams[elementary_PID]->SubStream_pid=Variant(ID_List[1]).To_int16u();
 
-                        elementary_PID=ID_List[1].To_int16u();
+                        elementary_PID=Variant(ID_List[1]).To_int16u();
                         stream_type=0x1B;
 
                         bool IsAlreadyPresent=false;
@@ -1351,7 +1349,7 @@ void File_Mpeg_Psi::Table_02()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(elementary_PID));
+        Element_End1(To_Text_CC2(elementary_PID));
     }
 
     FILLING_BEGIN();
@@ -1427,11 +1425,11 @@ void File_Mpeg_Psi::Table_02()
         complete_stream::transport_stream::program& progItem = Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[program_number];
         if (Buffer_Offset>=4)
         {
-            progItem.ExtraInfos_Content["pointer_field"].From_Number(Buffer_Offset-4);
-            progItem.ExtraInfos_Option["pointer_field"]=__T("N NT");
+            progItem.ExtraInfos_Content["pointer_field"]=Variant(Buffer_Offset-4);
+            progItem.ExtraInfos_Option["pointer_field"]="N NT";
         }
-        progItem.ExtraInfos_Content["section_length"].From_Number(Element_Size+4);
-        progItem.ExtraInfos_Option["section_length"]=__T("N NT");
+        progItem.ExtraInfos_Content["section_length"]=Variant(Element_Size+4);
+        progItem.ExtraInfos_Option["section_length"]="N NT";
     FILLING_END();
 }
 
@@ -1524,7 +1522,7 @@ void File_Mpeg_Psi::Table_42()
             if (Descriptors_Size>0)
                 Descriptors();
 
-            Element_End1(Ztring::ToZtring_From_CC2(program_number));
+            Element_End1(To_Text_CC2(program_number));
         }
         else
         {
@@ -1582,13 +1580,13 @@ void File_Mpeg_Psi::Table_4E()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(event_id));
+        Element_End1(To_Text_CC2(event_id));
 
         FILLING_BEGIN();
             complete_stream::transport_stream::program& progItem = Complete_Stream->Transport_Streams[transport_stream_id].Programs[table_id_extension];
             complete_stream::transport_stream::program::dvb_epg_block::event& eventItem = progItem.DVB_EPG_Blocks[table_id].Events[event_id];
-            eventItem.start_time.From_UTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
-            eventItem.duration.From_UTF8(Time_BCD(duration));
+            eventItem.start_time=Text_FromUTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
+            eventItem.duration=Text_FromUTF8(Time_BCD(duration));
             if (running_status)
                 eventItem.running_status=Mpeg_Psi_running_status[running_status];
         FILLING_END();
@@ -1624,8 +1622,8 @@ void File_Mpeg_Psi::Table_70()
 
     FILLING_BEGIN();
         if (Complete_Stream->Duration_Start.empty())
-            Complete_Stream->Duration_Start.From_UTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
-        Complete_Stream->Duration_End.From_UTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
+            Complete_Stream->Duration_Start=Text_FromUTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
+        Complete_Stream->Duration_End=Text_FromUTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
         Complete_Stream->Duration_End_IsUpdated=true;
     FILLING_END();
 }
@@ -1651,8 +1649,8 @@ void File_Mpeg_Psi::Table_73()
 
     FILLING_BEGIN();
         if (Complete_Stream->Duration_Start.empty())
-            Complete_Stream->Duration_Start.From_UTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
-        Complete_Stream->Duration_End.From_UTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
+            Complete_Stream->Duration_Start=Text_FromUTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
+        Complete_Stream->Duration_End=Text_FromUTF8(Date_MJD(date)+' '+Time_BCD(time)+" UTC");
         Complete_Stream->Duration_End_IsUpdated=true;
     FILLING_END();
 }
@@ -1685,7 +1683,7 @@ void File_Mpeg_Psi::Table_7F()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(program_number));
+        Element_End1(To_Text_CC2(program_number));
     }
 }
 
@@ -1702,7 +1700,7 @@ void File_Mpeg_Psi::Table_C1()
     IsATSC=true;
 
     //Parsing
-    Ztring program_name, alternate_program_name;
+    string program_name, alternate_program_name;
     int8u protocol_version, program_name_length, alternate_program_name_length, package_count;
     BS_Begin();
     Skip_S1(3,                                                  "reserved");
@@ -1735,7 +1733,7 @@ void File_Mpeg_Psi::Table_C1()
     BS_End();
     for (int8u Pos=0; Pos<package_count; Pos++)
     {
-        Ztring package_name;
+        string package_name;
         int8u package_name_length;
         Get_B1 (package_name_length,                            "package_name_length");
         SCTE_multilingual_text_string(package_name_length, package_name, "package_name");
@@ -1790,7 +1788,7 @@ void File_Mpeg_Psi::Table_C7()
 
         Element_Info1(Mpeg_Psi_ATSC_table_type(table_type));
         Element_Info1C((table_type>=0x0100), table_type%0x100);
-        Element_End1(Ztring::ToZtring_From_CC2(table_type_PID));
+        Element_End1(To_Text_CC2(table_type_PID));
 
         FILLING_BEGIN();
             if (Complete_Stream->Streams[table_type_PID]->Kind==complete_stream::stream::unknown && table_type!=0x0001 && table_type!=0x0003) //Not activing current_next_indicator='0'
@@ -1845,7 +1843,7 @@ void File_Mpeg_Psi::Table_C7()
 void File_Mpeg_Psi::Table_C9()
 {
     //Parsing
-    Ztring short_name;
+    string short_name;
     int8u num_channels_in_section;
     Skip_B1(                                                    "protocol_version");
     Get_B1 (    num_channels_in_section,                        "num_channels_in_section");
@@ -1903,9 +1901,9 @@ void File_Mpeg_Psi::Table_C9()
         FILLING_BEGIN();
             if (!Config->File_MpegTs_Atsc_transport_stream_id_Trust_Get())
                 table_id_extension=Complete_Stream->transport_stream_id;
-            Ztring Channel=Ztring::ToZtring(major_channel_number);
+            string Channel=To_Text(major_channel_number);
             if (minor_channel_number)
-                Channel+=__T("-")+Ztring::ToZtring(minor_channel_number);
+                Channel+="-"+To_Text(minor_channel_number);
             if (minor_channel_number==0 || program_number==0xFFFF)
             {
                 Complete_Stream->Transport_Streams[table_id_extension].Infos["ServiceName"]=short_name;
@@ -1923,7 +1921,7 @@ void File_Mpeg_Psi::Table_C9()
                 Complete_Stream->Transport_Streams[table_id_extension].Programs[program_number].source_id_IsValid=true;
             }
             if (modulation_mode)
-                Complete_Stream->Transport_Streams[table_id_extension].Programs[program_number].Infos["ModulationMode"].From_UTF8(Mpeg_Psi_atsc_modulation_mode(modulation_mode).c_str());
+                Complete_Stream->Transport_Streams[table_id_extension].Programs[program_number].Infos["ModulationMode"]=Mpeg_Psi_atsc_modulation_mode(modulation_mode).c_str();
         FILLING_END();
 
         //Descriptors
@@ -1931,7 +1929,7 @@ void File_Mpeg_Psi::Table_C9()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(program_number));
+        Element_End1(To_Text_CC2(program_number));
     }
 
     BS_Begin();
@@ -1948,7 +1946,7 @@ void File_Mpeg_Psi::Table_C9()
 void File_Mpeg_Psi::Table_CA()
 {
     //Parsing
-    Ztring rating_region_name;
+    string rating_region_name;
     int8u dimensions_defined;
     Skip_B1(                                                    "protocol_version");
     Skip_B1(                                                    "rating_region_name_length"); //Not used
@@ -1958,7 +1956,7 @@ void File_Mpeg_Psi::Table_CA()
     for (int8u dimension_Pos=0; dimension_Pos<dimensions_defined; dimension_Pos++)
     {
         Element_Begin1("dimension");
-        Ztring dimension_name;
+        string dimension_name;
         int8u values_defined;
         Skip_B1(                                                "dimension_name_length"); //Not used
         ATSC_multiple_string_structure(dimension_name,          "dimension_name");  Element_Info1(dimension_name);
@@ -1970,7 +1968,7 @@ void File_Mpeg_Psi::Table_CA()
         for (int8u value_Pos=0; value_Pos<values_defined; value_Pos++)
         {
             Element_Begin1("value");
-            Ztring abbrev_rating_value, rating_value;
+            string abbrev_rating_value, rating_value;
             Skip_B1(                                            "abbrev_rating_value_length"); //Not used
             ATSC_multiple_string_structure(abbrev_rating_value, "abbrev_rating_value");  Element_Info1(abbrev_rating_value);
             Skip_B1(                                            "rating_value_length"); //Not used
@@ -2006,7 +2004,7 @@ void File_Mpeg_Psi::Table_CB()
     BS_End();
     for (int8u Pos=0; Pos<num_events_in_section; Pos++)
     {
-        Ztring title;
+        string title;
         int32u start_time, length_in_seconds;
         Element_Begin0();
         BS_Begin();
@@ -2014,7 +2012,7 @@ void File_Mpeg_Psi::Table_CB()
         Skip_SB(                                                "reserved");
         Get_S2 (14, event_id,                                   "event_id");
         BS_End();
-        Get_B4 (    start_time,                                 "start_time"); Param_Info1(Ztring().Date_From_Seconds_1970(start_time+315964800)); Element_Info1(Ztring().Date_From_Seconds_1970(start_time+315964800-Complete_Stream->GPS_UTC_offset)); //UTC 1980-01-06 00:00:00
+        Get_B4 (    start_time,                                 "start_time"); Param_Info1(To_Text_Date(start_time+315964800)); Element_Info1(To_Text_Date(start_time+315964800-Complete_Stream->GPS_UTC_offset)); //UTC 1980-01-06 00:00:00
         BS_Begin();
         Skip_S1( 2,                                             "reserved");
         Skip_S1( 2,                                             table_id==0xCB?"ETM_location":"reserved");
@@ -2032,15 +2030,15 @@ void File_Mpeg_Psi::Table_CB()
         if (Descriptors_Size>0)
             Descriptors();
 
-        Element_End1(Ztring::ToZtring_From_CC2(event_id));
+        Element_End1(To_Text_CC2(event_id));
 
         FILLING_BEGIN();
             Complete_Stream->Sources[table_id_extension].ATSC_EPG_Blocks[Complete_Stream->Streams[pid]->table_type].Events[event_id].start_time=start_time;
-            Ztring duration =(length_in_seconds<36000?__T("0"):__T(""))+Ztring::ToZtring(length_in_seconds/3600)+__T(":");
+            string duration =(length_in_seconds<36000?"0":"")+To_Text(length_in_seconds/3600)+":";
             length_in_seconds%=3600;
-                   duration+=(length_in_seconds<  600?__T("0"):__T(""))+Ztring::ToZtring(length_in_seconds/  60)+__T(":");
+                   duration+=(length_in_seconds<  600?"0":"")+To_Text(length_in_seconds/  60)+":";
             length_in_seconds%=60;
-                   duration+=(length_in_seconds<   10?__T("0"):__T(""))+Ztring::ToZtring(length_in_seconds     );
+                   duration+=(length_in_seconds<   10?"0":"")+To_Text(length_in_seconds     );
             Complete_Stream->Sources[table_id_extension].ATSC_EPG_Blocks[Complete_Stream->Streams[pid]->table_type].Events[event_id].duration=duration;
             Complete_Stream->Sources[table_id_extension].ATSC_EPG_Blocks[Complete_Stream->Streams[pid]->table_type].Events[event_id].title=title;
         FILLING_END();
@@ -2051,7 +2049,7 @@ void File_Mpeg_Psi::Table_CB()
 void File_Mpeg_Psi::Table_CC()
 {
     //Parsing
-    Ztring extended_text_message;
+    string extended_text_message;
     int16u source_id, event_id;
     Skip_B1(                                                    "protocol_version");
     Element_Begin1("ETM_id");
@@ -2082,7 +2080,7 @@ void File_Mpeg_Psi::Table_CD()
     int32u system_time;
     int8u  GPS_UTC_offset;
     Skip_B1(                                                    "protocol_version");
-    Get_B4 (system_time,                                        "system_time"); Param_Info1(Ztring().Date_From_Seconds_1970(system_time+315964800)); //UTC 1980-01-06 00:00:00
+    Get_B4 (system_time,                                        "system_time"); Param_Info1(To_Text_Date(system_time+315964800)); //UTC 1980-01-06 00:00:00
     Get_B1 (GPS_UTC_offset,                                     "GPS_UTC_offset");
     Element_Begin1("daylight_savings");
         BS_Begin();
@@ -2102,18 +2100,18 @@ void File_Mpeg_Psi::Table_CD()
     FILLING_BEGIN();
         if (Complete_Stream->Duration_Start.empty())
         {
-            Complete_Stream->Duration_Start=Ztring().Date_From_Seconds_1970(system_time+315964800-GPS_UTC_offset);
+            Complete_Stream->Duration_Start=To_Text_Date(system_time+315964800-GPS_UTC_offset);
             if (!Complete_Stream->Duration_Start.empty())
             {
-                Complete_Stream->Duration_Start.FindAndReplace(__T("UTC "), __T(""));
-                Complete_Stream->Duration_Start +=__T(" UTC");
+                Text_Remove(Complete_Stream->Duration_Start, "UTC ");
+                Complete_Stream->Duration_Start +=" UTC";
             }
         }
-        Complete_Stream->Duration_End=Ztring().Date_From_Seconds_1970(system_time+315964800-GPS_UTC_offset);
+        Complete_Stream->Duration_End=To_Text_Date(system_time+315964800-GPS_UTC_offset);
         if (!Complete_Stream->Duration_End.empty())
         {
-            Complete_Stream->Duration_End.FindAndReplace(__T("UTC "), __T(""));
-            Complete_Stream->Duration_End +=__T(" UTC");
+            Text_Remove(Complete_Stream->Duration_End, "UTC ");
+            Complete_Stream->Duration_End +=" UTC";
         }
         Complete_Stream->Duration_End_IsUpdated=true;
         Complete_Stream->GPS_UTC_offset=GPS_UTC_offset;
@@ -2335,7 +2333,7 @@ void File_Mpeg_Psi::Descriptors()
 }
 
 //---------------------------------------------------------------------------
-void File_Mpeg_Psi::ATSC_multiple_string_structure(Ztring &Value, const char* Name)
+void File_Mpeg_Psi::ATSC_multiple_string_structure(string &Value, const char* Name)
 {
     #if !MEDIAINFO_TRACE
         (void)Name;
@@ -2347,14 +2345,14 @@ void File_Mpeg_Psi::ATSC_multiple_string_structure(Ztring &Value, const char* Na
     for (int8u string_Pos=0; string_Pos<number_strings; string_Pos++)
     {
         Element_Begin1("String");
-        Ztring string;
+        string Text;
         int32u ISO_639_language_code;
         Get_C3(ISO_639_language_code,                           "ISO_639_language_code");
         Get_B1(number_segments,                                 "number_segments");
         for (int8u segment_Pos=0; segment_Pos<number_segments; segment_Pos++)
         {
             Element_Begin1("Segment");
-            Ztring segment;
+            string segment;
             int8u compression_type, mode, number_bytes;
             Get_B1 (compression_type,                           "compression_type");
             Get_B1 (mode,                                       "mode");
@@ -2367,29 +2365,29 @@ void File_Mpeg_Psi::ATSC_multiple_string_structure(Ztring &Value, const char* Na
                                 case 0x00 : Get_UTF8(number_bytes, segment, "string"); break;
                                 case 0x3F : Get_UTF16B(number_bytes, segment, "string"); break;
                                 default   : Skip_XX(number_bytes, "Unknown");
-                                            segment=__T("(Encoded with mode=0x")+Ztring::ToZtring(mode, 16)+__T(')');
+                                            segment="(Encoded with mode=0x"+To_Text(mode, 16)+')';
                             }
                             break;
                 default   : Skip_XX(number_bytes,               "(Compressed)");
-                            segment=__T("(Compressed)");
+                            segment="(Compressed)";
             }
             Element_End0();
 
             FILLING_BEGIN();
-                if (segment.find_first_not_of(__T("\t\n "))!=std::string::npos)
-                    string+=segment+__T(" - ");
+                if (segment.find_first_not_of("\t\n ")!=std::string::npos)
+                    Text+=segment+" - ";
             FILLING_END();
         }
 
         FILLING_BEGIN();
-            if (!string.empty())
-                string.resize(string.size()-3);
-            Ztring ISO_639_2=Ztring().From_CC3(ISO_639_language_code);
-            const Ztring& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
-            Value+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+__T(':')+string+__T(" - ");
+            if (!Text.empty())
+                Text.resize(Text.size()-3);
+            string ISO_639_2=To_Text_CC3(ISO_639_language_code);
+            const string& ISO_639_1=MediaInfoLib::Config.Iso639_1_Get(ISO_639_2);
+            Value+=(ISO_639_1.empty()?ISO_639_2:ISO_639_1)+':'+Text+" - ";
         FILLING_END();
 
-        Element_Info1(string);
+        Element_Info1(Text);
         Element_End1("String");
     }
 
@@ -2401,7 +2399,7 @@ void File_Mpeg_Psi::ATSC_multiple_string_structure(Ztring &Value, const char* Na
 }
 
 //---------------------------------------------------------------------------
-void File_Mpeg_Psi::SCTE_multilingual_text_string(int8u Size, Ztring &Value, const char* Name)
+void File_Mpeg_Psi::SCTE_multilingual_text_string(int8u Size, string &Value, const char* Name)
 {
     #if !MEDIAINFO_TRACE
         (void)Name;
@@ -2594,7 +2592,7 @@ void File_Mpeg_Psi::elementary_PID_Update(int16u PCR_PID)
         else
         {
             Complete_Stream->Streams[elementary_PID]->Kind=complete_stream::stream::pes;
-            Complete_Stream->Streams[elementary_PID]->Infos["CodecID"].From_Number(stream_type);
+            Complete_Stream->Streams[elementary_PID]->Infos["CodecID"]=Variant(stream_type);
             #if MEDIAINFO_TRACE
                 Complete_Stream->Streams[elementary_PID]->Element_Info1="PES";
             #endif //MEDIAINFO_TRACE

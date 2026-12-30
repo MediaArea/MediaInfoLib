@@ -52,7 +52,8 @@ public :
     ~MediaInfo_Config_PerPackage();
 
     //General
-    Ztring Option (const String &Option, const String &Value=Ztring());
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
     #if MEDIAINFO_EVENTS
     void   Unsynch();
     #endif //MEDIAINFO_EVENTS
@@ -64,8 +65,8 @@ public :
 
     #if MEDIAINFO_EVENTS
     bool          Event_CallBackFunction_IsSet ();
-    Ztring        Event_CallBackFunction_Set (const Ztring &Value);
-    Ztring        Event_CallBackFunction_Get ();
+    std::string        Event_CallBackFunction_Set (const std::string &Value);
+    std::string        Event_CallBackFunction_Get ();
     void          Event_Send(File__Analyze* Source, const int8u* Data_Content, size_t Data_Size, const Ztring &File_Name=Ztring());
     #endif //MEDIAINFO_EVENTS
 

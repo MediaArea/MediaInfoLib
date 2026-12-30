@@ -205,7 +205,7 @@ bool File_Xmp::FileHeader_Begin()
                 Element_Size = Buffer_Size;
 
                 //Filling
-                Attachment(muxing_mode, Ztring(), description);
+                Attachment(muxing_mode, {}, description);
 
                 Buffer = Buffer_Save;
                 Buffer_Offset = Buffer_Offset_Save;
@@ -278,11 +278,11 @@ bool File_Xmp::FileHeader_Begin()
                             XML_ATTRIBUTE("Item:Semantic")
                                 GCItem.Semantic = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item:Length")
-                                GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item:Label")
                                 GCItem.Label = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item:Padding")
-                                GCItem.Padding = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Padding = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item:URI")
                                 GCItem.URI = tfsxml_decode(v);
                             XML_ATTRIBUTE_END
@@ -304,11 +304,11 @@ bool File_Xmp::FileHeader_Begin()
                             XML_ATTRIBUTE("Item_1_:Semantic")
                                 GCItem.Semantic = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item_1_:Length")
-                                GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item_1_:Label")
                                 GCItem.Label = tfsxml_decode(v);
                             XML_ATTRIBUTE("Item_1_:Padding")
-                                GCItem.Padding = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                GCItem.Padding = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                             XML_ATTRIBUTE("Item_1_:URI")
                                 GCItem.URI = tfsxml_decode(v);
                             XML_ATTRIBUTE_END
@@ -332,7 +332,7 @@ bool File_Xmp::FileHeader_Begin()
                                     GCItem.Mime = tfsxml_decode(v);
                                 XML_ELEMENT("Item_1_:Length")
                                     XML_VALUE
-                                    GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                    GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                                 XML_ELEMENT("Item_1_:DataURI")
                                     XML_VALUE
                                     auto DataURI = tfsxml_decode(v);
@@ -359,7 +359,7 @@ bool File_Xmp::FileHeader_Begin()
                                 XML_ATTRIBUTE("Item:Mime")
                                     GCItem.Mime = tfsxml_decode(v);
                                 XML_ATTRIBUTE("Item:Length")
-                                    GCItem.Length = Ztring(tfsxml_decode(v).c_str()).To_int32u();
+                                    GCItem.Length = Variant::From_Text(tfsxml_decode(v)).To_int32u();
                                 XML_ATTRIBUTE("Item:DataURI")
                                     auto DataURI = tfsxml_decode(v);
                                     if (DataURI == "primary_image")
@@ -426,7 +426,7 @@ bool File_Xmp::FileHeader_Begin()
 
     GainMap_Fill();
 
-    auto application = Retrieve(Stream_General, 0, General_Encoded_Application).To_UTF8();
+    auto application = Retrieve_Value(Stream_General, 0, General_Encoded_Application).To_UTF8();
     if (application == "GIMP" && !gimp_version.empty()) {
         application += " " + gimp_version;
         Fill(Stream_General, 0, General_Encoded_Application, application, true, true);
@@ -445,12 +445,11 @@ bool File_Xmp::FileHeader_Begin()
 
     //Leaf: the model is followed by the serial number and the camera, e.g. "Leaf Aptus 75(LI400146   )/Large Format"
     {
-        Ztring Model = Retrieve(Stream_General, 0, General_Encoded_Hardware_Model);
-        const auto Serial = Model.find(__T('('));
-        if (!Model.rfind(__T("Leaf "), 0) && Serial != string::npos) {
+        string Model = Retrieve_Value(Stream_General, 0, General_Encoded_Hardware_Model).To_UTF8();
+        const auto Serial = Model.find('(');
+        if (!Model.rfind("Leaf ", 0) && Serial != string::npos) {
             Model.resize(Serial);
-            Model.Trim(__T(' '));
-            Fill(Stream_General, 0, General_Encoded_Hardware_Model, Model, true);
+            Fill(Stream_General, 0, General_Encoded_Hardware_Model, Text_Trim(Model), true);
         }
     }
 
@@ -464,7 +463,7 @@ bool File_Xmp::FileHeader_Begin()
         tags_item Item;
         Item.Format = Tags_Xmp;
         Item.Name = "Encoded_Application_Last";
-        Item.Value.From_UTF8(History_SoftwareAgent);
+        Item.Value=History_SoftwareAgent;
         Tags_ToMerge.push_back(Item);
     }
 
@@ -570,7 +569,7 @@ void File_Xmp::hdrgm(const string& name, const string& value, const int count)
         }
         return;
     }
-    auto Value = Ztring().From_UTF8(value).To_float32();
+    auto Value = Variant(value).To_float32();
     if (name == "hdrgm:HDRCapacityMin") {
         GainMap.HDRCapacityMin = Value;
         GainMap.HasHDRCapacity = true;
@@ -633,25 +632,19 @@ void File_Xmp::HDRToneMap(const string& name, const string& value, const int cou
 }
 
 //---------------------------------------------------------------------------
-static Ztring GainMap_Value(float32 Value)
+static string GainMap_Value(float32 Value)
 {
-    Ztring ToReturn = Ztring::ToZtring(Value, 6);
-    if (ToReturn.find(__T('.')) != Ztring::npos) {
-        ToReturn.TrimRight(__T('0'));
-        ToReturn.TrimRight(__T('.'));
-    }
-    if (ToReturn == __T("-0"))
-        ToReturn = __T("0");
-    return ToReturn;
+    const string ToReturn = Text_WithoutZeros(To_Text(Value, 6));
+    return ToReturn == "-0" ? string("0") : ToReturn;
 }
 
 //---------------------------------------------------------------------------
-static Ztring GainMap_Values(const float32* Values, int ChannelCount)
+static string GainMap_Values(const float32* Values, int ChannelCount)
 {
-    Ztring ToReturn;
+    string ToReturn;
     for (int ch = 0; ch < ChannelCount; ++ch) {
         if (ch)
-            ToReturn += __T(" / ");
+            ToReturn += " / ";
         ToReturn += GainMap_Value(Values[ch]);
     }
     return ToReturn;
@@ -693,7 +686,7 @@ void File_Xmp::GainMap_Fill()
     if (!GainMap_Apple_Version.empty()) {
         Stream_Prepare(GainMap_StreamKind);
         Fill(GainMap_StreamKind, StreamPos_Last, "GainMap_Format", "Apple XMP");
-        auto Headroom = Ztring().From_UTF8(GainMap_Apple_Headroom).To_float64();
+        auto Headroom = Variant(GainMap_Apple_Headroom).To_float64();
         if (Headroom > 0)
             Fill(GainMap_StreamKind, StreamPos_Last, "GainMap_AlternateHeadroom", GainMap_Value((float32)log2(Headroom)));
         else if (GainMap_Apple_Exif_Present && GainMap_Apple_Exif_Headroom > 0)
@@ -754,13 +747,13 @@ void File_Xmp::xmp(const string& name, const string& value)
 {
     const bool IsNotSet = !value.compare(0, 10, "1970-01-01"); //Some tools write this date (0 as Unix time) when the date is not known
     if (name == "xmp:CreateDate" && !IsNotSet) {
-        Ztring CreateDateT = Ztring().From_UTF8(value);
+        const string CreateDateT = Text_FromUTF8(value);
         if (CreateDateT > CreateDate) CreateDate = CreateDateT;
         if (CreateDate > ModifyDate)
             Fill(Stream_General, 0, General_Encoded_Date, CreateDate, true);
     }
     if (name == "xmp:ModifyDate" && !IsNotSet) {
-        ModifyDate = Ztring().From_UTF8(value);
+        ModifyDate = Text_FromUTF8(value);
         if (ModifyDate > CreateDate)
             Fill(Stream_General, 0, General_Encoded_Date, ModifyDate, true);
     }
@@ -774,10 +767,9 @@ void File_Xmp::xmp(const string& name, const string& value)
         Fill(Stream_General, 0, General_Encoded_Library, value, true, true);
     if (name == "xmp:Rating") {
         //-1 (rejected) and 0 (not rated) are not shown
-        const auto Rating = Ztring().From_UTF8(value);
-        const auto Stars = Rating.To_float64();
+        const auto Stars = Variant(value).To_float64();
         if (Stars > 0 && Stars <= 5)
-            Fill_Rating(Stream_General, 0, Stars, Rating, 5);
+            Fill_Rating(Stream_General, 0, Stars, value, 5);
     }
 }
 

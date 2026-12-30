@@ -67,7 +67,11 @@ protected :
 
     //Elements
     void Read_Directory();
-    void MulticodeString(ZtringList& Info);
+    struct values : std::vector<std::string>
+    {
+        std::string Read() const; //All values in one text
+    };
+    void MulticodeString(values& Info);
     void Thumbnail();
     void Makernote();
     void ICC_Profile();
@@ -84,7 +88,7 @@ protected :
     };
     typedef std::map<int32u, ifditem> ifditems; //Key is byte offset
     ifditems IfdItems;
-    typedef std::map<int16u, ZtringList> infos; //Key is tag value
+    typedef std::map<int16u, values> infos; //Key is tag value
     std::map<int8u, infos> Infos; // Key is the kind of IFD
     std::map<int32u, int8u> IFD_Offsets; // Value is the kind of IFD
     std::set<int32u> MPF_IFD_Offsets; // MPF IFDs are chained to MPF IFDs

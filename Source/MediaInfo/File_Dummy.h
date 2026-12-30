@@ -30,7 +30,7 @@ namespace MediaInfoLib
 class File_Dummy : public File__Analyze
 {
 public :
-    Ztring KindOfDummy;
+    std::string KindOfDummy;
 
 protected :
     //Buffer - File header

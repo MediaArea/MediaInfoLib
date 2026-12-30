@@ -305,7 +305,7 @@ void File_MpegPs::Streams_Fill()
 
     //Tags in MPEG Video
     if (Count_Get(Stream_Video)>0)
-        Fill(Stream_General, 0, General_Encoded_Library, Retrieve(Stream_Video, 0, Video_Encoded_Library));
+        Fill(Stream_General, 0, General_Encoded_Library, Retrieve_Value(Stream_Video, 0, Video_Encoded_Library));
 
     //Special case: Video PTS
     if (video_stream_PTS.size()>=2+4*2+1*2 && Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float64()>30.000) //TODO: Parser all kind of files
@@ -328,14 +328,14 @@ void File_MpegPs::Streams_Fill()
             if (Time)
             {
                 float64 FrameRate_Container=1000/Time;
-                if (Retrieve(Stream_Video, 0, Video_ScanType)==__T("Interlaced"))
+                if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced")
                     FrameRate_Container/=2; //PTS is per field
                 float64 FrameRate_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)
                  && !(FrameRate_Container>=FrameRate_Original*0.9 && FrameRate_Container<=FrameRate_Original*1.1))
                 {
-                    const Ztring FrameRate_Num_Original=Retrieve(Stream_Video, 0, Video_FrameRate_Num);
-                    const Ztring FrameRate_Den_Original=Retrieve(Stream_Video, 0, Video_FrameRate_Den);
+                    const Variant FrameRate_Num_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate_Num);
+                    const Variant FrameRate_Den_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate_Den);
                     Clear(Stream_Video, 0, Video_FrameRate); //Or automatic filling thinks current FrameRate is the container FrameRate (usaly Conatainer FrameRate is filled first, not here)
                     Fill(Stream_Video, 0, Video_FrameRate, FrameRate_Container, 3, true);
                     if (FrameRate_Original)
@@ -352,7 +352,7 @@ void File_MpegPs::Streams_Fill()
         }
     }
 
-    if (Count_Get(Stream_Video)==1 && Retrieve(Stream_Video, 0, Video_Format_Version)==__T("Version 1"))
+    if (Count_Get(Stream_Video)==1 && Retrieve_Value(Stream_Video, 0, Video_Format_Version)=="Version 1")
         Fill(Stream_General, 0, General_InternetMediaType, "video/mpeg", Unlimited, true, true);
 }
 
@@ -379,10 +379,10 @@ void File_MpegPs::Streams_Fill_PerStream(size_t StreamID, ps_stream &Temp, kindo
         else
             Count=Merge(*Temp.Parsers[0]);
 
-        Ztring LawRating=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Temp.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Temp.Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Temp.Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }
@@ -474,17 +474,17 @@ void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Tem
 
         if (Temp.TimeStamp_Start.PTS.TimeStamp!=(int64u)-1)
         {
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay)), true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original), Retrieve_Value(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay)), true);
             Clear(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay));
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Source), Retrieve(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)), true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Source), Retrieve_Value(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source)), true);
             Clear(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source));
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Settings), Retrieve(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Settings)), true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Settings), Retrieve_Value(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Settings)), true);
             Clear(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Settings));
 
             int64u Delay=Temp.TimeStamp_Start.PTS.TimeStamp;
             if (Config->File_MpegPs_PTS_Begin_IsBelowZero && Delay<0x100000000LL)
                 Delay+=0x200000000LL; //A stream starts below 0, its delay is its time stamp, which includes a loop of the 33-bit time stamps: the others include it too, for the offsets between streams
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay), ((float64)Delay)/90, 6, true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay), (Variant(Delay)/90).WithDecimals(6), true);
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
         }
 
@@ -497,12 +497,12 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
 {
     if (KindOfStream==KindOfStream_Main)
     {
-        Ztring ID; ID.From_Number(StreamID);
-        Ztring ID_String = Get_Hex_ID(StreamID);
+        string ID=To_Text(StreamID);
+        string ID_String = Get_Hex_ID(StreamID);
         if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos, General_ID))
         {
             Fill(StreamKind_Last, StreamPos, General_ID, StreamID);
-            Ztring ID_String = Get_Hex_ID(StreamID);
+            string ID_String = Get_Hex_ID(StreamID);
             Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         }
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
@@ -510,19 +510,19 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
     }
     else if (KindOfStream==KindOfStream_Private)
     {
-        Ztring ID=__T("189");
+        string ID="189";
         if (StreamID)
-            ID+=__T("-")+Ztring::ToZtring(StreamID);
+            ID+="-"+To_Text(StreamID);
         if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID))
-            ID+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
+            ID+="-"+Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).To_UTF8();
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-        Ztring ID_String=__T("189 (0xBD)");
+        string ID_String="189 (0xBD)";
         if (StreamID)
-            ID_String+=__T("-")+ Get_Hex_ID(StreamID);
+            ID_String+="-"+ Get_Hex_ID(StreamID);
         if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID_String))
-            ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID_String);
+            ID_String+="-"+Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID_String).To_UTF8();
         else if (!Temp.Parsers[0]->Retrieve_IsEmpty(StreamKind_Last, Parser_StreamPos, General_ID))
-            ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
+            ID_String+="-"+Temp.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).To_UTF8();
         Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         if (StreamID)
             Fill(StreamKind_Last, StreamPos, "MuxingMode", "DVD-Video", Unlimited, true, true);
@@ -531,13 +531,13 @@ void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, ki
     {
         if (!IsSub) //Not providing the StreamID if it is e.g. MPEG-TS, useless
         {
-        Ztring ID=__T("253");
+        string ID="253";
         if (StreamID)
-            ID+=__T("-")+Ztring::ToZtring(StreamID);
+            ID+="-"+To_Text(StreamID);
         Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-        Ztring ID_String=__T("253 (0xFD)");
+        string ID_String="253 (0xFD)";
         if (StreamID)
-            ID_String+=__T("-")+ Get_Hex_ID(StreamID);
+            ID_String+="-"+ Get_Hex_ID(StreamID);
         Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
         }
     }
@@ -699,8 +699,8 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
         {
         for (size_t Pos=0; Pos<Temp.Count; Pos++)
         {
-            Ztring ID=Retrieve(StreamKind_Last, Temp.StreamPos+Pos, General_ID);
-            Ztring ID_String=Retrieve(StreamKind_Last, Temp.StreamPos+Pos, General_ID_String);
+            Variant ID=Retrieve_Value(StreamKind_Last, Temp.StreamPos+Pos, General_ID);
+            Variant ID_String=Retrieve_Value(StreamKind_Last, Temp.StreamPos+Pos, General_ID_String);
             Merge(*Temp.Parsers[0], StreamKind_Last, Pos, Temp.StreamPos+Pos);
             Fill(StreamKind_Last, Temp.StreamPos+Pos, General_ID, ID, true);
             Fill(StreamKind_Last, Temp.StreamPos+Pos, General_ID_String, ID_String, true);
@@ -760,10 +760,10 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
             size_t Text_Count=Temp.Parsers[0]->Count_Get(Stream_Text);
             for (size_t Parser_Pos=0; Parser_Pos<Text_Count; Parser_Pos++)
             {
-                Ztring ID=Retrieve(Stream_Video, Temp.StreamPos, Video_ID)+__T("-")+Temp.Parsers[0]->Retrieve(Stream_Text, Parser_Pos, Text_ID);
+                const string ID=Retrieve_Value(Stream_Video, Temp.StreamPos, Video_ID).To_UTF8()+"-"+Temp.Parsers[0]->Retrieve_Value(Stream_Text, Parser_Pos, Text_ID).To_UTF8();
                 StreamPos_Last=(size_t)-1;
                 for (size_t Pos=0; Pos<Count_Get(Stream_Text); Pos++)
-                    if (Retrieve(Stream_Text, Pos, Text_ID)==ID && Retrieve(Stream_Video, Temp.StreamPos, "MuxingMode")==Temp.Parsers[0]->Retrieve(Stream_Text, Parser_Pos, "MuxingMode"))
+                    if (Retrieve_Value(Stream_Text, Pos, Text_ID)==ID && Retrieve_Value(Stream_Video, Temp.StreamPos, "MuxingMode").Text_IsSame(Temp.Parsers[0]->Retrieve_Value(Stream_Text, Parser_Pos, "MuxingMode")))
                     {
                         StreamPos_Last=Pos;
                         break;
@@ -773,10 +773,10 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
                 Merge(*Temp.Parsers[0], Stream_Text, Parser_Pos, StreamPos_Last);
 
                 if (!IsSub)
-                    Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", __T("Muxed in Video #")+Ztring().From_Number(Temp.StreamPos+1));
+                    Fill(Stream_Text, StreamPos_Last, "MuxingMode_MoreInfo", "Muxed in Video #"+To_Text(Temp.StreamPos+1));
                 Fill(Stream_Text, StreamPos_Last, Text_ID, ID, true);
-                Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve(Stream_Video, Temp.StreamPos, Video_ID_String)+__T("-")+Temp.Parsers[0]->Retrieve(Stream_Text, Parser_Pos, Text_ID), true);
-                Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve(Stream_Video, Temp.StreamPos, Video_Delay), true);
+                Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve_Value(Stream_Video, Temp.StreamPos, Video_ID_String).To_UTF8()+"-"+Temp.Parsers[0]->Retrieve_Value(Stream_Text, Parser_Pos, Text_ID).To_UTF8(), true);
+                Fill(Stream_Text, StreamPos_Last, Text_Delay, Retrieve_Value(Stream_Video, Temp.StreamPos, Video_Delay), true);
                 if (!IsSub)
                 {
                     switch (KindOfStream)
@@ -850,7 +850,7 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
                     {
                         float64 FrameRate=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate);
                         if (FrameRate!=0)
-                            Duration+=Ztring::ToZtring(90*1000/FrameRate, 0).To_int64u(); //We imagine that there is one frame in it
+                            Duration+=Variant(To_Text(90*1000/FrameRate, 0)).To_int64u(); //We imagine that there is one frame in it
                     }
                     Duration/=90;
 
@@ -1102,14 +1102,14 @@ size_t File_MpegPs::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
             else
             {
                 MediaInfo_Internal MI;
-                MI.Option(__T("File_KeepInfo"), __T("1"));
-                Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-                Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-                MI.Option(__T("ParseSpeed"), __T("0"));
-                MI.Option(__T("Demux"), Ztring());
+                MI.Option("File_KeepInfo", "1");
+                const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+                const string Demux_Save=MI.Option("Demux_Get");
+                MI.Option("ParseSpeed", "0");
+                MI.Option("Demux");
                 size_t MiOpenResult=MI.Open(File_Name);
-                MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                 if (!MiOpenResult)
                     return 0;
                 for (ibi::streams::iterator IbiStream_Temp=((File_MpegPs*)MI.Info)->Ibi.Streams.begin(); IbiStream_Temp!=((File_MpegPs*)MI.Info)->Ibi.Streams.end(); ++IbiStream_Temp)
@@ -2650,7 +2650,7 @@ void File_MpegPs::system_header_start()
         int8u stream_id, stream_id_extension=0;
         bool STD_buffer_bound_scale;
         Get_S1 ( 8, stream_id,                                  "stream_id"); Param_Info1(MpegPs_stream_id(stream_id));
-        Element_Name(Ztring().From_CC1(stream_id));
+        Element_Name1(To_Text_CC1(stream_id));
         Element_Info1(MpegPs_stream_id(stream_id));
         if (stream_id==0xB7)
         {
@@ -2676,7 +2676,7 @@ void File_MpegPs::system_header_start()
         Mark_1();
         Mark_1();
         Get_SB (    STD_buffer_bound_scale,                     "STD_buffer_bound_scale");
-        Get_S2 (13, STD_buffer_size_bound,                      "STD_buffer_size_bound"); Param_Info1(Ztring::ToZtring(STD_buffer_size_bound*(STD_buffer_bound_scale?1024:128)) + __T(" bytes"));
+        Get_S2 (13, STD_buffer_size_bound,                      "STD_buffer_size_bound"); Param_Info1(To_Text(STD_buffer_size_bound*(STD_buffer_bound_scale?1024:128)) + " bytes");
         Element_End0();
 
         FILLING_BEGIN();
@@ -2779,7 +2779,7 @@ void File_MpegPs::private_stream_1()
             Skip_XX(Element_Size-Element_Offset,                "Unknown");
             return;
         }
-        Element_Info1C(private_stream_1_ID, Ztring::ToZtring(private_stream_1_ID, 16));
+        Element_Info1C(private_stream_1_ID, To_Text(private_stream_1_ID, 16));
     }
 
     if (!Streams_Private1[private_stream_1_ID].StreamRegistration_Count)
@@ -3369,7 +3369,15 @@ void File_MpegPs::private_stream_2_TSHV_A1()
     Skip_XX(Element_Size-Element_Offset,                        "Unknown");
 
     FILLING_BEGIN();
-        Ztring Date_Time=Ztring().Date_From_Numbers(year/0x10*10+year%0x10, month/0x10*10+month%0x10, day/0x10*10+day%0x10, hour/0x10*10+hour%0x10, minute/0x10*10+minute%0x10, second/0x10*10+second%0x10);
+        const auto Digits=[](int8u Value) //BCD, 2 digits
+        {
+            const string Text=To_Text((int8u)(Value/0x10*10+Value%0x10));
+            return Text.size()<2?('0'+Text):Text;
+        };
+        string Date_Time=Digits(year);
+        if (Date_Time.size()<3)
+            Date_Time="20"+Date_Time;
+        Date_Time="UTC "+Date_Time+'-'+Digits(month)+'-'+Digits(day)+' '+Digits(hour)+':'+Digits(minute)+':'+Digits(second);
         if (Retrieve_IsEmpty(Stream_General, 0, General_Encoded_Date))
         {
             Fill(Stream_General, 0, General_Encoded_Date, Date_Time);
@@ -5116,7 +5124,7 @@ File__Analyze* File_MpegPs::ChooseParser_NULL()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-size_t File_MpegPs::Output_Buffer_Get (const String &Code)
+size_t File_MpegPs::Output_Buffer_Get (const std::string &Code)
 {
     //Parsing Parsers
     for (size_t Streams_Pos=0; Streams_Pos<Streams.size(); Streams_Pos++)
@@ -5148,7 +5156,7 @@ size_t File_MpegPs::Output_Buffer_Get (size_t Pos_)
 //---------------------------------------------------------------------------
 void File_MpegPs::MergeGeneral(File__Analyze* Parser, general Parameter)
 {
-    const Ztring& Value=Parser->Retrieve(Stream_General, 0, Parameter);
+    const Variant Value=Parser->Retrieve_Value(Stream_General, 0, Parameter);
     if (!Value.empty())
         Fill(Stream_General, 0, Parameter, Value, true);
 }

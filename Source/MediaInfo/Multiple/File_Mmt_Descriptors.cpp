@@ -280,7 +280,7 @@ void File_Mmt_Descriptors::Header_Parse()
         Get_B1 (descriptor_length,                              "descriptor_length");
         Header_Fill_Size((int64u)3 + descriptor_length);
     }
-    Header_Fill_Code(descriptor_tag, Ztring().From_Number(descriptor_tag, 16));
+    Header_Fill_Code2(descriptor_tag, To_Text(descriptor_tag, 16));
 }
 
 //---------------------------------------------------------------------------
@@ -387,7 +387,7 @@ void File_Mmt_Descriptors::Descriptor_8010()
     }
     if (Element_Size - Element_Offset >= 3)
     {
-        Ztring Language;
+        string Language;
         Get_UTF8(3, Language,                                   "ISO_639_language_code");
     }
     if (Element_Offset < Element_Size)
@@ -428,14 +428,14 @@ void File_Mmt_Descriptors::Descriptor_8014()
     Asset->AudioMode     = component_type & 0x1F;
     Asset->MainComponent = main_component;
     Asset->SamplingRate  = sampling_rate;
-    Ztring Language;
+    string Language;
     Get_UTF8(3, Language,                                       "ISO_639_language_code");
     Asset->Language = Language;
     if (es_multi && Element_Size - Element_Offset >= 3)
         Skip_UTF8(3,                                            "ISO_639_language_code_2");
     if (Element_Offset < Element_Size)
     {
-        Ztring Text;
+        string Text;
         Get_UTF8(Element_Size - Element_Offset, Text,           "text");
         Asset->Title = Text;
     }
@@ -453,7 +453,7 @@ void File_Mmt_Descriptors::Descriptor_8020()
         Get_B2 (data_component_id,                              "data_component_id"); Param_Info1(Mmt_data_component_id(data_component_id));
         if (data_component_id == 0x0020)
         {
-            Ztring Language;
+            string Language;
             int8u  subtitle_type;
             Skip_XX(2,                                          "Additional_Arib_Subtitle_Info");
             Get_UTF8(3, Language,                               "ISO_639_language_code");
@@ -480,7 +480,7 @@ void File_Mmt_Descriptors::Descriptor_F001()
         Skip_XX(Element_Size - Element_Offset,                  "Data");
         return;
     }
-    Ztring Language, Name, Text;
+    string Language, Name, Text;
     int8u  event_name_length;
     Get_UTF8(3, Language,                                       "ISO_639_language_code");
     Message->Eit_Language = Language;
@@ -514,7 +514,7 @@ void File_Mmt_Descriptors::Descriptor_8019()
         Skip_XX(Element_Size - Element_Offset,                  "Data");
         return;
     }
-    Ztring Provider, ServiceName;
+    string Provider, ServiceName;
     int8u  service_type, provider_name_length, service_name_length;
     Get_B1 (service_type,                                       "service_type"); Param_Info1(Mmt_service_type(service_type));
     Get_B1 (provider_name_length,                               "provider_name_length");
@@ -538,7 +538,7 @@ void File_Mmt_Descriptors::Descriptor_8019()
             Message->ServiceName = ServiceName;
         const char* Type = Mmt_service_type(service_type);
         if (Type[0])
-            Message->ServiceType = Ztring().From_UTF8(Type);
+            Message->ServiceType = Text_FromUTF8(Type);
     }
 }
 

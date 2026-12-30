@@ -60,22 +60,22 @@ private :
 
     //Helpers
     void SkipString();
-    void GetString(Ztring& Value);
+    void GetString(std::string& Value);
     void FillString(size_t Parameter);
     void FillString(const char* Parameter);
 
     //Temp
     int8u CodedCharSet = 0;
-    Ztring Date;
-    Ztring Time;
-    Ztring Date_Digital;
-    Ztring Time_Digital;
-    Ztring Date_Release;
-    Ztring Time_Release;
-    Ztring Date_Expiration;
-    Ztring Time_Expiration;
-    Ztring Program;
-    Ztring ProgramVersion;
+    std::string Date;
+    std::string Time;
+    std::string Date_Digital;
+    std::string Time_Digital;
+    std::string Date_Release;
+    std::string Time_Release;
+    std::string Date_Expiration;
+    std::string Time_Expiration;
+    std::string Program;
+    std::string ProgramVersion;
     bool IsPicasa = false;
 };
 

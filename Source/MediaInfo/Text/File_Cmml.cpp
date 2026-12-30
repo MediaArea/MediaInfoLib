@@ -89,15 +89,15 @@ void File_Cmml::Configuration()
     Element_Name("Configuration");
 
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8(Element_Size, Data,                                "Data");
 
     FILLING_BEGIN();
-        Ztring Value;
-        Value=Data.SubString(__T("<head>"), __T("</head>"));
+        string Value;
+        Value=Text_SubString(Data, "<head>", "</head>");
         if (!Value.empty())
-            Fill(Stream_Text, 0, Text_Title, Value.SubString(__T("<title>"), __T("</title>")));
-        if (Data.find(__T("<clip"))!=string::npos)
+            Fill(Stream_Text, 0, Text_Title, Text_SubString(Value, "<title>", "</title>"));
+        if (Data.find("<clip")!=string::npos)
             Finish("CMML");
     FILLING_END();
 }

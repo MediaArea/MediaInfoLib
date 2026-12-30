@@ -224,12 +224,12 @@ void File_Mpeg4_TimeCode::Streams_Finish()
 //---------------------------------------------------------------------------
 void File_Mpeg4_TimeCode::Read_Buffer_Init()
 {
-    ZtringListList Map=Config->File_ForceParser_Config_Get();
+    const text_table Map=Text_Table(Config->File_ForceParser_Config_Get());
     if (!Map.empty())
     {
-        NumberOfFrames=Map(__T("NumberOfFrames")).To_int8u();
-        DropFrame=Map(__T("DropFrame")).To_int8u()?true:false;
-        NegativeTimes=Map(__T("NegativeTimes")).To_int8u()?true:false;
+        NumberOfFrames=Variant(Text_Table_Find(Map, "NumberOfFrames")).To_int8u();
+        DropFrame=Variant(Text_Table_Find(Map, "DropFrame")).To_int8u()?true:false;
+        NegativeTimes=Variant(Text_Table_Find(Map, "NegativeTimes")).To_int8u()?true:false;
     }
     Frame_Count_NotParsedIncluded=0;
 }
@@ -279,7 +279,7 @@ void File_Mpeg4_TimeCode::Read_Buffer_Continue()
                 else
                 {
                 HasDiscontinuity=true;
-                const Ztring& Discontinuities=Retrieve(Stream_Other, 0, "Discontinuities");
+                const string Discontinuities=Retrieve_Value(Stream_Other, 0, "Discontinuities").To_UTF8();
                 if (Discontinuities.size()>25*10)
                 {
                     if (Discontinuities[Discontinuities.size()-1]!=']')

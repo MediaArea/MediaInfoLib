@@ -82,10 +82,10 @@ void File_Vbi::Streams_Finish()
             auto End = Count_Get((stream_t)StreamKind);
             for (size_t StreamPos = Start[StreamKind]; StreamPos < End; StreamPos++) {
                 auto ID = Stream.first >= 313 ? (Stream.first - 313) : Stream.first >= 263 ? (Stream.first - 263) : Stream.first;
-                auto ID_String = Ztring::ToZtring(ID);
-                const auto& SubID = Retrieve((stream_t)StreamKind, StreamPos, General_ID);
+                auto ID_String = To_Text(ID);
+                const auto SubID = Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
                 if (!SubID.empty()) {
-                    ID_String += __T('-');
+                    ID_String += '-';
                     ID_String += SubID;
                 }
                 Fill((stream_t)StreamKind, StreamPos, General_ID, ID_String, true);

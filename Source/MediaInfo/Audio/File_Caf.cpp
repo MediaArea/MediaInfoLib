@@ -101,7 +101,7 @@ void File_Caf::FileHeader_Parse()
     FILLING_BEGIN();
         Accept();
         Fill(Stream_General, 0, General_Format, "CAF");
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(FileVersion));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(FileVersion));
         Stream_Prepare(Stream_Audio);
 
         if (FileVersion!=1)
@@ -123,7 +123,7 @@ void File_Caf::Header_Parse()
     Get_B8(ChunkSize,                                           "ChunkSize");
 
     //Filling
-    Header_Fill_Code2(ChunkType, Ztring().From_CC4(ChunkType));
+    Header_Fill_Code2(ChunkType, To_Text_CC4(ChunkType));
     Header_Fill_Size(12+ChunkSize);
 }
 
@@ -189,7 +189,7 @@ void File_Caf::desc()
     FILLING_BEGIN();
         if (SampleRate)
             Fill(Stream_Audio, 0, Audio_SamplingRate, SampleRate);
-        CodecID_Fill(Ztring().From_CC4(FormatID), Stream_Audio, 0, InfoCodecID_Format_Mpeg4);
+        CodecID_Fill(To_Text_CC4(FormatID), Stream_Audio, 0, InfoCodecID_Format_Mpeg4);
         if (ChannelsPerFrame)
             Fill(Stream_Audio, 0, Audio_Channel_s_, ChannelsPerFrame);
         if (BitsPerChannel)
@@ -215,8 +215,7 @@ void File_Caf::info()
     //Parsing
     int32u NumEntries;
     Get_B4 (NumEntries,                                         "NumEntries");
-    ZtringList List;
-    std::map<Ztring, Ztring> ListList;
+    std::map<string, string> ListList;
     const int8u* Buffer_Max = Buffer+(size_t)(Buffer_Offset+Element_Size);
     while (Element_Offset<Element_Size)
     {
@@ -228,7 +227,7 @@ void File_Caf::info()
         while (Buffer_End<Buffer_Max && *Buffer_End)
             ++Buffer_End;
 
-        Ztring Key, Value;
+        string Key, Value;
         Get_UTF8(Buffer_Middle-Buffer_Begin, Key,               "Key");
         Skip_B1 (                                               "Zero");
         Get_UTF8(Buffer_End-(Buffer_Middle+1), Value,           "Value");
@@ -241,8 +240,8 @@ void File_Caf::info()
     if (ListList.size()!=NumEntries)
         return;
 
-    for (std::map<Ztring, Ztring>::iterator Item=ListList.begin(); Item!=ListList.end(); ++Item)
-        Fill(Stream_General, 0, Item->first.To_UTF8().c_str(), Item->second);
+    for (std::map<string, string>::iterator Item=ListList.begin(); Item!=ListList.end(); ++Item)
+        Fill(Stream_General, 0, Item->first.c_str(), Item->second);
 }
 
 //---------------------------------------------------------------------------
@@ -309,12 +308,12 @@ void File_Caf::pakt()
     Skip_XX(Element_Size-Element_Offset,                        "Packet sizes");
 
     FILLING_BEGIN();
-        float64 SampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
+        const Variant SampleRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate);
         Fill(Stream_Audio, 0, Audio_FrameCount, NumberPackets);
-        Fill(Stream_Audio, 0, Audio_Duration, NumberValidFrames/SampleRate*1000, 0);
+        Fill(Stream_Audio, 0, Audio_Duration, (Variant(NumberValidFrames)*1000/SampleRate).WithDecimals(0));
         if (PrimingFrames && RemainderFrames)
-            Fill(Stream_Audio, 0, Audio_Source_Duration, (PrimingFrames+NumberValidFrames+RemainderFrames)/SampleRate*1000, 0);
-        Fill(Stream_Audio, 0, Audio_Delay, PrimingFrames/SampleRate*1000, 0);
+            Fill(Stream_Audio, 0, Audio_Source_Duration, (Variant(PrimingFrames+NumberValidFrames+RemainderFrames)*1000/SampleRate).WithDecimals(0));
+        Fill(Stream_Audio, 0, Audio_Delay, (Variant(PrimingFrames)*1000/SampleRate).WithDecimals(0));
     FILLING_END();
 }
 

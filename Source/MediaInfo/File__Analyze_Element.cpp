@@ -95,28 +95,6 @@ element_details::Element_Node_Data& element_details::Element_Node_Data::operator
 }
 
 //---------------------------------------------------------------------------
-void element_details::Element_Node_Data::operator=(const Ztring& v)
-{
-    clear();
-
-    std::string tmp = v.To_UTF8();
-    size_t len = tmp.length();
-    if (len <= 8)
-    {
-        type = ELEMENT_NODE_CHAR8;
-        std::memcpy(val.Chars, tmp.c_str(), len);
-        set_Option(len);
-    }
-    else
-    {
-        type = ELEMENT_NODE_STR;
-        val.Str = new char[len + 1];
-        std::memcpy(val.Str, tmp.c_str(), len);
-        val.Str[len] = '\0';
-    }
-}
-
-//---------------------------------------------------------------------------
 void element_details::Element_Node_Data::operator=(const Element_Node_String& v)
 {
     clear();
@@ -622,13 +600,13 @@ void element_details::Element_Node_Data::Append(Element_Node_Output& Out) const
           }
           break;
       case ELEMENT_NODE_FLOAT32:
-          Out+=Ztring::ToZtring(val.f32, Option==(int8u)-1?3:Option).To_UTF8();
+          Out+=To_Text(val.f32, Option==(int8u)-1?3:Option);
           break;
       case ELEMENT_NODE_FLOAT64:
-          Out+=Ztring::ToZtring(val.f64, Option==(int8u)-1?3:Option).To_UTF8();
+          Out+=To_Text(val.f64, Option==(int8u)-1?3:Option);
           break;
       case ELEMENT_NODE_FLOAT80:
-          Out+=Ztring::ToZtring(*val.f80, Option==(int8u)-1?3:Option).To_UTF8();
+          Out+=To_Text(*val.f80, Option==(int8u)-1?3:Option);
           break;
       default:
           break;

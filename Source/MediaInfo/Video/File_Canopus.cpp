@@ -146,7 +146,7 @@ void File_Canopus::Read_Buffer_Continue()
 
             //Info
             if (PAR_X && PAR_Y)
-                Fill(Stream_Video, 0, Video_PixelAspectRatio, ((float32)PAR_X)/PAR_Y, 3);
+                Fill(Stream_Video, 0, Video_PixelAspectRatio, Variant(PAR_X)/PAR_Y);
             switch (FieldOrder)
             {
                 case 0 :

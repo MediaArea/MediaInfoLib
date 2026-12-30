@@ -836,7 +836,7 @@ void File_AribStdB24B37::caption_statement() //caption_data()
             }
         Frame_Count_NotParsedIncluded=Frame_Count;
         EVENT_BEGIN(Global, SimpleText, 0)
-            std::wstring Line_Unicode{ Streams[(size_t)(Element_Code - 1)].Line.To_Unicode() };
+            const std::wstring Line_Unicode=Variant(Streams[(size_t)(Element_Code - 1)].Line).To_Unicode();
             Event.Content=Line_Unicode.c_str();
             Event.Flags=0;
             Event.MuxingMode=MuxingMode;
@@ -916,9 +916,9 @@ void File_AribStdB24B37::JIS (int8u Row, int8u Column)
         int CharSize=MultiByteToWideChar(932, 0, ShiftJIS, 2, Temp, 2); //932 = Shift-JIS (Windows-31J)
         if (CharSize>0)
         {
-            Temp[CharSize]=__T('\0');
-            Param_Info1(Ztring().From_Unicode(Temp));
-            Add (Ztring().From_Unicode(Temp));
+            Temp[CharSize]=L'\0';
+            Param_Info1(Variant::From_Text(Temp, CharSize).To_UTF8());
+            Add (Variant::From_Text(Temp, CharSize).To_UTF8());
         }
     #else // __WINDOWS__
         (void)Row;
@@ -933,7 +933,7 @@ void File_AribStdB24B37::Add (Char Character)
 }
 
 //---------------------------------------------------------------------------
-void File_AribStdB24B37::Add (const Ztring& Character)
+void File_AribStdB24B37::Add (const std::string& Character)
 {
     Streams[(size_t)(Element_Code-1)].Line+=Character;
 }
@@ -1012,14 +1012,14 @@ void File_AribStdB24B37::Character (int16u CharacterSet, int8u G_Value, int8u Fi
                         else
                             switch (Value)
                             {
-                                case Compute(92,  1): Param_Info1(Ztring().From_UTF8("\xE2\x9E\xA1")); Add (Ztring().From_UTF8("\xE2\x9E\xA1")); break; //U+27A1
-                                case Compute(92,  2): Param_Info1(Ztring().From_UTF8("\xE2\xAC\x85")); Add (Ztring().From_UTF8("\xE2\xAC\x85")); break; //U+2B05
-                                case Compute(92,  3): Param_Info1(Ztring().From_UTF8("\xE2\xAC\x86")); Add (Ztring().From_UTF8("\xE2\xAC\x86")); break; //U+2B06
-                                case Compute(92,  4): Param_Info1(Ztring().From_UTF8("\xE2\xAC\x87")); Add (Ztring().From_UTF8("\xE2\xAC\x87")); break; //U+2B07
-                                case Compute(93, 79): Param_Info1(Ztring().From_UTF8("\xE2\x81\x89")); Add (Ztring().From_UTF8("\xE2\x81\x89")); break; //U+2049
-                                case Compute(93, 88): Param_Info1(Ztring().From_UTF8("\xE2\x9A\x9E")); Add (Ztring().From_UTF8("\xE2\x9A\x9E")); break; //U+269E
-                                case Compute(93, 89): Param_Info1(Ztring().From_UTF8("\xE2\x9A\x9F")); Add (Ztring().From_UTF8("\xE2\x9A\x9F")); break; //U+269F
-                                case Compute(93, 90): Param_Info1(Ztring().From_UTF8("\xE2\x99\xAC")); Add (Ztring().From_UTF8("\xE2\x99\xAC")); break; //U+266C
+                                case Compute(92,  1): Param_Info1(Text_FromUTF8("\xE2\x9E\xA1")); Add ("\xE2\x9E\xA1"); break; //U+27A1
+                                case Compute(92,  2): Param_Info1(Text_FromUTF8("\xE2\xAC\x85")); Add ("\xE2\xAC\x85"); break; //U+2B05
+                                case Compute(92,  3): Param_Info1(Text_FromUTF8("\xE2\xAC\x86")); Add ("\xE2\xAC\x86"); break; //U+2B06
+                                case Compute(92,  4): Param_Info1(Text_FromUTF8("\xE2\xAC\x87")); Add ("\xE2\xAC\x87"); break; //U+2B07
+                                case Compute(93, 79): Param_Info1(Text_FromUTF8("\xE2\x81\x89")); Add ("\xE2\x81\x89"); break; //U+2049
+                                case Compute(93, 88): Param_Info1(Text_FromUTF8("\xE2\x9A\x9E")); Add ("\xE2\x9A\x9E"); break; //U+269E
+                                case Compute(93, 89): Param_Info1(Text_FromUTF8("\xE2\x9A\x9F")); Add ("\xE2\x9A\x9F"); break; //U+269F
+                                case Compute(93, 90): Param_Info1(Text_FromUTF8("\xE2\x99\xAC")); Add ("\xE2\x99\xAC"); break; //U+266C
                                 default: Param_Info1("(Unsupported)"); //empty in spec or not yet mapped
                             }
                         break;

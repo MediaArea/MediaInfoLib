@@ -37,23 +37,23 @@ public :
     size_t Format_Test(MediaInfo_Internal* MI, String File_Name);
 
     //For the list
-    void Directory_Cleanup(ZtringList &List);
+    void Directory_Cleanup(std::vector<String> &List);
 
 private :
     //P2 and XDCAM
-    int  Clips_Format_Test(MediaInfo_Internal* MI, const ZtringList &Clips, const Char* Format);
+    int  Clips_Format_Test(MediaInfo_Internal* MI, const std::vector<String> &Clips, const char* Format);
 
     //Bdmv
     int  Bdmv_Format_Test(MediaInfo_Internal* MI, const String &File_Name);
-    void Bdmv_Directory_Cleanup(ZtringList &List);
+    void Bdmv_Directory_Cleanup(std::vector<String> &List);
 
     //P2
     int  P2_Format_Test(MediaInfo_Internal* MI, const String &File_Name);
-    void P2_Directory_Cleanup(ZtringList &List);
+    void P2_Directory_Cleanup(std::vector<String> &List);
 
     //XDCAM
     int  Xdcam_Format_Test(MediaInfo_Internal* MI, const String &File_Name);
-    void Xdcam_Directory_Cleanup(ZtringList &List);
+    void Xdcam_Directory_Cleanup(std::vector<String> &List);
 };
 
 } //NameSpace

@@ -61,7 +61,7 @@ private :
     int8u  Image_Descriptor;
 
     //Temp - File Footer
-    Ztring Image_ID;
+    std::string Image_ID;
     int8u Version;
 };
 

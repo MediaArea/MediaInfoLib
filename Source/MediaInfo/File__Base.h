@@ -45,15 +45,13 @@ public :
     int     Save ();
 
     //Get information
-    Ztring Get (stream_t StreamKind, size_t StreamNumber, size_t Parameter, info_t KindOfInfo=Info_Text);
-    virtual Ztring Get (stream_t StreamKind, size_t StreamNumber, const Ztring &Parameter, info_t KindOfInfo=Info_Text, info_t KindOfSearch=Info_Name);
 
     //Set information
-    int           Set (stream_t StreamKind, size_t StreamNumber, size_t Parameter, const Ztring &ToSet, const Ztring &OldValue=__T(""));
-    int           Set (stream_t StreamKind, size_t StreamNumber, const Ztring &Parameter, const Ztring &ToSet, const Ztring &OldValue=__T(""));
+    int           Set (stream_t StreamKind, size_t StreamNumber, size_t Parameter, const std::string &ToSet, const std::string &OldValue=std::string());
+    int           Set (stream_t StreamKind, size_t StreamNumber, const std::string &Parameter, const std::string &ToSet, const std::string &OldValue=std::string());
 
     //Output buffer
-    virtual size_t Output_Buffer_Get (const String &) {return 0;};
+    virtual size_t Output_Buffer_Get (const std::string &) {return 0;};
     virtual size_t Output_Buffer_Get (size_t) {return 0;};
 
     //Options
@@ -68,7 +66,7 @@ protected :
     virtual void Read_Buffer_Finalize () {} //To overload
 
     //Write
-    virtual int Write       (stream_t /*StreamKind*/, size_t /*StreamNumber*/, const Ztring &/*Parameter*/, const Ztring &/*ToSet*/, const Ztring &/*OldValue*/) {return -1;} //Write the value in memory
+    virtual int Write       (stream_t /*StreamKind*/, size_t /*StreamNumber*/, const std::string &/*Parameter*/, const std::string &/*ToSet*/, const std::string &/*OldValue*/) {return -1;} //Write the value in memory
     virtual int WriteToDisk () {return -1;} //Write modified tags on disk
 
     //Arrays
@@ -76,9 +74,7 @@ public : //TODO:put it as private
     std::vector<std::vector<Variant> > * Stream; //pointer to others listed streams, for each stream a table of the values by parameter
     std::vector<std::vector<Variant> > * Stream_More; //pointer to others listed streams, for each stream a list of lines (extra parameters), for each line a list of values by kind of information
     bool Stream_MustBeDeleted;
-    static ZtringList Stream_Texts(const Variant& Stream_Item); //Texts of the values of a stream by parameter, or of a line by kind of information
-    static ZtringListList Stream_More_Texts(const Variant& Lines); //Texts of the extra parameters of a stream, by line then by kind of information
-    static size_t Stream_More_Line_Find(const Variant& Lines, const Ztring& ToFind, size_t KindOfSearch); //First line with this text for this kind of information, Error if there is none
+    static size_t Stream_More_Line_Find(const Variant& Lines, const Variant& ToFind, size_t KindOfSearch); //First line with this text for this kind of information, Error if there is none
 protected :
     stream_t StreamKind_Last;
     size_t   StreamPos_Last;

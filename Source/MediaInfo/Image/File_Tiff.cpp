@@ -219,7 +219,7 @@ void File_Tiff::Streams_Finish()
 
         //Type
         Info = Infos[i].find(Tiff_Tag::SubFileType);
-        if (Info != Infos[i].end() && Info->second.Read().To_int64u() & 1)
+        if (Info != Infos[i].end() && Variant(Info->second.Read()).To_int64u() & 1)
             Fill(Stream_Image, StreamPos_Current, Image_Type, "Thumbnail");
 
         //Width
@@ -253,7 +253,7 @@ void File_Tiff::Streams_Finish()
         Info = Infos[i].find(Tiff_Tag::Compression);
         if (Info != Infos[i].end())
         {
-            int32u Value = Info->second.Read().To_int32u();
+            int32u Value = Variant(Info->second.Read()).To_int32u();
             Fill(Stream_Image, StreamPos_Current, Image_Format, Tiff_Compression_Name(Value));
             Fill(Stream_Image, StreamPos_Current, Image_Codec, Tiff_Compression_Name(Value));
             Fill(Stream_Image, StreamPos_Current, Image_Compression_Mode, Tiff_Compression_Mode(Value));
@@ -263,7 +263,7 @@ void File_Tiff::Streams_Finish()
         Info = Infos[i].find(Tiff_Tag::PhotometricInterpretation);
         if (Info != Infos[i].end())
         {
-            int32u Value = Info->second.Read().To_int32u();
+            int32u Value = Variant(Info->second.Read()).To_int32u();
             Fill(Stream_Image, StreamPos_Current, Image_ColorSpace, Tiff_PhotometricInterpretation_ColorSpace(Value));
             //Note: should we differeniate between raw RGB and palette (also RGB actually...)
         }
@@ -288,7 +288,7 @@ void File_Tiff::Streams_Finish()
         Info = Infos[i].find(Tiff_Tag::ResolutionUnit);
         if (Info != Infos[i].end())
         {
-            switch (Info->second.Read().To_int32u())
+            switch (Variant(Info->second.Read()).To_int32u())
             {
             case 0:
             case 1: break;
@@ -306,27 +306,27 @@ void File_Tiff::Streams_Finish()
         //XResolution or YResolution 
         if (Infos[i].find(Tiff_Tag::XResolution) != Infos[i].end() || Infos[i].find(Tiff_Tag::YResolution) != Infos[i].end())
         {
-            Ztring X = Retrieve(Stream_Image, StreamPos_Current, "Density_X");
+            string X = Retrieve_Value(Stream_Image, StreamPos_Current, "Density_X").To_UTF8();
             if (X.empty())
-                X.assign(1, __T('?'));
-            Ztring Y = Retrieve(Stream_Image, StreamPos_Current, "Density_Y");
+                X.assign(1, '?');
+            string Y = Retrieve_Value(Stream_Image, StreamPos_Current, "Density_Y").To_UTF8();
             if (Y.empty())
-                Y.assign(1, __T('?'));
+                Y.assign(1, '?');
             if (X != Y)
             {
-                X += __T('x');
+                X += 'x';
                 X += Y;
             }
-            Y = Retrieve(Stream_Image, StreamPos_Current, "Density_Unit");
+            Y = Retrieve_Value(Stream_Image, StreamPos_Current, "Density_Unit").To_UTF8();
             if (!Y.empty())
             {
-                X += __T(' ');
+                X += ' ';
                 X += Y;
                 Fill(Stream_Image, StreamPos_Current, "Density/String", X);
             }
         }
 
-        if (Retrieve(Stream_General, 0, General_Format) == __T("TIFF")) {
+        if (Retrieve_Value(Stream_General, 0, General_Format) == "TIFF") {
             //Software
             Info = Infos[0].find(Tiff_Tag::Software);
             if (Info != Infos[0].end())
@@ -337,8 +337,8 @@ void File_Tiff::Streams_Finish()
         Info = Infos[i].find(Tiff_Tag::ExtraSamples);
         if (Info != Infos[i].end())
         {
-            Ztring ColorSpace = Retrieve(Stream_Image, StreamPos_Current, Image_ColorSpace);
-            ColorSpace += Ztring().From_UTF8(Tiff_ExtraSamples_ColorSpace(Info->second.Read().To_int32u()));
+            string ColorSpace = Retrieve_Value(Stream_Image, StreamPos_Current, Image_ColorSpace).To_UTF8();
+            ColorSpace += Text_FromUTF8(Tiff_ExtraSamples_ColorSpace(Variant(Info->second.Read()).To_int32u()));
             Fill(Stream_Image, StreamPos_Current, Image_ColorSpace, ColorSpace, true);
         }
     }
@@ -352,7 +352,7 @@ void File_Tiff::Streams_Finish()
         size_t ExpectedFileSize_Pos=static_cast<size_t>(-1);
         for (size_t i=0; i<Info->second.size(); i++)
         {
-            auto Offset=Info->second[i].To_int64u();
+            auto Offset=Variant(Info->second[i]).To_int64u();
             if (ExpectedFileSize<Offset)
             {
                 ExpectedFileSize=Offset;
@@ -364,7 +364,7 @@ void File_Tiff::Streams_Finish()
             Info = Infos[0].find(Tiff_Tag::StripByteCounts);
             if (Info != Infos[0].end() && ExpectedFileSize_Pos<Info->second.size())
             {
-                ExpectedFileSize+=Info->second[ExpectedFileSize_Pos].To_int64u();
+                ExpectedFileSize+=Variant(Info->second[ExpectedFileSize_Pos]).To_int64u();
             }
         }
         

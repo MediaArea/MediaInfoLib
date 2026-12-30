@@ -174,18 +174,18 @@ enum IPTC_CodedCharacterSet {
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-static Ztring Iim_DateTime(const Ztring& Date, const Ztring& Time)
+static std::string Iim_DateTime(const std::string& Date, const std::string& Time)
 {
     //Date as CCYYMMDD, time as HHMMSS then the offset from UTC as +HHMM or -HHMM (some tools do not write the offset)
-    if (Date.size()!=8 || Date.find_first_not_of(__T("0123456789"))!=string::npos)
-        return Ztring();
-    Ztring Value=Date.substr(0, 4)+__T('-')+Date.substr(4, 2)+__T('-')+Date.substr(6, 2);
-    if (Time==__T("000000+0000"))
+    if (Date.size()!=8 || Date.find_first_not_of("0123456789")!=string::npos)
+        return std::string();
+    std::string Value=Date.substr(0, 4)+'-'+Date.substr(4, 2)+'-'+Date.substr(6, 2);
+    if (Time=="000000+0000")
         return Value; //Written by some tools when there is only a date (e.g. Photoshop for photoshop:DateCreated of XMP without time)
-    if (Time.size()==11 && Time.find_first_not_of(__T("0123456789"))==6 && (Time[6]==__T('+') || Time[6]==__T('-')) && Time.find_first_not_of(__T("0123456789"), 7)==string::npos)
-        Value+=__T(' ')+Time.substr(0, 2)+__T(':')+Time.substr(2, 2)+__T(':')+Time.substr(4, 2)+Time.substr(6, 3)+__T(':')+Time.substr(9, 2);
-    else if (Time.size()==6 && Time.find_first_not_of(__T("0123456789"))==string::npos)
-        Value+=__T(' ')+Time.substr(0, 2)+__T(':')+Time.substr(2, 2)+__T(':')+Time.substr(4, 2);
+    if (Time.size()==11 && Time.find_first_not_of("0123456789")==6 && (Time[6]=='+' || Time[6]=='-') && Time.find_first_not_of("0123456789", 7)==string::npos)
+        Value+=' '+Time.substr(0, 2)+':'+Time.substr(2, 2)+':'+Time.substr(4, 2)+Time.substr(6, 3)+':'+Time.substr(9, 2);
+    else if (Time.size()==6 && Time.find_first_not_of("0123456789")==string::npos)
+        Value+=' '+Time.substr(0, 2)+':'+Time.substr(2, 2)+':'+Time.substr(4, 2);
     return Value;
 }
 
@@ -197,11 +197,11 @@ void File_Iim::Streams_Finish()
     Fill(Stream_General, 0, General_Released_Date, Iim_DateTime(Date_Release, Time_Release));
     Fill(Stream_General, 0, "ExpirationDate", Iim_DateTime(Date_Expiration, Time_Expiration));
     if (!Program.empty())
-        Fill(Stream_General, 0, General_Encoded_Application, ProgramVersion.empty()?Program:(Program+__T(' ')+ProgramVersion));
+        Fill(Stream_General, 0, General_Encoded_Application, ProgramVersion.empty()?Program:(Program+' '+ProgramVersion));
     if (IsPicasa) {
         // Picasa writes its name as by-line, it is the tool and not the creator of the content
-        const Ztring Byline = Retrieve(Stream_General, 0, General_Performer);
-        if (!Byline.rfind(__T("Picasa"), 0)) {
+        const string Byline = Retrieve_Value(Stream_General, 0, General_Performer).To_UTF8();
+        if (!Byline.rfind("Picasa", 0)) {
             Clear(Stream_General, 0, General_Performer);
             Fill(Stream_General, 0, General_Encoded_Application, Byline);
         }
@@ -335,9 +335,9 @@ void File_Iim::ObjectName()
 //---------------------------------------------------------------------------
 void File_Iim::Urgency()
 {
-    Ztring Value;
+    string Value;
     GetString(Value);
-    if (Value!=__T("0")) //Not an urgency (1 is the most urgent, 8 the least), written by some cameras when there is none
+    if (Value!="0") //Not an urgency (1 is the most urgent, 8 the least), written by some cameras when there is none
         Fill(Stream_General, 0, "Urgency", Value);
 }
 
@@ -404,9 +404,9 @@ void File_Iim::CopyrightNotice()
 //---------------------------------------------------------------------------
 void File_Iim::Contact()
 {
-    Ztring Value;
+    string Value;
     GetString(Value);
-    if (Value == __T("<picasastamp/>")) {
+    if (Value == "<picasastamp/>") {
         IsPicasa = true; // Marker of Picasa, not a contact
         return;
     }
@@ -443,13 +443,13 @@ void File_Iim::SkipString()
 }
 
 //---------------------------------------------------------------------------
-void File_Iim::GetString(Ztring& Value)
+void File_Iim::GetString(string& Value)
 {
     switch (CodedCharSet) {
     case UTF8:
         Get_UTF8(Element_Size, Value,                           "Data");
         if (Value.empty())
-            Value.From_ISO_8859_1((const char*)Buffer+Buffer_Offset, (size_t)Element_Size); //Not UTF-8
+            Value=Text_FromISO_8859_1((const char*)Buffer+Buffer_Offset, (size_t)Element_Size); //Not UTF-8
         break;
     default:
         Skip_XX(Element_Size,                                   "Data");
@@ -457,14 +457,14 @@ void File_Iim::GetString(Ztring& Value)
     }
 
     // Some tools write a null character or a line end after the text
-    while (!Value.empty() && (Value.back() == __T('\0') || Value.back() == __T('\n') || Value.back() == __T('\r') || Value.back() == __T(' ')))
+    while (!Value.empty() && (Value.back() == '\0' || Value.back() == '\n' || Value.back() == '\r' || Value.back() == ' '))
         Value.pop_back();
 }
 
 //---------------------------------------------------------------------------
 void File_Iim::FillString(size_t Parameter)
 {
-    Ztring Value;
+    string Value;
     GetString(Value);
     Fill(Stream_General, 0, Parameter, Value);
 }
@@ -472,7 +472,7 @@ void File_Iim::FillString(size_t Parameter)
 //---------------------------------------------------------------------------
 void File_Iim::FillString(const char* Parameter)
 {
-    Ztring Value;
+    string Value;
     GetString(Value);
     Fill(Stream_General, 0, Parameter, Value);
 }

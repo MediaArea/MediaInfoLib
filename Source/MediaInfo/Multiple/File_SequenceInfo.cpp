@@ -97,9 +97,7 @@ bool File_SequenceInfo::FileHeader_Begin()
                     int32u DirNumber=0;
                     do
                     {
-                        Ztring Number=Ztring::ToZtring(DirNumber);
-                        if (Number.size()<DirNumberCount)
-                            Number.insert(0, DirNumberCount-Number.size(), __T('0'));
+                        String Number=Variant::To_String(To_Text_Digits(DirNumber, DirNumberCount));
 
                         Directory=DirectoryBase;
                         Directory+=Number;
@@ -141,7 +139,7 @@ bool File_SequenceInfo::FileHeader_Begin()
                         if (FileNumberCount>=9)
                         {
                             //Trying with consecutive file numbers betweens dirs
-                            Number=Ztring::ToZtring(Sequence->FileNames.size());
+                            Number=Variant::To_String(To_Text(Sequence->FileNames.size()));
                             FullFile=FileBase;
                             FullFile.insert(FullFile.size()-Extension.size()-1, Number);
                             FileNumberCount=Number.size();
@@ -167,9 +165,7 @@ bool File_SequenceInfo::FileHeader_Begin()
                             size_t FileNumber=FromZero?0:Sequence->FileNames.size();
                             do
                             {
-                                Number=Ztring::ToZtring(FileNumber);
-                                if (Number.size()<FileNumberCount)
-                                    Number.insert(0, FileNumberCount-Number.size(), __T('0'));
+                                Number=Variant::To_String(To_Text_Digits(FileNumber, FileNumberCount));
 
                                 FullFile=FileBase;
                                 FullFile.insert(FullFile.size()-Extension.size()-1, Number);

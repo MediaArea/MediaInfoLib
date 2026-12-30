@@ -114,7 +114,7 @@ void File_TwinVQ::Header_Parse()
     Get_B4 (size,                                               "size");
 
     //Filling
-    Header_Fill_Code(id, Ztring().From_CC4(id));
+    Header_Fill_Code2(id, To_Text_CC4(id));
     Header_Fill_Size(8+(id==Elements::DATA?0:size)); //DATA chunk indicates the end of the header, with no chunk size
 }
 
@@ -190,7 +190,7 @@ void File_TwinVQ::_____char()
 void File_TwinVQ::_____char(const char* Parameter)
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_Local(Element_Size, Value,                              "Value");
 
     //Filling

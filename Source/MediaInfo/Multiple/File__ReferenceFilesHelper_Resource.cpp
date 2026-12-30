@@ -75,12 +75,19 @@ resource::~resource()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void resource::UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileName)
+void resource::AddFileName(const std::string& FileName)
 {
+    FileNames.push_back(Variant::To_Ztring(FileName));
+}
+
+//---------------------------------------------------------------------------
+void resource::UpdateFileName(const std::string& OldFileName, const std::string& NewFileName)
+{
+    const Ztring OldFileName_Local=Variant::To_Ztring(OldFileName);
     size_t FileNames_Size=FileNames.size();
     for (size_t Pos=0; Pos<FileNames_Size; Pos++)
-        if (FileNames[Pos]==OldFileName)
-            FileNames[Pos]=NewFileName;
+        if (FileNames[Pos]==OldFileName_Local)
+            FileNames[Pos]=Variant::To_Ztring(NewFileName);
 }
 
 //---------------------------------------------------------------------------

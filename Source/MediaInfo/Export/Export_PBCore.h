@@ -28,7 +28,7 @@ public :
     ~Export_PBCore ();
 
     //Input
-    Ztring Transform(MediaInfo_Internal &MI);
+    std::string Transform(MediaInfo_Internal &MI);
 };
 
 } //NameSpace

@@ -41,7 +41,7 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
-Ztring MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
+std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
 
 //***************************************************************************
 // Constants
@@ -1293,10 +1293,10 @@ void File_JpegXL::Streams_Finish()
     if (!IsSub && File_Size != (int64u)-1)
         Fill(Stream_Video, 0, Video_StreamSize, File_Size);
     if (Tps_Numerator && Tps_Denominator) {
-        Fill(Stream_Video, 0, Video_Duration, ((float64)Duration_Ticks) * 1000 * Tps_Denominator / Tps_Numerator, 3);
+        Fill(Stream_Video, 0, Video_Duration, Variant(Duration_Ticks) * 1000 * Tps_Denominator / Tps_Numerator);
         if (Duration_Min == Duration_Max && Duration_Min) {
             Fill(Stream_Video, 0, Video_FrameRate_Mode, "CFR");
-            Fill(Stream_Video, 0, Video_FrameRate, ((float64)Tps_Numerator) / Tps_Denominator / Duration_Min, 3);
+            Fill(Stream_Video, 0, Video_FrameRate, Variant(Tps_Numerator)/Tps_Denominator/Duration_Min);
         }
         else if (Duration_Min < Duration_Max)
             Fill(Stream_Video, 0, Video_FrameRate_Mode, "VFR");
@@ -1524,7 +1524,7 @@ void File_JpegXL::FileHeader_Parse()
         ColorSpace += 'A';
     Fill(StreamKind, 0, Fill_Parameter(StreamKind, Generic_ColorSpace), ColorSpace);
     if (!want_icc && colour_space != 2) {
-        Ztring colour_primaries;
+        string colour_primaries;
         if (colour_space != 1 && JpegXL_Chromaticities(primaries, white_point, Chromaticities)) {
             int16u Values[8]; //Green, blue, red, white, in 1/50000
             static const int8u Order[8] = { 2, 3, 4, 5, 0, 1, 6, 7 };
@@ -1552,7 +1552,7 @@ void File_JpegXL::FileHeader_Parse()
         Open_Buffer_Continue(&ICC_Parser, ICC.data(), ICC.size());
         Open_Buffer_Finalize(&ICC_Parser);
         Merge(ICC_Parser, StreamKind, 0, 0);
-        const auto ColorSpace_ICC = Retrieve(StreamKind, 0, "ColorSpace_ICC").To_UTF8();
+        const auto ColorSpace_ICC = Retrieve_Value(StreamKind, 0, "ColorSpace_ICC").To_UTF8();
         if (!Xyb_Encoded && !ColorSpace_ICC.empty() && (ColorSpace.empty() || !ColorSpace.rfind(ColorSpace_ICC, 0))) {
             if (ColorSpace.empty()) { //Unknown in the image header
                 ColorSpace = ColorSpace_ICC;
@@ -1840,7 +1840,7 @@ void File_JpegXL::Get_Jxl(U32Dist d0, U32Dist d1, U32Dist d2, U32Dist d3, int32u
     if (Bits && Trace_Activated)
     {
         Param(Name, Info, Bits);
-        Param_Info(__T("(") + Ztring::ToZtring(Bits) + __T(" bits)"));
+        Param_Info("(" + To_Text(Bits) + " bits)");
     }
 }
 #endif //MEDIAINFO_TRACE
@@ -1929,7 +1929,7 @@ void File_JpegXL::SizeHeader(int32u& width, int32u& height)
     case 6: width = (int32u)((int64u)height * 5 / 4); break;
     case 7: width = (int32u)((int64u)height * 2); break;
     }
-    Element_Info1(Ztring::ToZtring(width) + __T('x') + Ztring::ToZtring(height));
+    Element_Info1(To_Text(width) + 'x' + To_Text(height));
 }
 
 //---------------------------------------------------------------------------
@@ -1968,7 +1968,7 @@ void File_JpegXL::PreviewHeader(int32u& width, int32u& height)
     case 6: width = (int32u)((int64u)height * 5 / 4); break;
     case 7: width = (int32u)((int64u)height * 2); break;
     }
-    Element_Info1(Ztring::ToZtring(width) + __T('x') + Ztring::ToZtring(height));
+    Element_Info1(To_Text(width) + 'x' + To_Text(height));
 }
 
 //---------------------------------------------------------------------------

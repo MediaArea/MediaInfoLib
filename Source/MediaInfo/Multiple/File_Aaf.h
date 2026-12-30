@@ -100,7 +100,7 @@ private :
     vector<int32u> MiniPointers;
     typedef struct stream
     {
-        Ztring Name;
+        std::string Name;
         size_t Directory_Pos;
         int32u ChildSID;
         int64u Size;
@@ -109,7 +109,7 @@ private :
         size_t Buffer_Size; //Count of bytes copied from the start of the stream
         vector<int32u> StreamOffsets;
 
-        stream(const Ztring& Name_, size_t Directory_Pos_, int64u Size_)
+        stream(const std::string& Name_, size_t Directory_Pos_, int64u Size_)
             :
             Name(Name_),
             Directory_Pos(Directory_Pos_),

@@ -1363,55 +1363,55 @@ void File_Dts::Streams_Fill_Extension()
             i=Core_Core_Channels+1; // Must count the Matrixed additional channels
         }
 
-        Data[Channels].push_back(Ztring::ToZtring(i));
+        Data[Channels].push_back(To_Text(i));
     }
     else
     {
-        Data[Channels].push_back(Ztring());
+        Data[Channels].push_back(string());
     }
     Extension_SpeakerActivityMask=AddCs?(int16u)(HD_SpeakerActivityMask|0x0010):HD_SpeakerActivityMask;
     if (HD_SpeakerActivityMask_IsSet) // && !AddX)
     {
-        Data[ChannelPositions].push_back(DTS_HD_SpeakerActivityMask(HD_SpeakerActivityMask, AddCs).c_str()); //AddLrsRrs
-        Data[ChannelPositions2].push_back(DTS_HD_SpeakerActivityMask2(HD_SpeakerActivityMask, AddCs).c_str()); //AddLrsRrs
-        Data[ChannelLayout].push_back(DTS_HD_SpeakerActivityMask_ChannelLayout(HD_SpeakerActivityMask, AddCs).c_str()); //AddLrsRrs
+        Data[ChannelPositions].push_back(DTS_HD_SpeakerActivityMask(HD_SpeakerActivityMask, AddCs)); //AddLrsRrs
+        Data[ChannelPositions2].push_back(DTS_HD_SpeakerActivityMask2(HD_SpeakerActivityMask, AddCs)); //AddLrsRrs
+        Data[ChannelLayout].push_back(DTS_HD_SpeakerActivityMask_ChannelLayout(HD_SpeakerActivityMask, AddCs)); //AddLrsRrs
     }
     else
     {
-        Data[ChannelPositions].push_back(Ztring());
-        Data[ChannelPositions2].push_back(Ztring());
-        Data[ChannelLayout].push_back(Ztring());
+        Data[ChannelPositions].push_back(string());
+        Data[ChannelPositions2].push_back(string());
+        Data[ChannelLayout].push_back(string());
     }
     if (HD_BitResolution_Real!=(int8u)-1)
     {
-        Data[BitDepth].push_back(Ztring::ToZtring(HD_BitResolution_Real));
+        Data[BitDepth].push_back(To_Text(HD_BitResolution_Real));
     }
     else if (HD_BitResolution!=(int8u)-1)
     {
-        Data[BitDepth].push_back(Ztring::ToZtring(HD_BitResolution));
+        Data[BitDepth].push_back(To_Text(HD_BitResolution));
     }
     else
     {
-        Data[BitDepth].push_back(Ztring());
+        Data[BitDepth].push_back(string());
     }
     if (HD_MaximumSampleRate_Real<sizeof(DTS_HD_MaximumSampleRate)/sizeof(*DTS_HD_MaximumSampleRate))
     {
-        Data[SamplingRate].push_back(Ztring::ToZtring(DTS_HD_MaximumSampleRate[HD_MaximumSampleRate_Real]));
-        Data[SamplesPerFrame].push_back(Ztring::ToZtring(HD_ExSSFrameDurationCode<<(7+DTS_HD_SamplePerFrames_Factor[HD_MaximumSampleRate_Real])));
+        Data[SamplingRate].push_back(To_Text(DTS_HD_MaximumSampleRate[HD_MaximumSampleRate_Real]));
+        Data[SamplesPerFrame].push_back(To_Text(HD_ExSSFrameDurationCode<<(7+DTS_HD_SamplePerFrames_Factor[HD_MaximumSampleRate_Real])));
     }
     else if (HD_MaximumSampleRate<sizeof(DTS_HD_MaximumSampleRate)/sizeof(*DTS_HD_MaximumSampleRate))
     {
-        Data[SamplingRate].push_back(Ztring::ToZtring(DTS_HD_MaximumSampleRate[HD_MaximumSampleRate]));
-        Data[SamplesPerFrame].push_back(Ztring::ToZtring(HD_ExSSFrameDurationCode<<(7+DTS_HD_SamplePerFrames_Factor[HD_MaximumSampleRate])));
+        Data[SamplingRate].push_back(To_Text(DTS_HD_MaximumSampleRate[HD_MaximumSampleRate]));
+        Data[SamplesPerFrame].push_back(To_Text(HD_ExSSFrameDurationCode<<(7+DTS_HD_SamplePerFrames_Factor[HD_MaximumSampleRate])));
     }
     else
     {
-        Data[SamplingRate].push_back(Ztring());
-        Data[SamplesPerFrame].push_back(Ztring());
+        Data[SamplingRate].push_back(string());
+        Data[SamplesPerFrame].push_back(string());
     }
-    Data[BitRate].push_back(Ztring::ToZtring(BitRate_Get(true), 0));
-    Data[BitRate_Mode].push_back(__T("CBR"));
-    Data[Compression_Mode].push_back(__T("Lossy"));
+    Data[BitRate].push_back(To_Text(BitRate_Get(true), 0));
+    Data[BitRate_Mode].push_back("CBR");
+    Data[Compression_Mode].push_back("Lossy");
 }
 
 //---------------------------------------------------------------------------
@@ -1422,31 +1422,31 @@ void File_Dts::Streams_Fill_Core_ES()
     if (!ES && !Presence[presence_Core_XCh])
         return;
 
-    int8u Channels_Before=Data[Channels][Data[Channels].size()-1].To_int8u();
+    int8u Channels_Before=Variant(Data[Channels].back()).To_int8u();
     Data[Channels].pop_back();
     Data[ChannelPositions].pop_back();
     Data[ChannelPositions2].pop_back();
     Data[ChannelLayout].pop_back();
 
-    Data[Channels].push_back(Ztring::ToZtring(Channels_Before+(Presence[presence_Core_XCh]?Core_XCh_AMODE:1)));
+    Data[Channels].push_back(To_Text(Channels_Before+(Presence[presence_Core_XCh]?Core_XCh_AMODE:1)));
     if (Core_Core_AMODE == 9 && (!Presence[presence_Core_XCh] || Core_XCh_AMODE == 1))
     {
-        Data[ChannelPositions].push_back(Ztring(__T("Front: L C R, Side: L R, Back: C"))+(Core_Core_LFF?__T(", LFE"):__T("")));
-        Data[ChannelPositions2].push_back(Ztring(__T("3/2/1"))+(Core_Core_LFF?__T(".1"):__T("")));
-        Data[ChannelLayout].push_back(Ztring(__T("C L R Ls Rs Cs"))+(Core_Core_LFF?__T(" LFE"):__T("")));
+        Data[ChannelPositions].push_back(string("Front: L C R, Side: L R, Back: C")+(Core_Core_LFF?", LFE":""));
+        Data[ChannelPositions2].push_back(string("3/2/1")+(Core_Core_LFF?".1":""));
+        Data[ChannelLayout].push_back(string("C L R Ls Rs Cs")+(Core_Core_LFF?" LFE":""));
     }
     else if (Core_Core_AMODE == 9 && (Presence[presence_Core_XCh] && Core_XCh_AMODE == 2))
     {
-        Data[ChannelPositions].push_back(Ztring(__T("Front: L C R, Side: L R, Back: L R"))+(Core_Core_LFF?__T(", LFE"):__T("")));
-        Data[ChannelPositions2].push_back(Ztring(__T("3/2/2"))+(Core_Core_LFF?__T(".1"):__T("")));
-        Data[ChannelLayout].push_back(Ztring(__T("C L R Ls Rs Lrs Rrs"))+(Core_Core_LFF?__T(" LFE"):__T("")));
+        Data[ChannelPositions].push_back(string("Front: L C R, Side: L R, Back: L R")+(Core_Core_LFF?", LFE":""));
+        Data[ChannelPositions2].push_back(string("3/2/2")+(Core_Core_LFF?".1":""));
+        Data[ChannelLayout].push_back(string("C L R Ls Rs Lrs Rrs")+(Core_Core_LFF?" LFE":""));
     }
     else
     {
-        Ztring Debug=__T("Debug, Core_Core_AMODE=")+Ztring::ToZtring(Core_Core_AMODE);
+        string Debug="Debug, Core_Core_AMODE="+To_Text(Core_Core_AMODE);
         if(Presence[presence_Core_XCh])
-           Debug +=__T(", Core_XCh_AMODE=")+Ztring::ToZtring(Core_XCh_AMODE);
-        Debug +=__T(", Core_Core_LFF=")+Ztring::ToZtring(Core_Core_LFF);
+           Debug +=", Core_XCh_AMODE="+To_Text(Core_XCh_AMODE);
+        Debug +=", Core_Core_LFF="+To_Text(Core_Core_LFF);
         Data[ChannelPositions].push_back(Debug);
         Data[ChannelPositions2].push_back(Debug);
         Data[ChannelLayout].push_back(Debug);
@@ -1456,34 +1456,34 @@ void File_Dts::Streams_Fill_Core_ES()
 //---------------------------------------------------------------------------
 void File_Dts::Streams_Fill_Core(bool With96k)
 {
-    Ztring Core_BitRate;
+    string Core_BitRate;
     if (bit_rate<25)
-        Core_BitRate=Ztring::ToZtring(BitRate_Get(), 0);
+        Core_BitRate=To_Text(BitRate_Get(), 0);
     else if (bit_rate==29)
-        Core_BitRate=__T("Open");
+        Core_BitRate="Open";
     else
-        Core_BitRate=__T("Unknown");
+        Core_BitRate="Unknown";
 
     if (Core_Core_AMODE<16)
     {
-        Data[Channels].push_back(Ztring::ToZtring(DTS_Channels[Core_Core_AMODE]+(Core_Core_LFF?1:0)));
-        Data[ChannelPositions].push_back(Ztring().From_UTF8(DTS_ChannelPositions[Core_Core_AMODE])+(Core_Core_LFF?__T(", LFE"):__T("")));
-        Data[ChannelPositions2].push_back(Ztring().From_UTF8(DTS_ChannelPositions2[Core_Core_AMODE])+(Core_Core_LFF?__T(".1"):__T("")));
-        Data[ChannelLayout].push_back(Ztring().From_UTF8(DTS_ChannelLayout[Core_Core_AMODE])+(Core_Core_LFF?__T(" LFE"):__T("")));
+        Data[Channels].push_back(To_Text(DTS_Channels[Core_Core_AMODE]+(Core_Core_LFF?1:0)));
+        Data[ChannelPositions].push_back(string(DTS_ChannelPositions[Core_Core_AMODE])+(Core_Core_LFF?", LFE":""));
+        Data[ChannelPositions2].push_back(string(DTS_ChannelPositions2[Core_Core_AMODE])+(Core_Core_LFF?".1":""));
+        Data[ChannelLayout].push_back(string(DTS_ChannelLayout[Core_Core_AMODE])+(Core_Core_LFF?" LFE":""));
     }
     else
     {
-        Data[Channels].push_back(__T("User Defined"));
-        Data[ChannelPositions].push_back(Ztring(__T("User Defined"))+(Core_Core_LFF?__T(", LFE"):__T("")));
-        Data[ChannelPositions2].push_back(Ztring(__T("User Defined"))+(Core_Core_LFF?__T(".1"):__T("")));
-        Data[ChannelLayout].push_back(Ztring(__T("User Defined"))+(Core_Core_LFF?__T(" LFE"):__T("")));
+        Data[Channels].push_back("User Defined");
+        Data[ChannelPositions].push_back(string("User Defined")+(Core_Core_LFF?", LFE":""));
+        Data[ChannelPositions2].push_back(string("User Defined")+(Core_Core_LFF?".1":""));
+        Data[ChannelLayout].push_back(string("User Defined")+(Core_Core_LFF?" LFE":""));
     }
-    Data[BitDepth].push_back(bits_per_sample<sizeof(DTS_Resolution)?Ztring::ToZtring(DTS_Resolution[bits_per_sample]):Ztring());
-    Data[SamplingRate].push_back(sample_frequency<sizeof(DTS_SamplingRate)/sizeof(*DTS_SamplingRate)?Ztring::ToZtring(DTS_SamplingRate[sample_frequency]*(1+With96k)):Ztring());
-    Data[SamplesPerFrame].push_back(Ztring::ToZtring(Number_Of_PCM_Sample_Blocks*32*(1+With96k)));
+    Data[BitDepth].push_back(bits_per_sample<sizeof(DTS_Resolution)?To_Text(DTS_Resolution[bits_per_sample]):string());
+    Data[SamplingRate].push_back(sample_frequency<sizeof(DTS_SamplingRate)/sizeof(*DTS_SamplingRate)?To_Text(DTS_SamplingRate[sample_frequency]*(1+With96k)):string());
+    Data[SamplesPerFrame].push_back(To_Text(Number_Of_PCM_Sample_Blocks*32*(1+With96k)));
     Data[BitRate].push_back(Core_BitRate);
-    Data[BitRate_Mode].push_back(__T("CBR"));
-    Data[Compression_Mode].push_back(__T("Lossy"));
+    Data[BitRate_Mode].push_back("CBR");
+    Data[Compression_Mode].push_back("Lossy");
 }
 
 //---------------------------------------------------------------------------
@@ -1493,35 +1493,35 @@ void File_Dts::Streams_Fill()
 
     Stream_Prepare(Stream_Audio);
     Fill(Stream_Audio, 0, Audio_Format, "DTS");
-    Ztring DtsXBedChannelConfiguration;
-    Ztring DtsXBedChannelPositions;
-    Ztring DtsXBedChannelPositions2;
+    string DtsXBedChannelConfiguration;
+    string DtsXBedChannelPositions;
+    string DtsXBedChannelPositions2;
     size_t DtsXBedChannelCount=0;
 
     // IMAX DTS:X
     if (Presence[presence_Extended_IMAX])
     {
-        Data[Profiles].push_back(__T("IMAX"));
+        Data[Profiles].push_back("IMAX");
         Streams_Fill_Extension();
         if (DtsXObjectCount)
         {
-            Data[NumberOfDynamicObjects]=Ztring::ToZtring(DtsXObjectCount);
+            Data[NumberOfDynamicObjects].assign(1, To_Text(DtsXObjectCount));
         }
         Data[BitRate].pop_back();
         Data[BitRate_Mode].pop_back();
-        Data[BitRate].push_back(__T("Unknown"));
-        Data[BitRate_Mode].push_back(__T("VBR"));
+        Data[BitRate].push_back("Unknown");
+        Data[BitRate_Mode].push_back("VBR");
         if (Presence[presence_Extended_XLL])
         {
             Data[Compression_Mode].pop_back();
-            Data[Compression_Mode].push_back(__T("Lossless"));
+            Data[Compression_Mode].push_back("Lossless");
         }
     }
 
     // DTS:X
     if (Presence[presence_Extended_X])
     {
-        Data[Profiles].push_back(__T("X"));
+        Data[Profiles].push_back("X");
         Streams_Fill_Extension();
         if (DtsXSupplementalChannelCount && HD_SpeakerActivityMask_IsSet &&!Data[ChannelLayout].back().empty() && !Data[Channels].back().empty())
         {
@@ -1530,122 +1530,124 @@ void File_Dts::Streams_Fill()
             SupplementalMask=(int16u)(SupplementalMask&~Extension_SpeakerActivityMask);
             DtsXBedChannelConfiguration=Data[ChannelLayout].back(); //Supplemental channels coded after the bed
             if (SupplementalMask)
-                DtsXBedChannelConfiguration+=__T(' ')+Ztring().From_UTF8(SupplementalMask==1?string("C"):DTS_HD_SpeakerActivityMask_ChannelLayout(SupplementalMask));
-            DtsXBedChannelPositions.From_UTF8(DTS_HD_SpeakerActivityMask(Extension_SpeakerActivityMask|SupplementalMask));
-            DtsXBedChannelPositions2.From_UTF8(DTS_HD_SpeakerActivityMask2(Extension_SpeakerActivityMask|SupplementalMask));
-            DtsXBedChannelCount=Data[Channels].back().To_int64u()+DtsXSupplementalChannelCount;
+                DtsXBedChannelConfiguration+=' '+(SupplementalMask==1?string("C"):DTS_HD_SpeakerActivityMask_ChannelLayout(SupplementalMask));
+            DtsXBedChannelPositions=DTS_HD_SpeakerActivityMask(Extension_SpeakerActivityMask|SupplementalMask);
+            DtsXBedChannelPositions2=DTS_HD_SpeakerActivityMask2(Extension_SpeakerActivityMask|SupplementalMask);
+            DtsXBedChannelCount=Variant(Data[Channels].back()).To_int64u()+DtsXSupplementalChannelCount;
 
             for (int8u pos = 0; pos < (Presence[presence_Extended_IMAX] ? 2 : 1); ++pos) {
-                Data[Channels].Write(Ztring::ToZtring(DtsXBedChannelCount, 10), pos);
-                Data[ChannelLayout].Write(DtsXBedChannelConfiguration, pos);
+                for (const auto Kind : {Channels, ChannelLayout, ChannelPositions, ChannelPositions2})
+                    if (Data[Kind].size()<=pos)
+                        Data[Kind].resize(pos+1);
+                Data[Channels][pos]=To_Text(DtsXBedChannelCount, 10);
+                Data[ChannelLayout][pos]=DtsXBedChannelConfiguration;
                 if (!DtsXBedChannelPositions.empty())
-                    Data[ChannelPositions].Write(DtsXBedChannelPositions, pos);
+                    Data[ChannelPositions][pos]=DtsXBedChannelPositions;
                 if (!DtsXBedChannelPositions2.empty())
-                    Data[ChannelPositions2].Write(DtsXBedChannelPositions2, pos);
+                    Data[ChannelPositions2][pos]=DtsXBedChannelPositions2;
             }
         }
         if (DtsXObjectCount)
         {
-            Data[NumberOfDynamicObjects]=Ztring::ToZtring(DtsXObjectCount);
+            Data[NumberOfDynamicObjects].assign(1, To_Text(DtsXObjectCount));
         }
         Data[BitRate].pop_back();
         Data[BitRate_Mode].pop_back();
-        Data[BitRate].push_back(__T("Unknown"));
-        Data[BitRate_Mode].push_back(__T("VBR"));
+        Data[BitRate].push_back("Unknown");
+        Data[BitRate_Mode].push_back("VBR");
         if (Presence[presence_Extended_XLL])
         {
             Data[Compression_Mode].pop_back();
-            Data[Compression_Mode].push_back(__T("Lossless"));
+            Data[Compression_Mode].push_back("Lossless");
         }
     }
 
     // DTS Express
     if (Presence[presence_Extended_LBR])
     {
-        Data[Profiles].push_back(__T("Express"));
+        Data[Profiles].push_back("Express");
         Streams_Fill_Extension();
     }
 
     // DTS-HD MA
     if (Presence[presence_Extended_XLL])
     {
-        Data[Profiles].push_back(__T("MA"));
+        Data[Profiles].push_back("MA");
         Streams_Fill_Extension();
         Data[BitRate].pop_back();
         Data[BitRate_Mode].pop_back();
         Data[Compression_Mode].pop_back();
-        Data[BitRate].push_back(__T("Unknown"));
-        Data[BitRate_Mode].push_back(__T("VBR"));
-        Data[Compression_Mode].push_back(__T("Lossless"));
+        Data[BitRate].push_back("Unknown");
+        Data[BitRate_Mode].push_back("VBR");
+        Data[Compression_Mode].push_back("Lossless");
     }
 
     // DTS-HD XXCH
     if (Presence[presence_Extended_XXCH])
     {
-        Data[Profiles].push_back(__T("XXCH"));
+        Data[Profiles].push_back("XXCH");
         Streams_Fill_Extension();
     }
 
     // DTS-HD XCh
     if (Presence[presence_Extended_XCh])
     {
-        Data[Profiles].push_back(__T("XCH"));
+        Data[Profiles].push_back("XCH");
         Streams_Fill_Extension();
     }
 
     // DTS-HD XBR
     if (Presence[presence_Extended_XBR])
     {
-        Data[Profiles].push_back(__T("XBR"));
+        Data[Profiles].push_back("XBR");
         Streams_Fill_Extension();
     }
 
     // DTS-HD 96/24
     if (Presence[presence_Extended_X96])
     {
-        Data[Profiles].push_back(__T("X96"));
+        Data[Profiles].push_back("X96");
         Streams_Fill_Extension();
     }
 
     // DTS XXCH
     if (Presence[presence_Core_XXCH])
     {
-        Data[Profiles].push_back(__T("XXCh"));
+        Data[Profiles].push_back("XXCh");
         Streams_Fill_Core();
     }
 
     // DTS 96/24
     if (Presence[presence_Core_X96])
     {
-        Data[Profiles].push_back(__T("x96"));
+        Data[Profiles].push_back("x96");
         Streams_Fill_Core(true);
     }
 
     // DTS XCh
     if (Presence[presence_Core_XCh])
     {
-        Data[Profiles].push_back(__T("ES Discrete"));
+        Data[Profiles].push_back("ES Discrete");
         Streams_Fill_Core_ES();
     }
 
     // ES
     if (ES)
     {
-        Data[Profiles].push_back(__T("ES Matrix"));
+        Data[Profiles].push_back("ES Matrix");
         Streams_Fill_Core_ES();
     }
 
     // Core
     if (Presence[presence_Core_Core])
     {
-        Data[Profiles].push_back(__T("Core"));
+        Data[Profiles].push_back("Core");
         Streams_Fill_Core();
     }
 
     // Cleanup up
     for (auto& Item : Data)
     {
-        Item.Separator_Set(0, __T(" / "));
         if (Item.size()>1)
         {
             bool IsNotSame=false;
@@ -1656,26 +1658,31 @@ void File_Dts::Streams_Fill()
                 Item.resize(1);
         }
     }
-    if (Data[Profiles].size()==1 && Data[Profiles][0]==__T("Core"))
+    if (Data[Profiles].size()==1 && Data[Profiles][0]=="Core")
         Data[Profiles].clear(); //Core is the default one
 
     // Filling
     bool LegacyStreamDisplay=MediaInfoLib::Config.LegacyStreamDisplay_Get();
-    Fill(Stream_Audio, 0, Audio_Format_Profile, Data[Profiles].Read());
-    Fill(Stream_Audio, 0, Audio_Codec, (Data[Profiles].Find(__T("MA"))!=string::npos || Data[Profiles].Find(__T("HRA"))!=string::npos)?"DTS-HD":"DTS");
-    Fill(Stream_General, 0, General_Format_Profile, Retrieve(Stream_Audio, 0, Audio_Format_Profile));
-    Fill(Stream_Audio, 0, Audio_Channel_s_, LegacyStreamDisplay?Data[Channels].Read():Data[Channels].Read(0));
-    Fill(Stream_Audio, 0, Audio_ChannelPositions, LegacyStreamDisplay?Data[ChannelPositions].Read():Data[ChannelPositions].Read(0));
-    Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, LegacyStreamDisplay?Data[ChannelPositions2].Read():Data[ChannelPositions2].Read(0));
-    Fill(Stream_Audio, 0, Audio_ChannelLayout, LegacyStreamDisplay?Data[ChannelLayout].Read():Data[ChannelLayout].Read(0));
-    Fill(Stream_Audio, 0, Audio_BitDepth, LegacyStreamDisplay?Data[BitDepth].Read():Data[BitDepth].Read(0));
-    Fill(Stream_Audio, 0, Audio_SamplingRate, LegacyStreamDisplay?Data[SamplingRate].Read():Data[SamplingRate].Read(0));
-    Fill(Stream_Audio, 0, Audio_SamplesPerFrame, LegacyStreamDisplay?Data[SamplesPerFrame].Read():Data[SamplesPerFrame].Read(0));
-    Fill(Stream_Audio, 0, Audio_BitRate, LegacyStreamDisplay?Data[BitRate].Read():(Data[BitRate].Read(0)==__T("Unknown")?Ztring():Data[BitRate].Read(0)));
-    Fill(Stream_Audio, 0, Audio_BitRate_Mode, LegacyStreamDisplay?Data[BitRate_Mode].Read():Data[BitRate_Mode].Read(0), true);
-    Fill(Stream_General, 0, General_OverallBitRate_Mode, Retrieve(Stream_Audio, 0, Audio_BitRate_Mode));
-    Fill(Stream_Audio, 0, Audio_Compression_Mode, LegacyStreamDisplay?Data[Compression_Mode].Read():Data[Compression_Mode].Read(0), true);
-    Fill(Stream_Audio, 0, "NumberOfDynamicObjects", LegacyStreamDisplay?Data[NumberOfDynamicObjects].Read():Data[NumberOfDynamicObjects].Read(0), true);
+    const auto ToDisplay=[&](data Kind)
+    {
+        const auto& Items=Data[Kind];
+        return LegacyStreamDisplay?Text_Join(Items):(Items.empty()?string():Items[0]);
+    };
+    Fill(Stream_Audio, 0, Audio_Format_Profile, Text_Join(Data[Profiles]));
+    Fill(Stream_Audio, 0, Audio_Codec, (std::find(Data[Profiles].begin(), Data[Profiles].end(), "MA")!=Data[Profiles].end() || std::find(Data[Profiles].begin(), Data[Profiles].end(), "HRA")!=Data[Profiles].end())?"DTS-HD":"DTS");
+    Fill(Stream_General, 0, General_Format_Profile, Retrieve_Value(Stream_Audio, 0, Audio_Format_Profile));
+    Fill(Stream_Audio, 0, Audio_Channel_s_, ToDisplay(Channels));
+    Fill(Stream_Audio, 0, Audio_ChannelPositions, ToDisplay(ChannelPositions));
+    Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, ToDisplay(ChannelPositions2));
+    Fill(Stream_Audio, 0, Audio_ChannelLayout, ToDisplay(ChannelLayout));
+    Fill(Stream_Audio, 0, Audio_BitDepth, ToDisplay(BitDepth));
+    Fill(Stream_Audio, 0, Audio_SamplingRate, ToDisplay(SamplingRate));
+    Fill(Stream_Audio, 0, Audio_SamplesPerFrame, ToDisplay(SamplesPerFrame));
+    Fill(Stream_Audio, 0, Audio_BitRate, ToDisplay(BitRate)=="Unknown"?string():ToDisplay(BitRate));
+    Fill(Stream_Audio, 0, Audio_BitRate_Mode, ToDisplay(BitRate_Mode), true);
+    Fill(Stream_General, 0, General_OverallBitRate_Mode, Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode));
+    Fill(Stream_Audio, 0, Audio_Compression_Mode, ToDisplay(Compression_Mode), true);
+    Fill(Stream_Audio, 0, "NumberOfDynamicObjects", ToDisplay(NumberOfDynamicObjects), true);
 
     // Cleanup up
     for (size_t Pos=0; Pos<10; ++Pos)
@@ -1760,7 +1767,7 @@ void File_Dts_Common::FileHeader_Parse()
         Get_C8 (Name,                                           "Name");
         Get_B8 (Size,                                           "Size");
         Element_End0();
-        Ztring ToShow;
+        string ToShow;
         for (int i=0; i<8; i++)
             ToShow.append(1, (ZenLib::Char)((Name>>(56-i*8)))&0xFF);
         Element_Name(ToShow);
@@ -1921,7 +1928,7 @@ bool File_Dts_Common::Header_Begin()
         Get_C8 (Name,                                           "Name");
         Get_B8 (Size,                                           "Size");
         Element_End0();
-        Ztring ToShow;
+        string ToShow;
         for (int i=0; i<8; i++)
             ToShow.append(1, (ZenLib::Char)((Name>>(56-i*8)))&0xFF);
         Element_Name(ToShow);
@@ -2189,7 +2196,7 @@ void File_Dts::Data_Parse()
 
         //HD
         Element_Name("HD");
-        Element_Info1(Ztring::ToZtring(Frame_Count-(Core_Exists?1:0)));
+        Element_Info1(To_Text(Frame_Count-(Core_Exists?1:0)));
         Element_Code=1;
 
         Element_Begin1("Header");
@@ -2274,7 +2281,7 @@ void File_Dts::Data_Parse()
                     Info_S1( 4, TypeDescriptor,                 "AssetTypeDescriptor"); Param_Info1(DTS_HD_TypeDescriptor[TypeDescriptor]);
                 TEST_SB_END();
                 TEST_SB_SKIP(                                   "LanguageDescrPresent");
-                    Info_S3(24, LanguageDescriptor,             "LanguageDescriptor"); Param_Info1(Ztring().From_CC3(LanguageDescriptor));
+                    Info_S3(24, LanguageDescriptor,             "LanguageDescriptor"); Param_Info1(To_Text_CC3(LanguageDescriptor));
                 TEST_SB_END();
                 TEST_SB_SKIP(                                   "InfoTextPresent");
                     int16u InfoTextByteSize;
@@ -2333,7 +2340,7 @@ void File_Dts::Data_Parse()
     {
         //Frame
         Element_Name("Frame");
-        Element_Info1(Ztring::ToZtring(Frame_Count));
+        Element_Info1(To_Text(Frame_Count));
         Element_Code=0;
 
         int8u  EncoderSoftwareRevision;
@@ -2370,7 +2377,7 @@ void File_Dts::Data_Parse()
         Skip_SB(                                                    "Multirate Interpolator");
         Get_S1 ( 4, EncoderSoftwareRevision,                        "Encoder Software Revision");
         Skip_S1( 2,                                                 "Copy History");
-        Get_S1 ( 2, bits_per_sample,                                "Source PCM Resolution"); Param_Info1(Ztring::ToZtring(DTS_Resolution[bits_per_sample])+__T(" bits"));
+        Get_S1 ( 2, bits_per_sample,                                "Source PCM Resolution"); Param_Info1(To_Text(DTS_Resolution[bits_per_sample])+" bits");
         Get_SB (    ES,                                             "ES");
         Skip_SB(                                                    "Front Sum/Difference");
         Skip_SB(                                                    "Surrounds Sum/Difference");
@@ -2391,7 +2398,7 @@ void File_Dts::Data_Parse()
     }
 
     //PTS
-    Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+    Element_Info1C((FrameInfo.PTS!=(int64u)-1), "PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
 
     //Counting
     if (File_Offset+Buffer_Offset+Element_Size==File_Size)
@@ -2523,7 +2530,7 @@ void File_Dts::Extensions()
             int32u SyncWord;
             Get_B4(SyncWord,                                    "Sync Word");
             auto Index=DTS_Extension_Index_Get(SyncWord);
-            Element_Name(Index!=(size_t)-1?Ztring().From_UTF8(DTS_Extension_Names[Index]):Ztring::ToZtring(SyncWord, 16));
+            Element_Name1(Index!=(size_t)-1?Text_FromUTF8(DTS_Extension_Names[Index]):To_Text(SyncWord, 16));
             switch (Index)
             {
                 #define CASE(EXT) case Ext_##EXT : EXT(); break;
@@ -3212,7 +3219,7 @@ void File_Dts::Extensions2()
             Presence.set(presence_Extended_IMAX);
             break;
         default:
-            Element_Name(Ztring::ToZtring(SyncWord, 16));
+            Element_Name1(To_Text(SyncWord, 16));
     }
     Skip_XX(Element_Size-Element_Offset,                        "(Unknown)");
     Element_End0();

@@ -455,7 +455,7 @@ static void Data_Append(std::string& Result, const std::string& Value)
 {
     //Line breaks are replaced as in the field values (see File__Analyze::Fill())
     const auto Begin=Result.size();
-    const auto CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get().To_UTF8();
+    const auto CarriageReturnReplace=MediaInfoLib::Config.CarriageReturnReplace_Get();
     bool IsReplaced=false;
     for (size_t i=0; i<Value.size(); i++)
     {

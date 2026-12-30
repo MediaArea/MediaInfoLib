@@ -103,7 +103,7 @@ protected :
     //Streams
     struct stream
     {
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
     };
     std::vector<stream*> Streams_Audio;
 
@@ -111,7 +111,7 @@ protected :
     #if defined(MEDIAINFO_EIA608_YES)
         std::vector<File__Analyze*> CC_Parsers;
     #endif
-    Ztring Encoded_Library_Settings;
+    string Encoded_Library_Settings;
     TimeCode TimeCode_FirstFrame;
     int32u Recorded_Date_Date{};
     int32u Recorded_Date_Time{};
@@ -153,12 +153,12 @@ protected :
 
     void Errors_Stats_Update();
     void Errors_Stats_Update_Finnish();
-    Ztring Errors_Stats_03;
-    Ztring Errors_Stats_05;
-    Ztring Errors_Stats_09;
-    Ztring Errors_Stats_10;
-    Ztring Date;
-    Ztring Time;
+    string Errors_Stats_03;
+    string Errors_Stats_05;
+    string Errors_Stats_09;
+    string Errors_Stats_10;
+    string Date;
+    string Time;
     int64u Speed_FrameCount_StartOffset;
     int64u Speed_FrameCount;                            //Global    - Total
     int64u Speed_FrameCount_Video_STA_Errors;           //Global    - Error 1
@@ -281,21 +281,21 @@ protected :
     dvtime Speed_TimeCode_Current;
     dvtime Speed_TimeCode_Current_Theory;
     dvtime Speed_TimeCode_Current_Theory2;
-    Ztring Speed_TimeCodeZ_First;
-    Ztring Speed_TimeCodeZ_Last;
-    Ztring Speed_TimeCodeZ_Current;
+    string Speed_TimeCodeZ_First;
+    string Speed_TimeCodeZ_Last;
+    string Speed_TimeCodeZ_Current;
     bool   Speed_TimeCode_IsValid;
     dvtime Speed_RecTime_Current;
     dvtime Speed_RecTime_Current_Theory;
     dvtime Speed_RecTime_Current_Theory2;
-    Ztring Speed_RecTimeZ_First;
-    Ztring Speed_RecTimeZ_Last;
-    Ztring Speed_RecTimeZ_Current;
+    string Speed_RecTimeZ_First;
+    string Speed_RecTimeZ_Last;
+    string Speed_RecTimeZ_Current;
     dvdate Speed_RecDate_Current;
     dvdate Speed_RecDate_Current_Theory2;
-    Ztring Speed_RecDateZ_First;
-    Ztring Speed_RecDateZ_Last;
-    Ztring Speed_RecDateZ_Current;
+    string Speed_RecDateZ_First;
+    string Speed_RecDateZ_Last;
+    string Speed_RecDateZ_Current;
     bool FrameIsNotFake;
     std::vector<size_t> Video_STA_Errors; //Per STA type
     std::vector<size_t> Video_STA_Errors_ByDseq; //Per Dseq & STA type
@@ -337,8 +337,8 @@ protected :
     struct recZ_Single
     {
         int64u FramePos;
-        Ztring Date;
-        Ztring Time;
+        string Date;
+        string Time;
 
         recZ_Single()
         {
@@ -354,7 +354,7 @@ protected :
     struct timeCodeZ_Single
     {
         int64u FramePos;
-        Ztring TimeCode;
+        string TimeCode;
 
         timeCodeZ_Single()
         {
@@ -370,9 +370,9 @@ protected :
     struct timeStampsZ_Single
     {
         int64u FramePos;
-        Ztring Time;
-        Ztring TimeCode;
-        Ztring Date;
+        string Time;
+        string TimeCode;
+        string Date;
 
         timeStampsZ_Single()
         {

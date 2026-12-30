@@ -338,7 +338,7 @@ static Ztring File__ReferenceFilesHelper_ReferencedFolderPath(const sequence* Se
 static Ztring File__ReferenceFilesHelper_ReferencedSourcePath(const sequence* Sequence)
 {
     Ztring Path=File__ReferenceFilesHelper_ReferencedFolderPath(Sequence);
-    if (Sequence->MI->Get(Stream_General, 0, General_Format)!=__T("Directory"))
+    if (Sequence->MI->Retrieve(Stream_General, 0, General_Format)!=__T("Directory"))
         return Path;
     Ztring Folder=Path.substr(0, Path.empty()?0:(Path.size()-1));
     Ztring Parent=File__ReferenceFilesHelper_FolderPath(Folder);
@@ -447,36 +447,31 @@ bool File__ReferenceFilesHelper_Algo2 (const sequence* Ref1, const sequence* Ref
 bool File__ReferenceFilesHelper_Algo3 (const sequence* Ref1, const sequence* Ref2) { return (Ref1->StreamKind<Ref2->StreamKind);}
 void File__ReferenceFilesHelper_InfoFromFileName (sequences &Sequences)
 {
-    ZtringListList List;
+    vector<vector<string> > List;
     vector<size_t> Iterators;
 
     size_t ItemsValid=0;
     for (size_t Sequences_Pos=0; Sequences_Pos<Sequences.size(); Sequences_Pos++)
     {
-        ZtringList List2;
-        List2.Separator_Set(0, __T(" "));
         if (Sequences[Sequences_Pos]->StreamKind==Stream_Audio && !Sequences[Sequences_Pos]->FileNames.empty())
         {
-            Ztring Name=Sequences[Sequences_Pos]->FileNames[0];
-            Name=FileName::FullName_Get(Name); //Removing the path
-            while (Name.FindAndReplace(__T("51 "), Ztring()));
-            while (Name.FindAndReplace(__T("_"), __T(" ")));
-            while (Name.FindAndReplace(__T("."), __T(" ")));
-            while (Name.FindAndReplace(__T("  "), __T(" ")));
+            string Name=FileName::FullName_Get(Sequences[Sequences_Pos]->FileNames[0]).To_UTF8(); //Removing the path
+            for (const auto& ToReplace : {make_pair("51 ", ""), make_pair("_", " "), make_pair(".", " "), make_pair("  ", " ")})
+                while (Name.find(ToReplace.first)!=string::npos)
+                    Text_Replace_All(Name, ToReplace.first, ToReplace.second);
 
             //Removing extension
-            if (Name.size()>4 && Name.rfind(__T('.'))==Name.size())
+            if (Name.size()>4 && Name.rfind('.')==Name.size())
                 Name.resize(Name.size()-4);
 
-            List2.Write(Name);
-            for (size_t Pos=0; Pos<List2.size(); Pos++)
-                List2[Pos].MakeLowerCase();
-            List.push_back(List2);
+            List.push_back(Text_Split_Quotes(Name, " "));
+            for (auto& Item : List.back())
+                Item=Text_LowerCase(Item);
             Iterators.push_back(Sequences_Pos);
             ItemsValid++;
         }
         else
-            List.push_back(Ztring());
+            List.push_back(vector<string>());
     }
 
     if (ItemsValid<2)
@@ -492,41 +487,41 @@ void File__ReferenceFilesHelper_InfoFromFileName (sequences &Sequences)
         {
             if (Pos>=List[Pos2].size())
                 break; //Maybe begin of title
-            const Ztring &Test=List[Pos2][List[Pos2].size()-1-Pos];
+            const string& Test=List[Pos2][List[Pos2].size()-1-Pos];
 
             //ChannelLayout
             if (ChannelLayout_Pos==(size_t)-1
-             && (Test==__T("l")
-             || Test==__T("r")
-             || Test==__T("lt")
-             || Test==__T("rt")
-             || Test==__T("c")
-             || Test==__T("lf")
-             || Test==__T("lfe")
-             || Test==__T("sub")
-             || Test==__T("ls")
-             || Test==__T("rs")
-             || Test==__T("lsr")
-             || Test==__T("rsr")             
-             || Test==__T("b")
-             || Test==__T("mono")))
+             && (Test=="l"
+             || Test=="r"
+             || Test=="lt"
+             || Test=="rt"
+             || Test=="c"
+             || Test=="lf"
+             || Test=="lfe"
+             || Test=="sub"
+             || Test=="ls"
+             || Test=="rs"
+             || Test=="lsr"
+             || Test=="rsr"             
+             || Test=="b"
+             || Test=="mono"))
             {
                 ChannelLayout_Pos = Pos;
             }
 
             //Language
             if (Language_Pos==(size_t)-1
-             && (Test==__T("ara")
-             || Test==__T("deu")
-             || Test==__T("eng")
-             || Test==__T("fra")
-             || Test==__T("fre")
-             || Test==__T("ger")
-             || Test==__T("ita")
-             || Test==__T("jpn")
-             || Test==__T("las") //Latin America Spanish
-             || Test==__T("rus")
-             || Test==__T("spa")))
+             && (Test=="ara"
+             || Test=="deu"
+             || Test=="eng"
+             || Test=="fra"
+             || Test=="fre"
+             || Test=="ger"
+             || Test=="ita"
+             || Test=="jpn"
+             || Test=="las" //Latin America Spanish
+             || Test=="rus"
+             || Test=="spa"))
             {
                 Language_Pos = Pos;
             }
@@ -538,72 +533,72 @@ void File__ReferenceFilesHelper_InfoFromFileName (sequences &Sequences)
         //ChannelLayout
         if (ChannelLayout_Pos!=(size_t)-1)
         {
-            Ztring ChannelPositions, ChannelPositions2, ChannelLayout;
-            if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("l"))
+            const char *ChannelPositions="", *ChannelPositions2="", *ChannelLayout="";
+            if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="l")
             {
-                ChannelPositions=__T("Front: L");
-                ChannelPositions2=__T("1/0/0");
-                ChannelLayout=__T("L");
+                ChannelPositions="Front: L";
+                ChannelPositions2="1/0/0";
+                ChannelLayout="L";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("lt"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="lt")
             {
-                ChannelPositions=__T("Front: Lt");
-                ChannelPositions2=__T("1/0/0");
-                ChannelLayout=__T("Lt");
+                ChannelPositions="Front: Lt";
+                ChannelPositions2="1/0/0";
+                ChannelLayout="Lt";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("rt"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="rt")
             {
-                ChannelPositions=__T("Front: Rt");
-                ChannelPositions2=__T("1/0/0");
-                ChannelLayout=__T("Rt");
+                ChannelPositions="Front: Rt";
+                ChannelPositions2="1/0/0";
+                ChannelLayout="Rt";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("r"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="r")
             {
-                ChannelPositions=__T("Front: R");
-                ChannelPositions2=__T("1/0/0");
-                ChannelLayout=__T("R");
+                ChannelPositions="Front: R";
+                ChannelPositions2="1/0/0";
+                ChannelLayout="R";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("c") || List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("mono"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="c" || List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="mono")
             {
-                ChannelPositions=__T("Front: C");
-                ChannelPositions2=__T("1/0/0");
-                ChannelLayout=__T("C");
+                ChannelPositions="Front: C";
+                ChannelPositions2="1/0/0";
+                ChannelLayout="C";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("lf") || List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("lfe") || List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("sub"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="lf" || List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="lfe" || List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="sub")
             {
-                ChannelPositions=__T("LFE");
-                ChannelPositions2=__T(".1");
-                ChannelLayout=__T("LFE");
+                ChannelPositions="LFE";
+                ChannelPositions2=".1";
+                ChannelLayout="LFE";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("ls"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="ls")
             {
-                ChannelPositions=__T("Side: L");
-                ChannelPositions2=__T("0/1/0");
-                ChannelLayout=__T("Ls");
+                ChannelPositions="Side: L";
+                ChannelPositions2="0/1/0";
+                ChannelLayout="Ls";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("rs"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="rs")
             {
-                ChannelPositions=__T("Side: R");
-                ChannelPositions2=__T("0/1/0");
-                ChannelLayout=__T("Rs");
+                ChannelPositions="Side: R";
+                ChannelPositions2="0/1/0";
+                ChannelLayout="Rs";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("lsr"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="lsr")
             {
-                ChannelPositions=__T("Back: L");
-                ChannelPositions2=__T("0/0/1");
-                ChannelLayout=__T("Lsr");
+                ChannelPositions="Back: L";
+                ChannelPositions2="0/0/1";
+                ChannelLayout="Lsr";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("rsr"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="rsr")
             {
-                ChannelPositions=__T("Back: R");
-                ChannelPositions2=__T("0/0/1");
-                ChannelLayout=__T("Rsr");
+                ChannelPositions="Back: R";
+                ChannelPositions2="0/0/1";
+                ChannelLayout="Rsr";
             }
-            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]==__T("b"))
+            else if (List[Pos2][List[Pos2].size()-1-ChannelLayout_Pos]=="b")
             {
-                ChannelPositions=__T("Back: C");
-                ChannelPositions2=__T("0/0/1");
-                ChannelLayout=__T("Cs");
+                ChannelPositions="Back: C";
+                ChannelPositions2="0/0/1";
+                ChannelLayout="Cs";
             }
 
             Sequences[Pos2]->Infos["ChannelPositions"]=ChannelPositions;
@@ -615,25 +610,25 @@ void File__ReferenceFilesHelper_InfoFromFileName (sequences &Sequences)
         if (Language_Pos!=(size_t)-1)
             if (1+Language_Pos<List[Pos2].size())
             {
-                Ztring Language;
-                if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("ara"))
-                    Language=__T("ar");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("deu") || List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("ger"))
-                    Language=__T("de");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("eng"))
-                    Language=__T("en");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("fra") || List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("fre"))
-                    Language=__T("fr");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("ita"))
-                    Language=__T("it");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("jpn"))
-                    Language=__T("ja");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("las")) //Latin America Spanish
-                    Language=__T("es-419");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("rus"))
-                    Language=__T("ru");
-                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]==__T("spa"))
-                    Language=__T("es");
+                string Language;
+                if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="ara")
+                    Language="ar";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="deu" || List[Pos2][List[Pos2].size()-1-Language_Pos]=="ger")
+                    Language="de";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="eng")
+                    Language="en";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="fra" || List[Pos2][List[Pos2].size()-1-Language_Pos]=="fre")
+                    Language="fr";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="ita")
+                    Language="it";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="jpn")
+                    Language="ja";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="las") //Latin America Spanish
+                    Language="es-419";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="rus")
+                    Language="ru";
+                else if (List[Pos2][List[Pos2].size()-1-Language_Pos]=="spa")
+                    Language="es";
 
                 Sequences[Pos2]->Infos["Language"]=Language.empty()?List[Pos2][List[Pos2].size()-1-Language_Pos]:Language;
             }
@@ -738,7 +733,7 @@ void File__ReferenceFilesHelper::DetectSameReels(vector<size_t> &ReelCount)
 }
 
 //---------------------------------------------------------------------------
-void File__ReferenceFilesHelper::UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileName)
+void File__ReferenceFilesHelper::UpdateFileName(const std::string& OldFileName, const std::string& NewFileName)
 {
     size_t Sequences_Size=Sequences.size();
     for (size_t Sequences_Pos=0; Sequences_Pos<Sequences_Size; ++Sequences_Pos)
@@ -879,7 +874,7 @@ void File__ReferenceFilesHelper::ParseReferences()
             //File names added to an URL are encoded, after the folder encoded as the URL reader does, so a name is not mixed with the folder
             //(e.g. "?" in a name is not the start of a query); names which are URIs are already encoded
             const bool IsEncodedUrl=!NamesAreUris && File_Path.find(__T("://"))!=string::npos && MediaInfoLib::Config.URLEncode_Get()!=MediaInfo_Config::URLEncode_No;
-            const Ztring File_Path_Encoded=IsEncodedUrl?Reader_libcurl_UrlEncoded(File_Path):File_Path;
+            const Ztring File_Path_Encoded=IsEncodedUrl?Variant::To_Ztring(Reader_libcurl_UrlEncoded(Variant::From_String(File_Path))):File_Path;
         #endif //MEDIAINFO_LIBCURL_YES
         Sequences_Current=0;
         while (Sequences_Current<Sequences.size())
@@ -1051,7 +1046,7 @@ void File__ReferenceFilesHelper::ParseReferences()
             {
                 if (Sequences[Sequences_Current]->StreamPos==(size_t)-1)
                     Sequences[Sequences_Current]->StreamPos=Stream_Prepare(Sequences[Sequences_Current]->StreamKind);
-                MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source", Sequences[Sequences_Current]->Source);
+                MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source", Variant(Sequences[Sequences_Current]->Source));
             }
 
             if (!AbsoluteNames.empty() && File__ReferenceFilesHelper_IsCircular(AbsoluteNames, FilesForStorage?AbsoluteNames.size():1, Names_Referencing()))
@@ -1078,10 +1073,10 @@ void File__ReferenceFilesHelper::ParseReferences()
                     MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "Source_Info", "Missing");
                     if (MI->Retrieve_IsEmpty(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID) && Sequences[Sequences_Current]->StreamID!=(int64u)-1)
                         MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, General_ID, Sequences[Sequences_Current]->StreamID);
-                    for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
+                    for (std::map<string, Variant>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
                     {
                         if (Info->first=="CodecID")
-                            MI->CodecID_Fill(Info->second, Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, InfoCodecID_Format_Mpeg4);
+                            MI->CodecID_Fill(Info->second.To_UTF8(), Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, InfoCodecID_Format_Mpeg4);
                         else
                             MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, Info->first.c_str(), Info->second);
                     }
@@ -1336,25 +1331,25 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
             else
             {
                 MediaInfo_Internal MI2;
-                MI2.Option(__T("File_KeepInfo"), __T("1"));
-                MI2.Option(__T("File_FileNameFormat"), __T("CSV"));
+                MI2.Option("File_KeepInfo", "1");
+                MI2.Option("File_FileNameFormat", "CSV");
                 MI2.Config.File_Names_Referencing=Names_Referencing();
-                Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T("0"));
-                Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-                MI2.Option(__T("ParseSpeed"), __T("0"));
-                MI2.Option(__T("Demux"), Ztring());
+                const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get", "0");
+                const string Demux_Save=MI2.Option("Demux_Get");
+                MI2.Option("ParseSpeed", "0");
+                MI2.Option("Demux");
                 Sequences[Sequences_Current]->Resources[Pos]->FileNames.Separator_Set(0, ",");
                 size_t MiOpenResult=MI2.Open(Sequences[Sequences_Current]->Resources[Pos]->FileNames.Read());
-                MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                 if (MiOpenResult)
                 {
                     #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
-                        int64u Duration=MI2.Get(Sequences[Sequences_Current]->StreamKind, 0, __T("Duration")).To_int64u()*1000000;
-                        int64u FrameCount=MI2.Get(Sequences[Sequences_Current]->StreamKind, 0, __T("FrameCount")).To_int64u();
+                        int64u Duration=MI2.Retrieve(Sequences[Sequences_Current]->StreamKind, 0, "Duration").To_int64u()*1000000;
+                        int64u FrameCount=MI2.Retrieve(Sequences[Sequences_Current]->StreamKind, 0, "FrameCount").To_int64u();
                         if (Pos==0)
                         {
-                            int64u Delay=MI2.Get(Stream_Video, 0, Video_Delay).To_int64u()*1000000;
+                            int64u Delay=MI2.Retrieve(Stream_Video, 0, Video_Delay).To_int64u()*1000000;
                             if (Sequences[Sequences_Current]->StreamKind==Stream_Video && Offset_Video_DTS==0)
                                 Offset_Video_DTS=Delay;
                             Sequences[Sequences_Current]->Resources[0]->Demux_Offset_DTS=Offset_Video_DTS;
@@ -1375,7 +1370,7 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
             {
                 Sequences[Sequences_Current]->Resources[Pos]->MI=MI_Create();
                 for (const auto& Config_Item : Sequences[Sequences_Current]->Resources[Pos]->Config)
-                    Sequences[Sequences_Current]->Resources[Pos]->MI->Option(Ztring().From_UTF8(Config_Item.first.c_str()), Config_Item.second);
+                    Sequences[Sequences_Current]->Resources[Pos]->MI->Option(Config_Item.first.c_str(), Config_Item.second);
                 Sequences[Sequences_Current]->Resources[Pos]->MI->Config.File_IgnoreEditsBefore=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore;
                 if (Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfter==(int64u)-1 && Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration!=(int64u)-1)
                     Sequences[Sequences_Current]->Resources[Pos]->MI->Config.File_IgnoreEditsAfter=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore+Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration;
@@ -1607,7 +1602,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
     #endif //MEDIAINFO_CONFORMANCE
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
     {
-        Ztring Title_Temp;
+        string Title_Temp;
         for (size_t StreamPos=0; StreamPos<Sequences[Sequences_Current]->MI->Count_Get((stream_t)StreamKind); StreamPos++)
         {
             StreamKind_Last=(stream_t)StreamKind;
@@ -1615,7 +1610,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
             {
                 StreamPos_To=Sequences[Sequences_Current]->StreamPos;
                 StreamFound=true;
-                Title_Temp=MI->Retrieve(StreamKind_Last, StreamPos_To-StreamPos, "Title");
+                Title_Temp=MI->Retrieve_Value(StreamKind_Last, StreamPos_To-StreamPos, "Title").To_UTF8();
             }
             else
             {
@@ -1685,10 +1680,10 @@ void File__ReferenceFilesHelper::ParseReference_Finalize ()
 
     if (!StreamFound && Sequences[Sequences_Current]->StreamKind!=Stream_Max && Sequences[Sequences_Current]->StreamPos!=(size_t)-1 && Sequences[Sequences_Current]->MI->Info)
     {
-        Ztring MuxingMode=MI->Retrieve(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "MuxingMode");
+        string MuxingMode=MI->Retrieve_Value(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "MuxingMode").To_UTF8();
         if (!MuxingMode.empty())
-            MuxingMode.insert(0, __T(" / "));
-        MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "MuxingMode", Sequences[Sequences_Current]->MI->Info->Get(Stream_General, 0, General_Format)+MuxingMode, true);
+            MuxingMode.insert(0, " / ");
+        MI->Fill(Sequences[Sequences_Current]->StreamKind, Sequences[Sequences_Current]->StreamPos, "MuxingMode", Sequences[Sequences_Current]->MI->Info->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8()+MuxingMode, true);
     }
 }
 
@@ -1700,32 +1695,31 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
     const auto Count=Source.Count_Get(Stream_General, 0);
     for (size_t Pos=0; Pos<Count; Pos++)
     {
-        const auto& Name=Source.Retrieve(Stream_General, 0, Pos, Info_Name);
-        if (Name.rfind(__T("ConformanceErrors"), 0) && Name.rfind(__T("ConformanceWarnings"), 0) && Name.rfind(__T("ConformanceInfos"), 0))
+        const auto& Name=Source.Retrieve(Stream_General, 0, Pos, Info_Name).To_UTF8();
+        if (Name.rfind("ConformanceErrors", 0) && Name.rfind("ConformanceWarnings", 0) && Name.rfind("ConformanceInfos", 0))
             continue;
-        auto Value=Source.Retrieve(Stream_General, 0, Pos);
-        const auto& Options=Source.Retrieve(Stream_General, 0, Pos, Info_Options);
-        const auto Name_UTF8=Name.To_UTF8();
-        const auto& Current=MI->Retrieve(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
+        auto Value=Source.Retrieve_Value(Stream_General, 0, Pos).To_UTF8();
+        const auto& Options=Source.Retrieve(Stream_General, 0, Pos, Info_Options).To_UTF8();
+        const auto& Current=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Name.c_str()).To_UTF8();
         const auto IsNew=Current.empty();
         auto IsAdded=false;
-        if (Name.find(__T(' '))==string::npos)
-            Value.From_Number(Current.To_int64u()+Value.To_int64u()); //Count of items
+        if (Name.find(' ')==string::npos)
+            Value=To_Text(Variant(Current).To_int64u()+Variant(Value).To_int64u()); //Count of items
         else if (!Current.empty() && Current!=Value)
         {
-            Value=Current+__T(" / ")+Value;
+            Value=Current+" / "+Value;
             IsAdded=true;
         }
-        MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Value, true);
+        MI->Fill(StreamKind_Last, StreamPos_To, Name.c_str(), Value, true);
         if (IsNew || IsAdded)
         {
             //Structured data of the messages, kept only if each message of the field has one
             const auto Data=Source.Retrieve(Stream_General, 0, Pos, (info_t)Info_Max).To_UTF8();
-            const auto Replace=IsNew || Data.empty() || MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).empty();
-            MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), IsNew?Data:(Replace?string():Data), Replace);
+            const auto Replace=IsNew || Data.empty() || MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name.c_str()).empty();
+            MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name.c_str(), IsNew?Data:(Replace?string():Data), Replace);
         }
         if (!Options.empty())
-            MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
+            MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name.c_str(), Options.c_str());
     }
 }
 
@@ -1733,16 +1727,16 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance (File__Anal
 void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (File__Analyze& Source, stream_t Source_StreamKind, size_t Source_StreamPos)
 {
     //Conformance items of a stream of another resource of the sequence, added to the stream of the sequence if not already present
-    const auto Split=[](const Ztring& Value) {
-        vector<Ztring> Items; //Messages separated by " / " outside parentheses, e.g. not in "(actual 1 / 2)"
+    const auto Split=[](const string& Value) {
+        vector<string> Items; //Messages separated by " / " outside parentheses, e.g. not in "(actual 1 / 2)"
         size_t Depth=0, Begin=0;
         for (size_t i=0; i<Value.size(); i++)
         {
-            if (Value[i]==__T('('))
+            if (Value[i]=='(')
                 Depth++;
-            else if (Value[i]==__T(')') && Depth)
+            else if (Value[i]==')' && Depth)
                 Depth--;
-            else if (!Depth && !Value.compare(i, 3, __T(" / ")))
+            else if (!Depth && !Value.compare(i, 3, " / "))
             {
                 Items.push_back(Value.substr(Begin, i-Begin));
                 Begin=i+3;
@@ -1752,30 +1746,29 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
         Items.push_back(Value.substr(Begin));
         return Items;
     };
-    static const Char* const Levels[3]={__T("ConformanceErrors"), __T("ConformanceWarnings"), __T("ConformanceInfos")};
+    static const char* const Levels[3]={"ConformanceErrors", "ConformanceWarnings", "ConformanceInfos"};
     size_t Added[3]={};
     const auto Count=Source.Count_Get(Source_StreamKind, Source_StreamPos);
     for (size_t Pos=0; Pos<Count; Pos++)
     {
-        const auto& Name=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Name);
+        const auto& Name=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Name).To_UTF8();
         size_t Level=0;
         while (Level<3 && Name.rfind(Levels[Level], 0))
             Level++;
         if (Level>=3)
             continue;
-        const auto& Value=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos);
-        const auto Name_UTF8=Name.To_UTF8();
-        const auto& Current=MI->Retrieve(StreamKind_Last, StreamPos_To, Name_UTF8.c_str());
-        Ztring NewValue;
+        const auto& Value=Source.Retrieve_Value(Source_StreamKind, Source_StreamPos, Pos).To_UTF8();
+        const auto& Current=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Name.c_str()).To_UTF8();
+        string NewValue;
         vector<conformance::data> Datas; //Structured data of the messages, kept only if each message of the field has one
         auto HasMessages=false;
-        if (Name.find(__T(' '))==string::npos) //Count of items, updated after the messages
+        if (Name.find(' ')==string::npos) //Count of items, updated after the messages
         {
             if (!Current.empty())
                 continue;
-            NewValue.From_Number(0);
+            NewValue="0";
         }
-        else if (Value==__T("Yes")) //Group of items
+        else if (Value=="Yes") //Group of items
         {
             if (!Current.empty())
                 continue;
@@ -1787,7 +1780,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             if (Current.empty())
                 Items.clear();
             NewValue=Current;
-            Datas=conformance::Data_Parse(MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()));
+            Datas=conformance::Data_Parse(MI->Retrieve_Conformance(StreamKind_Last, StreamPos_To, Name.c_str()));
             if (Datas.size()!=Items.size())
                 Datas.clear();
             const auto Source_Items=Split(Value);
@@ -1798,7 +1791,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
                 if (find(Items.begin(), Items.end(), Item)!=Items.end())
                     continue;
                 if (!NewValue.empty())
-                    NewValue+=__T(" / ");
+                    NewValue+=" / ";
                 NewValue+=Item;
                 if (Datas.size()==Items.size() && Source_Datas.size()==Source_Items.size())
                     Datas.push_back(Source_Datas[Source_Pos]);
@@ -1812,23 +1805,22 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Resource (F
             HasMessages=true;
         }
         const auto IsNew=Current.empty();
-        MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), NewValue, true);
+        MI->Fill(StreamKind_Last, StreamPos_To, Name.c_str(), NewValue, true);
         if (HasMessages)
         {
-            MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), string(), true);
+            MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name.c_str(), string(), true);
             for (const auto& Data : Datas)
-                MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), conformance::Data_Serialize(Data));
+                MI->Fill_SetConformance(StreamKind_Last, StreamPos_To, Name.c_str(), conformance::Data_Serialize(Data));
         }
-        const auto& Options=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Options);
+        const auto& Options=Source.Retrieve(Source_StreamKind, Source_StreamPos, Pos, Info_Options).To_UTF8();
         if (IsNew && !Options.empty())
-            MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Options.To_UTF8().c_str());
+            MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, Name.c_str(), Options.c_str());
     }
     for (size_t Level=0; Level<3; Level++)
         if (Added[Level])
         {
-            const auto Name_UTF8=Ztring(Levels[Level]).To_UTF8();
-            const auto Current=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Name_UTF8.c_str()).To_int64u();
-            MI->Fill(StreamKind_Last, StreamPos_To, Name_UTF8.c_str(), Current+Added[Level], 10, true);
+            const auto Current=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Levels[Level]).To_int64u();
+            MI->Fill(StreamKind_Last, StreamPos_To, Levels[Level], Current+Added[Level], 10, true);
         }
 }
 
@@ -1839,16 +1831,16 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
     if (!MI->Stream_More || (size_t)StreamKind_Last>=MI->Stream_More->size() || StreamPos_To>=(*MI->Stream_More)[StreamKind_Last].size())
         return;
     auto& Items=(*MI->Stream_More)[StreamKind_Last][StreamPos_To];
-    static const Char* const Levels[3]={__T("ConformanceErrors"), __T("ConformanceWarnings"), __T("ConformanceInfos")};
+    static const char* const Levels[3]={"ConformanceErrors", "ConformanceWarnings", "ConformanceInfos"};
     vector<size_t> Positions;
-    vector<Ztring> Names; //Names of the items at these positions
+    vector<string> Names; //Names of the items at these positions
     for (size_t Pos=0; Pos<Items.size(); Pos++)
     {
         if (!Items[Pos].size())
             continue;
-        const auto Name=Items[Pos][Info_Name].To_Ztring();
+        const auto Name=Items[Pos][Info_Name].To_UTF8();
         for (const auto Level : Levels)
-            if (!Name.rfind(Level, 0) && (Name.size()==Ztring(Level).size() || Name[Ztring(Level).size()]==__T(' ')))
+            if (!Name.rfind(Level, 0) && (Name.size()==strlen(Level) || Name[strlen(Level)]==' '))
             {
                 Positions.push_back(Pos);
                 Names.push_back(Name);
@@ -1859,17 +1851,17 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
         return;
 
     //Rank of each item: positions of the first item of each of its ancestors and of itself
-    const auto Rank_Get=[&](const Ztring& Name) {
+    const auto Rank_Get=[&](const string& Name) {
         vector<size_t> Rank;
         for (size_t Space=0;; Space++)
         {
-            Space=Name.find(__T(' '), Space);
+            Space=Name.find(' ', Space);
             const auto Prefix=Name.substr(0, Space);
             size_t First=0;
             while (First<Positions.size())
             {
                 const auto& Other=Names[First];
-                if (!Other.rfind(Prefix, 0) && (Other.size()==Prefix.size() || Other[Prefix.size()]==__T(' ')))
+                if (!Other.rfind(Prefix, 0) && (Other.size()==Prefix.size() || Other[Prefix.size()]==' '))
                     break;
                 First++;
             }
@@ -1906,33 +1898,33 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_Conformance_Order ()
 void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
 {
     //Hacks - Before
-    Ztring CodecID=MI->Retrieve(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID));
-    Ztring ID_Base;
+    string CodecID=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID)).To_UTF8();
+    string ID_Base;
     if (HasMainFile_Filled && !Sequences[Sequences_Current]->IsMain)
     {
-        ID_Base=Ztring::ToZtring(ID_Max+Sequences[Sequences_Current]->StreamID-1);
+        ID_Base=To_Text(ID_Max+Sequences[Sequences_Current]->StreamID-1);
         MI->Fill(StreamKind_Last, StreamPos_To, "SideCar_FilePos", Sequences[Sequences_Current]->StreamID-1);
         MI->Fill_SetOptions(StreamKind_Last, StreamPos_To, "SideCar_FilePos", "N NT");
     }
     else if (Sequences[Sequences_Current]->StreamID!=(int64u)-1)
-        ID_Base=Ztring::ToZtring(Sequences[Sequences_Current]->StreamID);
-    Ztring ID=ID_Base;
-    Ztring ID_String=ID_Base;
-    Ztring MenuID;
-    Ztring MenuID_String;
+        ID_Base=To_Text(Sequences[Sequences_Current]->StreamID);
+    string ID=ID_Base;
+    string ID_String=ID_Base;
+    string MenuID;
+    string MenuID_String;
 
     if (!HasMainFile_Filled && Sequences[Sequences_Current]->IsMain)
     {
-        MI->Fill(Stream_General, 0, General_Format, Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format) , true);
-        MI->Fill(Stream_General, 0, General_CompleteName, Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_CompleteName) , true);
+        MI->Fill(Stream_General, 0, General_Format, Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_Format) , true);
+        MI->Fill(Stream_General, 0, General_CompleteName, Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_CompleteName) , true);
         MI->Config->File_Environment_CompleteName_Set(Sequences[Sequences_Current]->MI->Config.File_Environment_CompleteName_Get());
-        MI->Fill(Stream_General, 0, General_FileExtension, Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_FileExtension) , true);
+        MI->Fill(Stream_General, 0, General_FileExtension, Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_FileExtension) , true);
         HasMainFile=true;
         HasMainFile_Filled=true;
     }
     if (Sequences[Sequences_Current]->IsMain)
     {
-        int64u ID_New=Sequences[Sequences_Current]->MI->Get(StreamKind_Last, StreamPos_From, General_ID).To_int64u();
+        int64u ID_New=Sequences[Sequences_Current]->MI->Retrieve(StreamKind_Last, StreamPos_From, General_ID).To_int64u();
         if (ID_Max<ID_New)
             ID_Max=ID_New;
     }
@@ -1960,16 +1952,16 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         for (size_t Pos=0; Pos<Sequences[Sequences_Current]->Resources.size(); Pos++)
         {
             MediaInfo_Internal MI2;
-            MI2.Option(__T("File_KeepInfo"), __T("1"));
-            MI2.Option(__T("File_FileNameFormat"), __T("CSV"));
-            MI2.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring())); //Same list of streams as the parsing of the sequence
-            MI2.Option(__T("File_ProbeCaption"), Config->File_ProbeCaption_Get());
+            MI2.Option("File_KeepInfo", "1");
+            MI2.Option("File_FileNameFormat", "CSV");
+            MI2.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get")); //Same list of streams as the parsing of the sequence
+            MI2.Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
             MI2.Config.File_ProbeCaption_QuickPass=Config->ParseSpeed>0;
             MI2.Config.File_Names_Referencing=Names_Referencing();
-            Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T(""));
-            Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-            MI2.Option(__T("ParseSpeed"), __T("0"));
-            MI2.Option(__T("Demux"), Ztring());
+            const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
+            const string Demux_Save=MI2.Option("Demux_Get");
+            MI2.Option("ParseSpeed", "0");
+            MI2.Option("Demux");
             MI2.Config.File_IgnoreEditsBefore=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore;
             if (Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfter==(int64u)-1 && Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration!=(int64u)-1)
                 MI2.Config.File_IgnoreEditsAfter=Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsBefore+Sequences[Sequences_Current]->Resources[Pos]->IgnoreEditsAfterDuration;
@@ -1978,31 +1970,31 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI2.Config.File_EditRate=Sequences[Sequences_Current]->Resources[Pos]->EditRate;
             Sequences[Sequences_Current]->Resources[Pos]->FileNames.Separator_Set(0, ",");
             if (FrameRate)
-                MI2.Option(__T("File_Demux_Rate"), Ztring::ToZtring(FrameRate));
+                MI2.Option("File_Demux_Rate", To_Text(FrameRate));
             else if (!Sequences[Sequences_Current]->Resources.empty() && Sequences[Sequences_Current]->Resources[0]->EditRate) //TODO: per Pos
-                MI2.Option(__T("File_Demux_Rate"), Ztring::ToZtring(Sequences[Sequences_Current]->Resources[0]->EditRate));
+                MI2.Option("File_Demux_Rate", To_Text(Sequences[Sequences_Current]->Resources[0]->EditRate));
             size_t MiOpenResult = (!Sequences[Sequences_Current]->Resources.empty()) ? MI2.Open(Sequences[Sequences_Current]->Resources[Pos]->FileNames.Read()) : 0;
-            MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-            MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+            MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+            MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
             if (MiOpenResult)
             {
-                BitRate_Before=MI2.Get(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_BitRate)).To_float64();
-                Ztring Duration_Temp2=MI2.Get(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_Duration));
+                BitRate_Before=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_BitRate)).To_float64();
+                const Variant Duration_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_Duration));
                 if (!Duration_Temp2.empty() && Duration_Temp!=(int64u)-1)
                     Duration_Temp+=Duration_Temp2.To_int64u();
                 else
                     Duration_Temp=(int64u)-1;
-                Ztring FrameCount_Temp2=MI2.Get(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_FrameCount));
+                const Variant FrameCount_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_FrameCount));
                 if (!FrameCount_Temp2.empty() && FrameCount_Temp!=(int64u)-1)
                     FrameCount_Temp+=FrameCount_Temp2.To_int64u();
                 else
                     FrameCount_Temp=(int64u)-1;
-                Ztring StreamSize_Temp2=MI2.Get(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_StreamSize));
+                const Variant StreamSize_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_StreamSize));
                 if (!StreamSize_Temp2.empty() && StreamSize_Temp!=(int64u)-1)
                     StreamSize_Temp+=StreamSize_Temp2.To_int64u();
                 else
                     StreamSize_Temp=(int64u)-1;
-                Ztring FileSize_Temp2=MI2.Get(Stream_General, 0, General_FileSize);
+                const Variant FileSize_Temp2=MI2.Retrieve(Stream_General, 0, General_FileSize);
                 if (!FileSize_Temp2.empty() && FileSize_Temp!=(int64u)-1)
                     FileSize_Temp+=FileSize_Temp2.To_int64u();
                 else
@@ -2024,8 +2016,8 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
                     Format_Profiles_FromPlaylist.push_back(MetadataFromPlaylist_Item->second);
                 else
                     Format_Profiles_FromPlaylist.push_back(string());
-                Format_Profiles_FromContainer.push_back(MI2.Get(StreamKind_Last, StreamPos_From, __T("Format_Profile_FromContainer")).To_UTF8());
-                Format_Profiles_FromStream.push_back(MI2.Get(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_Format_Profile)).To_UTF8());
+                Format_Profiles_FromContainer.push_back(MI2.Retrieve(StreamKind_Last, StreamPos_From, "Format_Profile_FromContainer").To_UTF8());
+                Format_Profiles_FromStream.push_back(MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_Format_Profile)).To_UTF8());
             #endif //MEDIAINFO_ADVANCED
         }
         #if MEDIAINFO_ADVANCED
@@ -2097,27 +2089,27 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         MI->Fill(Stream_Video, StreamPos_To, Video_FrameRate, Sequences[Sequences_Current]->FrameRate, 3 , true);
 
     //Hacks - After
-    if (!Sequences[Sequences_Current]->IsMain && CodecID!=MI->Retrieve(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID)))
+    if (!Sequences[Sequences_Current]->IsMain && CodecID!=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID)).To_UTF8())
     {
         if (!CodecID.empty())
-            CodecID+=__T(" / ");
-        CodecID+=MI->Retrieve(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID));
+            CodecID+=" / ";
+        CodecID+=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID)).To_UTF8();
         MI->Fill(StreamKind_Last, StreamPos_To, MI->Fill_Parameter(StreamKind_Last, Generic_CodecID), CodecID, true);
     }
-    if (!Sequences[Sequences_Current]->IsMain && Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1 && Sequences[Sequences_Current]->MI->Get(Stream_Video, 0, Video_Format)!=__T("DV") && Sequences[Sequences_Current]->MI->Get(Stream_Audio, 0, Audio_Format)!=__T("Dolby E"))
+    if (!Sequences[Sequences_Current]->IsMain && Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1 && Sequences[Sequences_Current]->MI->Retrieve(Stream_Video, 0, Video_Format)!="DV" && Sequences[Sequences_Current]->MI->Retrieve(Stream_Audio, 0, Audio_Format)!="Dolby E")
     {
         if (StreamKind_Last==Stream_Menu)
         {
-            ZtringList List; List.Separator_Set(0, __T(" / ")); List.Write(MI->Retrieve(StreamKind_Last, StreamPos_To, "List"));
-            ZtringList List_String; List_String.Separator_Set(0, __T(" / ")); List_String.Write(MI->Retrieve(StreamKind_Last, StreamPos_To, "List/String"));
+            vector<string> List=Text_Split(MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "List").To_UTF8());
+            vector<string> List_String=Text_Split(MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "List/String").To_UTF8());
             if (!ID_Base.empty())
                 for (size_t Pos=0; Pos<List.size(); Pos++)
                 {
-                    List[Pos].insert(0, ID_Base+__T("-"));
-                    List_String[Pos].insert(0, ID_Base+__T("-"));
+                    List[Pos].insert(0, ID_Base+"-");
+                    List_String[Pos].insert(0, ID_Base+"-");
                 }
-            MI->Fill(Stream_Menu, StreamPos_To, Menu_List, List.Read(), true);
-            MI->Fill(Stream_Menu, StreamPos_To, Menu_List_String, List_String.Read(), true);
+            MI->Fill(Stream_Menu, StreamPos_To, Menu_List, Text_Join(List), true);
+            MI->Fill(Stream_Menu, StreamPos_To, Menu_List_String, Text_Join(List_String), true);
         }
         else if (Sequences.size()>1 && Sequences[Sequences_Current]->MI->Count_Get(Stream_Menu)==0)
         {
@@ -2125,35 +2117,35 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             {
                 Sequences[Sequences_Current]->MenuPos=MI->Stream_Prepare(Stream_Menu);
                 MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, General_ID, ID_Base);
-                MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, "Source", Sequences[Sequences_Current]->Source);
+                MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, "Source", Variant(Sequences[Sequences_Current]->Source));
             }
-            Ztring List=Sequences[Sequences_Current]->MI->Get(StreamKind_Last, StreamPos_From, General_ID);
-            Ztring List_String=Sequences[Sequences_Current]->MI->Get(StreamKind_Last, StreamPos_From, General_ID_String);
+            string List=Sequences[Sequences_Current]->MI->Retrieve(StreamKind_Last, StreamPos_From, General_ID).To_UTF8();
+            string List_String=Sequences[Sequences_Current]->MI->Retrieve(StreamKind_Last, StreamPos_From, General_ID_String).To_UTF8();
             if (!ID_Base.empty())
             {
-                List.insert(0, ID_Base+__T("-"));
-                List_String.insert(0, ID_Base+__T("-"));
+                List.insert(0, ID_Base+"-");
+                List_String.insert(0, ID_Base+"-");
             }
             MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, Menu_List, List);
             MI->Fill(Stream_Menu, Sequences[Sequences_Current]->MenuPos, Menu_List_String, List_String);
         }
     }
-    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Get(Stream_General, 0, General_Format)==__T("SCC") || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, General_ID))
+    if (!Sequences[Sequences_Current]->IsMain && (ContainerHasNoId || !Config->File_ID_OnlyRoot_Get() || Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, General_Format)=="SCC" || Sequences[Sequences_Current]->MI->Count_Get(Stream_Video)+Sequences[Sequences_Current]->MI->Count_Get(Stream_Audio)>1) && !MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, General_ID))
     {
         if (!ID.empty())
-            ID+=__T('-');
-        ID+=MI->Retrieve(StreamKind_Last, StreamPos_To, General_ID);
+            ID+='-';
+        ID+=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, General_ID).To_UTF8();
         if (!ID_String.empty())
-            ID_String+=__T('-');
-        ID_String+=MI->Retrieve(StreamKind_Last, StreamPos_To, General_ID_String);
+            ID_String+='-';
+        ID_String+=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, General_ID_String).To_UTF8();
         if (!MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "MenuID"))
         {
             if (!ID_Base.empty())
-                MenuID=ID_Base+__T('-');
-            MenuID+=MI->Retrieve(StreamKind_Last, StreamPos_To, "MenuID");
+                MenuID=ID_Base+'-';
+            MenuID+=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "MenuID").To_UTF8();
             if (!ID_Base.empty())
-                MenuID_String=ID_Base+__T('-');
-            MenuID_String+=MI->Retrieve(StreamKind_Last, StreamPos_To, "MenuID/String");
+                MenuID_String=ID_Base+'-';
+            MenuID_String+=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "MenuID/String").To_UTF8();
         }
         else if (Sequences[Sequences_Current]->MenuPos!=(size_t)-1)
         {
@@ -2169,7 +2161,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
         MI->Fill(StreamKind_Last, StreamPos_To, "MenuID/String", MenuID_String, true);
         if (!MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source"))
         {
-            if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source_Original") && Sequences[Sequences_Current]->Source!=MI->Retrieve(StreamKind_Last, StreamPos_To, "Source")) // TODO: better handling
+            if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, "Source_Original") && MI->Retrieve(StreamKind_Last, StreamPos_To, "Source")!=Sequences[Sequences_Current]->Source) // TODO: better handling
             {
                 MI->Fill(StreamKind_Last, StreamPos_To, "Source_Original", MI->Retrieve(StreamKind_Last, StreamPos_To, "Source"));
                 MI->Fill(StreamKind_Last, StreamPos_To, "Source_Original_Kind", MI->Retrieve(StreamKind_Last, StreamPos_To, "Source_Kind"));
@@ -2179,7 +2171,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI->Clear(StreamKind_Last, StreamPos_To, "Source_Kind");
             MI->Clear(StreamKind_Last, StreamPos_To, "Source_Info");
         }
-        MI->Fill(StreamKind_Last, StreamPos_To, "Source", Sequences[Sequences_Current]->Source);
+        MI->Fill(StreamKind_Last, StreamPos_To, "Source", Variant(Sequences[Sequences_Current]->Source));
     }
 
     //Names given by the referenced file from its folder, from the folder of the file; Source is also one of them for a main file
@@ -2190,20 +2182,20 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
     {
         const Ztring Names=MI->Retrieve(StreamKind_Last, StreamPos_To, Referenced_Names[Pos]);
         if (!Names.empty())
-            MI->Fill(StreamKind_Last, StreamPos_To, Referenced_Names[Pos], File__ReferenceFilesHelper_FromReferencedFolder(Names, Pos?Referenced_SourcePath:Referenced_FolderPath), true);
+            MI->Fill(StreamKind_Last, StreamPos_To, Referenced_Names[Pos], Variant(File__ReferenceFilesHelper_FromReferencedFolder(Names, Pos?Referenced_SourcePath:Referenced_FolderPath)), true);
     }
     if (Sequences[Sequences_Current]->Infos_StreamKind==Stream_Max || Sequences[Sequences_Current]->Infos_StreamKind==StreamKind_Last)
-        for (std::map<string, Ztring>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
+        for (std::map<string, Variant>::iterator Info=Sequences[Sequences_Current]->Infos.begin(); Info!=Sequences[Sequences_Current]->Infos.end(); ++Info)
             if (MI->Retrieve_IsEmpty(StreamKind_Last, StreamPos_To, Info->first.c_str()))
                 MI->Fill(StreamKind_Last, StreamPos_To, Info->first.c_str(), Info->second);
 
     //Others
-    if (!Sequences[Sequences_Current]->IsMain && Sequences[Sequences_Current]->MI->Info && MI->Retrieve(StreamKind_Last, StreamPos_To, Sequences[Sequences_Current]->MI->Info->Fill_Parameter(StreamKind_Last, Generic_Format))!=Sequences[Sequences_Current]->MI->Info->Get(Stream_General, 0, General_Format))
+    if (!Sequences[Sequences_Current]->IsMain && Sequences[Sequences_Current]->MI->Info && MI->Retrieve_Value(StreamKind_Last, StreamPos_To, Sequences[Sequences_Current]->MI->Info->Fill_Parameter(StreamKind_Last, Generic_Format)).To_UTF8()!=Sequences[Sequences_Current]->MI->Info->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8())
     {
-        Ztring MuxingMode=MI->Retrieve(StreamKind_Last, StreamPos_To, "MuxingMode");
+        string MuxingMode=MI->Retrieve_Value(StreamKind_Last, StreamPos_To, "MuxingMode").To_UTF8();
         if (!MuxingMode.empty())
-            MuxingMode.insert(0, __T(" / "));
-        MI->Fill(StreamKind_Last, StreamPos_To, "MuxingMode", Sequences[Sequences_Current]->MI->Info->Get(Stream_General, 0, General_Format)+MuxingMode, true);
+            MuxingMode.insert(0, " / ");
+        MI->Fill(StreamKind_Last, StreamPos_To, "MuxingMode", Sequences[Sequences_Current]->MI->Info->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8()+MuxingMode, true);
     }
 
     //Lists
@@ -2233,27 +2225,26 @@ void File__ReferenceFilesHelper::List_Compute()
             for (size_t Hash_Pos=0; Hash_Pos<HashWrapper::HashFunction_Max; ++Hash_Pos)
             {
             string Hash_Name(HashWrapper::Name((HashWrapper::HashFunction)Hash_Pos));
-            Ztring Hash_NameU; Hash_NameU.From_UTF8(Hash_Name.c_str());
-            if (!Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")).empty())
+            if (!Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, Hash_Name+"_Generated").empty())
             {
                 if (Sequences[Sequences_Current]->MI->Config.File_Names.size()==1)
                 {
                     if (MI->Retrieve_IsEmpty(StreamKind_Target, StreamPos_Target, "Source"))
-                        MI->Fill(StreamKind_Target, StreamPos_Target, "Source", File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->MI->Config.File_Names[0]));
-                    MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")));
+                        MI->Fill(StreamKind_Target, StreamPos_Target, "Source", Variant(File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->MI->Config.File_Names[0])));
+                    MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, Hash_Name+"_Generated"));
                     MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_"+Hash_Name+"_Generated").c_str(), "N NT");
                 }
-                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, Hash_NameU+__T("_Generated")));
+                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, Hash_Name+"_Generated"));
                 MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), "N NT");
             }
-            if (!Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List_")+Hash_NameU+__T("_Generated")).empty())
+            if (!Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List_"+Hash_Name+"_Generated").empty())
             {
-                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List_")+Hash_NameU+__T("_Generated")));
+                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List_"+Hash_Name+"_Generated"));
                 MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), "N NT");
             }
-            else if (!Sequences[Sequences_Current]->MI->Get(StreamKind, StreamPos, __T("Source_List_")+Hash_NameU+__T("_Generated")).empty())
+            else if (!Sequences[Sequences_Current]->MI->Retrieve(StreamKind, StreamPos, "Source_List_"+Hash_Name+"_Generated").empty())
             {
-                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Get(StreamKind, StreamPos, __T("Source_List_")+Hash_NameU+__T("_Generated")));
+                MI->Fill(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), Sequences[Sequences_Current]->MI->Retrieve(StreamKind, StreamPos, "Source_List_"+Hash_Name+"_Generated"));
                 MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, ("Source_List_"+Hash_Name+"_Generated").c_str(), "N NT");
             }
             }
@@ -2265,15 +2256,15 @@ void File__ReferenceFilesHelper::List_Compute()
         if (!HasMainFile && Config->File_Source_List_Get())
         {
             for (size_t Pos=0; Pos<Sequences[Sequences_Current]->FileNames.size(); Pos++)
-                MI->Fill(StreamKind_Target, StreamPos_Target, "Source_List", File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->FileNames[Pos], Pos));
-            if (!Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List")).empty())
+                MI->Fill(StreamKind_Target, StreamPos_Target, "Source_List", Variant(File__ReferenceFilesHelper_FromFolder(Sequences[Sequences_Current], Sequences[Sequences_Current]->FileNames[Pos], Pos)));
+            if (!Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List").empty())
             {
                 const Ztring Referenced_FolderPath=File__ReferenceFilesHelper_ReferencedFolderPath(Sequences[Sequences_Current]);
                 ZtringList List;
                 List.Separator_Set(0, __T(" / "));
-                List.Write(Sequences[Sequences_Current]->MI->Get(Stream_General, 0, __T("Source_List")));
+                List.Write(Sequences[Sequences_Current]->MI->Retrieve(Stream_General, 0, "Source_List"));
                 for (size_t Pos=0; Pos<List.size(); Pos++)
-                    MI->Fill(StreamKind_Target, StreamPos_Target, "Source_List", File__ReferenceFilesHelper_FromReferencedFolder(List[Pos], Referenced_FolderPath));
+                    MI->Fill(StreamKind_Target, StreamPos_Target, "Source_List", Variant(File__ReferenceFilesHelper_FromReferencedFolder(List[Pos], Referenced_FolderPath)));
             }
             MI->Fill_SetOptions(StreamKind_Target, StreamPos_Target, "Source_List", "N NT");
         }
@@ -2312,50 +2303,50 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
     //Configuration
     MediaInfo_Internal* MI_Temp=new MediaInfo_Internal();
     MI_Temp->Config.File_Names_Referencing=Names_Referencing();
-    MI_Temp->Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
-    MI_Temp->Option(__T("File_ProbeCaption"), Config->File_ProbeCaption_Get());
-    for (std::map<string, Ztring>::iterator Config_Item=Sequences[Sequences_Current]->Config.begin(); Config_Item!=Sequences[Sequences_Current]->Config.end(); ++Config_Item)
-        MI_Temp->Option(Ztring().From_UTF8(Config_Item->first.c_str()), Config_Item->second);
-    MI_Temp->Option(__T("File_IsReferenced"), __T("1"));
-    MI_Temp->Option(__T("File_FileNameFormat"), __T("CSV"));
-    MI_Temp->Option(__T("File_KeepInfo"), __T("1"));
-    MI_Temp->Option(__T("File_ID_OnlyRoot"), Config->File_ID_OnlyRoot_Get()?__T("1"):__T("0"));
+    MI_Temp->Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
+    MI_Temp->Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
+    for (std::map<string, string>::iterator Config_Item=Sequences[Sequences_Current]->Config.begin(); Config_Item!=Sequences[Sequences_Current]->Config.end(); ++Config_Item)
+        MI_Temp->Option(Config_Item->first.c_str(), Config_Item->second);
+    MI_Temp->Option("File_IsReferenced", "1");
+    MI_Temp->Option("File_FileNameFormat", "CSV");
+    MI_Temp->Option("File_KeepInfo", "1");
+    MI_Temp->Option("File_ID_OnlyRoot", Config->File_ID_OnlyRoot_Get()?"1":"0");
     #if defined(MEDIAINFO_DVDIF_YES)
-    MI_Temp->Option(__T("File_DvDif_DisableAudioIfIsInContainer"), Config->File_DvDif_DisableAudioIfIsInContainer_Get()?__T("1"):__T("0"));
+    MI_Temp->Option("File_DvDif_DisableAudioIfIsInContainer", Config->File_DvDif_DisableAudioIfIsInContainer_Get()?"1":"0");
     #endif
     if ((Sequences.size()>1 || Config->File_MpegTs_ForceMenu_Get()) && !Sequences[Sequences_Current]->IsMain && !HasMainFile)
-        MI_Temp->Option(__T("File_MpegTs_ForceMenu"), __T("1"));
+        MI_Temp->Option("File_MpegTs_ForceMenu", "1");
     #if MEDIAINFO_AES
-        MI_Temp->Option(__T("File_Encryption_Format"), MI->Retrieve(Stream_General, 0, "Encryption_Format"));
-        MI_Temp->Option(__T("File_Encryption_Key"), Ztring().From_UTF8(Base64::encode(MI->Config->Encryption_Key_Get())));
-        MI_Temp->Option(__T("File_Encryption_Method"), MI->Retrieve(Stream_General, 0, "Encryption_Method"));
-        MI_Temp->Option(__T("File_Encryption_Mode"), MI->Retrieve(Stream_General, 0, "Encryption_Mode"));
-        MI_Temp->Option(__T("File_Encryption_Padding"), MI->Retrieve(Stream_General, 0, "Encryption_Padding"));
-        MI_Temp->Option(__T("File_Encryption_InitializationVector"), MI->Retrieve(Stream_General, 0, "Encryption_InitializationVector"));
+        MI_Temp->Option("File_Encryption_Format", MI->Retrieve(Stream_General, 0, "Encryption_Format").To_UTF8());
+        MI_Temp->Option("File_Encryption_Key", Base64::encode(MI->Config->Encryption_Key_Get()));
+        MI_Temp->Option("File_Encryption_Method", MI->Retrieve(Stream_General, 0, "Encryption_Method").To_UTF8());
+        MI_Temp->Option("File_Encryption_Mode", MI->Retrieve(Stream_General, 0, "Encryption_Mode").To_UTF8());
+        MI_Temp->Option("File_Encryption_Padding", MI->Retrieve(Stream_General, 0, "Encryption_Padding").To_UTF8());
+        MI_Temp->Option("File_Encryption_InitializationVector", MI->Retrieve(Stream_General, 0, "Encryption_InitializationVector").To_UTF8());
     #endif //AES
     #if MEDIAINFO_NEXTPACKET
         if (Config->NextPacket_Get())
-            MI_Temp->Option(__T("File_NextPacket"), __T("1"));
+            MI_Temp->Option("File_NextPacket", "1");
         if (Config->File_Demux_Interleave_Get())
-            MI_Temp->Option(__T("File_Demux_Interleave"), __T("1"));
+            MI_Temp->Option("File_Demux_Interleave", "1");
     #endif //MEDIAINFO_NEXTPACKET
     #if MEDIAINFO_ADVANCED
         if (Config->File_IgnoreSequenceFileSize_Get())
-            MI_Temp->Option(__T("File_IgnoreSequenceFileSize"), __T("1"));
+            MI_Temp->Option("File_IgnoreSequenceFileSize", "1");
         if (Config->File_IgnoreSequenceFilesCount_Get())
-            MI_Temp->Option(__T("File_IgnoreSequenceFilesCount"), __T("1"));
+            MI_Temp->Option("File_IgnoreSequenceFilesCount", "1");
         if (Config->File_Source_List_Get())
-            MI_Temp->Option(__T("File_Source_List"), __T("1"));
+            MI_Temp->Option("File_Source_List", "1");
     #endif //MEDIAINFO_ADVANCED
     #if MEDIAINFO_HASH
         if (Config->File_Hash_Get().to_ulong())
-            MI_Temp->Option(__T("File_Hash"), Config->Option(__T("File_Hash_Get"), Ztring()));
+            MI_Temp->Option("File_Hash", Config->Option("File_Hash_Get"));
     #endif //MEDIAINFO_HASH
     #if MEDIAINFO_EVENTS
         MI_Temp->Config.Config_PerPackage=Config->Config_PerPackage;
         if (Config->Event_CallBackFunction_IsSet())
         {
-            MI_Temp->Option(__T("File_Event_CallBackFunction"), Config->Event_CallBackFunction_Get());
+            MI_Temp->Option("File_Event_CallBackFunction", Config->Event_CallBackFunction_Get());
             MI_Temp->Config.Config_PerPackage->Event_CallBackFunction_Set(Config->Event_CallBackFunction_Get());
         }
         MI_Temp->Config.File_Names_RootDirectory=File__ReferenceFilesHelper_FolderPath(File__ReferenceFilesHelper_FileName(MI)); //The start of the opened names
@@ -2370,56 +2361,51 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
                 MI_Temp->Config.File_Names_FromFolder[Sequences[Sequences_Current]->Resources[Pos]->FileNames[0]]=FromFolder;
         }
         if (!Config->File_TestContinuousFileNames_Get() || Sequences[Sequences_Current]->FileNames.size()>1)
-            MI_Temp->Option(__T("File_TestContinuousFileNames"), __T("0"));
+            MI_Temp->Option("File_TestContinuousFileNames", "0");
         if (!Config->File_TestDirectory_Get())
-            MI_Temp->Option(__T("File_TestDirectory"), __T("0"));
-        ZtringListList SubFile_IDs;
+            MI_Temp->Option("File_TestDirectory", "0");
+        text_table SubFile_IDs;
         if (Sequences[Sequences_Current]->IsMain)
             HasMainFile=true;
         if (HasMainFile && !Sequences[Sequences_Current]->IsMain)
         {
-            ZtringList ID;
-            ID.push_back(Ztring::ToZtring((((int64u)MediaInfo_Parser_SideCar)<<56)|(Sequences[Sequences_Current]->StreamID-1)));
-            ID.push_back(Ztring::ToZtring(16));
-            ID.push_back(Ztring::ToZtring(MediaInfo_Parser_SideCar));
-            SubFile_IDs.push_back(ID);
+            SubFile_IDs.push_back({
+                To_Text((((int64u)MediaInfo_Parser_SideCar)<<56)|(Sequences[Sequences_Current]->StreamID-1)),
+                "16",
+                To_Text(MediaInfo_Parser_SideCar)});
         }
         else if (!Sequences[Sequences_Current]->IsMain)
             for (size_t Pos=0; Pos<MI->StreamIDs_Size; Pos++)
             {
-                ZtringList ID;
+                string ID;
                 if (MI->StreamIDs_Width[Pos]==0)
-                    ID.push_back(Ztring::ToZtring(-1));
+                    ID="-1";
                 else if (Pos+1==MI->StreamIDs_Size)
-                    ID.push_back(Ztring::ToZtring(Sequences[Sequences_Current]->StreamID));
+                    ID=To_Text(Sequences[Sequences_Current]->StreamID);
                 else
-                    ID.push_back(Ztring::ToZtring(MI->StreamIDs[Pos]));
-                ID.push_back(Ztring::ToZtring(MI->StreamIDs_Width[Pos]));
-                ID.push_back(Ztring::ToZtring(MI->ParserIDs[Pos]));
-                SubFile_IDs.push_back(ID);
+                    ID=To_Text(MI->StreamIDs[Pos]);
+                SubFile_IDs.push_back({ID, To_Text(MI->StreamIDs_Width[Pos]), To_Text(MI->ParserIDs[Pos])});
             }
         if (!SubFile_IDs.empty())
         {
-            SubFile_IDs.Separator_Set(0, EOL);
-            SubFile_IDs.Separator_Set(1, __T(","));
-            MI_Temp->Option(__T("File_SubFile_IDs_Set"), SubFile_IDs.Read());
+            MI_Temp->Option("File_SubFile_IDs_Set", Text_Table_Join(SubFile_IDs, nullptr, ","));
         }
     #endif //MEDIAINFO_EVENTS
     if (FrameRate)
-        MI_Temp->Option(__T("File_Demux_Rate"), Ztring::ToZtring(FrameRate));
+        MI_Temp->Option("File_Demux_Rate", To_Text(FrameRate));
     else if (!Sequences[Sequences_Current]->Resources.empty() && Sequences[Sequences_Current]->Resources[0]->EditRate) //TODO: per Pos
-        MI_Temp->Option(__T("File_Demux_Rate"), Ztring::ToZtring(Sequences[Sequences_Current]->Resources[0]->EditRate));
+        MI_Temp->Option("File_Demux_Rate", To_Text(Sequences[Sequences_Current]->Resources[0]->EditRate));
     #if MEDIAINFO_DEMUX
         if (Config->Demux_Unpacketize_Get())
-            MI_Temp->Option(__T("File_Demux_Unpacketize"), __T("1"));
+            MI_Temp->Option("File_Demux_Unpacketize", "1");
         if (Config->Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10_Get())
-            MI_Temp->Option(__T("File_Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10"), __T("1"));
+            MI_Temp->Option("File_Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10", "1");
         if (Config->Demux_Hevc_Transcode_Iso14496_15_to_AnnexB_Get())
-            MI_Temp->Option(__T("File_Demux_Hevc_Transcode_Iso14496_15_to_AnnexB"), __T("1"));
+            MI_Temp->Option("File_Demux_Hevc_Transcode_Iso14496_15_to_AnnexB", "1");
         switch (Config->Demux_InitData_Get())
         {
-            case 0 : MI_Temp->Option(__T("File_Demux_InitData"), __T("Event")); break;
-            case 1 : MI_Temp->Option(__T("File_Demux_InitData"), __T("Field")); break;
+            case 0 : MI_Temp->Option("File_Demux_InitData", "Event"); break;
+            case 1 : MI_Temp->Option("File_Demux_InitData", "Field"); break;
             default: ;
         }
     #endif //MEDIAINFO_DEMUX
@@ -2431,9 +2417,9 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
 
             //IBI Creation
             File_Ibi_Creation IbiCreation(Ibi);
-            Ztring IbiText=IbiCreation.Finish();
+            const string IbiText=IbiCreation.Finish();
             if (!IbiText.empty())
-                MI_Temp->Option(__T("File_Ibi"), IbiText);
+                MI_Temp->Option("File_Ibi", IbiText);
         }
     #endif //MEDIAINFO_IBIUSAGE
 
@@ -2463,21 +2449,21 @@ void File__ReferenceFilesHelper::Read_Buffer_Unsynched()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
-Ztring Duration_Milliseconds2String(int64u DurationM)
+static string Duration_Milliseconds2String(int64u DurationM)
 {
-    Ztring DurationS;
-    DurationS+=L'0'+(Char)(DurationM/(10*60*60*1000)); DurationM%=10*60*60*1000;
-    DurationS+=L'0'+(Char)(DurationM/(   60*60*1000)); DurationM%=   60*60*1000;
-    DurationS+=L':';
-    DurationS+=L'0'+(Char)(DurationM/(   10*60*1000)); DurationM%=   10*60*1000;
-    DurationS+=L'0'+(Char)(DurationM/(      60*1000)); DurationM%=      60*1000;
-    DurationS+=L':';
-    DurationS+=L'0'+(Char)(DurationM/(      10*1000)); DurationM%=      10*1000;
-    DurationS+=L'0'+(Char)(DurationM/(         1000)); DurationM%=         1000;
-    DurationS+=L'.';
-    DurationS+=L'0'+(Char)(DurationM/(          100)); DurationM%=          100;
-    DurationS+=L'0'+(Char)(DurationM/(           10)); DurationM%=           10;
-    DurationS+=L'0'+(Char)(DurationM);
+    string DurationS;
+    DurationS+='0'+(char)(DurationM/(10*60*60*1000)); DurationM%=10*60*60*1000;
+    DurationS+='0'+(char)(DurationM/(   60*60*1000)); DurationM%=   60*60*1000;
+    DurationS+=':';
+    DurationS+='0'+(char)(DurationM/(   10*60*1000)); DurationM%=   10*60*1000;
+    DurationS+='0'+(char)(DurationM/(      60*1000)); DurationM%=      60*1000;
+    DurationS+=':';
+    DurationS+='0'+(char)(DurationM/(      10*1000)); DurationM%=      10*1000;
+    DurationS+='0'+(char)(DurationM/(         1000)); DurationM%=         1000;
+    DurationS+='.';
+    DurationS+='0'+(char)(DurationM/(          100)); DurationM%=          100;
+    DurationS+='0'+(char)(DurationM/(           10)); DurationM%=           10;
+    DurationS+='0'+(char)(DurationM);
     return DurationS;
 }
 size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
@@ -2509,17 +2495,17 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                     FileName=MI->File_Name;
 
                                 MediaInfo_Internal MI2;
-                                MI2.Option(__T("File_KeepInfo"), __T("1"));
-                                Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T(""));
-                                Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-                                MI2.Option(__T("ParseSpeed"), __T("0"));
-                                MI2.Option(__T("Demux"), Ztring());
+                                MI2.Option("File_KeepInfo", "1");
+                                const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
+                                const string Demux_Save=MI2.Option("Demux_Get");
+                                MI2.Option("ParseSpeed", "0");
+                                MI2.Option("Demux");
                                 size_t MiOpenResult=MI2.Open(FileName);
-                                MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                                MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                                MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                                MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                                 if (!MiOpenResult)
                                     return (size_t)-1;
-                                Duration=MI2.Get(Stream_General, 0, General_Duration).To_float64()/1000;
+                                Duration=MI2.Retrieve(Stream_General, 0, General_Duration).To_float64()/1000;
                             }
 
                             //Time percentage
@@ -2535,15 +2521,15 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                             {
                                 if (Sequences[Sequences_Current]->MI)
                                 {
-                                    Ztring Result;
+                                    string Result;
                                     if (Sequences[Sequences_Current]->Resources.size()<=1 || DurationM<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_DTS)
                                     {
                                         Sequences[Sequences_Current]->Resources_Current=0;
                                         int64u DurationFTemp=DurationF;
                                         if (Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                             DurationFTemp+=Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                        Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                        Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), DurationS);
+                                        const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                        Result=Sequences[Sequences_Current]->MI->Option("File_Seek", DurationS);
                                     }
                                     else
                                     {
@@ -2554,8 +2540,8 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                         int64u DurationFTemp=DurationF;
                                         if (Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                             DurationFTemp+=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                        Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), DurationS);
+                                        const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", DurationS);
                                         if (Result.empty())
                                             Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                     }
@@ -2576,7 +2562,7 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                             if (Sequences[Sequences_Current]->MI)
                             {
                                 Sequences[Sequences_Current]->Resources_Current=0;
-                                Ztring Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), Ztring::ToZtring(Value));
+                                string Result=Sequences[Sequences_Current]->MI->Option("File_Seek", To_Text(Value));
                                 if (!Result.empty())
                                     HasProblem=true;
                             }
@@ -2604,17 +2590,17 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                 FileName=MI->File_Name;
 
                             MediaInfo_Internal MI2;
-                            MI2.Option(__T("File_KeepInfo"), __T("1"));
-                            Ztring ParseSpeed_Save=MI2.Option(__T("ParseSpeed_Get"), __T(""));
-                            Ztring Demux_Save=MI2.Option(__T("Demux_Get"), __T(""));
-                            MI2.Option(__T("ParseSpeed"), __T("0"));
-                            MI2.Option(__T("Demux"), Ztring());
+                            MI2.Option("File_KeepInfo", "1");
+                            const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
+                            const string Demux_Save=MI2.Option("Demux_Get");
+                            MI2.Option("ParseSpeed", "0");
+                            MI2.Option("Demux");
                             size_t MiOpenResult=MI2.Open(FileName);
-                            MI2.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                            MI2.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                            MI2.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                            MI2.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                             if (!MiOpenResult)
                                 return (size_t)-1;
-                            Duration=MI2.Get(Stream_General, 0, General_Duration).To_float64()/1000;
+                            Duration=MI2.Retrieve(Stream_General, 0, General_Duration).To_float64()/1000;
                         }
 
                         //Time percentage
@@ -2628,15 +2614,15 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                         {
                             if (Sequences[Sequences_Current]->MI)
                             {
-                                Ztring Result;
+                                string Result;
                                 if (Sequences[Sequences_Current]->Resources.size()<2 || Duration<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_DTS)
                                 {
                                     Sequences[Sequences_Current]->Resources_Current=0;
                                     int64u DurationFTemp=DurationF;
                                     if (Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         DurationFTemp+=Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                    Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                    Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), DurationS);
+                                    const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                    Result=Sequences[Sequences_Current]->MI->Option("File_Seek", DurationS);
                                 }
                                 else
                                 {
@@ -2647,8 +2633,8 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                     int64u DurationFTemp=DurationF;
                                     if (Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         DurationFTemp+=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream/1000000; // From nanoseconds to milliseconds
-                                    Ztring DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
-                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), DurationS);
+                                    const string DurationS=Duration_Milliseconds2String((int64u)DurationFTemp);
+                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", DurationS);
                                     if (Result.empty())
                                         Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                 }
@@ -2672,15 +2658,15 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                         {
                             if (Sequences[Sequences_Current]->MI)
                             {
-                                Ztring Result;
+                                string Result;
                                 if (Sequences[Sequences_Current]->Resources.size()<2 || Value<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_DTS)
                                 {
                                     Sequences[Sequences_Current]->Resources_Current=0;
                                     int64u ValueTemp=Value;
                                     if (Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         ValueTemp+=Sequences[Sequences_Current]->MI->Config.Demux_Offset_DTS_FromStream;
-                                    Ztring Time; Time.Duration_From_Milliseconds(ValueTemp/1000000);
-                                    Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), Time);
+                                    const string Time=To_Text_Duration(ValueTemp/1000000);
+                                    Result=Sequences[Sequences_Current]->MI->Option("File_Seek", Time);
                                 }
                                 else
                                 {
@@ -2691,8 +2677,8 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                     int64u ValueTemp=Value;
                                     if (Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream!=(int64u)-1)
                                         ValueTemp+=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Config.Demux_Offset_DTS_FromStream;
-                                    Ztring Time; Time.Duration_From_Milliseconds(ValueTemp/1000000);
-                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), Time);
+                                    const string Time=To_Text_Duration(ValueTemp/1000000);
+                                    Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", Time);
                                     if (Result.empty())
                                         Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                 }
@@ -2721,11 +2707,11 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                         {
                             if (Sequences[Sequences_Current]->MI)
                             {
-                                    Ztring Result;
+                                    string Result;
                                     if (Sequences[Sequences_Current]->Resources.size()<2 || Value<Sequences[Sequences_Current]->Resources[1]->Demux_Offset_Frame)
                                     {
                                         Sequences[Sequences_Current]->Resources_Current=0;
-                                        Result=Sequences[Sequences_Current]->MI->Option(__T("File_Seek"), __T("Frame=")+Ztring::ToZtring(Value));
+                                        Result=Sequences[Sequences_Current]->MI->Option("File_Seek", "Frame="+To_Text(Value));
                                     }
                                     else
                                     {
@@ -2733,7 +2719,7 @@ size_t File__ReferenceFilesHelper::Seek (size_t Method, int64u Value, int64u ID)
                                         while (Resources_Current_Temp<Sequences[Sequences_Current]->Resources.size() && Value>=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->Demux_Offset_Frame)
                                             Resources_Current_Temp++;
                                         Resources_Current_Temp--;
-                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option(__T("File_Seek"), __T("Frame=")+Ztring::ToZtring(Value-Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->Demux_Offset_Frame));
+                                        Result=Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->MI->Option("File_Seek", "Frame="+To_Text(Value-Sequences[Sequences_Current]->Resources[Resources_Current_Temp]->Demux_Offset_Frame));
                                         if (Result.empty())
                                             Sequences[Sequences_Current]->Resources_Current=Resources_Current_Temp;
                                     }

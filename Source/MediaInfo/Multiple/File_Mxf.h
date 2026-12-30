@@ -117,8 +117,8 @@ protected :
     void Streams_Finish_Descriptor (const int128u DescriptorUID, const int128u PackageUID);
     void Streams_Finish_Locator (const int128u DescriptorUID, const int128u LocatorUID);
     void Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int64u PreCharge, int64u RollOut);
-    void Streams_Finish_Component (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence);
-    void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const Ztring& TrackName);
+    void Streams_Finish_Component (const int128u ComponentUID, const Variant& EditRate_Exact, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence);
+    void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const std::string& TrackName);
     void Streams_Finish_Component_ForAS11 (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin);
     void Streams_Finish_Identification (const int128u IdentificationUID);
     void Streams_Finish_CommercialNames ();
@@ -712,10 +712,10 @@ protected :
     void PHDRSimplePayloadSID();
 
     //Basic types
-    void Get_Rational(float64 &Value);
+    void Get_Rational(float64 &Value, Variant* Exact=nullptr);
     void Skip_Rational();
     void Info_Rational();
-    void Get_Timestamp (Ztring &Value);
+    void Get_Timestamp (std::string &Value);
     void Skip_Timestamp();
     void Info_Timestamp();
     void Get_UMID       (int256u &Value, const char* Name);
@@ -726,7 +726,7 @@ protected :
     void Get_BER(int64u &Value, const char* Name);
     int32u          Value_UInt;
     int128u         Value_UUID;
-    Ztring          Value_String;
+    std::string          Value_String;
     vector<int128u> Value_UUIDVector;
     #if MEDIAINFO_TRACE
     #define Info_UL(_INFO, _NAME, _PARAM) int128u _INFO; Get_UL(_INFO, _NAME, _PARAM)
@@ -752,15 +752,18 @@ protected :
         {
             return RoundedTimecodeBase && StartTimecode != (int64u)-1;
         }
-        float64 Get_TimeCode_StartTimecode_Temp(const int64u& File_IgnoreEditsBefore, bool Is1001=false) const
+        //Exact, in milliseconds
+        Variant Get_TimeCode_StartTimecode_ms(const int64u& File_IgnoreEditsBefore, bool Is1001=false) const
         {
             if (RoundedTimecodeBase)
             {
                 TimeCode TimeCode_StartTimecode_Temp((uint64_t)(StartTimecode + File_IgnoreEditsBefore), RoundedTimecodeBase - 1, TimeCode::flags().DropFrame(DropFrame).FPS1001(Is1001));
-                return TimeCode_StartTimecode_Temp.ToSeconds();
+                if (!TimeCode_StartTimecode_Temp.IsSet())
+                    return Variant::Fraction(0, 1);
+                return Variant(TimeCode_StartTimecode_Temp.ToFrames())*(Is1001?1001:1000)/RoundedTimecodeBase;
             }
             else
-                return 0.0;
+                return Variant::Fraction(0, 1);
         }
     };
 
@@ -834,13 +837,13 @@ protected :
     //Identification
     struct identification
     {
-        Ztring CompanyName;
-        Ztring ProductName;
-        Ztring ProductVersion;
-        Ztring VersionString;
-        Ztring ToolkitVersion;
-        Ztring Platform;
-        std::map<std::string, Ztring> Infos;
+        std::string CompanyName;
+        std::string ProductName;
+        std::string ProductVersion;
+        std::string VersionString;
+        std::string ToolkitVersion;
+        std::string Platform;
+        std::map<std::string, Variant> Infos;
     };
     typedef std::map<int128u, identification> identifications; //Key is InstanceUID of identification
     identifications Identifications;
@@ -875,10 +878,11 @@ protected :
     {
         int128u Sequence;
         int32u TrackID;
-        Ztring TrackName;
+        std::string TrackName;
         int32u TrackNumber;
         float64 EditRate_Real; //Before demux adaptation
         float64 EditRate;
+        Variant EditRate_Exact; //Before demux adaptation
         int64s  Origin;
         bool   Stream_Finish_Done;
 
@@ -935,7 +939,7 @@ protected :
         size_t   StreamPos;
         size_t   StreamPos_Initial;
         parsers Parsers;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         int64u Stream_Size;
         int64u Element_Size_Constant; //Size of parsed elements if it is always the same, 0 if no element is parsed, (int64u)-1 if not constant
         int64u Element_Size_Max; //Size of the largest parsed element
@@ -1004,7 +1008,7 @@ protected :
     struct streamsize_fromelements
     {
         size_t  StreamPos;
-        Ztring  ID;
+        std::string  ID;
         int64u  StreamSize;
         float64 BitRate;
     };
@@ -1020,7 +1024,7 @@ protected :
         std::vector<int128u> SubDescriptors_Multiple; //Sub-descriptors of a Multiple Descriptor
         std::vector<int128u> Locators;
 
-        Ztring  ScanType;
+        std::string  ScanType;
         stream_t StreamKind;
         size_t   StreamPos;
         File__Analyze* Parser;
@@ -1049,7 +1053,7 @@ protected :
         int32u MaxRefLevel;
         int32u ColorRange;
         int128u ChannelAssignment;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         int16u BlockAlign;
         int32u QuantizationBits;
         int64u Duration;
@@ -1091,16 +1095,16 @@ protected :
         //MCALabelSubDescriptor specific (including SoundfieldGroupLabelSubDescriptor...)
         int128u     MCALabelDictionaryID;
         int128u     MCALinkID;
-        Ztring      MCATagSymbol;
-        Ztring      MCATagName;
-        Ztring      MCAPartitionKind;
-        Ztring      MCAPartitionNumber;
-        Ztring      MCATitle;
-        Ztring      MCATitleVersion;
-        Ztring      MCATitleSubVersion;
-        Ztring      MCAEpisode;
-        Ztring      MCAAudioContentKind;
-        Ztring      MCAAudioElementKind;
+        std::string      MCATagSymbol;
+        std::string      MCATagName;
+        std::string      MCAPartitionKind;
+        std::string      MCAPartitionNumber;
+        std::string      MCATitle;
+        std::string      MCATitleVersion;
+        std::string      MCATitleSubVersion;
+        std::string      MCAEpisode;
+        std::string      MCAAudioContentKind;
+        std::string      MCAAudioElementKind;
 
         //AudioChannelLabelSubDescriptor specific
         int128u     SoundfieldGroupLinkID;
@@ -1194,12 +1198,12 @@ protected :
         }
 		bool Is_Interlaced() const
         {
-            return ScanType==__T("Interlaced");
+            return ScanType=="Interlaced";
         }
     };
     typedef std::map<int128u, descriptor> descriptors; //Key is InstanceUID of Descriptor
     descriptors Descriptors;
-    void Descriptor_Fill(const char* Name, const Ztring& Value);
+    void Descriptor_Fill(const char* Name, const Variant& Value);
     void Descriptor_Type_Set(descriptor::type Type); //After the parsing of each item, the type is not set for a File Descriptor or a set of another type with the same Instance UID
     descriptor::type Descriptor_Type_Pending; //Type set by Descriptor_Type_Set() before the Instance UID item of the set
     bool SubDescriptor_IsDangling(const descriptors::iterator& Descriptor);
@@ -1212,7 +1216,7 @@ protected :
     //Locator
     struct locator
     {
-        Ztring      EssenceLocator;
+        std::string EssenceLocator;
         stream_t    StreamKind;
         size_t      StreamPos;
         int32u      LinkedTrackID;
@@ -1365,7 +1369,7 @@ protected :
     //Descriptive Metadata - ProductionFramework
     struct dmscheme1
     {
-        Ztring      PrimaryExtendedSpokenLanguage;
+        std::string      PrimaryExtendedSpokenLanguage;
 
         dmscheme1()
         {
@@ -1389,40 +1393,40 @@ protected :
             Type_UKDPP,
         };
         as11_type Type;
-        Ztring SeriesTitle;
-        Ztring ProgrammeTitle;
-        Ztring EpisodeTitleNumber;
-        Ztring ShimName;
+        std::string SeriesTitle;
+        std::string ProgrammeTitle;
+        std::string EpisodeTitleNumber;
+        std::string ShimName;
         int8u  AudioTrackLayout;
-        Ztring PrimaryAudioLanguage;
+        std::string PrimaryAudioLanguage;
         int8u  ClosedCaptionsPresent;
         int8u  ClosedCaptionsType;
-        Ztring ClosedCaptionsLanguage;
+        std::string ClosedCaptionsLanguage;
         int8u  ShimVersion_Major;
         int8u  ShimVersion_Minor;
         int16u PartNumber;
         int16u PartTotal;
-        Ztring ProductionNumber;
-        Ztring Synopsis;
-        Ztring Originator;
+        std::string ProductionNumber;
+        std::string Synopsis;
+        std::string Originator;
         int16u CopyrightYear;
-        Ztring OtherIdentifier;
-        Ztring OtherIdentifierType;
-        Ztring Genre;
-        Ztring Distributor;
+        std::string OtherIdentifier;
+        std::string OtherIdentifierType;
+        std::string Genre;
+        std::string Distributor;
         int32u PictureRatio_N;
         int32u PictureRatio_D;
         int8u  ThreeD;
         int8u  ThreeDType;
         int8u  ProductPlacement;
         int8u  FpaPass;
-        Ztring FpaManufacturer;
-        Ztring FpaVersion;
-        Ztring VideoComments;
-        Ztring SecondaryAudioLanguage;
-        Ztring TertiaryAudioLanguage;
+        std::string FpaManufacturer;
+        std::string FpaVersion;
+        std::string VideoComments;
+        std::string SecondaryAudioLanguage;
+        std::string TertiaryAudioLanguage;
         int8u  AudioLoudnessStandard;
-        Ztring AudioComments;
+        std::string AudioComments;
         int64u LineUpStart;
         int64u IdentClockStart;
         int16u TotalNumberOfParts;
@@ -1431,15 +1435,15 @@ protected :
         int8u  AudioDescriptionType;
         int8u  OpenCaptionsPresent;
         int8u  OpenCaptionsType;
-        Ztring OpenCaptionsLanguage;
+        std::string OpenCaptionsLanguage;
         int8u  SigningPresent;
         int8u  SignLanguage;
         int64u CompletionDate;
         int8u  TextlessElementsExist;
         int8u  ProgrammeHasText;
-        Ztring ProgrammeTextLanguage;
-        Ztring ContactEmail;
-        Ztring ContactTelephoneNumber;
+        std::string ProgrammeTextLanguage;
+        std::string ContactEmail;
+        std::string ContactTelephoneNumber;
 
         as11()
         {
@@ -1484,23 +1488,23 @@ protected :
     //Descriptive Metadata - ARRI
     struct arri_dmset
     {
-        Ztring      Name;
-        Ztring      Mime;
+        std::string      Name;
+        std::string      Mime;
         std::string Json;
     };
     typedef std::map<int128u, arri_dmset> arri_dmsets; //Key is InstanceUID of the set
     arri_dmsets ArriDmSets;
     std::vector<int128u> ArriDmSets_Order; //InstanceUIDs in file order
     std::set<int128u> ArriDmFrameworks; //InstanceUIDs
-    std::vector<std::pair<std::string, Ztring> > ArriBinaryFields;
-    std::map<std::string, Ztring> ArriClipFields;
-    std::map<int128u, std::pair<Ztring, Ztring> > ArriClipParams; //Key: InstanceUID of set, value: name and version
+    std::vector<std::pair<std::string, std::string> > ArriBinaryFields;
+    std::map<std::string, Variant> ArriClipFields;
+    std::map<int128u, std::pair<std::string, std::string> > ArriClipParams; //Key: InstanceUID of set, value: name and version
     std::vector<int128u> ArriClipParams_Order; //InstanceUIDs in file order
     std::vector<int128u> ArriClipParams_Refs; //InstanceUIDs in referenced order
-    std::map<int128u, std::map<std::string, Ztring> > ArriClipObjects; //Key: InstanceUID of LUT or color space set
+    std::map<int128u, std::map<std::string, Variant> > ArriClipObjects; //Key: InstanceUID of LUT or color space set
     std::map<int128u, std::map<std::string, int128u> > ArriClipObjectRefs; //Key: InstanceUID of LUT set
     std::vector<int128u> ArriClipLuts_Refs; //InstanceUIDs in referenced order
-    std::map<int8u, std::vector<std::pair<std::string, Ztring> > > ArriClipLooks; //Key: look index (Mini)
+    std::map<int8u, std::vector<std::pair<std::string, std::string> > > ArriClipLooks; //Key: look index (Mini)
 
     //Descriptive Metadata - Omneon
     struct dmomneonlink
@@ -1511,12 +1515,12 @@ protected :
     dmomneonlinks DMOmneonLinks;
     struct dmomneon
     {
-        Ztring      Name;
-        Ztring      Value;
+        std::string      Name;
+        std::string      Value;
     };
     typedef std::map<int128u, dmomneon> dmomneons; //Key is InstanceUID
     dmomneons DMOmneons;
-    Ztring      Name;
+    std::string      Name;
 
     //Parsers
     #if MEDIAINFO_CONFORMANCE
@@ -2000,7 +2004,7 @@ protected :
     };
     std::map<int64u, generic_stream_data_element_key> MXFGenericStreamDataElementKey; // Key is file offset
     std::vector<File__Analyze*> ToMergeLater;
-    Ztring ToMergeLater_ID; //ID of the stream of the first one
+    std::string ToMergeLater_ID; //ID of the stream of the first one
     int64u ExtraMetadata_Offset;
     std::set<int32u> ExtraMetadata_SID;
     File__Analyze* DolbyAudioMetadata;
@@ -2098,7 +2102,7 @@ protected :
 
     void Streams_Finish_Descriptor (descriptors::iterator Descriptor);
     void Streams_Finish_SoundfieldGroupLabel (const descriptor& Label, size_t StreamPos);
-    std::map<size_t, std::vector<Ztring> > ADMSoundfieldGroupLabel_Languages; //Spoken languages of the ADM soundfield groups, per audio stream
+    std::map<size_t, std::vector<std::string> > ADMSoundfieldGroupLabel_Languages; //Spoken languages of the ADM soundfield groups, per audio stream
 };
 
 } //NameSpace

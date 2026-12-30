@@ -78,7 +78,7 @@ void File_Dds::Streams_Accept()
         if (StreamKind_Last==Stream_Video)
             Fill(Stream_Video, StreamPos_Last, Video_FrameCount, Config->File_Names.size());
         if (pfFlags&0x4) //DDPF_FOURCC
-            CodecID_Fill(Ztring().From_CC4(FourCC), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Riff, Stream_Video);
+            CodecID_Fill(To_Text_CC4(FourCC), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Riff, Stream_Video);
         if (Flags&0x2) //DDSD_HEIGHT
             Fill(StreamKind_Last, 0, "Height", Height);
         if (Flags&0x4) //DDSD_WIDTH

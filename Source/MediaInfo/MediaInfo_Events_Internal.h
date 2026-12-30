@@ -8,6 +8,7 @@
 #define MediaInfo_Events_InternalH
 
 #include "MediaInfo/MediaInfo_Events.h"
+#include "MediaInfo/Variant.h"
 #include "ThirdParty/TimeCode/TimeCode.h"
 using namespace MediaInfoLib;
 
@@ -103,7 +104,7 @@ namespace MediaInfoLib
         Event_PCR=PCR;
         if (PCR!=(int64u)-1)
         {
-            string PCR_HR=Ztring().Duration_From_Milliseconds(PCR/1000000).To_UTF8();
+            string PCR_HR=To_Text_Duration(PCR/1000000);
             if (PCR_HR.size()==12)
                 MEDIAINFO_MSVC_SUPPRESS(4996) //'strcpy': This function or variable may be unsafe.
                 strcpy(Event_PCR_HR, PCR_HR.c_str());
@@ -119,7 +120,7 @@ namespace MediaInfoLib
         Event_PTS=PTS;
         if (PTS!=(int64u)-1)
         {
-            string PTS_HR=Ztring().Duration_From_Milliseconds(PTS/1000000).To_UTF8();
+            string PTS_HR=To_Text_Duration(PTS/1000000);
             if (PTS_HR.size()==12)
                 MEDIAINFO_MSVC_SUPPRESS(4996) //'strcpy': This function or variable may be unsafe.
                 strcpy(Event_PTS_HR, PTS_HR.c_str());
@@ -135,7 +136,7 @@ namespace MediaInfoLib
         Event_DTS=DTS;
         if (DTS!=(int64u)-1)
         {
-            string DTS_HR=Ztring().Duration_From_Milliseconds(DTS/1000000).To_UTF8();
+            string DTS_HR=To_Text_Duration(DTS/1000000);
             if (DTS_HR.size()==12)
                 MEDIAINFO_MSVC_SUPPRESS(4996) //'strcpy': This function or variable may be unsafe.
                 strcpy(Event_DTS_HR, DTS_HR.c_str());

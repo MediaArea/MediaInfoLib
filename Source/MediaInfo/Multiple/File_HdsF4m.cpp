@@ -67,8 +67,8 @@ bool File_HdsF4m::FileHeader_Begin()
         {
             const char* Attribute=Root->Attribute("xmlns");
             if (Attribute==NULL
-             || (Ztring().From_UTF8(Attribute)!=__T("http://ns.adobe.com/f4m/1.0")
-              && Ztring().From_UTF8(Attribute)!=__T("http://ns.adobe.com/f4m/2.0")))
+             || (strcmp(Attribute, "http://ns.adobe.com/f4m/1.0")
+              && strcmp(Attribute, "http://ns.adobe.com/f4m/2.0")))
             {
                 Reject("HdsF4m");
                 return false;
@@ -83,7 +83,7 @@ bool File_HdsF4m::FileHeader_Begin()
             #if defined(MEDIAINFO_REFERENCES_YES)
             ReferenceFiles->NamesAreUris=true;
             //Parsing main elements
-            Ztring BaseURL;
+            string BaseURL;
 
             for (XMLElement* Root_Item=Root->FirstChildElement(); Root_Item; Root_Item=Root_Item->NextSiblingElement())
             {
@@ -102,9 +102,9 @@ bool File_HdsF4m::FileHeader_Begin()
                     const char* Href=Root_Item->Attribute("href"); //Stream-level manifest
                     const char* Attribute=Root_Item->Attribute("url");
                     if (Href)
-                        Sequence->AddFileName(Ztring().From_UTF8(Href));
+                        Sequence->AddFileName(Text_FromUTF8(Href));
                     else if (Attribute)
-                        Sequence->AddFileName(Ztring().From_UTF8(Attribute)+__T("Seg1.f4f"));
+                        Sequence->AddFileName(Text_FromUTF8(Attribute)+"Seg1.f4f");
 
                     Sequence->StreamID=ReferenceFiles->Sequences_Size()+1;
                     ReferenceFiles->AddSequence(Sequence);

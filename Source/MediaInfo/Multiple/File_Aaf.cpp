@@ -297,7 +297,7 @@ void File_Aaf::Fat()
     while (Element_Offset<Element_Size)
     {
         int32u Pointer;
-        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(Ztring::ToZtring(Pointers.size()));
+        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(To_Text(Pointers.size()));
         //Pointer=LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset);
         //Element_Offset+=4;
         Pointers.push_back(Pointer);
@@ -322,7 +322,7 @@ void File_Aaf::MiniFat()
     while (Element_Offset<Element_Size)
     {
         int32u Pointer;
-        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(Ztring::ToZtring(MiniPointers.size()));
+        Get_L4 (Pointer,                                        "Pointer"); Param_Info1(To_Text(MiniPointers.size()));
         //Pointer=LittleEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset);
         //Element_Offset+=4;
         MiniPointers.push_back(Pointer);
@@ -343,7 +343,7 @@ void File_Aaf::Directory_Entry()
     //Parsing
     Element_Begin1("Directory entry");
     Element_Info1(Directory_Pos);
-    Ztring ab;
+    string ab;
     int64u Size;
     int32u SectStart;
     int8u  mse;
@@ -356,8 +356,8 @@ void File_Aaf::Directory_Entry()
     Skip_L4(                                                    mse==2?"0":"Child SID"); //Zero if stream
     Skip_L16(                                                   mse==2?"0":"clsId");//Zero if stream
     Skip_L4(                                                    "UserFlags");
-    Info_L8(CreationTime,                                       mse==2?"0":"Create time"); if (mse!=2) {Param_Info1(CreationTime?Ztring().Date_From_Milliseconds_1601(CreationTime/10000):Ztring());} //Zero if stream
-    Info_L8(ModificationTime,                                   mse==2?"0":"Modify time"); if (mse!=2) {Param_Info1(CreationTime?Ztring().Date_From_Milliseconds_1601(ModificationTime/10000):Ztring());} //Zero if stream
+    Info_L8(CreationTime,                                       mse==2?"0":"Create time"); if (mse!=2) {Param_Info1(CreationTime?To_Text_Date_1601(CreationTime/10000):string());} //Zero if stream
+    Info_L8(ModificationTime,                                   mse==2?"0":"Modify time"); if (mse!=2) {Param_Info1(CreationTime?To_Text_Date_1601(ModificationTime/10000):string());} //Zero if stream
     Get_L4 (SectStart,                                          mse==1?"0":"SectStart"); //Zero if storage
     if (SectorShift<=9)
     {
@@ -383,7 +383,7 @@ void File_Aaf::Directory_Entry()
                 Trusted_IsNot("MiniFAT root chain not valid"); //Loop in the chain
                 break;
             }
-            Param_Info1(Ztring::ToZtring(Pointers_Pos<<SectorShift));
+            Param_Info1(To_Text(Pointers_Pos<<SectorShift));
             sectsMiniStream.push_back(Pointers_Pos);
             Pointers_Pos=Pointers[Pointers_Pos];
         }
@@ -509,7 +509,7 @@ void File_Aaf::StreamElement_Parse()
     Element_Info1(Streams[Streams_Pos]->Directory_Pos);
     Element_Info1(Streams[Streams_Pos]->Name);
     int8u ByteOrder=0;
-    if (Streams[Streams_Pos]->Name==__T("properties")) //The other streams (indexes of sets and vectors, referenced properties, data) have another layout
+    if (Streams[Streams_Pos]->Name=="properties") //The other streams (indexes of sets and vectors, referenced properties, data) have another layout
         Peek_L1(ByteOrder);
     int16u Count=0;
     if (ByteOrder==0x4C) //Little endian, the big endian form (0x42) is not parsed
@@ -683,7 +683,7 @@ void File_Aaf::Locked()
 //---------------------------------------------------------------------------
 void File_Aaf::NetworkLocator()
 {
-    Ztring Data;
+    string Data;
     Get_UTF16L(xxxSize, Data,                                   "Data");
 
     #if defined(MEDIAINFO_REFERENCES_YES)

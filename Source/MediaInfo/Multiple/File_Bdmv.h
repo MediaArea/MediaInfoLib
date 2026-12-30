@@ -82,7 +82,7 @@ private :
     int16u Mpls_PlayList_number_of_SubPaths;
     int8u  stream_type;
     bool   Mpls_PlayList_IsParsed;
-    std::set<Ztring> Clip_Information_file_names;
+    std::set<std::string> Clip_Information_file_names;
 };
 
 } //NameSpace

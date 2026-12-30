@@ -174,7 +174,7 @@ void File_C2pa::Header_Parse()
                 Element_Begin1("JUMBF Private Box");
                 int32u Size3, Name3;
                 Get_B4 (Size3,                                  "Size");
-                Get_C4 (Name3,                                  "Name"); Element_Info1(Ztring::ToZtring_From_CC4(Name3));
+                Get_C4 (Name3,                                  "Name"); Element_Info1(To_Text_CC4(Name3));
                 if (false) {
                 }
                 else if (Size3 >= 8) {
@@ -189,20 +189,20 @@ void File_C2pa::Header_Parse()
             if (static_cast<int32u>(UUID.hi) == 0x00110010 && UUID.lo == 0x800000aa00389b71) {
                 auto Code = static_cast<int32u>(UUID.hi >> 32);
                 --Element_Level;
-                Element_Name(__T("JUMBF Box - ISO - ") + Ztring::ToZtring_From_CC4(Code));
+                Element_Name1("JUMBF Box - ISO - " + To_Text_CC4(Code));
                 ++Element_Level;
                 Header_Fill_Code(ISO(Code));
             }
             else {
                 --Element_Level;
-                Element_Name(__T("JUMBF Box - ") + Ztring().From_UUID(UUID));
+                Element_Name1("JUMBF Box - " + To_Text_UUID(UUID));
                 ++Element_Level;
-                Header_Fill_Code(Name, Ztring().From_UUID(UUID));
+                Header_Fill_Code2(Name, To_Text_UUID(UUID));
             }
         }
     }
     if (!IsExtended) {
-        Header_Fill_Code(Name, Ztring::ToZtring_From_CC4(Name));
+        Header_Fill_Code2(Name, To_Text_CC4(Name));
     }
     Header_Fill_Size(Size);
 }

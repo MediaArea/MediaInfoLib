@@ -375,7 +375,7 @@ void File_Mpega::Streams_Fill()
     {
         //How much kinds of bitrates?
         if (BitRate_Count.size()>1)
-            BitRate_Mode=__T("VBR");
+            BitRate_Mode="VBR";
     }
 
     Fill(Stream_Audio, 0, Audio_Format_Version, Mpega_Format_Profile_Version[ID]);
@@ -395,8 +395,8 @@ void File_Mpega::Streams_Fill()
         Fill(Stream_Audio, 0, Audio_Format_Settings, Mpega_Emphasis[emphasis]);
         Fill(Stream_Audio, 0, Audio_Format_Settings_Emphasis, Mpega_Emphasis[emphasis]);
     }
-    Fill(Stream_Audio, 0, Audio_Codec, Ztring(Mpega_Version[ID])+Ztring(Mpega_Layer[layer]));
-    Fill(Stream_Audio, 0, Audio_Codec_String, Ztring(Mpega_Version_String[ID])+Ztring(Mpega_Layer_String[layer]), true);
+    Fill(Stream_Audio, 0, Audio_Codec, string(Mpega_Version[ID])+Mpega_Layer[layer]);
+    Fill(Stream_Audio, 0, Audio_Codec_String, string(Mpega_Version_String[ID])+Mpega_Layer_String[layer], true);
     Fill(Stream_Audio, 0, Audio_SamplingRate, Mpega_SamplingRate[ID][sampling_frequency]);
     if (mode<4)
     {
@@ -405,9 +405,9 @@ void File_Mpega::Streams_Fill()
     }
 
     //Bitrate, if CBR
-    if (VBR_Frames==0 && BitRate_Mode!=__T("VBR"))
+    if (VBR_Frames==0 && BitRate_Mode!="VBR")
     {
-        BitRate_Mode=__T("CBR");
+        BitRate_Mode="CBR";
         BitRate=Mpega_BitRate[ID][layer][bitrate_index]*1000;
         Fill(Stream_General, 0, General_OverallBitRate, BitRate);
         Fill(Stream_Audio, 0, Audio_BitRate, BitRate);
@@ -424,7 +424,7 @@ void File_Mpega::Streams_Fill()
     Fill(Stream_Audio, 0, Audio_BitRate_Nominal, BitRate_Nominal);
 
     #if MEDIAINFO_ADVANCED
-        if (!IsSub && !VBR_Frames && !VBR_FileSize && BitRate_Mode==__T("VBR") && ID<4 && sampling_frequency<4 && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate) && Config->File_RiskyBitRateEstimation_Get())
+        if (!IsSub && !VBR_Frames && !VBR_FileSize && BitRate_Mode=="VBR" && ID<4 && sampling_frequency<4 && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate) && Config->File_RiskyBitRateEstimation_Get())
         {
             size_t Divider;
             if (ID==3 && layer==3) //MPEG 1 layer 1
@@ -493,7 +493,7 @@ void File_Mpega::Streams_Finish()
     if (VBR_Frames==0)
     {
         if (BitRate_Count.size()>1)
-            BitRate_Mode=__T("VBR");
+            BitRate_Mode="VBR";
     }
 
     //Bitrate calculation if VBR
@@ -524,7 +524,7 @@ void File_Mpega::Streams_Finish()
             if (ID<4 && sampling_frequency<4)
                 BitRate=float32_int32s(FrameLength*Mpega_SamplingRate[ID][sampling_frequency]/Divider);
         }
-        BitRate_Mode=(VBR_Frames_IsCbr?__T("CBR"):__T("VBR"));
+        BitRate_Mode=(VBR_Frames_IsCbr?"CBR":"VBR");
     }
     //if (BitRate_Count.size()>1)
     //{
@@ -558,12 +558,11 @@ void File_Mpega::Streams_Finish()
         Encoded_Library_Guess();
     if (!Encoded_Library.empty())
     {
-        Ztring Encoded_LibraryZ;
-        Encoded_LibraryZ.From_UTF8(Encoded_Library.c_str());
-        if (Encoded_LibraryZ.empty())
-            Encoded_LibraryZ.From_ISO_8859_1(Encoded_Library.c_str());
-        Fill(Stream_General, 0, General_Encoded_Library, Encoded_LibraryZ, true);
-        Fill(Stream_Audio, 0, Audio_Encoded_Library, Encoded_LibraryZ, true);
+        string Encoded_Library_Text=Text_FromUTF8(Encoded_Library.c_str());
+        if (Encoded_Library_Text.empty())
+            Encoded_Library_Text=Text_FromISO_8859_1(Encoded_Library.c_str(), Unlimited);
+        Fill(Stream_General, 0, General_Encoded_Library, Encoded_Library_Text, true);
+        Fill(Stream_Audio, 0, Audio_Encoded_Library, Encoded_Library_Text, true);
         Fill(Stream_Audio, 0, Audio_Encoded_Library_Settings, Encoded_Library_Settings, true);
     }
 
@@ -583,7 +582,7 @@ void File_Mpega::Streams_Finish()
         Fill(Stream_Audio, 0, Audio_Duration, Duration, 0, true);
         // Only use PTS-based frame count calculation if FrameCount is not already known 
         // (e.g., from VBR_Frames/Info tag).
-        if (FrameCount==0 && Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)==__T("CBR") && ID<4 && sampling_frequency<4)
+        if (FrameCount==0 && Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && ID<4 && sampling_frequency<4)
         {
             int16u Samples;
             if (ID==3 && layer==3) //MPEG 1 layer 1
@@ -598,7 +597,7 @@ void File_Mpega::Streams_Finish()
         }
     }
 
-    if (FrameCount==0 && VBR_FileSize && Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)==__T("CBR") && ID<4 && layer<4 && sampling_frequency<4 && bitrate_index<16 && Mpega_SamplingRate[ID][sampling_frequency])
+    if (FrameCount==0 && VBR_FileSize && Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && ID<4 && layer<4 && sampling_frequency<4 && bitrate_index<16 && Mpega_SamplingRate[ID][sampling_frequency])
     {
         float64 Size=((float64)Mpega_Coefficient[ID][layer]*Mpega_BitRate[ID][layer][bitrate_index]*1000/Mpega_SamplingRate[ID][sampling_frequency])*Mpega_SlotSize[layer];
         if (Size)
@@ -648,7 +647,7 @@ void File_Mpega::Streams_Finish()
 
             //Update OverallBitRate after duration recalculation for CBR files
             //This ensures OverallBitRate matches Audio_BitRate for CBR files
-            if (Retrieve(Stream_Audio, 0, Audio_BitRate_Mode)==__T("CBR") && BitRate>0)
+            if (Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && BitRate>0)
             {
                 Fill(Stream_General, 0, General_OverallBitRate, BitRate, 10, true);
             }
@@ -1732,7 +1731,7 @@ void File_Mpega::Header_Encoders_Lame()
         Skip_B4(                                                "Peak signal amplitude");
         Skip_B2(                                                "Radio Replay Gain");
         Skip_B2(                                                "Audiophile Replay Gain");
-        Get_B1 (EncodingFlags,                                  "Encoding Flags"); Param_Info1(Ztring(__T("ATH Type="))+Ztring::ToZtring(Flags&0x0F));
+        Get_B1 (EncodingFlags,                                  "Encoding Flags"); Param_Info1(std::string("ATH Type=")+To_Text(Flags&0x0F));
             Skip_Flags(EncodingFlags, 4,                        "nspsytune");
             Skip_Flags(EncodingFlags, 5,                        "nssafejoint");
             Skip_Flags(EncodingFlags, 6,                        "nogap (after)");
@@ -1771,39 +1770,39 @@ void File_Mpega::Header_Encoders_Lame()
             || Encoded_Library.find("L3.9")==0)
         {
         FILLING_BEGIN();
-        Param_Info1(Ztring(__T("V "))+Ztring::ToZtring((100-Xing_Scale)/10));
-        Param_Info1(Ztring(__T("q "))+Ztring::ToZtring((100-Xing_Scale)%10));
-            Encoded_Library_Settings+=__T("-m ");
+        Param_Info1(std::string("V ")+To_Text((100-Xing_Scale)/10));
+        Param_Info1(std::string("q ")+To_Text((100-Xing_Scale)%10));
+            Encoded_Library_Settings+="-m ";
             switch(StereoMode)
             {
-                case 0 : Encoded_Library_Settings+=__T("m"); break;
-                case 1 : Encoded_Library_Settings+=__T("s"); break;
-                case 2 : Encoded_Library_Settings+=__T("d"); break;
-                case 3 : Encoded_Library_Settings+=__T("j"); break;
-                case 4 : Encoded_Library_Settings+=__T("f"); break;
-                case 5 : Encoded_Library_Settings+=__T("a"); break;
-                case 6 : Encoded_Library_Settings+=__T("i"); break;
+                case 0 : Encoded_Library_Settings+="m"; break;
+                case 1 : Encoded_Library_Settings+="s"; break;
+                case 2 : Encoded_Library_Settings+="d"; break;
+                case 3 : Encoded_Library_Settings+="j"; break;
+                case 4 : Encoded_Library_Settings+="f"; break;
+                case 5 : Encoded_Library_Settings+="a"; break;
+                case 6 : Encoded_Library_Settings+="i"; break;
                 default: ;
             }
             if (Xing_Scale<=100) //Xing_Scale is used for LAME quality
             {
                 if ((Flags&0x0F)==3 || (Flags&0x0F)==4 || (Flags&0x0F)==5 || (Flags&0x0F)==6) //VBR modes only
-                    Encoded_Library_Settings+=__T( " -V ")+Ztring::ToZtring((100-Xing_Scale)/10);
-                Encoded_Library_Settings+=__T( " -q ")+Ztring::ToZtring((100-Xing_Scale)%10);
+                    Encoded_Library_Settings+=" -V "+To_Text((100-Xing_Scale)/10);
+                Encoded_Library_Settings+=" -q "+To_Text((100-Xing_Scale)%10);
             }
             if (lowpass)
-                Encoded_Library_Settings+=(Encoded_Library_Settings.empty()?__T("--lowpass "):__T(" --lowpass "))+((lowpass%10)?Ztring::ToZtring(((float)lowpass)/10, 1):Ztring::ToZtring(lowpass/10));
+                Encoded_Library_Settings+=(Encoded_Library_Settings.empty()?"--lowpass ":" --lowpass ")+((lowpass%10)?To_Text(((float)lowpass)/10, 1):To_Text(lowpass/10));
             switch (Flags&0x0F)
             {
                 case  2 :
                 case  9 : //ABR
-                            Encoded_Library_Settings+=__T(" --abr"); break;
+                            Encoded_Library_Settings+=" --abr"; break;
                 case  3 : //VBR (old/rh)
-                            Encoded_Library_Settings+=__T(" --vbr-old"); break;
+                            Encoded_Library_Settings+=" --vbr-old"; break;
                 case  4 : //VBR (new/mtrh)
-                            Encoded_Library_Settings+=__T(" --vbr-new"); break;
+                            Encoded_Library_Settings+=" --vbr-new"; break;
                 case  5 : //VBR (?/mt)
-                            Encoded_Library_Settings+=__T(" --vbr-mt"); break;
+                            Encoded_Library_Settings+=" --vbr-mt"; break;
                 default : ;
             }
             if (BitRate!=0x00 && BitRate!=0xFF)
@@ -1812,18 +1811,18 @@ void File_Mpega::Header_Encoders_Lame()
                 {
                     case  1 :
                     case  8 : //CBR
-                        Encoded_Library_Settings+=__T(" -b ")+Ztring::ToZtring(BitRate);
+                        Encoded_Library_Settings+=" -b "+To_Text(BitRate);
                         break;
                     case  2 :
                     case  9 : //ABR
-                        BitRate_Nominal.From_Number(BitRate*1000);
-                        Encoded_Library_Settings+=__T(" ")+Ztring::ToZtring(BitRate);
+                        BitRate_Nominal=To_Text(BitRate*1000);
+                        Encoded_Library_Settings+=" "+To_Text(BitRate);
                         break;
                     case  3 : //VBR (old/rh)
                     case  4 : //VBR (new/mtrh)
                     case  5 : //VBR (?/mt)
-                        BitRate_Minimum.From_Number(BitRate*1000);
-                        Encoded_Library_Settings+=__T(" -b ")+Ztring::ToZtring(BitRate);
+                        BitRate_Minimum=To_Text(BitRate*1000);
+                        Encoded_Library_Settings+=" -b "+To_Text(BitRate);
                         break;
                     default : ;
                 }
@@ -1835,7 +1834,7 @@ void File_Mpega::Header_Encoders_Lame()
                     if (ID<4 && layer<4 && bitrate_index<16 && Mpega_BitRate[ID][layer][bitrate_index]!=0)
                     {
                         int16u FrameBitRate=Mpega_BitRate[ID][layer][bitrate_index];
-                        Encoded_Library_Settings+=__T(" -b ")+Ztring::ToZtring(FrameBitRate);
+                        Encoded_Library_Settings+=" -b "+To_Text(FrameBitRate);
                     }
                 }
                 else if ((Flags&0x0F)==2 || (Flags&0x0F)==9) // ABR modes only
@@ -1843,8 +1842,8 @@ void File_Mpega::Header_Encoders_Lame()
                     int16u PresetBitRate = PresetAndSurround&0x7FF;
                     if (PresetBitRate>=8 && PresetBitRate<=320)
                     {
-                        BitRate_Nominal.From_Number(PresetBitRate*1000);
-                        Encoded_Library_Settings+=__T(" ")+Ztring::ToZtring(PresetBitRate);
+                        BitRate_Nominal=To_Text(PresetBitRate*1000);
+                        Encoded_Library_Settings+=" "+To_Text(PresetBitRate);
                     }
                 }
             }
@@ -1855,12 +1854,12 @@ void File_Mpega::Header_Encoders_Lame()
         {
             FILLING_BEGIN();
             if (mode<4)
-                Encoded_Library_Settings+=__T("-M")+Ztring::ToZtring(mode);
+                Encoded_Library_Settings+="-M"+To_Text(mode);
             if (Xing_Scale<=150) //Valid VBR scale range; CBR files have 0xFFFFFFFF
             {
                 if (!Encoded_Library_Settings.empty())
-                    Encoded_Library_Settings+=__T(" ");
-                Encoded_Library_Settings+=__T("-V")+Ztring::ToZtring(Xing_Scale);
+                    Encoded_Library_Settings+=" ";
+                Encoded_Library_Settings+="-V"+To_Text(Xing_Scale);
             }
             FILLING_END();
         }
@@ -1965,7 +1964,7 @@ void File_Mpega::Encoded_Library_Guess()
                 }
                 else //No padding
                 {
-                    if (BitRate_Mode.find(__T("VBR"))==0) //VBR
+                    if (BitRate_Mode.find("VBR")==0) //VBR
                         Encoded_Library="FhG (fastenc)";
                     else
                         Encoded_Library="FhG (ACM or producer pro)";
@@ -1980,7 +1979,7 @@ void File_Mpega::Encoded_Library_Guess()
                 }
                 else //Joint Stereo not used
                 {
-                    if (BitRate_Mode.find(__T("VBR"))==0) //VBR
+                    if (BitRate_Mode.find("VBR")==0) //VBR
                         Encoded_Library="Lame (old)";
                     else //CBR
                     {

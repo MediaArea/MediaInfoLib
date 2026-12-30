@@ -489,7 +489,7 @@ void File_Vc3::Streams_Fill()
         if (!VBR && FrameRate && Vc3_CompressedFrameSize(CID, SPL, ALPF*(SST?2:1)))
             Fill(Stream_Video, 0, Video_BitRate, Vc3_CompressedFrameSize(CID, SPL, ALPF*(SST?2:1))*8*FrameRate, 0);
     }
-    Fill(Stream_Video, 0, Video_Format_Version, __T("Version ")+Ztring::ToZtring(HVN));
+    Fill(Stream_Video, 0, Video_Format_Version, "Version "+std::to_string(HVN));
     Fill(Stream_Video, 0, Video_Format_Profile, string(Vc3_FromCID_Profile(CID))+'@'+Vc3_FromCID_Level(CID));
     if (FFC_FirstFrame!=(int8u)-1)
         Fill(Stream_Video, 0, Video_ScanOrder, Vc3_FFC_ScanOrder[FFC_FirstFrame]);
@@ -517,14 +517,14 @@ void File_Vc3::Streams_Fill()
         if (!CLF) // YUV
             Fill(Stream_Video, 0, Video_ChromaSubsampling, (string(Vc3_SSC[SSC])+(ALP?"4":"")));
         if (PARC && PARN)
-            Fill(Stream_Video, 0, Video_PixelAspectRatio, ((float64)PARC)/PARN);
+            Fill(Stream_Video, 0, Video_PixelAspectRatio, Variant(PARC)/PARN);
     }
 
     if (!TimeCode_FirstFrame.empty())
         Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TimeCode_FirstFrame);
 
     if (FrameInfo.DUR!=(int64u)-1)
-        Fill(Stream_Video, 0, Video_FrameRate, 1000000000.0/FrameInfo.DUR, 3);
+        Fill(Stream_Video, 0, Video_FrameRate, Variant(1000000000)/FrameInfo.DUR);
 }
 
 //---------------------------------------------------------------------------
@@ -537,14 +537,14 @@ void File_Vc3::Streams_Finish()
             for (size_t StreamPos=0; StreamPos<Cdp_Parser->Count_Get(Stream_Text); StreamPos++)
             {
                 Merge(*Cdp_Parser, Stream_Text, StreamPos, StreamPos);
-                Ztring MuxingMode=Cdp_Parser->Retrieve(Stream_Text, StreamPos, "MuxingMode");
-                Fill(Stream_Text, StreamPos, "MuxingMode", __T("VC-3 / Nexio user data / ")+MuxingMode, true);
+                string MuxingMode=Cdp_Parser->Retrieve_Value(Stream_Text, StreamPos, "MuxingMode").To_UTF8();
+                Fill(Stream_Text, StreamPos, "MuxingMode", "VC-3 / Nexio user data / "+MuxingMode, true);
             }
 
-            Ztring LawRating=Cdp_Parser->Retrieve(Stream_General, 0, General_LawRating);
+            Variant LawRating=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
             if (!LawRating.empty())
                 Fill(Stream_General, 0, General_LawRating, LawRating, true);
-            Ztring Title=Cdp_Parser->Retrieve(Stream_General, 0, General_Title);
+            Variant Title=Cdp_Parser->Retrieve_Value(Stream_General, 0, General_Title);
             if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                 Fill(Stream_General, 0, General_Title, Title);
         }

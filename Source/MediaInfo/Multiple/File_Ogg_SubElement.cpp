@@ -165,7 +165,7 @@ void File_Ogg_SubElement::Streams_Fill()
     if (Parser->Count_Get(Stream_Video))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
 
         Merge(*Parser, Stream_Video,    0, 0);
 
@@ -176,7 +176,7 @@ void File_Ogg_SubElement::Streams_Fill()
     if (Parser->Count_Get(Stream_Audio))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
 
         Merge(*Parser, Stream_Audio,    0, 0);
 
@@ -199,7 +199,7 @@ void File_Ogg_SubElement::Streams_Finish()
     if (Parser->Count_Get(Stream_Video))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Video, 0, Video_Codec); //We want to keep the 4CC of AVI
 
         Merge(*Parser, Stream_Video,    0, 0);
 
@@ -210,7 +210,7 @@ void File_Ogg_SubElement::Streams_Finish()
     if (Parser->Count_Get(Stream_Audio))
     {
         //Hack - Before
-        Ztring Codec_Temp=Retrieve(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
+        Variant Codec_Temp=Retrieve_Value(Stream_Audio, 0, Audio_Codec); //We want to keep the 2CC of AVI
 
         Merge(*Parser, Stream_Audio,    0, 0);
 
@@ -320,7 +320,7 @@ void File_Ogg_SubElement::Header_Parse()
             }
         }
         //Filling
-        Header_Fill_Code(Type, Ztring::ToZtring(Type, 16));
+        Header_Fill_Code2(Type, To_Text(Type, 16));
     }
     else
         //Filling
@@ -665,16 +665,23 @@ void File_Ogg_SubElement::Identification_video()
 
     //Filling
     Stream_Prepare(Stream_Video);
-    CodecID_Fill(Ztring().From_CC4(fccHandler), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
-    Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(fccHandler));
-    Fill(Stream_Video, StreamPos_Last, Video_FrameRate, (float)10000000/(float)TimeUnit, 3);
+    CodecID_Fill(To_Text_CC4(fccHandler), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
+    Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(fccHandler));
+    if (TimeUnit)
+    {
+        float64 FrameRate=10000000/(float64)TimeUnit;
+        const float64 FrameRate_Rounded=std::floor(FrameRate+0.5);
+        if (FrameRate_Rounded && FrameRate_Rounded<=120 && std::fabs(TimeUnit-10010000/FrameRate_Rounded)<1) //TimeUnit is a count of 100 ns, e.g. 417083 or 417084 for 24000/1001
+            FrameRate=FrameRate_Rounded*1000/1001;
+        Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate, 3);
+    }
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width);
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height);
 
     //Creating the parser
          if (0);
     #if defined(MEDIAINFO_MPEG4V_YES)
-    else if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Riff, Ztring().From_CC4(fccHandler))==__T("MPEG-4 Visual"))
+    else if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Riff, To_Text_CC4(fccHandler))=="MPEG-4 Visual")
     {
         Parser=new File_Mpeg4v;
         ((File_Mpeg4v*)Parser)->FrameIsAlwaysComplete=true;
@@ -710,8 +717,8 @@ void File_Ogg_SubElement::Identification_audio()
 
     //Filling
     Stream_Prepare(Stream_Audio);
-    Ztring Codec; Codec.From_CC4(fccHandler);
-    Codec.TrimLeft(__T('0'));
+    string Codec=To_Text_CC4(fccHandler);
+    Text_TrimLeft(Codec, '0');
     CodecID_Fill(Codec, Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
     Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Codec);
     if (AvgBytesPerSec<0x80000000) //This is a signed value, and negative values are not OK
@@ -723,7 +730,7 @@ void File_Ogg_SubElement::Identification_audio()
     //Creating the parser
          if (0);
     #if defined(MEDIAINFO_MPEGA_YES)
-    else if (MediaInfoLib::Config.Codec_Get(Codec, InfoCodec_KindofCodec).find(__T("MPEG-"))==0)
+    else if (MediaInfoLib::Config.Codec_Get(Codec, InfoCodec_KindofCodec).find("MPEG-")==0)
     {
         Parser=new File_Mpega;
     }
@@ -885,7 +892,7 @@ void File_Ogg_SubElement::Comment()
         Stream_Prepare(Stream_Image);
         Merge(Vorbis, Stream_Image, i, StreamPos_Last);
         string MuxingMode = "Vorbis Comment";
-        const auto& MuxingMode2 = Retrieve(Stream_Image, StreamPos_Last, Image_MuxingMode).To_UTF8();
+        const auto& MuxingMode2 = Retrieve_Value(Stream_Image, StreamPos_Last, Image_MuxingMode).To_UTF8();
         if (!MuxingMode2.empty()) {
             MuxingMode += " / ";
             MuxingMode += MuxingMode2;

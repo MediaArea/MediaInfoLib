@@ -900,23 +900,24 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
         //fixed_frame_rate_flag equal to 0 only means that no constraint is signaled (e.g. default x264 output), not that the frame rate varies
         if (vui_parameters->flags[timing_info_present_flag] && vui_parameters->flags[fixed_frame_rate_flag] && vui_parameters->time_scale && vui_parameters->num_units_in_tick)
         {
-            FrameRate = (float32)vui_parameters->time_scale / vui_parameters->num_units_in_tick / (seq_parameter_set_Item->frame_mbs_only_flag ? 2 : ((seq_parameter_set_Item->pic_order_cnt_type == 2 && Structure_Frame / 2 > Structure_Field) ? 1 : 2)) / FrameRate_Divider;
-            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate);
+            const Variant FrameRate_Exact=Variant(vui_parameters->time_scale)/vui_parameters->num_units_in_tick/(seq_parameter_set_Item->frame_mbs_only_flag ? 2 : ((seq_parameter_set_Item->pic_order_cnt_type == 2 && Structure_Frame / 2 > Structure_Field) ? 1 : 2))/FrameRate_Divider;
+            FrameRate=FrameRate_Exact;
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRate_Exact);
         }
 
         if (vui_parameters->sar_width && vui_parameters->sar_height)
         {
-            auto PixelAspectRatio = ((float32)vui_parameters->sar_width) / vui_parameters->sar_height;
-            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, 3, true);
+            const Variant PixelAspectRatio=Variant(vui_parameters->sar_width)/vui_parameters->sar_height;
+            Fill(Stream_Video, 0, Video_PixelAspectRatio, PixelAspectRatio, true);
             if (Width && Height)
-                Fill(Stream_Video, 0, Video_DisplayAspectRatio, Width*PixelAspectRatio/Height, 3, true); //More precise
+                Fill(Stream_Video, 0, Video_DisplayAspectRatio, PixelAspectRatio*Width/Height, true); //Exact
         }
 
         if (vui_parameters->chroma_sample_loc_type_top_field != (int32u)-1)
         {
-            Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(vui_parameters->chroma_sample_loc_type_top_field));
+            Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters->chroma_sample_loc_type_top_field));
             if (vui_parameters->chroma_sample_loc_type_bottom_field != (int32u)-1 && vui_parameters->chroma_sample_loc_type_bottom_field != vui_parameters->chroma_sample_loc_type_top_field)
-                Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(vui_parameters->chroma_sample_loc_type_bottom_field));
+                Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(vui_parameters->chroma_sample_loc_type_bottom_field));
         }
 
         //Colour description
@@ -1112,7 +1113,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
             }
         }
         Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP_Detect(PictureTypes));
-        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && FrameRate && FrameSizes.size()==1)
+        if (Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && FrameRate && FrameSizes.size()==1)
         {
             Fill(Stream_Video, 0, Video_BitRate, FrameSizes.begin()->first*FrameRate*8, 0);
             Fill(Stream_Video, 0, Video_BitRate_Mode, "CBR");
@@ -1146,8 +1147,8 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
     {
         if (IsFirst) //Summary of the settings, from the first sequence parameter set
         {
-            Fill(Stream_Video, 0, Video_Format_Settings, Ztring::ToZtring(seq_parameter_set_Item->max_num_ref_frames)+__T(" Ref Frames"));
-            Fill(Stream_Video, 0, Video_Codec_Settings, Ztring::ToZtring(seq_parameter_set_Item->max_num_ref_frames)+__T(" Ref Frames"));
+            Fill(Stream_Video, 0, Video_Format_Settings, std::to_string(seq_parameter_set_Item->max_num_ref_frames)+" Ref Frames");
+            Fill(Stream_Video, 0, Video_Codec_Settings, std::to_string(seq_parameter_set_Item->max_num_ref_frames)+" Ref Frames");
         }
         Fill(Stream_Video, 0, Video_Format_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);
         Fill(Stream_Video, 0, Video_Codec_Settings_RefFrames, seq_parameter_set_Item->max_num_ref_frames);
@@ -1171,7 +1172,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
 void File_Avc::Streams_Fill_subset(const std::vector<seq_parameter_set_struct*>::iterator seq_parameter_set_Item)
 {
     auto Profile=Avc_profile_level_string((*seq_parameter_set_Item)->profile_idc, (*seq_parameter_set_Item)->level_idc, (*seq_parameter_set_Item)->constraint_set_flags);
-    Ztring Profile_Base=Retrieve(Stream_Video, 0, Video_Format_Profile);
+    Variant Profile_Base=Retrieve_Value(Stream_Video, 0, Video_Format_Profile);
     Fill(Stream_Video, 0, Video_Format_Profile, Profile, true, true);
     if (!Profile_Base.empty())
         Fill(Stream_Video, 0, Video_Format_Profile, Profile_Base);
@@ -1832,7 +1833,7 @@ void File_Avc::Header_Parse()
     //Filling
     #if MEDIAINFO_TRACE
         if (Trace_Activated)
-            Header_Fill_Code(nal_unit_type, Ztring().From_CC1(nal_unit_type));
+            Header_Fill_Code2(nal_unit_type, To_Text_CC1(nal_unit_type));
         else
     #endif //MEDIAINFO_TRACE
             Header_Fill_Code(nal_unit_type);
@@ -1931,7 +1932,7 @@ void File_Avc::Data_Parse()
     //Zeroes, see Header_Parse()
     if (Element_Code==(int64u)-2)
     {
-        Element_Info1C(Trace_Activated, Ztring::ToZtring(Element_Size/(lengthSizeMinusOne+2))+__T(" NAL units of size 0"));
+        Element_Info1C(Trace_Activated, To_Text(Element_Size/(lengthSizeMinusOne+2))+" NAL units of size 0");
         Skip_XX(Element_Size,                                   "Data");
         return;
     }
@@ -2433,7 +2434,7 @@ void File_Avc::slice_header()
                         Trusted_IsNot("Problem in temporal references");
                         return;
                     }
-                    Element_Info1(__T("Offset of ")+Ztring::ToZtring(ToInsert));
+                    Element_Info1("Offset of "+To_Text(ToInsert));
                     TemporalReferences.insert(TemporalReferences.begin()+Base, ToInsert, NULL);
                     TemporalReferences_Offset+=ToInsert;
                     TemporalReferences_Offset_pic_order_cnt_lsb_Last += ToInsert;
@@ -2589,7 +2590,7 @@ void File_Avc::slice_header()
                 }
                 if (IFrame_Count<=1 && TC_Current.IsSet())
                 {
-                    TimeCode TC_Previous(Retrieve(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
+                    TimeCode TC_Previous(Retrieve_Value(Stream_Video, 0, Video_TimeCode_FirstFrame).To_UTF8(), TC_Current.GetFramesMax());
                     if (!TC_Previous.IsSet() || TC_Current<TC_Previous)
                         Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TC_Current.ToString(), true, true);
                     TC_Current=TimeCode();
@@ -2742,23 +2743,23 @@ void File_Avc::slice_header()
             if (Trace_Activated)
             {
                 Element_Info1(TemporalReferences_Offset_pic_order_cnt_lsb_Last);
-                Element_Info1((((*seq_parameter_set_Item)->frame_mbs_only_flag || !field_pic_flag)?__T("Frame "):(bottom_field_flag?__T("Field (Bottom) "):__T("Field (Top) ")))+Ztring::ToZtring(Frame_Count));
+                Element_Info1((((*seq_parameter_set_Item)->frame_mbs_only_flag || !field_pic_flag)?"Frame ":(bottom_field_flag?"Field (Bottom) ":"Field (Top) "))+To_Text(Frame_Count));
                 if (slice_type<9)
-                    Element_Info1(__T("slice_type ")+Ztring().From_UTF8(Avc_slice_type[slice_type]));
-                Element_Info1(__T("frame_num ")+Ztring::ToZtring(frame_num));
+                    Element_Info1("slice_type "+Text_FromUTF8(Avc_slice_type[slice_type]));
+                Element_Info1("frame_num "+To_Text(frame_num));
                 if ((*seq_parameter_set_Item)->vui_parameters && (*seq_parameter_set_Item)->vui_parameters->flags[fixed_frame_rate_flag])
                 {
                     if (FrameInfo.PCR!=(int64u)-1)
-                        Element_Info1(__T("PCR ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PCR)/1000000)));
+                        Element_Info1("PCR "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PCR)/1000000)));
                     if (FrameInfo.DTS!=(int64u)-1)
-                        Element_Info1(__T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+                        Element_Info1("DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
                     if (FrameInfo.PTS!=(int64u)-1)
-                        Element_Info1(__T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+                        Element_Info1("PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
                 }
                 if ((*seq_parameter_set_Item)->pic_order_cnt_type==0)
-                    Element_Info1(__T("pic_order_cnt_lsb ")+Ztring::ToZtring(pic_order_cnt_lsb));
+                    Element_Info1("pic_order_cnt_lsb "+To_Text(pic_order_cnt_lsb));
                 if (first_mb_in_slice)
-                    Element_Info1(__T("first_mb_in_slice ")+Ztring::ToZtring(first_mb_in_slice));
+                    Element_Info1("first_mb_in_slice "+To_Text(first_mb_in_slice));
             }
         #endif //MEDIAINFO_TRACE
 
@@ -3576,7 +3577,7 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
             Encoded_Library_Settings.clear();
             do
             {
-                size_t Options_Pos=Data.find(__T(' '), Options_Pos_Before);
+                size_t Options_Pos=Data.find(' ', Options_Pos_Before);
                 if (Options_Pos==std::string::npos)
                     Options_Pos=Data.size();
                 string option;
@@ -3599,10 +3600,10 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
                 if (option!="options:")
                 {
                     if (!Encoded_Library_Settings.empty())
-                        Encoded_Library_Settings+=__T(" / ");
-                    Encoded_Library_Settings+=Ztring().From_UTF8(option.c_str());
+                        Encoded_Library_Settings+=" / ";
+                    Encoded_Library_Settings+=Text_FromUTF8(option.c_str());
                     if (option.find("bitrate=")==0)
-                        BitRate_Nominal.From_UTF8(option.substr(8)+"000"); //After "bitrate="
+                        BitRate_Nominal=Text_FromUTF8(option.substr(8)+"000"); //After "bitrate="
                 }
             }
             while (Options_Pos_Before!=Data.size());
@@ -3622,12 +3623,12 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
                     Value.erase(Value.begin());
                 while (!Value.empty() && Value[Value.size()-1]<0x30)
                     Value.erase(Value.end()-1);
-                Encoded_Library.From_UTF8(Value.c_str());
+                Encoded_Library=Text_FromUTF8(Value.c_str());
             }
-            if (Loop==1 && Encoded_Library.find(__T("x264"))==0)
+            if (Loop==1 && Encoded_Library.find("x264")==0)
             {
-                Encoded_Library+=__T(" - ");
-                Encoded_Library+=Ztring().From_UTF8(Value.c_str());
+                Encoded_Library+=" - ";
+                Encoded_Library+=Text_FromUTF8(Value.c_str());
             }
         }
         Data_Pos_Before=Data_Pos;
@@ -3642,20 +3643,20 @@ void File_Avc::sei_message_user_data_unregistered_x264(int32u payloadSize)
     while (Data_Pos_Before!=Data.size());
 
     //Encoded_Library
-    if (Encoded_Library.find(__T("eavc "))==0)
+    if (Encoded_Library.find("eavc ")==0)
     {
-        Encoded_Library_Name=__T("eavc");
-        Encoded_Library_Version=Encoded_Library.SubString(__T("eavc "), __T(""));
+        Encoded_Library_Name="eavc";
+        Encoded_Library_Version=Text_SubString(Encoded_Library, "eavc ", "");
     }
-    else if (Encoded_Library.find(__T("x264 - "))==0)
+    else if (Encoded_Library.find("x264 - ")==0)
     {
-        Encoded_Library_Name=__T("x264");
-        Encoded_Library_Version=Encoded_Library.SubString(__T("x264 - "), __T(""));
+        Encoded_Library_Name="x264";
+        Encoded_Library_Version=Text_SubString(Encoded_Library, "x264 - ", "");
     }
-    else if (Encoded_Library.find(__T("SUPER(C) by eRightSoft "))==0)
+    else if (Encoded_Library.find("SUPER(C) by eRightSoft ")==0)
     {
-        Encoded_Library_Name=__T("SUPER(C) by eRightSoft");
-        Encoded_Library_Date=Encoded_Library.SubString(__T("2000-"), __T(" "));
+        Encoded_Library_Name="SUPER(C) by eRightSoft";
+        Encoded_Library_Date=Text_SubString(Encoded_Library, "2000-", " ");
     }
     else
         Encoded_Library_Name=Encoded_Library;
@@ -3717,7 +3718,7 @@ void File_Avc::sei_message_user_data_unregistered_bluray_MDPM(int32u payloadSize
     payloadSize--;
     string DateTime0, DateTime1, DateTime2, Model0, Model1, Model2;
     int16u MakeName=(int16u)-1;
-    Ztring IrisFNumber;
+    string IrisFNumber;
     while (payloadSize >= 5)
     {
         Element_Begin0();
@@ -3789,7 +3790,7 @@ void File_Avc::sei_message_user_data_unregistered_bluray_MDPM(int32u payloadSize
                         int16u D, N;
                         Get_B2 (D,                              "D");
                         Get_B2 (N,                              "N");
-                        IrisFNumber.From_Number(((float64)D)/N, 6);
+                        IrisFNumber=To_Text(((float64)D)/N, 6);
                         Element_Info1(IrisFNumber);
                         }
                         break;
@@ -3863,11 +3864,11 @@ void File_Avc::consumer_camera_1()
     FILLING_BEGIN();
         if (!Frame_Count)
         {
-            Ztring Settings;
-            if (ae_mode<0x0F) Settings+=__T("ae mode=")+Ztring(Dv_consumer_camera_1_ae_mode[ae_mode])+__T(", ");
-            if (wb_mode<0x08) Settings+=__T("wb mode=")+Ztring(Dv_consumer_camera_1_wb_mode[wb_mode])+__T(", ");
-            if (wb_mode<0x1F) Settings+=__T("white balance=")+Ztring(Dv_consumer_camera_1_white_balance(white_balance))+__T(", ");
-            Settings+=__T("fcm=")+Ztring(Dv_consumer_camera_1_fcm[fcm]);
+            string Settings;
+            if (ae_mode<0x0F) Settings+="ae mode="+string(Dv_consumer_camera_1_ae_mode[ae_mode])+", ";
+            if (wb_mode<0x08) Settings+="wb mode="+string(Dv_consumer_camera_1_wb_mode[wb_mode])+", ";
+            if (wb_mode<0x1F) Settings+="white balance="+string(Dv_consumer_camera_1_white_balance(white_balance))+", ";
+            Settings+="fcm="+string(Dv_consumer_camera_1_fcm[fcm]);
             Fill(Stream_Video, 0, "Camera_Settings", Settings);
         }
     FILLING_END();
@@ -3889,7 +3890,7 @@ void File_Avc::consumer_camera_2()
     Skip_S1(8,                                                  "focal length");
     Skip_S1(1,                                                  "zen");
     Info_S1(3, zoom_U,                                          "units of e-zoom");
-    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1(__T("zoom=")+Ztring().From_Number(zoom_U+((float32)zoom_U)/10, 2));
+    Info_S1(4, zoom_D,                                          "1/10 of e-zoom"); /*if (zoom_D!=0xF)*/ Param_Info1("zoom="+To_Text(zoom_U+((float32)zoom_U)/10, 2));
     BS_End();
 }
 
@@ -3920,9 +3921,9 @@ void File_Avc::sei_message_mainconcept(int32u payloadSize)
 
     if (Text.find("produced by MainConcept H.264/AVC Codec v")!=std::string::npos)
     {
-        Encoded_Library=Ztring().From_UTF8(Text).SubString(__T("produced by "), __T(" MainConcept AG"));
-        Encoded_Library_Name=__T("MainConcept H.264/AVC Codec");
-        Encoded_Library_Version= Ztring().From_UTF8(Text).SubString(__T("produced by MainConcept H.264/AVC Codec v"), __T(" (c) "));
+        Encoded_Library=Text_SubString(Text_FromUTF8(Text), "produced by ", " MainConcept AG");
+        Encoded_Library_Name="MainConcept H.264/AVC Codec";
+        Encoded_Library_Version= Text_SubString(Text_FromUTF8(Text), "produced by MainConcept H.264/AVC Codec v", " (c) ");
         Encoded_Library_Date=MediaInfoLib::Config.Library_Get(InfoLibrary_Format_MainConcept_Avc, Encoded_Library_Version, InfoLibrary_Date);
     }
 }
@@ -4989,8 +4990,7 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
                 PictureTypes.erase(TrimPos+1);
 
             //Finding the longest string
-            ZtringList List; List.Separator_Set(0, __T(" "));
-            List.Write(Ztring().From_UTF8(PictureTypes));
+            const auto List=Text_Split(PictureTypes, ' ');
             size_t MaxLength=0;
             size_t MaxLength_Pos=0;
             for (size_t Pos=0; Pos<List.size(); Pos++)
@@ -4999,7 +4999,7 @@ std::string File_Avc::GOP_Detect (std::string PictureTypes)
                     MaxLength=List[Pos].size();
                     MaxLength_Pos=Pos;
                 }
-            PictureTypes=List[MaxLength_Pos].To_UTF8();
+            PictureTypes=List.empty()?string():string(List[MaxLength_Pos]);
 
         }
     }
@@ -5116,17 +5116,19 @@ std::string File_Avc::ScanOrder_Detect (std::string ScanOrders)
                 ScanOrders.erase(TrimPos+1);
 
             //Finding the longest string
-            ZtringList List; List.Separator_Set(0, __T(" "));
-            List.Write(Ztring().From_UTF8(ScanOrders));
             size_t MaxLength=0;
             size_t MaxLength_Pos=0;
-            for (size_t Pos=0; Pos<List.size(); Pos++)
-                if (List[Pos].size()>MaxLength)
+            for (size_t Begin=0; Begin<ScanOrders.size(); )
+            {
+                const size_t End=min(ScanOrders.find(' ', Begin), ScanOrders.size());
+                if (End-Begin>MaxLength)
                 {
-                    MaxLength=List[Pos].size();
-                    MaxLength_Pos=Pos;
+                    MaxLength=End-Begin;
+                    MaxLength_Pos=Begin;
                 }
-            ScanOrders=List[MaxLength_Pos].To_UTF8();
+                Begin=End+1;
+            }
+            ScanOrders=ScanOrders.substr(MaxLength_Pos, MaxLength);
 
         }
     }

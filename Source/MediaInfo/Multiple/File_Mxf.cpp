@@ -154,7 +154,7 @@ static bool Mxf_IsSame(const int128u& A, const int128u& B)
 #endif
 
 #if defined(MEDIAINFO_IAB_YES)
-    Ztring ChannelLayout_2018_Rename(const Ztring& Channels, const Ztring& Format);
+    string ChannelLayout_2018_Rename(const string& Channels, const string& Format);
 #endif
 
 //***************************************************************************
@@ -238,7 +238,7 @@ static string Mxf_Param_Info_OrUUID(const int128u& Value, const int128u& UUID)
 {
     if (const char* Name=Mxf_Param_Info((int32u)Value.hi, Value.lo))
         return Name;
-    return Ztring().From_UUID(UUID).To_UTF8();
+    return To_Text_UUID(UUID);
 }
 
 //---------------------------------------------------------------------------
@@ -1332,11 +1332,10 @@ static string Mxf_TransferCharacteristic(const int128u Value)
         }
     }
 
-    Ztring ValueS;
-    ValueS.From_Number(Value.lo, 16);
+    string ValueS=To_Text(Value.lo, 16);
     if (ValueS.size()<16)
-        ValueS.insert(0, 16-ValueS.size(), __T('0'));
-    return ValueS.To_UTF8();
+        ValueS.insert(0, 16-ValueS.size(), '0');
+    return ValueS;
 }
 
 //---------------------------------------------------------------------------
@@ -1615,10 +1614,10 @@ static string MXF_MCALabelDictionaryID_ChannelLayout(const std::vector<int128u> 
             ToReturn+=Value;
         else
         {
-            Ztring Value; Value.From_Number(MCALabelDictionaryIDs[Pos].lo>>32, 16);
+            string Value=To_Text(MCALabelDictionaryIDs[Pos].lo>>32, 16);
             if (Value.size()<8)
-                Value.insert(0, 8-Value.size(), __T('0'));
-            ToReturn+=Value.To_UTF8();
+                Value.insert(0, 8-Value.size(), '0');
+            ToReturn+=Value;
         }
     }
 
@@ -1885,7 +1884,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_GammaforCDL(int8u Value)
         case 0x03 : return "Cine-Log";
         case 0x05 : return "BT.709";
         case 0xFF : return "";
-        default   : return Ztring::ToZtring(Value).To_UTF8();
+        default   : return To_Text(Value);
     }
 };
 
@@ -1897,7 +1896,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_NeutralDensityFilterWheelSetting
     switch(Value)
     {
         case 0x01 : return "Clear";
-        default   : return Ztring::ToZtring(Value).To_UTF8();
+        default   : return To_Text(Value);
     }
 };
 #endif //MEDIAINFO_TRACE
@@ -1912,7 +1911,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_ImageSensorReadoutMode(int8u Val
         case 0x01 : return "Interlaced frame";
         case 0x02 : return "Progressive frame";
         case 0xFF : return "Undefined";
-        default   : return Ztring::ToZtring(Value).To_UTF8();
+        default   : return To_Text(Value);
     }
 };
 
@@ -1929,11 +1928,10 @@ static string Mxf_CameraUnitAcquisitionMetadata_AutoExposureMode(int128u Value)
         case 0x0510010101050000LL : return "Shutter Priority Auto";
         default   :
                     {
-                    Ztring ValueS;
-                    ValueS.From_Number(Value.lo, 16);
+                    string ValueS=To_Text(Value.lo, 16);
                     if (ValueS.size()<16)
-                        ValueS.insert(0, 16-ValueS.size(), __T('0'));
-                    return ValueS.To_UTF8();
+                        ValueS.insert(0, 16-ValueS.size(), '0');
+                    return ValueS;
                     }
     }
 }
@@ -1949,7 +1947,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_AutoFocusSensingAreaSetting(int8
         case 0x02 : return "Full Screen Sensing Auto";
         case 0x03 : return "Multi Spot Sensing Auto";
         case 0x04 : return "Single Spot Sensing Auto";
-        default   : return Ztring::ToZtring(Value).To_UTF8();
+        default   : return To_Text(Value);
     }
 }
 
@@ -1964,7 +1962,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_ColorCorrectionFilterWheelSettin
         case 0x02 : return "Color Compensation 4300 K";
         case 0x03 : return "Color Compensation 6300 K";
         case 0x04 : return "Color Compensation 5600 K";
-        default   : return Ztring::ToZtring(Value).To_UTF8();
+        default   : return To_Text(Value);
     }
 }
 
@@ -1978,7 +1976,7 @@ static string Mxf_CameraUnitAcquisitionMetadata_AutoWhiteBalanceMode(int8u Value
         case 0x01 : return "Automatic";
         case 0x02 : return "Hold";
         case 0x03 : return "One Push";
-        default   : return Ztring::ToZtring(Value).To_UTF8();
+        default   : return To_Text(Value);
     }
 }
 
@@ -2061,7 +2059,7 @@ static string Mxf_AcquisitionMetadata_ElementName(int16u Value, bool IsSony=fals
         case 0x8117: return "ASC_CDL_V12";
         case 0x8118: return "ColorMatrix";
         case 0x811F: return "TintCorrection";
-        default:     return Ztring(Ztring::ToZtring(Value, 16)).To_UTF8();
+        default:     return To_Text(Value, 16);
     }
 }
 
@@ -2094,10 +2092,10 @@ static string Mxf_AcquisitionMetadata_Sony_CameraProcessDiscriminationCode(int16
         case 0x0103: return "F65 RAW High Frame Rate Mode released in July 2012";
         default:
                      {
-                     Ztring ValueS=Ztring::ToZtring(Value, 16);
+                     string ValueS=To_Text(Value, 16);
                      if (ValueS.size()<4)
-                         ValueS.insert(0, 4-ValueS.size(), __T('0'));
-                     return ValueS.To_UTF8();
+                         ValueS.insert(0, 4-ValueS.size(), '0');
+                     return ValueS;
                      }
     }
 };
@@ -2417,7 +2415,7 @@ void File_Mxf::Streams_Fill()
 // Minimal JSON reader, flattening to "Parent_Child" / "Parent_0_Child" names
 namespace Arri
 {
-    typedef std::vector<std::pair<std::string, Ztring> > fields;
+    typedef std::vector<std::pair<std::string, string> > fields;
 
     static void Json_Skip(const char*& p, const char* End)
     {
@@ -2561,7 +2559,7 @@ namespace Arri
                 //{"key": "a.b.Name", "value": x} pairs become Name=x
                 if (Items.size()==2 && Items[0].first==Name+"_Key" && Items[1].first==Name+"_Value")
                 {
-                    std::string Key=Items[0].second.To_UTF8();
+                    std::string Key=Items[0].second;
                     Out.push_back(std::make_pair(Json_Name(std::string(), Key.substr(Key.rfind('.')+1)), Items[1].second));
                 }
                 else
@@ -2599,7 +2597,7 @@ namespace Arri
                 if (!Json_String(p, End, Value))
                     return false;
                 if (Value.size()<=1024) //Blobs (e.g. base64 LUT data) are not displayed
-                    Out.push_back(std::make_pair(Name, Ztring().From_UTF8(Value)));
+                    Out.push_back(std::make_pair(Name, File__Analyze::Text_FromUTF8(Value)));
                 return true;
             }
             default:
@@ -2609,11 +2607,11 @@ namespace Arri
                     p++;
                 std::string Value(Start, p);
                 if (Value=="true")
-                    Out.push_back(std::make_pair(Name, Ztring(__T("Yes"))));
+                    Out.push_back(std::make_pair(Name, string("Yes")));
                 else if (Value=="false")
-                    Out.push_back(std::make_pair(Name, Ztring(__T("No"))));
+                    Out.push_back(std::make_pair(Name, string("No")));
                 else if (Value!="null")
-                    Out.push_back(std::make_pair(Name, Ztring().From_UTF8(Value)));
+                    Out.push_back(std::make_pair(Name, File__Analyze::Text_FromUTF8(Value)));
                 return !Value.empty();
             }
         }
@@ -2791,10 +2789,10 @@ void File_Mxf::Streams_Finish()
                         Count_Before[StreamKind]=Count_Get((stream_t)StreamKind);
                     Merge(*(*Parser));
 
-                    Ztring LawRating=(*Parser)->Retrieve(Stream_General, 0, General_LawRating);
+                    string LawRating=(*Parser)->Retrieve_Value(Stream_General, 0, General_LawRating).To_UTF8();
                     if (!LawRating.empty())
                         Fill(Stream_General, 0, General_LawRating, LawRating, true);
-                    Ztring Title=(*Parser)->Retrieve(Stream_General, 0, General_Title);
+                    string Title=(*Parser)->Retrieve_Value(Stream_General, 0, General_Title).To_UTF8();
                     if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
                         Fill(Stream_General, 0, General_Title, Title);
 
@@ -2857,7 +2855,7 @@ void File_Mxf::Streams_Finish()
                 if (Essence==Essences.end() || Component==Components.end() || Component->second.Duration==(int64u)-1 || !EditRate || Descriptor==Descriptors.end() || (Descriptor->second.StreamKind!=Stream_Video && Descriptor->second.StreamKind!=Stream_Audio))
                     continue;
                 const auto Wrapping=Descriptor->second.Infos.find("Format_Settings_Wrapping");
-                int64u Count=(Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.rfind(__T("Frame"), 0)==0)?Essence->second.Element_Count:0;
+                int64u Count=(Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.Text_StartsWith("Frame"))?Essence->second.Element_Count:0;
                 if (Descriptor->second.StreamKind==Stream_Video && Essence->second.Parsers.size()==1)
                 {
                     auto Count_Parser=Essence->second.Parsers[0]->Retrieve_Value(Stream_Video, 0, Video_FrameCount).To_int64u();
@@ -2905,7 +2903,7 @@ void File_Mxf::Streams_Finish()
     {
         bool IsDuplicate=false;
         for (size_t Pos2=0; Pos2<Count_Get(Stream_Other); Pos2++)
-            if (Retrieve(Stream_Other, Pos2, "TimeCode_Source")==__T("SDTI"))
+            if (Retrieve_Value(Stream_Other, Pos2, "TimeCode_Source")=="SDTI")
                 IsDuplicate=true;
         if (!IsDuplicate)
         {
@@ -2945,7 +2943,7 @@ void File_Mxf::Streams_Finish()
     if (Retrieve_IsEmpty(Stream_General, 0, "IsTruncated") && !(!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)
      && !Config->File_IgnoreEditsBefore && Config->File_IgnoreEditsAfter==(int64u)-1)
         for (const auto& Item : StreamSizes_FromElements)
-            if (Item.StreamPos<Count_Get(Stream_Video) && Retrieve(Stream_Video, Item.StreamPos, Video_ID)==Item.ID && Retrieve_IsEmpty(Stream_Video, Item.StreamPos, Video_StreamSize))
+            if (Item.StreamPos<Count_Get(Stream_Video) && Retrieve_Value(Stream_Video, Item.StreamPos, Video_ID)==Item.ID && Retrieve_IsEmpty(Stream_Video, Item.StreamPos, Video_StreamSize))
                 Fill(Stream_Video, Item.StreamPos, Video_StreamSize, Item.StreamSize);
 
     //Handling separate streams
@@ -3164,7 +3162,7 @@ void File_Mxf::Streams_Finish()
         {
             for (const auto& Elem : MXFGenericStreamDataElementKey)
             {
-                if (Elem.second.Parser && !Elem.second.IsDetected && Elem.second.Parser->Count_Get(Stream_Video) && Elem.second.Parser->Retrieve(Stream_General, 0, General_Format)==Parser->Retrieve(Stream_General, 0, General_Format))
+                if (Elem.second.Parser && !Elem.second.IsDetected && Elem.second.Parser->Count_Get(Stream_Video) && Elem.second.Parser->Retrieve_Value(Stream_General, 0, General_Format).Text_IsSame(Parser->Retrieve_Value(Stream_General, 0, General_Format)))
                     Parser->Merge(*Elem.second.Parser, Stream_Video, 0, 0);
             }
             if (!Count_Get(Stream_Video))
@@ -3221,8 +3219,8 @@ void File_Mxf::Streams_Finish()
                 if (Descriptor.second.SID == SID) {
                     for (const auto& Info : Descriptor.second.Infos) {
                         for (const auto& Stream : Streams) {
-                            const auto& Current=Retrieve(Stream.first, Stream.second, Info.first.c_str());
-                            if (Current.empty() || (!Elem.second.IsDetected && Current!=Info.second)) //Same value from several sets (e.g. one per Descriptive Metadata track) shown once
+                            const auto Current=Retrieve_Value(Stream.first, Stream.second, Info.first.c_str());
+                            if (Current.empty() || (!Elem.second.IsDetected && !Current.Text_IsSame(Info.second))) //Same value from several sets (e.g. one per Descriptive Metadata track) shown once
                                 Fill(Stream.first, Stream.second, Info.first.c_str(), Info.second);
                         }
                     }
@@ -3258,7 +3256,7 @@ void File_Mxf::Streams_Finish()
         #endif //MEDIAINFO_CONFORMANCE
         Finish(Adm);
         Merge(*Adm, Stream_Audio, 0, Adm_StreamPos);
-        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve(Stream_General, 0, General_CompliantWith));
+        Fill(Stream_General, 0, General_CompliantWith, Adm->Retrieve_Value(Stream_General, 0, General_CompliantWith));
     }
     #endif //defined(MEDIAINFO_ADM_YES)
     #if defined(MEDIAINFO_IAB_YES)
@@ -3277,14 +3275,14 @@ void File_Mxf::Streams_Finish()
             bool Adm_HasNumberOfDynamicObjects=!Retrieve_IsEmpty(Stream_Audio, Adm_StreamPos, "NumberOfDynamicObjects"); //Beds and dynamic objects are in ADM only for Dolby Atmos
             for (size_t i=Start; i<End; i++)
             {
-                const auto Field_Name=S[Stream_Audio][0][i][Info_Name].To_Ztring();
-                if (!Adm_HasNumberOfDynamicObjects && (Field_Name==__T("NumberOfDynamicObjects") || Field_Name==__T("NumberOfBeds") || Field_Name.rfind(__T("BedChannel"), 0)==0))
+                const auto Field_Name=S[Stream_Audio][0][i][Info_Name].To_UTF8();
+                if (!Adm_HasNumberOfDynamicObjects && (Field_Name=="NumberOfDynamicObjects" || Field_Name=="NumberOfBeds" || Field_Name.rfind("BedChannel", 0)==0))
                     continue;
-                const auto Field_Text_Iab=S[Stream_Audio][0][i][Info_Text].To_Ztring();
-                const auto& Field_Text_Adm=Retrieve(Stream_Audio, Adm_StreamPos, Field_Name.To_UTF8().c_str());
-                if ((Field_Text_Iab==__T("Yes") && Field_Text_Adm.empty())
-                 || (Field_Text_Iab!=__T("Yes") && Field_Text_Iab!=Field_Text_Adm && ((Field_Name.find(__T(" ChannelLayout"))==string::npos && Field_Name!=__T("BedChannelConfiguration"))
-                                                                                   || ChannelLayout_2018_Rename(Field_Text_Iab, __T("IAB"))!=ChannelLayout_2018_Rename(Field_Text_Adm, __T("ADM")))))
+                const auto Field_Text_Iab=S[Stream_Audio][0][i][Info_Text].To_UTF8();
+                const auto Field_Text_Adm=Retrieve_Value(Stream_Audio, Adm_StreamPos, Field_Name.c_str()).To_UTF8();
+                if ((Field_Text_Iab=="Yes" && Field_Text_Adm.empty())
+                 || (Field_Text_Iab!="Yes" && Field_Text_Iab!=Field_Text_Adm && ((Field_Name.find(" ChannelLayout")==string::npos && Field_Name!="BedChannelConfiguration")
+                                                                                   || ChannelLayout_2018_Rename(Field_Text_Iab, "IAB")!=ChannelLayout_2018_Rename(Field_Text_Adm, "ADM"))))
                 {
                     Fill(Stream_Audio, Adm_StreamPos, "Warnings", "Potential IAB/ADM coherency issues detected");
                     break; //Only one warning
@@ -3303,7 +3301,7 @@ void File_Mxf::Streams_Finish()
     if (DolbyAudioMetadata) //After ADM for having content inside ADM stuff
         ((File_DolbyAudioMetadata*)DolbyAudioMetadata)->Merge(*this, Adm_StreamPos);
     #if defined(MEDIAINFO_ADM_YES)
-    if (Adm && (!DolbyAudioMetadata || !((File_DolbyAudioMetadata*)DolbyAudioMetadata)->HasSegment9) && Retrieve(Stream_Audio, Adm_StreamPos, "AdmProfile_Format")==__T("Dolby Atmos Master"))
+    if (Adm && (!DolbyAudioMetadata || !((File_DolbyAudioMetadata*)DolbyAudioMetadata)->HasSegment9) && Retrieve_Value(Stream_Audio, Adm_StreamPos, "AdmProfile_Format")=="Dolby Atmos Master")
     {
         Clear(Stream_Audio, Adm_StreamPos, "AdmProfile");
         Clear(Stream_Audio, Adm_StreamPos, "AdmProfile_Format");
@@ -3426,19 +3424,17 @@ void File_Mxf::Streams_Finish()
         {
             const auto Requested=','+MediaInfoLib::Config.MxfProfile()+',';
             const auto Declared=','+MxfProfiles_Declared+',';
-            ZtringList CompliantWith;
-            CompliantWith.Separator_Set(0, __T(" / "));
-            CompliantWith.Write(Retrieve(Stream_General, 0, General_CompliantWith));
+            auto CompliantWith=Text_Split(Retrieve_Value(Stream_General, 0, General_CompliantWith).To_UTF8());
             for (size_t Pos=CompliantWith.size(); Pos--;)
             {
-                const auto Name=','+CompliantWith[Pos].To_UTF8()+',';
+                const auto Name=','+CompliantWith[Pos]+',';
                 if (Declared.find(Name)!=string::npos && Requested.find(Name)==string::npos)
                     CompliantWith.erase(CompliantWith.begin()+Pos);
             }
             if (CompliantWith.empty())
                 Clear(Stream_General, 0, General_CompliantWith);
             else
-                Fill(Stream_General, 0, General_CompliantWith, CompliantWith.Read(), true);
+                Fill(Stream_General, 0, General_CompliantWith, Text_Join(CompliantWith), true);
         }
     #endif //MEDIAINFO_CONFORMANCE
 
@@ -3489,7 +3485,7 @@ void File_Mxf::Streams_Finish()
     //Bit rates from the size of frame wrapped elements, exact so not rounded to a well known value, after the commercial names which rely on these values
     Video_BitRate_Rounding_Disabled=true;
     for (const auto& Item : StreamSizes_FromElements)
-        if (Item.StreamPos<Count_Get(Stream_Video) && Retrieve(Stream_Video, Item.StreamPos, Video_ID)==Item.ID && Retrieve_Value(Stream_Video, Item.StreamPos, Video_StreamSize).To_int64u()==Item.StreamSize)
+        if (Item.StreamPos<Count_Get(Stream_Video) && Retrieve_Value(Stream_Video, Item.StreamPos, Video_ID)==Item.ID && Retrieve_Value(Stream_Video, Item.StreamPos, Video_StreamSize).To_int64u()==Item.StreamSize)
             Fill(Stream_Video, Item.StreamPos, Video_BitRate, Item.BitRate, 0, true);
     Video_BitRate_Rounding_Disabled=false;
 }
@@ -3551,27 +3547,25 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
         return;
 
     //ID is the one of the source track, alone or with a sub ID, or with another one (channel grouping)
-    const auto ID_Match=[](const Ztring& ID, const Ztring& TrackID, Ztring& SubID)
+    const auto ID_Match=[](const string& ID, const string& TrackID, string& SubID)
     {
         if (ID==TrackID)
         {
             SubID.clear();
             return true;
         }
-        if (ID.size()<=TrackID.size() || ID.compare(0, TrackID.size(), TrackID) || ID[TrackID.size()]!=__T('-'))
+        if (ID.size()<=TrackID.size() || ID.compare(0, TrackID.size(), TrackID) || ID[TrackID.size()]!='-')
             return false;
         SubID=ID.substr(TrackID.size());
-        return SubID!=__T("-Source") && SubID!=__T("-Material"); //Time code tracks
+        return SubID!="-Source" && SubID!="-Material"; //Time code tracks
     };
-    const auto ID_Replace=[&](stream_t StreamKind, size_t StreamPos, const Ztring& From, const Ztring& To)
+    const auto ID_Replace=[&](stream_t StreamKind, size_t StreamPos, const string& From, const string& To)
     {
-        ZtringList List;
-        List.Separator_Set(0, __T(" / "));
-        List.Write(Retrieve(StreamKind, StreamPos, General_ID));
+        auto List=Text_Split(Retrieve_Value(StreamKind, StreamPos, General_ID).To_UTF8());
         bool IsChanged=false;
         for (auto& Item : List)
         {
-            Ztring SubID;
+            string SubID;
             if (ID_Match(Item, From, SubID))
             {
                 Item=To+SubID;
@@ -3581,14 +3575,14 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
         if (IsChanged)
         {
             Clear(StreamKind, StreamPos, General_ID_String);
-            Fill(StreamKind, StreamPos, General_ID, List.Read(), true);
+            Fill(StreamKind, StreamPos, General_ID, Text_Join(List), true);
         }
     };
 
     //Source tracks of the tracks of the Material Packages
     struct player_track
     {
-        Ztring ID;
+        string ID;
         float64 Duration; //In milliseconds, 0 if there is only one clip
         std::vector<int128u> TrackUIDs; //Source tracks, in order of the playlist
     };
@@ -3607,7 +3601,7 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
             if (Sequence==Components.end())
                 continue;
             player_track PlayerTrack;
-            PlayerTrack.ID=Ztring::ToZtring(Track->second.TrackID);
+            PlayerTrack.ID=To_Text(Track->second.TrackID);
             PlayerTrack.Duration=0;
             size_t Clip_Count=0;
             int64u Clip_Duration=0;
@@ -3659,7 +3653,7 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
     const auto TrackID_Get=[&](const int128u& TrackUID)
     {
         const auto Track=Tracks.find(TrackUID);
-        return Track==Tracks.end()?Ztring():Ztring::ToZtring(Track->second.TrackID);
+        return Track==Tracks.end()?string():To_Text(Track->second.TrackID);
     };
 
     //Streams to remove, with update of the positions of the next ones
@@ -3711,8 +3705,8 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
                 for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                     for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
                     {
-                        Ztring SubID;
-                        if (ID_Match(Retrieve((stream_t)StreamKind, StreamPos, General_ID), TrackID_Get(TrackUID), SubID))
+                        string SubID;
+                        if (ID_Match(Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8(), TrackID_Get(TrackUID), SubID))
                             Streams_ToErase[StreamKind].insert(StreamPos);
                     }
             }
@@ -3727,12 +3721,12 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
         {
             const auto Kind=(stream_t)StreamKind;
-            std::map<Ztring, std::vector<size_t> > Groups_Pos; //Key is the sub ID, value is the streams in order of the playlist
+            std::map<string, std::vector<size_t> > Groups_Pos; //Key is the sub ID, value is the streams in order of the playlist
             for (const auto& TrackUID : PlayerTrack.TrackUIDs)
                 for (size_t StreamPos=0; StreamPos<Count_Get(Kind); StreamPos++)
                 {
-                    Ztring SubID;
-                    if (ID_Match(Retrieve(Kind, StreamPos, General_ID), TrackID_Get(TrackUID), SubID))
+                    string SubID;
+                    if (ID_Match(Retrieve_Value(Kind, StreamPos, General_ID).To_UTF8(), TrackID_Get(TrackUID), SubID))
                         Groups_Pos[SubID].push_back(StreamPos);
                 }
             std::vector<size_t> ToErase;
@@ -3769,10 +3763,10 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
                 };
                 for (const auto Name : Names)
                 {
-                    std::vector<Ztring> Values;
+                    std::vector<string> Values;
                     for (const auto Pos : Group.second)
                     {
-                        const auto Value=Retrieve(Kind, Pos, Name);
+                        const auto Value=Retrieve_Value(Kind, Pos, Name).To_UTF8();
                         if (!Value.empty() && std::find(Values.begin(), Values.end(), Value)==Values.end())
                             Values.push_back(Value);
                     }
@@ -3780,7 +3774,7 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
                         continue;
                     auto Value=Values[0];
                     for (size_t Pos=1; Pos<Values.size(); Pos++)
-                        Value+=__T(" / ")+Values[Pos];
+                        Value+=" / "+Values[Pos];
                     Fill(Kind, Main, Name, Value, true);
                 }
 
@@ -3839,9 +3833,9 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
                 {
                     for (const auto& TrackUID : PlayerTrack.TrackUIDs)
                     {
-                        const auto ID_Before=Retrieve((stream_t)StreamKind, StreamPos, General_ID);
+                        const auto ID_Before=Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
                         ID_Replace((stream_t)StreamKind, StreamPos, TrackID_Get(TrackUID), PlayerTrack.ID);
-                        if (Retrieve((stream_t)StreamKind, StreamPos, General_ID)!=ID_Before)
+                        if (Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID)!=ID_Before)
                         {
                             IsReplaced=true;
                             break;
@@ -3852,7 +3846,7 @@ void File_Mxf::Streams_Finish_Playlists (const int128u ContentStorageUID)
                 }
                 if (!IsReplaced)
                     for (const auto& Unique : TrackIDs_Unique)
-                        ID_Replace((stream_t)StreamKind, StreamPos, Ztring::ToZtring(Unique.second.TrackID_Unique), Ztring::ToZtring(Unique.second.TrackID));
+                        ID_Replace((stream_t)StreamKind, StreamPos, To_Text(Unique.second.TrackID_Unique), To_Text(Unique.second.TrackID));
             }
     }
 }
@@ -4150,7 +4144,7 @@ void File_Mxf::HeaderMetadata_Sequence_Test()
         if (Code.lo!=Groups::Preface)
         {
             const auto Name=Mxf_Param_Info_IfAny((int32u)Code.hi, Code.lo);
-            HeaderMetadata_Errors.push_back({Offset, conformance::Mxf_Preface_WrongPosition, {{"actual", Name?string(Name):Ztring().From_UUID(Code).To_UTF8()}}});
+            HeaderMetadata_Errors.push_back({Offset, conformance::Mxf_Preface_WrongPosition, {{"actual", Name?string(Name):To_Text_UUID(Code)}}});
         }
         HeaderMetadata_Step=0;
     }
@@ -4204,7 +4198,7 @@ void File_Mxf::Streams_Finish_Conformance_HeaderMetadata ()
             }
             if (i++)
                 Result+=", ";
-            Result+=Ztring().From_UUID(Item).To_UTF8();
+            Result+=To_Text_UUID(Item);
         }
         return Result;
     };
@@ -5314,7 +5308,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         const auto Item=make_pair(Label.Scope, LinkID);
         if (Label.Package_IsKnown && !LinkIDs.insert(Item).second)
         {
-            LinkIDs_Duplicated.insert(Ztring().From_UUID(LinkID).To_UTF8());
+            LinkIDs_Duplicated.insert(To_Text_UUID(LinkID));
             Error_Count(Label);
         }
         if (Label.Kind=='S')
@@ -5347,7 +5341,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
             SoundfieldGroups_Referenced.insert(Item);
             if (LinkIDs_SoundfieldGroup.find(Item)==LinkIDs_SoundfieldGroup.end() && (Label.Package_IsKnown || LinkIDs_SoundfieldGroup_Any.find(LinkID)==LinkIDs_SoundfieldGroup_Any.end()))
             {
-                (LinkIDs_SoundfieldGroup_Any.find(LinkID)==LinkIDs_SoundfieldGroup_Any.end()?SoundfieldGroups_Missing:(LinkIDs_SoundfieldGroup_Packages.find(LinkID)==LinkIDs_SoundfieldGroup_Packages.end()?SoundfieldGroups_NoPackage:SoundfieldGroups_OtherPackage)).insert(Ztring().From_UUID(LinkID).To_UTF8());
+                (LinkIDs_SoundfieldGroup_Any.find(LinkID)==LinkIDs_SoundfieldGroup_Any.end()?SoundfieldGroups_Missing:(LinkIDs_SoundfieldGroup_Packages.find(LinkID)==LinkIDs_SoundfieldGroup_Packages.end()?SoundfieldGroups_NoPackage:SoundfieldGroups_OtherPackage)).insert(To_Text_UUID(LinkID));
                 Error_Count(Label);
             }
         }
@@ -5361,7 +5355,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
                 GroupOfSoundfieldGroups_Referenced.insert(Item);
                 if (LinkIDs_GroupOfSoundfieldGroups.find(Item)==LinkIDs_GroupOfSoundfieldGroups.end() && (Label.Package_IsKnown || LinkIDs_GroupOfSoundfieldGroups_Any.find(LinkID)==LinkIDs_GroupOfSoundfieldGroups_Any.end()))
                 {
-                    (LinkIDs_GroupOfSoundfieldGroups_Any.find(LinkID)==LinkIDs_GroupOfSoundfieldGroups_Any.end()?GroupOfSoundfieldGroups_Missing:(LinkIDs_GroupOfSoundfieldGroups_Packages.find(LinkID)==LinkIDs_GroupOfSoundfieldGroups_Packages.end()?GroupOfSoundfieldGroups_NoPackage:GroupOfSoundfieldGroups_OtherPackage)).insert(Ztring().From_UUID(LinkID).To_UTF8());
+                    (LinkIDs_GroupOfSoundfieldGroups_Any.find(LinkID)==LinkIDs_GroupOfSoundfieldGroups_Any.end()?GroupOfSoundfieldGroups_Missing:(LinkIDs_GroupOfSoundfieldGroups_Packages.find(LinkID)==LinkIDs_GroupOfSoundfieldGroups_Packages.end()?GroupOfSoundfieldGroups_NoPackage:GroupOfSoundfieldGroups_OtherPackage)).insert(To_Text_UUID(LinkID));
                     Error_Count(Label);
                 }
             }
@@ -5386,7 +5380,7 @@ void File_Mxf::Streams_Finish_Conformance_MCA ()
         int128u LinkID;
         if (Label.Kind=='C' && !Property_Get(*Label.Properties, Elements::SoundfieldGroupLinkID) && UUID_Get(Property_Get(*Label.Properties, Elements::MCATagName), LinkID) && LinkIDs_SoundfieldGroup_Any.find(LinkID)!=LinkIDs_SoundfieldGroup_Any.end())
         {
-            SoundfieldGroups_InTagName.insert(Ztring().From_UUID(LinkID).To_UTF8());
+            SoundfieldGroups_InTagName.insert(To_Text_UUID(LinkID));
             Error_Count(Label);
         }
     }
@@ -5561,7 +5555,7 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
     const auto RunIn=HeaderPartition.StreamOffset; //Byte offsets are relative to the Header Partition
 
     const auto Hex=[](int64u Value) {
-        return "0x"+Ztring::ToZtring(Value, 16).To_UTF8();
+        return "0x"+To_Text(Value, 16);
     };
     const auto Version=[](int Major, int Minor) {
         return to_string(Major)+'.'+to_string(Minor);
@@ -5824,10 +5818,10 @@ void File_Mxf::Streams_Finish_Conformance_FileFormat ()
     //Instance UIDs are unique in a Header Metadata
     const auto Set_Name=[](int64u Key) {
         const auto Name=Mxf_Param_Info_IfAny(0x02530100, Key);
-        return Name?string(Name):Ztring().From_Number(Key, 16).To_UTF8();
+        return Name?string(Name):To_Text(Key, 16);
     };
     for (const auto& Duplicate : InstanceUID_Duplicates)
-        Fill_Conformance_AtOffset(Duplicate.first, conformance::Mxf_InstanceUID_Duplicate, {{"actual", Ztring().From_UUID(Duplicate.second.InstanceUID).To_UTF8()}, {"key", Set_Name(Duplicate.second.Key)}, {"key_duplicate", Set_Name(Duplicate.second.Key_Duplicate)}});
+        Fill_Conformance_AtOffset(Duplicate.first, conformance::Mxf_InstanceUID_Duplicate, {{"actual", To_Text_UUID(Duplicate.second.InstanceUID)}, {"key", Set_Name(Duplicate.second.Key)}, {"key_duplicate", Set_Name(Duplicate.second.Key_Duplicate)}});
 }
 
 //---------------------------------------------------------------------------
@@ -5967,7 +5961,7 @@ void File_Mxf::Streams_Finish_Conformance_RiffChunks ()
             if (Parent->second.LinkedTrackID!=(int32u)-1)
                 Errors.StreamID=to_string(Parent->second.LinkedTrackID);
             else if (Count_Get(Stream_Audio)==1)
-                Errors.StreamID=Retrieve(Stream_Audio, 0, Audio_ID).To_UTF8();
+                Errors.StreamID=Retrieve_Value(Stream_Audio, 0, Audio_ID).To_UTF8();
         }
         Errors.Add(Id, std::move(Args));
         Fill_Conformance(Errors);
@@ -6626,7 +6620,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
     if (Sound->second.LinkedTrackID!=(int32u)-1)
         Errors.StreamID=Warnings.StreamID=to_string(Sound->second.LinkedTrackID);
     else if (Count_Get(Stream_Audio)==1)
-        Errors.StreamID=Warnings.StreamID=Retrieve(Stream_Audio, 0, Audio_ID).To_UTF8();
+        Errors.StreamID=Warnings.StreamID=Retrieve_Value(Stream_Audio, 0, Audio_ID).To_UTF8();
 
     //Overall Track File constraints (SMPTE ST 2067-2:2020 5.1)
     const auto& St20675=CompliantWith_St20675();
@@ -6769,7 +6763,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_St2067204 (conformance_erro
             string Programme_Name, Programme_Label;
             if (AdmContent && Title_Raw && ProgrammeID_Raw && AdmContent->audioProgramme_Get(ProgrammeID, Programme_Name, Programme_Label))
             {
-                const auto Title=Labels[i]->second.MCATitle.To_UTF8(); //Full value, not the raw one (limited in size and ISO 7)
+                const auto Title=Labels[i]->second.MCATitle; //Full value, not the raw one (limited in size and ISO 7)
                 if (!Programme_Label.empty() && Title!=Programme_Label)
                     Errors.Add(conformance::Mxf_MCATitle_MismatchAudioProgrammeLabel, {{"name", Name}, {"actual", Title}, {"expected", Programme_Label}});
                 else if (Programme_Label.empty() && Title!=Programme_Name)
@@ -7307,7 +7301,7 @@ const File_Mxf::st20675_results& File_Mxf::CompliantWith_St20675 ()
             for (size_t i=0; i<Spacings.size(); i++)
                 if ((i+1<Spacings.size() && Spacings[i]<Period-Tolerance) || Spacings[i]>Period+Tolerance)
                 {
-                    List.Add(IsTrackFile?conformance::Mxf_BodyPartitionSpacing_Wrong:conformance::Mxf_BodyPartitionSpacing_NotConstant, {{"actual", Ztring::ToZtring(Spacings[i], 3).To_UTF8()}, {"offset", EssencePartitions[i]->StreamOffset}});
+                    List.Add(IsTrackFile?conformance::Mxf_BodyPartitionSpacing_Wrong:conformance::Mxf_BodyPartitionSpacing_NotConstant, {{"actual", To_Text(Spacings[i], 3)}, {"offset", EssencePartitions[i]->StreamOffset}});
                     break;
                 }
         };
@@ -9465,7 +9459,7 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, conformance_
         {
             const auto Float=LittleEndian2float32(Value);
             if (!(Float>0))
-                Errors.Add(conformance::Mxf_ACESAttributeValue_WrongNotPositive, {{"attribute", Name}, {"actual", Ztring::ToZtring(Float, 6).To_UTF8()}});
+                Errors.Add(conformance::Mxf_ACESAttributeValue_WrongNotPositive, {{"attribute", Name}, {"actual", To_Text(Float, 6)}});
         }
     if (const auto Value=Value_Get("chromaticities"))
     {
@@ -9482,8 +9476,8 @@ void File_Mxf::Aces_Header_Check (const File__Analyze& Parser_Base, conformance_
                 Actual+=' ';
                 Expected+=' ';
             }
-            Actual+=Ztring::ToZtring(Float, 5).To_UTF8();
-            Expected+=Ztring::ToZtring(Aces[i], 5).To_UTF8();
+            Actual+=To_Text(Float, 5);
+            Expected+=To_Text(Aces[i], 5);
         }
         if (IsDifferent)
             Errors.Add(conformance::Mxf_ACESChromaticities_Wrong, {{"actual", Actual}, {"expected", Expected}});
@@ -10295,7 +10289,7 @@ void File_Mxf::CompliantWith_St2067201_Essence (const imf_image& Image, conforma
     //Bitstream
     #if defined(MEDIAINFO_IAB_YES)
         const auto Essence=Essences.find(Image.TrackNumber);
-        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Format)!=__T("IAB"))
+        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)!="IAB")
             return;
         const auto& Checks=((File_Iab*)Essence->second.Parsers[0])->Checks;
         if (!Checks.Frame_Count)
@@ -10602,7 +10596,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
     //MGA Frames
     #if defined(MEDIAINFO_MGA_YES)
         const auto Essence=Essences.find(Image.TrackNumber);
-        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Format)!=__T("MGA"))
+        if (Essence==Essences.end() || Essence->second.Parsers.size()!=1 || Essence->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)!="MGA")
             return;
         const auto& Checks=((File_Mga*)Essence->second.Parsers[0])->Checks;
         if (!Checks.Frame_Count)
@@ -10629,7 +10623,7 @@ void File_Mxf::CompliantWith_St2127 (const imf_image& Image, conformance_errors&
                 const auto Den=(float64)BigEndian2int32u(SamplingRate->data()+4)*BigEndian2int32u(Image.EditRate->data());
                 const auto Samples=Length/BlockAlign;
                 if (Num && Den && fabs(Samples-Num/Den)>=1) //Sample count is not constant with e.g. 60000/1001 edit units per second
-                    Errors.Add(conformance::Mxf_MGAAudioEssence_MismatchEditUnit, {{"actual", Samples}, {"expected", Ztring::ToZtring(Num/Den, Num/Den==floor(Num/Den)?0:3).To_UTF8()}});
+                    Errors.Add(conformance::Mxf_MGAAudioEssence_MismatchEditUnit, {{"actual", Samples}, {"expected", To_Text(Num/Den, Num/Den==floor(Num/Den)?0:3)}});
             }
         }
         if (Image.EssenceContainer.lo==0x0D01030102250100LL && !Image.IsInMultipleDescriptor && Essence->second.Mga_SeveralFramesPerElement) //Counted per complete element
@@ -10716,7 +10710,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
     #if defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
         const File_Mga::checks* Checks=nullptr;
         const auto Essence=Essences.find(Image.TrackNumber);
-        if (Essence!=Essences.end() && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Retrieve(Stream_Audio, 0, Audio_Format)==__T("MGA"))
+        if (Essence!=Essences.end() && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="MGA")
             Checks=&((File_Mga*)Essence->second.Parsers[0])->Checks;
     #endif //defined(MEDIAINFO_MGA_YES) && defined(MEDIAINFO_ADM_YES)
     map<string, size_t> Programmes_Labels; //Count of MGASoundfieldGroupLabelSubDescriptor per audioProgramme
@@ -10770,7 +10764,7 @@ void File_Mxf::CompliantWith_St2067203_Essence (const imf_image& Image, conforma
                 const auto Programme=Checks->Programmes.find(ProgrammeID);
                 if (Programme!=Checks->Programmes.end())
                 {
-                    const auto Title=Ztring().From_UTF16BE(Title_Raw->data(), Title_Raw->size()).To_UTF8();
+                    const auto Title=Text_FromUTF16BE(Title_Raw->data(), Title_Raw->size());
                     if (!Programme->second.Label.empty() && Title!=Programme->second.Label)
                         Errors.Add(conformance::Mxf_MCATitle_MismatchAudioProgrammeLabel, {{"name", Name}, {"actual", Title}, {"expected", Programme->second.Label}});
                     else if (Programme->second.Label.empty() && Title!=Programme->second.Name)
@@ -10910,12 +10904,12 @@ void File_Mxf::Streams_Finish_Conformance_References ()
         //Stream with the Track ID, else default stream
         auto StreamKind=Stream_Max;
         size_t StreamPos=0;
-        const auto TrackID=Ztring::ToZtring(Reference.TrackID);
+        const auto TrackID=To_Text(Reference.TrackID);
         for (size_t StreamKind_Pos=Stream_General+1; StreamKind_Pos<Stream_Max && StreamKind==Stream_Max; StreamKind_Pos++)
             for (size_t StreamPos_Pos=0; StreamPos_Pos<Count_Get((stream_t)StreamKind_Pos); StreamPos_Pos++)
             {
-                auto ID=Retrieve((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
-                size_t ID_Dash_Pos=ID.find(__T('-'));
+                auto ID=Retrieve_Value((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID).To_UTF8();
+                size_t ID_Dash_Pos=ID.find('-');
                 if (ID_Dash_Pos!=string::npos)
                     ID.resize(ID_Dash_Pos);
                 if (ID==TrackID)
@@ -11167,15 +11161,15 @@ void File_Mxf::Streams_Finish_Arri ()
     static const char* Order[]={"Camera Device", "Lens Device", "Recording Medium", "Slate Info", "Frame Line"};
     const size_t Order_Size=sizeof(Order)/sizeof(Order[0]);
     Arri::fields Fields;
-    std::map<Ztring, size_t> Names;
+    std::map<string, size_t> Names;
     for (size_t Rank=0; Rank<=Order_Size; Rank++)
         for (size_t Pos=0; Pos<ArriDmSets_Order.size(); Pos++)
         {
             const arri_dmset& Set=ArriDmSets[ArriDmSets_Order[Pos]];
-            if (Set.Mime.find(__T("application/json")))
+            if (Set.Mime.find("application/json"))
                 continue;
             size_t Set_Rank=0;
-            while (Set_Rank<Order_Size && Set.Name!=Ztring().From_UTF8(Order[Set_Rank]))
+            while (Set_Rank<Order_Size && Set.Name!=Text_FromUTF8(Order[Set_Rank]))
                 Set_Rank++;
             if (Set_Rank!=Rank)
                 continue;
@@ -11188,10 +11182,10 @@ void File_Mxf::Streams_Finish_Arri ()
                     Set_Fields[i].first+='_'+to_string(Occurrence);
                 if (Set_Fields[i].first=="LensSqueezeFactor") //"2/1", same form as the binary pack
                 {
-                    size_t Slash=Set_Fields[i].second.find(__T('/'));
-                    float64 Den=Slash==string::npos?0:Ztring(Set_Fields[i].second.substr(Slash+1)).To_float64();
+                    size_t Slash=Set_Fields[i].second.find('/');
+                    float64 Den=Slash==string::npos?0:Variant(Set_Fields[i].second.substr(Slash+1)).To_float64();
                     if (Den)
-                        Set_Fields[i].second.From_Number(Ztring(Set_Fields[i].second.substr(0, Slash)).To_float64()/Den, 2);
+                        Set_Fields[i].second=To_Text(Variant(Set_Fields[i].second.substr(0, Slash)).To_float64()/Den, 2);
                 }
                 Fields.push_back(Set_Fields[i]);
             }
@@ -11201,28 +11195,28 @@ void File_Mxf::Streams_Finish_Arri ()
     for (size_t Pos=0; Pos<ArriClipParams_Order.size(); Pos++)
         if (std::find(Params_Order.begin(), Params_Order.end(), ArriClipParams_Order[Pos])==Params_Order.end())
             Params_Order.push_back(ArriClipParams_Order[Pos]);
-    Ztring Params;
+    string Params;
     for (size_t Pos=0; Pos<Params_Order.size(); Pos++)
     {
-        std::map<int128u, std::pair<Ztring, Ztring> >::iterator Param_Item=ArriClipParams.find(Params_Order[Pos]);
+        std::map<int128u, std::pair<string, string> >::iterator Param_Item=ArriClipParams.find(Params_Order[Pos]);
         if (Param_Item==ArriClipParams.end())
             continue;
-        const std::pair<Ztring, Ztring>& Param=Param_Item->second;
+        const std::pair<string, string>& Param=Param_Item->second;
         if (Param.first.empty())
             continue;
         if (!Params.empty())
-            Params+=__T(" / ");
+            Params+=" / ";
         Params+=Param.first;
         if (!Param.second.empty())
-            Params+=__T(" (")+Param.second+__T(")");
+            Params+=" ("+Param.second+")";
     }
     if (!Params.empty())
         ArriClipFields.insert(std::make_pair(std::string("ImageProcessingModelParameterTables"), Params));
     for (size_t i=0; i<sizeof(Arri::ClipOrder)/sizeof(Arri::ClipOrder[0]); i++)
     {
-        std::map<std::string, Ztring>::iterator Field=ArriClipFields.find(Arri::ClipOrder[i]);
+        std::map<std::string, Variant>::iterator Field=ArriClipFields.find(Arri::ClipOrder[i]);
         if (Field!=ArriClipFields.end())
-            Fields.push_back(*Field);
+            Fields.push_back(std::make_pair(Field->first, Field->second.To_UTF8()));
     }
     std::vector<Arri::fields> Luts;
     for (std::map<int8u, Arri::fields>::iterator Look=ArriClipLooks.begin(); Look!=ArriClipLooks.end(); ++Look)
@@ -11232,20 +11226,20 @@ void File_Mxf::Streams_Finish_Arri ()
         static const char* Lut_Order[]={"ID", "MeshPoints", "ScalingFactor", "Normalization_Gain", "Normalization_Offset"};
         static const char* Spaces[]={"SourceColorSpace", "TargetColorSpace"};
         static const char* Space_Order[]={"Primaries", "TransferCurve"};
-        std::map<std::string, Ztring>& Lut=ArriClipObjects[ArriClipLuts_Refs[Pos]];
+        std::map<std::string, Variant>& Lut=ArriClipObjects[ArriClipLuts_Refs[Pos]];
         Arri::fields Lut_Fields;
         for (size_t i=0; i<sizeof(Lut_Order)/sizeof(Lut_Order[0]); i++)
             if (Lut.count(Lut_Order[i]))
-                Lut_Fields.push_back(std::make_pair(std::string(Lut_Order[i]), Lut[Lut_Order[i]]));
+                Lut_Fields.push_back(std::make_pair(std::string(Lut_Order[i]), Lut[Lut_Order[i]].To_UTF8()));
         for (size_t i=0; i<sizeof(Spaces)/sizeof(Spaces[0]); i++)
         {
             std::map<std::string, int128u>& Refs=ArriClipObjectRefs[ArriClipLuts_Refs[Pos]];
             if (!Refs.count(Spaces[i]))
                 continue;
-            std::map<std::string, Ztring>& Space=ArriClipObjects[Refs[Spaces[i]]];
+            std::map<std::string, Variant>& Space=ArriClipObjects[Refs[Spaces[i]]];
             for (size_t j=0; j<sizeof(Space_Order)/sizeof(Space_Order[0]); j++)
                 if (Space.count(Space_Order[j]))
-                    Lut_Fields.push_back(std::make_pair(Spaces[i]+std::string("_")+Space_Order[j], Space[Space_Order[j]]));
+                    Lut_Fields.push_back(std::make_pair(Spaces[i]+std::string("_")+Space_Order[j], Space[Space_Order[j]].To_UTF8()));
         }
         Luts.push_back(Lut_Fields);
     }
@@ -11319,7 +11313,7 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
 
     //Sequence
     IndexSID_Track=IndexSID_FromTrack(TrackUID);
-    Streams_Finish_Component(Track->second.Sequence, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.TrackID, Track->second.Origin, StreamCount_BeforeEssence);
+    Streams_Finish_Component(Track->second.Sequence, Track->second.EditRate_Exact, Track->second.TrackID, Track->second.Origin, StreamCount_BeforeEssence);
     IndexSID_Track=0;
 
     //Stream size from the size of frame wrapped video elements, if constant
@@ -11333,10 +11327,10 @@ void File_Mxf::Streams_Finish_Track(const int128u TrackUID)
         {
             const auto Wrapping=Descriptor->second.Infos.find("Format_Settings_Wrapping");
             const auto IsCbe=IndexTable_SegmentCount && IndexTable_SegmentCount_Cbe==IndexTable_SegmentCount; //Constant size of edit units, so of the elements
-            const auto IsRaw=Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("EXR") && Retrieve(Stream_Video, StreamPos_Last, Video_Format_Compression)==__T("raw"); //Uncompressed images, with the same byte count for ACES (SMPTE ST 2065-5)
+            const auto IsRaw=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="EXR" && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format_Compression)=="raw"; //Uncompressed images, with the same byte count for ACES (SMPTE ST 2065-5)
             const auto Stream_Size=Essence->second.Element_Size_Constant*Descriptor->second.Duration;
-            if ((IsCbe || IsRaw) && Stream_Size<=File_Size && Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.rfind(__T("Frame"), 0)==0)
-                StreamSizes_FromElements.push_back({StreamPos_Last, Retrieve(Stream_Video, StreamPos_Last, Video_ID), Stream_Size, Essence->second.Element_Size_Constant*8*Track->second.EditRate}); //Filled after the check of truncation
+            if ((IsCbe || IsRaw) && Stream_Size<=File_Size && Wrapping!=Descriptor->second.Infos.end() && Wrapping->second.Text_StartsWith("Frame"))
+                StreamSizes_FromElements.push_back({StreamPos_Last, Retrieve_Value(Stream_Video, StreamPos_Last, Video_ID).To_UTF8(), Stream_Size, Essence->second.Element_Size_Constant*8*Track->second.EditRate}); //Filled after the check of truncation
         }
     }
 
@@ -11411,7 +11405,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     }
     Finish(*Parser);
     StreamKind_Last=Stream_Max;
-    if ((*Parser)->Count_Get(Stream_Video) && (*Parser)->Get(Stream_General, 0, General_Format)!=__T("Dolby Vision Metadata") && (*Parser)->Get(Stream_General, 0, General_Format) != __T("HDR Vivid Metadata"))
+    if ((*Parser)->Count_Get(Stream_Video) && (*Parser)->Retrieve_Value(Stream_General, 0, General_Format)!="Dolby Vision Metadata" && (*Parser)->Retrieve_Value(Stream_General, 0, General_Format)!="HDR Vivid Metadata")
     {
         Stream_Prepare(Stream_Video);
         if (IsSub)
@@ -11443,7 +11437,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     if (TrackDescriptor!=Descriptors.end() && TrackDescriptor->second.StreamKind!=Stream_Max)
         TrackDescriptor->second.StreamPos=StreamPos_Last;
 
-    for (std::map<std::string, Ztring>::iterator Info=Essence->second.Infos.begin(); Info!=Essence->second.Infos.end(); ++Info)
+    for (std::map<std::string, Variant>::iterator Info=Essence->second.Infos.begin(); Info!=Essence->second.Infos.end(); ++Info)
         Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second, true);
     if (MxfTimeCodeForDelay.IsInit())
     {
@@ -11467,8 +11461,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             }
         }
 
-        const float64 TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_Temp(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
-        Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp*1000, 0, true);
+        const Variant TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_ms(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
+        Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp.WithDecimals(0), true);
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_DropFrame), MxfTimeCodeForDelay.DropFrame?"Yes":"No");
 
@@ -11500,21 +11494,21 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     }
 
     //Special case - Multiple sub-streams in a stream
-    if (((*Parser)->Retrieve(Stream_General, 0, General_Format)==__T("ChannelGrouping") || (*Parser)->Count_Get(StreamKind_Last)>1) && (*Parser)->Count_Get(Stream_Audio))
+    if (((*Parser)->Retrieve_Value(Stream_General, 0, General_Format)=="ChannelGrouping" || (*Parser)->Count_Get(StreamKind_Last)>1) && (*Parser)->Count_Get(Stream_Audio))
     {
         //Before
         if (StreamKind_Last==Stream_Audio)
         {
             Clear(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Sign);
         }
-        ZtringList StreamSave; StreamSave.Write(Stream_Texts((*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last]).Read());
-        ZtringListList StreamMoreSave; StreamMoreSave.Write(Stream_More_Texts((*Stream_More)[StreamKind_Last][StreamPos_Last]).Read());
+        const Variant StreamSave=(*File__Analyze::Stream)[StreamKind_Last][StreamPos_Last];
+        const Variant StreamMoreSave=(*Stream_More)[StreamKind_Last][StreamPos_Last];
 
         //Erasing former streams data
         stream_t NewKind=StreamKind_Last;
         size_t NewPos1;
-        Ztring ID;
-        if ((*Parser)->Retrieve(Stream_General, 0, General_Format)==__T("ChannelGrouping"))
+        string ID;
+        if ((*Parser)->Retrieve_Value(Stream_General, 0, General_Format)=="ChannelGrouping")
         {
             //Searching second stream
             size_t StreamPos_Difference=Essence->second.StreamPos-Essence->second.StreamPos_Initial;
@@ -11531,7 +11525,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
 
             //Removing the 2 corresponding streams
             NewPos1=Essence->second.StreamPos_Initial-1+StreamPos_Difference;
-            ID=Ztring::ToZtring(Essence1->second.TrackID)+__T(" / ")+Ztring::ToZtring(Essence->second.TrackID);
+            ID=To_Text(Essence1->second.TrackID)+" / "+To_Text(Essence->second.TrackID);
 
             Stream_Erase(NewKind, NewPos1+1);
             Stream_Erase(NewKind, NewPos1);
@@ -11554,7 +11548,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         else
         {
             NewPos1=StreamPos_Last;
-            ID=Ztring::ToZtring(Essence->second.TrackID);
+            ID=To_Text(Essence->second.TrackID);
             Stream_Erase(NewKind, NewPos1);
         }
 
@@ -11563,8 +11557,8 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         {
             Stream_Prepare(NewKind, NewPos1+StreamPos);
             Merge(*(*Parser), StreamKind_Last, StreamPos, StreamPos_Last);
-            Ztring Parser_ID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID, ID+(Parser_ID.empty()?Ztring():(__T("-")+Parser_ID)), true);
+            string Parser_ID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
+            Fill(StreamKind_Last, StreamPos_Last, General_ID, ID+(Parser_ID.empty()?std::string():("-"+Parser_ID)), true);
             for (size_t Pos=0; Pos<StreamSave.size(); Pos++)
             {
                 if (Pos==Fill_Parameter(StreamKind_Last, Generic_BitRate) && (*Parser)->Count_Get(NewKind)>1 && (!StreamSave[Pos].empty() || StreamPos))
@@ -11576,10 +11570,10 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             }
             for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
             {
-                Fill(StreamKind_Last, StreamPos_Last, StreamMoreSave(Pos, 0).To_UTF8().c_str(), StreamMoreSave(Pos, 1));
-                if (StreamMoreSave(Pos, Info_Name)==__T("Delay_SDTI"))
+                Fill(StreamKind_Last, StreamPos_Last, StreamMoreSave[Pos][Info_Name].To_UTF8().c_str(), StreamMoreSave[Pos][Info_Text]);
+                if (StreamMoreSave[Pos][Info_Name]=="Delay_SDTI")
                     Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Delay_SDTI", "N NT");
-                if (StreamMoreSave(Pos, Info_Name)==__T("Delay_SystemScheme1"))
+                if (StreamMoreSave[Pos][Info_Name]=="Delay_SystemScheme1")
                     Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Delay_SystemScheme1", "N NT");
             }
 
@@ -11596,7 +11590,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     else //Normal
     {
         //From descriptor
-        if ((*Parser)->Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM")) // MXF handles channel count only with PCM, not with compressed data
+        if ((*Parser)->Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM") // MXF handles channel count only with PCM, not with compressed data
             for (descriptors::iterator Descriptor=Descriptors.begin(); Descriptor!=Descriptors.end(); ++Descriptor)
                 if (Descriptor->second.LinkedTrackID==Essence->second.TrackID && Descriptor->second.StreamKind==Stream_Audio && StreamKind_Last==Stream_Audio && Descriptor->second.ChannelCount!=(int32u)-1)
                 {
@@ -11604,16 +11598,16 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                     break;
                 }
         #if defined(MEDIAINFO_IAB_YES)
-        if (!Adm_ForLaterMerge && (*Parser)->Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("IAB"))
+        if (!Adm_ForLaterMerge && (*Parser)->Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="IAB")
             Adm_ForLaterMerge=(File_Iab*)*Parser; // Will be used later for ADM
         #endif //defined(MEDIAINFO_IAB_YES)
 
         Merge(*(*Parser), StreamKind_Last, 0, StreamPos_Last);
 
-        Ztring LawRating=(*Parser)->Retrieve(Stream_General, 0, General_LawRating);
+        string LawRating=(*Parser)->Retrieve_Value(Stream_General, 0, General_LawRating).To_UTF8();
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=(*Parser)->Retrieve(Stream_General, 0, General_Title);
+        string Title=(*Parser)->Retrieve_Value(Stream_General, 0, General_Title).To_UTF8();
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
 
@@ -11629,7 +11623,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         for (size_t StreamPos=1; StreamPos<(*Parser)->Count_Get(StreamKind_Last); StreamPos++) //If more than 1 stream, TODO: better way to do this
         {
             Stream_Prepare(StreamKind_Last);
-            Fill(StreamKind_Last, StreamPos_Last, "Title", Retrieve(StreamKind_Last, StreamPos_Last-StreamPos, "Title"));
+            Fill(StreamKind_Last, StreamPos_Last, "Title", Retrieve_Value(StreamKind_Last, StreamPos_Last-StreamPos, "Title").To_UTF8());
             Merge(*(*Parser), StreamKind_Last, StreamPos, StreamPos_Last);
         }
 
@@ -11652,10 +11646,10 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
 
     //Special case - DV
     #if defined(MEDIAINFO_DVDIF_YES)
-        if (StreamKind_Last==Stream_Video && Retrieve(Stream_Video, StreamPos_Last, Video_Format)==__T("DV"))
+        if (StreamKind_Last==Stream_Video && Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format)=="DV")
         {
             if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
-                Fill(Stream_General, 0, General_Recorded_Date, (*Parser)->Retrieve(Stream_General, 0, General_Recorded_Date));
+                Fill(Stream_General, 0, General_Recorded_Date, (*Parser)->Retrieve_Value(Stream_General, 0, General_Recorded_Date).To_UTF8());
 
             //Video and Audio are together
             size_t Audio_Count=(*Parser)->Count_Get(Stream_Audio);
@@ -11687,21 +11681,21 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                         }
                     }
 
-                    const float64 TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_Temp(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
-                    Fill(Stream_Audio, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp*1000, 0, true);
+                    const Variant TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_ms(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
+                    Fill(Stream_Audio, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp.WithDecimals(0), true);
                     Fill(Stream_Audio, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
                 }
                 Merge(*(*Parser), Stream_Audio, Audio_Pos, StreamPos_Last);
                 if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_MuxingMode))
-                    Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve(Stream_Video, Essence->second.StreamPos-(StreamPos_StartAtZero[Essence->second.StreamKind]?0:1), Video_Format), true);
+                    Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve_Value(Stream_Video, Essence->second.StreamPos-(StreamPos_StartAtZero[Essence->second.StreamKind]?0:1), Video_Format), true);
                 else
-                    Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve(Stream_Video, Essence->second.StreamPos-(StreamPos_StartAtZero[Essence->second.StreamKind]?0:1), Video_Format)+__T(" / ")+Retrieve(Stream_Audio, Pos, Audio_MuxingMode), true);
-                Fill(Stream_Audio, Pos, Audio_Duration, Retrieve(Stream_Video, Essence->second.StreamPos-(StreamPos_StartAtZero[Essence->second.StreamKind]?0:1), Video_Duration));
+                    Fill(Stream_Audio, Pos, Audio_MuxingMode, Retrieve_Value(Stream_Video, Essence->second.StreamPos-(StreamPos_StartAtZero[Essence->second.StreamKind]?0:1), Video_Format).To_UTF8()+" / "+Retrieve_Value(Stream_Audio, Pos, Audio_MuxingMode).To_UTF8(), true);
+                Fill(Stream_Audio, Pos, Audio_Duration, Retrieve_Value(Stream_Video, Essence->second.StreamPos-(StreamPos_StartAtZero[Essence->second.StreamKind]?0:1), Video_Duration));
                 Fill(Stream_Audio, Pos, Audio_StreamSize_Encoded, 0); //Included in the DV stream size
-                Ztring ID=Retrieve(Stream_Audio, Pos, Audio_ID);
-                Fill(Stream_Audio, Pos, Audio_ID, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID)+__T("-")+ID, true);
-                Fill(Stream_Audio, Pos, Audio_ID_String, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String)+__T("-")+ID, true);
-                Fill(Stream_Audio, Pos, Audio_Title, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Title), true);
+                string ID=Retrieve_Value(Stream_Audio, Pos, Audio_ID).To_UTF8();
+                Fill(Stream_Audio, Pos, Audio_ID, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_ID).To_UTF8()+"-"+ID, true);
+                Fill(Stream_Audio, Pos, Audio_ID_String, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String).To_UTF8()+"-"+ID, true);
+                Fill(Stream_Audio, Pos, Audio_Title, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Title).To_UTF8(), true);
             }
 
             StreamKind_Last=Stream_Video;
@@ -11742,29 +11736,29 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
                     }
                 }
 
-                const float64 TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_Temp(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
-                Fill(Stream_Text, Parser_Text_Pos, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp*1000, 0, true);
+                const Variant TimeCode_StartTimecode_Temp = MxfTimeCodeForDelay.Get_TimeCode_StartTimecode_ms(Config->File_IgnoreEditsBefore+MxfTimeCodeForDelay_PreCharge, MxfTimeCodeForDelay_Is1001);
+                Fill(Stream_Text, Parser_Text_Pos, Fill_Parameter(StreamKind_Last, Generic_Delay), TimeCode_StartTimecode_Temp.WithDecimals(0), true);
                 Fill(Stream_Text, Parser_Text_Pos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
             }
             Merge(*(*Parser), Stream_Text, Parser_Text_Pos, StreamPos_Last);
-            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve(Stream_Video, StreamPos_Video, Video_Duration));
-            Ztring ID=Retrieve(Stream_Text, StreamPos_Last, Text_ID);
-            if (Retrieve(Stream_Text, StreamPos_Last, Text_MuxingMode).find(__T("Ancillary"))!=string::npos)
+            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve_Value(Stream_Video, StreamPos_Video, Video_Duration));
+            string ID=Retrieve_Value(Stream_Text, StreamPos_Last, Text_ID).To_UTF8();
+            if (Retrieve_Value(Stream_Text, StreamPos_Last, Text_MuxingMode).To_UTF8().find("Ancillary")!=string::npos)
             {
                 for (descriptors::iterator Descriptor=Descriptors.begin(); Descriptor!=Descriptors.end(); ++Descriptor)
                     if (Descriptor->second.Type==descriptor::Type_AncPackets)
                     {
-                        Fill(Stream_Text, StreamPos_Last, Text_ID, Ztring::ToZtring(Descriptor->second.LinkedTrackID)+__T("-")+ID, true);
-                        Fill(Stream_Text, StreamPos_Last, Text_ID_String, Ztring::ToZtring(Descriptor->second.LinkedTrackID)+__T("-")+ID, true);
-                        Fill(Stream_Text, StreamPos_Last, Text_Title, Track==Tracks.end()?Ztring():Track->second.TrackName, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_ID, To_Text(Descriptor->second.LinkedTrackID)+"-"+ID, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_ID_String, To_Text(Descriptor->second.LinkedTrackID)+"-"+ID, true);
+                        Fill(Stream_Text, StreamPos_Last, Text_Title, Track==Tracks.end()?string():Track->second.TrackName, true);
                         break;
                     }
             }
             else
             {
-                Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID)+__T("-")+ID, true);
-                Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String)+__T("-")+ID, true);
-                Fill(Stream_Text, StreamPos_Last, Text_Title, Retrieve(Stream_Video, Count_Get(Stream_Video)-1, Video_Title), true);
+                Fill(Stream_Text, StreamPos_Last, Text_ID, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_ID).To_UTF8()+"-"+ID, true);
+                Fill(Stream_Text, StreamPos_Last, Text_ID_String, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_ID_String).To_UTF8()+"-"+ID, true);
+                Fill(Stream_Text, StreamPos_Last, Text_Title, Retrieve_Value(Stream_Video, Count_Get(Stream_Video)-1, Video_Title).To_UTF8(), true);
             }
 
             for (size_t Pos=0; Pos<ProductionFrameworks_List.size(); Pos++)
@@ -11777,10 +11771,10 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             }
         }
 
-        Ztring LawRating=(*Parser)->Retrieve(Stream_General, 0, General_LawRating);
+        string LawRating=(*Parser)->Retrieve_Value(Stream_General, 0, General_LawRating).To_UTF8();
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=(*Parser)->Retrieve(Stream_General, 0, General_Title);
+        string Title=(*Parser)->Retrieve_Value(Stream_General, 0, General_Title).To_UTF8();
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
 
@@ -11836,7 +11830,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
             TC.SetFramesMax((int16u)(FrameRate-1));
         else if (SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown)
             TC.SetFrames(0); //Frames not convertible without frame rate
-        Fill(StreamKind_Last, SDTI_TimeCode_StartTimecode_StreamPos_Last, "Delay_SDTI", (int64s)TC.ToMilliseconds(), true, true);
+        Fill(StreamKind_Last, SDTI_TimeCode_StartTimecode_StreamPos_Last, "Delay_SDTI", (int64s)TC.ToMilliseconds(), 10, true);
     }
     if (!SystemScheme1s.empty() && !SystemScheme1s.begin()->second.TimeCodeArray_StartTimecodes.empty())
     {
@@ -11844,7 +11838,7 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
         int32u FrameRate=float32_int32s(Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate)).To_float32());
         if (FrameRate)
             TC.SetFramesMax((int16u)(FrameRate-1));
-        Fill(StreamKind_Last, SystemScheme1_TimeCodeArray_StartTimecode_StreamPos_Last, "Delay_SystemScheme1", (int64s)TC.ToMilliseconds(), true, true);
+        Fill(StreamKind_Last, SystemScheme1_TimeCodeArray_StartTimecode_StreamPos_Last, "Delay_SystemScheme1", (int64s)TC.ToMilliseconds(), 10, true);
     }
 
     //Done
@@ -11853,12 +11847,12 @@ void File_Mxf::Streams_Finish_Essence(int64u EssenceUID, int128u TrackUID)
     if ((*Parser))
     {
         // TODO: avoid this hack
-        const auto& Format = (*Parser)->Retrieve(Stream_General, 0, General_Format);
-        if (Format == __T("Dolby Vision Metadata")
-         || Format == __T("HDR Vivid Metadata"))
+        const auto& Format = (*Parser)->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8();
+        if (Format == "Dolby Vision Metadata"
+         || Format == "HDR Vivid Metadata")
         {
             if (ToMergeLater.empty() && StreamKind_Last!=Stream_Max)
-                ToMergeLater_ID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
+                ToMergeLater_ID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
             ToMergeLater.push_back(*Parser);
             Essence->second.Parsers.erase(Parser); //Parsing may continue after this finish, e.g. with a seek to the end of the file
         }
@@ -11892,26 +11886,26 @@ void File_Mxf::Streams_Finish_Essence_FillID(int64u EssenceUID, int128u TrackUID
             }
 
         tracks::iterator Track=Tracks.find(TrackUID);
-        Ztring ID;
-        Ztring ID_String;
+        string ID;
+        string ID_String;
         if (TrackID!=(int32u)-1)
-            ID=Ztring::ToZtring(TrackID);
+            ID=To_Text(TrackID);
         else if (Track!=Tracks.end() && Track->second.TrackID!=(int32u)-1)
-            ID=Ztring::ToZtring(Track->second.TrackID);
+            ID=To_Text(Track->second.TrackID);
         else
         {
-            ID=Ztring::ToZtring((int32u)Essence->first);
-            ID_String=Ztring::ToZtring((int32u)Essence->first, 16);
+            ID=To_Text((int32u)Essence->first);
+            ID_String=To_Text((int32u)Essence->first, 16);
         }
         if (!ID.empty())
         {
             for (size_t StreamPos=StreamPos_Last-((*Parser)->Count_Get(StreamKind_Last)?((*Parser)->Count_Get(StreamKind_Last)-1):0); StreamPos<=StreamPos_Last; StreamPos++) //If more than 1 stream
             {
-                Ztring ID_Temp(ID);
+                string ID_Temp(ID);
                 if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos, General_ID))
                 {
-                    ID_Temp+=__T("-");
-                    ID_Temp+=Retrieve(StreamKind_Last, StreamPos, General_ID);
+                    ID_Temp+="-";
+                    ID_Temp+=Retrieve_Value(StreamKind_Last, StreamPos, General_ID).To_UTF8();
                 }
                 Fill(StreamKind_Last, StreamPos, General_ID, ID_Temp, true);
                 if (!ID_String.empty())
@@ -11922,8 +11916,8 @@ void File_Mxf::Streams_Finish_Essence_FillID(int64u EssenceUID, int128u TrackUID
         {
             for (size_t StreamPos=StreamPos_Last-((*Parser)->Count_Get(StreamKind_Last)?((*Parser)->Count_Get(StreamKind_Last)-1):0); StreamPos<=StreamPos_Last; StreamPos++) //If more than 1 stream
             {
-                Ztring Title_Temp=Retrieve(StreamKind_Last, StreamPos, "Title");
-                Fill(StreamKind_Last, StreamPos, "Title", Title_Temp.empty()?Track->second.TrackName:(Track->second.TrackName+__T(" - ")+Title_Temp), true);
+                string Title_Temp=Retrieve_Value(StreamKind_Last, StreamPos, "Title").To_UTF8();
+                Fill(StreamKind_Last, StreamPos, "Title", Title_Temp.empty()?Track->second.TrackName:(Track->second.TrackName+" - "+Title_Temp), true);
             }
         }
     }
@@ -11959,11 +11953,11 @@ void File_Mxf::Streams_Finish_Descriptor(const int128u DescriptorUID, const int1
     {
         for (size_t Pos=0; Pos<Count_Get(StreamKind_Last); Pos++)
         {
-            Ztring ID=Retrieve(StreamKind_Last, Pos, General_ID);
-            size_t ID_Dash_Pos=ID.find(__T('-'));
+            string ID=Retrieve_Value(StreamKind_Last, Pos, General_ID).To_UTF8();
+            size_t ID_Dash_Pos=ID.find('-');
             if (ID_Dash_Pos!=string::npos)
                 ID.resize(ID_Dash_Pos);
-            if (Ztring::ToZtring(Descriptor->second.LinkedTrackID)==ID)
+            if (To_Text(Descriptor->second.LinkedTrackID)==ID)
             {
                 StreamPos_Last=Pos;
                 break;
@@ -12040,12 +12034,12 @@ void File_Mxf::Streams_Finish_Descriptor(const int128u DescriptorUID, const int1
                                 {
                                     if (Track->second.Sequence==Sequence->first)
                                     {
-                                        Ztring ID=Ztring::ToZtring(Track->second.TrackID);
+                                        string ID=To_Text(Track->second.TrackID);
                                         StreamKind_Last=Stream_Max;
                                         StreamPos_Last=(size_t)-1;
                                         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                                             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
-                                                if (ID==Retrieve((stream_t)StreamKind, StreamPos, General_ID))
+                                                if (ID==Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8())
                                                 {
                                                     StreamKind_Last=(stream_t)StreamKind;
                                                     StreamPos_Last=(stream_t)StreamPos;
@@ -12099,14 +12093,14 @@ void File_Mxf::Streams_Finish_Descriptor(const int128u DescriptorUID, const int1
         Fill_Flush(); //Descriptor without stream (e.g. ANC data), its ID and other values are not the ones of the next stream
     auto StreamKind_Last_Sav=StreamKind_Last;
     auto StreamPos_Last_Sav=StreamPos_Last;
-    auto ID_Sav=Ztring::ToZtring(Descriptor->second.LinkedTrackID);
+    auto ID_Sav=To_Text(Descriptor->second.LinkedTrackID);
     for (size_t StreamKind=Stream_Text; StreamKind<Stream_Max; StreamKind++)
         for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
         {
             if (StreamKind==StreamKind_Last_Sav && StreamPos==StreamPos_Last_Sav)
                 continue;
-            auto ID=Retrieve((stream_t)StreamKind, StreamPos, General_ID);
-            size_t ID_SubStreamInfo_Pos=ID.find(__T('-'));
+            auto ID=Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
+            size_t ID_SubStreamInfo_Pos=ID.find('-');
             if (ID_SubStreamInfo_Pos!=string::npos)
             {
                 ID.resize(ID_SubStreamInfo_Pos);
@@ -12115,7 +12109,7 @@ void File_Mxf::Streams_Finish_Descriptor(const int128u DescriptorUID, const int1
             {
                 if (Descriptor->second.StreamKind==Stream_Video)
                 {
-                    Fill((stream_t)StreamKind, StreamPos, General_StreamOrder, Retrieve(Stream_Video, 0, General_StreamOrder));
+                    Fill((stream_t)StreamKind, StreamPos, General_StreamOrder, Retrieve_Value(Stream_Video, 0, General_StreamOrder));
                     continue;
                 }
                 if (Descriptor->second.StreamKind==Stream_Audio) //TODO: handle correctly when ID is same in different tracks
@@ -12151,22 +12145,22 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
                 for (size_t StreamPos=Before_Count[StreamKind]; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
                 {
-                    Ztring ID=Retrieve((stream_t)StreamKind, StreamPos, General_ID);
+                    string ID=Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
                     if (ID.empty() || Config->File_ID_OnlyRoot_Get())
                         Fill((stream_t)StreamKind, StreamPos, General_ID, Descriptor->second.LinkedTrackID, 10, true);
                     else
-                        Fill((stream_t)StreamKind, StreamPos, General_ID, Ztring::ToZtring(Descriptor->second.LinkedTrackID)+ID, true);
+                        Fill((stream_t)StreamKind, StreamPos, General_ID, To_Text(Descriptor->second.LinkedTrackID)+ID, true);
                 }
         }
 
         if (Descriptor->second.Width!=(int32u)-1 && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_Width))
             Fill(Stream_Video, StreamPos_Last, Video_Width, Descriptor->second.Width, 10, true);
         if (Descriptor->second.Width_Display!=(int32u)-1 && Descriptor->second.Width_Display!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int32u()
-         && !(Retrieve(Stream_Video, StreamPos_Last, Video_Format) == __T("DV") && Descriptor->second.Width_Display == 1920 && (Retrieve(Stream_Video, StreamPos_Last, Video_Width) == __T("1280") || Retrieve(Stream_Video, StreamPos_Last, Video_Width) == __T("1440")))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
+         && !(Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format) == "DV" && Descriptor->second.Width_Display == 1920 && (Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width) == "1280" || Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width) == "1440"))) // Exception: DVCPRO HD is really 1440 but lot of containers fill the width value with the marketing width 1920, we ignore it
         {
-            Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Width), true);
+            Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width), true);
             if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original))
-                Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original, Retrieve(Stream_Video, StreamPos_Last, Video_PixelAspectRatio), true);
+                Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_PixelAspectRatio), true);
             Clear(Stream_Video, StreamPos_Last, Video_PixelAspectRatio);
             Fill(Stream_Video, StreamPos_Last, Video_Width, Descriptor->second.Width_Display, 10, true);
             if (Descriptor->second.Width_Display_Offset!=(int32u)-1)
@@ -12176,9 +12170,9 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             Fill(Stream_Video, StreamPos_Last, Video_Height, Descriptor->second.Height, 10, true);
         if (Descriptor->second.Height_Display!=(int32u)-1 && Descriptor->second.Height_Display!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int32u())
         {
-            Fill(Stream_Video, StreamPos_Last, Video_Height_Original, Retrieve(Stream_Video, StreamPos_Last, Video_Height), true);
+            Fill(Stream_Video, StreamPos_Last, Video_Height_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height), true);
             if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original))
-                Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original, Retrieve(Stream_Video, StreamPos_Last, Video_PixelAspectRatio), true);
+                Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_PixelAspectRatio), true);
             Clear(Stream_Video, StreamPos_Last, Video_PixelAspectRatio);
             Fill(Stream_Video, StreamPos_Last, Video_Height, Descriptor->second.Height_Display, 10, true);
             if (Descriptor->second.Height_Display_Offset!=(int32u)-1)
@@ -12186,13 +12180,13 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         }
 
         //Info
-        const Ztring &ID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
-        size_t ID_Dash_Pos=ID.find(__T('-'));
+        const string &ID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
+        size_t ID_Dash_Pos=ID.find('-');
         size_t StreamWithSameID=1;
         if (ID_Dash_Pos!=(size_t)-1)
         {
-            Ztring RealID=ID.substr(0, ID_Dash_Pos+1);
-            while (StreamPos_Last+StreamWithSameID<Count_Get(StreamKind_Last) && Retrieve(StreamKind_Last, StreamPos_Last+StreamWithSameID, General_ID).find(RealID)==0)
+            string RealID=ID.substr(0, ID_Dash_Pos+1);
+            while (StreamPos_Last+StreamWithSameID<Count_Get(StreamKind_Last) && Retrieve_Value(StreamKind_Last, StreamPos_Last+StreamWithSameID, General_ID).To_UTF8().find(RealID)==0)
                 StreamWithSameID++;
         }
         if (Descriptor->second.SampleRate && StreamKind_Last==Stream_Video)
@@ -12210,12 +12204,12 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                         SampleRate/=2;
                     break;
                 }
-            Ztring SampleRate_Container; SampleRate_Container.From_Number(SampleRate); //TODO: fill frame rate before the merge with raw stream information
-            const Ztring &SampleRate_RawStream=Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate);
+            string SampleRate_Container=To_Text(SampleRate); //TODO: fill frame rate before the merge with raw stream information
+            const string SampleRate_RawStream=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate).To_UTF8();
             const bool FrameRate_IsOriginal=!SampleRate_RawStream.empty() && SampleRate_Container!=SampleRate_RawStream;
             const bool FrameRate_Original_WasEmpty=Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate_Original);
-            const Ztring FrameRate_Num_RawStream=Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate_Num);
-            const Ztring FrameRate_Den_RawStream=Retrieve(Stream_Video, StreamPos_Last, Video_FrameRate_Den);
+            const Variant FrameRate_Num_RawStream=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate_Num);
+            const Variant FrameRate_Den_RawStream=Retrieve_Value(Stream_Video, StreamPos_Last, Video_FrameRate_Den);
             if (FrameRate_IsOriginal)
                 Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Original, SampleRate_RawStream);
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate, SampleRate, 3, true);
@@ -12237,32 +12231,32 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             ColorLevels_Compute(Descriptor, true, Retrieve_Value(Stream_Video, StreamPos_Last, Video_BitDepth).To_int32u());
 
         //MasteringDisplay specific info
-        std::map<std::string, Ztring>::iterator Info_MasteringDisplay_Primaries = Descriptor->second.Infos.find("MasteringDisplay_Primaries");
-        std::map<std::string, Ztring>::iterator Info_MasteringDisplay_WhitePointChromaticity = Descriptor->second.Infos.find("MasteringDisplay_WhitePointChromaticity");
-        std::map<std::string, Ztring>::iterator MasteringDisplay_Luminance_Max = Descriptor->second.Infos.find("MasteringDisplay_Luminance_Max");
-        std::map<std::string, Ztring>::iterator MasteringDisplay_Luminance_Min = Descriptor->second.Infos.find("MasteringDisplay_Luminance_Min");
+        std::map<std::string, Variant>::iterator Info_MasteringDisplay_Primaries = Descriptor->second.Infos.find("MasteringDisplay_Primaries");
+        std::map<std::string, Variant>::iterator Info_MasteringDisplay_WhitePointChromaticity = Descriptor->second.Infos.find("MasteringDisplay_WhitePointChromaticity");
+        std::map<std::string, Variant>::iterator MasteringDisplay_Luminance_Max = Descriptor->second.Infos.find("MasteringDisplay_Luminance_Max");
+        std::map<std::string, Variant>::iterator MasteringDisplay_Luminance_Min = Descriptor->second.Infos.find("MasteringDisplay_Luminance_Min");
         mastering_metadata_2086 MasteringMeta;
         memset(&MasteringMeta, 0xFF, sizeof(MasteringMeta));
         if (Info_MasteringDisplay_Primaries!= Descriptor->second.Infos.end())
         {
-            ZtringList Primaries (Info_MasteringDisplay_Primaries->second);
+            const vector<string> Primaries=Text_Split(Info_MasteringDisplay_Primaries->second.To_UTF8(), ';');
             if (Primaries.size() == 6)
             {
-                MasteringMeta.Primaries[0] = Primaries[0].To_int16u();
-                MasteringMeta.Primaries[1] = Primaries[1].To_int16u();
-                MasteringMeta.Primaries[2] = Primaries[2].To_int16u();
-                MasteringMeta.Primaries[3] = Primaries[3].To_int16u();
-                MasteringMeta.Primaries[4] = Primaries[4].To_int16u();
-                MasteringMeta.Primaries[5] = Primaries[5].To_int16u();
+                MasteringMeta.Primaries[0] = Variant(Primaries[0]).To_int16u();
+                MasteringMeta.Primaries[1] = Variant(Primaries[1]).To_int16u();
+                MasteringMeta.Primaries[2] = Variant(Primaries[2]).To_int16u();
+                MasteringMeta.Primaries[3] = Variant(Primaries[3]).To_int16u();
+                MasteringMeta.Primaries[4] = Variant(Primaries[4]).To_int16u();
+                MasteringMeta.Primaries[5] = Variant(Primaries[5]).To_int16u();
             }
         }
         if (Info_MasteringDisplay_WhitePointChromaticity!= Descriptor->second.Infos.end())
         {
-            ZtringList WhitePoint (Info_MasteringDisplay_WhitePointChromaticity->second);
+            const vector<string> WhitePoint=Text_Split(Info_MasteringDisplay_WhitePointChromaticity->second.To_UTF8(), ';');
             if (WhitePoint.size() == 2)
             {
-                MasteringMeta.Primaries[6] = WhitePoint[0].To_int16u();
-                MasteringMeta.Primaries[7] = WhitePoint[1].To_int16u();
+                MasteringMeta.Primaries[6] = Variant(WhitePoint[0]).To_int16u();
+                MasteringMeta.Primaries[7] = Variant(WhitePoint[1]).To_int16u();
             }
         }
         if (MasteringDisplay_Luminance_Min!=Descriptor->second.Infos.end())
@@ -12273,8 +12267,8 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         {
             MasteringMeta.Luminance[1] = MasteringDisplay_Luminance_Max->second.To_int32u();
         }
-        Ztring MasteringDisplay_ColorPrimaries;
-        Ztring MasteringDisplay_Luminance;
+        string MasteringDisplay_ColorPrimaries;
+        string MasteringDisplay_Luminance;
         Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance, MasteringMeta);
         if (!MasteringDisplay_ColorPrimaries.empty())
         {
@@ -12284,35 +12278,35 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             Descriptor->second.Infos["MasteringDisplay_Luminance"]=MasteringDisplay_Luminance;
         }
 
-        for (std::map<std::string, Ztring>::iterator Info=Descriptor->second.Infos.begin(); Info!=Descriptor->second.Infos.end(); ++Info)
+        for (std::map<std::string, Variant>::iterator Info=Descriptor->second.Infos.begin(); Info!=Descriptor->second.Infos.end(); ++Info)
             if (Info!=Info_MasteringDisplay_Primaries
              && Info!=Info_MasteringDisplay_WhitePointChromaticity
              && Info!=MasteringDisplay_Luminance_Max
              && Info!=MasteringDisplay_Luminance_Min)
             {
                 //Special case
-                if (Info->first=="BitRate" && Retrieve(StreamKind_Last, StreamPos_Last, General_ID).find(__T(" / "))!=string::npos)
+                if (Info->first=="BitRate" && Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8().find(" / ")!=string::npos)
                 {
                     if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                         continue; // Not always valid e.g. Dolby E or AC-3 in AES3. TODO: check in case of normal check
-                    if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitRate)) || Retrieve(StreamKind_Last, StreamPos_Last, General_ID).find(__T('-'))!=string::npos)
+                    if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitRate)) || Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8().find('-')!=string::npos)
                         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitRate_Encoded), Info->second.To_int64u()*2, 10, true);
                     else
                         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitRate), Info->second.To_int64u()*2, 10, true);
                 }
                 else if (!Info->second.empty())
                 {
-                    const Ztring FromEssence=Retrieve(StreamKind_Last, StreamPos_Last, Info->first.c_str());
+                    const Variant FromEssence=Retrieve_Value(StreamKind_Last, StreamPos_Last, Info->first.c_str());
                     for (size_t Pos=0; Pos<StreamWithSameID; Pos++)
                     {
                         if (FromEssence.empty())
                         {
                             Fill(StreamKind_Last, StreamPos_Last+Pos, Info->first.c_str(), Info->second);
                         }
-                        else if (FromEssence!=Info->second)
+                        else if (!FromEssence.Text_IsSame(Info->second))
                         {
                             // Special cases
-                            if (Info->first=="ColorSpace" && ((Info->second==__T("RGB") && FromEssence==__T("XYZ")) || (Info->second==__T("RGBA") && FromEssence==__T("XYZA"))))
+                            if (Info->first=="ColorSpace" && ((Info->second=="RGB" && FromEssence=="XYZ") || (Info->second=="RGBA" && FromEssence=="XYZA")))
                                 continue; // "RGB" is used by MXF for "XYZ" too
                             if (Info->first=="Format")
                                 continue; // Too much important to show the essence format, ignoring for the moment. TODO: display something in such case
@@ -12349,24 +12343,24 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                     }
                 }
             }
-        Ztring Format, CodecID;
+        string Format, CodecID;
         if (Descriptor->second.EssenceContainer.hi!=(int64u)-1)
         {
-            CodecID.From_Number(Descriptor->second.EssenceContainer.lo, 16);
+            CodecID=To_Text(Descriptor->second.EssenceContainer.lo, 16);
             if (CodecID.size()<16)
-                CodecID.insert(0, 16-CodecID.size(), __T('0'));
-            Format.From_UTF8(Mxf_EssenceContainer(Descriptor->second.EssenceContainer));
+                CodecID.insert(0, 16-CodecID.size(), '0');
+            Format=Text_FromUTF8(Mxf_EssenceContainer(Descriptor->second.EssenceContainer));
         }
         if (Descriptor->second.EssenceCompression.hi!=(int64u)-1)
         {
             if (!CodecID.empty())
-                CodecID+=__T('-');
-            Ztring EssenceCompression;
-            EssenceCompression.From_Number(Descriptor->second.EssenceCompression.lo, 16);
+                CodecID+='-';
+            string EssenceCompression;
+            EssenceCompression=To_Text(Descriptor->second.EssenceCompression.lo, 16);
             if (EssenceCompression.size()<16)
-                EssenceCompression.insert(0, 16-EssenceCompression.size(), __T('0'));
+                EssenceCompression.insert(0, 16-EssenceCompression.size(), '0');
             CodecID+=EssenceCompression;
-            Ztring Format_FromCompression; Format_FromCompression.From_UTF8(Mxf_EssenceCompression(Descriptor->second.EssenceCompression));
+            string Format_FromCompression=Text_FromUTF8(Mxf_EssenceCompression(Descriptor->second.EssenceCompression));
             if (!Format_FromCompression.empty())
                 Format=Format_FromCompression; //EssenceCompression has priority
         }
@@ -12379,13 +12373,13 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                     Fill(StreamKind_Last, StreamPos_Last+Pos, Fill_Parameter(StreamKind_Last, Generic_Format), Format);
 
         //Bitrate (PCM)
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM") && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Wrapping).find(__T("D-10"))!=string::npos)
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM" && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Settings_Wrapping).To_UTF8().find("D-10")!=string::npos)
         {
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
             if (SamplingRate)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 8*SamplingRate*32);
         }
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("PCM"))
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
         {
             int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
@@ -12398,19 +12392,19 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         if (StreamKind_Last==Stream_Video && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_BitRate))
         {
             //Until now, I only found CBR files
-            Fill(Stream_Video, StreamPos_Last, Video_BitRate, Retrieve(Stream_Video, StreamPos_Last, Video_BitRate_Nominal));
+            Fill(Stream_Video, StreamPos_Last, Video_BitRate, Retrieve_Value(Stream_Video, StreamPos_Last, Video_BitRate_Nominal));
         }
 
         //Display Aspect Ratio
-        if (StreamKind_Last==Stream_Video && !Descriptor->second.Infos["DisplayAspectRatio"].empty() && Retrieve(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio)!=Descriptor->second.Infos["DisplayAspectRatio"])
+        if (StreamKind_Last==Stream_Video && !Descriptor->second.Infos["DisplayAspectRatio"].empty() && !Retrieve_Value(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio).Text_IsSame(Descriptor->second.Infos["DisplayAspectRatio"]))
         {
-            Ztring DAR=Retrieve(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio);
+            string DAR=Retrieve_Value(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio).To_UTF8();
             Clear(Stream_Video, StreamPos_Last, Video_PixelAspectRatio);
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Descriptor->second.Infos["DisplayAspectRatio"], true);
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio_Original, DAR);
             float32 Width =Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width             );
             float32 Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height            );
-            float32 DAR_F =DAR.To_float32();
+            float32 DAR_F =Variant(DAR).To_float32();
             if (Width && Height && DAR_F)
             {
                 float32 PAR   =1/(Width/Height/DAR_F);
@@ -12469,28 +12463,28 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         if (StreamKind_Last==Stream_Video && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ScanType_Original))
         {
             //ScanType
-            auto ScanType=Descriptor->second.Jp2kContentKind==4?__T("Interlaced"):Descriptor->second.ScanType;
+            auto ScanType=Descriptor->second.Jp2kContentKind==4?"Interlaced":Descriptor->second.ScanType;
             if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ScanType))
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType, ScanType);
             else if (Descriptor->second.Jp2kContentKind<=1)
             {
                 // Do not trust frame layout info for JP2k 0 a 1, the jp2k parser needs to decide because all is possible (frame layout interlaced of frame, 1 or 2 codestreams per frame)
             }
-            else if (!ScanType.empty() && (ScanType!=Retrieve(Stream_Video, StreamPos_Last, Video_ScanType) && !(Descriptor->second.Is_Interlaced() && Retrieve(Stream_Video, StreamPos_Last, Video_ScanType)==__T("MBAFF"))))
+            else if (!ScanType.empty() && (ScanType!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType).To_UTF8() && !(Descriptor->second.Is_Interlaced() && Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType)=="MBAFF")))
             {
-                Fill(Stream_Video, StreamPos_Last, Video_ScanType_Original, Retrieve(Stream_Video, StreamPos_Last, Video_ScanType));
+                Fill(Stream_Video, StreamPos_Last, Video_ScanType_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType));
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType, ScanType, true);
             }
 
             //ScanOrder
-            Ztring ScanOrder_Temp;
+            string ScanOrder_Temp;
             if ((Descriptor->second.FieldDominance==1 && Descriptor->second.FieldTopness==1) || (Descriptor->second.FieldDominance!=1 && Descriptor->second.FieldTopness==2))
-                ScanOrder_Temp.From_UTF8("TFF");
+                ScanOrder_Temp="TFF";
             if ((Descriptor->second.FieldDominance==1 && Descriptor->second.FieldTopness==2) || (Descriptor->second.FieldDominance!=1 && Descriptor->second.FieldTopness==1))
-                    ScanOrder_Temp.From_UTF8("BFF");
-            if ((!ScanOrder_Temp.empty() && ScanOrder_Temp!=Retrieve(Stream_Video, StreamPos_Last, Video_ScanOrder)) || !Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ScanType_Original))
+                    ScanOrder_Temp="BFF";
+            if ((!ScanOrder_Temp.empty() && ScanOrder_Temp!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanOrder).To_UTF8()) || !Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ScanType_Original))
             {
-                Fill(Stream_Video, StreamPos_Last, Video_ScanOrder_Original, Retrieve(Stream_Video, StreamPos_Last, Video_ScanOrder), true);
+                Fill(Stream_Video, StreamPos_Last, Video_ScanOrder_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanOrder), true);
                 if (ScanOrder_Temp.empty())
                 {
                     Clear(Stream_Video, StreamPos_Last, Video_ScanOrder);
@@ -12512,12 +12506,12 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
         }
 
         //Subs and ChannelAssignment
-        Ztring ChannelAssignment;
+        string ChannelAssignment;
         if (Descriptor->second.ChannelAssignment.lo!=(int64u)-1)
         {
-            ChannelAssignment.From_Number(Descriptor->second.ChannelAssignment.lo, 16);
+            ChannelAssignment=To_Text(Descriptor->second.ChannelAssignment.lo, 16);
             if (ChannelAssignment.size()<16)
-                ChannelAssignment.insert(0, 16-ChannelAssignment.size(), __T('0'));
+                ChannelAssignment.insert(0, 16-ChannelAssignment.size(), '0');
         }
         if (!Descriptor->second.SubDescriptors.empty())
         {
@@ -12559,18 +12553,18 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                                                 break;
                         default:                ;
                                                 #if MEDIAINFO_ADVANCED
-                                                    if (SubDescriptor->second.Jpeg2000_Rsiz!=(int16u)-1 && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Format_Profile") && Jpeg2000_Rsiz(SubDescriptor->second.Jpeg2000_Rsiz)!=Retrieve(StreamKind_Last, StreamPos_Last, "Format_Profile").To_UTF8())
+                                                    if (SubDescriptor->second.Jpeg2000_Rsiz!=(int16u)-1 && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Format_Profile") && Jpeg2000_Rsiz(SubDescriptor->second.Jpeg2000_Rsiz)!=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile").To_UTF8())
                                                     {
-                                                        Fill(StreamKind_Last, StreamPos_Last, "Format_Profile_FromStream", Retrieve(StreamKind_Last, StreamPos_Last, "Format_Profile"));
+                                                        Fill(StreamKind_Last, StreamPos_Last, "Format_Profile_FromStream", Retrieve_Value(StreamKind_Last, StreamPos_Last, "Format_Profile"));
                                                         Fill(StreamKind_Last, StreamPos_Last, "Format_Profile_FromContainer", Jpeg2000_Rsiz(SubDescriptor->second.Jpeg2000_Rsiz));
                                                     }
                                                 #endif //MEDIAINFO_ADVANCED
                     }
 
                     //Special cases
-                    std::map<std::string, Ztring>::iterator Info_AvcProfile=SubDescriptor->second.Infos.find("Temp_AVC_Profile");
-                    std::map<std::string, Ztring>::iterator Info_AvcLevel=SubDescriptor->second.Infos.find("Temp_AVC_Level");
-                    std::map<std::string, Ztring>::iterator Info_AvcConstraintSet=SubDescriptor->second.Infos.find("Temp_AVC_constraint_set");
+                    std::map<std::string, Variant>::iterator Info_AvcProfile=SubDescriptor->second.Infos.find("Temp_AVC_Profile");
+                    std::map<std::string, Variant>::iterator Info_AvcLevel=SubDescriptor->second.Infos.find("Temp_AVC_Level");
+                    std::map<std::string, Variant>::iterator Info_AvcConstraintSet=SubDescriptor->second.Infos.find("Temp_AVC_constraint_set");
                     if (Info_AvcProfile!=SubDescriptor->second.Infos.end() || Info_AvcLevel!=SubDescriptor->second.Infos.end() || Info_AvcConstraintSet!=SubDescriptor->second.Infos.end())
                     {
                         //AVC Descriptor creates that, adapting
@@ -12598,20 +12592,20 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
                         }
                         else
                             constraint_set_flags=0;
-                        SubDescriptor->second.Infos["Format_Profile"].From_UTF8(Avc_profile_level_string(profile_idc, level_idc, constraint_set_flags));
+                        SubDescriptor->second.Infos["Format_Profile"]=Avc_profile_level_string(profile_idc, level_idc, constraint_set_flags);
                     }
                     
-                    for (std::map<std::string, Ztring>::iterator Info=SubDescriptor->second.Infos.begin(); Info!=SubDescriptor->second.Infos.end(); ++Info)
+                    for (std::map<std::string, Variant>::iterator Info=SubDescriptor->second.Infos.begin(); Info!=SubDescriptor->second.Infos.end(); ++Info)
                         if (Info->first=="ComponentCount")
                         {
-                            if (Info->second==__T("4") && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "ColorSpace"))
-                                Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Retrieve(StreamKind_Last, StreamPos_Last, "ColorSpace")+__T('A'), true); // Descriptor name is "RGBA"...
+                            if (Info->second=="4" && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "ColorSpace"))
+                                Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Retrieve_Value(StreamKind_Last, StreamPos_Last, "ColorSpace").To_UTF8()+'A', true); // Descriptor name is "RGBA"...
                         }
                         else if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                             Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
-                        else if (Retrieve(StreamKind_Last, StreamPos_Last, Info->first.c_str()) != Info->second)
+                        else if (!Retrieve_Value(StreamKind_Last, StreamPos_Last, Info->first.c_str()).Text_IsSame(Info->second))
                         {
-                            Fill(StreamKind_Last, StreamPos_Last, (Info->first+"_Original").c_str(), Retrieve(StreamKind_Last, StreamPos_Last, Info->first.c_str()));
+                            Fill(StreamKind_Last, StreamPos_Last, (Info->first+"_Original").c_str(), Retrieve_Value(StreamKind_Last, StreamPos_Last, Info->first.c_str()));
                             Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second, true);
                         }
                 }
@@ -12628,9 +12622,9 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
 
         auto CodecID_Addition = Descriptor->second.Infos.find("CodecID");
         if (CodecID_Addition != Descriptor->second.Infos.end()) {
-            Ztring CodecID = Retrieve(StreamKind_Last, StreamPos_Last, CodecID_Addition->first.c_str());
-            if (CodecID != CodecID_Addition->second) {
-                Fill(StreamKind_Last, StreamPos_Last, CodecID_Addition->first.c_str(), CodecID+__T('-')+CodecID_Addition->second, true);
+            const Variant CodecID = Retrieve_Value(StreamKind_Last, StreamPos_Last, CodecID_Addition->first.c_str());
+            if (!CodecID.Text_IsSame(CodecID_Addition->second)) {
+                Fill(StreamKind_Last, StreamPos_Last, CodecID_Addition->first.c_str(), CodecID.To_UTF8()+'-'+CodecID_Addition->second.To_UTF8(), true);
             }
         }
     }
@@ -12672,16 +12666,16 @@ void File_Mxf::Streams_Finish_SoundfieldGroupLabel(const descriptor& Label, size
         auto& Languages=ADMSoundfieldGroupLabel_Languages[StreamPos];
         auto IsPresent=false;
         for (const auto& Language : Languages)
-            if (Ztring(Language).MakeLowerCase()==Ztring(Info.second).MakeLowerCase())
+            if (Text_LowerCase(Language)==Text_LowerCase(Info.second.To_UTF8()))
                 IsPresent=true;
         if (IsPresent)
             continue;
-        Languages.push_back(Info.second);
-        Ztring List;
+        Languages.push_back(Info.second.To_UTF8());
+        string List;
         for (const auto& Language : Languages)
         {
             if (!List.empty())
-                List+=__T(" / ");
+                List+=" / ";
             List+=Language;
         }
         Fill(Stream_Audio, StreamPos, Audio_Language, List, true);
@@ -12718,57 +12712,57 @@ void File_Mxf::Streams_Finish_CommercialNames ()
         Streams_Finish_StreamOnly();
              if (!Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Commercial_IfAny))
         {
-            Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
-            Fill(Stream_General, 0, General_Format_Commercial, __T("MXF ")+Retrieve(Stream_Video, 0, Video_Format_Commercial_IfAny));
+            Fill(Stream_General, 0, General_Format_Commercial_IfAny, Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny));
+            Fill(Stream_General, 0, General_Format_Commercial, "MXF "+Retrieve_Value(Stream_Video, 0, Video_Format_Commercial_IfAny).To_UTF8());
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("DV"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="DV")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "DV");
             Fill(Stream_General, 0, General_Format_Commercial, "MXF DV");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("AVC") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && Retrieve(Stream_Video, 0, Video_Format_Settings_SliceCount)==__T("10") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("56064000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="AVC" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_SliceCount)=="10" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="56064000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "AVC-Intra 50");
             Fill(Stream_General, 0, General_Format_Commercial, "MXF AVC-Intra 50");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "AVC-Intra 50");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("AVC") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && Retrieve(Stream_Video, 0, Video_Format_Settings_SliceCount)==__T("10") && Retrieve(Stream_Video, 0, Video_BitRate)==__T("113664000"))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="AVC" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_SliceCount)=="10" && Retrieve_Value(Stream_Video, 0, Video_BitRate)=="113664000")
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "AVC-Intra 100");
             Fill(Stream_General, 0, General_Format_Commercial, "MXF AVC-Intra 100");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "AVC-Intra 100");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("30000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("30000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("30000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="30000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="30000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="30000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "IMX 30");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "IMX 30");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("40000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("40000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("40000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="40000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="40000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="40000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "IMX 40");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "IMX 40");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)==__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("50000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)=="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="50000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "IMX 50");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "IMX 50");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("18000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("18000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("18000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="18000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="18000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="18000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD 18");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD 18");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("25000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("25000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("25000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="25000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="25000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="25000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD 25");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD 25");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:0") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("35000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("35000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("35000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:0" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="35000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="35000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="35000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD 35");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD 35");
         }
-        else if (Retrieve(Stream_Video, 0, Video_Format)==__T("MPEG Video") && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve(Stream_Video, 0, Video_Format_Settings_GOP)!=__T("N=1") && Retrieve(Stream_Video, 0, Video_ChromaSubsampling)==__T("4:2:2") && (Retrieve(Stream_Video, 0, Video_BitRate)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Nominal)==__T("50000000") || Retrieve(Stream_Video, 0, Video_BitRate_Maximum)==__T("50000000")))
+        else if (Retrieve_Value(Stream_Video, 0, Video_Format)=="MPEG Video" && !Retrieve_IsEmpty(Stream_Video, 0, Video_Format_Settings_GOP) && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_GOP)!="N=1" && Retrieve_Value(Stream_Video, 0, Video_ChromaSubsampling)=="4:2:2" && (Retrieve_Value(Stream_Video, 0, Video_BitRate)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Nominal)=="50000000" || Retrieve_Value(Stream_Video, 0, Video_BitRate_Maximum)=="50000000"))
         {
             Fill(Stream_General, 0, General_Format_Commercial_IfAny, "XDCAM HD422");
             Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "XDCAM HD422");
@@ -13140,8 +13134,8 @@ vector<string> File_Mxf::HeaderMetadata_FooterDifferences(bool WithPresence) con
         }
         const auto SetName=Mxf_Param_Info_IfAny(0x02530100, Difference.first);
         const auto PropertyName=Property?Mxf_Param_Info_IfAny(0x01010100, Property):nullptr;
-        List.push_back((PropertyName?string(PropertyName):Ztring().From_Number(Difference.second, 16).To_UTF8())
-            +" of "+(SetName?string(SetName):Ztring().From_Number(Difference.first, 16).To_UTF8()));
+        List.push_back((PropertyName?string(PropertyName):To_Text(Difference.second, 16))
+            +" of "+(SetName?string(SetName):To_Text(Difference.first, 16)));
     }
     return List;
 }
@@ -13226,7 +13220,7 @@ void File_Mxf::Streams_Finish_CompliantWith ()
                     if (Descriptor.second.LinkedTrackID!=(int32u)-1)
                         Labels_Errors.StreamID=to_string(Descriptor.second.LinkedTrackID);
                     else if (Descriptor.second.StreamPos!=(size_t)-1)
-                        Labels_Errors.StreamID=Retrieve(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
+                        Labels_Errors.StreamID=Retrieve_Value(Stream_Audio, Descriptor.second.StreamPos, Audio_ID).To_UTF8();
                     CompliantWith_St20672_Labels(Properties, SubDescriptors_Get(Descriptor.first), Labels_Errors);
                     Fill_Conformance(Labels_Errors, "SMPTE_ST_2067-2", Stream_Max, 0, "MXF ChannelAssignment");
 
@@ -13397,7 +13391,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             }
             for (const auto& Item : Fields)
             {
-                const auto Value=VideoParser->Retrieve(Stream_Video, 0, Item.Field).To_UTF8();
+                const auto Value=VideoParser->Retrieve_Value(Stream_Video, 0, Item.Field).To_UTF8();
                 if (find(Item.Values.begin(), Item.Values.end(), Value)==Item.Values.end())
                 {
                     string Expected; //e.g. "TFF or none"
@@ -13409,9 +13403,9 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             if (IsIntra)
             {
                 //HDR (HLG or PQ) with BT.2020 or SDR with BT.709
-                const auto colour_primaries=VideoParser->Retrieve(Stream_Video, 0, Video_colour_primaries).To_UTF8();
-                const auto transfer_characteristics=VideoParser->Retrieve(Stream_Video, 0, Video_transfer_characteristics).To_UTF8();
-                const auto matrix_coefficients=VideoParser->Retrieve(Stream_Video, 0, Video_matrix_coefficients).To_UTF8();
+                const auto colour_primaries=VideoParser->Retrieve_Value(Stream_Video, 0, Video_colour_primaries).To_UTF8();
+                const auto transfer_characteristics=VideoParser->Retrieve_Value(Stream_Video, 0, Video_transfer_characteristics).To_UTF8();
+                const auto matrix_coefficients=VideoParser->Retrieve_Value(Stream_Video, 0, Video_matrix_coefficients).To_UTF8();
                 if ((colour_primaries=="BT.2020" && (transfer_characteristics=="HLG" || transfer_characteristics=="PQ") && matrix_coefficients=="BT.2020 non-constant")
                  || (colour_primaries=="BT.709" && transfer_characteristics=="BT.709" && matrix_coefficients=="BT.709"))
                     Video_TransferCharacteristics=transfer_characteristics;
@@ -14525,31 +14519,31 @@ size_t File_Mxf::CompliantWith_ArdZdf_FromContent (string& Content)
 {
     //Kind of content
     const auto Video_Count=Count_Get(Stream_Video);
-    const auto& Format=Retrieve(Stream_Video, 0, Video_Format);
-    const auto& Height=Retrieve(Stream_Video, 0, Video_Height);
-    const auto& FrameRate=Retrieve(Stream_Video, 0, Video_FrameRate);
-    Content=Video_Count==1?(Format.To_UTF8()+' '+Height.To_UTF8()+" at "+FrameRate.To_UTF8()+" fps"):(to_string(Video_Count)+" video streams");
+    const string Format=Retrieve_Value(Stream_Video, 0, Video_Format).To_UTF8();
+    const Variant Height=Retrieve_Value(Stream_Video, 0, Video_Height);
+    const Variant FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
+    Content=Video_Count==1?(Format+' '+Height.To_UTF8()+" at "+FrameRate.To_UTF8()+" fps"):(to_string(Video_Count)+" video streams");
     if (Video_Count!=1)
         return (size_t)-1;
-    const auto Is=[&](const Char* Format_Expected, int32u Height_Expected, int32u FrameRate_Expected) {
+    const auto Is=[&](const char* Format_Expected, int32u Height_Expected, int32u FrameRate_Expected) {
         return Format==Format_Expected && Height.To_int32u()==Height_Expected && FrameRate.To_float64()==FrameRate_Expected;
     };
 
     //Profile family from the video
     ardzdf_family Family;
-    if (Is(__T("MPEG Video"), 1080, 25))
+    if (Is("MPEG Video", 1080, 25))
         Family=ArdZdf_HDF01; //XDCAM HD422, 1080i/25
-    else if (Is(__T("AVC"), 1080, 25))
+    else if (Is("AVC", 1080, 25))
         Family=ArdZdf_HDF02; //AVC-I 100, 1080i/25
-    else if (Is(__T("AVC"), 720, 50))
+    else if (Is("AVC", 720, 50))
         Family=ArdZdf_HDF03; //AVC-I 100, 720p/50
-    else if (Is(__T("MPEG Video"), 576, 25) || Is(__T("MPEG Video"), 608, 25))
+    else if (Is("MPEG Video", 576, 25) || Is("MPEG Video", 608, 25))
         Family=ArdZdf_SDF01; //D10, 576i/25, 608 lines if the 32 lines of VBI are counted
-    else if (Is(__T("DV"), 576, 25))
+    else if (Is("DV", 576, 25))
         Family=ArdZdf_SDF02; //DVCPRO 50, 576i/25
-    else if (Is(__T("AVC"), 1080, 50))
+    else if (Is("AVC", 1080, 50))
         Family=ArdZdf_XDF01; //XAVC Long GOP, 1080p/50
-    else if (Is(__T("AVC"), 2160, 50))
+    else if (Is("AVC", 2160, 50))
         Family=ArdZdf_XDF02; //XAVC Intra, 2160p/50
     else
         return (size_t)-1;
@@ -14579,13 +14573,14 @@ void File_Mxf::Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int6
             continue;
         Fill(StreamKind, StreamPos, Item.first, Item.second, 10, true);
         Fill_SetOptions(StreamKind, StreamPos, Item.first, "N NT");
-        Fill(StreamKind, StreamPos, (string(Item.first)+"/String").c_str(), Ztring::ToZtring(Item.second)+(Item.second==1?__T(" frame"):__T(" frames")), true);
+        Fill(StreamKind, StreamPos, (string(Item.first)+"/String").c_str(), To_Text(Item.second)+(Item.second==1?" frame":" frames"), true);
     }
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 EditRate, int32u /*TrackID*/, int64s Origin, const size_t* StreamCount_BeforeEssence)
+void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, const Variant& EditRate_Exact, int32u /*TrackID*/, int64s Origin, const size_t* StreamCount_BeforeEssence)
 {
+    float64 EditRate=EditRate_Exact.To_float64();
     components::iterator Component=Components.find(ComponentUID);
     if (Component==Components.end())
         return;
@@ -14651,8 +14646,8 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
         }
         if (StreamPos_Last==(size_t)-1 && Count_Get(StreamKind_Last)==1)
             StreamPos_Last=0; // TODO: remove this hack
-        const float64 Duration_Content=FrameCount*1000/EditRate; //Before the frame count in frames instead of fields, exact
-        const float64 Duration_Source=FrameCount_Source*1000/EditRate;
+        const Variant Duration_Content=(Variant(FrameCount)*1000/EditRate_Exact).WithDecimals(0); //Before the frame count in frames instead of fields, exact
+        const Variant Duration_Source=(Variant(FrameCount_Source)*1000/EditRate_Exact).WithDecimals(0);
 
         // Hack, TODO: find a correct method for detecting fiel/frame differene
         if (StreamKind_Last==Stream_Video)
@@ -14673,13 +14668,13 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
         auto Fill_Source=[&](stream_t StreamKind, size_t StreamPos)
         {
             //Stored essence, with the precharge and the rollout
-            Fill(StreamKind, StreamPos, "Source_Duration", Duration_Source, 0, true);
+            Fill(StreamKind, StreamPos, "Source_Duration", Duration_Source, true);
             Fill(StreamKind, StreamPos, "Source_FrameCount", FrameCount_Source, 10, true);
             Fill_PreChargeRollOut(StreamKind, StreamPos, PreCharge, RollOut);
         };
         auto Fill_Duration=[&](size_t StreamPos)
         {
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_Content, 0, true);
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Duration), Duration_Content, true);
             if (!PreCharge && !RollOut)
                 return;
             const auto FrameCount_Parameter=Fill_Parameter(StreamKind_Last, Generic_FrameCount);
@@ -14688,16 +14683,16 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
             Fill_Source(StreamKind_Last, StreamPos);
         };
         Fill_Duration(StreamPos_Last);
-        size_t ID_SubStreamInfo_Pos=Retrieve(StreamKind_Last, StreamPos_Last, General_ID).find(__T('-'));
+        size_t ID_SubStreamInfo_Pos=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8().find('-');
         if (ID_SubStreamInfo_Pos!=string::npos)
         {
-            Ztring ID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
+            string ID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
             ID.resize(ID_SubStreamInfo_Pos+1);
             size_t StreamPos_Last_Temp=StreamPos_Last;
             while (StreamPos_Last_Temp)
             {
                 StreamPos_Last_Temp--;
-                if (Retrieve(StreamKind_Last, StreamPos_Last_Temp, General_ID).find(ID)!=0)
+                if (Retrieve_Value(StreamKind_Last, StreamPos_Last_Temp, General_ID).To_UTF8().find(ID)!=0)
                     break;
                 Fill_Duration(StreamPos_Last_Temp);
             }
@@ -14708,7 +14703,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
             if (StreamKind2!=StreamKind_Last)
                 for (size_t StreamPos2=StreamCount_BeforeEssence[StreamKind2]; StreamPos2<Count_Get((stream_t)StreamKind2); StreamPos2++)
                 {
-                    Fill((stream_t)StreamKind2, StreamPos2, Fill_Parameter((stream_t)StreamKind2, Generic_Duration), Duration_Content, 0, true);
+                    Fill((stream_t)StreamKind2, StreamPos2, Fill_Parameter((stream_t)StreamKind2, Generic_Duration), Duration_Content, true);
                     if (PreCharge || RollOut)
                         Fill_Source((stream_t)StreamKind2, StreamPos2);
                 }
@@ -14728,28 +14723,28 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
 
         FillAllMergedStreams=false;
 
-        const Ztring& FrameRate_FromStream=Retrieve(StreamKind_Last, StreamPos_Last, "FrameRate");
+        const Variant FrameRate_FromStream=Retrieve_Value(StreamKind_Last, StreamPos_Last, "FrameRate");
         if (FrameRate_FromStream.empty())
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameRate), EditRate);
-        else if (StreamKind_Last!=Stream_Audio || (Retrieve(Stream_Audio, StreamPos_Last, Audio_Format)==__T("Dolby E") && EditRate<1000)) //Arbitrary number for detecting frame rate vs sample rate (both are possible with Clip-wrapped MXF PCM e.g. 29.97 or 48000)
+        else if (StreamKind_Last!=Stream_Audio || (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="Dolby E" && EditRate<1000)) //Arbitrary number for detecting frame rate vs sample rate (both are possible with Clip-wrapped MXF PCM e.g. 29.97 or 48000)
         {
-            Ztring FrameRate_FromContainer; FrameRate_FromContainer.From_Number(EditRate);
+            string FrameRate_FromContainer=To_Text(EditRate);
             if (FrameRate_FromStream!=FrameRate_FromContainer)
             {
-                size_t ID_SubStreamInfo_Pos=Retrieve(StreamKind_Last, StreamPos_Last, General_ID).find(__T('-')); //Filling all tracks with same ID (e.g. Dolby E). TODO: merge code
+                size_t ID_SubStreamInfo_Pos=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8().find('-'); //Filling all tracks with same ID (e.g. Dolby E). TODO: merge code
                 size_t StreamPos_Last_Temp=StreamPos_Last;
-                Ztring ID;
+                string ID;
                 if (ID_SubStreamInfo_Pos!=string::npos)
                 {
-                    ID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
+                    ID=Retrieve_Value(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
                     ID.resize(ID_SubStreamInfo_Pos+1);
                 }
                 for (;;)
                 {
                     //Merge was already done, we need to do here Container/Stream coherency test. TODO: merge of code
                     const bool FrameRate_Original_WasEmpty=Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last_Temp, "FrameRate_Original");
-                    const Ztring FrameRate_Num_FromStream=Retrieve(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num));
-                    const Ztring FrameRate_Den_FromStream=Retrieve(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den));
+                    const Variant FrameRate_Num_FromStream=Retrieve_Value(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Num));
+                    const Variant FrameRate_Den_FromStream=Retrieve_Value(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate_Den));
                     Fill(StreamKind_Last, StreamPos_Last_Temp, "FrameRate_Original", FrameRate_FromStream);
                     Fill(StreamKind_Last, StreamPos_Last_Temp, Fill_Parameter(StreamKind_Last, Generic_FrameRate), EditRate, 3, true); //With FrameRate_Num and FrameRate_Den
                     if (StreamKind_Last==Stream_Video)
@@ -14768,7 +14763,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
                     if (ID.empty() || !StreamPos_Last_Temp)
                         break;
                     StreamPos_Last_Temp--;
-                    if (Retrieve(StreamKind_Last, StreamPos_Last_Temp, General_ID).find(ID)!=0)
+                    if (Retrieve_Value(StreamKind_Last, StreamPos_Last_Temp, General_ID).To_UTF8().find(ID)!=0)
                         break;
                 }
             }
@@ -14777,7 +14772,7 @@ void File_Mxf::Streams_Finish_Component(const int128u ComponentUID, float64 Edit
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const Ztring& TrackName)
+void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const string& TrackName)
 {
     components::iterator Component=Components.find(ComponentUID);
     packages::iterator Package=Packages.find(PackageUID);
@@ -14829,14 +14824,14 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
                 }
             }
             Stream_Prepare(Stream_Other);
-            Fill(Stream_Other, StreamPos_Last, Other_ID, Ztring::ToZtring(TrackID)+(IsSourcePackage?__T("-Source"):__T("-Material")));
+            Fill(Stream_Other, StreamPos_Last, Other_ID, To_Text(TrackID)+(IsSourcePackage?"-Source":"-Material"));
             Fill(Stream_Other, StreamPos_Last, Other_Type, "Time code");
             Fill(Stream_Other, StreamPos_Last, Other_Format, "MXF TC");
 
             #if MEDIAINFO_ADVANCED
                 if (Config->TimeCode_Dumps)
                 {
-                    auto id=Ztring(Ztring::ToZtring(TrackID)+(IsSourcePackage?__T("-Source"):__T("-Material"))).To_UTF8();
+                    auto id=To_Text(TrackID)+(IsSourcePackage?"-Source":"-Material");
                     auto& TimeCode_Dump=(*Config->TimeCode_Dumps)[id];
                     if (TimeCode_Dump.Attributes_First.empty())
                     {
@@ -14852,7 +14847,7 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
             #endif //MEDIAINFO_ADVANCED
 
             if (Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<=(int8u)-1) // Found files with RoundedTimecodeBase of 0x8000
-                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, Component2->second.MxfTimeCode.RoundedTimecodeBase/(Is1001?1.001:1.000));
+                Fill(Stream_Other, StreamPos_Last, Other_FrameRate, Variant(Component2->second.MxfTimeCode.RoundedTimecodeBase)*(Is1001?Variant::Fraction(1000, 1001):Variant::Fraction(1, 1)));
             TC.Set1001fps(Is1001);
             Fill(Stream_Other, StreamPos_Last, Other_TimeCode_FirstFrame, TC.ToString().c_str());
             auto& TimecodeCache=TimecodeCaches[Component2->first];
@@ -14870,7 +14865,7 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
                     Fill(Stream_Other, StreamPos_Last, Other_TimeCode_LastFrame, TC.ToString().c_str());
                 }
             }
-            Fill(Stream_Other, StreamPos_Last, Other_TimeCode_Settings, IsSourcePackage?__T("Source Package"):__T("Material Package"));
+            Fill(Stream_Other, StreamPos_Last, Other_TimeCode_Settings, IsSourcePackage?"Source Package":"Material Package");
             Fill(Stream_Other, StreamPos_Last, Other_TimeCode_Stripped, "Yes");
             Fill(Stream_Other, StreamPos_Last, Other_Title, TrackName);
             if (PreCharge)
@@ -14966,11 +14961,11 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                     Fill(Stream_Other, StreamPos_Last, "ShimName", AS11->second.ShimName);
                                                     if (AS11->second.ShimVersion_Major!=(int8u)-1)
                                                     {
-                                                       Ztring Version=Ztring::ToZtring(AS11->second.ShimVersion_Major);
+                                                       string Version=To_Text(AS11->second.ShimVersion_Major);
                                                        if (AS11->second.ShimVersion_Minor!=(int8u)-1)
                                                        {
-                                                           Version+=__T('.');
-                                                           Version+=Ztring::ToZtring(AS11->second.ShimVersion_Minor);
+                                                           Version+='.';
+                                                           Version+=To_Text(AS11->second.ShimVersion_Minor);
                                                        }
                                                        Fill(Stream_Other, StreamPos_Last, "ShimVersion", Version);
                                                     }
@@ -15016,7 +15011,7 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                             S+=TimeCode((int64_t)(TC_Temp+Duration_CurrentPos), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString();
                                                             Duration_Programme+=DescriptiveMarker->second.Duration;
                                                         }
-                                                        Fill(Stream_Other, StreamPos_Last, Ztring::ToZtring(AS11->second.PartNumber).To_UTF8().c_str(), S);
+                                                        Fill(Stream_Other, StreamPos_Last, To_Text(AS11->second.PartNumber).c_str(), S);
                                                     }
                                                     break;
                     case as11::Type_UKDPP:
@@ -15031,39 +15026,39 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                     Fill(Stream_Other, StreamPos_Last, "Genre", AS11->second.Genre);
                                                     Fill(Stream_Other, StreamPos_Last, "Distributor", AS11->second.Distributor);
                                                     if (AS11->second.PictureRatio_D!=(int32u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "PictureRatio", Ztring::ToZtring(AS11->second.PictureRatio_N)+__T(':')+Ztring::ToZtring(AS11->second.PictureRatio_D));
+                                                        Fill(Stream_Other, StreamPos_Last, "PictureRatio", std::to_string(AS11->second.PictureRatio_N)+':'+std::to_string(AS11->second.PictureRatio_D));
                                                     if (AS11->second.ThreeD!=(int8u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "3D", AS11->second.ThreeD?__T("Yes"):__T("No"));
+                                                        Fill(Stream_Other, StreamPos_Last, "3D", AS11->second.ThreeD?"Yes":"No");
                                                     if (AS11->second.ThreeDType<Mxf_AS11_3D_Type_Count)
                                                         Fill(Stream_Other, StreamPos_Last, "3DType", Mxf_AS11_3D_Type[AS11->second.ThreeDType]);
                                                     if (AS11->second.ProductPlacement!=(int8u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "ProductPlacement", AS11->second.ProductPlacement?__T("Yes"):__T("No"));
+                                                        Fill(Stream_Other, StreamPos_Last, "ProductPlacement", AS11->second.ProductPlacement?"Yes":"No");
                                                     if (AS11->second.FpaPass<Mxf_AS11_FpaPass_Count)
                                                         Fill(Stream_Other, StreamPos_Last, "FpaPass", Mxf_AS11_FpaPass[AS11->second.FpaPass]);
                                                     Fill(Stream_Other, StreamPos_Last, "FpaManufacturer", AS11->second.FpaManufacturer);
                                                     Fill(Stream_Other, StreamPos_Last, "FpaVersion", AS11->second.FpaVersion);
                                                     Fill(Stream_Other, StreamPos_Last, "VideoComments", AS11->second.VideoComments);
-                                                    if (AS11->second.SecondaryAudioLanguage!=__T("zxx"))
+                                                    if (AS11->second.SecondaryAudioLanguage!="zxx")
                                                         Fill(Stream_Other, StreamPos_Last, "SecondaryAudioLanguage", AS11->second.SecondaryAudioLanguage);
-                                                    if (AS11->second.TertiaryAudioLanguage!=__T("zxx"))
+                                                    if (AS11->second.TertiaryAudioLanguage!="zxx")
                                                         Fill(Stream_Other, StreamPos_Last, "TertiaryAudioLanguage", AS11->second.TertiaryAudioLanguage);
                                                     if (AS11->second.AudioLoudnessStandard<Mxf_AS11_AudioLoudnessStandard_Count)
                                                         Fill(Stream_Other, StreamPos_Last, "AudioLoudnessStandard", Mxf_AS11_AudioLoudnessStandard[AS11->second.AudioLoudnessStandard]);
                                                     Fill(Stream_Other, StreamPos_Last, "AudioComments", AS11->second.AudioComments);
                                                     if (AS11->second.LineUpStart!=(int64u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "LineUpStart", Ztring().From_UTF8(TimeCode((int64_t)(TC_Temp+AS11->second.LineUpStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString()));
+                                                        Fill(Stream_Other, StreamPos_Last, "LineUpStart", TimeCode((int64_t)(TC_Temp+AS11->second.LineUpStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString());
                                                     if (AS11->second.IdentClockStart!=(int64u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "IdentClockStart", Ztring().From_UTF8(TimeCode((int64_t)(TC_Temp+AS11->second.IdentClockStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString()));
+                                                        Fill(Stream_Other, StreamPos_Last, "IdentClockStart", TimeCode((int64_t)(TC_Temp+AS11->second.IdentClockStart), FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString());
                                                     if (AS11->second.TotalNumberOfParts!=(int16u)-1)
                                                         Fill(Stream_Other, StreamPos_Last, "TotalNumberOfParts", AS11->second.TotalNumberOfParts);
                                                     if (AS11->second.TotalProgrammeDuration!=(int64u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "TotalProgrammeDuration", Ztring().From_UTF8(TimeCode((int64_t)AS11->second.TotalProgrammeDuration, FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString()));
+                                                        Fill(Stream_Other, StreamPos_Last, "TotalProgrammeDuration", TimeCode((int64_t)AS11->second.TotalProgrammeDuration, FrameRate_TempI-1, TimeCode::DropFrame(DropFrame_Temp).FPS1001(DropFrame_Temp)).ToString());
                                                     if (AS11->second.AudioDescriptionPresent!=(int8u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "AudioDescriptionPresent", AS11->second.AudioDescriptionPresent?__T("Yes"):__T("No"));
+                                                        Fill(Stream_Other, StreamPos_Last, "AudioDescriptionPresent", AS11->second.AudioDescriptionPresent?"Yes":"No");
                                                     if (AS11->second.AudioDescriptionType<Mxf_AS11_AudioDescriptionType_Count)
                                                         Fill(Stream_Other, StreamPos_Last, "AudioDescriptionType", Mxf_AS11_AudioLoudnessStandard[AS11->second.AudioDescriptionType]);
                                                     if (AS11->second.OpenCaptionsPresent!=(int8u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "OpenCaptionsPresent", AS11->second.OpenCaptionsPresent?__T("Yes"):__T("No"));
+                                                        Fill(Stream_Other, StreamPos_Last, "OpenCaptionsPresent", AS11->second.OpenCaptionsPresent?"Yes":"No");
                                                     if (AS11->second.OpenCaptionsType<Mxf_AS11_OpenCaptionsType_Count)
                                                         Fill(Stream_Other, StreamPos_Last, "OpenCaptionsType", Mxf_AS11_OpenCaptionsType[AS11->second.OpenCaptionsType]);
                                                     Fill(Stream_Other, StreamPos_Last, "OpenCaptionsLanguage", AS11->second.OpenCaptionsLanguage);
@@ -15074,9 +15069,9 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                     //if (AS11->second.CompletionDate!=(int64u)-1)
                                                     //    Fill(Stream_Other, StreamPos_Last, "CompletionDate", Ztring::ToZtring(AS11->second.CompletionDate)+__T(" (TODO: Timestamp translation)")); //TODO: Timestamp
                                                     if (AS11->second.TextlessElementsExist!=(int8u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "TextlessElementsExist", AS11->second.TextlessElementsExist?__T("Yes"):__T("No"));
+                                                        Fill(Stream_Other, StreamPos_Last, "TextlessElementsExist", AS11->second.TextlessElementsExist?"Yes":"No");
                                                     if (AS11->second.ProgrammeHasText!=(int8u)-1)
-                                                        Fill(Stream_Other, StreamPos_Last, "ProgrammeHasText", AS11->second.ProgrammeHasText?__T("Yes"):__T("No"));
+                                                        Fill(Stream_Other, StreamPos_Last, "ProgrammeHasText", AS11->second.ProgrammeHasText?"Yes":"No");
                                                     Fill(Stream_Other, StreamPos_Last, "ProgrammeTextLanguage", AS11->second.ProgrammeTextLanguage);
                                                     Fill(Stream_Other, StreamPos_Last, "ContactEmail", AS11->second.ContactEmail);
                                                     Fill(Stream_Other, StreamPos_Last, "ContactTelephoneNumber", AS11->second.ContactTelephoneNumber);
@@ -15100,18 +15095,18 @@ void File_Mxf::Streams_Finish_Identification (const int128u IdentificationUID)
         return;
 
     //Product part
-    Ztring Encoded_Application_Version=Identification->second.ProductVersion.empty()?Identification->second.VersionString:Identification->second.ProductVersion;
-    Ztring Encoded_Application_ProductName(Identification->second.ProductName);
+    string Encoded_Application_Version=Identification->second.ProductVersion.empty()?Identification->second.VersionString:Identification->second.ProductVersion;
+    string Encoded_Application_ProductName(Identification->second.ProductName);
     if (!Identification->second.CompanyName.empty() && Identification->second.CompanyName.size()<Encoded_Application_ProductName.size())
     {
-        Ztring ProductName_Begin(Encoded_Application_ProductName.c_str(), Identification->second.CompanyName.size());
-        if (Identification->second.CompanyName.Compare(ProductName_Begin) && Encoded_Application_ProductName[Identification->second.CompanyName.size()]==__T(' '))
+        string ProductName_Begin(Encoded_Application_ProductName.c_str(), Identification->second.CompanyName.size());
+        if (Text_LowerCase(Identification->second.CompanyName)==Text_LowerCase(ProductName_Begin) && Encoded_Application_ProductName[Identification->second.CompanyName.size()]==' ')
             Encoded_Application_ProductName.erase(0, Identification->second.CompanyName.size()+1);
     }
-    size_t Encoded_Application_ProductName_Pos = Encoded_Application_ProductName.find_last_of(__T(' '));
+    size_t Encoded_Application_ProductName_Pos = Encoded_Application_ProductName.find_last_of(' ');
     if (Encoded_Application_ProductName_Pos!=string::npos)
     {
-        Ztring Encoded_Application_ProductName_End(Encoded_Application_ProductName.c_str()+Encoded_Application_ProductName_Pos+1);
+        string Encoded_Application_ProductName_End(Encoded_Application_ProductName.c_str()+Encoded_Application_ProductName_Pos+1);
         if (Encoded_Application_Version.find(Encoded_Application_ProductName_End)==0)
             Encoded_Application_ProductName.resize(Encoded_Application_ProductName_Pos); //Removing version number from the name (format not conform)
     }
@@ -15120,18 +15115,18 @@ void File_Mxf::Streams_Finish_Identification (const int128u IdentificationUID)
     Fill(Stream_General, 0, General_Encoded_Application_Version, Encoded_Application_Version, true);
 
     //Platform part
-    Ztring Library_Name(Identification->second.Platform);
-    size_t Library_Name_Pos = Library_Name.find_last_of(__T(' '));
+    string Library_Name(Identification->second.Platform);
+    size_t Library_Name_Pos = Library_Name.find_last_of(' ');
     if (Library_Name_Pos!=string::npos)
     {
-        Ztring Library_Name_End(Library_Name.c_str()+Library_Name_Pos+1);
+        string Library_Name_End(Library_Name.c_str()+Library_Name_Pos+1);
         if (Identification->second.ToolkitVersion.find(Library_Name_End)==0)
             Library_Name.resize(Library_Name_Pos); //Removing version number from the name (format not conform)
     }
     Fill(Stream_General, 0, General_Encoded_Library_Name, Library_Name, true);
     Fill(Stream_General, 0, General_Encoded_Library_Version, Identification->second.ToolkitVersion, true);
 
-    for (std::map<std::string, Ztring>::iterator Info=Identification->second.Infos.begin(); Info!=Identification->second.Infos.end(); ++Info)
+    for (std::map<std::string, Variant>::iterator Info=Identification->second.Infos.begin(); Info!=Identification->second.Infos.end(); ++Info)
         Fill(Stream_General, 0, Info->first.c_str(), Info->second, true);
 }
 
@@ -15421,22 +15416,22 @@ void File_Mxf::Read_Buffer_CheckFileModifications()
                                         F.Close();
                                         Config->File_IsNotGrowingAnymore=true;
                                         MediaInfo_Internal MI;
-                                        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-                                        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-                                        MI.Option(__T("ParseSpeed"), __T("0"));
-                                        MI.Option(__T("Demux"), Ztring());
+                                        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+                                        const string Demux_Save=MI.Option("Demux_Get");
+                                        MI.Option("ParseSpeed", "0");
+                                        MI.Option("Demux");
                                         size_t MiOpenResult=MI.Open(File_Name);
-                                        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-                                        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
+                                        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+                                        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
                                         if (MiOpenResult)
                                         {
-                                            Fill(Stream_General, 0, General_Format_Settings, MI.Get(Stream_General, 0, General_Format_Settings), true);
-                                            Fill(Stream_General, 0, General_Duration, MI.Get(Stream_General, 0, General_Duration), true);
-                                            Fill(Stream_General, 0, General_FileSize, MI.Get(Stream_General, 0, General_FileSize), true);
-                                            Fill(Stream_General, 0, General_StreamSize, MI.Get(Stream_General, 0, General_StreamSize), true);
+                                            Fill(Stream_General, 0, General_Format_Settings, MI.Retrieve(Stream_General, 0, General_Format_Settings), true);
+                                            Fill(Stream_General, 0, General_Duration, MI.Retrieve(Stream_General, 0, General_Duration), true);
+                                            Fill(Stream_General, 0, General_FileSize, MI.Retrieve(Stream_General, 0, General_FileSize), true);
+                                            Fill(Stream_General, 0, General_StreamSize, MI.Retrieve(Stream_General, 0, General_StreamSize), true);
                                             if (Buffer_End_Unlimited)
                                             {
-                                                Buffer_End=MI.Get(Stream_General, 0, General_FileSize).To_int64u()-MI.Get(Stream_General, 0, General_FooterSize).To_int64u();
+                                                Buffer_End=MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u()-MI.Retrieve(Stream_General, 0, General_FooterSize).To_int64u();
                                                 Buffer_End_IsUpdated=true;
                                             }
                                             #if defined(MEDIAINFO_REFERENCES_YES)
@@ -15915,17 +15910,17 @@ bool File_Mxf::DetectDuration ()
         return false;
 
     MediaInfo_Internal MI;
-    MI.Option(__T("File_IsDetectingDuration"), __T("1"));
-    MI.Option(__T("File_KeepInfo"), __T("1"));
-    Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-    Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-    MI.Option(__T("ParseSpeed"), __T("0"));
-    MI.Option(__T("Demux"), Ztring());
-    MI.Option(__T("File_Mxf_ParseIndex"), __T("1"));
+    MI.Option("File_IsDetectingDuration", "1");
+    MI.Option("File_KeepInfo", "1");
+    const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+    const string Demux_Save=MI.Option("Demux_Get");
+    MI.Option("ParseSpeed", "0");
+    MI.Option("Demux");
+    MI.Option("File_Mxf_ParseIndex", "1");
     size_t MiOpenResult=MI.Open(File_Name);
-    MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-    MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-    if (!MiOpenResult || MI.Get(Stream_General, 0, General_Format)!=__T("MXF"))
+    MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+    MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
+    if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="MXF")
         return false;
     Partitions=((File_Mxf*)MI.Info)->Partitions;
     std::sort(Partitions.begin(), Partitions.end());
@@ -15944,7 +15939,7 @@ bool File_Mxf::DetectDuration ()
     Tracks=((File_Mxf*)MI.Info)->Tracks; //In one file (*-009.mxf), the TrackNumber is known only at the end of the file (Open and incomplete header/footer)
     for (tracks::iterator Track=Tracks.begin(); Track!=Tracks.end(); ++Track)
         Track->second.Stream_Finish_Done=false; //Reseting the value, it is not done in this instance
-    if (MI.Get(Stream_General, 0, General_OverallBitRate_Mode)==__T("CBR") && Partitions.size()==2 && Partitions[0].FooterPartition==Partitions[1].StreamOffset && !Descriptors.empty())
+    if (MI.Retrieve(Stream_General, 0, General_OverallBitRate_Mode)=="CBR" && Partitions.size()==2 && Partitions[0].FooterPartition==Partitions[1].StreamOffset && !Descriptors.empty())
     {
         //Searching duration
         int64u Duration=0;
@@ -16662,7 +16657,7 @@ void File_Mxf::Header_Parse()
 
     if (Length==0
      && (((int32u)Code.hi)>>8)==0x010201
-     && Retrieve(Stream_General, 0, General_Format_Settings).find(__T(" / Incomplete"))!=string::npos
+     && Retrieve_Value(Stream_General, 0, General_Format_Settings).To_UTF8().find(" / Incomplete")!=string::npos
      )
     {
         if (Buffer_Offset+Element_Offset+4>Buffer_Size)
@@ -16684,7 +16679,7 @@ void File_Mxf::Header_Parse()
         return;
     }
 
-    if (Length==0 && Essences.empty() && Retrieve(Stream_General, 0, General_Format_Settings).find(__T(" / Incomplete"))!=string::npos)
+    if (Length==0 && Essences.empty() && Retrieve_Value(Stream_General, 0, General_Format_Settings).To_UTF8().find(" / Incomplete")!=string::npos)
     {
         if (Buffer_Offset+Element_Offset+4>Buffer_Size)
         {
@@ -16940,7 +16935,7 @@ void File_Mxf::Header_Parse()
     }
 
     #if MEDIAINFO_TRACE
-        Header_Fill_Code(0, Ztring::ToZtring(Code.hi, 16)+Ztring::ToZtring(Code.lo, 16));
+        Header_Fill_Code2(0, To_Text(Code.hi, 16)+To_Text(Code.lo, 16));
     #else //MEDIAINFO_TRACE
         Header_Fill_Code(0);
     #endif //MEDIAINFO_TRACE
@@ -16983,7 +16978,7 @@ void File_Mxf::Data_Parse()
     #if MEDIAINFO_TRACE
     if (Trace_Activated) {
         auto Name = Mxf_Param_Info((int32u)Code.hi, Code.lo);
-        Element_Name(Name ? Name : Ztring().From_UUID(Code).To_UTF8().c_str());
+        Element_Name1(Name ? Name : To_Text_UUID(Code).c_str());
     }
     #endif //MEDIAINFO_TRACE
 
@@ -17073,10 +17068,10 @@ void File_Mxf::Data_Parse()
                 std::map<int16u, int128u>::iterator Primer_Value = Primer_Values.find(Code2);
                 if (Primer_Value != Primer_Values.end()) {
                     auto Name = Mxf_Param_Info((int32u)Primer_Value->second.hi, Primer_Value->second.lo);
-                    Element_Name(Name ? Name : Ztring().From_UUID(Primer_Value->second).To_UTF8().c_str());
+                    Element_Name1(Name ? Name : To_Text_UUID(Primer_Value->second).c_str());
                 }
                 else {
-                    Element_Name(Ztring().From_CC2(Code2).To_UTF8().c_str());
+                    Element_Name1(To_Text_CC2(Code2).c_str());
                 }
             }
             #endif //MEDIAINFO_TRACE
@@ -17233,13 +17228,13 @@ void File_Mxf::Data_Parse()
             //Format_Settings_Wrapping
             if (SingleDescriptor!=Descriptors.end())
             {
-                std::map<std::string, Ztring>::iterator i=SingleDescriptor->second.Infos.find("Format_Settings_Wrapping");
+                std::map<std::string, Variant>::iterator i=SingleDescriptor->second.Infos.find("Format_Settings_Wrapping");
                 if ((i==SingleDescriptor->second.Infos.end() || i->second.empty()) && (Buffer_End?(Buffer_End-Buffer_Begin):Element_Size)>File_Size/2) //Divided by 2 for testing if this is a big chunk = Clip based and not frames.
                 {
                     if (i==SingleDescriptor->second.Infos.end())
-                        SingleDescriptor->second.Infos["Format_Settings_Wrapping"]=__T("Clip");
+                        SingleDescriptor->second.Infos["Format_Settings_Wrapping"]="Clip";
                     else
-                        i->second=__T("Clip"); //By default, not sure about it, should be from descriptor
+                        i->second="Clip"; //By default, not sure about it, should be from descriptor
                 }
             }
 
@@ -17305,27 +17300,26 @@ void File_Mxf::Data_Parse()
 
                     if (Descriptor->second.StreamKind==Stream_Audio)
                     {
-                        std::map<std::string, Ztring>::iterator i=Descriptor->second.Infos.find("Format_Settings_Endianness");
+                        std::map<std::string, Variant>::iterator i=Descriptor->second.Infos.find("Format_Settings_Endianness");
                         if (i==Descriptor->second.Infos.end())
                         {
-                            Ztring Format;
-                            Format.From_UTF8(Mxf_EssenceCompression(Descriptor->second.EssenceCompression));
+                            string Format=Text_FromUTF8(Mxf_EssenceCompression(Descriptor->second.EssenceCompression));
                             if (Format.empty())
-                                Format.From_UTF8(Mxf_EssenceContainer(Descriptor->second.EssenceContainer));
-                            if (Format.find(__T("PCM"))==0)
-                                Descriptor->second.Infos["Format_Settings_Endianness"]=__T("Little");
+                                Format=Text_FromUTF8(Mxf_EssenceContainer(Descriptor->second.EssenceContainer));
+                            if (Format.find("PCM")==0)
+                                Descriptor->second.Infos["Format_Settings_Endianness"]="Little";
                         }
                     }
 
                     ChooseParser__FromCodingScheme(Essence, Descriptor); //Searching by the descriptor
                     if (Essence->second.Parsers.empty())
                         ChooseParser__FromEssence(Essence, Descriptor); //Searching by the track identifier
-                    if (((Essence->second.Parsers.size()==1 || Essence->second.StreamKind==Stream_Video) && Descriptor->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0) || Essence->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0) //TODO: Parsers.size()==1 is for avoiding Dolby E issues, it should be fixed instead
+                    if (((Essence->second.Parsers.size()==1 || Essence->second.StreamKind==Stream_Video) && Descriptor->second.Infos["Format_Settings_Wrapping"].Text_StartsWith("Frame")) || Essence->second.Infos["Format_Settings_Wrapping"].Text_StartsWith("Frame")) //TODO: Parsers.size()==1 is for avoiding Dolby E issues, it should be fixed instead
                         for (const auto Parser : Essence->second.Parsers)
                             Parser->FrameIsAlwaysComplete=true;
 
                     #if MEDIAINFO_DEMUX && defined(MEDIAINFO_AVC_YES)
-                        if (Ztring().From_UTF8(Mxf_EssenceContainer(Descriptor->second.EssenceContainer))==__T("AVC"))
+                        if (Text_FromUTF8(Mxf_EssenceContainer(Descriptor->second.EssenceContainer))=="AVC")
                             Essence->second.ShouldCheckAvcHeaders=File_Avc::AVC_Intra_CodecID_FromMeta(Descriptor->second.Width, Descriptor->second.Height, Descriptor->second.Is_Interlaced()?2:1, 1, (int32u)(float64_int64s(Descriptor->second.SampleRate)), 0);
                     #endif //MEDIAINFO_DEMUX && defined(MEDIAINFO_AVC_YES)
                     break;
@@ -17337,7 +17331,7 @@ void File_Mxf::Data_Parse()
             if (Essence->second.Parsers.empty())
             {
                 ChooseParser__FromEssence(Essence, Descriptors.end());
-                if (Essence->second.Parsers.size()==1 && Essence->second.Infos["Format_Settings_Wrapping"].rfind(__T("Frame"), 0)==0) //TODO: Parsers.size()==1 is for avoiding Dolby E issues, it should be fixed instead
+                if (Essence->second.Parsers.size()==1 && Essence->second.Infos["Format_Settings_Wrapping"].Text_StartsWith("Frame")) //TODO: Parsers.size()==1 is for avoiding Dolby E issues, it should be fixed instead
                     Essence->second.Parsers[0]->FrameIsAlwaysComplete=true;
             }
 
@@ -17422,7 +17416,7 @@ void File_Mxf::Data_Parse()
                 descriptors::iterator SingleDescriptor=Descriptor_Single();
                 if (SingleDescriptor!=Descriptors.end())
                 {
-                    std::map<std::string, Ztring>::const_iterator Duration=SingleDescriptor->second.Infos.find("Duration");
+                    std::map<std::string, Variant>::const_iterator Duration=SingleDescriptor->second.Infos.find("Duration");
                     float64 Duration_Value=Duration==SingleDescriptor->second.Infos.end()?0:Duration->second.To_float64();
                     if (SingleDescriptor->second.ByteRate!=(int32u)-1)
                         for (parsers::iterator Parser=Essence->second.Parsers.begin(); Parser!=Essence->second.Parsers.end(); ++Parser)
@@ -18091,7 +18085,7 @@ void File_Mxf::Data_Parse()
                             Element_Name(Mxf_Param_Info_OrUUID(Primer_Value->second, Code).c_str()); \
                         } \
                         else { \
-                            Element_Name(Ztring().From_CC2(0x##_CODE).To_UTF8().c_str()); \
+                            Element_Name1(To_Text_CC2(0x##_CODE).c_str()); \
                         } \
                         _CALL(); \
                         } \
@@ -18169,12 +18163,12 @@ void File_Mxf::UnknownGroupItem()
                                         Skip_XX(Length2,        "(Unsupported)");
                                     }
                                 } break;
-    case Type_AUID:             { Get_UUID(Value_UUID,          Name); Element_Info1(Ztring().From_UUID(Value_UUID)); } break; // TODO: implement 16-bit Little Endian UL
-    case Type_UUID:             { Get_UL(Value_UUID,            Name, nullptr); Element_Info1(int32u(Value_UUID.hi>>32)==0x060E2B34?Mxf_Param_Info((int32u)Value_UUID.hi, Value_UUID.lo):Ztring().From_UUID(Value_UUID).To_UTF8().c_str()); } break;
+    case Type_AUID:             { Get_UUID(Value_UUID,          Name); Element_Info1(To_Text_UUID(Value_UUID)); } break; // TODO: implement 16-bit Little Endian UL
+    case Type_UUID:             { Get_UL(Value_UUID,            Name, nullptr); Element_Info1(int32u(Value_UUID.hi>>32)==0x060E2B34?Mxf_Param_Info((int32u)Value_UUID.hi, Value_UUID.lo):To_Text_UUID(Value_UUID).c_str()); } break;
     case Type_UTF16:            { Get_UTF16B(Length2, Value_String, Name); Element_Info1(Value_String); } break;
     case Type_ISO7:             { Get_UTF8(Length2, Value_String, Name); Element_Info1(Value_String); } break;
-    case Type_Ref:              { Get_UUID(Value_UUID,          Name); Element_Info1(Ztring().From_UUID(Value_UUID)); } break;
-    case Type_Refs: { VECTOR(16); Value_UUIDVector.resize(Count); for (int32u i = 0; i < Count; i++) { Get_UUID(Value_UUIDVector[i], Name); Element_Info1(Ztring().From_UUID(Value_UUIDVector[i])); } } break;
+    case Type_Ref:              { Get_UUID(Value_UUID,          Name); Element_Info1(To_Text_UUID(Value_UUID)); } break;
+    case Type_Refs: { VECTOR(16); Value_UUIDVector.resize(Count); for (int32u i = 0; i < Count; i++) { Get_UUID(Value_UUIDVector[i], Name); Element_Info1(To_Text_UUID(Value_UUIDVector[i])); } } break;
     default: Skip_XX(Length2,                                   Name);
     }
 }
@@ -18945,7 +18939,7 @@ void File_Mxf::PrimerPack()
         Element_Begin1("LocalTagEntryBatch");
         int16u LocalTag;
         int128u UID;
-        Get_B2 (LocalTag,                                       "LocalTag"); Element_Info1(Ztring().From_CC2(LocalTag));
+        Get_B2 (LocalTag,                                       "LocalTag"); Element_Info1(To_Text_CC2(LocalTag));
         Get_UL (UID,                                            "UID", NULL); Element_Info1(Mxf_Param_Info_OrUUID(UID, UID).c_str());
         Element_End0();
 
@@ -19020,7 +19014,7 @@ void File_Mxf::RandomIndexPack()
         Element_Begin1("PartitionArray");
         randomindexpack RandomIndexPack;
         Get_B4 (RandomIndexPack.BodySID,                        "BodySID"); Element_Info1(RandomIndexPack.BodySID);
-        Get_B8 (RandomIndexPack.ByteOffset,                     "ByteOffset"); Element_Info1(Ztring::ToZtring(RandomIndexPack.ByteOffset, 16));
+        Get_B8 (RandomIndexPack.ByteOffset,                     "ByteOffset"); Element_Info1(To_Text(RandomIndexPack.ByteOffset, 16));
         Element_End0();
 
         FILLING_BEGIN();
@@ -19305,7 +19299,7 @@ void File_Mxf::Arri_DmSet()
 void File_Mxf::Arri_DmSet_Name()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Element_Size-Element_Offset, Value,              "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -19317,7 +19311,7 @@ void File_Mxf::Arri_DmSet_Name()
 void File_Mxf::Arri_DmSet_Mime()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Element_Size-Element_Offset, Value,              "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -19341,7 +19335,7 @@ void File_Mxf::Arri_DmSet_Json()
 void File_Mxf::Arri_DmSet_Schema()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Element_Size-Element_Offset, Value,              "Value"); Element_Info1(Value);
 }
 
@@ -19487,35 +19481,35 @@ void File_Mxf::Arri_ClipSet()
     Element_Name(Item->Name);
 
     //Parsing
-    Ztring Value;
+    string Value;
     switch (Item->Type)
     {
         case Arri::Clip_Bool:
         {
             int8u Data;
             Get_B1 (Data,                                       "Value");
-            Value=Data?__T("Yes"):__T("No");
+            Value=Data?"Yes":"No";
             break;
         }
         case Arri::Clip_B2:
         {
             int16u Data;
             Get_B2 (Data,                                       "Value");
-            Value.From_Number(Data);
+            Value=To_Text(Data);
             break;
         }
         case Arri::Clip_B4:
         {
             int32u Data;
             Get_B4 (Data,                                       "Value");
-            Value.From_Number(Data);
+            Value=To_Text(Data);
             break;
         }
         case Arri::Clip_F4:
         {
             float32 Data;
             Get_BF4(Data,                                       "Value");
-            Value.From_Number(Data, Item->Precision);
+            Value=To_Text(Data, Item->Precision);
             break;
         }
         case Arri::Clip_F4x3:
@@ -19528,7 +19522,7 @@ void File_Mxf::Arri_ClipSet()
                 Get_BF4(Data,                                   "Value");
                 FILLING_BEGIN();
                     if (i<3)
-                        ArriClipFields.insert(std::make_pair(Item->Name+std::string(Components[i]), Ztring().From_Number(Data, Item->Precision)));
+                        ArriClipFields.insert(std::make_pair(Item->Name+std::string(Components[i]), To_Text(Data, Item->Precision)));
                 FILLING_END();
             }
             return;
@@ -19578,8 +19572,8 @@ void File_Mxf::Arri_ClipSet()
                 int8u Data;
                 Get_B1 (Data,                                   "Value");
                 if (i)
-                    Value+=__T(" / ");
-                Value+=Ztring().From_Number(Data);
+                    Value+=" / ";
+                Value+=To_Text(Data);
             }
             break;
         }
@@ -19588,9 +19582,9 @@ void File_Mxf::Arri_ClipSet()
             int8u Data;
             Get_B1 (Data,                                       "Value");
             if (Data==1) //SMPTE RDD 55
-                Value=__T("CRC32C");
+                Value="CRC32C";
             else if (Data)
-                Value.From_Number(Data);
+                Value=To_Text(Data);
             break;
         }
         case Arri::Clip_Label:
@@ -19601,11 +19595,11 @@ void File_Mxf::Arri_ClipSet()
             Get_UL (Data,                                       "Value", NULL);
             for (size_t i=0; i<sizeof(Arri::ClipLabels)/sizeof(Arri::ClipLabels[0]); i++)
                 if (Arri::ClipLabels[i].Code==Data.lo && (Data.hi>>32)==0x060E2B34)
-                    Value.From_UTF8(Arri::ClipLabels[i].Name);
+                    Value=Text_FromUTF8(Arri::ClipLabels[i].Name);
             if (Value.empty() && Item->Type==Arri::Clip_Primaries && (Data.lo>>24)==0x0401010103LL)
-                Value.From_UTF8(Mxf_ColorPrimaries(Data));
+                Value=Text_FromUTF8(Mxf_ColorPrimaries(Data));
             if (Value.empty() && Item->Type==Arri::Clip_Transfer)
-                Value.From_UTF8(Mxf_TransferCharacteristic(Data));
+                Value=Text_FromUTF8(Mxf_TransferCharacteristic(Data));
             break;
         }
         default:
@@ -19770,10 +19764,10 @@ void File_Mxf::Arri_BinaryPack()
             if (Look.empty())
             {
                 if (Index<sizeof(Arri::LookIDs)/sizeof(Arri::LookIDs[0]))
-                    Look.push_back(std::make_pair(std::string("ID"), Ztring().From_UTF8(Arri::LookIDs[Index])));
-                Look.push_back(std::make_pair(std::string("ScalingFactor"), Ztring().From_Number(ScalingFactor)));
-                Look.push_back(std::make_pair(std::string("Normalization_Gain"), Ztring().From_Number(Gain, 8)));
-                Look.push_back(std::make_pair(std::string("Normalization_Offset"), Ztring().From_Number(Offset, 8)));
+                    Look.push_back(std::make_pair(std::string("ID"), Text_FromUTF8(Arri::LookIDs[Index])));
+                Look.push_back(std::make_pair(std::string("ScalingFactor"), To_Text(ScalingFactor)));
+                Look.push_back(std::make_pair(std::string("Normalization_Gain"), To_Text(Gain, 8)));
+                Look.push_back(std::make_pair(std::string("Normalization_Offset"), To_Text(Offset, 8)));
             }
         FILLING_END();
     }
@@ -19809,7 +19803,7 @@ void File_Mxf::Arri_BinaryPack_Header()
             Get_String(Length, Data,                            Name);
         if (Length<Size)
             Skip_XX(Size-Length,                                "Padding");
-        return Ztring().From_UTF8(Data);
+        return Text_FromUTF8(Data);
     };
 
     int32u FocusUnits=(int32u)-1;
@@ -19821,7 +19815,7 @@ void File_Mxf::Arri_BinaryPack_Header()
             continue;
         if (Pos>Element_Offset)
             Skip_XX(Pos-Element_Offset,                         "Unknown");
-        Ztring Value;
+        string Value;
         std::string Name(Field.Name);
         switch (Field.Type)
         {
@@ -19831,9 +19825,9 @@ void File_Mxf::Arri_BinaryPack_Header()
                 int16u Data;
                 Get_L2 (Data,                                   Field.Name);
                 if (Data!=(int16u)-1)
-                    Value.From_Number(Data);
+                    Value=To_Text(Data);
                 else if (Field.Type==Arri::Bin_Origin)
-                    Value.From_Number(0); //Unset origin is 0
+                    Value=To_Text(0); //Unset origin is 0
                 break;
             }
             case Arri::Bin_L4:
@@ -19841,7 +19835,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 int32u Data;
                 Get_L4 (Data,                                   Field.Name);
                 if (Data && Data!=(int32u)-1)
-                    Value.From_Number(Data);
+                    Value=To_Text(Data);
                 break;
             }
             case Arri::Bin_Milli:
@@ -19856,7 +19850,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 else
                     Get_L4 (Data,                               Field.Name);
                 if (Data && Data!=(int32u)-1)
-                    Value.From_Number(((float64)Data)/1000, 3);
+                    Value=To_Text(((float64)Data)/1000, 3);
                 break;
             }
             case Arri::Bin_Angle:
@@ -19864,7 +19858,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 int32u Data;
                 Get_L4 (Data,                                   Field.Name);
                 if (Data && Data!=(int32u)-1)
-                    Value.From_Number(((float64)Data)/1000, 1);
+                    Value=To_Text(((float64)Data)/1000, 1);
                 break;
             }
             case Arri::Bin_Exposure:
@@ -19880,7 +19874,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                         A=B;
                         B=T;
                     }
-                    Value=Ztring().From_Number(Num/A)+__T('/')+Ztring().From_Number(Den/A);
+                    Value=To_Text(Num/A)+'/'+To_Text(Den/A);
                 }
                 break;
             }
@@ -19905,7 +19899,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 float32 Data;
                 Get_LF4(Data,                                   Field.Name);
                 if (Data==Data) //Not NaN
-                    Value.From_Number(Data, 3);
+                    Value=To_Text(Data, 3);
                 break;
             }
             case Arri::Bin_Cdl:
@@ -19913,7 +19907,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 float32 Data;
                 Get_LF4(Data,                                   Field.Name);
                 if (Data==Data) //Not NaN
-                    Value.From_Number(Data, 6);
+                    Value=To_Text(Data, 6);
                 break;
             }
             case Arri::Bin_Flag:
@@ -19921,7 +19915,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 int32u Data;
                 Get_L4 (Data,                                   Field.Name);
                 if (Data!=(int32u)-1)
-                    Value=Data?__T("Yes"):__T("No");
+                    Value=Data?"Yes":"No";
                 break;
             }
             case Arri::Bin_Flag8:
@@ -19929,7 +19923,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 int8u Data;
                 Get_L1 (Data,                                   Field.Name);
                 if (Data!=(int8u)-1)
-                    Value=Data?__T("Yes"):__T("No");
+                    Value=Data?"Yes":"No";
                 break;
             }
             case Arri::Bin_Reversal:
@@ -19938,8 +19932,8 @@ void File_Mxf::Arri_BinaryPack_Header()
                 Get_L4 (Data,                                   Field.Name);
                 if (Data!=(int32u)-1)
                 {
-                    ArriClipFields.insert(std::make_pair(Name+"_Horizontal", Ztring(Data&0x4?__T("Yes"):__T("No"))));
-                    ArriClipFields.insert(std::make_pair(Name+"_Vertical", Ztring(Data&0x8?__T("Yes"):__T("No"))));
+                    ArriClipFields.insert(std::make_pair(Name+"_Horizontal", string(Data&0x4?"Yes":"No")));
+                    ArriClipFields.insert(std::make_pair(Name+"_Vertical", string(Data&0x8?"Yes":"No")));
                 }
                 break;
             }
@@ -19948,7 +19942,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 float32 Data;
                 Get_LF4(Data,                                   Field.Name);
                 if (Data>0)
-                    Value.From_Number(Data, 2);
+                    Value=To_Text(Data, 2);
                 break;
             }
             case Arri::Bin_FocusUnits:
@@ -19961,7 +19955,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 if (FocusUnits<2 && Data!=(int16u)-1)
                 {
                     Name.insert(Name.find('_'), FocusUnits?"Metric":"Imperial");
-                    Value.From_Number(Data);
+                    Value=To_Text(Data);
                 }
                 break;
             }
@@ -19971,7 +19965,7 @@ void File_Mxf::Arri_BinaryPack_Header()
                 int16u Left, Top, Width, Height;
                 Element_Begin1(Field.Name);
                 Get_L4 (Usage,                                  "Usage"); Param_Info1C(Usage<3, Arri::BinRectUsage[Usage]);
-                Ztring RectName=Get_Text(32,                    "Name");
+                string RectName=Get_Text(32,                    "Name");
                 Get_L2 (Left,                                   "Left");
                 Get_L2 (Top,                                    "Top");
                 Get_L2 (Width,                                  "Width");
@@ -19981,11 +19975,11 @@ void File_Mxf::Arri_BinaryPack_Header()
                     break;
                 ArriBinaryFields.push_back(std::make_pair(Name+"_FramelineRectName", RectName));
                 if (Usage<3)
-                    ArriBinaryFields.push_back(std::make_pair(Name+"_FramelineRectUsage", Ztring().From_UTF8(Arri::BinRectUsage[Usage])));
-                ArriBinaryFields.push_back(std::make_pair(Name+"_Left", Ztring().From_Number(Left)));
-                ArriBinaryFields.push_back(std::make_pair(Name+"_Top", Ztring().From_Number(Top)));
-                ArriBinaryFields.push_back(std::make_pair(Name+"_Width", Ztring().From_Number(Width)));
-                ArriBinaryFields.push_back(std::make_pair(Name+"_Height", Ztring().From_Number(Height)));
+                    ArriBinaryFields.push_back(std::make_pair(Name+"_FramelineRectUsage", Text_FromUTF8(Arri::BinRectUsage[Usage])));
+                ArriBinaryFields.push_back(std::make_pair(Name+"_Left", To_Text(Left)));
+                ArriBinaryFields.push_back(std::make_pair(Name+"_Top", To_Text(Top)));
+                ArriBinaryFields.push_back(std::make_pair(Name+"_Width", To_Text(Width)));
+                ArriBinaryFields.push_back(std::make_pair(Name+"_Height", To_Text(Height)));
                 break;
             }
             default:
@@ -19995,14 +19989,11 @@ void File_Mxf::Arri_BinaryPack_Header()
             continue;
         if (Name=="UserInfo") //"Key:Value;Key:Value"
         {
-            ZtringList Items;
-            Items.Separator_Set(0, __T(";"));
-            Items.Write(Value);
-            for (size_t j=0; j<Items.size(); j++)
+            for (const string& Item : Text_Split(Value, ';'))
             {
-                size_t Colon=Items[j].find(__T(':'));
-                if (Colon!=string::npos && Colon+1<Items[j].size())
-                    ArriBinaryFields.push_back(std::make_pair(Ztring(Items[j].substr(0, Colon)).To_UTF8(), Ztring(Items[j].substr(Colon+1))));
+                size_t Colon=Item.find(':');
+                if (Colon!=string::npos && Colon+1<Item.size())
+                    ArriBinaryFields.push_back(std::make_pair(Item.substr(0, Colon), Item.substr(Colon+1)));
             }
         }
         else if (Arri::IsClip(Name.c_str()))
@@ -20029,7 +20020,7 @@ void File_Mxf::Arri_BinaryPack_VideoParameters()
     {
         float32 Value;
         Get_BF4(Value,                                          Arri::BinVideoParameters[i]);
-        ArriBinaryFields.push_back(std::make_pair(std::string(Arri::BinVideoParameters[i]), Ztring().From_Number(Value, 3)));
+        ArriBinaryFields.push_back(std::make_pair(std::string(Arri::BinVideoParameters[i]), To_Text(Value, 3)));
     }
     if (Element_Offset+2>Element_Size)
         return;
@@ -20263,12 +20254,12 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
         Elem.Parser = Parser;
     }
     #if MEDIAINFO_CONFORMANCE
-        Elem.Format=Elem.Parser->Retrieve(Stream_General, 0, General_Format).To_UTF8();
+        Elem.Format=Elem.Parser->Retrieve_Value(Stream_General, 0, General_Format).To_UTF8();
     #endif //MEDIAINFO_CONFORMANCE
 
     //Exception - ADM
     #if defined(MEDIAINFO_ADM_YES)
-        if (Elem.Parser && Elem.Parser->Retrieve(Stream_General, 0, General_Format)==__T("ADM"))
+        if (Elem.Parser && Elem.Parser->Retrieve_Value(Stream_General, 0, General_Format)=="ADM")
         {
             ((File_Adm*)Elem.Parser)->chna_Move((File_Adm*)Adm);
             delete Adm;
@@ -20279,7 +20270,7 @@ void File_Mxf::MXFGenericStreamDataElementKey_09_01()
 
     //Exception - Dolby Audio Metadata
     #if 1
-        if (Elem.Parser && Elem.Parser->Retrieve(Stream_General, 0, General_Format)==__T("Dolby Audio Metadata"))
+        if (Elem.Parser && Elem.Parser->Retrieve_Value(Stream_General, 0, General_Format)=="Dolby Audio Metadata")
         {
             delete DolbyAudioMetadata;
             DolbyAudioMetadata=Elem.Parser;
@@ -20535,7 +20526,7 @@ void File_Mxf::MPEG4VisualSubDescriptor()
 void File_Mxf::ResourceID()
 {
     //Parsing
-    Info_UUID(Data,                                             "UUID"); Element_Info1(Ztring().From_UUID(Data));
+    Info_UUID(Data,                                             "UUID"); Element_Info1(To_Text_UUID(Data));
 }
 
 //---------------------------------------------------------------------------
@@ -20549,7 +20540,7 @@ void File_Mxf::NamespaceURI()
 void File_Mxf::TextMIMEMediaType()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20638,7 +20629,7 @@ void File_Mxf::MCALabelDictionaryID()
 {
     //Parsing
     int128u Value;
-    Get_UL   (Value,                                            "Value", NULL); Element_Info1(Ztring().From_UUID(Value));
+    Get_UL   (Value,                                            "Value", NULL); Element_Info1(To_Text_UUID(Value));
 
     FILLING_BEGIN();
         Descriptors[InstanceUID].MCALabelDictionaryID=Value;
@@ -20649,7 +20640,7 @@ void File_Mxf::MCALabelDictionaryID()
 void File_Mxf::MCATagSymbol()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20661,7 +20652,7 @@ void File_Mxf::MCATagSymbol()
 void File_Mxf::MCATagName()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20689,7 +20680,7 @@ void File_Mxf::MCALinkID()
 {
     //Parsing
     int128u Value;
-    Get_UUID (Value,                                            "Value"); Element_Info1(Ztring().From_UUID(Value));
+    Get_UUID (Value,                                            "Value"); Element_Info1(To_Text_UUID(Value));
 
     FILLING_BEGIN();
         Descriptors[InstanceUID].MCALinkID=Value;
@@ -20701,7 +20692,7 @@ void File_Mxf::SoundfieldGroupLinkID()
 {
     //Parsing
     int128u Value;
-    Get_UUID (Value,                                            "Value"); Element_Info1(Ztring().From_UUID(Value));
+    Get_UUID (Value,                                            "Value"); Element_Info1(To_Text_UUID(Value));
 
     FILLING_BEGIN();
         Descriptors[InstanceUID].SoundfieldGroupLinkID=Value;
@@ -20712,7 +20703,7 @@ void File_Mxf::SoundfieldGroupLinkID()
 void File_Mxf::MCAPartitionKind()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20724,7 +20715,7 @@ void File_Mxf::MCAPartitionKind()
 void File_Mxf::MCAPartitionNumber()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20736,7 +20727,7 @@ void File_Mxf::MCAPartitionNumber()
 void File_Mxf::MCATitle()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20748,7 +20739,7 @@ void File_Mxf::MCATitle()
 void File_Mxf::MCATitleVersion()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20760,7 +20751,7 @@ void File_Mxf::MCATitleVersion()
 void File_Mxf::MCATitleSubVersion()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20772,7 +20763,7 @@ void File_Mxf::MCATitleSubVersion()
 void File_Mxf::MCAEpisode()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20784,7 +20775,7 @@ void File_Mxf::MCAEpisode()
 void File_Mxf::MCAAudioContentKind()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20796,7 +20787,7 @@ void File_Mxf::MCAAudioContentKind()
 void File_Mxf::MCAAudioElementKind()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -20822,10 +20813,10 @@ void File_Mxf::MCAUseClass()
 void File_Mxf::TextDataDescription()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Value"); Element_Info1(Value);
 
-    if (Value.find(__T(".dolby.com/"))!=string::npos && Value.find(__T(' '))==string::npos) // found in some Dolby Vision files
+    if (Value.find(".dolby.com/")!=string::npos && Value.find(' ')==string::npos) // found in some Dolby Vision files
         Descriptors[InstanceUID].Infos["CodecID"]=Value;
 }
 
@@ -21253,9 +21244,9 @@ void File_Mxf::SDTISystemMetadataPack() //SMPTE 385M + 326M
             SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown=!FrameRate;
         }
 
-        Element_Info1(Ztring().From_UTF8(TimeCode_Current.ToString().c_str()));
+        Element_Info1(Text_FromUTF8(TimeCode_Current.ToString().c_str()));
         Element_Level--;
-        Element_Info1(Ztring().From_UTF8(TimeCode_Current.ToString().c_str()));
+        Element_Info1(Text_FromUTF8(TimeCode_Current.ToString().c_str()));
         Element_Level++;
 
         #if MEDIAINFO_ADVANCED
@@ -21523,7 +21514,7 @@ void File_Mxf::HdrVividMetadataTrackSubDescriptor()
 //---------------------------------------------------------------------------
 void File_Mxf::HdrVividDataDefinition()
 {
-    Info_UL(Data,                                               "Data", nullptr); Element_Info1(Ztring().From_UUID(Data));
+    Info_UL(Data,                                               "Data", nullptr); Element_Info1(To_Text_UUID(Data));
 }
 
 //---------------------------------------------------------------------------
@@ -21656,7 +21647,7 @@ void File_Mxf::CDCIDescriptor_ComponentDepth()
 
     FILLING_BEGIN();
         if (Data)
-            Descriptor_Fill("BitDepth", Ztring().From_Number(Data));
+            Descriptor_Fill("BitDepth", Variant(Data));
     FILLING_END();
 }
 
@@ -21801,7 +21792,7 @@ void File_Mxf::DescriptiveMarker_DMFramework()
 {
     //Parsing
     int128u Data;
-    Get_UUID(Data,                                             "DM Framework"); Element_Info1(Ztring().From_UUID(Data));
+    Get_UUID(Data,                                             "DM Framework"); Element_Info1(To_Text_UUID(Data));
 
     DescriptiveMarkers[InstanceUID].Framework=Data;
 }
@@ -21879,7 +21870,7 @@ void File_Mxf::FileDescriptor_SampleRate()
 
     FILLING_BEGIN();
         if (Descriptors[InstanceUID].SampleRate && Descriptors[InstanceUID].Duration!=(int64u)-1)
-            Descriptor_Fill("Duration", Ztring().From_Number(Descriptors[InstanceUID].Duration/Descriptors[InstanceUID].SampleRate*1000, 0));
+            Descriptor_Fill("Duration", Variant(Descriptors[InstanceUID].Duration/Descriptors[InstanceUID].SampleRate*1000, 0));
     FILLING_END();
 }
 
@@ -21894,7 +21885,7 @@ void File_Mxf::FileDescriptor_ContainerDuration()
         {
             Descriptors[InstanceUID].Duration=Data;
             if (Descriptors[InstanceUID].SampleRate && Descriptors[InstanceUID].Duration!=(int64u)-1)
-                Descriptors[InstanceUID].Infos["Duration"].From_Number(Descriptors[InstanceUID].Duration/Descriptors[InstanceUID].SampleRate*1000, 0);
+                Descriptors[InstanceUID].Infos["Duration"]=Variant(Descriptors[InstanceUID].Duration/Descriptors[InstanceUID].SampleRate*1000, 0);
         }
     FILLING_END();
 }
@@ -21913,7 +21904,7 @@ void File_Mxf::FileDescriptor_EssenceContainer()
         Descriptors[InstanceUID].EssenceContainer=EssenceContainer;
         Descriptor_Fill("Format_Settings_Wrapping", Mxf_EssenceContainer_Mapping(EssenceContainer.lo));
 
-        if (!DataMustAlwaysBeComplete && Descriptors[InstanceUID].Infos["Format_Settings_Wrapping"].find(__T("Frame"))!=string::npos)
+        if (!DataMustAlwaysBeComplete && Descriptors[InstanceUID].Infos["Format_Settings_Wrapping"].Text_Contains("Frame"))
             DataMustAlwaysBeComplete=true;
 
         if (Code6==0x0C)
@@ -21952,7 +21943,7 @@ void File_Mxf::FileDescriptor_LinkedTrackID()
 void File_Mxf::InterchangeObject_InstanceUID()
 {
     //Parsing
-    Get_UUID(InstanceUID,                                       "UUID"); Element_Info1(Ztring().From_UUID(InstanceUID));
+    Get_UUID(InstanceUID,                                       "UUID"); Element_Info1(To_Text_UUID(InstanceUID));
 
     FILLING_BEGIN();
         //Putting the right UID for already parsed items
@@ -22013,9 +22004,9 @@ void File_Mxf::InterchangeObject_InstanceUID()
                 //Merging
                 Descriptor->second.Infos.insert(Descriptor_Previous->second.Infos.begin(), Descriptor_Previous->second.Infos.end()); //TODO: better implementation
             }
-            for (std::map<std::string, Ztring>::iterator Info = Descriptor->second.Infos.begin(); Info != Descriptor->second.Infos.end(); ++Info) //Note: can not be mapped directly because there are some tests done in Descriptor_Fill
+            for (std::map<std::string, Variant>::iterator Info = Descriptor->second.Infos.begin(); Info != Descriptor->second.Infos.end(); ++Info) //Note: can not be mapped directly because there are some tests done in Descriptor_Fill
                 Descriptor_Fill(Info->first.c_str(), Info->second);
-            std::map<std::string, Ztring> Infos_Temp=Descriptors[InstanceUID].Infos; //Quick method for copying the whole descriptor without erasing the modifications made by Descriptor_Fill(). TODO: a better method in order to be more generic
+            std::map<std::string, Variant> Infos_Temp=Descriptors[InstanceUID].Infos; //Quick method for copying the whole descriptor without erasing the modifications made by Descriptor_Fill(). TODO: a better method in order to be more generic
             Descriptors[InstanceUID]=Descriptor->second;
             Descriptors[InstanceUID].Infos=Infos_Temp;
             Descriptor->second.Parser=nullptr; //TODO: safer move from one key to another
@@ -22100,11 +22091,11 @@ void File_Mxf::GenericPackage_PackageUID()
 void File_Mxf::GenericPackage_Name()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B(Length2, Data,                                   "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
-        if (Essences.empty() && Data!=Retrieve(Stream_General, 0, General_PackageName))
+        if (Essences.empty() && Data!=Retrieve_Value(Stream_General, 0, General_PackageName).To_UTF8())
             Fill(Stream_General, 0, General_PackageName, Data);
     FILLING_END();
 }
@@ -22297,7 +22288,7 @@ void File_Mxf::PictureDescriptor_FrameLayout()
             if (Descriptors[InstanceUID].Height_Display_Offset!=(int32u)-1) Descriptors[InstanceUID].Height_Display_Offset*=Mxf_FrameLayout_Multiplier(Data);
         }
         if (Descriptors[InstanceUID].ScanType.empty() || !Partitions_IsFooter)
-            Descriptors[InstanceUID].ScanType.From_UTF8(Mxf_FrameLayout_ScanType(Data));
+            Descriptors[InstanceUID].ScanType=Text_FromUTF8(Mxf_FrameLayout_ScanType(Data));
     FILLING_END();
 }
 
@@ -22342,7 +22333,7 @@ void File_Mxf::PictureDescriptor_AspectRatio()
         if (Data)
         {
             Descriptors[InstanceUID].DisplayAspectRatio=Data;
-            Descriptor_Fill("DisplayAspectRatio", Ztring().From_Number(Data, 3));
+            Descriptor_Fill("DisplayAspectRatio", Variant(Data, 3));
         }
     FILLING_END();
 }
@@ -22362,7 +22353,7 @@ void File_Mxf::PictureDescriptor_TransferCharacteristic()
     Get_UL(Data,                                                "Data", NULL); Element_Info1(Mxf_TransferCharacteristic(Data));
 
     FILLING_BEGIN();
-        Descriptor_Fill("transfer_characteristics", Ztring().From_UTF8(Mxf_TransferCharacteristic(Data)));
+        Descriptor_Fill("transfer_characteristics", Text_FromUTF8(Mxf_TransferCharacteristic(Data)));
     FILLING_END();
 }
 
@@ -22488,13 +22479,14 @@ void File_Mxf::MasteringDisplayPrimaries()
     }
 
     FILLING_BEGIN();
-        ZtringList MasteringDisplay_ColorPrimaries;
+        string MasteringDisplay_ColorPrimaries;
         for (size_t c = 0; c < 3; c++)
         {
-            MasteringDisplay_ColorPrimaries.push_back(Ztring::ToZtring(x[c]));
-            MasteringDisplay_ColorPrimaries.push_back(Ztring::ToZtring(y[c]));
+            if (c)
+                MasteringDisplay_ColorPrimaries+=';';
+            MasteringDisplay_ColorPrimaries+=To_Text(x[c])+';'+To_Text(y[c]);
         }
-        Descriptor_Fill("MasteringDisplay_Primaries", MasteringDisplay_ColorPrimaries.Read());
+        Descriptor_Fill("MasteringDisplay_Primaries", MasteringDisplay_ColorPrimaries);
     FILLING_END();
 }
 
@@ -22507,10 +22499,7 @@ void File_Mxf::MasteringDisplayWhitePointChromaticity()
     Get_B2(y,                                                   "white_point_y");
 
     FILLING_BEGIN();
-        ZtringList MasteringDisplay_WhitePointChromaticity;
-        MasteringDisplay_WhitePointChromaticity.push_back(Ztring::ToZtring(x));
-        MasteringDisplay_WhitePointChromaticity.push_back(Ztring::ToZtring(y));
-        Descriptor_Fill("MasteringDisplay_WhitePointChromaticity", MasteringDisplay_WhitePointChromaticity.Read());
+        Descriptor_Fill("MasteringDisplay_WhitePointChromaticity", To_Text(x)+';'+To_Text(y));
     FILLING_END();
 }
 
@@ -22522,7 +22511,7 @@ void File_Mxf::MasteringDisplayMaximumLuminance()
     Get_B4 (max,                                                "Data");
 
     FILLING_BEGIN();
-        Descriptor_Fill("MasteringDisplay_Luminance_Max", Ztring::ToZtring(max));
+        Descriptor_Fill("MasteringDisplay_Luminance_Max", Variant(max));
     FILLING_END();
 }
 
@@ -22534,7 +22523,7 @@ void File_Mxf::MasteringDisplayMinimumLuminance()
     Get_B4 (min,                                               "Data");
 
     FILLING_BEGIN();
-        Descriptor_Fill("MasteringDisplay_Luminance_Min", Ztring::ToZtring(min));
+        Descriptor_Fill("MasteringDisplay_Luminance_Min", Variant(min));
     FILLING_END();
 }
 
@@ -22554,7 +22543,7 @@ void File_Mxf::SoundDescriptor_QuantizationBits()
     FILLING_BEGIN();
         if (Data)
         {
-            Descriptor_Fill("BitDepth", Ztring().From_Number(Data));
+            Descriptor_Fill("BitDepth", Variant(Data));
             Descriptors[InstanceUID].QuantizationBits=Data;
         }
     FILLING_END();
@@ -22580,7 +22569,7 @@ void File_Mxf::SoundDescriptor_AudioSamplingRate()
     Get_Rational(Data); Element_Info1(Data);
 
     FILLING_BEGIN();
-        Descriptor_Fill("SamplingRate", Ztring().From_Number(Data, 0));
+        Descriptor_Fill("SamplingRate", Variant(Data, 0));
     FILLING_END();
 }
 
@@ -22626,7 +22615,7 @@ void File_Mxf::SoundDescriptor_ChannelCount()
         if (Value)
         {
             Descriptors[InstanceUID].ChannelCount=Value;
-            Descriptor_Fill("Channel(s)", Ztring().From_Number(Value));
+            Descriptor_Fill("Channel(s)", Variant(Value));
         }
     FILLING_END();
 }
@@ -22662,7 +22651,7 @@ void File_Mxf::GenericTrack_TrackID()
 void File_Mxf::GenericTrack_TrackName()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B (Length2, Data,                                  "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
@@ -22687,7 +22676,7 @@ void File_Mxf::GenericTrack_TrackNumber()
 {
     //Parsing
     int32u Data;
-    Get_B4 (Data,                                                "Data"); Element_Info1(Ztring::ToZtring(Data, 16));
+    Get_B4 (Data,                                                "Data"); Element_Info1(To_Text(Data, 16));
 
     FILLING_BEGIN();
         if (Tracks[InstanceUID].TrackNumber==(int32u)-1 || Data) // In some cases, TrackNumber is 0 for all track and we have replaced with the right value during the parsing
@@ -22700,7 +22689,7 @@ void File_Mxf::GenericTrack_TrackNumber()
 void File_Mxf::Identification_CompanyName()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B(Length2, Data,                                  "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
@@ -22712,12 +22701,12 @@ void File_Mxf::Identification_CompanyName()
 void File_Mxf::Identification_ProductName()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B(Length2, Data,                                  "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
         Identifications[InstanceUID].ProductName=Data;
-        if (Data == __T("ALEXA Mini") || Data == __T("ALEXA Mini LF")) {
+        if (Data == "ALEXA Mini" || Data == "ALEXA Mini LF") {
             IsArriExperimental = true;
         }
     FILLING_END();
@@ -22733,11 +22722,11 @@ void File_Mxf::Identification_ProductVersion()
     Get_B2 (Patch,                                              "Patch");
     Get_B2 (Build,                                              "Build");
     Get_B2 (Release,                                            "Release");
-    Ztring Version=Ztring::ToZtring(Major)+__T('.')
-                  +Ztring::ToZtring(Minor)+__T('.')
-                  +Ztring::ToZtring(Patch)+__T('.')
-                  +Ztring::ToZtring(Build)+__T('.')
-                  +Ztring::ToZtring(Release)      ;
+    string Version=To_Text(Major)+'.'
+                  +To_Text(Minor)+'.'
+                  +To_Text(Patch)+'.'
+                  +To_Text(Build)+'.'
+                  +To_Text(Release)      ;
     Element_Info1(Version);
 
     FILLING_BEGIN();
@@ -22750,7 +22739,7 @@ void File_Mxf::Identification_ProductVersion()
 void File_Mxf::Identification_VersionString()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B(Length2, Data,                                  "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
@@ -22789,11 +22778,11 @@ void File_Mxf::Identification_ToolkitVersion()
     }
     else
         Get_B2 (Release,                                        "Release");
-    Ztring Version=Ztring::ToZtring(Major)+__T('.')
-                  +Ztring::ToZtring(Minor)+__T('.')
-                  +Ztring::ToZtring(Patch)+__T('.')
-                  +Ztring::ToZtring(Build)+__T('.')
-                  +Ztring::ToZtring(Release)      ;
+    string Version=To_Text(Major)+'.'
+                  +To_Text(Minor)+'.'
+                  +To_Text(Patch)+'.'
+                  +To_Text(Build)+'.'
+                  +To_Text(Release)      ;
     Element_Info1(Version);
 
     FILLING_BEGIN();
@@ -22806,11 +22795,11 @@ void File_Mxf::Identification_ToolkitVersion()
 void File_Mxf::Identification_Platform()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B(Length2, Data,                                  "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
-        if (Data!=__T("Unknown"))
+        if (Data!="Unknown")
             Identifications[InstanceUID].Platform=Data;
     FILLING_END();
 }
@@ -23124,7 +23113,7 @@ void File_Mxf::Csiz()
     Get_B2 (Data,                                                "Data"); Element_Info1(Data);
 
     FILLING_BEGIN()
-        Descriptor_Fill("ComponentCount", Ztring::ToZtring(Data));
+        Descriptor_Fill("ComponentCount", Variant(Data));
     FILLING_END()
 
 }
@@ -23220,7 +23209,7 @@ void File_Mxf::RIFFChunkID()
 {
     //Parsing
     int32u Data;
-    Get_C4 (Data,                                               "Data"); Element_Info1(Ztring().From_CC4(Data));
+    Get_C4 (Data,                                               "Data"); Element_Info1(To_Text_CC4(Data));
 
     FILLING_BEGIN();
         Descriptors[InstanceUID].RIFFChunkID=Data;
@@ -23364,7 +23353,7 @@ void File_Mxf::MPEGAudioBitRate()
 void File_Mxf::Preface_LastModifiedDate()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_Timestamp(Value); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -23376,7 +23365,7 @@ void File_Mxf::Preface_LastModifiedDate()
 void File_Mxf::PrimaryExtendedSpokenLanguageCode()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8 (Length2, Data,                                    "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
@@ -23421,7 +23410,7 @@ void File_Mxf::RFC5646SpokenLanguage()
     }
 
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8 (Length2-(SizeIsPresent?4:0), Value,               "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -23434,7 +23423,7 @@ void File_Mxf::RFC5646SpokenLanguage()
 void File_Mxf::ItemName_ISO7()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8 (Length2, Data,                                    "Data"); Element_Info1(Data);
 
     //Filling
@@ -23446,7 +23435,7 @@ void File_Mxf::ItemName_ISO7()
 void File_Mxf::ItemName()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B (Length2, Data,                                  "Data"); Element_Info1(Data);
 
     //Filling
@@ -23458,12 +23447,12 @@ void File_Mxf::ItemName()
 void File_Mxf::ItemValue_ISO7()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8 (Length2, Data,                                    "Data"); Element_Info1(Data);
 
     //Filling
     DMOmneons[InstanceUID].Name=Data;
-    Fill(Stream_General, 0, Name.To_UTF8().c_str(), Data);
+    Fill(Stream_General, 0, Name.c_str(), Data);
     Name.clear();
 }
 
@@ -23471,12 +23460,12 @@ void File_Mxf::ItemValue_ISO7()
 void File_Mxf::ItemValue()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B (Length2, Data,                                  "Data"); Element_Info1(Data);
 
     //Filling
     DMOmneons[InstanceUID].Name=Data;
-    Fill(Stream_General, 0, Name.To_UTF8().c_str(), Data);
+    Fill(Stream_General, 0, Name.c_str(), Data);
     Name.clear();
 }
 
@@ -23511,7 +23500,7 @@ void File_Mxf::CodedContentScanning()
                 if (desc_item.Height_Display!=(int32u)-1) desc_item.Height_Display*=2;
                 if (desc_item.Height_Display_Offset!=(int32u)-1) desc_item.Height_Display_Offset*=2;
             }
-            desc_item.ScanType.From_UTF8(Mxf_MPEG2_CodedContentType(Data));
+            desc_item.ScanType=Text_FromUTF8(Mxf_MPEG2_CodedContentType(Data));
         }
     FILLING_END();
 }
@@ -23546,7 +23535,7 @@ void File_Mxf::MaxGOP()
 
     FILLING_BEGIN();
         if (Data==1)
-            Descriptors[InstanceUID].Infos["Format_Settings_GOP"]=__T("N=1");
+            Descriptors[InstanceUID].Infos["Format_Settings_GOP"]="N=1";
     FILLING_END();
 }
 
@@ -23575,7 +23564,7 @@ void File_Mxf::ProfileAndLevel()
 
     FILLING_BEGIN();
         if (profile_and_level_indication_profile && profile_and_level_indication_level)
-            Descriptor_Fill("Format_Profile", Ztring().From_UTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile])+__T("@")+Ztring().From_UTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level]));
+            Descriptor_Fill("Format_Profile", Text_FromUTF8(Mpegv_profile_and_level_indication_profile[profile_and_level_indication_profile])+"@"+Text_FromUTF8(Mpegv_profile_and_level_indication_level[profile_and_level_indication_level]));
     FILLING_END();
 }
 
@@ -23601,7 +23590,7 @@ void File_Mxf::AVCProfile()
 
     FILLING_BEGIN();
         if (profile_idc)
-            Descriptor_Fill("Temp_AVC_Profile", Ztring().From_Number(profile_idc));
+            Descriptor_Fill("Temp_AVC_Profile", Variant(profile_idc));
     FILLING_END();
 }
 
@@ -23613,7 +23602,7 @@ void File_Mxf::BitRate()
     Get_B4 (Data,                                               "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
-        Descriptor_Fill("BitRate", Ztring().From_Number(Data));
+        Descriptor_Fill("BitRate", Variant(Data));
     FILLING_END();
 }
 
@@ -23625,7 +23614,7 @@ void File_Mxf::AVCMaximumBitRate()
     Get_B4 (Data,                                               "Data"); Element_Info1(Data);
 
     FILLING_BEGIN();
-        Descriptor_Fill("BitRate_Maximum", Ztring().From_Number(Data));
+        Descriptor_Fill("BitRate_Maximum", Variant(Data));
     FILLING_END();
 }
 
@@ -23646,7 +23635,7 @@ void File_Mxf::AVCProfileConstraint()
 
     FILLING_BEGIN();
         if (constraint_set_flags)
-            Descriptor_Fill("Temp_AVC_constraint_set", Ztring::ToZtring(constraint_set_flags));
+            Descriptor_Fill("Temp_AVC_constraint_set", Variant(constraint_set_flags));
     FILLING_END();
 }
 
@@ -23659,7 +23648,7 @@ void File_Mxf::AVCLevel()
 
     FILLING_BEGIN();
         if (level_idc)
-            Descriptor_Fill("Temp_AVC_Level", Ztring().From_Number(level_idc));
+            Descriptor_Fill("Temp_AVC_Level", Variant(level_idc));
     FILLING_END();
 }
 
@@ -23707,7 +23696,7 @@ void File_Mxf::AVCAverageBitRate()
     Get_B4 (Data,                                               "Data");
 
     FILLING_BEGIN();
-        Descriptor_Fill("BitRate", Ztring().From_Number(Data));
+        Descriptor_Fill("BitRate", Variant(Data));
     FILLING_END();
 }
 
@@ -23715,7 +23704,7 @@ void File_Mxf::AVCAverageBitRate()
 void File_Mxf::NetworkLocator_URLString()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B(Length2, Data,                                   "Essence Locator"); Element_Info1(Data);
 
     FILLING_BEGIN();
@@ -23778,7 +23767,7 @@ void File_Mxf::MultipleDescriptor_FileDescriptors()
 
         FILLING_BEGIN();
             Descriptors[InstanceUID].SubDescriptors.push_back(Data);
-            Descriptors[Data].Infos["StreamOrder"].From_Number(i);
+            Descriptors[Data].Infos["StreamOrder"]=Variant(i);
         FILLING_END();
     }
 }
@@ -23787,7 +23776,7 @@ void File_Mxf::MultipleDescriptor_FileDescriptors()
 void File_Mxf::RFC5646TextLanguageCode()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B (Length2, Value,                                 "Content"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -23901,7 +23890,7 @@ void File_Mxf::PartitionMetadata()
 
     //Version of the file from its last partition, a partition before it and parsed later (e.g. for the caption probe or the compliance tests) does not replace it
     if (Partitions.empty() || Partitions.back().StreamOffset<=File_Offset+Buffer_Offset-Header_Size)
-        Fill(Stream_General, 0, General_Format_Version, Ztring::ToZtring(MajorVersion)+__T('.')+Ztring::ToZtring(MinorVersion), true);
+        Fill(Stream_General, 0, General_Format_Version, std::to_string(MajorVersion)+'.'+std::to_string(MinorVersion), true);
 
     auto PartitionStatus_ToString = [](const int128u& Code) {
         array<string, 2> PartitionStatus;
@@ -23958,15 +23947,13 @@ void File_Mxf::PartitionMetadata()
 
     if ((Code.lo & 0xFF0000) == 0x040000) //If Footer Partition Pack
     {
-        ZtringList PartitionStatus_Header;
-        PartitionStatus_Header.Separator_Set(0, __T(" / "));
-        PartitionStatus_Header.Write(Retrieve(Stream_General, 0, General_Format_Settings));
+        auto PartitionStatus_Header = Text_Split(Retrieve_Value(Stream_General, 0, General_Format_Settings).To_UTF8());
         auto PartitionStatus = PartitionStatus_ToString(Code.lo);
         if (PartitionStatus_Header.size() == 2)
         {
             for (size_t i = 0; i < 2; i++)
             {
-                string Value = PartitionStatus_Header[i].To_UTF8();
+                const string& Value = PartitionStatus_Header[i];
                 if (Value.find(" (header: ") != string::npos)
                     PartitionStatus[i] = Value; //TODO: check why footer is sometimes parsed twice
                 else if (Value != PartitionStatus[i])
@@ -24022,7 +24009,7 @@ void File_Mxf::Preface_ContentStorage()
 {
     //Parsing
     int128u Data;
-    Get_UUID(Data,                                              "Data"); Element_Info1(Ztring().From_UUID(Data));
+    Get_UUID(Data,                                              "Data"); Element_Info1(To_Text_UUID(Data));
 
     FILLING_BEGIN();
         Prefaces[Preface_Current].ContentStorage=Data;
@@ -24035,7 +24022,7 @@ void File_Mxf::Preface_Version()
     //Parsing
     Info_B1(Major,                                              "Major"); //1
     Info_B1(Minor,                                              "Minor"); //2
-    Element_Info1(Ztring::ToZtring(Major)+__T('.')+Ztring::ToZtring(Minor));
+    Element_Info1(To_Text(Major)+'.'+To_Text(Minor));
 }
 
 //---------------------------------------------------------------------------
@@ -24047,7 +24034,7 @@ void File_Mxf::Preface_Identifications()
     {
         Element_Begin1("Identification");
         int128u Data;
-        Get_UUID(Data,                                          "UUID"); Element_Info1(Ztring().From_UUID(Data));
+        Get_UUID(Data,                                          "UUID"); Element_Info1(To_Text_UUID(Data));
         Element_End0();
 
         FILLING_BEGIN();
@@ -24100,7 +24087,7 @@ void File_Mxf::Preface_DMSchemes()
     VECTOR(16);
     for (int32u i=0; i<Count; i++)
     {
-        Info_UL(Data,                                           "DMScheme", NULL); Element_Info1(Ztring().From_UUID(Data));
+        Info_UL(Data,                                           "DMScheme", NULL); Element_Info1(To_Text_UUID(Data));
     }
 }
 
@@ -24242,7 +24229,7 @@ void File_Mxf::SourcePackage_Descriptor()
 {
     //Parsing
     int128u Data;
-    Get_UUID(Data,                                              "Data"); Element_Info1(Ztring().From_UUID(Data));
+    Get_UUID(Data,                                              "Data"); Element_Info1(To_Text_UUID(Data));
 
     FILLING_BEGIN();
         Packages[InstanceUID].Descriptor=Data;
@@ -24527,7 +24514,7 @@ void File_Mxf::SystemScheme1_ContentPackageIndexArray()
 void File_Mxf::TextLocator_LocatorName()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF16B (Length2, Data,                                  "Data"); Element_Info1(Data);
 
     Locators[InstanceUID].EssenceLocator=Data;
@@ -24624,9 +24611,11 @@ void File_Mxf::Track_EditRate()
 {
     //Parsing
     float64 Data;
-    Get_Rational(Data); Element_Info1(Data);
+    Variant Exact;
+    Get_Rational(Data, &Exact); Element_Info1(Data);
 
     Tracks[InstanceUID].EditRate=Data;
+    Tracks[InstanceUID].EditRate_Exact=Exact;
     if (Data!=floor(Data))
         Is1001=true;
 }
@@ -24648,7 +24637,7 @@ void File_Mxf::WAVEPCMDescriptor_AvgBps()
     int32u Data;
     Get_B4 (Data,                                               "Data"); Element_Info1(Data);
 
-    Descriptor_Fill("BitRate", Ztring().From_Number(Data*8));
+    Descriptor_Fill("BitRate", Variant(Data*8));
     Descriptors[InstanceUID].ByteRate=Data;
 }
 
@@ -24763,7 +24752,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_IrisFNumber()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(std::pow(2, 8*(1-(float(Value)/0x10000))), 6).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(std::pow(2, 8*(1-(float(Value)/0x10000))), 6));
     FILLING_END();
 }
 
@@ -24800,7 +24789,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_FocusPositionFromImagePlane()
     Skip_B2(                                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value, 3));
     FILLING_END();
 }
 
@@ -24813,7 +24802,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_FocusPositionFromFrontLensVertex()
     Skip_B2(                                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value, 3));
     FILLING_END();
 }
 
@@ -24838,7 +24827,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_LensZoom35mmStillCameraEquivalent()
     Skip_B2(                                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value*1000, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value*1000, 3));
     FILLING_END();
 }
 
@@ -24851,7 +24840,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_LensZoomActualFocalLength()
     Skip_B2(                                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value * 1000, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value * 1000, 3));
     FILLING_END();
 }
 
@@ -24863,7 +24852,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_OpticalExtenderMagnification()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -24871,11 +24860,11 @@ void File_Mxf::LensUnitAcquisitionMetadata_OpticalExtenderMagnification()
 void File_Mxf::LensUnitAcquisitionMetadata_LensAttributes()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+        AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -24887,7 +24876,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_IrisTNumber()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(std::pow(2, 8*(1-(float(Value)/0x10000))), 6).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(std::pow(2, 8*(1-(float(Value)/0x10000))), 6));
     FILLING_END();
 }
 
@@ -24899,7 +24888,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_IrisRingPosition()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float)Value)/65536*100, 4).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float)Value)/65536*100, 4));
     FILLING_END();
 }
 
@@ -24911,7 +24900,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_FocusRingPosition()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float)Value)/65536*100, 4).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float)Value)/65536*100, 4));
     FILLING_END();
 }
 
@@ -24923,7 +24912,7 @@ void File_Mxf::LensUnitAcquisitionMetadata_ZoomRingPosition()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float)Value)/65536*100, 4).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float)Value)/65536*100, 4));
     FILLING_END();
 }
 
@@ -25010,7 +24999,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_NeutralDensityFilterWheelSetting()
         if (Value==1)
             AcquisitionMetadata_Add(Code2, "Clear");
         else
-            AcquisitionMetadata_Add(Code2, "1/"+Ztring::ToZtring(Value).To_UTF8());
+            AcquisitionMetadata_Add(Code2, "1/"+To_Text(Value));
     FILLING_END();
 }
 
@@ -25022,7 +25011,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ImageSensorDimensionEffectiveWidth(
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)Value)/1000, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float64)Value)/1000, 3));
     FILLING_END();
 }
 
@@ -25034,7 +25023,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ImageSensorDimensionEffectiveHeight
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)Value)/1000, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float64)Value)/1000, 3));
     FILLING_END();
 }
 
@@ -25046,7 +25035,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CaptureFrameRate()
     Get_Rational(Value);
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25070,7 +25059,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ShutterSpeed_Angle()
     Get_B4(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float)Value) / 60, 1).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float)Value) / 60, 1));
     FILLING_END();
 }
 
@@ -25083,7 +25072,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ShutterSpeed_Time()
     Get_B4(Den,                                                 "Den");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Num).To_UTF8()+'/'+Ztring::ToZtring(Den).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Num)+'/'+To_Text(Den));
     FILLING_END();
 }
 
@@ -25095,7 +25084,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraMasterGainAdjustment()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)Value)/100, 2).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float64)Value)/100, 2));
     FILLING_END();
 }
 
@@ -25107,7 +25096,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ISOSensitivity()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25119,7 +25108,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ElectricalExtenderMagnification()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25143,7 +25132,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_WhiteBalance()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25155,7 +25144,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraMasterBlackLevel()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)Value)/10, 1).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float64)Value)/10, 1));
     FILLING_END();
 }
 
@@ -25167,7 +25156,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraKneePoint()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)Value)/10, 1).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float64)Value)/10, 1));
     FILLING_END();
 }
 
@@ -25179,7 +25168,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraKneeSlope()
     Get_Rational(Value);
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value, 3).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value, 3));
     FILLING_END();
 }
 
@@ -25191,7 +25180,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraLuminanceDynamicRange()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)Value)/10, 1).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(((float64)Value)/10, 1));
     FILLING_END();
 }
 
@@ -25199,11 +25188,11 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraLuminanceDynamicRange()
 void File_Mxf::CameraUnitAcquisitionMetadata_CameraSettingFileURI()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+        AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -25211,11 +25200,11 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CameraSettingFileURI()
 void File_Mxf::CameraUnitAcquisitionMetadata_CameraAttributes()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+        AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -25227,7 +25216,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ExposureIndexofPhotoMeter()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25266,8 +25255,8 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ASC_CDL_V12()
     Get_BF2(sat,                                                "sat");
 
     FILLING_BEGIN();
-        Ztring ValueS=__T("sR=")+Ztring::ToZtring(sR, 1)+__T(" sG=")+Ztring::ToZtring(sG, 1)+__T(" sB=")+Ztring::ToZtring(sB, 1)+__T(" oR=")+Ztring::ToZtring(oR, 1)+__T(" oG=")+Ztring::ToZtring(oG, 1)+__T(" oB=")+Ztring::ToZtring(oB, 1)+__T(" pR=")+Ztring::ToZtring(pR, 1)+__T(" pG=")+Ztring::ToZtring(pG, 1)+__T(" pB=")+Ztring::ToZtring(pB, 1)+__T(" sat=")+Ztring::ToZtring(sat, 1);
-        AcquisitionMetadata_Add(Code2, ValueS.To_UTF8());
+        string ValueS="sR="+To_Text(sR, 1)+" sG="+To_Text(sG, 1)+" sB="+To_Text(sB, 1)+" oR="+To_Text(oR, 1)+" oG="+To_Text(oG, 1)+" oB="+To_Text(oB, 1)+" pR="+To_Text(pR, 1)+" pG="+To_Text(pG, 1)+" pB="+To_Text(pB, 1)+" sat="+To_Text(sat, 1);
+        AcquisitionMetadata_Add(Code2, ValueS);
     FILLING_END();
 }
 
@@ -25303,10 +25292,10 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ColorMatrix()
     Get_B4 (BB_D,                                               "BB Den");
 
     FILLING_BEGIN();
-        Ztring ValueS=__T("RR=")+Ztring::ToZtring(((float)RR_N)/RR_D, 3)+__T(" GR=")+Ztring::ToZtring(((float)GR_N)/GR_D, 3)+__T(" BR=")+Ztring::ToZtring(((float)BR_N)/BR_D, 3)
-                   + __T(" RG=")+Ztring::ToZtring(((float)RG_N)/RG_D, 3)+__T(" GG=")+Ztring::ToZtring(((float)GG_N)/GG_D, 3)+__T(" BG=")+Ztring::ToZtring(((float)BG_N)/BG_D, 3)
-                   + __T(" RB=")+Ztring::ToZtring(((float)RB_N)/RB_D, 3)+__T(" GB=")+Ztring::ToZtring(((float)GB_N)/GB_D, 3)+__T(" BB=")+Ztring::ToZtring(((float)BB_N)/BB_D, 3);
-        AcquisitionMetadata_Add(Code2, ValueS.To_UTF8());
+        string ValueS="RR="+To_Text(((float)RR_N)/RR_D, 3)+" GR="+To_Text(((float)GR_N)/GR_D, 3)+" BR="+To_Text(((float)BR_N)/BR_D, 3)
+                   + " RG="+To_Text(((float)RG_N)/RG_D, 3)+" GG="+To_Text(((float)GG_N)/GG_D, 3)+" BG="+To_Text(((float)BG_N)/BG_D, 3)
+                   + " RB="+To_Text(((float)RB_N)/RB_D, 3)+" GB="+To_Text(((float)GB_N)/GB_D, 3)+" BB="+To_Text(((float)BB_N)/BB_D, 3);
+        AcquisitionMetadata_Add(Code2, ValueS);
     FILLING_END();
 }
 
@@ -25319,7 +25308,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_TintCorrection()
 
     FILLING_BEGIN();
         if (Value!=0x8000 && Value!=0x7FFF)
-            AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)(int16s)Value)/100000, 5).To_UTF8());
+            AcquisitionMetadata_Add(Code2, To_Text(((float64)(int16s)Value)/100000, 5));
     FILLING_END();
 }
 
@@ -25351,7 +25340,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_8414()
 
     FILLING_BEGIN();
         if (Value!=0x7FFFFFFF && Value!=0x80000000 && Value!=0xFFFFFFFF)
-            AcquisitionMetadata_Add(Code2, Ztring::ToZtring(((float64)(int32s)Value)/36000, 1).To_UTF8());
+            AcquisitionMetadata_Add(Code2, To_Text(((float64)(int32s)Value)/36000, 1));
     FILLING_END();
 }
 
@@ -25364,7 +25353,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E101()
     Get_B4 (Height,                                             "Height");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring(Ztring::ToZtring(Width)+__T("x")+Ztring::ToZtring(Height)).To_UTF8());
+        AcquisitionMetadata_Add(Code2, (To_Text(Width)+"x"+To_Text(Height)));
     FILLING_END();
 }
 
@@ -25377,7 +25366,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E102()
     Get_B4 (Height,                                             "Height");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring(Ztring::ToZtring(Width)+__T("x")+Ztring::ToZtring(Height)).To_UTF8());
+        AcquisitionMetadata_Add(Code2, (To_Text(Width)+"x"+To_Text(Height)));
     FILLING_END();
 }
 
@@ -25413,7 +25402,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E105()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25425,7 +25414,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E106()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25437,7 +25426,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E107()
     Get_B2(Value,                                               "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+        AcquisitionMetadata_Add(Code2, To_Text(Value));
     FILLING_END();
 }
 
@@ -25464,11 +25453,11 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E108()
 void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E109()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+        AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -25483,7 +25472,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E10A()
         switch (Value)
         {
             case 0 : AcquisitionMetadata_Add(Code2, "Normal"); break;
-            default: AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+            default: AcquisitionMetadata_Add(Code2, To_Text(Value));
         }
     FILLING_END();
 }
@@ -25496,10 +25485,9 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E10B()
     Get_UUID(Value,                                             "Value");
 
     FILLING_BEGIN();
-        Ztring ValueS;
-        ValueS.From_Number(Value.lo, 16);
+        string ValueS=To_Text(Value.lo, 16);
         if (ValueS.size()<16)
-            ValueS.insert(0, 16-ValueS.size(), __T('0'));
+            ValueS.insert(0, 16-ValueS.size(), '0');
         AcquisitionMetadata_Add(Code2, Mxf_AcquisitionMetadata_Sony_MonitoringBaseCurve(Value));
     FILLING_END();
 }
@@ -25542,7 +25530,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E10F()
 
     FILLING_BEGIN();
         if (Width && Height)
-            AcquisitionMetadata_Add(Code2, Ztring(Ztring::ToZtring(Width)+__T(":")+Ztring::ToZtring(Height)).To_UTF8());
+            AcquisitionMetadata_Add(Code2, (To_Text(Width)+":"+To_Text(Height)));
     FILLING_END();
 }
 
@@ -25561,7 +25549,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E110()
 
     FILLING_BEGIN();
         if (Num && Den)
-            AcquisitionMetadata_Add(Code2, Ztring(Ztring::ToZtring(Num)+__T(":")+Ztring::ToZtring(Den)).To_UTF8());
+            AcquisitionMetadata_Add(Code2, (To_Text(Num)+":"+To_Text(Den)));
     FILLING_END();
 }
 
@@ -25597,13 +25585,12 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E112()
 void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E113()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        Value.TrimRight(__T('\0'));
         if (!Value.empty())
-            AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+            AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -25611,13 +25598,12 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E113()
 void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E114()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        Value.TrimRight(__T('\0'));
-        if (!Value.empty() && Value!=__T("none"))
-            AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+        if (!Value.empty() && Value!="none")
+            AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -25633,7 +25619,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E115()
         {
             case 0 : AcquisitionMetadata_Add(Code2, "Unbaked"); break;
             case 1 : AcquisitionMetadata_Add(Code2, "Baked"); break;
-            default: AcquisitionMetadata_Add(Code2, Ztring::ToZtring(Value).To_UTF8());
+            default: AcquisitionMetadata_Add(Code2, To_Text(Value));
         }
     FILLING_END();
 }
@@ -25655,7 +25641,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E116()
 
     FILLING_BEGIN();
         if (Width && Height)
-            AcquisitionMetadata_Add(Code2, Ztring(Ztring::ToZtring(Width)+__T('x')+Ztring::ToZtring(Height)+__T('+')+Ztring::ToZtring(X)+__T('+')+Ztring::ToZtring(Y)).To_UTF8());
+            AcquisitionMetadata_Add(Code2, (To_Text(Width)+'x'+To_Text(Height)+'+'+To_Text(X)+'+'+To_Text(Y)));
     FILLING_END();
 }
 
@@ -25666,7 +25652,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         AcquisitionMetadata_Sony_E201_Lists.resize(Mxf_AcquisitionMetadata_Sony_E201_ElementCount);
 
     //Parsing
-    Ztring  FocusDistance, ApertureValue, ApertureScale, HyperfocalDistance, NearFocusDistance, FarFocusDistance, EntrancePupilPosition;
+    string  FocusDistance, ApertureValue, ApertureScale, HyperfocalDistance, NearFocusDistance, FarFocusDistance, EntrancePupilPosition;
     string  LensSerialNumber;
     int16u  EffectiveFocaleLength, HorizontalFieldOfView, NormalizedZoomValue;
     if (Length2<27)
@@ -25694,12 +25680,12 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Get_S1 (6, B4,                                          "4");
         int32u Value=(B1<<18)|(B2<<12)|(B3<<6)|B4;
         if (Value==0xFFFFFF)
-            FocusDistance=__T("Infinite");
+            FocusDistance="Infinite";
         else
             switch (AcquisitionMetadata_Sony_CalibrationType)
             {
-                case 1 : FocusDistance=Ztring::ToZtring(((float)Value)/10, 1); break;
-                default: FocusDistance=Ztring::ToZtring(Value); break;
+                case 1 : FocusDistance=To_Text(((float)Value)/10, 1); break;
+                default: FocusDistance=To_Text(Value); break;
             }
         Element_Info1(FocusDistance);
     }
@@ -25714,7 +25700,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Mark_1();
         Get_S1 (6, B2,                                          "2");
         int16u Value=(B1<<6)|B2;
-        ApertureValue.From_Number(((float)Value)/100, 2);
+        ApertureValue=To_Text(((float)Value)/100, 2);
         Element_Info1(ApertureValue);
     }
     Element_End0();
@@ -25729,7 +25715,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Mark_0();
         Get_S1 (4, Fraction,                                    "Fraction");
         int8u Value=((B1<<7)|B2);
-        ApertureScale=__T("T ")+Ztring::ToZtring(((float)Value)/10, 2)+__T(" + ")+Ztring::ToZtring(Fraction)+__T("/10");
+        ApertureScale="T "+To_Text(((float)Value)/10, 2)+" + "+To_Text(Fraction)+"/10";
         Element_Info1(ApertureScale);
     }
     Element_End0();
@@ -25765,12 +25751,12 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Get_S1 (6, B4,                                          "4");
         int32u Value=(B1<<18)|(B2<<12)|(B3<<6)|B4;
         if (Value==0xFFFFFF)
-            HyperfocalDistance=__T("Infinite");
+            HyperfocalDistance="Infinite";
         else
             switch (AcquisitionMetadata_Sony_CalibrationType)
             {
-                case 1 : HyperfocalDistance=Ztring::ToZtring(((float)Value)/10, 1); break;
-                default: HyperfocalDistance=Ztring::ToZtring(Value);
+                case 1 : HyperfocalDistance=To_Text(((float)Value)/10, 1); break;
+                default: HyperfocalDistance=To_Text(Value);
             }
         Element_Info1(HyperfocalDistance);
     }
@@ -25792,12 +25778,12 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Get_S1 (6, B4,                                          "4");
         int32u Value=(B1<<18)|(B2<<12)|(B3<<6)|B4;
         if (Value==0xFFFFFF)
-            NearFocusDistance=__T("Infinite");
+            NearFocusDistance="Infinite";
         else
             switch (AcquisitionMetadata_Sony_CalibrationType)
             {
-                case 1 : NearFocusDistance=Ztring::ToZtring(((float)Value)/10, 1); break;
-                default: NearFocusDistance=Ztring::ToZtring(Value);
+                case 1 : NearFocusDistance=To_Text(((float)Value)/10, 1); break;
+                default: NearFocusDistance=To_Text(Value);
             }
         Element_Info1(NearFocusDistance);
     }
@@ -25819,12 +25805,12 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Get_S1 (6, B4,                                          "4");
         int32u Value=(B1<<18)|(B2<<12)|(B3<<6)|B4;
         if (Value==0xFFFFFF)
-            FarFocusDistance=__T("Infinite");
+            FarFocusDistance="Infinite";
         else
             switch (AcquisitionMetadata_Sony_CalibrationType)
             {
-                case 1 : FarFocusDistance=Ztring::ToZtring(((float)Value)/10, 1); break;
-                default: FarFocusDistance=Ztring::ToZtring(Value);
+                case 1 : FarFocusDistance=To_Text(((float)Value)/10, 1); break;
+                default: FarFocusDistance=To_Text(Value);
             }
         Element_Info1(FarFocusDistance);
     }
@@ -25840,7 +25826,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Mark_1();
         Get_S1 (6, B2,                                          "2");
         HorizontalFieldOfView=(B1<<6)|B2;
-        Element_Info1(Ztring::ToZtring(((float)HorizontalFieldOfView)/10, 1));
+        Element_Info1(To_Text(((float)HorizontalFieldOfView)/10, 1));
     }
     Element_End0();
     Element_Begin1("Entrance Pupil Position");
@@ -25858,8 +25844,8 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         int32u Value=(B1<<6)|B2;
         switch (AcquisitionMetadata_Sony_CalibrationType)
         {
-            case 1 : EntrancePupilPosition=Ztring::ToZtring(((float)Value)/10, 1); break;
-            default: EntrancePupilPosition=Ztring::ToZtring(Value);
+            case 1 : EntrancePupilPosition=To_Text(((float)Value)/10, 1); break;
+            default: EntrancePupilPosition=To_Text(Value);
         }
         Element_Info1(EntrancePupilPosition);
     }
@@ -25876,7 +25862,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
         Mark_1();
         Get_S1 (6, B2,                                          "2");
         NormalizedZoomValue=(B1<<6)|B2;
-        Element_Info1(Ztring::ToZtring(((float)NormalizedZoomValue)/1000, 3));
+        Element_Info1(To_Text(((float)NormalizedZoomValue)/1000, 3));
     }
     Element_End0();
     BS_End();
@@ -25888,16 +25874,16 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
 
     FILLING_BEGIN();
         // Values are internal MI
-        AcquisitionMetadata_Sony_E201_Add(0, FocusDistance.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(1, ApertureValue.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(2, ApertureScale.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(3, Ztring::ToZtring(EffectiveFocaleLength).To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(4, HyperfocalDistance.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(5, NearFocusDistance.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(6, FarFocusDistance.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(7, Ztring::ToZtring(((float)HorizontalFieldOfView)/10, 1).To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(8, EntrancePupilPosition.To_UTF8());
-        AcquisitionMetadata_Sony_E201_Add(9, Ztring::ToZtring(((float)NormalizedZoomValue)/1000, 3).To_UTF8());
+        AcquisitionMetadata_Sony_E201_Add(0, FocusDistance);
+        AcquisitionMetadata_Sony_E201_Add(1, ApertureValue);
+        AcquisitionMetadata_Sony_E201_Add(2, ApertureScale);
+        AcquisitionMetadata_Sony_E201_Add(3, To_Text(EffectiveFocaleLength));
+        AcquisitionMetadata_Sony_E201_Add(4, HyperfocalDistance);
+        AcquisitionMetadata_Sony_E201_Add(5, NearFocusDistance);
+        AcquisitionMetadata_Sony_E201_Add(6, FarFocusDistance);
+        AcquisitionMetadata_Sony_E201_Add(7, To_Text(((float)HorizontalFieldOfView)/10, 1));
+        AcquisitionMetadata_Sony_E201_Add(8, EntrancePupilPosition);
+        AcquisitionMetadata_Sony_E201_Add(9, To_Text(((float)NormalizedZoomValue)/1000, 3));
         AcquisitionMetadata_Sony_E201_Add(10, LensSerialNumber);
     FILLING_END();
 }
@@ -25906,11 +25892,11 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E201()
 void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E202()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF8(Length2, Value,                                    "Value");
 
     FILLING_BEGIN();
-        AcquisitionMetadata_Add(Code2, Value.To_UTF8());
+        AcquisitionMetadata_Add(Code2, Value);
     FILLING_END();
 }
 
@@ -25925,7 +25911,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E203()
         {
             case 0 : AcquisitionMetadata_Add(Code2, "mm"); break;
             case 1 : AcquisitionMetadata_Add(Code2, "in"); break;
-            default : AcquisitionMetadata_Add(Code2, Ztring::ToZtring(AcquisitionMetadata_Sony_CalibrationType).To_UTF8());
+            default : AcquisitionMetadata_Add(Code2, To_Text(AcquisitionMetadata_Sony_CalibrationType));
         }
     FILLING_END();
 }
@@ -25935,7 +25921,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E203()
 void File_Mxf::AS_11_Series_Title()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -25948,7 +25934,7 @@ void File_Mxf::AS_11_Series_Title()
 void File_Mxf::AS_11_Programme_Title()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -25961,7 +25947,7 @@ void File_Mxf::AS_11_Programme_Title()
 void File_Mxf::AS_11_Episode_Title_Number()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -25974,7 +25960,7 @@ void File_Mxf::AS_11_Episode_Title_Number()
 void File_Mxf::AS_11_Shim_Name()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26000,7 +25986,7 @@ void File_Mxf::AS_11_Audio_Track_Layout()
 void File_Mxf::AS_11_Primary_Audio_Language()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26038,7 +26024,7 @@ void File_Mxf::AS_11_Closed_Captions_Type()
 void File_Mxf::AS_11_Caption_Language()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26092,7 +26078,7 @@ void File_Mxf::AS_11_Part_Total()
 void File_Mxf::UKDPP_Production_Number()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26105,7 +26091,7 @@ void File_Mxf::UKDPP_Production_Number()
 void File_Mxf::UKDPP_Synopsis()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26118,7 +26104,7 @@ void File_Mxf::UKDPP_Synopsis()
 void File_Mxf::UKDPP_Originator()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26144,7 +26130,7 @@ void File_Mxf::UKDPP_Copyright_Year()
 void File_Mxf::UKDPP_Other_Identifier()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26157,7 +26143,7 @@ void File_Mxf::UKDPP_Other_Identifier()
 void File_Mxf::UKDPP_Other_Identifier_Type()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26170,7 +26156,7 @@ void File_Mxf::UKDPP_Other_Identifier_Type()
 void File_Mxf::UKDPP_Genre()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26183,7 +26169,7 @@ void File_Mxf::UKDPP_Genre()
 void File_Mxf::UKDPP_Distributor()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26199,7 +26185,7 @@ void File_Mxf::UKDPP_Picture_Ratio()
     int32u Numerator, Denominator;
     Get_B4 (Numerator,                                          "Numerator");
     Get_B4 (Denominator,                                        "Denominator");
-    Element_Info1(Ztring::ToZtring(Numerator)+__T(':')+Ztring::ToZtring(Denominator));
+    Element_Info1(To_Text(Numerator)+':'+To_Text(Denominator));
 
     FILLING_BEGIN();
         AS11s[InstanceUID].PictureRatio_N=Numerator;
@@ -26263,7 +26249,7 @@ void File_Mxf::UKDPP_PSE_Pass()
 void File_Mxf::UKDPP_PSE_Manufacturer()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26276,7 +26262,7 @@ void File_Mxf::UKDPP_PSE_Manufacturer()
 void File_Mxf::UKDPP_PSE_Version()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26289,7 +26275,7 @@ void File_Mxf::UKDPP_PSE_Version()
 void File_Mxf::UKDPP_Video_Comments()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26302,7 +26288,7 @@ void File_Mxf::UKDPP_Video_Comments()
 void File_Mxf::UKDPP_Secondary_Audio_Language()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26314,7 +26300,7 @@ void File_Mxf::UKDPP_Secondary_Audio_Language()
 void File_Mxf::UKDPP_Tertiary_Audio_Language()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26340,7 +26326,7 @@ void File_Mxf::UKDPP_Audio_Loudness_Standard()
 void File_Mxf::UKDPP_Audio_Comments()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26457,7 +26443,7 @@ void File_Mxf::UKDPP_Open_Captions_Type()
 void File_Mxf::UKDPP_Open_Captions_Language()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26535,7 +26521,7 @@ void File_Mxf::UKDPP_Programme_Has_Text()
 void File_Mxf::UKDPP_Programme_Text_Language()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26548,7 +26534,7 @@ void File_Mxf::UKDPP_Programme_Text_Language()
 void File_Mxf::UKDPP_Contact_Email()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26561,7 +26547,7 @@ void File_Mxf::UKDPP_Contact_Email()
 void File_Mxf::UKDPP_Contact_Telephone_Number()
 {
     //Parsing
-    Ztring Value;
+    string Value;
     Get_UTF16B(Length2, Value,                                  "Value"); Element_Info1(Value);
 
     FILLING_BEGIN();
@@ -26572,7 +26558,7 @@ void File_Mxf::UKDPP_Contact_Telephone_Number()
 void File_Mxf::DolbyNamespaceURI()
 {
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8 (Length2, Data,                                    "Data"); Element_Info1(Data);
 
     Descriptor_Fill("CodecID", Data);
@@ -26583,12 +26569,11 @@ void File_Mxf::PHDRDataDefinition()
 {
     //Parsing
     int128u Value;
-    Get_UUID (Value,                                            "Value"); Element_Info1(Ztring().From_UUID(Value));
+    Get_UUID (Value,                                            "Value"); Element_Info1(To_Text_UUID(Value));
 
-    Ztring CodecID;
-    CodecID.From_Number(Value.lo, 16);
+    string CodecID=To_Text(Value.lo, 16);
     if (CodecID.size()<16) {
-        CodecID.insert(0, 16-CodecID.size(), __T('0'));
+        CodecID.insert(0, 16-CodecID.size(), '0');
     }
     Descriptor_Fill("CodecID", CodecID);
 }
@@ -26634,7 +26619,7 @@ void File_Mxf::PHDRSimplePayloadSID()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void File_Mxf::Get_Rational(float64 &Value)
+void File_Mxf::Get_Rational(float64 &Value, Variant* Exact)
 {
     //Parsing
     int32u N, D;
@@ -26644,6 +26629,8 @@ void File_Mxf::Get_Rational(float64 &Value)
         Value=((float64)N)/D;
     else
         Value=0; //Error
+    if (Exact)
+        *Exact=Variant(N)/D;
 }
 
 //---------------------------------------------------------------------------
@@ -26978,7 +26965,7 @@ void File_Mxf::Get_UMID(int256u &Value, const char* Name)
 
     //Parsing
     Get_UUID (Value.hi,                                         "Fixed");
-    Get_UUID (Value.lo,                                         "UUID"); Element_Info1(Ztring().From_UUID(Value.lo));
+    Get_UUID (Value.lo,                                         "UUID"); Element_Info1(To_Text_UUID(Value.lo));
 }
 
 //---------------------------------------------------------------------------
@@ -26986,11 +26973,11 @@ void File_Mxf::Skip_UMID()
 {
     //Parsing
     Skip_UUID(                                                  "Fixed");
-    Info_UUID(Data,                                             "UUID"); Element_Info1(Ztring().From_UUID(Data));
+    Info_UUID(Data,                                             "UUID"); Element_Info1(To_Text_UUID(Data));
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Get_Timestamp(Ztring &Value)
+void File_Mxf::Get_Timestamp(string &Value)
 {
     //Parsing
     int16u  Year;
@@ -27002,37 +26989,37 @@ void File_Mxf::Get_Timestamp(Ztring &Value)
     Get_B1 (Minutes,                                            "Minutes");
     Get_B1 (Seconds,                                            "Seconds");
     Get_B1 (Milliseconds,                                       "Milliseconds/4"); Param_Info2(Milliseconds*4, " ms");
-    Value.From_Number(Year);
-    Value+=__T('-');
-    Ztring Temp;
-    Temp.From_Number(Month);
+    Value=To_Text(Year);
+    Value+='-';
+    string Temp;
+    Temp=To_Text(Month);
     if (Temp.size()<2)
-        Temp.insert(0, 1, __T('0'));
+        Temp.insert(0, 1, '0');
     Value+=Temp;
-    Value+=__T('-');
-    Temp.From_Number(Day);
+    Value+='-';
+    Temp=To_Text(Day);
     if (Temp.size()<2)
-        Temp.insert(0, 1, __T('0'));
+        Temp.insert(0, 1, '0');
     Value+=Temp;
-    Value+=__T(' ');
-    Temp.From_Number(Hours);
+    Value+=' ';
+    Temp=To_Text(Hours);
     if (Temp.size()<2)
-        Temp.insert(0, 1, __T('0'));
+        Temp.insert(0, 1, '0');
     Value+=Temp;
-    Value+=__T(':');
-    Temp.From_Number(Minutes);
+    Value+=':';
+    Temp=To_Text(Minutes);
     if (Temp.size()<2)
-        Temp.insert(0, 1, __T('0'));
+        Temp.insert(0, 1, '0');
     Value+=Temp;
-    Value+=__T(':');
-    Temp.From_Number(Seconds);
+    Value+=':';
+    Temp=To_Text(Seconds);
     if (Temp.size()<2)
-        Temp.insert(0, 1, __T('0'));
+        Temp.insert(0, 1, '0');
     Value+=Temp;
-    Value+=__T('.');
-    Temp.From_Number(Milliseconds*4);
+    Value+='.';
+    Temp=To_Text(Milliseconds*4);
     if (Temp.size()<3)
-        Temp.insert(0, 3-Temp.size(), __T('0'));
+        Temp.insert(0, 3-Temp.size(), '0');
     Value+=Temp;
 }
 
@@ -27060,13 +27047,13 @@ void File_Mxf::Info_Timestamp()
     Info_B1(Minutes,                                            "Minutes");
     Info_B1(Seconds,                                            "Seconds");
     Info_B1(Milliseconds,                                       "Milliseconds/4"); Param_Info2(Milliseconds*4, " ms");
-    Element_Info1(Ztring::ToZtring(Year          )+__T('-')+
-                 Ztring::ToZtring(Month         )+__T('-')+
-                 Ztring::ToZtring(Day           )+__T(' ')+
-                 Ztring::ToZtring(Hours         )+__T(':')+
-                 Ztring::ToZtring(Minutes       )+__T(':')+
-                 Ztring::ToZtring(Seconds       )+__T('.')+
-                 Ztring::ToZtring(Milliseconds*4)         );
+    Element_Info1(To_Text(Year          )+'-'+
+                 To_Text(Month         )+'-'+
+                 To_Text(Day           )+' '+
+                 To_Text(Hours         )+':'+
+                 To_Text(Minutes       )+':'+
+                 To_Text(Seconds       )+'.'+
+                 To_Text(Milliseconds*4)         );
 }
 
 //---------------------------------------------------------------------------
@@ -27799,7 +27786,7 @@ void File_Mxf::ChooseParser_ChannelGrouping(const essences::iterator &Essence, c
             Parser->Channel_Pos=0;
             if (Descriptor!=Descriptors.end())
             {
-                std::map<std::string, Ztring>::const_iterator i=Descriptor->second.Infos.find("SamplingRate");
+                std::map<std::string, Variant>::const_iterator i=Descriptor->second.Infos.find("SamplingRate");
                 if (i!=Descriptor->second.Infos.end())
                     Parser->SamplingRate=i->second.To_int16u();
             }
@@ -27809,10 +27796,10 @@ void File_Mxf::ChooseParser_ChannelGrouping(const essences::iterator &Essence, c
         if (Descriptor!=Descriptors.end())
         {
             Parser->BitDepth=(int8u)(Descriptor->second.BlockAlign<=4?(Descriptor->second.BlockAlign*8):(Descriptor->second.BlockAlign*4)); //In one file, BlockAlign is size of the aggregated channelgroup
-            std::map<std::string, Ztring>::const_iterator i=Descriptor->second.Infos.find("Format_Settings_Endianness");
+            std::map<std::string, Variant>::const_iterator i=Descriptor->second.Infos.find("Format_Settings_Endianness");
             if (i!=Descriptor->second.Infos.end())
             {
-                if (i->second==__T("Big"))
+                if (i->second=="Big")
                     Parser->Endianness='B';
                 else
                     Parser->Endianness='L';
@@ -27860,13 +27847,13 @@ void File_Mxf::ChooseParser_ChannelSplitting(const essences::iterator &Essence, 
                 Parser->BitDepth=(int8u)(Descriptor->second.BlockAlign*8/Descriptor->second.ChannelCount);
             else if (Descriptor->second.QuantizationBits!=(int32u)-1)
                 Parser->BitDepth=(int8u)Descriptor->second.QuantizationBits;
-            std::map<std::string, Ztring>::const_iterator i=Descriptor->second.Infos.find("SamplingRate");
+            std::map<std::string, Variant>::const_iterator i=Descriptor->second.Infos.find("SamplingRate");
             if (i!=Descriptor->second.Infos.end())
                 Parser->SamplingRate=i->second.To_int16u();
             i=Descriptor->second.Infos.find("Format_Settings_Endianness");
             if (i!=Descriptor->second.Infos.end())
             {
-                if (i->second==__T("Big"))
+                if (i->second=="Big")
                     Parser->Endianness='B';
                 else
                     Parser->Endianness='L';
@@ -27918,7 +27905,7 @@ void File_Mxf::ChooseParser_Pcm(const essences::iterator &Essence, const descrip
     int8u Channels=0;
     if (Descriptor!=Descriptors.end())
     {
-        std::map<std::string, Ztring>::const_iterator i=Descriptor->second.Infos.find("Channel(s)");
+        std::map<std::string, Variant>::const_iterator i=Descriptor->second.Infos.find("Channel(s)");
         if (i!=Descriptor->second.Infos.end())
             Channels=i->second.To_int8u();
 
@@ -27939,7 +27926,7 @@ void File_Mxf::ChooseParser_Pcm(const essences::iterator &Essence, const descrip
         {
             if (Channels)
                 Parser->Channels=Channels;
-            std::map<std::string, Ztring>::const_iterator i=Descriptor->second.Infos.find("SamplingRate");
+            std::map<std::string, Variant>::const_iterator i=Descriptor->second.Infos.find("SamplingRate");
             if (i!=Descriptor->second.Infos.end())
                 Parser->SamplingRate=i->second.To_int16u();
             if (Parser->Channels && Descriptor->second.BlockAlign!=(int16u)-1)
@@ -27968,7 +27955,7 @@ void File_Mxf::ChooseParser_Pcm(const essences::iterator &Essence, const descrip
             i = Descriptor->second.Infos.find("Format_Settings_Endianness");
             if (i!=Descriptor->second.Infos.end())
             {
-                if (i->second==__T("Big"))
+                if (i->second=="Big")
                     Parser->Endianness='B';
                 else
                     Parser->Endianness='L';
@@ -28030,10 +28017,10 @@ void File_Mxf::ChooseParser_SmpteSt0337(const essences::iterator &Essence, const
                 Parser->BitDepth=(int8u)(Descriptor->second.BlockAlign*4);
             else if (Descriptor->second.QuantizationBits!=(int32u)-1)
                 Parser->BitDepth=(int8u)Descriptor->second.QuantizationBits;
-            std::map<std::string, Ztring>::const_iterator i=Descriptor->second.Infos.find("Format_Settings_Endianness");
+            std::map<std::string, Variant>::const_iterator i=Descriptor->second.Infos.find("Format_Settings_Endianness");
             if (i!=Descriptor->second.Infos.end())
             {
-                if (i->second==__T("Big"))
+                if (i->second=="Big")
                     Parser->Endianness='B';
                 else
                     Parser->Endianness='L';
@@ -28477,18 +28464,18 @@ void File_Mxf::Subsampling_Compute(descriptors::iterator Descriptor)
     {
         case 1 :    switch (Descriptor->second.SubSampling_Vertical)
                     {
-                        case 1 : Descriptor->second.Infos["ChromaSubsampling"]=__T("4:4:4"); return;
+                        case 1 : Descriptor->second.Infos["ChromaSubsampling"]="4:4:4"; return;
                         default: Descriptor->second.Infos["ChromaSubsampling"].clear(); return;
                     }
         case 2 :    switch (Descriptor->second.SubSampling_Vertical)
                     {
-                        case 1 : Descriptor->second.Infos["ChromaSubsampling"]=__T("4:2:2"); return;
-                        case 2 : Descriptor->second.Infos["ChromaSubsampling"]=__T("4:2:0"); return;
+                        case 1 : Descriptor->second.Infos["ChromaSubsampling"]="4:2:2"; return;
+                        case 2 : Descriptor->second.Infos["ChromaSubsampling"]="4:2:0"; return;
                         default: Descriptor->second.Infos["ChromaSubsampling"].clear(); return;
                     }
         case 4 :    switch (Descriptor->second.SubSampling_Vertical)
                     {
-                        case 1 : Descriptor->second.Infos["ChromaSubsampling"]=__T("4:1:1"); return;
+                        case 1 : Descriptor->second.Infos["ChromaSubsampling"]="4:1:1"; return;
                         default: Descriptor->second.Infos["ChromaSubsampling"].clear(); return;
                     }
         default:    return;
@@ -28502,7 +28489,7 @@ void File_Mxf::ColorLevels_Compute(descriptors::iterator Descriptor, bool Force,
     if (Descriptor == Descriptors.end())
         return;
     // BitDepth check
-    std::map<std::string, Ztring>::iterator Info=Descriptor->second.Infos.find("BitDepth");
+    std::map<std::string, Variant>::iterator Info=Descriptor->second.Infos.find("BitDepth");
     if (Info!=Descriptor->second.Infos.end())
     {
         if (BitDepth==0 || BitDepth==(int32u)-1)
@@ -28517,12 +28504,12 @@ void File_Mxf::ColorLevels_Compute(descriptors::iterator Descriptor, bool Force,
         int32u Multiplier=1<<(BitDepth-8);
         if (Descriptor->second.MinRefLevel==16*Multiplier && Descriptor->second.MaxRefLevel==235*Multiplier && (Descriptor->second.Type==descriptor::Type_RGBA || Descriptor->second.ColorRange==1+224*Multiplier))
         {
-            Descriptor->second.Infos["colour_range"]=__T("Limited");
+            Descriptor->second.Infos["colour_range"]="Limited";
             return;
         }
         if (Descriptor->second.MinRefLevel==0*Multiplier && Descriptor->second.MaxRefLevel==256*Multiplier-1 && (Descriptor->second.Type==descriptor::Type_RGBA || Descriptor->second.ColorRange==256*Multiplier))
         {
-            Descriptor->second.Infos["colour_range"]=__T("Full");
+            Descriptor->second.Infos["colour_range"]="Full";
             return;
         }
     }
@@ -28531,18 +28518,15 @@ void File_Mxf::ColorLevels_Compute(descriptors::iterator Descriptor, bool Force,
         return;
 
     // Listing values
-    ZtringList List;
+    string List;
     if (Descriptor->second.MinRefLevel!=(int32u)-1)
-        List.push_back(__T("Min: ")+Ztring::ToZtring(Descriptor->second.MinRefLevel));
+        List+=(List.empty()?"":", ")+("Min: "+To_Text(Descriptor->second.MinRefLevel));
     if (Descriptor->second.MaxRefLevel!=(int32u)-1)
-        List.push_back(__T("Max: ")+Ztring::ToZtring(Descriptor->second.MaxRefLevel));
+        List+=(List.empty()?"":", ")+("Max: "+To_Text(Descriptor->second.MaxRefLevel));
     if (Descriptor->second.ColorRange!=(int32u)-1)
-        List.push_back(__T("Chroma range: ")+Ztring::ToZtring(Descriptor->second.ColorRange));
+        List+=(List.empty()?"":", ")+("Chroma range: "+To_Text(Descriptor->second.ColorRange));
     if (!List.empty())
-    {
-        List.Separator_Set(0, __T(", "));
-        Descriptor->second.Infos["colour_range"]=List.Read();
-    }
+        Descriptor->second.Infos["colour_range"]=List;
 }
 
 //---------------------------------------------------------------------------
@@ -29173,16 +29157,16 @@ void File_Mxf::Descriptor_Type_Set(descriptor::type Type)
 }
 
 //---------------------------------------------------------------------------
-void File_Mxf::Descriptor_Fill(const char* Name, const Ztring& Value)
+void File_Mxf::Descriptor_Fill(const char* Name, const Variant& Value)
 {
     descriptor& Descriptor = Descriptors[InstanceUID];
-    std::map<std::string, Ztring>::iterator Info = Descriptor.Infos.find(Name);
+    std::map<std::string, Variant>::iterator Info = Descriptor.Infos.find(Name);
 
     //Ignore value if header partition has aleady a value
     if (Partitions_IsFooter && InstanceUID != int128u() && Info != Descriptor.Infos.end())
     {
         //Test
-        if (Value != Info->second)
+        if (!Value.Text_IsSame(Info->second))
             Descriptor.Infos[string(Name)+"_Footer"] = Value;
 
         return;
@@ -29462,7 +29446,7 @@ bool File_Mxf::Descriptors_ConfigureForDemux()
     descriptors::iterator SingleDescriptor=Descriptor_Single();
     if (SingleDescriptor!=Descriptors.end() && SingleDescriptor->second.StreamKind==Stream_Audio && SingleDescriptor->second.ByteRate==(int32u)-1)
     {
-        std::map<std::string, Ztring>::const_iterator i=SingleDescriptor->second.Infos.find("SamplingRate");
+        std::map<std::string, Variant>::const_iterator i=SingleDescriptor->second.Infos.find("SamplingRate");
         if (i!=SingleDescriptor->second.Infos.end())
         {
             int32u SamplingRate=i->second.To_int32u();
@@ -29755,8 +29739,8 @@ size_t File_Mxf::CompareAdmProfiles()
     std::set<string> Profile_List_Stream;
     for (size_t Pos = 0; Pos < Max; Pos++)
     {
-        const auto& Name = Adm->Retrieve(Stream_Audio, 0, Pos, Info_Name);
-        if ((Name.size() < 22 || Name.size() > 23 || Name.rfind(__T("AdmProfile AdmProfile"), 0)) && Name != __T("AdmProfile"))
+        const auto& Name = Adm->Retrieve(Stream_Audio, 0, Pos, Info_Name).To_UTF8();
+        if ((Name.size() < 22 || Name.size() > 23 || Name.rfind("AdmProfile AdmProfile", 0)) && Name != "AdmProfile")
             continue;
 
         Profile_List_Stream.insert(Adm->Retrieve(Stream_Audio, 0, Pos, Info_Text).To_UTF8());
@@ -29912,7 +29896,7 @@ void File_Mxf::Streams_Finish_ADM_CHNA()
             ((File_Adm*)Adm)->chna_Add((int32u)Item.first, Item.second);
             const auto Stream=Chna_Streams.find(Item.first);
             if (Stream!=Chna_Streams.end())
-                ((File_Adm*)Adm)->chna_Stream((int32u)Item.first, Retrieve(Stream_Audio, Stream->second.first, Audio_ID).To_UTF8(), (int32u)Stream->second.second);
+                ((File_Adm*)Adm)->chna_Stream((int32u)Item.first, Retrieve_Value(Stream_Audio, Stream->second.first, Audio_ID).To_UTF8(), (int32u)Stream->second.second);
         }
 }
 #endif

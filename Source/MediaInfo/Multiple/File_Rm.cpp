@@ -21,7 +21,6 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include <ZenLib/ZtringListList.h>
 #include <ZenLib/Utils.h>
 #include "MediaInfo/Multiple/File_Rm.h"
 #if defined(MEDIAINFO_ID3_YES)
@@ -102,7 +101,7 @@ void File_Rm::Header_Parse()
     if (FromMKV_StreamType!=Stream_Max)
     {
         //Filling
-        Header_Fill_Code(0, __T("Real Media Header"));
+        Header_Fill_Code2(0, "Real Media Header");
         Header_Fill_Size(Element_Size);
         return;
     }
@@ -139,7 +138,7 @@ void File_Rm::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(Name, Ztring().From_CC4(Name));
+    Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Size);
 }
 
@@ -218,7 +217,7 @@ void File_Rm::CONT()
     INTEGRITY_VERSION(0);
 
     //Parsing
-    Ztring title, author, copyright, comment;
+    string title, author, copyright, comment;
     int16u title_len, author_len, copyright_len, comment_len;
     Get_B2 (title_len,                                          "title_len"); //The length of the title data in bytes.
     Get_Local(title_len, title,                                 "title"); //An array of ASCII characters that represents the title information for the RealMedia file.
@@ -324,7 +323,7 @@ void File_Rm::MDPR()
     INTEGRITY_VERSION(0);
 
     //Parsing
-    Ztring stream_name;
+    string stream_name;
     std::string mime_type;
     int32u avg_bit_rate, start_time, duration, type_specific_len;
     int16u stream_number;
@@ -351,7 +350,7 @@ void File_Rm::MDPR()
     else if (mime_type=="audio/X-MP3-draft-00")
     {
         Stream_Prepare(Stream_Audio);
-        CodecID_Fill(Ztring(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "MPEG1AL3");
     }
     else if (mime_type=="audio/x-pn-realaudio")
@@ -364,13 +363,13 @@ void File_Rm::MDPR()
     else if (mime_type=="audio/x-ralf-mpeg4")
     {
         Stream_Prepare(Stream_Audio);
-        CodecID_Fill(Ztring(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "ralf");
     }
     else if (mime_type=="audio/x-ralf-mpeg4-generic")
     {
         Stream_Prepare(Stream_Audio);
-        CodecID_Fill(Ztring(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "ralf");
     }
     else if (mime_type.find("audio/")==0)
@@ -438,14 +437,14 @@ void File_Rm::MDPR_realvideo()
 
     Stream_Prepare(Stream_Video);
     if (FromMKV_StreamType==Stream_Max) //Using the one from the container
-        CodecID_Fill(Ztring().From_CC4(Codec), Stream_Video, StreamPos_Last, InfoCodecID_Format_Real);
-    Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(Codec));
+        CodecID_Fill(To_Text_CC4(Codec), Stream_Video, StreamPos_Last, InfoCodecID_Format_Real);
+    Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Codec));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width); //Width
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height); //Height
     switch (FrameRate)
     {
-        case 23 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, ((float)24)*1000/1001); break; //Hard-coded frame rate?
-        case 29 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, ((float)30)*1000/1001); break; //Hard-coded frame rate?
+        case 23 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(24000, 1001)); break; //Hard-coded frame rate?
+        case 29 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(30000, 1001)); break; //Hard-coded frame rate?
         default : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, (float)FrameRate);
     }
 }
@@ -454,8 +453,8 @@ void File_Rm::MDPR_realvideo()
 void File_Rm::MDPR_realaudio()
 {
     //Parsing
-    Ztring FourCC3="lpcJ"; //description of this codec : http://focus.ti.com/lit/an/spra136/spra136.pdf http://en.wikipedia.org/wiki/VSELP
-    Ztring FourCC4;
+    string FourCC3="lpcJ"; //description of this codec : http://focus.ti.com/lit/an/spra136/spra136.pdf http://en.wikipedia.org/wiki/VSELP
+    string FourCC4;
     int32u FourCC5=0, BytesPerMinute=0;
     int16u Version, Samplerate=8000, Samplesize=16, Channels=0;
     Skip_C4(                                                    "Header signature");
@@ -463,7 +462,7 @@ void File_Rm::MDPR_realaudio()
     INTEGRITY_VERSION(5);
     if (Version==3)
     {
-        Ztring title, author, copyright, comment;
+        string title, author, copyright, comment;
         int32u length;
         int8u title_len, author_len, copyright_len, comment_len;
         Skip_B2(                                                "Header size"); //Header size, after this tag.
@@ -572,8 +571,8 @@ void File_Rm::MDPR_realaudio()
     if (Version==5)
     {
         if (FromMKV_StreamType==Stream_Max) //Using the one from the container
-            CodecID_Fill(Ztring().From_CC4(FourCC5), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
-        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Ztring().From_CC4(FourCC5));
+            CodecID_Fill(To_Text_CC4(FourCC5), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
+        Fill(Stream_Audio, StreamPos_Last, Audio_Codec, To_Text_CC4(FourCC5));
     }
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, Samplerate);
     Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, Samplesize);
@@ -684,7 +683,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
     //Element_Name("Property");
 
     //Parsing
-    Ztring value;
+    string value;
     std::string name;
     int32u type, flags, num_subproperties, name_length, value_length;
     Element_Begin1("MetadataProperty");
@@ -719,13 +718,13 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
                     case 1 : {
                                  int8u valueI;
                                  Get_L1(valueI,                 "value"); //1-byte boolean.
-                                 value.From_Number(valueI);
+                                 value=To_Text(valueI);
                              }
                              break;
                     case 4 : {
                                  int32u valueI;
                                  Get_L4(valueI,                 "value"); //4-byte boolean.
-                                 value.From_Number(valueI);
+                                 value=To_Text(valueI);
                              }
                              break;
                         default: Skip_XX(value_length,          "Unknown");
@@ -735,7 +734,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
                     {
                     int32u valueI;
                     Get_L4(valueI,                              "value");
-                    value.From_Number(valueI);
+                    value=To_Text(valueI);
                     }
                     break;
         case 0x05 : //Byte stream.

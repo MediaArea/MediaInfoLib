@@ -62,35 +62,6 @@ File_Ibi::~File_Ibi()
 }
 
 //***************************************************************************
-// Get information
-//***************************************************************************
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_IBIUSAGE
-Ztring File_Ibi::Get (stream_t /*StreamKind*/, size_t /*StreamNumber*/, const Ztring &Parameter, info_t /*KindOfInfo*/, info_t /*KindOfSearch*/)
-{
-    ibi::streams::iterator IbiStream_Temp=Ibi->Streams.begin(); //TODO: management of multiple streams
-    if (IbiStream_Temp!=Ibi->Streams.end() && !IbiStream_Temp->second->Infos.empty())
-    {
-        int64u FrameNumber=Parameter.To_int64u();
-
-        for (size_t Pos=0; Pos<IbiStream_Temp->second->Infos.size()-1; Pos++)
-            if (IbiStream_Temp->second->Infos[Pos].FrameNumber==FrameNumber || IbiStream_Temp->second->Infos[Pos+1].FrameNumber>FrameNumber)
-            {
-                Get_Temp=__T("StreamOffset=")+Ztring::ToZtring(IbiStream_Temp->second->Infos[Pos].StreamOffset)
-                       + __T(" / FrameNumber=")+Ztring::ToZtring(IbiStream_Temp->second->Infos[Pos].FrameNumber)
-                       + __T(" / Dts=")+Ztring::ToZtring(IbiStream_Temp->second->Infos[Pos].Dts);
-                return Get_Temp;
-            }
-    }
-
-    //Can not be found
-    Get_Temp.clear();
-    return Get_Temp;
-}
-#endif //MEDIAINFO_IBIUSAGE
-
-//***************************************************************************
 // Streams management
 //***************************************************************************
 
@@ -163,7 +134,7 @@ void File_Ibi::Header_Parse()
     Get_EB (Size,                                               "Size");
 
     //Filling
-    Header_Fill_Code(Name, Ztring().From_Number(Name, 16));
+    Header_Fill_Code2(Name, To_Text(Name, 16));
     Header_Fill_Size(Element_Offset+Size);
 }
 
@@ -349,13 +320,13 @@ void File_Ibi::Ebml_DocType()
     Element_Name("DocType");
 
     //Parsing
-    Ztring Data;
+    string Data;
     Get_UTF8(Element_Size, Data,                                "Data"); Element_Info1(Data);
 
     //Filling
     FILLING_BEGIN();
 
-        if (Data==__T("MediaInfo Index"))
+        if (Data=="MediaInfo Index")
             Accept("Ibi");
         else
         {
@@ -722,14 +693,14 @@ void File_Ibi::InformData()
     Element_Name("InformData");
 
     //Parsing
-    Ztring InformData_FromFile;
+    string InformData_FromFile;
     Get_UTF8 (Element_Size, InformData_FromFile,                "Data");
 
     //Filling
     #if MEDIAINFO_IBIUSAGE
     if (Config->Ibi_UseIbiInfoIfAvailable_Get())
     {
-        ZtringListList Fields(InformData_FromFile);
+        const text_table Fields=Text_Table(InformData_FromFile); //CSV, with quotes
         for (size_t Pos=0; Pos<Fields.size(); Pos++)
         {
             if (Pos==0 || Fields[Pos].size()<2)
@@ -739,19 +710,19 @@ void File_Ibi::InformData()
                 if (Pos>=Fields.size() || Fields[Pos].size()<1)
                     break; //End or problem
 
-                if (Fields[Pos][0]==__T("General"))
+                if (Fields[Pos][0]=="General")
                     ; //Nothing to do
-                else if (Fields[Pos][0]==__T("Video"))
+                else if (Fields[Pos][0]=="Video")
                     Stream_Prepare(Stream_Video);
-                else if (Fields[Pos][0]==__T("Audio"))
+                else if (Fields[Pos][0]=="Audio")
                     Stream_Prepare(Stream_Audio);
-                else if (Fields[Pos][0]==__T("Text"))
+                else if (Fields[Pos][0]=="Text")
                     Stream_Prepare(Stream_Text);
-                else if (Fields[Pos][0]==__T("Other"))
+                else if (Fields[Pos][0]=="Other")
                     Stream_Prepare(Stream_Other);
-                else if (Fields[Pos][0]==__T("Image"))
+                else if (Fields[Pos][0]=="Image")
                     Stream_Prepare(Stream_Image);
-                else if (Fields[Pos][0]==__T("Menu"))
+                else if (Fields[Pos][0]=="Menu")
                     Stream_Prepare(Stream_Menu);
                 else
                     break; //Problem
@@ -760,9 +731,9 @@ void File_Ibi::InformData()
                     break; //End or problem
             }
 
-            Fill(StreamKind_Last, StreamPos_Last, Fields[Pos][0].To_UTF8().c_str(), Fields[Pos][1], true);
+            Fill(StreamKind_Last, StreamPos_Last, Fields[Pos][0].c_str(), Fields[Pos][1], true);
             if (Fields[Pos].size()>Info_Options)
-                Fill_SetOptions(StreamKind_Last, StreamPos_Last, Fields[Pos][0].To_UTF8().c_str(), Fields[Pos][Info_Options].To_UTF8().c_str());
+                Fill_SetOptions(StreamKind_Last, StreamPos_Last, Fields[Pos][0].c_str(), Fields[Pos][Info_Options].c_str());
         }
     }
     #endif //MEDIAINFO_IBIUSAGE

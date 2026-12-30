@@ -101,10 +101,22 @@ static std::vector<float64> Values_Get(const char* Text)
         const char* End = Text;
         while (*End && *End != ' ' && *End != ',')
             End++;
-        Values.push_back(Ztring().From_UTF8(Text, End - Text).To_float64());
+        Values.push_back(Variant(string(Text, End - Text)).To_float64());
         Text = End;
     }
     return Values;
+}
+
+//---------------------------------------------------------------------------
+// x and y of a mastering display color, separated by a space or a comma
+static void Chromaticity_Set(int16u* Target, const char* Text)
+{
+    auto List = Text_Split(Text, ' ');
+    if (List.size() == 1)
+        List = Text_Split(Text, ',');
+    if (List.size() == 2)
+        for (size_t i = 0; i < 2; i++)
+            Target[i] = float64_int64s(Variant(List[i]).To_float64() * 50000);
 }
 
 //---------------------------------------------------------------------------
@@ -156,7 +168,7 @@ static const char* Transfer_Name(const char* Name)
 
 //---------------------------------------------------------------------------
 // Time variant values (version 6.x), listed once each
-static void Value_Add(Ztring& List, const Ztring& Value)
+static void Value_Add(string& List, const string& Value)
 {
     if (Value.empty())
         return;
@@ -165,22 +177,20 @@ static void Value_Add(Ztring& List, const Ztring& Value)
         List = Value;
         return;
     }
-    ZtringList Values;
-    Values.Separator_Set(0, __T(" / "));
-    Values.Write(List);
-    if (Values.Find(Value) == Error)
-        List += __T(" / ") + Value;
+    const auto Values = Text_Split(List);
+    if (find(Values.begin(), Values.end(), Value) == Values.end())
+        List += " / " + Value;
 }
 
 //---------------------------------------------------------------------------
 // Level 254 CMVersion of the XML: algorithm version number then trim version number (e.g. "4 1"), the algorithm version as the CM version inferred from an RPU ("4.0")
-static void CMVersion_Get(const std::vector<float64>& Values, Ztring& CMVersion, Ztring& TrimVersion)
+static void CMVersion_Get(const std::vector<float64>& Values, string& CMVersion, string& TrimVersion)
 {
     if (Values.size() != 2)
         return;
     auto Algo = Value_Integer<int64u>(Values[0]);
-    CMVersion = Algo == 4 ? Ztring(__T("4.0")) : (Algo == 2 ? Ztring(__T("2.9")) : Ztring::ToZtring(Algo));
-    TrimVersion = Ztring::ToZtring(Value_Integer<int64u>(Values[1]));
+    CMVersion = Algo == 4 ? string("4.0") : (Algo == 2 ? string("2.9") : To_Text(Algo));
+    TrimVersion = To_Text(Value_Integer<int64u>(Values[1]));
 }
 
 //---------------------------------------------------------------------------
@@ -302,7 +312,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         {
             if (XMLElement* Item = Child(GlobalData, "CanvasAspectRatio"))
                 if (const char* Text = Item->GetText())
-                    if (float32 TextF = Ztring().From_UTF8(Text).To_float32())
+                    if (float32 TextF = Variant(Text).To_float32())
                         AspectRatio = TextF;
             MasterElements[1] = Child(GlobalData, "Track");
         }
@@ -484,12 +494,12 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             if (Is(TargetDisplay_Item, "MinimumBrightness"))
                 Display.Luminance_Min = atof(Text);
         }
-        Display.ID = ID ? Ztring().From_UTF8(ID).To_int32u() : TargetDisplay_WithoutID--;
+        Display.ID = ID ? Variant(ID).To_int32u() : TargetDisplay_WithoutID--;
         for (const auto& Item : DV.TargetDisplays)
             if (Item.ID == Display.ID)
                 return;
         if (Name)
-            Display.Name.From_UTF8(Name);
+            Display.Name = Text_FromUTF8(Name);
         DV.TargetDisplays.push_back(Display);
     };
     auto MasteringDisplay_Fill = [&](XMLElement* MasteringDisplay)
@@ -509,9 +519,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                 DV.source_diagonal = (int16u)atoi(Text);
         }
         if (Name)
-            DV.MasteringDisplay_Name.From_UTF8(Name);
+            DV.MasteringDisplay_Name = Text_FromUTF8(Name);
         if (ID)
-            DV.MasteringDisplay_ID.From_UTF8(ID);
+            DV.MasteringDisplay_ID = Text_FromUTF8(ID);
     };
     auto MasteringDisplay_Values = [&](const mastering_metadata_2086& Mastering)
     {
@@ -554,7 +564,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             {
                 // Target of the trims, CM 2.9 (Level 2) or CM 4.0 (Level 8)
                 auto& TIDs = Level == 2 ? DV.L2_target_display_index : DV.L8_target_display_index;
-                auto TID = Ztring().From_UTF8(Text).To_int32u();
+                auto TID = Variant(Text).To_int32u();
                 if (find(TIDs.begin(), TIDs.end(), TID) == TIDs.end())
                     TIDs.push_back(TID);
             }
@@ -622,9 +632,9 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
     };
 
     if (IsV6 && Version_IsSupported(Version) && Is(Root, "DolbyLabsMDF"))
-        DV.CMVersion.From_UTF8("4.0");
+        DV.CMVersion = "4.0";
     if (!Version.empty() && (MDF_Output || (!IsWholeStream && atoi(Version.c_str()) == 2))) // Version 2.x has no Level 254, also for the global or frame data
-        DV.CMVersion.From_UTF8(Version[0] == '2' ? "2.9" : "4.0");
+        DV.CMVersion = Text_FromUTF8(Version[0] == '2' ? "2.9" : "4.0");
     if (MDF_Output)
     {
         if (MDF_Revision_Last && !Track_Pos)
@@ -676,13 +686,13 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             if (Is(Output_Item, "CanvasAspectRatio"))
             {
                 if (const char* Text = Output_Item->GetText())
-                    if (float32 TextF = Ztring().From_UTF8(Text).To_float32())
+                    if (float32 TextF = Variant(Text).To_float32())
                         Fill(Stream_Video, Video_Pos, Video_DisplayAspectRatio, TextF);
             }
             if (Is(Output_Item, "ImageAspectRatio"))
             {
                 if (const char* Text = Output_Item->GetText())
-                    if (float32 TextF = Ztring().From_UTF8(Text).To_float32())
+                    if (float32 TextF = Variant(Text).To_float32())
                     {
                         Fill(Stream_Video, Video_Pos, Video_Active_DisplayAspectRatio, TextF);
                         ImageAspectRatio_Default = TextF;
@@ -724,7 +734,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             const char* In_Text = In ? In->GetText() : nullptr;
             const char* Duration_Text = Duration ? Duration->GetText() : nullptr;
             if (In_Text && Duration_Text)
-                Shot_Add(Ztring().From_UTF8(In_Text).To_int64u(), Ztring().From_UTF8(Duration_Text).To_int64u());
+                Shot_Add(Variant(In_Text).To_int64u(), Variant(Duration_Text).To_int64u());
         }
         Shot_HasL5 = false;
         Shot_Levels_Parse(Shot);
@@ -796,18 +806,18 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         DV_RPU::display Display{};
         if (XMLElement* ID = Child(Item, "ID"))
             if (const char* Text = ID->GetText())
-                Display.ID = Ztring().From_UTF8(Text).To_int32u();
+                Display.ID = Variant(Text).To_int32u();
         if (XMLElement* Gamut = Child(Item, "Gamut"))
             if (const char* Name = Gamut->Attribute("name"))
             {
                 if (strcmp(Name, "custom"))
-                    Display.Gamut.From_UTF8(Gamut_Name(Name));
+                    Display.Gamut = Text_FromUTF8(Gamut_Name(Name));
                 else
                 {
                     mastering_metadata_2086 Mastering;
                     memset(&Mastering, 0xFF, sizeof(Mastering));
                     Gamut_Get(Gamut, Mastering);
-                    Ztring luminance;
+                    string luminance;
                     Get_MasteringDisplayColorVolume(Display.Gamut, luminance, Mastering);
                 }
             }
@@ -815,24 +825,24 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         if (XMLElement* Transfer = Child(Item, "Transfer"))
             if (const char* Name = Transfer->Attribute("name"))
             {
-                Display.Transfer.From_UTF8(Transfer_Name(Name));
+                Display.Transfer = Text_FromUTF8(Transfer_Name(Name));
                 if (!strcmp(Name, "gamma"))
                 {
                     const char* Text = Transfer->GetText();
                     auto List = Values_Get(Text ? Text : ""); // Gamma, then optional minimum and maximum
                     if (!List.empty())
-                        Display.Transfer += __T(' ') + Ztring::ToZtring(List[0], 2);
+                        Display.Transfer += ' ' + To_Text(List[0], 2);
                 }
             }
         if (Display.Transfer.empty() && Transfer_Default)
-            Display.Transfer.From_UTF8(Transfer_Name(Transfer_Default));
+            Display.Transfer = Text_FromUTF8(Transfer_Name(Transfer_Default));
         if (find(Displays.begin(), Displays.end(), Display) == Displays.end())
             Displays.push_back(Display);
     };
     const auto Tracks_Parse = [&]()
     {
         float64 MaxCLL = 0, MaxFALL = 0;
-        Ztring CMVersion_L254, TrimVersion_L254;
+        string CMVersion_L254, TrimVersion_L254;
         for (auto Track : Tracks)
         {
             if (XMLElement* UniversalData = Child(Track, "UniversalData"))
@@ -843,7 +853,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                     mastering_metadata_2086 Mastering;
                     memset(&Mastering, 0xFF, sizeof(Mastering));
                     Gamut_Get(Child(ColorEncoding, "Gamut"), Mastering);
-                    Ztring colour_primaries;
+                    string colour_primaries;
                     Get_MasteringDisplayColorVolume(colour_primaries, colour_primaries, Mastering); // Second part is not used
                     if (!colour_primaries.empty())
                         Fill(Stream_Video, Video_Pos, Video_colour_primaries, colour_primaries);
@@ -890,8 +900,8 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         MasteringDisplay_Values(Mastering);
                         if (XMLElement* Name = Child(Item, "Name"))
                             if (const char* Name_Text = Name->GetText())
-                                Value_Add(DV.MasteringDisplay_Name, Ztring().From_UTF8(Name_Text));
-                        Ztring colour_primaries, luminance;
+                                Value_Add(DV.MasteringDisplay_Name, Text_FromUTF8(Name_Text));
+                        string colour_primaries, luminance;
                         Get_MasteringDisplayColorVolume(colour_primaries, luminance, Mastering);
                         if (!colour_primaries.empty() && Retrieve_IsEmpty(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries))
                             Fill(Stream_Video, Video_Pos, Video_MasteringDisplay_ColorPrimaries, colour_primaries);
@@ -905,7 +915,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         memset(&Mastering, 0xFF, sizeof(Mastering));
                         Gamut_Get(Child(Item, "Gamut"), Mastering);
                         DV_RPU::display Display{};
-                        Ztring luminance;
+                        string luminance;
                         Get_MasteringDisplayColorVolume(Display.Gamut, luminance, Mastering);
                         Luminance_Values(Child(Item, "Luminance"), Display);
                         if (find(DV.L0.begin(), DV.L0.end(), Display) == DV.L0.end())
@@ -919,10 +929,10 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         const char* VariantName_Text = VariantName ? VariantName->GetText() : nullptr;
                         if (Name_Text)
                         {
-                            Ztring CreationProfile;
-                            CreationProfile.From_UTF8(Name_Text);
+                            string CreationProfile;
+                            CreationProfile = Text_FromUTF8(Name_Text);
                             if (VariantName_Text)
-                                CreationProfile += __T(" - ") + Ztring().From_UTF8(VariantName_Text);
+                                CreationProfile += " - " + Text_FromUTF8(VariantName_Text);
                             if (find(DV.CreationProfiles.begin(), DV.CreationProfiles.end(), CreationProfile) == DV.CreationProfiles.end())
                                 DV.CreationProfiles.push_back(CreationProfile);
                         }
@@ -932,7 +942,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         if (Child(Item, "SDRDerivationNotAllowed"))
                         {
                             DV_RPU::display Display{};
-                            Display.Name = __T("SDR derivation not allowed");
+                            Display.Name = "SDR derivation not allowed";
                             if (find(DV.SDRDefinitions.begin(), DV.SDRDefinitions.end(), Display) == DV.SDRDefinitions.end())
                                 DV.SDRDefinitions.push_back(Display);
                         }
@@ -991,7 +1001,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         for (XMLElement* Trim = Child(Item, "Trim"); Trim; Trim = Next(Trim, "Trim"))
                             if (const char* TID_Text = Trim->Attribute("t"))
                             {
-                                auto TID = Ztring().From_UTF8(TID_Text).To_int32u();
+                                auto TID = Variant(TID_Text).To_int32u();
                                 if (find(TIDs.begin(), TIDs.end(), TID) == TIDs.end())
                                     TIDs.push_back(TID);
                             }
@@ -1053,7 +1063,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         DV.L254_Present = true;
                         DV.dm_mode = Value_Integer<int8u>(Values[0]);
                         DV.dm_version_index = Value_Integer<int8u>(Values[1]);
-                        Ztring CMVersion, TrimVersion;
+                        string CMVersion, TrimVersion;
                         CMVersion_Get({ Values[2], Values[3] }, CMVersion, TrimVersion);
                         Value_Add(CMVersion_L254, CMVersion);
                         Value_Add(TrimVersion_L254, TrimVersion);
@@ -1121,7 +1131,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                 if (Is(ColorEncoding_Item, "CanvasAspectRatio"))
                 {
                     if (const char* Text = ColorEncoding_Item->GetText())
-                        if (float32 TextF = Ztring().From_UTF8(Text).To_float32())
+                        if (float32 TextF = Variant(Text).To_float32())
                             Fill(Stream_Video, Video_Pos, Video_DisplayAspectRatio, TextF);
                 }
                 if (Is(ColorEncoding_Item, "ColorSpace"))
@@ -1150,20 +1160,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                         {
                             if (const char* Text=Primaries_Item->GetText())
                             {
-                                ZtringList List;
-                                List.Separator_Set(0, __T(" "));
-                                List.Write(Ztring(Text));
-                                if (List.size()==1)
-                                {
-                                    //Trying with space
-                                    List.Separator_Set(0, __T(","));
-                                    List.Write(Ztring(Text));
-                                }
-                                if (List.size()==2)
-                                {
-                                    Mastering.Primaries[i]=float64_int64s(List[0].To_float64()*50000);
-                                    Mastering.Primaries[i+1]=float64_int64s(List[1].To_float64()*50000);
-                                }
+                                Chromaticity_Set(Mastering.Primaries+i, Text);
                             }
                         }
                     }
@@ -1181,24 +1178,11 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                 {
                     if (const char* Text=ColorEncoding_Item->GetText())
                     {
-                        ZtringList List;
-                        List.Separator_Set(0, __T(" "));
-                        List.Write(Ztring(Text));
-                        if (List.size()==1)
-                        {
-                            //Trying with space
-                            List.Separator_Set(0, __T(","));
-                            List.Write(Ztring(Text));
-                        }
-                        if (List.size()==2)
-                        {
-                            Mastering.Primaries[6]=float64_int64s(List[0].To_float64()*50000);
-                            Mastering.Primaries[7]=float64_int64s(List[1].To_float64()*50000);
-                        }
+                        Chromaticity_Set(Mastering.Primaries+6, Text);
                     }
                 }
             }
-            Ztring colour_primaries;
+            string colour_primaries;
             Get_MasteringDisplayColorVolume(colour_primaries, colour_primaries, Mastering); // Second part is not used
             if (!colour_primaries.empty())
                 Fill(Stream_Video, Video_Pos, Video_colour_primaries, colour_primaries);
@@ -1207,14 +1191,14 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
         {
             if (const char* Text = DolbyVisionGlobalData_Item->GetText())
             {
-                float32 FrameRate = Ztring().From_UTF8(Text).To_float32();
+                float32 FrameRate = Variant(Text).To_float32();
                 if (FrameRate)
                 {
                     Text = strchr(Text, ' ');
                     if (Text)
                     {
                         Text++;
-                        float32 FrameRateD = Ztring().From_UTF8(Text).To_float32();
+                        float32 FrameRateD = Variant(Text).To_float32();
                         if (FrameRateD)
                             FrameRate /= FrameRateD;
                     }
@@ -1230,14 +1214,14 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                 if (Is(Level6_Item, "MaxCLL"))
                 {
                     if (const char* Text = Level6_Item->GetText())
-                        if ((L6.max_content_light_level = Ztring().From_UTF8(Text).To_float64()))
-                            Fill(Stream_Video, Video_Pos, Video_MaxCLL, Ztring(Text));
+                        if ((L6.max_content_light_level = Variant(Text).To_float64()))
+                            Fill(Stream_Video, Video_Pos, Video_MaxCLL, Text);
                 }
                 if (Is(Level6_Item, "MaxFALL"))
                 {
                     if (const char* Text = Level6_Item->GetText())
-                        if ((L6.max_frame_average_light_level = Ztring().From_UTF8(Text).To_float64()))
-                            Fill(Stream_Video, Video_Pos, Video_MaxFALL, Ztring(Text));
+                        if ((L6.max_frame_average_light_level = Variant(Text).To_float64()))
+                            Fill(Stream_Video, Video_Pos, Video_MaxFALL, Text);
                 }
             }
             if (L6.max_content_light_level || L6.max_frame_average_light_level)
@@ -1265,12 +1249,12 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                         if (Is(MasteringDisplay_Item, "MinimumBrightness"))
                                         {
                                             if (const char* Text=MasteringDisplay_Item->GetText())
-                                                Mastering.Luminance[0]=float64_int64s(Ztring(Text).To_float64()*10000);
+                                                Mastering.Luminance[0]=float64_int64s(Variant(Text).To_float64()*10000);
                                         }
                                         if (Is(MasteringDisplay_Item, "PeakBrightness"))
                                         {
                                             if (const char* Text=MasteringDisplay_Item->GetText())
-                                                Mastering.Luminance[1]=float64_int64s(Ztring(Text).To_float64()*10000);
+                                                Mastering.Luminance[1]=float64_int64s(Variant(Text).To_float64()*10000);
                                         }
                                         if (Is(MasteringDisplay_Item, "Primaries"))
                                         {
@@ -1287,20 +1271,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                                 {
                                                     if (const char* Text=Primaries_Item->GetText())
                                                     {
-                                                        ZtringList List;
-                                                        List.Separator_Set(0, __T(" "));
-                                                        List.Write(Ztring(Text));
-                                                        if (List.size()==1)
-                                                        {
-                                                            //Trying with space
-                                                            List.Separator_Set(0, __T(","));
-                                                            List.Write(Ztring(Text));
-                                                        }
-                                                        if (List.size()==2)
-                                                        {
-                                                            Mastering.Primaries[i]=float64_int64s(List[0].To_float64()*50000);
-                                                            Mastering.Primaries[i+1]=float64_int64s(List[1].To_float64()*50000);
-                                                        }
+                                                        Chromaticity_Set(Mastering.Primaries+i, Text);
                                                     }
                                                 }
                                             }
@@ -1309,24 +1280,11 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                         {
                                             if (const char* Text=MasteringDisplay_Item->GetText())
                                             {
-                                                ZtringList List;
-                                                List.Separator_Set(0, __T(" "));
-                                                List.Write(Ztring(Text));
-                                                if (List.size()==1)
-                                                {
-                                                    //Trying with space
-                                                    List.Separator_Set(0, __T(","));
-                                                    List.Write(Ztring(Text));
-                                                }
-                                                if (List.size()==2)
-                                                {
-                                                    Mastering.Primaries[6]=float64_int64s(List[0].To_float64()*50000);
-                                                    Mastering.Primaries[7]=float64_int64s(List[1].To_float64()*50000);
-                                                }
+                                                Chromaticity_Set(Mastering.Primaries+6, Text);
                                             }
                                         }
                                     }
-                                    Ztring colour_primaries, luminance;
+                                    string colour_primaries, luminance;
                                     MasteringDisplay_Values(Mastering);
                                     Get_MasteringDisplayColorVolume(colour_primaries, luminance, Mastering);
                                     if (!colour_primaries.empty())
@@ -1350,12 +1308,12 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                 if (Is(MasteringDisplay_Item, "MinimumBrightness"))
                                 {
                                     if (const char* Text=MasteringDisplay_Item->GetText())
-                                        Mastering.Luminance[0]=float64_int64s(Ztring(Text).To_float64()*10000);
+                                        Mastering.Luminance[0]=float64_int64s(Variant(Text).To_float64()*10000);
                                 }
                                 if (Is(MasteringDisplay_Item, "PeakBrightness"))
                                 {
                                     if (const char* Text=MasteringDisplay_Item->GetText())
-                                        Mastering.Luminance[1]=float64_int64s(Ztring(Text).To_float64()*10000);
+                                        Mastering.Luminance[1]=float64_int64s(Variant(Text).To_float64()*10000);
                                 }
                                 if (Is(MasteringDisplay_Item, "Primaries"))
                                 {
@@ -1372,20 +1330,7 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                         {
                                             if (const char* Text=Primaries_Item->GetText())
                                             {
-                                                ZtringList List;
-                                                List.Separator_Set(0, __T(" "));
-                                                List.Write(Ztring(Text));
-                                                if (List.size()==1)
-                                                {
-                                                    //Trying with space
-                                                    List.Separator_Set(0, __T(","));
-                                                    List.Write(Ztring(Text));
-                                                }
-                                                if (List.size()==2)
-                                                {
-                                                    Mastering.Primaries[i]=float64_int64s(List[0].To_float64()*50000);
-                                                    Mastering.Primaries[i+1]=float64_int64s(List[1].To_float64()*50000);
-                                                }
+                                                Chromaticity_Set(Mastering.Primaries+i, Text);
                                             }
                                         }
                                     }
@@ -1394,24 +1339,11 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
                                 {
                                     if (const char* Text=MasteringDisplay_Item->GetText())
                                     {
-                                        ZtringList List;
-                                        List.Separator_Set(0, __T(" "));
-                                        List.Write(Ztring(Text));
-                                        if (List.size()==1)
-                                        {
-                                            //Trying with space
-                                            List.Separator_Set(0, __T(","));
-                                            List.Write(Ztring(Text));
-                                        }
-                                        if (List.size()==2)
-                                        {
-                                            Mastering.Primaries[6]=float64_int64s(List[0].To_float64()*50000);
-                                            Mastering.Primaries[7]=float64_int64s(List[1].To_float64()*50000);
-                                        }
+                                        Chromaticity_Set(Mastering.Primaries+6, Text);
                                     }
                                 }
                             }
-                            Ztring colour_primaries, luminance;
+                            string colour_primaries, luminance;
                             MasteringDisplay_Values(Mastering);
                             Get_MasteringDisplayColorVolume(colour_primaries, luminance, Mastering);
                             if (!colour_primaries.empty())
@@ -1455,12 +1387,12 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             for (XMLElement* Rate_Item = DolbyVisionGlobalData_Item->FirstChildElement(); Rate_Item; Rate_Item = Rate_Item->NextSiblingElement())
             {
                 if (Is(Rate_Item, "d"))
-                    d = Ztring().From_UTF8(Rate_Item->GetText()).To_float32();
+                    d = Variant::From_Text(Rate_Item->GetText()).To_int64u();
                 if (Is(Rate_Item, "n"))
-                    n = Ztring().From_UTF8(Rate_Item->GetText()).To_float32();
+                    n = Variant::From_Text(Rate_Item->GetText()).To_int64u();
             }
             if (n && d)
-                Fill(Stream_Video, Video_Pos, Video_FrameRate, ((float32)n) / d);
+                Fill(Stream_Video, Video_Pos, Video_FrameRate, Variant(n) / d);
         }
         if (Is(DolbyVisionGlobalData_Item, "TrackName"))
         {
@@ -1486,10 +1418,10 @@ bool File_DolbyVisionMetadata::FileHeader_Begin()
             DV.FrameRange_End = Shot_Out - 1;
 
             // First frame of the frame range as delay
-            auto FrameRate = Retrieve_Value(Stream_Video, Video_Pos, Video_FrameRate).To_float64();
-            if (FrameRate)
+            const Variant FrameRate = Retrieve_Value(Stream_Video, Video_Pos, Video_FrameRate);
+            if (FrameRate.To_float64())
             {
-                Fill(Stream_Video, Video_Pos, Video_Delay, Shot_In * 1000 / FrameRate, 3);
+                Fill(Stream_Video, Video_Pos, Video_Delay, Variant(Shot_In) * 1000 / FrameRate);
                 Fill(Stream_Video, Video_Pos, Video_Delay_Source, "Container");
             }
         }
@@ -2348,7 +2280,7 @@ static string Value_Expected(const xsd_value& Value)
     const auto IsMin = Value.Min != -Inf && !(Value.Type == XSD_NonNegativeInteger && !Value.Min);
     const auto IsMax = Value.Max != Inf && Value.Max != std::numeric_limits<float64>::max() && Value.Max != 4294967295.0;
     const auto Number = [](float64 Value) {
-        auto Text = Ztring::ToZtring(Value, 4).To_UTF8();
+        auto Text = To_Text(Value, 4);
         if (Text.find('.') != string::npos)
         {
             Text.erase(Text.find_last_not_of('0') + 1);
@@ -2857,7 +2789,7 @@ void File_DolbyVisionMetadata::Conformance_MDF(XMLElement* Root, XMLElement* Tra
             Fill_Conformance(conformance::DolbyVision_ShotRecordInOrDuration_Missing, {}, {}, Stream_Video, StreamPos);
             continue;
         }
-        Shots.emplace_back(Ztring().From_UTF8(In_Text).To_int64u(), Ztring().From_UTF8(Duration_Text).To_int64u());
+        Shots.emplace_back(Variant(In_Text).To_int64u(), Variant(Duration_Text).To_int64u());
     }
     Conformance_Shots(Shots, StreamPos);
 

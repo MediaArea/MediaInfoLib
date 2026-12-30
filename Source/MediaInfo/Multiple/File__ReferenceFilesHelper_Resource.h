@@ -29,7 +29,8 @@ public:
                                     ~resource();
 
     //In
-    void                            UpdateFileName(const Ztring& OldFileName, const Ztring& NewFileName);
+    void                            AddFileName(const std::string& FileName); //In UTF-8
+    void                            UpdateFileName(const std::string& OldFileName, const std::string& NewFileName);
     ZtringList                      FileNames; //Source file name (relative path)
     #if MEDIAINFO_ADVANCED
     void                            UpdateMetaDataFromSourceEncoding(const string& SourceEncoding, const string& Name, const string& Value);
@@ -37,7 +38,7 @@ public:
     std::map<string, string>        MetadataFromPlaylist;
     #endif //MEDIAINFO_ADVANCED
     float64                         EditRate;
-    std::map<std::string, Ztring>   Config; //Options of this resource, applied after the ones of the sequence
+    std::map<std::string, std::string> Config; //Options of this resource, applied after the ones of the sequence
     int64u                          IgnoreEditsBefore;
     int64u                          IgnoreEditsAfter;
 

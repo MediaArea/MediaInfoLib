@@ -166,7 +166,7 @@ void File_Cdp::Streams_Update_PerStream(size_t Pos)
             Fill(Stream_Text, StreamPos_Last, "MuxingMode", "CDP");
             if (cdp_frame_rate!=(int8u)-1)
                 Fill(Stream_Text, StreamPos_Last, Text_FrameRate, Cdp_cdp_frame_rate(cdp_frame_rate));
-            Fill(Stream_Text, StreamPos_Last, Text_ID, Streams[Pos]->Parser->Retrieve(Stream_Text, Pos2, Text_ID), true);
+            Fill(Stream_Text, StreamPos_Last, Text_ID, Streams[Pos]->Parser->Retrieve_Value(Stream_Text, Pos2, Text_ID), true);
 
             //cdp_length
             if (cdp_length_Min<=cdp_length_Max)
@@ -178,10 +178,10 @@ void File_Cdp::Streams_Update_PerStream(size_t Pos)
             }
         }
 
-        Ztring LawRating=Streams[Pos]->Parser->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Streams[Pos]->Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Streams[Pos]->Parser->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Streams[Pos]->Parser->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }
@@ -396,7 +396,7 @@ void File_Cdp::cdp_header()
     Get_B2 (   cdp_identifier,                                  "cdp_identifier");
     Get_B1 (   cdp_length,                                      "cdp_length");
     BS_Begin();
-    Get_S1 (4, cdp_frame_rate,                                  "cdp_frame_rate"); Param_Info1(Ztring::ToZtring(Cdp_cdp_frame_rate(cdp_frame_rate))+__T(" fps"));
+    Get_S1 (4, cdp_frame_rate,                                  "cdp_frame_rate"); Param_Info1(To_Text(Cdp_cdp_frame_rate(cdp_frame_rate))+" fps");
     Skip_S1(4,                                                  "Reserved");
     Skip_SB(                                                    "time_code_present");
     Skip_SB(                                                    "ccdata_present");

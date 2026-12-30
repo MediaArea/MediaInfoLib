@@ -1687,9 +1687,9 @@ void File_Av2::content_interpretation_obu()
         FullRange = ci_full_range_flag;
     }
     if (ci_chroma_sample_position_present_flag) {
-        Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(ci_chroma_sample_position_top));
+        Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(ci_chroma_sample_position_top));
         if (ci_scan_type_idc != 1 && ci_chroma_sample_position_bottom != ci_chroma_sample_position_top)
-            Fill(Stream_Video, 0, "ChromaSubsampling_Position", __T("Type ") + Ztring::ToZtring(ci_chroma_sample_position_bottom));
+            Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(ci_chroma_sample_position_bottom));
     }
     if (ci_timing_info_present_flag) {
         Fill(Stream_Video, 0, Video_FrameRate, framerate, 3);
@@ -1892,7 +1892,7 @@ void File_Av2::metadata_hdr_mdcv()
     auto& HDR_Format = HDR[Video_HDR_Format][HdrFormat_SmpteSt2086];
     if (HDR_Format.empty())
     {
-        HDR_Format = __T("SMPTE ST 2086");
+        HDR_Format = "SMPTE ST 2086";
         HDR[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt2086] = "HDR10";
     }
     Get_MasteringDisplayColorVolume(HDR[Video_MasteringDisplay_ColorPrimaries][HdrFormat_SmpteSt2086], HDR[Video_MasteringDisplay_Luminance][HdrFormat_SmpteSt2086], MdcvFormat_Av2);
@@ -2322,7 +2322,7 @@ void File_Av2::Get_leb128(int64u& Info, const char* Name)
             {
                 Element_Offset -= (1LL + i);
                 Param(Name, Info, (i + 1) * 8);
-                Param_Info(__T("(") + Ztring::ToZtring(i + 1) + __T(" bytes)"));
+                Param_Info("(" + To_Text(i + 1) + " bytes)");
                 Element_Offset += (1LL + i);
             }
             #endif //MEDIAINFO_TRACE
@@ -2370,7 +2370,7 @@ void File_Av2::Get_uvlc(int32u& Info, const char* Name)
         {
             auto Bits = remain_begin - BS->Remain();
             Param(Name, Info, static_cast<int8u>(Bits));
-            Param_Info(__T("(") + Ztring::ToZtring(Bits) + __T(" bits)"));
+            Param_Info("(" + To_Text(Bits) + " bits)");
         }
     #endif //MEDIAINFO_TRACE
 }
@@ -2399,7 +2399,7 @@ void File_Av2::Get_su(int8u n, int64s& Info, const char* Name)
         {
             auto Bits = remain_begin - BS->Remain();
             Param(Name, Info, static_cast<int8u>(Bits));
-            Param_Info(__T("(") + Ztring::ToZtring(Bits) + __T(" bits)"));
+            Param_Info("(" + To_Text(Bits) + " bits)");
         }
     #endif //MEDIAINFO_TRACE
 }
@@ -2434,7 +2434,7 @@ void File_Av2::Get_ns(int8u n, int64u& Info, const char* Name)
         {
             auto Bits = remain_begin - BS->Remain();
             Param(Name, Info, static_cast<int8u>(Bits));
-            Param_Info(__T("(") + Ztring::ToZtring(Bits) + __T(" bits)"));
+            Param_Info("(" + To_Text(Bits) + " bits)");
         }
     #endif //MEDIAINFO_TRACE
 }
@@ -2465,7 +2465,7 @@ void File_Av2::Get_rg(int8u n, int64u& Info, const char* Name)
                 {
                     auto Bits = remain_begin - BS->Remain();
                     Param(Name, Info, static_cast<int8u>(Bits));
-                    Param_Info(__T("(") + Ztring::ToZtring(Bits) + __T(" bits)"));
+                    Param_Info("(" + To_Text(Bits) + " bits)");
                 }
             #endif //MEDIAINFO_TRACE
             return;

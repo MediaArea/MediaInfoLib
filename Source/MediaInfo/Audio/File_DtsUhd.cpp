@@ -1457,7 +1457,7 @@ void File_DtsUhd::Streams_Fill()
     if (LongTermLoudnessIndex<64)
     {
         Fill(Stream_Audio, 0, "Loudness", "Yes", Unlimited, true, true);
-        Fill_Measure(Stream_Audio, 0, "Loudness LongTermLoudness", Ztring::ToZtring(LongTermLoudnessMeasure[LongTermLoudnessIndex], 2), __T(" LKFS"));
+        Fill_Measure(Stream_Audio, 0, "Loudness LongTermLoudness", To_Text(LongTermLoudnessMeasure[LongTermLoudnessIndex], 2), " LKFS");
     }
 
     if (FrameDescriptor.ChannelMask)

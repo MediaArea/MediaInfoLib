@@ -68,17 +68,15 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                 Fill(Stream_General, 0, General_Tagged_Date, Root->Attribute("lastUpdate"));
 
             //Duration
-            Ztring Duration, EditUnit;
+            int64u Duration_Frames=0, EditUnit_Denominator=0;
             Element=Root->FirstChildElement("Duration");
             if (Element)
-                Duration=Element->Attribute("value");
+                Duration_Frames=Variant::From_Text(Text_FromUTF8(Element->Attribute("value"))).To_int64u();
             Element=Root->FirstChildElement("LtcChangeTable");
             if (Element)
-                EditUnit=Element->Attribute("tcFps");
-            int64u Duration_Frames=Duration.To_int64u();
-            int64u EditUnit_Denominator=EditUnit.To_int64u();
+                EditUnit_Denominator=Variant::From_Text(Text_FromUTF8(Element->Attribute("tcFps"))).To_int64u();
             if (Duration_Frames && EditUnit_Denominator)
-                Fill(Stream_General, 0, General_Duration, ((float32)Duration_Frames)*1000/EditUnit_Denominator, 0);
+                Fill(Stream_General, 0, General_Duration, (Variant(Duration_Frames)*1000/EditUnit_Denominator).WithDecimals(0));
 
             int64u File_Size_Total=File_Size;
 
@@ -102,29 +100,29 @@ bool File_Xdcam_Clip::FileHeader_Begin()
                     //int8u ReadByHuman=Ztring(MediaInfo::Option_Static(__T("ReadByHuman_Get"))).To_int8u();
                     //MediaInfo::Option_Static(__T("ReadByHuman"), __T("0"));
                     MediaInfo_Internal MI;
-                    MI.Option(__T("File_IsReferenced"), __T("1"));
-                    MI.Option(__T("File_DisplayCaptions"), Config->Option(__T("File_DisplayCaptions_Get"), Ztring()));
-                    MI.Option(__T("File_ProbeCaption"), Config->File_ProbeCaption_Get());
+                    MI.Option("File_IsReferenced", "1");
+                    MI.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
+                    MI.Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
                     if (MI.Open(MXF_File))
                     {
                         //MediaInfo::Option_Static(__T("ReadByHuman"), ReadByHuman?__T("1"):__T("0"));
-                        Ztring Recorded_Date_Temp=Retrieve(Stream_General, 0, General_Recorded_Date);
-                        Ztring Tagged_Date_Temp=Retrieve(Stream_General, 0, General_Tagged_Date);
+                        Variant Recorded_Date_Temp=Retrieve_Value(Stream_General, 0, General_Recorded_Date);
+                        Variant Tagged_Date_Temp=Retrieve_Value(Stream_General, 0, General_Tagged_Date);
                         Merge(MI);
                         if (Retrieve_IsEmpty(Stream_General, 0, General_Recorded_Date))
                             Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date_Temp);
                         if (Retrieve_IsEmpty(Stream_General, 0, General_Tagged_Date))
                             Fill(Stream_General, 0, General_Tagged_Date, Tagged_Date_Temp);
-                        Fill(Stream_Video, StreamPos_Last, "Source", FileName::FullName_Get(MXF_File)); //From the folder of the file, the essence is next to it
-                        File_Size_Total+=Ztring(MI.Get(Stream_General, 0, General_FileSize)).To_int64u();
+                        Fill(Stream_Video, StreamPos_Last, "Source", Variant(FileName::FullName_Get(MXF_File))); //From the folder of the file, the essence is next to it
+                        File_Size_Total+=MI.Retrieve(Stream_General, 0, General_FileSize).To_int64u();
 
                         //Commercial names
-                        Fill(Stream_General, 0, General_Format_Commercial_IfAny, MI.Get(Stream_General, 0, General_Format_Commercial_IfAny));
-                        Ztring Format_Commercial=MI.Get(Stream_General, 0, General_Format_Commercial_IfAny);
+                        Fill(Stream_General, 0, General_Format_Commercial_IfAny, MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny));
+                        string Format_Commercial=MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny).To_UTF8();
                         if (!Format_Commercial.empty())
                         {
-                            Format_Commercial.FindAndReplace(__T("XDCAM "), Ztring());
-                            Fill(Stream_General, 0, General_Format_Commercial, __T("XDCAM Clip ")+Format_Commercial, true);
+                            Text_Remove(Format_Commercial, "XDCAM ");
+                            Fill(Stream_General, 0, General_Format_Commercial, "XDCAM Clip "+Format_Commercial, true);
                         }
                     }
                     //else

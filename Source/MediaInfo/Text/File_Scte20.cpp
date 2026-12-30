@@ -120,13 +120,13 @@ void File_Scte20::Streams_Update_PerStream(size_t Pos)
             Stream_Prepare(Stream_Text);
             Merge(*Streams[Pos]->Parser, Stream_Text, Pos2, StreamPos_Last);
             Fill(Stream_Text, StreamPos_Last, "MuxingMode", "SCTE 20");
-            Fill(Stream_Text, StreamPos_Last, Text_ID, Streams[Pos]->Parser->Retrieve(Stream_Text, Pos2, Text_ID), true);
+            Fill(Stream_Text, StreamPos_Last, Text_ID, Streams[Pos]->Parser->Retrieve_Value(Stream_Text, Pos2, Text_ID), true);
         }
 
-        Ztring LawRating=Streams[Pos]->Parser->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Streams[Pos]->Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Streams[Pos]->Parser->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Streams[Pos]->Parser->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }
@@ -204,10 +204,10 @@ void File_Scte20::Read_Buffer_Continue()
             Skip_S1(5,                                          "line_offset");
             Get_S1 (8, cc_data_1,                               "cc_data_1");
             cc_data[0]=ReverseBits(cc_data_1);
-            Param_Info1(Ztring::ToZtring(cc_data[0], 16));
+            Param_Info1(To_Text(cc_data[0], 16));
             Get_S1 (8, cc_data_2,                               "cc_data_2");
             cc_data[1]=ReverseBits(cc_data_2);
-            Param_Info1(Ztring::ToZtring(cc_data[1], 16));
+            Param_Info1(To_Text(cc_data[1], 16));
             Mark_1_NoTrustError();
             if (field_number!=0 && picture_structure!=(int8u)-1 && picture_structure!=0)
             {

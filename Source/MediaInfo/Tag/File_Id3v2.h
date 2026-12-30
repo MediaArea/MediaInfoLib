@@ -218,9 +218,9 @@ private :
     void XRVA()   {RVA2();}
 
     //Temp
-    ZtringList Element_Values;
-    Ztring Element_Value;
-    Ztring Year, Month, Day, Hour, Minute;
+    std::string Element_Values[2];
+    std::string Element_Value;
+    std::string Year, Month, Day, Hour, Minute;
     int64u Id3v2_Size;
     int8u  Id3v2_Version;
     bool   Unsynchronisation_Global;
@@ -231,7 +231,7 @@ private :
 
     //Helpers
     void Fill_Name();
-    void Normalize_Date (Ztring& Date);
+    void Normalize_Date (std::string& Date);
 };
 
 

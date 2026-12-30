@@ -172,7 +172,7 @@ File__Nalu::nalu_framing File__Nalu::NaluFraming_Probe(const int8u* Buffer, size
 
 //---------------------------------------------------------------------------
 //Value after the filling is the value before it, or this value repeated (e.g. "8" then "8 / 8")
-static bool Nalu_IsRepetition(const Ztring& Before, const Ztring& After, const Ztring& Separator)
+static bool Nalu_IsRepetition(const string& Before, const string& After, const string& Separator)
 {
     if (After==Before)
         return true;
@@ -180,13 +180,13 @@ static bool Nalu_IsRepetition(const Ztring& Before, const Ztring& After, const Z
     return Size && After.size()==Size*2+Separator.size() && !After.compare(0, Size, Before) && !After.compare(Size, Separator.size(), Separator) && !After.compare(Size+Separator.size(), Size, Before);
 }
 //Values of a stream by parameter, or values of one of its rows
-static void Nalu_RemoveRepetitions(const Variant& Before, Variant& After, const Ztring& Separator)
+static void Nalu_RemoveRepetitions(const Variant& Before, Variant& After, const string& Separator)
 {
     for (size_t Pos=0; Pos<After.size() && Pos<Before.size(); Pos++)
     {
         const Variant& Before_Item=Before[Pos];
         const Variant& After_Item=After[Pos];
-        if (!Before_Item.empty() && !After_Item.empty() && Before_Item!=After_Item && Nalu_IsRepetition(Before_Item.To_Ztring(), After_Item.To_Ztring(), Separator))
+        if (!Before_Item.empty() && !After_Item.empty() && Before_Item!=After_Item && Nalu_IsRepetition(Before_Item.To_UTF8(), After_Item.To_UTF8(), Separator))
             After(Pos)=Before_Item;
     }
 }
@@ -519,7 +519,7 @@ void File__Nalu::sei_message_mastering_display_colour_volume()
     auto& HDR_Format=HDR[Video_HDR_Format][HdrFormat_SmpteSt2086];
     if (HDR_Format.empty())
     {
-        HDR_Format=__T("SMPTE ST 2086");
+        HDR_Format="SMPTE ST 2086";
         HDR[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt2086]="HDR10";
     }
     Get_MasteringDisplayColorVolume(HDR[Video_MasteringDisplay_ColorPrimaries][HdrFormat_SmpteSt2086], HDR[Video_MasteringDisplay_Luminance][HdrFormat_SmpteSt2086]);

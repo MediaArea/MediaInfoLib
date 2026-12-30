@@ -87,7 +87,6 @@ struct arg
     arg(std::string Name_, const char* Value) : Name(std::move(Name_)), Type(Type_String), String(Value?Value:"") {}
     arg(std::string Name_, const std::string& Value) : Name(std::move(Name_)), Type(Type_String), String(Value) {}
     arg(std::string Name_, std::string&& Value) : Name(std::move(Name_)), Type(Type_String), String(std::move(Value)) {}
-    arg(std::string Name_, const ZenLib::Ztring& Value) : Name(std::move(Name_)), Type(Type_String), String(Value.To_UTF8()) {}
     arg(std::string Name_, char Value) : Name(std::move(Name_)), Type(Type_String), String(1, Value) {}
     template<typename T, typename std::enable_if<std::is_integral<T>::value && std::is_signed<T>::value, int>::type=0>
     arg(std::string Name_, T Value) : Name(std::move(Name_)), Type(Type_Signed), Signed((ZenLib::int64s)Value) {}

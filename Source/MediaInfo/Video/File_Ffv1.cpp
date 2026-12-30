@@ -524,11 +524,11 @@ void File_Ffv1::Streams_Accept()
     Fill(Stream_Video, 0, Video_Format, "FFV1");
     if (version!=(int32u)-1)
     {
-        Ztring Version=__T("Version ")+Ztring::ToZtring(version);
+        string Version="Version "+To_Text(version);
         if (version>=3 && version<=4)
         {
-            Version+=__T('.');
-            Version+=Ztring::ToZtring(micro_version);
+            Version+='.';
+            Version+=To_Text(micro_version);
         }
         Fill(Stream_Video, 0, Video_Format_Version, Version);
     }
@@ -982,7 +982,7 @@ void File_Ffv1::Read_Buffer_Continue()
             Fill(Stream_Video, 0, Video_ScanType, Ffv1_picture_structure_ScanType(picture_structure));
             Fill(Stream_Video, 0, Video_ScanOrder, Ffv1_picture_structure_ScanOrder(picture_structure));
             if (sample_aspect_ratio_num && sample_aspect_ratio_den)
-                Fill(Stream_Video, 0, Video_PixelAspectRatio, ((float64)sample_aspect_ratio_num)/sample_aspect_ratio_den);
+                Fill(Stream_Video, 0, Video_PixelAspectRatio, Variant(sample_aspect_ratio_num)/sample_aspect_ratio_den);
         }
 
         Frame_Count++;

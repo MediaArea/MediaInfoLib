@@ -63,7 +63,7 @@ protected :
         int32u offset;
     };
     std::map<State, PESectionInfo> to_parse;
-    map<int32u, Ztring> Named_Resource;
+    map<int32u, std::string> Named_Resource;
     set<int32u> Resource_Directories_Parsed;
     map<int32u, int32u> Resource;
 };

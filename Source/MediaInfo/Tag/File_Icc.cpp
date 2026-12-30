@@ -44,7 +44,7 @@ const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 const char* Mk_Video_Colour_Range(int8u range);
-Ztring MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
+std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8]);
 
 //---------------------------------------------------------------------------
 namespace Elements
@@ -102,7 +102,7 @@ string Icc_Tag(int32u Signature)
         case Elements::rXYZ: return "redMatrixColumn (Red colorant stimulus)";
         case Elements::vued: return "viewingCondDesc (Viewing conditions description)";
         case Elements::wtpt: return "mediaWhitePoint (Media white-point stimulus)";
-        default            : return Ztring().From_CC4(Signature).To_UTF8();
+        default            : return To_Text_CC4(Signature);
     }
 }
 
@@ -122,7 +122,7 @@ string Icc_ColorSpace(int32u ColorSpace)
         case 0x58595A20: return "XYZ";
         case 0x59436272: return "YCbCr";
         case 0x59787920: return "xyY";
-        default        : return Ztring().From_CC4(ColorSpace).To_UTF8();
+        default        : return To_Text_CC4(ColorSpace);
     }
 }
 
@@ -346,7 +346,7 @@ void File_Icc::FileHeader_Parse()
         Info_S1(4, Version_f,                                   "Fix");
         BS_End();
         Skip_B2(                                                "Reserved");
-        Element_Info1(Ztring().From_Number(Version_M)+__T('.')+Ztring().From_Number(Version_m)+__T('.')+Ztring().From_Number(Version_f));
+        Element_Info1(To_Text(Version_M)+'.'+To_Text(Version_m)+'.'+To_Text(Version_f));
     Element_End0();
     Skip_C4(                                                    "Profile/Device class");
     Get_C4 (ColorSpace,                                         "Colour space of data");
@@ -417,7 +417,7 @@ void File_Icc::FileHeader_Parse()
     Fill(Stream_General, 0, General_Format, "ICC");
     if ((IsSub && Size>Buffer_Size) || (!IsSub && File_Size!=(int64u)-1 && Size>File_Size))
         Fill(Stream_General, 0, "Truncated", "Yes");
-    Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version_M)+__T('.')+Ztring::ToZtring(Version_m));
+    Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Version_M)+'.'+std::to_string(Version_m));
     if (Version_M!=2 && Version_M!=4)
     {
         ForceFinish(); //Tags are not parsed for other versions, nothing else to do (Finish() continues parsing if ParseSpeed>=1)
@@ -504,8 +504,8 @@ void File_Icc::Streams_Finish()
             }
             if (!IsOk)
                 break;
-            Ztring colour_primaries=MasteringDisplayColorVolume_Values_Compute(Values);
-            if (IsAssumed && !colour_primaries.rfind(__T("R: "), 0))
+            string colour_primaries=MasteringDisplayColorVolume_Values_Compute(Values);
+            if (IsAssumed && !colour_primaries.rfind("R: ", 0))
             {
                 //Not a known set with D65, the values of the profile are used
                 static const float64 Identity[9]={ 1, 0, 0, 0, 1, 0, 0, 0, 1 };
@@ -549,8 +549,8 @@ void File_Icc::Streams_Finish()
     }
 
     //Profile description, if the same as the color primaries
-    const auto& Description=Retrieve(StreamKind, 0, "colour_primaries_ICC_Description");
-    if (!Description.empty() && Description==Retrieve(StreamKind, 0, "colour_primaries"))
+    const auto& Description=Retrieve_Value(StreamKind, 0, "colour_primaries_ICC_Description").To_UTF8();
+    if (!Description.empty() && Description==Retrieve_Value(StreamKind, 0, "colour_primaries").To_UTF8())
         Clear(StreamKind, 0, "colour_primaries_ICC_Description");
 }
 
@@ -584,7 +584,7 @@ void File_Icc::Read_Buffer_Continue()
             Get_B4 (Signature,                                  "Signature"); Param_Info1(Icc_Tag(Signature).c_str());
             Get_B4 (Offset,                                     "Offset");
             Get_B4 (Size,                                       "Size");
-            Element_Info1(Ztring().From_CC4(Signature));
+            Element_Info1(To_Text_CC4(Signature));
             P->Tags.emplace(tag{ Signature, Offset, Size });
             Element_End0();
         }
@@ -754,8 +754,8 @@ void File_Icc::cicp(int32u Format, int32u Size)
         Fill(StreamKind_Last, StreamPos_Last, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str());
         auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
         Fill(StreamKind_Last, StreamPos_Last, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str());
-        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (!IsAdditional && !ColorSpace.empty() && ColorSpace!=Retrieve(StreamKind_Last, StreamPos_Last, "ColorSpace"))
+        string ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
+        if (!IsAdditional && !ColorSpace.empty() && ColorSpace!=Retrieve_Value(StreamKind_Last, StreamPos_Last, "ColorSpace").To_UTF8())
             Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients));
         Fill(StreamKind_Last, StreamPos_Last, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1));
     FILLING_END()
@@ -764,7 +764,7 @@ void File_Icc::cicp(int32u Format, int32u Size)
 //---------------------------------------------------------------------------
 void File_Icc::cprt(int32u Format, int32u Size)
 {
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::text: Skip_text(Size); break;
@@ -777,7 +777,7 @@ void File_Icc::cprt(int32u Format, int32u Size)
 void File_Icc::desc(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -795,7 +795,7 @@ void File_Icc::desc(int32u Format, int32u Size)
 void File_Icc::dmdd(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -808,7 +808,7 @@ void File_Icc::dmdd(int32u Format, int32u Size)
 void File_Icc::dmnd(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -821,7 +821,7 @@ void File_Icc::dmnd(int32u Format, int32u Size)
 void File_Icc::vued(int32u Format, int32u Size)
 {
     //Parsing
-    Ztring Description;
+    string Description;
     switch (Format)
     {
         case Elements::desc: Get_desc(Size, Description); break;
@@ -857,7 +857,7 @@ void File_Icc::Get_curv(int32u Size, size_t Pos)
     if (Count==1)
     {
         int16u Gamma;
-        Get_B2 (Gamma,                                          "Gamma"); Param_Info1(Ztring::ToZtring(((float64)Gamma)/256, 3));
+        Get_B2 (Gamma,                                          "Gamma"); Param_Info1(To_Text(((float64)Gamma)/256, 3));
         Curve.Parameters={ 0, ((float64)Gamma)/256 };
     }
     else if (!Count)
@@ -899,7 +899,7 @@ void File_Icc::Get_para(int32u Size, size_t Pos)
 }
 
 //---------------------------------------------------------------------------
-void File_Icc::Get_desc(int32u Size, Ztring& Value)
+void File_Icc::Get_desc(int32u Size, string& Value)
 {
     if (Size<4)
         return;
@@ -911,7 +911,7 @@ void File_Icc::Get_desc(int32u Size, Ztring& Value)
 }
 
 //---------------------------------------------------------------------------
-void File_Icc::Get_mluc(int32u Size, Ztring& Value)
+void File_Icc::Get_mluc(int32u Size, string& Value)
 {
     if (Size<8)
         return;
@@ -932,7 +932,7 @@ void File_Icc::Get_mluc(int32u Size, Ztring& Value)
         Lengths.push_back(Length);
         Element_End0();
     }
-    Ztring Desc;
+    string Desc;
     for (int32u i=0; i<Count; i++)
     {
         Get_UTF16B (Lengths[i], Desc,                           "Description");
@@ -993,7 +993,7 @@ void File_Icc::Get_s15Fixed16Number(float64& Value, const char* Name)
     int32u Raw;
     Get_B4 (Raw, Name);
     Value=((float64)(int32s)Raw)/0x10000;
-    Param_Info1(Ztring().From_Number(Value, 6));
+    Param_Info1(To_Text(Value, 6));
 }
 
 //---------------------------------------------------------------------------
@@ -1002,7 +1002,7 @@ void File_Icc::Skip_s15Fixed16Number(const char* Name)
     #if !MEDIAINFO_TRACE
         (void)Name;
     #endif //MEDIAINFO_TRACE
-    Info_B4(Value, Name); Param_Info1(Ztring().From_Number(((float64)Value) / 0x10000, 6));
+    Info_B4(Value, Name); Param_Info1(To_Text(((float64)Value) / 0x10000, 6));
 }
 
 } //NameSpace

@@ -111,7 +111,7 @@ void File_Tga::Streams_Fill()
 void File_Tga::Streams_Finish()
 {
     if (Version)
-        Fill(Stream_General, 0, General_Format_Version, __T("Version ")+Ztring::ToZtring(Version));
+        Fill(Stream_General, 0, General_Format_Version, "Version "+std::to_string(Version));
 }
 
 //***************************************************************************

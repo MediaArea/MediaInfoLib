@@ -18,7 +18,6 @@
 namespace MediaInfoLib
 {
 
-ZenLib::Ztring XML_Encode (const ZenLib::Ztring& Data);
 std::string XML_Encode (const std::string& Data);
 std::string JSON_Encode (const std::string& Data);
 
@@ -84,12 +83,6 @@ struct Node
         Childs.push_back(new Node(Name, Value, Multiple));
         return Childs.back();
     }
-    #if defined(UNICODE) || defined (_UNICODE)
-    Node* Add_Child(const std::string& Name, const ZenLib::Ztring& Value, bool Multiple=false)
-    {
-        return Add_Child(Name, Value.To_UTF8(), Multiple);
-    }
-    #endif //defined(UNICODE) || defined (_UNICODE)
     Node* Add_Child(const std::string& Name, const std::string& Value, const std::string& _Atribute_Name, const char* _Atribute_Value, bool Multiple=false)
     {
         Childs.push_back(new Node(Name, Value, _Atribute_Name, _Atribute_Value, Multiple));
@@ -100,22 +93,12 @@ struct Node
         Childs.push_back(new Node(Name, Value, _Atribute_Name, _Atribute_Value, Multiple));
         return Childs.back();
     }
-    #if defined(UNICODE) || defined (_UNICODE)
-    Node* Add_Child(const std::string& Name, const std::string& Value, const std::string& _Atribute_Name, const ZenLib::Ztring& _Atribute_Value, bool Multiple=false)
-    {
-        return Add_Child(Name, Value, _Atribute_Name, _Atribute_Value.To_UTF8(), Multiple);
-    }
-    Node* Add_Child(const std::string& Name, const ZenLib::Ztring& Value, const std::string& _Atribute_Name, const std::string& _Atribute_Value, bool Multiple=false)
-    {
-        return Add_Child(Name, Value.To_UTF8(), _Atribute_Name, _Atribute_Value, Multiple);
-    }
-    #endif //defined(UNICODE) || defined (_UNICODE)
     //Add_Child_IfNotEmpty functions
     Node* Add_Child_IfNotEmpty(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, const char* FieldName, const std::string& Name, bool Multiple=false)
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, ZenLib::Ztring().From_UTF8(FieldName));
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
             return Add_Child(Name, Value, Multiple);
         return NULL;
@@ -124,7 +107,7 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
             return Add_Child(Name, Value, Multiple);
         return NULL;
@@ -133,11 +116,11 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
         {
             Node* Child=Add_Child(Name, std::string(), Multiple);
-            Child->Add_Child(Name2, Value.To_UTF8(), Multiple2);
+            Child->Add_Child(Name2, Value, Multiple2);
             return Child;
         }
         return NULL;
@@ -146,11 +129,11 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, ZenLib::Ztring().From_UTF8(FieldName));
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
         {
             Node* Child=Add_Child(Name, std::string(), Multiple);
-            return Child->Add_Child(Name2, Value.To_UTF8(), Multiple2);
+            return Child->Add_Child(Name2, Value, Multiple2);
         }
         return NULL;
     }
@@ -158,7 +141,7 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
             return Add_Child(Name, Value, Atribute_Name, Attribute_Value, Multiple);
         return NULL;
@@ -167,7 +150,7 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, ZenLib::Ztring().From_UTF8(FieldName));
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
             return Add_Child(Name, Value, Atribute_Name, Attribute_Value, Multiple);
         return NULL;
@@ -176,11 +159,11 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
         {
             Node* Child=Add_Child(Name, std::string(), Atribute_Name, Attribute_Value, Multiple);
-            Child->Add_Child(Name2, Value.To_UTF8(), Multiple2);
+            Child->Add_Child(Name2, Value, Multiple2);
             return Child;
         }
         return NULL;
@@ -189,11 +172,11 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return NULL;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, ZenLib::Ztring().From_UTF8(FieldName));
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
         {
             Node* Child=Add_Child(Name, std::string(), Atribute_Name, Attribute_Value, Multiple);
-            Child->Add_Child(Name2, Value.To_UTF8(), Multiple2);
+            Child->Add_Child(Name2, Value, Multiple2);
             return Child;
         }
         return NULL;
@@ -207,16 +190,12 @@ struct Node
     {
         Attrs.push_back(Attribute(Name, Value));
     }
-    void Add_Attribute(const std::string& Name, const ZenLib::Ztring& Value)
-    {
-        Attrs.push_back(Attribute(Name, Value.To_UTF8()));
-    }
     //Add_Attribute_IfNotEmpty functions
     void Add_Attribute_IfNotEmpty(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, const char* FieldName, const std::string& Name)
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, ZenLib::Ztring().From_UTF8(FieldName));
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
             Add_Attribute(Name, Value);
     }
@@ -224,22 +203,28 @@ struct Node
     {
         if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
             return;
-        const ZenLib::Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+        const std::string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
         if (!Value.empty())
             Add_Attribute(Name, Value);
     }
 };
 
+//Text in UTF-8, same behavior as the functions of ZenLib::Ztring
+std::vector<std::string> Text_Split(const std::string& Text, const std::string& Separator);
+
+//Result of an export: line separator of the configuration and conversion for the public interface
+std::string Export_Finish(std::string& Text);
+
 std::string To_XML (Node& Cur_Node, const int& Level, bool Print_Header=false, bool Indent=true);
 std::string To_JSON (Node& Cur_Node, const int& Level, bool Print_Header=false, bool Indent=true, bool Carriage_Returns=true);
 
-bool ExternalMetadata(const ZenLib::Ztring& FileName, const ZenLib::Ztring& ExternalMetadata, const ZenLib::Ztring& ExternalMetaDataConfig, const ZenLib::ZtringList& Parents, const  ZenLib::Ztring& PlaceHolder, Node* Main, Node* MI_Info);
+bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMetadata, const std::string& ExternalMetaDataConfig, const std::vector<std::string>& Parents, const std::string& PlaceHolder, Node* Main, Node* MI_Info);
 
 //Inform_HideEnvironment option: fields filled from the file system or from the library version, not from the file content
 bool Field_IsEnvironment(MediaInfo_Internal& MI, stream_t StreamKind, size_t Parameter);
 
 #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_FIMS_YES) || defined(MEDIAINFO_MPEG7_YES)
-Ztring VideoCompressionCodeCS_Name(int32u termID, MediaInfo_Internal &MI, size_t StreamPos);
+std::string VideoCompressionCodeCS_Name(int32u termID, MediaInfo_Internal &MI, size_t StreamPos);
 #endif
 
 } //NameSpace

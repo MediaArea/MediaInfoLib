@@ -170,14 +170,14 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     //event as its parsing does not begin (each start event has an end event)
     if (!File().Open(File_Name))
     {
-        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, __T("File can not be opened: ")+File_Name);
+        MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File can not be opened: "+Variant(File_Name).To_UTF8());
         return 0;
     }
 
     #if MEDIAINFO_EVENTS
         {
             string File_Name_Local=FileName_To_Native(File_Name);
-            wstring File_Name_Unicode=Ztring(File_Name).To_Unicode();
+            wstring File_Name_Unicode=Variant(File_Name).To_Unicode();
             struct MediaInfo_Event_General_Start_0 Event;
             memset(&Event, 0xFF, sizeof(struct MediaInfo_Event_Generic));
             Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_General_Start, 0);
@@ -199,34 +199,21 @@ size_t Reader_File::Format_Test(MediaInfo_Internal* MI, String File_Name)
     */
 
     //Get the Extension
-    Ztring Extension=FileName::Extension_Get(File_Name);
-    Extension.MakeLowerCase();
+    const string Extension=Text_LowerCase(Variant(FileName::Extension_Get(File_Name)).To_UTF8());
 
     //Search the theorical format from extension
-    InfoMap &FormatList=MediaInfoLib::Config.Format_Get();
-    InfoMap::iterator Format=FormatList.end();
+    const InfoTable &FormatList=MediaInfoLib::Config.Format_Get();
+    size_t Format=InfoTable::Unknown;
     if (!MI->Config.File_ForceParser_Get().empty())
     {
-        const Ztring ForceParser=MI->Config.File_ForceParser_Get();
-        Format=FormatList.find(ForceParser==__T("MPEG-4")?Ztring(__T("MP4")):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
+        const std::string ForceParser=MI->Config.File_ForceParser_Get();
+        Format=FormatList.Find(ForceParser=="MPEG-4"?std::string("MP4"):ForceParser); //MPEG-4 is the former name of the format, kept for compatibility
     }
-    if (Format==FormatList.end())
+    if (Format==InfoTable::Unknown)
+        Format=MediaInfoLib::Config.Format_FromExtension(Extension);
+    if (Format!=InfoTable::Unknown)
     {
-        Format=FormatList.begin();
-        while (Format!=FormatList.end())
-        {
-            ZtringList Extensions;
-            Extensions.Separator_Set(0, __T(" "));
-            Extensions.Write(FormatList.Get(Format->first, InfoFormat_Extensions));
-            if (Extensions.Find(Extension)!=ZenLib::Error)
-                break;
-            ++Format;
-        }
-    }
-    if (Format!=FormatList.end())
-    {
-        const Ztring &Parser=Format->second(InfoFormat_Parser);
-        if (MI->SelectFromExtension(Parser))
+        if (MI->SelectFromExtension(FormatList.Text(Format, InfoFormat_Parser)))
         {
             //Test the theorical format
             if (Format_Test_PerParser(MI, File_Name)>0)
@@ -295,23 +282,23 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
     }
 
     //Partial file handling
-    Ztring Config_Partial_Begin=MI->Config.File_Partial_Begin_Get();
-    if (!Config_Partial_Begin.empty() && Config_Partial_Begin[0]>=__T('0') && Config_Partial_Begin[0]<=__T('9'))
+    const std::string Config_Partial_Begin=MI->Config.File_Partial_Begin_Get();
+    if (!Config_Partial_Begin.empty() && Config_Partial_Begin[0]>='0' && Config_Partial_Begin[0]<='9')
     {
-        if (Config_Partial_Begin.find(__T('%'))==Config_Partial_Begin.size()-1)
-            Partial_Begin=float64_int64s(MI->Config.File_Size*Config_Partial_Begin.To_float64()/100);
+        if (Config_Partial_Begin.find('%')==Config_Partial_Begin.size()-1)
+            Partial_Begin=float64_int64s(MI->Config.File_Size*Variant(Config_Partial_Begin).To_float64()/100);
         else
-            Partial_Begin=Config_Partial_Begin.To_int64u();
+            Partial_Begin=Variant(Config_Partial_Begin).To_int64u();
     }
     else
         Partial_Begin=0;
-    Ztring Config_Partial_End=MI->Config.File_Partial_End_Get();
-    if (!Config_Partial_End.empty() && Config_Partial_End[0]>=__T('0') && Config_Partial_End[0]<=__T('9'))
+    const std::string Config_Partial_End=MI->Config.File_Partial_End_Get();
+    if (!Config_Partial_End.empty() && Config_Partial_End[0]>='0' && Config_Partial_End[0]<='9')
     {
-        if (Config_Partial_End.find(__T('%'))==Config_Partial_End.size()-1)
-            Partial_End=float64_int64s(MI->Config.File_Size*Config_Partial_End.To_float64()/100);
+        if (Config_Partial_End.find('%')==Config_Partial_End.size()-1)
+            Partial_End=float64_int64s(MI->Config.File_Size*Variant(Config_Partial_End).To_float64()/100);
         else
-            Partial_End=Config_Partial_End.To_int64u();
+            Partial_End=Variant(Config_Partial_End).To_int64u();
     }
     else
         Partial_End=(int64u)-1;
@@ -327,7 +314,7 @@ size_t Reader_File::Format_Test_PerParser(MediaInfo_Internal* MI, const String &
     MI->Open_Buffer_Init(Partial_Size(MI->Config.File_Size), File_Name);
 
     //Buffer
-    MI->Option(__T("File_Buffer_Size_Hint_Pointer"), Ztring::ToZtring((size_t)(&MI->Config.File_Buffer_Size_ToRead)));
+    MI->Option("File_Buffer_Size_Hint_Pointer", To_Text((size_t)(&MI->Config.File_Buffer_Size_ToRead)));
     MI->Config.File_Buffer_Repeat_IsSupported=true;
 
     //Test the format with buffer

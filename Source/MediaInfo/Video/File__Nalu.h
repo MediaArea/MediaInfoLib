@@ -87,7 +87,7 @@ protected :
     ~File__Nalu();
 
     #if MEDIAINFO_DUPLICATE
-        bool File__Duplicate_Set(const Ztring&) { return false; }
+        bool File__Duplicate_Set(const std::string&) { return false; }
     #endif //MEDIAINFO_DUPLICATE
 
     //Streams management
@@ -147,16 +147,16 @@ protected :
 
     //Temp
     hdr                                 HDR;
-    Ztring                              Encoded_Library;
-    Ztring                              Encoded_Library_Name;
-    Ztring                              Encoded_Library_Version;
-    Ztring                              Encoded_Library_Date;
-    Ztring                              Encoded_Library_Settings;
-    Ztring                              maximum_content_light_level;
-    Ztring                              maximum_frame_average_light_level;
+    std::string                         Encoded_Library;
+    std::string                         Encoded_Library_Name;
+    std::string                         Encoded_Library_Version;
+    std::string                         Encoded_Library_Date;
+    std::string                         Encoded_Library_Settings;
+    std::string                              maximum_content_light_level;
+    std::string                              maximum_frame_average_light_level;
     float64                             ambient_viewing_environment_illuminance;
-    Ztring                              ambient_viewing_environment_illuminance_string;
-    Ztring                              ambient_viewing_environment_chromaticity;
+    std::string                              ambient_viewing_environment_illuminance_string;
+    std::string                              ambient_viewing_environment_chromaticity;
     int8u                               preferred_transfer_characteristics;
 
 private :

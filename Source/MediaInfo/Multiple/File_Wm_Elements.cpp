@@ -252,7 +252,7 @@ void File_Wm::Header_FileProperties()
     int32u Flags, MaximumBitRate;
     Skip_GUID(                                                  "File ID");
     Skip_L8(                                                    "File Size");
-    Get_L8 (CreationDate,                                       "Creation Date"); Param_Info1(Ztring().Date_From_Milliseconds_1601(CreationDate/10000));
+    Get_L8 (CreationDate,                                       "Creation Date"); Param_Info1(To_Text_Date_1601(CreationDate/10000));
     Skip_L8(                                                    "Data Packets Count");
     Get_L8 (PlayDuration,                                       "Play Duration"); Param_Info_From_Milliseconds(PlayDuration/10000);
     Get_L8 (SendDuration,                                       "Send Duration"); Param_Info_From_Milliseconds(SendDuration/10000);
@@ -271,8 +271,8 @@ void File_Wm::Header_FileProperties()
     //Filling
     if (MaximumBitRate)
         Fill(Stream_General, 0, General_OverallBitRate_Maximum, MaximumBitRate);
-    Ztring Encoded_Date_New=Ztring().Date_From_Seconds_1601(CreationDate/10000000);
-    const Ztring& Encoded_Date_Old=Retrieve(Stream_General, 0, General_Encoded_Date);
+    string Encoded_Date_New=To_Text_Date((int64s)(CreationDate/10000000)-11644473600LL);
+    const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
     if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
         Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
     if (PlayDuration/1000>Preroll)
@@ -297,7 +297,7 @@ void File_Wm::Header_StreamProperties ()
     if (Stream_Number&0x8000)
     {
         Param_Info1("Encrypted Content");
-        Stream[Stream_Number&0x007F].Info["Encryption"]=__T("Encrypted");
+        Stream[Stream_Number&0x007F].Info["Encryption"]="Encrypted";
     }
     Stream_Number&=0x007F; //Only 7bits
     Element_Info1(Stream_Number);
@@ -332,8 +332,8 @@ void File_Wm::Header_StreamProperties ()
     stream& StreamItem = Stream[Stream_Number];
     StreamItem.StreamKind=StreamKind_Last;
     StreamItem.StreamPos=StreamPos_Last;
-    StreamItem.Info["ID"].From_Number(Stream_Number);
-    StreamItem.Info["StreamOrder"].From_Number(Header_StreamProperties_StreamOrder);
+    StreamItem.Info["ID"]=Variant(Stream_Number);
+    StreamItem.Info["StreamOrder"]=Variant(Header_StreamProperties_StreamOrder);
     Header_StreamProperties_StreamOrder++;
 }
 
@@ -356,8 +356,8 @@ void File_Wm::Header_StreamProperties_Audio ()
     //Filling
     Stream_Prepare(Stream_Audio);
     Stream[Stream_Number].IsCreated=true;
-    Ztring Codec; Codec.From_Number(CodecID, 16);
-    Codec.MakeUpperCase();
+    string Codec=To_Text(CodecID, 16);
+    Codec=Text_UpperCase(Codec);
     CodecID_Fill(Codec, Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
     Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Codec); //May be replaced by codec parser
     Fill(Stream_Audio, StreamPos_Last, Audio_Codec_CC, Codec);
@@ -374,7 +374,7 @@ void File_Wm::Header_StreamProperties_Audio ()
         //Creating the parser
              if (0);
         #if defined(MEDIAINFO_MPEGA_YES)
-        else if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, Ztring::ToZtring(CodecID, 16))==__T("MPEG Audio"))
+        else if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, To_Text(CodecID, 16))=="MPEG Audio")
         {
             stream& StreamItem = Stream[Stream_Number];
             File_Mpega* Parser = new File_Mpega;
@@ -493,9 +493,9 @@ void File_Wm::Header_StreamProperties_Video ()
     //Filling
     Stream_Prepare(Stream_Video);
     Stream[Stream_Number].IsCreated=true;
-    CodecID_Fill(Ztring().From_CC4(Compression), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
-    Fill(Stream_Video, StreamPos_Last, Video_Codec, Ztring().From_CC4(Compression)); //May be replaced by codec parser
-    Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, Ztring().From_CC4(Compression));
+    CodecID_Fill(To_Text_CC4(Compression), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
+    Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Compression)); //May be replaced by codec parser
+    Fill(Stream_Video, StreamPos_Last, Video_Codec_CC, To_Text_CC4(Compression));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width);
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height);
     if (Resolution>0)
@@ -507,17 +507,17 @@ void File_Wm::Header_StreamProperties_Video ()
     if (Header_ExtendedContentDescription_AspectRatioX && Header_ExtendedContentDescription_AspectRatioY)
     {
         if (Header_ExtendedContentDescription_AspectRatioX==16 && Header_ExtendedContentDescription_AspectRatioY==9)
-            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, ((float32)16)/9, 3);
+            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Variant::Fraction(16, 9));
         else if (Header_ExtendedContentDescription_AspectRatioX==4 && Header_ExtendedContentDescription_AspectRatioY==3)
-            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, ((float32)4)/3, 3);
+            Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Variant::Fraction(4, 3));
         else
-            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, ((float32)Header_ExtendedContentDescription_AspectRatioX)/Header_ExtendedContentDescription_AspectRatioY, 3, true);
+            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Variant(Header_ExtendedContentDescription_AspectRatioX)/Header_ExtendedContentDescription_AspectRatioY, true);
     }
 
     //Creating the parser
          if (0);
     #if defined(MEDIAINFO_VC1_YES)
-    else if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Riff, Ztring().From_CC4(Compression), InfoCodecID_Format)==__T("VC-1"))
+    else if (MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Riff, To_Text_CC4(Compression), InfoCodecID_Format)=="VC-1")
     {
         stream& StreamItem = Stream[Stream_Number];
         File_Vc1* Parser = new File_Vc1;
@@ -569,7 +569,7 @@ void File_Wm::Header_StreamProperties_Video ()
     }
     #endif
     #if defined(MEDIAINFO_MPEGV_YES)
-    else if (MediaInfoLib::Config.Codec_Get(Ztring().From_CC4(Compression), InfoCodec_KindofCodec).find(__T("MPEG-2"))==0)
+    else if (MediaInfoLib::Config.Codec_Get(To_Text_CC4(Compression), InfoCodec_KindofCodec).find("MPEG-2")==0)
     {
         stream& StreamItem = Stream[Stream_Number];
         File_Mpegv* Parser = new File_Mpegv;
@@ -799,7 +799,7 @@ void File_Wm::Header_HeaderExtension_LanguageList()
     Element_Name("Language List");
 
     //Parsing
-    Ztring LanguageID;
+    string LanguageID;
     int16u Count;
     int8u  LanguageID_Length;
     Get_L2 (Count,                                              "Count");
@@ -837,7 +837,7 @@ void File_Wm::Header_HeaderExtension_Metadata()
     for (int16u Pos=0; Pos<Count; Pos++)
     {
         Element_Begin1("Description Record");
-        Ztring Name, Data;
+        string Name, Data;
         int64u Data_Int64=0;
         int32u Data_Length;
         int16u StreamNumber, Name_Length, Data_Type;
@@ -850,42 +850,42 @@ void File_Wm::Header_HeaderExtension_Metadata()
         switch (Data_Type)
         {
             case 0x00 : Get_UTF16L(Data_Length, Data,           "Data"); break;
-            case 0x01 : Skip_XX(Data_Length,                    "Data"); Data=__T("(Binary)"); break;
-            case 0x02 : {int16u Data_Int; Get_L2 (Data_Int,     "Data"); Data=(Data_Int==0)?__T("No"):__T("Yes"); Data_Int64=Data_Int;} break;
-            case 0x03 : {int32u Data_Int; Get_L4 (Data_Int,     "Data"); Data.From_Number(Data_Int); Data_Int64=Data_Int;} break;
-            case 0x04 : {int64u Data_Int; Get_L8 (Data_Int,     "Data"); Data.From_Number(Data_Int); Data_Int64=Data_Int;} break;
-            case 0x05 : {int16u Data_Int; Get_L2 (Data_Int,     "Data"); Data.From_Number(Data_Int); Data_Int64=Data_Int;} break;
-            default   : Skip_XX(Data_Length,                    "Data"); Data=__T("(Unknown)"); break;
+            case 0x01 : Skip_XX(Data_Length,                    "Data"); Data="(Binary)"; break;
+            case 0x02 : {int16u Data_Int; Get_L2 (Data_Int,     "Data"); Data=(Data_Int==0)?"No":"Yes"; Data_Int64=Data_Int;} break;
+            case 0x03 : {int32u Data_Int; Get_L4 (Data_Int,     "Data"); Data=To_Text(Data_Int); Data_Int64=Data_Int;} break;
+            case 0x04 : {int64u Data_Int; Get_L8 (Data_Int,     "Data"); Data=To_Text(Data_Int); Data_Int64=Data_Int;} break;
+            case 0x05 : {int16u Data_Int; Get_L2 (Data_Int,     "Data"); Data=To_Text(Data_Int); Data_Int64=Data_Int;} break;
+            default   : Skip_XX(Data_Length,                    "Data"); Data="(Unknown)"; break;
         }
         Element_Info1(Name);
         Element_Info1(Data);
         Element_End0();
 
-        if (Name==__T("IsVBR"))
+        if (Name=="IsVBR")
             Stream[StreamNumber].Info["BitRate_Mode"]=(Data_Int64==0)?"CBR":"VBR";
-        else if (Name==__T("AspectRatioX"))
+        else if (Name=="AspectRatioX")
         {
-            AspectRatioX=Data.To_float32();
+            AspectRatioX=Variant(Data).To_float32();
             if (AspectRatioX && AspectRatioY)
-                Stream[StreamNumber].Info["PixelAspectRatio"].From_Number(AspectRatioX/AspectRatioY, 3);
+                Stream[StreamNumber].Info["PixelAspectRatio"]=Variant(AspectRatioX/AspectRatioY, 3);
         }
-        else if (Name==__T("AspectRatioY"))
+        else if (Name=="AspectRatioY")
         {
-            AspectRatioY=Data.To_float32();
+            AspectRatioY=Variant(Data).To_float32();
             if (AspectRatioX && AspectRatioY)
-                Stream[StreamNumber].Info["PixelAspectRatio"].From_Number(AspectRatioX/AspectRatioY, 3);
+                Stream[StreamNumber].Info["PixelAspectRatio"]=Variant(AspectRatioX/AspectRatioY, 3);
         }
-        else if (Name==__T("DeviceConformanceTemplate"))
+        else if (Name=="DeviceConformanceTemplate")
         {
-            if (Data!=__T("@") && Data.find(__T('@'))!=std::string::npos)
+            if (Data!="@" && Data.find('@')!=std::string::npos)
                 Stream[StreamNumber].Info["Format_Profile"]=Data;
         }
-        else if (Name==__T("WM/WMADRCPeakReference")) {}
-        else if (Name==__T("WM/WMADRCAverageReference")) {}
-        else if (Name==__T("WM/WMADRCAverageTarget")) {}
-        else if (Name==__T("WM/WMADRCPeakTarget")) {}
+        else if (Name=="WM/WMADRCPeakReference") {}
+        else if (Name=="WM/WMADRCAverageReference") {}
+        else if (Name=="WM/WMADRCAverageTarget") {}
+        else if (Name=="WM/WMADRCPeakTarget") {}
         else
-            Stream[StreamNumber].Info[Name.To_Local()]=Data;
+            Stream[StreamNumber].Info[Name]=Data;
     }
 }
 
@@ -953,7 +953,7 @@ void File_Wm::Header_CodecList()
     Element_Name("Codec List");
 
     //Parsing
-    Ztring CodecName, CodecDescription;
+    string CodecName, CodecDescription;
     int32u Count32;
     int16u Count, Type, CodecNameLength, CodecDescriptionLength, CodecInformationLength;
     Skip_GUID(                                                  "Reserved");
@@ -982,7 +982,7 @@ void File_Wm::Header_CodecList()
             CodecInfos[Pos].Info=CodecName;
             if (!CodecDescription.empty())
             {
-                CodecInfos[Pos].Info+=__T(" - ");
+                CodecInfos[Pos].Info+=" - ";
                 CodecInfos[Pos].Info+=CodecDescription;
             }
 
@@ -1046,7 +1046,7 @@ void File_Wm::Header_Marker()
     for (int32u Pos=0; Pos<Markers_Count; Pos++)
     {
         Element_Begin1("Marker");
-        Ztring Marker;
+        string Marker;
         int32u Marker_Length;
         Skip_L8(                                                "Offset");
         Info_L8(PresentationTime,                               "Presentation Time"); Param_Info_From_Milliseconds(PresentationTime/10000);
@@ -1085,7 +1085,7 @@ void File_Wm::Header_ContentDescription()
     Element_Name("Content Description");
 
     //Parsing
-    Ztring Title, Author, Copyright, Description, Rating;
+    string Title, Author, Copyright, Description, Rating;
     int16u TitleLength, AuthorLength, CopyrightLength, DescriptionLength, RatingLength;
     Get_L2 (TitleLength,                                        "TitleLength");
     Get_L2 (AuthorLength,                                       "AuthorLength");
@@ -1122,7 +1122,7 @@ void File_Wm::Header_ExtendedContentDescription()
     for (int16u Pos=0; Pos<Count; Pos++)
     {
         Element_Begin1("Content Descriptor");
-        Ztring Name, Value;
+        string Name, Value;
         int64u Value_Int64=0;
         int16u Name_Length, Value_Type, Value_Length;
         Get_L2 (Name_Length,                                    "Name Length");
@@ -1142,9 +1142,9 @@ void File_Wm::Header_ExtendedContentDescription()
         {
             case 0x00 : Get_UTF16L(Value_Length, Value,         "Value"); break;
             case 0x01 :
-                        if (Name==__T("ASFLeakyBucketPairs")) Header_ExtendedContentDescription_ASFLeakyBucketPairs(Value_Length);
-                        else if (Name==__T("WM/Picture")) {
-                            Ztring Mime, Description;
+                        if (Name=="ASFLeakyBucketPairs") Header_ExtendedContentDescription_ASFLeakyBucketPairs(Value_Length);
+                        else if (Name=="WM/Picture") {
+                            string Mime, Description;
                             int32u Data_Size;
                             int8u PictureType;
                             if (Value_Length<5)
@@ -1190,12 +1190,12 @@ void File_Wm::Header_ExtendedContentDescription()
                             Attachment("WM/Picture", Description, Id3v2_PictureType(PictureType).c_str(), Mime, true);
                             Element_Size = Element_Size_Save;
                         }
-                        else {Skip_XX(Value_Length,             "Value"); Value=__T("(Binary)");} break;
-            case 0x02 : {int32u Value_Int; Get_L4 (Value_Int,   "Value"); Value=(Value_Int==0)?__T("No"):__T("Yes"); Value_Int64=Value_Int;} break;
-            case 0x03 : {int32u Value_Int; Get_L4 (Value_Int,   "Value"); Value.From_Number(Value_Int); Value_Int64=Value_Int;} break;
-            case 0x04 : {int64u Value_Int; Get_L8 (Value_Int,   "Value"); Value.From_Number(Value_Int); Value_Int64=Value_Int;} break;
-            case 0x05 : {int16u Value_Int; Get_L2 (Value_Int,   "Value"); Value.From_Number(Value_Int); Value_Int64=Value_Int;} break;
-            default   : Skip_XX(Value_Length,                   "Value"); Value=__T("(Unknown)"); break;
+                        else {Skip_XX(Value_Length,             "Value"); Value="(Binary)";} break;
+            case 0x02 : {int32u Value_Int; Get_L4 (Value_Int,   "Value"); Value=(Value_Int==0)?"No":"Yes"; Value_Int64=Value_Int;} break;
+            case 0x03 : {int32u Value_Int; Get_L4 (Value_Int,   "Value"); Value=To_Text(Value_Int); Value_Int64=Value_Int;} break;
+            case 0x04 : {int64u Value_Int; Get_L8 (Value_Int,   "Value"); Value=To_Text(Value_Int); Value_Int64=Value_Int;} break;
+            case 0x05 : {int16u Value_Int; Get_L2 (Value_Int,   "Value"); Value=To_Text(Value_Int); Value_Int64=Value_Int;} break;
+            default   : Skip_XX(Value_Length,                   "Value"); Value="(Unknown)"; break;
         }
         Element_Info1(Name);
         Element_Info1(Value);
@@ -1204,126 +1204,126 @@ void File_Wm::Header_ExtendedContentDescription()
         //Filling
         if (!Value.empty())
         {
-                 if (Name==__T("Agility FPS")) {}
-            else if (Name==__T("ASFLeakyBucketPairs")) {} //Already done elsewhere
-            else if (Name==__T("AspectRatioX")) Header_ExtendedContentDescription_AspectRatioX=Value_Int64;
-            else if (Name==__T("AspectRatioY")) Header_ExtendedContentDescription_AspectRatioY=Value_Int64;
-            else if (Name==__T("Buffer Average")) {}
-            else if (Name==__T("DVR Index Granularity")) {}
-            else if (Name==__T("DVR File Version")) {}
-            else if (Name==__T("IsVBR"))
+                 if (Name=="Agility FPS") {}
+            else if (Name=="ASFLeakyBucketPairs") {} //Already done elsewhere
+            else if (Name=="AspectRatioX") Header_ExtendedContentDescription_AspectRatioX=Value_Int64;
+            else if (Name=="AspectRatioY") Header_ExtendedContentDescription_AspectRatioY=Value_Int64;
+            else if (Name=="Buffer Average") {}
+            else if (Name=="DVR Index Granularity") {}
+            else if (Name=="DVR File Version") {}
+            else if (Name=="IsVBR")
                 Fill(Stream_General, 0, General_OverallBitRate_Mode, Value_Int64==0?"CBR":"VBR");
-            else if (Name==__T("VBR Peak")) {} //Already in "Stream Bitrate" chunk
-            else if (Name==__T("WMFSDKVersion")) {}
-            else if (Name==__T("WMFSDKNeeded")) {}
-            else if (Name==__T("WM/AlbumTitle"))
+            else if (Name=="VBR Peak") {} //Already in "Stream Bitrate" chunk
+            else if (Name=="WMFSDKVersion") {}
+            else if (Name=="WMFSDKNeeded") {}
+            else if (Name=="WM/AlbumTitle")
                 Fill(Stream_General, 0, General_Album, Value);
-            else if (Name==__T("WM/AlbumArtist"))
+            else if (Name=="WM/AlbumArtist")
             {
-                const Ztring& Previous=Retrieve(Stream_General, 0, General_Performer);
+                const Variant Previous=Retrieve_Value(Stream_General, 0, General_Performer);
                 if (!Previous.empty() && Previous != Value)
                     Fill(Stream_General, 0, General_Accompaniment, Previous); // Microsoft "Contributing artists"
                 Fill(Stream_General, 0, General_Performer, Value, true);
             }
-            else if (Name==__T("WM/ArtistSortOrder"))
+            else if (Name=="WM/ArtistSortOrder")
                 Fill(Stream_General, 0, General_Performer_Sort, Value);
-            else if (Name==__T("WM/AuthorURL"))
+            else if (Name=="WM/AuthorURL")
                 Fill(Stream_General, 0, "Author/Url", Value);
-            else if (Name==__T("WM/BeatsPerMinute"))
+            else if (Name=="WM/BeatsPerMinute")
                 Fill(Stream_General, 0, General_BPM, Value);
-            else if (Name==__T("WM/Binary"))
+            else if (Name=="WM/Binary")
                 Fill(Stream_General, 0, General_Cover, "Y");
-            else if (Name==__T("WM/Comments"))
+            else if (Name=="WM/Comments")
                 Fill(Stream_General, 0, General_Comment, Value, true); //Clear last value
-            else if (Name==__T("WM/Composer"))
+            else if (Name=="WM/Composer")
                 Fill(Stream_General, 0, General_Composer, Value);
-            else if (Name==__T("WM/Conductor"))
+            else if (Name=="WM/Conductor")
                 Fill(Stream_General, 0, General_Conductor, Value);
-            else if (Name==__T("WM/EncodedBy"))
+            else if (Name=="WM/EncodedBy")
                 Fill(Stream_General, 0, General_EncodedBy, Value);
-            else if (Name==__T("WM/EncoderSettings"))
+            else if (Name=="WM/EncoderSettings")
                 Fill(Stream_General, 0, General_Encoded_Library_Settings, Value);
-            else if (Name==__T("WM/EncodingTime"))
+            else if (Name=="WM/EncodingTime")
             {
-                 Ztring Encoded_Date_New=Ztring().Date_From_Seconds_1601(Value_Int64/10000000);
-                 const Ztring& Encoded_Date_Old=Retrieve(Stream_General, 0, General_Encoded_Date);
+                 string Encoded_Date_New=To_Text_Date((int64s)(Value_Int64/10000000)-11644473600LL);
+                 const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
                  if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
                     Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
             }
-            else if (Name==__T("WM/Genre"))
+            else if (Name=="WM/Genre")
                 Fill(Stream_General, 0, General_Genre, Value, true); //Clear last value
-            else if (Name==__T("WM/GenreID"))
+            else if (Name=="WM/GenreID")
             {
                 if (Retrieve_IsEmpty(Stream_General, 0, General_Genre))
                     Fill(Stream_General, 0, General_Genre, Value);
             }
-            else if (Name==__T("WM/Language"))
+            else if (Name=="WM/Language")
                 Language_ForAll=Value;
-            else if (Name==__T("WM/MediaCredits"))
+            else if (Name=="WM/MediaCredits")
                 Fill(Stream_General, 0, General_ThanksTo, Value);
-            else if (Name==__T("WM/MediaPrimaryClassID")) {}
-            else if (Name==__T("WM/MCDI")) {}
-            else if (Name==__T("WM/ModifiedBy"))
+            else if (Name=="WM/MediaPrimaryClassID") {}
+            else if (Name=="WM/MCDI") {}
+            else if (Name=="WM/ModifiedBy")
                 Fill(Stream_General, 0, General_RemixedBy, Value);
-            else if (Name==__T("WM/OriginalAlbumTitle"))
+            else if (Name=="WM/OriginalAlbumTitle")
                 Fill(Stream_General, 0, "Original/Album", Value);
-            else if (Name==__T("WM/OriginalReleaseTime"))
+            else if (Name=="WM/OriginalReleaseTime")
             {
-                 if (Value.size()<10 || Value.rfind(__T("0001-01-01"), 0)==string::npos)
+                 if (Value.size()<10 || Value.rfind("0001-01-01", 0)==string::npos)
                      Fill(Stream_General, 0, "Original/Released_Date", Value);
             }
-            else if (Name==__T("WM/ParentalRating"))
+            else if (Name=="WM/ParentalRating")
                 Fill(Stream_General, 0, General_LawRating, Value);
-            else if (Name==__T("WM/ParentalRatingReason"))
+            else if (Name=="WM/ParentalRatingReason")
                 Fill(Stream_General, 0, General_LawRating_Reason, Value);
-            else if (Name==__T("WM/PartOfSet")) {
-                if (Value.find(__T('/'))!=Error)
+            else if (Name=="WM/PartOfSet") {
+                if (Value.find('/')!=Error)
                 {
-                    Fill(Stream_General, 0, General_Part_Position_Total, Value.SubString(__T("/"), __T("")));
-                    Fill(Stream_General, 0, General_Part_Position, Value.SubString(__T(""), __T("/")));
+                    Fill(Stream_General, 0, General_Part_Position_Total, Text_SubString(Value, "/", ""));
+                    Fill(Stream_General, 0, General_Part_Position, Text_SubString(Value, "", "/"));
                 }
                 else
                     Fill(Stream_General, 0, General_Part_Position, Value);
             }
-            else if (Name==__T("WM/SetSubTitle"))
+            else if (Name=="WM/SetSubTitle")
                 Fill(Stream_General, 0, General_Part, Value);
-            else if (Name==__T("WM/Provider"))
+            else if (Name=="WM/Provider")
                 Fill(Stream_General, 0, "Provider", Value);
-            else if (Name==__T("WM/Publisher"))
+            else if (Name=="WM/Publisher")
                 Fill(Stream_General, 0, General_Publisher, Value);
-            else if (Name==__T("WM/RadioStationName"))
+            else if (Name=="WM/RadioStationName")
                 Fill(Stream_General, 0, General_ServiceName, Value);
-            else if (Name==__T("WM/RadioStationOwner"))
+            else if (Name=="WM/RadioStationOwner")
                 Fill(Stream_General, 0, General_ServiceProvider, Value);
-            else if (Name==__T("WM/SubTitle"))
+            else if (Name=="WM/SubTitle")
                 Fill(Stream_General, 0, General_Title_More, Value);
-            else if (Name==__T("WM/SubTitleDescription"))
+            else if (Name=="WM/SubTitleDescription")
                 Fill(Stream_General, 0, General_Title_More, Value);
-            else if (Name==__T("WM/ToolName"))
+            else if (Name=="WM/ToolName")
                 Fill(Stream_General, 0, General_Encoded_Application, Value);
-            else if (Name==__T("WM/ToolVersion"))
-                Fill(Stream_General, 0, General_Encoded_Application, Retrieve(Stream_General, 0, General_Encoded_Application)+__T(" ")+Value, true);
-            else if (Name==__T("WM/TrackNumber"))
+            else if (Name=="WM/ToolVersion")
+                Fill(Stream_General, 0, General_Encoded_Application, Retrieve_Value(Stream_General, 0, General_Encoded_Application).To_UTF8()+" "+Value, true);
+            else if (Name=="WM/TrackNumber")
                 Fill(Stream_General, 0, General_Track_Position, Value, true); //Clear last value, like WM/Track
-            else if (Name==__T("WM/Track"))
+            else if (Name=="WM/Track")
             {
                 if (Retrieve_IsEmpty(Stream_General, 0, General_Track_Position))
-                    Fill(Stream_General, 0, General_Track_Position, Value.To_int32u()+1);
+                    Fill(Stream_General, 0, General_Track_Position, Variant(Value).To_int32u()+1);
             }
-            else if (Name==__T("WM/UniqueFileIdentifier"))
+            else if (Name=="WM/UniqueFileIdentifier")
             {
-                if (Value.empty() || Value[0]!=__T(';')) //Test if there is only the separator
+                if (Value.empty() || Value[0]!=';') //Test if there is only the separator
                 {
-                    Value.FindAndReplace(__T(";"), MediaInfoLib::Config.TagSeparator_Get());
+                    Text_Replace(Value, ";", MediaInfoLib::Config.TagSeparator_Get());
                     Fill(Stream_General, 0, General_UniqueID, Value);
                 }
             }
-            else if (Name==__T("WM/Writer"))
+            else if (Name=="WM/Writer")
                 Fill(Stream_General, 0, General_WrittenBy, Value);
-            else if (Name==__T("WM/Year"))
+            else if (Name=="WM/Year")
                 Fill(Stream_General, 0, General_Recorded_Date, Value);
             else
-                Fill(Stream_General, 0, Name.To_Local().c_str(), Value);
+                Fill(Stream_General, 0, Name.c_str(), Value);
         }
     }
 }
@@ -1373,7 +1373,7 @@ void File_Wm::Header_ContentBranding()
     Element_Name("Content Branding");
 
     //Parsing
-    Ztring CopyrightURL, BannerImageURL;
+    string CopyrightURL, BannerImageURL;
     int32u BannerImageData_Type, BannerImageData_Length, BannerImageURL_Length, CopyrightURL_Length;
     Get_L4 (BannerImageData_Type,                               "Banner Image Data Type"); Param_Info1(Wm_BannerImageData_Type(BannerImageData_Type));
     Get_L4 (BannerImageData_Length,                             "Banner Image Data Length");
@@ -1393,7 +1393,7 @@ void File_Wm::Header_ContentEncryption()
     Element_Name("Content Encryption");
 
     //Parsing
-    Ztring LicenseURL;
+    string LicenseURL;
     int32u SecretDataLength, ProtectionTypeLength, KeyIDLength, LicenseURLLength;
     Get_L4 (SecretDataLength,                                   "Secret Data Length");
     Skip_XX(SecretDataLength,                                   "Secret Data");
@@ -1671,7 +1671,7 @@ void File_Wm::Data_Packet()
 
                 //Codec specific
                 #if defined(MEDIAINFO_VC1_YES)
-                if (Retrieve(StreamItem.StreamKind, StreamItem.StreamPos, Fill_Parameter(StreamItem.StreamKind, Generic_Format))==__T("VC-1"))
+                if (Retrieve_Value(StreamItem.StreamKind, StreamItem.StreamPos, Fill_Parameter(StreamItem.StreamKind, Generic_Format))=="VC-1")
                     ((File_Vc1*)StreamItem.Parser)->FrameIsAlwaysComplete=FrameIsAlwaysComplete;
                 #endif
 

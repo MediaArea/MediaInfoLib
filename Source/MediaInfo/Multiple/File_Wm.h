@@ -103,7 +103,7 @@ private :
         int64u                  AverageTimePerFrame;
         int32u                  AverageBitRate;
         int16u                  LanguageID;
-        std::map<std::string, ZenLib::Ztring> Info;
+        std::map<std::string, Variant> Info;
         bool                    IsCreated; //if Stream_Prepare() is done
         bool                    SearchingPayload;
         std::set<int32u>        PresentationTimes;
@@ -136,13 +136,13 @@ private :
     struct codecinfo
     {
         int16u  Type;
-        Ztring  Info;
+        std::string  Info;
     };
     std::map<int16u, stream>    Stream;
     int16u                      Stream_Number; //In header: current pos, in Data: Count of enabled parsers
-    std::vector<ZenLib::Ztring> Languages;
+    std::vector<std::string> Languages;
     std::vector<codecinfo>      CodecInfos;
-    Ztring                      Language_ForAll;
+    std::string                      Language_ForAll;
     int32u                      Data_Parse_Padding;
     int32u                      MaximumDataPacketSize;
     bool                        Data_Parse_Begin;

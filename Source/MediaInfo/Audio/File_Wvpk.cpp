@@ -172,7 +172,7 @@ void File_Wvpk::Streams_Finish()
         int64u CompressedSize=File_Size-TagsSize-File_BeginPaddingSize;
         int64u UncompressedSize=Duration*(num_channels?num_channels:(mono?1:2))*BitDepth*(static_cast<int64u>(SamplingRate)<<(3*dsf))/8/1000;
         float32 CompressionRatio=((float32)UncompressedSize)/CompressedSize;
-        Fill(Stream_Audio, 0, Audio_StreamSize, CompressedSize, 3, true);
+        Fill(Stream_Audio, 0, Audio_StreamSize, CompressedSize, 10, true);
         Fill(Stream_Audio, 0, Audio_Duration, Duration, 10, true);
         Fill(Stream_Audio, 0, Audio_Compression_Ratio, CompressionRatio, 3, true);
     }
@@ -470,7 +470,7 @@ void File_Wvpk::Data_Parse()
                     Size=0; //Problem!
                 else
                     Size=word_size*2-(odd_size?1:0);
-                Element_Name(Ztring().From_CC1(id));
+                Element_Name1(To_Text_CC1(id));
                 switch (id)
                 {
                     case 0x07 : id_07(); break;
@@ -509,10 +509,10 @@ void File_Wvpk::Data_Parse_Fill()
     //Filling
     File__Tags_Helper::Stream_Prepare(Stream_Audio);
     Fill(Stream_Audio, 0, Audio_Format, "WavPack");
-    Ztring Version_Minor=Ztring::ToZtring(version%0x100);
+    string Version_Minor=To_Text(version%0x100);
     if (Version_Minor.size()==1)
-        Version_Minor.insert(0, 1, __T('0'));
-    Fill(Stream_Audio, 0, Audio_Format_Profile, Ztring::ToZtring(version/0x100)+__T('.')+Version_Minor);
+        Version_Minor.insert(0, 1, '0');
+    Fill(Stream_Audio, 0, Audio_Format_Profile, To_Text(version/0x100)+'.'+Version_Minor);
     Fill(Stream_Audio, 0, Audio_Codec, "Wavpack");
     if (!dsf)
         Fill(Stream_Audio, 0, Audio_BitDepth, Wvpk_Resolution[(resolution1?1:0)*2+(resolution0?1:0)]);
@@ -632,8 +632,7 @@ void File_Wvpk::id_26()
     Get_B16(MD5Stored,                                          "16-byte MD5 sum of raw audio data");
 
     FILLING_BEGIN();
-    Ztring MD5_PerItem;
-    MD5_PerItem.From_UTF8(uint128toString(MD5Stored, 16));
+    string MD5_PerItem=Text_FromUTF8(uint128toString(MD5Stored, 16));
     while (MD5_PerItem.size() < 32)
         MD5_PerItem.insert(MD5_PerItem.begin(), '0'); //Padding with 0, this must be a 32-byte string
     Fill(Stream_Audio, 0, "MD5_Unencoded", MD5_PerItem);
@@ -686,57 +685,57 @@ void File_Wvpk::id_25()
 
     //Filling
     if (flags&0x000001)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x000002)
-        Encoded_Library_Settings+=__T(" -f");
+        Encoded_Library_Settings+=" -f";
     if (flags&0x000004)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x000008)
-        Encoded_Library_Settings+=__T(" -h");
+        Encoded_Library_Settings+=" -h";
     if (flags&0x000010)
-        Encoded_Library_Settings+=__T(" -hh");
+        Encoded_Library_Settings+=" -hh";
     if (flags&0x000020)
-        Encoded_Library_Settings+=__T(" -?(bitrate is kbps, not bits/sample)");
+        Encoded_Library_Settings+=" -?(bitrate is kbps, not bits/sample)";
     if (flags&0x000040)
-        Encoded_Library_Settings+=__T(" -?(automatic noise shaping)");
+        Encoded_Library_Settings+=" -?(automatic noise shaping)";
     if (flags&0x000080)
-        Encoded_Library_Settings+=__T(" -sn");
+        Encoded_Library_Settings+=" -sn";
     if (flags&0x000100)
-        Encoded_Library_Settings+=__T(" -jn");
+        Encoded_Library_Settings+=" -jn";
     if (flags&0x000200)
-        Encoded_Library_Settings+=__T(" -use-dns");
+        Encoded_Library_Settings+=" -use-dns";
     if (flags&0x000400)
-        Encoded_Library_Settings+=__T(" -e");
+        Encoded_Library_Settings+=" -e";
     if (flags&0x000800)
-        Encoded_Library_Settings+=__T(" -c");
+        Encoded_Library_Settings+=" -c";
     if (flags&0x001000)
-        Encoded_Library_Settings+=__T(" -cc");
+        Encoded_Library_Settings+=" -cc";
     if (flags&0x002000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x004000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x008000)
-        Encoded_Library_Settings+=__T(" -n");
+        Encoded_Library_Settings+=" -n";
     if (flags&0x010000)
-        Encoded_Library_Settings+=__T(" -?(lossy mode)");
+        Encoded_Library_Settings+=" -?(lossy mode)";
     if (flags&0x020000)
     {
-        Encoded_Library_Settings+=__T(" -x");
+        Encoded_Library_Settings+=" -x";
         if (extra)
-            Encoded_Library_Settings+=Ztring::ToZtring(extra);
+            Encoded_Library_Settings+=To_Text(extra);
     }
     if (flags&0x04000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x080000)
-        Encoded_Library_Settings+=__T(" -m");
+        Encoded_Library_Settings+=" -m";
     if (flags&0x100000)
-        Encoded_Library_Settings+=__T(" --merge-blocks");
+        Encoded_Library_Settings+=" --merge-blocks";
     if (flags&0x200000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x400000)
-        Encoded_Library_Settings+=__T(" -?");
+        Encoded_Library_Settings+=" -?";
     if (flags&0x800000)
-        Encoded_Library_Settings+=__T(" --optimize-mono");
+        Encoded_Library_Settings+=" --optimize-mono";
     if (!Encoded_Library_Settings.empty())
         Encoded_Library_Settings.erase(Encoded_Library_Settings.begin());
 }

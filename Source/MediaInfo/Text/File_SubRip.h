@@ -50,7 +50,7 @@ private :
     {
         int64u PTS_Begin;
         int64u PTS_End;
-        Ztring Content;
+        std::string Content;
     };
     std::vector<item> Items;
     size_t Items_Pos;

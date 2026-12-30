@@ -96,15 +96,15 @@ void File_DvbSubtitle::Streams_Fill()
                 Fill_SetOptions(Stream_Text, 0, "page_id", "N NI");
                 Fill(Stream_Text, 0, "region_id", region->first);
                 Fill_SetOptions(Stream_Text, 0, "region_id", "N NI");
-                Fill(Stream_Text, 0, "region_horizontal_address", region->second.page_composition_segment?Ztring::ToZtring(region->second.region_horizontal_address):Ztring());
+                Fill(Stream_Text, 0, "region_horizontal_address", region->second.page_composition_segment?To_Text(region->second.region_horizontal_address):std::string());
                 Fill_SetOptions(Stream_Text, 0, "region_horizontal_address", "N NI");
-                Fill(Stream_Text, 0, "region_vertical_address", region->second.page_composition_segment?Ztring::ToZtring(region->second.region_vertical_address):Ztring());
+                Fill(Stream_Text, 0, "region_vertical_address", region->second.page_composition_segment?To_Text(region->second.region_vertical_address):std::string());
                 Fill_SetOptions(Stream_Text, 0, "region_vertical_address", "N NI");
-                Fill(Stream_Text, 0, "region_width", region->second.region_composition_segment?Ztring::ToZtring(region->second.region_width):Ztring());
+                Fill(Stream_Text, 0, "region_width", region->second.region_composition_segment?To_Text(region->second.region_width):std::string());
                 Fill_SetOptions(Stream_Text, 0, "region_width", "N NI");
-                Fill(Stream_Text, 0, "region_height", region->second.region_composition_segment?Ztring::ToZtring(region->second.region_height):Ztring());
+                Fill(Stream_Text, 0, "region_height", region->second.region_composition_segment?To_Text(region->second.region_height):std::string());
                 Fill_SetOptions(Stream_Text, 0, "region_height", "N NI");
-                Fill(Stream_Text, 0, "region_depth", region->second.region_composition_segment?Ztring::ToZtring(DvbSubtitle_region_depth[region->second.region_depth]):Ztring());
+                Fill(Stream_Text, 0, "region_depth", region->second.region_composition_segment?To_Text(DvbSubtitle_region_depth[region->second.region_depth]):std::string());
                 Fill_SetOptions(Stream_Text, 0, "region_depth", "N NI");
             }
 }

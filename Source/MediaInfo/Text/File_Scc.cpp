@@ -123,11 +123,11 @@ void File_Scc::Streams_Finish()
         {
             Stream_Prepare(Stream_Text);
             Merge(*Parser, Stream_Text, StreamPos_Last, Pos2);
-            Fill(Stream_Text, StreamPos_Last, Text_ID, Parser->Retrieve(Stream_Text, Pos2, Text_ID), true);
+            Fill(Stream_Text, StreamPos_Last, Text_ID, Parser->Retrieve_Value(Stream_Text, Pos2, Text_ID), true);
             if (Pos2)
             {
-                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_FirstFrame, Retrieve(Stream_Text, 0, Text_TimeCode_FirstFrame));
-                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_LastFrame, Retrieve(Stream_Text, 0, Text_TimeCode_LastFrame));
+                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_FirstFrame, Retrieve_Value(Stream_Text, 0, Text_TimeCode_FirstFrame));
+                Fill(Stream_Text, StreamPos_Last, Text_TimeCode_LastFrame, Retrieve_Value(Stream_Text, 0, Text_TimeCode_LastFrame));
             }
         }
     }
@@ -340,7 +340,7 @@ void File_Scc::Header_Parse()
 
     //Filling
     Header_Fill_Size(End-Buffer_Offset);
-    Header_Fill_Code(0, __T("Block"));
+    Header_Fill_Code2(0, "Block");
 }
 
 //---------------------------------------------------------------------------

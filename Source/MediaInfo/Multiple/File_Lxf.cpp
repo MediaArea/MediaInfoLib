@@ -206,7 +206,7 @@ bool File_Lxf::FileHeader_Begin()
 //---------------------------------------------------------------------------
 void File_Lxf::Streams_Fill()
 {
-    Fill(Stream_General, 0, General_Format_Version, __T("Version "+Ztring::ToZtring(Version)));
+    Fill(Stream_General, 0, General_Format_Version, "Version "+To_Text(Version));
 
     for (size_t Pos=2; Pos<Videos.size(); Pos++) //TODO: better handling of fill/finish for Ancillary data
         if (Videos[Pos].Parsers.size()==1)
@@ -230,7 +230,7 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
         return;
 
     Fill(Parser);
-    if (Parser->Count_Get(Stream_Audio) && Config->File_Audio_MergeMonoStreams_Get() && Parser->Retrieve(Stream_Audio, 0, Audio_Format)==__T("PCM"))
+    if (Parser->Count_Get(Stream_Audio) && Config->File_Audio_MergeMonoStreams_Get() && Parser->Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
     {
         if (Count_Get(Stream_Audio)==0)
         {
@@ -251,10 +251,10 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
     {
         Merge(*Parser);
 
-        Ztring LawRating=Parser->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Parser->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Parser->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
 
@@ -263,19 +263,19 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
                 for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
                     for (size_t StreamPos=0; StreamPos<Parser->Count_Get((stream_t)StreamKind); StreamPos++)
                     {
-                        Ztring ID;
-                        if (Parser->Count_Get(Stream_Audio) && Parser->Retrieve(Stream_Audio, 0, Audio_MuxingMode)==__T("SMPTE ST 337") && Parser_Pos%2)
-                            ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos-1)+__T(" / ");
-                        ID+=Ztring::ToZtring(0x100*Container_StreamKind+Parser_Pos);
+                        string ID;
+                        if (Parser->Count_Get(Stream_Audio) && Parser->Retrieve_Value(Stream_Audio, 0, Audio_MuxingMode)=="SMPTE ST 337" && Parser_Pos%2)
+                            ID+=To_Text(0x100*Container_StreamKind+Parser_Pos-1)+" / ";
+                        ID+=To_Text(0x100*Container_StreamKind+Parser_Pos);
                         if (!Parser->Retrieve_IsEmpty((stream_t)StreamKind, StreamPos, General_ID))
-                            ID+=__T('-')+Parser->Retrieve((stream_t)StreamKind, StreamPos, General_ID);
+                            ID+='-'+Parser->Retrieve_Value((stream_t)StreamKind, StreamPos, General_ID).To_UTF8();
                         Fill((stream_t)StreamKind, Count_Get((stream_t)StreamKind)-Parser->Count_Get((stream_t)StreamKind)+StreamPos, General_ID, ID, true);
                     }
         #endif //MEDIAINFO_DEMUX
     }
     if (Container_StreamKind==Stream_Video)
         for (size_t Pos=Count_Get(Stream_Audio)-Parser->Count_Get(Stream_Audio); Pos<Count_Get(Stream_Audio); Pos++)
-            Fill(Stream_Audio, Pos, Audio_MuxingMode, Parser->Retrieve(Stream_General, 0, General_Format));
+            Fill(Stream_Audio, Pos, Audio_MuxingMode, Parser->Retrieve_Value(Stream_General, 0, General_Format));
 }
 
 //---------------------------------------------------------------------------
@@ -292,10 +292,10 @@ void File_Lxf::Streams_Finish()
             Merge(*Videos[2].Parsers[0], Stream_Text, Pos, Pos);
         }
 
-        Ztring LawRating=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=Videos[2].Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=Videos[2].Parsers[0]->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Fill(Stream_General, 0, General_Title, Title);
     }
@@ -505,19 +505,19 @@ size_t File_Lxf::Read_Buffer_Seek (size_t Method, int64u Value, int64u)
     if (!Duration_Detected)
     {
         MediaInfo_Internal MI;
-        MI.Option(__T("File_KeepInfo"), __T("1"));
-        Ztring ParseSpeed_Save=MI.Option(__T("ParseSpeed_Get"), __T(""));
-        Ztring Demux_Save=MI.Option(__T("Demux_Get"), __T(""));
-        MI.Option(__T("ParseSpeed"), __T("0"));
-        MI.Option(__T("Demux"), Ztring());
+        MI.Option("File_KeepInfo", "1");
+        const string ParseSpeed_Save=MI.Option("ParseSpeed_Get");
+        const string Demux_Save=MI.Option("Demux_Get");
+        MI.Option("ParseSpeed", "0");
+        MI.Option("Demux");
         size_t MiOpenResult=MI.Open(File_Name);
-        MI.Option(__T("ParseSpeed"), ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
-        MI.Option(__T("Demux"), Demux_Save); //This is a global value, need to reset it. TODO: local value
-        if (!MiOpenResult || MI.Get(Stream_General, 0, General_Format)!=__T("LXF"))
+        MI.Option("ParseSpeed", ParseSpeed_Save); //This is a global value, need to reset it. TODO: local value
+        MI.Option("Demux", Demux_Save); //This is a global value, need to reset it. TODO: local value
+        if (!MiOpenResult || MI.Retrieve(Stream_General, 0, General_Format)!="LXF")
             return 0;
         for (time_offsets::iterator TimeOffset=((File_Lxf*)MI.Info)->TimeOffsets.begin(); TimeOffset!=((File_Lxf*)MI.Info)->TimeOffsets.end(); ++TimeOffset)
             TimeOffsets[TimeOffset->first]=TimeOffset->second;
-        int64u Duration=float64_int64s(Ztring(MI.Get(Stream_General, 0, __T("Duration"))).To_float64()*TimeStamp_Rate/1000);
+        int64u Duration=float64_int64s(MI.Retrieve(Stream_General, 0, "Duration").To_float64()*TimeStamp_Rate/1000);
         TimeOffsets[File_Size]=stream_header(Duration, Duration, 0, (int8u)-1);
         SeekRequest_Divider=2;
         Duration_Detected=true;
@@ -644,7 +644,7 @@ void File_Lxf::Header_Parse()
     if (Video_Sizes_Pos<Video_Sizes.size())
     {
         //Filling
-        Header_Fill_Code(0x100+Video_Sizes_Pos, __T("Stream"));
+        Header_Fill_Code2(0x100+Video_Sizes_Pos, "Stream");
         Header_Fill_Size(Video_Sizes[Video_Sizes_Pos]);
         Video_Sizes_Pos++;
         return;
@@ -654,7 +654,7 @@ void File_Lxf::Header_Parse()
     if (Audio_Sizes_Pos<Audio_Sizes.size())
     {
         //Filling
-        Header_Fill_Code(0x200+Audio_Sizes_Pos, __T("Stream"));
+        Header_Fill_Code2(0x200+Audio_Sizes_Pos, "Stream");
         Header_Fill_Size(Audio_Sizes[Audio_Sizes_Pos]);
         Audio_Sizes_Pos++;
         return;
@@ -800,7 +800,7 @@ void File_Lxf::Header_Parse()
         Skip_XX(HeaderSize-Element_Offset,                      "Unknown");
 
     //Filling
-    Header_Fill_Code(Type>2?(int64u)-1:Type, Ztring::ToZtring(Type)); //Other codes are for the streams of a packet
+    Header_Fill_Code2(Type>2?(int64u)-1:Type, To_Text(Type)); //Other codes are for the streams of a packet
     Header_Fill_Size(HeaderSize+BlockSize);
 
     FILLING_BEGIN();
@@ -1037,7 +1037,7 @@ void File_Lxf::Header_Meta()
                             break;
                 case  1 :   //Codec Where Recorded
                             {
-                            Ztring Library;
+                            string Library;
                             Get_UTF8(Size, Library,             "Codec Where Recorded");
                             Fill(Stream_General, 0, General_Encoded_Library, Library);
                             }
@@ -1120,7 +1120,7 @@ void File_Lxf::Header_Meta()
                             break;
                 case  7 :   //User Name
                             {
-                            Ztring Channel;
+                            string Channel;
                             Get_UTF16L(Size, Channel,           "User Name");
                             Fill(Stream_General, 0, General_EncodedBy, Channel);
                             }
@@ -1143,14 +1143,14 @@ void File_Lxf::Header_Meta()
                             break;
                 case 12 :   //Extended Description
                             {
-                            Ztring Title;
+                            string Title;
                             Get_UTF16L(Size, Title,             "Extended Description");
                             Fill(Stream_General, 0, General_Title, Title);
                             }
                             break;
                 case 13 :   //Extended Agency
                             {
-                            Ztring Title;
+                            string Title;
                             Get_UTF16L(Size, Title,             "Extended Agency");
                             Fill(Stream_General, 0, General_EncodedBy, Title);
                             }
@@ -1160,7 +1160,7 @@ void File_Lxf::Header_Meta()
                 case 16 :   //User-definable Field
                 case 17 :   //User-definable Field
                             {
-                            Ztring Comment;
+                            string Comment;
                             Get_UTF16L(Size, Comment,           "User-definable Field");
                             Fill(Stream_General, 0, General_Comment, Comment);
                             }

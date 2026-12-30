@@ -163,7 +163,7 @@ private :
     void mini();
     template<typename F> void mini_Chunk(const char* Name, int64u Size, F Parse);
     void mini_CodecConfiguration(int32u item_ID, int32u codec_config_type);
-    void mini_HdrProperties(Ztring& MaxCLL, Ztring& MaxFALL, Ztring& MasteringDisplay_ColorPrimaries, Ztring& MasteringDisplay_Luminance);
+    void mini_HdrProperties(std::string& MaxCLL, std::string& MaxFALL, std::string& MasteringDisplay_ColorPrimaries, std::string& MasteringDisplay_Luminance);
     void mini_ItemData(int32u item_ID);
     void moof();
     void moof_mfhd();
@@ -477,7 +477,7 @@ private :
     void xml_();
 
     //Helpers
-    Ztring Language_Get(int16u Language);
+    std::string Language_Get(int16u Language);
     bool IsQt();
     enum method
     {
@@ -517,9 +517,9 @@ private :
     size_t                                  moov_udta_meta_keys_ilst_Pos;
     int32u                                  moov_mvhd_TimeScale;
     int32u                                  Vendor;
-    Ztring                                  Vendor_Version;
-    Ztring                                  DisplayAspectRatio;
-    Ztring                                  FrameRate_Real;
+    std::string                             Vendor_Version;
+    std::string                             DisplayAspectRatio;
+    std::string                             FrameRate_Real;
     int64u                                  FirstMdatPos;
     int64u                                  LastMdatPos; //This is the position of the byte after the last byte of mdat
     int64u                                  FirstMoovPos;
@@ -583,7 +583,7 @@ private :
         std::vector<int32u>     CodecConfigurationBoxInfo;
         std::vector<File__Analyze*> Parsers;
         tags_format             Tags_Format; //Of the parser of a metadata item
-        std::map<string, Ztring> Infos;
+        std::map<string, Variant> Infos;
         MediaInfo_Internal*     MI;
         struct timecode
         {
@@ -714,7 +714,7 @@ private :
         std::vector<int32u>     iref_dimg; //Input images of a derived image
         float32                 CleanAperture_Width;
         float32                 CleanAperture_Height;
-        float32                 CleanAperture_PixelAspectRatio;
+        Variant                 CleanAperture_PixelAspectRatio;
         std::map<size_t, int8u> Transforms; //irot and imir of an item by association order, clockwise quarter turns (bits 0-1) then left and right exchanged (bit 2)
         bool                    irot_Found;
         #if MEDIAINFO_DEMUX || MEDIAINFO_SEEK
@@ -833,7 +833,7 @@ private :
             infe_IsEncrypted=false;
             CleanAperture_Width=0;
             CleanAperture_Height=0;
-            CleanAperture_PixelAspectRatio=0;
+            CleanAperture_PixelAspectRatio=Variant::Fraction(0, 1);
             irot_Found=false;
             #if MEDIAINFO_DEMUX
                 Demux_Level=2; //Container

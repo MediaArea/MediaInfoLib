@@ -45,7 +45,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-File_T35::File_T35(File__Analyze* Container_, hdr* HDR_, Ztring* EtsiTS103433_, DV_RPU* DV_RPU_data_)
+File_T35::File_T35(File__Analyze* Container_, hdr* HDR_, std::string* EtsiTS103433_, DV_RPU* DV_RPU_data_)
 :File__Analyze(),
  Container(Container_),
  HDR(HDR_?*HDR_:HDR_Own),
@@ -338,17 +338,16 @@ void File_T35::GA94_03_Streams_Finish(File__Analyze* Target, const char* MuxingM
         Finish(GA94_03_Parser.get());
         Target->Merge(*GA94_03_Parser);
 
-        Ztring LawRating=GA94_03_Parser->Retrieve(Stream_General, 0, General_LawRating);
+        Variant LawRating=GA94_03_Parser->Retrieve_Value(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
             Target->Fill(Stream_General, 0, General_LawRating, LawRating, true);
-        Ztring Title=GA94_03_Parser->Retrieve(Stream_General, 0, General_Title);
+        Variant Title=GA94_03_Parser->Retrieve_Value(Stream_General, 0, General_Title);
         if (!Title.empty() && Target->Retrieve_IsEmpty(Stream_General, 0, General_Title))
             Target->Fill(Stream_General, 0, General_Title, Title);
 
         for (size_t Pos=0; Pos<Target->Count_Get(Stream_Text); Pos++)
         {
-            Ztring MuxingMode_Parser=Target->Retrieve(Stream_Text, Pos, "MuxingMode");
-            Target->Fill(Stream_Text, Pos, "MuxingMode", Ztring().From_UTF8(MuxingMode)+__T(" / ")+MuxingMode_Parser, true);
+            Target->Fill(Stream_Text, Pos, "MuxingMode", MuxingMode+string(" / ")+Target->Retrieve_Value(Stream_Text, Pos, "MuxingMode").To_UTF8(), true);
             if (!Target->IsSub && !Config->IsFinishing)
                 Target->Clear(Stream_Text, Pos, Text_Duration); //Only the start of a raw stream is parsed, it must not be used as the duration of the stream
         }
@@ -663,9 +662,9 @@ void File_T35::itu_t_t35_B5_0031_GA94_09()
 
     if (auto New=HDR_New(HdrFormat_SmpteSt209410))
     {
-        (*New)[Video_HDR_Format][HdrFormat_SmpteSt209410]=__T("SMPTE ST 2094-10");
+        (*New)[Video_HDR_Format][HdrFormat_SmpteSt209410]="SMPTE ST 2094-10";
         FILLING_BEGIN();
-            (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209410].From_Number(app_version);
+            (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209410]=To_Text(app_version);
         FILLING_END();
     }
     if (!Trusted_Get() && Container)
@@ -752,23 +751,23 @@ void File_T35::itu_t_t35_B5_003A_00()
         FILLING_BEGIN()
             if (auto New=HDR_New(HdrFormat_EtsiTs103433))
             {
-                (*New)[Video_HDR_Format][HdrFormat_EtsiTs103433]=__T("SL-HDR")+Ztring().From_Number(sl_hdr_mode_value_minus1+1);
-                (*New)[Video_HDR_Format_Version][HdrFormat_EtsiTs103433]=Ztring().From_Number(sl_hdr_spec_major_version_idc)+__T('.')+Ztring().From_Number(sl_hdr_spec_minor_version_idc);
+                (*New)[Video_HDR_Format][HdrFormat_EtsiTs103433]="SL-HDR"+To_Text(sl_hdr_mode_value_minus1+1);
+                (*New)[Video_HDR_Format_Version][HdrFormat_EtsiTs103433]=To_Text(sl_hdr_spec_major_version_idc)+'.'+To_Text(sl_hdr_spec_minor_version_idc);
                 Get_MasteringDisplayColorVolume((*New)[Video_MasteringDisplay_ColorPrimaries][HdrFormat_EtsiTs103433], (*New)[Video_MasteringDisplay_Luminance][HdrFormat_EtsiTs103433], Meta);
                 auto& HDR_Format_Settings=(*New)[Video_HDR_Format_Settings][HdrFormat_EtsiTs103433];
                 if (sl_hdr_payload_mode<2)
-                    HDR_Format_Settings=sl_hdr_payload_mode?__T("Table-based"):__T("Parameter-based");
+                    HDR_Format_Settings=sl_hdr_payload_mode?"Table-based":"Parameter-based";
                 else
-                    HDR_Format_Settings=__T("Payload Mode ") + Ztring().From_Number(sl_hdr_payload_mode);
+                    HDR_Format_Settings="Payload Mode " + To_Text(sl_hdr_payload_mode);
                 if (!sl_hdr_mode_value_minus1)
-                    HDR_Format_Settings+=k_coefficient_value[0]==0 && k_coefficient_value[1]==0 && k_coefficient_value[2]==0?__T(", non-constant"):__T(", constant");
+                    HDR_Format_Settings+=k_coefficient_value[0]==0 && k_coefficient_value[1]==0 && k_coefficient_value[2]==0?", non-constant":", constant";
 
                 auto& EtsiTS103433_New=Pictures_Reordered?Picture().EtsiTS103433:EtsiTS103433;
-                EtsiTS103433_New = __T("SL-HDR") + Ztring().From_Number(sl_hdr_mode_value_minus1 + 1);
+                EtsiTS103433_New = "SL-HDR" + To_Text(sl_hdr_mode_value_minus1 + 1);
                 if (!sl_hdr_mode_value_minus1)
-                    EtsiTS103433_New += k_coefficient_value[0] == 0 && k_coefficient_value[1] == 0 && k_coefficient_value[2] == 0 ? __T(" NCL") : __T(" CL");
-                EtsiTS103433_New += __T(" specVersion=") + Ztring().From_Number(sl_hdr_spec_major_version_idc) + __T(".") + Ztring().From_Number(sl_hdr_spec_minor_version_idc);
-                EtsiTS103433_New += __T(" payloadMode=") + Ztring().From_Number(sl_hdr_payload_mode);
+                    EtsiTS103433_New += k_coefficient_value[0] == 0 && k_coefficient_value[1] == 0 && k_coefficient_value[2] == 0 ? " NCL" : " CL";
+                EtsiTS103433_New += " specVersion=" + To_Text(sl_hdr_spec_major_version_idc) + "." + To_Text(sl_hdr_spec_minor_version_idc);
+                EtsiTS103433_New += " payloadMode=" + To_Text(sl_hdr_payload_mode);
             }
         FILLING_END();
     }
@@ -847,7 +846,7 @@ void File_T35::itu_t_t35_B5_003B_00000800()
                 if (Trace_Activated)
                 {
                     Param(Name, Info, Count);
-                    Param_Info(__T("(") + Ztring::ToZtring(Count) + __T(" bits)"));
+                    Param_Info("(" + To_Text(Count) + " bits)");
                 }
             #endif //MEDIAINFO_TRACE
             }
@@ -1060,10 +1059,10 @@ void File_T35::itu_t_t35_B5_003C_0001_04()
     FILLING_BEGIN();
         if (auto New=HDR_New(HdrFormat_SmpteSt209440))
         {
-            (*New)[Video_HDR_Format][HdrFormat_SmpteSt209440]=__T("SMPTE ST 2094 App 4");
-            (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209440].From_Number(application_version);
+            (*New)[Video_HDR_Format][HdrFormat_SmpteSt209440]="SMPTE ST 2094 App 4";
+            (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209440]=To_Text(application_version);
             if (IsHDRplus)
-                (*New)[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt209440]=tone_mapping_flag?__T("HDR10+ Profile B"):__T("HDR10+ Profile A");
+                (*New)[Video_HDR_Format_Compatibility][HdrFormat_SmpteSt209440]=tone_mapping_flag?"HDR10+ Profile B":"HDR10+ Profile A";
         }
     FILLING_END();
 }
@@ -1101,11 +1100,11 @@ void File_T35::itu_t_t35_B5_0090_0001()
                 for (const auto& Item : MI.HDR)
                 {
                     if (Item.first=="HDR_Format")
-                        (*New)[Video_HDR_Format][HdrFormat_SmpteSt209450]=Item.second;
+                        (*New)[Video_HDR_Format][HdrFormat_SmpteSt209450]=Item.second.To_UTF8();
                     else if (Item.first=="HDR_Format_Version")
-                        (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209450]=Item.second;
+                        (*New)[Video_HDR_Format_Version][HdrFormat_SmpteSt209450]=Item.second.To_UTF8();
                     else if (Item.first=="HDR_Format_Settings")
-                        (*New)[Video_HDR_Format_Settings][HdrFormat_SmpteSt209450]=Item.second;
+                        (*New)[Video_HDR_Format_Settings][HdrFormat_SmpteSt209450]=Item.second.To_UTF8();
                 }
                 (Pictures_Reordered?Picture().SmpteSt209450_Infos:SmpteSt209450_Infos)=MI.Infos;
             }
@@ -1282,8 +1281,8 @@ void File_T35::itu_t_t35_26_0004_0005()
     FILLING_BEGIN();
         if (auto New=HDR_New(HdrFormat_HdrVivid))
         {
-            (*New)[Video_HDR_Format][HdrFormat_HdrVivid]=__T("HDR Vivid");
-            (*New)[Video_HDR_Format_Version][HdrFormat_HdrVivid]=Ztring::ToZtring(system_start_code);
+            (*New)[Video_HDR_Format][HdrFormat_HdrVivid]="HDR Vivid";
+            (*New)[Video_HDR_Format_Version][HdrFormat_HdrVivid]=To_Text(system_start_code);
         }
     FILLING_END();
 }

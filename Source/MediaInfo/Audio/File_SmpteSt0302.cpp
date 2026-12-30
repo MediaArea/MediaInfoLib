@@ -91,7 +91,7 @@ void File_SmpteSt0302::Streams_Accept()
     // Raw PCM
     {
         File_Pcm* Pcm=new File_Pcm();
-        Pcm->Codec.From_UTF8("SMPTE ST 302");
+        Pcm->Codec="SMPTE ST 302";
         Pcm->BitDepth=(4+bits_per_sample)*4;
         Pcm->Channels=(1+number_channels)*2;
         Pcm->SamplingRate=48000;
@@ -139,13 +139,13 @@ void File_SmpteSt0302::Streams_Fill()
         if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_MuxingMode)) //TODO: put "SMPTE ST 302" in this field, the current name is there only for legacy
             Fill(Stream_Audio, Pos, Audio_MuxingMode, "SMPTE ST 302");
         else
-            Fill(Stream_Audio, Pos, Audio_MuxingMode, __T("SMPTE ST 302 / ")+Retrieve(Stream_Audio, Pos, Audio_MuxingMode), true);
+            Fill(Stream_Audio, Pos, Audio_MuxingMode, "SMPTE ST 302 / "+Retrieve_Value(Stream_Audio, Pos, Audio_MuxingMode).To_UTF8(), true);
 
     if (Count_Get(Stream_Audio)==1)
     {
         if (Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
            Fill(Stream_Audio, 0, Audio_BitRate, (4+bits_per_sample)*(1+number_channels)*8*48000);
-        if (Retrieve(Stream_Audio, 0, Audio_Format)==__T("PCM"))
+        if (Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
         {
             Fill(Stream_Audio, 0, Audio_Codec, "SMPTE ST 302", Unlimited, true, true);
             Fill(Stream_Audio, 0, Audio_Codec_String, "SMPTE ST 302", Unlimited, true, true);
@@ -167,9 +167,9 @@ void File_SmpteSt0302::Streams_Finish()
         for (size_t Pos=0; Pos<Count_Get(Stream_Audio); Pos++)
         {
             if (!Parsers[0]->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_Duration))
-                Fill(Stream_Audio, Pos, Audio_Duration, Parsers[0]->Retrieve(Stream_Audio, Pos, Audio_Duration), true);
+                Fill(Stream_Audio, Pos, Audio_Duration, Parsers[0]->Retrieve_Value(Stream_Audio, Pos, Audio_Duration), true);
             if (!Parsers[0]->Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount))
-                Fill(Stream_Audio, Pos, Audio_FrameCount, Parsers[0]->Retrieve(Stream_Audio, Pos, Audio_FrameCount), true);
+                Fill(Stream_Audio, Pos, Audio_FrameCount, Parsers[0]->Retrieve_Value(Stream_Audio, Pos, Audio_FrameCount), true);
         }
     }
 }

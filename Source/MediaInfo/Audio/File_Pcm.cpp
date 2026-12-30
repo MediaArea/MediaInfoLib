@@ -128,35 +128,35 @@ void File_Pcm::Streams_Fill()
     }
 
     //Microsoft WaveFormatEx to Waveformat
-    if (Codec.size() == 36 && Codec.To_UTF8().find("0000")==0 && Codec.To_UTF8().substr(8)=="-0000-0010-8000-00AA00389B71")
+    if (Codec.size() == 36 && Codec.find("0000")==0 && Codec.substr(8)=="-0000-0010-8000-00AA00389B71")
     {
         Codec.resize(8);
-        Codec.TrimLeft(__T('0'));
+        Text_TrimLeft(Codec, '0');
     }
 
     //Filling
-    Ztring Firm, ITU;
-         if (Codec==__T("EVOB"))             {Firm=__T("");      Endianness='B';            Sign='S';}                        //PCM Signed 16 bits Big Endian, Interleavement is for 2 samples*2 channels L0-1/L0-0/R0-1/R0-0/L1-1/L1-0/R1-1/R1-0/L0-2/R0-2/L1-2/R1-2, http://wiki.multimedia.cx/index.php?title=PCM
-    else if (Codec==__T("VOB"))              {Firm=__T("");      Endianness='B';            Sign='S';}                        //PCM Signed 16 bits Big Endian, Interleavement is for 2 samples*2 channels L0-1/L0-0/R0-1/R0-0/L1-1/L1-0/R1-1/R1-0/L0-2/R0-2/L1-2/R1-2, http://wiki.multimedia.cx/index.php?title=PCM
-    else if (Codec==__T("M2TS"))             {Firm=__T("");      Endianness='B';            Sign='S';}                        //PCM Signed         Big Endian
-    else if (Codec==__T("A_PCM/FLOAT/IEEE")) {Firm=__T("");      Endianness='L';            Sign='F';}
-    else if (Codec==__T("A_PCM/INT/BIG"))    {Firm=__T("");      Endianness='B';}
-    else if (Codec==__T("A_PCM/INT/LIT"))    {Firm=__T("");      Endianness='L';}
-    else if (Codec==__T("A_PCM/INT/LITTLE")) {Firm=__T("");      Endianness='L';}
-    else if (Codec==__T("A_PCM/INT/FLOAT"))  {Firm=__T("");      Endianness='B';            Sign='F';}
-    else if (Codec==__T("fl32") || Codec==__T("FL32")) {if (!Endianness) Endianness='B';    Sign='F'; BitDepth=32;}
-    else if (Codec==__T("fl64") || Codec==__T("FL64")) {if (!Endianness) Endianness='B';    Sign='F'; BitDepth=64;}
-    else if (Codec==__T("fpcm"))             {  if (!Endianness) Endianness='B';            Sign='F';}
-    else if (Codec==__T("in24"))             {  if (!Endianness) Endianness='B'; if (!Sign) Sign='S'; BitDepth=24;}
-    else if (Codec==__T("in32"))             {  if (!Endianness) Endianness='B'; if (!Sign) Sign='S'; BitDepth=32;}
-    else if (Codec==__T("42n1"))             {                   Endianness='L';            Sign='S'; BitDepth=24;} //AIFF-C of libsndfile
-    else if (Codec==__T("23ni"))             {                   Endianness='L';            Sign='S'; BitDepth=32;} //AIFF-C of libsndfile
-    else if (Codec==__T("raw "))             {  if (!Endianness) Endianness='L';            Sign='U';}
-    else if (Codec==__T("twos"))             {                   Endianness='B';            Sign='S';}
-    else if (Codec==__T("sowt"))             {                   Endianness='L';            Sign='S';}
-    else if (Codec==__T("lpcm"))             {  if (!Endianness) Endianness='B'; if (!Sign) Sign='S';}
-    else if (Codec==__T("SWF ADPCM"))        {Firm=__T("SWF");}
-    else if (Codec==__T("1"))                {   if (BitDepth)
+    string Firm, ITU;
+         if (Codec=="EVOB")             {Firm="";      Endianness='B';            Sign='S';}                        //PCM Signed 16 bits Big Endian, Interleavement is for 2 samples*2 channels L0-1/L0-0/R0-1/R0-0/L1-1/L1-0/R1-1/R1-0/L0-2/R0-2/L1-2/R1-2, http://wiki.multimedia.cx/index.php?title=PCM
+    else if (Codec=="VOB")              {Firm="";      Endianness='B';            Sign='S';}                        //PCM Signed 16 bits Big Endian, Interleavement is for 2 samples*2 channels L0-1/L0-0/R0-1/R0-0/L1-1/L1-0/R1-1/R1-0/L0-2/R0-2/L1-2/R1-2, http://wiki.multimedia.cx/index.php?title=PCM
+    else if (Codec=="M2TS")             {Firm="";      Endianness='B';            Sign='S';}                        //PCM Signed         Big Endian
+    else if (Codec=="A_PCM/FLOAT/IEEE") {Firm="";      Endianness='L';            Sign='F';}
+    else if (Codec=="A_PCM/INT/BIG")    {Firm="";      Endianness='B';}
+    else if (Codec=="A_PCM/INT/LIT")    {Firm="";      Endianness='L';}
+    else if (Codec=="A_PCM/INT/LITTLE") {Firm="";      Endianness='L';}
+    else if (Codec=="A_PCM/INT/FLOAT")  {Firm="";      Endianness='B';            Sign='F';}
+    else if (Codec=="fl32" || Codec=="FL32") {if (!Endianness) Endianness='B';    Sign='F'; BitDepth=32;}
+    else if (Codec=="fl64" || Codec=="FL64") {if (!Endianness) Endianness='B';    Sign='F'; BitDepth=64;}
+    else if (Codec=="fpcm")             {  if (!Endianness) Endianness='B';            Sign='F';}
+    else if (Codec=="in24")             {  if (!Endianness) Endianness='B'; if (!Sign) Sign='S'; BitDepth=24;}
+    else if (Codec=="in32")             {  if (!Endianness) Endianness='B'; if (!Sign) Sign='S'; BitDepth=32;}
+    else if (Codec=="42n1")             {                   Endianness='L';            Sign='S'; BitDepth=24;} //AIFF-C of libsndfile
+    else if (Codec=="23ni")             {                   Endianness='L';            Sign='S'; BitDepth=32;} //AIFF-C of libsndfile
+    else if (Codec=="raw ")             {  if (!Endianness) Endianness='L';            Sign='U';}
+    else if (Codec=="twos")             {                   Endianness='B';            Sign='S';}
+    else if (Codec=="sowt")             {                   Endianness='L';            Sign='S';}
+    else if (Codec=="lpcm")             {  if (!Endianness) Endianness='B'; if (!Sign) Sign='S';}
+    else if (Codec=="SWF ADPCM")        {Firm="SWF";}
+    else if (Codec=="1")                {   if (BitDepth)
                                                 {
                                                     if (BitDepth>8)
                                                     {            Endianness='L';            Sign='S';}
@@ -164,44 +164,44 @@ void File_Pcm::Streams_Fill()
                                                     {                                       Sign='U';}
                                                 }
                                             }
-    else if (Codec==__T("2"))                {Firm=__T("Microsoft");}
-    else if (Codec==__T("3"))                {                   Endianness='F';}
-    else if (Codec==__T("10"))               {Firm=__T("OKI");}
-    else if (Codec==__T("11"))               {Firm=__T("Intel");}
-    else if (Codec==__T("12"))               {Firm=__T("Mediaspace");}
-    else if (Codec==__T("13"))               {Firm=__T("Sierra");}
-    else if (Codec==__T("14"))               {Firm=__T("Antex");}
-    else if (Codec==__T("17"))               {Firm=__T("Dialogic");}
-    else if (Codec==__T("18"))               {Firm=__T("Mediavision");}
-    else if (Codec==__T("20"))               {Firm=__T("Yamaha");}
-    else if (Codec==__T("33"))               {Firm=__T("Antex");}
-    else if (Codec==__T("36"))               {Firm=__T("DSP Solution");}
-    else if (Codec==__T("38"))               {Firm=__T("Natural MicroSystems");}
-    else if (Codec==__T("39"))               {Firm=__T("Crystal Semiconductor");}
-    else if (Codec==__T("3B"))               {Firm=__T("Rockwell");}
-    else if (Codec==__T("40"))               {Firm=__T("Antex Electronics");}
-    else if (Codec==__T("42"))               {Firm=__T("IBM");}
-    else if (Codec==__T("45"))               {Firm=__T("Microsoft"); ITU=__T("G.726");}
-    else if (Codec==__T("64"))               {Firm=__T("Apicom"); ITU=__T("G.726");}
-    else if (Codec==__T("65"))               {Firm=__T("Apicom"); ITU=__T("G.722");}
-    else if (Codec==__T("85"))               {Firm=__T("DataFusion Systems"); ITU=__T("G.726");}
-    else if (Codec==__T("8B"))               {Firm=__T("Infocom"); ITU=__T("G.721");}
-    else if (Codec==__T("97"))               {Firm=__T("ZyXEL");}
-    else if (Codec==__T("100"))              {Firm=__T("Rhetorex");}
-    else if (Codec==__T("125"))              {Firm=__T("Sanyo");}
-    else if (Codec==__T("140"))              {Firm=__T("Dictaphone"); ITU=__T("G.726");}
-    else if (Codec==__T("170"))              {Firm=__T("Unisys");}
-    else if (Codec==__T("175"))              {Firm=__T("SyCom"); ITU=__T("G.726");}
-    else if (Codec==__T("178"))              {Firm=__T("Knownledge");}
-    else if (Codec==__T("200"))              {Firm=__T("Creative");}
-    else if (Codec==__T("210"))              {Firm=__T("Uher");}
-    else if (Codec==__T("285"))              {Firm=__T("Norcom Voice Systems");}
-    else if (Codec==__T("1001"))             {Firm=__T("Olivetti");}
-    else if (Codec==__T("1C03"))             {Firm=__T("Lucent"); ITU=__T("G.723");}
-    else if (Codec==__T("1C0C"))             {Firm=__T("Lucent"); ITU=__T("G.723");}
-    else if (Codec==__T("4243"))             {ITU=__T("G.726");}
-    else if (Codec==__T("A105"))             {ITU=__T("G.726");}
-    else if (Codec==__T("A107"))             {ITU=__T("G.726");}
+    else if (Codec=="2")                {Firm="Microsoft";}
+    else if (Codec=="3")                {                   Endianness='F';}
+    else if (Codec=="10")               {Firm="OKI";}
+    else if (Codec=="11")               {Firm="Intel";}
+    else if (Codec=="12")               {Firm="Mediaspace";}
+    else if (Codec=="13")               {Firm="Sierra";}
+    else if (Codec=="14")               {Firm="Antex";}
+    else if (Codec=="17")               {Firm="Dialogic";}
+    else if (Codec=="18")               {Firm="Mediavision";}
+    else if (Codec=="20")               {Firm="Yamaha";}
+    else if (Codec=="33")               {Firm="Antex";}
+    else if (Codec=="36")               {Firm="DSP Solution";}
+    else if (Codec=="38")               {Firm="Natural MicroSystems";}
+    else if (Codec=="39")               {Firm="Crystal Semiconductor";}
+    else if (Codec=="3B")               {Firm="Rockwell";}
+    else if (Codec=="40")               {Firm="Antex Electronics";}
+    else if (Codec=="42")               {Firm="IBM";}
+    else if (Codec=="45")               {Firm="Microsoft"; ITU="G.726";}
+    else if (Codec=="64")               {Firm="Apicom"; ITU="G.726";}
+    else if (Codec=="65")               {Firm="Apicom"; ITU="G.722";}
+    else if (Codec=="85")               {Firm="DataFusion Systems"; ITU="G.726";}
+    else if (Codec=="8B")               {Firm="Infocom"; ITU="G.721";}
+    else if (Codec=="97")               {Firm="ZyXEL";}
+    else if (Codec=="100")              {Firm="Rhetorex";}
+    else if (Codec=="125")              {Firm="Sanyo";}
+    else if (Codec=="140")              {Firm="Dictaphone"; ITU="G.726";}
+    else if (Codec=="170")              {Firm="Unisys";}
+    else if (Codec=="175")              {Firm="SyCom"; ITU="G.726";}
+    else if (Codec=="178")              {Firm="Knownledge";}
+    else if (Codec=="200")              {Firm="Creative";}
+    else if (Codec=="210")              {Firm="Uher";}
+    else if (Codec=="285")              {Firm="Norcom Voice Systems";}
+    else if (Codec=="1001")             {Firm="Olivetti";}
+    else if (Codec=="1C03")             {Firm="Lucent"; ITU="G.723";}
+    else if (Codec=="1C0C")             {Firm="Lucent"; ITU="G.723";}
+    else if (Codec=="4243")             {ITU="G.726";}
+    else if (Codec=="A105")             {ITU="G.726";}
+    else if (Codec=="A107")             {ITU="G.726";}
 
     //Format
     if (Sign=='F' || Endianness=='F')
@@ -274,7 +274,7 @@ void File_Pcm::Streams_Fill()
     }
 
     //ChannelsPositions
-    if (Codec==__T("SMPTE ST 337"))
+    if (Codec=="SMPTE ST 337")
     {
         Fill(Stream_Audio, 0, Audio_ChannelPositions, Smpte_St0302_ChannelsPositions(Channels));
         Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, Smpte_St0302_ChannelsPositions2(Channels));
@@ -312,7 +312,7 @@ void File_Pcm::Auro_Detect()
     {
         std::string layout=Auro_DetectInPcm24Le((const unsigned char*)Auro_Buffer.data(), Auro_Buffer.size(), Channels);
         if (!layout.empty())
-            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, Ztring(__T("Auro-3D ("))+Ztring().From_UTF8(layout)+__T(")"));
+            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, std::string("Auro-3D (")+Text_FromUTF8(layout)+")");
     }
     std::vector<int8u>().swap(Auro_Buffer); //Memory is freed
 }

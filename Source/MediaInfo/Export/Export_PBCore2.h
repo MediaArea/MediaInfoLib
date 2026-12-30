@@ -34,7 +34,7 @@ public :
         Version_2_1,
         Version_Max
     };
-    Ztring Transform(MediaInfo_Internal &MI, version Version=version(Version_Max-1));
+    std::string Transform(MediaInfo_Internal &MI, version Version=version(Version_Max-1));
 };
 
 } //NameSpace

@@ -311,7 +311,7 @@ void File_Tar::Header()
     }
 
     // Read all fields
-    Ztring Name_S, LinkName_S, UserName_S, GroupName_S, Prefix_S;
+    string Name_S, LinkName_S, UserName_S, GroupName_S, Prefix_S;
     int128u Size128 = 0;
     Get_UTF8 (100, Name_S,                                      "File name");
     Skip_C8  (                                                  "File mode");
@@ -336,15 +336,15 @@ void File_Tar::Header()
             Accept();
 
         //Build the full path: prefix + '/' + name
-        std::string Name      = TrimNUL(Name_S.To_UTF8());
-        std::string Prefix    = TrimNUL(Prefix_S.To_UTF8());
+        std::string Name      = TrimNUL(Name_S);
+        std::string Prefix    = TrimNUL(Prefix_S);
         std::string FullName;
         if (!Prefix.empty()) { FullName = Prefix; FullName += '/'; }
         FullName += Name;
 
-        std::string LinkName  = TrimNUL(LinkName_S.To_UTF8());
-        std::string UserName  = TrimNUL(UserName_S.To_UTF8());
-        std::string GroupName = TrimNUL(GroupName_S.To_UTF8());
+        std::string LinkName  = TrimNUL(LinkName_S);
+        std::string UserName  = TrimNUL(UserName_S);
+        std::string GroupName = TrimNUL(GroupName_S);
 
         //Apply PAX overrides (per-file takes precedence over global)
         auto GetBoth = [&](const char* k) -> const std::string* {
@@ -395,11 +395,11 @@ void File_Tar::Payload()
     // string, then padding.
     if (IsGNU_L || IsGNU_K)
     {
-        Ztring Value;
+        string Value;
         Get_UTF8(Size, Value,                                   "Data");
         Skip_XX (Element_Size - Size,                           "Padding");
 
-        std::string S = TrimNUL(Value.To_UTF8());
+        std::string S = TrimNUL(Value);
         if (IsGNU_L) Pending_GNULongName = S;
         if (IsGNU_K) Pending_GNULongLink = S;
 
@@ -520,7 +520,7 @@ void File_Tar::Member_Data()
             Finish(); // Not a supported format, we stop there for the moment as for the other members
         return;
     }
-    if (Retrieve(Stream_General, 0, General_Format) != __T("TMF"))
+    if (Retrieve_Value(Stream_General, 0, General_Format) != "TMF")
         Fill(Stream_General, 0, General_Format, "TMF", Unlimited, true, true);
 
     if (Member_Parser->File_GoTo != (int64u)-1 && Member_Parser->File_GoTo < Member_End)

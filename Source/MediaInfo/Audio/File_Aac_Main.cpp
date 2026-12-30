@@ -228,9 +228,9 @@ extern string Aac_Channels_GetString(int8u ChannelLayout)
     if (!ChannelLayout)
         return string();
     if (ChannelLayout>=Aac_Channels_Size)
-        return "ChannelLayout "+Ztring::ToZtring(ChannelLayout).To_UTF8();
+        return "ChannelLayout "+To_Text(ChannelLayout);
 
-    return Ztring::ToZtring(Aac_Channels[ChannelLayout]).To_UTF8();
+    return To_Text(Aac_Channels[ChannelLayout]);
 }
 
 //---------------------------------------------------------------------------
@@ -401,7 +401,7 @@ static const char* const Aac_OutputChannelPosition[Aac_OutputChannelPosition_Siz
 extern string Aac_OutputChannelPosition_GetString(int8u OutputChannelPosition)
 {
     if (OutputChannelPosition>=Aac_OutputChannelPosition_Size)
-        return "OutputChannelPosition"+Ztring::ToZtring(OutputChannelPosition).To_UTF8();
+        return "OutputChannelPosition"+To_Text(OutputChannelPosition);
 
     return Aac_OutputChannelPosition[OutputChannelPosition];
 }
@@ -419,7 +419,7 @@ extern string Aac_ChannelLayout_GetString(const Aac_OutputChannel* const OutputC
         if ((size_t)OutputChannels[i]<Aac_OutputChannelPosition_Size)
             Value+=Aac_OutputChannelPosition[OutputChannels[i]];
         else
-            Value+=Ztring::ToZtring(OutputChannels[i]).To_UTF8();
+            Value+=To_Text(OutputChannels[i]);
         Value+=' ';
     }
     Value.resize(Value.size()-1);
@@ -435,7 +435,7 @@ string Aac_ChannelLayout_GetString(int8u ChannelLayout, bool IsMpegh3da=false, b
     {
         if (IsTip)
             return {};
-        return "ChannelLayout"+Ztring::ToZtring(ChannelLayout).To_UTF8();
+        return "ChannelLayout"+To_Text(ChannelLayout);
     }
 
     // Compute start/end in Aac_ChannelLayout array
@@ -533,15 +533,15 @@ extern string Aac_ChannelMode_GetString(const Aac_OutputChannel* const OutputCha
     }
     else
     {
-        Value=Ztring::ToZtring(ChannelModes[0]).To_UTF8()+'.'+Ztring::ToZtring(ChannelModes[1]).To_UTF8();
+        Value=To_Text(ChannelModes[0])+'.'+To_Text(ChannelModes[1]);
         if (ChannelModes[2] || ChannelModes[3])
         {
-             Value+='.'+Ztring::ToZtring(ChannelModes[2]).To_UTF8();
+             Value+='.'+To_Text(ChannelModes[2]);
              if (ChannelModes[3])
-                Value+='.'+Ztring::ToZtring(ChannelModes[3]).To_UTF8();
+                Value+='.'+To_Text(ChannelModes[3]);
         }
         if (ChannelModes[Aac_ChannelMode_Max])
-            Value+='+'+Ztring::ToZtring(ChannelModes[Aac_ChannelMode_Max]).To_UTF8();
+            Value+='+'+To_Text(ChannelModes[Aac_ChannelMode_Max]);
     }
     return Value;
 }
@@ -552,7 +552,7 @@ extern string Aac_ChannelMode_GetString(int8u ChannelLayout, bool IsMpegh3da=fal
     if (ChannelLayout==1)
         return "M";
     if (ChannelLayout>=(IsMpegh3da?Aac_Channels_Size:Aac_Channels_Size_Usac))
-        return "ChannelLayout"+Ztring::ToZtring(ChannelLayout).To_UTF8();
+        return "ChannelLayout"+To_Text(ChannelLayout);
 
     // Compute start/end in Aac_ChannelLayout array
     int Aac_ChannelLayout_Start=0;
@@ -631,7 +631,7 @@ void File_Aac::AudioSpecificConfig (size_t End)
     size_t  Start=Data_BS_Remain();
     Element_Begin1("AudioSpecificConfig");
     GetAudioObjectType(audioObjectType,                         "audioObjectType");
-    Infos["CodecID"].From_Number(audioObjectType);
+    Infos["CodecID"]=Variant(audioObjectType);
     Get_S1 (4, sampling_frequency_index,                        "samplingFrequencyIndex"); Param_Info1C(sampling_frequency_index<Aac_sampling_frequency_Size, Aac_sampling_frequency[sampling_frequency_index]);
     if (sampling_frequency_index==0xF)
     {
@@ -873,11 +873,11 @@ void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u 
     {
         if (audioObjectType==(int8u)-1)
             return; //All data is not yet available
-        std::map<std::string, Ztring>::const_iterator i=Infos.find("Format_Settings_SBR");
+        std::map<std::string, Variant>::const_iterator i=Infos.find("Format_Settings_SBR");
         if (i!=Infos.end())
         {
             sbrData=true;
-            sbrPresentFlag=i->second.find(__T("Yes"))!=string::npos;
+            sbrPresentFlag=i->second.Text_Contains("Yes");
         }
         else
         {
@@ -888,7 +888,7 @@ void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u 
         if (i!=Infos.end())
         {
             psData=true;
-            psPresentFlag=i->second.find(__T("Yes"))!=string::npos;
+            psPresentFlag=i->second.Text_Contains("Yes");
         }
         else
         {
@@ -900,20 +900,20 @@ void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u 
         audioObjectType=audioObjectType_;
 
     if (Frequency_b)
-        Infos["SamplingRate"].From_Number(Frequency_b);
-    Infos["Format"].From_UTF8(Aac_Format(audioObjectType));
-    Infos["Format_Profile"].From_UTF8(Aac_Format_Profile(audioObjectType));
-    Infos["Codec"].From_UTF8(Aac_audioObjectType(audioObjectType));
+        Infos["SamplingRate"]=Variant(Frequency_b);
+    Infos["Format"]=Aac_Format(audioObjectType);
+    Infos["Format_Profile"]=Aac_Format_Profile(audioObjectType);
+    Infos["Codec"]=Aac_audioObjectType(audioObjectType);
     if (channelConfiguration && channelConfiguration!=(int8u)-1 && !FromIamf)
     {
-        Infos["Channel(s)"].From_UTF8(Aac_Channels_GetString(channelConfiguration));
-        Infos["ChannelPositions"].From_UTF8(Aac_ChannelConfiguration_GetString(channelConfiguration));
-        Infos["ChannelPositions/String2"].From_UTF8(Aac_ChannelConfiguration2_GetString(channelConfiguration));
-        Infos["ChannelLayout"].From_UTF8(Aac_ChannelLayout_GetString(channelConfiguration));
+        Infos["Channel(s)"]=Aac_Channels_GetString(channelConfiguration);
+        Infos["ChannelPositions"]=Aac_ChannelConfiguration_GetString(channelConfiguration);
+        Infos["ChannelPositions/String2"]=Aac_ChannelConfiguration2_GetString(channelConfiguration);
+        Infos["ChannelLayout"]=Aac_ChannelLayout_GetString(channelConfiguration);
     }
     else if (audioObjectType_==42 && Conf.IFrameParsed && Conf.numOutChannels &&!FromIamf)
     {
-        Infos["Channel(s)"].From_Number(Conf.numOutChannels);
+        Infos["Channel(s)"]=Variant(Conf.numOutChannels);
     }
 
     if (sbrPresentFlag || !Infos["Format_Settings_SBR"].empty())
@@ -922,25 +922,25 @@ void File_Aac::AudioSpecificConfig_OutOfBand (int64s sampling_frequency_, int8u 
         int32u SamplingRate=(extension_sampling_frequency_index==(int8u)-1)?(((int32u)Frequency_b)*2):extension_sampling_frequency;
         if (SamplingRate)
         {
-            const Ztring SamplingRate_Previous = Infos["SamplingRate"];
-            Infos["SamplingRate"].From_Number(SamplingRate, 10);
+            const string SamplingRate_Previous = Infos["SamplingRate"].To_UTF8();
+            Infos["SamplingRate"]=SamplingRate;
             if (MediaInfoLib::Config.LegacyStreamDisplay_Get())
             {
                 Infos["Format_Profile"]=Format_Profile_Sbr(false, true);
-                Infos["SamplingRate"]+=__T(" / ")+SamplingRate_Previous;
+                Infos["SamplingRate"].Text_Add(" / "+SamplingRate_Previous);
             }
         }
         Infos["Format_Settings"]=sbrData?__T("Explicit"):__T("NBC"); // "Not Backward Compatible"
         Infos["Format_Settings_SBR"]=sbrData?__T("Yes (Explicit)"):__T("Yes (NBC)"); // "Not Backward Compatible"
-        Infos["Codec"]=Ztring().From_UTF8(Aac_audioObjectType(audioObjectType))+__T("-SBR");
+        Infos["Codec"]=Text_FromUTF8(Aac_audioObjectType(audioObjectType), Unlimited)+"-SBR";
     }
     else if (sbrData)
-        Infos["Format_Settings_SBR"]=__T("No (Explicit)");
+        Infos["Format_Settings_SBR"]="No (Explicit)";
 
     if (psPresentFlag || !Infos["Format_Settings_PS"].empty())
-        FillInfosHEAACv2(psData ? __T("Explicit") : __T("NBC")); // "Not Backward Compatible");
+        FillInfosHEAACv2(psData ? "Explicit" : "NBC"); // "Not Backward Compatible");
     else if (psData)
-        Infos["Format_Settings_PS"]=__T("No (Explicit)");
+        Infos["Format_Settings_PS"]="No (Explicit)";
 }
 
 //---------------------------------------------------------------------------
@@ -1452,9 +1452,9 @@ void File_Aac::adif_header()
             Fill(Stream_Audio, StreamPos, Audio_MuxingMode, "ADIF");
         if (num_program_config_elements==0) //Easy to fill only if 1 audio stream
         {
-            Infos["BitRate_Mode"].From_UTF8(bitstream_type?"VBR":"CBR");
+            Infos["BitRate_Mode"]=bitstream_type?"VBR":"CBR";
             if (bitrate>0)
-                Infos[bitstream_type?"BitRate_Maximum":"BitRate"].From_Number(bitrate);
+                Infos[bitstream_type?"BitRate_Maximum":"BitRate"]=Variant(bitrate);
         }
     FILLING_END();
 }
@@ -1542,21 +1542,21 @@ void File_Aac::adts_fixed_header()
     FILLING_BEGIN();
         if (Infos["Format"].empty())
         {
-            Infos_General["Format"].From_UTF8("ADTS");
+            Infos_General["Format"]="ADTS";
 
-            Infos["Format"].From_UTF8("AAC");
-            Infos["Format_Version"].From_UTF8(id?"Version 2":"Version 4");
-            Infos["Format_Profile"].From_UTF8(Aac_Format_Profile(audioObjectType));
-            Infos["CodecID"].From_Number(audioObjectType);
-            Infos["Codec"].From_UTF8(Aac_audioObjectType(audioObjectType));
+            Infos["Format"]="AAC";
+            Infos["Format_Version"]=id?"Version 2":"Version 4";
+            Infos["Format_Profile"]=Aac_Format_Profile(audioObjectType);
+            Infos["CodecID"]=Variant(audioObjectType);
+            Infos["Codec"]=Aac_audioObjectType(audioObjectType);
             if (Frequency_b)
-                Infos["SamplingRate"].From_Number(Frequency_b);
-            Infos["Channel(s)"].From_UTF8(Aac_Channels_GetString(channelConfiguration));
-            Infos["ChannelPositions"].From_UTF8(Aac_ChannelConfiguration_GetString(channelConfiguration));
-            Infos["ChannelPositions/String2"].From_UTF8(Aac_ChannelConfiguration2_GetString(channelConfiguration));
-            Infos["ChannelLayout"].From_UTF8(Aac_ChannelLayout_GetString(channelConfiguration));
+                Infos["SamplingRate"]=Variant(Frequency_b);
+            Infos["Channel(s)"]=Aac_Channels_GetString(channelConfiguration);
+            Infos["ChannelPositions"]=Aac_ChannelConfiguration_GetString(channelConfiguration);
+            Infos["ChannelPositions/String2"]=Aac_ChannelConfiguration2_GetString(channelConfiguration);
+            Infos["ChannelLayout"]=Aac_ChannelLayout_GetString(channelConfiguration);
             if (IsSub)
-                Infos["MuxingMode"].From_UTF8("ADTS");
+                Infos["MuxingMode"]="ADTS";
             ChannelCount_Temp=Aac_Channels_Get(channelConfiguration);
         }
     FILLING_ELSE();

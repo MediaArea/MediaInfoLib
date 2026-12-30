@@ -29,8 +29,8 @@ public :
     ~Export_EbuCorePlus ();
 
     //Input
-    ZenLib::Ztring Transform(MediaInfo_Internal &MI);
-    ZenLib::Ztring Transform(std::vector<MediaInfo_Internal*> &MIs);
+    std::string Transform(MediaInfo_Internal &MI);
+    std::string Transform(std::vector<MediaInfo_Internal*> &MIs);
 };
 
 /// @brief True if the current output (Inform option) is EBUCore+

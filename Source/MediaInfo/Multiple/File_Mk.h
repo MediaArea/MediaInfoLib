@@ -366,7 +366,7 @@ private :
     void Segment_Tags_Tag_SimpleTag_TagString();
     void Segment_Tags_Tag_SimpleTag_TagBinary(){Skip_XX(Element_Size, "Data");};
     void Segment_Tags_Tag_SimpleTag_Assign();
-    void Segment_Tags_Tag_Fill(stream_t StreamKind, size_t StreamPos, const std::map<Ztring, Ztring>& Items);
+    void Segment_Tags_Tag_Fill(stream_t StreamKind, size_t StreamPos, const std::map<std::string, std::string>& Items);
 
     // Extra
     hdr                                 HDR;
@@ -399,7 +399,7 @@ private :
         int64u                  ContentCompAlgo;
         size_t                  ContentCompSettings_Buffer_Size;
         int8u*                  ContentCompSettings_Buffer;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         int64u                  TrackDefaultDuration;
         std::map<int64u, int64u> Segment_Cluster_BlockGroup_BlockDuration_Counts;
         int64u                  PixelCropBottom;
@@ -415,7 +415,7 @@ private :
             float64 Roll{};
         } Projection;
         struct block_addition {
-            Ztring Title;
+            std::string Title;
             File__Analyze* Parser = nullptr;
         };
         std::map<int64u, block_addition> BlockAdditions;
@@ -471,10 +471,10 @@ private :
     float64  Float_Get();
     void     Float_Info();
 
-    Ztring   UTF8_Get();
+    std::string   UTF8_Get();
     void     UTF8_Info();
 
-    Ztring   String_Get();
+    std::string   String_Get();
     void     String_Info();
 
     //Temp - TrackEntry
@@ -482,7 +482,7 @@ private :
     size_t   CodecPrivate_Size{};
     void     CodecPrivate_Manage();
     void     Audio_Manage();
-    Ztring   CodecID;
+    std::string   CodecID;
     infocodecid_format_t InfoCodecID_Format_Type{};
     void     CodecID_Manage();
     int64u   TrackType{};
@@ -531,7 +531,7 @@ private :
                     TagBlockAddIDValue < c.TagBlockAddIDValue);
         }
     };
-    typedef std::map<Ztring, Ztring> tagspertrack;
+    typedef std::map<std::string, std::string> tagspertrack;
     typedef std::map<tagid, tagspertrack> tags;
     struct tag {
         std::vector<int64u> TagTrackUIDs;
@@ -541,8 +541,8 @@ private :
         std::vector<int64u> TagAttachmentUIDs;
         tagspertrack Items;
         struct title {
-            Ztring Language; // Empty is undetermined
-            Ztring Value;
+            std::string Language; // Empty is undetermined
+            std::string Value;
         };
         std::vector<title> Titles; // TITLE tags at the first level, with their language
     };
@@ -550,11 +550,11 @@ private :
     tags    Segment_Tags_Tag_Items; // Per target
     std::map<int64u, tagspertrack> Segment_Tags_Tag_Items_Editions; // Per EditionUID
     std::map<int64u, tagspertrack> Segment_Tags_Tag_Items_Attachments; // Per FileUID
-    std::map<int64u, Ztring> Segment_Tags_Tag_Titles_Tracks; // Per TrackUID, TITLE tag in the undetermined language, equivalent to the Name element
-    std::map<int64u, Ztring> Segment_Tags_Tag_Titles_Attachments; // Per FileUID, TITLE tag in the undetermined language, equivalent to the FileDescription element
-    std::map<int64u, std::map<Ztring, Ztring> > Segment_Tags_Tag_Titles_Chapters; // Per ChapterUID and language, TITLE tag equivalent to the ChapString element in this language
-    Ztring  Segment_Tags_Tag_SimpleTag_TagString_Value;
-    Ztring  Segment_Tags_Tag_SimpleTag_Language; // Of the SimpleTag at the first level
+    std::map<int64u, std::string> Segment_Tags_Tag_Titles_Tracks; // Per TrackUID, TITLE tag in the undetermined language, equivalent to the Name element
+    std::map<int64u, std::string> Segment_Tags_Tag_Titles_Attachments; // Per FileUID, TITLE tag in the undetermined language, equivalent to the FileDescription element
+    std::map<int64u, std::map<std::string, std::string> > Segment_Tags_Tag_Titles_Chapters; // Per ChapterUID and language, TITLE tag equivalent to the ChapString element in this language
+    std::string  Segment_Tags_Tag_SimpleTag_TagString_Value;
+    std::string  Segment_Tags_Tag_SimpleTag_Language; // Of the SimpleTag at the first level
     bool    Segment_Tags_Tag_SimpleTag_HasLanguageBCP47{};
     size_t  Segment_Tags_Tag_SimpleTag_Title_Pos{(size_t)-1};
     string  AttachedFile_FileName;
@@ -581,8 +581,8 @@ private :
     //Chapters
     struct chapterdisplay
     {
-        Ztring ChapLanguage;
-        Ztring ChapString;
+        std::string ChapLanguage;
+        std::string ChapString;
         bool HasChapLanguageIETF{};
     };
     struct chapteratom
@@ -643,7 +643,7 @@ private :
     bool                Probe_IsWaitingForCues{};
     bool                Probe_IsRunning{};
     bool                Probe_MustSynchronize{}; //A cluster is searched from the position of the jump, which is in the middle of a cluster if not from Cues
-    std::vector<Ztring> Segment_Tag_SimpleTag_TagNames;
+    std::vector<std::string> Segment_Tag_SimpleTag_TagNames;
     int64u Segment_Cluster_BlockGroup_BlockDuration_Value{};
     int64u Segment_Cluster_BlockGroup_BlockDuration_TrackNumber{};
     int64u Segment_Cluster_BlockGroup_Block_TimeCode{(int64u)-1}; //Time stamp of the block of the block group, only for a track with block additions

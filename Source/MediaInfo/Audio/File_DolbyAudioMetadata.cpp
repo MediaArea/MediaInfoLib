@@ -218,7 +218,7 @@ void File_DolbyAudioMetadata::Read_Buffer_Continue()
     {
         Element_Begin1("metadata_segment");
         int8u metadata_segment_id;
-        Get_L1 (metadata_segment_id,                            "metadata_segment_id"); Element_Info1(Ztring::ToZtring(metadata_segment_id));
+        Get_L1 (metadata_segment_id,                            "metadata_segment_id"); Element_Info1(To_Text(metadata_segment_id));
         Element_Info1C(metadata_segment_id<metadata_segment_Name_Size && metadata_segment_Name[metadata_segment_id], metadata_segment_Name[metadata_segment_id]);
         if (!metadata_segment_id)
         {
@@ -266,7 +266,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
     Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata", "Yes");
 
     //Parsing
-    Ztring content_creation_tool;
+    string content_creation_tool;
     int32u content_creation_tool_version, first_action_time_SS;
     int8u warp_mode, frames_per_second, downmix_type_5to2, phaseshift_90deg_5to2, first_action_time_HH, first_action_time_MM;
     Skip_String(32,                                             "reserved");
@@ -301,11 +301,11 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
     Element_End0();
     Element_End0();
     FILLING_BEGIN()
-        Ztring Version=__T("Version ")
-            +Ztring::ToZtring(content_creation_tool_version>>16)+__T('.')
-            +Ztring::ToZtring((content_creation_tool_version>>8)&0xFF)+__T('.')
-            +Ztring::ToZtring(content_creation_tool_version&0xFF);
-        Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Encoded_Application", content_creation_tool+__T(", ")+Version);
+        string Version="Version "
+            +To_Text(content_creation_tool_version>>16)+'.'
+            +To_Text((content_creation_tool_version>>8)&0xFF)+'.'
+            +To_Text(content_creation_tool_version&0xFF);
+        Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Encoded_Application", content_creation_tool+", "+Version);
         string Downmix_5to2;
         if (downmix_type_5to2 && downmix_type_5to2<downmix_type_5to2_Size)
             Downmix_5to2=downmix_type_5to2_Values[downmix_type_5to2];
@@ -317,17 +317,17 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Metadata_Segment()
         }
         Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5to2", Downmix_5to2);
         if (warp_mode!=4) // Avoid "Not indicated"
-            Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5.1.x", warp_mode<warp_mode_Name_Size?warp_mode_Name[warp_mode]:Ztring().ToZtring(warp_mode).To_UTF8().c_str());
+            Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata Downmix_5.1.x", warp_mode<warp_mode_Name_Size?string(warp_mode_Name[warp_mode]?warp_mode_Name[warp_mode]:""):To_Text(warp_mode));
         if (frames_per_second && frames_per_second<frames_per_second_Size)
         {
-            Ztring FrameRate; FrameRate.From_Number(frames_per_second_Values[frames_per_second]);
+            string FrameRate=To_Text(frames_per_second_Values[frames_per_second]);
             Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate", FrameRate);
-            FrameRate+=__T(" FPS");
+            FrameRate+=" FPS";
             switch (frames_per_second)
             {
                 case 4:
                 case 5:
-                    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate/String", FrameRate+(frames_per_second==4?__T(" DF"):__T(" NDF")));
+                    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate/String", FrameRate+(frames_per_second==4?" DF":" NDF"));
                     Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata AssociatedVideo_FrameRate_DropFrame", frames_per_second==4?"Yes":"No");
                     break;
                 default:
@@ -374,7 +374,7 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
         Skip_S1(7,                                              "reserved");
         Get_SB (   auto_trim,                                   "auto_trim");
         BS_End();
-        string FieldPrefix="Dolby_Atmos_Metadata TrimMode TrimMode"+Ztring::ToZtring(cfg).To_UTF8()+'i';
+        string FieldPrefix="Dolby_Atmos_Metadata TrimMode TrimMode"+To_Text(cfg)+'i';
         Fill(Stream_Audio, 0, FieldPrefix.c_str(), auto_trim?"Automatic":"Manual");
         TrimAutoSet.set(auto_trim);
         if (auto_trim)
@@ -414,21 +414,21 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
             {
                 Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Center").c_str(), center_trim);
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Center").c_str(), "N NTY");
-                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Center/String").c_str(), Ztring::ToZtring(center_trim, 2)+__T(" dB"));
+                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Center/String").c_str(), To_Text(center_trim, 2)+" dB");
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Center/String").c_str(), "Y NTN");
             }
             if (surround_trim)
             {
                 Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Surround").c_str(), surround_trim);
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Surround").c_str(), "N NTY");
-                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Surround/String").c_str(), Ztring::ToZtring(surround_trim, 2)+__T(" dB"));
+                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Surround/String").c_str(), To_Text(surround_trim, 2)+" dB");
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Surround/String").c_str(), "Y NTN");
             }
             if (height_trim)
             {
                 Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Height").c_str(), height_trim);
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Height").c_str(), "N NTY");
-                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Height/String").c_str(), Ztring::ToZtring(height_trim, 2)+__T(" dB"));
+                Fill(Stream_Audio, 0, (FieldPrefix+" Trim_Height/String").c_str(), To_Text(height_trim, 2)+" dB");
                 Fill_SetOptions(Stream_Audio, 0, (FieldPrefix+" Trim_Height/String").c_str(), "Y NTN");
             }
             if (frontback_balance_ohfl_amount)
@@ -448,22 +448,21 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
         }
         Element_End0();
     }
-    ZtringList List;
-    List.Separator_Set(0, __T(" / "));
+    vector<string> List;
     if (TrimAutoSet[0])
-        List.push_back(__T("Manual"));
+        List.push_back("Manual");
     if (TrimAutoSet[1])
     {
-        List.push_back(__T("Automatic"));
+        List.push_back("Automatic");
         if (!TrimAutoSet[0])
         {
             for (int cfg=0; cfg<9; cfg++)
             {
-                Fill_SetOptions(Stream_Audio, 0, (string("Dolby_Atmos_Metadata TrimMode TrimMode")+Ztring::ToZtring(cfg).To_UTF8()+'i').c_str(), "N NTY");
+                Fill_SetOptions(Stream_Audio, 0, (string("Dolby_Atmos_Metadata TrimMode TrimMode")+To_Text(cfg)+'i').c_str(), "N NTY");
             }
         }
     }
-    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata TrimMode", List.Read(), true);
+    Fill(Stream_Audio, 0, "Dolby_Atmos_Metadata TrimMode", Text_Join(List), true);
 
     if (object_count)
     {
@@ -478,9 +477,9 @@ void File_DolbyAudioMetadata::Dolby_Atmos_Supplemental_Metadata_Segment()
             /*
             if (trim_bypass<2)
             {
-                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+Ztring::ToZtring(obj).To_UTF8()).c_str(), trim_bypass_Name[trim_bypass]);
-                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+Ztring::ToZtring(obj).To_UTF8()+" TrimApplied").c_str(), trim_bypass?"Yes":"No");
-                Fill_SetOptions(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+Ztring::ToZtring(obj).To_UTF8()+" TrimApplied").c_str(), "N NTY");
+                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+To_Text(obj)).c_str(), trim_bypass_Name[trim_bypass]);
+                Fill(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+To_Text(obj)+" TrimApplied").c_str(), trim_bypass?"Yes":"No");
+                Fill_SetOptions(Stream_Audio, 0, ("Dolby_Atmos_Metadata Objects Object"+To_Text(obj)+" TrimApplied").c_str(), "N NTY");
             }
             */
             Element_End0();
@@ -526,27 +525,22 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
         return;
 
     auto TransportEmpty = In.Retrieve_IsEmpty(Stream_Audio, 0, "Transport0");
-    ZtringList TrackUID_Pos;
-    TrackUID_Pos.Separator_Set(0, " + ");
     static const auto BinauralRenderMode_String=" BinauralRenderMode";
     static const auto LinkedTo_TrackUID_Pos_String=" LinkedTo_TrackUID_Pos";
     static const auto TrackUID_String="TrackUID";
 
     for (size_t TrackIndex=0; TrackIndex<BinauralRenderModes.size(); TrackIndex++)
     {
-        if (TransportEmpty)
-            TrackUID_Pos.Write(Ztring().From_Number(TrackIndex)); // Fallback
-        else
-        {
-            TrackUID_Pos.Write(In.Retrieve(Stream_Audio, 0, ("Transport0 TrackIndex"+to_string(TrackIndex)+LinkedTo_TrackUID_Pos_String).c_str()));
-            if (TrackUID_Pos.empty())
-                TrackUID_Pos.Write(Ztring().From_Number(TrackIndex)); // Fallback
-        }
+        vector<string> TrackUID_Pos;
+        if (!TransportEmpty)
+            TrackUID_Pos=Text_Split_Quotes(In.Retrieve_Value(Stream_Audio, 0, ("Transport0 TrackIndex"+to_string(TrackIndex)+LinkedTo_TrackUID_Pos_String).c_str()).To_UTF8(), " + ");
+        if (TrackUID_Pos.empty())
+            TrackUID_Pos.push_back(To_Text(TrackIndex)); // Fallback
         auto binaural_render_mode=BinauralRenderModes[TrackIndex];
-        auto BinauralRenderMode=binaural_render_mode<binaural_render_mode_Name_Size?Ztring().From_UTF8(binaural_render_mode_Name[binaural_render_mode]):Ztring().ToZtring(binaural_render_mode).To_UTF8().c_str();
+        const string BinauralRenderMode=binaural_render_mode<binaural_render_mode_Name_Size?string(binaural_render_mode_Name[binaural_render_mode]):To_Text(binaural_render_mode);
         for (const auto& Pos : TrackUID_Pos)
         {
-            string Name=TrackUID_String+Pos.To_UTF8();
+            string Name=TrackUID_String+Pos;
             if (In.Retrieve_IsEmpty(Stream_Audio, 0, Name.c_str()))
                 In.Fill(Stream_Audio, 0, Name.c_str(), "Yes");
             Name+=BinauralRenderMode_String;
@@ -557,27 +551,23 @@ void File_DolbyAudioMetadata::Merge(File__Analyze& In, size_t /*StreamPos*/)
     int64u NumberOfObjects=In.Retrieve_Value(Stream_Audio, 0, "NumberOfObjects");
     for (size_t i=0; i<NumberOfObjects; i++)
     {
-        string Name="Object"+Ztring::ToZtring(i).To_UTF8();
-        const Ztring& LinkedTos=In.Retrieve(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str());
-        ZtringList LinkedToList;
-        LinkedToList.Separator_Set(0, " + ");
-        LinkedToList.Write(LinkedTos);
+        string Name="Object"+To_Text(i);
+        const vector<string> LinkedToList=Text_Split_Quotes(In.Retrieve_Value(Stream_Audio, 0, (Name+LinkedTo_TrackUID_Pos_String).c_str()).To_UTF8(), " + ");
         if (In.Retrieve_IsEmpty(Stream_Audio, 0, Name.c_str()))
             In.Fill(Stream_Audio, 0, Name.c_str(), "Yes");
         Name+=BinauralRenderMode_String;
-        ZtringList BinauralRenderModes;
-        set<Ztring> BinauralRenderMode_Diffs;
-        BinauralRenderModes.Separator_Set(0, " + ");
+        vector<string> BinauralRenderModes;
+        set<string> BinauralRenderMode_Diffs;
         for (size_t i=0; i<LinkedToList.size(); i++)
         {
-            const auto& LinkedTo=LinkedToList[i].To_UTF8();
-            const Ztring& BinauralRenderMode=In.Retrieve(Stream_Audio, 0, (TrackUID_String+LinkedTo+BinauralRenderMode_String).c_str());
+            const auto& LinkedTo=LinkedToList[i];
+            const string BinauralRenderMode=In.Retrieve_Value(Stream_Audio, 0, (TrackUID_String+LinkedTo+BinauralRenderMode_String).c_str()).To_UTF8();
             BinauralRenderModes.push_back(BinauralRenderMode);
             BinauralRenderMode_Diffs.insert(BinauralRenderMode);
         }
         if (BinauralRenderMode_Diffs.size()==1)
             BinauralRenderModes.resize(1);
-        In.Fill(Stream_Audio, 0, Name.c_str(), BinauralRenderModes.Read());
+        In.Fill(Stream_Audio, 0, Name.c_str(), Text_Join(BinauralRenderModes, " + "));
     }
 }
 

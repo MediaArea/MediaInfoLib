@@ -1028,24 +1028,25 @@ void File_Ttml::Read_Buffer_Continue()
                 ContentUtf8+=printer.CStr();
                 while (!ContentUtf8.empty() && (ContentUtf8[ContentUtf8.size()-1]=='\r' || ContentUtf8[ContentUtf8.size()-1]=='\n'))
                     ContentUtf8.resize(ContentUtf8.size()-1);
-                Ztring Content; Content.From_UTF8(ContentUtf8.c_str());
+                string Content=Text_FromUTF8(ContentUtf8.c_str());
 
                 Frame_Count_NotParsedIncluded=Frame_Count;
                 EVENT_BEGIN (Global, SimpleText, 0)
+                    const string EndOfLine=Variant(EOL).To_UTF8();
                     //Hack: remove "p", "span", "br"
-                    Content.FindAndReplace(__T("\r"), Ztring(), 0, ZenLib::Ztring_Recursive);
-                    Content.FindAndReplace(__T("\n"), Ztring(), 0, ZenLib::Ztring_Recursive);
+                    Text_Replace_All(Content, "\r", string());
+                    Text_Replace_All(Content, "\n", string());
                     for (;;)
                     {
-                        size_t Span_Begin=Content.find(__T("<p"));
+                        size_t Span_Begin=Content.find("<p");
                         if (Span_Begin==string::npos)
                             break;
                         
-                        size_t Span_End=Content.find(__T('>'), Span_Begin+5);
+                        size_t Span_End=Content.find('>', Span_Begin+5);
                         if (Span_End==string::npos)
                             break;
 
-                        size_t ShlashSpan_Begin=Content.find(__T("</p>"), Span_End+1);
+                        size_t ShlashSpan_Begin=Content.find("</p>", Span_End+1);
                         if (ShlashSpan_Begin==string::npos)
                             break;
 
@@ -1054,26 +1055,26 @@ void File_Ttml::Read_Buffer_Continue()
                     }
                     for (;;)
                     {
-                        size_t Span_Begin=Content.find(__T("<span"));
+                        size_t Span_Begin=Content.find("<span");
                         if (Span_Begin==string::npos)
                             break;
                         
-                        size_t Span_End=Content.find(__T('>'), Span_Begin+5);
+                        size_t Span_End=Content.find('>', Span_Begin+5);
                         if (Span_End==string::npos)
                             break;
 
-                        size_t ShlashSpan_Begin=Content.find(__T("</span>"), Span_End+1);
+                        size_t ShlashSpan_Begin=Content.find("</span>", Span_End+1);
                         if (ShlashSpan_Begin==string::npos)
                             break;
 
                         Content.erase(ShlashSpan_Begin, 7);
                         Content.erase(Span_Begin, Span_End-Span_Begin+1);
                     }
-                    Content.FindAndReplace(__T("<br>"), EOL, 0, ZenLib::Ztring_Recursive);
-                    Content.FindAndReplace(__T("<br/>"), EOL, 0, ZenLib::Ztring_Recursive);
-                    Content.FindAndReplace(__T("<br />"), EOL, 0, ZenLib::Ztring_Recursive);
+                    Text_Replace_All(Content, "<br>", EndOfLine);
+                    Text_Replace_All(Content, "<br/>", EndOfLine);
+                    Text_Replace_All(Content, "<br />", EndOfLine);
 
-                    std::wstring Content_Unicode{ Content.To_Unicode() };
+                    std::wstring Content_Unicode{ Variant(Content).To_Unicode() };
                     Event.DTS=DTS_Begin;
                     Event.PTS=Event.DTS;
                     Event.DUR=DTS_End-DTS_Begin;

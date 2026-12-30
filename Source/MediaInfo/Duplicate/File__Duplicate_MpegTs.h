@@ -27,10 +27,10 @@ class File__Duplicate_MpegTs : public File__Duplicate__Base
 {
 public :
     //Constructor/Destructor
-    File__Duplicate_MpegTs(const Ztring &Target);
+    File__Duplicate_MpegTs(const std::string &Target);
 
     //Set
-    bool   Configure (const Ztring &Value, bool ToRemove);
+    bool   Configure (const std::string &Value, bool ToRemove);
 
     //Write
     bool   Write (int16u PID, const int8u* ToAdd=NULL, size_t ToAdd_Size=0);

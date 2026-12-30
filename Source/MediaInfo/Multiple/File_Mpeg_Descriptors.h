@@ -37,12 +37,12 @@ struct complete_stream
     //Global
     int16u transport_stream_id; //The processed transport_stream_id
     bool   transport_stream_id_IsValid; //The processed transport_stream_id
-    Ztring original_network_name;
-    Ztring network_name;
-    Ztring Duration_Start;
-    Ztring Duration_End;
+    std::string original_network_name;
+    std::string network_name;
+    std::string Duration_Start;
+    std::string Duration_End;
     bool   Duration_End_IsUpdated;
-    std::map<Ztring, Ztring> TimeZones; //Key is country code
+    std::map<std::string, std::string> TimeZones; //Key is country code
 #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
     class service_desc_holder
     {
@@ -82,17 +82,17 @@ struct complete_stream
 #endif
     {
         bool HasChanged;
-        std::map<std::string, Ztring> Infos;
+        std::map<std::string, Variant> Infos;
         struct program 
 #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
             : public service_desc_holder
 #endif
         {
             bool HasChanged;
-            std::map<std::string, Ztring> Infos;
-            std::map<std::string, Ztring> ExtraInfos_Content;
-            std::map<std::string, Ztring> ExtraInfos_Option;
-            std::map<Ztring, Ztring> EPGs;
+            std::map<std::string, Variant> Infos;
+            std::map<std::string, Variant> ExtraInfos_Content;
+            std::map<std::string, Variant> ExtraInfos_Option;
+            std::map<std::string, std::string> EPGs;
             std::vector<int16u> elementary_PIDs;
             size_t StreamPos; //Stream_Menu
             int32u registration_format_identifier;
@@ -113,16 +113,16 @@ struct complete_stream
             {
                 struct event
                 {
-                    Ztring  start_time;
-                    Ztring  duration;
+                    std::string  start_time;
+                    std::string  duration;
                     struct short_event_
                     {
-                        Ztring  event_name;
-                        Ztring  text;
+                        std::string  event_name;
+                        std::string  text;
                     };
                     short_event_ short_event;
-                    Ztring  content;
-                    Ztring  running_status;
+                    std::string  content;
+                    std::string  running_status;
                 };
 
                 typedef std::map<int16u, event> events; //Key is event_id
@@ -254,7 +254,7 @@ struct complete_stream
         programs Programs; //Key is program_number
         std::vector<int16u> programs_List;
         size_t   Programs_NotParsedCount;
-        std::map<int8u, std::map<int32u, Ztring> > message_ids; //Key is message_id, langauge
+        std::map<int8u, std::map<int32u, std::string> > message_ids; //Key is message_id, langauge
 
 
         //Per IOD
@@ -333,13 +333,13 @@ struct complete_stream
         };
         typedef std::vector<table_id*>              table_ids;
         table_ids                                   Table_IDs; //Key is table_id
-        std::map<std::string, Ztring>               Infos;
-        std::map<std::string, Ztring>               Infos_Option;
+        std::map<std::string, Variant>               Infos;
+        std::map<std::string, Variant>               Infos_Option;
         #if defined(MEDIAINFO_TELETEXT_YES)
             std::map<int16u, File__Analyze::teletext> Teletexts; //Key is teletext_magazine_number;
         #endif
         #if MEDIAINFO_TRACE
-            Ztring Element_Info1;
+            std::string Element_Info1;
         #endif //MEDIAINFO_TRACE
         stream_t                                    StreamKind;
         stream_t                                    StreamKind_FromDescriptor;
@@ -558,7 +558,7 @@ struct complete_stream
     int8u GPS_UTC_offset;
     struct source 
     {
-        std::map<int16u, Ztring> texts;
+        std::map<int16u, std::string> texts;
         struct atsc_epg_block
         {
             struct event 
@@ -567,9 +567,9 @@ struct complete_stream
 #endif
             {
                 int32u  start_time;
-                Ztring  duration;
-                Ztring  title;
-                std::map<int16u, Ztring> texts;
+                std::string  duration;
+                std::string  title;
+                std::map<int16u, std::string> texts;
 
                 event() : start_time((int32u)-1)
                 {}
@@ -616,7 +616,7 @@ struct complete_stream
     size_t                                              Config_File_Duplicate_Get_AlwaysNeeded_Count;
     std::vector<File__Duplicate_MpegTs*>                Duplicates_Speed;
     std::vector<std::vector<File__Duplicate_MpegTs*> >  Duplicates_Speed_FromPID;
-    std::map<const String, File__Duplicate_MpegTs*>     Duplicates;
+    std::map<const std::string, File__Duplicate_MpegTs*>     Duplicates;
     bool File__Duplicate_Get_From_PID (int16u pid) const
     {
         if (Duplicates_Speed_FromPID.empty())
@@ -656,7 +656,7 @@ struct complete_stream
             delete Streams[StreamID]; //Streams[StreamID]=NULL;
 
         #if MEDIAINFO_DUPLICATE
-        std::map<const String, File__Duplicate_MpegTs*>::iterator Duplicates_Temp=Duplicates.begin();
+        std::map<const std::string, File__Duplicate_MpegTs*>::iterator Duplicates_Temp=Duplicates.begin();
         while (Duplicates_Temp!=Duplicates.end())
         {
             delete Duplicates_Temp->second; //Duplicates_Temp->second=NULL
@@ -883,12 +883,12 @@ private :
     void CUEI_02();
 
     //Helpers
-    void ATSC_multiple_string_structure(Ztring &Value, const char* Info);
-    void Get_DVB_Text(int64u Size, int32u LanguageCode, Ztring &Value, const char* Info);
-    void Skip_DVB_Text(int64u Size, int32u LanguageCode, const char* Info) {Ztring Temp; Get_DVB_Text(Size, LanguageCode, Temp, Info);};
-    static Ztring TimeHHMM_BCD(int16u Time);
-    static Ztring Frequency_DVB__BCD(int32u Frequency);
-    static Ztring OrbitalPosition_DVB__BCD(int32u OrbitalPosition);
+    void ATSC_multiple_string_structure(std::string &Value, const char* Info);
+    void Get_DVB_Text(int64u Size, int32u LanguageCode, std::string &Value, const char* Info);
+    void Skip_DVB_Text(int64u Size, int32u LanguageCode, const char* Info) {std::string Temp; Get_DVB_Text(Size, LanguageCode, Temp, Info);};
+    static std::string TimeHHMM_BCD(int16u Time);
+    static std::string Frequency_DVB__BCD(int32u Frequency);
+    static std::string OrbitalPosition_DVB__BCD(int32u OrbitalPosition);
 };
 
 } //NameSpace

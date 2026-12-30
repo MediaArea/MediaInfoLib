@@ -107,12 +107,12 @@ void File_Teletext::Streams_Finish()
     if (Teletexts && !Teletexts->empty())
         for (std::map<int16u, teletext>::iterator Teletext=Teletexts->begin(); Teletext!=Teletexts->end(); ++Teletext)
         {
-            std::map<std::string, Ztring>::iterator Info_Format=Teletext->second.Infos.find("Format");
-            Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second==__T("Teletext"))?Stream_Other:Stream_Text);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID, Ztring::ToZtring(Teletext->first), true);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Ztring::ToZtring(Teletext->first), true);
+            std::map<std::string, Variant>::iterator Info_Format=Teletext->second.Infos.find("Format");
+            Stream_Prepare((Info_Format!=Teletext->second.Infos.end() && Info_Format->second=="Teletext")?Stream_Other:Stream_Text);
+            Fill(StreamKind_Last, StreamPos_Last, General_ID, Teletext->first, 10, true);
+            Fill(StreamKind_Last, StreamPos_Last, General_ID_String, Teletext->first, 10, true);
 
-            for (std::map<std::string, ZenLib::Ztring>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
+            for (std::map<std::string, Variant>::iterator Info=Teletext->second.Infos.begin(); Info!=Teletext->second.Infos.end(); ++Info)
             {
                 if (Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Info->first.c_str()))
                     Fill(StreamKind_Last, StreamPos_Last, Info->first.c_str(), Info->second);
@@ -122,7 +122,7 @@ void File_Teletext::Streams_Finish()
         for (streams::iterator Stream = Streams.begin(); Stream != Streams.end(); ++Stream)
         {
             Stream_Prepare(Stream->second.IsSubtitle?Stream_Text:Stream_Other);
-            Fill(StreamKind_Last, StreamPos_Last, General_ID, Ztring::ToZtring(Stream->first, 16));
+            Fill(StreamKind_Last, StreamPos_Last, General_ID, To_Text(Stream->first, 16));
             Fill(StreamKind_Last, StreamPos_Last, "Format", Stream->second.IsSubtitle?"Teletext Subtitle":"Teletext");
         }
 }
@@ -410,7 +410,7 @@ void File_Teletext::Header_Parse()
         Element_Info1(PT);
         Element_End0();
         PageNumber=(PT<<4)|PU;
-        Element_Info1(Ztring::ToZtring(PageNumber, 16));
+        Element_Info1(To_Text(PageNumber, 16));
 
         int8u S1=0, S2=0, S3=0, S4=0;
         Element_Begin1("Page sub-code 1");
@@ -551,7 +551,7 @@ void File_Teletext::Header_Parse()
             Element_Info1("Inhibit Display");
         if (C[11])
             Element_Info1("Magazine Serial");
-        Element_Info1(Ztring::ToZtring((X<<8)|PageNumber, 16)+__T(':')+Ztring().From_CC2(SubCode));
+        Element_Info1(To_Text((X<<8)|PageNumber, 16)+':'+To_Text_CC2(SubCode));
         Element_Info1(Y);
     #endif // MEDIAINFO_TRACE
 
@@ -605,7 +605,7 @@ void File_Teletext::Data_Parse()
             byte&=0x7F;
             if (byte<0x20)
                 byte=0x20;
-            Param_Info1(Ztring().From_UTF8((const char*)&byte, 1));
+            Param_Info1(Text_FromUTF8((const char*)&byte, 1));
             if (byte!=Stream.CC_Displayed_Values[Y][PosX] && (!C[7] || Y)) // C[7] is "Suppress Header", to be tested when Y==0
             {
                 wchar_t Uni;
@@ -685,11 +685,11 @@ void File_Teletext::Data_Parse()
         }
         else
         {
-            Element_Name(Ztring::ToZtring((X<<8)|PageNumber, 16)+__T(':')+Ztring().From_CC2(SubCode));
+            Element_Name1(To_Text((X<<8)|PageNumber, 16)+':'+To_Text_CC2(SubCode));
             Element_Info1(Y);
             if (Y<26)
             {
-                Element_Info1(Ztring().From_Unicode(Streams[(X<<8)|PageNumber].CC_Displayed_Values[Y]));
+                Element_Info1(Variant::From_Text(Streams[(X<<8)|PageNumber].CC_Displayed_Values[Y]).To_UTF8());
                 if (Y==0)
                 {
                     if (C[4])
@@ -725,7 +725,7 @@ void File_Teletext::HasChanged()
             for (size_t PosY=0; PosY<26; ++PosY)
             {
                 if (PosY)
-                    Content+=Ztring(EOL).To_Unicode().c_str();
+                    Content+=Variant(EOL).To_Unicode();
                 Content+=Stream.CC_Displayed_Values[PosY];
                 Row_Values[PosY]=Stream.CC_Displayed_Values[PosY].c_str();
             }

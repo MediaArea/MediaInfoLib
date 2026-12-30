@@ -85,8 +85,8 @@ private :
     FrameInfo frame_info_Current;
     int32u PosTiles{};
     hdr     HDR;
-    Ztring  maximum_content_light_level;
-    Ztring  maximum_frame_average_light_level;
+    std::string  maximum_content_light_level;
+    std::string  maximum_frame_average_light_level;
 };
 
 } //NameSpace

@@ -215,7 +215,7 @@ static ebuqc_item_id Place_Item_Get(MediaInfo_Internal &MI, stream_t StreamKind,
         StreamKind=Stream_General;
         StreamPos=0;
     }
-    return Place_Item_Get(StreamKind, MI.Get(StreamKind, StreamPos, __T("Format")).To_UTF8());
+    return Place_Item_Get(StreamKind, MI.Retrieve(StreamKind, StreamPos, "Format").To_UTF8());
 }
 
 #if MEDIAINFO_CONFORMANCE
@@ -301,11 +301,11 @@ static string Uuid_Create()
 //---------------------------------------------------------------------------
 static string DateTime_Now()
 {
-    Ztring DateTime; DateTime.Date_From_Seconds_1970((int32u)time(NULL));
-    DateTime.FindAndReplace(__T("UTC "), Ztring());
-    DateTime.FindAndReplace(__T(" "), __T("T"));
-    DateTime+=__T('Z');
-    return DateTime.To_UTF8();
+    string DateTime=To_Text_Date((int32u)time(NULL));
+    Text_Replace(DateTime, "UTC ", string());
+    Text_Replace(DateTime, " ", "T");
+    DateTime+='Z';
+    return DateTime;
 }
 
 //---------------------------------------------------------------------------
@@ -370,7 +370,7 @@ static string Location_Description(const conformance::location& Location)
             Result+=", ";
         const auto Value=[&](const string& Main, const string& Sub)
         {
-            string Text=IsHex?("0x"+Ztring::ToZtring(Ztring().From_UTF8(Main).To_int64u(), 16).To_UTF8()):Main;
+            string Text=IsHex?("0x"+To_Text(Variant::From_Text(Main).To_int64u(), 16)):Main;
             if (!Sub.empty())
                 Text+='.'+Sub;
             return Text;
@@ -430,7 +430,7 @@ static bool Message_IsMore(const ebuqc_message&)
 // Track of a stream: its ID, no Track (the whole file) if it has no ID
 static string Track_Get(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos)
 {
-    return MI.Get(StreamKind, StreamPos, __T("ID")).To_UTF8();
+    return MI.Retrieve(StreamKind, StreamPos, "ID").To_UTF8();
 }
 
 //---------------------------------------------------------------------------
@@ -449,7 +449,7 @@ void ebuqc_messages_reader::Get(MediaInfo_Internal &MI, stream_t StreamKind, siz
     #endif //MEDIAINFO_CONFORMANCE
     for (size_t Pos=Pos_Begin; Pos<Count && Pos<Pos_End; Pos++)
     {
-        const auto Name=MI.Get(StreamKind, StreamPos, Pos, Info_Name).To_UTF8();
+        const auto Name=MI.Retrieve(StreamKind, StreamPos, Pos, Info_Name).To_UTF8();
         size_t Level=0;
         for (; Level<Conformance_Max; Level++)
         {
@@ -487,12 +487,12 @@ void ebuqc_messages_reader::Get(MediaInfo_Internal &MI, stream_t StreamKind, siz
         #endif //MEDIAINFO_CONFORMANCE
 
         //Text only, parent fields excluded
-        const auto Text=MI.Get(StreamKind, StreamPos, Pos, Info_Text).To_UTF8();
+        const auto Text=MI.Retrieve(StreamKind, StreamPos, Pos, Info_Text).To_UTF8();
         if (Text.empty() || Text=="Yes")
             continue;
         if (Pos+1<Count)
         {
-            const auto Next=MI.Get(StreamKind, StreamPos, Pos+1, Info_Name).To_UTF8();
+            const auto Next=MI.Retrieve(StreamKind, StreamPos, Pos+1, Info_Name).To_UTF8();
             if (Next.size()>Name.size() && Next[Name.size()]==' ' && !Next.compare(0, Name.size(), Name))
                 continue;
         }
@@ -850,7 +850,7 @@ static string Adm_Version(const string& Version)
 // ADM version of an audio stream ("ADM, Version 2", not the one of "S-ADM, Version 1"), empty if it has no ADM metadata
 static string Adm_Version_Get(MediaInfo_Internal &MI, size_t StreamPos)
 {
-    const auto Metadata_Format=MI.Get(Stream_Audio, StreamPos, __T("Metadata_Format")).To_UTF8();
+    const auto Metadata_Format=MI.Retrieve(Stream_Audio, StreamPos, "Metadata_Format").To_UTF8();
     static const char Version_Prefix[]="ADM, Version ";
     auto Version_Pos=Metadata_Format.find(Version_Prefix);
     while (Version_Pos!=string::npos && Version_Pos && Metadata_Format[Version_Pos-1]=='-')
@@ -871,7 +871,7 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
     string Profiles;
     for (size_t i=0;; i++)
     {
-        const auto Profile=MI.Get(Stream_Audio, StreamPos, Ztring().From_UTF8("AdmProfile AdmProfile"+to_string(i))).To_UTF8();
+        const auto Profile=MI.Retrieve(Stream_Audio, StreamPos, "AdmProfile AdmProfile"+to_string(i)).To_UTF8();
         if (Profile.empty())
             break;
         if (!Profiles.empty())
@@ -879,7 +879,7 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
         Profiles+=Profile;
     }
     if (Profiles.empty())
-        Profiles=MI.Get(Stream_Audio, StreamPos, __T("AdmProfile")).To_UTF8();
+        Profiles=MI.Retrieve(Stream_Audio, StreamPos, "AdmProfile").To_UTF8();
 
     //Profile & Level, when there is a profile (the profiles signaled are the ones the stream is checked against)
     if (auto Test_Profile=Test_Get(Tests, Item_AdmProfileLevel, Track, !Profiles.empty()))
@@ -938,7 +938,7 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
         }
         else if (Count.Item==Item_AdmProgrammeCount && !Profiles.empty())
         {
-            Actual=MI.Get(Stream_Audio, StreamPos, __T("NumberOfProgrammes")).To_UTF8();
+            Actual=MI.Retrieve(Stream_Audio, StreamPos, "NumberOfProgrammes").To_UTF8();
             if (!Actual.empty())
                 Test_Count=Test_Get(Tests, Count.Item, Track, true);
         }
@@ -960,7 +960,7 @@ static void Adm_Tests(MediaInfo_Internal &MI, size_t StreamPos, const string& Ve
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
+string Export_EbuQc::Transform(MediaInfo_Internal &MI)
 {
     const auto HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
     const auto DateTime=DateTime_Now();
@@ -969,7 +969,7 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
     vector<ebuqc_test> Tests;
     if (MI.Count_Get(Stream_General))
     {
-        const auto Format=MI.Get(Stream_General, 0, General_Format).To_UTF8();
+        const auto Format=MI.Retrieve(Stream_General, 0, General_Format).To_UTF8();
         ebuqc_test Test;
         Test.Item=Place_Item_Get(Stream_General, Format);
         Test.Format=Format=="MXF"?string("ST377-1"):Format;
@@ -990,7 +990,7 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
         {
             ebuqc_test Test;
             Test.Track=Track_Get(MI, StreamKind, StreamPos);
-            Test.Format=MI.Get(StreamKind, StreamPos, __T("Format")).To_UTF8();
+            Test.Format=MI.Retrieve(StreamKind, StreamPos, "Format").To_UTF8();
             Test.Item=Place_Item_Get(StreamKind, Test.Format);
             ebuqc_messages_reader::Get(MI, StreamKind, StreamPos, Test.Messages);
             vector<ebuqc_test> Tests_Items; //Tests of the items of the messages not in the item of their place, and ADM items
@@ -1013,9 +1013,9 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
     if (MI.Count_Get(Stream_General))
     {
         if (HideEnvironment && Field_IsEnvironment(MI, Stream_General, General_CompleteName))
-            ContentId=MI.Get(Stream_General, 0, General_FileNameExtension).To_UTF8();
+            ContentId=MI.Retrieve(Stream_General, 0, General_FileNameExtension).To_UTF8();
         else
-            ContentId=MI.Get(Stream_General, 0, General_CompleteName).To_UTF8();
+            ContentId=MI.Retrieve(Stream_General, 0, General_CompleteName).To_UTF8();
     }
     const auto ContentId_Add=[&](Node* Parent)
     {
@@ -1038,7 +1038,7 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
     Node_ToolInformation->Add_Child("ToolName", string("MediaInfoLib"));
     Node_ToolInformation->Add_Child("Vendor", string("MediaArea"));
     if (!HideEnvironment)
-        Node_ToolInformation->Add_Child("Version", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()).To_UTF8());
+        Node_ToolInformation->Add_Child("Version", Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string()));
 
     //Profile
     auto Node_Profile=Node_Report.Add_Child("Profile");
@@ -1063,14 +1063,10 @@ Ztring Export_EbuQc::Transform(MediaInfo_Internal &MI)
     if (Node_CheckResult)
         Node_CheckResult->Value=IsValid?"true":"false";
 
-    Ztring ToReturn;
-    ToReturn.From_UTF8(To_XML(Node_Report, 0, true, true));
+    string ToReturn;
+    ToReturn=To_XML(Node_Report, 0, true, true);
 
-    //Carriage return
-    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
-        ToReturn.FindAndReplace(__T("\n"), MediaInfoLib::Config.LineSeparator_Get(), 0, Ztring_Recursive);
-
-    return ToReturn;
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************
@@ -1107,12 +1103,12 @@ static string Html_Escape(const char* Value)
 // Cards of the items of the messages of a field, the items of the EBU QC output, one card per item; empty if the field
 // is not a conformance message. A card is the picture of the card of the version of the item used drawn by qc.ebu.io
 // (278x386 pixels, shown at 180x250), linked to the page of this version.
-Ztring Export_EbuQc::Html_Cards(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, size_t Pos)
+string Export_EbuQc::Html_Cards(MediaInfo_Internal &MI, stream_t StreamKind, size_t StreamPos, size_t Pos)
 {
     vector<ebuqc_message> Messages;
     ebuqc_messages_reader::Get(MI, StreamKind, StreamPos, Messages, string(), Pos, Pos+1);
     if (Messages.empty())
-        return Ztring();
+        return string();
 
     //Items
     vector<ebuqc_item_id> Items;
@@ -1141,7 +1137,7 @@ Ztring Export_EbuQc::Html_Cards(MediaInfo_Internal &MI, stream_t StreamKind, siz
         const auto Url=string("https://qc.ebu.io/items/")+Item_Info.EBUQCID+"/versions/"+Version+'/';
         Result+="            <a class=\"EbuQcCard\" href=\""+Url+"\"><img src=\""+Url+"image/card/small/\" width=\"180\" height=\"250\" alt=\""+Item_Info.EBUQCID+" v"+Item_Info.EBUQCVersion+' '+Html_Escape(Item_Info.EBUQCName)+"\"></a>\n";
     }
-    return Ztring().From_UTF8(Result);
+    return Result;
 }
 
 //***************************************************************************

@@ -104,11 +104,10 @@ private :
     int64u                              Sectors_End; // Sector after the last one of the IFO
 
     //Helpers
-    Ztring Time_ADT(int32u Value);
+    std::string Time_ADT(int32u Value);
     size_t Program_Pos;
     size_t Time_Pos;
-    void Get_Duration(TimeCode &Duration, const Ztring &Name);
-    Ztring Time_String; //Value from Time_*()
+    void Get_Duration(TimeCode &Duration, const char* Name);
     void PGC(bool Title=false);
 };
 

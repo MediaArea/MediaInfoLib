@@ -69,10 +69,10 @@ struct mmt_asset
     bool   Superimpose=false;
 
     //MH-Audio_Component_Descriptor and MH-Data_Component_Descriptor
-    Ztring Language;
+    std::string Language;
 
     //MH-Audio_Component_Descriptor
-    Ztring Title;
+    std::string Title;
     bool   MainComponent=false;
     int8u  Handicapped=0;
     int8u  AudioMode=0;
@@ -121,15 +121,15 @@ struct mmt_message
     int16u Eit_StartDate=0;
     int32u Eit_StartTime=0;
     int32u Eit_Duration=0;
-    Ztring Eit_Name;
-    Ztring Eit_Text;
-    Ztring Eit_Language;
+    std::string Eit_Name;
+    std::string Eit_Text;
+    std::string Eit_Language;
 
     //MH-SDT
     bool   Sdt_IsParsed=false;
-    Ztring ServiceName;
-    Ztring ServiceProvider;
-    Ztring ServiceType;
+    std::string ServiceName;
+    std::string ServiceProvider;
+    std::string ServiceType;
 
     //MH-SDT and MH-EIT
     int32s TlvStreamId=-1;              //-1 if not known

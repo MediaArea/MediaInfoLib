@@ -10,17 +10,16 @@
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
-#include "MediaInfo/MediaInfo_Internal.h"
-#include <ZenLib/ZtringList.h>
-#include <ZenLib/Ztring.h>
+#include "MediaInfo/InfoTable.h"
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
 {
-    ZenLib::Ztring External_Command_Exists(const ZenLib::ZtringList& PossibleNames);
-    int External_Command_Run(const ZenLib::Ztring& Command, const ZtringList& Arguments, ZenLib::Ztring* StdOut, ZenLib::Ztring* StdErr);
+    // Names and arguments are in UTF-8, see Variant::From_String() for the names of files; the outputs are the bytes written by the command
+    std::string External_Command_Exists(const text_list& PossibleNames); // Empty if there is none
+    int External_Command_Run(const std::string& Command, const text_list& Arguments, std::string* StdOut, std::string* StdErr);
 
-    extern const ZtringList ffmpeg_PossibleNames;
+    extern const text_list ffmpeg_PossibleNames;
 } //NameSpace
 
 #endif

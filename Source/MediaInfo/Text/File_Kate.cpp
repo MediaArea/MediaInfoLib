@@ -39,39 +39,39 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-static Ztring Kate_Category(const Ztring &Category)
+static std::string Kate_Category(const std::string &Category)
 {
     //http://wiki.xiph.org/index.php/OggText#Categories_of_Text_Codecs
-    if (Category==__T("CC"))
-        return __T("Closed caption");
-    if (Category==__T("SUB"))
-        return __T("Subtitles");
-    if (Category==__T("TAD"))
-        return __T("Textual audio descriptions");
-    if (Category==__T("KTV"))
-        return __T("Karaoke");
-    if (Category==__T("TIK"))
-        return __T("Ticker text");
-    if (Category==__T("AR"))
-        return __T("Active regions");
-    if (Category==__T("NB"))
-        return __T("Semantic annotations");
-    if (Category==__T("META"))
-        return __T("Metadata, mostly machine-readable");
-    if (Category==__T("TRX"))
-        return __T("Transcript");
-    if (Category==__T("LRC"))
-        return __T("Lyrics");
-    if (Category==__T("LIN"))
-        return __T("Linguistic markup");
-    if (Category==__T("CUE"))
-        return __T("Cue points");
+    if (Category=="CC")
+        return "Closed caption";
+    if (Category=="SUB")
+        return "Subtitles";
+    if (Category=="TAD")
+        return "Textual audio descriptions";
+    if (Category=="KTV")
+        return "Karaoke";
+    if (Category=="TIK")
+        return "Ticker text";
+    if (Category=="AR")
+        return "Active regions";
+    if (Category=="NB")
+        return "Semantic annotations";
+    if (Category=="META")
+        return "Metadata, mostly machine-readable";
+    if (Category=="TRX")
+        return "Transcript";
+    if (Category=="LRC")
+        return "Lyrics";
+    if (Category=="LIN")
+        return "Linguistic markup";
+    if (Category=="CUE")
+        return "Cue points";
 
     //From Kate
-    if (Category==__T("K-SLD-I"))
-        return __T("Slides, as images");
-    if (Category==__T("K-SLD-T"))
-        return __T("Slides, as text");
+    if (Category=="K-SLD-I")
+        return "Slides, as images";
+    if (Category=="K-SLD-T")
+        return "Slides, as text";
     return Category;
 }
 
@@ -96,7 +96,7 @@ void File_Kate::Identification()
     Element_Name("Identification");
 
     //Parsing
-    Ztring Language, Category;
+    string Language, Category;
     int16u Width, Height;
     int8u VersionMajor, VersionMinor, NumHeaders, TextEncoding;
     Skip_B1   (                                                 "Signature");

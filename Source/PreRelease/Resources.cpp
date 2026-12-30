@@ -122,82 +122,82 @@ ZenLib::Ztring Resources_Create()
     Out+=Contents;
 
     //Load datas
-    Result=Resources_Create_Item(L"Language", L"DefaultLanguage", L"Translation", Contents);
+    Result=Resources_Create_Item(L"Language", L"DefaultLanguage", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Format", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Format", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_General_Mpeg4", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_General_Mpeg4", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Matroska", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Matroska", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Mpeg4", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Mpeg4", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Real", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Real", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Riff", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Video_Riff", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Matroska", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Matroska", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Mpeg4", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Mpeg4", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Real", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Real", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Riff", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Audio_Riff", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Text_Matroska", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Text_Matroska", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Text_Mpeg4", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Text_Mpeg4", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Text_Riff", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Text_Riff", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"CodecID_Other_Mpeg4", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"CodecID_Other_Mpeg4", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Codec", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Codec", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
@@ -242,32 +242,32 @@ ZenLib::Ztring Resources_Create()
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Iso639_1", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Iso639_1", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Iso639_2", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Iso639_2", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Library_DivX", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Library_DivX", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Library_XviD", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Library_XviD", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Library_MainConcept_Avc", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Library_MainConcept_Avc", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;
 
-    Result=Resources_Create_Item(L"DataBase", L"Library_VorbisCom", L"InfoMap", Contents);
+    Result=Resources_Create_Item(L"DataBase", L"Library_VorbisCom", L"InfoTable", Contents);
     if (!Result.empty())
         return Result;
     Out+=Contents;

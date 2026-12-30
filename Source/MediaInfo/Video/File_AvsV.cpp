@@ -40,30 +40,30 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring AvsV_profile(int8u profile_id)
+string AvsV_profile(int8u profile_id)
 {
     switch (profile_id)
     {
         case 0x20 : return "Base";
         case 0x48 : return "Broadcasting";
         default :
-            return Ztring::ToZtring(profile_id);
+            return To_Text(profile_id);
     }
 }
 
 //---------------------------------------------------------------------------
-Ztring AvsV_level(int8u level_id)
+string AvsV_level(int8u level_id)
 {
     switch (level_id)
     {
-        case 0x00 : return Ztring();
+        case 0x00 : return string();
         case 0x10 : return "@2.0";
         case 0x20 : return "@4.0";
         case 0x22 : return "@4.2";
         case 0x40 : return "@6.0";
         case 0x42 : return "@6.2";
         default :
-            return __T('@')+Ztring::ToZtring(level_id);
+            return '@'+To_Text(level_id);
     }
 }
 
@@ -333,7 +333,7 @@ void File_AvsV::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(start_code, Ztring().From_CC1(start_code));
+    Header_Fill_Code2(start_code, To_Text_CC1(start_code));
 }
 
 //---------------------------------------------------------------------------
@@ -544,7 +544,7 @@ void File_AvsV::user_data_start()
             Library_Start_Offset++;
 
     //Parsing
-    Ztring Temp;
+    string Temp;
     if (Library_Start_Offset>0)
         Skip_XX(Library_Start_Offset,                           "junk");
     if (Library_End_Offset-Library_Start_Offset)
@@ -605,7 +605,7 @@ void File_AvsV::extension_start()
                     Mark_1 ();
                     Info_S3(22, copyright_number_2,             "copyright_number_2");
                     Mark_1 ();
-                    Info_S3(22, copyright_number_3,             "copyright_number_3"); Param_Info1(Ztring::ToZtring(((int64u)copyright_number_1<<44)+((int64u)copyright_number_2<<22)+(int64u)copyright_number_3, 16));
+                    Info_S3(22, copyright_number_3,             "copyright_number_3"); Param_Info1(To_Text(((int64u)copyright_number_1<<44)+((int64u)copyright_number_2<<22)+(int64u)copyright_number_3, 16));
                     BS_End();
                 }
                 break;
@@ -685,8 +685,8 @@ void File_AvsV::picture_start()
 
     //Name
     Element_Name("picture_start");
-    Element_Info1(Ztring::ToZtring(Frame_Count));
-    Element_Info1C((Element_Code==0xB3), __T("I"));
+    Element_Info1(To_Text(Frame_Count));
+    Element_Info1C((Element_Code==0xB3), "I");
 
     //Parsing
     int8u picture_coding_type=(int8u)-1;

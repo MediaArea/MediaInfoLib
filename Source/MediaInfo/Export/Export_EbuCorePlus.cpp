@@ -133,10 +133,6 @@ public:
         if (!Value_.empty())
             Set(Key, new jnode(Kind_String, Value_));
     }
-    void String(const string& Key, const Ztring& Value_)
-    {
-        String(Key, Value_.To_UTF8());
-    }
     void Literal(const string& Key, const string& Value_)
     {
         if (!Value_.empty())
@@ -246,11 +242,11 @@ bool IsJsonNumber(const string& Value)
 
 //---------------------------------------------------------------------------
 // Number, or numbers if MediaInfo lists several values ("48000 / 24000"), else string
-void Number(jnode* Parent, const string& Key, const Ztring& Value)
+void Number(jnode* Parent, const string& Key, const string& Value)
 {
     if (Value.empty())
         return;
-    string Value8=Value.To_UTF8();
+    string Value8=Value;
     vector<string> Parts;
     for (size_t Begin=0;;)
     {
@@ -275,13 +271,13 @@ void Number_IfNotEmpty(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKin
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    Number(Parent, Key, MI.Get(StreamKind, StreamPos, Field));
+    Number(Parent, Key, MI.Retrieve(StreamKind, StreamPos, Field).To_UTF8());
 }
 void Number_IfNotEmpty(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos, const char* Field, const string& Key)
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    Number(Parent, Key, MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(Field)));
+    Number(Parent, Key, MI.Retrieve(StreamKind, StreamPos, Field).To_UTF8());
 }
 
 //---------------------------------------------------------------------------
@@ -289,26 +285,26 @@ void String_IfNotEmpty(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKin
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    Parent->String(Key, MI.Get(StreamKind, StreamPos, Field));
+    Parent->String(Key, MI.Retrieve(StreamKind, StreamPos, Field).To_UTF8());
 }
 void String_IfNotEmpty(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos, const char* Field, const string& Key)
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    Parent->String(Key, MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(Field)));
+    Parent->String(Key, MI.Retrieve(StreamKind, StreamPos, Field).To_UTF8());
 }
 
 //---------------------------------------------------------------------------
 // Boolean if the value is yes/no or true/false (any case), else string (e.g. AS-11 "Not tested")
-void Boolean(jnode* Parent, const string& Key, const Ztring& Value)
+void Boolean(jnode* Parent, const string& Key, const string& Value)
 {
     if (Value.empty())
         return;
-    Ztring Value_Lower(Value);
-    Value_Lower.MakeLowerCase();
-    if (Value_Lower==__T("yes") || Value_Lower==__T("true"))
+    string Value_Lower(Value);
+    Value_Lower=Text_LowerCase(Value_Lower);
+    if (Value_Lower=="yes" || Value_Lower=="true")
         Parent->Boolean(Key, true);
-    else if (Value_Lower==__T("no") || Value_Lower==__T("false"))
+    else if (Value_Lower=="no" || Value_Lower=="false")
         Parent->Boolean(Key, false);
     else
         Parent->String(Key, Value);
@@ -319,18 +315,18 @@ void Boolean_IfNotEmpty(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKi
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    Boolean(Parent, Key, MI.Get(StreamKind, StreamPos, Field));
+    Boolean(Parent, Key, MI.Retrieve(StreamKind, StreamPos, Field).To_UTF8());
 }
 void Boolean_IfNotEmpty(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos, const char* Field, const string& Key)
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    Boolean(Parent, Key, MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(Field)));
+    Boolean(Parent, Key, MI.Retrieve(StreamKind, StreamPos, Field).To_UTF8());
 }
 
 //---------------------------------------------------------------------------
 // ec:Identifier with ec:identifierValue
-jnode* Identifier(jnode* Parent, const string& Key, const Ztring& Value)
+jnode* Identifier(jnode* Parent, const string& Key, const string& Value)
 {
     if (Value.empty())
         return nullptr;
@@ -341,7 +337,7 @@ jnode* Identifier(jnode* Parent, const string& Key, const Ztring& Value)
 
 //---------------------------------------------------------------------------
 // skos:Concept based class (ec:Format and its sub-classes, ec:TrackPurpose...) with its label
-jnode* Concept(jnode* Parent, const string& Key, const char* Type, const Ztring& Label)
+jnode* Concept(jnode* Parent, const string& Key, const char* Type, const string& Label)
 {
     if (Label.empty())
         return nullptr;
@@ -352,7 +348,7 @@ jnode* Concept(jnode* Parent, const string& Key, const char* Type, const Ztring&
 
 //---------------------------------------------------------------------------
 // ec:Language with its code
-void Language(jnode* Parent, const string& Key, const Ztring& Code)
+void Language(jnode* Parent, const string& Key, const string& Code)
 {
     if (Code.empty())
         return;
@@ -362,34 +358,34 @@ void Language(jnode* Parent, const string& Key, const Ztring& Code)
 
 //---------------------------------------------------------------------------
 // Size of the language prefix of a MediaInfo text ("en:" in "en:Chapter 1"), 0 if none
-size_t LanguagePrefix_Size(const Ztring& Value)
+size_t LanguagePrefix_Size(const string& Value)
 {
     size_t i=0;
-    while (i<Value.size() && Value[i]>=__T('a') && Value[i]<=__T('z'))
+    while (i<Value.size() && Value[i]>='a' && Value[i]<='z')
         i++;
     if (i<2 || i>3)
         return 0;
-    if (i<Value.size() && Value[i]==__T('-'))
+    if (i<Value.size() && Value[i]=='-')
     {
         i++;
-        while (i<Value.size() && ((Value[i]>=__T('a') && Value[i]<=__T('z')) || (Value[i]>=__T('A') && Value[i]<=__T('Z')) || (Value[i]>=__T('0') && Value[i]<=__T('9')) || Value[i]==__T('-')))
+        while (i<Value.size() && ((Value[i]>='a' && Value[i]<='z') || (Value[i]>='A' && Value[i]<='Z') || (Value[i]>='0' && Value[i]<='9') || Value[i]=='-'))
             i++;
     }
-    if (i>=Value.size() || Value[i]!=__T(':') || i+1>=Value.size())
+    if (i>=Value.size() || Value[i]!=':' || i+1>=Value.size())
         return 0;
     return i+1;
 }
 
 //---------------------------------------------------------------------------
 // Text, as JSON-LD language-tagged strings if MediaInfo shows the languages ("en:Chapter 1 - fr:Chapitre 1")
-void LangString(jnode* Parent, const string& Key, const Ztring& Value)
+void LangString(jnode* Parent, const string& Key, const string& Value)
 {
     if (Value.empty())
         return;
-    vector<Ztring> Parts;
+    vector<string> Parts;
     for (size_t Begin=0;;)
     {
-        size_t End=Value.find(__T(" - "), Begin);
+        size_t End=Value.find(" - ", Begin);
         Parts.push_back(Value.substr(Begin, End==string::npos?string::npos:End-Begin));
         if (End==string::npos)
             break;
@@ -412,8 +408,8 @@ void LangString(jnode* Parent, const string& Key, const Ztring& Value)
             continue;
         }
         jnode* Child=Parent->Object(Key);
-        Child->String("@value", Ztring(Parts[i].substr(Prefix)));
-        Child->String("@language", Ztring(Parts[i].substr(0, Prefix-1)));
+        Child->String("@value", string(Parts[i].substr(Prefix)));
+        Child->String("@language", string(Parts[i].substr(0, Prefix-1)));
     }
 }
 
@@ -421,7 +417,7 @@ void LangString(jnode* Parent, const string& Key, const Ztring& Value)
 // ec:MimeType from the Internet media type
 void MimeType(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos)
 {
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, __T("InternetMediaType"));
+    const string Value=MI.Retrieve(StreamKind, StreamPos, "InternetMediaType").To_UTF8();
     if (Value.empty())
         return;
     jnode* Child=Parent->Object("ec:hasMimeType", "ec:MimeType");
@@ -444,11 +440,11 @@ void Hashes(jnode* Parent, MediaInfo_Internal& MI, stream_t StreamKind, size_t S
     for (size_t i=0; i<sizeof(Names)/sizeof(Names[0]); i++)
     {
         //Computed by MediaInfo on the whole file (--File_Hash), else stored in the file
-        Ztring Value;
+        string Value;
         if (StreamKind==Stream_General)
-            Value=MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(string(Names[i][0])+"_Generated"));
+            Value=MI.Retrieve(StreamKind, StreamPos, string(Names[i][0])+"_Generated").To_UTF8();
         if (Value.empty())
-            Value=MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(Names[i][0]));
+            Value=MI.Retrieve(StreamKind, StreamPos, Names[i][0]).To_UTF8();
         Parent->String(Names[i][1], Value);
     }
 }
@@ -494,21 +490,21 @@ const anc_info Anc_Infos[]=
 // ec:AncillaryData properties of a stream carried in ancillary data, false if it is not
 bool Ancillary(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos)
 {
-    const Ztring& MuxingMode=MI.Get(StreamKind, StreamPos, __T("MuxingMode"));
-    size_t Anc_Pos=MuxingMode.find(__T("Ancillary data"));
+    const string MuxingMode=MI.Retrieve(StreamKind, StreamPos, "MuxingMode").To_UTF8();
+    size_t Anc_Pos=MuxingMode.find("Ancillary data");
     if (Anc_Pos==string::npos)
         return false;
     Track->String("@type", string("ec:AncillaryData"));
 
     //Format of the ancillary data
-    Ztring Standard;
-    if (MuxingMode.compare(Anc_Pos+14, 3, __T(" / "))==0)
+    string Standard;
+    if (MuxingMode.compare(Anc_Pos+14, 3, " / ")==0)
         Standard=MuxingMode.substr(Anc_Pos+17);
     Concept(Track, "ec:hasAncillaryDataFormat", "ec:AncillaryDataFormat", Standard);
 
     //Data identifiers
-    const string Standard8=Standard.To_UTF8();
-    const string Format8=MI.Get(StreamKind, StreamPos, __T("Format")).To_UTF8();
+    const string Standard8=Standard;
+    const string Format8=MI.Retrieve(StreamKind, StreamPos, "Format").To_UTF8();
     for (size_t i=0; i<sizeof(Anc_Infos)/sizeof(Anc_Infos[0]); i++)
         if (Standard8==Anc_Infos[i].Standard && (!Anc_Infos[i].Format || Format8==Anc_Infos[i].Format))
         {
@@ -530,14 +526,14 @@ bool Ancillary(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t
         { "HANC field 2", "0x13" },
         { "HANC progressive frame", "0x14" },
     };
-    const Ztring WrappingType=Anc_Pos>=3?MuxingMode.substr(0, Anc_Pos-3):Ztring();
+    const string WrappingType=Anc_Pos>=3?MuxingMode.substr(0, Anc_Pos-3):string();
     for (size_t Begin=0; Begin<WrappingType.size();)
     {
-        size_t End=WrappingType.find(__T(" + "), Begin);
+        size_t End=WrappingType.find(" + ", Begin);
         if (End==string::npos)
             End=WrappingType.size();
-        const string Name=Ztring(WrappingType.substr(Begin, End-Begin)).To_UTF8();
-        jnode* Child=Concept(Track, "ec:hasWrappingType", "ec:WrappingType", Ztring().From_UTF8(Name));
+        const string Name=string(WrappingType.substr(Begin, End-Begin));
+        jnode* Child=Concept(Track, "ec:hasWrappingType", "ec:WrappingType", Name);
         for (size_t i=0; Child && i<sizeof(WrappingTypes)/sizeof(WrappingTypes[0]); i++)
             if (Name==WrappingTypes[i][0])
                 Child->String("skos:notation", string(WrappingTypes[i][1]));
@@ -545,15 +541,15 @@ bool Ancillary(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t
     }
 
     //Line number, in the ID ("Line9")
-    const Ztring& ID=MI.Get(StreamKind, StreamPos, __T("ID"));
-    size_t Line_Pos=ID.find(__T("Line"));
+    const string ID=MI.Retrieve(StreamKind, StreamPos, "ID").To_UTF8();
+    size_t Line_Pos=ID.find("Line");
     if (Line_Pos!=string::npos)
     {
         size_t End=Line_Pos+4;
-        while (End<ID.size() && ID[End]>=__T('0') && ID[End]<=__T('9'))
+        while (End<ID.size() && ID[End]>='0' && ID[End]<='9')
             End++;
         if (End>Line_Pos+4)
-            Track->Literal("ec:lineNumber", Ztring(ID.substr(Line_Pos+4, End-Line_Pos-4)).To_UTF8());
+            Track->Literal("ec:lineNumber", string(ID.substr(Line_Pos+4, End-Line_Pos-4)));
     }
     return true;
 }
@@ -574,17 +570,17 @@ void Type_Replace(jnode* Node, const char* Type)
 // Display aspect ratio, as a value and as an image format ("16x9")
 void AspectRatio(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos)
 {
-    const Ztring& AspectRatio=MI.Get(StreamKind, StreamPos, __T("DisplayAspectRatio"));
+    const string AspectRatio=MI.Retrieve(StreamKind, StreamPos, "DisplayAspectRatio").To_UTF8();
     if (AspectRatio.empty())
         return;
-    const Ztring& AspectRatio_String=MI.Get(StreamKind, StreamPos, __T("DisplayAspectRatio/String"));
-    const bool IsRatio=AspectRatio_String.find(__T(':'))!=string::npos;
+    const string AspectRatio_String=MI.Retrieve(StreamKind, StreamPos, "DisplayAspectRatio/String").To_UTF8();
+    const bool IsRatio=AspectRatio_String.find(':')!=string::npos;
     Track->String("ec:aspectRatio", IsRatio?AspectRatio_String:AspectRatio);
     if (IsRatio)
     {
         //Written as in the examples of the EBUCore+ ontology ("4x3", "16x9")
-        Ztring ImageFormat(AspectRatio_String);
-        ImageFormat.FindAndReplace(__T(":"), __T("x"));
+        string ImageFormat(AspectRatio_String);
+        Text_Replace(ImageFormat, ":", "x");
         Concept(Track, "ec:hasImageFormat", "ec:ImageFormat", ImageFormat);
     }
 }
@@ -593,13 +589,13 @@ void AspectRatio(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size
 // ec:Format sub-class with its version
 jnode* Format(jnode* Parent, const string& Key, const char* Type, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos)
 {
-    jnode* Child=Concept(Parent, Key, Type, MI.Get(StreamKind, StreamPos, __T("Format")));
+    jnode* Child=Concept(Parent, Key, Type, MI.Retrieve(StreamKind, StreamPos, "Format").To_UTF8());
     if (!Child)
         return nullptr;
-    Ztring Version=MI.Get(StreamKind, StreamPos, __T("Format_Version"));
+    string Version=MI.Retrieve(StreamKind, StreamPos, "Format_Version").To_UTF8();
     if (!Version.empty())
     {
-        Version.FindAndReplace(__T("Version "), Ztring());
+        Text_Replace(Version, "Version ", string());
         Identifier(Child, "ec:hasFormatVersionId", Version);
     }
     return Child;
@@ -607,7 +603,7 @@ jnode* Format(jnode* Parent, const string& Key, const char* Type, MediaInfo_Inte
 
 //---------------------------------------------------------------------------
 // EBU classification scheme term, as an identifier of the format
-void Format_CS(jnode* Format_Node, int32u TermID, const char* CS, const Ztring& Name)
+void Format_CS(jnode* Format_Node, int32u TermID, const char* CS, const string& Name)
 {
     if (!Format_Node || !TermID)
         return;
@@ -631,8 +627,8 @@ void Format_CS(jnode* Format_Node, int32u TermID, const char* CS, const Ztring& 
 // ec:Codec sub-class from codec ID and commercial name
 void Codec(jnode* Parent, const string& Key, const char* Type, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos)
 {
-    const Ztring& CodecID=MI.Get(StreamKind, StreamPos, __T("CodecID"));
-    const Ztring& Commercial=MI.Get(StreamKind, StreamPos, __T("Format_Commercial_IfAny"));
+    const string CodecID=MI.Retrieve(StreamKind, StreamPos, "CodecID").To_UTF8();
+    const string Commercial=MI.Retrieve(StreamKind, StreamPos, "Format_Commercial_IfAny").To_UTF8();
     if (CodecID.empty() && Commercial.empty())
         return;
     jnode* Child=Parent->Object(Key, Type);
@@ -644,26 +640,26 @@ void Codec(jnode* Parent, const string& Key, const char* Type, MediaInfo_Interna
 // Track identifier, name and language
 void Track_Common(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos, bool WithLanguage)
 {
-    Identifier(Track, "ec:hasIdentifier", MI.Get(StreamKind, StreamPos, __T("ID")));
-    Track->String("ec:name", MI.Get(StreamKind, StreamPos, __T("Title")));
+    Identifier(Track, "ec:hasIdentifier", MI.Retrieve(StreamKind, StreamPos, "ID").To_UTF8());
+    Track->String("ec:name", MI.Retrieve(StreamKind, StreamPos, "Title").To_UTF8());
     if (WithLanguage)
-        Language(Track, "ec:hasLanguage", MI.Get(StreamKind, StreamPos, __T("Language")));
+        Language(Track, "ec:hasLanguage", MI.Retrieve(StreamKind, StreamPos, "Language").To_UTF8());
 }
 
 //---------------------------------------------------------------------------
 // Bit rate mode in EBUCore terms
-string BitRateMode(const Ztring& Value)
+string BitRateMode(const string& Value)
 {
-    if (Value==__T("CBR"))
+    if (Value=="CBR")
         return "constant";
-    if (Value==__T("VBR"))
+    if (Value=="VBR")
         return "variable";
-    return Value.To_UTF8();
+    return Value;
 }
 
 //---------------------------------------------------------------------------
 // ec:TimeCode
-void TimeCode(jnode* Parent, const string& Key, const Ztring& Value)
+void TimeCode(jnode* Parent, const string& Key, const string& Value)
 {
     if (Value.empty())
         return;
@@ -684,11 +680,11 @@ bool IsDigits(const string& Value, size_t Begin, size_t Count)
 
 //---------------------------------------------------------------------------
 // time:Instant from a MediaInfo date ("2020-01-31 12:34:56 UTC", "2020-01-31", "2020"...)
-void Instant(jnode* Parent, const string& Key, const Ztring& Value_)
+void Instant(jnode* Parent, const string& Key, const string& Value_)
 {
     if (Value_.empty())
         return;
-    string Value=Value_.To_UTF8();
+    string Value=Value_;
     jnode* Child=Parent->Object(Key, "time:Instant");
 
     // Time zone
@@ -753,9 +749,9 @@ void Instant(jnode* Parent, const string& Key, const Ztring& Value_)
 
 //---------------------------------------------------------------------------
 // ISO 8601 duration from milliseconds
-string IsoDuration(const Ztring& Duration_ms)
+string IsoDuration(const string& Duration_ms)
 {
-    float64 DurationS=Duration_ms.To_float64()/1000;
+    float64 DurationS=Variant::From_Text(Duration_ms).To_float64()/1000;
     if (Duration_ms.empty() || DurationS<0 || DurationS>=18446744073709551616.0) //Seconds as int64u
         return string();
     int64u Seconds=(int64u)DurationS;
@@ -763,44 +759,44 @@ string IsoDuration(const Ztring& Duration_ms)
     int64u DurationM=Seconds/60%60;
     DurationS-=Seconds; //Fractional part, exact
     DurationS+=Seconds%60;
-    Ztring Duration(__T("PT"));
+    string Duration("PT");
     if (DurationH)
-        Duration+=Ztring::ToZtring(DurationH)+__T('H');
+        Duration+=To_Text(DurationH)+'H';
     if (DurationM)
-        Duration+=Ztring::ToZtring(DurationM)+__T('M');
-    Duration+=Ztring::ToZtring(DurationS, 3)+__T('S');
-    return Duration.To_UTF8();
+        Duration+=To_Text(DurationM)+'M';
+    Duration+=To_Text(DurationS, 3)+'S';
+    return Duration;
 }
 
 //---------------------------------------------------------------------------
 // Duration of a track, as time and as a count of frames or samples
-void Track_Duration(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos, const Char* Count_Field)
+void Track_Duration(jnode* Track, MediaInfo_Internal& MI, stream_t StreamKind, size_t StreamPos, const char* Count_Field)
 {
-    const string Duration=IsoDuration(MI.Get(StreamKind, StreamPos, __T("Duration")));
+    const string Duration=IsoDuration(MI.Retrieve(StreamKind, StreamPos, "Duration").To_UTF8());
     if (!Duration.empty())
         Track->Object("ec:hasDuration", "ec:NormalPlayTime")->String("ec:isoDuration", Duration);
-    const Ztring& Count=MI.Get(StreamKind, StreamPos, Count_Field);
-    if (!Count.empty() && IsJsonNumber(Count.To_UTF8()))
-        Track->Object("ec:hasDuration", "ec:EditUnitCount")->Literal("ec:editUnitNumbering", Count.To_UTF8());
+    const string Count=MI.Retrieve(StreamKind, StreamPos, Count_Field).To_UTF8();
+    if (!Count.empty() && IsJsonNumber(Count))
+        Track->Object("ec:hasDuration", "ec:EditUnitCount")->Literal("ec:editUnitNumbering", Count);
 }
 
 //---------------------------------------------------------------------------
 // Other stream position of a format
-size_t Other_Find(MediaInfo_Internal& MI, const Char* Format)
+size_t Other_Find(MediaInfo_Internal& MI, const char* Format)
 {
     size_t Pos=(size_t)-1;
     for (size_t i=0; i<MI.Count_Get(Stream_Other); i++)
-        if (MI.Get(Stream_Other, i, Other_Format)==Format)
+        if (MI.Retrieve(Stream_Other, i, Other_Format)==Format)
             Pos=i;
     return Pos;
 }
 
 //---------------------------------------------------------------------------
-Ztring Other_Get(MediaInfo_Internal& MI, size_t Pos, const Char* Field)
+string Other_Get(MediaInfo_Internal& MI, size_t Pos, const char* Field)
 {
     if (Pos==(size_t)-1)
-        return Ztring();
-    return MI.Get(Stream_Other, Pos, Field);
+        return string();
+    return MI.Retrieve(Stream_Other, Pos, Field).To_UTF8();
 }
 
 //***************************************************************************
@@ -823,20 +819,20 @@ void Transform_Video(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos, si
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_Format_Level, "ec:videoEncodingLevel");
     Codec(Track, "ec:hasVideoCodec", "ec:VideoCodec", MI, Stream_Video, StreamPos);
     MimeType(Track, MI, Stream_Video, StreamPos);
-    Track_Duration(Track, MI, Stream_Video, StreamPos, __T("FrameCount"));
+    Track_Duration(Track, MI, Stream_Video, StreamPos, "FrameCount");
 
     //Frame size (coded size if present, as in EBUCore 1.8)
-    const Ztring& Width_Original=MI.Get(Stream_Video, StreamPos, Video_Width_Original);
-    Number(Track, "ec:frameWidth", Width_Original.empty()?MI.Get(Stream_Video, StreamPos, Video_Width):Width_Original);
-    const Ztring& Height_Original=MI.Get(Stream_Video, StreamPos, Video_Height_Original);
-    Number(Track, "ec:frameHeight", Height_Original.empty()?MI.Get(Stream_Video, StreamPos, Video_Height):Height_Original);
+    const string Width_Original=MI.Retrieve(Stream_Video, StreamPos, Video_Width_Original).To_UTF8();
+    Number(Track, "ec:frameWidth", Width_Original.empty()?MI.Retrieve(Stream_Video, StreamPos, Video_Width).To_UTF8():Width_Original);
+    const string Height_Original=MI.Retrieve(Stream_Video, StreamPos, Video_Height_Original).To_UTF8();
+    Number(Track, "ec:frameHeight", Height_Original.empty()?MI.Retrieve(Stream_Video, StreamPos, Video_Height).To_UTF8():Height_Original);
     Number(Track, "mi:lines", Height_Original);
 
     //Frame rate, as a rational if known
-    const Ztring& FrameRate_Num=MI.Get(Stream_Video, StreamPos, Video_FrameRate_Num);
-    const Ztring& FrameRate_Den=MI.Get(Stream_Video, StreamPos, Video_FrameRate_Den);
-    if (!FrameRate_Num.empty() && !FrameRate_Den.empty() && FrameRate_Den!=__T("1"))
-        Track->String("ec:frameRate", FrameRate_Num+__T('/')+FrameRate_Den);
+    const string FrameRate_Num=MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate_Num).To_UTF8();
+    const string FrameRate_Den=MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate_Den).To_UTF8();
+    if (!FrameRate_Num.empty() && !FrameRate_Den.empty() && FrameRate_Den!="1")
+        Track->String("ec:frameRate", FrameRate_Num+'/'+FrameRate_Den);
     else if (!FrameRate_Num.empty())
         Track->String("ec:frameRate", FrameRate_Num);
     else
@@ -844,67 +840,67 @@ void Transform_Video(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos, si
 
     //Aspect ratio
     AspectRatio(Track, MI, Stream_Video, StreamPos);
-    const Ztring& AFD=MI.Get(Stream_Video, StreamPos, Video_ActiveFormatDescription);
+    const string AFD=MI.Retrieve(Stream_Video, StreamPos, Video_ActiveFormatDescription).To_UTF8();
     if (!AFD.empty())
     {
         jnode* Child=Track->Object("ec:hasDisplayAspectRatio", "ec:ActiveFormatDescriptorCode");
         Child->String("skos:notation", AFD);
-        Child->String("skos:prefLabel", MI.Get(Stream_Video, StreamPos, Video_ActiveFormatDescription_String));
+        Child->String("skos:prefLabel", MI.Retrieve(Stream_Video, StreamPos, Video_ActiveFormatDescription_String).To_UTF8());
     }
 
     //Bit rate
     Number_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_BitRate, "ec:videoBitRate");
     Number_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_BitRate_Maximum, "ec:videoBitRateMax");
-    const Ztring& BitRate_Mode=MI.Get(Stream_Video, StreamPos, Video_BitRate_Mode);
+    const string BitRate_Mode=MI.Retrieve(Stream_Video, StreamPos, Video_BitRate_Mode).To_UTF8();
     if (!BitRate_Mode.empty())
         Track->String("ec:videoBitRateMode", BitRateMode(BitRate_Mode));
 
     //Scan
-    Ztring ScanType=MI.Get(Stream_Video, StreamPos, Video_ScanType);
+    string ScanType=MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8();
     if (!ScanType.empty())
     {
-        if (ScanType==__T("MBAFF"))
-            ScanType=__T("Interlaced");
-        ScanType.MakeLowerCase();
+        if (ScanType=="MBAFF")
+            ScanType="Interlaced";
+        ScanType=Text_LowerCase(ScanType);
         Track->String("ec:scanningFormat", ScanType);
     }
-    Ztring ScanOrder=MI.Get(Stream_Video, StreamPos, Video_ScanOrder);
+    string ScanOrder=MI.Retrieve(Stream_Video, StreamPos, Video_ScanOrder).To_UTF8();
     if (!ScanOrder.empty())
     {
-        if (ScanOrder==__T("TFF"))
-            ScanOrder=__T("top");
-        else if (ScanOrder==__T("BFF"))
-            ScanOrder=__T("bottom");
-        else if (ScanOrder.find(__T("Pulldown"))!=string::npos)
-            ScanOrder=__T("pulldown");
+        if (ScanOrder=="TFF")
+            ScanOrder="top";
+        else if (ScanOrder=="BFF")
+            ScanOrder="bottom";
+        else if (ScanOrder.find("Pulldown")!=string::npos)
+            ScanOrder="pulldown";
         Track->String("mi:scanningOrder", ScanOrder);
     }
 
     //Picture
     Number_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_BitDepth, "ec:bitDepth");
-    Concept(Track, "ec:hasStandard", "ec:Standard", MI.Get(Stream_Video, StreamPos, Video_Standard));
-    Concept(Track, "ec:hasColourSpace", "ec:ColourSpace", MI.Get(Stream_Video, StreamPos, Video_ColorSpace));
+    Concept(Track, "ec:hasStandard", "ec:Standard", MI.Retrieve(Stream_Video, StreamPos, Video_Standard).To_UTF8());
+    Concept(Track, "ec:hasColourSpace", "ec:ColourSpace", MI.Retrieve(Stream_Video, StreamPos, Video_ColorSpace).To_UTF8());
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_ChromaSubsampling, "mi:ChromaSubsampling");
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, "colour_primaries", "mi:colour_primaries");
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, "transfer_characteristics", "mi:transfer_characteristics");
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, "matrix_coefficients", "mi:matrix_coefficients");
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, "colour_range", "mi:colour_range");
-    if (!MI.Get(Stream_Video, StreamPos, Video_MultiView_Count).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_MultiView_Count).empty())
         Track->Boolean("mi:flag_3D", true);
 
     //GOP, N is the distance between 2 I-frames
-    const Ztring& GOP=MI.Get(Stream_Video, StreamPos, Video_Format_Settings_GOP);
+    const string GOP=MI.Retrieve(Stream_Video, StreamPos, Video_Format_Settings_GOP).To_UTF8();
     if (!GOP.empty())
     {
-        size_t N_Pos=GOP.find(__T("N="));
+        size_t N_Pos=GOP.find("N=");
         if (N_Pos!=string::npos)
         {
-            Ztring N=GOP.substr(N_Pos+2);
-            size_t N_End=N.find_first_not_of(__T("0123456789"));
+            string N=GOP.substr(N_Pos+2);
+            size_t N_End=N.find_first_not_of("0123456789");
             if (N_End!=string::npos)
                 N.resize(N_End);
             if (!N.empty())
-                Track->Literal("ec:iFrameSize", N.To_UTF8());
+                Track->Literal("ec:iFrameSize", N);
         }
         Track->String("mi:GOP", GOP);
     }
@@ -915,11 +911,11 @@ void Transform_Video(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos, si
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, "ErrorDetectionType", "mi:ErrorDetectionType");
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, "MaxSlicesCount", "mi:MaxSlicesCount");
     String_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_Compression_Mode, "mi:Compression_Mode");
-    if (MI.Get(Stream_Video, StreamPos, Video_Format)==__T("AVC"))
+    if (MI.Retrieve(Stream_Video, StreamPos, Video_Format)=="AVC")
     {
         Boolean_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_Format_Settings_CABAC, "mi:CABAC");
         if (!ScanType.empty())
-            Track->Boolean("mi:MBAFF", MI.Get(Stream_Video, StreamPos, Video_ScanType)==__T("MBAFF"));
+            Track->Boolean("mi:MBAFF", MI.Retrieve(Stream_Video, StreamPos, Video_ScanType)=="MBAFF");
     }
     Number_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_StreamSize, "mi:StreamSize");
     Hashes(Track, MI, Stream_Video, StreamPos);
@@ -951,22 +947,22 @@ void Transform_Audio(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos, si
     String_IfNotEmpty(Track, MI, Stream_Audio, StreamPos, Audio_Format_Level, "ec:audioEncodingLevel");
     Codec(Track, "ec:hasAudioCodec", "ec:AudioCodec", MI, Stream_Audio, StreamPos);
     MimeType(Track, MI, Stream_Audio, StreamPos);
-    Track_Duration(Track, MI, Stream_Audio, StreamPos, __T("SamplingCount"));
+    Track_Duration(Track, MI, Stream_Audio, StreamPos, "SamplingCount");
 
     //Configuration
     String_IfNotEmpty(Track, MI, Stream_Other, As11_Core_Pos, "AudioTrackLayout", "ec:audioTrackConfiguration");
     Number_IfNotEmpty(Track, MI, Stream_Audio, StreamPos, Audio_SamplingRate, "ec:sampleRate");
     Number_IfNotEmpty(Track, MI, Stream_Audio, StreamPos, Audio_BitDepth, "ec:sampleSize");
-    const Ztring& Sign=MI.Get(Stream_Audio, StreamPos, Audio_Format_Settings_Sign);
-    if (MI.Get(Stream_Audio, StreamPos, Audio_Format)==__T("PCM") && MI.Get(Stream_Audio, StreamPos, Audio_Format_Profile)==__T("Float"))
+    const string Sign=MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Settings_Sign).To_UTF8();
+    if (MI.Retrieve(Stream_Audio, StreamPos, Audio_Format)=="PCM" && MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile)=="Float")
         Track->String("ec:sampleType", string("float"));
-    else if (Sign==__T("Signed"))
+    else if (Sign=="Signed")
         Track->String("ec:sampleType", string("signed integer"));
-    else if (Sign==__T("Unsigned"))
+    else if (Sign=="Unsigned")
         Track->String("ec:sampleType", string("unsigned integer"));
     Number_IfNotEmpty(Track, MI, Stream_Audio, StreamPos, Audio_BitRate, "ec:audioBitRate");
     Number_IfNotEmpty(Track, MI, Stream_Audio, StreamPos, Audio_BitRate_Maximum, "ec:audioBitRateMax");
-    const Ztring& BitRate_Mode=MI.Get(Stream_Audio, StreamPos, Audio_BitRate_Mode);
+    const string BitRate_Mode=MI.Retrieve(Stream_Audio, StreamPos, Audio_BitRate_Mode).To_UTF8();
     if (!BitRate_Mode.empty())
         Track->String("ec:audioBitRateMode", BitRateMode(BitRate_Mode));
     Number_IfNotEmpty(Track, MI, Stream_Audio, StreamPos, Audio_Channel_s_, "ec:totalNumberOfAudioChannels");
@@ -1001,7 +997,7 @@ void Transform_Image(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
     jnode* Track=Parent->ArrayItem("ec:hasTrack", "ec:Track");
     Track->String("@type", string("ec:Picture"));
     Track_Common(Track, MI, Stream_Image, StreamPos, true);
-    Concept(Track, "ec:hasTrackPurpose", "ec:TrackPurpose", MI.Get(Stream_Image, StreamPos, __T("Type")));
+    Concept(Track, "ec:hasTrackPurpose", "ec:TrackPurpose", MI.Retrieve(Stream_Image, StreamPos, "Type").To_UTF8());
     Format(Track, "ec:hasEncodingFormat", "ec:EncodingFormat", MI, Stream_Image, StreamPos);
     String_IfNotEmpty(Track, MI, Stream_Image, StreamPos, Image_Format_Profile, "ec:encodingProfile");
     Codec(Track, "ec:hasImageCodec", "ec:ImageCodec", MI, Stream_Image, StreamPos);
@@ -1010,7 +1006,7 @@ void Transform_Image(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
     Number_IfNotEmpty(Track, MI, Stream_Image, StreamPos, Image_Height, "ec:frameHeight");
     AspectRatio(Track, MI, Stream_Image, StreamPos);
     Number_IfNotEmpty(Track, MI, Stream_Image, StreamPos, Image_BitDepth, "ec:bitDepth");
-    Concept(Track, "ec:hasColourSpace", "ec:ColourSpace", MI.Get(Stream_Image, StreamPos, Image_ColorSpace));
+    Concept(Track, "ec:hasColourSpace", "ec:ColourSpace", MI.Retrieve(Stream_Image, StreamPos, Image_ColorSpace).To_UTF8());
     String_IfNotEmpty(Track, MI, Stream_Image, StreamPos, Image_ChromaSubsampling, "mi:ChromaSubsampling");
     String_IfNotEmpty(Track, MI, Stream_Image, StreamPos, Image_Compression_Mode, "mi:Compression_Mode");
     Number_IfNotEmpty(Track, MI, Stream_Image, StreamPos, Image_StreamSize, "mi:StreamSize");
@@ -1022,7 +1018,7 @@ void Transform_Image(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
 void Transform_AncillaryData(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
 {
     jnode* Track=Parent->ArrayItem("ec:hasDataTrack", "ec:AncillaryData");
-    Identifier(Track, "ec:hasIdentifier", MI.Get(Stream_Other, StreamPos, Other_ID));
+    Identifier(Track, "ec:hasIdentifier", MI.Retrieve(Stream_Other, StreamPos, Other_ID).To_UTF8());
     String_IfNotEmpty(Track, MI, Stream_Other, StreamPos, Other_Title, "ec:name");
     Format(Track, "ec:hasDataFormat", "ec:DataFormat", MI, Stream_Other, StreamPos);
     Ancillary(Track, MI, Stream_Other, StreamPos);
@@ -1033,23 +1029,23 @@ void Transform_AncillaryData(jnode* Parent, MediaInfo_Internal& MI, size_t Strea
 // Chapters
 void Transform_Chapters(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
 {
-    const size_t Begin=(size_t)MI.Get(Stream_Menu, StreamPos, Menu_Chapters_Pos_Begin).To_int64u();
-    const size_t End=(size_t)MI.Get(Stream_Menu, StreamPos, Menu_Chapters_Pos_End).To_int64u();
-    const int64u Delay=(int64u)MI.Get(Stream_Menu, StreamPos, Menu_Delay).To_float64(); //Start of the menu in the file (e.g. DVD title)
+    const size_t Begin=(size_t)MI.Retrieve(Stream_Menu, StreamPos, Menu_Chapters_Pos_Begin).To_int64u();
+    const size_t End=(size_t)MI.Retrieve(Stream_Menu, StreamPos, Menu_Chapters_Pos_End).To_int64u();
+    const int64u Delay=(int64u)MI.Retrieve(Stream_Menu, StreamPos, Menu_Delay).To_float64(); //Start of the menu in the file (e.g. DVD title)
     for (size_t Pos=Begin; Pos<End; Pos++)
     {
         //Start time ("01:02:03.456")
-        const string Time=MI.Get(Stream_Menu, StreamPos, Pos, Info_Name).To_UTF8();
+        const string Time=MI.Retrieve(Stream_Menu, StreamPos, Pos, Info_Name).To_UTF8();
         size_t H_End=Time.find(':');
         if (H_End==string::npos || !H_End || !IsDigits(Time, 0, H_End) || Time.size()<H_End+10 || !IsDigits(Time, H_End+1, 2) || Time[H_End+3]!=':' || !IsDigits(Time, H_End+4, 2) || Time[H_End+6]!='.' || !IsDigits(Time, H_End+7, 3))
             continue;
         int64u Start=((stoull(Time.substr(0, H_End))*60+stoull(Time.substr(H_End+1, 2)))*60+stoull(Time.substr(H_End+4, 2)))*1000+stoull(Time.substr(H_End+7, 3));
         jnode* Fragment=Parent->ArrayItem("ec:hasMediaFragment", "ec:MediaFragment");
-        Fragment->Object("ec:hasStart", "ec:NormalPlayTime")->String("ec:isoDuration", IsoDuration(Ztring::ToZtring(Delay+Start)));
+        Fragment->Object("ec:hasStart", "ec:NormalPlayTime")->String("ec:isoDuration", IsoDuration(To_Text(Delay+Start)));
 
         //Name, if not only the start time
-        const Ztring& Text=MI.Get(Stream_Menu, StreamPos, Pos, Info_Text);
-        if (Text.To_UTF8()!=Time.substr(0, H_End+10))
+        const string Text=MI.Retrieve(Stream_Menu, StreamPos, Pos, Info_Text).To_UTF8();
+        if (Text!=Time.substr(0, H_End+10))
             LangString(Fragment, "ec:name", Text);
     }
 }
@@ -1060,33 +1056,33 @@ void Transform_TimeCode(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
     jnode* Track=Parent->ArrayItem("ec:hasTimecodeTrack", "ec:TimecodeTrack");
 
     //Identifier, with the MXF purpose in the ID moved to the track purpose
-    Ztring ID=MI.Get(Stream_Other, StreamPos, Other_ID);
-    Ztring Purpose;
-    if (ID.find(__T("-Material"))!=string::npos)
+    string ID=MI.Retrieve(Stream_Other, StreamPos, Other_ID).To_UTF8();
+    string Purpose;
+    if (ID.find("-Material")!=string::npos)
     {
-        ID.FindAndReplace(__T("-Material"), Ztring());
-        Purpose=__T("Material");
+        Text_Replace(ID, "-Material", string());
+        Purpose="Material";
     }
-    else if (ID.find(__T("-Source"))!=string::npos)
+    else if (ID.find("-Source")!=string::npos)
     {
-        ID.FindAndReplace(__T("-Source"), Ztring());
-        Purpose=__T("Source");
+        Text_Replace(ID, "-Source", string());
+        Purpose="Source";
     }
     Identifier(Track, "ec:hasIdentifier", ID);
     String_IfNotEmpty(Track, MI, Stream_Other, StreamPos, Other_Title, "ec:name");
     Concept(Track, "ec:hasTrackPurpose", "ec:TrackPurpose", Purpose);
     Format(Track, "ec:hasFormat", "ec:Format", MI, Stream_Other, StreamPos);
-    TimeCode(Track, "ec:hasStart", MI.Get(Stream_Other, StreamPos, Other_TimeCode_FirstFrame));
+    TimeCode(Track, "ec:hasStart", MI.Retrieve(Stream_Other, StreamPos, Other_TimeCode_FirstFrame).To_UTF8());
     Ancillary(Track, MI, Stream_Other, StreamPos); //Also an ec:AncillaryData
     if (!ID.empty())
-        Track->Boolean("mi:Stripped", MI.Get(Stream_Other, StreamPos, __T("TimeCode_Stripped"))==__T("Yes"));
+        Track->Boolean("mi:Stripped", MI.Retrieve(Stream_Other, StreamPos, "TimeCode_Stripped")=="Yes");
 }
 
 //---------------------------------------------------------------------------
 void Transform_Metadata(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
 {
     jnode* Track=Parent->ArrayItem("ec:hasMetadataTrack", "ec:MetadataTrack");
-    Identifier(Track, "ec:hasIdentifier", MI.Get(Stream_Other, StreamPos, Other_ID));
+    Identifier(Track, "ec:hasIdentifier", MI.Retrieve(Stream_Other, StreamPos, Other_ID).To_UTF8());
     String_IfNotEmpty(Track, MI, Stream_Other, StreamPos, Other_Title, "ec:name");
     Format(Track, "ec:hasFormat", "ec:DataFormat", MI, Stream_Other, StreamPos);
     Ancillary(Track, MI, Stream_Other, StreamPos); //Also an ec:AncillaryData
@@ -1097,39 +1093,39 @@ void Transform_Metadata(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos)
 void Transform_Rights(jnode* Work, MediaInfo_Internal& MI)
 {
     //Copyright
-    const Ztring& Copyright=MI.Get(Stream_General, 0, General_Copyright);
-    const Ztring& Copyright_Url=MI.Get(Stream_General, 0, General_Copyright_Url);
+    const string Copyright=MI.Retrieve(Stream_General, 0, General_Copyright).To_UTF8();
+    const string Copyright_Url=MI.Retrieve(Stream_General, 0, General_Copyright_Url).To_UTF8();
     if (!Copyright.empty() || !Copyright_Url.empty())
     {
         jnode* Child=Work->Object("ec:hasCopyright", "ec:Copyright");
         Child->String("ec:rightsExpression", Copyright);
-        Child->Typed("ec:rightsLink", Copyright_Url.To_UTF8(), "xsd:anyURI");
+        Child->Typed("ec:rightsLink", Copyright_Url, "xsd:anyURI");
     }
-    const Ztring& Producer_Copyright=MI.Get(Stream_General, 0, General_Producer_Copyright);
+    const string Producer_Copyright=MI.Retrieve(Stream_General, 0, General_Producer_Copyright).To_UTF8();
     if (!Producer_Copyright.empty())
     {
         jnode* Child=Work->Object("ec:hasCopyright", "ec:Copyright");
         Child->String("ec:rightsExpression", Producer_Copyright);
-        Concept(Child, "ec:hasObjectType", "skos:Concept", __T("producer copyright"));
+        Concept(Child, "ec:hasObjectType", "skos:Concept", "producer copyright");
     }
 
     //Licence
-    const Ztring& TermsOfUse=MI.Get(Stream_General, 0, General_TermsOfUse);
+    const string TermsOfUse=MI.Retrieve(Stream_General, 0, General_TermsOfUse).To_UTF8();
     if (!TermsOfUse.empty())
         Work->Object("ec:hasLicensing", "ec:Licensing")->String("ec:rightsExpression", TermsOfUse);
 
     //Owner
-    const Ztring& Owner=MI.Get(Stream_General, 0, General_Owner);
+    const string Owner=MI.Retrieve(Stream_General, 0, General_Owner).To_UTF8();
     if (!Owner.empty())
         Work->Object("ec:hasRights", "ec:Rights")->Object("ec:hasRightsHolder", "ec:Agent")->String("ec:name", Owner);
 
     //Legal rating
-    const Ztring& LawRating=MI.Get(Stream_General, 0, General_LawRating);
+    const string LawRating=MI.Retrieve(Stream_General, 0, General_LawRating).To_UTF8();
     if (!LawRating.empty())
     {
         jnode* Child=Work->Object("ec:hasRating", "ec:AudienceRating");
         Child->String("ec:ratingValue", LawRating);
-        Child->String("ec:description", MI.Get(Stream_General, 0, General_LawRating_Reason));
+        Child->String("ec:description", MI.Retrieve(Stream_General, 0, General_LawRating_Reason).To_UTF8());
     }
 }
 
@@ -1149,7 +1145,7 @@ bool Transform_Loudness(jnode* Work, MediaInfo_Internal& MI)
     {
         bool IsPresent=false;
         for (size_t i=0; i<sizeof(Fields)/sizeof(Fields[0]); i++)
-            if (!MI.Get(Stream_Audio, StreamPos, Ztring().From_UTF8(Fields[i][0])).empty())
+            if (!MI.Retrieve(Stream_Audio, StreamPos, Fields[i][0]).empty())
                 IsPresent=true;
         if (!IsPresent)
             continue;
@@ -1170,9 +1166,9 @@ void Transform_Work(jnode* Resource, MediaInfo_Internal& MI, size_t As11_Core_Po
         Types.push_back("ec:Programme");
 
     //Titles
-    const Ztring ProgrammeTitle=Other_Get(MI, As11_Core_Pos, __T("ProgrammeTitle"));
-    const Ztring EpisodeTitleNumber=Other_Get(MI, As11_Core_Pos, __T("EpisodeTitleNumber"));
-    const Ztring SeriesTitle=Other_Get(MI, As11_Core_Pos, __T("SeriesTitle"));
+    const string ProgrammeTitle=Other_Get(MI, As11_Core_Pos, "ProgrammeTitle");
+    const string EpisodeTitleNumber=Other_Get(MI, As11_Core_Pos, "EpisodeTitleNumber");
+    const string SeriesTitle=Other_Get(MI, As11_Core_Pos, "SeriesTitle");
     Programme->String("ec:title", ProgrammeTitle.empty()?EpisodeTitleNumber:ProgrammeTitle);
     if (!SeriesTitle.empty())
     {
@@ -1184,34 +1180,34 @@ void Transform_Work(jnode* Resource, MediaInfo_Internal& MI, size_t As11_Core_Po
     {
         jnode* Child=Programme->ArrayItem("ec:hasAlternativeTitle", "ec:AlternativeTitle");
         Child->String("ec:title", EpisodeTitleNumber);
-        Concept(Child, "ec:hasObjectType", "skos:Concept", __T("EPISODE TITLE NUMBER"));
+        Concept(Child, "ec:hasObjectType", "skos:Concept", "EPISODE TITLE NUMBER");
     }
 
     //Description
-    Programme->String("ec:synopsis", Other_Get(MI, As11_UkDpp_Pos, __T("Synopsis")));
+    Programme->String("ec:synopsis", Other_Get(MI, As11_UkDpp_Pos, "Synopsis"));
     Boolean_IfNotEmpty(Programme, MI, Stream_Other, As11_UkDpp_Pos, "ProductPlacement", "mi:ProductPlacement");
-    Concept(Programme, "ec:hasGenre", "ec:Genre", Other_Get(MI, As11_UkDpp_Pos, __T("Genre")));
+    Concept(Programme, "ec:hasGenre", "ec:Genre", Other_Get(MI, As11_UkDpp_Pos, "Genre"));
 
     //Identifiers
-    const Ztring ProductionNumber=Other_Get(MI, As11_UkDpp_Pos, __T("ProductionNumber"));
+    const string ProductionNumber=Other_Get(MI, As11_UkDpp_Pos, "ProductionNumber");
     if (!ProductionNumber.empty())
     {
         jnode* Child=Programme->ArrayItem("ec:hasIdentifier", "ec:Identifier");
         Child->String("ec:identifierValue", ProductionNumber);
-        Concept(Child, "ec:hasObjectType", "ec:IdentifierType", __T("PRODUCTION NUMBER"));
+        Concept(Child, "ec:hasObjectType", "ec:IdentifierType", "PRODUCTION NUMBER");
     }
-    const Ztring OtherIdentifier=Other_Get(MI, As11_UkDpp_Pos, __T("OtherIdentifier"));
+    const string OtherIdentifier=Other_Get(MI, As11_UkDpp_Pos, "OtherIdentifier");
     if (!OtherIdentifier.empty())
     {
         jnode* Child=Programme->ArrayItem("ec:hasIdentifier", "ec:Identifier");
         Child->String("ec:identifierValue", OtherIdentifier);
-        const Ztring OtherIdentifierType=Other_Get(MI, As11_UkDpp_Pos, __T("OtherIdentifierType"));
-        Concept(Child, "ec:hasObjectType", "ec:IdentifierType", OtherIdentifierType.empty()?Ztring(__T("INTERNAL IDENTIFIER")):OtherIdentifierType);
+        const string OtherIdentifierType=Other_Get(MI, As11_UkDpp_Pos, "OtherIdentifierType");
+        Concept(Child, "ec:hasObjectType", "ec:IdentifierType", OtherIdentifierType.empty()?string("INTERNAL IDENTIFIER"):OtherIdentifierType);
     }
 
     //Agents
-    const Ztring ContactEmail=Other_Get(MI, As11_UkDpp_Pos, __T("ContactEmail"));
-    const Ztring ContactTelephoneNumber=Other_Get(MI, As11_UkDpp_Pos, __T("ContactTelephoneNumber"));
+    const string ContactEmail=Other_Get(MI, As11_UkDpp_Pos, "ContactEmail");
+    const string ContactTelephoneNumber=Other_Get(MI, As11_UkDpp_Pos, "ContactTelephoneNumber");
     if (!ContactEmail.empty() || !ContactTelephoneNumber.empty())
     {
         jnode* Child=Programme->Object("ec:hasContact", "ec:Contact");
@@ -1225,16 +1221,16 @@ void Transform_Work(jnode* Resource, MediaInfo_Internal& MI, size_t As11_Core_Po
     };
     for (size_t i=0; i<sizeof(Roles)/sizeof(Roles[0]); i++)
     {
-        const Ztring Name=Other_Get(MI, As11_UkDpp_Pos, Ztring().From_UTF8(Roles[i][0]).c_str());
+        const string Name=Other_Get(MI, As11_UkDpp_Pos, Roles[i][0]);
         if (Name.empty())
             continue;
         jnode* Child=Programme->ArrayItem("ec:hasContributor", "ec:Involvement");
         Child->Object("ec:hasAgent", "ec:Organisation")->String("ec:name", Name);
-        Concept(Child, "ec:hasObjectType", "skos:Concept", Ztring().From_UTF8(Roles[i][1]));
+        Concept(Child, "ec:hasObjectType", "skos:Concept", Roles[i][1]);
     }
 
     //Rights
-    const Ztring CopyrightYear=Other_Get(MI, As11_UkDpp_Pos, __T("CopyrightYear"));
+    const string CopyrightYear=Other_Get(MI, As11_UkDpp_Pos, "CopyrightYear");
     if (!CopyrightYear.empty())
         Instant(Programme->Object("ec:hasCopyright", "ec:Copyright"), "ec:hasStartDateTime", CopyrightYear);
 
@@ -1249,23 +1245,23 @@ void Transform_Work(jnode* Resource, MediaInfo_Internal& MI, size_t As11_Core_Po
     for (size_t i=0; i<sizeof(Languages)/sizeof(Languages[0]); i++)
     {
         size_t Pos=i?As11_UkDpp_Pos:As11_Core_Pos; //Primary is in AS-11 Core, others in UK DPP
-        Language(Programme, Languages[i][1], Other_Get(MI, Pos, Ztring().From_UTF8(Languages[i][0]).c_str()));
+        Language(Programme, Languages[i][1], Other_Get(MI, Pos, Languages[i][0]));
     }
 
     //Duration and parts
-    TimeCode(Programme, "ec:hasDuration", Other_Get(MI, As11_UkDpp_Pos, __T("TotalProgrammeDuration")));
+    TimeCode(Programme, "ec:hasDuration", Other_Get(MI, As11_UkDpp_Pos, "TotalProgrammeDuration"));
     if (As11_Segmentation_Pos!=(size_t)-1)
     {
-        Number(Programme, "ec:partTotalNumber", MI.Get(Stream_Other, As11_Segmentation_Pos, __T("PartTotal")));
+        Number(Programme, "ec:partTotalNumber", MI.Retrieve(Stream_Other, As11_Segmentation_Pos, "PartTotal").To_UTF8());
         for (size_t Pos=1;; Pos++)
         {
-            Ztring Content=MI.Get(Stream_Other, As11_Segmentation_Pos, Ztring::ToZtring(Pos));
+            string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, To_Text(Pos)).To_UTF8();
             if (Content.empty())
                 break;
             jnode* Child=Programme->ArrayItem("ec:hasPart", "ec:EditorialSegment");
             Child->Literal("ec:segmentNumber", to_string(Pos));
-            TimeCode(Child, "ec:hasStart", Content.SubString(Ztring(), __T(" + ")));
-            TimeCode(Child, "ec:hasDuration", Content.SubString(__T(" + "), __T(" = ")));
+            TimeCode(Child, "ec:hasStart", Text_SubString(Content, string(), " + "));
+            TimeCode(Child, "ec:hasDuration", Text_SubString(Content, " + ", " = "));
         }
     }
 
@@ -1299,9 +1295,9 @@ jnode* Transform_File(MediaInfo_Internal& MI)
 {
     const bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
     const bool HideFileName=HideEnvironment && Field_IsEnvironment(MI, Stream_General, General_CompleteName);
-    const size_t As11_Core_Pos=Other_Find(MI, __T("AS-11 Core"));
-    const size_t As11_Segmentation_Pos=Other_Find(MI, __T("AS-11 Segmentation"));
-    const size_t As11_UkDpp_Pos=Other_Find(MI, __T("AS-11 UKDPP"));
+    const size_t As11_Core_Pos=Other_Find(MI, "AS-11 Core");
+    const size_t As11_Segmentation_Pos=Other_Find(MI, "AS-11 Segmentation");
+    const size_t As11_UkDpp_Pos=Other_Find(MI, "AS-11 UKDPP");
 
     jnode* Resource=new jnode(jnode::Kind_Object);
     Resource->String("@type", string("ec:MediaResource"));
@@ -1309,16 +1305,16 @@ jnode* Transform_File(MediaInfo_Internal& MI)
     //File
     if (!HideFileName)
     {
-        Ztring FileName=MI.Get(Stream_General, 0, General_FileName);
-        if (!FileName.empty() && !MI.Get(Stream_General, 0, General_FileExtension).empty())
-            FileName+=__T('.')+MI.Get(Stream_General, 0, General_FileExtension);
+        string FileName=MI.Retrieve(Stream_General, 0, General_FileName).To_UTF8();
+        if (!FileName.empty() && !MI.Retrieve(Stream_General, 0, General_FileExtension).empty())
+            FileName+='.'+MI.Retrieve(Stream_General, 0, General_FileExtension).To_UTF8();
         Resource->String("ec:fileName", FileName);
-        const Ztring& CompleteName=MI.Get(Stream_General, 0, General_CompleteName);
+        const string CompleteName=MI.Retrieve(Stream_General, 0, General_CompleteName).To_UTF8();
         if (!CompleteName.empty())
             Resource->Object("ec:hasLocator", "ec:Locator")->String("ec:locatorTargetInformation", CompleteName);
     }
     Number_IfNotEmpty(Resource, MI, Stream_General, 0, General_FileSize, "ec:fileSize");
-    const string Duration=IsoDuration(MI.Get(Stream_General, 0, General_Duration));
+    const string Duration=IsoDuration(MI.Retrieve(Stream_General, 0, General_Duration).To_UTF8());
     if (!Duration.empty())
         Resource->Object("ec:hasDuration", "ec:NormalPlayTime")->String("ec:isoDuration", Duration);
     Number_IfNotEmpty(Resource, MI, Stream_General, 0, General_OverallBitRate, "ec:bitRateOverall");
@@ -1326,7 +1322,7 @@ jnode* Transform_File(MediaInfo_Internal& MI)
     Number_IfNotEmpty(Resource, MI, Stream_General, 0, General_AudioCount, "ec:totalNumberOfAudioTracks");
 
     //Container
-    Identifier(Resource, "ec:hasIdentifier", MI.Get(Stream_General, 0, MI.Get(Stream_General, 0, General_UniqueID).empty()?General_ID:General_UniqueID));
+    Identifier(Resource, "ec:hasIdentifier", MI.Retrieve(Stream_General, 0, MI.Retrieve(Stream_General, 0, General_UniqueID).empty()?General_ID:General_UniqueID).To_UTF8());
     Format(Resource, "ec:hasFormat", "ec:ContainerFormat", MI, Stream_General, 0);
     String_IfNotEmpty(Resource, MI, Stream_General, 0, General_Format_Profile, "ec:encodingProfile");
     Codec(Resource, "ec:hasContainerCodec", "ec:ContainerCodec", MI, Stream_General, 0);
@@ -1339,9 +1335,9 @@ jnode* Transform_File(MediaInfo_Internal& MI)
     String_IfNotEmpty(Resource, MI, Stream_General, 0, "Attachments", "mi:Attachments");
     String_IfNotEmpty(Resource, MI, Stream_Other, As11_Core_Pos, "ShimName", "mi:AS11ShimName");
     String_IfNotEmpty(Resource, MI, Stream_Other, As11_Core_Pos, "ShimVersion", "mi:AS11ShimVersion");
-    Instant(Resource, "ec:hasDateCreated", MI.Get(Stream_General, 0, General_Encoded_Date));
-    Instant(Resource, "ec:hasDateModified", MI.Get(Stream_General, 0, General_Tagged_Date));
-    const Ztring& Hardware=MI.Get(Stream_General, 0, __T("Encoded_Hardware/String"));
+    Instant(Resource, "ec:hasDateCreated", MI.Retrieve(Stream_General, 0, General_Encoded_Date).To_UTF8());
+    Instant(Resource, "ec:hasDateModified", MI.Retrieve(Stream_General, 0, General_Tagged_Date).To_UTF8());
+    const string Hardware=MI.Retrieve(Stream_General, 0, "Encoded_Hardware/String").To_UTF8();
     if (!Hardware.empty())
         Resource->Object("ec:hasProductionDevice", "ec:ProductionDevice")->String("ec:name", Hardware);
 
@@ -1354,24 +1350,24 @@ jnode* Transform_File(MediaInfo_Internal& MI)
         Transform_Text(Resource, MI, Pos);
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Other); Pos++)
     {
-        const Ztring& Type=MI.Get(Stream_Other, Pos, Other_Type);
-        if (Type!=__T("Time code") && Type!=__T("Metadata") && MI.Get(Stream_Other, Pos, Other_MuxingMode).find(__T("Ancillary data"))!=string::npos)
+        const string Type=MI.Retrieve(Stream_Other, Pos, Other_Type).To_UTF8();
+        if (Type!="Time code" && Type!="Metadata" && MI.Retrieve(Stream_Other, Pos, Other_MuxingMode).To_UTF8().find("Ancillary data")!=string::npos)
             Transform_AncillaryData(Resource, MI, Pos);
     }
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Image); Pos++)
         Transform_Image(Resource, MI, Pos);
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Other); Pos++)
-        if (MI.Get(Stream_Other, Pos, Other_Type)==__T("Time code"))
+        if (MI.Retrieve(Stream_Other, Pos, Other_Type)=="Time code")
             Transform_TimeCode(Resource, MI, Pos);
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Other); Pos++)
-        if (MI.Get(Stream_Other, Pos, Other_Type)==__T("Metadata"))
+        if (MI.Retrieve(Stream_Other, Pos, Other_Type)=="Metadata")
             Transform_Metadata(Resource, MI, Pos);
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Menu); Pos++)
         Transform_Chapters(Resource, MI, Pos);
 
     //AS-11 technical metadata
-    TimeCode(Resource, "mi:LineUpStart", Other_Get(MI, As11_UkDpp_Pos, __T("LineUpStart")));
-    TimeCode(Resource, "mi:IdentClockStart", Other_Get(MI, As11_UkDpp_Pos, __T("IdentClockStart")));
+    TimeCode(Resource, "mi:LineUpStart", Other_Get(MI, As11_UkDpp_Pos, "LineUpStart"));
+    TimeCode(Resource, "mi:IdentClockStart", Other_Get(MI, As11_UkDpp_Pos, "IdentClockStart"));
     Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_Core_Pos, "ClosedCaptionsPresent", "mi:ClosedCaptionsPresent");
     Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_UkDpp_Pos, "OpenCaptionsPresent", "mi:OpenCaptionsPresent");
     Boolean_IfNotEmpty(Resource, MI, Stream_Other, As11_UkDpp_Pos, "SigningPresent", "mi:SigningPresent");
@@ -1404,14 +1400,13 @@ void Provenance(jnode* Parent)
 {
     const bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
     jnode* Child=Parent->Object("ec:hasProvenance", "ec:Provenance");
-    Ztring Name=__T("MediaInfoLib");
+    string Name="MediaInfoLib";
     if (!HideEnvironment)
-        Name+=__T(' ')+MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring());
+        Name+=' '+Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string());
     Child->Object("ec:isAttributedTo", "ec:Agent")->String("ec:name", Name);
     if (!HideEnvironment)
     {
-        Ztring DateTime;
-        DateTime.Date_From_Seconds_1970((int32u)time(NULL));
+        const string DateTime=To_Text_Date((int32u)time(NULL));
         Instant(Child, "ec:hasDateCreated", DateTime);
     }
 }
@@ -1425,8 +1420,7 @@ void Provenance(jnode* Parent)
 //---------------------------------------------------------------------------
 bool Export_EbuCorePlus_IsRequested()
 {
-    const Ztring& Inform=MediaInfoLib::Config.Inform_Get();
-    return Inform==__T("EBUCore+");
+    return MediaInfoLib::Config.Inform_Get()=="EBUCore+";
 }
 
 //***************************************************************************
@@ -1448,7 +1442,7 @@ Export_EbuCorePlus::~Export_EbuCorePlus ()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuCorePlus::Transform(MediaInfo_Internal &MI)
+string Export_EbuCorePlus::Transform(MediaInfo_Internal &MI)
 {
     vector<MediaInfo_Internal*> MIs;
     MIs.push_back(&MI);
@@ -1456,7 +1450,7 @@ Ztring Export_EbuCorePlus::Transform(MediaInfo_Internal &MI)
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuCorePlus::Transform(vector<MediaInfo_Internal*> &MIs)
+string Export_EbuCorePlus::Transform(vector<MediaInfo_Internal*> &MIs)
 {
     jnode Root;
     Context(&Root);
@@ -1484,14 +1478,10 @@ Ztring Export_EbuCorePlus::Transform(vector<MediaInfo_Internal*> &MIs)
     string Result;
     ToJson(Result, Root, 0);
     Result+='\n';
-    Ztring ToReturn;
-    ToReturn.From_UTF8(Result);
+    string ToReturn;
+    ToReturn=Result;
 
-    //Carriage return
-    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
-        ToReturn.FindAndReplace(__T("\n"), MediaInfoLib::Config.LineSeparator_Get(), 0, Ztring_Recursive);
-
-    return ToReturn;
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

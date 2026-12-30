@@ -110,8 +110,8 @@ private :
         int8u  TrackID;
         bool   IsChannelGrouping;
         bool   DisplayInfo; //In case of channel grouping, info is about the complete (2*half) stream, so second stream info must not be used
-        Ztring MediaName;
-        std::map<std::string, Ztring> Infos;
+        std::string MediaName;
+        std::map<std::string, Variant> Infos;
         #if MEDIAINFO_DEMUX
             bool            Demux_EventWasSent;
         #endif //MEDIAINFO_DEMUX

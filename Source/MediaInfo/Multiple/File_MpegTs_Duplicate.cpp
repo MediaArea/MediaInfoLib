@@ -86,7 +86,7 @@ void File_MpegTs::Option_Manage()
                 {
                     //Do we want this program?
                     bool Wanted=false;
-                    for (std::map<const String, File__Duplicate_MpegTs*>::const_iterator Duplicate=Complete_Stream->Duplicates.begin(); Duplicate!=Complete_Stream->Duplicates.end(); ++Duplicate)
+                    for (std::map<const std::string, File__Duplicate_MpegTs*>::const_iterator Duplicate=Complete_Stream->Duplicates.begin(); Duplicate!=Complete_Stream->Duplicates.end(); ++Duplicate)
                     {
                         Wanted = Duplicate->second->Is_Wanted(Program->first, Program->second.pid);
                         if (Wanted)
@@ -112,7 +112,7 @@ void File_MpegTs::Option_Manage()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_DUPLICATE
-bool File_MpegTs::File__Duplicate_Set (const Ztring &Value)
+bool File_MpegTs::File__Duplicate_Set (const std::string &Value)
 {
     //Form: "Code;Target"                           <--Generic
     //Form: "program_number" or                     <--clear it
@@ -122,41 +122,41 @@ bool File_MpegTs::File__Duplicate_Set (const Ztring &Value)
     //Form: "program_number;memory://pointer:size"  <--Memory block is specified by user
     //WARNING: program_number & pointer must be in ***DECIMAL*** format.
     //Example: "451;memory://123456789:1316"
-    ZtringList List(Value);
+    text_list List=Text_Split_Quotes(Value, ";");
 
     //Backward compatibility
     bool Orders_ToRemove_Global=false;
 
     //Searching Target
     bool IsForUs=true; //True by default for backward compatibility
-    std::vector<ZtringList::iterator> Targets_ToAdd;
-    std::vector<ZtringList::iterator> Targets_ToRemove;
-    std::vector<ZtringList::iterator> Orders_ToAdd;
-    std::vector<ZtringList::iterator> Orders_ToRemove;
-    for (ZtringList::iterator Current=List.begin(); Current<List.end(); ++Current)
+    std::vector<text_list::iterator> Targets_ToAdd;
+    std::vector<text_list::iterator> Targets_ToRemove;
+    std::vector<text_list::iterator> Orders_ToAdd;
+    std::vector<text_list::iterator> Orders_ToRemove;
+    for (text_list::iterator Current=List.begin(); Current<List.end(); ++Current)
     {
         //Detecting if we want to remove
         bool ToRemove=false;
-        if (Current->find(__T('-'))==0)
+        if (Current->find('-')==0)
         {
             ToRemove=true;
             Current->erase(Current->begin());
         }
 
         //Managing targets
-        if (Current->find(__T("file:"))==0
-         || Current->find(__T("memory:"))==0)
+        if (Current->find("file:")==0
+         || Current->find("memory:")==0)
             (ToRemove?Targets_ToRemove:Targets_ToAdd).push_back(Current);
         //Parser name
-        else if (Current->find(__T("parser="))==0)
+        else if (Current->find("parser=")==0)
         {
-            if (*Current==__T("parser=MpegTs"))
+            if (*Current=="parser=MpegTs")
                 IsForUs=true;
             else
                 IsForUs=false; //Backward compatibility with missing parser name
         }
         //Backward compatibility with "0"
-        else if (*Current==__T("0"))
+        else if (*Current=="0")
             Orders_ToRemove_Global=true;
         //Managing orders
         else
@@ -170,13 +170,13 @@ bool File_MpegTs::File__Duplicate_Set (const Ztring &Value)
     //Backward compatibility
     if (Orders_ToRemove_Global) //with "0"
     {
-        for (std::vector<ZtringList::iterator>::iterator Order=Orders_ToAdd.begin(); Order<Orders_ToAdd.end(); ++Order)
+        for (std::vector<text_list::iterator>::iterator Order=Orders_ToAdd.begin(); Order<Orders_ToAdd.end(); ++Order)
             Orders_ToRemove.push_back(*Order);
         Orders_ToAdd.clear();
     }
 
     //For each target to add
-    for (std::vector<ZtringList::iterator>::iterator Target=Targets_ToAdd.begin(); Target<Targets_ToAdd.end(); ++Target)
+    for (std::vector<text_list::iterator>::iterator Target=Targets_ToAdd.begin(); Target<Targets_ToAdd.end(); ++Target)
     {
         //Adding the target if it does not exist yet
         if (Complete_Stream->Duplicates.find(**Target)==Complete_Stream->Duplicates.end())
@@ -192,18 +192,18 @@ bool File_MpegTs::File__Duplicate_Set (const Ztring &Value)
         }
 
         //For each order to add
-        for (std::vector<ZtringList::iterator>::iterator Order=Orders_ToAdd.begin(); Order<Orders_ToAdd.end(); ++Order)
+        for (std::vector<text_list::iterator>::iterator Order=Orders_ToAdd.begin(); Order<Orders_ToAdd.end(); ++Order)
             Complete_Stream->Duplicates[**Target]->Configure(**Order, false);
 
         //For each order to remove
-        for (std::vector<ZtringList::iterator>::iterator Order=Orders_ToRemove.begin(); Order<Orders_ToRemove.end(); ++Order)
+        for (std::vector<text_list::iterator>::iterator Order=Orders_ToRemove.begin(); Order<Orders_ToRemove.end(); ++Order)
             Complete_Stream->Duplicates[**Target]->Configure(**Order, true);
     }
 
     //For each target to remove
-    for (std::vector<ZtringList::iterator>::iterator Target=Targets_ToRemove.begin(); Target<Targets_ToRemove.end(); ++Target)
+    for (std::vector<text_list::iterator>::iterator Target=Targets_ToRemove.begin(); Target<Targets_ToRemove.end(); ++Target)
     {
-        std::map<const String, File__Duplicate_MpegTs*>::iterator Pointer=Complete_Stream->Duplicates.find(**Target);
+        std::map<const std::string, File__Duplicate_MpegTs*>::iterator Pointer=Complete_Stream->Duplicates.find(**Target);
         if (Pointer!=Complete_Stream->Duplicates.end())
         {
             //Duplicates_Speed
@@ -294,11 +294,11 @@ void File_MpegTs::File__Duplicate_Write ()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_DUPLICATE
-size_t File_MpegTs::Output_Buffer_Get (const String &Code)
+size_t File_MpegTs::Output_Buffer_Get (const std::string &Code)
 {
     if (Complete_Stream==NULL)
         return 0;
-    std::map<const String, File__Duplicate_MpegTs*>::iterator Stream=Complete_Stream->Duplicates.find(Code);
+    std::map<const std::string, File__Duplicate_MpegTs*>::iterator Stream=Complete_Stream->Duplicates.find(Code);
     if (Stream==Complete_Stream->Duplicates.end())
         return 0;
 

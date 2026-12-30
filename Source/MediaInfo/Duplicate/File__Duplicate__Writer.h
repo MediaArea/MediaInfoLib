@@ -32,7 +32,7 @@ public :
     bool Output_Buffer_Configured;
 
     //Configure
-    void   Configure (const Ztring &Target);
+    void   Configure (const std::string &Target);
     void   UnRegister(); //
 
     //Write

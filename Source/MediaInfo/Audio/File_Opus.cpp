@@ -167,7 +167,7 @@ void File_Opus::Identification()
     Element_Name("Identification");
 
     //Parsing
-    Ztring opus_version, Channels_Positions;
+    string opus_version, Channels_Positions;
     int8u Opus_version_id, ch_count, ch_map;
     int16u preskip;
     int32u sample_rate;
@@ -226,14 +226,14 @@ void File_Opus::Identification()
             case 1 : // Vorbis order
                     if (ch_count && ch_count<=Opus_ChannelLayout_Max)
                     {
-                    Ztring ChannelPositions; ChannelPositions.From_UTF8(Opus_ChannelPositions[ch_count-1]);
-                    Ztring ChannelPositions2; ChannelPositions2.From_UTF8(Opus_ChannelPositions2[ch_count-1]);
-                    Ztring ChannelLayout2; ChannelLayout2.From_UTF8(Opus_ChannelLayout[ch_count-1]);
-                    if (ChannelPositions!=Retrieve(Stream_Audio, 0, Audio_ChannelPositions))
+                    string ChannelPositions=Text_FromUTF8(Opus_ChannelPositions[ch_count-1]);
+                    string ChannelPositions2=Text_FromUTF8(Opus_ChannelPositions2[ch_count-1]);
+                    string ChannelLayout2=Text_FromUTF8(Opus_ChannelLayout[ch_count-1]);
+                    if (ChannelPositions!=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions).To_UTF8())
                         Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions);
-                    if (ChannelPositions2!=Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2))
+                    if (ChannelPositions2!=Retrieve_Value(Stream_Audio, 0, Audio_ChannelPositions_String2).To_UTF8())
                         Fill(Stream_Audio, 0, Audio_ChannelPositions_String2, ChannelPositions2);
-                    if (ChannelLayout2!=Retrieve(Stream_Audio, 0, Audio_ChannelLayout))
+                    if (ChannelLayout2!=Retrieve_Value(Stream_Audio, 0, Audio_ChannelLayout).To_UTF8())
                         Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout2);
                     }
                     break;

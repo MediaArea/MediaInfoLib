@@ -45,7 +45,6 @@ using namespace tinyxml2;
     #define memcpy_Unaligned_Unaligned std::memcpy
     #define memcpy_Unaligned_Unaligned_Once1024 std::memcpy
 #endif //MEDIAINFO_SSE2_YES
-#define FMT_UNICODE 0
 #include "ThirdParty/fmt/format.h"
 //---------------------------------------------------------------------------
 
@@ -157,12 +156,20 @@ string uint128toString(uint128 ii, int radix)
     char sz[256];
     memset(sz, 0, 256);
 
-    uint128 r;
+    //Division per 32-bit parts, uint128 division is per bit
+    const int64u Value[2]={(ii>>64).toUint64(), ii.toUint64()};
+    int32u Parts[4]={(int32u)(Value[0]>>32), (int32u)Value[0], (int32u)(Value[1]>>32), (int32u)Value[1]};
     int i = 255;
 
-    while (!!ii && i) {
-        ii = ii.div(radix, r);
-        sz[--i] = (char)(r.toUint() + ((r.toUint() > 9) ? 'A' - 10 : '0'));
+    while ((Parts[0] || Parts[1] || Parts[2] || Parts[3]) && i) {
+        int64u r=0;
+        for (auto& Part : Parts)
+        {
+            r=(r<<32)|Part;
+            Part=(int32u)(r/radix);
+            r%=radix;
+        }
+        sz[--i] = (char)(r + ((r > 9) ? 'A' - 10 : '0'));
     };
 
     return string(&sz[i]);
@@ -578,11 +585,11 @@ void conformance_data::Streams_Finish_Conformance()
                             if (FramePos.File_Offset_Max != (int64u)-1) {
                                 Offsets += '[';
                             }
-                            Offsets += "0x" + Ztring::ToZtring(FramePos.File_Offset_Min, 16).To_UTF8();
+                            Offsets += "0x" + To_Text(FramePos.File_Offset_Min, 16);
                             if (FramePos.File_Offset_Max != (int64u)-1) {
                                 Offsets += '.';
                                 Offsets += '.';
-                                Offsets += "0x" + Ztring::ToZtring(FramePos.File_Offset_Max, 16).To_UTF8();
+                                Offsets += "0x" + To_Text(FramePos.File_Offset_Max, 16);
                                 Offsets += ']';
                             }
                         }
@@ -949,10 +956,7 @@ void File__Analyze::Open_Buffer_Init (int64u File_Size_)
             StreamIDs[StreamIDs_Size-1]=(int64u)-1;
         if (!IsSub)
         {
-            ZtringListList SubFile_IDs;
-            SubFile_IDs.Separator_Set(0, EOL);
-            SubFile_IDs.Separator_Set(1, __T(","));
-            SubFile_IDs.Write(Config->SubFile_IDs_Get());
+            const text_table SubFile_IDs=Text_Table(Config->SubFile_IDs_Get(), std::string(), ',');
             if (!SubFile_IDs.empty() && SubFile_IDs.size()<sizeof(StreamIDs)/sizeof(*StreamIDs)-1)
             {
                 StreamIDs_Size=1+SubFile_IDs.size();
@@ -961,9 +965,9 @@ void File__Analyze::Open_Buffer_Init (int64u File_Size_)
                 ParserIDs[SubFile_IDs.size()]=ParserIDs[0];
                 for (size_t Pos=0; Pos<SubFile_IDs.size(); Pos++)
                 {
-                    StreamIDs[Pos]=SubFile_IDs[Pos](0).To_int64u();
-                    StreamIDs_Width[Pos]=SubFile_IDs[Pos](1).To_int8u();
-                    ParserIDs[Pos]=SubFile_IDs[Pos](2).To_int8u();
+                    StreamIDs[Pos]=Variant(Text_Table_Get(SubFile_IDs, Pos, 0)).To_int64u();
+                    StreamIDs_Width[Pos]=(int8u)Variant(Text_Table_Get(SubFile_IDs, Pos, 1)).To_int8u();
+                    ParserIDs[Pos]=(int8u)Variant(Text_Table_Get(SubFile_IDs, Pos, 2)).To_int8u();
                 }
             }
         }
@@ -974,7 +978,7 @@ void File__Analyze::Open_Buffer_Init (int64u File_Size_)
             IbiStream=new ibi::stream;
     #endif //MEDIAINFO_IBIUSAGE
     #if MEDIAINFO_ADVANCED
-        if (!IsSub && !Config->TimeCode_Dumps && MediaInfoLib::Config.Inform_Get().MakeLowerCase()==__T("timecodexml"))
+        if (!IsSub && !Config->TimeCode_Dumps && Text_LowerCase(MediaInfoLib::Config.Inform_Get())=="timecodexml")
         {
             Config->TimeCode_Dumps=new map<string, MediaInfo_Config_MediaInfo::timecode_dump>;
             Config->TimeCode_Dumps_Parsed.clear();
@@ -1549,10 +1553,9 @@ void File__Analyze::Hash_Fill ()
     for (size_t Hash_Pos=0; Hash_Pos<HashWrapper::HashFunction_Max; ++Hash_Pos)
     {
         string Hash_Name(HashWrapper::Name((HashWrapper::HashFunction)Hash_Pos));
-        Ztring Temp;
-        Temp.From_UTF8(Hash->Generate((HashWrapper::HashFunction)Hash_Pos));
+        const string Temp=Hash->Generate((HashWrapper::HashFunction)Hash_Pos);
         string HashPos=Config->File_Names.size()>1?("Source_List_"+Hash_Name+"_Generated"):(Hash_Name+"_Generated");
-        if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve(Stream_General, 0, HashPos.c_str())==Temp)
+        if (Config->File_Names_Pos<=1 && !Retrieve_IsEmpty(Stream_General, 0, HashPos.c_str()) && Retrieve_Value(Stream_General, 0, HashPos.c_str())==Temp)
             Clear(Stream_General, 0, HashPos.c_str());
         Fill(Stream_General, 0, HashPos.c_str(), Temp);
         if (Config->File_Names_Pos<=1)
@@ -2052,7 +2055,7 @@ void File__Analyze::Open_Buffer_Finalize (bool NoBufferModification)
 
     #if MEDIAINFO_TRACE
     if (Details && Details->empty())
-        Element[0].TraceNode.Print(Config_Trace_Format, *Details, Config_LineSeparator.To_UTF8(), File_Size);
+        Element[0].TraceNode.Print(Config_Trace_Format, *Details, Config_LineSeparator, File_Size);
     #endif //MEDIAINFO_TRACE
 
     #if MEDIAINFO_EVENTS
@@ -2623,10 +2626,10 @@ bool File__Analyze::FileHeader_Begin_XML(XMLDocument &Document, bool Reject_IfMa
     auto Size_XML = Buffer_Size - Buffer_Offset;
     switch (CC2(Buffer)) { //Byte order mark of UTF-16
     case 0xFFFE:
-        DataUTF8 = Ztring().From_UTF16LE(Buffer_XML, Size_XML).To_UTF8();
+        DataUTF8 = Text_FromUTF16LE(Buffer_XML, Size_XML);
         break;
     case 0xFEFF:
-        DataUTF8 = Ztring().From_UTF16BE(Buffer_XML, Size_XML).To_UTF8();
+        DataUTF8 = Text_FromUTF16BE(Buffer_XML, Size_XML);
         break;
     default:
         DataUTF8.assign(Buffer_XML, Size_XML);
@@ -2824,12 +2827,12 @@ void File__Analyze::TS_Add(int64s Ticks, ts_type Type)
     
     //Trace
     #if MEDIAINFO_ADVANCED2
-    Element_Info1(Ztring::ToZtring(Frame_Count));
-    Element_Info1C((DTSb!=NoTs && DTSb!=PTSb), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)DTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
-    Element_Info1C((PTSb!=NoTs), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)PTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
+    Element_Info1(To_Text(Frame_Count));
+    Element_Info1C((DTSb!=NoTs && DTSb!=PTSb), "DTS "+To_Text_Duration(float64_int64s(((float64)DTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
+    Element_Info1C((PTSb!=NoTs), "PTS "+To_Text_Duration(float64_int64s(((float64)PTSb)*1000/(Frequency_c?Frequency_c:1)/Frequency_b)));
     #else //MEDIAINFO_ADVANCED2
-    Element_Info1C((FrameInfo.DTS!=(int64u)-1 && FrameInfo.PTS!=(int64u)-1), __T("DTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
-    Element_Info1C((FrameInfo.PTS!=(int64u)-1), __T("PTS ")+Ztring().Duration_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
+    Element_Info1C((FrameInfo.DTS!=(int64u)-1 && FrameInfo.PTS!=(int64u)-1), "DTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.DTS)/1000000)));
+    Element_Info1C((FrameInfo.PTS!=(int64u)-1), "PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
     Element_Info1(Frame_Count);
     #endif //MEDIAINFO_ADVANCED2
 
@@ -3270,19 +3273,6 @@ void File__Analyze::Header_Parse()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Header_Fill_Code(int64u Code, const Ztring &Name)
-{
-    //Filling
-    Element[Element_Level-1].Code=Code;
-
-    //TraceNode
-    if (Config_Trace_Level!=0)
-    {
-        Element_Level--;
-        Element_Name(Name);
-        Element_Level++;
-    }
-}
 void File__Analyze::Header_Fill_Code(int64u Code, const char* Name)
 {
     //Filling
@@ -3498,7 +3488,7 @@ bool File__Analyze::Data_Manage()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Data_Info (const Ztring &Parameter)
+void File__Analyze::Data_Info (const std::string& Parameter)
 {
     size_t Element_Level_Temp=Element_Level;
     Element_Level=Data_Level;
@@ -3577,7 +3567,7 @@ void File__Analyze::Data_GoTo (int64u GoTo_)
 
     #if MEDIAINFO_TRACE
         if (ParserName)
-            Info(std::string(ParserName)+", jumping to offset "+Ztring::ToZtring(GoTo_, 16).To_UTF8());
+            Info(std::string(ParserName)+", jumping to offset "+To_Text(GoTo_, 16));
     #endif //MEDIAINFO_TRACE
     GoTo(GoTo_);
 }
@@ -3685,34 +3675,6 @@ void File__Analyze::Element_Begin_Named()
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Element_Begin(const Ztring &Name)
-{
-    if (!Element_Begin_Common())
-        return;
-
-    //Level
-    auto& Elem1 = Element[Element_Level];
-    Element_Level++;
-    auto& Elem = Element[Element_Level];
-
-    //Element
-    Elem.Code=0;
-    Elem.Next=Elem1.Next;
-    Elem.WaitForMoreData=false;
-    Elem.UnTrusted=Elem1.UnTrusted;
-    Elem.IsComplete=Elem1.IsComplete;
-
-    //TraceNode
-    if (Trace_Activated)
-    {
-        Element_Begin_TraceNode();
-        Element_Name(Name);
-    }
-}
-#endif //MEDIAINFO_TRACE
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 void File__Analyze::Element_Begin(const char* Name)
 {
     if (!Element_Begin_Common())
@@ -3741,52 +3703,29 @@ void File__Analyze::Element_Begin(const char* Name)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Element_Name(const Ztring &Name)
+void File__Analyze::Element_Name_Trace(const char* Name)
 {
-    //TraceNode
-    if (Trace_Activated)
-    {
-        if (!Name.empty())
-        {
-            Ztring Name2=Name;
-            Name2.FindAndReplace(__T("\r\n"), __T("__"), 0, Ztring_Recursive);
-            Name2.FindAndReplace(__T("\r"), __T("_"), 0, Ztring_Recursive);
-            Name2.FindAndReplace(__T("\n"), __T("_"), 0, Ztring_Recursive);
-            if (Name2[0]==__T(' '))
-                Name2[0]=__T('_');
-            string Name2_UTF8=Name2.To_UTF8();
-            Element[Element_Level].TraceNode.Set_Name(Trace_String(Name2_UTF8.data(), Name2_UTF8.size()));
-        }
-        else
-            Element[Element_Level].TraceNode.Set_Name(Trace_String("(Empty)", 7));
-    }
-}
-#endif //MEDIAINFO_TRACE
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
-void File__Analyze::Element_Name(const char* Name)
-{
-    //TraceNode
-    if (!Trace_Activated)
-        return;
-
-    //ASCII names (the usual case) are used without conversion, with the same changes as in the Ztring version
+    //A line break and a space at the beginning are replaced
     size_t Size=0;
     bool HasLineBreak=false;
+    bool IsAscii=true;
     if (Name)
     {
         for (; Name[Size]; Size++)
         {
             const int8u C=(int8u)Name[Size];
             if (C>=0x80)
-            {
-                Element_Name(Ztring().From_UTF8(Name));
-                return;
-            }
+                IsAscii=false;
             if (C=='\r' || C=='\n')
                 HasLineBreak=true;
         }
+    }
+    string Valid;
+    if (!IsAscii)
+    {
+        Valid=Text_FromUTF8(Name, Size);
+        Name=Valid.c_str();
+        Size=Valid.size();
     }
     auto& TraceNode=Element[Element_Level].TraceNode;
     if (!Size)
@@ -3859,32 +3798,6 @@ element_details::Element_Node *File__Analyze::Get_Trace_Node(size_t level)
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_TRACE
-void File__Analyze::Element_End(const Ztring &Name)
-{
-    if (Element_Level_Overflow)
-    {
-        Element_End_Common_Flush();
-        return;
-    }
-
-    //TraceNode
-    if (Trace_Activated)
-    {
-        auto& Elem = Element[Element_Level]; 
-        Elem.TraceNode.Size=Elem.Next-Elem.TraceNode.Pos;
-        if (!Name.empty())
-        {
-            string Name_UTF8=Name.To_UTF8();
-            Elem.TraceNode.Set_Name(Trace_String(Name_UTF8.data(), Name_UTF8.size()));
-        }
-    }
-
-    Element_End_Common_Flush();
-}
-#endif //MEDIAINFO_TRACE
-
-//---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 void File__Analyze::Element_End(const char* Name)
 {
     if (Element_Level_Overflow)
@@ -3896,18 +3809,20 @@ void File__Analyze::Element_End(const char* Name)
     //TraceNode
     if (Trace_Activated)
     {
-        //ASCII names (the usual case) are used without conversion
         size_t Size=0;
+        bool IsAscii=true;
         if (Name)
         {
             for (; Name[Size]; Size++)
-            {
                 if ((int8u)Name[Size]>=0x80)
-                {
-                    Element_End(Ztring().From_UTF8(Name));
-                    return;
-                }
-            }
+                    IsAscii=false;
+        }
+        string Valid;
+        if (!IsAscii)
+        {
+            Valid=Text_FromUTF8(Name, Size);
+            Name=Valid.c_str();
+            Size=Valid.size();
         }
         auto& Elem = Element[Element_Level];
         Elem.TraceNode.Size=Elem.Next-Elem.TraceNode.Pos;
@@ -4343,7 +4258,7 @@ void File__Analyze::Accept (const char* ParserName_Char)
                 std::memset(Event.Name, 0, 16);
             if (!ParserName.empty()) {
                 MEDIAINFO_MSVC_SUPPRESS(4996, justification: "ensured it is null terminated") //'strncpy': This function or variable may be unsafe.
-                strncpy(Event.Name, Ztring().From_UTF8(ParserName).To_Local().c_str(), 15);
+                strncpy(Event.Name, ParserName.c_str(), 15);
                 Event.Name[15] = '\0';
             }
             EVENT_END   ()
@@ -4655,7 +4570,7 @@ void File__Analyze::GoTo (int64u GoTo, const char* ParserName)
             default                                         : //TODO: find a better way to display jumps, both XML and Text
         if (Element_Level>0)
             Element_End0(); //Element
-        Info(std::string(ParserName)+", jumping to offset "+Ztring::ToZtring(GoTo, 16).To_UTF8());
+        Info(std::string(ParserName)+", jumping to offset "+To_Text(GoTo, 16));
         if (MustElementBegin)
             Element_Level++; //Element
         }
@@ -5364,12 +5279,12 @@ void File__Analyze::Fill_Conformance(const conformance_errors& Errors, const str
         auto StreamFound=false;
         if (!Error.StreamID.empty())
         {
-            const auto StreamID=Ztring().From_UTF8(Error.StreamID);
+            const auto& StreamID=Error.StreamID;
             for (size_t StreamKind_Pos=Stream_General+1; StreamKind_Pos<Stream_Max && !StreamFound; StreamKind_Pos++)
                 for (size_t StreamPos_Pos=0; StreamPos_Pos<Count_Get((stream_t)StreamKind_Pos); StreamPos_Pos++)
                 {
-                    const auto& ID=Retrieve((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID);
-                    if (ID==StreamID || (ID.size()>StreamID.size() && ID[StreamID.size()]==__T('-') && !ID.compare(0, StreamID.size(), StreamID)))
+                    const auto ID=Retrieve_Value((stream_t)StreamKind_Pos, StreamPos_Pos, General_ID).To_UTF8();
+                    if (ID==StreamID || (ID.size()>StreamID.size() && ID[StreamID.size()]=='-' && !ID.compare(0, StreamID.size(), StreamID)))
                     {
                         StreamKind=(stream_t)StreamKind_Pos;
                         StreamPos=StreamPos_Pos;
@@ -5407,7 +5322,7 @@ void File__Analyze::Fill_Conformance_Text(stream_t StreamKind, size_t StreamPos,
         }
     }
 
-    if (ReplaceYes && Retrieve(StreamKind, StreamPos, Field.c_str()) == __T("Yes")) {
+    if (ReplaceYes && Retrieve_Value(StreamKind, StreamPos, Field.c_str()) == "Yes") {
         Clear(StreamKind, StreamPos, Field.c_str());
     }
     const auto IsNew = Retrieve_IsEmpty(StreamKind, StreamPos, Field.c_str());
@@ -5604,7 +5519,7 @@ string File__Analyze::CreateElementName()
         }
         Result += '0';
         Result += 'x';
-        Result += Ztring().From_Number(Element[i].Code, 16).To_UTF8();
+        Result += To_Text(Element[i].Code, 16);
         if (Result.back() >= '0' && Result.back() <= '9') {
             Result += '_';
         }
@@ -5969,49 +5884,46 @@ void File__Analyze::Ibi_Stream_Finish ()
             Ibi.Streams[(int64u)-1]=new ibi::stream(*IbiStream);
 
         //Inform_Data
-        ZtringListList Content;
+        text_table Content;
         for (size_t StreamKind=Stream_General; StreamKind<Stream_Max; ++StreamKind)
         {
-            ZtringListList Source=MediaInfoLib::Config.Info_Get((stream_t)StreamKind);
+            const text_table& Source=MediaInfoLib::Config.Info_Get((stream_t)StreamKind);
 
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); ++StreamPos)
             {
-                ZtringList KindAndPos;
-                KindAndPos.push_back(Get((stream_t)StreamKind, StreamPos, __T("StreamKind")));
-                Content.push_back(KindAndPos);
+                Content.push_back({Retrieve((stream_t)StreamKind, StreamPos, "StreamKind").To_UTF8()});
 
                 //Standard
                 for (size_t Pos=0; Pos<Source.size(); ++Pos)
                 {
-                    Ztring &Options=Source[Pos](Info_Options);
-                    if (InfoOption_ShowInSupported<Options.size() && Options[InfoOption_ShowInSupported]==__T('Y') && Pos<(*Stream)[StreamKind][StreamPos].size() && !(*Stream)[StreamKind][StreamPos][Pos].empty())
-                    {
-                        ZtringList Line;
-                        Line.push_back(Source[Pos][Info_Name]);
-                        Line.push_back((*Stream)[StreamKind][StreamPos][Pos].To_Ztring());
-                        Content.push_back(Line);
-                    }
+                    const std::string Options=Text_Table_Get(Source, Pos, Info_Options);
+                    if (InfoOption_ShowInSupported<Options.size() && Options[InfoOption_ShowInSupported]=='Y' && Pos<(*Stream)[StreamKind][StreamPos].size() && !(*Stream)[StreamKind][StreamPos][Pos].empty())
+                        Content.push_back({Source[Pos][Info_Name], (*Stream)[StreamKind][StreamPos][Pos].To_UTF8()});
                 }
 
                 //Additional
                 for (size_t Pos=0; Pos<(*Stream_More)[StreamKind][StreamPos].size(); ++Pos)
                 {
-                    ZtringList Line=Stream_Texts((*Stream_More)[StreamKind][StreamPos][Pos]);
-                    Line.resize(Info_Options+1);
+                    text_list Line(Info_Options+1);
+                    (*Stream_More)[StreamKind][StreamPos][Pos].ForEach([&](size_t Item_Pos, const Variant& Item)
+                    {
+                        if (Item_Pos<Line.size())
+                            Line[Item_Pos]=Item.To_UTF8();
+                    });
                     Content.push_back(Line);
                 }
 
                 //Separator
-                Content.push_back(Ztring());
+                Content.emplace_back();
             }
         }
         if (!Content.empty())
             Content.resize(Content.size()-1);
-        Ibi.Inform_Data=Content.Read();
+        Ibi.Inform_Data=Text_Table_Join(Content);
 
         //IBI Creation
         File_Ibi_Creation IbiCreation(Ibi);
-        Ztring IbiText=IbiCreation.Finish();
+        const string IbiText=IbiCreation.Finish();
         if (!IbiText.empty())
         {
             Fill(Stream_General, 0, "IBI", IbiText);

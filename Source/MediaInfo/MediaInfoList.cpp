@@ -77,7 +77,7 @@ namespace MediaInfoList_Debug
         return ((MediaInfo_Internal*)Internal)->_METHOD;
 #else //MEDIAINFO_DEBUG
 #define EXECUTE_STRING(_METHOD,_DEBUGB) \
-        Ztring ToReturn=((MediaInfo_Internal*)Internal)->_METHOD; \
+        String ToReturn=((MediaInfo_Internal*)Internal)->_METHOD; \
         MEDIAINFO_DEBUG(_DEBUGB) \
         return ToReturn;
 #endif //MEDIAINFO_DEBUG
@@ -114,7 +114,7 @@ MediaInfoList::~MediaInfoList()
 //---------------------------------------------------------------------------
 size_t MediaInfoList::Open(const String &File, const fileoptions_t Options)
 {
-    MEDIAINFO_DEBUG(Debug+="Open, File=";Debug+=Ztring(File).To_Local().c_str();)
+    MEDIAINFO_DEBUG(Debug+="Open, File=";Debug+=Variant(File).To_UTF8();)
     return Internal->Open(File, Options);
 }
 

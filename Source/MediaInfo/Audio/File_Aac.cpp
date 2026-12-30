@@ -163,10 +163,10 @@ void File_Aac::Streams_Fill()
         default : ;
     }
 
-    for (std::map<std::string, Ztring>::iterator Info=Infos_General.begin(); Info!=Infos_General.end(); ++Info)
+    for (std::map<std::string, Variant>::iterator Info=Infos_General.begin(); Info!=Infos_General.end(); ++Info)
         Fill(Stream_General, 0, Info->first.c_str(), Info->second);
     File__Tags_Helper::Stream_Prepare(Stream_Audio);
-    for (std::map<std::string, Ztring>::iterator Info_AudioSpecificConfig=Infos_AudioSpecificConfig.begin(); Info_AudioSpecificConfig!=Infos_AudioSpecificConfig.end(); ++Info_AudioSpecificConfig)
+    for (std::map<std::string, Variant>::iterator Info_AudioSpecificConfig=Infos_AudioSpecificConfig.begin(); Info_AudioSpecificConfig!=Infos_AudioSpecificConfig.end(); ++Info_AudioSpecificConfig)
         if (Infos.find(Info_AudioSpecificConfig->first)==Infos.end())
             Infos[Info_AudioSpecificConfig->first]=Info_AudioSpecificConfig->second; // Use AudioSpecificConfig info if info not present in stream itself
     if (objectTypeIndication>=0x66 && objectTypeIndication<=0x68) //MPEG-2 AAC Main, LC, SSR: only one audio object type is permitted
@@ -197,7 +197,7 @@ void File_Aac::Streams_Fill()
             #endif
         }
     }
-    for (std::map<std::string, Ztring>::iterator Info=Infos.begin(); Info!=Infos.end(); ++Info)
+    for (std::map<std::string, Variant>::iterator Info=Infos.begin(); Info!=Infos.end(); ++Info)
         Fill(Stream_Audio, StreamPos_Last, Info->first.c_str(), Info->second);
 
     switch(Mode)
@@ -210,7 +210,7 @@ void File_Aac::Streams_Fill()
     if (Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame))
     {
     int16u frame_length_Multiplier=1;
-    if (!MediaInfoLib::Config.LegacyStreamDisplay_Get() && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format).find(__T("AAC"))==0 && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Settings_SBR).find(__T("Yes"))==0)
+    if (!MediaInfoLib::Config.LegacyStreamDisplay_Get() && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format).To_UTF8().find("AAC")==0 && Retrieve(Stream_Audio, StreamPos_Last, Audio_Format_Settings_SBR).To_UTF8().find("Yes")==0)
         frame_length_Multiplier=2;
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame, frame_length*frame_length_Multiplier);
     }
@@ -301,7 +301,7 @@ void File_Aac::Streams_Finish()
                 Fill(Stream_Audio, 0, Audio_BitRate_Minimum, ((float64)FrameSize_Min)/frame_length*Frequency_b*8, 0);
                 Fill(Stream_Audio, 0, Audio_BitRate_Maximum, ((float64)FrameSize_Max)/frame_length*Frequency_b*8, 0);
                 Fill(Stream_Audio, 0, Audio_SamplingCount, Frame_Count*frame_length);
-                Fill(Stream_Audio, 0, Audio_Duration, ((float64)Frame_Count)*frame_length/Frequency_b*1000, 0);
+                Fill(Stream_Audio, 0, Audio_Duration, (Variant(Frame_Count)*frame_length*1000/Frequency_b).WithDecimals(0));
             }
         }
         else if (Config->ParseSpeed>=1.0)
@@ -334,7 +334,7 @@ void File_Aac::Streams_Finish()
         else
             FrameLength_IsKnown=true;
         if (FrameLength_IsKnown)
-            Fill(Stream_Audio, 0, Audio_Duration, ((float64)Frame_Count_NotParsedIncluded)*frame_length/Frequency_b*1000, 0);
+            Fill(Stream_Audio, 0, Audio_Duration, (Variant(Frame_Count_NotParsedIncluded)*frame_length*1000/Frequency_b).WithDecimals(0));
     }
 
     if (Mode==Mode_ADTS && !ChannelCount_Temp && ChannelPos_Temp && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Channel_s_))
@@ -576,7 +576,7 @@ void File_Aac::Read_Buffer_Continue_payload()
         Frame_Count++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
             Frame_Count_NotParsedIncluded++;
-        Element_Info1(Ztring::ToZtring(Frame_Count));
+        Element_Info1(To_Text(Frame_Count));
 
         //Filling
         if (!Status[IsAccepted])

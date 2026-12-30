@@ -57,6 +57,7 @@ namespace table_id
 }
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Mmt_message_id(int16u message_id)
 {
     switch (message_id)
@@ -71,7 +72,6 @@ static const char* Mmt_message_id(int16u message_id)
 }
 
 //---------------------------------------------------------------------------
-#if MEDIAINFO_TRACE
 // ARIB STD-B60, table 4-8 of part 2
 static const char* Mmt_table_id(int8u table_id)
 {
@@ -192,8 +192,7 @@ void File_Mmt_Signaling::Header_Parse()
     }
 
     //Filling
-    const char* Name=Mmt_message_id(message_id);
-    Header_Fill_Code(message_id, Name[0]?Ztring().From_UTF8(Name):Ztring().From_Number(message_id, 16));
+    Header_Fill_Code2(message_id, Mmt_message_id(message_id)[0]?Text_FromUTF8(Mmt_message_id(message_id)):To_Text(message_id, 16));
     Header_Fill_Size(Buffer_Size-Buffer_Offset);
 }
 
@@ -256,7 +255,7 @@ void File_Mmt_Signaling::PA_message()
         Get_B2 (length,                                         "length");
         #if MEDIAINFO_TRACE
             const char* Name=Mmt_table_id(table_id);
-            Element_Name(Name[0]?Ztring().From_UTF8(Name):Ztring().From_Number(table_id, 16));
+            Element_Name1(Name[0]?Text_FromUTF8(Name):To_Text(table_id, 16));
         #endif //MEDIAINFO_TRACE
         int64u Element_Size_Save=Element_Size;
         if (Element_Offset+length<Element_Size)
@@ -311,7 +310,7 @@ void File_Mmt_Signaling::Section()
     BS_End();
     #if MEDIAINFO_TRACE
         const char* Name=Mmt_table_id(table_id);
-        Element_Name(Name[0]?Ztring().From_UTF8(Name):Ztring().From_Number(table_id, 16));
+        Element_Name1(Name[0]?Text_FromUTF8(Name):To_Text(table_id, 16));
     #endif //MEDIAINFO_TRACE
     bool HasCRC=section_syntax_indicator || table_id==table_id::MH_TOT;
     if (section_length>Element_Size-Element_Offset || section_length<(HasCRC?4:0)+(section_syntax_indicator?5:0))
@@ -416,7 +415,7 @@ void File_Mmt_Signaling::MPT(int8u version)
             break;
         }
         Skip_XX(asset_id_length,                                "asset_id");
-        Get_C4 (Asset.Type,                                     "asset_type"); Element_Info1(Ztring().From_CC4(Asset.Type));
+        Get_C4 (Asset.Type,                                     "asset_type"); Element_Info1(To_Text_CC4(Asset.Type));
         BS_Begin();
         Skip_S1(7,                                              "reserved");
         Get_SB (   asset_clock_relation_flag,                   "asset_clock_relation_flag");
@@ -618,7 +617,7 @@ void File_Mmt_Signaling::MH_SDT(int16u tlv_stream_id)
         Element_Begin1("service");
         int16u service_id, descriptors_loop_length;
         int8u running_status;
-        Get_B2 (service_id,                                     "service_id"); Element_Info1(Ztring().From_Number(service_id, 16));
+        Get_B2 (service_id,                                     "service_id"); Element_Info1(To_Text(service_id, 16));
         BS_Begin();
         Skip_S1( 3,                                             "reserved_future_use");
         Skip_S1( 3,                                             "EIT_user_defined_flags");

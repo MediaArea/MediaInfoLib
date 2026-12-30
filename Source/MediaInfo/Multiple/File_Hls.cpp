@@ -43,37 +43,37 @@ namespace MediaInfoLib
 #if defined(MEDIAINFO_REFERENCES_YES)
 //---------------------------------------------------------------------------
 //Attribute list (RFC 8216 section 4.2), a quoted string may contain commas
-static std::map<Ztring, Ztring> Hls_Attributes(const Ztring &List)
+static std::map<string, string> Hls_Attributes(const string &List)
 {
-    std::map<Ztring, Ztring> Attributes;
+    std::map<string, string> Attributes;
     size_t Pos=0;
     while (Pos<List.size())
     {
-        size_t Name_End=List.find_first_of(__T("=,"), Pos);
+        size_t Name_End=List.find_first_of("=,", Pos);
         if (Name_End==string::npos)
             break;
-        Ztring Name=List.substr(Pos, Name_End-Pos);
-        Name.Trim();
+        string Name=List.substr(Pos, Name_End-Pos);
+        Name=Text_Trim(Name);
         Pos=Name_End+1;
-        if (List[Name_End]==__T(','))
+        if (List[Name_End]==',')
             continue; //No value
-        while (Pos<List.size() && List[Pos]==__T(' '))
+        while (Pos<List.size() && List[Pos]==' ')
             Pos++;
-        Ztring Value;
+        string Value;
         size_t Value_End;
-        if (Pos<List.size() && List[Pos]==__T('"'))
+        if (Pos<List.size() && List[Pos]=='"')
         {
-            size_t Quote_End=List.find(__T('"'), Pos+1);
+            size_t Quote_End=List.find('"', Pos+1);
             if (Quote_End==string::npos)
                 Quote_End=List.size();
             Value=List.substr(Pos+1, Quote_End-Pos-1);
-            Value_End=List.find(__T(','), Quote_End);
+            Value_End=List.find(',', Quote_End);
         }
         else
         {
-            Value_End=List.find(__T(','), Pos);
+            Value_End=List.find(',', Pos);
             Value=List.substr(Pos, Value_End==string::npos?string::npos:(Value_End-Pos));
-            Value.Trim();
+            Value=Text_Trim(Value);
         }
         if (!Name.empty())
             Attributes[Name]=Value;
@@ -85,20 +85,20 @@ static std::map<Ztring, Ztring> Hls_Attributes(const Ztring &List)
 }
 
 //---------------------------------------------------------------------------
-static void Hls_Info(std::map<std::string, Ztring> &Infos, const char* Name, const Ztring &Value)
+static void Hls_Info(std::map<std::string, Variant> &Infos, const char* Name, const Variant &Value)
 {
     if (!Value.empty() && Infos.find(Name)==Infos.end())
         Infos[Name]=Value;
 }
 
 //---------------------------------------------------------------------------
-static Ztring Hls_YesNo(const Ztring &Value)
+static std::string Hls_YesNo(const std::string &Value)
 {
-    if (Value==__T("YES"))
-        return __T("Yes");
-    if (Value==__T("NO"))
-        return __T("No");
-    return Ztring();
+    if (Value=="YES")
+        return "Yes";
+    if (Value=="NO")
+        return "No";
+    return std::string();
 }
 #endif //MEDIAINFO_REFERENCES_YES
 
@@ -136,30 +136,28 @@ bool File_Hls::FileHeader_Begin()
     if (Buffer_Size<File_Size)
         return false; //Wait for complete file
 
-    Ztring Document; Document.From_UTF8((char*)Buffer, Buffer_Size);
-    ZtringList Lines;
-    size_t LinesSeparator_Pos=Document.find_first_of(__T("\r\n"));
+    const string Document=Text_FromUTF8((const char*)Buffer, Buffer_Size);
+    size_t LinesSeparator_Pos=Document.find_first_of("\r\n");
     if (LinesSeparator_Pos>File_Size-1)
     {
         Reject("HLS");
         return false;
     }
-    Ztring LinesSeparator;
-    if (Document[LinesSeparator_Pos]==__T('\r') && LinesSeparator_Pos+1<Document.size() && Document[LinesSeparator_Pos+1]==__T('\n'))
-        LinesSeparator=__T("\r\n");
-    else if (Document[LinesSeparator_Pos]==__T('\r'))
-        LinesSeparator=__T("\r");
-    else if (Document[LinesSeparator_Pos]==__T('\n'))
-        LinesSeparator=__T("\n");
+    string LinesSeparator;
+    if (Document[LinesSeparator_Pos]=='\r' && LinesSeparator_Pos+1<Document.size() && Document[LinesSeparator_Pos+1]=='\n')
+        LinesSeparator="\r\n";
+    else if (Document[LinesSeparator_Pos]=='\r')
+        LinesSeparator="\r";
+    else if (Document[LinesSeparator_Pos]=='\n')
+        LinesSeparator="\n";
     else
     {
         Reject("HLS");
         return false;
     }
-    Lines.Separator_Set(0, LinesSeparator);
-    Lines.Write(Document);
+    const text_list Lines=Text_Split_Quotes(Document, LinesSeparator.c_str());
 
-    if (Lines(0)!=__T("#EXTM3U"))
+    if (Lines.empty() || Lines[0]!="#EXTM3U")
     {
         Reject("HLS");
         return false;
@@ -178,24 +176,21 @@ bool File_Hls::FileHeader_Begin()
     sequence* Sequence=new sequence;
 
     bool IsGroup=false;
-    Ztring PreviousFile;
-    std::map<Ztring, sequence*> Variants; //A variant may be listed several times (e.g. once per group of audio renditions), it is parsed once
-    std::vector<std::map<Ztring, Ztring> > Renditions; //Added after the variants
+    string PreviousFile;
+    std::map<string, sequence*> Variants; //A variant may be listed several times (e.g. once per group of audio renditions), it is parsed once
+    std::vector<std::map<string, string> > Renditions; //Added after the variants
     for (size_t Line=0; Line<Lines.size(); Line++)
     {
         if (!Lines[Line].empty())
         {
-            if (Lines[Line].find(__T("#EXT-X-KEY:"))==0)
+            if (Lines[Line].find("#EXT-X-KEY:")==0)
             {
-                ZtringListList List;
-                List.Separator_Set(0, __T(","));
-                List.Separator_Set(1, __T("="));
-                List.Write(Lines[Line].substr(11, string::npos));
+                const text_table List=Text_Table(Lines[Line].substr(11), ",", '=');
                 for (size_t Pos=0; Pos<List.size(); ++Pos)
                 {
-                    if (List[Pos](0)==__T("METHOD"))
+                    if (Text_Table_Get(List, Pos, 0)=="METHOD")
                     {
-                        if (List[Pos](1).find(__T("AES-128"))==0)
+                        if (Text_Table_Get(List, Pos, 1).find("AES-128")==0)
                         {
                             Fill(Stream_General, 0, General_Encryption_Format, "AES");
                             Fill(Stream_General, 0, General_Encryption_Length, "128");
@@ -223,19 +218,19 @@ bool File_Hls::FileHeader_Begin()
                             }
                             #endif
                         }
-                        Fill(Stream_General, 0, General_Encryption, List[Pos](1));
+                        Fill(Stream_General, 0, General_Encryption, Text_Table_Get(List, Pos, 1));
                     }
                 }
             }
-            else if (Lines[Line].find(__T("#EXT-X-STREAM-INF:"))==0)
+            else if (Lines[Line].find("#EXT-X-STREAM-INF:")==0)
             {
                 IsGroup=true;
             }
-            else if (Lines[Line].find(__T("#EXT-X-MEDIA:"))==0)
+            else if (Lines[Line].find("#EXT-X-MEDIA:")==0)
             {
                 Renditions.push_back(Hls_Attributes(Lines[Line].substr(13)));
             }
-            else if (Lines[Line][0]==__T('#'))
+            else if (Lines[Line][0]=='#')
                 ;
             else
             {
@@ -278,8 +273,8 @@ bool File_Hls::FileHeader_Begin()
         //Renditions with their own playlist
         for (size_t Pos=0; Pos<Renditions.size(); Pos++)
         {
-            std::map<Ztring, Ztring> &Rendition=Renditions[Pos];
-            const Ztring &URI=Rendition[__T("URI")];
+            std::map<string, string> &Rendition=Renditions[Pos];
+            const string &URI=Rendition["URI"];
             if (URI.empty())
                 continue; //In the variant streams
             sequence* &Rendition_Sequence=Variants[URI];
@@ -299,19 +294,19 @@ bool File_Hls::FileHeader_Begin()
             //Metadata from the first rendition with this playlist, also if it is a variant, for the streams of the type of the rendition
             if (!Rendition_Sequence->Infos.empty())
                 continue;
-            const Ztring &Type=Rendition[__T("TYPE")];
-            if (Type==__T("AUDIO"))
+            const string Type=Rendition["TYPE"];
+            if (Type=="AUDIO")
                 Rendition_Sequence->Infos_StreamKind=Stream_Audio;
-            else if (Type==__T("VIDEO"))
+            else if (Type=="VIDEO")
                 Rendition_Sequence->Infos_StreamKind=Stream_Video;
-            else if (Type==__T("SUBTITLES"))
+            else if (Type=="SUBTITLES")
                 Rendition_Sequence->Infos_StreamKind=Stream_Text;
             else
                 continue;
-            Hls_Info(Rendition_Sequence->Infos, "Language", Rendition[__T("LANGUAGE")]);
-            Hls_Info(Rendition_Sequence->Infos, "Title", Rendition[__T("NAME")]);
-            Hls_Info(Rendition_Sequence->Infos, "Default", Hls_YesNo(Rendition[__T("DEFAULT")]));
-            Hls_Info(Rendition_Sequence->Infos, "Forced", Hls_YesNo(Rendition[__T("FORCED")]));
+            Hls_Info(Rendition_Sequence->Infos, "Language", Rendition["LANGUAGE"]);
+            Hls_Info(Rendition_Sequence->Infos, "Title", Rendition["NAME"]);
+            Hls_Info(Rendition_Sequence->Infos, "Default", Hls_YesNo(Rendition["DEFAULT"]));
+            Hls_Info(Rendition_Sequence->Infos, "Forced", Hls_YesNo(Rendition["FORCED"]));
         }
     }
     #endif //MEDIAINFO_REFERENCES_YES

@@ -52,7 +52,7 @@ private :
     void obj();
     void xref();
     void xref_Stream();
-    void xref_End(int64u Prev, const Ztring &Root, const Ztring &Info);
+    void xref_End(int64u Prev, const std::string &Root, const std::string &Info);
     void trailer();
     void startxref();
     void Object_Root();
@@ -66,10 +66,10 @@ private :
     //Helpers
     int64u SizeOfLine();
     int64u SizeOfObjectHeader(); //0 if it is not the beginning of an object
-    bool   Get_Next(string &Key, Ztring &Value, string* Raw=NULL); //Returns true if it is an array
+    bool   Get_Next(string &Key, std::string &Value, std::string* Raw=NULL); //Returns true if it is an array
     struct stream_data
     {
-        std::map<std::string, Ztring> Dictionary; //The keys of a dictionary in the dictionary have the key of this dictionary and a solidus before them
+        std::map<std::string, Variant> Dictionary; //The keys of a dictionary in the dictionary have the key of this dictionary and a solidus before them
         const int8u* Data; //In the buffer, or in Decoded when there is a filter
         size_t Size;
         int64u Offset; //Of the data in the element
@@ -99,8 +99,8 @@ private :
     };
     state State;
     bool IsEncrypted;
-    Ztring Info_CreationDate;
-    Ztring Info_ModDate;
+    std::string Info_CreationDate;
+    std::string Info_ModDate;
     std::map<int32u, std::vector<std::string> > Info_Values; //Keys of the document information whose value is the object
     //typedef std::map<int32u, int32u> offsets;
     //offsets Offsets; //Key is offset

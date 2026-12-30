@@ -42,9 +42,9 @@ extern MediaInfo_Config Config;
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void Add_TechnicalAttributeString(Node* _Node, const Ztring& _Value, const string& _TypeLabel, Export_EbuCore::version Version=Export_EbuCore::Version_Max)
+void Add_TechnicalAttributeString(Node* _Node, const string& _Value, const string& _TypeLabel, Export_EbuCore::version Version=Export_EbuCore::Version_Max)
 {
-    _Node->Add_Child(string("ebucore:")+(Version>=Export_EbuCore::Version_1_6?"technicalAttributeString":"comment"), _Value.To_UTF8(), "typeLabel", _TypeLabel, true);
+    _Node->Add_Child(string("ebucore:")+(Version>=Export_EbuCore::Version_1_6?"technicalAttributeString":"comment"), _Value, "typeLabel", _TypeLabel, true);
 };
 
 //---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ void Add_TechnicalAttributeString_IfNotEmpty(MediaInfo_Internal &MI, stream_t St
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+    const string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
     if (!Value.empty())
         Add_TechnicalAttributeString(_Node, Value, _TypeLabel, Version);
 };
@@ -62,15 +62,15 @@ void Add_TechnicalAttributeString_IfNotEmpty(MediaInfo_Internal &MI, stream_t St
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(FieldName));
+    const string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
     if (!Value.empty())
         Add_TechnicalAttributeString(_Node, Value, _TypeLabel, Version);
 };
 
 //---------------------------------------------------------------------------
-void Add_TechnicalAttributeBoolean(Node* _Node, const Ztring& _Value, const string& _TypeLabel, Export_EbuCore::version Version=Export_EbuCore::Version_Max)
+void Add_TechnicalAttributeBoolean(Node* _Node, const string& _Value, const string& _TypeLabel, Export_EbuCore::version Version=Export_EbuCore::Version_Max)
 {
-    _Node->Add_Child(string("ebucore:")+(Version>=Export_EbuCore::Version_1_6?"technicalAttributeBoolean":"comment"), string(_Value==__T("Yes")?"true":"false"), "typeLabel", _TypeLabel, true);
+    _Node->Add_Child(string("ebucore:")+(Version>=Export_EbuCore::Version_1_6?"technicalAttributeBoolean":"comment"), string(_Value=="Yes"?"true":"false"), "typeLabel", _TypeLabel, true);
 };
 
 //---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ void Add_TechnicalAttributeBoolean_IfNotEmpty(MediaInfo_Internal &MI, stream_t S
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+    const string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
     if (!Value.empty())
         Add_TechnicalAttributeBoolean(_Node, Value, _TypeLabel, Version);
 };
@@ -88,15 +88,15 @@ void Add_TechnicalAttributeBoolean_IfNotEmpty(MediaInfo_Internal &MI, stream_t S
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(FieldName));
+    const string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
     if (!Value.empty())
         Add_TechnicalAttributeBoolean(_Node, Value, _TypeLabel, Version);
 };
 
 //---------------------------------------------------------------------------
-void Add_TechnicalAttributeInteger(Node* _Node, const Ztring& _Value, const string& _TypeLabel, Export_EbuCore::version Version=Export_EbuCore::Version_Max, const char* Unit=NULL)
+void Add_TechnicalAttributeInteger(Node* _Node, const string& _Value, const string& _TypeLabel, Export_EbuCore::version Version=Export_EbuCore::Version_Max, const char* Unit=NULL)
 {
-    _Node->Add_Child("ebucore:"+string(Version>=Export_EbuCore::Version_1_6?"technicalAttributeInteger":"comment"), _Value.To_UTF8(), "typeLabel", _TypeLabel, true);
+    _Node->Add_Child("ebucore:"+string(Version>=Export_EbuCore::Version_1_6?"technicalAttributeInteger":"comment"), _Value, "typeLabel", _TypeLabel, true);
     if (Unit && Version>=Export_EbuCore::Version_1_6)
         _Node->Childs.back()->Add_Attribute("unit", Unit);
 };
@@ -106,7 +106,7 @@ void Add_TechnicalAttributeInteger_IfNotEmpty(MediaInfo_Internal &MI, stream_t S
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, FieldName);
+    const string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
     if (!Value.empty())
         Add_TechnicalAttributeInteger(_Node, Value, _TypeLabel, Version, Unit);
 };
@@ -116,7 +116,7 @@ void Add_TechnicalAttributeInteger_IfNotEmpty(MediaInfo_Internal &MI, stream_t S
 {
     if (StreamKind==Stream_Max || StreamPos==(size_t)-1)
         return;
-    const Ztring& Value=MI.Get(StreamKind, StreamPos, Ztring().From_UTF8(FieldName));
+    const string Value=MI.Retrieve(StreamKind, StreamPos, FieldName).To_UTF8();
     if (!Value.empty())
         Add_TechnicalAttributeInteger(_Node, Value, _TypeLabel, Version, Unit);
 };
@@ -124,291 +124,291 @@ void Add_TechnicalAttributeInteger_IfNotEmpty(MediaInfo_Internal &MI, stream_t S
 //---------------------------------------------------------------------------
 int32u EbuCore_VideoCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t StreamPos)
 {
-    const Ztring &Format=MI.Get(Stream_Video, StreamPos, Video_Format);
-    const Ztring &Version=MI.Get(Stream_Video, StreamPos, Video_Format_Version);
-    const Ztring &Profile=MI.Get(Stream_Video, StreamPos, Video_Format_Profile);
+    const string Format=MI.Retrieve(Stream_Video, StreamPos, Video_Format).To_UTF8();
+    const string Version=MI.Retrieve(Stream_Video, StreamPos, Video_Format_Version).To_UTF8();
+    const string Profile=MI.Retrieve(Stream_Video, StreamPos, Video_Format_Profile).To_UTF8();
 
-    if (Format==__T("MPEG Video"))
+    if (Format=="MPEG Video")
     {
-        if (Version.find(__T('1'))!=string::npos)
+        if (Version.find('1')!=string::npos)
             return 10000;
-        if (Version.find(__T('2'))!=string::npos)
+        if (Version.find('2')!=string::npos)
         {
-            if (Profile.find(__T("Simple@"))!=string::npos)
+            if (Profile.find("Simple@")!=string::npos)
             {
-                if (Profile.find(__T("Main"))!=string::npos)
+                if (Profile.find("Main")!=string::npos)
                     return 20101;
                 return 20100;
             }
-            if (Profile.find(__T("Main@"))!=string::npos)
+            if (Profile.find("Main@")!=string::npos)
             {
-                if (Profile.find(__T("Low"))!=string::npos)
+                if (Profile.find("Low")!=string::npos)
                     return 20201;
-                if (Profile.find(__T("@Main"))!=string::npos)
+                if (Profile.find("@Main")!=string::npos)
                     return 20202;
-                if (Profile.find(__T("High 1440"))!=string::npos)
+                if (Profile.find("High 1440")!=string::npos)
                     return 20203;
-                if (Profile.find(__T("High"))!=string::npos)
+                if (Profile.find("High")!=string::npos)
                     return 20204;
                 return 20200;
             }
-            if (Profile.find(__T("SNR Scalable@"))!=string::npos)
+            if (Profile.find("SNR Scalable@")!=string::npos)
             {
-                if (Profile.find(__T("Low"))!=string::npos)
+                if (Profile.find("Low")!=string::npos)
                     return 20301;
-                if (Profile.find(__T("Main"))!=string::npos)
+                if (Profile.find("Main")!=string::npos)
                     return 20302;
                 return 20300;
             }
-            if (Profile.find(__T("Spatial Sclable@"))!=string::npos)
+            if (Profile.find("Spatial Sclable@")!=string::npos)
             {
-                if (Profile.find(__T("Main"))!=string::npos)
+                if (Profile.find("Main")!=string::npos)
                     return 20401;
-                if (Profile.find(__T("High 1440"))!=string::npos)
+                if (Profile.find("High 1440")!=string::npos)
                     return 20402;
-                if (Profile.find(__T("High"))!=string::npos)
+                if (Profile.find("High")!=string::npos)
                     return 20403;
                 return 20400;
             }
-            if (Profile.find(__T("High@"))!=string::npos)
+            if (Profile.find("High@")!=string::npos)
             {
-                if (Profile.find(__T("Main"))!=string::npos)
+                if (Profile.find("Main")!=string::npos)
                     return 20501;
-                if (Profile.find(__T("High 1440"))!=string::npos)
+                if (Profile.find("High 1440")!=string::npos)
                     return 20502;
-                if (Profile.find(__T("High"))!=string::npos)
+                if (Profile.find("High")!=string::npos)
                     return 20503;
                 return 20500;
             }
-            if (Profile.find(__T("Multi-view@"))!=string::npos)
+            if (Profile.find("Multi-view@")!=string::npos)
             {
-                if (Profile.find(__T("Main"))!=string::npos)
+                if (Profile.find("Main")!=string::npos)
                     return 20601;
                 return 20600;
             }
-            if (Profile.find(__T("4:2:2@"))!=string::npos)
+            if (Profile.find("4:2:2@")!=string::npos)
             {
-                if (Profile.find(__T("Main"))!=string::npos)
+                if (Profile.find("Main")!=string::npos)
                     return 20701;
                 return 20700;
             }
             return 20000;
         }
     }
-    if (Format==__T("MPEG-4 Visual"))
+    if (Format=="MPEG-4 Visual")
     {
-        if (Profile.find(__T("Simple@"))==0)
+        if (Profile.find("Simple@")==0)
         {
-            if (Profile.find(__T("L0"))!=string::npos)
+            if (Profile.find("L0")!=string::npos)
                 return 30101;
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30102;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30103;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 30104;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 30105;
-            if (Profile.find(__T("L5"))!=string::npos)
+            if (Profile.find("L5")!=string::npos)
                 return 30106;
             return 30100;
         }
-        if (Profile.find(__T("Simple Scalable@"))==0)
+        if (Profile.find("Simple Scalable@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30201;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30202;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 30203;
             return 30200;
         }
-        if (Profile.find(__T("Advanced Simple@"))==0)
+        if (Profile.find("Advanced Simple@")==0)
         {
-            if (Profile.find(__T("L0"))!=string::npos)
+            if (Profile.find("L0")!=string::npos)
                 return 30301;
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30302;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30303;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 30304;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 30305;
-            if (Profile.find(__T("L5"))!=string::npos)
+            if (Profile.find("L5")!=string::npos)
                 return 30306;
             return 30100;
         }
-        if (Profile.find(__T("Core@"))==0)
+        if (Profile.find("Core@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30401;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30402;
             return 30400;
         }
-        if (Profile.find(__T("Core Scalable@"))==0)
+        if (Profile.find("Core Scalable@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30501;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30502;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 30503;
             return 30500;
         }
-        if (Profile.find(__T("Advanced Core@"))==0)
+        if (Profile.find("Advanced Core@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30601;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30602;
             return 30600;
         }
-        if (Profile.find(__T("Main@"))==0)
+        if (Profile.find("Main@")==0)
         {
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30701;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 30702;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 30703;
             return 30700;
         }
-        if (Profile.find(__T("N-bit@"))==0)
+        if (Profile.find("N-bit@")==0)
         {
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30801;
             return 30800;
         }
-        if (Profile.find(__T("Advanced Real Time Simple@"))==0)
+        if (Profile.find("Advanced Real Time Simple@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 30901;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 30902;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 30903;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 30904;
             return 30900;
         }
-        if (Profile.find(__T("Advanced Coding Efficiency@"))==0)
+        if (Profile.find("Advanced Coding Efficiency@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31001;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31002;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 31003;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 31004;
             return 31000;
         }
-        if (Profile.find(__T("Simple Studio@"))==0)
+        if (Profile.find("Simple Studio@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31101;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31102;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 31103;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 31104;
             return 31100;
         }
-        if (Profile.find(__T("Core Studio@"))==0)
+        if (Profile.find("Core Studio@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31201;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31202;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 31203;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 31204;
             return 31200;
         }
-        if (Profile.find(__T("Fine Granularity Scalable@"))==0)
+        if (Profile.find("Fine Granularity Scalable@")==0)
         {
-            if (Profile.find(__T("L0"))!=string::npos)
+            if (Profile.find("L0")!=string::npos)
                 return 31301;
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31302;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31303;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 31304;
-            if (Profile.find(__T("L4"))!=string::npos)
+            if (Profile.find("L4")!=string::npos)
                 return 31305;
-            if (Profile.find(__T("L5"))!=string::npos)
+            if (Profile.find("L5")!=string::npos)
                 return 31306;
             return 31300;
         }
-        if (Profile.find(__T("Simple Face Animation@"))==0)
+        if (Profile.find("Simple Face Animation@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31401;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31402;
             return 31400;
         }
-        if (Profile.find(__T("Simple FBA@"))==0)
+        if (Profile.find("Simple FBA@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31501;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31502;
             return 31500;
         }
-        if (Profile.find(__T("Basic Animated Texture@"))==0)
+        if (Profile.find("Basic Animated Texture@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31601;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31602;
             return 31600;
         }
-        if (Profile.find(__T("Scalable Texture@"))==0)
+        if (Profile.find("Scalable Texture@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31701;
             return 31700;
         }
-        if (Profile.find(__T("Advanced Scalable Texture@"))==0)
+        if (Profile.find("Advanced Scalable Texture@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31801;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31802;
-            if (Profile.find(__T("L3"))!=string::npos)
+            if (Profile.find("L3")!=string::npos)
                 return 31803;
             return 31800;
         }
-        if (Profile.find(__T("Hybrid@"))==0)
+        if (Profile.find("Hybrid@")==0)
         {
-            if (Profile.find(__T("L1"))!=string::npos)
+            if (Profile.find("L1")!=string::npos)
                 return 31901;
-            if (Profile.find(__T("L2"))!=string::npos)
+            if (Profile.find("L2")!=string::npos)
                 return 31902;
             return 31900;
         }
         return 30000;
     }
-    if (Format==__T("JPEG"))
+    if (Format=="JPEG")
         return 50000;
-    if (Format==__T("JPEG 2000"))
+    if (Format=="JPEG 2000")
     {
-        const Ztring &CodecID=MI.Get(Stream_Video, StreamPos, Video_CodecID);
-        if (CodecID==__T("mjp2"))
+        const string CodecID=MI.Retrieve(Stream_Video, StreamPos, Video_CodecID).To_UTF8();
+        if (CodecID=="mjp2")
             return 60100;
-        if (CodecID==__T("mjs2"))
+        if (CodecID=="mjs2")
             return 60200;
         return 60000;
     }
-    if (Format==__T("H.261"))
+    if (Format=="H.261")
         return 70000;
-    if (Format==__T("H.263"))
+    if (Format=="H.263")
         return 80000;
 
     return 0;
@@ -417,75 +417,75 @@ int32u EbuCore_VideoCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t Stre
 //---------------------------------------------------------------------------
 int32u EbuCore_AudioCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t StreamPos)
 {
-    const Ztring &Format=MI.Get(Stream_Audio, StreamPos, Audio_Format);
-    const Ztring &Version=MI.Get(Stream_Audio, StreamPos, Audio_Format_Version);
-    const Ztring &Profile=MI.Get(Stream_Audio, StreamPos, Audio_Format_Profile);
+    const string Format=MI.Retrieve(Stream_Audio, StreamPos, Audio_Format).To_UTF8();
+    const string Version=MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Version).To_UTF8();
+    const string Profile=MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).To_UTF8();
 
-    if (Format==__T("AC-3"))
+    if (Format=="AC-3")
         return 40200;
-    if (Format==__T("E-AC-3"))
+    if (Format=="E-AC-3")
         return 40300;
-    if (Format==__T("Dolby E"))
+    if (Format=="Dolby E")
         return 40600;
-    if (Format==__T("DTS"))
+    if (Format=="DTS")
         return 50000;
-    if (Format==__T("MPEG Audio"))
+    if (Format=="MPEG Audio")
     {
-        if (Version.find(__T('1'))!=string::npos)
+        if (Version.find('1')!=string::npos)
         {
-            if (Profile.find(__T('1'))!=string::npos)
+            if (Profile.find('1')!=string::npos)
                 return 70100;
-            if (Profile.find(__T('2'))!=string::npos)
+            if (Profile.find('2')!=string::npos)
                 return 70200;
-            if (Profile.find(__T('3'))!=string::npos)
+            if (Profile.find('3')!=string::npos)
                 return 70300;
             return 70000;
         }
-        if (Version.find(__T('2'))!=string::npos)
+        if (Version.find('2')!=string::npos)
         {
-            if (Profile.find(__T('1'))!=string::npos)
+            if (Profile.find('1')!=string::npos)
                 return 90100;
-            if (Profile.find(__T('2'))!=string::npos)
+            if (Profile.find('2')!=string::npos)
                 return 90200;
-            if (Profile.find(__T('3'))!=string::npos)
+            if (Profile.find('3')!=string::npos)
                 return 90300;
             return 90000;
         }
         return 0;
     }
-    if (Format==__T("PCM"))
+    if (Format=="PCM")
         return 110000;
 
     return 0;
 }
 
-Ztring EbuCore_AudioCompressionCodeCS_Name(int32u termID, MediaInfo_Internal &MI, size_t StreamPos) //xxyyzz: xx=main number, yy=sub-number, zz=sub-sub-number
+string EbuCore_AudioCompressionCodeCS_Name(int32u termID, MediaInfo_Internal &MI, size_t StreamPos) //xxyyzz: xx=main number, yy=sub-number, zz=sub-sub-number
 {
     switch (termID/10000)
     {
         case 4 :    switch ((termID%10000)/100)
                     {
-                        case 2 : return __T("AC3");
-                        case 3 : return __T("E-AC3");
-                        case 6 : return __T("Dolby E");
-                        default: return __T("Dolby");
+                        case 2 : return "AC3";
+                        case 3 : return "E-AC3";
+                        case 6 : return "Dolby E";
+                        default: return "Dolby";
                     }
-        case 5 : return __T("DTS");
+        case 5 : return "DTS";
         case 7 :    switch ((termID%10000)/100)
                     {
-                        case 1 : return __T("MPEG-1 Audio Layer I");
-                        case 2 : return __T("MPEG-1 Audio Layer II");
-                        case 3 : return __T("MPEG-1 Audio Layer III");
-                        default: return __T("MPEG-1 Audio");
+                        case 1 : return "MPEG-1 Audio Layer I";
+                        case 2 : return "MPEG-1 Audio Layer II";
+                        case 3 : return "MPEG-1 Audio Layer III";
+                        default: return "MPEG-1 Audio";
                     }
         case 9 :    switch ((termID%10000)/100)
                     {
-                        case 1 : return __T("MPEG-2 Audio Layer I");
-                        case 2 : return __T("MPEG-2 Audio Layer II");
-                        case 3 : return __T("MPEG-2 Audio Layer III");
-                        default: return __T("MPEG-2 Audio");
+                        case 1 : return "MPEG-2 Audio Layer I";
+                        case 2 : return "MPEG-2 Audio Layer II";
+                        case 3 : return "MPEG-2 Audio Layer III";
+                        default: return "MPEG-2 Audio";
                     }
-        default: return MI.Get(Stream_Audio, StreamPos, Video_Format);
+        default: return MI.Retrieve(Stream_Audio, StreamPos, Video_Format).To_UTF8();
     }
 }
 
@@ -508,27 +508,27 @@ Export_EbuCore::~Export_EbuCore ()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void EbuCore_WithFactor(Node* Parent, const string& Name, const Ztring& Rational, const Ztring& Num, const Ztring& Den)
+void EbuCore_WithFactor(Node* Parent, const string& Name, const string& Rational, const string& Num, const string& Den)
 {
-    Ztring nominal, factorNumerator, factorDenominator;
+    string nominal, factorNumerator, factorDenominator;
     int64u num=0, den=0;
     if (!Num.empty() && !Den.empty())
     {
-        size_t Dot=Num.rfind(__T('.')); //Num can be a float (e.g. in DisplayAspectRatio)
+        size_t Dot=Num.rfind('.'); //Num can be a float (e.g. in DisplayAspectRatio)
         if (Dot==string::npos)
         {
-            num=Num.To_int64u();
-            den=Den.To_int64u();
+            num=Variant::From_Text(Num).To_int64u();
+            den=Variant::From_Text(Den).To_int64u();
         }
         else
         {
             den=(int64u)float64_int64s(pow((float64)10, (int)(Num.size()-(Dot+1))));
-            num=(int64u)float64_int64s(Num.To_float64()*den*Den.To_int64u());
+            num=(int64u)float64_int64s(Variant::From_Text(Num).To_float64()*den*Variant::From_Text(Den).To_int64u());
         }
     }
     else
     {
-        size_t Dot=Rational.rfind(__T('.'));
+        size_t Dot=Rational.rfind('.');
         if (Dot==string::npos)
         {
             //This is already an integer
@@ -537,14 +537,14 @@ void EbuCore_WithFactor(Node* Parent, const string& Name, const Ztring& Rational
             else
             {
                 factorNumerator=Rational;
-                factorDenominator.From_Number(1);
+                factorDenominator=To_Text(1);
             }
         }
         else
         {
             //this is a float, converting it to num/den
             den=(int64u)float64_int64s(pow((float64)10, (int)(Rational.size()-(Dot+1))));
-            num=(int64u)float64_int64s(Rational.To_float64()*den);
+            num=(int64u)float64_int64s(Variant::From_Text(Rational).To_float64()*den);
         }
     }
     if (num && den)
@@ -557,21 +557,21 @@ void EbuCore_WithFactor(Node* Parent, const string& Name, const Ztring& Rational
         if (!Name.empty() && num2==den2)
         {
             //This is an integer, no need of factor numbers
-            nominal.From_Number(nom_rounded);
+            nominal=To_Text(nom_rounded);
         }
         else if (!Name.empty() && ((float64)num2)/den2*nom_rounded==nom) //If we find an exact match
         {
             //We found it, we can have good integer and factor numbers
-            factorNumerator.From_Number(num2);
-            factorDenominator.From_Number(den2);
-            nominal.From_Number(nom_rounded);
+            factorNumerator=To_Text(num2);
+            factorDenominator=To_Text(den2);
+            nominal=To_Text(nom_rounded);
         }
         else
         {
             //Not found exact, we use integer of 1 and num/den directly
-            factorNumerator.From_Number(num);
-            factorDenominator.From_Number(den);
-            nominal.From_Number(1);
+            factorNumerator=To_Text(num);
+            factorDenominator=To_Text(den);
+            nominal=To_Text(1);
         }
     }
 
@@ -582,7 +582,7 @@ void EbuCore_WithFactor(Node* Parent, const string& Name, const Ztring& Rational
     }
     else
     {
-        Node* Child=Parent->Add_Child(Name, (nominal.empty()?Ztring::ToZtring(Rational.To_float64(), 0):nominal), true);
+        Node* Child=Parent->Add_Child(Name, (nominal.empty()?To_Text(Variant::From_Text(Rational).To_float64(), 0):nominal), true);
         if (!factorNumerator.empty())
             Child->Add_Attribute("factorNumerator", factorNumerator);
         if (!factorDenominator.empty())
@@ -600,41 +600,41 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     size_t As11_UkDpp_Pos=(size_t)-1;
     for (size_t StreamPos_Temp=0; StreamPos_Temp<MI.Count_Get(Stream_Other); StreamPos_Temp++)
     {
-        if (MI.Get(Stream_Other, StreamPos_Temp, Other_Format)==__T("AS-11 UKDPP"))
+        if (MI.Retrieve(Stream_Other, StreamPos_Temp, Other_Format)=="AS-11 UKDPP")
             As11_UkDpp_Pos=StreamPos_Temp;
     }
 
     Node* Child=Parent->Add_Child("ebucore:videoFormat", true);
 
-    //if (!MI.Get(Stream_Video, StreamPos, Video_ID).empty())
-    //    ToReturn+=__T(" videoFormatId=\"")+MI.Get(Stream_Video, StreamPos, Video_ID)+__T("\"");
+    //if (!MI.Retrieve(Stream_Video, StreamPos, Video_ID).empty())
+    //    ToReturn+=" videoFormatId=\""+MI.Retrieve(Stream_Video, StreamPos, Video_ID).To_UTF8()+"\"";
     Child->Add_Attribute_IfNotEmpty(MI, Stream_Video, StreamPos, Video_Format, "videoFormatName");
-    Ztring Format_Version=MI.Get(Stream_Video, StreamPos, Video_Format_Version);
+    string Format_Version=MI.Retrieve(Stream_Video, StreamPos, Video_Format_Version).To_UTF8();
     if (!Format_Version.empty())
     {
-        Format_Version.FindAndReplace(__T("Version "), Ztring());
+        Text_Replace(Format_Version, "Version ", string());
         Child->Add_Attribute("videoFormatVersionId", Format_Version);
     }
 
     //width
-    if (!MI.Get(Stream_Video, StreamPos, Video_Width).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_Width).empty())
     {
-        Ztring Width;
-        if (!MI.Get(Stream_Video, StreamPos, Video_Width_Original).empty())
-            Width=MI.Get(Stream_Video, StreamPos, Video_Width_Original);
+        string Width;
+        if (!MI.Retrieve(Stream_Video, StreamPos, Video_Width_Original).empty())
+            Width=MI.Retrieve(Stream_Video, StreamPos, Video_Width_Original).To_UTF8();
         else
-            Width=MI.Get(Stream_Video, StreamPos, Video_Width);
+            Width=MI.Retrieve(Stream_Video, StreamPos, Video_Width).To_UTF8();
         Child->Add_Child("ebucore:width", Width, "unit", "pixel", true);
     }
 
     //height
-    if (!MI.Get(Stream_Video, StreamPos, Video_Height).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_Height).empty())
     {
-        Ztring Height;
-        if (!MI.Get(Stream_Video, StreamPos, Video_Height_Original).empty())
-            Height=MI.Get(Stream_Video, StreamPos, Video_Height_Original);
+        string Height;
+        if (!MI.Retrieve(Stream_Video, StreamPos, Video_Height_Original).empty())
+            Height=MI.Retrieve(Stream_Video, StreamPos, Video_Height_Original).To_UTF8();
         else
-            Height=MI.Get(Stream_Video, StreamPos, Video_Height);
+            Height=MI.Retrieve(Stream_Video, StreamPos, Video_Height).To_UTF8();
         Child->Add_Child("ebucore:height", Height, "unit", "pixel", true);
     }
 
@@ -642,64 +642,64 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     Child->Add_Child_IfNotEmpty(MI, Stream_Video, StreamPos, Video_Height_Original, "ebucore:lines", true);
 
     //frameRate
-    if (!MI.Get(Stream_Video, StreamPos, Video_FrameRate).empty())
-        EbuCore_WithFactor(Child, "ebucore:frameRate", MI.Get(Stream_Video, StreamPos, Video_FrameRate), MI.Get(Stream_Video, StreamPos, Video_FrameRate_Num), MI.Get(Stream_Video, StreamPos, Video_FrameRate_Den));
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate).empty())
+        EbuCore_WithFactor(Child, "ebucore:frameRate", MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate).To_UTF8(), MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate_Num).To_UTF8(), MI.Retrieve(Stream_Video, StreamPos, Video_FrameRate_Den).To_UTF8());
 
     //aspectRatio
-    if (!MI.Get(Stream_Video, StreamPos, Video_DisplayAspectRatio).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_DisplayAspectRatio).empty())
     {
-        Ztring AspectRatioString=MI.Get(Stream_Video, StreamPos, Video_DisplayAspectRatio_String);
-        size_t AspectRatioString_Pos=AspectRatioString.find(__T(':'));
-        Ztring factorNumerator, factorDenominator;
+        string AspectRatioString=MI.Retrieve(Stream_Video, StreamPos, Video_DisplayAspectRatio_String).To_UTF8();
+        size_t AspectRatioString_Pos=AspectRatioString.find(':');
+        string factorNumerator, factorDenominator;
         if (AspectRatioString_Pos!=(size_t)-1)
         {
             factorNumerator=AspectRatioString.substr(0, AspectRatioString_Pos);
             factorDenominator=AspectRatioString.substr(AspectRatioString_Pos+1);
         }
 
-        Node* Child2=Child->Add_Child("ebucore:aspectRatio", "", "typeLabel", "display", true);
-        EbuCore_WithFactor(Child2, string(), MI.Get(Stream_Video, StreamPos, Video_DisplayAspectRatio), factorNumerator, factorDenominator);
+        Node* Child2=Child->Add_Child("ebucore:aspectRatio", string(), "typeLabel", "display", true);
+        EbuCore_WithFactor(Child2, string(), MI.Retrieve(Stream_Video, StreamPos, Video_DisplayAspectRatio).To_UTF8(), factorNumerator, factorDenominator);
     }
 
     //videoEncoding
-    //if (!MI.Get(Stream_Video, StreamPos, Video_Format_Profile).empty())
+    //if (!MI.Retrieve(Stream_Video, StreamPos, Video_Format_Profile).empty())
     {
         int32u TermID=EbuCore_VideoCompressionCodeCS_termID(MI, StreamPos);
-        Ztring typeLabel;
-        Ztring TermID_String;
+        string typeLabel;
+        string TermID_String;
         if (TermID)
         {
             typeLabel=VideoCompressionCodeCS_Name(TermID, MI, StreamPos);
-            TermID_String=Ztring::ToZtring(TermID/10000);
+            TermID_String=To_Text(TermID/10000);
             if (TermID%10000)
             {
-                TermID_String+=__T('.');
-                TermID_String+=Ztring::ToZtring((TermID%10000)/100);
+                TermID_String+='.';
+                TermID_String+=To_Text((TermID%10000)/100);
                 if (TermID%100)
                 {
-                    TermID_String+=__T('.');
-                    TermID_String+=Ztring::ToZtring(TermID%100);
+                    TermID_String+='.';
+                    TermID_String+=To_Text(TermID%100);
                 }
             }
         }
         else
-            typeLabel=MI.Get(Stream_Video, StreamPos, Video_Format_Profile);
+            typeLabel=MI.Retrieve(Stream_Video, StreamPos, Video_Format_Profile).To_UTF8();
         if (!typeLabel.empty() || !TermID_String.empty())
         {
             Node* Child2=Child->Add_Child("ebucore:videoEncoding", string(), true);
             if (!typeLabel.empty())
                 Child2->Add_Attribute("typeLabel", typeLabel);
             if (!TermID_String.empty())
-                Child2->Add_Attribute("typeLink", __T("http://www.ebu.ch/metadata/cs/ebu_VideoCompressionCodeCS.xml#")+TermID_String);
+                Child2->Add_Attribute("typeLink", "http://www.ebu.ch/metadata/cs/ebu_VideoCompressionCodeCS.xml#"+TermID_String);
         }
     }
 
     //codec
-    if (!MI.Get(Stream_Video, StreamPos, Video_CodecID).empty() || !MI.Get(Stream_Video, StreamPos, Video_Format_Commercial_IfAny).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_CodecID).empty() || !MI.Retrieve(Stream_Video, StreamPos, Video_Format_Commercial_IfAny).empty())
     {
         Node* Child2=Child->Add_Child("ebucore:codec", true);
-        if (!MI.Get(Stream_Video, StreamPos, Video_CodecID).empty())
-            Child2->Add_Child("ebucore:codecIdentifier", true)->Add_Child("dc:identifier", MI.Get(Stream_Video, StreamPos, Video_CodecID), true);
+        if (!MI.Retrieve(Stream_Video, StreamPos, Video_CodecID).empty())
+            Child2->Add_Child("ebucore:codecIdentifier", true)->Add_Child("dc:identifier", MI.Retrieve(Stream_Video, StreamPos, Video_CodecID).To_UTF8(), true);
         Child2->Add_Child_IfNotEmpty(MI, Stream_Video, StreamPos, Video_Format_Commercial_IfAny, "ebucore:name", true);
     }
 
@@ -710,41 +710,41 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     Child->Add_Child_IfNotEmpty(MI, Stream_Video, StreamPos, Video_BitRate_Maximum, "ebucore:bitRateMax", true);
 
     //bitRateMode
-    if (!MI.Get(Stream_Video, StreamPos, Video_BitRate_Mode).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_BitRate_Mode).empty())
     {
-        Ztring bitRateMode=MI.Get(Stream_Video, StreamPos, Video_BitRate_Mode);
-        if (bitRateMode==__T("CBR"))
-            bitRateMode=__T("constant");
-        if (bitRateMode==__T("VBR"))
-            bitRateMode=__T("variable");
+        string bitRateMode=MI.Retrieve(Stream_Video, StreamPos, Video_BitRate_Mode).To_UTF8();
+        if (bitRateMode=="CBR")
+            bitRateMode="constant";
+        if (bitRateMode=="VBR")
+            bitRateMode="variable";
         Child->Add_Child("ebucore:bitRateMode", bitRateMode, true);
     }
 
     //scanningFormat
-    if (!MI.Get(Stream_Video, StreamPos, Video_ScanType).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).empty())
     {
-        Ztring ScanType=MI.Get(Stream_Video, StreamPos, Video_ScanType);
-        if (ScanType==__T("MBAFF"))
-            ScanType=__T("Interlaced");
-        ScanType.MakeLowerCase();
+        string ScanType=MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8();
+        if (ScanType=="MBAFF")
+            ScanType="Interlaced";
+        ScanType=Text_LowerCase(ScanType);
         Child->Add_Child("ebucore:scanningFormat", ScanType, true);
      }
 
     //scanningOrder
-    if (!MI.Get(Stream_Video, StreamPos, Video_ScanOrder).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_ScanOrder).empty())
     {
-        Ztring ScanOrder=MI.Get(Stream_Video, StreamPos, Video_ScanOrder);
-        if (ScanOrder==__T("TFF"))
-            ScanOrder=__T("top");
-        if (ScanOrder==__T("BFF"))
-            ScanOrder=__T("bottom");
-        if (ScanOrder.find(__T("Pulldown"))!=string::npos)
-            ScanOrder=__T("pulldown");
+        string ScanOrder=MI.Retrieve(Stream_Video, StreamPos, Video_ScanOrder).To_UTF8();
+        if (ScanOrder=="TFF")
+            ScanOrder="top";
+        if (ScanOrder=="BFF")
+            ScanOrder="bottom";
+        if (ScanOrder.find("Pulldown")!=string::npos)
+            ScanOrder="pulldown";
         Child->Add_Child("ebucore:scanningOrder", ScanOrder, true);
     }
 
     //videoTrack
-    if (!MI.Get(Stream_Video, StreamPos, Video_ID).empty() || !MI.Get(Stream_Video, StreamPos, Video_Title).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_ID).empty() || !MI.Retrieve(Stream_Video, StreamPos, Video_Title).empty())
     {
         Node* Child2=Child->Add_Child("ebucore:videoTrack", true);
         Child2->Add_Attribute_IfNotEmpty(MI, Stream_Video, StreamPos, Video_ID, "trackId");
@@ -752,7 +752,7 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     }
 
     //flag_3D
-    if (!MI.Get(Stream_Video, StreamPos, Video_MultiView_Count).empty())
+    if (!MI.Retrieve(Stream_Video, StreamPos, Video_MultiView_Count).empty())
         Child->Add_Child("ebucore:flag_3D", std::string("true"), true);
 
     //technicalAttributeString - ActiveFormatDescription
@@ -816,12 +816,12 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     Add_TechnicalAttributeInteger_IfNotEmpty(MI, Stream_Video, StreamPos, Video_StreamSize, Child, "StreamSize", Export_EbuCore::Version_Max, Version>=Export_EbuCore::Version_1_6?"byte":NULL);
 
     //technicalAttributeBoolean - Format_Settings_CABAC
-    if (MI.Get(Stream_Video, StreamPos, Video_Format)==__T("AVC"))
+    if (MI.Retrieve(Stream_Video, StreamPos, Video_Format)=="AVC")
         Add_TechnicalAttributeBoolean_IfNotEmpty(MI, Stream_Video, StreamPos, Video_Format_Settings_CABAC, Child, "CABAC");
 
     //technicalAttributeBoolean - Format_Settings_MBAFF
-    if (MI.Get(Stream_Video, StreamPos, Video_Format)==__T("AVC") && !MI.Get(Stream_Video, StreamPos, Video_ScanType).empty())
-        Child->Add_Child("ebucore:technicalAttributeBoolean", MI.Get(Stream_Video, StreamPos, Video_ScanType)==__T("MBAFF")?"true":"false", "typeLabel", "MBAFF", true);
+    if (MI.Retrieve(Stream_Video, StreamPos, Video_Format)=="AVC" && !MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).empty())
+        Child->Add_Child("ebucore:technicalAttributeBoolean", MI.Retrieve(Stream_Video, StreamPos, Video_ScanType)=="MBAFF"?"true":"false", "typeLabel", "MBAFF", true);
 
     //technicalAttributeBoolean - FpaPass
     Add_TechnicalAttributeBoolean_IfNotEmpty(MI, Stream_Other, As11_UkDpp_Pos, "FpaPass", Child, "MBAFF");
@@ -838,62 +838,62 @@ void EbuCore_Transform_Audio(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     size_t As11_UkDpp_Pos=(size_t)-1;
     for (size_t StreamPos_Temp=0; StreamPos_Temp<MI.Count_Get(Stream_Other); StreamPos_Temp++)
     {
-        if (MI.Get(Stream_Other, StreamPos_Temp, Other_Format)==__T("AS-11 Core"))
+        if (MI.Retrieve(Stream_Other, StreamPos_Temp, Other_Format)=="AS-11 Core")
             As11_Core_Pos=StreamPos_Temp;
-        if (MI.Get(Stream_Other, StreamPos_Temp, Other_Format)==__T("AS-11 UKDPP"))
+        if (MI.Retrieve(Stream_Other, StreamPos_Temp, Other_Format)=="AS-11 UKDPP")
             As11_UkDpp_Pos=StreamPos_Temp;
     }
 
     Node* Child=Parent->Add_Child("ebucore:audioFormat", true);
     Child->Add_Attribute_IfNotEmpty(MI, Stream_Audio, StreamPos, Audio_Format, "audioFormatName");
-    Ztring Format_Version=MI.Get(Stream_Audio, StreamPos, Audio_Format_Version);
+    string Format_Version=MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Version).To_UTF8();
     if (!Format_Version.empty())
     {
-        Format_Version.FindAndReplace(__T("Version "), Ztring());
+        Text_Replace(Format_Version, "Version ", string());
         Child->Add_Attribute("audioFormatVersionId", Format_Version);
     }
 
     //audioEncoding
-    //if (!MI.Get(Stream_Audio, StreamPos, Audio_Format_Profile).empty())
+    //if (!MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).empty())
     {
         int32u TermID=EbuCore_AudioCompressionCodeCS_termID(MI, StreamPos);
-        Ztring typeLabel;
-        Ztring TermID_String;
+        string typeLabel;
+        string TermID_String;
         if (TermID)
         {
             typeLabel=EbuCore_AudioCompressionCodeCS_Name(TermID, MI, StreamPos);
-            TermID_String=Ztring::ToZtring(TermID/10000);
+            TermID_String=To_Text(TermID/10000);
             if (TermID%10000)
             {
-                TermID_String+=__T('.');
-                TermID_String+=Ztring::ToZtring((TermID%10000)/100);
+                TermID_String+='.';
+                TermID_String+=To_Text((TermID%10000)/100);
                 if (TermID%100)
                 {
-                    TermID_String+=__T('.');
-                    TermID_String+=Ztring::ToZtring(TermID%100);
+                    TermID_String+='.';
+                    TermID_String+=To_Text(TermID%100);
                 }
             }
         }
         else
-            typeLabel=MI.Get(Stream_Audio, StreamPos, Audio_Format_Profile);
+            typeLabel=MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Profile).To_UTF8();
 
-        Node* Child2=Child->Add_Child("ebucore:audioEncoding", "", "typeLabel", typeLabel, true);
+        Node* Child2=Child->Add_Child("ebucore:audioEncoding", string(), "typeLabel", typeLabel, true);
         if (!TermID_String.empty())
-            Child2->Add_Attribute("typeLink", __T("http://www.ebu.ch/metadata/cs/ebu_AudioCompressionCodeCS.xml#")+TermID_String);
+            Child2->Add_Attribute("typeLink", "http://www.ebu.ch/metadata/cs/ebu_AudioCompressionCodeCS.xml#"+TermID_String);
     }
 
     //codec
-    if (!MI.Get(Stream_Audio, StreamPos, Audio_CodecID).empty() || !MI.Get(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny).empty())
+    if (!MI.Retrieve(Stream_Audio, StreamPos, Audio_CodecID).empty() || !MI.Retrieve(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny).empty())
     {
         Node* Child2=Child->Add_Child("ebucore:codec", true);
-        if (!MI.Get(Stream_Audio, StreamPos, Audio_CodecID).empty())
-            Child2->Add_Child("ebucore:codecIdentifier", true)->Add_Child("dc:identifier", MI.Get(Stream_Audio, StreamPos, Audio_CodecID), true);
+        if (!MI.Retrieve(Stream_Audio, StreamPos, Audio_CodecID).empty())
+            Child2->Add_Child("ebucore:codecIdentifier", true)->Add_Child("dc:identifier", MI.Retrieve(Stream_Audio, StreamPos, Audio_CodecID).To_UTF8(), true);
         Child2->Add_Child_IfNotEmpty(MI, Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "ebucore:name", true);
     }
 
     //audioTrackConfiguration
-    if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("AudioTrackLayout")).empty())
-        Child->Add_Child("ebucore:audioTrackConfiguration", "", "typeLabel", MI.Get(Stream_Other, As11_Core_Pos, __T("AudioTrackLayout")), true);
+    if (As11_Core_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_Core_Pos, "AudioTrackLayout").empty())
+        Child->Add_Child("ebucore:audioTrackConfiguration", string(), "typeLabel", MI.Retrieve(Stream_Other, As11_Core_Pos, "AudioTrackLayout").To_UTF8(), true);
 
     //samplingRate
     Child->Add_Child_IfNotEmpty(MI, Stream_Audio, StreamPos, Audio_SamplingRate, "ebucore:samplingRate", true);
@@ -908,24 +908,24 @@ void EbuCore_Transform_Audio(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     Child->Add_Child_IfNotEmpty(MI, Stream_Audio, StreamPos, Audio_BitRate_Maximum, "ebucore:bitRateMax", true);
 
     //bitRateMode
-    if (!MI.Get(Stream_Audio, StreamPos, Audio_BitRate_Mode).empty())
+    if (!MI.Retrieve(Stream_Audio, StreamPos, Audio_BitRate_Mode).empty())
     {
-        Ztring bitRateMode=MI.Get(Stream_Audio, StreamPos, Audio_BitRate_Mode);
-        if (bitRateMode==__T("CBR"))
-            bitRateMode=__T("constant");
-        if (bitRateMode==__T("VBR"))
-            bitRateMode=__T("variable");
+        string bitRateMode=MI.Retrieve(Stream_Audio, StreamPos, Audio_BitRate_Mode).To_UTF8();
+        if (bitRateMode=="CBR")
+            bitRateMode="constant";
+        if (bitRateMode=="VBR")
+            bitRateMode="variable";
         Child->Add_Child("ebucore:bitRateMode", bitRateMode, true);
     }
 
     //audioTrack
-    if (!MI.Get(Stream_Audio, StreamPos, Audio_ID).empty() || !MI.Get(Stream_Audio, StreamPos, Audio_Title).empty() || !MI.Get(Stream_Audio, StreamPos, Audio_Language).empty())
+    if (!MI.Retrieve(Stream_Audio, StreamPos, Audio_ID).empty() || !MI.Retrieve(Stream_Audio, StreamPos, Audio_Title).empty() || !MI.Retrieve(Stream_Audio, StreamPos, Audio_Language).empty())
     {
         Node* Child2=Child->Add_Child("ebucore:audioTrack", true);
-        if (!MI.Get(Stream_Audio, StreamPos, Audio_ID).empty())
+        if (!MI.Retrieve(Stream_Audio, StreamPos, Audio_ID).empty())
         {
-            Ztring ID=MI.Get(Stream_Audio, StreamPos, Audio_ID);
-            ID.FindAndReplace(__T(" / "), __T("_"));
+            string ID=MI.Retrieve(Stream_Audio, StreamPos, Audio_ID).To_UTF8();
+            Text_Replace(ID, " / ", "_");
             Child2->Add_Attribute("trackId", ID);
         }
         Child2->Add_Attribute_IfNotEmpty(MI, Stream_Audio, StreamPos, Audio_Title, "trackName");
@@ -959,12 +959,12 @@ void EbuCore_Transform_Text(Node* Parent, MediaInfo_Internal &MI, size_t StreamP
 {
     Node* Child=Parent->Add_Child("ebucore:dataFormat", true);
 
-    //if (!MI.Get(Stream_Text, StreamPos, Text_ID).empty())
-    //    ToReturn+=__T(" dataFormatId=\"")+MI.Get(Stream_Text, StreamPos, Text_ID)+__T("\"");
-    Ztring Format_Version=MI.Get(Stream_Text, StreamPos, Text_Format_Version);
+    //if (!MI.Retrieve(Stream_Text, StreamPos, Text_ID).empty())
+    //    ToReturn+=" dataFormatId=\""+MI.Retrieve(Stream_Text, StreamPos, Text_ID).To_UTF8()+"\"";
+    string Format_Version=MI.Retrieve(Stream_Text, StreamPos, Text_Format_Version).To_UTF8();
     if (!Format_Version.empty())
     {
-        Format_Version.FindAndReplace(__T("Version "), Ztring());
+        Text_Replace(Format_Version, "Version ", string());
         Child->Add_Attribute("dataFormatVersionId", Format_Version);
     }
     Child->Add_Attribute_IfNotEmpty(MI, Stream_Text, StreamPos, Text_Format, "dataFormatName");
@@ -978,20 +978,20 @@ void EbuCore_Transform_Text(Node* Parent, MediaInfo_Internal &MI, size_t StreamP
         Child2->Add_Attribute_IfNotEmpty(MI, Stream_Text, StreamPos, Text_Title, "typeLabel");
         Child2->Add_Attribute_IfNotEmpty(MI, Stream_Text, StreamPos, Text_Language, "language");
 
-        if (!MI.Get(Stream_Text, StreamPos, Text_CodecID).empty() || !MI.Get(Stream_Text, StreamPos, Text_Format_Commercial_IfAny).empty())
+        if (!MI.Retrieve(Stream_Text, StreamPos, Text_CodecID).empty() || !MI.Retrieve(Stream_Text, StreamPos, Text_Format_Commercial_IfAny).empty())
         {
             Node* Child3=Child->Add_Child("ebucore:codec", true);
-            if (!MI.Get(Stream_Text, StreamPos, Text_CodecID).empty())
-                Child3->Add_Child("ebucore:codecIdentifier", true)->Add_Child("dc:identifier", MI.Get(Stream_Text, StreamPos, Text_CodecID), true);
+            if (!MI.Retrieve(Stream_Text, StreamPos, Text_CodecID).empty())
+                Child3->Add_Child("ebucore:codecIdentifier", true)->Add_Child("dc:identifier", MI.Retrieve(Stream_Text, StreamPos, Text_CodecID).To_UTF8(), true);
             Child3->Add_Child_IfNotEmpty(MI, Stream_Text, StreamPos, Text_Format_Commercial_IfAny, "ebucore:name", true);
         }
     }
 }
 
 //---------------------------------------------------------------------------
-Ztring EbuCore_Duration(int64s MS)
+string EbuCore_Duration(int64s MS)
 {
-    Ztring DurationString3;
+    string DurationString3;
     int64s HH, MM, Sec;
 
     //Hours
@@ -999,14 +999,14 @@ Ztring EbuCore_Duration(int64s MS)
     if (HH>0)
     {
         if (HH<10)
-            DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(HH)+__T(":");
+            DurationString3+=string("0")+To_Text(HH)+":";
         else
-            DurationString3+=Ztring::ToZtring(HH)+__T(":");
+            DurationString3+=To_Text(HH)+":";
         MS-=HH*60*60*1000;
     }
     else
     {
-        DurationString3+=__T("00:");
+        DurationString3+="00:";
     }
 
     //Minutes
@@ -1014,14 +1014,14 @@ Ztring EbuCore_Duration(int64s MS)
     if (MM>0 || HH>0)
     {
         if (MM<10)
-            DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MM)+__T(":");
+            DurationString3+=string("0")+To_Text(MM)+":";
         else
-            DurationString3+=Ztring::ToZtring(MM)+__T(":");
+            DurationString3+=To_Text(MM)+":";
         MS-=MM*60*1000;
     }
     else
     {
-        DurationString3+=__T("00:");
+        DurationString3+="00:";
     }
 
     //Seconds
@@ -1029,89 +1029,89 @@ Ztring EbuCore_Duration(int64s MS)
     if (Sec>0 || MM>0 || HH>0)
     {
         if (Sec<10)
-            DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(Sec)+__T(".");
+            DurationString3+=string("0")+To_Text(Sec)+".";
         else
-            DurationString3+=Ztring::ToZtring(Sec)+__T(".");
+            DurationString3+=To_Text(Sec)+".";
         MS-=Sec*1000;
     }
     else
     {
-        DurationString3+=__T("00.");
+        DurationString3+="00.";
     }
 
     //Milliseconds
     if (MS>0 || Sec>0 || MM>0 || HH>0)
     {
         if (MS<10)
-            DurationString3+=Ztring(__T("00"))+Ztring::ToZtring(MS);
+            DurationString3+=string("00")+To_Text(MS);
         else if (MS<100)
-            DurationString3+=Ztring(__T("0"))+Ztring::ToZtring(MS);
+            DurationString3+=string("0")+To_Text(MS);
         else
-            DurationString3+=Ztring::ToZtring(MS);
+            DurationString3+=To_Text(MS);
     }
     else
     {
-        DurationString3+=__T("000");
+        DurationString3+="000";
     }
 
     return DurationString3;
 }
 
 //---------------------------------------------------------------------------
-void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const Ztring &Name)
+void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name)
 {
-    if (Name == __T("FocusPosition_ImagePlane")
-        || Name == __T("FocusPosition_FrontLensVertex")
-        || Name == __T("LensZoom_35mmStillCameraEquivalent")
-        || Name == __T("LensZoom_ActualFocalLength"))
+    if (Name == "FocusPosition_ImagePlane"
+        || Name == "FocusPosition_FrontLensVertex"
+        || Name == "LensZoom_35mmStillCameraEquivalent"
+        || Name == "LensZoom_ActualFocalLength")
         Unit->Add_Attribute("unit", "meter");
-    if (Name == __T("OpticalExtenderMagnification")
-        || Name == __T("ElectricalExtenderMagnification")
-        || Name == __T("CameraMasterBlackLevel")
-        || Name == __T("CameraKneePoint")
-        || Name == __T("CameraLuminanceDynamicRange"))
+    if (Name == "OpticalExtenderMagnification"
+        || Name == "ElectricalExtenderMagnification"
+        || Name == "CameraMasterBlackLevel"
+        || Name == "CameraKneePoint"
+        || Name == "CameraLuminanceDynamicRange")
         Unit->Add_Attribute("unit", "percentage");
-    if (Name == __T("ShutterSpeed_Angle")
-        || Name == __T("HorizontalFieldOfView"))
+    if (Name == "ShutterSpeed_Angle"
+        || Name == "HorizontalFieldOfView")
         Unit->Add_Attribute("unit", "degree");
-    if (Name == __T("ShutterSpeed_Time"))
+    if (Name == "ShutterSpeed_Time")
         Unit->Add_Attribute("unit", "second");
-    if (Name == __T("WhiteBalance"))
+    if (Name == "WhiteBalance")
         Unit->Add_Attribute("unit", "kelvin");
-    if (Name == __T("EffectiveFocaleLength")
-        || Name == __T("ImagerDimension_EffectiveWidth")
-        || Name == __T("ImagerDimension_EffectiveHeight"))
+    if (Name == "EffectiveFocaleLength"
+        || Name == "ImagerDimension_EffectiveWidth"
+        || Name == "ImagerDimension_EffectiveHeight")
         Unit->Add_Attribute("unit", "millimeter");
-    if (Name == __T("CameraMasterGainAdjustment"))
+    if (Name == "CameraMasterGainAdjustment")
         Unit->Add_Attribute("unit", "dB");
-    if (Name == __T("CaptureFrameRate"))
+    if (Name == "CaptureFrameRate")
         Unit->Add_Attribute("unit", "fps");
-    if (Name == __T("FocusDistance")
-        || Name == __T("HyperfocalDistance")
-        || Name == __T("NearFocusDistance")
-        || Name == __T("FarFocusDistance")
-        || Name == __T("EntrancePupilPosition"))
+    if (Name == "FocusDistance"
+        || Name == "HyperfocalDistance"
+        || Name == "NearFocusDistance"
+        || Name == "FarFocusDistance"
+        || Name == "EntrancePupilPosition")
     {
         /*
-        Ztring CookeProtocol_CalibrationType = MI.Get(Stream_Other, StreamPos, __T("CookeProtocol_CalibrationType_Values"));
-        if (CookeProtocol_CalibrationType.find(__T(" / ")) == string::npos)
+        string CookeProtocol_CalibrationType = MI.Retrieve(Stream_Other, StreamPos, "CookeProtocol_CalibrationType_Values").To_UTF8();
+        if (CookeProtocol_CalibrationType.find(" / ") == string::npos)
         {
-            if (CookeProtocol_CalibrationType == __T("mm"))
-                CookeProtocol_CalibrationType = __T("millimeter");
-            if (CookeProtocol_CalibrationType == __T("in"))
-                CookeProtocol_CalibrationType = __T("inch");
-            Unit += __T(" unit=\"");
+            if (CookeProtocol_CalibrationType == "mm")
+                CookeProtocol_CalibrationType = "millimeter";
+            if (CookeProtocol_CalibrationType == "in")
+                CookeProtocol_CalibrationType = "inch";
+            Unit += " unit=\"";
             Unit += CookeProtocol_CalibrationType;
-            Unit += __T("\"");
+            Unit += "\"";
         }
         */
     }
 }
 
 //---------------------------------------------------------------------------
-void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const Ztring &Name, const Ztring &Value)
+void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name, const string &Value)
 {
-    if (Value != __T("Infinite"))
+    if (Value != "Infinite")
     {
         EbuCore_Transform_AcquisitionMetadata_Unit(Unit, Name);
         return;
@@ -1119,10 +1119,10 @@ void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const Ztring &Name, 
 }
 
 //---------------------------------------------------------------------------
-void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const Ztring &Name, const ZtringList &Values)
+void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const string &Name, const vector<string> &Values)
 {
     for (size_t Pos = 0; Pos < Values.size(); Pos++)
-        if (Values[Pos] != __T("Infinite"))
+        if (Values[Pos] != "Infinite")
         {
             EbuCore_Transform_AcquisitionMetadata_Unit(Unit, Name);
             return;
@@ -1132,14 +1132,9 @@ void EbuCore_Transform_AcquisitionMetadata_Unit(Node* Unit, const Ztring &Name, 
 //---------------------------------------------------------------------------
 struct line
 {
-    Ztring Name;
-    ZtringList Values;
+    string Name;
+    vector<string> Values;
     vector<int64u> FrameCounts;
-
-    line()
-    {
-        Values.Separator_Set(0, __T(" / "));
-    }
 };
 
 //---------------------------------------------------------------------------
@@ -1167,16 +1162,17 @@ void EbuCore_Transform_AcquisitionMetadata_Common(Node* Cur_Node, line& Line, si
 {
     //if (Values_End - Values_Begin>1)
     //{
-    //    ToReturn += __T(" interval=\"");
-    //    ToReturn += Ztring::ToZtring(Line.FrameCounts[Values_Begin] / FrameRate, 3);
-    //    ToReturn += __T("\"");
+    //    ToReturn += " interval=\"";
+    //    ToReturn += Ztring::ToZtring(Line.FrameCounts[Values_Begin] / FrameRate, 3).To_UTF8();
+    //    ToReturn += "\"";
     //}
     if (Values_Begin < Values_End)
     {
         for (; Values_Begin < Values_End; Values_Begin++)
         {
-            Line.Values[Values_Begin].FindAndReplace(__T(" "), Ztring(), 0, Ztring_Recursive);
-            Cur_Node->Value += Line.Values[Values_Begin].To_UTF8();
+            string Value = Line.Values[Values_Begin];
+            Text_Replace_All(Value, " ", string());
+            Cur_Node->Value += Value;
             Cur_Node->Value += ' ';
         }
         Cur_Node->Value.resize(Cur_Node->Value.size() - 1);
@@ -1245,7 +1241,7 @@ void EbuCore_Transform_AcquisitionMetadata_PerFrame_Multiple(Node* Parent, vecto
 
             Node* Child2=EbuCore_Transform_AcquisitionMetadata_Parameter_Begin(Child, Lines[Lines_Multiple[i]]);
 
-            Child2->Value += Lines[Lines_Multiple[i]].Values[Values_Pos[i] - 1].To_UTF8();
+            Child2->Value += Lines[Lines_Multiple[i]].Values[Values_Pos[i] - 1];
         }
     }
 }
@@ -1296,17 +1292,17 @@ void EbuCore_Transform_AcquisitionMetadata_segmentParameter(Node* Parent, vector
 void EbuCore_Transform_AcquisitionMetadata(Node* Parent, MediaInfo_Internal &MI, size_t StreamPos, Export_EbuCore::version Version, Export_EbuCore::acquisitiondataoutputmode AcquisitionDataOutputMode)
 {
     Node* Child=Parent->Add_Child("ebucore:acquisitionData", true);
-    Ztring StreamDuration=MI.Get(Stream_Other, StreamPos, Other_Duration_String3);
+    string StreamDuration=MI.Retrieve(Stream_Other, StreamPos, Other_Duration_String3).To_UTF8();
     if (!StreamDuration.empty())
         Child->Add_Child("ebucore:extractionDuration", StreamDuration, true);
-    const Ztring FrameRate_String=MI.Get(Stream_Other, StreamPos, Other_FrameRate);
-    const Ztring FrameRate_Num_String=MI.Get(Stream_Other, StreamPos, Other_FrameRate_Num);
-    const Ztring FrameRate_Den_String=MI.Get(Stream_Other, StreamPos, Other_FrameRate_Den);
-    float64 FrameRate=FrameRate_Num_String.To_float64();
+    const string FrameRate_String=MI.Retrieve(Stream_Other, StreamPos, Other_FrameRate).To_UTF8();
+    const string FrameRate_Num_String=MI.Retrieve(Stream_Other, StreamPos, Other_FrameRate_Num).To_UTF8();
+    const string FrameRate_Den_String=MI.Retrieve(Stream_Other, StreamPos, Other_FrameRate_Den).To_UTF8();
+    float64 FrameRate=Variant::From_Text(FrameRate_Num_String).To_float64();
     if (FrameRate)
-        FrameRate/=FrameRate_Den_String.To_float64();
+        FrameRate/=Variant::From_Text(FrameRate_Den_String).To_float64();
     else
-        FrameRate=FrameRate_String.To_float64();
+        FrameRate=Variant::From_Text(FrameRate_String).To_float64();
     if (FrameRate)
        EbuCore_WithFactor(Child, "ebucore:acquisitionFrameRate", FrameRate_String, FrameRate_Num_String, FrameRate_Den_String);
 
@@ -1317,23 +1313,21 @@ void EbuCore_Transform_AcquisitionMetadata(Node* Parent, MediaInfo_Internal &MI,
     size_t Count= MI.Count_Get(Stream_Other, StreamPos);
     for (size_t i = MediaInfoLib::Config.Info_Get(Stream_Other).size(); i < Count; ++i)
     {
-        Ztring Name = MI.Get(Stream_Other, StreamPos, i, Info_Name);
-        if (Name.size() > 7 && Name.find(__T("_Values"), 7) == Name.size() - 7)
+        string Name = MI.Retrieve(Stream_Other, StreamPos, i, Info_Name).To_UTF8();
+        if (Name.size() > 7 && Name.find("_Values", 7) == Name.size() - 7)
         {
             size_t Pos = Lines.size();
             Lines.resize(Pos + 1);
             Lines[Pos].Name=Name.substr(0, Name.size() - 7);
-            Lines[Pos].Values.Write(MI.Get(Stream_Other, StreamPos, i));
-            ZtringList FrameCounts;
-            FrameCounts.Separator_Set(0, __T(" / "));
-            FrameCounts.Write(MI.Get(Stream_Other, StreamPos, i + 1));
+            Lines[Pos].Values = Text_Split(MI.Retrieve(Stream_Other, StreamPos, i).To_UTF8());
+            const vector<string> FrameCounts = Text_Split(MI.Retrieve(Stream_Other, StreamPos, i + 1).To_UTF8());
             if (Lines[Pos].Values.empty() || Lines[Pos].Values.size() != FrameCounts.size())
             {
                 Lines.resize(Pos); //Invalid, remove it
                 continue;
             }
             for (size_t j = 0; j < FrameCounts.size(); j++)
-                Lines[Pos].FrameCounts.push_back(FrameCounts[j].To_int64u()); // _FrameCounts is afters _Values
+                Lines[Pos].FrameCounts.push_back(Variant::From_Text(FrameCounts[j]).To_int64u()); // _FrameCounts is afters _Values
 
             if (FrameCounts.size() == 1)
                 Lines_Unique.push_back(Pos);
@@ -1366,28 +1360,28 @@ void EbuCore_Transform_TimeCode(Node* Parent, MediaInfo_Internal &MI, size_t Str
     Child->Add_Attribute_IfNotEmpty(MI, Stream_Other, StreamPos, Other_Format, "timecodeFormatName");
 
     //start, optional, an empty time code is not permitted
-    const Ztring& TimeCode_FirstFrame=MI.Get(Stream_Other, StreamPos, Other_TimeCode_FirstFrame);
+    const string TimeCode_FirstFrame=MI.Retrieve(Stream_Other, StreamPos, Other_TimeCode_FirstFrame).To_UTF8();
     if (!TimeCode_FirstFrame.empty())
     {
         Child->Add_Child("ebucore:timecodeStart", true)->Add_Child("ebucore:timecode", TimeCode_FirstFrame, true);
     }
 
-    if (!MI.Get(Stream_Other, StreamPos, Other_ID).empty() || !MI.Get(Stream_Other, StreamPos, Other_Title).empty())
+    if (!MI.Retrieve(Stream_Other, StreamPos, Other_ID).empty() || !MI.Retrieve(Stream_Other, StreamPos, Other_Title).empty())
     {
         Node* Child2=Child->Add_Child("ebucore:timecodeTrack", true);
 
-        if (!MI.Get(Stream_Other, StreamPos, Other_ID).empty())
+        if (!MI.Retrieve(Stream_Other, StreamPos, Other_ID).empty())
         {
-            Ztring ID=MI.Get(Stream_Other, StreamPos, Other_ID);
-            if (MI.Get(Stream_Other, StreamPos, Other_ID).find(__T("-Material"))!=string::npos)
+            string ID=MI.Retrieve(Stream_Other, StreamPos, Other_ID).To_UTF8();
+            if (MI.Retrieve(Stream_Other, StreamPos, Other_ID).To_UTF8().find("-Material")!=string::npos)
             {
-                ID.FindAndReplace(__T("-Material"), Ztring());
+                Text_Replace(ID, "-Material", string());
                 Child2->Add_Attribute("trackId", ID);
                 Child2->Add_Attribute("typeLabel", "Material");
             }
-            else if (MI.Get(Stream_Other, StreamPos, Other_ID).find(__T("-Source"))!=string::npos)
+            else if (MI.Retrieve(Stream_Other, StreamPos, Other_ID).To_UTF8().find("-Source")!=string::npos)
             {
-                ID.FindAndReplace(__T("-Source"), Ztring());
+                Text_Replace(ID, "-Source", string());
                 Child2->Add_Attribute("trackId", ID);
                 Child2->Add_Attribute("typeLabel", "Source");
             }
@@ -1397,8 +1391,8 @@ void EbuCore_Transform_TimeCode(Node* Parent, MediaInfo_Internal &MI, size_t Str
         Child2->Add_Attribute_IfNotEmpty(MI, Stream_Other, StreamPos, Other_Title, "trackName");
     }
 
-    if (!MI.Get(Stream_Other, StreamPos, Other_ID).empty())
-        Add_TechnicalAttributeBoolean(Child, MI.Get(Stream_Other, StreamPos, __T("TimeCode_Stripped")), "Stripped");
+    if (!MI.Retrieve(Stream_Other, StreamPos, Other_ID).empty())
+        Add_TechnicalAttributeBoolean(Child, MI.Retrieve(Stream_Other, StreamPos, "TimeCode_Stripped").To_UTF8(), "Stripped");
 
     if (Is1_5)
         Child->XmlCommentOut="(timecodeFormat not in XSD)";
@@ -1410,7 +1404,7 @@ void EbuCore_Transform_Metadata(Node* Parent, MediaInfo_Internal &MI, size_t Str
     Node* Child=Parent->Add_Child("ebucore:metadataFormat", true);
     Child->Add_Attribute_IfNotEmpty(MI, Stream_Other, StreamPos, Other_Format, "metadataFormatName");
 
-    if (!MI.Get(Stream_Other, StreamPos, Other_ID).empty() || !MI.Get(Stream_Other, StreamPos, Other_Title).empty())
+    if (!MI.Retrieve(Stream_Other, StreamPos, Other_ID).empty() || !MI.Retrieve(Stream_Other, StreamPos, Other_Title).empty())
     {
         Node* Child2=Child->Add_Child("ebucore:metadataTrack", true);
         Child2->Add_Attribute_IfNotEmpty(MI, Stream_Other, StreamPos, Other_ID, "trackId");
@@ -1422,7 +1416,7 @@ void EbuCore_Transform_Metadata(Node* Parent, MediaInfo_Internal &MI, size_t Str
 }
 
 //---------------------------------------------------------------------------
-Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const Ztring& ExternalMetadataValues, const Ztring& ExternalMetaDataConfig)
+string Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const std::string& ExternalMetadataValues, const std::string& ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
     bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
@@ -1430,11 +1424,11 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
 
     //Current date/time is ISO format
     time_t Seconds=time(NULL);
-    Ztring DateTime; DateTime.Date_From_Seconds_1970((int32u)Seconds);
+    string DateTime=To_Text_Date((int32u)Seconds);
     if (!DateTime.empty())
     {
-        DateTime.FindAndReplace(__T("UTC "), __T(""));
-        DateTime.FindAndReplace(__T(" "), __T("T"));
+        Text_Replace(DateTime, "UTC ", "");
+        Text_Replace(DateTime, " ", "T");
     }
 
     size_t As11_Core_Pos=(size_t)-1;
@@ -1442,11 +1436,11 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     size_t As11_UkDpp_Pos=(size_t)-1;
     for (size_t StreamPos_Temp=0; StreamPos_Temp<MI.Count_Get(Stream_Other); StreamPos_Temp++)
     {
-        if (MI.Get(Stream_Other, StreamPos_Temp, Other_Format)==__T("AS-11 Core"))
+        if (MI.Retrieve(Stream_Other, StreamPos_Temp, Other_Format)=="AS-11 Core")
             As11_Core_Pos=StreamPos_Temp;
-        if (MI.Get(Stream_Other, StreamPos_Temp, Other_Format)==__T("AS-11 Segmentation"))
+        if (MI.Retrieve(Stream_Other, StreamPos_Temp, Other_Format)=="AS-11 Segmentation")
             As11_Segmentation_Pos=StreamPos_Temp;
-        if (MI.Get(Stream_Other, StreamPos_Temp, Other_Format)==__T("AS-11 UKDPP"))
+        if (MI.Retrieve(Stream_Other, StreamPos_Temp, Other_Format)=="AS-11 UKDPP")
             As11_UkDpp_Pos=StreamPos_Temp;
     }
 
@@ -1478,13 +1472,13 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         Node_CoreMain->Add_Attribute("version", "1.8");
         Node_CoreMain->Add_Attribute("writingLibraryName", "MediaInfoLib");
         if (!HideEnvironment)
-            Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()));
+            Node_CoreMain->Add_Attribute("writingLibraryVersion", Text_SubString(MediaInfoLib::Config.Info_Version_Get(), " - v", std::string()));
     }
     if (!HideEnvironment)
     {
-        Ztring Date=DateTime.substr(0, 10);
+        string Date=DateTime.substr(0, 10);
         Node_CoreMain->Add_Attribute("dateLastModified", Date);
-        Ztring Time=DateTime.substr(11);
+        string Time=DateTime.substr(11);
         Node_CoreMain->Add_Attribute("timeLastModified", Time);
     }
 
@@ -1497,106 +1491,106 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     //Use external metadata
     if (UseExternalMetaData)
     {
-        Ztring FileName;
-        if (!MI.Get(Stream_General, 0, General_FileName).empty())
-            FileName=MI.Get(Stream_General, 0, General_FileName);
-        if (!MI.Get(Stream_General, 0, General_FileExtension).empty())
-            FileName+=__T('.')+MI.Get(Stream_General, 0, General_FileExtension);
+        string FileName;
+        if (!MI.Retrieve(Stream_General, 0, General_FileName).empty())
+            FileName=MI.Retrieve(Stream_General, 0, General_FileName).To_UTF8();
+        if (!MI.Retrieve(Stream_General, 0, General_FileExtension).empty())
+            FileName+='.'+MI.Retrieve(Stream_General, 0, General_FileExtension).To_UTF8();
         if (FileName.empty())
         {
             MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "File name not found in external metadata file");
             delete Node_CoreMain;
             delete Node_Format;
-            return Ztring();
+            return string();
         }
 
-        if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig, ZtringList(__T("ebucore:ebuCoreMain;ebucore:coreMetadata")), __T("ebucore:format"), Node_CoreMetadata, Node_Format))
+        if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig, {"ebucore:ebuCoreMain", "ebucore:coreMetadata"}, "ebucore:format", Node_CoreMetadata, Node_Format))
         {
             delete Node_CoreMain;
             delete Node_Format;
-            return Ztring();
+            return string();
         }
     }
 
     if (!UseExternalMetaData)
     {
         //title
-        if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("ProgrammeTitle")).empty())
+        if (As11_Core_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_Core_Pos, "ProgrammeTitle").empty())
         {
-            Node* Child=Node_CoreMetadata->Add_Child("ebucore:title", "", "typeLabel", "PROGRAMME TITLE", true);
-            Child->Add_Child("dc:title", MI.Get(Stream_Other, As11_Core_Pos, __T("ProgrammeTitle")), true);
+            Node* Child=Node_CoreMetadata->Add_Child("ebucore:title", string(), "typeLabel", "PROGRAMME TITLE", true);
+            Child->Add_Child("dc:title", MI.Retrieve(Stream_Other, As11_Core_Pos, "ProgrammeTitle").To_UTF8(), true);
         }
-        else if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("EpisodeTitleNumber")).empty())
+        else if (As11_Core_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_Core_Pos, "EpisodeTitleNumber").empty())
         {
-            Node* Child=Node_CoreMetadata->Add_Child("ebucore:title", "", "typeLabel", "EPISODE TITLE NUMBER", true);
-            Child->Add_Child("dc:title", MI.Get(Stream_Other, As11_Core_Pos, __T("EpisodeTitleNumber")), true);
+            Node* Child=Node_CoreMetadata->Add_Child("ebucore:title", string(), "typeLabel", "EPISODE TITLE NUMBER", true);
+            Child->Add_Child("dc:title", MI.Retrieve(Stream_Other, As11_Core_Pos, "EpisodeTitleNumber").To_UTF8(), true);
         }
 
         //alternativeTitle
-        if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("SeriesTitle")).empty())
+        if (As11_Core_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_Core_Pos, "SeriesTitle").empty())
         {
-            Node* Child=Node_CoreMetadata->Add_Child("ebucore:alternativeTitle", "", "typeLabel", "SERIES TITLE", true);
-            Child->Add_Child("dc:title", MI.Get(Stream_Other, As11_Core_Pos, __T("SeriesTitle")), true);
+            Node* Child=Node_CoreMetadata->Add_Child("ebucore:alternativeTitle", string(), "typeLabel", "SERIES TITLE", true);
+            Child->Add_Child("dc:title", MI.Retrieve(Stream_Other, As11_Core_Pos, "SeriesTitle").To_UTF8(), true);
         }
-        if (As11_Core_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_Core_Pos, __T("EpisodeTitleNumber")).empty() && !MI.Get(Stream_Other, As11_Core_Pos, __T("ProgrammeTitle")).empty())
+        if (As11_Core_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_Core_Pos, "EpisodeTitleNumber").empty() && !MI.Retrieve(Stream_Other, As11_Core_Pos, "ProgrammeTitle").empty())
         {
-            Node* Child=Node_CoreMetadata->Add_Child("ebucore:alternativeTitle", "", "typeLabel", "EPISODE TITLE NUMBER", true);
-            Child->Add_Child("dc:title", MI.Get(Stream_Other, As11_Core_Pos, __T("EpisodeTitleNumber")), true);
+            Node* Child=Node_CoreMetadata->Add_Child("ebucore:alternativeTitle", string(), "typeLabel", "EPISODE TITLE NUMBER", true);
+            Child->Add_Child("dc:title", MI.Retrieve(Stream_Other, As11_Core_Pos, "EpisodeTitleNumber").To_UTF8(), true);
         }
 
         //description
         Node_CoreMetadata->Add_Child_IfNotEmpty(MI, Stream_Other, As11_UkDpp_Pos, "Synopsis", "ebucore:description", "typeLabel", "SYNOPSIS", "dc:description", true, true);
 
         //ProductPlacement
-        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ProductPlacement")).empty())
+        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ProductPlacement").empty())
         {
-            Node* Child=Node_CoreMetadata->Add_Child("ebucore:description", "", "typeLabel", "PRODUCT PLACEMENT", true);
-            Child->Add_Child("dc:description", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ProductPlacement"))==__T("yes")?std::string("true"):std::string("false"), true);
+            Node* Child=Node_CoreMetadata->Add_Child("ebucore:description", string(), "typeLabel", "PRODUCT PLACEMENT", true);
+            Child->Add_Child("dc:description", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ProductPlacement")=="yes"?std::string("true"):std::string("false"), true);
         }
 
         //ContactEmail / ContactTelephoneNumber
-        if (As11_UkDpp_Pos!=(size_t)-1 && (!MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ContactEmail")).empty() || !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ContactTelephoneNumber")).empty()))
+        if (As11_UkDpp_Pos!=(size_t)-1 && (!MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ContactEmail").empty() || !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ContactTelephoneNumber").empty()))
         {
             Node* Child=Node_CoreMetadata->Add_Child("ebucore:contributor", true);
             Node* Child2=Child->Add_Child("ebucore:contactDetails", true);
             Node* Child3=Child2->Add_Child("ebucore:details", true);
-            if (!MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ContactEmail")).empty())
-                Child3->Add_Child("ebucore:emailAddress", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ContactEmail")), true);
-            if (!MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ContactTelephoneNumber")).empty())
-                Child3->Add_Child("ebucore:telephoneNumber", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("ContactTelephoneNumber")), true);
-            Child->Add_Child("ebucore:role", "", "typeLabel", "contact", true);
+            if (!MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ContactEmail").empty())
+                Child3->Add_Child("ebucore:emailAddress", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ContactEmail").To_UTF8(), true);
+            if (!MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ContactTelephoneNumber").empty())
+                Child3->Add_Child("ebucore:telephoneNumber", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "ContactTelephoneNumber").To_UTF8(), true);
+            Child->Add_Child("ebucore:role", string(), "typeLabel", "contact", true);
         }
 
         //Originator
-        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("Originator")).empty())
+        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "Originator").empty())
         {
             Node* Child=Node_CoreMetadata->Add_Child("ebucore:contributor", true);
             Node* Child2=Child->Add_Child("ebucore:organisationDetails", true);
-            Child2->Add_Child("ebucore:organisationName", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("Originator")), true);
-            Child->Add_Child("ebucore:role", "", "typeLabel", "originator", true);
+            Child2->Add_Child("ebucore:organisationName", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "Originator").To_UTF8(), true);
+            Child->Add_Child("ebucore:role", string(), "typeLabel", "originator", true);
         }
 
         //Distributor
-        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("Distributor")).empty())
+        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "Distributor").empty())
         {
             Node* Child=Node_CoreMetadata->Add_Child("ebucore:contributor", true);
             Node* Child2=Child->Add_Child("ebucore:organisationDetails", true);
-            Child2->Add_Child("ebucore:organisationName", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("Distributor")), true);
-            Child->Add_Child("ebucore:role", "", "typeLabel", "distributor", true);
+            Child2->Add_Child("ebucore:organisationName", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "Distributor").To_UTF8(), true);
+            Child->Add_Child("ebucore:role", string(), "typeLabel", "distributor", true);
         }
 
         //date
-        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("CopyrightYear")).empty())
+        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "CopyrightYear").empty())
         {
             Node* Child=Node_CoreMetadata->Add_Child("ebucore:date", true);
-            Child->Add_Child("ebucore:copyrighted", "", "startYear", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("CopyrightYear")), true);
+            Child->Add_Child("ebucore:copyrighted", string(), "startYear", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "CopyrightYear").To_UTF8(), true);
         }
 
         //type
-        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("Genre")).empty())
+        if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "Genre").empty())
         {
             Node* Child=Node_CoreMetadata->Add_Child("ebucore:type", true);
-            Child->Add_Child("ebucore:genre", "", "typeDefinition", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("Genre")), true);
+            Child->Add_Child("ebucore:genre", string(), "typeDefinition", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "Genre").To_UTF8(), true);
         }
     }
 
@@ -1613,28 +1607,28 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     Node_Format_ContainerFormat->Add_Attribute_IfNotEmpty(MI, Stream_General, 0, General_Format, Version>=Version_1_6?"containerFormatName":"formatLabel");
     if (Version >= Version_1_6)
     {
-        Ztring Version=MI.Get(Stream_General, 0, General_Format_Version);
+        string Version=MI.Retrieve(Stream_General, 0, General_Format_Version).To_UTF8();
         if (!Version.empty())
         {
-            Version.FindAndReplace(__T("Version "), Ztring());
+            Text_Replace(Version, "Version ", string());
             Node_Format_ContainerFormat->Add_Attribute("containerFormatVersionId", Version);
         }
-        Node_Format_ContainerFormat->Add_Attribute_IfNotEmpty(MI, Stream_General, 0, MI.Get(Stream_General, 0, General_UniqueID).empty()?General_ID:General_UniqueID, "containerFormatId");
+        Node_Format_ContainerFormat->Add_Attribute_IfNotEmpty(MI, Stream_General, 0, MI.Retrieve(Stream_General, 0, General_UniqueID).empty()?General_ID:General_UniqueID, "containerFormatId");
         Node* Node_Format_ContainerFormat_ContainerEncoding=Node_Format_ContainerFormat->Add_Child("ebucore:containerEncoding", true);
         Node_Format_ContainerFormat_ContainerEncoding->Add_Attribute_IfNotEmpty(MI, Stream_General, 0, General_Format, "formatLabel");
-        //if (Version>=Version_1_6 && !MI.Get(Stream_General, 0, General_Format_Profile).empty())
-        //    ToReturn+=__T(" containeFormatProfile=\"")+MI.Get(Stream_General, 0, General_Format_Profile)+__T("\"");
+        //if (Version>=Version_1_6 && !MI.Retrieve(Stream_General, 0, General_Format_Profile).empty())
+        //    ToReturn+=" containeFormatProfile=\""+MI.Retrieve(Stream_General, 0, General_Format_Profile).To_UTF8()+"\"";
     }
-    if (!MI.Get(Stream_General, 0, General_CodecID).empty() || (!MI.Get(Stream_General, 0, General_Format_Commercial_IfAny).empty()))
+    if (!MI.Retrieve(Stream_General, 0, General_CodecID).empty() || (!MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny).empty()))
     {
         Node* Child=Node_Format_ContainerFormat->Add_Child("ebucore:codec", true);
-        if (!MI.Get(Stream_General, 0, General_CodecID).empty())
+        if (!MI.Retrieve(Stream_General, 0, General_CodecID).empty())
         {   
             Node* Child2=Child->Add_Child("ebucore:codecIdentifier", true);
-            Child2->Add_Child("dc:identifier", MI.Get(Stream_General, 0, General_CodecID), true);
+            Child2->Add_Child("dc:identifier", MI.Retrieve(Stream_General, 0, General_CodecID).To_UTF8(), true);
         }
-        if (!MI.Get(Stream_General, 0, General_Format_Commercial_IfAny).empty())
-            Child->Add_Child("ebucore:name", MI.Get(Stream_General, 0, General_Format_Commercial_IfAny), true);
+        if (!MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny).empty())
+            Child->Add_Child("ebucore:name", MI.Retrieve(Stream_General, 0, General_Format_Commercial_IfAny).To_UTF8(), true);
     }
     //format - containerFormat - technicalAttributeString - AS11ShimName
     Add_TechnicalAttributeString_IfNotEmpty(MI, Stream_Other, As11_Core_Pos, "ShimName", Node_Format_ContainerFormat, "AS11ShimName", Version);
@@ -1661,9 +1655,9 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     Add_TechnicalAttributeString_IfNotEmpty(MI, Stream_General, 0, "Attachments", Node_Format_ContainerFormat, "Attachments", Version);
 
     //format - SigningPresent
-    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("SigningPresent")).empty())
+    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "SigningPresent").empty())
     {
-        Node* Child=Node_Format->Add_Child("ebucore:signingFormat", "", "signingPresenceFlag", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("SigningPresent"))==__T("Yes")?"true":"false", true);
+        Node* Child=Node_Format->Add_Child("ebucore:signingFormat", "", "signingPresenceFlag", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "SigningPresent")=="Yes"?"true":"false", true);
         if (Version==Version_1_5)
             Child->XmlCommentOut="(signingPresenceFlag not in XSD)";
     }
@@ -1673,98 +1667,98 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         EbuCore_Transform_Text(Node_Format, MI, Pos);
 
     //format - ClosedCaptionsPresent
-    Ztring ClosedCaptionsPresent;
+    string ClosedCaptionsPresent;
     if (As11_Core_Pos!=(size_t)-1)
-        ClosedCaptionsPresent=MI.Get(Stream_Other, As11_Core_Pos, __T("ClosedCaptionsPresent"));
+        ClosedCaptionsPresent=MI.Retrieve(Stream_Other, As11_Core_Pos, "ClosedCaptionsPresent").To_UTF8();
     if (!ClosedCaptionsPresent.empty())
     {
         Node* Child=Node_Format->Add_Child("ebucore:dataFormat", true);
-        Node* Child2=Child->Add_Child("ebucore:captioningFormat", "", "captioningPresenceFlag", ClosedCaptionsPresent==__T("Yes")?"true":"false", true);
+        Node* Child2=Child->Add_Child("ebucore:captioningFormat", "", "captioningPresenceFlag", ClosedCaptionsPresent=="Yes"?"true":"false", true);
         Child2->Add_Attribute("closed", "true");
     }
 
     //format - OpenCaptionsPresent
-    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("OpenCaptionsPresent")).empty())
+    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "OpenCaptionsPresent").empty())
     {
         Node* Child=Node_Format->Add_Child("ebucore:dataFormat", true);
-        Node* Child2=Child->Add_Child("ebucore:captioningFormat", "", "captioningPresenceFlag", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("OpenCaptionsPresent"))==__T("Yes")?"true":"false", true);
+        Node* Child2=Child->Add_Child("ebucore:captioningFormat", "", "captioningPresenceFlag", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "OpenCaptionsPresent")=="Yes"?"true":"false", true);
         Child2->Add_Attribute("closed", "false");
     }
 
     //format - time codes
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Other); Pos++)
-        if (MI.Get(Stream_Other, Pos, Other_Type)==__T("Time code"))
+        if (MI.Retrieve(Stream_Other, Pos, Other_Type)=="Time code")
             EbuCore_Transform_TimeCode(Node_Format, MI, Pos, Version==Version_1_5);
 
     //format - Metadata
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Other); Pos++)
-        if (MI.Get(Stream_Other, Pos, Other_Type)==__T("Metadata"))
+        if (MI.Retrieve(Stream_Other, Pos, Other_Type)=="Metadata")
             EbuCore_Transform_Metadata(Node_Format, MI, Pos, Version==Version_1_5);
 
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Other); Pos++)
-        if (MI.Get(Stream_Other, Pos, Other_Format)==__T("Acquisition Metadata"))
+        if (MI.Retrieve(Stream_Other, Pos, Other_Format)=="Acquisition Metadata")
             EbuCore_Transform_AcquisitionMetadata(Node_Format, MI, Pos, Version, AcquisitionDataOutputMode);
 
     //format - technicalAttributeString - LineUpStart
     bool startDone=false;
-    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("LineUpStart")).empty())
+    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "LineUpStart").empty())
     {
-        Node* Child=Node_Format->Add_Child("ebucore:start", "", "typeLabel", "LineUpStart", true);
-        Child->Add_Child("ebucore:timecode", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("LineUpStart")), true);
+        Node* Child=Node_Format->Add_Child("ebucore:start", string(), "typeLabel", "LineUpStart", true);
+        Child->Add_Child("ebucore:timecode", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "LineUpStart").To_UTF8(), true);
         startDone=true;
     }
 
     //format - technicalAttributeString - IdentClockStart
-    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("IdentClockStart")).empty())
+    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "IdentClockStart").empty())
     {
-        Node* Child=Node_Format->Add_Child("ebucore:start", "", "typeLabel", "IdentClockStart", true);
+        Node* Child=Node_Format->Add_Child("ebucore:start", string(), "typeLabel", "IdentClockStart", true);
         if (Version==Version_1_5 && startDone)
             Child->XmlCommentOut="Not valid in XSD";
-        Child->Add_Child("ebucore:timecode", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("IdentClockStart")), true);
+        Child->Add_Child("ebucore:timecode", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "IdentClockStart").To_UTF8(), true);
     }
 
     //format - duration
     bool durationDone=false;
-    float64 DurationS=MI.Get(Stream_General, 0, General_Duration).To_float64()/1000;
-    if (!MI.Get(Stream_General, 0, General_Duration).empty() && DurationS>=0 && DurationS<18446744073709551616.0) //Seconds as int64u
+    float64 DurationS=MI.Retrieve(Stream_General, 0, General_Duration).To_float64()/1000;
+    if (!MI.Retrieve(Stream_General, 0, General_Duration).empty() && DurationS>=0 && DurationS<18446744073709551616.0) //Seconds as int64u
     {
         int64u Seconds=(int64u)DurationS;
         int64u DurationH=Seconds/(60*60);
         int64u DurationM=Seconds/60%60;
         DurationS-=Seconds; //Fractional part, exact
         DurationS+=Seconds%60;
-        Ztring Duration;
+        string Duration;
         if (DurationH)
-            Duration+=Ztring::ToZtring(DurationH)+__T('H');
+            Duration+=To_Text(DurationH)+'H';
         if (DurationM)
-            Duration+=Ztring::ToZtring(DurationM)+__T('M');
-        Duration+=Ztring::ToZtring(DurationS, 3)+__T('S');
+            Duration+=To_Text(DurationM)+'M';
+        Duration+=To_Text(DurationS, 3)+'S';
 
         Node* Child=Node_Format->Add_Child("ebucore:duration", true);
-        Child->Add_Child("ebucore:normalPlayTime", __T("PT")+Duration, true);
+        Child->Add_Child("ebucore:normalPlayTime", "PT"+Duration, true);
         durationDone=true;
     }
 
     //format - duration
-    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Get(Stream_Other, As11_UkDpp_Pos, __T("TotalProgrammeDuration")).empty())
+    if (As11_UkDpp_Pos!=(size_t)-1 && !MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "TotalProgrammeDuration").empty())
     {
-        Node* Child=Node_Format->Add_Child("ebucore:duration", "", "typeLabel", "TotalProgrammeDuration", true);
+        Node* Child=Node_Format->Add_Child("ebucore:duration", string(), "typeLabel", "TotalProgrammeDuration", true);
         if (Version==Version_1_5 && durationDone)
             Child->XmlCommentOut="Not valid in XSD";
-        Child->Add_Child("ebucore:timecode", MI.Get(Stream_Other, As11_UkDpp_Pos, __T("TotalProgrammeDuration")), true);
+        Child->Add_Child("ebucore:timecode", MI.Retrieve(Stream_Other, As11_UkDpp_Pos, "TotalProgrammeDuration").To_UTF8(), true);
     }
 
     //format - fileSize
     Node_Format->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_FileSize, "ebucore:fileSize", true);
 
     //format - fileName
-    if (!HideFileName && !MI.Get(Stream_General, 0, General_FileName).empty())
+    if (!HideFileName && !MI.Retrieve(Stream_General, 0, General_FileName).empty())
     {
-        Ztring Name=MI.Get(Stream_General, 0, General_FileName);
-        if (!MI.Get(Stream_General, 0, General_FileExtension).empty())
+        string Name=MI.Retrieve(Stream_General, 0, General_FileName).To_UTF8();
+        if (!MI.Retrieve(Stream_General, 0, General_FileExtension).empty())
         {
-            Name+=__T('.');
-            Name+=MI.Get(Stream_General, 0, General_FileExtension);
+            Name+='.';
+            Name+=MI.Retrieve(Stream_General, 0, General_FileExtension).To_UTF8();
         }
         Node_Format->Add_Child("ebucore:fileName", Name, true);
     }
@@ -1789,33 +1783,33 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     Add_TechnicalAttributeBoolean_IfNotEmpty(MI, Stream_Other, As11_Core_Pos, "AudioDescriptionPresent", Node_Format, "AudioDescriptionPresent");
 
     //format - dateCreated
-    if (!MI.Get(Stream_General, 0, General_Encoded_Date).empty())
+    if (!MI.Retrieve(Stream_General, 0, General_Encoded_Date).empty())
     {
-        Ztring DateTime=MI.Get(Stream_General, 0, General_Encoded_Date);
-        if (DateTime.size()>=4 && DateTime.find(__T(" UTC"), DateTime.size()-4)!=string::npos)
+        string DateTime=MI.Retrieve(Stream_General, 0, General_Encoded_Date).To_UTF8();
+        if (DateTime.size()>=4 && DateTime.find(" UTC", DateTime.size()-4)!=string::npos)
             DateTime.erase(DateTime.size()-4);
         Node* Child=Node_Format->Add_Child("ebucore:dateCreated", true);
-        Ztring Date=DateTime.substr(0, 10);
+        string Date=DateTime.substr(0, 10);
         Child->Add_Attribute("startDate", Date);
         if (DateTime.size()>11)
         {
-            Ztring Time=DateTime.substr(11);
+            string Time=DateTime.substr(11);
             Child->Add_Attribute("startTime", Time);
         }
     }
 
     //format - dateModified
-    if (!MI.Get(Stream_General, 0, General_Tagged_Date).empty())
+    if (!MI.Retrieve(Stream_General, 0, General_Tagged_Date).empty())
     {
-        Ztring DateTime=MI.Get(Stream_General, 0, General_Tagged_Date);
-        if (DateTime.size()>=4 && DateTime.find(__T(" UTC"), DateTime.size()-4)!=string::npos)
+        string DateTime=MI.Retrieve(Stream_General, 0, General_Tagged_Date).To_UTF8();
+        if (DateTime.size()>=4 && DateTime.find(" UTC", DateTime.size()-4)!=string::npos)
             DateTime.erase(DateTime.size()-4);
         Node* Child=Node_Format->Add_Child("ebucore:dateModified", true);
-        Ztring Date=DateTime.substr(0, 10);
+        string Date=DateTime.substr(0, 10);
         Child->Add_Attribute("startDate", Date);
         if (DateTime.size()>11)
         {
-            Ztring Time=DateTime.substr(11);
+            string Time=DateTime.substr(11);
             Child->Add_Attribute("startTime", Time);
         }
     }
@@ -1847,16 +1841,16 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
             size_t Pos=1;
             for (;;)
             {
-                Ztring Content=MI.Get(Stream_Other, As11_Segmentation_Pos, Ztring::ToZtring(Pos));
+                string Content=MI.Retrieve(Stream_Other, As11_Segmentation_Pos, To_Text(Pos)).To_UTF8();
                 if (Content.empty())
                     break;
 
-                Ztring Begin=Content.SubString(Ztring(), __T(" + "));
-                Ztring Duration=Content.SubString(__T(" + "), __T(" = "));
+                string Begin=Text_SubString(Content, string(), " + ");
+                string Duration=Text_SubString(Content, " + ", " = ");
 
                 Node* Child=Node_CoreMetadata->Add_Child("ebucore:part", true);
-                Child->Add_Attribute("partNumber", Ztring::ToZtring(Pos));
-                Child->Add_Attribute("partTotalNumber", MI.Get(Stream_Other, As11_Segmentation_Pos, __T("PartTotal")));
+                Child->Add_Attribute("partNumber", To_Text(Pos));
+                Child->Add_Attribute("partTotalNumber", MI.Retrieve(Stream_Other, As11_Segmentation_Pos, "PartTotal").To_UTF8());
                 Child->Add_Child("ebucore:partStartTime", true)->Add_Child("ebucore:timecode", Begin, true);
                 Child->Add_Child("ebucore:partDuration", true)->Add_Child("ebucore:timecode", Duration, true);
                 Pos++;
@@ -1864,18 +1858,14 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         }
     }
 
-    Ztring ToReturn;
+    string ToReturn;
     if(Format==Format_JSON)
-        ToReturn=Ztring().From_UTF8(To_JSON(*Node_CoreMain, 0, true, true).c_str());
+        ToReturn=To_JSON(*Node_CoreMain, 0, true, true);
     else
-        ToReturn=Ztring().From_UTF8(To_XML(*Node_CoreMain, 0, true, true).c_str());
+        ToReturn=To_XML(*Node_CoreMain, 0, true, true);
     delete Node_CoreMain;
 
-    //Carriage return
-    if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))
-        ToReturn.FindAndReplace(__T("\n"), MediaInfoLib::Config.LineSeparator_Get(), 0, Ztring_Recursive);
-
-    return ToReturn;
+    return Export_Finish(ToReturn);
 }
 
 //***************************************************************************

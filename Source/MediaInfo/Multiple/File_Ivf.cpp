@@ -150,16 +150,16 @@ void File_Ivf::FileHeader_Parse()
         if (version==0 && header_size>=32)
         {
             Stream_Prepare(Stream_Video);
-            CodecID_Fill(Ztring().From_CC4(fourcc), Stream_Video, 0, InfoCodecID_Format_Riff);
+            CodecID_Fill(To_Text_CC4(fourcc), Stream_Video, 0, InfoCodecID_Format_Riff);
             if (frame_rate_den)
-                Fill(Stream_Video, 0, Video_FrameRate, (float)frame_rate_num / frame_rate_den);
+                Fill(Stream_Video, 0, Video_FrameRate, Variant(frame_rate_num)/frame_rate_den);
             Fill(Stream_Video, 0, Video_FrameCount, frame_count);
             Fill(Stream_Video, 0, Video_Width, width);
             Fill(Stream_Video, 0, Video_Height, height);
             StreamSize_Overhead=header_size+12*(int64u)frame_count; //Overhead is 12 byte per frame
         }
 
-        auto const Format = Retrieve(Stream_Video, 0, Video_Format).To_UTF8();
+        auto const Format = Retrieve_Value(Stream_Video, 0, Video_Format).To_UTF8();
         #if defined(MEDIAINFO_AV1_YES)
             if (Format == "AV1") {
                 MI.reset(new File_Av1());

@@ -90,9 +90,9 @@ void File_WebP::Streams_Finish()
         Fill(Stream_Video, 0, Video_Duration, TotalDuration);
     }
     if (HasAlpha) {
-        auto ColorSpace = Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace));
-        if (!ColorSpace.empty() && ColorSpace.back() != __T('A')) {
-            ColorSpace += __T('A');
+        auto ColorSpace = Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace)).To_UTF8();
+        if (!ColorSpace.empty() && ColorSpace.back() != 'A') {
+            ColorSpace += 'A';
             Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), ColorSpace, true);
         }
     }
@@ -143,7 +143,7 @@ void File_WebP::Header_Parse()
 
     FILLING_BEGIN();
         Header_Fill_Size(8 + (int64u)Size);
-        Header_Fill_Code(Name, Ztring().From_CC4(Name));
+        Header_Fill_Code2(Name, To_Text_CC4(Name));
     FILLING_END();
 }
 

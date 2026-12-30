@@ -250,7 +250,7 @@ void File_Flac::Header_Parse()
     }
 
     //Filling
-    Header_Fill_Code(BLOCK_TYPE, Ztring().From_CC1(BLOCK_TYPE));
+    Header_Fill_Code2(BLOCK_TYPE, To_Text_CC1(BLOCK_TYPE));
     Header_Fill_Size(Element_Offset+Length);
 }
 
@@ -374,8 +374,7 @@ void File_Flac::STREAMINFO()
             Fill(Stream_Audio, 0, Audio_SamplingCount, Samples);
         if (!FromIamf || MD5Stored)
         {
-            Ztring MD5_PerItem;
-            MD5_PerItem.From_UTF8(uint128toString(MD5Stored, 16));
+            string MD5_PerItem=Text_FromUTF8(uint128toString(MD5Stored, 16));
             while (MD5_PerItem.size()<32)
                 MD5_PerItem.insert(MD5_PerItem.begin(), '0'); //Padding with 0, this must be a 32-byte string
             Fill(Stream_Audio, 0, "MD5_Unencoded", MD5_PerItem);
@@ -414,8 +413,8 @@ void File_Flac::VORBIS_COMMENT()
         if (!VorbisCom.Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitDepth) && VorbisCom.Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u()<Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u())
         {
             //Bit depth information from tags is the real value, the one from Flac is the count of bits stored
-            Fill(Stream_Audio, 0, Audio_BitDepth_Stored, Retrieve(Stream_Audio, 0, Audio_BitDepth));
-            Fill(Stream_Audio, 0, Audio_BitDepth, VorbisCom.Retrieve(Stream_Audio, 0, Audio_BitDepth), true);
+            Fill(Stream_Audio, 0, Audio_BitDepth_Stored, Retrieve_Value(Stream_Audio, 0, Audio_BitDepth));
+            Fill(Stream_Audio, 0, Audio_BitDepth, VorbisCom.Retrieve_Value(Stream_Audio, 0, Audio_BitDepth), true);
             VorbisCom.Clear(Stream_Audio, 0, Audio_BitDepth);
         }
 
@@ -432,7 +431,7 @@ void File_Flac::PICTURE()
 {
     //Parsing
     int32u PictureType, MimeType_Size, Description_Size, Data_Size;
-    Ztring MimeType, Description;
+    string MimeType, Description;
     Get_B4 (PictureType,                                        "Picture type"); Element_Info1(Id3v2_PictureType((int8u)PictureType));
     Get_B4 (MimeType_Size,                                      "MIME type size");
     Get_UTF8(MimeType_Size, MimeType,                           "MIME type");

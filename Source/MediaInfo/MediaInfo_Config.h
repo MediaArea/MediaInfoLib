@@ -28,7 +28,10 @@
 #include "ZenLib/ZtringListList.h"
 #include "ZenLib/Translation.h"
 #include "MediaInfo/CountMessages.h"
-#include "ZenLib/InfoMap.h"
+#include "MediaInfo/InfoTable.h"
+#include <atomic>
+#include <map>
+#include <memory>
 #include <set>
 #include <bitset>
 using namespace ZenLib;
@@ -102,7 +105,8 @@ public :
     void Init(bool Force=false); //Must be called instead of constructor
 
     //General
-    Ztring Option (const String &Option, const String &Value=Ztring());
+    std::string Option (const char* Option, const std::string &Value=std::string()); //In UTF-8
+    String Option (const String &Option, const String &Value=String());
 
     //Info
           void      Complete_Set (size_t NewValue);
@@ -118,14 +122,14 @@ public :
           size_t    MultipleValues_Get ();
 
           #if MEDIAINFO_ADVANCED
-          void      ParseOnlyKnownExtensions_Set (const Ztring &NewValue);
-          Ztring    ParseOnlyKnownExtensions_Get();
+          void      ParseOnlyKnownExtensions_Set (const std::string &NewValue);
+          std::string ParseOnlyKnownExtensions_Get();
           bool      ParseOnlyKnownExtensions_IsSet();
-          set<Ztring> ParseOnlyKnownExtensions_GetList_Set();
-          Ztring    ParseOnlyKnownExtensions_GetList_String();
+          std::set<std::string> ParseOnlyKnownExtensions_GetList_Set();
+          std::string ParseOnlyKnownExtensions_GetList_String();
           #endif //MEDIAINFO_ADVANCED
 
-          void      ShowFiles_Set (const ZtringListList &NewShowFiles);
+          void      ShowFiles_Set (const text_table &NewShowFiles);
           size_t    ShowFiles_Nothing_Get ();
           size_t    ShowFiles_VideoAudio_Get ();
           size_t    ShowFiles_VideoOnly_Get ();
@@ -150,7 +154,7 @@ public :
           void      Verbosity_Set (float32 NewValue);
           float32   Verbosity_Get ();
 
-          void      Trace_Level_Set (const ZtringListList &NewDetailsLevel);
+          void      Trace_Level_Set (const text_table &NewDetailsLevel);
           float32   Trace_Level_Get ();
           std::bitset<32> Trace_Layers_Get ();
 
@@ -173,52 +177,68 @@ public :
           void      Trace_Format_Set (trace_Format NewValue);
           trace_Format Trace_Format_Get ();
 
-          void      Trace_Modificator_Set (const ZtringList &NewModifcator); //Not implemented
-          Ztring    Trace_Modificator_Get (const Ztring &Modificator); //Not implemented
+          void      Trace_Modificator_Set (const text_list &NewModifcator); //Not implemented
+          std::string Trace_Modificator_Get (const std::string &Modificator); //Not implemented
 
           void      Demux_Set (int8u NewValue);
           int8u     Demux_Get ();
 
-          void      LineSeparator_Set (const Ztring &NewValue);
-          Ztring    LineSeparator_Get ();
+          void      LineSeparator_Set (const std::string &NewValue);
+          std::string LineSeparator_Get ();
 
-          void      Version_Set (const Ztring &NewValue);
-          Ztring    Version_Get ();
+          void      Version_Set (const std::string &NewValue);
+          std::string Version_Get ();
 
-          void      ColumnSeparator_Set (const Ztring &NewValue);
-          Ztring    ColumnSeparator_Get ();
+          void      ColumnSeparator_Set (const std::string &NewValue);
+          std::string ColumnSeparator_Get ();
 
-          void      TagSeparator_Set (const Ztring &NewValue);
-          Ztring    TagSeparator_Get ();
+          void      TagSeparator_Set (const std::string &NewValue);
+          std::string TagSeparator_Get ();
 
-          void      Quote_Set (const Ztring &NewValue);
-          Ztring    Quote_Get ();
+          void      Quote_Set (const std::string &NewValue);
+          std::string Quote_Get ();
 
-          void      DecimalPoint_Set (const Ztring &NewValue);
-          Ztring    DecimalPoint_Get ();
+          void      DecimalPoint_Set (const std::string &NewValue);
+          std::string DecimalPoint_Get ();
 
-          void      ThousandsPoint_Set (const Ztring &NewValue);
-          Ztring    ThousandsPoint_Get ();
+          void      ThousandsPoint_Set (const std::string &NewValue);
+          std::string ThousandsPoint_Get ();
 
-          void      CarriageReturnReplace_Set (const Ztring &NewValue);
-          Ztring    CarriageReturnReplace_Get ();
+          void      CarriageReturnReplace_Set (const std::string &NewValue);
+          std::string CarriageReturnReplace_Get ();
 
-          void      StreamMax_Set (const ZtringListList &NewValue);
-          Ztring    StreamMax_Get ();
+          void      StreamMax_Set (const text_table &NewValue);
+          std::string StreamMax_Get ();
 
-          void      Language_Set (const ZtringListList &NewLanguage);
-          Ztring    Language_Get ();
-          Ztring    Language_Format (const ZtringListList &Request);
-          Ztring    Language_Get (const Ztring &Value);
-          Ztring    Language_Get_Translate(const Ztring &Par, const Ztring &Value);
-          Ztring    Language_Get (const Ztring &Count, const Ztring &Value, bool ValueIsAlwaysSame=false);
+          void      Language_Set (const text_table &NewLanguage);
+          std::string Language_Get ();
+          std::string Language_Format (const text_table &Request);
+          std::string Language_Get (const std::string &Value);
+          std::string Language_Get (const char* Value) {return Language_Get(std::string(Value));}
+          std::string Language_Get_Translate(const std::string &Par, const std::string &Value);
+          std::string Language_Get_Translate(const char* Par, const std::string &Value) {return Language_Get_Translate(std::string(Par), Value);}
+          std::string Language_Get (const std::string &Count, const std::string &Value, bool ValueIsAlwaysSame=false);
 
-          void      Inform_Set (const ZtringListList &NewInform);
-          Ztring    Inform_Get ();
-          Ztring    Inform_Get (const Ztring &Value);
+          void      Inform_Set (const text_table &NewInform);
+          std::string Inform_Get ();
+          std::string Inform_Get (const std::string &Value);
+    struct inform_view //Same as Custom_View, in UTF-8
+    {
+        std::string Name; //Name of the output, or the custom templates
+        std::map<std::string, std::string> Templates;
+        bool IsCustom=false; //There is a template for at least a kind of stream
 
-          void      Inform_Replace_Set (const ZtringListList &NewInform_Replace);
-          ZtringListList Inform_Replace_Get_All ();
+        const std::string& operator[](const std::string& Name_) const
+        {
+            static const std::string Empty;
+            const auto Template=Templates.find(Name_);
+            return Template==Templates.end()?Empty:Template->second;
+        }
+    };
+          std::shared_ptr<const inform_view> Inform_View_Get (); //Not modified after, no need of lock
+
+          void      Inform_Replace_Set (const text_table &NewInform_Replace);
+          text_table Inform_Replace_Get_All ();
 
           void      Inform_Version_Set (bool NewValue);
           bool      Inform_Version_Get ();
@@ -231,20 +251,20 @@ public :
           bool      Inform_HideEnvironment_Get ();
 
           #if MEDIAINFO_ADVANCED
-          Ztring    Cover_Data_Set (const Ztring &NewValue);
-          Ztring    Cover_Data_Get ();
-          Ztring    Flags_Enable_Mesh_Vertex_Data_Set(const Ztring &NewValue);
+          std::string Cover_Data_Set (const std::string &NewValue);
+          std::string Cover_Data_Get ();
+          std::string Flags_Enable_Mesh_Vertex_Data_Set(const std::string &NewValue);
           bool      Flags_Enable_Mesh_Vertex_Data_Get();
           #endif //MEDIAINFO_ADVANCED
           #if MEDIAINFO_ADVANCED && defined(MEDIAINFO_FILE_YES)
-          Ztring    Enable_FFmpeg_Set (bool NewValue);
+          std::string Enable_FFmpeg_Set (bool NewValue);
           bool      Enable_FFmpeg_Get ();
           #endif //MEDIAINFO_ADVANCED && defined(MEDIAINFO_FILE_YES
           #if MEDIAINFO_COMPRESS
-          Ztring    Inform_Compress_Set (const Ztring &NewInform);
-          Ztring    Inform_Compress_Get ();
-          Ztring    Input_Compressed_Set(const Ztring &NewInform);
-          Ztring    Input_Compressed_Get();
+          std::string Inform_Compress_Set (const std::string &NewInform);
+          std::string Inform_Compress_Get ();
+          std::string Input_Compressed_Set(const std::string &NewInform);
+          std::string Input_Compressed_Get();
           #endif //MEDIAINFO_COMPRESS
           #if MEDIAINFO_FLAG1
           bool      Flags1_Get(config_flags1 Flag) { return Flags1&(static_cast<int64u>(1) << Flag); }
@@ -253,38 +273,42 @@ public :
           bool      FlagsX_Get(config_flagsX Flag) { return FlagsX&(static_cast<int64u>(1) << Flag); }
           #endif //MEDIAINFO_FLAGX
 
-    const Ztring   &Format_Get (const Ztring &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name);
-          InfoMap  &Format_Get(); //Should not be, but too difficult to hide it
+          //Tables
+          std::string Format_Get (const std::string &Value, infoformat_t KindOfFormatInfo=InfoFormat_Name);
+          std::string Format_Get (const char* Value, infoformat_t KindOfFormatInfo=InfoFormat_Name) {return Format_Get(std::string(Value), KindOfFormatInfo);}
+    const InfoTable &Format_Get(); //Should not be, but too difficult to hide it. Ordered by name
+          size_t    Format_FromExtension(const std::string &Extension); //First format (ordered by name) with this extension (lower case), InfoTable::Unknown if there is none
 
-    const Ztring   &Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name);
-    const Ztring   &Codec_Get (const Ztring &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream);
+          std::string Codec_Get (const std::string &Value, infocodec_t KindOfCodecInfo=InfoCodec_Name);
+          std::string Codec_Get (const char* Value, infocodec_t KindOfCodecInfo=InfoCodec_Name) {return Codec_Get(std::string(Value), KindOfCodecInfo);}
+          std::string Codec_Get (const std::string &Value, infocodec_t KindOfCodecInfo, stream_t KindOfStream);
 
-    const Ztring   &CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const Ztring &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format);
+          std::string CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const std::string &Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format);
+          std::string CodecID_Get (stream_t KindOfStream, infocodecid_format_t Format, const char* Value, infocodecid_t KindOfCodecIDInfo=InfoCodecID_Format) {return CodecID_Get(KindOfStream, Format, std::string(Value), KindOfCodecIDInfo);}
 
-    const Ztring   &Library_Get (infolibrary_format_t Format, const Ztring &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
+          std::string Library_Get (infolibrary_format_t Format, const std::string &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
 
-    const Ztring   &Iso639_1_Get (const Ztring &Value);
-    const Ztring   &Iso639_2_Get (const Ztring &Value);
-    const Ztring    Iso639_Find (const Ztring &Value);
-    const Ztring    Iso639_Translate (const Ztring &Value);
+          std::string Iso639_1_Get (const std::string &Value);
+          std::string Iso639_2_Get (const std::string &Value);
+          std::string Iso639_Find (const std::string &Value);
+          std::string Iso639_Translate (const std::string &Value);
 
-    const Ztring   &Info_Get (stream_t KindOfStream, const Ztring &Value, info_t KindOfInfo=Info_Text);
-    const Ztring   &Info_Get (stream_t KindOfStream, size_t Pos, info_t KindOfInfo=Info_Text);
-    const ZtringListList &Info_Get(stream_t KindOfStream); //Should not be, but too difficult to hide it
-    size_t Info_Find(stream_t KindOfStream, const Ztring &ToFind, size_t KindOfSearch=Info_Name); //Position of the field, Error if not found
-    size_t Info_Find(stream_t KindOfStream, const char* ToFind); //Same, with a name in UTF-8
+    const std::string &Info_Get (stream_t KindOfStream, const std::string &Value, info_t KindOfInfo=Info_Text);
+    const std::string &Info_Get (stream_t KindOfStream, size_t Pos, info_t KindOfInfo=Info_Text);
+    const text_table &Info_Get(stream_t KindOfStream); //Should not be, but too difficult to hide it
+    size_t Info_Find(stream_t KindOfStream, const char* ToFind, size_t KindOfSearch=Info_Name); //Position of the field, Error if not found
+    size_t Info_Find(stream_t KindOfStream, const std::string &ToFind, size_t KindOfSearch=Info_Name) {return Info_Find(KindOfStream, ToFind.c_str(), KindOfSearch);}
 
-          Ztring    Info_Parameters_Get (bool Complete=false);
-          Ztring    HideShowParameter   (const Ztring &Value, ZenLib::Char Show);
-          Ztring    Info_OutputFormats_Get(basicformat Format);
-          Ztring    Info_Tags_Get       () const;
-          Ztring    Info_CodecsID_Get   ();
-          Ztring    Info_Codecs_Get     ();
-          Ztring    Info_Version_Get    () const;
-          Ztring    Info_Url_Get        () const;
+          text_table Info_Parameters_Get (bool Complete=false);
+          std::string HideShowParameter   (const std::string &Value, char Show);
+          std::string Info_OutputFormats_Get(basicformat Format);
+          std::string Info_Tags_Get       () const;
+          std::string Info_CodecsID_Get   ();
+          std::string Info_Codecs_Get     ();
+          std::string Info_Version_Get    () const;
+          std::string Info_Url_Get        () const;
 
-    const Ztring   &EmptyString_Get() const; //Use it when we can't return a reference to a true string
-    const ZtringListList &EmptyStringListList_Get() const; //Use it when we can't return a reference to a true string list list
+    const std::string &EmptyString_Get() const; //Use it when we can't return a reference to a true string
 
           void      FormatDetection_MaximumOffset_Set (int64u Value);
           int64u    FormatDetection_MaximumOffset_Get ();
@@ -324,8 +348,8 @@ public :
     #endif //MEDIAINFO_ADVANCED
 
     #if MEDIAINFO_ADVANCED
-          Ztring      MAXML_StreamKinds_Get ();
-          Ztring      MAXML_Fields_Get (const Ztring &StreamKind);
+          std::string MAXML_StreamKinds_Get ();
+          std::string MAXML_Fields_Get (const std::string &StreamKind);
     #endif //MEDIAINFO_ADVANCED
 
     #if MEDIAINFO_ADVANCED
@@ -345,18 +369,18 @@ public :
           size_t      AcquisitionDataOutputMode_Get ();
     #endif //MEDIAINFO_EBUCORE_YES
     #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES) || MEDIAINFO_ADVANCED
-          void        ExternalMetadata_Set (Ztring Value);
-          Ztring      ExternalMetadata_Get ();
-          void        ExternalMetaDataConfig_Set (Ztring Value);
-          Ztring      ExternalMetaDataConfig_Get ();
+          void        ExternalMetadata_Set (std::string Value);
+          std::string ExternalMetadata_Get ();
+          void        ExternalMetaDataConfig_Set (std::string Value);
+          std::string ExternalMetaDataConfig_Get ();
     #endif //MEDIAINFO_EBUCORE_YES || defined(MEDIAINFO_NISO_YES) || MEDIAINFO_ADVANCED
 
-    ZtringListList  SubFile_Config_Get ();
+    text_table SubFile_Config_Get ();
 
     #if MEDIAINFO_CONFORMANCE
-          Ztring      Conformance_Limit_Set (const Ztring &Value);
+          std::string Conformance_Limit_Set (const std::string &Value);
           int64u      Conformance_Limit_Get ();
-          Ztring      Conformance_Output_Set (const Ztring &Value);
+          std::string Conformance_Output_Set (const std::string &Value);
           bool        Conformance_Structured_Get ();
     #endif //MEDIAINFO_CONFORMANCE
     #if defined(MEDIAINFO_EBUQC_YES)
@@ -364,32 +388,29 @@ public :
           bool        Conformance_EbuQcCards_Get ();
     #endif //defined(MEDIAINFO_EBUQC_YES)
     #if MEDIAINFO_ADVANCED
-          void        Collection_Trigger_Set (const Ztring& Value);
+          void        Collection_Trigger_Set (const std::string& Value);
           int64s      Collection_Trigger_Get();
-          Ztring      Collection_Display_Set(const Ztring& Value);
+          std::string Collection_Display_Set(const std::string& Value);
           display_if  Collection_Display_Get();
     #else //MEDIAINFO_ADVANCED
           display_if  Collection_Display_Get() {return display_if::Needed;}
     #endif //MEDIAINFO_ADVANCED
 
-    void            CustomMapping_Set (const Ztring &Value);
-    Ztring          CustomMapping_Get (const Ztring &Format, const Ztring &Field);
-    bool            CustomMapping_IsPresent (const Ztring &Format, const Ztring &Field);
+    void            CustomMapping_Set (const std::string &Value);
+    std::string CustomMapping_Get (const std::string &Format, const std::string &Field);
+    bool            CustomMapping_IsPresent (const std::string &Format, const std::string &Field);
 
-          void      ErrorLog_Callback_Set(const Ztring &Value);
-          void      ErrorLog(const Ztring &Value);
+          void      ErrorLog_Callback_Set(const std::string &Value);
+          void      ErrorLog(const std::string &Value);
 
     #if MEDIAINFO_EVENTS
           bool     Event_CallBackFunction_IsSet ();
-          Ztring   Event_CallBackFunction_Set (const Ztring &Value);
-          Ztring   Event_CallBackFunction_Get ();
+          std::string Event_CallBackFunction_Set (const std::string &Value);
+          std::string Event_CallBackFunction_Get ();
           void     Event_Send(const int8u* Data_Content, size_t Data_Size);
-          void     Event_Send(const int8u* Data_Content, size_t Data_Size, const Ztring &File_Name);
-          void     Log_Send(int8u Type, int8u Severity, int32u MessageCode, const Ztring &Message);
-          void     Log_Send(int8u Type, int8u Severity, int32u MessageCode, const char* Message) {return Log_Send(Type, Severity, MessageCode, Ztring().From_Local(Message));}
+          void     Log_Send(int8u Type, int8u Severity, int32u MessageCode, const std::string &Message);
     #else //MEDIAINFO_EVENTS
-          inline void Log_Send(int8u /*Type*/, int8u /*Severity*/, int32u /*MessageCode*/, const Ztring &/*Message*/) {}
-          inline void Log_Send(int8u /*Type*/, int8u /*Severity*/, int32u /*MessageCode*/, const char* /*Message*/) {}
+          inline void Log_Send(int8u /*Type*/, int8u /*Severity*/, int32u /*MessageCode*/, const std::string &/*Message*/) {}
     #endif //MEDIAINFO_EVENTS
 
     #if defined(MEDIAINFO_GRAPHVIZ_YES)
@@ -397,7 +418,7 @@ public :
     #endif //defined(MEDIAINFO_GRAPH_YES)
 
     #if MEDIAINFO_CONFORMANCE
-          string        Profile(const Ztring& Value); //Comma separated list of profiles of any format, case, hyphens and underscores are ignored, added to the profiles already requested, an empty value clears them
+          string        Profile(const std::string& Value); //Comma separated list of profiles of any format, case, hyphens and underscores are ignored, added to the profiles already requested, an empty value clears them
           string        Profile_List();
           struct adm_profile
           {
@@ -434,28 +455,28 @@ public :
           };
           void      URLEncode_Set(urlencode NewValue);
           urlencode URLEncode_Get();
-          void      Ssh_PublicKeyFileName_Set (const Ztring &NewValue);
-          Ztring    Ssh_PublicKeyFileName_Get ();
-          void      Ssh_PrivateKeyFileName_Set (const Ztring &NewValue);
-          Ztring    Ssh_PrivateKeyFileName_Get ();
+          void      Ssh_PublicKeyFileName_Set (const std::string &NewValue);
+          std::string Ssh_PublicKeyFileName_Get ();
+          void      Ssh_PrivateKeyFileName_Set (const std::string &NewValue);
+          std::string Ssh_PrivateKeyFileName_Get ();
           void      Ssh_IgnoreSecurity_Set (bool NewValue);
-          void      Ssh_KnownHostsFileName_Set (const Ztring &NewValue);
-          Ztring    Ssh_KnownHostsFileName_Get ();
+          void      Ssh_KnownHostsFileName_Set (const std::string &NewValue);
+          std::string Ssh_KnownHostsFileName_Get ();
           bool      Ssh_IgnoreSecurity_Get ();
-          void      Ssl_CertificateFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateFileName_Get ();
-          void      Ssl_CertificateFormat_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateFormat_Get ();
-          void      Ssl_PrivateKeyFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_PrivateKeyFileName_Get ();
-          void      Ssl_PrivateKeyFormat_Set (const Ztring &NewValue);
-          Ztring    Ssl_PrivateKeyFormat_Get ();
-          void      Ssl_CertificateAuthorityFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateAuthorityFileName_Get ();
-          void      Ssl_CertificateAuthorityPath_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateAuthorityPath_Get ();
-          void      Ssl_CertificateRevocationListFileName_Set (const Ztring &NewValue);
-          Ztring    Ssl_CertificateRevocationListFileName_Get ();
+          void      Ssl_CertificateFileName_Set (const std::string &NewValue);
+          std::string Ssl_CertificateFileName_Get ();
+          void      Ssl_CertificateFormat_Set (const std::string &NewValue);
+          std::string Ssl_CertificateFormat_Get ();
+          void      Ssl_PrivateKeyFileName_Set (const std::string &NewValue);
+          std::string Ssl_PrivateKeyFileName_Get ();
+          void      Ssl_PrivateKeyFormat_Set (const std::string &NewValue);
+          std::string Ssl_PrivateKeyFormat_Get ();
+          void      Ssl_CertificateAuthorityFileName_Set (const std::string &NewValue);
+          std::string Ssl_CertificateAuthorityFileName_Get ();
+          void      Ssl_CertificateAuthorityPath_Set (const std::string &NewValue);
+          std::string Ssl_CertificateAuthorityPath_Get ();
+          void      Ssl_CertificateRevocationListFileName_Set (const std::string &NewValue);
+          std::string Ssl_CertificateRevocationListFileName_Get ();
           void      Ssl_IgnoreSecurity_Set (bool NewValue);
           bool      Ssl_IgnoreSecurity_Get ();
     #endif //defined(MEDIAINFO_LIBCURL_YES)
@@ -495,15 +516,15 @@ private :
     #endif //defined(MEDIAINFO_GRAPH_YES) && defined(MEDIAINFO_ADM_YES)
     #if defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES) || MEDIAINFO_ADVANCED
         size_t      AcquisitionDataOutputMode;
-        Ztring      ExternalMetadata;
-        Ztring      ExternalMetaDataConfig;
+        std::string ExternalMetadata;
+        std::string ExternalMetaDataConfig;
     #endif //defined(MEDIAINFO_EBUCORE_YES) || defined(MEDIAINFO_NISO_YES) || MEDIAINFO_ADVANCED
     size_t          Complete;
     size_t          BlockMethod;
     size_t          Internet;
     size_t          MultipleValues;
     #ifdef MEDIAINFO_ADVANCED
-    Ztring          ParseOnlyKnownExtensions;
+    std::string     ParseOnlyKnownExtensions;
     #endif
     size_t          ShowFiles_Nothing;
     size_t          ShowFiles_VideoAudio;
@@ -517,7 +538,7 @@ private :
     bool            Https;
     bool            Trace_TimeSection_OnlyFirstOccurrence;
     std::bitset<32> Trace_Layers; //0-7: Container, 8: Stream
-    std::map<Ztring, bool> Trace_Modificators; //If we want to add/remove some details
+    std::map<std::string, bool> Trace_Modificators; //If we want to add/remove some details
     bool            Language_Raw;
     bool            ReadByHuman;
     bool            Inform_Version;
@@ -528,21 +549,24 @@ private :
     bool            LegacyStreamDisplay;
     bool            SkipBinaryData;
     int8u           Demux;
-    Ztring          Version;
-    Ztring          ColumnSeparator;
-    Ztring          LineSeparator;
-    Ztring          TagSeparator;
-    Ztring          Quote;
-    Ztring          DecimalPoint;
-    Ztring          ThousandsPoint;
-    Ztring          CarriageReturnReplace;
-    Translation     Language; //ex. : "KB;Ko"
-    Translation     Language_Count_Default;
-    Translation     Language_Count_Selected; // Unmerged catalog: preserves fallback provenance.
+    std::string     Version;
+    std::string     ColumnSeparator;
+    std::string     LineSeparator;
+    std::string     TagSeparator;
+    std::string     Quote;
+    std::string     DecimalPoint;
+    std::string     ThousandsPoint;
+    std::string     CarriageReturnReplace;
+    InfoTable       Language_Default; //English
+    InfoTranslation Language; //ex. : "KB;Ko"
+    InfoTranslation Language_Count_Default;
+    InfoTranslation Language_Count_Selected; // Unmerged catalog: preserves fallback provenance.
     CountMessages::CatalogRules Language_Count_DefaultRules;
     CountMessages::CatalogRules Language_Count_SelectedRules;
-    ZtringListList  Custom_View; //Definition of "General", "Video", "Audio", "Text", "Other", "Image"
-    ZtringListList  Custom_View_Replace; //ToReplace;ReplaceBy
+    text_table      Custom_View; //Definition of "General", "Video", "Audio", "Text", "Other", "Image"
+    std::shared_ptr<const inform_view> Custom_View_UTF8;
+    void            Inform_View_Update (); //CS must be locked
+    text_table      Custom_View_Replace; //ToReplace;ReplaceBy
     #if MEDIAINFO_FLAG1
         int64u      Flags1;
     #endif //MEDIAINFO_FLAG1
@@ -551,18 +575,17 @@ private :
     #endif //MEDIAINFO_FLAGX
     trace_Format    Trace_Format;
 
-    InfoMap         Container;
-    InfoMap         CodecID[InfoCodecID_Format_Max][Stream_Max];
-    InfoMap         Format;
-    InfoMap         Codec;
-    InfoMap         Library[InfoLibrary_Format_Max];
-    InfoMap         Iso639_1;
-    InfoMap         Iso639_2;
-    ZtringListList  Info[Stream_Max]; //General info
+    InfoTable       CodecID[InfoCodecID_Format_Max][Stream_Max];
+    InfoTable       Format;
+    InfoTable       Codec;
+    InfoTable       Library[InfoLibrary_Format_Max];
+    InfoTable       Iso639_1;
+    InfoTable       Iso639_2;
+    text_table      Info[Stream_Max]; //General info
+    std::atomic<bool> Info_IsLoaded[Stream_Max]; //Info can be read without lock
     std::vector<int16u> Info_Index[Stream_Max]; //Hash table of the names in Info, content is the position in Info
-    template<typename T> size_t Info_Find_Internal(stream_t KindOfStream, const T* Name, size_t Name_Size);
 
-    ZtringListList  SubFile_Config;
+    text_table      SubFile_Config;
 
     #if MEDIAINFO_CONFORMANCE
         int64u      Conformance_Limit;
@@ -576,14 +599,17 @@ private :
         display_if  Collection_Display;
     #endif //MEDIAINFO_ADVANCED
 
-    std::map<Ztring, std::map<Ztring, Ztring> > CustomMapping;
+    std::map<std::string, std::map<std::string, std::string> > CustomMapping;
 
     ZenLib::CriticalSection CS;
 
+    void      Format_Load();
     void      Language_Set (stream_t StreamKind);
     void      Language_Set_Internal(stream_t KindOfStream);
     void      Language_Set_All(stream_t KindOfStream)
     {
+        if (KindOfStream>=0 && KindOfStream<Stream_Max && Info_IsLoaded[KindOfStream].load(std::memory_order_acquire))
+            return; //Very often called, the lock is not needed as soon as the table is loaded
         CriticalSectionLocker CSL(CS);
         Language_Set_Internal(KindOfStream);
     }
@@ -604,17 +630,17 @@ private :
 
     #if defined(MEDIAINFO_LIBCURL_YES)
           urlencode URLEncode;
-          Ztring    Ssh_PublicKeyFileName;
-          Ztring    Ssh_PrivateKeyFileName;
-          Ztring    Ssh_KnownHostsFileName;
+          std::string Ssh_PublicKeyFileName;
+          std::string Ssh_PrivateKeyFileName;
+          std::string Ssh_KnownHostsFileName;
           bool      Ssh_IgnoreSecurity;
-          Ztring    Ssl_CertificateFileName;
-          Ztring    Ssl_CertificateFormat;
-          Ztring    Ssl_PrivateKeyFileName;
-          Ztring    Ssl_PrivateKeyFormat;
-          Ztring    Ssl_CertificateAuthorityFileName;
-          Ztring    Ssl_CertificateAuthorityPath;
-          Ztring    Ssl_CertificateRevocationListFileName;
+          std::string Ssl_CertificateFileName;
+          std::string Ssl_CertificateFormat;
+          std::string Ssl_PrivateKeyFileName;
+          std::string Ssl_PrivateKeyFormat;
+          std::string Ssl_CertificateAuthorityFileName;
+          std::string Ssl_CertificateAuthorityPath;
+          std::string Ssl_CertificateRevocationListFileName;
           bool      Ssl_IgnoreSecurity;
     #endif //defined(MEDIAINFO_LIBCURL_YES)
 

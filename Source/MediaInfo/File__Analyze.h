@@ -34,14 +34,9 @@ namespace MediaInfoLib
 
 class MediaInfo_Internal;
 
-template <class T> inline Ztring Get_Hex_ID(const T& Value)
+template <class T> inline std::string Get_Hex_ID(const T& Value)
 {
-    Ztring ID_String;
-    ID_String.From_Number(Value); 
-    ID_String += __T(" (0x"); 
-    ID_String += Ztring::ToZtring(Value, 16); 
-    ID_String += __T(")");
-    return ID_String;
+    return To_Text(Value)+" (0x"+To_Text(Value, 16)+')';
 }
 
 template <class T> inline T IsAsciiLower(T Value)
@@ -253,7 +248,7 @@ public :
     #if defined(MEDIAINFO_TELETEXT_YES)
         struct teletext
         {
-            std::map<std::string, Ztring>           Infos;
+            std::map<std::string, Variant>           Infos;
             stream_t                                StreamKind;
             size_t                                  StreamPos;
 
@@ -371,9 +366,9 @@ protected :
 
     //Header - Info
     void Header_Fill_Code (int64u Code);
-    void Header_Fill_Code (int64u Code, const Ztring &Name);
+    void Header_Fill_Code (int64u Code, const std::string &Name) {Header_Fill_Code(Code, Name.c_str());}
     void Header_Fill_Code (int64u Code, const char* Name);
-    #define Header_Fill_Code2(A,B) Header_Fill_Code(A,B)
+    #define Header_Fill_Code2(A,B) (Config_Trace_Level?Header_Fill_Code(A,B):Header_Fill_Code(A)) //B is computed only if there is a trace
     void Header_Fill_Size (int64u Size);
 
     //***************************************************************************
@@ -387,8 +382,8 @@ protected :
     virtual void Data_Parse ()                                                  {};
 
     //Data - Info
-    void Data_Info (const Ztring &Parameter);
-    inline void Data_Info_From_Milliseconds (int64u Parameter)                  {Data_Info(Ztring().Duration_From_Milliseconds(Parameter));}
+    void Data_Info (const std::string& Parameter);
+    inline void Data_Info_From_Milliseconds (int64u Parameter)                  {Data_Info(To_Text_Duration(Parameter));}
 
     //Data - Get info
     size_t Data_Remain ()                                                       {return (size_t)(Element_Size-(Element_Offset+BS->Offset_Get()));};
@@ -436,7 +431,7 @@ protected :
 
     //Elements - Begin
     void Element_Begin ();
-    void Element_Begin (const Ztring &Name);
+    void Element_Begin (const std::string &Name) {Element_Begin(Name.c_str());}
     void Element_Begin (const char *Name);
     #define Element_Begin0() Element_Begin()
     #define Element_Begin1(_NAME) Element_Begin(_NAME)
@@ -444,8 +439,10 @@ protected :
     #define Element_Trace_Begin1(_NAME) Element_Begin(_NAME)
 
     //Elements - Name
-    void Element_Name (const Ztring &Name);
-    void Element_Name (const char*   Name);
+    void Element_Name (const std::string &Name) {Element_Name(Name.c_str());} //In UTF-8
+    void Element_Name (const char*   Name) {if (Trace_Activated) Element_Name_Trace(Name);}
+    MEDIAINFO_VARIANT_NOINLINE void Element_Name_Trace (const char* Name);
+    #define Element_Name1(_NAME) (Trace_Activated?Element_Name(_NAME):(void)0) //_NAME is computed only if there is a trace
 
     //Elements - Info
 #if MEDIAINFO_TRACE
@@ -496,13 +493,14 @@ protected :
 #endif //MEDIAINFO_TRACE
 
     #ifdef SIZE_T_IS_LONG
-    inline void Element_Info (size_t        Parameter, const char*   Measure=NULL) {Element_Info(Ztring::ToZtring(Parameter), Measure);}
+    inline void Element_Info (size_t        Parameter, const char*   Measure=NULL) {Element_Info(To_Text(Parameter), Measure);}
     #endif //SIZE_T_IS_LONG
-    #define Element_Info1(_A) Element_Info(_A)
-    #define Element_Info2(_A,_B) Element_Info(_A, _B)
-    #define Element_Info3(_A,_B,_C) Element_Info(_A, _B, _C)
-    #define Element_Info1C(_CONDITION,_A) if (_CONDITION) Element_Info(_A)
-    inline void Element_Info_From_Milliseconds (int64u Parameter)                  {if (Config_Trace_Level<1) return; Element_Info(Ztring().Duration_From_Milliseconds(Parameter));}
+    //The parameters are computed only if there is a trace
+    #define Element_Info1(_A) (Config_Trace_Level<1?(void)0:Element_Info(_A))
+    #define Element_Info2(_A,_B) (Config_Trace_Level<1?(void)0:Element_Info(_A, _B))
+    #define Element_Info3(_A,_B,_C) (Config_Trace_Level<1?(void)0:Element_Info(_A, _B, _C))
+    #define Element_Info1C(_CONDITION,_A) if (Config_Trace_Level>=1 && (_CONDITION)) Element_Info(_A)
+    inline void Element_Info_From_Milliseconds (int64u Parameter)                  {if (Config_Trace_Level<1) return; Element_Info(To_Text_Duration(Parameter));}
 
     void Element_Parser (const char* Name);
     void Element_Error (const char* Name);
@@ -512,7 +510,7 @@ protected :
 
     //Elements - End
     inline void Element_End () {Element_End_Common_Flush();}
-    void Element_End (const Ztring &Name);
+    void Element_End (const std::string &Name) {Element_End(Name.c_str());}
     void Element_End (const char *Name);
     #define Element_End0() Element_End()
     #define Element_End1(_NAME) Element_End(_NAME)
@@ -525,7 +523,7 @@ protected :
 protected :
     //Element - Common
     bool   Element_Begin_Common();
-    void   Element_Begin_TraceNode();
+    MEDIAINFO_VARIANT_NOINLINE void Element_Begin_TraceNode(); //Not in the callers, the usual case is without trace
     void   Element_End_Common_Flush();
     void   Element_End_Common_Flush_Details();
 public :
@@ -533,15 +531,6 @@ public :
     //***************************************************************************
     // Param
     //***************************************************************************
-
-    //TODO: put this in Ztring()
-    Ztring ToZtring(const char* Value, size_t Value_Size=Unlimited, bool Utf8=true)
-    {
-        if (Utf8)
-            return Ztring().From_UTF8(Value, Value_Size);
-        else
-            return Ztring().From_Local(Value, Value_Size);
-    }
 
     //Trace - Strings stored once (names, measures), the same content is shared
     const element_details::Element_Node_String& Trace_String(const char* Data, size_t Size);
@@ -599,16 +588,13 @@ public :
         node->Value = Value;
     }
 
-    inline void Param      (const char*   Parameter, const char*   Value, size_t Value_Size, bool Utf8=true) {Param(Parameter, ToZtring(Value, Value_Size, Utf8));}
+    inline void Param      (const char*   Parameter, const char*   Value, size_t Value_Size, bool Utf8=true) {Param(Parameter, Utf8?Text_FromUTF8(Value, Value_Size):Text_FromLocal(Value, Value_Size));}
     inline void Param      (const char*   Parameter, const int8u*  Value, size_t Value_Size, bool Utf8=true) {Param(Parameter, (const char*)Value, Value_Size, Utf8);}
-    inline void Param_GUID (const char*   Parameter, int128u Value){Param(Parameter, Ztring().From_GUID(Value));}
-    inline void Param_UUID (const char*   Parameter, int128u Value){Param(Parameter, Ztring().From_UUID(Value));}
-    inline void Param_CC   (const char*   Parameter, const int8u*  Value, int8u Value_Size){Ztring Name2; for (int8s i=0; i<Value_Size; i++) Name2.append(Ztring().From_Unicode((wchar_t)Value[i])); Param(Parameter, Name2);}
-    /* #ifdef SIZE_T_IS_LONG */
-    /* inline void Param      (const char*   Parameter, size_t Value, intu Radix) {if (Trace_Activated) Param(Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase()+__T(" (")+Ztring::ToZtring(Value, 10).MakeUpperCase()+__T(")"));} */
-    /* #endif //SIZE_T_IS_LONG */
-    inline void Param      (const int32u  Parameter, const Ztring& Value) {if (Trace_Activated) Param(Ztring().From_CC4(Parameter).To_UTF8(), Value.To_UTF8());};
-    inline void Param      (const int16u  Parameter, const Ztring& Value) {if (Trace_Activated) Param(Ztring().From_CC2(Parameter).To_UTF8(), Value.To_UTF8());};
+    inline void Param_GUID (const char*   Parameter, int128u Value){Param(Parameter, To_Text_GUID(Value));}
+    inline void Param_UUID (const char*   Parameter, int128u Value){Param(Parameter, To_Text_UUID(Value));}
+    inline void Param_CC   (const char*   Parameter, const int8u*  Value, int8u Value_Size){string Text; for (int8u i=0; i<Value_Size && Value[i]; i++) Text+=Text_FromISO_8859_1((const char*)Value+i, 1); Param(Parameter, Text);} //Up to the first zero
+    inline void Param      (const int32u  Parameter, const std::string& Value) {if (Trace_Activated) Param(To_Text_CC4(Parameter), Value);}
+    inline void Param      (const int16u  Parameter, const std::string& Value) {if (Trace_Activated) Param(To_Text_CC2(Parameter), Value);}
     #define Param1(_A) Param_(_A)
     #define Param2(_A,_B) Param(_A, _B)
     #define Param3(_A,_B,_C) Param(_A, _B, _C)
@@ -658,15 +644,16 @@ public :
 #endif //MEDIAINFO_TRACE
 
     #ifdef SIZE_T_IS_LONG
-    inline void Param_Info (size_t        Parameter, const char*   Measure=NULL) {if (Trace_Activated) Param_Info(Ztring::ToZtring(Parameter)+Ztring().From_UTF8(Measure));}
+    inline void Param_Info (size_t        Parameter, const char*   Measure=NULL) {if (Trace_Activated) Param_Info(To_Text(Parameter)+(Measure?Measure:""));}
     #endif //SIZE_T_IS_LONG
-    #define Param_Info1(_A) Param_Info(_A)
-    #define Param_Info2(_A,_B) Param_Info(_A, _B)
-    #define Param_Info3(_A,_B,_C) Param_Info(_A, _B, _C)
-    #define Param_Info1C(_CONDITION,_A) if (_CONDITION) Param_Info(_A)
-    #define Param_Info2C(_CONDITION,_A,_B) if (_CONDITION) Param_Info(_A, _B)
-    #define Param_Info3C(_CONDITION,_A,_B,_C) if (_CONDITION) Param_Info(_A, _B, _C)
-    inline void Param_Info_From_Milliseconds (int64u Parameter)                  {if (Trace_Activated) Param_Info(Ztring().Duration_From_Milliseconds(Parameter));}
+    //The parameters are computed only if there is a trace
+    #define Param_Info1(_A) (Trace_Activated?Param_Info(_A):(void)0)
+    #define Param_Info2(_A,_B) (Trace_Activated?Param_Info(_A, _B):(void)0)
+    #define Param_Info3(_A,_B,_C) (Trace_Activated?Param_Info(_A, _B, _C):(void)0)
+    #define Param_Info1C(_CONDITION,_A) if (Trace_Activated && (_CONDITION)) Param_Info(_A)
+    #define Param_Info2C(_CONDITION,_A,_B) if (Trace_Activated && (_CONDITION)) Param_Info(_A, _B)
+    #define Param_Info3C(_CONDITION,_A,_B,_C) if (Trace_Activated && (_CONDITION)) Param_Info(_A, _B, _C)
+    inline void Param_Info_From_Milliseconds (int64u Parameter)                  {if (Trace_Activated) Param_Info(To_Text_Duration(Parameter));}
 
     //***************************************************************************
     // Element Node
@@ -962,20 +949,7 @@ public :
     // Text
     //***************************************************************************
 
-    void Get_Local  (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_ISO_6937_2(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_1(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_2(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_5(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_ISO_8859_9(int64u Bytes, Ztring   &Info, const char* Name);
-    void Get_MacRoman(int64u Bytes, Ztring& Info, const char* Name);
     void Get_String (int64u Bytes, std::string &Info, const char* Name);
-    void Get_UTF8   (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_UTF16  (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_UTF16B (int64u Bytes, Ztring      &Info, const char* Name);
-    void Get_UTF16L (int64u Bytes, Ztring      &Info, const char* Name);
-    void Peek_Local (int64u Bytes, Ztring      &Info);
-    void Peek_UTF8  (int64u Bytes, Ztring      &Info);
     void Peek_String(int64u Bytes, std::string &Info);
     void Skip_Local (int64u Bytes,                    const char* Name);
     void Skip_ISO_6937_2(int64u Bytes,                const char* Name);
@@ -984,12 +958,26 @@ public :
     void Skip_UTF8  (int64u Bytes,                    const char* Name);
     void Skip_UTF16B(int64u Bytes,                    const char* Name);
     void Skip_UTF16L(int64u Bytes,                    const char* Name);
-    #define Info_Local(_BYTES, _INFO, _NAME)  Ztring _INFO; Get_Local (_BYTES, _INFO, _NAME)
-    #define Info_ISO_6937_2(_BYTES, _INFO, _NAME)  Ztring _INFO; Get_ISO_6937_2 (_BYTES, _INFO, _NAME)
-    #define Info_UTF8(_BYTES, _INFO, _NAME)   Ztring _INFO; Get_UTF8  (_BYTES, _INFO, _NAME)
-    #define Info_UTF16B(_BYTES, _INFO, _NAME) Ztring _INFO; Get_UTF16B(_BYTES, _INFO, _NAME)
-    #define Info_UTF16L(_BYTES, _INFO, _NAME) Ztring _INFO; Get_UTF16L(_BYTES, _INFO, _NAME)
+    #define Info_Local(_BYTES, _INFO, _NAME)  std::string _INFO; Get_Local (_BYTES, _INFO, _NAME)
+    #define Info_ISO_6937_2(_BYTES, _INFO, _NAME)  std::string _INFO; Get_ISO_6937_2 (_BYTES, _INFO, _NAME)
+    #define Info_UTF8(_BYTES, _INFO, _NAME)   std::string _INFO; Get_UTF8  (_BYTES, _INFO, _NAME)
+    #define Info_UTF16B(_BYTES, _INFO, _NAME) std::string _INFO; Get_UTF16B(_BYTES, _INFO, _NAME)
+    #define Info_UTF16L(_BYTES, _INFO, _NAME) std::string _INFO; Get_UTF16L(_BYTES, _INFO, _NAME)
     size_t SizeUpTo0(size_t Size=(size_t)-1);
+    //In UTF-8, whatever the encoding in the file
+    void Get_Local  (int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_1(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF8   (int64u Bytes, std::string &Info, const char* Name);
+    void Peek_Local (int64u Bytes, std::string &Info);
+    void Peek_UTF8  (int64u Bytes, std::string &Info);
+    void Get_ISO_6937_2(int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_2(int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_5(int64u Bytes, std::string &Info, const char* Name);
+    void Get_ISO_8859_9(int64u Bytes, std::string &Info, const char* Name);
+    void Get_MacRoman(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF16(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF16B(int64u Bytes, std::string &Info, const char* Name);
+    void Get_UTF16L(int64u Bytes, std::string &Info, const char* Name);
 
     //***************************************************************************
     // PAscal strings
@@ -998,13 +986,13 @@ public :
     void Get_PA (std::string &Info, const char* Name);
     void Peek_PA(std::string &Info);
     void Skip_PA(                   const char* Name);
-    #define Info_PA(_INFO, _NAME) Ztring _INFO; Get_PA (_INFO, _NAME)
+    #define Info_PA(_INFO, _NAME) std::string _INFO; Get_PA (_INFO, _NAME)
 
     //***************************************************************************
     // Others, specialized
     //***************************************************************************
 
-    void Attachment(const char* MuxingMode, const Ztring& Description = {}, const Ztring& Type = {}, const Ztring& MimeType = {}, bool IsCover = {});
+    void Attachment(const char* MuxingMode, const std::string& Description = {}, const std::string& Type = {}, const std::string& MimeType = {}, bool IsCover = {});
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_VVC_YES)
     // Mastering display color volume as stored by each format: order of the primaries, units, names of the values in the trace
     enum mdcv_format
@@ -1015,8 +1003,8 @@ public :
         MdcvFormat_Apv,     // Units and order of AV1, trace names of AV1 except for the luminance values
         MdcvFormat_Png,     // R, G, B primaries, units and trace names of H.265
     };
-    void Get_MasteringDisplayColorVolume(Ztring& MasteringDisplay_ColorPrimaries, Ztring& MasteringDisplay_Luminance, mdcv_format MdcvFormat=MdcvFormat_Hevc);
-    void Get_LightLevel(Ztring &MaxCLL, Ztring &MaxFALL, int32u Divisor=1);
+    void Get_MasteringDisplayColorVolume(std::string& MasteringDisplay_ColorPrimaries, std::string& MasteringDisplay_Luminance, mdcv_format MdcvFormat=MdcvFormat_Hevc);
+    void Get_LightLevel(std::string &MaxCLL, std::string &MaxFALL, int32u Divisor=1);
     #endif
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_T35_YES) || defined(MEDIAINFO_VVC_YES)
     struct mastering_metadata_2086
@@ -1024,7 +1012,7 @@ public :
         int16u Primaries[8]; // G, B, R, white point (x then y)
         int32u Luminance[2];
     };
-    void Get_MasteringDisplayColorVolume(Ztring &MasteringDisplay_ColorPrimaries, Ztring &MasteringDisplay_Luminance, mastering_metadata_2086 &Meta, bool FromAV1=false);
+    void Get_MasteringDisplayColorVolume(std::string &MasteringDisplay_ColorPrimaries, std::string &MasteringDisplay_Luminance, mastering_metadata_2086 &Meta, bool FromAV1=false);
     #endif
     #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_T35_YES) || defined(MEDIAINFO_VVC_YES)
     // HDR formats of a video stream, in display order, from the stream and from the ITU-T T.35 messages it carries
@@ -1038,24 +1026,24 @@ public :
         HdrFormat_SmpteSt2086,
         HdrFormat_Max,
     };
-    typedef std::map<video, Ztring[HdrFormat_Max]> hdr;
+    typedef std::map<video, std::string[HdrFormat_Max]> hdr; //In UTF-8
     void Fill_HDR(const hdr& HDR, size_t StreamPos=0); //Fills the HDR fields of a video stream from its HDR formats, a value common to all formats is shown once, else the values are aligned with " / "
     #endif
     void Fill_Orientation(stream_t StreamKind, size_t StreamPos, int8u Orientation, bool RotationIfZero=true); //Fills the rotation and mirror fields of a video or image stream from an Exif orientation value (1 to 8)
-    bool Fill_HDR_Format(stream_t StreamKind, size_t StreamPos, const std::map<std::string, Ztring>& Values, bool Before=true); //Adds an HDR format (values of HDR_Format and HDR_Format_xxx fields) before or after the HDR formats already in a video or image stream, the values are aligned with " / ", false if the same HDR format with the same values is already there
-    Ztring DolbyVision_EL_Layers(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Ztring>* Container=nullptr); //Dolby Vision layers of a video stream of Source, from the container configuration if any
-    bool DolbyVision_EL_IsAlone(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Ztring>* Container=nullptr); //Dolby Vision enhancement layer without base layer
-    void DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Ztring>* Container, size_t StreamPos); //Dolby Vision enhancement layer of a video stream of Source merged in the base layer video stream StreamPos
+    bool Fill_HDR_Format(stream_t StreamKind, size_t StreamPos, const std::map<std::string, Variant>& Values, bool Before=true); //Adds an HDR format (values of HDR_Format and HDR_Format_xxx fields) before or after the HDR formats already in a video or image stream, the values are aligned with " / ", false if the same HDR format with the same values is already there
+    std::string DolbyVision_EL_Layers(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container=nullptr); //Dolby Vision layers of a video stream of Source, from the container configuration if any
+    bool DolbyVision_EL_IsAlone(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container=nullptr); //Dolby Vision enhancement layer without base layer
+    void DolbyVision_EL_Merge(File__Analyze& Source, size_t Source_Pos, const std::map<std::string, Variant>* Container, size_t StreamPos); //Dolby Vision enhancement layer of a video stream of Source merged in the base layer video stream StreamPos
     bool DolbyVision_EL_IsHalfResolution{}; //The stream is a Dolby Vision enhancement layer alone (base layer in another stream) with half the resolution of the base layer, from the RPU
     bool DolbyVision2_FromConfiguration{}; //dv_feature_flags of the Dolby Vision configuration, for the group filled by the stream parser
     #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_VVC_YES)
-    void Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, Ztring& AmbientViewingEnvironment_Illuminance_string, Ztring& AmbientViewingEnvironment_Chromaticity);
+    void Get_AmbientViewingEnvironment(float64& AmbientViewingEnvironment_Illuminance, std::string& AmbientViewingEnvironment_Illuminance_string, std::string& AmbientViewingEnvironment_Chromaticity);
     #endif
     #if defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_T35_YES)
     void Get_SMPTE_ST_2094_40(int8u& application_version, bool& IsHDRplus, bool& tone_mapping_flag);
     #endif
     #if defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MK_YES)
-    void dvcC(bool has_dependency_pid=false, std::map<std::string, Ztring>* Infos=NULL, int16u* dependency_pid=NULL);
+    void dvcC(bool has_dependency_pid=false, std::map<std::string, Variant>* Infos=NULL, int16u* dependency_pid=NULL);
     #endif
     #if defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_T35_YES)
     // Dolby Vision metadata, from the RPU or from Dolby Vision XML metadata
@@ -1167,21 +1155,21 @@ public :
             int32u ID;
             float64 Luminance_Min; // cd/m2
             float64 Luminance_Max;
-            Ztring Name;
-            Ztring Gamut;
-            Ztring Transfer;
+            std::string Name;
+            std::string Gamut;
+            std::string Transfer;
             bool operator==(const display& b) const { return ID==b.ID && Luminance_Min==b.Luminance_Min && Luminance_Max==b.Luminance_Max && Name==b.Name && Gamut==b.Gamut && Transfer==b.Transfer; }
         };
-        Ztring CMVersion;
-        Ztring TrimVersion; // Second number of the Level 254 CMVersion (version 4.x and more)
-        Ztring MasteringDisplay_Name;
-        Ztring MasteringDisplay_ID;
+        std::string CMVersion;
+        std::string TrimVersion; // Second number of the Level 254 CMVersion (version 4.x and more)
+        std::string MasteringDisplay_Name;
+        std::string MasteringDisplay_ID;
         std::vector<int32u> L2_target_display_index; // Targets of the Level 2 trims (CM 2.9)
         std::vector<display> TargetDisplays; // Definitions of the targets (TargetDisplay list or Level 10)
         std::vector<display> L0; // Intended color volume (version 6)
         std::vector<display> SDRDefinitions; // Version 6
         std::vector<display> AnchorTargets; // Version 6
-        std::vector<Ztring> CreationProfiles; // Version 6, profile name and variant name
+        std::vector<std::string> CreationProfiles; // Version 6, profile name and variant name
         std::vector<std::pair<float64, float64> > CreativeEnvironments; // Version 6, surround luminance PQ and step out of black PQ, -1 if not present
         std::vector<float64> L11x; // Version 6, de-judder strength (translated value)
         std::vector<float64> Active_DisplayAspectRatios;
@@ -1429,63 +1417,82 @@ public :
     size_t Stream_Erase     (stream_t KindOfStream, size_t StreamPos);
 
     //Fill with datas (with parameter as a size_t)
-    void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Ztring  &Value, bool Replace=false);
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string &Value, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string &Value, bool Utf8, bool Replace) {if (Utf8) Fill(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring().From_Local(Value.c_str(), Value.size()), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const char*    Value, size_t Value_Size=Unlimited, bool Utf8=true, bool Replace=false) {if (Utf8) Fill(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value, Value_Size), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring().From_Local(Value, Value_Size), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const wchar_t* Value, size_t Value_Size=Unlimited, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, Ztring().From_Unicode(Value, Value_Size), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int8u          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int8s          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int16u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int16s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int32u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int32s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int64u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int64s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string &Value, bool Replace=false) {Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value.c_str(), Value.size()), Replace);}
+    template<typename T, typename std::enable_if<std::is_same<T, Variant>::value, int>::type=0>
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const T       &Value, bool Replace=false) {Fill_Value(StreamKind, StreamPos, Parameter, Value, Replace);} //Without conversion, e.g. a fraction keeps its numerator and denominator
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string &Value, bool Utf8, bool Replace) {if (Utf8) Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value.c_str(), Value.size()), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, Text_FromLocal(Value.c_str(), Value.size()), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, const char*    Value, size_t Value_Size=Unlimited, bool Utf8=true, bool Replace=false) {if (Utf8) Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value, Value_Size), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, Text_FromLocal(Value, Value_Size), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int8u          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int8s          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int16u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int16s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int32u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int32s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int64u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, int64s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
            void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, float64        Value, int8u AfterComma=3, bool Replace=false);
     #ifdef SIZE_T_IS_LONG
-    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, size_t         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, size_t Parameter, size_t         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
     #endif //SIZE_T_IS_LONG
     //Fill with datas
     struct fill_value;
-    void Fill_Number (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Variant& Number, bool Replace); //Integer or decimal number, stored without its text if nothing needs this text
+    static std::string Text_FromUTF8 (const std::string& Value) {return Text_FromUTF8(Value.c_str(), Value.size());}
+    static std::string Text_FromUTF8 (const char* Value) {return Text_FromUTF8(Value, Unlimited);}
+    static std::string Text_FromLocal (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_6937_2 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_1 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_2 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_5 (const char* Value, size_t Value_Size);
+    static std::string Text_FromISO_8859_9 (const char* Value, size_t Value_Size);
+    static std::string Text_FromMacRoman (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF16 (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF16BE (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF16LE (const char* Value, size_t Value_Size);
+    static std::string Text_FromUTF8 (const char* Value, size_t Value_Size); //Text as it is stored, from a text which may be not valid
+    void Fill_Text (stream_t StreamKind, size_t StreamPos, size_t Parameter, const std::string& Value, bool Replace); //Text as it is stored (UTF-8, valid except lone surrogates)
+    void Fill_Text (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string& Value, bool Replace);
+    void Fill_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Variant& Value, bool Replace);
+    void Fill_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Value, bool Replace);
+    void Fill_Temp_Add (stream_t StreamKind, const std::string& Parameter, const Variant& Value, bool Replace); //Value kept until the stream is created
+    const Variant* Fill_Temp_Find (stream_t StreamKind, const std::string& Parameter); //nullptr if there is none
+    void Fill_Number (stream_t StreamKind, size_t StreamPos, size_t Parameter, const Variant& Number, bool Replace); //Integer, decimal number or fraction, stored without its text if nothing needs this text
     void Fill_Number (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant& Number, bool Replace);
+    Variant FrameRate_NumDen_Fill (stream_t StreamKind, size_t StreamPos, float64 Value, bool Replace, bool IsExact=true);
     void Fill_More (stream_t StreamKind, size_t StreamPos, const char* Parameter, fill_value& Value, bool Replace);
     void Fill_Same (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace=false);
     void Fill_Source (stream_t StreamKind, size_t StreamPos, size_t Parameter);
-    void Fill_After (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace, const Ztring& Format_Previous);
-    void Fill_Dup (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
-    void Fill_Measure (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, const Ztring& Measure, bool Replace=false);
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, const string&  Value, const Ztring& Measure, bool /*Utf8*/=true, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Measure, Replace);}
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, int            Value, const Ztring& Measure, int8u Radix=10, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Measure, Replace);}
-    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, const Ztring& Measure, int8u AfterComma=3, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, AfterComma), Measure, Replace);}
-    void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Ztring  &Value, bool Replace=false);
-    void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, ZtringList &Value, ZtringList& Id, bool Replace=false);
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Utf8, bool Replace) {if (Utf8) Fill(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value.c_str(), Value.size()), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring().From_Local(Value.c_str(), Value.size()), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const char*    Value, size_t Value_Size=Unlimited, bool Utf8=true, bool Replace=false) {if (Utf8) Fill(StreamKind, StreamPos, Parameter, Ztring().From_UTF8(Value, Value_Size), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring().From_Local(Value, Value_Size), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const wchar_t* Value, size_t Value_Size=Unlimited, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, Ztring().From_Unicode(Value, Value_Size), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int8u          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int8s          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int16u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int16s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int32u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int32s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int64u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int64s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
+    void Fill_After (stream_t StreamKind, size_t StreamPos, size_t Parameter, fill_value& Value, bool Replace, const std::string& Format_Previous);
+    void Fill_Dup (stream_t StreamKind, size_t StreamPos, const char* Parameter, const Variant &Value, bool Replace=false);
+    void Fill_Measure (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string& Value, const char* Measure, bool Replace=false);
+    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, int            Value, const char* Measure, int8u Radix=10, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Measure, Replace);}
+    inline void Fill_Measure(stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, const char* Measure, int8u AfterComma=3, bool Replace=false) {Fill_Measure(StreamKind, StreamPos, Parameter, To_Text(Value, AfterComma), Measure, Replace);}
+    void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::vector<std::string> &Value, const std::vector<std::string> &Id, bool Replace=false);
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Replace=false) {Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value.c_str(), Value.size()), Replace);}
+    template<typename T, typename std::enable_if<std::is_same<T, Variant>::value, int>::type=0>
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const T       &Value, bool Replace=false) {Fill_Value(StreamKind, StreamPos, Parameter, Value, Replace);} //Without conversion, e.g. a fraction keeps its numerator and denominator
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const std::string &Value, bool Utf8, bool Replace) {if (Utf8) Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value.c_str(), Value.size()), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, Text_FromLocal(Value.c_str(), Value.size()), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, const char*    Value, size_t Value_Size=Unlimited, bool Utf8=true, bool Replace=false) {if (Utf8) Fill_Text(StreamKind, StreamPos, Parameter, Text_FromUTF8(Value, Value_Size), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, Text_FromLocal(Value, Value_Size), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int8u          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int8s          Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int16u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int16s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int32u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int32s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int64u         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, int64s         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
     inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, float32        Value, int8u AfterComma=3, bool Replace=false) {Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value, AfterComma), Replace);}
     inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, float64        Value, int8u AfterComma=3, bool Replace=false) {Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value, AfterComma), Replace);}
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, float80        Value, int8u AfterComma=3, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, AfterComma), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, float80        Value, int8u AfterComma=3, bool Replace=false) {Fill(StreamKind, StreamPos, Parameter, (float64)Value, AfterComma, Replace);}
     #ifdef SIZE_T_IS_LONG
-    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, size_t         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill(StreamKind, StreamPos, Parameter, Ztring::ToZtring(Value, Radix).MakeUpperCase(), Replace);}
+    inline void Fill (stream_t StreamKind, size_t StreamPos, const char* Parameter, size_t         Value, int8u Radix=10, bool Replace=false) {if (Radix==10) Fill_Number(StreamKind, StreamPos, Parameter, Variant(Value), Replace); else Fill_Text(StreamKind, StreamPos, Parameter, To_Text(Value, Radix), Replace);}
     #endif //SIZE_T_IS_LONG
     struct fill_temp_item
     {
-        Ztring Parameter;
-        Ztring Value;
+        std::string Parameter;
+        Variant Value;
     };
     void Fill_SetOptions(stream_t StreamKind, size_t StreamPos, const char* Parameter, const char* Options);
-    void Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const Ztring& Value, int16u Scale, const Ztring& Source=Ztring()); //Personal rating
+    void Fill_Rating(stream_t StreamKind, size_t StreamPos, float64 Stars, const std::string& Value, int16u Scale, const std::string& Source=std::string()); //Personal rating
     vector<fill_temp_item> Fill_Temp[Stream_Max+1]; // +1 because Fill_Temp[Stream_Max] is used when StreamKind is unknown
     map<string, string> Fill_Temp_Options[Stream_Max+1]; // +1 because Fill_Temp[Stream_Max] is used when StreamKind is unknown
     #if MEDIAINFO_CONFORMANCE
@@ -1519,12 +1526,12 @@ public :
     size_t Stream_More_Find(stream_t StreamKind, size_t StreamPos, const char* Name); // Name is in UTF-8, as it is stored
     void Stream_More_Insert(stream_t StreamKind, size_t StreamPos, size_t Pos, Variant&& Line);
     void Stream_More_Erase(stream_t StreamKind, size_t StreamPos, size_t Pos);
-    bool Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, const Ztring& Name);
+    bool Stream_More_IsEmpty(stream_t StreamKind, size_t StreamPos, const char* Name);
     void Fill_Flush ();
     static size_t Fill_Parameter(stream_t StreamKind, generic StreamPos);
 
-    Ztring Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text);
-    Ztring Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo=Info_Text); //Value, or e.g. the name or the options of the parameter
+    Variant Retrieve (stream_t StreamKind, size_t StreamPos, const char* Parameter, info_t KindOfInfo=Info_Text);
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Value as it is stored, a number is not converted to a text
     Variant Retrieve_Value (stream_t StreamKind, size_t StreamPos, const char* Parameter);
     bool Retrieve_IsEmpty (stream_t StreamKind, size_t StreamPos, size_t Parameter); //Is there no value? Without a copy of the value
@@ -1588,7 +1595,7 @@ public :
     size_t Merge(MediaInfo_Internal &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, bool Erase=true); //Merge 2 streams
     size_t Merge(File__Analyze &ToAdd, bool Erase=true); //Merge 2 File_Base
     size_t Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t StreamPos_From, size_t StreamPos_To, bool Erase=true); //Merge 2 streams
-    void Merge_HDR(size_t StreamPos_To, const Ztring* Container, const Ztring* ToAdd, const Ztring& ToAdd_colour_range, const Ztring& ToAdd_matrix_coefficients, const Ztring& ToAdd_transfer_characteristics); //Merge HDR formats of a container and of a stream, from Video_HDR_Format to Video_HDR_Format_Compatibility
+    void Merge_HDR(size_t StreamPos_To, const std::string* Container, const std::string* ToAdd, const std::string& ToAdd_colour_range, const std::string& ToAdd_matrix_coefficients, const std::string& ToAdd_transfer_characteristics); //Merge HDR formats of a container and of a stream, from Video_HDR_Format to Video_HDR_Format_Compatibility
 
     //Tags in a format which is not the one of the container, in the order of their priority: audio formats then image formats, the formats with the most limits (size of the fields, no character encoding, no fraction of second) are the last ones
     enum tags_format
@@ -1609,12 +1616,13 @@ public :
         tags_format Format;
         string Name;
         string Options; //Of a parameter which is not in the list of the parameters of the stream kind
-        Ztring Value;
+        std::string Value;
         bool IsFilled=false; //The parameter of this parser is filled from this item
     };
     vector<tags_item> Tags_ToMerge;
 
-    void CodecID_Fill           (const Ztring &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max);
+    void CodecID_Fill           (const std::string &Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max); //In UTF-8
+    void CodecID_Fill           (const char* Value, stream_t StreamKind, size_t StreamPos, infocodecid_format_t Format, stream_t StreamKind_CodecID=Stream_Max) {CodecID_Fill(std::string(Value), StreamKind, StreamPos, Format, StreamKind_CodecID);}
     void PixelAspectRatio_Fill  (const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio);
     void DisplayAspectRatio_Fill(const fill_value& Value, stream_t StreamKind, size_t StreamPos, size_t Parameter_Width, size_t Parameter_Height, size_t Parameter_PixelAspectRatio, size_t Parameter_DisplayAspectRatio);
     #if MEDIAINFO_EVENTS
@@ -1680,7 +1688,7 @@ protected :
     std::bitset<32>                 Config_Trace_Layers;
     MediaInfo_Config::trace_Format  Config_Trace_Format;
     int8u                           Config_Demux;
-    Ztring                          Config_LineSeparator;
+    std::string                          Config_LineSeparator;
     enum stream_source
     {
         IsContainer,
@@ -1801,7 +1809,7 @@ public: //TO CHANGE
 public : //TO CHANGE
     int64u Header_Size;             //Size of the header of the current element
     bool   Header_IsProblem;        //The header of the current element is not trusted, its data is not parsed
-    Ztring Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator.To_UTF8(), File_Size) < 0) return Ztring(); return Ztring().From_UTF8(str);}
+    std::string Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator, File_Size) < 0) return std::string(); return str;}
     void   Details_Clear();
 protected :
     bool Trace_DoNotSave;
@@ -2028,11 +2036,11 @@ public :
 
 //---------------------------------------------------------------------------
 // Dolby Vision HDR format name, "Dolby Vision 2" when Dolby Vision 2 is signaled (dv_feature_flags of the configuration or Level 15 in the RPU)
-inline bool DolbyVision_IsFormat(const Ztring& Format)
+inline bool DolbyVision_IsFormat(const std::string& Format)
 {
-    return Format==__T("Dolby Vision") || Format==__T("Dolby Vision 2");
+    return Format=="Dolby Vision" || Format=="Dolby Vision 2";
 }
-inline size_t DolbyVision_FormatPos(const ZtringList& Formats)
+inline size_t DolbyVision_FormatPos(const std::vector<std::string>& Formats)
 {
     for (size_t i=0; i<Formats.size(); i++)
         if (DolbyVision_IsFormat(Formats[i]))
