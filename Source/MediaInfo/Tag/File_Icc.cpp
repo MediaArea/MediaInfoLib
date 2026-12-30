@@ -161,6 +161,7 @@ class File_Icc_Private
 {
 public:
     queue<tag> Tags;
+    bool Tags_AreParsed=false;
     int32u ColorSpace=0;
     float64 Colorants[Pos_Max][3]{};
     bool Colorants_IsPresent[Pos_Max]{};
@@ -561,6 +562,12 @@ void File_Icc::Streams_Finish()
 //---------------------------------------------------------------------------
 void File_Icc::Read_Buffer_Continue()
 {
+    if (!P || P->Tags_AreParsed)
+    {
+        ForceFinish(); //Nothing else to parse, the previous call was stopped by an event (packet per packet)
+        return;
+    }
+
     if (P->Tags.empty())
     {
         if (Element_Size<4)
@@ -659,6 +666,7 @@ void File_Icc::Read_Buffer_Continue()
         P->Tags.pop();
     }
 
+    P->Tags_AreParsed=true;
     ForceFinish(); //All tags are parsed, nothing else to do (Finish() continues parsing if ParseSpeed>=1)
 }
 
