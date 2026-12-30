@@ -2227,7 +2227,7 @@ void File_Exif::Header_Parse()
         if (Infos_Image_It != Infos.end()) {
             const auto Length_It = Infos_Image_It->second.find(IFD0::JPEGInterchangeFormatLength);
             if (Length_It != Infos_Image_It->second.end() && Length_It->second.size() == 1) {
-                int64u Length = Length_It->second.at(0).To_int32u();
+                int64u Length = Variant(Length_It->second.at(0)).To_int32u();
                 int64u Available = IsSub ? Size : File_Size - (File_Offset + Buffer_Offset); //A sub-parser has all the data it can have
                 if (Length) {
                     Size = Length < Available ? Length : Available;
