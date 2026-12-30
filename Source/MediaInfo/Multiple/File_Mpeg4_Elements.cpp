@@ -12233,11 +12233,12 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsz()
              || MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec).find("PCM")==0
              || MediaInfoLib::Config.Codec_Get(Codec, InfoCodec_KindofCodec).find("PCM")==0)
              {
-                int64u Duration=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Duration);
+                const stream& Stream_Temp=Streams[moov_trak_tkhd_TrackID];
+                float64 Duration=Stream_Temp.mdhd_TimeScale?(((float64)Stream_Temp.mdhd_Duration)/Stream_Temp.mdhd_TimeScale):0; //Not the duration of the track, which may be shorter than the media
                 int64u Resolution=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_BitDepth);
                 int64u SamplingRate=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_SamplingRate);
                 int64u Channels=Retrieve_Value(StreamKind_Last, StreamPos_Last, Audio_Channel_s_);
-                int64u Stream_Size_Theory=Duration*Resolution*SamplingRate*Channels/8/1000;
+                float64 Stream_Size_Theory=Duration*Resolution*SamplingRate*Channels/8;
                 int64u Stream_Size_Real=Sample_Size; Stream_Size_Real*=Sample_Count;
                 for (int64u Multiplier=1; Multiplier<=32; Multiplier++)
                     if (Stream_Size_Real*Multiplier>Stream_Size_Theory*0.995 && Stream_Size_Real*Multiplier<Stream_Size_Theory*1.005)
