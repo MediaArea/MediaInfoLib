@@ -711,8 +711,10 @@ static const masteringdisplaycolorvolume_values MasteringDisplayColorVolume_Valu
     {"BT.2020",                { 8500, 39850,  6550,  2300, 35400, 14600, 15635, 16450}},
     {"DCI P3",                 {13250, 34500,  7500,  3000, 34000, 16000, 15700, 17550}},
     {"Display P3",             {13250, 34500,  7500,  3000, 34000, 16000, 15635, 16450}},
+    {"Adobe RGB (1998)",       {10500, 35500,  7500,  3000, 32000, 16500, 15635, 16450}},
+    {"ProPhoto RGB",           { 7980, 42020,  1830,     5, 36735, 13265, 17285, 17925}},
 };
-static const size_t MasteringDisplayColorVolume_Values_Size=sizeof(MasteringDisplayColorVolume_Values)/sizeof(*MasteringDisplayColorVolume_Values);
+static constexpr size_t MasteringDisplayColorVolume_Values_Size{ sizeof(MasteringDisplayColorVolume_Values) / sizeof(*MasteringDisplayColorVolume_Values) };
 std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8])
 {
     //Reordering to RGB
