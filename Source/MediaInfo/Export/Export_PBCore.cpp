@@ -204,7 +204,7 @@ string Export_PBCore::Transform(MediaInfo_Internal &MI)
     bool HideFileName=MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(MI, Stream_General, General_CompleteName);
 
     Node Node_Main("PBCoreDescriptionDocument");
-    Node_Main.Add_Attribute("xsi:schemaLocation", "http://www.pbcore.org/PBCore/PBCoreNamespace.html http://www.pbcore.org/PBCore/PBCoreXSD_Ver_1-2-1.xsd");
+    Node_Main.Add_Attribute("xsi:schemaLocation", "http://www.pbcore.org/PBCore/PBCoreNamespace.html http://v2.pbcore.org/xsd/pbcore-1.2.xsd");
     Node_Main.Add_Attribute("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance");
     Node_Main.Add_Attribute("xmlns", "http://www.pbcore.org/PBCore/PBCoreNamespace.html");
     Node* Node_Identifier = Node_Main.Add_Child("pbcoreIdentifier");
