@@ -54,6 +54,24 @@ extern const int8u Nalu_SubHeightC[4]=
 };
 
 //---------------------------------------------------------------------------
+static const char* Nalu_frame_packing_arrangement_type(bool IsAvc, int8u frame_packing_arrangement_type)
+{
+    if (!IsAvc && (frame_packing_arrangement_type<3 || frame_packing_arrangement_type>5))
+        return ""; //Reserved
+    switch (frame_packing_arrangement_type)
+    {
+        case 0: return "Checkboard";
+        case 1: return "Column Interleaved";
+        case 2: return "Row Interleaved";
+        case 3: return "Side by Side";
+        case 4: return "Top-Bottom";
+        case 5: return "Temporal Interleaved";
+        case 7: return "Tile Format";
+        default: return ""; //6: 2D
+    }
+}
+
+//---------------------------------------------------------------------------
 const char* Nalu_chroma_format_idc(int8u chroma_format_idc)
 {
     switch (chroma_format_idc)
@@ -313,6 +331,16 @@ void File__Nalu::Streams_Fill_AmbientViewingEnvironment()
     }
     if (!ambient_viewing_environment_chromaticity.empty())
         Fill(Stream_Video, 0, "AmbientViewingEnvironment_Chromaticity", ambient_viewing_environment_chromaticity);
+}
+
+//---------------------------------------------------------------------------
+void File__Nalu::Streams_Fill_FramePacking()
+{
+    if (frame_packing_arrangement.empty() || !Retrieve_IsEmpty(Stream_Video, 0, Video_MultiView_Layout))
+        return;
+    if (Retrieve_IsEmpty(Stream_Video, 0, Video_MultiView_Count))
+        Fill(Stream_Video, 0, Video_MultiView_Count, 2);
+    Fill(Stream_Video, 0, Video_MultiView_Layout, frame_packing_arrangement);
 }
 
 //***************************************************************************
@@ -637,6 +665,66 @@ void File__Nalu::sei_message_header(int32u &payloadType, int32u &payloadSize)
         }
         while(payload_size_byte==0xFF);
     Element_End0();
+}
+
+//---------------------------------------------------------------------------
+void File__Nalu::sei_message_frame_packing_arrangement()
+{
+    Element_Info1("frame_packing_arrangement");
+
+    //Parsing
+    int8u frame_packing_arrangement_type, content_interpretation_type;
+    bool frame_packing_arrangement_cancel_flag, quincunx_sampling_flag;
+    BS_Begin_EmulationPrevention();
+    Skip_UE(                                                    "frame_packing_arrangement_id");
+    Get_SB (frame_packing_arrangement_cancel_flag,              "frame_packing_arrangement_cancel_flag");
+    if (frame_packing_arrangement_cancel_flag)
+    {
+        BS_End();
+        return;
+    }
+    Get_S1 (7, frame_packing_arrangement_type,                  "frame_packing_arrangement_type"); Param_Info1(Nalu_frame_packing_arrangement_type(NaluHeader==NaluHeader_Avc, frame_packing_arrangement_type));
+    Get_SB (quincunx_sampling_flag,                             "quincunx_sampling_flag");
+    Get_S1 (6, content_interpretation_type,                     "content_interpretation_type");
+    Skip_SB(                                                    "spatial_flipping_flag");
+    Skip_SB(                                                    "frame0_flipped_flag");
+    Skip_SB(                                                    "field_views_flag");
+    Skip_SB(                                                    "current_frame_is_frame0_flag");
+    Skip_SB(                                                    "frame0_self_contained_flag");
+    Skip_SB(                                                    "frame1_self_contained_flag");
+    if (!quincunx_sampling_flag && frame_packing_arrangement_type!=5)
+    {
+        Skip_S1(4,                                              "frame0_grid_position_x");
+        Skip_S1(4,                                              "frame0_grid_position_y");
+        Skip_S1(4,                                              "frame1_grid_position_x");
+        Skip_S1(4,                                              "frame1_grid_position_y");
+    }
+    Skip_S1(8,                                                  "frame_packing_arrangement_reserved_byte");
+    if (NaluHeader==NaluHeader_Avc)
+    {
+        Skip_UE(                                                "frame_packing_arrangement_repetition_period");
+        Skip_SB(                                                "frame_packing_arrangement_extension_flag");
+    }
+    else
+    {
+        Skip_SB(                                                "frame_packing_arrangement_persistence_flag");
+        Skip_SB(                                                "upsampled_aspect_ratio_flag");
+    }
+    BS_End();
+
+    FILLING_BEGIN();
+        if (frame_packing_arrangement.empty())
+        {
+            frame_packing_arrangement=Nalu_frame_packing_arrangement_type(NaluHeader==NaluHeader_Avc, frame_packing_arrangement_type);
+            if (!frame_packing_arrangement.empty() && frame_packing_arrangement_type!=5) //The first view in time is not signaled by content_interpretation_type
+                switch (content_interpretation_type)
+                {
+                    case 1 : frame_packing_arrangement+=" (left eye first)"; break;
+                    case 2 : frame_packing_arrangement+=" (right eye first)"; break;
+                    default: ;
+                }
+        }
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
