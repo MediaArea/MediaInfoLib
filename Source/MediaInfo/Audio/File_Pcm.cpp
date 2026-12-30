@@ -136,7 +136,7 @@ void File_Pcm::Streams_Fill()
     }
 
     //Filling
-    string Firm, ITU;
+    string Firm, ITU, Law;
          if (Codec=="EVOB")             {Firm="";      Endianness='B';            Sign='S';}                        //PCM Signed 16 bits Big Endian, Interleavement is for 2 samples*2 channels L0-1/L0-0/R0-1/R0-0/L1-1/L1-0/R1-1/R1-0/L0-2/R0-2/L1-2/R1-2, http://wiki.multimedia.cx/index.php?title=PCM
     else if (Codec=="VOB")              {Firm="";      Endianness='B';            Sign='S';}                        //PCM Signed 16 bits Big Endian, Interleavement is for 2 samples*2 channels L0-1/L0-0/R0-1/R0-0/L1-1/L1-0/R1-1/R1-0/L0-2/R0-2/L1-2/R1-2, http://wiki.multimedia.cx/index.php?title=PCM
     else if (Codec=="M2TS")             {Firm="";      Endianness='B';            Sign='S';}                        //PCM Signed         Big Endian
@@ -167,6 +167,8 @@ void File_Pcm::Streams_Fill()
                                             }
     else if (Codec=="2")                {Firm="Microsoft";}
     else if (Codec=="3")                {                   Endianness='F';}
+    else if (Codec=="6" || Codec=="102" || Codec=="alaw" || Codec=="ALAW") {Law="A-Law";}
+    else if (Codec=="7" || Codec=="ulaw" || Codec=="ULAW") {Law="U-Law";}
     else if (Codec=="10")               {Firm="OKI";}
     else if (Codec=="11")               {Firm="Intel";}
     else if (Codec=="12")               {Firm="Mediaspace";}
@@ -192,6 +194,8 @@ void File_Pcm::Streams_Fill()
     else if (Codec=="125")              {Firm="Sanyo";}
     else if (Codec=="140")              {Firm="Dictaphone"; ITU="G.726";}
     else if (Codec=="170")              {Firm="Unisys";}
+    else if (Codec=="171")              {Firm="Unisys"; Law="U-Law";}
+    else if (Codec=="172")              {Firm="Unisys"; Law="A-Law";}
     else if (Codec=="175")              {Firm="SyCom"; ITU="G.726";}
     else if (Codec=="178")              {Firm="Knownledge";}
     else if (Codec=="200")              {Firm="Creative";}
@@ -203,6 +207,19 @@ void File_Pcm::Streams_Fill()
     else if (Codec=="4243")             {ITU="G.726";}
     else if (Codec=="A105")             {ITU="G.726";}
     else if (Codec=="A107")             {ITU="G.726";}
+
+    //G.711 is companded, the sign and the endianness set by default by the containers are for linear samples, the bit depth may be the one after decoding
+    if (!Law.empty())
+    {
+        BitDepth=8;
+        BitDepth_Significant=0;
+        Endianness='\0';
+        Sign='\0';
+        Fill(Stream_Audio, 0, Audio_Format_Profile, Law);
+        #if MEDIAINFO_CONFORMANCE
+        IsNotSilence=true; //Bytes of value 0 are not silence
+        #endif
+    }
 
     //Format
     if (Sign=='F' || Endianness=='F')

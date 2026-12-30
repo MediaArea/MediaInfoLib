@@ -137,7 +137,6 @@ FFmpeg;Format;mp4als;ALS
 FFmpeg;Format;msnsiren;Siren
 FFmpeg;Format;musepack7;Musepack SV7
 FFmpeg;Format;musepack8;Musepack SV8
-FFmpeg;Format;pcm_alaw|pcm_mulaw;ADPCM|PCM
 FFmpeg;Format;qdm2;Qdesign 2
 FFmpeg;Format;qdmc;QDesign 1|Qdesign 1
 FFmpeg;Format;ra_144;VSELP

@@ -920,7 +920,9 @@ void File_Riff::AIFF_COMM()
 
     //Filling
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, numChannels);
-    if (sampleSize)
+    if (!Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitDepth))
+        sampleSize=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int16u(); //Fixed by the codec ID (e.g. G.711), the one of the header is usually the one after decoding
+    else if (sampleSize)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, sampleSize);
     Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, sampleRate, 0);
 
@@ -935,7 +937,7 @@ void File_Riff::AIFF_COMM()
 
     //Sample count, numSampleFrames is a count of packets for compressed formats
     int16u SamplesPerFrame;
-    if (Codec.empty() || Format=="PCM" || Codec=="alaw" || Codec=="ulaw" || Codec=="ALAW" || Codec=="ULAW")
+    if (Codec.empty() || Format=="PCM")
         SamplesPerFrame=1;
     else if (Codec=="MAC3" || Codec=="MAC6")
         SamplesPerFrame=6;
@@ -1495,7 +1497,9 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SamplesPerSec);
     if (AvgBytesPerSec)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, AvgBytesPerSec*8);
-    if (BitsPerSample)
+    if (!Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitDepth))
+        BitsPerSample=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int16u(); //Fixed by the codec ID (G.711), the one of the header may be the one after decoding
+    else if (BitsPerSample)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, BitsPerSample);
     StreamItem.AvgBytesPerSec=AvgBytesPerSec; //Saving bitrate for each stream
     if (SamplesPerSec && TimeReference!=(int64u)-1)
@@ -1611,7 +1615,7 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
         else if (FormatTag==0x0166 && Option_Size==34) //XMA2
             AVI__hdlr_strl_strf_auds_Xma2();
         else if (FormatTag==0xFFFE) //Extensible Wave
-            AVI__hdlr_strl_strf_auds_ExtensibleWave(BitsPerSample);
+            AVI__hdlr_strl_strf_auds_ExtensibleWave();
         else if (Element_Offset+Option_Size<=Element_Size)
             Skip_XX(Option_Size,                               "Unknown");
         else if (Element_Offset!=Element_Size)
@@ -1756,7 +1760,7 @@ void File_Riff::AVI__hdlr_strl_strf_auds_Xma2()
 }
 
 //---------------------------------------------------------------------------
-void File_Riff::AVI__hdlr_strl_strf_auds_ExtensibleWave(int16u BitsPerSample)
+void File_Riff::AVI__hdlr_strl_strf_auds_ExtensibleWave()
 {
     //Parsing
     int128u SubFormat;
@@ -1773,6 +1777,12 @@ void File_Riff::AVI__hdlr_strl_strf_auds_ExtensibleWave(int16u BitsPerSample)
         {
             int16u LegacyCodecID=(int16u)((((SubFormat.hi>>48)&0xFF)<<8) | (SubFormat.hi>>56)); // It is Little Endian
             CodecID_Fill(To_Text(LegacyCodecID, 16), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
+            const string BitDepth=MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, To_Text(LegacyCodecID, 16), InfoCodecID_BitDepth);
+            if (!BitDepth.empty())
+            {
+                BitsPerSample=ValidBitsPerSample=Variant(BitDepth).To_int16u(); //G.711, the one of the header may be the one after decoding
+                Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, BitsPerSample, 10, true);
+            }
             Fill(Stream_Audio, StreamPos_Last, Audio_CodecID, To_Text_GUID(SubFormat), true);
             Fill(Stream_Audio, StreamPos_Last, Audio_Codec, MediaInfoLib::Config.Codec_Get(To_Text(LegacyCodecID, 16)), true);
 

@@ -100,7 +100,7 @@ static const int16u Flv_SamplingRate[]=
     11025,
     22050,
     44100,
-    8000, //Special case for Nellymoser 8kHz mono
+    8000, //Special case for G.711 and Nellymoser 8kHz mono
 };
 
 static const char* Flv_Format_Audio[16]=
@@ -112,8 +112,8 @@ static const char* Flv_Format_Audio[16]=
     "Nellymoser", //16 KHz
     "Nellymoser", //8 KHz
     "Nellymoser",
-    "ADPCM",
-    "ADPCM",
+    "PCM",
+    "PCM",
     "",
     "AAC",
     "Speex",
@@ -132,8 +132,8 @@ static const char* Flv_Format_Profile_Audio[16]=
     "",
     "",
     "",
-    "A-law",
-    "U-law",
+    "A-Law",
+    "U-Law",
     "",
     "",
     "",
@@ -1887,10 +1887,10 @@ void File_Flv::audio()
             {
                 Fill(Stream_Audio, 0, Audio_Channel_s_, Flv_Channels[is_stereo], 10, true);
                 if (sampling_rate<4)
-                    Fill(Stream_Audio, 0, Audio_SamplingRate, Flv_SamplingRate[sampling_rate], 10, true);
+                    Fill(Stream_Audio, 0, Audio_SamplingRate, Flv_SamplingRate[(codec==7 || codec==8)?4:sampling_rate], 10, true); //G.711 is always 8 kHz
             }
             if (codec!=2 && codec!=10 && codec!=14) //MPEG Audio and AAC are not fixed bit depth
-                Fill(Stream_Audio, 0, Audio_BitDepth, Flv_Resolution[is_16bit], 10, true);
+                Fill(Stream_Audio, 0, Audio_BitDepth, (codec==7 || codec==8)?8:Flv_Resolution[is_16bit], 10, true); //G.711 is always 8-bit
             Fill(Stream_Audio, 0, Audio_Format, Flv_Format_Audio[codec]);
             Fill(Stream_Audio, 0, Audio_Format_Profile, Flv_Format_Profile_Audio[codec]);
             Fill(Stream_Audio, 0, Audio_Codec, Flv_Codec_Audio[codec]);

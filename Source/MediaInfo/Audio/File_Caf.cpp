@@ -280,7 +280,7 @@ void File_Caf::desc()
         CodecID_Fill(To_Text_CC4(FormatID), Stream_Audio, 0, InfoCodecID_Format_Mpeg4);
         if (ChannelsPerFrame)
             Fill(Stream_Audio, 0, Audio_Channel_s_, ChannelsPerFrame);
-        if (BitsPerChannel)
+        if (BitsPerChannel && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitDepth))
             Fill(Stream_Audio, 0, Audio_BitDepth, BitsPerChannel);
         if (BytesPerPacket && SampleRate && FramesPerPacket)
             Fill(Stream_Audio, 0, Audio_BitRate, SampleRate*BytesPerPacket*8/FramesPerPacket);

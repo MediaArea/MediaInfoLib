@@ -12469,9 +12469,7 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             if (SamplingRate)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 8*SamplingRate*32);
         }
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate)
-         && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM"
-          || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Profile)=="A-Law"))
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
         {
             int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
@@ -12724,6 +12722,11 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
     //Fallback on partition data if classic methods failed
     if (StreamKind_Last!=Stream_Max && StreamPos_Last!=(size_t)-1 && Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format)) && Descriptors.size()==1 && Count_Get(StreamKind_Last)==1)
         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), Mxf_EssenceContainer(EssenceContainer_FromPartitionMetadata));
+    if (StreamKind_Last==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="A-law")
+    {
+        Fill(Stream_Audio, StreamPos_Last, Audio_Format, "PCM", Unlimited, true, true);
+        Fill(Stream_Audio, StreamPos_Last, Audio_Format_Profile, "A-Law", Unlimited, true, true);
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -27990,8 +27993,9 @@ void File_Mxf::ChooseParser_Alaw(const essences::iterator &Essence, const descri
     File__Analyze* Parser=new File_Unknown();
     Open_Buffer_Init(Parser);
     Parser->Stream_Prepare(Stream_Audio);
-    Parser->Fill(Stream_Audio, 0, Audio_Format, "ADPCM");
+    Parser->Fill(Stream_Audio, 0, Audio_Format, "PCM");
     Parser->Fill(Stream_Audio, 0, Audio_Format_Profile, "A-Law");
+    Parser->Fill(Stream_Audio, 0, Audio_BitDepth, 8);
     Essence->second.Parsers.push_back(Parser);
 }
 

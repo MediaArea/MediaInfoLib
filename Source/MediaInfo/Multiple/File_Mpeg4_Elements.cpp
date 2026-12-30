@@ -8610,6 +8610,9 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
 
     if (SampleSize==0 && MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, To_Text_CC4((int32u)Element_Code), InfoCodecID_Format)=="PCM")
         SampleSize=File_Mpeg4_PcmSampleSizeFromCodecID((int32u)Element_Code);
+    const string BitDepth=MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, To_Text_CC4((int32u)Element_Code), InfoCodecID_BitDepth);
+    if (!BitDepth.empty())
+        SampleSize=Variant(BitDepth).To_int32u(); //Fixed by the codec ID (e.g. G.711), the one of the sample entry is usually the one after decoding
     
     if (moov_trak_mdia_minf_stbl_stsd_Pos)
         return; //Handling only the first description
@@ -8715,8 +8718,6 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
             {
                 case 0x4D414333: SamplesPerPacket= 6; BytesPerFrame= 2*Channels; break; //MAC3
                 case 0x4D414336: SamplesPerPacket= 6; BytesPerFrame=   Channels; break; //MAC6
-                case 0x616C6177: //alaw
-                case 0x756C6177: SamplesPerPacket= 1; BytesPerFrame=   Channels; break; //ulaw
                 case 0x696D6134: SamplesPerPacket=64; BytesPerFrame=34*Channels; break; //ima4
                 default: ;
             }

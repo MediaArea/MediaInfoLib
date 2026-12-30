@@ -380,7 +380,7 @@ void File_Wm::Header_StreamProperties_Audio ()
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SamplingRate);
     if (BytesPerSec)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, BytesPerSec*8);
-    if (Resolution)
+    if (Resolution && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitDepth))
         Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, Resolution);
 
     FILLING_BEGIN();

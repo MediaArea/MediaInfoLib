@@ -263,7 +263,7 @@ private :
     void AVI__hdlr_strl_strf_auds_Vorbis();
     void AVI__hdlr_strl_strf_auds_Vorbis2();
     void AVI__hdlr_strl_strf_auds_Xma2();
-    void AVI__hdlr_strl_strf_auds_ExtensibleWave(int16u BitsPerSample);
+    void AVI__hdlr_strl_strf_auds_ExtensibleWave();
     void AVI__hdlr_strl_strf_iavs ();
     void AVI__hdlr_strl_strf_mids ();
     void AVI__hdlr_strl_strf_txts ();
