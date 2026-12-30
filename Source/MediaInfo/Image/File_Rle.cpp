@@ -37,6 +37,9 @@ File_Rle::File_Rle()
 {
     //Configuration
     ParserName="RLE";
+
+    //In
+    Format="RLE";
 }
 
 //***************************************************************************
@@ -47,10 +50,10 @@ File_Rle::File_Rle()
 void File_Rle::Streams_Fill()
 {
     Stream_Prepare(Stream_General);
-    Fill(Stream_General, 0, General_Format, "RLE");
+    Fill(Stream_General, 0, General_Format, Format);
 
     Stream_Prepare(Stream_Text); //TODO: This is currenlty only text
-    Fill(Stream_Text, 0, Text_Format, "RLE");
+    Fill(Stream_Text, 0, Text_Format, Format);
     Fill(Stream_Text, 0, Text_Codec, "RLE");
 }
 

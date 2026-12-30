@@ -1614,6 +1614,7 @@ void MediaInfo_Config_Format (InfoTable &Info)
     "SubRip;;;T;SubRip;;srt;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless\n"
     "TTML;;;T;TTML;Timed Text Markup Language;dfxp ttml imsc imscr;application/ttml+xml;https://en.wikipedia.org/wiki/Timed_Text_Markup_Language;Lossless\n"
     "SSA;;;T;Other;;ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless\n"
+    "VobSub;;;T;;DVD subpictures, run-length encoded\n"
     "WebVTT;;;T;WebVTT;;vtt;text/vtt;;Lossless\n"
     "Blender;;;O;Other;;blenders;;http://www.blender3d.com\n"
     "AutoCAD;;;O;Other;;;;http://www.autodesk.com\n"

@@ -3397,7 +3397,7 @@ File__Analyze* File_MpegPs::private_stream_1_ChooseParser()
             return ChooseParser_RLE();
         //Subtitles (DVD)
              if (private_stream_1_ID>=0x20 && private_stream_1_ID<=0x3F)
-            return ChooseParser_RLE();
+            return ChooseParser_RLE("VobSub");
         //Subtitles (SVCD)
              if (private_stream_1_ID>=0x70 && private_stream_1_ID<=0x7F)
             return ChooseParser_RLE();
@@ -3507,7 +3507,7 @@ void File_MpegPs::private_stream_1_Element_Info1()
     {
         //Subtitles
              if (private_stream_1_ID>=0x20 && private_stream_1_ID<=0x3F)
-            Element_Info1("RLE");
+            Element_Info1("VobSub");
         //AC3
         else if (private_stream_1_ID>=0x80 && private_stream_1_ID<=0x87)
             Element_Info1("AC3");
@@ -5238,17 +5238,18 @@ File__Analyze* File_MpegPs::ChooseParser_PCM()
 }
 
 //---------------------------------------------------------------------------
-File__Analyze* File_MpegPs::ChooseParser_RLE()
+File__Analyze* File_MpegPs::ChooseParser_RLE(const char* Format)
 {
     //Filling
     #if defined(MEDIAINFO_RLE_YES)
-        File__Analyze* Parser=new File_Rle();
+        File_Rle* Parser=new File_Rle();
+        Parser->Format=Format;
     #else
         //Filling
         File__Analyze* Parser=new File_Unknown();
         Open_Buffer_Init(Parser);
         Parser->Stream_Prepare(Stream_Text);
-        Parser->Fill(Stream_Text, 0, Text_Format, "RLE");
+        Parser->Fill(Stream_Text, 0, Text_Format, Format);
         Parser->Fill(Stream_Text, 0, Text_Codec,  "RLE");
     #endif
     return Parser;

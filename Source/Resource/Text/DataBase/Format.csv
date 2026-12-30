@@ -190,6 +190,7 @@ SCC;;;T;SCC;;scc sc2;;;Lossless
 SubRip;;;T;SubRip;;srt;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
 TTML;;;T;TTML;Timed Text Markup Language;dfxp ttml imsc imscr;application/ttml+xml;https://en.wikipedia.org/wiki/Timed_Text_Markup_Language;Lossless
 SSA;;;T;Other;;ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
+VobSub;;;T;;DVD subpictures, run-length encoded;;;;
 WebVTT;;;T;WebVTT;;vtt;text/vtt;;Lossless
 Blender;;;O;Other;;blenders;;http://www.blender3d.com;
 AutoCAD;;;O;Other;;;;http://www.autodesk.com;
