@@ -3223,21 +3223,27 @@ void File_Dts::Extensions2()
 
     Element_Begin0();
     int32u SyncWord;
+    bool IsImax=false;
     Get_B4(SyncWord,                                            "Sync Word");
+    if (SyncWord==0xF14000D0 && Element_Size-Element_Offset>=7)
+    {
+        //Meaning is unknown, this is the start of all streams confirmed as IMAX and other DTS:X streams with the same sync word differ
+        int64u AfterSyncWord;
+        Peek_B7(AfterSyncWord);
+        IsImax=AfterSyncWord==0x30284B00E10002LL;
+    }
     switch (SyncWord)
     {
         case 0x02000850:
+        case 0xF14000D0:
         case 0xF14000D1:
         case 0xF14000D2:
         case 0xF14000D3:
         case 0xF14000D4:
-            Element_Name("X?");
-            Presence.set(presence_Extended_X);
-            break;
-        case 0xF14000D0:
-            Element_Name("X IMAX?");
+            Element_Name(IsImax?"X IMAX?":"X?");
             Presence.set(presence_Extended_X); // It was reported that IMAX is detected as X on legacy X decoders
-            Presence.set(presence_Extended_IMAX);
+            if (IsImax)
+                Presence.set(presence_Extended_IMAX);
             break;
         default:
             Element_Name1(To_Text(SyncWord, 16));
