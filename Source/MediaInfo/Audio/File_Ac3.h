@@ -40,6 +40,7 @@ private :
     void Streams_Fill();
     void Streams_Fill_Eac3(size_t StreamPos, int8u Program);
     void Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool HasJOC);
+    bool Core_Metadata_IsShown(size_t StreamPos);
     void Streams_Finish();
     void Streams_Finish_PerProgram(size_t StreamPos, int8u Program);
 
