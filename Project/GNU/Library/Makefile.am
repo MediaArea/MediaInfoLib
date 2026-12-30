@@ -185,6 +185,7 @@ lib@MediaInfoLib_LibName@_la_SOURCES = \
                        ../../../Source/MediaInfo/Multiple/File_Swf.cpp \
                        ../../../Source/MediaInfo/Multiple/File_T35.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Tlv.cpp \
+                       ../../../Source/MediaInfo/Multiple/File_Ty.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Umf.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Vbi.cpp \
                        ../../../Source/MediaInfo/Multiple/File_Wm.cpp \

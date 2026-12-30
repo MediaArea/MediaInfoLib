@@ -428,6 +428,9 @@
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.cpp">
       <Filter>Source Files\Multiple</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Ty.cpp">
+      <Filter>Source Files\Multiple</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.cpp">
       <Filter>Source Files\Multiple</Filter>
     </ClCompile>
@@ -1202,6 +1205,9 @@
       <Filter>Header Files\Multiple</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Tlv.h">
+      <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Ty.h">
       <Filter>Header Files\Multiple</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Source\MediaInfo\Multiple\File_Umf.h">

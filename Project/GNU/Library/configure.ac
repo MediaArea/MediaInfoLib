@@ -186,6 +186,7 @@ AC_ARG_ENABLE(skm,     AS_HELP_STRING([--disable-skm],     [Disable Multiple - S
 AC_ARG_ENABLE(swf,     AS_HELP_STRING([--disable-swf],     [Disable Multiple - Shockwave]),                               MediaInfoSwf=$enableval,     MediaInfoSwf=depend)
 AC_ARG_ENABLE(tlv,     AS_HELP_STRING([--disable-tlv],     [Disable Multiple - TLV (Type Length Value)]),                 MediaInfoTlv=$enableval,     MediaInfoTlv=depend)
 AC_ARG_ENABLE(tsp,     AS_HELP_STRING([--disable-tsp],     [Disable Multiple - TSP]),                                     MediaInfoTsp=$enableval,     MediaInfoTsp=depend)
+AC_ARG_ENABLE(ty,      AS_HELP_STRING([--disable-ty],      [Disable Multiple - TY]),                                      MediaInfoTy=$enableval,      MediaInfoTy=depend)
 AC_ARG_ENABLE(wm,      AS_HELP_STRING([--disable-wm],      [Disable Multiple - Windows Media (ASF, WMV, WMA)]),           MediaInfoWm=$enableval,      MediaInfoWm=depend)
 AC_ARG_ENABLE(apetag,  AS_HELP_STRING([--disable-apetag],  [Disable Tag - ApeTag]),                                       MediaInfoApeTag=$enableval,  MediaInfoApeTag=depend)
 AC_ARG_ENABLE(c2pa,    AS_HELP_STRING([--disable-c2pa],    [Disable Tag - C2PA]),                                         MediaInfoC2pa=$enableval,    MediaInfoC2pa=depend)
@@ -371,6 +372,7 @@ if test "$MediaInfoSkm"     = "no";  then AC_DEFINE(MEDIAINFO_SKM_NO)     fi; if
 if test "$MediaInfoSwf"     = "no";  then AC_DEFINE(MEDIAINFO_SWF_NO)     fi; if test "$MediaInfoSwf"     = "yes"; then AC_DEFINE(MEDIAINFO_SWF_YES)     fi
 if test "$MediaInfoTlv"     = "no";  then AC_DEFINE(MEDIAINFO_TLV_NO)     fi; if test "$MediaInfoTlv"     = "yes"; then AC_DEFINE(MEDIAINFO_TLV_YES)     fi
 if test "$MediaInfoTsp"     = "no";  then AC_DEFINE(MEDIAINFO_TSP_NO)     fi; if test "$MediaInfoTsp"     = "yes"; then AC_DEFINE(MEDIAINFO_TSP_YES)     fi
+if test "$MediaInfoTy"      = "no";  then AC_DEFINE(MEDIAINFO_TY_NO)      fi; if test "$MediaInfoTy"      = "yes"; then AC_DEFINE(MEDIAINFO_TY_YES)      fi
 if test "$MediaInfoWm"      = "no";  then AC_DEFINE(MEDIAINFO_WM_NO)      fi; if test "$MediaInfoWm"      = "yes"; then AC_DEFINE(MEDIAINFO_WM_YES)      fi
 if test "$MediaInfoApeTag"  = "no";  then AC_DEFINE(MEDIAINFO_APETAG_NO)  fi; if test "$MediaInfoApeTag"  = "yes"; then AC_DEFINE(MEDIAINFO_APETAG_YES)  fi
 if test "$MediaInfoc2pa"    = "no";  then AC_DEFINE(MEDIAINFO_C2PA_NO)    fi; if test "$MediaInfoC2pa"    = "yes"; then AC_DEFINE(MEDIAINFO_C2PA_YES)    fi
@@ -1255,6 +1257,7 @@ Mcho "Skm    " "$MediaInfoSkm"
 Mcho "Swf    " "$MediaInfoSwf"
 Mcho "Tlv    " "$MediaInfoTlv"
 Mcho "Tsp    " "$MediaInfoTsp"
+Mcho "Ty     " "$MediaInfoTy"
 Mcho "Wm     " "$MediaInfoWm"
 Mcho "ApeTag " "$MediaInfoApeTag"
 Mcho "C2pa   " "$MediaInfoC2pa"

@@ -90,6 +90,9 @@
 #if defined(MEDIAINFO_TLV_YES)
     #include "MediaInfo/Multiple/File_Tlv.h"
 #endif
+#if defined(MEDIAINFO_TY_YES)
+    #include "MediaInfo/Multiple/File_Ty.h"
+#endif
 #if defined(MEDIAINFO_MPEG4_YES)
     #include "MediaInfo/Multiple/File_Mpeg4.h"
 #endif
@@ -553,6 +556,9 @@ File__MultipleParsing::File__MultipleParsing()
     #endif
     #if defined(MEDIAINFO_TLV_YES)
         Parser.push_back(new File_Tlv());
+    #endif
+    #if defined(MEDIAINFO_TY_YES)
+        Parser.push_back(new File_Ty());
     #endif
     #if defined(MEDIAINFO_MPEG4_YES)
         Parser.push_back(new File_Mpeg4());
