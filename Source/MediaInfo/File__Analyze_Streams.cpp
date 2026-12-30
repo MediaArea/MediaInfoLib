@@ -705,7 +705,6 @@ struct masteringdisplaycolorvolume_values
     const char* Name;
     int16u Values[8]; // G, B, R, W pairs (x values then y values)
 };
-static const int8u MasteringDisplayColorVolume_Values_Size=4;
 static const masteringdisplaycolorvolume_values MasteringDisplayColorVolume_Values[] =
 {
     {"BT.709",                 {15000, 30000,  7500,  3000, 32000, 16500, 15635, 16450}},
@@ -713,6 +712,7 @@ static const masteringdisplaycolorvolume_values MasteringDisplayColorVolume_Valu
     {"DCI P3",                 {13250, 34500,  7500,  3000, 34000, 16000, 15700, 17550}},
     {"Display P3",             {13250, 34500,  7500,  3000, 34000, 16000, 15635, 16450}},
 };
+static const size_t MasteringDisplayColorVolume_Values_Size=sizeof(MasteringDisplayColorVolume_Values)/sizeof(*MasteringDisplayColorVolume_Values);
 std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8])
 {
     //Reordering to RGB
@@ -734,7 +734,7 @@ std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8])
         R=2;
     }
 
-    for (int8u i=0; i<MasteringDisplayColorVolume_Values_Size; i++)
+    for (size_t i=0; i<MasteringDisplayColorVolume_Values_Size; i++)
     {
         bool IsNok=false;
         for (int8u j=0; j<2; j++)
