@@ -2219,17 +2219,22 @@ void File_Exif::Header_Parse()
         return;
     }
 
-    //Thumbnail
-    if (currentIFD == Kind_ParsingThumbnail) {
-        Header_Fill_Code(0xFFFFFFFF, "Thumbnail");
-        Header_Fill_Size(Buffer_Size - Buffer_Offset);
-        return;
-    }
-
-    //Nikon Preview Image
-    if (currentIFD == Kind_ParsingNikonPreview) {
-        Header_Fill_Code(0xFFFFFFFF, "Nikon Makernote Preview Image");
-        Header_Fill_Size(Buffer_Size - Buffer_Offset);
+    //Thumbnail or Nikon Preview Image
+    if (currentIFD == Kind_ParsingThumbnail || currentIFD == Kind_ParsingNikonPreview) {
+        int64u Size = Buffer_Size - Buffer_Offset;
+        const auto Infos_Image_It = Infos.find(currentIFD == Kind_ParsingThumbnail ? Kind_IFD1 : Kind_NikonPreview);
+        if (Infos_Image_It != Infos.end()) {
+            const auto Length_It = Infos_Image_It->second.find(IFD0::JPEGInterchangeFormatLength);
+            if (Length_It != Infos_Image_It->second.end() && Length_It->second.size() == 1) {
+                int64u Length = Length_It->second.at(0).To_int32u();
+                int64u Available = IsSub ? Size : File_Size - (File_Offset + Buffer_Offset); //A sub-parser has all the data it can have
+                if (Length) {
+                    Size = Length < Available ? Length : Available;
+                }
+            }
+        }
+        Header_Fill_Code(0xFFFFFFFF, currentIFD == Kind_ParsingThumbnail ? "Thumbnail" : "Nikon Makernote Preview Image");
+        Header_Fill_Size(Size);
         return;
     }
 
