@@ -18,6 +18,7 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
 #include <bitset>
+#include <set>
 #include <memory>
 //---------------------------------------------------------------------------
 
@@ -626,6 +627,8 @@ private :
         }
     };
     std::vector<seek>   Segment_Seeks;
+    std::set<int64u>    Segment_SeekHead_Followed; //For Tracks not listed in the first SeekHead
+    bool                Segment_SeekHead_IsFollowing{};
     int64u              Segment_Seeks_JumpFrom{(int64u)-1}; //End of the content parsed before the jump after the first pass
     int64u              Segment_Seeks_RunBegin{(int64u)-1}; //Start of the content parsed sequentially since the last jump
     int64u              Segment_Seeks_ParsedFrom{(int64u)-1}; //Start of the content already parsed up to the end of the segment

@@ -2072,10 +2072,22 @@ void File_Mk::Header_Parse()
                 Fill(Stream_General, 0, General_IsStreamable, "No");
                 Element_DoNotShow();
                 IsParsingSegmentTrack_SeekBackTo=File_Offset+Buffer_Offset;
+                SegmentTrack_Offset_End=0; //No more the end of a SeekHead
 
                 JumpTo(Segment_Seeks[Pos].SeekPosition);
                 break;
             }
+        if (File_GoTo==(int64u)-1)
+            for (const auto& Seek : Segment_Seeks)
+                if (Seek.SeekID==Elements::Segment_SeekHead && Seek.SeekPosition>File_Offset+Buffer_Offset && Seek.SeekPosition<File_Size && Segment_SeekHead_Followed.size()<16 && Segment_SeekHead_Followed.insert(Seek.SeekPosition).second) //Each SeekHead only once, with a limit for crafted files (else quadratic time)
+                {
+                    //Tracks may be listed only in a SeekHead at the end (e.g. moved by mkvpropedit), parsing it first
+                    Segment_SeekHead_IsFollowing=true;
+                    Element_DoNotShow();
+                    IsParsingSegmentTrack_SeekBackTo=File_Offset+Buffer_Offset;
+                    JumpTo(Seek.SeekPosition);
+                    break;
+                }
         if (File_GoTo==(int64u)-1)
             JumpTo(Segment_Offset_End);
         return;
@@ -2084,9 +2096,8 @@ void File_Mk::Header_Parse()
     //Is Tracks already parsed?
     if (Element_Level==3 && Name==Elements::Segment_Tracks && SegmentTrack_Offset_End==File_Offset+Buffer_Offset+Element_Offset+Size)
     {
-        //This element was already parsed, skipping it
-        JumpTo(SegmentTrack_Offset_End);
-        Element_DoNotShow();
+        //This element was already parsed, skipping it as if it is Void so the end of the content is still detected if it is the last element
+        Header_Fill_Code(Elements::Void, "Void");
         SegmentTrack_Offset_End=0;
         return;
     }
@@ -2576,7 +2587,7 @@ void File_Mk::Data_Parse()
 
     if (IsParsingSegmentTrack_SeekBackTo && File_Offset+Buffer_Offset+Element_Offset==SegmentTrack_Offset_End) //TODO: implement check at end of an element
     {
-        while (Element_Level>(size_t)(Element_Offset==Element_Size?2:1))
+        while (Element_Level>(size_t)(Element_WantNextLevel?1:2)) //A list (e.g. FileData) stays open after its parsing, one more level to close
             Element_End0();
         GoTo(IsParsingSegmentTrack_SeekBackTo);
         IsParsingSegmentTrack_SeekBackTo=0;
@@ -2586,7 +2597,7 @@ void File_Mk::Data_Parse()
     if (Probe_IsWaitingForCues && Segment_Cues_End && File_Offset+Buffer_Offset+Element_Offset==Segment_Cues_End)
     {
         Probe_IsWaitingForCues=false;
-        while (Element_Level>(size_t)(Element_Offset==Element_Size?2:1))
+        while (Element_Level>(size_t)(Element_WantNextLevel?1:2)) //A list (e.g. FileData) stays open after its parsing, one more level to close
             Element_End0();
         Probe_Start(Probe_CueClusterPos<Probe_WindowEnd?Probe_CueClusterPos:Probe_WindowBegin, Segment_Cues_End);
     }
@@ -2602,7 +2613,7 @@ void File_Mk::Data_Parse()
                 Segment_Seeks_RunBegin=Seek.SeekPosition;
         if (Segment_Seeks_RunBegin!=(int64u)-1 || Position!=Segment_Offset_End)
         {
-            while (Element_Level>(size_t)(Element_Offset==Element_Size?2:1))
+            while (Element_Level>(size_t)(Element_WantNextLevel?1:2)) //A list (e.g. FileData) stays open after its parsing, one more level to close
                 Element_End0();
             JumpTo(Segment_Seeks_RunBegin!=(int64u)-1?Segment_Seeks_RunBegin:Segment_Offset_End);
         }
@@ -2999,6 +3010,8 @@ void File_Mk::Segment()
     Segment_Tracks_Count=0;
     Segment_Tracks_SeekBack_Attempted=false;
     Segment_Seeks.clear();
+    Segment_SeekHead_Followed.clear();
+    Segment_SeekHead_IsFollowing=false;
 
     #if MEDIAINFO_TRACE
         Trace_Segment_Cluster_Count=0;
@@ -3881,6 +3894,14 @@ void File_Mk::Segment_Info_WritingApp()
 //---------------------------------------------------------------------------
 void File_Mk::Segment_SeekHead()
 {
+    //SeekHead parsed for finding Tracks, going back to the first cluster at its end
+    if (Segment_SeekHead_IsFollowing)
+    {
+        Segment_SeekHead_IsFollowing=false; //Only once, else endless loop if Tracks is damaged
+        SegmentTrack_Offset_End=File_Offset+Buffer_Offset+Element_TotalSize_Get(); //Reusing the seek back of Tracks
+        Segment_Tracks_SeekBack_Attempted=false;
+    }
+
     #if MEDIAINFO_TRACE
         Trace_Segment_SeekHead_Seek_Count=0;
     #endif // MEDIAINFO_TRACE
