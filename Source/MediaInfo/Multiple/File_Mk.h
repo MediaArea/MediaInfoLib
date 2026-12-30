@@ -410,6 +410,8 @@ private :
         size_t                  Field_Count_InThisBlock_Other{}; //Count of parsed frames of blocks holding a frame picture or several fields
         int32u                  AvgBytesPerSec; //Only used by x_MS/* codecIDs
         float32                 DisplayAspectRatio;
+        bool                    DisplayWidth_IsSet{};
+        bool                    DisplayHeight_IsSet{};
         float64                 FrameRate;
         bool                    Searching_Payload;
         bool                    Searching_TimeStamps;
