@@ -237,6 +237,7 @@ private :
 
     //Temp
     int64u Data_Size = 0;
+    int64u Primary_Size = 0; //Size of the primary image from the multi-picture index, in a container
     int8u APPE_Adobe0_transform = 0;
     bool  APP0_JFIF_Parsed = false;
     bool  SOS_SOD_Parsed = false;
