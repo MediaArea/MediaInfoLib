@@ -702,16 +702,16 @@ void File__Analyze::Get_MasteringDisplayColorVolume(std::string &MasteringDispla
 #if defined(MEDIAINFO_APV_YES) || defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_ICC_YES) || defined(MEDIAINFO_JPEGXL_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_MPEGPS_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_MXF_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_T35_YES) || defined(MEDIAINFO_VVC_YES)
 struct masteringdisplaycolorvolume_values
 {
-    int8u Code; //ISO code
+    const char* Name;
     int16u Values[8]; // G, B, R, W pairs (x values then y values)
 };
 static const int8u MasteringDisplayColorVolume_Values_Size=4;
 static const masteringdisplaycolorvolume_values MasteringDisplayColorVolume_Values[] =
 {
-    { 1, {15000, 30000,  7500,  3000, 32000, 16500, 15635, 16450}}, // BT.709
-    { 9, { 8500, 39850,  6550,  2300, 35400, 14600, 15635, 16450}}, // BT.2020
-    {11, {13250, 34500,  7500,  3000, 34000, 16000, 15700, 17550}}, // DCI P3
-    {12, {13250, 34500,  7500,  3000, 34000, 16000, 15635, 16450}}, // Display P3
+    {"BT.709",                 {15000, 30000,  7500,  3000, 32000, 16500, 15635, 16450}},
+    {"BT.2020",                { 8500, 39850,  6550,  2300, 35400, 14600, 15635, 16450}},
+    {"DCI P3",                 {13250, 34500,  7500,  3000, 34000, 16000, 15700, 17550}},
+    {"Display P3",             {13250, 34500,  7500,  3000, 34000, 16000, 15635, 16450}},
 };
 std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8])
 {
@@ -734,26 +734,25 @@ std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8])
         R=2;
     }
 
-    int8u Code;
     for (int8u i=0; i<MasteringDisplayColorVolume_Values_Size; i++)
     {
-        Code=MasteringDisplayColorVolume_Values[i].Code;
+        bool IsNok=false;
         for (int8u j=0; j<2; j++)
         {
             // +/- 0.0005 (3 digits after comma)
             if (Values[G*2+j]<MasteringDisplayColorVolume_Values[i].Values[0*2+j]-25 || (Values[G*2+j]>=MasteringDisplayColorVolume_Values[i].Values[0*2+j]+25))
-                Code=0;
+                IsNok=true;
             if (Values[B*2+j]<MasteringDisplayColorVolume_Values[i].Values[1*2+j]-25 || (Values[B*2+j]>=MasteringDisplayColorVolume_Values[i].Values[1*2+j]+25))
-                Code=0;
+                IsNok=true;
             if (Values[R*2+j]<MasteringDisplayColorVolume_Values[i].Values[2*2+j]-25 || (Values[R*2+j]>=MasteringDisplayColorVolume_Values[i].Values[2*2+j]+25))
-                Code=0;
+                IsNok=true;
             // +/- 0.00005 (4 digits after comma)
             if (Values[3*2+j]<MasteringDisplayColorVolume_Values[i].Values[3*2+j]-2 || (Values[3*2+j]>=MasteringDisplayColorVolume_Values[i].Values[3*2+j]+3))
-                Code=0;
+                IsNok=true;
         }
 
-        if (Code)
-            return Mpegv_colour_primaries(Code);
+        if (!IsNok)
+            return MasteringDisplayColorVolume_Values[i].Name;
     }
 
     return       string("R: x=")+To_Text(((float64)Values[R*2  ])/50000, 6)
