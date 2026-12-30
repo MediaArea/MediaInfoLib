@@ -295,11 +295,8 @@ void File_Aac::Streams_Finish()
     {
         if (FrameSize_Max>FrameSize_Min*1.02)
         {
-            Fill(Stream_Audio, 0, Audio_BitRate_Mode, "VBR", Unlimited, true, true);
             if (Config->ParseSpeed>=1.0)
             {
-                Fill(Stream_Audio, 0, Audio_BitRate_Minimum, ((float64)FrameSize_Min)/frame_length*Frequency_b*8, 0);
-                Fill(Stream_Audio, 0, Audio_BitRate_Maximum, ((float64)FrameSize_Max)/frame_length*Frequency_b*8, 0);
                 Fill(Stream_Audio, 0, Audio_SamplingCount, Frame_Count*frame_length);
                 Fill(Stream_Audio, 0, Audio_Duration, (Variant(Frame_Count)*frame_length*1000/Frequency_b).WithDecimals(0));
             }
@@ -341,6 +338,22 @@ void File_Aac::Streams_Finish()
 
     if (Mode==Mode_ADTS && !ChannelCount_Temp && ChannelPos_Temp && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Channel_s_))
         Fill(Stream_Audio, 0, Audio_Channel_s_, ChannelPos_Temp);
+
+    //Bit rate mode
+    bool BitRate_IsVariable;
+    if (Retrieve_Value(Stream_Audio, 0, Audio_Format).Text_Contains("AAC"))
+        BitRate_IsVariable=BitRate_Windows.IsVbr(Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int32u()); //The size of the frames varies also with a constant bit rate (bit reservoir)
+    else
+        BitRate_IsVariable=FrameSize_Max>FrameSize_Min*1.02;
+    if (BitRate_IsVariable && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate_Mode))
+    {
+        Fill(Stream_Audio, 0, Audio_BitRate_Mode, "VBR");
+        if (Config->ParseSpeed>=1.0 && FrameSize_Max)
+        {
+            Fill(Stream_Audio, 0, Audio_BitRate_Minimum, ((float64)FrameSize_Min)/frame_length*Frequency_b*8, 0);
+            Fill(Stream_Audio, 0, Audio_BitRate_Maximum, ((float64)FrameSize_Max)/frame_length*Frequency_b*8, 0);
+        }
+    }
 
     #if MEDIAINFO_CONFORMANCE
         if (audioObjectType==42 && !ConformanceFlags) {
@@ -569,6 +582,7 @@ void File_Aac::Read_Buffer_Continue_payload()
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
             Frame_Count_NotParsedIncluded++;
         Element_Info1(To_Text(Frame_Count));
+        BitRate_Windows.Add(Element_Offset, (int32u)(Frequency_b/frame_length));
 
         //Filling
         if (!Status[IsAccepted])
@@ -603,6 +617,7 @@ void File_Aac::Read_Buffer_Unsynched()
     NotZero_Offset=(int64u)-1;
     FrameSize_Total=0;
     LastFrame_End=(int64u)-1;
+    BitRate_Windows.Restart();
 }
 
 //***************************************************************************
@@ -1143,6 +1158,8 @@ void File_Aac::Data_Parse()
             FrameSize_Min=FrameSize;
         if (FrameSize_Max<FrameSize)
             FrameSize_Max=FrameSize;
+        for (int16u i=0; i<Frames; i++)
+            BitRate_Windows.Add(FrameSize, (int32u)(Frequency_b/frame_length));
     }
 
     FILLING_BEGIN();

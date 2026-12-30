@@ -1975,6 +1975,7 @@ void File_Flv::audio_AAC(int8u PacketType_plus1)
                     {
                         Stream[Stream_Audio].Parser=new File_Aac;
                         ((File_Aac*)Stream[Stream_Audio].Parser)->Mode=File_Aac::Mode_AudioSpecificConfig;
+                        Stream[Stream_Audio].Parser->FrameIsAlwaysComplete=true;
                         Open_Buffer_Init(Stream[Stream_Audio].Parser);
                     }
 
@@ -2012,7 +2013,8 @@ void File_Flv::audio_AAC(int8u PacketType_plus1)
                 {
                     Open_Buffer_Continue(Stream[Stream_Audio].Parser);
 
-                    Stream[Stream_Audio].Parser->Open_Buffer_Unsynch();
+                    if (Config->ParseSpeed<1.0)
+                        Stream[Stream_Audio].Parser->Open_Buffer_Unsynch(); //Next frames are not parsed
                 }
                 else
                     Skip_XX(Element_Size-Element_Offset,        "Decoder config is missing");

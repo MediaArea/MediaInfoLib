@@ -31,6 +31,9 @@
 #if defined(MEDIAINFO_MPEGPS_YES)
     #include "MediaInfo/Multiple/File_MpegPs.h"
 #endif
+#if defined(MEDIAINFO_AAC_YES)
+    #include "MediaInfo/Audio/File_Aac.h"
+#endif
 #if defined(MEDIAINFO_PCM_YES)
     #include "MediaInfo/Audio/File_Pcm.h"
 #endif
@@ -1308,7 +1311,12 @@ void File_Mpeg4::Streams_Finish()
                                 ++NextStream;
                             }
                         }
+                        Variant BitRate_Mode;
+                        if (StreamKind_Last==Stream_Audio)
+                            BitRate_Mode=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate_Mode);
                         Merge(*Temp->second.Parsers[0], StreamKind_Last, Parser_StreamPos, StreamPos_Last);
+                        if (!BitRate_Mode.empty() && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format).Text_Contains("AAC"))
+                            Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Mode, BitRate_Mode, true); //The one of the container has priority
                         string Parser_ID=Temp->second.Parsers[0]->Retrieve_Value(StreamKind_Last, Parser_StreamPos, General_ID).To_UTF8();
                         if (!Parser_ID.empty())
                         {
@@ -1617,6 +1625,20 @@ void File_Mpeg4::Streams_Finish()
                         Size_Max=Temp->second.stsz_Total[Pos];
                 }
 
+                #if defined(MEDIAINFO_AAC_YES)
+                if (Size_Min*(1.005+0.005)<Size_Max && StreamKind_Last==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format).Text_Contains("AAC"))
+                {
+                    //The size of the frames varies also with a constant bit rate (bit reservoir)
+                    const int32u SamplesPerFrame=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame).To_int32u();
+                    const int32u FramesPerSecond=SamplesPerFrame?(Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int32u()/SamplesPerFrame):0;
+                    aac_bitrate_windows BitRate_Windows;
+                    for (const auto Size : Temp->second.stsz_Total)
+                        BitRate_Windows.Add(Size, FramesPerSecond);
+                    if (BitRate_Windows.IsVbr(Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_).To_int32u()))
+                        Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Mode, "VBR");
+                }
+                else
+                #endif //defined(MEDIAINFO_AAC_YES)
                 if (Size_Min*(1.005+0.005)<Size_Max)
                     Fill(StreamKind_Last, StreamPos_Last, "BitRate_Mode", "VBR");
                 else
