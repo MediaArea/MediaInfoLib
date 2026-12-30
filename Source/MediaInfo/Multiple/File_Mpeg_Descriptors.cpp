@@ -3868,10 +3868,15 @@ void File_Mpeg_Descriptors::Descriptor_81()
     if (Element_Offset==Element_Size) return;
     BS_Begin();
     Get_S1 (7, textlen,                                         "textlen");
-    Get_S1 (1, text_code,                                       "text_code"); Param_Info1C((text_code), "Unicode");
+    Get_S1 (1, text_code,                                       "text_code"); Param_Info1(text_code?"ISO-8859-1":"UTF-16");
     BS_End();
     if (textlen)
-        Get_Local(textlen, Text,                                "text");
+    {
+        if (text_code)
+            Get_ISO_8859_1(textlen, Text,                       "text");
+        else
+            Get_UTF16B(textlen, Text,                           "text");
+    }
 
     //Parsing
     if (Element_Offset==Element_Size) return;
@@ -4416,7 +4421,7 @@ void File_Mpeg_Descriptors::ATSC_multiple_string_structure(string &Value, const 
                 case 0x00 :
                             switch (mode)
                             {
-                                case 0x00 : Get_Local(number_bytes, segment, "string"); break;
+                                case 0x00 : Get_ISO_8859_1(number_bytes, segment, "string"); break; //Unicode characters 0x00 to 0xFF
                                 case 0x3F : Get_UTF16B(number_bytes, segment, "string"); break;
                                 default   : Skip_XX(number_bytes, "Unknown");
                                             segment="(Encoded with mode=0x"+To_Text(mode, 16)+')';

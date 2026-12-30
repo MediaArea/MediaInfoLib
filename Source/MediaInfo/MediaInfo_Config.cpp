@@ -1176,7 +1176,7 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
 
         if (NewValue_Lower=="csv")
             Trace_Format_Set(Trace_Format_CSV);
-        else if (NewValue_Lower=="xml" || NewValue_Lower=="MAXML")
+        else if (NewValue_Lower=="xml" || NewValue_Lower=="maxml")
             Trace_Format_Set(Trace_Format_XML);
         else if (NewValue_Lower=="micro_xml")
             Trace_Format_Set(Trace_Format_MICRO_XML);
@@ -1189,6 +1189,8 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
         switch (Trace_Format_Get())
         {
             case Trace_Format_CSV : return "CSV";
+            case Trace_Format_XML : return "XML";
+            case Trace_Format_MICRO_XML : return "MICRO_XML";
             default : return "Tree";
         }
     }
@@ -1428,12 +1430,12 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
     }
     if (Option_Lower=="mpegts_maximumscanduration")
     {
-        MpegTs_MaximumScanDuration_Set(float64_int64s(Variant(Text).To_float64()*1000000000));
+        MpegTs_MaximumScanDuration_Set(Text=="-1"?(int64u)-1:float64_int64s(Variant(Text).To_float64()*1000000000));
         return std::string();
     }
     if (Option_Lower=="mpegts_maximumscanduration_get")
     {
-        return MpegTs_MaximumScanDuration_Get()==(int64u)-1?std::string("-1"):To_Text(MpegTs_MaximumOffset_Get());
+        return MpegTs_MaximumScanDuration_Get()==(int64u)-1?std::string("-1"):To_Text(((float64)(int64s)MpegTs_MaximumScanDuration_Get())/1000000000, 9); //In seconds, as the option
     }
     if (Option_Lower=="mpegts_forcestreamdisplay")
     {
@@ -1743,7 +1745,7 @@ std::string MediaInfo_Config::Option (const char* Option, const std::string &Val
             return "Libcurl support is disabled due to compilation options";
         #endif // defined(MEDIAINFO_LIBCURL_YES)
     }
-    if (Option_Lower=="ssl_certificateFormat")
+    if (Option_Lower=="ssl_certificateformat")
     {
         #if defined(MEDIAINFO_LIBCURL_YES)
             Ssl_CertificateFormat_Set(Value);
@@ -4330,7 +4332,8 @@ void MediaInfo_Config::Log_Send (int8u Type, int8u Severity, int32u MessageCode,
     Event.MessageCode=MessageCode;
     Event.Reserved4=(int32u)-1;
     const wstring MessageU=Variant(Message).To_Unicode();
-    const string MessageA=Variant::To_Ztring(Message).To_Local();
+    const string MessageA=Variant(MessageU).To_UTF8(); //Always valid, e.g. with bytes received from a server
+    Event.MessageString=MessageU.c_str();
     Event.MessageStringU=MessageU.c_str();
     Event.MessageStringA=MessageA.c_str();
     Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));

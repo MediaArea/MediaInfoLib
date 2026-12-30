@@ -218,7 +218,7 @@ std::string Export_Finish(std::string& Text);
 std::string To_XML (Node& Cur_Node, const int& Level, bool Print_Header=false, bool Indent=true);
 std::string To_JSON (Node& Cur_Node, const int& Level, bool Print_Header=false, bool Indent=true, bool Carriage_Returns=true);
 
-bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMetadata, const std::string& ExternalMetaDataConfig, const std::vector<std::string>& Parents, const std::string& PlaceHolder, Node* Main, Node* MI_Info);
+bool ExternalMetadata(const std::string& FileName, const std::string& ExternalMetadata, const std::string& ExternalMetaDataConfig, const std::vector<std::string>& Parents, const std::string& PlaceHolder, Node* Main, Node** MI_Info); //*MI_Info is set to NULL if the node is put in Main
 
 //Inform_HideEnvironment option: fields filled from the file system or from the library version, not from the file content
 bool Field_IsEnvironment(MediaInfo_Internal& MI, stream_t StreamKind, size_t Parameter);

@@ -256,6 +256,8 @@ namespace MediaInfo_Debug_MediaInfo_Internal
                     Debug_Output_Pos_Sizes[Pos]=new File(); \
                     Debug_Output_Pos_Pointer.resize(Pos+1); \
                     Debug_Output_Pos_Pointer[Pos]=(void*)Variant(Text_SubString(Value, "memory://", ":")).To_int64u(); \
+                    Debug_Output_Value_Stream[Debug_Output_Pos_Pointer[Pos]]; /*Created, it is filled only for the known outputs*/ \
+                    Debug_Output_Value_Sizes[Debug_Output_Pos_Pointer[Pos]]; \
                 } \
             } \
             EXECUTE_STRING(_VALUE, _DEBUGB) \
@@ -273,7 +275,7 @@ namespace MediaInfo_Debug_MediaInfo_Internal
             map<void*, File>::iterator F_Stream=Debug_Output_Value_Stream.find(ValueH); \
             if (F_Stream!=Debug_Output_Value_Stream.end()) \
             { \
-                map<void*, File>::iterator F_Sizes=Debug_Output_Value_Stream.find(ValueH); \
+                map<void*, File>::iterator F_Sizes=Debug_Output_Value_Sizes.find(ValueH); \
                 if (!F_Stream->second.Opened_Get()) \
                 { \
                     Debug_Create(F_Stream->second, Debug_Name(this)+".Output."+To_Text((size_t)ValueH, 16)+".Stream"); \
@@ -1305,14 +1307,7 @@ void MediaInfo_Internal::Entry()
         #else //MEDIAINFO_LIBMMS_YES
             {
             #if MEDIAINFO_EVENTS
-                struct MediaInfo_Event_Log_0 Event;
-                Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_Log, 0);
-                Event.Type=0xC0;
-                Event.Severity=0xFF;
-                Event.MessageCode=0;
-                Event.MessageStringU=L"Libmms cupport is disabled due to compilation options";
-                Event.MessageStringA="Libmms cupport is disabled due to compilation options";
-                MediaInfoLib::Config.Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "Libmms support is disabled due to compilation options");
             #endif //MEDIAINFO_EVENTS
             }
         #endif //MEDIAINFO_LIBMMS_YES
@@ -1339,14 +1334,7 @@ void MediaInfo_Internal::Entry()
         #else //MEDIAINFO_LIBCURL_YES
             {
             #if MEDIAINFO_EVENTS
-                struct MediaInfo_Event_Log_0 Event;
-                Event.EventCode=MediaInfo_EventCode_Create(MediaInfo_Parser_None, MediaInfo_Event_Log, 0);
-                Event.Type=0xC0;
-                Event.Severity=0xFF;
-                Event.MessageCode=0;
-                Event.MessageStringU=L"Libcurl support is disabled due to compilation options";
-                Event.MessageStringA="Libcurl support is disabled due to compilation options";
-                MediaInfoLib::Config.Event_Send((const int8u*)&Event, sizeof(MediaInfo_Event_Log_0));
+                MediaInfoLib::Config.Log_Send(0xC0, 0xFF, 0, "Libcurl support is disabled due to compilation options");
             #endif //MEDIAINFO_EVENTS
             }
         #endif //MEDIAINFO_LIBCURL_YES
@@ -2735,7 +2723,9 @@ std::string MediaInfo_Internal::Option (const char* Option, const std::string &V
         if (OptionLower.find("file_inform_stringpointer") == 0)
         {
             std::vector<MediaInfo_Internal*> Info2(1, this);
+            CS.Leave(); //Inform() locks it
             Inform_Cache = Inform_UTF8(Info2);
+            CS.Enter();
             Variant::UTF8_Surrogates_Replace(Inform_Cache);
             #if MEDIAINFO_COMPRESS
                 if (Value.find("zlib")==0)

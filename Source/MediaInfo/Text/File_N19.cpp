@@ -782,39 +782,33 @@ void File_N19::Data_Parse()
                 if (Row_Pos>=Row_Max)
                     break;
                 wstring Cells=Variant(Line).To_Unicode(); //One item per cell
-                if (Cells.size()>Column_Max)
-                    Cells.resize(Column_Max);
-                const size_t Free=Column_Max-Cells.size();
                 if (JC) //Not unchanged
                 {
                     Cells.erase(0, Cells.find_first_not_of(L' '));
                     const size_t Last=Cells.find_last_not_of(L' ');
                     Cells.resize(Last==wstring::npos?0:(Last+1)); //No overflow of the size, MSVC with /sdl saturates it
                 }
-                const size_t Free_Trimmed=Column_Max-Cells.size();
-
-                size_t Column_Begin, Cells_Begin;
+                if (Cells.size()>Column_Max)
+                    Cells.resize(Column_Max);
+                size_t Column_Begin;
                 switch (JC)
                 {
                     case 0 :    //Unchanged
                     case 1 :    //Left-justified
                                 Column_Begin=0;
-                                Cells_Begin=0;
                                 break;
                     case 2 :    //Centered
-                                Column_Begin=Free/2;
-                                Cells_Begin=Free_Trimmed/2;
+                                Column_Begin=(Column_Max-Cells.size())/2;
                                 break;
                     case 3 :    //Right-justified
-                                Column_Begin=Free;
-                                Cells_Begin=Free_Trimmed;
+                                Column_Begin=Column_Max-Cells.size();
                                 break;
                     default:    //Unknown
-                                Column_Begin=Column_Max;
-                                Cells_Begin=0;
+                                Column_Begin=0;
+                                Cells.clear();
                 }
-                for (size_t Column_Pos=Column_Begin; Column_Pos<Column_Max && Column_Pos-Cells_Begin<Cells.size(); ++Column_Pos)
-                    Row_Values[Row_Pos][Column_Pos]=Cells[Column_Pos-Cells_Begin];
+                for (size_t Cells_Pos=0; Cells_Pos<Cells.size(); ++Cells_Pos)
+                    Row_Values[Row_Pos][Column_Begin+Cells_Pos]=Cells[Cells_Pos];
                 ++Row_Pos;
             }
 
