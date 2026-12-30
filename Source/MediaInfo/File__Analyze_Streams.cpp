@@ -746,8 +746,7 @@ std::string MasteringDisplayColorVolume_Values_Compute(int16u Values[8])
                 IsNok=true;
             if (Values[R*2+j]<MasteringDisplayColorVolume_Values[i].Values[2*2+j]-25 || (Values[R*2+j]>=MasteringDisplayColorVolume_Values[i].Values[2*2+j]+25))
                 IsNok=true;
-            // +/- 0.00005 (4 digits after comma)
-            if (Values[3*2+j]<MasteringDisplayColorVolume_Values[i].Values[3*2+j]-2 || (Values[3*2+j]>=MasteringDisplayColorVolume_Values[i].Values[3*2+j]+3))
+            if (Values[3*2+j]<MasteringDisplayColorVolume_Values[i].Values[3*2+j]-25 || (Values[3*2+j]>=MasteringDisplayColorVolume_Values[i].Values[3*2+j]+25))
                 IsNok=true;
         }
 
