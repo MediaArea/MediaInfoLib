@@ -244,8 +244,6 @@ FFmpeg;Format_AdditionalFeatures;dts-hd ma + dts:x;*XLL X*
 FFmpeg;Format_AdditionalFeatures;dolby digital plus + dolby atmos;JOC*|Dep JOC*
 FFmpeg;Format_AdditionalFeatures;dolby truehd + dolby atmos;*16-ch*
 
-FFmpeg;ScanType;Interlaced;Interlaced|MBAFF
-
 # Names of PSD
 FFmpeg;ColorSpace;RGB;RGB|Indexed
 FFmpeg;ColorSpace;Y;Y|Grayscale|Bitmap|Duotone

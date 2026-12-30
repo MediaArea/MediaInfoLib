@@ -6228,7 +6228,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Mode_Original, (*Stream)[Stream_Video][StreamPos_To][Video_FrameRate_Mode].To_UTF8(), true);
             Fill(Stream_Video, StreamPos_To, Video_FrameRate_Mode, FrameRate_Mode_Temp, true);
         }
-        if (!ScanType_Temp.empty() && (!ScanType_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType)) && !(ScanType_Temp=="Interlaced" && Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType)=="MBAFF")))
+        if (!ScanType_Temp.empty() && !ScanType_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_ScanType)))
         {
             Fill(Stream_Video, StreamPos_To, Video_ScanType_Original, (*Stream)[Stream_Video][StreamPos_To][Video_ScanType].To_UTF8(), true);
             Fill(Stream_Video, StreamPos_To, Video_ScanType, ScanType_Temp, true);

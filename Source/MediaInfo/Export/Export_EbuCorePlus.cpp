@@ -859,8 +859,6 @@ void Transform_Video(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos, si
     string ScanType=MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8();
     if (!ScanType.empty())
     {
-        if (ScanType=="MBAFF")
-            ScanType="Interlaced";
         ScanType=Text_LowerCase(ScanType);
         Track->String("ec:scanningFormat", ScanType);
     }
@@ -915,7 +913,7 @@ void Transform_Video(jnode* Parent, MediaInfo_Internal& MI, size_t StreamPos, si
     {
         Boolean_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_Format_Settings_CABAC, "mi:CABAC");
         if (!ScanType.empty())
-            Track->Boolean("mi:MBAFF", MI.Retrieve(Stream_Video, StreamPos, Video_ScanType)=="MBAFF");
+            Track->Boolean("mi:MBAFF", MI.Retrieve(Stream_Video, StreamPos, Video_Format_Settings_PictureStructure)=="MBAFF");
     }
     Number_IfNotEmpty(Track, MI, Stream_Video, StreamPos, Video_StreamSize, "mi:StreamSize");
     Hashes(Track, MI, Stream_Video, StreamPos);

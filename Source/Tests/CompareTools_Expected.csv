@@ -192,7 +192,7 @@ mov/frag-recording-negative-cts.mov;ExifTool;;Duration|OverallBitRate;;;;;ExifTo
 ;FFmpeg;Video;FrameCount;-;;General.Format=APV|AV1|AVC|AVS Video|Dirac|HEVC|MPEG-4 Visual|VC-3|VVC;;MediaInfo shows the count of frames of a raw stream only if it is read up to its end, and not for all the formats
 FM1_BT_B.h264|FM1_FT_E.264|FM2_SVA_?.264;FFmpeg;;FrameCount;;;;;FFmpeg splits the pictures of AVC with the arbitrary order of slices
 intra_refresh.h264;FFmpeg;;FrameCount;;;;;MediaInfo does not count the frames before the first intra frame
-;FFmpeg;Video;FrameCount;;;General.Format=AVC|HEVC|VVC & ScanType=Interlaced|MBAFF;;MediaInfo counts the frames, FFmpeg counts each field of a raw stream
+;FFmpeg;Video;FrameCount;;;General.Format=AVC|HEVC|VVC & ScanType=Interlaced;;MediaInfo counts the frames, FFmpeg counts each field of a raw stream
 ;FFmpeg;;OverallBitRate;;;Format=DTS;;MediaInfo shows the value of the DTS-HD header, FFmpeg computes it from the size of the file
 ;FFmpeg;Video;BitRate;;;Format=DV;;MediaInfo shows the bit rate of the video part only, FFmpeg shows the one of the whole DV frames
 avi/rgb565-24bit.avi|h264/ref_10.avi|iv32/OPENINGH.avi|lagarith/lagarith-1.3.27-black-frames-and-off-by-ones.avi|mjpeg/ajpg_sample.avi|mjpeg/mjpeg_field_order.avi|spv1/bunny.avi|vqc/samp1.avi;FFmpeg;;FrameCount|BitRate;;;;;FFmpeg ignores the empty chunks of AVI, each of them repeats the previous frame
@@ -271,7 +271,7 @@ mkv/prores_bz2.mkv;FFmpeg;Video;ScanType|ScanOrder|colour_*|transfer_characteris
 mxf/C0023S01.mxf;FFmpeg;Video;ChromaSubsampling;-;;;;The header of the MPEG-4 Visual stream is only in the MXF metadata, not parsed by MediaInfo
 mxf/opatom_essencegroup_alpha_raw.mxf;FFmpeg;Video;ColorSpace;A;Y;;;Alpha channel in a private format of Avid
 *.pmp;FFmpeg;;;-;;;;MediaInfo parses only the header of PMP
-;FFmpeg;Video;ScanOrder;-;TFF;Format=AVC & ScanType=MBAFF;;The order of the fields is not in the stream, FFmpeg shows its default value
+;FFmpeg;Video;ScanOrder;-;TFF;Format=AVC & Format_Settings_PictureStructure=MBAFF;;The order of the fields is not in the stream, FFmpeg shows its default value
 CVSE2_Sony_B.jsv|CVSE3_Sony_H.jsv|PPH10I4_Panasonic_A.264|PPH10I5_Panasonic_A.264|PPH422I4_Panasonic_A.264|PPH422I5_Panasonic_A.264;FFmpeg;Video;ScanType|ScanOrder;Progressive|-;Interlaced|TFF;;;The stream has only frames, without indication of an interlaced content (or with pic_struct values incompatible with frame_mbs_only_flag)
 hevc/paired_fields.hevc;FFmpeg;Video;ScanType;Interlaced;Progressive;;;The pictures are fields (pic_struct)
 mpeg2/sony-ct3.bs|mpegts/pmtchange.ts;FFmpeg;Video;ScanType|ScanOrder;-;;;;Progressive and interlaced frames are mixed, or there is no complete frame, MediaInfo does not show a scan type

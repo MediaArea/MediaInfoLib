@@ -12562,7 +12562,7 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             {
                 // Do not trust frame layout info for JP2k 0 a 1, the jp2k parser needs to decide because all is possible (frame layout interlaced of frame, 1 or 2 codestreams per frame)
             }
-            else if (!ScanType.empty() && (ScanType!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType).To_UTF8() && !(Descriptor->second.Is_Interlaced() && Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType)=="MBAFF")))
+            else if (!ScanType.empty() && ScanType!=Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType).To_UTF8())
             {
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_ScanType));
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType, ScanType, true);
@@ -13459,7 +13459,7 @@ File_Mxf::conformance_errors File_Mxf::CompliantWith_ArdZdf (size_t Profile_Pos,
             Fields.push_back({Video_FrameRate, {to_string(EditRate)+".000"}});
             if (IsInterlaced)
             {
-                Fields.push_back({Video_ScanType, Family==ArdZdf_HDF02?vector<string>{"Interlaced", "MBAFF"}:vector<string>{"Interlaced"}});
+                Fields.push_back({Video_ScanType, {"Interlaced"}});
                 Fields.push_back({Video_ScanOrder, Family==ArdZdf_HDF02?vector<string>{"TFF", ""}:vector<string>{Family==ArdZdf_SDF02?"BFF":"TFF"}}); //AVC field order may be unknown in the bitstream (e.g. MBAFF without picture timing), Field Dominance is checked in the descriptor
             }
             else

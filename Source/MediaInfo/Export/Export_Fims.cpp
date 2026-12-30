@@ -559,7 +559,7 @@ string Fims_Transform_Video(string &ToReturn, MediaInfo_Internal &MI, size_t Str
     //technicalAttributeBoolean - Format_Settings_MBAFF
     if (MI.Retrieve(Stream_Video, StreamPos, Video_Format)=="AVC" && !MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).empty())
     {
-        ToReturn+="\t\t\t\t\t<bms:technicalAttribute formatLabel=\"boolean\" typeLabel=\"MBAFF\">"+string(MI.Retrieve(Stream_Video, StreamPos, Video_ScanType)=="MBAFF"?"true":"false")+"</bms:technicalAttribute>\n";
+        ToReturn+="\t\t\t\t\t<bms:technicalAttribute formatLabel=\"boolean\" typeLabel=\"MBAFF\">"+string(MI.Retrieve(Stream_Video, StreamPos, Video_Format_Settings_PictureStructure)=="MBAFF"?"true":"false")+"</bms:technicalAttribute>\n";
     }
 
     //technicalAttributeBoolean - FpaPass
@@ -725,10 +725,7 @@ string Fims_Transform_Video(string &ToReturn, MediaInfo_Internal &MI, size_t Str
     //scanningFormat
     if (!MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).empty())
     {
-        string ScanType=MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8();
-        if (ScanType=="MBAFF")
-            ScanType="Interlaced";
-        ScanType=Text_LowerCase(ScanType);
+        const string ScanType=Text_LowerCase(MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8());
         ToReturn+="\t\t\t\t\t<bms:scanningFormat>"+Fims_XML_Encode(ScanType)+"</bms:scanningFormat>\n";
      }
 
