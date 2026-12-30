@@ -3170,6 +3170,8 @@ void File_MpegTs::Read_Buffer_SegmentChange()
 //---------------------------------------------------------------------------
 void File_MpegTs::Data_Parse()
 {
+    complete_stream::stream* const Stream=Complete_Stream->Streams[pid]; //The same one during the whole packet
+
     //Counting
     Frame_Count++;
 
@@ -3185,21 +3187,21 @@ void File_MpegTs::Data_Parse()
     }
 
     #if MEDIAINFO_DUPLICATE
-        if (Complete_Stream->Streams[pid]->ShouldDuplicate)
+        if (Stream->ShouldDuplicate)
             File__Duplicate_Write();
     #endif //MEDIAINFO_DUPLICATE
 
     //Parsing
-    if (!Complete_Stream->Streams[pid]->Searching_Payload_Start
-     && !Complete_Stream->Streams[pid]->Searching_Payload_Continue
+    if (!Stream->Searching_Payload_Start
+     && !Stream->Searching_Payload_Continue
      #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-         && !Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start
-         && !Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_End
+         && !Stream->Searching_ParserTimeStamp_Start
+         && !Stream->Searching_ParserTimeStamp_End
      #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
      )
         Skip_XX(Element_Size,                                   "data");
     else
-        switch (Complete_Stream->Streams[pid]->Kind)
+        switch (Stream->Kind)
         {
             case complete_stream::stream::pes : PES(); break;
             case complete_stream::stream::psi : PSI(); break;
@@ -3225,28 +3227,31 @@ void File_MpegTs::Data_Parse()
 //---------------------------------------------------------------------------
 void File_MpegTs::PES()
 {
+    complete_stream::stream* const Stream=Complete_Stream->Streams[pid]; //The same one during the whole packet
+
     //Info
-    DETAILS_INFO(if (Complete_Stream->transport_stream_id_IsValid) Element_Info1(Mpeg_Psi_stream_type_Info(Complete_Stream->Streams[pid]->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[0]].registration_format_identifier));)
+    DETAILS_INFO(if (Complete_Stream->transport_stream_id_IsValid) Element_Info1(Mpeg_Psi_stream_type_Info(Stream->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier));)
 
     //Demux
     #if MEDIAINFO_DEMUX
         Element_Code=pid;
-        Demux(Buffer+Buffer_Offset, (size_t)Element_Size, ContentType_MainStream);
+        if (Config_Demux)
+            Demux(Buffer+Buffer_Offset, (size_t)Element_Size, ContentType_MainStream);
     #endif //MEDIAINFO_DEMUX
 
     //Exists
-    if (!Complete_Stream->Streams[pid]->IsRegistered)
+    if (!Stream->IsRegistered)
     {
-        Complete_Stream->Streams[pid]->IsRegistered=true;
-        for (size_t Pos=0; Pos<Complete_Stream->Streams[pid]->program_numbers.size(); Pos++)
-            if (!Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[Pos]].IsRegistered)
+        Stream->IsRegistered=true;
+        for (size_t Pos=0; Pos<Stream->program_numbers.size(); Pos++)
+            if (!Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[Pos]].IsRegistered)
             {
-                Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[Pos]].Update_Needed_IsRegistered=true;
+                Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[Pos]].Update_Needed_IsRegistered=true;
 
-                Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[Pos]].IsRegistered=true;
+                Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[Pos]].IsRegistered=true;
             }
 
-        Complete_Stream->Streams[pid]->IsUpdated_IsRegistered=true;
+        Stream->IsUpdated_IsRegistered=true;
         Complete_Stream->PES_PIDs.insert(pid);
 
         Status[IsUpdated]=true;
@@ -3256,20 +3261,20 @@ void File_MpegTs::PES()
     //Case of encrypted streams
     if (transport_scrambling_control)
     {
-        if (!Complete_Stream->Streams[pid]->Searching_Payload_Continue)
-            Complete_Stream->Streams[pid]->Searching_Payload_Continue_Set(true); //In order to count the packets
+        if (!Stream->Searching_Payload_Continue)
+            Stream->Searching_Payload_Continue_Set(true); //In order to count the packets
 
-        if (Complete_Stream->Streams[pid]->Scrambled_Count>16)
+        if (Stream->Scrambled_Count>16)
         {
             //Don't need anymore
-            Complete_Stream->Streams[pid]->Searching_Payload_Start_Set(false);
-            Complete_Stream->Streams[pid]->Searching_Payload_Continue_Set(false);
+            Stream->Searching_Payload_Start_Set(false);
+            Stream->Searching_Payload_Continue_Set(false);
             #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-                Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start_Set(false);
+                Stream->Searching_ParserTimeStamp_Start_Set(false);
             #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-            if (!Complete_Stream->Streams[pid]->IsParsed && Complete_Stream->Streams_NotParsedCount)
+            if (!Stream->IsParsed && Complete_Stream->Streams_NotParsedCount)
             {
-                Complete_Stream->Streams[pid]->IsParsed=true;
+                Stream->IsParsed=true;
                 Complete_Stream->Streams_NotParsedCount--;
             }
         }
@@ -3277,11 +3282,11 @@ void File_MpegTs::PES()
 
         return;
     }
-    else if (Complete_Stream->Streams[pid]->Scrambled_Count)
-        Complete_Stream->Streams[pid]->Scrambled_Count--;
+    else if (Stream->Scrambled_Count)
+        Stream->Scrambled_Count--;
 
     //Parser creation
-    if (Complete_Stream->Streams[pid]->Parser==NULL)
+    if (Stream->Parser==NULL)
     {
         //Waiting for first payload_unit_start_indicator
         if (!payload_unit_start_indicator)
@@ -3292,22 +3297,22 @@ void File_MpegTs::PES()
 
         //If unknown stream_type
         if (Complete_Stream->transport_stream_id_IsValid
-         && Mpeg_Psi_stream_type_StreamKind(Complete_Stream->Streams[pid]->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[0]].registration_format_identifier)==Stream_Max
-         && Complete_Stream->Streams[pid]->stream_type!=0x06 //Exception for private data
-         && Complete_Stream->Streams[pid]->stream_type!=0x12 //Exception for SL-packetized stream, the format is in the IOD
-         && Complete_Stream->Streams[pid]->stream_type<=0x7F //Exception for private data
-         && Mpeg_Descriptors_registration_format_identifier_StreamKind(Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[0]].registration_format_identifier)==Stream_Max //From Descriptor
+         && Mpeg_Psi_stream_type_StreamKind(Stream->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier)==Stream_Max
+         && Stream->stream_type!=0x06 //Exception for private data
+         && Stream->stream_type!=0x12 //Exception for SL-packetized stream, the format is in the IOD
+         && Stream->stream_type<=0x7F //Exception for private data
+         && Mpeg_Descriptors_registration_format_identifier_StreamKind(Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier)==Stream_Max //From Descriptor
          && Config->File_MpegTs_stream_type_Trust_Get())
         {
-            Complete_Stream->Streams[pid]->Searching_Payload_Start_Set(false);
-            Complete_Stream->Streams[pid]->Searching_Payload_Continue_Set(false);
+            Stream->Searching_Payload_Start_Set(false);
+            Stream->Searching_Payload_Continue_Set(false);
             #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-                Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start_Set(false);
-                Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_End_Set(false);
+                Stream->Searching_ParserTimeStamp_Start_Set(false);
+                Stream->Searching_ParserTimeStamp_End_Set(false);
             #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-            if (!Complete_Stream->Streams[pid]->IsParsed && Complete_Stream->Streams_NotParsedCount)
+            if (!Stream->IsParsed && Complete_Stream->Streams_NotParsedCount)
             {
-                Complete_Stream->Streams[pid]->IsParsed=true;
+                Stream->IsParsed=true;
                 Complete_Stream->Streams_NotParsedCount--;
             }
             return;
@@ -3315,197 +3320,203 @@ void File_MpegTs::PES()
 
         //Allocating an handle if needed
         #if defined(MEDIAINFO_MPEGPS_YES)
-            Complete_Stream->Streams[pid]->Parser=new File_MpegPs;
+            Stream->Parser=new File_MpegPs;
             #if MEDIAINFO_SEEK
                 if (Unsynch_Frame_Counts.find(pid)!=Unsynch_Frame_Counts.end())
                 {
-                    ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->Unsynch_Frame_Count_Temp=Unsynch_Frame_Counts[pid];
+                    ((File_MpegPs*)Stream->Parser)->Unsynch_Frame_Count_Temp=Unsynch_Frame_Counts[pid];
                     Unsynch_Frame_Counts.erase(pid);
                 }
             #endif //MEDIAINFO_SEEK
             #if MEDIAINFO_DEMUX
                 if (Config_Demux)
                 {
-                    if (Complete_Stream->Streams[pid]->stream_type==0x20 && Complete_Stream->Streams[pid]->SubStream_pid)
+                    if (Stream->stream_type==0x20 && Stream->SubStream_pid)
                     {
                         //Creating the demux buffer
-                        ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->SubStream_Demux=new File_MpegPs::demux;
+                        ((File_MpegPs*)Stream->Parser)->SubStream_Demux=new File_MpegPs::demux;
                         //If main parser is already created, associating the new demux buffer
-                        if (Complete_Stream->Streams[Complete_Stream->Streams[pid]->SubStream_pid]->Parser)
-                            ((File_MpegPs*)Complete_Stream->Streams[Complete_Stream->Streams[pid]->SubStream_pid]->Parser)->SubStream_Demux=((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->SubStream_Demux;
+                        if (Complete_Stream->Streams[Stream->SubStream_pid]->Parser)
+                            ((File_MpegPs*)Complete_Stream->Streams[Stream->SubStream_pid]->Parser)->SubStream_Demux=((File_MpegPs*)Stream->Parser)->SubStream_Demux;
                     }
-                    if (Complete_Stream->Streams[pid]->stream_type!=0x20 && Complete_Stream->Streams[pid]->SubStream_pid && (File_MpegPs*)Complete_Stream->Streams[Complete_Stream->Streams[pid]->SubStream_pid]->Parser)
+                    if (Stream->stream_type!=0x20 && Stream->SubStream_pid && (File_MpegPs*)Complete_Stream->Streams[Stream->SubStream_pid]->Parser)
                     {
                         //If SubStream parser is already created, associating the SubStream demux buffer
-                        ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->SubStream_Demux=((File_MpegPs*)Complete_Stream->Streams[Complete_Stream->Streams[pid]->SubStream_pid]->Parser)->SubStream_Demux;
+                        ((File_MpegPs*)Stream->Parser)->SubStream_Demux=((File_MpegPs*)Complete_Stream->Streams[Stream->SubStream_pid]->Parser)->SubStream_Demux;
                     }
                 }
             #endif //MEDIAINFO_DEMUX
             #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
                 if (FromAribStdB24B37)
-                    ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FromAribStdB24B37=true;
+                    ((File_MpegPs*)Stream->Parser)->FromAribStdB24B37=true;
             #endif //defined(MEDIAINFO_ARIBSTDB24B37_YES)
             #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
                 if (Searching_TimeStamp_Start)
-                    Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start_Set(true);
-                ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->Searching_TimeStamp_Start=Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start;
+                    Stream->Searching_ParserTimeStamp_Start_Set(true);
+                ((File_MpegPs*)Stream->Parser)->Searching_TimeStamp_Start=Stream->Searching_ParserTimeStamp_Start;
             #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-            ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FromTS=true;
+            ((File_MpegPs*)Stream->Parser)->FromTS=true;
             if (Config->File_MpegTs_stream_type_Trust_Get())
-                ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FromTS_stream_type=Complete_Stream->Streams[pid]->stream_type;
-            ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FromTS_descriptor_tag=Complete_Stream->Streams[pid]->descriptor_tag;
-            if (!Complete_Stream->Streams[pid]->program_numbers.empty())
-                ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FromTS_program_format_identifier=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[0]].registration_format_identifier;
-            ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FromTS_format_identifier=Complete_Stream->Streams[pid]->registration_format_identifier;
-            ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->MPEG_Version=2;
-            complete_stream::transport_stream::iod_ess::iterator IOD_ES=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.find(Complete_Stream->Streams[pid]->FMC_ES_ID);
+                ((File_MpegPs*)Stream->Parser)->FromTS_stream_type=Stream->stream_type;
+            ((File_MpegPs*)Stream->Parser)->FromTS_descriptor_tag=Stream->descriptor_tag;
+            if (!Stream->program_numbers.empty())
+                ((File_MpegPs*)Stream->Parser)->FromTS_program_format_identifier=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier;
+            ((File_MpegPs*)Stream->Parser)->FromTS_format_identifier=Stream->registration_format_identifier;
+            ((File_MpegPs*)Stream->Parser)->MPEG_Version=2;
+            complete_stream::transport_stream::iod_ess::iterator IOD_ES=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.find(Stream->FMC_ES_ID);
             if (IOD_ES!=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].IOD_ESs.end())
             {
                 #ifdef MEDIAINFO_MPEG4_YES
-                    ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->ParserFromTs=IOD_ES->second.Parser; IOD_ES->second.Parser=NULL;
-                    ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->SLConfig=IOD_ES->second.SLConfig; IOD_ES->second.SLConfig=NULL;
+                    ((File_MpegPs*)Stream->Parser)->ParserFromTs=IOD_ES->second.Parser; IOD_ES->second.Parser=NULL;
+                    ((File_MpegPs*)Stream->Parser)->SLConfig=IOD_ES->second.SLConfig; IOD_ES->second.SLConfig=NULL;
                 #endif
             }
             #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-                Complete_Stream->Streams[pid]->Parser->ShouldContinueParsing=true;
+                Stream->Parser->ShouldContinueParsing=true;
             #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-            Complete_Stream->Streams[pid]->Searching_Payload_Continue_Set(true);
+            Stream->Searching_Payload_Continue_Set(true);
         #else
             //Filling
-            Complete_Stream->Streams[pid]->Parser=new File_Unknown();
+            Stream->Parser=new File_Unknown();
         #endif
-        Complete_Stream->Streams[pid]->Parser->CA_system_ID_MustSkipSlices=Complete_Stream->Streams[pid]->CA_system_ID_MustSkipSlices;
+        Stream->Parser->CA_system_ID_MustSkipSlices=Stream->CA_system_ID_MustSkipSlices;
         #if MEDIAINFO_IBIUSAGE
             if (Ibi.Streams[pid]==NULL)
                 Ibi.Streams[pid]=new ibi::stream;
-            Complete_Stream->Streams[pid]->Parser->IbiStream=Ibi.Streams[pid];
+            Stream->Parser->IbiStream=Ibi.Streams[pid];
         #endif //MEDIAINFO_IBIUSAGE
-        Open_Buffer_Init(Complete_Stream->Streams[pid]->Parser);
+        Open_Buffer_Init(Stream->Parser);
     }
 
     //If unsynched, waiting for first payload_unit_start_indicator
-    if (!Complete_Stream->Streams[pid]->Parser->Synched && !payload_unit_start_indicator)
+    if (!Stream->Parser->Synched && !payload_unit_start_indicator)
     {
         Element_DoNotShow(); //We don't want to show this item because there is no interessant info
         return; //This is not the start of the PES
     }
 
     //Parsing
-    if (Complete_Stream->Streams[pid]->Kind==complete_stream::stream::pes && Complete_Stream->Streams[pid]->IsPCR)
-        ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->FrameInfo.PCR=Complete_Stream->Streams[pid]->TimeStamp_End==(int64u)-1?(int64u)-1:Complete_Stream->Streams[pid]->TimeStamp_End*1000/27; //27 MHz
+    if (Stream->Kind==complete_stream::stream::pes && Stream->IsPCR)
+        ((File_MpegPs*)Stream->Parser)->FrameInfo.PCR=Stream->TimeStamp_End==(int64u)-1?(int64u)-1:Stream->TimeStamp_End*1000/27; //27 MHz
+
+    //Programs of this stream, 1 search per packet
+    complete_stream::transport_stream* Transport_Stream=nullptr;
+    complete_stream::transport_stream::program* Program=nullptr; //The first one
+    if (!Stream->program_numbers.empty())
+    {
+        Transport_Stream=&Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id];
+        Program=&Transport_Stream->Programs[Stream->program_numbers[0]];
+    }
+
     #if MEDIAINFO_IBIUSAGE
-        if (Complete_Stream->transport_stream_id!=(int16u)-1 && !Complete_Stream->Streams[pid]->program_numbers.empty())
+        if (Complete_Stream->transport_stream_id!=(int16u)-1 && Program)
         {
-            int16u Program_PID=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[0]].pid;
-            Complete_Stream->Streams[pid]->Parser->Ibi_SynchronizationOffset_Current=Complete_Stream->Streams[Program_PID]->Ibi_SynchronizationOffset_BeginOfFrame;
-            if (Complete_Stream->Streams[pid]->Parser->Ibi_SynchronizationOffset_Current==(int64u)-1)
+            Stream->Parser->Ibi_SynchronizationOffset_Current=Complete_Stream->Streams[Program->pid]->Ibi_SynchronizationOffset_BeginOfFrame;
+            if (Stream->Parser->Ibi_SynchronizationOffset_Current==(int64u)-1)
                 return; //Not yet synchronized
         }
         else
-            Complete_Stream->Streams[pid]->Parser->Ibi_SynchronizationOffset_Current=File_Offset+Buffer_Offset-Header_Size;
+            Stream->Parser->Ibi_SynchronizationOffset_Current=File_Offset+Buffer_Offset-Header_Size;
     #endif //MEDIAINFO_IBIUSAGE
 
     #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
         if (FromAribStdB24B37)
-            Complete_Stream->Streams[pid]->Parser->FrameInfo=FrameInfo;
+            Stream->Parser->FrameInfo=FrameInfo;
     #endif //defined(MEDIAINFO_ARIBSTDB24B37_YES)
 
     //EIA-608/EIA-708 descriptors
     #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
-        Complete_Stream->Streams[pid]->Parser->ServiceDescriptors=NULL;
-        if (Complete_Stream->Streams[pid]->ServiceDescriptors_IsPresent)
-            Complete_Stream->Streams[pid]->Parser->ServiceDescriptors=&Complete_Stream->Streams[pid]->ServiceDescriptors;
-        if (Complete_Stream->Streams[pid]->Parser->ServiceDescriptors==NULL)
+        auto& ServiceDescriptors_Parser=Stream->Parser->ServiceDescriptors;
+        ServiceDescriptors_Parser=Stream->ServiceDescriptors_IsPresent?&Stream->ServiceDescriptors:NULL;
+        const size_t Programs_Size=Stream->program_numbers.size();
+        for (size_t ProgramPos=0; !ServiceDescriptors_Parser && ProgramPos<Programs_Size; ++ProgramPos)
+            ServiceDescriptors_Parser=(ProgramPos?Transport_Stream->Programs[Stream->program_numbers[ProgramPos]]:*Program).ServiceDescriptors;
+        if (!ServiceDescriptors_Parser && !Complete_Stream->Sources.empty())
         {
-            for (size_t ProgramPos=0; ProgramPos<Complete_Stream->Streams[pid]->program_numbers.size(); ++ProgramPos)
+            for (size_t ProgramPos=0; ProgramPos<Programs_Size; ++ProgramPos)
             {
-                Complete_Stream->Streams[pid]->Parser->ServiceDescriptors=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[ProgramPos]].ServiceDescriptors;
-                if (Complete_Stream->Streams[pid]->Parser->ServiceDescriptors)
-                    break;
-            }
-        }
-        if (Complete_Stream->Streams[pid]->Parser->ServiceDescriptors==NULL)
-        {
-            for (size_t ProgramPos=0; ProgramPos<Complete_Stream->Streams[pid]->program_numbers.size(); ++ProgramPos)
-                if (Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[ProgramPos]].source_id_IsValid)
+                const auto& Program_Current=ProgramPos?Transport_Stream->Programs[Stream->program_numbers[ProgramPos]]:*Program;
+                if (Program_Current.source_id_IsValid)
                 {
-                    int16u source_id=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[ProgramPos]].source_id;
-                    complete_stream::sources::iterator Source=Complete_Stream->Sources.find(source_id);
+                    complete_stream::sources::iterator Source=Complete_Stream->Sources.find(Program_Current.source_id);
                     if (Source!=Complete_Stream->Sources.end())
                         for (complete_stream::source::atsc_epg_blocks::iterator ATSC_EPG_Block=Source->second.ATSC_EPG_Blocks.begin(); ATSC_EPG_Block!=Source->second.ATSC_EPG_Blocks.end(); ++ATSC_EPG_Block)
                             for (complete_stream::source::atsc_epg_block::events::iterator Event=ATSC_EPG_Block->second.Events.begin(); Event!=ATSC_EPG_Block->second.Events.end(); ++Event)
                                 if (Event->second.ServiceDescriptors)
                                 {
-                                    Complete_Stream->Streams[pid]->Parser->ServiceDescriptors=Event->second.ServiceDescriptors;
+                                    ServiceDescriptors_Parser=Event->second.ServiceDescriptors;
                                     break;
                                 }
                 }
+            }
         }
-        if (Complete_Stream->Streams[pid]->Parser->ServiceDescriptors==NULL)
-            Complete_Stream->Streams[pid]->Parser->ServiceDescriptors=&Complete_Stream->Streams[pid]->ServiceDescriptors; //Default to empty descriptor present in order to say descriptor info is supported
+        if (!ServiceDescriptors_Parser)
+            ServiceDescriptors_Parser=&Stream->ServiceDescriptors; //Default to empty descriptor present in order to say descriptor info is supported
     #endif
 
     //Teletext descriptors
     #if defined(MEDIAINFO_TELETEXT_YES)
-        Complete_Stream->Streams[pid]->Parser->Teletexts=&Complete_Stream->Streams[pid]->Teletexts;
+        Stream->Parser->Teletexts=&Stream->Teletexts;
     #endif
 
-    Open_Buffer_Continue(Complete_Stream->Streams[pid]->Parser);
+    Open_Buffer_Continue(Stream->Parser);
     PES_Parse_Finish();
 }
 
 //---------------------------------------------------------------------------
 void File_MpegTs::PES_Parse_Finish()
 {
+    complete_stream::stream* const Stream=Complete_Stream->Streams[pid]; //The same one during the whole packet
+
     //Test if parsing of headers is OK
-    if (NoPatPmt && !Status[IsAccepted] && Complete_Stream->Streams[pid]->Parser->Status[IsAccepted])
+    if (NoPatPmt && !Status[IsAccepted] && Stream->Parser->Status[IsAccepted])
         Accept("MPEG-TS");
 
-    if (Complete_Stream->Streams[pid]->Parser->Status[IsUpdated])
+    if (Stream->Parser->Status[IsUpdated])
     {
-        Complete_Stream->Streams[pid]->Parser->Status[IsUpdated]=false;
-        Complete_Stream->Streams[pid]->IsUpdated_Info=true;
-        for (size_t Pos=0; Pos<Complete_Stream->Streams[pid]->program_numbers.size(); Pos++)
-            Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Complete_Stream->Streams[pid]->program_numbers[Pos]].Update_Needed_IsRegistered=true;
+        Stream->Parser->Status[IsUpdated]=false;
+        Stream->IsUpdated_Info=true;
+        for (size_t Pos=0; Pos<Stream->program_numbers.size(); Pos++)
+            Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[Pos]].Update_Needed_IsRegistered=true;
 
         Status[IsUpdated]=true;
         Status[User_19]=true;
     }
 
     #if defined(MEDIAINFO_MPEGPS_YES) && defined(MEDIAINFO_MPEGTS_PESTIMESTAMP_YES)
-        if (Complete_Stream->Streams[pid]->Kind==complete_stream::stream::pes
+        if (Stream->Kind==complete_stream::stream::pes
          && MpegTs_JumpTo_Begin+MpegTs_JumpTo_End>File_Size
-         && !Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_End
-         && ((File_MpegPs*)Complete_Stream->Streams[pid]->Parser)->HasTimeStamps)
+         && !Stream->Searching_ParserTimeStamp_End
+         && ((File_MpegPs*)Stream->Parser)->HasTimeStamps)
         {
-            Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start_Set(false);
-            Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_End_Set(true);
+            Stream->Searching_ParserTimeStamp_Start_Set(false);
+            Stream->Searching_ParserTimeStamp_End_Set(true);
         }
     #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
 
     //Need anymore?
-    if (Complete_Stream->Streams[pid]->Parser->Status[IsFilled]
-     || Complete_Stream->Streams[pid]->Parser->Status[IsFinished])
+    if (Stream->Parser->Status[IsFilled]
+     || Stream->Parser->Status[IsFinished])
     {
-        if ((Complete_Stream->Streams[pid]->Searching_Payload_Start || Complete_Stream->Streams[pid]->Searching_Payload_Continue) && Config->ParseSpeed<1 && MpegTs_JumpTo_End)
+        if ((Stream->Searching_Payload_Start || Stream->Searching_Payload_Continue) && Config->ParseSpeed<1 && MpegTs_JumpTo_End)
         {
             if (Config->File_StopSubStreamAfterFilled_Get())
             {
-                Complete_Stream->Streams[pid]->Searching_Payload_Start_Set(false);
-                Complete_Stream->Streams[pid]->Searching_Payload_Continue_Set(false);
+                Stream->Searching_Payload_Start_Set(false);
+                Stream->Searching_Payload_Continue_Set(false);
             }
-            if (!Complete_Stream->Streams[pid]->IsParsed && Complete_Stream->Streams_NotParsedCount)
+            if (!Stream->IsParsed && Complete_Stream->Streams_NotParsedCount)
             {
-                Complete_Stream->Streams[pid]->IsParsed=true;
+                Stream->IsParsed=true;
                 Complete_Stream->Streams_NotParsedCount--;
             }
         }
         #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-            if (Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start)
-                Complete_Stream->Streams[pid]->Searching_ParserTimeStamp_Start_Set(false);
+            if (Stream->Searching_ParserTimeStamp_Start)
+                Stream->Searching_ParserTimeStamp_Start_Set(false);
         #else //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
             if (Config->ParseSpeed<1.0)
-                Finish(Complete_Stream->Streams[pid]->Parser);
+                Finish(Stream->Parser);
         #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
     }
 

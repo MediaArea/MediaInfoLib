@@ -31,6 +31,9 @@
 #include "ThirdParty/TimeCode/TimeCode.h"
 #include <cstring>
 #include <algorithm>
+#if defined(__SSE2__) || defined(_M_X64)
+    #include <emmintrin.h>
+#endif
 using namespace std;
 using namespace tinyxml2;
 #if MEDIAINFO_EVENTS
@@ -1330,6 +1333,25 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
         File_GoTo=(int64u)-1;
     }
 
+    //Still the same element (e.g. a slice in a lot of small container packets), its header is not parsed again
+    if (Buffer_Offset_Temp && !Buffer_Offset && Buffer_Temp_Size
+     && IsSub && Synched && MustSynchronize && !Element_Level && Element[0].WaitForMoreData
+     && !FrameIsAlwaysComplete && !MustParseTheHeaderFile && !SubStream_IsEnding
+     && File_Offset+Buffer_Size<File_Size && Buffer_Size>=Buffer_MinimumSize && Buffer_Size<=Buffer_MaximumSize
+     && FrameInfo_Next.DTS==(int64u)-1 && FrameInfo_Next.PTS==(int64u)-1
+     && !Config->IsFinishing
+    #if MEDIAINFO_TRACE
+     && !Trace_Activated
+    #endif //MEDIAINFO_TRACE
+    #if MEDIAINFO_DEMUX
+     && !Config_Demux && !Config->Demux_EventWasSent
+    #endif //MEDIAINFO_DEMUX
+     && Header_Parse_IsWaiting())
+    {
+        Element[0].IsComplete=false;
+        return;
+    }
+
     //Parsing
     if (!IsSub)
     {
@@ -1347,7 +1369,8 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
 
     //Hash
     #if MEDIAINFO_HASH
-        Hash_Fill();
+        if (Hash)
+            Hash_Fill();
     #endif //MEDIAINFO_HASH
 
     //Should parse again?
@@ -1647,7 +1670,11 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
     //Parsing
     Sub->PES_FirstByte_IsAvailable=PES_FirstByte_IsAvailable;
     Sub->PES_FirstByte_Value=PES_FirstByte_Value;
-    if (IsNewPacket && ToAdd_Size)
+    if (IsNewPacket && ToAdd_Size
+    #if MEDIAINFO_DEMUX
+     && Sub->Config_Demux //The offsets are only for the demux events
+    #endif //MEDIAINFO_DEMUX
+       )
     {
         if (Offsets_Stream.empty())
         {
@@ -2364,38 +2391,72 @@ void File__Analyze::Buffer_Clear()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+// Position of the first 0x000001 which is completely in Pos to End, else End
+static size_t Find_0x000001(const int8u* Buffer, size_t Pos, size_t End)
+{
+    #if defined(__SSE2__) || defined(_M_X64)
+        const size_t Pos_Begin=Pos;
+        const __m128i Zero=_mm_setzero_si128();
+        const __m128i One=_mm_set1_epi8(1);
+        for (; Pos+18<=End; Pos+=16) //16 positions at a time
+        {
+            const __m128i Bytes0=_mm_loadu_si128((const __m128i*)(Buffer+Pos));
+            const __m128i Bytes1=_mm_loadu_si128((const __m128i*)(Buffer+Pos+1));
+            const __m128i Bytes2=_mm_loadu_si128((const __m128i*)(Buffer+Pos+2));
+            const __m128i Differences=_mm_or_si128(_mm_or_si128(Bytes0, Bytes1), _mm_xor_si128(Bytes2, One)); //0x00 if this is a start code
+            if (_mm_movemask_epi8(_mm_cmpeq_epi8(Differences, Zero)))
+                break;
+        }
+        if (Pos+3>End)
+            return End;
+        if (Pos+18>End && End-Pos_Begin>=18) //Last positions, with some positions already tested
+        {
+            const __m128i Bytes0=_mm_loadu_si128((const __m128i*)(Buffer+End-18));
+            const __m128i Bytes1=_mm_loadu_si128((const __m128i*)(Buffer+End-17));
+            const __m128i Bytes2=_mm_loadu_si128((const __m128i*)(Buffer+End-16));
+            const __m128i Differences=_mm_or_si128(_mm_or_si128(Bytes0, Bytes1), _mm_xor_si128(Bytes2, One));
+            if (!_mm_movemask_epi8(_mm_cmpeq_epi8(Differences, Zero)))
+                return End;
+        }
+    #else
+        const int64u Low7=0x7F7F7F7F7F7F7F7FULL;
+        for (; Pos+10<=End; Pos+=8) //8 positions at a time
+        {
+            int64u Bytes0, Bytes1, Bytes2;
+            memcpy(&Bytes0, Buffer+Pos, 8);
+            memcpy(&Bytes1, Buffer+Pos+1, 8);
+            memcpy(&Bytes2, Buffer+Pos+2, 8);
+            const int64u Differences=Bytes0|Bytes1|(Bytes2^0x0101010101010101ULL); //0x00 if this is a start code
+            if (~(((Differences&Low7)+Low7)|Differences|Low7)) //0x80 in each byte which is 0x00
+                break;
+        }
+    #endif
+    for (; Pos+3<=End; Pos++)
+        if (!Buffer[Pos] && !Buffer[Pos+1] && Buffer[Pos+2]==0x01)
+            return Pos;
+    return End;
+}
+
+//---------------------------------------------------------------------------
 bool File__Analyze::Synchronize_0x000001(bool NeedFour)
 {
-    constexpr size_t Sync_Pos = 2;
-    constexpr size_t Frame_Size = 3;
-    const size_t Required_Size = Frame_Size + NeedFour;
+    const size_t Required_Size = 3 + NeedFour;
+    if (Buffer_Offset > Buffer_Size || Buffer_Size - Buffer_Offset < Required_Size)
+        return false;
+
     const size_t Buffer_Offset_Begin = Buffer_Offset;
-
-    // Synchronizing
-    while (Buffer_Size - Buffer_Offset >= Required_Size)
+    Buffer_Offset = Find_0x000001(Buffer, Buffer_Offset, Buffer_Size);
+    if (Buffer_Offset >= Buffer_Size)
     {
-        const size_t Candidate_End = Buffer_Size - Frame_Size + 1;
-        const size_t Search_Begin = Buffer_Offset + Sync_Pos;
-        const int8u* Sync = (const int8u*)memchr(Buffer + Search_Begin, 0x01, Buffer_Size - Search_Begin);
-        if (!Sync)
-        {
-            Buffer_Offset = Candidate_End - NeedFour;
-            break;
-        }
-        Buffer_Offset = (size_t)(Sync - Buffer) - Sync_Pos;
-
-        if (Buffer[Buffer_Offset] == 0x00
-            && Buffer[Buffer_Offset + 1] == 0x00)
-        {
-            if (NeedFour && Buffer_Offset > Buffer_Offset_Begin && Buffer[Buffer_Offset - 1] == 0x00)
-                Buffer_Offset--; // Not before the start of the search, else we may come back to an already parsed position and loop forever
-            return true;
-        }
-
-        Buffer_Offset++;
+        Buffer_Offset = Buffer_Size - 2; // The next start code may begin with the 2 last bytes
+        if (NeedFour && (Buffer[Buffer_Size - 1] != 0x01 || Buffer[Buffer_Size - 2] == 0x01))
+            Buffer_Offset--; // Or with a zero_byte before it
+        return false;
     }
 
-    return false;
+    if (NeedFour && Buffer_Offset > Buffer_Offset_Begin && Buffer[Buffer_Offset - 1] == 0x00)
+        Buffer_Offset--; // Not before the start of the search, else we may come back to an already parsed position and loop forever
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -2405,80 +2466,11 @@ bool File__Analyze::Synchronize_0x000001(bool NeedFour)
 // zero runs (e.g. padding) are skipped, and the single 0x00 bytes before the next pair of 0x00 bytes are not tested
 size_t File__Analyze::Search_0x000001(size_t Pos, size_t MinSize)
 {
-    while (Pos+MinSize<=Buffer_Size && CC3(Buffer+Pos)!=0x000001)
-    {
-        if (!Buffer[Pos] && !Buffer[Pos+1] && !Buffer[Pos+2])
-        {
-            // Zero run, positions are tested one by one up to 2 bytes before its end
-            size_t Run_End=Pos+3;
-            for (int64u Word; Run_End+8<=Buffer_Size; Run_End+=8)
-            {
-                memcpy(&Word, Buffer+Run_End, 8);
-                if (Word)
-                    break;
-            }
-            while (Run_End<Buffer_Size && !Buffer[Run_End])
-                Run_End++;
-            size_t Pos_Max=Buffer_Size-MinSize+1; //First position without MinSize bytes from it
-            if (Run_End-2>=Pos_Max)
-                return Pos_Max;
-            Pos=Run_End-2;
-            continue;
-        }
-
-        // Next pair of 0x00 bytes after Pos, 8 positions at a time: the steps below would only test single 0x00 bytes (they can not
-        // begin a start code) before testing the first byte of this pair, whatever their parity. Without pair in the positions
-        // tested 8 at a time, the steps continue from the last position before them with the parity of Pos
-        {
-            const size_t Pos_Max=Buffer_Size-MinSize+1; //First position without MinSize bytes from it
-            const int64u Low7=0x7F7F7F7F7F7F7F7FULL;
-            size_t Pair=Pos+1;
-            while (Pair+8<=Pos_Max) //Pairs beginning at Pair to Pair+7, with MinSize>=3 the 9 bytes are in the buffer
-            {
-                int64u Word0, Word1;
-                memcpy(&Word0, Buffer+Pair, 8);
-                memcpy(&Word1, Buffer+Pair+1, 8);
-                if (~(((Word0&Low7)+Low7)|Word0|Low7) & ~(((Word1&Low7)+Low7)|Word1|Low7)) //0x80 in each byte which is 0x00 in both words
-                    break;
-                Pair+=8;
-            }
-            if (Pair+8<=Pos_Max)
-            {
-                while (Buffer[Pair] || Buffer[Pair+1])
-                    Pair++;
-                Pos=Pair;
-                continue;
-            }
-            if (Pair>Pos+1)
-                Pos=Pair-2-((Pair-Pos)&1);
-        }
-
-        // Next 0x00 at Pos+2 or after, 2 bytes at a time (some steps directly before each memchr(), as 0x00 may be frequent)
-        Pos+=2;
-        for (;;)
-        {
-            for (int Step=0; Step<8 && Pos<Buffer_Size && Buffer[Pos]; Step++)
-                Pos+=2;
-            if (Pos>=Buffer_Size || !Buffer[Pos])
-                break;
-            const int8u* Zero=(const int8u*)memchr(Buffer+Pos, 0x00, Buffer_Size-Pos);
-            if (!Zero)
-            {
-                Pos+=(Buffer_Size-Pos+1)&~((size_t)1);
-                break;
-            }
-            size_t Zero_Pos=(size_t)(Zero-Buffer);
-            if (!((Zero_Pos-Pos)&1))
-            {
-                Pos=Zero_Pos;
-                break;
-            }
-            Pos=Zero_Pos+1;
-        }
-        if (Pos>=Buffer_Size || !Buffer[Pos-1])
-            Pos--;
-    }
-    return Pos;
+    if (Pos+MinSize>Buffer_Size)
+        return Pos;
+    const size_t End=Buffer_Size-MinSize+3; //After the last start code with MinSize bytes from its beginning
+    Pos=Find_0x000001(Buffer, Pos, End);
+    return Pos<End?Pos:(End-2);
 }
 
 //---------------------------------------------------------------------------

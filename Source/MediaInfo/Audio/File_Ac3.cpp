@@ -6249,6 +6249,29 @@ bool File_Ac3::FrameSynchPoint_Test()
 }
 
 //---------------------------------------------------------------------------
+// CRC_16_Table for a byte followed by 0 to 7 zero bytes, for the computing of 8 bytes at a time
+struct crc_16_tables
+{
+    int16u Tables[8][256];
+
+    crc_16_tables()
+    {
+        for (size_t i=0; i<256; i++)
+        {
+            Tables[0][i]=CRC_16_Table[i];
+            for (size_t Pos=1; Pos<8; Pos++)
+                Tables[Pos][i]=(int16u)((Tables[Pos-1][i]<<8)^CRC_16_Table[Tables[Pos-1][i]>>8]);
+        }
+    }
+
+    int16u Compute8(int16u CRC_16, const int8u* Data) const
+    {
+        return Tables[7][(CRC_16>>8)^Data[0]]^Tables[6][(CRC_16&0xFF)^Data[1]]
+              ^Tables[5][Data[2]]^Tables[4][Data[3]]^Tables[3][Data[4]]^Tables[2][Data[5]]^Tables[1][Data[6]]^Tables[0][Data[7]];
+    }
+};
+
+//---------------------------------------------------------------------------
 bool File_Ac3::CRC_Compute(size_t Size)
 {
     //Config
@@ -6279,6 +6302,7 @@ bool File_Ac3::CRC_Compute(size_t Size)
     if (IgnoreCrc)
         return true;
 
+    static const crc_16_tables CRC_16_Tables;
     int16u CRC_16=0x0000;
     const int8u* CRC_16_Buffer=Buffer+Buffer_Offset+2; //After syncword
     const int8u* CRC_16_Buffer_5_8=Buffer+Buffer_Offset+(((Size>>2)+(Size>>4))<<1); //Magic formula to meet 5/8 frame size from Dolby
@@ -6286,6 +6310,14 @@ bool File_Ac3::CRC_Compute(size_t Size)
     const int8u* CRC_16_Buffer_End=Buffer+Buffer_Offset+Size; //End of frame
     while(CRC_16_Buffer<CRC_16_Buffer_End)
     {
+        //8 bytes at a time up to the next byte with a specific handling
+        const int8u* CRC_16_Buffer_Next=bsid>0x09?CRC_16_Buffer_End:((CRC_16_Buffer<CRC_16_Buffer_5_8 && CRC_16_Buffer_5_8<CRC_16_Buffer_EndMinus3)?CRC_16_Buffer_5_8:CRC_16_Buffer_EndMinus3);
+        while (CRC_16_Buffer_Next-CRC_16_Buffer>8)
+        {
+            CRC_16=CRC_16_Tables.Compute8(CRC_16, CRC_16_Buffer);
+            CRC_16_Buffer+=8;
+        }
+
         CRC_16=(CRC_16<<8) ^ CRC_16_Table[(CRC_16>>8)^(*CRC_16_Buffer)];
 
         //CRC bytes inversion

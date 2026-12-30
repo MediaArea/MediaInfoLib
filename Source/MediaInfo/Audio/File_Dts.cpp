@@ -2007,6 +2007,26 @@ bool File_Dts::Synchronize()
     //Synchronizing
     while (Buffer_Offset+6<=Buffer_Size)
     {
+        //Quick test, the first 2 bytes of the sync words are 7FFE, FE7F, 1FFF, FF1F or 6458
+        if (!Save_Buffer)
+        {
+            const int8u* Current=Buffer+Buffer_Offset;
+            const int8u* const End=Buffer+Buffer_Size-5;
+            while (Current<End
+                && (Current[0]!=0xFF || Current[1]!=0x1F)
+                && (Current[0]!=0xFE || Current[1]!=0x7F)
+                && (Current[0]!=0x7F || Current[1]!=0xFE)
+                && (Current[0]!=0x1F || Current[1]!=0xFF)
+                && (Current[0]!=0x64 || Current[1]!=0x58))
+                Current++;
+            if (Current!=Buffer+Buffer_Offset)
+            {
+                Synched=false;
+                Buffer_Offset=Current-Buffer;
+                continue;
+            }
+        }
+
         if (!FrameSynchPoint_Test())
             return false; //Need more data
         if (Synched)

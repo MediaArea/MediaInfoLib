@@ -3935,7 +3935,7 @@ void File_Aac::spectral_data()
                             for (int16u k=sect_sfb_offset[g][sect_start[g][i]]; k<sect_sfb_offset[g][sect_end[g][i]]; k+=(sect_cb[g][i]<5?4:2))
                             {
                                 hcod(sect_cb[g][i],             "sect_cb");
-                                if (!Element_IsOK())
+                                if (!Trusted_Get()) //Very often tested, and a code never waits for more data
                                 {
                                     Skip_BS(Data_BS_Remain(),   "(Problem)");
                                     if (num_window_groups>1)
@@ -4095,15 +4095,83 @@ bool File_Aac::is_noise(size_t group, size_t sfb)
 {
     return (sfb_cb[group][sfb]==13);
 }
+#if MEDIAINFO_TRACE
+    #define AAC_TRACE_ACTIVATED Trace_Activated
+#else //MEDIAINFO_TRACE
+    #define AAC_TRACE_ACTIVATED false
+#endif //MEDIAINFO_TRACE
+
+//---------------------------------------------------------------------------
+// Position in a binary tree after its first bits (up to 8), instead of a test per bit
+struct huffman_first
+{
+    struct item
+    {
+        int16u  Offset;
+        int8u   Bits; //Less than 8 if the code is complete, or if the next bit goes outside of the tree
+    };
+    item Items[0x100];
+
+    template<class T> huffman_first(size_t Size, T Next) //Next(Offset, Bit) returns the next position, or Offset if the code is complete
+    {
+        for (int First=0; First<0x100; First++)
+        {
+            auto& Item=Items[First];
+            Item.Offset=0;
+            Item.Bits=0;
+            while (Item.Bits<8)
+            {
+                const size_t Offset=Next(Item.Offset, (First>>(7-Item.Bits))&1);
+                if (Offset==Item.Offset || Offset>=Size)
+                    break;
+                Item.Offset=(int16u)Offset;
+                Item.Bits++;
+            }
+        }
+    }
+};
+static const huffman_first& huffman_first_sf()
+{
+    static const huffman_first Table(241, [](size_t Offset, int Bit) {return huffman_sf[Offset][1]?(Offset+huffman_sf[Offset][Bit]):Offset;});
+    return Table;
+}
+template<int8u CodeBook> static const huffman_first& huffman_first_binary()
+{
+    static const huffman_first Table(hcb_table_size[CodeBook], [](size_t Offset, int Bit) {return hcb_table[CodeBook][Offset][0]?Offset:(Offset+hcb_table[CodeBook][Offset][1+Bit]);});
+    return Table;
+}
+
 //---------------------------------------------------------------------------
 void File_Aac::hcod_sf(const char* Name)
 {
     #if !MEDIAINFO_TRACE
         (void)Name;
     #endif //MEDIAINFO_TRACE
-    Element_Begin1(Name);
     int16u Pos=0;
 
+    //Without trace, bits are read directly up to the end of the code or of the data
+    if (!AAC_TRACE_ACTIVATED)
+    {
+        if (BS->Remain()>=8)
+        {
+            const auto& First=huffman_first_sf().Items[BS->Peek1(8)];
+            Pos=First.Offset;
+            BS->Skip(First.Bits);
+        }
+        while (huffman_sf[Pos][1] && BS->Remain())
+        {
+            Pos+=huffman_sf[Pos][BS->GetB()?1:0];
+            if (Pos>240)
+            {
+                Skip_BS(Data_BS_Remain(),                       "Error");
+                return;
+            }
+        }
+        if (!huffman_sf[Pos][1])
+            return;
+    }
+
+    Element_Begin1(Name);
     while (huffman_sf[Pos][1])
     {
         bool h;
@@ -4126,6 +4194,31 @@ void File_Aac::hcod_sf(const char* Name)
 //---------------------------------------------------------------------------
 void File_Aac::hcod_2step(int8u CodeBook, int8s* Values, int8u Values_Count)
 {
+    //Without trace and far from the end of the data (a code has less than 32 bits), bits are read directly
+    if (!AAC_TRACE_ACTIVATED && BS->Remain()>=32)
+    {
+        const int8u FirstBits=hcb_2step_Bytes[CodeBook];
+        const auto& First=hcb_2step[CodeBook][BS->Peek1(FirstBits)];
+        size_t Pos_InTable=First.Offset;
+        if (First.Extra)
+        {
+            BS->Skip(FirstBits);
+            Pos_InTable+=BS->Peek1(First.Extra);
+            if (Pos_InTable<hcb_table_size[CodeBook])
+                BS->Skip(hcb_table[CodeBook][Pos_InTable][0]-FirstBits);
+        }
+        else
+            BS->Skip(hcb_table[CodeBook][Pos_InTable][0]);
+        if (Pos_InTable>=hcb_table_size[CodeBook])
+        {
+            Skip_BS(Data_BS_Remain(),                           "Error");
+            return;
+        }
+        for (int8u Pos=0; Pos<Values_Count; Pos++)
+            Values[Pos]=hcb_table[CodeBook][Pos_InTable][Pos+1];
+        return;
+    }
+
     int8u CodeWord;
     int8u ToRead=hcb_2step_Bytes[CodeBook];
     if ((size_t)ToRead>Data_BS_Remain())
@@ -4162,6 +4255,18 @@ void File_Aac::hcod_2step(int8u CodeBook, int8s* Values, int8u Values_Count)
 void File_Aac::hcod_binary(int8u CodeBook, int8s* Values, int8u Values_Count)
 {
     int16u Offset=0;
+    if (!AAC_TRACE_ACTIVATED)
+    {
+        if (BS->Remain()>=8)
+        {
+            const auto& Table=CodeBook==3?huffman_first_binary<3>():CodeBook==5?huffman_first_binary<5>():CodeBook==7?huffman_first_binary<7>():huffman_first_binary<9>();
+            const auto& First=Table.Items[BS->Peek1(8)];
+            Offset=First.Offset;
+            BS->Skip(First.Bits);
+        }
+        while (!hcb_table[CodeBook][Offset][0] && BS->Remain())
+            Offset+=hcb_table[CodeBook][Offset][1+(BS->GetB()?1:0)];
+    }
     while (!hcb_table[CodeBook][Offset][0])
     {
         bool b;
@@ -4280,9 +4385,11 @@ void File_Aac::hcod(int8u sect_cb, const char* Name)
     #if !MEDIAINFO_TRACE
         (void)Name;
     #endif //MEDIAINFO_TRACE
-    int8s Values[4];
+    int8s Values[4]={};
 
-    Element_Begin1(Name);
+    const bool HasElement=AAC_TRACE_ACTIVATED; //Often called, the element is only for the trace
+    if (HasElement)
+        Element_Begin1(Name);
     switch (sect_cb)
     {
         case  1 :
@@ -4305,7 +4412,8 @@ void File_Aac::hcod(int8u sect_cb, const char* Name)
                     hcod_2step(sect_cb, Values, 2);
                     break;
         default:    Trusted_IsNot("(Problem)");
-                    Element_End0();
+                    if (HasElement)
+                        Element_End0();
                     return;
     }
 
@@ -4317,6 +4425,17 @@ void File_Aac::hcod(int8u sect_cb, const char* Name)
         case  6 :
                     break;
         default :   //With sign
+                    if (!HasElement)
+                    {
+                        int8u Count=0;
+                        for (int i=0; i<((sect_cb<5)?4:2); i++)
+                            Count+=Values[i]?1:0;
+                        if (Count<=BS->Remain())
+                            BS->Skip(Count);
+                        else
+                            Skip_BS(Count,                      "signs");
+                        break;
+                    }
                     for(int i=0; i<((sect_cb<5)?4:2); i++)
                         if(Values[i])
                             Skip_SB(                            "sign");
@@ -4347,7 +4466,8 @@ void File_Aac::hcod(int8u sect_cb, const char* Name)
         default: ;
     }
 
-    Element_End0();
+    if (HasElement)
+        Element_End0();
 }
 
 

@@ -472,6 +472,24 @@ std::string Auro_DetectInPcm24Le(const unsigned char* buffer, size_t size, int c
     size_t num_frames = size / frame_bytes;
     if (num_frames < 17) return std::string();
 
+    // A block begins with 16 odd samples, one of them is at a multiple of 16: nothing to detect if there is no such run
+    bool has_run = false;
+    for (size_t fr = 0; !has_run && fr < num_frames; fr += 16) {
+        const unsigned char* frame = buffer + fr * frame_bytes;
+        for (size_t ci = 0; ci < (size_t)channels; ++ci) {
+            const unsigned char* p = frame + 3 * ci;
+            if (!(p[0] & 1)) continue;
+            size_t begin = fr, end = fr + 1;
+            while (begin && fr - begin < 15 && (buffer[(begin - 1) * frame_bytes + 3 * ci] & 1)) begin--;
+            while (end < num_frames && end - begin < 16 && (buffer[end * frame_bytes + 3 * ci] & 1)) end++;
+            if (end - begin >= 16) {
+                has_run = true;
+                break;
+            }
+        }
+    }
+    if (!has_run) return std::string();
+
     const int max_block = 4096;
     const size_t ring_size = (size_t)(max_block + 64);
     std::vector<std::vector<int32_t> > rings((size_t)channels);
