@@ -97,6 +97,16 @@
     #include <locale>
     #include <sstream>
 #endif
+#if __cplusplus>=202002L || (defined(_MSVC_LANG) && _MSVC_LANG>=202002L)
+    #if defined(__has_include)
+        #if __has_include(<bit>)
+            #include <bit>
+            #if defined(__cpp_lib_bitops) && __cpp_lib_bitops>=201907L
+                #define MEDIAINFO_VARIANT_STD_POPCOUNT
+            #endif
+        #endif
+    #endif
+#endif
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -604,7 +614,9 @@ static_assert(__STDCPP_DEFAULT_NEW_ALIGNMENT__>=8, "The tag is in the bits of a 
 //---------------------------------------------------------------------------
 inline int Variant::PopCount(int64u v)
 {
-    #if defined(__GNUC__) || defined(__clang__)
+    #if defined(MEDIAINFO_VARIANT_STD_POPCOUNT)
+        return std::popcount(v);
+    #elif defined(__GNUC__) || defined(__clang__)
         return __builtin_popcountll(v);
     #else
         //No instruction which old processors do not have
