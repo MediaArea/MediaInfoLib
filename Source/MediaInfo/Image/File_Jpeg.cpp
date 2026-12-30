@@ -2883,8 +2883,13 @@ void File_Jpeg::SOS()
     FILLING_BEGIN_PRECISE();
     SOS_SOD_Parsed=true;
     if (Data_Size != (int64u)-1) {
-        Data_Size += IsSub ? (Buffer_Size - (Buffer_Offset + Element_Size)) : (File_Size - (File_Offset + Buffer_Offset + Element_Size));
+        auto End = IsSub ? (int64u)Buffer_Size : (File_Size - File_Offset);
+        if (Primary_Size > Buffer_Offset + Element_Size + 2 && Primary_Size < End && Buffer[Primary_Size - 2] == 0xFF && Buffer[Primary_Size - 1] == 0xD9) {
+            End = Primary_Size; //Followed by the other images of the index
+        }
+        Data_Size += End - (Buffer_Offset + Element_Size);
     }
+    Primary_Size = 0;
     Data_Common();
     if (Interlaced)
     {
@@ -3387,6 +3392,9 @@ void File_Jpeg::APP2_MPF()
                 DependsOn[Entry.DependentImg2EntryNo - 1] = Entry.ImgOffset ? (Offset + Entry.ImgOffset) : 0;
             }
             if (!Entry.ImgOffset) {
+                if (IsSub) {
+                    Primary_Size = Entry.ImgSize;
+                }
                 string Type = Entry.Type();
                 if (!Seek_Items_PrimaryStreamPos) {
                     Fill(StreamKind, 0, "Type", Type);
