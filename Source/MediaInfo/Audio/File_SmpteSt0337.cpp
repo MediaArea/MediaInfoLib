@@ -1126,7 +1126,7 @@ void File_SmpteSt0337::Data_Parse()
     #endif //MEDIAINFO_DEMUX
 
     #if MEDIAINFO_CONFORMANCE
-        const auto Burst_Begin=File_Offset+Buffer_Offset;
+        const auto Burst_Begin=Buffer_TotalBytes+Buffer_Offset;
         const auto Burst_Size=Element_Size;
     #endif //MEDIAINFO_CONFORMANCE
 

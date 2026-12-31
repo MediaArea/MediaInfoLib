@@ -163,6 +163,10 @@ const char* Mk_Video_Colour_Range(int8u range)
 #if defined(MEDIAINFO_PCM_YES)
     #include "MediaInfo/Audio/File_Pcm.h"
 #endif
+#if defined(MEDIAINFO_SMPTEST0337_YES)
+    #include "MediaInfo/Audio/File_SmpteSt0337.h"
+    #include "MediaInfo/Audio/File_ChannelSplitting.h"
+#endif
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Events.h"
 #endif //MEDIAINFO_EVENTS
@@ -1411,7 +1415,7 @@ void File_Mk::Streams_Finish()
             Variant Delay=Variant(Temp->second.TimeCode_Start)*TimecodeScale/1000000;
 
             //From stream format
-            if (Temp->second.Parser && StreamKind_Last==Stream_Audio && Count_Get(Stream_Video)==1 && Temp->second.Parser->Count_Get(Stream_General)>0)
+            if (Temp->second.Parser && !Temp->second.Parser_IsHiddenInPcm && StreamKind_Last==Stream_Audio && Count_Get(Stream_Video)==1 && Temp->second.Parser->Count_Get(Stream_General)>0)
             {
                      if (Temp->second.Parser->Buffer_TotalBytes_FirstSynched==0)
                     ;
@@ -1458,7 +1462,7 @@ void File_Mk::Streams_Finish()
             string Track_ID;
             Variant StreamSave;
             Variant StreamMoreSave;
-            if (Parser_Count>1)
+            if (Parser_Count>1 || (Parser_Count && Temp->second.Parser_IsHiddenInPcm))
             {
                 //Content of the track is for all the streams, content from each stream is preferred
                 Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
@@ -1782,6 +1786,8 @@ void File_Mk::Read_Buffer_Unsynched()
             streamItem->second.PacketCount=0;
         if (streamItem->second.Parser)
             streamItem->second.Parser->Open_Buffer_Unsynch();
+        for (const auto Parser : streamItem->second.Parsers_HiddenInPcm)
+            Parser->Open_Buffer_Unsynch();
     }
 }   
 
@@ -3301,6 +3307,10 @@ void File_Mk::Segment_Cluster()
                 if (Temp->second.Parser_IsAacRaw && Retrieve_Value(Temp->second.StreamKind, Temp->second.StreamPos, Audio_CodecID).To_UTF8().find("A_AAC/")==0)
                     ((File_Aac*)Temp->second.Parser)->Mode=File_Aac::Mode_payload; //In case AudioSpecificConfig is not present
             #endif //MEDIAINFO_AAC_YES
+            #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+                if (Temp->second.Parser && Temp->second.Parser->ParserName=="PCM")
+                    Pcm_HiddenParsers_Create(Temp->first, Temp->second);
+            #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
         }
     }
     Segment_Cluster_Count++;
@@ -3579,6 +3589,11 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             if (Aac_IsCut)
                 ((File_Aac*)streamItem.Parser)->Frame_IsCut=true;
         #endif //MEDIAINFO_AAC_YES
+        #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+            if (Pcm_HiddenParsers_Continue(streamItem))
+                Element_Offset=Element_Size;
+            else
+        #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
             Open_Buffer_Continue(streamItem.Parser, (size_t)(Element_Size-Element_Offset));
         if (streamItem.StreamKind==Stream_Video && streamItem.Parser->Frame_Count_InThisBlock)
         {
@@ -6265,6 +6280,80 @@ void File_Mk::Audio_Manage()
         }
     #endif //MEDIAINFO_PCM_YES
 }
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+void File_Mk::Pcm_HiddenParsers_Create(int64u ID, stream& streamItem)
+{
+    const auto Pcm=(File_Pcm*)streamItem.Parser;
+    if (Pcm->Channels<2 || Pcm->BitDepth>32 || Pcm->SamplingRate!=48000)
+        return;
+    #if MEDIAINFO_DEMUX
+        if (Config->Demux_Unpacketize_Get())
+            return; //Demuxed as PCM
+    #endif //MEDIAINFO_DEMUX
+
+    if (Pcm->Channels==2)
+    {
+        auto Parser=new File_SmpteSt0337;
+        Parser->BitDepth=Pcm->BitDepth;
+        Parser->Aligned=true;
+        streamItem.Parsers_HiddenInPcm.push_back(Parser);
+    }
+    auto Parser=new File_ChannelSplitting;
+    Parser->Codec=Pcm->Codec;
+    Parser->BitDepth=Pcm->BitDepth;
+    Parser->Sign=Pcm->Sign;
+    Parser->Endianness=Pcm->Codec=="A_PCM/INT/BIG"?'B':'L';
+    Parser->Channel_Total=Pcm->Channels;
+    Parser->SamplingRate=48000;
+    streamItem.Parsers_HiddenInPcm.push_back(Parser);
+
+    const auto Element_Code_Save=Element_Code;
+    Element_Code=ID;
+    for (const auto Hidden : streamItem.Parsers_HiddenInPcm)
+    {
+        Hidden->ShouldContinueParsing=true;
+        Open_Buffer_Init(Hidden);
+    }
+    Element_Code=Element_Code_Save;
+}
+
+//---------------------------------------------------------------------------
+// Returns true if the parser of the track is now the one of the hidden stream, the block being already parsed by it
+bool File_Mk::Pcm_HiddenParsers_Continue(stream& streamItem)
+{
+    auto& Parsers=streamItem.Parsers_HiddenInPcm;
+    const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
+    for (size_t Pos=0; Pos<Parsers.size() && !streamItem.Parser->Status[IsAccepted];)
+    {
+        auto Parser=Parsers[Pos];
+        Parser->FrameInfo.PTS=FrameInfo.PTS;
+        if (Frame_Count_NotParsedIncluded)
+            Frame_Count_NotParsedIncluded=Parser->Frame_Count_NotParsedIncluded;
+        Open_Buffer_Continue(Parser, Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
+        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
+        if (Parser->Status[IsAccepted])
+            std::swap(streamItem.Parser, Parsers[Pos]);
+        else if (Parser->Status[IsFinished])
+        {
+            delete Parser;
+            Parsers.erase(Parsers.begin()+Pos);
+        }
+        else
+            Pos++;
+    }
+    if (Parsers.empty() || !streamItem.Parser->Status[IsAccepted])
+        return false;
+
+    //Hidden stream found, or PCM
+    for (const auto Parser : Parsers)
+        delete Parser;
+    Parsers.clear();
+    streamItem.Parser_IsHiddenInPcm=streamItem.Parser->ParserName!="PCM";
+    return streamItem.Parser_IsHiddenInPcm;
+}
+#endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
 
 //---------------------------------------------------------------------------
 void File_Mk::Segment_Tracks_TrackEntry_Video_Colour_MasteringMetadata_Primary(int8u i)

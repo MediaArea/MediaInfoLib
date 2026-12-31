@@ -384,6 +384,8 @@ private :
         int64u                  TrackUID;
         File__Analyze*          Parser;
         bool                    Parser_IsAacRaw{}; //File_Aac for frames without ADTS or LATM framing
+        bool                    Parser_IsHiddenInPcm{}; //Parser is one of Parsers_HiddenInPcm
+        std::vector<File__Analyze*> Parsers_HiddenInPcm; //Tried on a PCM track, together with Parser, until one accepts the stream
         stream_t                StreamKind;
         size_t                  StreamPos;
         size_t                  PacketCount;
@@ -458,6 +460,8 @@ private :
         ~stream()
         {
             delete Parser; //Parser=NULL;
+            for (const auto Hidden : Parsers_HiddenInPcm)
+                delete Hidden;
             delete[] ContentCompSettings_Buffer; //ContentCompSettings_Buffer=NULL;
             for (auto BlockAddition : BlockAdditions)
                 delete BlockAddition.second.Parser;
@@ -486,6 +490,10 @@ private :
     int64u   CodecPrivate_Offset{}; //In the file
     void     CodecPrivate_Manage();
     void     Audio_Manage();
+    #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+        void Pcm_HiddenParsers_Create(int64u ID, stream& streamItem);
+        bool Pcm_HiddenParsers_Continue(stream& streamItem);
+    #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
     std::string   CodecID;
     infocodecid_format_t InfoCodecID_Format_Type{};
     void     CodecID_Manage();
