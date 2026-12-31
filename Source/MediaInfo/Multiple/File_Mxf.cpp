@@ -15002,6 +15002,34 @@ void File_Mxf::Streams_Finish_Component_ForAS11(const int128u ComponentUID, floa
                                                                     Fill(Stream_Audio, Pos, Audio_ChannelLayout, ChL.Assign[Pos]);
                                                                 Fill(Stream_Audio, Pos, Audio_ChannelLayoutID, Mxf_AS11_AudioTrackLayout[AS11->second.AudioTrackLayout]);
                                                             }
+                                                        else if (Count_Get(Stream_Audio)==1 && Retrieve_IsEmpty(Stream_Audio, 0, Audio_ChannelLayout) && Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u()>=ChP.Count)
+                                                        {
+                                                            //All the tracks of the AS-11 layout are channels of a single stream (e.g. D-10), channels after the last assigned one are not shown
+                                                            string ChannelPositions, ChannelLayout, Place_Previous;
+                                                            for (int8u Pos=0; Pos<ChP.Count; ++Pos)
+                                                            {
+                                                                if (ChP.Assign[Pos])
+                                                                {
+                                                                    const string Position=ChP.Assign[Pos];
+                                                                    const size_t Name_Pos=Position.rfind(' ')+1;
+                                                                    const string Place=Position.substr(0, Name_Pos);
+                                                                    if (ChannelPositions.empty())
+                                                                        ChannelPositions=Position;
+                                                                    else if (!Place.empty() && Place==Place_Previous)
+                                                                        ChannelPositions+=' '+Position.substr(Name_Pos);
+                                                                    else
+                                                                        ChannelPositions+=", "+Position;
+                                                                    Place_Previous=Place;
+                                                                }
+                                                                if (Pos)
+                                                                    ChannelLayout+=' ';
+                                                                ChannelLayout+=ChL.Assign[Pos]?ChL.Assign[Pos]:"?";
+                                                            }
+                                                            ChannelLayout.resize(ChannelLayout.find_last_not_of(" ?")+1);
+                                                            Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions);
+                                                            Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout);
+                                                            Fill(Stream_Audio, 0, Audio_ChannelLayoutID, Mxf_AS11_AudioTrackLayout[AS11->second.AudioTrackLayout]);
+                                                        }
                                                     }
                                                     Fill(Stream_Other, StreamPos_Last, "PrimaryAudioLanguage", AS11->second.PrimaryAudioLanguage);
                                                     //Fill_SetOptions(Stream_Other][StreamPos_Last](Ztring().From_UTF8("PrimaryAudioLanguage", "N NT");
