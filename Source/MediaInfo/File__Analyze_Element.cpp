@@ -371,7 +371,8 @@ static size_t Xml_Content_Escape_MustEscape(const char* Content, size_t Size)
 }
 
 //---------------------------------------------------------------------------
-static void Xml_Content_Escape(const char* Content, size_t Size, std::string& ToReturn, size_t Pos)
+// Return true if the content is in Base64
+static bool Xml_Content_Escape(const char* Content, size_t Size, std::string& ToReturn, size_t Pos)
 {
     ToReturn.clear();
     ToReturn.reserve(Size);
@@ -411,7 +412,7 @@ static void Xml_Content_Escape(const char* Content, size_t Size, std::string& To
                 if (C<0x20)
                 {
                     ToReturn = Base64::encode(std::string(Content, Size));
-                    return; //End
+                    return true; //End
                 }
                 continue;
         }
@@ -421,6 +422,7 @@ static void Xml_Content_Escape(const char* Content, size_t Size, std::string& To
         Pos = Pos_Next - 1;
     }
     ToReturn.append(Content + Copied, Size - Copied);
+    return false;
 }
 
 //---------------------------------------------------------------------------
@@ -484,6 +486,50 @@ static void Append_Integer_Hex(element_details::Element_Node_Output& Out, int64u
 }
 
 //---------------------------------------------------------------------------
+// End_StartTag: Content is the one of an element, the end of its start tag is also appended
+static void Append_Xml_Content(element_details::Element_Node_Output& Out, const char* Content, size_t Content_Size, bool End_StartTag=false)
+{
+    size_t MustEscape=Xml_Content_Escape_MustEscape(Content, Content_Size);
+    if (MustEscape!=(size_t)-1)
+    {
+        std::string str;
+        bool IsBase64=Xml_Content_Escape(Content, Content_Size, str, MustEscape);
+        if (End_StartTag)
+            Out+=IsBase64?" dt=\"binary.base64\">":">";
+        Out+=str;
+    }
+    else
+    {
+        if (End_StartTag)
+            Out+='>';
+        Out.append(Content, Content_Size);
+    }
+}
+
+//---------------------------------------------------------------------------
+void element_details::Element_Node_Data::Append_Xml_Element(Element_Node_Output& Out) const
+{
+    switch (type)
+    {
+      case ELEMENT_NODE_CHAR8:
+          Append_Xml_Content(Out, val.Chars, Option, true);
+          break;
+      case ELEMENT_NODE_STR:
+          Append_Xml_Content(Out, val.Str, strlen(val.Str), true);
+          break;
+      case ELEMENT_NODE_STR_SHARED:
+      {
+          const auto Item=(const Element_Node_String::item*)val.Shared;
+          Append_Xml_Content(Out, (const char*)(Item+1), Item->Size, true);
+          break;
+      }
+      default:
+          Out+='>';
+          Append(Out);
+    }
+}
+
+//---------------------------------------------------------------------------
 void element_details::Element_Node_Data::Append(Element_Node_Output& Out) const
 {
     switch (type)
@@ -497,15 +543,7 @@ void element_details::Element_Node_Data::Append(Element_Node_Output& Out) const
               break;
           }
 
-          size_t MustEscape=Xml_Content_Escape_MustEscape(val.Chars, Option);
-          if (MustEscape!=(size_t)-1)
-          {
-              std::string str;
-              Xml_Content_Escape(val.Chars, Option, str, MustEscape);
-              Out+=str;
-          }
-          else
-              Out.append(val.Chars, Option);
+          Append_Xml_Content(Out, val.Chars, Option);
           break;
       }
       case ELEMENT_NODE_STR:
@@ -532,16 +570,7 @@ void element_details::Element_Node_Data::Append(Element_Node_Output& Out) const
               break;
           }
 
-          size_t Size=type==ELEMENT_NODE_STR?strlen(Str):((const Element_Node_String::item*)val.Shared)->Size;
-          size_t MustEscape=Xml_Content_Escape_MustEscape(Str, Size);
-          if (MustEscape!=(size_t)-1)
-          {
-              std::string str;
-              Xml_Content_Escape(Str, Size, str, MustEscape);
-              Out+=str;
-          }
-          else
-              Out.append(Str, Size);
+          Append_Xml_Content(Out, Str, type==ELEMENT_NODE_STR?strlen(Str):((const Element_Node_String::item*)val.Shared)->Size);
           break;
       }
       case ELEMENT_NODE_BOOL:
@@ -622,20 +651,6 @@ static void Append_Info(element_details::Element_Node_Output& Out, const element
     v.data.Append(Out);
     if (!v.Measure.empty())
         Out.append(v.Measure.data(), v.Measure.size());
-}
-
-//---------------------------------------------------------------------------
-static void Append_Xml_Content(element_details::Element_Node_Output& Out, const char* Content, size_t Content_Size)
-{
-    size_t MustEscape=Xml_Content_Escape_MustEscape(Content, Content_Size);
-    if (MustEscape!=(size_t)-1)
-    {
-        std::string str;
-        Xml_Content_Escape(Content, Content_Size, str, MustEscape);
-        Out+=str;
-    }
-    else
-        Out.append(Content, Content_Size);
 }
 
 //***************************************************************************
@@ -764,8 +779,7 @@ int element_details::Element_Node::Print_Micro_Xml(print_struc& s)
     if (!Value.empty())
     {
         Value.Set_Output_Format(Element_Node_Data::Format_Xml);
-        Out+='>';
-        Value.Append(Out);
+        Value.Append_Xml_Element(Out);
         Out+="</d>";
     }
     else
@@ -852,8 +866,7 @@ int element_details::Element_Node::Print_Xml(print_struc& s)
     if (!Value.empty())
     {
         Value.Set_Output_Format(Element_Node_Data::Format_Xml);
-        Out+='>';
-        Value.Append(Out);
+        Value.Append_Xml_Element(Out);
         Out+="</data>";
     }
     else
