@@ -396,10 +396,7 @@ static const char* ChannelLayout_2018[][2] =
 static const size_t ChannelLayout_2018_Size=sizeof(ChannelLayout_2018)/sizeof(decltype(*ChannelLayout_2018));
 static const char* ChannelLayout_2018_Aac[][2] =
 {
-    { "Cb", "Bfc" },
-    { "Lb", "Bfl" },
-    { "Rb", "Bfr" },
-    // Found in DTS-UHD, similar to AAC for channels above + theses additions
+    // Found in DTS-UHD
     { "Ltf", "Tfl" }, // Merged with Lh ("top" vs "high")
     { "Rtf", "Tfr" }, // Merged with Rh ("top" vs "high")
     { "Ltr", "Tbl" }, // Merged with Lhr ("top" vs "high")
