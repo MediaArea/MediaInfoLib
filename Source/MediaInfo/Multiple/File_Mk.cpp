@@ -1013,9 +1013,17 @@ void File_Mk::Streams_Finish()
                             Utc=Item2->second;
                             Item->second.erase(Item2);
                         }
-                        // libavformat does not compute statistics tags, it copies them from the source even if the track is transcoded or cut, with DateUTC; DURATION is not copied but written by libavformat
+                        // libavformat does not compute statistics tags, it copies them from the source even if the track is transcoded or cut, with DateUTC; it writes its own DURATION without language, which is the end time stamp of the track, a copied DURATION has a language
                         if (App.find("mkvpropedit")!=0 && Retrieve_Value(Stream_General, 0, "Encoded_Library").To_UTF8().find("Lavf")==0)
+                        {
                             Tags_CopiedByLavf=true;
+                            const auto Duration_Lavf=Segment_Tags_Tag_Durations_Tracks.find(Temp->second.TrackUID);
+                            if (Duration_Lavf!=Segment_Tags_Tag_Durations_Tracks.end())
+                            {
+                                Item->second["DURATION"]=Duration_Lavf->second;
+                                HasStats=false;
+                            }
+                        }
                         if (Utc>=Hutc && !Tags_CopiedByLavf)
                             Tags_Verified=true;
                         else
@@ -4075,6 +4083,8 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_Assign()
         Segment_Tags_Tag_SimpleTag_Title_Pos=Titles.size();
         Titles.push_back({ Segment_Tags_Tag_SimpleTag_Language, TagString });
     }
+    if (Segment_Tag_SimpleTag_TagNames.size()==1 && Segment_Tag_SimpleTag_TagNames[0]=="DURATION" && Mk_Language_Normalized(Segment_Tags_Tag_SimpleTag_Language)=="und")
+        Segment_Tags_Tag_List.back().Duration_Und=TagString;
     if (Segment_Tag_SimpleTag_TagNames[0]=="AERMS_OF_USE") Segment_Tag_SimpleTag_TagNames[0]="TermsOfUse"; //Typo in the source file
     if (Segment_Tag_SimpleTag_TagNames[0]=="ARTIST") Segment_Tag_SimpleTag_TagNames[0]="Performer";
     if (Segment_Tag_SimpleTag_TagNames[0]=="BITSPS") Segment_Tag_SimpleTag_TagNames[0].clear(); //Useless
@@ -4278,6 +4288,8 @@ void File_Mk::Segment_Tags_Tag_Targets_Remap()
                 Mk_Value_Add(Items[Item.first], Item.second); // Same tag may be in several Tag elements with the same target
             if (!Title_Und.empty() && Target.TagTrackUID && !Target.TagBlockAddIDValue)
                 Segment_Tags_Tag_Titles_Tracks[Target.TagTrackUID] = Title_Und;
+            if (!Tag.Duration_Und.empty() && Target.TagTrackUID && !Target.TagBlockAddIDValue)
+                Segment_Tags_Tag_Durations_Tracks[Target.TagTrackUID] = Tag.Duration_Und;
         }
     }
     Segment_Tags_Tag_List.clear();
