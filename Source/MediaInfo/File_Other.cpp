@@ -146,6 +146,12 @@ void File_Other::Read_Buffer_Continue()
     else if ((Buffer_Size>=25 && CC1(Buffer+0)==CC1("[") && CC1(Buffer+2)==CC1("S") && CC1(Buffer+22)==CC1("o") && CC1(Buffer+24)==CC1("]")) //Unicode Text is : "[Script Info]
           || (Buffer_Size>=27 && CC1(Buffer+2)==CC1("[") && CC1(Buffer+4)==CC1("S") && CC1(Buffer+24)==CC1("o") && CC1(Buffer+26)==CC1("]")))
     {
+        if (Buffer_Size<0x2002 && File_Offset+Buffer_Size<File_Size) //File_OtherText needs them for detecting SSA or ASS
+        {
+            Element_WaitForMoreData();
+            return;
+        }
+
         Accept("SSA");
 
         Stream_Prepare(Stream_Text);
@@ -182,6 +188,12 @@ void File_Other::Read_Buffer_Continue()
 
     if (Format.empty())
     {
+        if (Buffer_Size<0x284 && File_Offset+Buffer_Size<File_Size) //Last tested byte
+        {
+            Element_WaitForMoreData();
+            return;
+        }
+
         Reject();
         return;
     }
