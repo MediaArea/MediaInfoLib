@@ -581,6 +581,18 @@ void File_MpegPs::Streams_Finish()
     for (size_t StreamID=0; StreamID<0x100; StreamID++)
         Streams_Finish_PerStream(StreamID, Streams_Extension[StreamID], KindOfStream_Extension);
 
+    //The time stamps say nothing about the duration if the clock restarts in the part which is not parsed
+    if (ClockRestart_IsInNotParsedPart)
+        for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Text; StreamKind++)
+            for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
+            {
+                Clear((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration));
+                Clear((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_FrameCount));
+                Clear((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_StreamSize));
+                if (StreamKind==Stream_Audio)
+                    Clear(Stream_Audio, StreamPos, Audio_SamplingCount);
+            }
+
     //Bitrate coherancy
     if (!IsSub && FrameInfo.PTS>0 && FrameInfo.PTS!=(int64u)-1 && FrameInfo.DTS!=0 && File_Size!=(int64u)-1)
     {
@@ -1582,6 +1594,9 @@ bool File_MpegPs::Header_Parse_PES_packet(int8u stream_id)
 }
 
 //---------------------------------------------------------------------------
+static const int64u ClockRestart_Min=3*90000; //More than the reordering of the frames and than the interleaved units of a multi-angle DVD
+
+//---------------------------------------------------------------------------
 void File_MpegPs::TimeStamp_BeginNearZero_Test(int64u TimeStamp, bool IsPTS)
 {
     if (Frame_Count<16 && (TimeStamp<90000 || TimeStamp>0x200000000LL-90000)) // 1 second before and after
@@ -1590,6 +1605,18 @@ void File_MpegPs::TimeStamp_BeginNearZero_Test(int64u TimeStamp, bool IsPTS)
         if (IsPTS && TimeStamp>0x200000000LL-90000)
             Config->File_MpegPs_PTS_Begin_IsBelowZero=true;
     }
+}
+
+//---------------------------------------------------------------------------
+void File_MpegPs::PTS_ClockRestart_Apply(ps_stream &Stream)
+{
+    //Both the clock and the time stamp must go back, else a lone corrupted value would be a restart
+    if (Stream.ClockRestart_Count!=ClockRestart_Count && Stream.TimeStamp_End.PTS.TimeStamp!=(int64u)-1 && FrameInfo.PTS+Stream.ClockRestart_Offset+ClockRestart_Min<Stream.TimeStamp_End.PTS.TimeStamp)
+    {
+        Stream.ClockRestart_Offset=Stream.TimeStamp_End.PTS.TimeStamp-FrameInfo.PTS;
+        Stream.ClockRestart_Count=ClockRestart_Count;
+    }
+    FrameInfo.PTS+=Stream.ClockRestart_Offset;
 }
 
 //---------------------------------------------------------------------------
@@ -1642,6 +1669,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
                             | (((int64u)PTS_29)<<15)
                             | (((int64u)PTS_14));
                 TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
+                PTS_ClockRestart_Apply(Streams[stream_id]);
             }
 
         if (Streams[stream_id].Searching_TimeStamp_End && stream_id!=0xBD && stream_id!=0xFD) //0xBD and 0xFD can contain multiple streams, TimeStamp management is in Streams management
@@ -1697,6 +1725,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
                             | (((int64u)PTS_29)<<15)
                             | (((int64u)PTS_14));
                 TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
+                PTS_ClockRestart_Apply(Streams[stream_id]);
             }
 
         if (Streams[stream_id].Searching_TimeStamp_End)
@@ -1742,6 +1771,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
                     | (((int64u)DTS_29)<<15)
                     | (((int64u)DTS_14));
         TimeStamp_BeginNearZero_Test(FrameInfo.DTS, false);
+        FrameInfo.DTS+=Streams[stream_id].ClockRestart_Offset;
 
         if (Streams[stream_id].Searching_TimeStamp_End)
         {
@@ -1914,6 +1944,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
         #endif //MEDIAINFO_TRACE
 
         //Filling
+        PTS_ClockRestart_Apply(Streams[stream_id]);
         if (Streams[stream_id].Searching_TimeStamp_End)
         {
             if (Streams[stream_id].TimeStamp_End.PTS.TimeStamp==(int64u)-1)
@@ -2003,6 +2034,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
         #endif //MEDIAINFO_TRACE
 
         //Filling
+        PTS_ClockRestart_Apply(Streams[stream_id]);
         if (Streams[stream_id].Searching_TimeStamp_End)
         {
             if (Streams[stream_id].TimeStamp_End.PTS.TimeStamp==(int64u)-1)
@@ -2076,6 +2108,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
         #endif //MEDIAINFO_TRACE
 
         //Filling
+        FrameInfo.DTS+=Streams[stream_id].ClockRestart_Offset;
         if (Streams[stream_id].Searching_TimeStamp_End)
         {
             if (Streams[stream_id].TimeStamp_End.DTS.TimeStamp==(int64u)-1)
@@ -2446,6 +2479,7 @@ void File_MpegPs::pack_start()
     int16u SysClock_29, SysClock_14;
     int8u Version, SysClock_32;
     size_t Buffer_Pos=Buffer_Offset+(size_t)Element_Offset;
+    bool IsAfterJump=Streams[0xBA].TimeStamp_End.PTS.TimeStamp==(int64u)-1;
     #if MEDIAINFO_TRACE
     if (Trace_Activated)
     {
@@ -2510,10 +2544,10 @@ void File_MpegPs::pack_start()
                 Skip_XX(Element_Size,                               "Data");
                 return;
             }
-            Streams[0xBA].TimeStamp_End.PTS.TimeStamp=(((int64u)(Buffer[Buffer_Pos    ] & 0x38)) << 30)
+            Streams[0xBA].TimeStamp_End.PTS.TimeStamp=(((int64u)(Buffer[Buffer_Pos    ] & 0x38)) << 27)
                                                     | (((int64u)(Buffer[Buffer_Pos    ] & 0x03)) << 28)
                                                     | (((int64u)(Buffer[Buffer_Pos + 1]       )) << 20)
-                                                    | (((int64u)(Buffer[Buffer_Pos + 2] & 0xF8)) << 15)
+                                                    | (((int64u)(Buffer[Buffer_Pos + 2] & 0xF8)) << 12)
                                                     | (((int64u)(Buffer[Buffer_Pos + 2] & 0x03)) << 13)
                                                     | (((int64u)(Buffer[Buffer_Pos + 3]       )) <<  5)
                                                     | (((int64u)(Buffer[Buffer_Pos + 4] & 0xF8)) >>  3);
@@ -2593,6 +2627,20 @@ void File_MpegPs::pack_start()
                 SizeToAnalyze=16*1024*1024; //Not too much
             if (SizeToAnalyze<2*1024*1024)
                 SizeToAnalyze=2*1024*1024; //Not too less
+        }
+
+        //Clock restart, e.g. concatenated recordings
+        if (File_Offset+Buffer_Offset>Clock_Last_Pos) //Not already parsed, e.g. before a seek
+        {
+            int64u Clock=Streams[0xBA].TimeStamp_End.PTS.TimeStamp;
+            if (Clock+ClockRestart_Min<Clock_Last && Clock+0x100000000LL>Clock_Last) //33 bits, cyclic
+            {
+                ClockRestart_Count++;
+                if (IsAfterJump)
+                    ClockRestart_IsInNotParsedPart=true;
+            }
+            Clock_Last=Clock;
+            Clock_Last_Pos=File_Offset+Buffer_Offset;
         }
 
         #if MEDIAINFO_IBIUSAGE

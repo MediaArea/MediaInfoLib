@@ -180,6 +180,10 @@ private :
 
     //From packets
     int32u program_mux_rate;
+    int64u Clock_Last{};
+    int64u Clock_Last_Pos{};
+    size_t ClockRestart_Count{};
+    bool   ClockRestart_IsInNotParsedPart{}; //Duration of the part before the restart is unknown
 
     //PS
     struct ps_stream : public stream_time
@@ -221,6 +225,8 @@ private :
         size_t         FirstPacketOrder;
         File__Analyze* Parser_AribStdB24B37; //Not owned, for knowing if the remaining parser is this one
         bool           IsFilled;
+        size_t         ClockRestart_Count{};
+        int64u         ClockRestart_Offset{}; //Added to the time stamps after a clock restart, for having them following the ones before
 
         void Streams_Update()
         {
@@ -327,6 +333,7 @@ private :
     void Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t Count, size_t StreamPos_Begin=(size_t)-1);
     void Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t StreamPos, size_t Parser_StreamPos);
     void Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream);
+    void PTS_ClockRestart_Apply(ps_stream &Stream);
     void xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count);
     void MergeGeneral(File__Analyze* Parser, general Parameter);
 
