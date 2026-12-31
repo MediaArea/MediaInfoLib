@@ -1629,7 +1629,8 @@ void File_Avc::Synched_Init()
     Config_IsRepeated=false;
     tc=0;
     pic_order_cnt_Displayed=numeric_limits<decltype(pic_order_cnt_Displayed)>::max();
-    pic_order_cnt_Delta=0;
+    PTS_Next=(int64u)-1;
+    PTS_IsFromContainer=false;
 
     //Default values
     Streams.resize(0x100);
@@ -1694,7 +1695,6 @@ void File_Avc::Read_Buffer_Unsynched()
     TemporalReferences_Offset_pic_order_cnt_lsb_Last=0;
     TemporalReferences_pic_order_cnt_Min=numeric_limits<decltype(TemporalReferences_pic_order_cnt_Min)>::max();
     pic_order_cnt_Displayed=numeric_limits<decltype(pic_order_cnt_Displayed)>::max();
-    pic_order_cnt_Delta=0;
     Slices_CountInThisFrame=0;
 
     //Pictures info
@@ -2460,6 +2460,8 @@ void File_Avc::slice_header()
                 {
                     TemporalReferences_Offset+=TemporalReferences_Reserved;
                     pic_order_cnt-=TemporalReferences_Reserved;
+                    if (pic_order_cnt_Displayed!=numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
+                        pic_order_cnt_Displayed-=TemporalReferences_Reserved;
                     TemporalReferences_pic_order_cnt_Min-=TemporalReferences_Reserved/2;
                     switch ((*seq_parameter_set_Item)->pic_order_cnt_type)
                     {
@@ -2553,7 +2555,11 @@ void File_Avc::slice_header()
 
             TemporalReferences_Offset_pic_order_cnt_lsb_Last=(size_t)(TemporalReferences_Offset+pic_order_cnt);
             if (field_pic_flag && (*seq_parameter_set_Item)->pic_order_cnt_type==2 && TemporalReferences_Offset_pic_order_cnt_lsb_Last<TemporalReferences.size() && TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last])
+            {
+                //Second field, it has the same picture order count
                 TemporalReferences_Offset_pic_order_cnt_lsb_Last++;
+                pic_order_cnt++;
+            }
             if (TemporalReferences_Max<=TemporalReferences_Offset_pic_order_cnt_lsb_Last)
                 TemporalReferences_Max=TemporalReferences_Offset_pic_order_cnt_lsb_Last+((*seq_parameter_set_Item)->frame_mbs_only_flag?2:1);
             if (TemporalReferences_Min>TemporalReferences_Offset_pic_order_cnt_lsb_Last)
@@ -2583,7 +2589,7 @@ void File_Avc::slice_header()
                 if (Frame_Count==0)
                 {
                     if (FrameInfo.PTS==(int64u)-1)
-                        FrameInfo.PTS=FrameInfo.DTS;
+                        FrameInfo.PTS=PTS_Next=FrameInfo.DTS;
                     PTS_Begin=FrameInfo.PTS;
                     PTS_End=FrameInfo.PTS;
                 }
@@ -2596,30 +2602,37 @@ void File_Avc::slice_header()
                 }
                 if ((*seq_parameter_set_Item)->pic_order_cnt_type != 1 && (Element_Code != 0x14 || seq_parameter_sets.empty())) //Not slice_layer_extension except if MVC only
                 {
-                    if ((!IsSub || Frame_Count_InThisBlock))
+                    const int64s Divisor=field_pic_flag?1:(((*seq_parameter_set_Item)->frame_mbs_only_flag?2:(((*seq_parameter_set_Item)->pic_order_cnt_type==2)?1:2)));
+                    const bool IsFirstInBlock=IsSub && !Frame_Count_InThisBlock;
+                    if (IsFirstInBlock && FrameInfo.PTS!=(int64u)-1 && FrameInfo.PTS!=PTS_Next)
+                        PTS_IsFromContainer=true;
+                    if (IsFirstInBlock && (!PTS_IsFromContainer || FrameInfo.PTS!=PTS_Next || FrameInfo.DTS==(int64u)-1))
                     {
-                        if (!pic_order_cnt_lsb || pic_order_cnt_Displayed==numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
+                        //Time stamps from the container, the ones of the next pictures are computed from them
+                        pic_order_cnt_Displayed=pic_order_cnt;
+                        if (tc && PTS_IsFromContainer && FrameInfo.PTS!=(int64u)-1 && FrameInfo.DTS!=(int64u)-1)
+                            pic_order_cnt_Displayed-=float64_int64s(((float64)(int64s)(FrameInfo.PTS-FrameInfo.DTS))*Divisor/tc);
+                    }
+                    else
+                    {
+                        const bool IsRestart=Element_Code==5 || (Element_Code==0x14 && !pic_order_cnt_lsb); //The IDR pictures of a dependent view without its base view are not known
+                        if (IsRestart || pic_order_cnt_Displayed==numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
                         {
+                            // At IDR frames, frame reordering resets. In
+                            // general, IDRs should be decodable without
+                            // considering any prior frame's POC metadata.
                             pic_order_cnt_Displayed=pic_order_cnt;
-                            // At IDR frames, frame reordering resets and the
-                            // delta is no longer relevant. In general, IDRs
-                            // should be decodable without considering any
-                            // prior frame's POC metadata.
-                            if (Element_Code!=0x05)
-                                pic_order_cnt_Displayed+=pic_order_cnt_Delta;
-                            pic_order_cnt_Delta=0;
-                            FrameInfo.PTS=PTS_End;
+                            if (tc && PTS_End>FrameInfo.DTS)
+                                pic_order_cnt_Displayed-=(PTS_End-FrameInfo.DTS)*Divisor/tc; //All the previous frames are displayed before
                         }
-                        int64s Divisor=field_pic_flag?1:(((*seq_parameter_set_Item)->frame_mbs_only_flag?2:(((*seq_parameter_set_Item)->pic_order_cnt_type==2)?1:2)));
-                        if (pic_order_cnt_Displayed!=numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
+                        if (FrameInfo.DTS!=(int64u)-1)
                         {
                             int64s MissingFieldCount=pic_order_cnt-pic_order_cnt_Displayed;
                             if (MissingFieldCount<0)
                             {
-                                pic_order_cnt_Delta=MissingFieldCount;
                                 FrameInfo.PTS=FrameInfo.DTS;
                                 pic_order_cnt_Displayed=pic_order_cnt;
-                                if (IFrame_Count<=1)
+                                if (!PTS_IsFromContainer && IFrame_Count<=1)
                                 {
                                     int64s Temp=MissingFieldCount;
                                     Temp*=tc;
@@ -2634,8 +2647,8 @@ void File_Avc::slice_header()
                                 FrameInfo.PTS=FrameInfo.DTS+Offset;
                             }
                         }
-                        pic_order_cnt_Displayed+=Divisor;
                     }
+                    pic_order_cnt_Displayed+=Divisor;
                 }
             }
         }
@@ -2781,6 +2794,7 @@ void File_Avc::slice_header()
             FrameInfo.PTS+=tc;
         if (FrameInfo.DTS!=(int64u)-1)
             FrameInfo.DTS+=tc;
+        PTS_Next=FrameInfo.PTS;
         if (FrameInfo.PTS!=(int64u)-1 && (FrameInfo.PTS>PTS_End || (PTS_End>1000000000 && FrameInfo.PTS<=PTS_End-1000000000))) //More than current PTS_End or less than current PTS_End minus 1 second (there is a problem?)
             PTS_End=FrameInfo.PTS;
 

@@ -558,11 +558,12 @@ private :
     std::string                         BitRate_Nominal;
     string                              PictureTypes_PreviousFrames;
     int64u                              tc;
-    int64s                              pic_order_cnt_Delta;
     int64s                              pic_order_cnt_Displayed;
+    int64u                              PTS_Next; //Computed for the next picture
     int32u                              Firstpic_order_cnt_lsbInBlock;
     int8u                               nal_ref_idc;
     int8u                               FrameRate_Divider;
+    bool                                PTS_IsFromContainer;
     bool                                FirstPFrameInGop_IsParsed;
     bool                                Config_IsRepeated;
     std::map<size_t, int>               FrameSizes;
