@@ -653,6 +653,7 @@ private :
         int64u                  tfdt_First; //Decoding time of the first sample of a fragmented file
         int64u                  stsz_Sample_Size;
         int64u                  stsz_Sample_Multiplier;
+        int64u                  stsz_SamplesPerPacket; //stsz_Sample_Multiplier is the size of a packet if more than 1
         int64u                  stsz_Sample_Count;
         int64u                  tkhd_Duration;
         int32u                  mdhd_TimeScale;
@@ -784,6 +785,7 @@ private :
             stsz_MoreThan2_Count=0;
             stsz_Sample_Size=0;
             stsz_Sample_Multiplier=1;
+            stsz_SamplesPerPacket=1;
             stsz_Sample_Count=0;
             tkhd_Duration=0;
             ctts_SampleCount=0;

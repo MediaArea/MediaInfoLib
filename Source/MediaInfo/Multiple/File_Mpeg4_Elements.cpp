@@ -8197,7 +8197,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
     Element_Name("Audio");
 
     int64s SampleRate=0;
-    int32u Channels=0, SampleSize=0, Flags=0;
+    int32u Channels=0, SampleSize=0, SamplesPerPacket=0, BytesPerFrame=0, Flags=0;
     int16u Version=0, ID;
     Peek_B2(Version);
     if (!IsQt() && (Version_Temp || !Version)) // like ISO MP4, and some buggy files have Qt style but at the same time entry_version=1 is forbidden is stst version is not 1
@@ -8265,7 +8265,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
         Skip_B2(                                                "Reserved");
         if (Version>=1)
         {
-            int32u SamplesPerPacket, BytesPerPacket, BytesPerFrame, BytesPerSample;
+            int32u BytesPerPacket, BytesPerSample;
             Get_B4 (SamplesPerPacket,                           "Samples per packet");
             Get_B4 (BytesPerPacket,                             "Bytes per packet");
             Get_B4 (BytesPerFrame,                              "Bytes per frame");
@@ -8415,6 +8415,18 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
             Streams[moov_trak_tkhd_TrackID].IsPcm=true;
         }
         #endif
+        if (SamplesPerPacket>1 && BytesPerFrame && MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)!="PCM")
+        {
+            //Compressed audio with constant size packets, the sample tables may count uncompressed samples
+            stream& Stream=Streams[moov_trak_tkhd_TrackID];
+            if (Stream.stsz_Sample_Size<=1) //Else stsz is before stsd and has the size of the packets
+            {
+                Stream.stsz_Sample_Multiplier=BytesPerFrame;
+                Stream.stsz_SamplesPerPacket=SamplesPerPacket;
+            }
+            if (Stream.stsz_Sample_Size==1) //stsz is before stsd
+                Stream.stsz_StreamSize=Stream.stsz_Sample_Count*BytesPerFrame/SamplesPerPacket;
+        }
         #if defined(MEDIAINFO_PCM_YES)
         if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Mpeg4, Codec, InfoCodecID_Format)=="PCM")
         {
@@ -11896,9 +11908,15 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsz()
 
         Stream->second.stsz_StreamSize=Sample_Size; Stream->second.stsz_StreamSize*=Sample_Count;
         if (Sample_Size==1)
-            Stream->second.stsz_StreamSize*=Streams[moov_trak_tkhd_TrackID].stsz_Sample_Multiplier;
+        {
+            Stream->second.stsz_StreamSize*=Stream->second.stsz_Sample_Multiplier;
+            Stream->second.stsz_StreamSize/=Stream->second.stsz_SamplesPerPacket;
+        }
         else
+        {
             Stream->second.stsz_Sample_Multiplier=1; //Sampe_Size is correct, no need of stsz_Sample_Multiplier
+            Stream->second.stsz_SamplesPerPacket=1;
+        }
 
         Stream->second.stsz_Sample_Size=Sample_Size;
         Stream->second.stsz_Sample_Count=Sample_Count;
