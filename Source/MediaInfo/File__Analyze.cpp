@@ -2532,6 +2532,13 @@ bool File__Analyze::FileHeader_Begin_0x000001()
         default         :   break;
     }
 
+    //BMP
+    if (Magic2==0x424D && LittleEndian2int32u(Buffer+2)==File_Size)
+    {
+        Reject();
+        return false;
+    }
+
     //WTV
     if (Magic8==0xB7D800203749DA11LL && CC8(Buffer+8)==0xA64E0007E95EAD8DLL)
     {
