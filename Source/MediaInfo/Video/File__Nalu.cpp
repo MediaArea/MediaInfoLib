@@ -582,6 +582,34 @@ void File__Nalu::sei_ambient_viewing_environment()
 }
 
 //***************************************************************************
+// ITU-T T.35
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_T35_YES)
+void File__Nalu::T35_Parser_Init(std::string* EtsiTS103433, DV_RPU* DV_RPU_data)
+{
+    if (T35_Parser)
+        return;
+    T35_Parser=new File_T35(this, &HDR, EtsiTS103433, DV_RPU_data);
+    T35_Parser->Pictures_Reordered=true;
+    Open_Buffer_Init(T35_Parser);
+}
+#endif //defined(MEDIAINFO_T35_YES)
+
+//---------------------------------------------------------------------------
+#if defined(MEDIAINFO_T35_YES)
+void File__Nalu::T35_Pictures_Fill()
+{
+    if (!T35_Parser)
+        return;
+    T35_Pictures_Waiting_Fill();
+    if (T35_Parser->Picture_Decoded)
+        T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
+}
+#endif //defined(MEDIAINFO_T35_YES)
+
+//***************************************************************************
 // Packets - Specific
 //***************************************************************************
 

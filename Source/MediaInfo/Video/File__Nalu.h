@@ -131,6 +131,9 @@ protected :
 
     //ITU-T T.35
     #if defined(MEDIAINFO_T35_YES)
+        void T35_Parser_Init(std::string* EtsiTS103433, DV_RPU* DV_RPU_data); //Data of the format filled by the messages, nullptr if the format does not use it
+        void T35_Pictures_Fill(); //Messages of the pictures not output
+        virtual void T35_Pictures_Waiting_Fill()=0; //Messages of the pictures decoded and waiting for their output, if there is a parser
         File_T35*                       T35_Parser;
     #endif //defined(MEDIAINFO_T35_YES)
 

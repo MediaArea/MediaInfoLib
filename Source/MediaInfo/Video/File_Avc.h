@@ -494,9 +494,8 @@ private :
 
     //ITU-T T.35
     #if defined(MEDIAINFO_T35_YES)
-        void T35_Parser_Init();
         void T35_Pictures_Output(const seq_parameter_set_struct& seq_parameter_set);
-        void T35_Pictures_Fill();
+        void T35_Pictures_Waiting_Fill();
     #endif //defined(MEDIAINFO_T35_YES)
 
     //Replacement of File__Analyze buffer

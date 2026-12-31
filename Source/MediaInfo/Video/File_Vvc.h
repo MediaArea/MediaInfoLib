@@ -208,10 +208,9 @@ private :
             int64u  PTS{(int64u)-1};
             std::unique_ptr<File_T35::picture> T35;
         };
-        void T35_Parser_Init();
         void T35_Picture_Decoded();
         void T35_Pictures_Output(size_t Waiting_Max);
-        void T35_Pictures_Fill();
+        void T35_Pictures_Waiting_Fill();
         std::map<std::pair<int64u, int64s>, picture_waiting> Pictures_Waiting; //Pictures decoded and not output yet, per Pictures_Sequence then per picture order count
         int64u                          Pictures_Sequence{}; //Count of IRAP pictures and of other first pictures
         int64s                          prevPicOrderCntMsb{};
