@@ -1665,6 +1665,7 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, const String &Fi
     if (Info==NULL)
     {
         HumanReadable_Fill(); //Of the previous content if it is not closed
+        Config.IsFinishing=false; //It is still set by the end of the previous content
         const string ForceParser=Config.File_ForceParser_Get();
         if (!ForceParser.empty())
         {
