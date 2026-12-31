@@ -2772,7 +2772,7 @@ void File_Avc::slice_header()
                 Frame_Count_NotParsedIncluded++;
             Frame_Count_InThisBlock++;
         }
-        if ((*seq_parameter_set_Item)->pic_order_cnt_type==0 && field_pic_flag)
+        if ((*seq_parameter_set_Item)->pic_order_cnt_type==0 && field_pic_flag && first_mb_in_slice==0)
         {
             Field_Count++;
             Field_Count_InThisBlock++;

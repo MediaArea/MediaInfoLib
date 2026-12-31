@@ -387,6 +387,8 @@ private :
         stream_t                StreamKind;
         size_t                  StreamPos;
         size_t                  PacketCount;
+        size_t                  Field_Count_InThisBlock_1{}; //Count of parsed frames of blocks holding 1 field
+        size_t                  Field_Count_InThisBlock_Other{}; //Count of parsed frames of blocks holding a frame picture or several fields
         int32u                  AvgBytesPerSec; //Only used by x_MS/* codecIDs
         float32                 DisplayAspectRatio;
         float64                 FrameRate;
