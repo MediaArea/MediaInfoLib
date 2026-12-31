@@ -1231,6 +1231,12 @@ const char* Mxf_TransferCharacteristic_MXF[]=
     "HLG",
     "Gamma 2.6", // SMPTE ST 2067-50
     "sRGB/sYCC", // IEC 61966-2-1
+    "Camera Log S3", // SMPTE ST 2115
+    "Camera Log V", // SMPTE ST 2115
+    "Camera Log C2", // SMPTE ST 2115
+    "Camera Log C3", // SMPTE ST 2115
+    "Linear", // SMPTE ST 2067-40 COLOR.APP4.1
+    "SMPTE 428M", // SMPTE ST 2067-40 COLOR.APP4.2, equivalent to SMPTE ST 428-1
 };
 const char* Mxf_TransferCharacteristic_Sony_1[]= // 0x0E06x Sony values are read from SR Viewer program
 {
