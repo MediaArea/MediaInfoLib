@@ -32,7 +32,14 @@
               }
 
               // Examples about how to get results
-              var showResult = function() {
+              var showResult = function(error) {
+                // The module can not be used anymore if it was aborted (e.g. not enough memory), so no Close() or delete()
+                if (error) {
+                  document.getElementById('result').innerText = 'An error happened reading your file: ' + error;
+                  processing = false;
+                  return;
+                }
+
                 document.getElementById('result').innerText = 'Inform with Complete=false:\n';
                 MI.Option('Complete');
                 document.getElementById('result').innerText += MI.Inform();
