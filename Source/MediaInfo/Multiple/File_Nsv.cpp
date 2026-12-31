@@ -470,8 +470,8 @@ void File_Nsv::FileHeader_Parse()
 
 //---------------------------------------------------------------------------
 // A sync frame which is not followed by another frame (e.g. junk between frames) is trusted when it has the formats of the stream or,
-// before the first sync frame is parsed, when another sync frame of the buffer has the same formats, sizes and frame rate
-static bool Nsv_SyncFrame_IsTrusted(const int8u* Buffer, size_t Buffer_Size, size_t Buffer_Offset, const stream* Streams)
+// before the first sync frame is parsed, when the previous sync frame or another sync frame of the buffer has the same formats, sizes and frame rate
+static bool Nsv_SyncFrame_IsTrusted(const int8u* Buffer, size_t Buffer_Size, size_t Buffer_Offset, const stream* Streams, int8u (&NotTrusted)[13])
 {
     const int8u* Frame=Buffer+Buffer_Offset;
     if (Streams)
@@ -486,6 +486,10 @@ static bool Nsv_SyncFrame_IsTrusted(const int8u* Buffer, size_t Buffer_Size, siz
         if (!((Frame[i]>='A' && Frame[i]<='Z') || (Frame[i]>='0' && Frame[i]<='9') || Frame[i]==' '))
             return false;
 
+    //Previous sync frame, maybe no more in the buffer
+    if (!memcmp(NotTrusted, Frame+4, sizeof(NotTrusted)))
+        return true;
+
     //Searching another sync frame
     for (size_t Pos=Buffer_Offset+4; Pos+17<=Buffer_Size; Pos++)
     {
@@ -493,10 +497,11 @@ static bool Nsv_SyncFrame_IsTrusted(const int8u* Buffer, size_t Buffer_Size, siz
         if (!Next)
             break;
         Pos=Next-Buffer;
-        if (BigEndian2int32u(Next)==Elements::NSVs && !memcmp(Next+4, Frame+4, 13))
+        if (BigEndian2int32u(Next)==Elements::NSVs && !memcmp(Next+4, Frame+4, sizeof(NotTrusted)))
             return true;
     }
 
+    memcpy(NotTrusted, Frame+4, sizeof(NotTrusted));
     return false;
 }
 
@@ -582,7 +587,7 @@ bool File_Nsv::Synchronize()
                 auto sync_hdr1=BigEndian2int32u(Buffer+Buffer_Offset+Size);
                 if (sync_hdr1==Elements::NSVs || (sync_hdr1>>16)==0xEFBE)
                     break;
-                if (IsMainSync && Nsv_SyncFrame_IsTrusted(Buffer, Buffer_Size, Buffer_Offset, P && P->IsMajorSynched?P->Streams:nullptr))
+                if (IsMainSync && Nsv_SyncFrame_IsTrusted(Buffer, Buffer_Size, Buffer_Offset, P && P->IsMajorSynched?P->Streams:nullptr, SyncFrame_NotTrusted))
                     break;
                 if (!IsMainSync && Trusted_Offset==(int64u)-1 && Nsv_NonSyncFrame_IsTrusted(Buffer+Buffer_Offset, aux_plus_video_len, audio_len, File_Offset+Buffer_Offset, P))
                 {
