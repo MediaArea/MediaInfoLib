@@ -1704,6 +1704,15 @@ bool File_MpegTs::Synchronize()
     const size_t Frame_Size = 188 + BDAV_Size + TSP_Size;
     const size_t Required_Length = Frame_Size * 16;
 
+    //File shorter than the required length: all its packets are tested
+    if (!File_Offset && !Buffer_Offset && File_Size >= Frame_Size && File_Size < Required_Length && Buffer_Size == File_Size)
+    {
+        size_t Offset = BDAV_Size;
+        while (Offset < Buffer_Size && Buffer[Offset] == 0x47)
+            Offset += Frame_Size;
+        return Offset >= Buffer_Size;
+    }
+
     while (Buffer_Size - Buffer_Offset >= Required_Length)
     {
         const size_t Candidate_End = Buffer_Size - Required_Length + 1;
