@@ -46,6 +46,10 @@ public :
         bool FromAribStdB24B37;
     #endif
     bool NoPatPmt;
+    bool NoPatPmt_Wait{}; //A parser using PAT/PMT is tested at the same time and has the priority
+
+    //Out
+    bool NoPatPmt_IsFound{};
 
     //Constructor/Destructor
     File_MpegTs();
