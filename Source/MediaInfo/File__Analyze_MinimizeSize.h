@@ -1596,6 +1596,7 @@ protected :
     };
     stream_source   StreamSource;
     bool            StreamSource_IsShared; //Several streams of the same kind (e.g. programs) share the stream, its size is not the one of the first stream
+    bool            Streams_Finish_IsDone; //The streams are already finished by the parser of the detected format, Streams_Finish_Global() must not be done again on them
 
     //Configuration
     bool DataMustAlwaysBeComplete;  //Data must always be complete, else wait for more data

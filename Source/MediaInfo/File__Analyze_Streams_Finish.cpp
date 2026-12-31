@@ -2341,7 +2341,7 @@ void Merge_FillTimeCode(File__Analyze& In, const string& Prefix, const TimeCode&
 //---------------------------------------------------------------------------
 void File__Analyze::Streams_Finish_Global()
 {
-    if (IsSub)
+    if (IsSub || Streams_Finish_IsDone)
         return;
 
     TestDirectory();
