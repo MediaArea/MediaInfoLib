@@ -1786,6 +1786,7 @@ void File_DvDif::video_sourcecontrol()
 
     Element_Name("video_control");
 
+    int8u aspect_New;
     BS_Begin();
     //PC1
     Info_S1(2, CopyGenerationManagementSystem,                  "CGMS - Copy generation management system"); Param_Info1(Dv_CopyGenerationManagementSystem[CopyGenerationManagementSystem]);
@@ -1798,7 +1799,7 @@ void File_DvDif::video_sourcecontrol()
     Skip_SB(                                                    "Reserved");
     Skip_S1(2,                                                  "REC M");
     Skip_SB(                                                    "Reserved");
-    Get_S1 (3, aspect,                                          "DISP - Aspect ratio"); Param_Info1(Dv_Disp[aspect]);
+    Get_S1 (3, aspect_New,                                      "DISP - Aspect ratio"); Param_Info1(Dv_Disp[aspect_New]);
 
     //PC3
     Get_SB (   FieldOrder_FF,                                   "FF - Frame/Field"); //1=Frame, 0=Field
@@ -1816,6 +1817,8 @@ void File_DvDif::video_sourcecontrol()
     BS_End();
 
     FILLING_BEGIN();
+        if (!video_sourcecontrol_IsParsed || !Dseq || aspect==0x7) //DIF sequences may have different values, priority to the first one
+            aspect=aspect_New;
         video_sourcecontrol_IsParsed=true;
     FILLING_END();
 }
