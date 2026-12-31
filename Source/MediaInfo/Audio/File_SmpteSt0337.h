@@ -72,6 +72,7 @@ private :
     float64 FrameRate;
     int8u   Stream_Bits;
     int32u  data_type;
+    bool    IsIec61937DtsHd;
     std::map<int64u, int64u> FrameSizes;
     int64s  GuardBand_Before;
     int64s  GuardBand_After;

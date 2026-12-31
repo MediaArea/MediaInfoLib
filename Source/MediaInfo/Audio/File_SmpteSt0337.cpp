@@ -37,6 +37,9 @@
 #if defined(MEDIAINFO_DOLBYE_YES)
     #include "MediaInfo/Audio/File_DolbyE.h"
 #endif
+#if defined(MEDIAINFO_DTS_YES)
+    #include "MediaInfo/Audio/File_Dts.h"
+#endif
 #if defined(MEDIAINFO_MPEGA_YES)
     #include "MediaInfo/Audio/File_Mpega.h"
 #endif
@@ -59,7 +62,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-static const char* Smpte_St0337_data_type[]= // SMPTE ST 338
+static const char* Smpte_St0337_data_type[]= // SMPTE ST 338, and IEC 61937 for DTS in types 11 to 13
 {
     "",
     "AC-3",
@@ -72,9 +75,9 @@ static const char* Smpte_St0337_data_type[]= // SMPTE ST 338
     "MPEG Audio",
     "MPEG Audio",
     "AAC",
-    "AAC",
-    "",
-    "",
+    "AAC / DTS",
+    "DTS",
+    "DTS",
     "",
     "",
     "E-AC-3",
@@ -231,6 +234,7 @@ File_SmpteSt0337::File_SmpteSt0337()
     FrameRate=0;
     Stream_Bits=0;
     data_type=(int32u)-1;
+    IsIec61937DtsHd=false;
     GuardBand_Before=0;
     GuardBand_After=0;
     NullPadding_Size=0;
@@ -1044,6 +1048,31 @@ void File_SmpteSt0337::Header_Parse()
         default   : ; // Should never happen
     }
 
+    // DTS-HD from IEC 61937, with a start code before the DTS frame and a length code in bytes
+    IsIec61937DtsHd=false;
+    if (Stream_Bits==16)
+    {
+        const size_t Word_Size=BitDepth/8;
+        auto Get_Word=[&](size_t Pos)
+        {
+            const int8u* Word=Buffer+Buffer_Offset+(Pos+1)*Word_Size-2;
+            return Endianness=='L'?LittleEndian2int16u(Word):BigEndian2int16u(Word);
+        };
+        if ((Get_Word(2)&0x1F)==17)
+        {
+            if (Buffer_Offset+9*Word_Size>Buffer_Size)
+            {
+                Element_WaitForMoreData();
+                return;
+            }
+            if (Get_Word(4)==0x0100 && !Get_Word(5) && !Get_Word(6) && !Get_Word(7) && Get_Word(8)==0xFEFE)
+            {
+                IsIec61937DtsHd=true;
+                Size*=8;
+            }
+        }
+    }
+
     // Adaptation
     if (BitDepth!=Stream_Bits)
     {
@@ -1504,7 +1533,10 @@ void File_SmpteSt0337::Data_Parse()
             if (Stream_Bits>16)
                 Get_S1 (Stream_Bits-16, Pc_Reserved,            "reserved");
         Element_End0();
-        Get_S3 (Stream_Bits, length_code,                       "length_code"); Param_Info2(length_code/8, " bytes");
+        Get_S3 (Stream_Bits, length_code,                       "length_code");
+        if (IsIec61937DtsHd)
+            length_code*=8;
+        Param_Info2(length_code/8, " bytes");
         const auto data_type_Pc=(int8u)data_type_New;
         if (data_type_New==31)
         {
@@ -1641,6 +1673,14 @@ void File_SmpteSt0337::Data_Parse()
         BS_End();
     Element_End0();
 
+    if (IsIec61937DtsHd)
+    {
+        Element_Begin1("DTS-HD header");
+        Skip_XX(10,                                             "Start code");
+        Skip_B2(                                                "Frame size");
+        Element_End0();
+    }
+
     #if MEDIAINFO_CONFORMANCE
         Conformance_Burst({Burst_Begin, Burst_Size, length_code, extended_data_type, Pf, data_stream_number, data_type_dependent, data_mode, data_type_Pc, Pc_Reserved, Pe_Reserved});
     #else //MEDIAINFO_CONFORMANCE
@@ -1655,7 +1695,24 @@ void File_SmpteSt0337::Data_Parse()
     }
     if (Parser==NULL)
     {
-        switch(data_type)
+        const int32u Payload_Begin=Element_Offset+4<=Element_Size?BigEndian2int32u(Buffer+Buffer_Offset+(size_t)Element_Offset):0;
+        if ((Payload_Begin==0x7FFE8001 || Payload_Begin==0x64582025) // DTS core or extension substream
+         && ((data_type>=11 && data_type<=13) || data_type==17)) // DTS types I to III of IEC 61937, DTS
+        {
+            #if defined(MEDIAINFO_DTS_YES)
+                Parser=new File_Dts();
+                ((File_Dts*)Parser)->Frame_Count_Valid=2;
+            #else
+                //Filling
+                Parser=new File_Unknown();
+                Open_Buffer_Init(Parser);
+                Parser->Accept();
+                Parser->Stream_Prepare(Stream_Audio);
+                Parser->Fill(Stream_Audio, 0, Audio_Format, "DTS");
+                Parser->Finish();
+            #endif
+        }
+        else switch(data_type)
         {
             // SMPTE ST338
             case  1 :   // AC-3
