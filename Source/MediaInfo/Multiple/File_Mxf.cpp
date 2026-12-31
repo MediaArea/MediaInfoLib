@@ -18096,27 +18096,30 @@ void File_Mxf::Data_Parse_End()
     {
         Fill();
 
-        IsParsingEnd=true;
-        FirstPass_IsEnded=true;
-        if (PartitionMetadata_FooterPartition!=(int64u)-1 && PartitionMetadata_FooterPartition>File_Offset+Buffer_Offset+Element_Size_AsIfRead())
+        if (IsSub || Config->File_IsSeekable_Get()) //Not seekable: no jump back for a caption probe after the end of the file, all the file is parsed
         {
-            if (PartitionMetadata_FooterPartition+17<=File_Size)
+            IsParsingEnd=true;
+            FirstPass_IsEnded=true;
+            if (PartitionMetadata_FooterPartition!=(int64u)-1 && PartitionMetadata_FooterPartition>File_Offset+Buffer_Offset+Element_Size_AsIfRead())
             {
-                GoTo_Partition(PartitionMetadata_FooterPartition);
-                IsCheckingFooterPartitionAddress=true;
+                if (PartitionMetadata_FooterPartition+17<=File_Size)
+                {
+                    GoTo_Partition(PartitionMetadata_FooterPartition);
+                    IsCheckingFooterPartitionAddress=true;
+                }
+                else
+                {
+                    GoToFromEnd(4); //For random access table
+                    FooterPartitionAddress_Jumped=true;
+                }
             }
             else
             {
                 GoToFromEnd(4); //For random access table
                 FooterPartitionAddress_Jumped=true;
             }
+            Open_Buffer_Unsynch();
         }
-        else
-        {
-            GoToFromEnd(4); //For random access table
-            FooterPartitionAddress_Jumped=true;
-        }
-        Open_Buffer_Unsynch();
     }
 
     if (File_Offset+Buffer_Offset+Element_Size_AsIfRead()>=RandomIndexPacks_MaxOffset && !Partitions_IsCalculatingHeaderByteCount) //Else the size of the partition pack with its fill is known only from the next element, the jump is done when its header is parsed
