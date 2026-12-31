@@ -2512,6 +2512,29 @@ bool File__Analyze::FileHeader_Begin_0x000001()
         return false;
     }
 
+    //Detecting other formats having a signature at the beginning, their content (index tables, pictures, samples...) may have some start codes
+    switch (Magic4)
+    {
+        case 0x060E2B34 : //MXF
+        case 0x49492A00 : //TIFF, little endian
+        case 0x4D4D002A : //TIFF, big endian
+        case 0x4F676753 : //Ogg
+        case 0x53445058 : //DPX, big endian
+        case 0x58504453 : //DPX, little endian
+        case 0x664C6143 : //FLAC
+        case 0x762F3101 : //EXR
+        case 0x7776706B : //WavPack
+        case 0x89504E47 : //PNG
+                            Reject();
+                            return false;
+        default         :   ;
+    }
+    if (Magic3==0xFFD8FF) //JPEG
+    {
+        Reject();
+        return false;
+    }
+
     //GXF
     if (CC5(Buffer)==0x0000000001 && CC2(Buffer+14)==0xE1E2)
     {
