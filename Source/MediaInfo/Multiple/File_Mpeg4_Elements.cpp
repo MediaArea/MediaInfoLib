@@ -4858,7 +4858,10 @@ void File_Mpeg4::moof_traf_trun()
             Stream->second.moov_trak_mdia_minf_stbl_stts_Common(sample_count, moof_traf_default_sample_duration);
     FILLING_END();
     if (!sample_size_present)
+    {
         Stream->second.stsz.resize(Stream->second.stsz.size()+sample_count, moof_traf_default_sample_size);
+        Stream->second.stsz_StreamSize+=((int64u)sample_count)*moof_traf_default_sample_size;
+    }
 
     #if MEDIAINFO_CONFORMANCE
         int8u first_sample_is_non_sync_sample_PresenceAndValue;

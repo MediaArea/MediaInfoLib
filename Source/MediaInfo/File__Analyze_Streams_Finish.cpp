@@ -5584,6 +5584,8 @@ void File__Analyze::Streams_Finish_InterStreams()
         if (VideobitRateIsValid && VideoBitRate>=10000) //to avoid strange behavior
         {
             VideoBitRate=VideoBitRate*VideoBitRate_Ratio-VideoBitRate_Minus;
+            if (Config->ParseSpeed>=1 && StreamSource==IsStream && File_Size!=(int64u)-1 && Retrieve_IsEmpty(Stream_Video, 0, Video_StreamSize) && !Count_Get(Stream_Audio))
+                Fill(Stream_Video, 0, Video_StreamSize, File_Size); //Before the bit rate, compared with it
             Fill(Stream_Video, 0, Video_BitRate, VideoBitRate, 0); //Default container overhead=2%
             if (Retrieve_IsEmpty(Stream_Video, 0, Video_StreamSize) && !Retrieve_IsEmpty(Stream_Video, 0, Video_Duration))
             {
