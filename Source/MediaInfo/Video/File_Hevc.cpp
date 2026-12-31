@@ -2761,7 +2761,7 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35()
         }
 
         //Parsing
-        T35_Parser_Init();
+        T35_Parser_Init(&EtsiTS103433, &DV_RPU_data);
         T35_Parser->aspect_ratio_FromContainer=aspect_ratio_FromContainer;
         Open_Buffer_Continue(T35_Parser);
         Merge_Conformance(*T35_Parser);
@@ -2777,18 +2777,6 @@ void File_Hevc::sei_message_user_data_registered_itu_t_t35()
         #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
     #endif //defined(MEDIAINFO_T35_YES)
 }
-
-//---------------------------------------------------------------------------
-#if defined(MEDIAINFO_T35_YES)
-void File_Hevc::T35_Parser_Init()
-{
-    if (T35_Parser)
-        return;
-    T35_Parser=new File_T35(this, &HDR, &EtsiTS103433, &DV_RPU_data);
-    T35_Parser->Pictures_Reordered=true;
-    Open_Buffer_Init(T35_Parser);
-}
-#endif //defined(MEDIAINFO_T35_YES)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_T35_YES)
@@ -2899,15 +2887,11 @@ void File_Hevc::T35_Pictures_Output(int32u seq_parameter_set_id)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_T35_YES)
-void File_Hevc::T35_Pictures_Fill()
+void File_Hevc::T35_Pictures_Waiting_Fill()
 {
-    if (!T35_Parser)
-        return;
     for (auto TemporalReference : TemporalReferences)
         if (TemporalReference && TemporalReference->T35)
             T35_Parser->Picture_Fill(*TemporalReference->T35);
-    if (T35_Parser->Picture_Decoded)
-        T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
 }
 #endif //defined(MEDIAINFO_T35_YES)
 
@@ -3328,7 +3312,7 @@ void File_Hevc::Dolby_Vision_reference_processing_unit()
         const auto Picture=TemporalReferences_Offset_pic_order_cnt_lsb_Last<TemporalReferences.size()?TemporalReferences[TemporalReferences_Offset_pic_order_cnt_lsb_Last]:nullptr;
         if (Picture)
         {
-            T35_Parser_Init();
+            T35_Parser_Init(&EtsiTS103433, &DV_RPU_data);
             if (!Picture->T35)
                 Picture->T35.reset(new File_T35::picture);
             RPU=&Picture->T35->DV_RPU_data;

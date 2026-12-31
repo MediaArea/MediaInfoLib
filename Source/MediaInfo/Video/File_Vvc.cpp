@@ -1604,7 +1604,7 @@ void File_Vvc::sei_message_user_data_registered_itu_t_t35()
         if (DAR>=16.0/9.0*0.95 && DAR<16.0/9.0*1.05) aspect_ratio_FromContainer=1; //16/9
 
         //Parsing
-        T35_Parser_Init();
+        T35_Parser_Init(nullptr, nullptr);
         T35_Parser->aspect_ratio_FromContainer=aspect_ratio_FromContainer;
         Open_Buffer_Continue(T35_Parser);
         Merge_Conformance(*T35_Parser);
@@ -2310,18 +2310,6 @@ float64 File_Vvc::DisplayAspectRatio() const
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_T35_YES)
-void File_Vvc::T35_Parser_Init()
-{
-    if (T35_Parser)
-        return;
-    T35_Parser=new File_T35(this, &HDR);
-    T35_Parser->Pictures_Reordered=true;
-    Open_Buffer_Init(T35_Parser);
-}
-#endif //defined(MEDIAINFO_T35_YES)
-
-//---------------------------------------------------------------------------
-#if defined(MEDIAINFO_T35_YES)
 void File_Vvc::T35_Picture_Decoded()
 {
     const auto seq_parameter_set_Item=PictureHeader.seq_parameter_set_id<seq_parameter_sets.size()?seq_parameter_sets[PictureHeader.seq_parameter_set_id].get():nullptr;
@@ -2438,15 +2426,11 @@ void File_Vvc::T35_Pictures_Output(size_t Waiting_Max)
 
 //---------------------------------------------------------------------------
 #if defined(MEDIAINFO_T35_YES)
-void File_Vvc::T35_Pictures_Fill()
+void File_Vvc::T35_Pictures_Waiting_Fill()
 {
-    if (!T35_Parser)
-        return;
     for (auto& Picture : Pictures_Waiting)
         if (Picture.second.T35)
             T35_Parser->Picture_Fill(*Picture.second.T35);
-    if (T35_Parser->Picture_Decoded)
-        T35_Parser->Picture_Fill(*T35_Parser->Picture_Decoded);
 }
 #endif //defined(MEDIAINFO_T35_YES)
 
