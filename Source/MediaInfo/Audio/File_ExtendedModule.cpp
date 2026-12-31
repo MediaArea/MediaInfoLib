@@ -56,6 +56,12 @@ bool File_ExtendedModule::FileHeader_Begin()
 //---------------------------------------------------------------------------
 void File_ExtendedModule::Read_Buffer_Continue()
 {
+    if (Element_Size<336)
+    {
+        Element_WaitForMoreData();
+        return;
+    }
+
     //Parsing
     string ModuleName, TrackerName;
     int32u HeaderSize;
