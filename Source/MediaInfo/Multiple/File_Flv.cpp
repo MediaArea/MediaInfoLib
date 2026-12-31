@@ -646,6 +646,19 @@ void File_Flv::Streams_Finish()
     if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_IsEmpty(Stream_Video, 0, Video_Duration) && meta_duration)
         Fill(Stream_General, 0, General_Duration, meta_duration, 0, true);
 
+    //Without duration in the metadata: the streams may start and end at different times
+    int32u Start=(int32u)-1, End=0;
+    for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
+        if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Stream[StreamKind].Delay<=Stream[StreamKind].TimeStamp)
+        {
+            if (Start>Stream[StreamKind].Delay)
+                Start=Stream[StreamKind].Delay;
+            if (End<Stream[StreamKind].TimeStamp)
+                End=Stream[StreamKind].TimeStamp;
+        }
+    if (Start<End && Retrieve_IsEmpty(Stream_General, 0, General_Duration))
+        Fill(Stream_General, 0, General_Duration, End-Start);
+
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
         Stream.clear();
@@ -666,7 +679,10 @@ void File_Flv::Streams_Finish_PerStream(stream_t StreamKind)
             Stream[StreamKind].TimeStamp+=Duration_Average;
         }
 
-        Fill(StreamKind, 0, "Duration", Stream[StreamKind].TimeStamp, 10, true);
+        int32u Duration=Stream[StreamKind].TimeStamp;
+        if (Stream[StreamKind].Delay<=Duration)
+            Duration-=Stream[StreamKind].Delay;
+        Fill(StreamKind, 0, "Duration", Duration, 10, true);
     }
 }
 
@@ -925,17 +941,43 @@ void File_Flv::Header_Parse()
                 Skip_Timestamps=true;
         }
 
+        // For video, check if it's just a video config (muxers may put it at time stamp 0 whatever the time stamp of the first frame is).
+        if (Type==0x09 && BodyLength>=2 && File_Offset+Buffer_Offset+Element_Offset+2<=File_Size) //The last tag may be truncated
+        {
+            int16u  Format_Info;
+            Peek_B2(Format_Info);
+            if (Format_Info&0x8000) // isExVideoHeader
+            {
+                int8u PacketType=(Format_Info>>8)&0x0F;
+                if (PacketType==Multitrack)
+                    PacketType=Format_Info&0x0F;
+                if (PacketType==SequenceStart && ((Format_Info>>12)&0x07)!=Command)
+                    Skip_Timestamps=true;
+            }
+            else
+            {
+                int8u Codec=(Format_Info>>8)&0x0F;
+                if ((Codec==7 || Codec==12) && (Format_Info&0xFF)==0) // AVC or HEVC sequence header
+                    Skip_Timestamps=true;
+            }
+        }
+        if (Element_IsWaitingForMoreData())
+            return; //The kind of tag is not known yet
+
         //Filling
         if ((Type==0x08 && !Skip_Timestamps) || Type==0x09)
         {
-            Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base;
+            Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base; //Also with a video config, as the frame rate detection uses it
             stream_t StreamKind=(Type==0x08)?Stream_Audio:Stream_Video;
-            if (Stream[StreamKind].Delay==(int32u)-1)
-                Stream[StreamKind].Delay=Time;
-            else if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Time>Stream[StreamKind].TimeStamp)
-                Stream[StreamKind].Durations.push_back(Time-Stream[StreamKind].TimeStamp);
-            if (!Searching_Duration || Stream[StreamKind].TimeStamp==(int32u)-1)
-                Stream[StreamKind].TimeStamp=Time;
+            if (!Skip_Timestamps)
+            {
+                if (Stream[StreamKind].Delay==(int32u)-1 && !Status[IsFilled]) //Not with a tag from the end of the file
+                    Stream[StreamKind].Delay=Time;
+                else if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Time>Stream[StreamKind].TimeStamp)
+                    Stream[StreamKind].Durations.push_back(Time-Stream[StreamKind].TimeStamp);
+                if (!Searching_Duration || Stream[StreamKind].TimeStamp==(int32u)-1)
+                    Stream[StreamKind].TimeStamp=Time;
+            }
         }
 
         if (Type==0)
@@ -1002,7 +1044,10 @@ void File_Flv::Data_Parse()
         else
             File__Analyze::GoTo(File_Offset+Buffer_Offset-Header_Size-PreviousTagSize-4);
     }
-    else if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected && File_Offset+1024*1024*2<File_Size && Config->ParseSpeed<1.0) //All streams are parsed
+    else if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected
+          && (!Count_Get(Stream_Video) || Stream[Stream_Video].Delay!=(int32u)-1) && (!Count_Get(Stream_Audio) || Stream[Stream_Audio].Delay!=(int32u)-1) //The first time stamps are not available after the jump
+          && ((Count_Get(Stream_Video) && Count_Get(Stream_Audio)) || Stream[Stream_Video].PacketCount+Stream[Stream_Audio].PacketCount>=16) //The header may not announce a stream, so its first tags are searched
+          && File_Offset+1024*1024*2<File_Size && Config->ParseSpeed<1.0) //All streams are parsed
     {
         Fill();
 
@@ -1023,6 +1068,13 @@ void File_Flv::video()
     Element_Name("Video");
     Stream[Stream_Video].PacketCount++;
     Element_Info1(Stream[Stream_Video].PacketCount);
+
+    //Stream not announced in the header, a command frame has no video data
+    if (!video_stream_Count && !Count_Get(Stream_Video) && Element_Size && ((Buffer[Buffer_Offset]>>4)&0x7)!=Command && !Status[IsFilled])
+    {
+        video_stream_Count=true;
+        video_stream_FrameRate_Detected=false;
+    }
 
     //Handling FrameRate
     if (!video_stream_FrameRate_Detected)
@@ -1529,6 +1581,10 @@ void File_Flv::audio()
         Element_Info1("Null");
         return;
     }
+
+    //Stream not announced in the header
+    if (!Count_Get(Stream_Audio) && !Status[IsFilled])
+        audio_stream_Count=true;
 
     //Needed?
     if (!audio_stream_Count && Config->ParseSpeed<1.0)
