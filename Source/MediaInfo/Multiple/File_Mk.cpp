@@ -2596,6 +2596,10 @@ void File_Mk::Data_Parse()
                 ATOM_END_MK
             ATOM_END_MK
         ATOM_END_MK
+    case Elements::Void : //Not ATOM(), it would wait for the whole content
+            Element_Name("Void");
+            Skip_XX(Element_TotalSize_Get(), "Data");
+            break;
     DATA_END
 
     if (!Element_IsWaitingForMoreData() && !CRC32Compute.empty())
@@ -4708,6 +4712,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate()
         if (CodecPrivate)
             delete[] CodecPrivate; //CodecPrivate=NULL.
         CodecPrivate_Size=(size_t)Element_Size;
+        CodecPrivate_Offset=File_Offset+Buffer_Offset;
         CodecPrivate=new int8u[CodecPrivate_Size];
         std::memcpy(CodecPrivate, Buffer+Buffer_Offset, CodecPrivate_Size);
         return;
@@ -6163,21 +6168,44 @@ void File_Mk::CodecPrivate_Manage()
         return; //Not ready (or not needed)
 
     //Codec Private is already here, so we can parse it now
+    #if MEDIAINFO_TRACE
+        //Its content is traced in its own element, which is already in the parent of the current element
+        element_details::Element_Node* Trace_Node=nullptr;
+        auto& Trace_Siblings=Element[Element_Level-1].TraceNode.Children;
+        for (size_t Pos=0; Pos<Trace_Siblings.size(); Pos++)
+            if (Trace_Siblings[Pos]->Pos+Trace_Siblings[Pos]->Size==CodecPrivate_Offset+CodecPrivate_Size)
+                Trace_Node=Trace_Siblings[Pos];
+        const auto Trace_Swap=[&]() {
+            if (!Trace_Node)
+                return;
+            auto& Trace_Current=Element[Element_Level].TraceNode;
+            std::swap(Trace_Current.Pos, Trace_Node->Pos);
+            Trace_Current.Children.swap(Trace_Node->Children);
+            Trace_Current.Infos.swap(Trace_Node->Infos);
+        };
+        Trace_Swap();
+    #endif //MEDIAINFO_TRACE
     const int8u* Buffer_Save=Buffer;
+    int64u File_Offset_Save=File_Offset;
     size_t Buffer_Offset_Save=Buffer_Offset;
     size_t Buffer_Size_Save=Buffer_Size;
     int64u Element_Size_Save=Element_Size;
     Buffer=CodecPrivate;
+    File_Offset=CodecPrivate_Offset;
     Buffer_Offset=0;
     Buffer_Size=CodecPrivate_Size;
     Element_Offset=0;
     Element_Size=Buffer_Size;
     Segment_Tracks_TrackEntry_CodecPrivate__Parse();
     Buffer=Buffer_Save;
+    File_Offset=File_Offset_Save;
     Buffer_Offset=Buffer_Offset_Save;
     Buffer_Size=Buffer_Size_Save;
     Element_Size=Element_Size_Save;
     Element_Offset=Element_Size_Save;
+    #if MEDIAINFO_TRACE
+        Trace_Swap();
+    #endif //MEDIAINFO_TRACE
     delete[] CodecPrivate; CodecPrivate=NULL;
     CodecPrivate_Size=0;
 }
