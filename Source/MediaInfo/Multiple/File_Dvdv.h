@@ -73,13 +73,12 @@ private :
     //std::vector<size_t>                 Sectors;
     //std::vector<std::vector<size_t> >   Sectors_Times;
     //std::vector<int8u>                  Sectors_Times_SecondsPerTime;
-    struct title
+    struct cell
     {
-        size_t Pos;
-        int32u Sector_Out;
+        int32u Sector_In;
         TimeCode Duration;
     };
-    std::map<int32u, title> Titles; // Key is Sector_In
+    std::vector<std::vector<cell> > Titles_Cells; // Per menu, cells in playback order
 
     enum sector
     {

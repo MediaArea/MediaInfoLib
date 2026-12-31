@@ -325,6 +325,22 @@ void File_Dvdv::Streams_Finish()
                 Fill((stream_t)StreamKind, StreamPos, "Source", Variant(VOB_File));
     }
 
+    //Duration offsets, cells ordered by sector and counted once
+    map<int32u, TimeCode> Cells_Delay;
+    for (const auto& Title_Cells : Titles_Cells)
+        for (const auto& Cell : Title_Cells)
+            Cells_Delay[Cell.Sector_In]=Cell.Duration;
+    TimeCode Delay;
+    for (auto& Cell : Cells_Delay)
+    {
+        const auto Cell_Duration=Cell.second;
+        Cell.second=Delay;
+        Delay+=Cell_Duration;
+    }
+    for (size_t Pos=0; Pos<Titles_Cells.size(); Pos++)
+        if (!Titles_Cells[Pos].empty())
+            Fill(Stream_Menu, Pos, Menu_Delay, (int64s)Cells_Delay[Titles_Cells[Pos].front().Sector_In].ToMilliseconds(), 10, true);
+
     //Remove menus with short duration
     #if MEDIAINFO_ADVANCED
         auto Trigger=MediaInfoLib::Config.Collection_Trigger_Get();
@@ -351,17 +367,39 @@ void File_Dvdv::Streams_Finish()
         if (Duration>=MaxDuration)
             Pos++;
         else
+        {
             Stream_Erase(Stream_Menu, Pos);
+            if (Pos<Titles_Cells.size())
+                Titles_Cells.erase(Titles_Cells.begin()+Pos);
+        }
     }
 
-    //Fill stream duration
+    //Fill stream duration, without the cells already played by another title
     map<string, int64u> Durations;
+    set<int32u> Cells_Counted;
     auto Menu_Count=Count_Get(Stream_Menu);
     for (size_t Pos=0; Pos<Menu_Count; Pos++)
     {
         const Variant Duration=Retrieve_Value(Stream_Menu, Pos, Menu_Duration);
-        if (!Duration.empty())
-            Durations[Retrieve_Value(Stream_Menu, Pos, "Source").To_UTF8()]+=Duration.To_int64u();
+        if (Duration.empty())
+            continue;
+        int64s Duration_New=Duration.To_int64s();
+        if (Pos<Titles_Cells.size() && !Titles_Cells[Pos].empty())
+        {
+            bool HasNew=false;
+            TimeCode Duration_Counted;
+            for (const auto& Cell : Titles_Cells[Pos])
+                if (Cells_Counted.count(Cell.Sector_In))
+                    Duration_Counted+=Cell.Duration;
+                else
+                    HasNew=true;
+            Duration_New-=Duration_Counted.ToMilliseconds();
+            if (!HasNew || Duration_New<0) //The duration of a title may differ from the sum of its cells
+                Duration_New=0;
+            for (const auto& Cell : Titles_Cells[Pos])
+                Cells_Counted.insert(Cell.Sector_In);
+        }
+        Durations[Retrieve_Value(Stream_Menu, Pos, "Source").To_UTF8()]+=Duration_New;
     }
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
     {
@@ -381,14 +419,6 @@ void File_Dvdv::Streams_Finish()
         for (const auto& Duration : Durations)
             Duration_Total+=Duration.second;
         Fill(Stream_General, 0, General_Duration, Duration_Total, 10, true);
-    }
-
-    //Duration offsets
-    TimeCode Duration_Total;
-    for (const auto& Title : Titles)
-    {
-        Fill(Stream_Menu, Title.second.Pos, Menu_Delay, (int64s)Duration_Total.ToMilliseconds(), 10, true);
-        Duration_Total+=Title.second.Duration;
     }
 
     //Purge what is not needed anymore
@@ -1349,6 +1379,7 @@ void File_Dvdv::PGC(bool Title)
         vector<int8u> Stream_Control_SubPicture_Letterbox;
         vector<int8u> Stream_Control_SubPicture_PanScan;
         vector<TimeCode> CellDurations;
+        vector<cell> Title_Cells;
         vector<int8u> ProgramMap;
 
         //VTS_PGC
@@ -1570,7 +1601,6 @@ void File_Dvdv::PGC(bool Title)
         }
 
         //cell playback
-        int32u FirstFirst, Last=0;
         if (cell_playback>0)
         {
             if (Element_Offset<Offset+cell_playback)
@@ -1579,19 +1609,28 @@ void File_Dvdv::PGC(bool Title)
             for (int8u Pos=0; Pos<Cells; Pos++)
             {
                 TimeCode CellDuration;
-                int32u First;
+                int32u First, Last;
+                int8u BlockMode;
                 Element_Begin1("cell");
-                Skip_XX(4,                                      "ToDo");
+                BS_Begin();
+                Get_S1 (2, BlockMode,                           "cell block mode"); //0=not in a block, 1=first cell of a block, 2=in a block, 3=last cell of a block
+                Skip_S1(2,                                      "cell block type (1=angle)");
+                Skip_SB(                                        "seamless playback");
+                Skip_SB(                                        "interleaved");
+                Skip_SB(                                        "STC discontinuity");
+                Skip_SB(                                        "seamless angle");
+                BS_End();
+                Skip_XX(3,                                      "ToDo");
                 Get_Duration(CellDuration,                      "Time");
                 Get_B4 (First,                                  "first VOBU start sector");
-                if (!Pos)
-                    FirstFirst=First;
                 Skip_B4(                                        "first ILVU end sector");
                 Skip_B4(                                        "last VOBU start sector");
                 Get_B4 (Last,                                   "last VOBU end sector");
                 Element_Info1(To_Text(Pos)); Element_Info1(CellDuration.ToString());
                 Element_End0();
                 CellDurations.push_back(CellDuration);
+                if (Last && BlockMode<2) //Only the first angle
+                    Title_Cells.push_back({ First, CellDuration });
             }
             Element_End0();
         }
@@ -1619,8 +1658,7 @@ void File_Dvdv::PGC(bool Title)
             if (Title)
             {
                 Stream_Prepare(Stream_Menu);
-                if (Title && Last)
-                    Titles[FirstFirst]={ StreamPos_Last, Last, TotalDuration };
+                Titles_Cells.push_back(std::move(Title_Cells));
 
                 TimeCode ProgramTotalDuration;
                 Fill(Stream_Menu, StreamPos_Last, Menu_Chapters_Pos_Begin, Count_Get(Stream_Menu, StreamPos_Last), 10, true);
