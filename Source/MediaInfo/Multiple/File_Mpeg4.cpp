@@ -1219,6 +1219,7 @@ void File_Mpeg4::Streams_Finish()
                     }
 
                     //After
+                    const auto StreamSize_Parameter=NewKind==Stream_Text?Generic_StreamSize:Generic_StreamSize_Encoded; //Captions have their own track, contrary to what their parser expects
                     for (size_t StreamPos=0; StreamPos<New_Count; StreamPos++)
                     {
                         Stream_Prepare(NewKind, NewPos1+StreamPos);
@@ -1244,12 +1245,12 @@ void File_Mpeg4::Streams_Finish()
                         if (StreamPos)
                         {
                             if (StreamSize_Encoded)
-                                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded), 0, 10, true);
+                                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, StreamSize_Parameter), 0, 10, true);
                         }
                         else
                         {
                             if (StreamSize_Encoded)
-                                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize_Encoded), StreamSize_Encoded, 10, true);
+                                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, StreamSize_Parameter), StreamSize_Encoded, 10, true);
                         }
                     }
                     Variant LawRating=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
