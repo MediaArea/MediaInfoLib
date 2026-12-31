@@ -1176,31 +1176,43 @@ static int8u Mxf_FrameLayout_Multiplier(int8u FrameLayout)
 }
 
 //---------------------------------------------------------------------------
-static const char* Mxf_ColorPrimaries(const int128u ColorPrimaries)
+static string Mxf_Label_Unknown(const int128u& Value)
 {
-    if ((ColorPrimaries.lo>>16)==0x0E06040101030000LL>>16) // Sony
+    return To_Text_Digits(Value.lo, 16, 16);
+}
+
+//---------------------------------------------------------------------------
+static string Mxf_ColorPrimaries(const int128u Value)
+{
+    if ((Value.lo>>24)==0x0401010103000000LL>>24) // MXF
     {
-        switch ((int16u)ColorPrimaries.lo)
+        switch ((int8u)(Value.lo>>16))
+        {
+            case 0x01 : return "BT.601 NTSC";
+            case 0x02 : return "BT.601 PAL";
+            case 0x03 : return "BT.709";
+            case 0x04 : return "BT.2020";
+            case 0x05 : return "XYZ";
+            case 0x06 : return "Display P3";
+            case 0x07 : return "ACES"; //  SMPTE ST 2065-1
+            case 0x08 : return "XYZ"; //  SMPTE ST 2067-40 / ISO 11664-3
+        }
+    }
+    if ((Value.lo>>16)==0x0E06040101030000LL>>16) // Sony
+    {
+        switch ((int16u)Value.lo)
         {
             case 0x0104 : return "S-Gamut3";
             case 0x0105 : return "S-Gamut3.Cine";
-            default     : return "";
         }
     }
-
-    int32u Code_Compare4=(int32u)ColorPrimaries.lo;
-    switch ((int8u)(Code_Compare4>>16))
+    switch (Value.lo) // ARRI
     {
-        case 0x01 : return "BT.601 NTSC";
-        case 0x02 : return "BT.601 PAL";
-        case 0x03 : return "BT.709";
-        case 0x04 : return "BT.2020";
-        case 0x05 : return "XYZ";
-        case 0x06 : return "Display P3";
-        case 0x07 : return "ACES"; //  SMPTE ST 2065-1
-        case 0x08 : return "XYZ"; //  SMPTE ST 2067-40 / ISO 11664-3
-        default   : return "";
+        case 0x0E17010203010000LL : return "AWG3";
+        case 0x0E17010203020000LL : return "AWG4";
     }
+
+    return Mxf_Label_Unknown(Value);
 }
 
 //---------------------------------------------------------------------------
@@ -1331,27 +1343,32 @@ static string Mxf_TransferCharacteristic(const int128u Value)
                 return Mxf_TransferCharacteristic_Sony[Value2][Value3];
         }
     }
+    switch (Value.lo) // ARRI
+    {
+        case 0x0E17010204010000LL : return "LogC3";
+        case 0x0E17010204020000LL : return "LogC4";
+    }
 
-    string ValueS=To_Text(Value.lo, 16);
-    if (ValueS.size()<16)
-        ValueS.insert(0, 16-ValueS.size(), '0');
-    return ValueS;
+    return Mxf_Label_Unknown(Value);
 }
 
 //---------------------------------------------------------------------------
-static const char* Mxf_CodingEquations(const int128u CodingEquations)
+static string Mxf_CodingEquations(const int128u Value)
 {
-    int32u Code_Compare4=(int32u)CodingEquations.lo;
-    switch ((int8u)(Code_Compare4>>16))
+    if ((Value.lo>>24)==0x0401010102000000LL>>24) // MXF
     {
-        case 0x01 : return "BT.601";
-        case 0x02 : return "BT.709";
-        case 0x03 : return "SMPTE 240M";
-        case 0x04 : return "YCgCo";
-        case 0x05 : return "Identity";
-        case 0x06 : return "BT.2020 non-constant";
-        default   : return "";
+        switch ((int8u)(Value.lo>>16))
+        {
+            case 0x01 : return "BT.601";
+            case 0x02 : return "BT.709";
+            case 0x03 : return "SMPTE 240M";
+            case 0x04 : return "YCgCo";
+            case 0x05 : return "Identity";
+            case 0x06 : return "BT.2020 non-constant";
+        }
     }
+
+    return Mxf_Label_Unknown(Value);
 }
 
 //---------------------------------------------------------------------------
@@ -22447,10 +22464,10 @@ void File_Mxf::PictureDescriptor_ColorPrimaries()
 {
     //Parsing
     int128u Data;
-    Get_UL(Data,                                                "Data", Mxf_ColorPrimaries);  Element_Info1(Mxf_ColorPrimaries(Data));
+    Get_UL(Data,                                                "Data", NULL);  Element_Info1(Mxf_ColorPrimaries(Data));
 
     FILLING_BEGIN();
-        Descriptor_Fill("colour_primaries", Mxf_ColorPrimaries(Data));
+        Descriptor_Fill("colour_primaries", Text_FromUTF8(Mxf_ColorPrimaries(Data)));
     FILLING_END();
 }
 
@@ -22459,10 +22476,10 @@ void File_Mxf::PictureDescriptor_CodingEquations()
 {
     //Parsing
     int128u Data;
-    Get_UL(Data,                                                "Data", Mxf_CodingEquations);  Element_Info1(Mxf_CodingEquations(Data));
+    Get_UL(Data,                                                "Data", NULL);  Element_Info1(Mxf_CodingEquations(Data));
 
     FILLING_BEGIN();
-        Descriptor_Fill("matrix_coefficients", Mxf_CodingEquations(Data));
+        Descriptor_Fill("matrix_coefficients", Text_FromUTF8(Mxf_CodingEquations(Data)));
     FILLING_END();
 }
 
@@ -24933,7 +24950,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_ColorPrimaries()
 {
     //Parsing
     int128u Data;
-    Get_UL(Data,                                                "Data", Mxf_ColorPrimaries); Element_Info1(Mxf_ColorPrimaries(Data));
+    Get_UL(Data,                                                "Data", NULL); Element_Info1(Mxf_ColorPrimaries(Data));
 
     FILLING_BEGIN();
         AcquisitionMetadata_Add(Code2, Mxf_ColorPrimaries(Data));
@@ -24945,7 +24962,7 @@ void File_Mxf::CameraUnitAcquisitionMetadata_CodingEquations()
 {
     //Parsing
     int128u Data;
-    Get_UL(Data,                                                "Data", Mxf_CodingEquations); Element_Info1(Mxf_CodingEquations(Data));
+    Get_UL(Data,                                                "Data", NULL); Element_Info1(Mxf_CodingEquations(Data));
 
     FILLING_BEGIN();
         AcquisitionMetadata_Add(Code2, Mxf_CodingEquations(Data));
@@ -25497,7 +25514,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E10D()
 {
     //Parsing
     int128u Value;
-    Get_UL(Value,                                               "Value", Mxf_ColorPrimaries);
+    Get_UL(Value,                                               "Value", NULL); Element_Info1(Mxf_ColorPrimaries(Value));
 
     FILLING_BEGIN();
         string ValueS=Mxf_ColorPrimaries(Value);
@@ -25511,7 +25528,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E10E()
 {
     //Parsing
     int128u Value;
-    Get_UL(Value,                                               "Value", Mxf_CodingEquations);
+    Get_UL(Value,                                               "Value", NULL); Element_Info1(Mxf_CodingEquations(Value));
 
     FILLING_BEGIN();
         string ValueS=Mxf_CodingEquations(Value);
@@ -25572,7 +25589,7 @@ void File_Mxf::UserDefinedAcquisitionMetadata_Sony_E112()
 {
     //Parsing
     int128u Value;
-    Get_UL(Value,                                               "Value", Mxf_ColorPrimaries);
+    Get_UL(Value,                                               "Value", NULL); Element_Info1(Mxf_ColorPrimaries(Value));
 
     FILLING_BEGIN();
         string ValueS=Mxf_ColorPrimaries(Value);
