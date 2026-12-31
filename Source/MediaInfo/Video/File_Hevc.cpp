@@ -2984,7 +2984,14 @@ void File_Hevc::sei_message_user_data_unregistered_x265(int32u payloadSize)
                 }
 
                 //Filling
-                if (option!="options:" && !(!option.empty() && option[0]>='0' && option[0]<='9') && option.find("fps=")!=0 && option.find("bitdepth=")!=0) //Ignoring redundant information e.g. width, height, frame rate, bit depth
+                const size_t Equal_Pos=option.find('=');
+                if (Equal_Pos!=string::npos && option.find(',')<Equal_Pos) //List of indexes, not a name, e.g. "Level 0,1,2=1,2,2" is a single option
+                {
+                    if (!Encoded_Library_Settings.empty())
+                        Encoded_Library_Settings+=' ';
+                    Encoded_Library_Settings+=Text_FromUTF8(option.c_str());
+                }
+                else if (option!="options:" && !(!option.empty() && option[0]>='0' && option[0]<='9') && option.find("fps=")!=0 && option.find("bitdepth=")!=0) //Ignoring redundant information e.g. width, height, frame rate, bit depth
                 {
                     if (!Encoded_Library_Settings.empty())
                         Encoded_Library_Settings+=" / ";
