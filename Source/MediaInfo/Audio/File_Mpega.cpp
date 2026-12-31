@@ -1286,13 +1286,8 @@ void File_Mpega::Data_Parse()
         return;
     }
 
-    //error_check
-    if (!protection_bit)
-    {
-        Element_Begin1("error_check");
-        Skip_B2(                                                "crc_check");
-        Element_End0();
-    }
+    if (!IsTagFrame) //Already parsed before the tag
+        error_check();
 
     //audio_data
     Element_Begin1("audio_data");
@@ -1494,6 +1489,17 @@ void File_Mpega::Data_Parse_Fill()
 }
 
 //---------------------------------------------------------------------------
+void File_Mpega::error_check()
+{
+    if (protection_bit)
+        return;
+
+    Element_Begin1("error_check");
+    Skip_B2(                                                    "crc_check");
+    Element_End0();
+}
+
+//---------------------------------------------------------------------------
 bool File_Mpega::Header_Xing()
 {
     int32u Xing_Header_Offset;
@@ -1517,9 +1523,10 @@ bool File_Mpega::Header_Xing()
             Xing_Info_Found = true;
 
             //Parsing
+            error_check();
+            Skip_XX(Xing_Header_Offset-Element_Offset,          "Junk");
             Element_Begin1("Xing");
             Element_Begin1("Xing header");
-            Skip_XX(Xing_Header_Offset,                         "Junk");
             int32u Flags;
             bool FrameCount, FileSize, TOC, Scale, Lame;
             Skip_C4(                                            "Xing");
@@ -1587,7 +1594,8 @@ bool File_Mpega::Header_VBRI()
             //Parsing
             int32u VBR_FileSize_Temp;
             int16u TableSize, TableScale, EntryBytes;
-            Skip_XX(Fraunhofer_Header_Offset,                   "Junk");
+            error_check();
+            Skip_XX(Fraunhofer_Header_Offset-Element_Offset,    "Junk");
             Element_Begin1("VBRI");
             Skip_C4(                                            "Sync");
             Skip_B2(                                            "Version");
@@ -1790,6 +1798,8 @@ void File_Mpega::Header_Encoders_Lame()
                     Encoded_Library_Settings+=" -V "+To_Text((100-Xing_Scale)/10);
                 Encoded_Library_Settings+=" -q "+To_Text((100-Xing_Scale)%10);
             }
+            if (!protection_bit)
+                Encoded_Library_Settings+=" -p";
             if (lowpass)
                 Encoded_Library_Settings+=(Encoded_Library_Settings.empty()?"--lowpass ":" --lowpass ")+((lowpass%10)?To_Text(((float)lowpass)/10, 1):To_Text(lowpass/10));
             switch (Flags&0x0F)
