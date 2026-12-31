@@ -597,19 +597,7 @@ void File_Gxf::Streams_Finish_PerStream(size_t StreamID, stream &Temp)
 //---------------------------------------------------------------------------
 bool File_Gxf::FileHeader_Begin()
 {
-    //False positives detection: Matroska and PDF files, the synchronization may find packets in an attachment
-    if (!IsSub || IsFormatCandidate)
-    {
-        if (Buffer_Size<4)
-            return false; //Must wait for more data
-        if (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446)
-        {
-            Reject();
-            return false;
-        }
-    }
-
-    return true;
+    return FileHeader_Begin_Signature(0x00000000);
 }
 
 //***************************************************************************

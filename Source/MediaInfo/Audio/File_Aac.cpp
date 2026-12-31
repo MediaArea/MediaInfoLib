@@ -392,14 +392,7 @@ bool File_Aac::FileHeader_Begin()
         case Mode_LATM                :
                                         if (IsSub && !IsFormatCandidate)
                                             return true; //no file header test with LATM given by a container
-                                        if (Buffer_Size<4)
-                                            return false;
-                                        if (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446) //Matroska or PDF, the synchronization may find LATM frames in an attachment
-                                        {
-                                            File__Tags_Helper::Reject("AAC");
-                                            return false;
-                                        }
-                                        return true;
+                                        return FileHeader_Begin_Signature();
         default                       : return true; //no file header test with other modes
     }
 
@@ -410,11 +403,8 @@ bool File_Aac::FileHeader_Begin()
     //Testing
     if (Buffer_Size<4)
         return false;
-    if ((!IsSub || IsFormatCandidate) && (CC4(Buffer)==0x1A45DFA3 || CC4(Buffer)==0x25504446)) //Matroska or PDF, the synchronization may find ADTS frames in an attachment
-    {
-        File__Tags_Helper::Reject("AAC");
+    if (!FileHeader_Begin_Signature())
         return false;
-    }
     if (Buffer[0]==0x41 //"ADIF"
      && Buffer[1]==0x44
      && Buffer[2]==0x49

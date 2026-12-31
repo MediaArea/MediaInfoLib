@@ -2636,10 +2636,9 @@ size_t File_MpegTs::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
 //---------------------------------------------------------------------------
 bool File_MpegTs::FileHeader_Begin()
 {
-    if (Buffer_Size-Buffer_Offset<8)
+    if (Buffer_Size-Buffer_Offset<(size_t)(BDAV_Size?4+192+1:8))
         return false; //Wait for more data
     const int8u* Header=Buffer+Buffer_Offset;
-    size_t Header_Size=Buffer_Size-Buffer_Offset;
 
     //False positives detection: detect some headers from other files, DV parser is not smart enough
     if (CC8(Header)==0x444C472056312E30LL //DLG
@@ -2651,13 +2650,14 @@ bool File_MpegTs::FileHeader_Begin()
      || CC4(Header+4)==0x736B6970  //skip
      || CC4(Header+4)==0x77696465  //wide
      || CC4(Header)==0x060E2B34  //MXF begin
-     || (CC2(Header)==0x424D && LittleEndian2int32u(Header+2)==File_Size) //BMP
-     || ((!IsSub || IsFormatCandidate) && (CC4(Header)==0x1A45DFA3 || CC4(Header)==0x25504446) //Matroska or PDF
-      && !(Header_Size>4+192 && Header[4]==0x47 && Header[4+192]==0x47))) //But not BDAV with these bytes as first TP_extra_header
+     || (CC2(Header)==0x424D && LittleEndian2int32u(Header+2)==File_Size)) //BMP
     {
         Reject("MPEG-TS");
         return true;
     }
+    if (!(BDAV_Size && Header[4]==0x47 && Header[4+192]==0x47) //BDAV may have the bytes of a signature as first TP_extra_header
+     && !FileHeader_Begin_Signature())
+        return false;
 
     //Configuring
     #if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_TSP_YES)

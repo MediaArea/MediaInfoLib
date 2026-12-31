@@ -41,6 +41,9 @@ private :
     void Streams_Accept() override;
     void Streams_Finish() override;
 
+    //Buffer - File header
+    bool FileHeader_Begin() override {return FileHeader_Begin_Signature();}
+
     //Buffer - Synchro
     bool Synchronize() override;
     bool Synched_Test() override;
