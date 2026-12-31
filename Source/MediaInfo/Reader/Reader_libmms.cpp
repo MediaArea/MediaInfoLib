@@ -157,10 +157,6 @@ size_t Reader_libmms::Format_Test(MediaInfo_Internal* MI, String File_Name)
     //Buffer
     delete[] Buffer; //Buffer=NULL;
 
-    //Is this file detected?
-    if (!Status[File__Analyze::IsAccepted])
-        return 0;
-
     MI->Open_Buffer_Finalize();
 
     return 1;

@@ -1992,10 +1992,6 @@ size_t Reader_libcurl::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
         std::cout<<"Total: "<<std::dec<<Curl_Data->Debug_BytesRead_Total<<" bytes in "<<Curl_Data->Debug_Count<<" blocks"<<std::endl;
     #endif //MEDIAINFO_DEBUG
 
-    //Is this file detected?
-    if (!Curl_Data->Status[File__Analyze::IsAccepted])
-        return 0;
-
     MI->Open_Buffer_Finalize();
 
     #if MEDIAINFO_DEMUX
