@@ -1549,24 +1549,7 @@ void MediaInfo_Internal::Entry()
                 }
                 else if (!Cin_Offset)
                     Open_Buffer_Init();
-                bool IsFinished=Cin_IsParsed || Open_Buffer_Continue(Buffer_New, Buffer_Size_New)[File__Analyze::IsFinished]; //After the end of the parsing, the input is read only for its size
-
-                //A jump inside this data is done with it, stdin can not seek
-                std::vector<int64u> Jumps;
-                while (!IsFinished && !Config.RequestTerminate)
-                {
-                    int64u GoTo=Open_Buffer_Continue_GoTo_Get();
-                    if (GoTo<Cin_Offset || GoTo>=Cin_Offset+Buffer_Size_New) //Also when there is no jump
-                        break;
-                    size_t Jumps_Pos=0;
-                    while (Jumps_Pos<Jumps.size() && Jumps[Jumps_Pos]!=GoTo)
-                        Jumps_Pos++;
-                    if (Jumps_Pos<Jumps.size())
-                        break; //Already jumped there in this data, endless loop
-                    Jumps.push_back(GoTo);
-                    Open_Buffer_Init((int64u)-1, GoTo);
-                    IsFinished=Open_Buffer_Continue(Buffer_New+(size_t)(GoTo-Cin_Offset), (size_t)(Cin_Offset+Buffer_Size_New-GoTo))[File__Analyze::IsFinished];
-                }
+                bool IsFinished=Cin_IsParsed || Open_Buffer_Continue_WithJumps(Buffer_New, Buffer_Size_New, Cin_Offset)[File__Analyze::IsFinished]; //After the end of the parsing, the input is read only for its size. stdin can not seek
                 Cin_Offset+=Buffer_Size_New;
 
                 Cin->IsManaged();
@@ -1656,7 +1639,7 @@ void MediaInfo_Internal::Entry()
 size_t MediaInfo_Internal::Open (const int8u* Begin, size_t Begin_Size, const int8u* End, size_t End_Size, int64u File_Size)
 {
     Open_Buffer_Init(File_Size);
-    Open_Buffer_Continue(Begin, Begin_Size);
+    Open_Buffer_Continue_FromUser(Begin, Begin_Size);
     if (End && Begin_Size+End_Size<=File_Size)
     {
         Open_Buffer_Init(File_Size, File_Size-End_Size);
@@ -1910,6 +1893,53 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
 
     return Info->Status;
     #endif
+}
+
+//---------------------------------------------------------------------------
+std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_WithJumps (const int8u* ToAdd, size_t ToAdd_Size, int64u File_Offset)
+{
+    std::bitset<32> Status=Open_Buffer_Continue(ToAdd, ToAdd_Size);
+
+    std::vector<int64u> Jumps;
+    size_t Pos=ToAdd_Size;
+    while (!Status[File__Analyze::IsFinished] && !Config.RequestTerminate)
+    {
+        int64u GoTo=Open_Buffer_Continue_GoTo_Get();
+        if (GoTo!=(int64u)-1)
+        {
+            if (GoTo<File_Offset || GoTo>=File_Offset+ToAdd_Size)
+                break;
+            size_t Jumps_Pos=0;
+            while (Jumps_Pos<Jumps.size() && Jumps[Jumps_Pos]!=GoTo)
+                Jumps_Pos++;
+            if (Jumps_Pos<Jumps.size())
+                break; //Already jumped there in this data, endless loop
+            Jumps.push_back(GoTo);
+            Open_Buffer_Init((int64u)-1, GoTo);
+            Pos=(size_t)(GoTo-File_Offset);
+        }
+        if (Pos>=ToAdd_Size)
+            break;
+        size_t Size=ToAdd_Size-Pos;
+        if (Size>1024*1024)
+            Size=1024*1024; //The parser may copy what it is given at each small jump
+        Status=Open_Buffer_Continue(ToAdd+Pos, Size);
+        Pos+=Size;
+    }
+
+    return Status;
+}
+
+//---------------------------------------------------------------------------
+std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_FromUser (const int8u* ToAdd, size_t ToAdd_Size)
+{
+    bool IsWholeFile=ToAdd_Size==Config.File_Size;
+    #if MEDIAINFO_COMPRESS
+        if (MediaInfoLib::Config.FlagsX_Get(Flags_Input_zlib) || MediaInfoLib::Config.FlagsX_Get(Flags_Input_base64))
+            IsWholeFile=false; //Offsets are the ones of the decoded content
+    #endif //MEDIAINFO_COMPRESS
+
+    return IsWholeFile?Open_Buffer_Continue_WithJumps(ToAdd, ToAdd_Size, 0):Open_Buffer_Continue(ToAdd, ToAdd_Size);
 }
 
 //---------------------------------------------------------------------------
