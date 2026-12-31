@@ -2531,8 +2531,11 @@ void File_Dts::Extensions()
         const auto Size=Asset_Sizes[Asset_Pos];
         if (Size>Element_Size-Element_Offset)
         {
-            Trusted_IsNot("Size is wrong");
-            break;
+            //Only the extension sub stream is damaged, the core is still valid
+            Element_Info1("Size is wrong");
+            Skip_XX(Element_Size-Element_Offset,                "(Not parsed)");
+            Asset_Sizes.clear();
+            return;
         }
         if (Element_Code)
             Element_Begin1("Asset");
