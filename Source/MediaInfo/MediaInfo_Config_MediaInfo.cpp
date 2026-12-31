@@ -3819,6 +3819,21 @@ std::string MediaInfo_Config_MediaInfo::File_Curl_Get (const std::string &Field)
     const auto Value=Curl.find(Text_LowerCase(Field));
     return Value==Curl.end()?std::string():Value->second;
 }
+
+void MediaInfo_Config_MediaInfo::File_Curl_Inherit (MediaInfo_Config_MediaInfo &Referencing, const std::string &Referencing_Name)
+{
+    std::map<std::string, std::string> Curl_New;
+    {
+        CriticalSectionLocker CSL(Referencing.CS);
+        Curl_New=Referencing.Curl;
+    }
+    if (Referencing_Name.empty())
+        Curl_New.erase("httpheader"); //Server unknown
+    else if (Curl_New.find("httpheader")!=Curl_New.end())
+        Curl_New.insert(std::make_pair("httpheader_file", Referencing_Name)); //The file the headers were provided for, kept through the levels of referenced files
+    CriticalSectionLocker CSL(CS);
+    Curl.swap(Curl_New);
+}
 #endif //defined(MEDIAINFO_LIBCURL_YES)
 
 //---------------------------------------------------------------------------

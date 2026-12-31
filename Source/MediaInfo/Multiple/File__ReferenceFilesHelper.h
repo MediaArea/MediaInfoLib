@@ -105,6 +105,7 @@ private :
     void   CountOfReferences_ForReadSize_Run();
     MediaInfo_Internal* MI_Create();
     const ZtringList& Names_Referencing();
+    void Config_Inherit(MediaInfo_Internal &MI_Referenced);
     ZtringList                      File_Names_Referencing;
     #if MEDIAINFO_ADVANCED || MEDIAINFO_HASH
         void   List_Compute();

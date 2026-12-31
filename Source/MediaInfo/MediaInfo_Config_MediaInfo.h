@@ -405,6 +405,7 @@ public :
     void          File_Curl_Set (const std::string &NewValue); //"Field,Value" or "Field;Value"
     void          File_Curl_Set (const std::string &Field, const std::string &NewValue);
     std::string   File_Curl_Get (const std::string &Field);
+    void          File_Curl_Inherit (MediaInfo_Config_MediaInfo &Referencing, const std::string &Referencing_Name);
     #endif //defined(MEDIAINFO_LIBCURL_YES)
     #if defined(MEDIAINFO_LIBMMS_YES)
     void          File_Mmsh_Describe_Only_Set (bool NewValue);

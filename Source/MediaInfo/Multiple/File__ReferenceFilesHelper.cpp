@@ -1333,7 +1333,7 @@ bool File__ReferenceFilesHelper::ParseReference_Init()
                 MediaInfo_Internal MI2;
                 MI2.Option("File_KeepInfo", "1");
                 MI2.Option("File_FileNameFormat", "CSV");
-                MI2.Config.File_Names_Referencing=Names_Referencing();
+                Config_Inherit(MI2);
                 const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get", "0");
                 const string Demux_Save=MI2.Option("Demux_Get");
                 MI2.Option("ParseSpeed", "0");
@@ -1957,7 +1957,7 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             MI2.Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get")); //Same list of streams as the parsing of the sequence
             MI2.Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
             MI2.Config.File_ProbeCaption_QuickPass=Config->ParseSpeed>0;
-            MI2.Config.File_Names_Referencing=Names_Referencing();
+            Config_Inherit(MI2);
             const string ParseSpeed_Save=MI2.Option("ParseSpeed_Get");
             const string Demux_Save=MI2.Option("Demux_Get");
             MI2.Option("ParseSpeed", "0");
@@ -2287,13 +2287,23 @@ const ZtringList& File__ReferenceFilesHelper::Names_Referencing()
 }
 
 //---------------------------------------------------------------------------
+// Configuration of any file opened because this file references it
+void File__ReferenceFilesHelper::Config_Inherit(MediaInfo_Internal &MI_Referenced)
+{
+    MI_Referenced.Config.File_Names_Referencing=Names_Referencing();
+    #if defined(MEDIAINFO_LIBCURL_YES)
+        MI_Referenced.Config.File_Curl_Inherit(*Config, Variant::From_String(File__ReferenceFilesHelper_FileName(MI)));
+    #endif //MEDIAINFO_LIBCURL_YES
+}
+
+//---------------------------------------------------------------------------
 // Opened as one level of referenced files below the file, not beyond the last level; not tested for a circular reference, the files of a
 // package listing each other (e.g. a DCP/IMF packing list and its asset map), the levels stop a loop
 size_t File__ReferenceFilesHelper::Open_Related(MediaInfo_Internal &MI_Related, const Ztring &Name)
 {
     if (File__ReferenceFilesHelper_IsBeyondLevels(Names_Referencing()))
         return 0;
-    MI_Related.Config.File_Names_Referencing=Names_Referencing();
+    Config_Inherit(MI_Related);
     return MI_Related.Open(Name);
 }
 
@@ -2302,7 +2312,7 @@ MediaInfo_Internal* File__ReferenceFilesHelper::MI_Create()
 {
     //Configuration
     MediaInfo_Internal* MI_Temp=new MediaInfo_Internal();
-    MI_Temp->Config.File_Names_Referencing=Names_Referencing();
+    Config_Inherit(*MI_Temp);
     MI_Temp->Option("File_DisplayCaptions", Config->Option("File_DisplayCaptions_Get"));
     MI_Temp->Option("File_ProbeCaption", Config->File_ProbeCaption_Get());
     for (std::map<string, string>::iterator Config_Item=Sequences[Sequences_Current]->Config.begin(); Config_Item!=Sequences[Sequences_Current]->Config.end(); ++Config_Item)
