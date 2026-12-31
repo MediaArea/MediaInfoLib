@@ -952,6 +952,11 @@ bool MediaInfo_Internal::SelectFromExtension (const string &Parser)
 #if defined(MEDIAINFO_FILE_YES)
 int MediaInfo_Internal::ListFormats(const String &File_Name)
 {
+    //Before the formats with a synchronization, which may be found in the files of the image
+    #if defined(MEDIAINFO_ISO9660_YES)
+        SAFE_DELETE(Info); Info=new File_Iso9660();            if (((Reader_File*)Reader)->Format_Test_PerParser(this, File_Name)>0) return 1;
+    #endif
+
     // Multiple
     #if defined(MEDIAINFO_AAF_YES)
         SAFE_DELETE(Info); Info=new File_Aaf();                if (((Reader_File*)Reader)->Format_Test_PerParser(this, File_Name)>0) return 1;
@@ -1345,9 +1350,6 @@ int MediaInfo_Internal::ListFormats(const String &File_Name)
     #endif
     #if defined(MEDIAINFO_GZIP_YES)
         SAFE_DELETE(Info); Info=new File_Gzip();               if (((Reader_File*)Reader)->Format_Test_PerParser(this, File_Name)>0) return 1;
-    #endif
-    #if defined(MEDIAINFO_ISO9660_YES)
-        SAFE_DELETE(Info); Info=new File_Iso9660();            if (((Reader_File*)Reader)->Format_Test_PerParser(this, File_Name)>0) return 1;
     #endif
     #if defined(MEDIAINFO_MACHO_YES)
         SAFE_DELETE(Info); Info=new File_MachO();              if (((Reader_File*)Reader)->Format_Test_PerParser(this, File_Name)>0) return 1;
