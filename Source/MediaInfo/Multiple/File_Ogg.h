@@ -89,6 +89,7 @@ private :
     bool eos;
     bool continued_NextFrame;
     std::map<int64u, stream> Stream;
+    std::vector<int64u>      Stream_Order; //Keys of Stream, in the order of the file
     std::vector<size_t>      Chunk_Sizes;
     bool                     Chunk_Sizes_Finished;
 };

@@ -61,9 +61,10 @@ File_Ogg::File_Ogg()
 //---------------------------------------------------------------------------
 void File_Ogg::Streams_Fill()
 {
-    std::map<int64u, stream>::iterator Stream_Temp=Stream.begin();
-    while (Stream_Temp!=Stream.end())
+    for (size_t StreamOrder=0; StreamOrder<Stream_Order.size(); StreamOrder++)
     {
+        auto Stream_Temp=Stream.find(Stream_Order[StreamOrder]);
+
         //Filling
         if (Stream_Temp->second.Parser)
         {
@@ -99,11 +100,12 @@ void File_Ogg::Streams_Fill()
                     Stream_Temp->second.StreamKind=Stream_General;
                     Stream_Temp->second.StreamPos=0;
                 }
+                else
+                    Fill(Stream_Temp->second.StreamKind, Stream_Temp->second.StreamPos, General_StreamOrder, StreamOrder);
                 Fill(Stream_Temp->second.StreamKind, Stream_Temp->second.StreamPos, General_ID, Stream_Temp->first);
                 Fill(Stream_Temp->second.StreamKind, Stream_Temp->second.StreamPos, General_ID_String, Get_Hex_ID(Stream_Temp->first), true);
             }
         }
-        ++Stream_Temp;
     }
 
     Fill(Stream_General, 0, General_Format, "Ogg", Unlimited, true, true);
@@ -116,9 +118,10 @@ void File_Ogg::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_Ogg::Streams_Finish()
 {
-    std::map<int64u, stream>::iterator Stream_Temp=Stream.begin();
-    while (Stream_Temp!=Stream.end())
+    for (const auto& StreamID : Stream_Order)
     {
+        auto Stream_Temp=Stream.find(StreamID);
+
         //Filling
         if (Stream_Temp->second.Parser)
         {
@@ -132,12 +135,14 @@ void File_Ogg::Streams_Finish()
             Merge(*Stream_Temp->second.Parser, Stream_Temp->second.StreamKind, 0, Stream_Temp->second.StreamPos);
             Merge(*Stream_Temp->second.Parser, Stream_General, 0, 0);
         }
-        ++Stream_Temp;
     }
 
     //No more need
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
+    {
         Stream.clear();
+        Stream_Order.clear();
+    }
 }
 
 //***************************************************************************
@@ -340,6 +345,7 @@ void File_Ogg::Data_Parse()
         Open_Buffer_Init(Stream_Item.Parser);
         ((File_Ogg_SubElement*)Stream_Item.Parser)->InAnotherContainer=IsSub;
         StreamsToDo++;
+        Stream_Order.push_back(Element_Code);
     }
     ((File_Ogg_SubElement*)Stream_Item.Parser)->MultipleStreams=Stream.size()>1; //has no sens for the first init, must check allways
 
