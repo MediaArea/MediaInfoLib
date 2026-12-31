@@ -364,6 +364,48 @@ void ProcessNodeForLineCount(XMLNode* node, LineCharCounter& counter)
     }
 }
 
+static const char* LocalName(const char* Name)
+{
+    auto Colon=strrchr(Name, ':');
+    return Colon?(Colon+1):Name;
+}
+
+// Image profiles: the content is an image element or an attribute of the block (SMPTE-TT), without text
+static bool IsImage(const XMLElement* Element)
+{
+    if (!strcmp(LocalName(Element->Value()), "image"))
+        return true;
+    for (auto Attribute=Element->FirstAttribute(); Attribute; Attribute=Attribute->Next())
+        if (!strcmp(LocalName(Attribute->Name()), "backgroundImage"))
+            return true;
+    return false;
+}
+
+// Is there something to display (text of a paragraph or image)
+static bool HasContent(XMLElement* Element, bool IsInP=false)
+{
+    if (IsImage(Element))
+        return true;
+    IsInP=IsInP || !strcmp(LocalName(Element->Value()), "p");
+    for (auto Child=Element->FirstChild(); Child; Child=Child->NextSibling())
+    {
+        if (auto Text=Child->ToText())
+        {
+            LineCharCounter counter;
+            if (IsInP)
+                counter.ProcessText(Text->Value());
+            if (counter.HasVisibleCharOnLine)
+                return true;
+        }
+        else if (auto Child_Element=Child->ToElement())
+        {
+            if (HasContent(Child_Element, IsInP))
+                return true;
+        }
+    }
+    return false;
+}
+
 double to_float64(const char* s)
 {
     float64 Value=(float64)0;
@@ -546,6 +588,8 @@ void File_Ttml::Streams_Finish()
         };
         AdaptMediaTime(Time_Begin);
         AdaptMediaTime(Time_End);
+        AdaptMediaTime(Time_Begin_Display);
+        AdaptMediaTime(Time_End_Display);
         auto Duration = Time_End - Time_Begin;
         auto Time_Begin_ms = (int64u)Time_Begin.ToMilliseconds();
         auto Time_End_ms = (int64u)Time_End.ToMilliseconds();
@@ -553,8 +597,11 @@ void File_Ttml::Streams_Finish()
         Fill(Stream_General, 0, General_Duration, Duration_ms);
         Fill(Stream_Text, 0, Text_Duration, Duration_ms);
         Fill(Stream_Text, 0, Text_Duration_Start_Command, Time_Begin_ms);
-        Fill(Stream_Text, 0, Text_Duration_Start, Time_Begin_ms);
-        Fill(Stream_Text, 0, Text_Duration_End, Time_End_ms);
+        if (Time_Begin_Display.IsSet())
+        {
+            Fill(Stream_Text, 0, Text_Duration_Start, (int64u)Time_Begin_Display.ToMilliseconds());
+            Fill(Stream_Text, 0, Text_Duration_End, (int64u)Time_End_Display.ToMilliseconds());
+        }
         Fill(Stream_Text, 0, Text_Duration_End_Command, Time_End_ms);
         if (!Time_Begin.IsTimed())
             Fill(Stream_Text, 0, Text_TimeCode_FirstFrame, Time_Begin.ToString());
@@ -780,6 +827,18 @@ void File_Ttml::Read_Buffer_Continue()
     tinyxml2::XMLElement*       p=NULL;
     #endif //MEDIAINFO_EVENTS
     Ttml_TimeLine TimeLine;
+    auto Display=[&](const TimeCode& Begin, const TimeCode& End)
+    {
+        for (const auto* Time : {&Begin, &End})
+        {
+            if (!Time->IsSet())
+                continue;
+            if (!Time_Begin_Display.IsSet() || Time_Begin_Display>*Time)
+                Time_Begin_Display=*Time;
+            if (!Time_End_Display.IsSet() || Time_End_Display<*Time)
+                Time_End_Display=*Time;
+        }
+    };
     for (XMLElement* tt_element=Root->FirstChildElement(); tt_element; tt_element=tt_element->NextSiblingElement())
     {
         //body
@@ -837,6 +896,11 @@ void File_Ttml::Read_Buffer_Continue()
                         }
                     }
 
+                    const TimeCode Time_Begin_Div=Time_Begin_New;
+                    const TimeCode Time_End_Div=Time_End_New;
+                    if (IsImage(body_element))
+                        Display(Time_Begin_Div, Time_End_Div);
+
                     for (XMLElement* div_element=body_element->FirstChildElement(); div_element; div_element=div_element->NextSiblingElement())
                     {
                         //p
@@ -881,6 +945,9 @@ void File_Ttml::Read_Buffer_Continue()
                                         Time_End=Time_End_New;
                                 }
                             }
+                            if (HasContent(div_element))
+                                Display(div_element->Attribute("begin")?Time_Begin_New:Time_Begin_Div,
+                                        (div_element->Attribute("end") || div_element->Attribute("dur"))?Time_End_New:Time_End_Div);
                             if (!div)
                                 div=body_element;
                             #if MEDIAINFO_EVENTS
@@ -935,6 +1002,8 @@ void File_Ttml::Read_Buffer_Continue()
                             if (MaxCountOfLinesPerFrame<LineCount_New)  // But MaxCountOfLinesPerFrame uses the overlap sum for simultaneous display
                                 MaxCountOfLinesPerFrame=LineCount_New;
                         }
+                        else if (HasContent(div_element))
+                            Display(Time_Begin_Div, Time_End_Div);
                     }
                 }
             }

@@ -60,6 +60,8 @@ private :
     //Temp
     TimeCode Time_Begin;
     TimeCode Time_End;
+    TimeCode Time_Begin_Display; // Only elements with a content
+    TimeCode Time_End_Display;
     int64u LineCount;
     size_t MaxCountOfLinesPerFrame = 0;
     size_t MaxCountOfCharsPerLine = 0;
