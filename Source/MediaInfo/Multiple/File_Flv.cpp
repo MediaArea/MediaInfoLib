@@ -627,6 +627,15 @@ void File_Flv::Streams_Finish()
     {
         File__Analyze::Finish(Stream[Stream_Video].Parser);
         Merge(*Stream[Stream_Video].Parser, Stream_Video, 0, 0);
+
+        //Video and Text are together, e.g. captions in the video stream
+        for (size_t Text_Pos=0; Text_Pos<Stream[Stream_Video].Parser->Count_Get(Stream_Text); Text_Pos++)
+        {
+            File__Analyze::Stream_Prepare(Stream_Text);
+            Merge(*Stream[Stream_Video].Parser, Stream_Text, Text_Pos, StreamPos_Last);
+            Fill(Stream_Text, StreamPos_Last, Text_MuxingMode_MoreInfo, "Muxed in Video #1");
+            Fill(Stream_Text, StreamPos_Last, Text_Duration, Retrieve(Stream_Video, 0, Video_Duration), true);
+        }
     }
     if (Stream[Stream_Audio].Parser!=NULL)
     {
