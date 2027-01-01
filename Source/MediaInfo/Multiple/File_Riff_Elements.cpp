@@ -2735,12 +2735,12 @@ void File_Riff::AVI__movi()
     }
 
     //Probing rec (with index, this is not always tested in the flow
-    if (Element_Size<12)
+    if (Element_Size<12 && Element_Size<Element_TotalSize_Get())
     {
         Element_WaitForMoreData();
         return;
     }
-    if (CC4(Buffer+Buffer_Offset+8)==0x72656320) //"rec "
+    if (Element_Size>=12 && CC4(Buffer+Buffer_Offset+8)==0x72656320) //"rec "
         rec__Present=true;
 
     //Filling
