@@ -3002,8 +3002,6 @@ void File_MpegPs::program_stream_map()
     Parser.From_TS=false;
     Parser.Complete_Stream=new complete_stream;
     Parser.Complete_Stream->Streams.resize(0x100);
-    for (size_t StreamID=0; StreamID<0x100; StreamID++)
-        Parser.Complete_Stream->Streams[StreamID]=new complete_stream::stream;
     Open_Buffer_Init(&Parser);
     Open_Buffer_Continue(&Parser);
     Finish(&Parser);

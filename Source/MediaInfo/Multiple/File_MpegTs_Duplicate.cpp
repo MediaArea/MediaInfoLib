@@ -77,7 +77,8 @@ void File_MpegTs::Option_Manage()
             if (File__Duplicate_HasChanged())
             {
                 for (size_t Pos=0x0000; Pos<0x2000; Pos++)
-                    Complete_Stream->Streams[Pos]->ShouldDuplicate=false;
+                    if (Complete_Stream->Streams.Exists(Pos))
+                        Complete_Stream->Streams[Pos]->ShouldDuplicate=false;
                 Complete_Stream->Streams[0x0000]->ShouldDuplicate=true;
 
                 //For each program

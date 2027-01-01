@@ -2525,7 +2525,7 @@ void File_Mpeg_Psi::program_number_Remove()
 
             if (Complete_Stream->Streams_NotParsedCount!=(size_t)-1 && Complete_Stream->Streams_NotParsedCount && !Complete_Stream->Streams[elementary_PID_Temp]->IsParsed)
                 Complete_Stream->Streams_NotParsedCount--; //Not parsed, and no need to parse it now
-            delete Complete_Stream->Streams[elementary_PID_Temp]; Complete_Stream->Streams[elementary_PID_Temp]=new complete_stream::stream;
+            Complete_Stream->Streams.Reset(elementary_PID_Temp);
         }
     }
 
@@ -2571,12 +2571,12 @@ void File_Mpeg_Psi::elementary_PID_Update(int16u PCR_PID)
     {
         if (Complete_Stream->Streams_NotParsedCount!=(size_t)-1 && Complete_Stream->Streams_NotParsedCount && !Complete_Stream->Streams[elementary_PID]->IsParsed)
             Complete_Stream->Streams_NotParsedCount--; //Not parsed, and no need to parse it now
-        delete Complete_Stream->Streams[elementary_PID]; Complete_Stream->Streams[elementary_PID]=new complete_stream::stream;
+        Complete_Stream->Streams.Reset(elementary_PID);
         Complete_Stream->Streams[elementary_PID]->Kind=complete_stream::stream::unknown;
     }
     if (Complete_Stream->Streams[elementary_PID]->Kind!=complete_stream::stream::pes)
     {
-        delete Complete_Stream->Streams[elementary_PID]; Complete_Stream->Streams[elementary_PID]=new complete_stream::stream;
+        Complete_Stream->Streams.Reset(elementary_PID);
 
         if (Complete_Stream->Streams_NotParsedCount==(size_t)-1)
             Complete_Stream->Streams_NotParsedCount=0;
@@ -2659,7 +2659,7 @@ void File_Mpeg_Psi::elementary_PID_Remove()
 
         if (Complete_Stream->Streams_NotParsedCount!=(size_t)-1 && Complete_Stream->Streams_NotParsedCount && !Complete_Stream->Streams[elementary_PID]->IsParsed)
             Complete_Stream->Streams_NotParsedCount--; //Not parsed, and no need to parse it now
-        delete Complete_Stream->Streams[elementary_PID]; Complete_Stream->Streams[elementary_PID]=new complete_stream::stream;
+        Complete_Stream->Streams.Reset(elementary_PID);
         Complete_Stream->PES_PIDs.erase(elementary_PID);
     }
 }

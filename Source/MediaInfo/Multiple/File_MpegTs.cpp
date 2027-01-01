@@ -759,6 +759,8 @@ void File_MpegTs::Streams_Update_Programs_Reset()
     //Positions of the streams and of the menus, filled again
     for (size_t StreamID=0; StreamID<0x2000; StreamID++)
     {
+        if (!Complete_Stream->Streams.Exists(StreamID))
+            continue;
         complete_stream::stream* Temp=Complete_Stream->Streams[StreamID];
         Temp->StreamKind=Stream_Max;
         Temp->StreamPos=(size_t)-1;
@@ -1494,30 +1496,30 @@ void File_MpegTs::Streams_Update_Duration_Update()
     int64u Bytes_Sum=0;
     for (std::map<int16u, int16u>::iterator PCR_PID=Complete_Stream->PCR_PIDs.begin(); PCR_PID!=Complete_Stream->PCR_PIDs.end(); ++PCR_PID)
     {
-        complete_stream::streams::iterator Stream=Complete_Stream->Streams.begin()+PCR_PID->first;
-        if (*Stream && (*Stream)->TimeStamp_End_IsUpdated)
+        complete_stream::stream* Stream=Complete_Stream->Streams[PCR_PID->first];
+        if (Stream->TimeStamp_End_IsUpdated)
         {
-            if ((*Stream)->TimeStamp_End<0x100000000LL*300 && (*Stream)->TimeStamp_Start>0x100000000LL*300)
-                (*Stream)->TimeStamp_End+=0x200000000LL*300; //33 bits, cyclic
-            if ((*Stream)->TimeStamp_Start<(*Stream)->TimeStamp_End)
+            if (Stream->TimeStamp_End<0x100000000LL*300 && Stream->TimeStamp_Start>0x100000000LL*300)
+                Stream->TimeStamp_End+=0x200000000LL*300; //33 bits, cyclic
+            if (Stream->TimeStamp_Start<Stream->TimeStamp_End)
             {
                 int64u  Duration=0;
                 int64u  Bytes=0;
                 #if MEDIAINFO_ADVANCED
-                    if (Config->ParseSpeed>=1 && !(*Stream)->TimeStamp_Intermediate.empty())
+                    if (Config->ParseSpeed>=1 && !Stream->TimeStamp_Intermediate.empty())
                     {
-                        Duration=(*Stream)->TimeStamp_Intermediate[0]-(*Stream)->TimeStamp_Start;
-                        size_t Last=(*Stream)->TimeStamp_Intermediate.size()-1;
+                        Duration=Stream->TimeStamp_Intermediate[0]-Stream->TimeStamp_Start;
+                        size_t Last=Stream->TimeStamp_Intermediate.size()-1;
                         for (size_t Pos=1; Pos+1<Last; Pos+=2)
-                            Duration+=(*Stream)->TimeStamp_Intermediate[Pos+1]-(*Stream)->TimeStamp_Intermediate[Pos];
-                        Duration+=(*Stream)->TimeStamp_End-(*Stream)->TimeStamp_Intermediate[Last];
+                            Duration+=Stream->TimeStamp_Intermediate[Pos+1]-Stream->TimeStamp_Intermediate[Pos];
+                        Duration+=Stream->TimeStamp_End-Stream->TimeStamp_Intermediate[Last];
                     }
                     else
                 #endif // MEDIAINFO_ADVANCED
                 {
-                    Duration=(*Stream)->TimeStamp_End-(*Stream)->TimeStamp_Start;
+                    Duration=Stream->TimeStamp_End-Stream->TimeStamp_Start;
                 }
-                Bytes=(*Stream)->TimeStamp_End_Offset-(*Stream)->TimeStamp_Start_Offset;
+                Bytes=Stream->TimeStamp_End_Offset-Stream->TimeStamp_Start_Offset;
 
                 if (Duration>Duration_Max)
                     Duration_Max=Duration;
@@ -1526,7 +1528,7 @@ void File_MpegTs::Streams_Update_Duration_Update()
                 Bytes_Sum+=Bytes;
 
                 //TimeStamp_End_IsUpdated not reset, the durations are filled again by the next update
-                (*Stream)->IsPCR_Duration=(float64)Duration;
+                Stream->IsPCR_Duration=(float64)Duration;
 
                 //Filling menu duration
                 if (Count_Get(Stream_Menu))
@@ -1535,9 +1537,9 @@ void File_MpegTs::Streams_Update_Duration_Update()
                     if (Transport_Stream!=Complete_Stream->Transport_Streams.end())
                     {
                         //Per program
-                        for (size_t Pos=0; Pos<(*Stream)->program_numbers.size(); Pos++)
+                        for (size_t Pos=0; Pos<Stream->program_numbers.size(); Pos++)
                         {
-                            int16u program_number=(*Stream)->program_numbers[Pos];
+                            int16u program_number=Stream->program_numbers[Pos];
                             if (Transport_Stream->second.Programs[program_number].IsRegistered) //Only if the menu is already displayed
                                 Fill(Stream_Menu, Transport_Stream->second.Programs[program_number].StreamPos, Menu_Duration, (Variant(Duration)/27000).WithDecimals(6), true);
                         }
@@ -1545,24 +1547,24 @@ void File_MpegTs::Streams_Update_Duration_Update()
                 }
             }
 
-            if ((*Stream)->TimeStamp_InstantaneousBitRate_BitRateMode_IsVbr>=Config_VbrDetection_Occurences)
+            if (Stream->TimeStamp_InstantaneousBitRate_BitRateMode_IsVbr>=Config_VbrDetection_Occurences)
                 IsVbr=true;
-            if ((*Stream)->TimeStamp_InstantaneousBitRate_BitRateMode_IsCbr)
+            if (Stream->TimeStamp_InstantaneousBitRate_BitRateMode_IsCbr)
                 IsCbr=true;
             #if MEDIAINFO_ADVANCED
                 if (Config->ParseSpeed>=1)
                 {
-                    if (TimeStamp_InstantaneousBitRate_Min_Raw>(*Stream)->TimeStamp_InstantaneousBitRate_Min_Raw)
-                        TimeStamp_InstantaneousBitRate_Min_Raw=(*Stream)->TimeStamp_InstantaneousBitRate_Min_Raw;
-                    if (TimeStamp_InstantaneousBitRate_Max_Raw<(*Stream)->TimeStamp_InstantaneousBitRate_Max_Raw)
-                        TimeStamp_InstantaneousBitRate_Max_Raw=(*Stream)->TimeStamp_InstantaneousBitRate_Max_Raw;
-                    TimeStamp_Distance_Total+=(*Stream)->TimeStamp_Distance_Total;
-                    TimeStamp_Distance_Count+=(*Stream)->TimeStamp_Distance_Count;
-                    if (TimeStamp_Distance_Min>(*Stream)->TimeStamp_Distance_Min)
-                        TimeStamp_Distance_Min=(*Stream)->TimeStamp_Distance_Min;
-                    if (TimeStamp_Distance_Max<(*Stream)->TimeStamp_Distance_Max)
-                        TimeStamp_Distance_Max=(*Stream)->TimeStamp_Distance_Max;
-                    TimeStamp_HasProblems+=(*Stream)->TimeStamp_HasProblems;
+                    if (TimeStamp_InstantaneousBitRate_Min_Raw>Stream->TimeStamp_InstantaneousBitRate_Min_Raw)
+                        TimeStamp_InstantaneousBitRate_Min_Raw=Stream->TimeStamp_InstantaneousBitRate_Min_Raw;
+                    if (TimeStamp_InstantaneousBitRate_Max_Raw<Stream->TimeStamp_InstantaneousBitRate_Max_Raw)
+                        TimeStamp_InstantaneousBitRate_Max_Raw=Stream->TimeStamp_InstantaneousBitRate_Max_Raw;
+                    TimeStamp_Distance_Total+=Stream->TimeStamp_Distance_Total;
+                    TimeStamp_Distance_Count+=Stream->TimeStamp_Distance_Count;
+                    if (TimeStamp_Distance_Min>Stream->TimeStamp_Distance_Min)
+                        TimeStamp_Distance_Min=Stream->TimeStamp_Distance_Min;
+                    if (TimeStamp_Distance_Max<Stream->TimeStamp_Distance_Max)
+                        TimeStamp_Distance_Max=Stream->TimeStamp_Distance_Max;
+                    TimeStamp_HasProblems+=Stream->TimeStamp_HasProblems;
                 }
             #endif // MEDIAINFO_ADVANCED
         }
@@ -1639,7 +1641,7 @@ void File_MpegTs::Streams_Finish()
 {
     //Per stream
     for (size_t StreamID=0; StreamID<0x2000; StreamID++)
-        if (Complete_Stream->Streams[StreamID]->Parser)
+        if (Complete_Stream->Streams.Exists(StreamID) && Complete_Stream->Streams[StreamID]->Parser)
         {
             if (!Complete_Stream->Streams[StreamID]->Parser->Status[IsFinished])
             {
@@ -2177,8 +2179,6 @@ void File_MpegTs::Synched_Init()
     //Default values
     Complete_Stream=new complete_stream;
     Complete_Stream->Streams.resize(0x2000);
-    for (size_t StreamID=0; StreamID<0x2000; StreamID++)
-        Complete_Stream->Streams[StreamID]=new complete_stream::stream;
     Complete_Stream->Streams[0x0000]->init(0x00); // program_association_section
     Complete_Stream->Streams[0x0001]->init(0x01); // CA_section
     Complete_Stream->Streams[0x0002]->Searching_Payload_Start_Set(true);
@@ -2224,8 +2224,14 @@ void File_MpegTs::Read_Buffer_Unsynched()
     if (Complete_Stream==NULL || Complete_Stream->Streams.empty())
         return;
 
+    #if defined(MEDIAINFO_MPEGTS_PCR_YES) || defined(MEDIAINFO_MPEGTS_PESTIMESTAMP_YES)
+        Complete_Stream->Streams.Default.Searching_TimeStamp_Start_Set(false); //No more searching start
+    #endif //defined(MEDIAINFO_MPEGTS_PCR_YES) ||  defined(MEDIAINFO_MPEGTS_PESTIMESTAMP_YES)
     for (size_t StreamID=0; StreamID<0x2000; StreamID++)//std::map<int64u, stream>::iterator Stream=Streams.begin(); Stream!=Streams.end(); Stream++)
     {
+        if (!Complete_Stream->Streams.Exists(StreamID))
+            continue;
+
         //End timestamp is out of date
         #if defined(MEDIAINFO_MPEGTS_PCR_YES) || defined(MEDIAINFO_MPEGTS_PESTIMESTAMP_YES)
         Complete_Stream->Streams[StreamID]->Searching_TimeStamp_Start_Set(false); //No more searching start
@@ -2356,10 +2362,9 @@ void File_MpegTs::Read_Buffer_AfterParsing()
                 //Avoid too short duration of the end. e.g. with quick pass, MpegTs_JumpTo_End may have content only for 2 frames which is not enough for catching an I-frame at the end of the file. Forcing to 2 seconds
                 if (Config->ParseSpeed < 0.5)
                 {
-                    complete_stream::streams::iterator It_End=Complete_Stream->Streams.end();
-                    for (complete_stream::streams::iterator It=Complete_Stream->Streams.begin(); It!=It_End; ++It)
+                    for (size_t StreamID=0; StreamID<Complete_Stream->Streams.size(); StreamID++)
                     {
-                        complete_stream::stream* &Stream=*It;
+                        complete_stream::stream* Stream=Complete_Stream->Streams.Exists(StreamID)?Complete_Stream->Streams[StreamID]:NULL;
 
                         if (Stream && Stream->Kind==complete_stream::stream::pes && Stream->TimeStamp_Start!=(int64u)-1 && Stream->TimeStamp_End!=(int64u)-1 && Stream->TimeStamp_Start!=Stream->TimeStamp_End)
                         {
@@ -3192,7 +3197,7 @@ void File_MpegTs::Read_Buffer_SegmentChange()
         return;
 
     for (size_t StreamID=0; StreamID<0x2000; StreamID++)//std::map<int64u, stream>::iterator Stream=Streams.begin(); Stream!=Streams.end(); Stream++)
-        if (Complete_Stream->Streams[StreamID]->Parser)
+        if (Complete_Stream->Streams.Exists(StreamID) && Complete_Stream->Streams[StreamID]->Parser)
             Complete_Stream->Streams[StreamID]->Parser->Open_Buffer_SegmentChange();
 }
 #endif //MEDIAINFO_ADVANCED2
@@ -3727,33 +3732,36 @@ void File_MpegTs::PSI_Filled()
 void File_MpegTs::SetAllToPES()
 {
     Complete_Stream->Streams_NotParsedCount=(size_t)-1;
-    for (size_t StreamID=0; StreamID<0x2000; StreamID++)
-    {
-        delete Complete_Stream->Streams[StreamID]; Complete_Stream->Streams[StreamID]=new complete_stream::stream;
-    }
+    Complete_Stream->Streams=complete_stream::streams();
+    Complete_Stream->Streams.resize(0x2000);
+
+    //Reserved PIDs
     #ifdef MEDIAINFO_ARIBSTDB24B37_YES
         size_t StreamID=FromAribStdB24B37?0x00:0x20;
     #else //MEDIAINFO_ARIBSTDB24B37_YES
         size_t StreamID=0x20;
     #endif //MEDIAINFO_ARIBSTDB24B37_YES
-    for (; StreamID<0x1FFF; StreamID++)
-    {
-        Complete_Stream->Streams[StreamID]->Kind=complete_stream::stream::pes;
-        Complete_Stream->Streams[StreamID]->Searching_Payload_Start_Set(true);
-        Complete_Stream->Streams[StreamID]->Searching_Payload_Continue_Set(false);
-        #if MEDIAINFO_TRACE
-            if (Trace_Activated)
-                Complete_Stream->Streams[StreamID]->Element_Info1="PES";
-        #endif //MEDIAINFO_TRACE
-        #ifdef MEDIAINFO_MPEGTS_PCR_YES
-            Complete_Stream->Streams[StreamID]->Searching_TimeStamp_Start_Set(true);
-            Complete_Stream->Streams[StreamID]->Searching_TimeStamp_End_Set(false);
-        #endif //MEDIAINFO_MPEGTS_PCR_YES
-        #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-            Complete_Stream->Streams[StreamID]->Searching_ParserTimeStamp_Start_Set(true);
-            Complete_Stream->Streams[StreamID]->Searching_ParserTimeStamp_End_Set(false);
-        #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
-    }
+    while (StreamID)
+        Complete_Stream->Streams[--StreamID]->Kind=complete_stream::stream::unknown;
+    Complete_Stream->Streams[0x1FFF]->Kind=complete_stream::stream::unknown;
+
+    //All the others
+    complete_stream::stream& Default=Complete_Stream->Streams.Default;
+    Default.Kind=complete_stream::stream::pes;
+    Default.Searching_Payload_Start_Set(true);
+    Default.Searching_Payload_Continue_Set(false);
+    #if MEDIAINFO_TRACE
+        if (Trace_Activated)
+            Default.Element_Info1="PES";
+    #endif //MEDIAINFO_TRACE
+    #ifdef MEDIAINFO_MPEGTS_PCR_YES
+        Default.Searching_TimeStamp_Start_Set(true);
+        Default.Searching_TimeStamp_End_Set(false);
+    #endif //MEDIAINFO_MPEGTS_PCR_YES
+    #ifdef MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
+        Default.Searching_ParserTimeStamp_Start_Set(true);
+        Default.Searching_ParserTimeStamp_End_Set(false);
+    #endif //MEDIAINFO_MPEGTS_PESTIMESTAMP_YES
 }
 
 //---------------------------------------------------------------------------
