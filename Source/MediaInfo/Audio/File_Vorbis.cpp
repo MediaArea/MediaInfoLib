@@ -35,6 +35,14 @@ using namespace std;
 namespace MediaInfoLib
 {
 
+#if defined(MEDIAINFO_OPUS_YES)
+//---------------------------------------------------------------------------
+extern const size_t Opus_ChannelLayout_Max; //In Audio/File_Opus.cpp
+extern const char*  Opus_ChannelPositions[]; //In Audio/File_Opus.cpp
+extern const char*  Opus_ChannelPositions2[]; //In Audio/File_Opus.cpp
+extern const char*  Opus_ChannelLayout[]; //In Audio/File_Opus.cpp
+#endif
+
 //---------------------------------------------------------------------------
 static int8u ilog(int32u Value)
 {
@@ -115,6 +123,14 @@ void File_Vorbis::Identification()
         else
             Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Mode, "VBR");
         Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels);
+        #if defined(MEDIAINFO_OPUS_YES)
+            if (Channels && Channels<=Opus_ChannelLayout_Max) //Opus has the channel order of Vorbis
+            {
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, Opus_ChannelPositions[Channels-1]);
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, Opus_ChannelPositions2[Channels-1]);
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, Opus_ChannelLayout[Channels-1]);
+            }
+        #endif
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SamplingRate);
     FILLING_END();
 }
