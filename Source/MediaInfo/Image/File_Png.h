@@ -97,7 +97,7 @@ private :
     void sRGB();
     void tEXt() { Textual(bitset8()); }
     void tIME();
-    void tRNS() { Data_Common(); }
+    void tRNS();
     void vpAg() { Data_Common(); }
     void zTXt() { Textual(bitset8().set(IsCompressed)); }
 
