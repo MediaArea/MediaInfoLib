@@ -88,6 +88,8 @@ private :
     //Temp
     std::string         name;
     std::string         type;
+    int8u               CompressionValue=(int8u)-1;
+    bool                HasPixelType[3]={}; //0 = unsigned integer, 1 = half, 2 = float
     size_t              name_End;
     size_t              type_End;
     int64u              ImageData_End;

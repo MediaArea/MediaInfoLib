@@ -333,6 +333,20 @@ void File_Exr::ImageData()
         Fill(StreamKind_Last, 0, "Stored_Height", DataWindow_Height);
     }
 
+    //Compression mode, lossless if not indicated
+    bool IsLossy;
+    switch (CompressionValue)
+    {
+        case 0x05 : IsLossy=HasPixelType[2]; break; //PXR24, 32-bit float values are converted to 24-bit
+        case 0x06 :
+        case 0x07 : IsLossy=HasPixelType[1]; break; //B44 and B44A, only 16-bit float values are compressed
+        case 0x08 :
+        case 0x09 : IsLossy=true; break; //DWAA and DWAB
+        default   : IsLossy=false;
+    }
+    if (Frame_Count==1 && IsLossy)
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Compression_Mode), "Lossy", Unlimited, true, true);
+
     if (!Status[IsFilled])
         Fill();
     if (Config->ParseSpeed<1.0)
@@ -373,6 +387,8 @@ void File_Exr::channels()
         Skip_B3(                                            "reserved");
         Get_L4 (Channel.xSampling,                          "xSampling");
         Get_L4 (Channel.ySampling,                          "ySampling");
+        if (Frame_Count==1 && Channel.pixelType<=2)
+            HasPixelType[Channel.pixelType]=true;
         ChannelList.push_back(Channel);
 
         Element_End0();
@@ -468,18 +484,23 @@ void File_Exr::compression ()
     switch (value)
     {
         case 0x00 : Compression="raw"; break;
-        case 0x01 : Compression="RLZ"; break;
+        case 0x01 : Compression="RLE"; break;
         case 0x02 : Compression="ZIPS"; break;
         case 0x03 : Compression="ZIP"; break;
         case 0x04 : Compression="PIZ"; break;
         case 0x05 : Compression="PXR24"; break;
         case 0x06 : Compression="B44"; break;
         case 0x07 : Compression="B44A"; break;
+        case 0x08 : Compression="DWAA"; break;
+        case 0x09 : Compression="DWAB"; break;
         default   : ;
     }
 
     if (Frame_Count==1)
+    {
+        CompressionValue=value;
         Fill(StreamKind_Last, 0, "Format_Compression", Compression.c_str());
+    }
 }
 
 //---------------------------------------------------------------------------
