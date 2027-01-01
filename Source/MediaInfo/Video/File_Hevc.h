@@ -442,6 +442,7 @@ private :
     void VPS_SPS_PPS();
     void VPS_SPS_PPS_FromMatroska();
     void EndOfxPS(const char* FlagName, const char* DataName);
+    void Extension_NotParsed(const char* Name);
 
     vector<stream_payload> Streams;
 
@@ -522,6 +523,7 @@ private :
     int32u  chroma_sample_loc_type_bottom_field{};
     int8u   nuh_layer_id{};
     int8u   nuh_temporal_id_plus1{};
+    bool    vps_reserved_IsValid{};
     bool    RapPicFlag{};
     bool    first_slice_segment_in_pic_flag{};
     bool    dependent_slice_segment_flag{};

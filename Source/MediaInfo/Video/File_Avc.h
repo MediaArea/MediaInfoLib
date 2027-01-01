@@ -255,6 +255,7 @@ private :
         int8u   log2_max_pic_order_cnt_lsb_minus4;
         int8u   max_num_ref_frames;
         int8u   pic_struct_FirstDetected; //For stats only
+        int8u   pic_struct_PicOrderCnt; //For stats only, order of the fields of the first frame having fields with different picture order counts, as pic_struct
         int8u   constraint_set_flags;
         bool    separate_colour_plane_flag;
         bool    delta_pic_order_always_zero_flag;
@@ -288,6 +289,7 @@ private :
             log2_max_pic_order_cnt_lsb_minus4(log2_max_pic_order_cnt_lsb_minus4_),
             max_num_ref_frames(max_num_ref_frames_),
             pic_struct_FirstDetected((int8u)-1), //For stats only, init
+            pic_struct_PicOrderCnt((int8u)-1), //For stats only, init
             constraint_set_flags(constraint_set_flags_),
             separate_colour_plane_flag(separate_colour_plane_flag_),
             delta_pic_order_always_zero_flag(delta_pic_order_always_zero_flag_),
@@ -407,6 +409,7 @@ private :
     //Elements
     void slice_layer_without_partitioning_IDR();
     void slice_layer_without_partitioning_non_IDR();
+    void slice_data_partition_a_layer();
     void slice_header();
     void slice_data (bool AllCategories);
     void seq_parameter_set();

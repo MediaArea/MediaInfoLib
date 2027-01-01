@@ -29,6 +29,12 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
+const char* Mpegv_colour_primaries(int8u colour_primaries);
+const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
+const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
+
+//---------------------------------------------------------------------------
 const char* Dirac_base_video_format(intu base_video_format)
 {
     switch (base_video_format)
@@ -429,6 +435,111 @@ void Dirac_base_video_format(int32u   base_video_format,
 }
 
 //---------------------------------------------------------------------------
+// Presets of the signal range
+struct dirac_signal_range
+{
+    int32u  luma_offset;
+    int32u  luma_excursion;
+};
+static const dirac_signal_range Dirac_signal_range[]=
+{
+    {    0,     0 }, //Custom
+    {    0,   255 }, //8-bit full range
+    {   16,   219 }, //8-bit video
+    {   64,   876 }, //10-bit video
+    {  256,  3504 }, //12-bit video
+    {    0,  1023 }, //10-bit full range (VC-2)
+    {    0,  4095 }, //12-bit full range (VC-2)
+    { 4096, 56064 }, //16-bit video (VC-2)
+    {    0, 65535 }, //16-bit full range (VC-2)
+};
+static const int32u Dirac_signal_range_Size=sizeof(Dirac_signal_range)/sizeof(*Dirac_signal_range);
+
+//---------------------------------------------------------------------------
+int32u Dirac_base_video_format_signal_range(int32u base_video_format)
+{
+    if (base_video_format<=6)
+        return 1;
+    if (base_video_format==15 || base_video_format==16)
+        return 4;
+    if (base_video_format<=22)
+        return 3;
+    return 0;
+}
+
+//---------------------------------------------------------------------------
+// Presets of the colour specification (values of ITU-T H.273)
+struct dirac_colour_spec
+{
+    int8u   colour_primaries;
+    int8u   transfer_characteristics;
+    int8u   matrix_coefficients;
+};
+static const dirac_colour_spec Dirac_colour_spec[]=
+{
+    { 1,  1,  1 }, //Custom, default values are the ones of HDTV
+    { 6,  1,  6 }, //SDTV 525
+    { 5,  1,  6 }, //SDTV 625
+    { 1,  1,  1 }, //HDTV
+    { 2,  2,  2 }, //D-Cinema, not indicated
+    { 9,  1,  9 }, //UHDTV (VC-2)
+    { 9, 16,  9 }, //HDR-TV PQ (VC-2)
+    { 9, 18,  9 }, //HDR-TV HLG (VC-2)
+};
+static const int32u Dirac_colour_spec_Size=sizeof(Dirac_colour_spec)/sizeof(*Dirac_colour_spec);
+static const int8u Dirac_colour_primaries[]=
+{
+    1, //HDTV
+    6, //SDTV 525
+    5, //SDTV 625
+    10, //D-Cinema
+    9, //UHDTV (VC-2)
+};
+static const int8u Dirac_matrix_coefficients[]=
+{
+    1, //HDTV
+    6, //SDTV
+    8, //Reversible
+    0, //RGB (VC-2)
+    9, //UHDTV (VC-2)
+};
+static const int8u Dirac_transfer_characteristics[]=
+{
+    1, //TV gamma
+    12, //Extended gamut
+    8, //Linear
+    17, //D-Cinema
+    16, //PQ (VC-2)
+    18, //HLG (VC-2)
+};
+
+//---------------------------------------------------------------------------
+int32u Dirac_base_video_format_colour_spec(int32u base_video_format)
+{
+    switch (base_video_format)
+    {
+        case   1 :
+        case   3 :
+        case   5 :
+        case   7 :
+        case  22 : return 1;
+        case   2 :
+        case   4 :
+        case   6 :
+        case   8 : return 2;
+        case   0 :
+        case   9 :
+        case  10 :
+        case  11 :
+        case  12 :
+        case  13 :
+        case  14 :
+        case  21 : return 3;
+        default  : return 4; //Not indicated
+    }
+}
+
+//---------------------------------------------------------------------------
 // Compression mode of a picture, the highest one of the parsed pictures is kept
 enum dirac_compression_mode : int8u
 {
@@ -448,6 +559,7 @@ File_Dirac::File_Dirac()
 {
     //Configuration
     MustSynchronize=true;
+    StreamSource=IsStream;
 
     //In
     Frame_Count_Valid=1;
@@ -477,7 +589,19 @@ void File_Dirac::Streams_Fill()
     }
     if (frame_rate)
         Fill(Stream_Video, StreamPos_Last, Video_FrameRate, frame_rate);
+    if (luma_excursion)
+    {
+        int8u BitDepth=0;
+        while (luma_excursion>>BitDepth)
+            BitDepth++;
+        Fill(Stream_Video, 0, Video_BitDepth, BitDepth);
+        Fill(Stream_Video, 0, Video_colour_range, luma_offset?"Limited":"Full");
+    }
+    Fill(Stream_Video, 0, Video_ColorSpace, (matrix_coefficients==2 && chroma_format && chroma_format<=2)?"YUV":Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients));
     Fill(Stream_Video, 0, Video_ChromaSubsampling, Dirac_chroma_format(chroma_format));
+    Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_primaries(colour_primaries));
+    Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_transfer_characteristics(transfer_characteristics));
+    Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(matrix_coefficients));
     Fill(Stream_Video, 0, Video_ScanType, Dirac_source_sampling(source_sampling));
     Fill(Stream_Video, 0, Video_Interlacement, Dirac_source_sampling_Codec(source_sampling));
 }
@@ -582,6 +706,11 @@ void File_Dirac::Synched_Init()
     Dirac_base_video_format((int32u)-1, frame_width, frame_height, chroma_format, source_sampling,
                             clean_width, clean_height, clean_left_offset, clean_top_offset,
                             frame_rate, pixel_aspect_ratio);
+    luma_offset=0;
+    luma_excursion=0;
+    colour_primaries=2;
+    transfer_characteristics=2;
+    matrix_coefficients=2;
 
     //Default stream values
     Streams.resize(0x100);
@@ -697,6 +826,7 @@ void File_Dirac::Data_Parse()
         case 0x09 : Inter_Non_Reference_Picture_1(); break;
         case 0x0A : Inter_Non_Reference_Picture_2(); break;
         case 0xCC : if (version_major<3) Reference_Picture_Low(); else Low_Delay_Picture_Fragment(); break;
+        case 0x88 : //Low delay of encoders older than VC-2
         case 0xC8 : Intra_Non_Reference_Picture_Low(); break;
         case 0xE8 : High_Quality_Picture(); break;
         case 0xEC : High_Quality_Picture_Fragment(); break;
@@ -728,6 +858,10 @@ void File_Dirac::Sequence_header()
         Dirac_base_video_format(base_video_format, frame_width, frame_height, chroma_format, source_sampling,
                                 clean_width, clean_height, clean_left_offset, clean_top_offset,
                                 frame_rate, pixel_aspect_ratio);
+        int32u signal_range_index=Dirac_base_video_format_signal_range(base_video_format);
+        luma_offset=Dirac_signal_range[signal_range_index].luma_offset;
+        luma_excursion=Dirac_signal_range[signal_range_index].luma_excursion;
+        int32u colour_spec_index=Dirac_base_video_format_colour_spec(base_video_format);
         bool custom_dimensions_flag;
         TEST_SB_GET (custom_dimensions_flag,                    "custom dimensions flag");
             Get_UI (frame_width,                                "frame width");
@@ -787,32 +921,47 @@ void File_Dirac::Sequence_header()
             }
         TESTELSE_SB_END();
         TEST_SB_SKIP(                                           "custom signal range flag");
-            int32u custom_signal_range_index;
-            Get_UI(custom_signal_range_index,                   "index");
-            if (custom_signal_range_index==0)
+            Get_UI(signal_range_index,                          "index");
+            if (signal_range_index==0)
             {
-                Skip_UI(                                        "luma offset");
-                Skip_UI(                                        "luma excursion");
+                Get_UI(luma_offset,                             "luma offset");
+                Get_UI(luma_excursion,                          "luma excursion");
                 Skip_UI(                                        "chroma offset");
                 Skip_UI(                                        "chroma excursion");
             }
+            else
+            {
+                luma_offset=signal_range_index<Dirac_signal_range_Size?Dirac_signal_range[signal_range_index].luma_offset:0;
+                luma_excursion=signal_range_index<Dirac_signal_range_Size?Dirac_signal_range[signal_range_index].luma_excursion:0;
+            }
         TEST_SB_END();
+        int32u colour_primaries_index=(int32u)-1, matrix_coefficients_index=(int32u)-1, transfer_characteristics_index=(int32u)-1;
         TEST_SB_SKIP(                                           "custom colour spec flag");
-            int32u custom_colour_spec_index;
-            Get_UI(custom_colour_spec_index,                    "index");
-            if (custom_colour_spec_index==0)
+            Get_UI(colour_spec_index,                           "index");
+            if (colour_spec_index==0)
             {
                 TEST_SB_SKIP(                                   "custom colour primaries flag");
-                    Skip_UI(                                    "custom colour primaries index");
+                    Get_UI(colour_primaries_index,              "custom colour primaries index");
                 TEST_SB_END();
                 TEST_SB_SKIP(                                   "colour matrix flag");
-                    Skip_UI(                                    "colour matrix index");
+                    Get_UI(matrix_coefficients_index,           "colour matrix index");
                 TEST_SB_END();
                 TEST_SB_SKIP(                                   "custom transfer function flag");
-                    Skip_UI(                                    "custom transfer function index");
+                    Get_UI(transfer_characteristics_index,      "custom transfer function index");
                 TEST_SB_END();
             }
         TEST_SB_END();
+        if (colour_spec_index>=Dirac_colour_spec_Size)
+            colour_spec_index=4; //Not indicated
+        colour_primaries=Dirac_colour_spec[colour_spec_index].colour_primaries;
+        transfer_characteristics=Dirac_colour_spec[colour_spec_index].transfer_characteristics;
+        matrix_coefficients=Dirac_colour_spec[colour_spec_index].matrix_coefficients;
+        if (colour_primaries_index!=(int32u)-1)
+            colour_primaries=colour_primaries_index<sizeof(Dirac_colour_primaries)?Dirac_colour_primaries[colour_primaries_index]:2;
+        if (transfer_characteristics_index!=(int32u)-1)
+            transfer_characteristics=transfer_characteristics_index<sizeof(Dirac_transfer_characteristics)?Dirac_transfer_characteristics[transfer_characteristics_index]:2;
+        if (matrix_coefficients_index!=(int32u)-1)
+            matrix_coefficients=matrix_coefficients_index<sizeof(Dirac_matrix_coefficients)?Dirac_matrix_coefficients[matrix_coefficients_index]:2;
         Info_UI(picture_coding_mode,                            "picture coding mode"); Param_Info1(Dirac_picture_coding_mode(picture_coding_mode));
         BS_End();
     }
@@ -840,6 +989,7 @@ void File_Dirac::Sequence_header()
         Streams[0x09].Searching_Payload=true; //Inter_Non_Reference_Picture_1
         Streams[0x0A].Searching_Payload=true; //Inter_Non_Reference_Picture_2
         Streams[0xCC].Searching_Payload=true; //Reference_Picture_Low
+        Streams[0x88].Searching_Payload=true; //Intra_Non_Reference_Picture_Low (encoders older than VC-2)
         Streams[0xC8].Searching_Payload=true; //Intra_Non_Reference_Picture_Low
         Streams[0xE8].Searching_Payload=true; //High_Quality_Picture
         Streams[0xEC].Searching_Payload=true; //High_Quality_Picture_Fragment

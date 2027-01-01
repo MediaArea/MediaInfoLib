@@ -96,6 +96,11 @@ private :
     int32u clean_top_offset;
     float32 frame_rate;
     float32 pixel_aspect_ratio;
+    int32u luma_offset;
+    int32u luma_excursion;
+    int8u  colour_primaries;
+    int8u  transfer_characteristics;
+    int8u  matrix_coefficients;
 };
 
 } //NameSpace

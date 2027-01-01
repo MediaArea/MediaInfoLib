@@ -41,9 +41,9 @@ namespace MediaInfoLib
 void File_Flic::FileHeader_Parse()
 {
     //Parsing
-    int32u DelayBetweenFrames;
+    int32u Size, DelayBetweenFrames;
     int16u Type, Frames, Width, Height, BitsPerPixel, AspectX=0, AspectY=0;
-    Skip_L4(                                                    "Size of FLIC including this header");
+    Get_L4 (Size,                                               "Size of FLIC including this header");
     Get_L2 (Type,                                               "File type");
     Get_L2 (Frames,                                             "Number of frames in first segment");
     Get_L2 (Width,                                              "Width");
@@ -97,6 +97,13 @@ void File_Flic::FileHeader_Parse()
         //Filling
         Accept("FLIC");
 
+        if (Size==12) //Only the first fields of the header (files of the game Magic Carpet), the other ones are already the content
+        {
+            BitsPerPixel=8;
+            DelayBetweenFrames=0;
+            AspectX=0;
+        }
+
         Fill(Stream_General, 0, General_Format, "FLIC");
 
         Stream_Prepare(Stream_Video);
@@ -123,6 +130,7 @@ void File_Flic::FileHeader_Parse()
         Fill(Stream_Video, 0, Video_FrameCount, Frames);
         Fill(Stream_Video, StreamPos_Last, Video_Width, Width);
         Fill(Stream_Video, StreamPos_Last, Video_Height, Height);
+        Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGB");
         if (AspectX && AspectY) //FLC only
             Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Variant(AspectY)/AspectX, true); //AspectX by AspectY pixels are a square
         Fill(Stream_Video, 0, Video_BitDepth, (BitsPerPixel%3)?BitsPerPixel:(BitsPerPixel/3), 10, true); //If not a multiple of 3, the total resolution is filled

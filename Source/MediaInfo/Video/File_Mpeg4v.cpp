@@ -281,6 +281,7 @@ File_Mpeg4v::File_Mpeg4v()
     vop_time_increment_resolution=0;
     visual_object_verid=1;
     profile_and_level_indication=0;
+    IsStudio=false;
     no_of_sprite_warping_points=0;
     aspect_ratio_info=0;
     par_width=0;
@@ -412,6 +413,7 @@ void File_Mpeg4v::Synched_Init()
     vop_time_increment_resolution=0;
     visual_object_verid=1;
     profile_and_level_indication=0;
+    IsStudio=false;
     no_of_sprite_warping_points=0;
     aspect_ratio_info=0;
     par_width=0;
@@ -504,7 +506,7 @@ void File_Mpeg4v::Streams_Fill()
     // 16-entry Mpegv_frame_rate table -- see gh#2608.
     if (frame_rate_code!=(int8u)-1 && frame_rate_code<sizeof(Mpegv_frame_rate)/sizeof(*Mpegv_frame_rate))
         Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Mpegv_frame_rate[frame_rate_code]);
-    if (bit_rate!=(int32u)-1)
+    if (bit_rate && bit_rate!=(int32u)-1)
         Fill(Stream_Video, StreamPos_Last, Video_BitRate_Nominal, bit_rate*400);
     if (vbv_buffer_size!=(int32u)-1)
         Fill(Stream_Video, StreamPos_Last, Video_BufferSize, vbv_buffer_size*2048);
@@ -533,7 +535,9 @@ void File_Mpeg4v::Streams_Fill()
         Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(colour_primaries), colour_primaries).c_str());
         Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transfer_characteristics), transfer_characteristics).c_str());
         Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(matrix_coefficients), matrix_coefficients).c_str());
-        Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients), Unlimited, true, true);
+        const char* ColorSpace=Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients);
+        if (ColorSpace && *ColorSpace)
+            Fill(Stream_Video, 0, Video_ColorSpace, ColorSpace, Unlimited, true, true);
     }
     if (low_delay)
     {
@@ -649,7 +653,7 @@ void File_Mpeg4v::Streams_Fill()
         if (SNC_Name=="AlmEvent" && SNC_Value.size()==16)
             Fill(Stream_Video, 0, "Alarm event", SNC_Value);
     }
-    if (!(profile_and_level_indication >= B8(11100001) && profile_and_level_indication <= B8(11101000)) && video_object_layer_start_IsParsed && shape!=2)
+    if (!IsStudio && video_object_layer_start_IsParsed && shape!=2)
     {
         Fill(Stream_Video, 0, "data_partitioned", data_partitioned?"Yes":"No");
         Fill_SetOptions(Stream_Video, 0 ,"data_partitioned", "N NT");
@@ -691,7 +695,8 @@ void File_Mpeg4v::Streams_Finish()
         int32u Duration=(Time_End_Seconds-Time_Begin_Seconds)*1000+Time_End_MilliSeconds-Time_Begin_MilliSeconds;
         if (fixed_vop_time_increment && vop_time_increment_resolution)
             Duration+=float32_int32s(((float)1000)/(((float)vop_time_increment_resolution)/fixed_vop_time_increment));
-        Fill(Stream_Video, 0, Video_Duration, Duration);
+        if (Duration)
+            Fill(Stream_Video, 0, Video_Duration, Duration);
     }
 
     #if MEDIAINFO_IBIUSAGE
@@ -957,8 +962,11 @@ void File_Mpeg4v::video_object_layer_start()
     int32u aux_comp_count=0;
     BS_Begin();
     Skip_SB(                                                    "random_accessible_vol");
-    Skip_S1(8,                                                  "video_object_type_indication");
-    if (profile_and_level_indication>=B8(11100001) && profile_and_level_indication<=B8(11101000)) // Test if "Studio" profile
+    int8u video_object_type_indication;
+    Get_S1 (8, video_object_type_indication,                    "video_object_type_indication");
+    if (!profile_and_level_indication && (video_object_type_indication==0x0E || video_object_type_indication==0x0F)) // Simple Studio and Core Studio, without visual_object_sequence_start
+        IsStudio=true;
+    if (IsStudio)
     {
         Get_S1 ( 4, visual_object_verid,                        "video_object_layer_verid");  Param_Info1(Mpeg4v_video_object_layer_verid[video_object_layer_verid]);
         Get_S1 (2, shape,                                       "video_object_layer_shape");
@@ -1017,6 +1025,7 @@ void File_Mpeg4v::video_object_layer_start()
         Get_S1 (8, par_width,                                   "par_width");
         Get_S1 (8, par_height,                                  "par_height");
     }
+    chroma_format=1; //4:2:0 is the only one, it is present only with vol_control_parameters
     TEST_SB_SKIP(                                               "vol_control_parameters");
         Get_S1 (2, chroma_format,                               "chroma_format"); Param_Info1(Mpeg4v_ChromaSubsampling[chroma_format]);
         Get_SB (   low_delay,                                   "low_delay");
@@ -1332,6 +1341,8 @@ void File_Mpeg4v::video_object_layer_start()
         Streams[0xB2].Searching_Payload=true; //user_data
         Streams[0xB3].Searching_Payload=true; //group_of_vop_start
         Streams[0xB6].Searching_Payload=true; //vop_start
+        if (IsStudio && !Status[IsAccepted])
+            Streams[0xB7].Searching_Payload=true; //slice_start
 
         //Setting as OK
         video_object_layer_start_IsParsed=true;
@@ -1354,6 +1365,7 @@ void File_Mpeg4v::visual_object_sequence_start()
 
     //Parsing
     Get_B1 (profile_and_level_indication,                       "profile_and_level_indication"); Param_Info1(Mpeg4v_Profile_Level(profile_and_level_indication));
+    IsStudio=profile_and_level_indication>=B8(11100001) && profile_and_level_indication<=B8(11101000);
 
     //Integrity
     if (profile_and_level_indication==0)
@@ -1672,7 +1684,7 @@ void File_Mpeg4v::vop_start()
     bool  vop_coded;
     int8u modulo_time_base=0;
     BS_Begin();
-    if (profile_and_level_indication>=B8(11100001) && profile_and_level_indication<=B8(11101000)) // Test if "Studio" profile
+    if (IsStudio)
     {
         Element_Begin1("time_code_smpte12m");
         int8u Frames_Units, Frames_Tens, Seconds_Units, Seconds_Tens, Minutes_Units, Minutes_Tens, Hours_Units, Hours_Tens;
@@ -2029,6 +2041,11 @@ void File_Mpeg4v::vop_start()
 void File_Mpeg4v::slice_start()
 {
     Element_Name("slice_start");
+
+    FILLING_BEGIN();
+        if (!Status[IsAccepted] && IsStudio && Frame_Count && File_Offset+Buffer_Offset+Element_Size==File_Size) //Less than Frame_Count_Valid frames
+            Accept("MPEG-4 Visual");
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
