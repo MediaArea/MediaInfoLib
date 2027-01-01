@@ -469,6 +469,7 @@ namespace Elements
     const int32u WAVE_data=0x64617461;
     const int32u WAVE_dbmd=0x64626D64;
     const int32u WAVE_ds64=0x64733634;
+    const int32u WAVE_exif=0x65786966;
     const int32u WAVE_fact=0x66616374;
     const int32u WAVE_fmt_=0x666D7420;
     const int32u WAVE_ID3_=0x49443320;
@@ -696,6 +697,8 @@ void File_Riff::Data_Parse()
         ATOM(WAVE_cue_)
         ATOM(WAVE_dbmd)
         ATOM(WAVE_ds64)
+        LIST(WAVE_exif)
+            ATOM_DEFAULT_ALONE(WAVE_exif_xxxx)
         ATOM(WAVE_fact)
         ATOM(WAVE_fmt_)
         ATOM(WAVE_ID3_)
@@ -1107,7 +1110,15 @@ void File_Riff::AVI__exif_xxxx()
         case Elements::AVI__exif_emdl : Fill(Stream_General, 0, General_Encoded_Hardware_Name, Value); break;
         case Elements::AVI__exif_emnt : Fill(Stream_General, 0, "MakerNotes", Value); break;
         case Elements::AVI__exif_erel : Fill(Stream_General, 0, "RelatedImageFile", Value); break;
-        case Elements::AVI__exif_etim : Fill(Stream_General, 0, General_Encoded_Date, Value); break;
+        case Elements::AVI__exif_etim :
+                                    {
+                                    const string Date=Retrieve_Value(Stream_General, 0, General_Recorded_Date).To_UTF8();
+                                    if (Date.size()==10)
+                                        Fill(Stream_General, 0, General_Recorded_Date, Date+' '+Value, true); //The date is in INFO/ICRD
+                                    else
+                                        Fill(Stream_General, 0, General_Encoded_Date, Value);
+                                    }
+                                    break;
         case Elements::AVI__exif_eucm : Fill(Stream_General, 0, General_Comment, Value); break;
         case Elements::AVI__exif_ever : break; //Exif version
         default:                    Fill(Stream_General, 0, To_Text_CC4((int32u)Element_Code).c_str(), Value);

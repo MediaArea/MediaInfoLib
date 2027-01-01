@@ -361,6 +361,8 @@ private :
     void WAVE_data_Continue ();
     void WAVE_dbmd ();
     void WAVE_ds64 ();
+    void WAVE_exif () {AVI__exif();}
+    void WAVE_exif_xxxx () {AVI__exif_xxxx();}
     void WAVE_fact ();
     void WAVE_fmt_ ();
     void WAVE_ID3_ ();
