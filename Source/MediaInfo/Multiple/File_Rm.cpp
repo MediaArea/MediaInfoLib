@@ -42,6 +42,7 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 namespace Elements
 {
+    const int32u   RA=0x2E7261FD; //RealAudio file
     const int32u  RMF=0x2E524D46;
     const int32u CONT=0x434F4E54;
     const int32u DATA=0x44415441;
@@ -78,13 +79,13 @@ bool File_Rm::FileHeader_Begin()
 
     if (4>Buffer_Size)
         return false;
-    if (Buffer[0]!=0x2E //".RMF"
-     || Buffer[1]!=0x52
-     || Buffer[2]!=0x4D
-     || Buffer[3]!=0x46)
+    switch (BigEndian2int32u(Buffer))
     {
-        Reject();
-        return false;
+        case Elements::RA :
+        case Elements::RMF :
+                    break;
+        default :   Reject();
+                    return false;
     }
 
     return true;
@@ -110,7 +111,34 @@ void File_Rm::Header_Parse()
     int32u Name, Size;
     Get_C4 (Name,                                               "Name");
 
-    if (Name==Elements::RMMD)
+    if (Name==Elements::RA && !(File_Offset+Buffer_Offset))
+    {
+        if (Element_Size<22)
+        {
+            Element_WaitForMoreData();
+            return;
+        }
+
+        switch (BigEndian2int16u(Buffer+4)) //Version
+        {
+            case 3 :    Size=8+BigEndian2int16u(Buffer+6); break;
+            case 4 :
+            case 5 :    Size=BigEndian2int32u(Buffer+18);
+                        if (Size<0x10000)
+                            Size+=16;
+                        else
+                            Size=0;
+                        break;
+            default:    Size=0;
+        }
+        if (!Size)
+        {
+            Reject();
+            return;
+        }
+        Element_Offset-=4; //The name is parsed with the header
+    }
+    else if (Name==Elements::RMMD)
     {
         Size=8; //Name + Size of the Metadata section (after Version) in bytes.
     }
@@ -161,6 +189,7 @@ void File_Rm::Data_Parse()
 
     //Parsing
     DATA_BEGIN
+    ATOM(  RA)
     ATOM( RMF)
     ATOM(CONT)
     LIST_SKIP(DATA)
@@ -191,6 +220,18 @@ void File_Rm::Data_Parse()
         Skip_XX(Element_Size-Element_Offset,                    "Data"); \
         return; \
     } \
+
+//---------------------------------------------------------------------------
+void File_Rm::RA()
+{
+    Element_Name("RealAudio");
+
+    //Parsing
+    MDPR_realaudio(true);
+
+    //Currently, we stop here, enough info
+    Finish("RealMedia");
+}
 
 //---------------------------------------------------------------------------
 void File_Rm::RMF()
@@ -445,46 +486,31 @@ void File_Rm::MDPR_realvideo()
 }
 
 //---------------------------------------------------------------------------
-void File_Rm::MDPR_realaudio()
+void File_Rm::MDPR_realaudio(bool IsFile)
 {
     //Parsing
     string FourCC3="lpcJ"; //description of this codec : http://focus.ti.com/lit/an/spra136/spra136.pdf http://en.wikipedia.org/wiki/VSELP
     string FourCC4;
-    int32u FourCC5=0, BytesPerMinute=0;
+    int32u FourCC5=0, AudioBytes=0, BytesPerMinute=0;
     int16u Version, Samplerate=8000, Samplesize=16, Channels=0;
     Skip_C4(                                                    "Header signature");
     Get_B2 (Version,                                            "Version");
     INTEGRITY_VERSION(5);
     if (Version==3)
     {
-        string title, author, copyright, comment;
-        int32u length;
-        int8u title_len, author_len, copyright_len, comment_len;
         Skip_B2(                                                "Header size"); //Header size, after this tag.
         Get_B2 (Channels,                                       "Channels");
-        Skip_B4(                                                "Uknown");
-        Skip_B4(                                                "Uknown");
-        Skip_B4(                                                "Data size");
-        Get_B1 (title_len,                                      "title_len"); //The length of the title data in bytes.
-        Get_Local(title_len, title,                             "title"); //An array of ASCII characters that represents the title information for the RealMedia file.
-        Get_B1 (author_len,                                     "author_len"); //The length of the author data in bytes.
-        Get_Local(author_len, author,                           "author"); //An array of ASCII characters that represents the author information for the RealMedia file.
-        Get_B1 (copyright_len,                                  "copyright_len"); //The length of the copyright data in bytes.
-        Get_Local(copyright_len, copyright,                     "copyright"); //An array of ASCII characters that represents the copyright information for the RealMedia file.
-        Get_B1 (comment_len,                                    "comment_len"); //The length of the comment data in bytes.
-        Get_Local(comment_len, comment,                         "comment"); //An array of ASCII characters that represents the comment information for the RealMedia file.
+        Skip_B4(                                                "Unknown");
+        Get_B4 (BytesPerMinute,                                 "BytesPerMinute");
+        Get_B4 (AudioBytes,                                     "Data size");
+        realaudio_metadata();
         if (Element_Offset<Element_Size) //Optional
         {
-            Skip_B1(                                            "Uknown");
-            Get_B4 (length,                                     "Fourcc string length");
-            Get_Local(length, FourCC3,                          "Fourcc string");
+            int8u length;
+            Skip_B1(                                            "Unknown");
+            Get_B1 (length,                                     "FourCC string length");
+            Get_Local(length, FourCC3,                          "FourCC string");
         }
-
-        //Filling
-        Fill(Stream_General, 0, General_Title, title);
-        Fill(Stream_General, 0, General_Performer, author);
-        Fill(Stream_General, 0, General_Copyright, copyright);
-        Fill(Stream_General, 0, General_Comment, comment);
     }
     if (Version==4 || Version==5)
     {
@@ -495,7 +521,7 @@ void File_Rm::MDPR_realaudio()
         Skip_B4(                                                "Header size");
         Skip_B2(                                                "Codec flavor");
         Skip_B4(                                                "Coded frame size");
-        Skip_B4(                                                "AudioBytes");
+        Get_B4 (AudioBytes,                                     "AudioBytes");
         Get_B4 (BytesPerMinute,                                 "BytesPerMinute");
         Skip_B4(                                                "Unknown");
         Skip_B2(                                                "Sub packet h");
@@ -539,7 +565,12 @@ void File_Rm::MDPR_realaudio()
     {
         Skip_B1(                                                "Unknown");
     }
-    if (Version==4 || Version==5)
+    if (IsFile)
+    {
+        if (Version==4 || Version==5)
+            realaudio_metadata();
+    }
+    else if (Version==4 || Version==5)
     {
         int32u length;
         Get_B4 (length,                                         "Codec extradata length");
@@ -548,7 +579,11 @@ void File_Rm::MDPR_realaudio()
 
     //Filling
     if (!Status[IsAccepted])
-        Accept("RealMedia"); //Is subs
+    {
+        Accept("RealMedia"); //Is subs or RealAudio file
+        if (IsFile)
+            Fill(Stream_General, 0, General_Format, "RealMedia");
+    }
 
     Stream_Prepare(Stream_Audio);
     if (Version==3)
@@ -574,6 +609,36 @@ void File_Rm::MDPR_realaudio()
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels);
     if (BytesPerMinute)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, BytesPerMinute*8/60, 10, true);
+    if (IsFile && AudioBytes)
+    {
+        Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, AudioBytes);
+        if (BytesPerMinute)
+            Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((int64u)AudioBytes)*60000/BytesPerMinute);
+        if (File_Offset+Buffer_Offset+Element_Size+AudioBytes>File_Size)
+            IsTruncated(File_Offset+Buffer_Offset+Element_Size+AudioBytes, false, "RealAudio");
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Rm::realaudio_metadata()
+{
+    //Parsing
+    string title, author, copyright, comment;
+    int8u title_len, author_len, copyright_len, comment_len;
+    Get_B1 (title_len,                                          "title_len"); //The length of the title data in bytes.
+    Get_Local(title_len, title,                                 "title"); //An array of ASCII characters that represents the title information for the RealMedia file.
+    Get_B1 (author_len,                                         "author_len"); //The length of the author data in bytes.
+    Get_Local(author_len, author,                               "author"); //An array of ASCII characters that represents the author information for the RealMedia file.
+    Get_B1 (copyright_len,                                      "copyright_len"); //The length of the copyright data in bytes.
+    Get_Local(copyright_len, copyright,                         "copyright"); //An array of ASCII characters that represents the copyright information for the RealMedia file.
+    Get_B1 (comment_len,                                        "comment_len"); //The length of the comment data in bytes.
+    Get_Local(comment_len, comment,                             "comment"); //An array of ASCII characters that represents the comment information for the RealMedia file.
+
+    //Filling
+    Fill(Stream_General, 0, General_Title, title);
+    Fill(Stream_General, 0, General_Performer, author);
+    Fill(Stream_General, 0, General_Copyright, copyright);
+    Fill(Stream_General, 0, General_Comment, comment);
 }
 
 //---------------------------------------------------------------------------

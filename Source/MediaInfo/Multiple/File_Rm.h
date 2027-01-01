@@ -44,13 +44,15 @@ private :
     void Data_Parse();
 
     //Elements
+    void   RA();
     void  RMF();
     void CONT();
     void DATA();
     void INDX();
     void MDPR();
     void MDPR_realvideo();
-    void MDPR_realaudio();
+    void MDPR_realaudio(bool IsFile=false);
+    void realaudio_metadata();
     void MDPR_ralf();
     void MDPR_fileinfo();
     void PROP();
