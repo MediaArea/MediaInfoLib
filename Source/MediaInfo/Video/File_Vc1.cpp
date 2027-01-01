@@ -232,6 +232,7 @@ File_Vc1::File_Vc1()
     //In
     Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
+    PacketMustAlwaysBeComplete=false;
     From_WMV3=false;
     Only_0D=false;
 
@@ -626,7 +627,8 @@ void File_Vc1::Header_Parse()
     //Specific
     if (From_WMV3 || Only_0D)
     {
-        Header_Fill_Size(Buffer_Size);
+        DataMustAlwaysBeComplete=!Packet_RemainingSize; //Only the header of the frame is parsed
+        Header_Fill_Size(Buffer_Size+Packet_RemainingSize);
         Header_Fill_Code2(From_WMV3?0x0F:0x0D, To_Text_CC1(From_WMV3?0x0F:0x0D));
         return;
     }
@@ -696,7 +698,7 @@ bool File_Vc1::Header_Parser_Fill_Size()
     //Must wait more data?
     if (Buffer_Offset_Temp+4>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
+        if (FrameIsInBuffer() || Config->IsFinishing)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
         else
             return false;
@@ -784,7 +786,7 @@ void File_Vc1::FrameHeader()
     }
 
     //Counting
-    if (File_Offset+Buffer_Offset+Element_Size==File_Size)
+    if (File_Offset+Buffer_Offset+Packet_Element_Size_Get()==File_Size)
         Frame_Count_Valid=Frame_Count; //Finish frames in case of there are less than Frame_Count_Valid frames
     Frame_Count++;
     Frame_Count_InThisBlock++;

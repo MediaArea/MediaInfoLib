@@ -275,6 +275,7 @@ picture_alf_enable_flag { false, false, false }
     //In
     Frame_Count_Valid=30;
     FrameIsAlwaysComplete=false;
+    PacketMustAlwaysBeComplete=false;
 
     //Temp
     video_sequence_start_IsParsed=false;
@@ -524,9 +525,9 @@ bool File_Avs3V::Header_Parser_Fill_Size()
     //Must wait more data?
     if (Buffer_Offset_Temp+4>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || File_Offset+Buffer_Size==File_Size)
+        if (FrameIsInBuffer() || File_Offset+Buffer_Size==File_Size)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
-        else
+        else if (Buffer[Buffer_Offset+3]>0xAF || !Packet_RemainingSize || !Element_Cut()) //The content of a slice is not parsed
             return false;
     }
 
@@ -578,7 +579,7 @@ void File_Avs3V::Data_Parse()
 
     LastElementIsSlice=Patch_Start_Code(Element_Code);
 
-    if (!Status[IsAccepted] && File_Offset+Buffer_Offset+Element_Size==File_Size && Frame_Count) //Finalize frames in case of there are less than Frame_Count_Valid frames
+    if (!Status[IsAccepted] && File_Offset+Buffer_Offset+Packet_Element_Size_Get()==File_Size && Frame_Count) //Finalize frames in case of there are less than Frame_Count_Valid frames
     {
         //No need of more
         Accept("AVS Video");
@@ -622,7 +623,7 @@ void File_Avs3V::slice()
                 progressive_frame_Count++;
 
             //Filling only if not already done
-            if (File_Offset+Buffer_Offset+Element_Size>=File_Size)
+            if (File_Offset+Buffer_Offset+Packet_Element_Size_Get()>=File_Size)
                 Frame_Count_Valid=Frame_Count; //Finish frames in case of there are less than Frame_Count_Valid frames
             if (!Status[IsAccepted] && Frame_Count>=Frame_Count_Valid)
             {

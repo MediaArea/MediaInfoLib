@@ -138,6 +138,7 @@ File_H263::File_H263()
     //In
     Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
+    PacketMustAlwaysBeComplete=false;
 }
 
 //---------------------------------------------------------------------------
@@ -224,7 +225,7 @@ bool File_H263::Synched_Test()
      || (Buffer[Buffer_Offset+2]&0xFC)!=0x80
      || (Buffer[Buffer_Offset+3]&0x03)!=0x02
      || (Buffer[Buffer_Offset+4]&0x1C)==0x00
-     || (Buffer_Size-Buffer_Offset>=0x100000 && Header_Parser_GetSize()==(size_t)-1)) //Preventing waiting too much after a false positive sync (1 MiB without the next picture start)
+     || (Buffer_Size-Buffer_Offset>=0x100000 && !Packet_RemainingSize && Header_Parser_GetSize()==(size_t)-1)) //Preventing waiting too much after a false positive sync (1 MiB without the next picture start)
     {
         if (Frame_Count==0 && Buffer_TotalBytes>Buffer_TotalBytes_FirstSynched_Max)
             Trusted=0;
@@ -273,6 +274,11 @@ void File_H263::Header_Parse()
 {
     Header_Fill_Code(0x00, "Frame");
     auto Data_Size=Header_Parser_GetSize();
+    if (Data_Size==(size_t)-1 && Packet_RemainingSize && Element_Cut()) //Only the header of the picture is parsed
+    {
+        Data_Size=Buffer_Offset_Temp-Buffer_Offset;
+        Buffer_Offset_Temp=0;
+    }
     if (Data_Size!=(size_t)-1)
         Header_Fill_Size(Data_Size);
 }
@@ -298,7 +304,7 @@ size_t File_H263::Header_Parser_GetSize()
     //Must wait more data?
     if (Buffer_Offset_Temp+3>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
+        if (FrameIsInBuffer() || Config->IsFinishing)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
         else
             return (size_t)-1;
