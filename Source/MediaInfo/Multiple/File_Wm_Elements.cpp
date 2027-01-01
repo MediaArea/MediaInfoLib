@@ -281,10 +281,13 @@ void File_Wm::Header_FileProperties()
     //Filling
     if (MaximumBitRate)
         Fill(Stream_General, 0, General_OverallBitRate_Maximum, MaximumBitRate);
-    string Encoded_Date_New=To_Text_Date((int64s)(CreationDate/10000000)-11644473600LL);
-    const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
-    if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
-        Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
+    if (CreationDate>116444736000000000ULL) //Else it is not set (1601-01-01 or 1970-01-01)
+    {
+        string Encoded_Date_New=To_Text_Date((int64s)(CreationDate/10000000)-11644473600LL);
+        const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
+        if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
+            Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
+    }
     if (PlayDuration/1000>Preroll)
         Fill(Stream_General, 0, General_Duration, PlayDuration/10000-Preroll);
     FileProperties_Preroll=(int32u)(Preroll);
