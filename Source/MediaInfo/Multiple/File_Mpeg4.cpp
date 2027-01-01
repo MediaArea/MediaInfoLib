@@ -2634,7 +2634,7 @@ void File_Mpeg4::Header_Parse()
         //Until the end of the atom if 0, else not in specs but currently handled as 0
         else
         {
-            if (Element_Level == 2 && Config->File_Sizes.size() > 1)
+            if (Element_Level == 2 && Config->File_Sizes.size() > 1 && File_Offset + Buffer_Offset < Config->File_Sizes[0])
                 Size = Config->File_Sizes[0] - (File_Offset + Buffer_Offset); //TODO: Element_TotalSize_Get() should not use complete sequence size
             else
                 Size = Element_TotalSize_Get();
