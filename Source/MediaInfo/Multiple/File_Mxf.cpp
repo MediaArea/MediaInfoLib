@@ -27850,7 +27850,8 @@ void File_Mxf::ChooseParser_Alaw(const essences::iterator &Essence, const descri
     File__Analyze* Parser=new File_Unknown();
     Open_Buffer_Init(Parser);
     Parser->Stream_Prepare(Stream_Audio);
-    Parser->Fill(Stream_Audio, 0, Audio_Format, "Alaw");
+    Parser->Fill(Stream_Audio, 0, Audio_Format, "ADPCM");
+    Parser->Fill(Stream_Audio, 0, Audio_Format_Profile, "A-Law");
     Essence->second.Parsers.push_back(Parser);
 }
 
