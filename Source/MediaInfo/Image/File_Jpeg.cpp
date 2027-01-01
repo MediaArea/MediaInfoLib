@@ -2623,6 +2623,8 @@ bool File_Jpeg::Jp2k_Passes_Parse()
                 if (File_Offset+Buffer_Size<End)
                 {
                     Buffer_MaximumSize=2*Size_Max;
+                    const auto Begin=File_Offset+Buffer_Offset+Element_Size;
+                    Buffer_NeededSize=Header_Size+Element_Size+(End-Begin<Size_Max?(End-Begin):Size_Max);
                     return false;
                 }
             }
