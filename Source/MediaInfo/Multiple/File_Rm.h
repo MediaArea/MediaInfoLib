@@ -46,6 +46,7 @@ private :
     //Elements
     void   RA();
     void  RMF();
+    void  RMP() {RMF();}
     void CONT();
     void DATA();
     void INDX();

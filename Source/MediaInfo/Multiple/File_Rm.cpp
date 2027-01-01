@@ -44,6 +44,7 @@ namespace Elements
 {
     const int32u   RA=0x2E7261FD; //RealAudio file
     const int32u  RMF=0x2E524D46;
+    const int32u  RMP=0x2E524D50; //RealMedia HD
     const int32u CONT=0x434F4E54;
     const int32u DATA=0x44415441;
     const int32u INDX=0x494E4458;
@@ -83,6 +84,7 @@ bool File_Rm::FileHeader_Begin()
     {
         case Elements::RA :
         case Elements::RMF :
+        case Elements::RMP :
                     break;
         default :   Reject();
                     return false;
@@ -191,6 +193,7 @@ void File_Rm::Data_Parse()
     DATA_BEGIN
     ATOM(  RA)
     ATOM( RMF)
+    ATOM( RMP)
     ATOM(CONT)
     LIST_SKIP(DATA)
     ATOM(INDX)
@@ -721,7 +724,7 @@ void File_Rm::MDPR_fileinfo()
 void File_Rm::PROP()
 {
     NAME_VERSION("PROPerties");
-    INTEGRITY_VERSION(0);
+    INTEGRITY_VERSION(2);
 
     //Parsing
     int32u avg_bit_rate, duration;
@@ -733,7 +736,10 @@ void File_Rm::PROP()
     Skip_B4(                                                    "num_packets"); //The number of packets in the media data.
     Get_B4 (duration,                                           "duration"); //The duration of the file in milliseconds.
     Skip_B4(                                                    "preroll"); //The number of milliseconds to prebuffer before starting playback.
-    Skip_B4(                                                    "index_offset"); //The offset in bytes from the start of the file to the start of the index header object.
+    if (Version==2)
+        Skip_B8(                                                "index_offset"); //The offset in bytes from the start of the file to the start of the index header object.
+    else
+        Skip_B4(                                                "index_offset"); //The offset in bytes from the start of the file to the start of the index header object.
     Skip_B4(                                                    "data_offset"); //The offset in bytes from the start of the file to the start of the Data Section. \n Note: There can be a number of Data_Chunk_Headers in a RealMedia file. The data_offset  value specifies the offset in bytes to the first Data_Chunk_Header. The offsets to the other Data_Chunk_Headers can be derived from the next_data_header field in a Data_Chunk_Header.
     Skip_B2(                                                    "num_streams"); //The total number of media properties headers in the main headers section.
     Get_B2 (flags,                                              "flags"); //Bit mask containing information about this file.

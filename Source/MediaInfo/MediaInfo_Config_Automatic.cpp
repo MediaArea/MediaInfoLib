@@ -1465,7 +1465,7 @@ void MediaInfo_Config_Format (InfoTable &Info)
     "PMP;;;M;Pmp;Playstation Portable;pmp\n"
     "PTX;;;M;Ptx;;ptx\n"
     "QuickTime;;;M;Mpeg4;Original Apple specifications;braw mov qt mqv qti qtif;video/quicktime;http://www.apple.com/quicktime/download/standalone.html\n"
-    "RealMedia;;;M;Rm;;rm rmvb ra;application/vnd.rn-realmedia\n"
+    "RealMedia;;;M;Rm;;rm rmvb rmhd ra;application/vnd.rn-realmedia\n"
     "RIFF-MMP;;;M;Riff;RIFF Multimedia Movie\n"
     "ShockWave;;;M;Swf;;swf;application/x-shockwave;http://www.macromedia.com/go/getflashplayer\n"
     "SKM;;;M;Skm;Sky Korean Mobilephone;skm;;http://www.isky.co.kr/html/cs/download.jsp\n"
@@ -2010,6 +2010,7 @@ void MediaInfo_Config_CodecID_Video_Real (InfoTable &Info)
     "RV20;RealVideo 2;;Based on H.263, Real Player 6;http://www.real.com\n"
     "RV30;RealVideo 3;;Between H.263 and AVC (H.264), Real Player 8;http://www.real.com\n"
     "RV40;RealVideo 4;;Based on AVC (H.264), Real Player 9;http://www.real.com\n"
+    "RV60;RealVideo 6;;Based on HEVC (H.265), RealMedia HD;http://www.real.com\n"
     );
 }
 
