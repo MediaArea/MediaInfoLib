@@ -1182,8 +1182,21 @@ static string Mxf_Label_Unknown(const int128u& Value)
 }
 
 //---------------------------------------------------------------------------
-static string Mxf_ColorPrimaries(const int128u Value)
+static int128u Mxf_Label_Ordered(const int128u& Value)
 {
+    // Some files (e.g. from Avid) have the 2 halves of the label swapped, as for the UUIDs stored in an AUID (SMPTE ST 377-1)
+    if ((Value.lo>>32)!=0x060E2B34 || (Value.hi>>32)==0x060E2B34)
+        return Value;
+    int128u ToReturn;
+    ToReturn.hi=Value.lo;
+    ToReturn.lo=Value.hi;
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
+static string Mxf_ColorPrimaries(const int128u Label)
+{
+    const auto Value=Mxf_Label_Ordered(Label);
     if ((Value.lo>>24)==0x0401010103000000LL>>24) // MXF
     {
         switch ((int8u)(Value.lo>>16))
@@ -1331,8 +1344,9 @@ const int8u Mxf_TransferCharacteristic_Sony_Size[]=
     (int8u)(sizeof(Mxf_TransferCharacteristic_Sony_6)/sizeof(Mxf_TransferCharacteristic_Sony_6[0])),
     (int8u)(sizeof(Mxf_TransferCharacteristic_Sony_7)/sizeof(Mxf_TransferCharacteristic_Sony_7[0])),
 };
-static string Mxf_TransferCharacteristic(const int128u Value)
+static string Mxf_TransferCharacteristic(const int128u Label)
 {
+    const auto Value=Mxf_Label_Ordered(Label);
     if ((Value.lo>>24)==0x0401010101000000LL>>24) // MXF
     {
         int8u Value2=(int8u)((Value.lo>>16)-1);
@@ -1359,8 +1373,9 @@ static string Mxf_TransferCharacteristic(const int128u Value)
 }
 
 //---------------------------------------------------------------------------
-static string Mxf_CodingEquations(const int128u Value)
+static string Mxf_CodingEquations(const int128u Label)
 {
+    const auto Value=Mxf_Label_Ordered(Label);
     if ((Value.lo>>24)==0x0401010102000000LL>>24) // MXF
     {
         switch ((int8u)(Value.lo>>16))

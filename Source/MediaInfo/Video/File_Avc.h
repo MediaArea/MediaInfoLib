@@ -559,6 +559,10 @@ private :
     string                              PictureTypes_PreviousFrames;
     int64u                              tc;
     int64s                              pic_order_cnt_Displayed;
+    int64s                              pic_order_cnt_Displayed_Ref; //pic_order_cnt when pic_order_cnt_Displayed was last reset
+    int64s                              pic_order_cnt_Previous;
+    size_t                              pic_order_cnt_PerFrame_Count;
+    bool                                pic_order_cnt_IsPerFrame;
     int64u                              PTS_Next; //Computed for the next picture
     int32u                              Firstpic_order_cnt_lsbInBlock;
     int8u                               nal_ref_idc;

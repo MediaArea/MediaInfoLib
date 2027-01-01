@@ -181,8 +181,19 @@ private :
     //From packets
     int32u program_mux_rate;
     int64u Clock_Last{};
-    int64u Clock_Last_Pos{};
-    size_t ClockRestart_Count{};
+    int64u Clock_Last_Pos=(int64u)-1;
+    int64u Clock_Duration{}; //Of the parsed parts, without the jumps
+    int64u Clock_Part_Begin{}; //First clock since the last restart
+    int64u Clock_Part_Pos{};
+    int64u Clock_Forward_From{}; //Clock before the last jump forward
+    int64u Clock_Forward_Pos=(int64u)-1;
+    int64u NotParsedPart_Begin_Clock{};
+    int64u NotParsedPart_Begin_Pos{};
+    int64u NotParsedPart_End_Clock{};
+    int64u NotParsedPart_End_Pos{};
+    int64u ClockRestart_Offset{};
+    size_t ClockRestart_Offset_Count{}; //ClockRestart_Count when the offset was computed
+    size_t ClockRestart_Count{}; //And count of the other jumps after the first restart
     bool   ClockRestart_IsInNotParsedPart{}; //Duration of the part before the restart is unknown
 
     //PS
@@ -336,6 +347,8 @@ private :
     void Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t StreamPos, size_t Parser_StreamPos);
     void Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream);
     void PTS_ClockRestart_Apply(ps_stream &Stream);
+    void Clock_Test(int64u Clock, bool IsAfterJump);
+    int64u Clock_NotParsedPart_Duration();
     void xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count);
     void MergeGeneral(File__Analyze* Parser, general Parameter);
 
