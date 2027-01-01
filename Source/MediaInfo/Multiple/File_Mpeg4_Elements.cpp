@@ -12741,8 +12741,10 @@ void File_Mpeg4::moov_trak_tkhd()
         Fill(StreamKind_Last, StreamPos_Last, General_ID, moov_trak_tkhd_TrackID, 10, true);
         Streams[moov_trak_tkhd_TrackID].tkhd_Duration=!Version && Duration==(int32u)-1?(int64u)-1:Duration; //-1 is for an unknown duration
         //Scales of the stored width and height (without the sign of a mirrored picture) by the matrices of the track and of the movie
-        const float32 Scale_Width=std::sqrt(std::pow(a*moov_mvhd_Scale_Width, 2)+std::pow(b*moov_mvhd_Scale_Height, 2));
+        float32 Scale_Width=std::sqrt(std::pow(a*moov_mvhd_Scale_Width, 2)+std::pow(b*moov_mvhd_Scale_Height, 2));
         const float32 Scale_Height=std::sqrt(std::pow(c*moov_mvhd_Scale_Width, 2)+std::pow(d*moov_mvhd_Scale_Height, 2));
+        if (std::fabs(Scale_Width-Scale_Height)<Scale_Height*0.001)
+            Scale_Width=Scale_Height; //Rounding of the size of the displayed picture, not another aspect ratio
         if (moov_trak_tkhd_Height*Scale_Height!=0 && (d!=0 || Scale_Width!=Scale_Height))
             moov_trak_tkhd_DisplayAspectRatio=(moov_trak_tkhd_Width*Scale_Width)/(moov_trak_tkhd_Height*Scale_Height);
         moov_trak_tkhd_Rotation=(float32)(std::atan2(b, a)*180.0/3.141592653589793);
