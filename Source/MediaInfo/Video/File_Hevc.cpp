@@ -610,6 +610,10 @@ void File_Hevc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator se
 //---------------------------------------------------------------------------
 void File_Hevc::Streams_Finish()
 {
+    //Frame count of a raw stream, a frame is 2 pictures if the fields are separated
+    if (!IsSub && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size && Retrieve_Value(Stream_Video, 0, Video_ScanType_StoreMethod)=="SeparatedFields")
+        Fill(Stream_Video, 0, Video_FrameCount, (Frame_Count_NotParsedIncluded+1)/2);
+
     //ITU-T T.35 and Dolby Vision RPU, pictures not output
     #if defined(MEDIAINFO_T35_YES)
         T35_Pictures_Fill();
@@ -1483,11 +1487,14 @@ void File_Hevc::slice_segment_layer()
             Slices_CountInThisFrame++;
         }
 
+        //The pictures of the other layers are in the same frame as the picture of the base layer
+        const bool IsFrame=first_slice_segment_in_pic_flag && (!nuh_layer_id || !Slices_CountInThisFrame);
+
         //Count of I-Frames
-        if (first_slice_segment_in_pic_flag && (Element_Code==19 || Element_Code==20))
+        if (IsFrame && RapPicFlag)
             IFrame_Count++;
 
-        if (first_slice_segment_in_pic_flag)
+        if (IsFrame)
         {
             //Frame_Count
             if (Frame_Count_NotParsedIncluded<16 && TC_Current.IsSet())
