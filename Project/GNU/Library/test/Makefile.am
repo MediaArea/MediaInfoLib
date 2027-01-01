@@ -14,9 +14,10 @@ TESTS = \
     unicode.sh \
     filename.sh \
     longpath.sh \
-    delay_string4.sh
+    delay_string4.sh \
+    company.sh
 
-check_PROGRAMS = mil_analyze mil_filename mil_longpath
+check_PROGRAMS = mil_analyze mil_filename mil_longpath mil_company
 mil_analyze_SOURCES = \
     Source/analyze.cpp
 
@@ -39,3 +40,12 @@ mil_longpath_SOURCES = \
 mil_longpath_CXXFLAGS = $(AM_CXXFLAGS) -Wall -Wextra
 
 mil_longpath_LDFLAGS = ../libmediainfo.la
+
+mil_company_SOURCES = \
+    Source/company.cpp
+
+mil_company_CPPFLAGS = -I../../../../Source -I../../../../../ZenLib/Source
+
+mil_company_CXXFLAGS = $(AM_CXXFLAGS) -Wall -Wextra
+
+mil_company_LDFLAGS = ../libmediainfo.la
