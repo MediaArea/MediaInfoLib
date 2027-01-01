@@ -242,6 +242,7 @@ private :
     bool IsJpegLs = false;
     bool  APP0_JFIF_Parsed = false;
     bool  SOS_SOD_Parsed = false;
+    bool  SOS_SOD_IsContinued = false; //The end of the data after SOS or SOD is in the next parts of the packet
     bool  Jp2k_SOT_Parsed = false; // After the main header
     bool  Jp2k_COC_IsIrreversible = false; // From at least one COC or tile-part COD
     int8u Jp2k_COD_Transformation = (int8u)-1; // From main header COD

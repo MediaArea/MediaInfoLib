@@ -1377,6 +1377,7 @@ File_Jpeg::File_Jpeg()
     #endif //MEDIAINFO_TRACE
     MustSynchronize=true;
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     StreamKind=Stream_Image;
@@ -1839,7 +1840,7 @@ void File_Jpeg::Read_Buffer_Unsynched()
 //---------------------------------------------------------------------------
 void File_Jpeg::Read_Buffer_Continue()
 {
-    if (Config->ParseSpeed>=1.0 && IsSub && Status[IsFilled] && Buffer_Size && (FrameIsAlwaysComplete || MxfContentKind==(int8u)-1)) //In MXF, a frame may be parsed in parts
+    if (Config->ParseSpeed>=1.0 && IsSub && Status[IsFilled] && Buffer_Size && !Packet_IsContinued && (FrameIsAlwaysComplete || MxfContentKind==(int8u)-1)) //In MXF, a frame may be parsed in parts
     {
         #if MEDIAINFO_DEMUX
             if (Buffer_TotalBytes<Demux_TotalBytes)
@@ -1865,6 +1866,7 @@ void File_Jpeg::Read_Buffer_Continue()
         if (!Demux_UnpacketizeContainer)
         #endif //MEDIAINFO_DEMUX
         {
+            Packet_Skip();
             Skip_XX(Buffer_Size,                                    "Data"); //We currently don't want to parse data during demux
             Param_Info1(Frame_Count);
             if (Interlaced)
@@ -1971,6 +1973,11 @@ bool File_Jpeg::Header_Parser_Fill_Size()
     {
         if (/*FrameIsAlwaysComplete ||*/ File_Offset+Buffer_Size>=File_Size)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
+        else if (Packet_RemainingSize && Buffer_Offset+1<Buffer_Size)
+        {
+            Buffer_Offset_Temp=Buffer_Size-(Buffer[Buffer_Size-1]==0xFF?1:0); //This data is not needed
+            SOS_SOD_IsContinued=true;
+        }
         else
             return false;
     }
@@ -2063,7 +2070,8 @@ void File_Jpeg::Data_Parse()
     if (SOS_SOD_Parsed)
     {
         Skip_XX(Element_Size,                                   "Data");
-        SOS_SOD_Parsed=false;
+        SOS_SOD_Parsed=SOS_SOD_IsContinued;
+        SOS_SOD_IsContinued=false;
         return;
     }
     #if MEDIAINFO_CONFORMANCE
@@ -2351,6 +2359,10 @@ void File_Jpeg::Jp2k_TileParts_Parse()
 //---------------------------------------------------------------------------
 void File_Jpeg::SIZ()
 {
+    //All the first frame is needed (second field, coding passes, next tile-parts)
+    if (Packet_WaitForEnd())
+        return;
+
     //Parsing
     vector<int8u> BitDepths;
     int8u Subs[4][2]={}; //Horizontal and vertical subsampling of the first components
@@ -2700,7 +2712,7 @@ void File_Jpeg::SOD()
             Jp2k_TileParts_Parse();
     #endif //MEDIAINFO_CONFORMANCE
     if (Data_Size != (int64u)-1) {
-        Data_Size += IsSub ? (Buffer_Size - (Buffer_Offset + Element_Size)) : (File_Size - (File_Offset + Buffer_Offset + Element_Size));
+        Data_Size += IsSub ? (Buffer_Size + Packet_RemainingSize - (Buffer_Offset + Element_Size)) : (File_Size - (File_Offset + Buffer_Offset + Element_Size));
     }
     Data_Common();
     if (Interlaced)
@@ -2916,6 +2928,10 @@ void File_Jpeg::JPG8()
 //---------------------------------------------------------------------------
 void File_Jpeg::SOS()
 {
+    //The end of the primary image is checked
+    if (Primary_Size && Packet_WaitForEnd())
+        return;
+
     //Parsing
     int8u Count;
     Get_B1 (Count,                                              "Number of image components in scan");
@@ -2946,7 +2962,10 @@ void File_Jpeg::SOS()
     FILLING_BEGIN_PRECISE();
     SOS_SOD_Parsed=true;
     if (Data_Size != (int64u)-1) {
-        auto End = IsSub ? (int64u)Buffer_Size : (File_Size - File_Offset);
+        auto End = IsSub ? (Buffer_Size + Packet_RemainingSize) : (File_Size - File_Offset);
+        if (Primary_Size) {
+            Primary_Size -= File_Offset - Packet_Offset; //Bytes of the packet before the buffer
+        }
         if (Primary_Size > Buffer_Offset + Element_Size + 2 && Primary_Size < End && Buffer[Primary_Size - 2] == 0xFF && Buffer[Primary_Size - 1] == 0xD9) {
             End = Primary_Size; //Followed by the other images of the index
         }
@@ -3078,10 +3097,17 @@ void File_Jpeg::APP0_AVI1()
         Get_B4 (FieldSizeLessPadding,                           "FieldSizeLessPadding");
 
         //Coherency
-        if (FieldOrder==0 && IsSub && FieldSize && FieldSize!=Buffer_Size)
+        if (FieldOrder==0 && IsSub && FieldSize && FieldSize!=File_Offset+Buffer_Size+Packet_RemainingSize-Packet_Offset)
         {
-            if (FieldSizeLessPadding>1 && FieldSizeLessPadding<=Buffer_Size && Buffer[FieldSizeLessPadding-2]==0xFF && Buffer[FieldSizeLessPadding-1]==0xD9  //EOI
-             &&                           FieldSize+1         < Buffer_Size && Buffer[FieldSize]             ==0xFF && Buffer[FieldSize+1]           ==0xD8) //SOI
+            if (Packet_WaitForEnd()) //The end of the first field and the start of the second one are checked
+                return;
+            const auto IsMarker=[&](int64u Offset, int16u Value) //Offset is from the start of the packet, which may be no more in the buffer
+            {
+                Offset+=Packet_Offset;
+                return Offset>=File_Offset && Offset+2<=File_Offset+Buffer_Size && CC2(Buffer+(size_t)(Offset-File_Offset))==Value;
+            };
+            if (FieldSizeLessPadding>1 && IsMarker(FieldSizeLessPadding-2, 0xFFD9)  //EOI
+             &&                           IsMarker(FieldSize             , 0xFFD8)) //SOI
                 UnknownInterlacement_IsDetected=true;
         }
     }
