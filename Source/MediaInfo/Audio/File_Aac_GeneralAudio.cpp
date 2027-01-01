@@ -3096,7 +3096,7 @@ void File_Aac::program_config_element(size_t Start)
     {
         case  0 : break;
         case  1 : Channels_Positions+=", LFE"; ChannelLayout+="LFE "; break;
-        case  2 : Channels_Positions+=", LFE LFE2"; ChannelLayout+="LFE LFE2"; break;
+        case  2 : Channels_Positions+=", LFE LFE2"; ChannelLayout+="LFE LFE2 "; break;
         default : Channels_Positions+=", LFE: "; Channels_Positions+=To_Text(Channels_LFE); ChannelLayout+="LFE "; for (size_t i=1; i<Channels_LFE; i++) ChannelLayout+="? "; //Which config?
     }
     Channels_Positions2=To_Text(Channels_Front)+'/'
