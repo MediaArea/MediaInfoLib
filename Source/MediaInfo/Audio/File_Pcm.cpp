@@ -78,6 +78,7 @@ File_Pcm::File_Pcm()
     #endif //MEDIAINFO_TRACE
     StreamSource=IsStream;
     PTS_DTS_Needed=true;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     Frame_Count_Valid=16;
@@ -472,9 +473,18 @@ void File_Pcm::Data_Parse()
     //Parsing
     Skip_XX(Element_Size,                                       "Data"); //It is impossible to detect... Default is no detection, only filling
 
+    if (!Packet_IsContinued) //Once per block
     {
+        int64u Size=Element_Size;
+        if (Packet_RemainingSize)
+        {
+            //All the complete samples of the block
+            Size=Buffer_Size-Buffer_Offset+Packet_RemainingSize;
+            if (BitDepth*Channels/8)
+                Size-=Size%(BitDepth*Channels/8);
+        }
         if (BitDepth && Channels && SamplingRate)
-            FrameInfo.DUR=Element_Size*1000000000*8/BitDepth/Channels/SamplingRate;
+            FrameInfo.DUR=Size*1000000000*8/BitDepth/Channels/SamplingRate;
         if (FrameInfo.DUR!=(int64u)-1)
         {
             if (FrameInfo.DTS!=(int64u)-1)

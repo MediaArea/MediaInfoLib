@@ -100,10 +100,13 @@ private :
     //Buffer - Global
     void Read_Buffer_Init ();
     void Read_Buffer_Continue ();
-    void Read_Buffer_Continue_Parse ();
+    void Channels_Copy (size_t Frame_Count_ToCopy);
+    void FrameInfo_Send ();
+    void Read_Buffer_Continue_Parse (bool IsBlockEnd=true);
     void Read_Buffer_Unsynched();
 
     //Temp
+    bool FrameInfo_IsSent; //To the parsers, for the current block
     bool AllFilled;
     bool AllFinished;
     size_t SplittedChannels_c;

@@ -1278,6 +1278,7 @@ File_Dts::File_Dts()
     Buffer_TotalBytes_FirstSynched_Max=64*1024;
     PTS_DTS_Needed=true;
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false; //Only complete frames are needed
 
     //In
     Frame_Count_Valid=0;
