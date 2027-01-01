@@ -2889,7 +2889,10 @@ void File_Aac::GASpecificConfig (size_t Start)
     Element_Begin1("GASpecificConfig");
     bool frameLengthFlag, dependsOnCoreCoder, extensionFlag;
     Get_SB (   frameLengthFlag,                                 "frameLengthFlag");
-    frame_length=frameLengthFlag==0?1024:960; Param_Info2(frame_length, " bytes");
+    frame_length=frameLengthFlag==0?1024:960;
+    if (audioObjectType==23) //ER AAC LD
+        frame_length/=2;
+    Param_Info2(frame_length, " bytes");
     Get_SB (   dependsOnCoreCoder,                              "dependsOnCoreCoder");
     if (dependsOnCoreCoder)
         Skip_S2(14,                                             "coreCoderDelay");
@@ -4295,7 +4298,9 @@ void File_Aac::hcod_binary(int8u CodeBook, int8s* Values, int8u Values_Count)
 void File_Aac::ELDSpecificConfig ()
 {
     Element_Begin1("ELDSpecificConfig");
-    Skip_SB("frameLengthFlag");
+    bool frameLengthFlag;
+    Get_SB(frameLengthFlag,"frameLengthFlag");
+    frame_length=frameLengthFlag?480:512; Param_Info2(frame_length, " bytes");
     Skip_SB("aacSectionDataResilienceFlag");
     Skip_SB("aacScalefactorDataResilienceFlag");
     Skip_SB("aacSpectralDataResilienceFlag");
