@@ -342,6 +342,7 @@ File_DvDif::File_DvDif()
     Frame_Count_Valid=IsSub?1:2;
     AuxToAnalyze=0x00; //No Aux to analyze
     IgnoreAudio=false;
+    PacketMustAlwaysBeComplete=false;
 
     //Temp
     FrameSize_Theory=0;
