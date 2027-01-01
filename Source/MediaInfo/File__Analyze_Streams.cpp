@@ -4213,7 +4213,7 @@ void File__Analyze::Fill_Text (stream_t StreamKind, size_t StreamPos, size_t Par
     }
 
     auto StreamKind_MaxParameterPos=MediaInfoLib::Config.Info_Get(StreamKind).size();
-    const bool IsMore=Parameter>StreamKind_MaxParameterPos;
+    const bool IsMore=Parameter>=StreamKind_MaxParameterPos;
     const Variant& Current=IsMore?(*Stream_More)[StreamKind][StreamPos][Parameter-StreamKind_MaxParameterPos][Info_Text]:(*Stream)[StreamKind][StreamPos][Parameter];
     bool Compare=Fill_IsCompared(StreamKind, Parameter);
     if (Compare)
@@ -5772,7 +5772,7 @@ void File__Analyze::Clear (stream_t StreamKind, size_t StreamPos, size_t Paramet
     }
 
     //More
-    Parameter-=(*Stream)[StreamKind][StreamPos].size(); //For having Stream_More position
+    Parameter-=MediaInfoLib::Config.Info_Get(StreamKind).size(); //For having Stream_More position
     if (Parameter<(*Stream_More)[StreamKind][StreamPos].size())
     {
         (*Stream_More)[StreamKind][StreamPos].erase(Parameter);
