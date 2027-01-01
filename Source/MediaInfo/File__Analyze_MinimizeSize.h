@@ -1465,6 +1465,7 @@ public :
     int64u Element_Code_Get (size_t Level);
     int64u Element_TotalSize_Get (size_t LevelLess=0);
     bool Element_IsComplete_Get ();
+    void Element_IsComplete_Set () {Element[Element_Level].IsComplete=true;} //The data given to the sub-parsers is complete, even if the element is not
     void Element_ThisIsAList ();
     void Element_WaitForMoreData ();
     void Element_DoNotTrust (const char*)                                       {Element_DoNotTrust();}

@@ -322,6 +322,7 @@ void File_T35::GA94_03_Parse(const int8u* Data, size_t Size)
     #if defined(MEDIAINFO_EIA608_YES) || defined(MEDIAINFO_EIA708_YES)
         GA94_03_Parser->ServiceDescriptors=ServiceDescriptors;
     #endif
+    Element_IsComplete_Set(); //The message is complete, even if it is output during the parsing of the start of a slice
     Open_Buffer_Continue(GA94_03_Parser.get(), Data, Size);
 }
 #endif //defined(MEDIAINFO_DTVCCTRANSPORT_YES)
