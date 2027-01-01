@@ -67,7 +67,7 @@ bool File_Pcx::FileHeader_Begin()
     if (Buffer[0]!=0x0A
      || Buffer[1]>0x05
      || Buffer[2]!=0x01
-     || !(Buffer[3]==1 || Buffer[3]==4 || Buffer[3]==8 || Buffer[3]==24))
+     || !(Buffer[3]==1 || Buffer[3]==2 || Buffer[3]==4 || Buffer[3]==8 || Buffer[3]==24))
     {
         Reject("PCX");
         return false;
@@ -91,7 +91,7 @@ void File_Pcx::Read_Buffer_Continue()
     Get_L1 (Manufacturer,                                       "Manufacturer");
     Get_L1 (Version,                                            "Version"); // 0,2,3,4,5
     Get_L1 (EncodingScheme,                                     "EncodingScheme"); // RLE=1
-    Get_L1 (BitsPerPixel,                                       "Bits Per Pixel"); // 1,4,8,24
+    Get_L1 (BitsPerPixel,                                       "Bits Per Pixel"); // 1,2,4,8,24, per plane
     Get_L2 (XMin,                                               "Left margin of image");
     Get_L2 (YMin,                                               "Upper margin of image");
     Get_L2 (XMax,                                               "Right margin of image");
@@ -110,9 +110,13 @@ void File_Pcx::Read_Buffer_Continue()
 
     FILLING_BEGIN();
         //Integrity tests
-        if (XMax<=XMin
-         || YMax<=YMin
-         || BytesPerLine<XMax-XMin)
+        const int32u Width=(int32u)XMax-XMin+1; //Margins are inclusive
+        const int32u Height=(int32u)YMax-YMin+1;
+        if (XMax<XMin
+         || YMax<YMin
+         || !ColorPlanes
+         || ColorPlanes>4
+         || BytesPerLine<(Width*BitsPerPixel+7)/8)
         {
             Reject("PCX");
             return;
@@ -122,9 +126,10 @@ void File_Pcx::Read_Buffer_Continue()
         Stream_Prepare(Stream_Image);
         Fill(Stream_Image, 0, Image_Format, "PCX");
         Fill(Stream_Image, 0, Image_Format_Version, Pcx_VersionInfo(Version));
-        Fill(Stream_Image, 0, Image_Width, XMax-XMin);
-        Fill(Stream_Image, 0, Image_Height, YMax-YMin);
-        Fill(Stream_Image, 0, Image_BitDepth, BitsPerPixel);
+        Fill(Stream_Image, 0, Image_Width, Width);
+        Fill(Stream_Image, 0, Image_Height, Height);
+        Fill(Stream_Image, 0, Image_ColorSpace, (PaletteType==2 && ColorPlanes==1)?"Y":"RGB"); //Palette with shades of gray
+        Fill(Stream_Image, 0, Image_BitDepth, ColorPlanes*BitsPerPixel<=8?(ColorPlanes*BitsPerPixel):BitsPerPixel); //Palette index with all planes, else per component
         Fill(Stream_Image, 0, "DPI", std::to_string(VertDPI)+" x "+std::to_string(HorDPI));
         Finish("PCX");
     FILLING_END();
