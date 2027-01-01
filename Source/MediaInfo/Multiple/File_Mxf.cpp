@@ -12411,6 +12411,8 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             if (!Format_FromCompression.empty())
                 Format=Format_FromCompression; //EssenceCompression has priority
         }
+        else if (StreamKind_Last==Stream_Video && Descriptor->second.EssenceContainer.hi==0x060E2B34010101FFLL && Descriptor->second.EssenceContainer.lo==0x4B464141000D4D4FLL)
+            Format=Descriptor->second.Type==descriptor::Type_RGBA?"RGB":"YUV"; //Old private label of Avid for any essence, uncompressed pictures if there is no compression
         if (!CodecID.empty())
             for (size_t Pos=0; Pos<StreamWithSameID; Pos++)
                 Fill(StreamKind_Last, StreamPos_Last+Pos, Fill_Parameter(StreamKind_Last, Generic_CodecID), CodecID, true);
@@ -24210,7 +24212,7 @@ void File_Mxf::RGBADescriptor_PixelLayout()
 {
     //Parsing
     int8u BitDepth=0;
-    bool IsSame=true;
+    bool IsSame=true, IsAlpha=true;
     while (Element_Offset+2<=Element_Size)
     {
         int8u Code, Depth;
@@ -24232,9 +24234,13 @@ void File_Mxf::RGBADescriptor_PixelLayout()
         if (BitDepth && Depth!=BitDepth)
             IsSame=false;
         BitDepth=Depth;
+        if (Code!='A')
+            IsAlpha=false;
     }
 
     FILLING_BEGIN();
+        if (BitDepth && IsAlpha)
+            Descriptor_Fill("ColorSpace", "A"); //There is no other component
         if (BitDepth && IsSame)
         {
             Descriptor_Fill("BitDepth", Variant(BitDepth));
