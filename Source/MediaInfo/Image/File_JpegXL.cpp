@@ -1278,6 +1278,7 @@ File_JpegXL::File_JpegXL()
 {
     //Configuration
     DataMustAlwaysBeComplete = false;
+    PacketMustAlwaysBeComplete = false;
 }
 
 //***************************************************************************
@@ -1596,8 +1597,9 @@ bool File_JpegXL::Header_Begin()
             Skip_Bytes = 0;
         }
         else if (IsSub) {
-            Skip_Bytes -= Available;
-            Buffer_Offset = Buffer_Size;
+            const auto ToSkip = (size_t)std::min<int64u>(Skip_Bytes, Available + Packet_RemainingSize);
+            Skip_Bytes -= ToSkip;
+            Buffer_Offset += ToSkip;
             return false;
         }
         else {
@@ -2083,7 +2085,7 @@ void File_JpegXL::RestorationFilter(bool is_modular)
 bool File_JpegXL::MoreData()
 {
     if (IsSub)
-        return Codestream_IsPartial;
+        return Codestream_IsPartial || Packet_RemainingSize;
     return File_Offset + Buffer_Size < File_Size;
 }
 
