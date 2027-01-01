@@ -2552,14 +2552,16 @@ void File_Exif::MulticodeString(values& Info)
     Get_C8(CharacterCode,                                       "Character Code");
     auto Size = Element_Size - Element_Offset;
     switch (CharacterCode) {                                    // [Character Code] Character Encoding (Character Set)
-        case 0x0000000000000000LL: {                            // [Undefined Text] - (-)
-            //TODO: check if ASCII
-            Get_ISO_8859_1(Size, Value,                         "Value");
+        case 0x0000000000000000LL:                              // [Undefined Text] - (-)
+        case 0x4153434949000000LL: {                            // [ASCII] ANSI INCITS 4 (ANSI INCITS 4)
+            string Data;
+            Get_String(Size, Data,                              "Value");
+            Value = Text_FromAscii(Data.c_str(), Data.size());
+            if (std::any_of(Value.begin(), Value.end(), [](char Character) { return !(Character & 0xE0) && Character != '\t' && Character != '\n' && Character != '\r'; })) {
+                Value.clear(); // Private data of some cameras
+            }
             break;
         }
-        case 0x4153434949000000LL:                              // [ASCII] ANSI INCITS 4 (ANSI INCITS 4)
-            Get_ISO_8859_1(Size, Value,                         "Value");
-            break;
         case 0x554E49434F444500LL: {                            // [UNICODE] UTF-8 (Unicode)
             // UTF-16 in the first versions of the specifications, some tools do not use the byte order of the other values (e.g. always little endian): the null bytes, except the padding, are in the high bytes of the characters
             const int8u* Text = Buffer + Buffer_Offset + (size_t)Element_Offset;
