@@ -407,6 +407,8 @@ protected :
     void MasteringDisplayWhitePointChromaticity();
     void MasteringDisplayMaximumLuminance();
     void MasteringDisplayMinimumLuminance();
+    void Apple_MaxCLL();
+    void Apple_MaxFALL();
     void TextBasedObject();
     void SoundDescriptor_QuantizationBits();      //3D01
     void SoundDescriptor_Locked();                //3D02

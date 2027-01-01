@@ -190,6 +190,13 @@ static bool Mxf_IsSame(const int128u& A, const int128u& B)
         return; \
 
 //---------------------------------------------------------------------------
+namespace Apple
+{
+    const int64u MaxCLL             =0x0E20040105030101LL;
+    const int64u MaxFALL            =0x0E20040105030102LL;
+}
+
+//---------------------------------------------------------------------------
 namespace Arri
 {
     const int64u DmFramework        =0x0E1701020F000000LL;
@@ -18177,6 +18184,15 @@ else if ((Primer_Value->second.hi>>32)==0x060E2B34 \
     Element_Offset=Element_Size; \
 }
 
+#define ELEM____APPLE(_CONST, _NAME, _CALL) \
+else if ((Primer_Value->second.hi>>32)==0x060E2B34 \
+      && Primer_Value->second.lo==Apple::_CONST) \
+{ \
+    Element_Name(_NAME); \
+    _CALL(); \
+    Element_Offset=Element_Size; \
+}
+
 //---------------------------------------------------------------------------
 void File_Mxf::UnknownElement()
 {
@@ -18806,6 +18822,8 @@ void File_Mxf::PictureDescriptor()
     ELEM____UUID_(MasteringDisplayWhitePointChromaticity)
     ELEM____UUID_(MasteringDisplayMaximumLuminance)
     ELEM____UUID_(MasteringDisplayMinimumLuminance)
+    ELEM____APPLE(MaxCLL, "Maximum Content Light Level", Apple_MaxCLL)
+    ELEM____APPLE(MaxFALL, "Maximum Frame-Average Light Level", Apple_MaxFALL)
     ELEMENT_END()
     FileDescriptor();
 
@@ -22592,6 +22610,32 @@ void File_Mxf::MasteringDisplayMinimumLuminance()
 
     FILLING_BEGIN();
         Descriptor_Fill("MasteringDisplay_Luminance_Min", Variant(min));
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Apple_MaxCLL()
+{
+    //Parsing
+    int16u Value;
+    Get_B2 (Value,                                              "Data"); Element_Info1(Value);
+
+    FILLING_BEGIN();
+        if (Value)
+            Descriptor_Fill("MaxCLL", Variant(Value));
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Apple_MaxFALL()
+{
+    //Parsing
+    int16u Value;
+    Get_B2 (Value,                                              "Data"); Element_Info1(Value);
+
+    FILLING_BEGIN();
+        if (Value)
+            Descriptor_Fill("MaxFALL", Variant(Value));
     FILLING_END();
 }
 
