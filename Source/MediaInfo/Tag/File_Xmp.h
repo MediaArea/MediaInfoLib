@@ -41,7 +41,6 @@ typedef std::vector<gc_item> gc_items;
 class File_Xmp : public File__Analyze
 {
 public:
-    bool Wait{ false };
     bool NoTrace{ false };
     gc_items* GContainerItems{ nullptr };
     stream_t GainMap_StreamKind{ Stream_Max }; //If set, gain map metadata is filled in this kind of stream (one stream per metadata format), to be merged in the image using the gain map

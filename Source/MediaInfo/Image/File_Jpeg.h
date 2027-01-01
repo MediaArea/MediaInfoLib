@@ -269,14 +269,9 @@ private :
     float64 GainMap_Apple_Exif_Headroom = 0;
     struct xmpext
     {
-        xmpext(File__Analyze* NewParser)
-            : Parser(NewParser)
-        {
-        }
-
         std::unique_ptr<File__Analyze> Parser;
-        uintptr_t GContainerItems = {};
-        int32u LastOffset = 0;
+        std::string Content; //First chunks
+        std::map<int32u, std::string> Chunks; //Chunks found before the previous ones
     };
     std::map<std::string, xmpext> XmpExt_List;
     struct jpegxtext

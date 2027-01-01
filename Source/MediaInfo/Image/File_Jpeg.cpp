@@ -3287,28 +3287,36 @@ void File_Jpeg::APP1_XMP_Extension()
     Get_B4 (Size,                                               "Full length");
     Get_B4 (Offset,                                             "Chunk offset");
     #if defined(MEDIAINFO_XMP_YES)
-    auto Item = XmpExt_List.find(GUID);
-    if (Item == XmpExt_List.end()) {
-        if (Offset) {
-            Skip_XX(Element_Size - Element_Offset,              "(Missing start of content)");
-            return;
-        }
-        xmpext XmpExt(new File_Xmp());
-        Open_Buffer_Init(XmpExt.Parser.get());
-        Item = XmpExt_List.emplace(GUID, std::move(XmpExt)).first;
-    }
-    if (Offset != Item->second.LastOffset) {
-        Skip_XX(Element_Size - Element_Offset,                  "(Missing intermediate content)");
+    auto& XmpExt = XmpExt_List[GUID];
+    if (XmpExt.Parser) {
+        Skip_XX(Element_Size - Element_Offset,                  "(Content already complete)");
         return;
     }
-    Item->second.LastOffset += (int32u)(Element_Size - Element_Offset);
-    auto& MI = *(File_Xmp*)Item->second.Parser.get();
-    MI.Wait = Item->second.LastOffset < Size;
+    string Chunk((const char*)Buffer + Buffer_Offset + (size_t)Element_Offset, (size_t)(Element_Size - Element_Offset));
+    if (Offset == XmpExt.Content.size()) {
+        XmpExt.Content += Chunk;
+        for (auto Next = XmpExt.Chunks.find((int32u)XmpExt.Content.size()); Next != XmpExt.Chunks.end(); Next = XmpExt.Chunks.find((int32u)XmpExt.Content.size())) {
+            XmpExt.Content += Next->second;
+            XmpExt.Chunks.erase(Next);
+        }
+    }
+    else if (Offset > XmpExt.Content.size())
+        XmpExt.Chunks.emplace(Offset, std::move(Chunk)); // Chunks may be in any order
+    if (XmpExt.Content.empty() || XmpExt.Content.size() < Size) {
+        Skip_UTF8(Element_Size - Element_Offset,                "XMP metadata");
+        return;
+    }
+    XmpExt.Parser.reset(new File_Xmp());
+    auto& MI = *(File_Xmp*)XmpExt.Parser.get();
+    Open_Buffer_Init(&MI);
     auto Element_Offset_Sav = Element_Offset;
     MI.NoTrace = true; // Handle trace here to see each chunk
     gc_items GContainerItems;
     MI.GContainerItems = &GContainerItems;
-    Open_Buffer_Continue(&MI);
+    Element_Offset = Element_Size - XmpExt.Content.size(); // Virtual start of the content, its end is the end of this chunk
+    Open_Buffer_Continue(&MI, (const int8u*)XmpExt.Content.c_str(), XmpExt.Content.size(), false);
+    XmpExt.Content.clear();
+    XmpExt.Chunks.clear();
     MI.GContainerItems = nullptr;
     if (!GContainerItems.empty()) {
         int64u ImgOffset = 0;
