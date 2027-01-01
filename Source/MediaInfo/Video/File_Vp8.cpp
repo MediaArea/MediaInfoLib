@@ -71,6 +71,7 @@ void File_Vp8::Streams_Accept()
     Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "VP8");
     Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_BitDepth), 8);
     Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), "YUV");
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ChromaSubsampling), "4:2:0"); //The only one supported by the format
 }
 
 //---------------------------------------------------------------------------
