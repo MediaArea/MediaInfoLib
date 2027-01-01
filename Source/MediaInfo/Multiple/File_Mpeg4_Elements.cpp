@@ -8373,8 +8373,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
         }
         else //Microsoft 2CC
         {
-            int64u CodecI= ((Element_Code&0x0000FF00ULL)>> 8)
-                         + ((Element_Code&0x000000FFULL)>> 0); //FormatTag
+            int64u CodecI=Element_Code&0x0000FFFFULL; //FormatTag
             Codec=To_Text(CodecI, 16);
             CodecID_Fill(Codec, Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
             Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Codec, true);
