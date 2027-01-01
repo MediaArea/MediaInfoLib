@@ -1163,6 +1163,7 @@ namespace Elements
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_vexu_must=0x6D757374;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_vpcC=0x76706343;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC=0x76766343;
+    const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_wfex=0x77666578;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_wave=0x77617665;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_wave_acbf=0x61636266;
     const int64u moov_trak_mdia_minf_stbl_stsd_xxxx_wave_alac=0x616C6163;
@@ -1655,6 +1656,7 @@ void File_Mpeg4::Data_Parse()
                                     ATOM_END
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_vpcC)
                                 ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC)
+                                ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_wfex)
                                 LIST(moov_trak_mdia_minf_stbl_stsd_xxxx_wave)
                                     ATOM_BEGIN
                                     ATOM(moov_trak_mdia_minf_stbl_stsd_xxxx_esds)
@@ -11676,6 +11678,41 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC()
     #else
         Skip_XX(Element_Size-Element_Offset,                    "VVC Data");
     #endif
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_wfex()
+{
+    Element_Name("WAVEFORMATEX");
+
+    //Parsing
+    int32u SamplingRate;
+    int16u FormatTag, Channels, BitDepth;
+    Get_L2 (FormatTag,                                          "Codec ID");
+    Get_L2 (Channels,                                           "Number of Channels");
+    Get_L4 (SamplingRate,                                       "Samples Per Second");
+    Skip_L4(                                                    "Average Number of Bytes Per Second");
+    Skip_L2(                                                    "Block Alignment");
+    Get_L2 (BitDepth,                                           "Bits / Sample");
+    Skip_XX(Element_Size-Element_Offset,                        "Codec Specific Data");
+
+    if (moov_trak_mdia_minf_stbl_stsd_Pos>1 || StreamKind_Last!=Stream_Audio)
+        return; //Handling only the first description
+
+    FILLING_BEGIN();
+        const string Codec=To_Text(FormatTag, 16);
+        if (MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, Codec, InfoCodecID_Format)==Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format).To_UTF8())
+        {
+            Fill(Stream_Audio, StreamPos_Last, Audio_Format_Version, MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, Codec, InfoCodecID_Version), true);
+            Fill(Stream_Audio, StreamPos_Last, Audio_Format_Profile, MediaInfoLib::Config.CodecID_Get(Stream_Audio, InfoCodecID_Format_Riff, Codec, InfoCodecID_Profile), true);
+        }
+        if (Channels)
+            Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels, 10, true);
+        if (SamplingRate)
+            Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SamplingRate, 10, true);
+        if (BitDepth)
+            Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, BitDepth, 10, true);
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
