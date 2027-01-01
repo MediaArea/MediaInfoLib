@@ -126,8 +126,9 @@ bool File_Avc::File__Duplicate_Set (const std::string &Value)
 #if MEDIAINFO_DUPLICATE
 void File_Avc::File__Duplicate_Write (int64u Element_Code, int32u frame_num)
 {
-    const int8u* ToAdd=Buffer+Buffer_Offset-(size_t)Header_Size+3;
-    size_t ToAdd_Size=(size_t)(Element_Size+Header_Size-3);
+    //NAL unit without its start code or size, the last byte of the element header is the NAL unit header
+    const int8u* ToAdd=Buffer+Buffer_Offset-1;
+    size_t ToAdd_Size=(size_t)(Element_Size+1);
 
     if (!SPS_PPS_AlreadyDone)
     {
