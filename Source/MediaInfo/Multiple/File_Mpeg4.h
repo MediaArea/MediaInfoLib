@@ -520,6 +520,8 @@ private :
     std::vector<std::string>                moov_udta_meta_keys_List;
     size_t                                  moov_udta_meta_keys_ilst_Pos;
     int32u                                  moov_mvhd_TimeScale;
+    float32                                 moov_mvhd_Scale_Width;
+    float32                                 moov_mvhd_Scale_Height;
     int32u                                  Vendor;
     std::string                             Vendor_Version;
     std::string                             DisplayAspectRatio;

@@ -347,6 +347,8 @@ File_Mpeg4::File_Mpeg4()
     //Temp
     mdat_MustParse=false;
     moov_mvhd_TimeScale=1;
+    moov_mvhd_Scale_Width=1;
+    moov_mvhd_Scale_Height=1;
     Vendor=0x00000000;
     FirstMdatPos=(int64u)-1;
     LastMdatPos=0;
