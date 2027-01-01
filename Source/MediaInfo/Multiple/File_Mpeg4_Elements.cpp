@@ -3347,6 +3347,17 @@ void File_Mpeg4::meta_iinf_infe()
             case 0x6964656E:    // iden
                                 Format="Identity";
                                 break;
+            case 0x6A706567:    // jpeg
+                                {
+                                #if defined(MEDIAINFO_JPEG_YES)
+                                auto Parser=new File_Jpeg();
+                                Parser->StreamKind=Stream_Video; //Item stream kind before its conversion to image
+                                Open_Buffer_Init(Parser);
+                                Streams[item_ID].Parsers.push_back(Parser);
+                                mdat_MustParse=true;
+                                #endif //defined(MEDIAINFO_JPEG_YES)
+                                break;
+                                }
             case 0x696F766C:    // iovl
                                 Format="Image Overlay";
                                 break;

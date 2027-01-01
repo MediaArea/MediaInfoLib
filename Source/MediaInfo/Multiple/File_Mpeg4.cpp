@@ -1655,6 +1655,8 @@ void File_Mpeg4::Streams_Finish()
                         continue;
                 }
                 const Variant Value=Retrieve_Value(Source_StreamKind, Source_StreamPos, i);
+                if (i==Video_InternetMediaType && Value=="video/JPEG")
+                    continue; //The one of the format is already filled
                 if (!Value.empty())
                 {
                     const string Name=Variant(Retrieve(Source_StreamKind, Source_StreamPos, i, Info_Name)).To_UTF8();
