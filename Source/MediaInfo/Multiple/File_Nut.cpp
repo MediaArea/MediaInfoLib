@@ -28,6 +28,15 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Nut.h"
+#if defined(MEDIAINFO_AC3_YES)
+    #include "MediaInfo/Audio/File_Ac3.h"
+#endif
+#if defined(MEDIAINFO_DTS_YES)
+    #include "MediaInfo/Audio/File_Dts.h"
+#endif
+#if defined(MEDIAINFO_MPEGA_YES)
+    #include "MediaInfo/Audio/File_Mpega.h"
+#endif
 #include "MediaInfo/MediaInfo_Config.h"
 //---------------------------------------------------------------------------
 
@@ -46,6 +55,38 @@ namespace Elements
     const int64u syncpoint  =0x4E4BE4ADEECA4569LL;
     const int64u index      =0x4E58DD672F23E64ELL;
     const int64u info       =0x4E49AB68B596BA78LL;
+}
+
+//---------------------------------------------------------------------------
+namespace FrameFlags
+{
+    const int64u coded_pts  =1<<3;
+    const int64u stream_id  =1<<4;
+    const int64u size_msb   =1<<5;
+    const int64u checksum   =1<<6;
+    const int64u reserved   =1<<7;
+    const int64u sm_data    =1<<8;
+    const int64u header_idx =1<<10;
+    const int64u match_time =1<<11;
+    const int64u coded      =1<<12;
+    const int64u invalid    =1<<13;
+}
+
+//***************************************************************************
+// Streams management
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Nut::Streams_Finish()
+{
+    for (const auto& Stream : Streams)
+    {
+        const auto Parser=Stream.second.Parser.get();
+        if (!Parser)
+            continue;
+        Finish(Parser);
+        Merge(*Parser, Stream.second.StreamKind, 0, Stream.second.StreamPos);
+    }
 }
 
 //***************************************************************************
@@ -109,12 +150,73 @@ void File_Nut::Header_Parse()
         Header_Fill_Size(Element_Offset+forward_ptr); //4 for cheksum
 
     }
-    else
+    else if (!Frames_AreNeeded() || !Frame_Header_Parse())
     {
-        //Frame
+        //Frame, not parsed
+        if (Element_IsWaitingForMoreData())
+            return;
         Header_Fill_Code(0, "Frame");
         Header_Fill_Size(Buffer_Size-Buffer_Offset);
     }
+}
+
+//---------------------------------------------------------------------------
+bool File_Nut::Frame_Header_Parse()
+{
+    if (Buffer_Size-Buffer_Offset<128 && File_Offset+Buffer_Size<File_Size) //More than the usual size of this header
+    {
+        Element_WaitForMoreData();
+        return false;
+    }
+
+    //Parsing
+    int64u data_size_msb=0;
+    int8u frame_code;
+    Get_B1 (frame_code,                                         "frame_code");
+    Frame=FrameCodes[frame_code];
+    if (Frame.flags&FrameFlags::coded)
+    {
+        int64u coded_flags;
+        Get_VS (coded_flags,                                    "coded_flags");
+        Frame.flags^=coded_flags;
+    }
+    if (Frame.flags&FrameFlags::stream_id)
+        Get_VS (Frame.stream_id,                                "stream_id");
+    if (Frame.flags&FrameFlags::coded_pts)
+        Skip_VS(                                                "coded_pts");
+    if (Frame.flags&FrameFlags::size_msb)
+        Get_VS (data_size_msb,                                  "data_size_msb");
+    if (Frame.flags&FrameFlags::match_time)
+        Skip_VS(                                                "match_time_delta");
+    if (Frame.flags&FrameFlags::header_idx)
+        Get_VS (Frame.header_idx,                               "header_idx");
+    if (Frame.flags&FrameFlags::reserved)
+        Get_VS (Frame.reserved_count,                           "frame_res");
+    for (int64u i=0; i<Frame.reserved_count && Element_Offset<Element_Size; i++)
+        Skip_VS(                                                "reserved");
+    if (Frame.flags&FrameFlags::checksum)
+        Skip_B4(                                                "checksum");
+
+    //Coherency
+    const auto Remain=File_Size-(File_Offset+Buffer_Offset);
+    if (!Element_IsOK() || (Frame.flags&FrameFlags::invalid) || Streams.find(Frame.stream_id)==Streams.end() || Frame.data_size_lsb>Remain || (Frame.data_size_mul && data_size_msb>Remain/Frame.data_size_mul))
+    {
+        FrameCodes.clear(); //The position of the next frame is unknown
+        return false;
+    }
+    auto data_size=Frame.data_size_lsb+Frame.data_size_mul*data_size_msb;
+    if (data_size>4096)
+        Frame.header_idx=0;
+    if (Frame.header_idx>=ElisionHeaders.size() || data_size<ElisionHeaders[(size_t)Frame.header_idx].size())
+    {
+        FrameCodes.clear();
+        return false;
+    }
+    data_size-=ElisionHeaders[(size_t)Frame.header_idx].size();
+
+    Header_Fill_Code(1, "Frame");
+    Header_Fill_Size(Element_Offset+data_size);
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -139,16 +241,15 @@ void File_Nut::Data_Parse()
     }
     if (!Element_Code)
     {
-        //Frames are not parsed, looking for the index at the end of the file
         Skip_XX(Element_Size,                                   "Data");
-        if (!Index_IsSearched && File_Size>=25+12)
-        {
-            Index_IsSearched=true;
-            IndexPtr_IsExpected=true;
-            GoToFromEnd(12, "Nut");
-        }
-        else
-            Finish("Nut");
+        Index_Search();
+        return;
+    }
+    if (Element_Code==1)
+    {
+        frame();
+        if (!Frames_AreNeeded())
+            Index_Search();
         return;
     }
     if (Element_Size < 4)
@@ -186,6 +287,10 @@ void File_Nut::main()
 {
     Element_Name("main");
 
+    //Headers may be repeated
+    FrameCodes.clear();
+    ElisionHeaders.clear();
+
     //Parsing
     int64u version, time_base_count;
     Get_VS (version,                                            "version");
@@ -203,7 +308,9 @@ void File_Nut::main()
         Get_VS (time_base_denom,                                "time_base_denom");
         TimeBases.push_back({time_base_num, time_base_denom});
     }
-    int64u tmp_mul=1;
+    int64u tmp_mul=1, tmp_stream=0, tmp_head_idx=0;
+    std::vector<frame_item> FrameCodes_Temp;
+    FrameCodes_Temp.reserve(256);
 
     for(int16u i=0; i<256;)
     {
@@ -212,8 +319,8 @@ void File_Nut::main()
             Trusted_IsNot("frame codes not valid");
             break;
         }
-        int64u tmp_fields, tmp_size, tmp_res, count;
-        Skip_VS(                                                "tmp_flag");
+        int64u tmp_flag, tmp_fields, tmp_size, tmp_res, count;
+        Get_VS (tmp_flag,                                       "tmp_flag");
         Get_VS (tmp_fields,                                     "tmp_fields");
         Loop_CheckValue(tmp_fields, 1, "tmp_fields"); //1 value per field
         if(tmp_fields>0)
@@ -221,7 +328,7 @@ void File_Nut::main()
         if(tmp_fields>1)
             Get_VS (tmp_mul,                                    "tmp_mul");
         if(tmp_fields>2)
-            Skip_VS(                                            "tmp_stream");
+            Get_VS (tmp_stream,                                 "tmp_stream");
         if(tmp_fields>3)
             Get_VS (tmp_size,                                   "tmp_size");
         else
@@ -234,7 +341,11 @@ void File_Nut::main()
             Get_VS(count,                                       "count");
         else
             count=tmp_mul-tmp_size;
-        for(int64u j=6; j<tmp_fields; j++)
+        if(tmp_fields>6)
+            Skip_VS(                                            "tmp_match"); //TODO: signed
+        if(tmp_fields>7)
+            Get_VS (tmp_head_idx,                               "tmp_head_idx");
+        for(int64u j=8; j<tmp_fields; j++)
             Skip_VS(                                            "tmp_reserved[i]");
         if (!count)
         {
@@ -246,18 +357,41 @@ void File_Nut::main()
         {
             if (i == 'N')
             {
-                //flags[i]= FLAG_INVALID;
+                FrameCodes_Temp.push_back({FrameFlags::invalid, 0, 0, 0, 0, 0});
                 j--;
                 continue;
             }
-            //flags[i]= tmp_flag;
-            //stream_id[i]= tmp_stream;
-            //data_size_mul[i]= tmp_mul;
-            //data_size_lsb[i]= tmp_size + j;
             //pts_delta[i]= tmp_pts;
-            //reserved_count[i]= tmp_res;
+            FrameCodes_Temp.push_back({tmp_flag, tmp_stream, tmp_mul, tmp_size+j, tmp_res, tmp_head_idx});
         }
     }
+    ElisionHeaders.resize(1); //The first one is empty
+    if (Element_Offset<Element_Size)
+    {
+        int64u header_count_minus1;
+        Get_VS (header_count_minus1,                            "header_count_minus1");
+        for (int64u i=0; i<header_count_minus1 && Element_Offset<Element_Size; i++)
+        {
+            int64u elision_header_length;
+            string elision_header;
+            Get_VS (elision_header_length,                      "elision_header length");
+            if (elision_header_length>Element_Size-Element_Offset)
+            {
+                Trusted_IsNot("elision_header length not valid");
+                break;
+            }
+            elision_header.assign((const char*)Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)elision_header_length);
+            Skip_XX(elision_header_length,                      "elision_header");
+            ElisionHeaders.push_back(elision_header);
+        }
+    }
+    if (version>3 && Element_Offset<Element_Size)
+        Skip_VS(                                                "main_flags");
+
+    FILLING_BEGIN();
+        if (FrameCodes_Temp.size()==256)
+            FrameCodes=std::move(FrameCodes_Temp);
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -338,7 +472,9 @@ void File_Nut::stream()
             default: StreamKind=Stream_Other;
         }
         Stream_Prepare(StreamKind);
-        Streams[stream_id]={StreamKind, StreamPos_Last};
+        auto& Stream=Streams[stream_id];
+        Stream.StreamKind=StreamKind;
+        Stream.StreamPos=StreamPos_Last;
         Fill(StreamKind, StreamPos_Last, General_ID, stream_id);
         Codec_Fill(StreamKind, StreamPos_Last, fourcc);
         if (IsAss)
@@ -355,6 +491,9 @@ void File_Nut::stream()
             Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, channel_count, 10, true);
         if (StreamKind==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
             Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64u()*channel_count*Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u(), 10, true);
+        Stream.Parser.reset(Parser_Create(StreamKind, StreamPos_Last));
+        if (Stream.Parser)
+            Open_Buffer_Init(Stream.Parser.get());
     FILLING_END();
 }
 
@@ -444,8 +583,8 @@ void File_Nut::info()
                 const auto Stream=Streams.find(stream_id_plus1-1);
                 if (Stream==Streams.end())
                     continue;
-                StreamKind=Stream->second.first;
-                StreamPos=Stream->second.second;
+                StreamKind=Stream->second.StreamKind;
+                StreamPos=Stream->second.StreamPos;
             }
             const auto Name=Text_LowerCase(name);
             if (Name=="r_frame_rate")
@@ -489,9 +628,117 @@ void File_Nut::info()
     }
 }
 
+//---------------------------------------------------------------------------
+void File_Nut::frame()
+{
+    Element_Info1(Frame.stream_id);
+
+    //Parsing
+    if (Frame.flags&FrameFlags::sm_data)
+    {
+        frame_side_data();
+        frame_side_data();
+    }
+    const auto Parser=Streams[Frame.stream_id].Parser.get();
+    if (!Parser || Parser->Status[IsFilled] || Parser->Status[IsFinished] || !Element_IsOK())
+    {
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
+        return;
+    }
+    const auto& ElisionHeader=ElisionHeaders[(size_t)Frame.header_idx];
+    if (ElisionHeader.empty())
+        Open_Buffer_Continue(Parser);
+    else
+    {
+        const auto Data=ElisionHeader+string((const char*)Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
+        Open_Buffer_Continue(Parser, (const int8u*)Data.c_str(), Data.size());
+        Element_Offset=Element_Size;
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Nut::frame_side_data()
+{
+    Element_Begin1("Side data or metadata");
+    int64u count;
+    Get_VS (count,                                              "count");
+    for (int64u i=0; i<count && Element_Offset<Element_Size; i++)
+    {
+        int64u length, type;
+        Get_VS (length,                                         "name length");
+        Skip_UTF8(length,                                       "name");
+        Get_VS (type,                                           "type or value");
+        switch (type) //See info()
+        {
+            case 4 :
+                    Get_VS (length,                             "type length");
+                    Skip_UTF8(length,                           "type");
+                    //Fall through
+            case 2 :
+                    Get_VS (length,                             "value length");
+                    Skip_XX(length,                             "value");
+                    break;
+            default:
+                    if (!(type&1) && type)
+                        Skip_VS(                                "value or numerator");
+        }
+    }
+    Element_End0();
+}
+
 //***************************************************************************
 // Helpers
 //***************************************************************************
+
+//---------------------------------------------------------------------------
+File__Analyze* File_Nut::Parser_Create(stream_t StreamKind, size_t StreamPos)
+{
+    if (StreamKind!=Stream_Audio)
+        return nullptr;
+    const auto Format=Retrieve_Value(Stream_Audio, StreamPos, Audio_Format).To_UTF8();
+    #if defined(MEDIAINFO_MPEGA_YES)
+        if (Format=="MPEG Audio")
+        {
+            auto Parser=new File_Mpega;
+            Parser->FrameIsAlwaysComplete=true;
+            return Parser;
+        }
+    #endif
+    #if defined(MEDIAINFO_AC3_YES)
+        if (Format=="AC-3" || Format=="E-AC-3")
+            return new File_Ac3;
+    #endif
+    #if defined(MEDIAINFO_DTS_YES)
+        if (Format=="DTS")
+            return new File_Dts;
+    #endif
+    return nullptr;
+}
+
+//---------------------------------------------------------------------------
+bool File_Nut::Frames_AreNeeded() const
+{
+    if (FrameCodes.empty() || Index_IsSearched || File_Offset+Buffer_Offset>=16*1024*1024)
+        return false;
+    for (const auto& Stream : Streams)
+        if (Stream.second.Parser && !Stream.second.Parser->Status[IsFilled] && !Stream.second.Parser->Status[IsFinished])
+            return true;
+    return false;
+}
+
+//---------------------------------------------------------------------------
+void File_Nut::Index_Search()
+{
+    //The index is at the end of the file
+    if (!Index_IsSearched && File_Size>=25+12)
+    {
+        Index_IsSearched=true;
+        IndexPtr_IsExpected=true;
+        GoToFromEnd(12, "Nut");
+    }
+    else
+        Finish("Nut");
+}
 
 //---------------------------------------------------------------------------
 void File_Nut::Codec_Fill(stream_t StreamKind, size_t StreamPos, int32u fourcc)
