@@ -541,9 +541,11 @@ private :
     bool                                    Adpcm_SizesAreFixed; //BookMark_Needed() may be called twice before the second pass
     bool                                    moov_mvex_IsPresent; //Movie fragments may follow
     int64u                                  moof_base_data_offset;
+    int64u                                  moof_data_End; //End of the data of the last track run
     int32u                                  FrameCount_MaxPerStream;
     bool                                    data_offset_present;
     int64u                                  moof_traf_base_data_offset;
+    int64u                                  moof_traf_implicit_base_data_offset; //Used if there is no base data offset
     int32u                                  moof_traf_default_sample_duration;
     int32u                                  moof_traf_default_sample_size;
     int32u                                  MajorBrand;
