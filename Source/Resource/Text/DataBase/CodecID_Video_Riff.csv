@@ -234,7 +234,7 @@ FRLE;JPEG;SoftLab-Nsk;SoftLab-NSK Y16 + Alpha RLE;;;;YUV
 FRWA;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward JPEG with Alpha-channel;;;;YUV
 FRWD;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward JPEG;;;;YUV
 FRWT;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward JPEG with Alpha-channel;;;;YUV
-FRWU;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward Uncompressed;;;;YUV
+FRWU;YUV;SoftLab-Nsk;SoftLab-NSK Vision Forward Uncompressed;;;;YUV;4:2:2;8
 FVF1;Itered Fractal;;;;;;;
 FVFW;FVFW;;;http://ffdshow-tryout.sourceforge.net/;;;;
 FXT1;3DFX;;;;;;;
@@ -669,7 +669,7 @@ VIFP;VFAPI;;Virtual Frame API (VFAPI dummy format);;;;;
 VIV1;H.263;Vivo;;;;;;
 VIV2;H.263;Vivo;;;;;;
 VIVO;H.263;Vivo;;;;;;
-VIXL;JPEG;Miro XL;Miro Video XL;http://mirror01.iptelecom.net.ua/~video/codecs/miroVIDEO-XL.codec.v2.2.exe;;;YUV
+VIXL;VideoXL;Miro XL;Miro Video XL;http://mirror01.iptelecom.net.ua/~video/codecs/miroVIDEO-XL.codec.v2.2.exe;;;YUV;4:1:1;8
 VJPG;JPEG;;;;;;YUV
 VLV1;Videologic;;;;;;;
 VMNC;Vmware;;;http://www.vmware.com/;;;RGB;
