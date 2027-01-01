@@ -325,7 +325,9 @@ void File_Ogg::Header_Parse()
     Header_Fill_Size(27+page_segments+total_page_size);
     Header_Fill_Code2(stream_serial_number, To_Text(stream_serial_number, 16));
     FILLING_BEGIN();
-        Stream[stream_serial_number].absolute_granule_position=absolute_granule_position;
+        auto& Stream_Item=Stream[stream_serial_number];
+        if (absolute_granule_position!=(int64u)-1) //No packet finishes on this page
+            Stream_Item.absolute_granule_position=absolute_granule_position;
     FILLING_END();
 }
 
