@@ -74,6 +74,9 @@ private :
     void Header_Parse();
     void Data_Parse();
 
+    //Buffer - Packet
+    void Packet_Parse_End();
+
     //Elements
     void ImageData();
     void capDate();
@@ -98,7 +101,7 @@ private :
     size_t              type_End;
     int64u              ImageData_End;
     bool                LongName;
-    bool                ImageData_IsParsed=false; //In a container, the next element is the file header of the next image
+    bool                ImageData_IsParsed=false; //In a container or in a sequence of files, the next element is the file header of the next image
     int64u              DataWindow_Width=0; //Size of the stored image
     int64u              DataWindow_Height=0;
 };

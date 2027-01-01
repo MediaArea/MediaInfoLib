@@ -751,6 +751,7 @@ File__Analyze::File__Analyze ()
 
     //Configuration
     DataMustAlwaysBeComplete=true;
+    PacketMustAlwaysBeComplete=true;
     MustUseAlternativeParser=false;
     MustSynchronize=false;
     CA_system_ID_MustSkipSlices=false;
@@ -772,6 +773,7 @@ File__Analyze::File__Analyze ()
     Buffer_AddedBytes=0;
     Buffer_MinimumSize=0;
     Buffer_MaximumSize=16*1024*1024;
+    Buffer_NeededSize=0;
     SubStream_IsEnding=false;
     Buffer_TotalBytes_FirstSynched=0;
     Buffer_TotalBytes_LastSynched=0;
@@ -790,6 +792,17 @@ File__Analyze::File__Analyze ()
     Buffer_NotStreamBytes=0;
     Stream_BitRateFromContainer=0;
 
+    //Packet
+    Packet_End=0;
+    Packet_EndedSize=0;
+    Packet_IsWaitingForEnd=false;
+    Element_IsCut=false;
+    Element_IsCut_Frame_Count=0;
+    Packet_Offset=0;
+    Packet_RemainingSize=0;
+    Packet_IsContinued=false;
+    Packet_MustBeRead=false;
+
     //Synchro
     MustParseTheHeaderFile=true;
     FrameIsAlwaysComplete=false;
@@ -802,6 +815,7 @@ File__Analyze::File__Analyze ()
     //Header
     Header_Size=0;
     Header_IsProblem=false;
+    Header_IsTruncated=false;
 
     //Elements
     Element_WantNextLevel=false;
@@ -1141,6 +1155,14 @@ element_details::Element_Node* File__Analyze::Trace_Node_Find(size_t Level, int6
     return Node->Pos==Pos?Node:NULL;
 }
 #endif // MEDIAINFO_TRACE
+
+//---------------------------------------------------------------------------
+// Packets parsed in parts
+static const size_t Packet_Size_Min=256*1024; //Smaller packets are waited for
+static const size_t Packet_FirstPart_Size_Min=32*1024; //The first part has at least this size, so the headers at the start of the packet are always complete
+static const size_t Packet_Jump_Size_Min=128*1024; //Smaller jumps are not worth a seek, the data is read then ignored
+static const size_t Packet_Buffer_Size_Max=64*1024*1024; //For a parser waiting for more data of the packet, as the biggest maximum size of a buffer
+
 //---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 {
@@ -1190,10 +1212,11 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
         }
     #endif //MEDIAINFO_DEMUX
 
-    if (ToAdd_Size && IsSub) //A block is a container packet, the reads of a top-level parser are not blocks
+    if (ToAdd_Size && IsSub && !Packet_IsContinued) //A block is a container packet, the reads of a top-level parser are not blocks
     {
         Frame_Count_InThisBlock=0;
         Field_Count_InThisBlock=0;
+        Packet_Offset=File_Offset+Buffer_Size;
     }
 
     //Hash
@@ -1287,7 +1310,11 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     if (File_GoTo!=(int64u)-1)
     {
         if (File_GoTo<File_Offset)
+        {
+            if (!IsSub && !Config->File_IsSeekable_Get() && !Config->File_IsForwardOnly)
+                ForceFinish(); //Not seekable: the data needed is no more available
             return; //Seek must be done before
+        }
         if (File_GoTo>=File_Offset+ToAdd_Size)
         {
             File_Offset+=ToAdd_Size;
@@ -1295,7 +1322,25 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
         }
     }
 
-    if (Buffer_Temp_Size) //There is buffered data from before
+    //Packet in progress, its next data goes directly to its parser
+    if (Packet_End && !Packet_Manage(ToAdd, ToAdd_Size))
+        return;
+
+    //The parser needs the complete packet, its parts are put together without using more memory than its size
+    const bool Packet_IsWaiting=Packet_RemainingSize && (PacketMustAlwaysBeComplete || Packet_IsWaitingForEnd);
+    if (!Packet_RemainingSize)
+        Packet_IsWaitingForEnd=false;
+    if (Packet_IsWaiting && (!Buffer_Temp || Buffer_Temp_Size+ToAdd_Size+Packet_RemainingSize>Buffer_Temp_Size_Max))
+    {
+        int8u* Old=Buffer_Temp;
+        Buffer_Temp_Size_Max=(size_t)(Buffer_Temp_Size+ToAdd_Size+Packet_RemainingSize);
+        Buffer_Temp=new int8u[Buffer_Temp_Size_Max];
+        if (Buffer_Temp_Size)
+            memcpy_Unaligned_Unaligned(Buffer_Temp, Old, Buffer_Temp_Size);
+        delete[] Old; //Old=NULL;
+    }
+
+    if (Buffer_Temp_Size || Packet_IsWaiting) //There is buffered data from before
     {
         //Allocating new buffer if needed
         if (Buffer_Temp_Size+ToAdd_Size>Buffer_Temp_Size_Max)
@@ -1303,6 +1348,13 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
             int8u* Old=Buffer_Temp;
             size_t Buffer_Temp_Size_Max_ToAdd=ToAdd_Size>32768?ToAdd_Size:32768;
             if (Buffer_Temp_Size_Max_ToAdd<Buffer_Temp_Size_Max) Buffer_Temp_Size_Max_ToAdd=Buffer_Temp_Size_Max;
+            if (Buffer_NeededSize>Buffer_Temp_Size_Max) //Not more than needed, with a margin because the data of the last call may continue after the element
+            {
+                const int64u Size=Buffer_Temp_Size+ToAdd_Size;
+                const int64u Size_Max=Size<Buffer_NeededSize?(Buffer_NeededSize+(ToAdd_Size>65536?ToAdd_Size:65536)):Size;
+                if (Status[IsAccepted] || Buffer_Temp_Size_Max+Buffer_Temp_Size_Max_ToAdd>Size_Max) //Before the format is accepted, the element may be a false detection
+                    Buffer_Temp_Size_Max_ToAdd=(size_t)(Size_Max-Buffer_Temp_Size_Max);
+            }
             Buffer_Temp_Size_Max+=Buffer_Temp_Size_Max_ToAdd;
             Buffer_Temp=new int8u[Buffer_Temp_Size_Max];
             memcpy_Unaligned_Unaligned(Buffer_Temp, Old, Buffer_Temp_Size);
@@ -1328,9 +1380,15 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     Buffer_AddedBytes+=ToAdd_Size;
 
     //Preparing
-    Trusted=(Buffer_Size>2*8*1024?Buffer_Size/8/1024:2)*Trusted_Multiplier; //Never less than 2 acceptable errors
+    if (!Packet_IsContinued)
+    {
+        const size_t Size=(size_t)(Buffer_Size+Packet_RemainingSize);
+        Trusted=(Size>2*8*1024?Size/8/1024:2)*Trusted_Multiplier; //Never less than 2 acceptable errors
+    }
     if (!MustSynchronize)
         Element[Element_Level].UnTrusted=false;
+    if (Packet_IsWaiting)
+        return;
 
     //Demand to go elsewhere
     if (File_GoTo!=(int64u)-1)
@@ -1341,9 +1399,9 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     }
 
     //Still the same element (e.g. a slice in a lot of small container packets), its header is not parsed again
-    if (Buffer_Offset_Temp && !Buffer_Offset && Buffer_Temp_Size
-     && IsSub && Synched && MustSynchronize && !Element_Level && Element[0].WaitForMoreData
-     && !FrameIsAlwaysComplete && !MustParseTheHeaderFile && !SubStream_IsEnding
+    if (!Buffer_Offset && Buffer_Temp_Size
+     && IsSub && Synched && !Element_IsCut && MustSynchronize && !Element_Level && Element[0].WaitForMoreData
+     && !FrameIsInBuffer() && !MustParseTheHeaderFile && !SubStream_IsEnding
      && File_Offset+Buffer_Size<File_Size && Buffer_Size>=Buffer_MinimumSize && Buffer_Size<=Buffer_MaximumSize
      && FrameInfo_Next.DTS==(int64u)-1 && FrameInfo_Next.PTS==(int64u)-1
      && !Config->IsFinishing
@@ -1370,6 +1428,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     if (Buffer_Size>=Buffer_MinimumSize || File_Offset+Buffer_Size==File_Size) //Parsing only if we have enough buffer
     {
         SubStream_IsEnding=SubStream_IsEnding && File_Offset+Buffer_Size>=File_Size;
+        Buffer_NeededSize=0;
         while (Open_Buffer_Continue_Loop());
         SubStream_IsEnding=false;
     }
@@ -1383,6 +1442,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     //Should parse again?
     if (((File_GoTo==File_Size && File_Size!=(int64u)-1) || (File_GoTo==(int64u)-1 && File_Offset+Buffer_Offset>=File_Size))
         && !Config->File_IsGrowing
+        && !Packet_RemainingSize
        #if MEDIAINFO_DEMUX
          && !Config->Demux_EventWasSent
         #endif //MEDIAINFO_DEMUX
@@ -1398,17 +1458,22 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     }
 
     //Demand to go elsewhere
+    if (Packet_RemainingSize && (File_GoTo!=(int64u)-1 || Buffer_Offset>Buffer_Size)) //In the packet, the container gives the data from there
+    {
+        if (File_GoTo==(int64u)-1)
+            File_GoTo=File_Offset+Buffer_Offset;
+        if (File_GoTo>File_Offset+Buffer_Size+Packet_RemainingSize)
+            File_GoTo=File_Offset+Buffer_Size+Packet_RemainingSize;
+        if (!Packet_End && File_GoTo>File_Offset+Buffer_Offset) //Else already counted by Packet_GoTo()
+            Buffer_TotalBytes+=File_GoTo-(File_Offset+Buffer_Offset);
+        Buffer_Clear();
+        return;
+    }
     if (File_GoTo!=(int64u)-1)
     {
-        if (Config->File_IsSeekable_Get() || Config->File_IsForwardOnly) //Forward only: the next data is after this buffer, skipped up to a jump forward
-        {
-            if (File_GoTo>=File_Size)
-                File_GoTo=File_Size;
-            Buffer_Clear();
-        }
-        else
-            File_Offset+=Buffer_Offset;
-
+        if (File_GoTo>=File_Size)
+            File_GoTo=File_Size;
+        Buffer_Clear(); //Not seekable: the next data is after this buffer, skipped up to a jump forward
         return;
     }
     if (Buffer_Offset>=Buffer_Size)
@@ -1432,7 +1497,12 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     //Buffer handling
     if (Buffer_Size && Buffer_Offset<=Buffer_Size) //all is not used
     {
-        if (Buffer_Temp_Size==0) //If there was no copy
+        if (IsSub && Status[IsFinished]) //The next data is not parsed, only the count of the bytes not used is kept
+        {
+            delete[] Buffer_Temp; Buffer_Temp=NULL; Buffer_Temp_Size=0; Buffer_Temp_Size_Max=0;
+            Buffer=NULL;
+        }
+        else if (Buffer_Temp_Size==0) //If there was no copy
         {
             #if MEDIAINFO_DEMUX
             if (!IsSub && Config->Demux_EventWasSent && Config->File_Buffer_Repeat_IsSupported && Buffer_Offset==0) //If there was no byte consumed
@@ -1566,7 +1636,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     }
 
     //Is it OK?
-    if (Buffer_Size>Buffer_MaximumSize)
+    if (Buffer_Size>Buffer_MaximumSize && (!Packet_RemainingSize || Buffer_Size>Packet_Buffer_Size_Max))
     {
         ForceFinish();
         return;
@@ -1663,7 +1733,7 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
             Sub->File_Size=File_Size;
         }
     }
-    Sub->Element[0].IsComplete=Element[Element_Level].IsComplete;
+    Sub->Element[0].IsComplete=Element[Element_Level].IsComplete && !Sub->Packet_RemainingSize;
     #if MEDIAINFO_TRACE
         Sub->Element_Level_Base=Element_Level_Base+Element_Level;
     #endif
@@ -1742,9 +1812,9 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
             Sub->Frequency_c=Frequency_c;
     #endif //MEDIAINFO_ADVANCED2
     if (Sub->FrameInfo.DTS!=(int64u)-1 || Sub->FrameInfo.PTS!=(int64u)-1)
-        Sub->FrameInfo.Buffer_Offset_End=Sub->Buffer_Offset+Sub->Buffer_Size+ToAdd_Size;
+        Sub->FrameInfo.Buffer_Offset_End=Sub->Buffer_Offset+Sub->Buffer_Size+ToAdd_Size+Sub->Packet_RemainingSize;
     else if (Sub->FrameInfo_Previous.DTS!=(int64u)-1 || Sub->FrameInfo_Previous.PTS!=(int64u)-1)
-        Sub->FrameInfo_Previous.Buffer_Offset_End=Sub->Buffer_Offset+Sub->Buffer_Size+ToAdd_Size;
+        Sub->FrameInfo_Previous.Buffer_Offset_End=Sub->Buffer_Offset+Sub->Buffer_Size+ToAdd_Size+Sub->Packet_RemainingSize;
     if (Sub->FrameInfo_Previous.DTS!=(int64u)-1 || Sub->FrameInfo_Previous.PTS!=(int64u)-1)
     {
         Sub->FrameInfo_Next=Sub->FrameInfo;
@@ -1766,7 +1836,7 @@ void File__Analyze::Open_Buffer_Continue (File__Analyze* Sub, const int8u* ToAdd
         if (Demux_EventWasSent_Save)
             Config->Demux_EventWasSent=true;
     #endif //MEDIAINFO_DEMUX
-    if (Sub->Buffer_Size)
+    if (Sub->Buffer_Size && !Sub->Packet_RemainingSize)
     {
         Sub->FrameInfo_Previous=Sub->FrameInfo;
         Sub->FrameInfo=Sub->FrameInfo_Next;
@@ -1818,10 +1888,17 @@ bool File__Analyze::Open_Buffer_Continue_Loop ()
     #endif //MEDIAINFO_DEMUX
 
     //Parsing;
-    while (Buffer_Offset<Buffer_Size)
-        if (!Buffer_Parse())
-            break;
+    bool ShouldParse=!Packet_End || Buffer_Parse_Data(); //The end of a packet, then the elements after it
+    while (ShouldParse && Buffer_Offset<Buffer_Size)
+        ShouldParse=Buffer_Parse();
     Buffer_TotalBytes+=Buffer_Offset;
+
+    //Packet in progress
+    if (Packet_End)
+    {
+        Packet_GoTo();
+        return false; //The next data is for the parser of the packet
+    }
 
     //Handling of File_GoTo with already buffered data
     if (File_GoTo!=(int64u)-1 && File_GoTo>=File_Offset && File_GoTo<File_Offset+Buffer_Size)
@@ -1890,6 +1967,321 @@ bool File__Analyze::Open_Buffer_Continue_Loop ()
     return false;
 }
 
+//***************************************************************************
+// Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+int64u File__Analyze::Packet_NeededSize_Get (File__Analyze* Sub, int64u Begin, int64u End)
+{
+    const int64u Size=End-Begin;
+    if (End>File_Size || Size<Packet_Size_Min) //Not for a truncated packet, nor for a packet too small for having an impact on the memory footprint
+        return Size;
+    if (Header_IsTruncated && File_MayGrow()) //The end of the packet is not known
+        return Size;
+    if (IsSub && !Config->File_IsSub_Get() && (!Packet_RemainingSize || End>File_Offset+Buffer_Size+Packet_RemainingSize)) //The next data comes from another parser, which gives parts only of its packet in progress
+        return Size;
+    #if MEDIAINFO_TRACE
+        if (Config_Trace_Level) //The trace shows the packet as a whole
+            return Size;
+    #endif //MEDIAINFO_TRACE
+    #if MEDIAINFO_DEMUX
+        if (Config_Demux) //The packet is sent as a whole
+            return Size;
+    #endif //MEDIAINFO_DEMUX
+    if (Sub && (Sub->MustAdaptSubOffsets || (Sub->PacketMustAlwaysBeComplete && Size>Buffer_MaximumSize)))
+        return Size;
+
+    return Packet_FirstPart_Size_Min;
+}
+
+//---------------------------------------------------------------------------
+int64u File__Analyze::Packet_NeededSize_Get (const std::vector<File__Analyze*>& Subs, int64u Begin, int64u End)
+{
+    int64u Size=Packet_NeededSize_Get((File__Analyze*)NULL, Begin, End);
+    for (const auto Sub : Subs)
+        if (Sub && (Packet_NeededSize_Get(Sub, Begin, End)>Size || (Sub->PacketMustAlwaysBeComplete && Subs.size()>1))) //With several sub-parsers, each one would have its own copy of the complete packet
+            return End-Begin;
+    return Size;
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::File_MayGrow ()
+{
+    return Config->ParseSpeed>=1.0 || Config->File_IsGrowing || Config->File_GrowingFile_Force_Get();
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Packet_IsReady (File__Analyze* Sub)
+{
+    if (Element_IsComplete_Get())
+        return true;
+
+    const int64u Begin=File_Offset+Buffer_Offset;
+    const int64u Size=Packet_NeededSize_Get(Sub, Begin, Begin+Element_TotalSize_Get());
+    if (Size<=Element_Size)
+        return true;
+
+    if (Header_Size+Size<=Buffer_MaximumSize)
+        Buffer_NeededSize=Header_Size+Size;
+    Element_WaitForMoreData();
+    return false;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Packet_Parse (File__Analyze* Sub, int64u End)
+{
+    if (Sub)
+    {
+        Sub->Packet_RemainingSize=End-(File_Offset+Buffer_Size);
+        Open_Buffer_Continue(Sub, Buffer+Buffer_Offset+(size_t)Element_Offset, Buffer_Size-(size_t)(Buffer_Offset+Element_Offset));
+        Packet_Parsers.push_back(Sub);
+    }
+    Packet_End=End;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Packet_Parse_Continue (const int8u* ToAdd, size_t ToAdd_Size)
+{
+    for (const auto Parser : Packet_Parsers)
+    {
+        //Position
+        auto& Sub=*Parser;
+        size_t Pos=0;
+        Sub.Open_Buffer_Size_Set(File_Size); //May become known during the packet
+        Sub.Packet_RemainingSize=Packet_End-(File_Offset+ToAdd_Size);
+        Sub.Element[0].IsComplete=!Sub.Packet_RemainingSize;
+        Sub.File_Offset=File_Offset;
+        if (Sub.File_GoTo!=(int64u)-1)
+        {
+            //The data up to the one needed is already counted by the parser
+            if (Sub.File_GoTo>=File_Offset && Sub.File_GoTo<File_Offset+ToAdd_Size)
+                Pos=(size_t)(Sub.File_GoTo-File_Offset);
+            else
+                Pos=ToAdd_Size;
+            Sub.File_Offset+=Pos;
+            if (Pos==ToAdd_Size && (Sub.Packet_RemainingSize || !Sub.Packet_End)) //If the packet ends, the packet in progress in the sub-parser ends too
+                continue;
+            Sub.File_GoTo=(int64u)-1;
+        }
+        if (Sub.Buffer_Size<=Sub.File_Offset)
+            Sub.File_Offset-=Sub.Buffer_Size;
+        auto& Info=(Sub.FrameInfo_Next.DTS!=(int64u)-1 || Sub.FrameInfo_Next.PTS!=(int64u)-1)?Sub.FrameInfo_Next:Sub.FrameInfo; //FrameInfo is about the data of the previous packet if there is still some in the buffer
+        if (Info.Buffer_Offset_End!=(int64u)-1)
+            Info.Buffer_Offset_End=Sub.Buffer_Size+(ToAdd_Size-Pos)+Sub.Packet_RemainingSize;
+
+        //Parsing
+        Sub.Packet_IsContinued=true;
+        Sub.Open_Buffer_Continue(ToAdd+Pos, ToAdd_Size-Pos);
+        Sub.Packet_IsContinued=false;
+    }
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Packet_Manage (const int8u* &ToAdd, size_t &ToAdd_Size)
+{
+    if (File_Offset<Packet_End || (!Packet_Parsers.empty() && Packet_Parsers[0]->Packet_RemainingSize)) //Or the packet ends here because this is the end of the file
+    {
+        //The needed offset is in the new buffer
+        if (File_GoTo!=(int64u)-1)
+        {
+            const size_t Size=(size_t)(File_GoTo-File_Offset);
+            File_Offset+=Size;
+            ToAdd+=Size;
+            ToAdd_Size-=Size;
+            File_GoTo=(int64u)-1;
+        }
+
+        //Next part of the packet
+        const size_t Size=ToAdd_Size<Packet_End-File_Offset?ToAdd_Size:(size_t)(Packet_End-File_Offset);
+        if (Size || File_Offset==Packet_End)
+        {
+            Packet_Parse_Continue(ToAdd, Size);
+            File_Offset+=Size;
+            Buffer_TotalBytes+=Size;
+            ToAdd+=Size;
+            ToAdd_Size-=Size;
+        }
+        if (File_Offset<Packet_End)
+        {
+            Packet_GoTo();
+            return false;
+        }
+    }
+
+    return true;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Packet_GoTo ()
+{
+    //Next data needed
+    const int64u Current=File_Offset+Buffer_Size;
+    int64u GoTo=Packet_End;
+    for (const auto Parser : Packet_Parsers)
+    {
+        if (Parser->Status[IsFinished])
+            continue;
+        if (Parser->File_GoTo==(int64u)-1)
+            GoTo=Current;
+        else if (GoTo>Parser->File_GoTo)
+            GoTo=Parser->File_GoTo;
+    }
+    if (Packet_RemainingSize) //The next data comes from the container, which decides about the jump
+    {
+        if (GoTo>Current)
+        {
+            Buffer_TotalBytes+=GoTo-Current;
+            File_GoTo=GoTo;
+        }
+        return;
+    }
+    if (GoTo>=File_Size)
+        GoTo=File_Size-1; //The packet ends when its last byte is received, a jump to the end of the file would end the parsing
+
+    if (GoTo>=Current+Packet_Jump_Size_Min
+     && !Packet_MustBeRead
+     && File_Size!=(int64u)-1
+     && Status[IsAccepted]
+     && Config->File_IsSeekable_Get()
+     && Config->File_Buffer_Size_Hint_Pointer_Get() //Local file, a jump has a cost elsewhere (e.g. a new connection)
+     #if MEDIAINFO_HASH
+     && !Hash
+     #endif //MEDIAINFO_HASH
+     #if MEDIAINFO_AES
+     && !AES
+     #endif //MEDIAINFO_AES
+       )
+    {
+        Buffer_TotalBytes+=GoTo-Current; //As if it was read then ignored
+        File_GoTo=GoTo;
+    }
+    else
+        GoTo=Current; //The data not needed is read then ignored
+
+    Packet_NextData(GoTo);
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Packet_Close (bool IsCanceled)
+{
+    if (!Packet_End)
+        return;
+
+    for (const auto Parser : Packet_Parsers)
+    {
+        auto& Sub=*Parser;
+        Sub.Packet_Close(true); //No more data for its packet in progress, if any
+        if (IsCanceled)
+        {
+            //The remaining data of the packet is ignored, as if the packet was not given, but not the data of the previous packets
+            if (Sub.Packet_Offset<=Sub.File_Offset)
+                Sub.Buffer_Clear();
+            else if (Sub.Packet_Offset<Sub.File_Offset+Sub.Buffer_Size)
+            {
+                const size_t Size=(size_t)(Sub.Packet_Offset-Sub.File_Offset);
+                Sub.Buffer_AddedBytes-=Sub.Buffer_Size-Size;
+                Sub.Buffer_Size=Size;
+                Sub.Buffer_Temp_Size=Size;
+                Sub.Buffer_Offset_Temp=0;
+            }
+            Sub.FrameInfo_Next=frame_info();
+        }
+        else if (Sub.File_GoTo!=(int64u)-1 && Sub.File_GoTo>Packet_End)
+            Sub.Buffer_TotalBytes-=Sub.File_GoTo-Packet_End; //The file ends before the offset needed by the parser
+        if (!Sub.Buffer_Size)
+            Sub.File_Offset=Packet_End;
+        Sub.Packet_RemainingSize=0;
+        Sub.Packet_IsWaitingForEnd=false;
+        Sub.File_GoTo=(int64u)-1;
+        if (Sub.Buffer_Size)
+        {
+            Sub.FrameInfo_Previous=Sub.FrameInfo;
+            Sub.FrameInfo=Sub.FrameInfo_Next;
+            Sub.FrameInfo_Next=frame_info();
+        }
+    }
+    Packet_Parsers.clear();
+    Packet_End=0;
+    if (IsCanceled)
+        Element_End0(); //Element with the packet
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Packet_Wait (int64u Size)
+{
+    if (!Packet_RemainingSize || Element_Offset+Size<=Element_Size)
+        return false;
+
+    Element_WaitForMoreData();
+    return true;
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Packet_WaitForEnd ()
+{
+    if (!Packet_RemainingSize || Buffer_Size+Packet_RemainingSize>Packet_Buffer_Size_Max)
+        return false;
+
+    Packet_IsWaitingForEnd=true;
+    Element_WaitForMoreData();
+    return true;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Packet_Skip ()
+{
+    if (Packet_RemainingSize)
+        File_GoTo=File_Offset+Buffer_Size+Packet_RemainingSize;
+}
+
+//---------------------------------------------------------------------------
+int64u File__Analyze::Packet_Element_Size_Get ()
+{
+    const int64u Size=Element_TotalSize_Get();
+    const int64u Size_InBuffer=Buffer_Size-Buffer_Offset;
+    if (!Packet_RemainingSize || (Size<=Size_InBuffer && !Element_IsCut)) //The end of a cut element is not known, its size is up to the end of the packet
+        return Element_Size;
+    return Size<Size_InBuffer+Packet_RemainingSize && !Element_IsCut?Size:(Size_InBuffer+Packet_RemainingSize);
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Element_CanBeInParts ()
+{
+    if (Packet_RemainingSize)
+        return true;
+
+    //Stream without delimited frames (raw stream, MPEG-TS...), same conditions as for a packet parsed in parts
+    if (FrameIsAlwaysComplete || File_Offset+Buffer_Size>=File_Size)
+        return false;
+    #if MEDIAINFO_TRACE
+        if (Config_Trace_Level)
+            return false;
+    #endif //MEDIAINFO_TRACE
+    #if MEDIAINFO_DEMUX
+        if (Config_Demux)
+            return false;
+    #endif //MEDIAINFO_DEMUX
+    return true;
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Element_HeadIsEnough (size_t Head_Offset)
+{
+    return Buffer_Size-Head_Offset>=Element_Head_Size && Element_CanBeInParts();
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Element_Cut ()
+{
+    if (!Element_HeadIsEnough(Buffer_Offset))
+        return false;
+
+    Element_IsCut=true;
+    Element_IsCut_Frame_Count=Frame_Count;
+    return true;
+}
+
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
 size_t File__Analyze::Open_Buffer_Seek (size_t Method, int64u Value, int64u ID)
@@ -1935,6 +2327,11 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
         if (Element[Pos].Next==File_Size)
             Element[Pos].Next=File_Size_;
     File_Size=File_Size_;
+    if (!IsSub)
+        for (size_t Level=1; Level<=Element_Level; Level++)
+            Element_End_Check(Level);
+    if (Packet_End>File_Size)
+        Packet_End=File_Size;
     if (!IsSub && Count_Get(Stream_General) && Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
     {
         Fill(Stream_General, 0, General_FileSize, File_Size);
@@ -1965,6 +2362,9 @@ void File__Analyze::Open_Buffer_SegmentChange ()
 //---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_Unsynch ()
 {
+    Packet_Close(true);
+    Packet_RemainingSize=0;
+    Element_IsCut=false;
     Status[IsFinished]=false;
     Config->IsFinishing=false;
     FrameInfo=frame_info();
@@ -2030,6 +2430,10 @@ void File__Analyze::Open_Buffer_Update ()
 //---------------------------------------------------------------------------
 void File__Analyze::Open_Buffer_Finalize (bool NoBufferModification)
 {
+    //The end of the packet in progress never comes, except if the size of the file is unknown: the end of the data is then its end
+    if (!NoBufferModification && (IsSub || Config->IsFinishing || Element[0].Next!=(int64u)-1))
+        Packet_Close(true);
+
     //Indication to the parser that this is finishing
     if (!NoBufferModification && !Config->IsFinishing)
     {
@@ -2037,7 +2441,13 @@ void File__Analyze::Open_Buffer_Finalize (bool NoBufferModification)
         File_Size_Real=File_Size;
         File_Size=File_Offset+Buffer_Size;
         if (Element[0].Next==(int64u)-1 && !IsSub) //Unknown end of the elements (file size unknown when the parsing started): the end of the data is the end of the elements, as with a known size
+        {
             Element[0].Next=File_Size;
+            if (Packet_End && Element_Level==1)
+                Element_End_Check(1); //As an element waited for
+            if (Packet_End>File_Size)
+                Packet_End=File_Size;
+        }
         Open_Buffer_Continue((const int8u*)NULL, 0);
         if (File_Size_Real!=(int64u)-1 || IsSub) //Unknown file size: the end of the data is kept as file size for finishing, except for a sub-parser (its container may give only a part of its stream)
             File_Size=File_Size_Real;
@@ -2340,6 +2750,12 @@ bool File__Analyze::Buffer_Parse()
         return false; //Wait for more data
 
     //Data
+    return Buffer_Parse_Data();
+}
+
+//---------------------------------------------------------------------------
+bool File__Analyze::Buffer_Parse_Data()
+{
     if (!Data_Manage())
     {
         if (File_Offset+Buffer_Size>=File_Size)
@@ -2349,6 +2765,13 @@ bool File__Analyze::Buffer_Parse()
 
     Buffer_TotalBytes_LastSynched=Buffer_TotalBytes+Buffer_Offset;
     Merge_Conformance();
+
+    //Can not synchronize anymore in this packet
+    if (Packet_RemainingSize && Header_IsProblem && !MustSynchronize && FrameIsAlwaysComplete)
+    {
+        Buffer_TotalBytes_LastSynched+=Packet_RemainingSize;
+        Packet_Skip();
+    }
 
     return true;
 }
@@ -2379,6 +2802,7 @@ void File__Analyze::Buffer_Clear()
     Buffer_Offset=0;
     Buffer_Offset_Temp=0;
     Buffer_MinimumSize=0;
+    Buffer_NeededSize=0;
     Element_Offset=0;
     Element_Size=0;
 
@@ -2916,6 +3340,21 @@ void File__Analyze::TS_Add(int64s Ticks, ts_type Type)
 //---------------------------------------------------------------------------
 bool File__Analyze::Synchro_Manage()
 {
+    //End of the last element
+    if (Element_IsCut)
+    {
+        const bool IsFound=Synchronize();
+        if (!IsFound)
+        {
+            if (!FrameIsInBuffer() && File_Offset+Buffer_Size<File_Size)
+                return false; //Wait for more data
+            Buffer_Offset=Buffer_Size; //We are sure that the next bytes are a start
+        }
+        Element_IsCut=false;
+        if (!IsFound)
+            return false;
+    }
+
     //Testing if synchro is OK
     if (Synched)
     {
@@ -3179,17 +3618,14 @@ bool File__Analyze::Header_Manage()
     }
 
     //Header begin
-    auto& Elem = Element[Element_Level];
-    auto& Elem1 = Element[Element_Level + 1];
-    auto& Elem2 = Element[Element_Level + 2];
-    Element_Size=Elem.Next-(File_Offset+Buffer_Offset);
+    Element_Size=Element[Element_Level].Next-(File_Offset+Buffer_Offset);
     Element_Offset=0;
     if (!Header_Begin())
     {
         //Jumping to the end of the file if needed
         if (!EOF_AlreadyDetected && Config->ParseSpeed<1 && File_GoTo==(int64u)-1)
         {
-            Elem.WaitForMoreData=false;
+            Element[Element_Level].WaitForMoreData=false;
             Detect_EOF();
             if ((File_GoTo!=(int64u)-1 && File_GoTo>File_Offset+Buffer_Offset) || (Status[IsFinished] && !ShouldContinueParsing))
                 EOF_AlreadyDetected=true;
@@ -3206,6 +3642,9 @@ bool File__Analyze::Header_Manage()
     }
 
     //Going in a lower level
+    auto& Elem = Element[Element_Level]; //Header_Begin() may have changed the level
+    auto& Elem1 = Element[Element_Level + 1];
+    auto& Elem2 = Element[Element_Level + 2];
     Element_Size=Elem.Next-(File_Offset+Buffer_Offset+Element_Offset);
     Elem.UnTrusted=false;
     if (Elem.Next<File_Offset+Buffer_Offset+Element_Offset || Buffer_Offset+Element_Size>Buffer_Size) //Also when the data is after the end of this level, see Header_Fill_Size()
@@ -3224,6 +3663,7 @@ bool File__Analyze::Header_Manage()
     Element_Begin1("Header"); //Header
 
     //Header parsing
+    Header_IsTruncated=false;
     Header_Parse();
 
     //Testing the parser result
@@ -3256,13 +3696,16 @@ bool File__Analyze::Header_Manage()
             Header_Fill_Size(Element_Offset);
         }
     }
-    if (Element_IsWaitingForMoreData() || ((!FrameIsAlwaysComplete && DataMustAlwaysBeComplete && Elem1.Next>File_Offset+Buffer_Size) || File_GoTo!=(int64u)-1) //Wait or want to have a comple data chunk
+    const bool Data_IsNotComplete=!FrameIsInBuffer() && DataMustAlwaysBeComplete && Elem1.Next>File_Offset+Buffer_Size;
+    if (Element_IsWaitingForMoreData() || Data_IsNotComplete || File_GoTo!=(int64u)-1 //Wait or want to have a comple data chunk
         #if MEDIAINFO_DEMUX
             || (Config->Demux_EventWasSent)
         #endif //MEDIAINFO_DEMUX
     )
     {
         //The header is not complete, need more data
+        if (Data_IsNotComplete && !Element_IsWaitingForMoreData() && Elem1.Next-(File_Offset+Buffer_Offset)<=Buffer_MaximumSize)
+            Buffer_NeededSize=Elem1.Next-(File_Offset+Buffer_Offset);
         Elem2.WaitForMoreData=true;
         if (File_Offset+Buffer_Size>=File_Size)
             Merge_Conformance(); //Items of the header keep their position, the data never comes
@@ -3362,17 +3805,22 @@ void File__Analyze::Header_Fill_Size(int64u Size)
         Size=Element_Offset; //At least what we read before!!!
 
     //Filling
+    Elem1.Begin=File_Offset+Buffer_Offset+Element_Offset;
+    Elem1.IsNamed=Elem1.Code!=0;
+    Header_IsTruncated=false;
     if (Element_Level==1)
         Elem1.Next=File_Offset+Buffer_Offset+Size;
     else if (File_Offset+Buffer_Offset+Size>Element[Element_Level-2].Next
           && File_Offset+Buffer_Offset<Element[Element_Level-2].Next //An end before this element is not a limit (a sub-parser can get more data than the file has up to its end, e.g. merged channels)
           && (Element_Level>2 || Buffer_Offset+Size>Buffer_Size)) //Nor is the end of the file for an element which is completely in the buffer
     {
-        if (!Element_IsWaitingForMoreData() && (!IsSub || (File_Offset + Buffer_Size < File_Size && File_Size - (File_Offset + Buffer_Size) >= 0x10000))) { //TODO: good support of end of TS dumps
+        const int64u Data_End=File_Offset+Buffer_Size+Packet_RemainingSize;
+        if (!Element_IsWaitingForMoreData() && (!IsSub || (Data_End < File_Size && File_Size - Data_End >= 0x10000))) { //TODO: good support of end of TS dumps
             Fill_Conformance(conformance::General_ElementSize_MoreThanPermitted, {{"element", CreateElementName()}, {"actual", Size - Element_Offset}, {"expected", Element[Element_Level - 2].Next - (File_Offset + Buffer_Offset + Element_Offset)}});
         }
 
         Elem1.Next=Element[Element_Level-2].Next;
+        Header_IsTruncated=true;
     }
     else
         Elem1.Next=File_Offset+Buffer_Offset+Size;
@@ -3388,6 +3836,28 @@ void File__Analyze::Header_Fill_Size(int64u Size)
     #endif //MEDIAINFO_TRACE
 }
 
+//---------------------------------------------------------------------------
+void File__Analyze::Element_End_Check(size_t Level)
+{
+    const int64u End=Element[Level-1].Next;
+    if (Element[Level].Next<=End)
+        return;
+    if (Element[Level].Next!=(int64u)-1)
+        Element_IsTruncated(Level);
+    Element[Level].Next=End;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Element_IsTruncated(size_t Level)
+{
+    //As in Header_Fill_Size()
+    const auto& Elem=Element[Level];
+    const size_t Element_Level_Save=Element_Level;
+    Element_Level=Level+Elem.IsNamed; //CreateElementName() does not include the last level
+    Fill_Conformance(conformance::General_ElementSize_MoreThanPermitted, {{"element", CreateElementName()}, {"actual", Elem.Next-Elem.Begin}, {"expected", Element[Level-1].Next-Elem.Begin}}, {}, Stream_General, 0, Elem.Begin);
+    Element_Level=Element_Level_Save;
+}
+
 //***************************************************************************
 // Data
 //***************************************************************************
@@ -3397,19 +3867,44 @@ bool File__Analyze::Data_Manage()
 {
     Element_WantNextLevel=false;
     auto& Elem = Element[Element_Level];
-    if (!Elem.UnTrusted && !Header_IsProblem && (!Status[IsFinished] || Status[IsAccepted])) //Not for a parser rejected during the parsing of the header, nor for the byte skipped after a header not trusted
+    const bool Packet_IsEnding=Packet_End!=0; //The packet in this element is complete
+    if (Packet_IsEnding || (!Elem.UnTrusted && !Header_IsProblem && (!Status[IsFinished] || Status[IsAccepted]))) //Not for a parser rejected during the parsing of the header, nor for the byte skipped after a header not trusted
     {
         Element_Code=Elem.Code;
         //size_t Element_Level_Save=Element_Level;
         bool Data_Parse_IsRunning_Save=Data_Parse_IsRunning;
         Data_Parse_IsRunning=true;
-        Data_Parse();
+        if (Packet_IsEnding)
+        {
+            const int64u Offset=File_Offset+Buffer_Offset;
+            Element_Size=Elem.Next>Offset?(Elem.Next-Offset):0; //What is after the packet in the element
+            if (Element_Size>Buffer_Size-Buffer_Offset)
+                Element_Size=Buffer_Size-Buffer_Offset;
+            Packet_EndedSize=Offset-Elem.Begin;
+            Packet_Close();
+            Packet_Parse_End();
+            Packet_EndedSize=0;
+        }
+        else
+            Data_Parse();
         Data_Parse_IsRunning=Data_Parse_IsRunning_Save;
         BS->Attach(NULL, 0); //Clear it
         BT->Attach(NULL, 0); //Clear it
         //Element_Level=Element_Level_Save;
 
-        if (Buffer_Offset+(Element_WantNextLevel?Element_Offset:Element_Size)>=FrameInfo.Buffer_Offset_End)
+        //Packet in progress, this element ends with it
+        if (Packet_End)
+        {
+            Buffer_Offset=Buffer_Size;
+            Header_Size=0;
+            Element_Size=0;
+            Element_Offset=0;
+            Element_WantNextLevel=false;
+            return false;
+        }
+
+        const int64u End=(Packet_RemainingSize && !Element_WantNextLevel && !Element_IsWaitingForMoreData())?(Elem.Next-File_Offset):(Buffer_Offset+(Element_WantNextLevel?Element_Offset:Element_Size)); //Also when only the start of the element is in the buffer
+        if (End>=FrameInfo.Buffer_Offset_End)
         {
             if (Frame_Count_Previous<Frame_Count)
                 Frame_Count_Previous=Frame_Count;
@@ -3417,7 +3912,7 @@ bool File__Analyze::Data_Manage()
                 Field_Count_Previous=Field_Count;
         }
 
-        if (Buffer_Offset+(Element_WantNextLevel?Element_Offset:Element_Size)>=FrameInfo.Buffer_Offset_End && (FrameInfo_Next.DTS!=(int64u)-1 || FrameInfo_Next.PTS!=(int64u)-1))
+        if (End>=FrameInfo.Buffer_Offset_End && (FrameInfo_Next.DTS!=(int64u)-1 || FrameInfo_Next.PTS!=(int64u)-1))
         {
             if (FrameInfo_Next.DTS==(int64u)-1)
                 FrameInfo_Next.DTS=FrameInfo.DTS; //Only PTS from the container, the DTS computed by the parser goes on
@@ -3466,7 +3961,7 @@ bool File__Analyze::Data_Manage()
 
     //Next element
     if (!Element_WantNextLevel
-        && Buffer_Size) // If the buffer is cleared after Open_Buffer_Unsynch(), Elem.Next is no more relevant
+        && (Buffer_Size || Packet_IsEnding)) // If the buffer is cleared after Open_Buffer_Unsynch(), Elem.Next is no more relevant
     {
         if (Elem.Next>=File_Offset && Elem.Next<=File_Offset+Buffer_Size)
         {
@@ -3475,7 +3970,14 @@ bool File__Analyze::Data_Manage()
         }
         else if (!Status[IsFinished])
         {
-            GoTo(Elem.Next);
+            if (Packet_RemainingSize && (Config->ParseSpeed>=1 || Elem.Next<File_Size || Elem.Next<=File_Offset+Buffer_Size+Packet_RemainingSize)) //The end of the element is not needed, the next data from the container is after it (else GoTo() ends the parsing)
+            {
+                File_GoTo=Elem.Next;
+                Buffer_TotalBytes_LastSynched=Buffer_TotalBytes+(Elem.Next-File_Offset);
+                Merge_Conformance();
+            }
+            else
+                GoTo(Elem.Next);
             if (!Element_WantNextLevel)
                 Element_End0(); //Element
             return false;
@@ -4070,7 +4572,7 @@ void File__Analyze::Trusted_IsNot ()
     if (!Element[Element_Level].UnTrusted)
     {
         //Enough data?
-        if (!FrameIsAlwaysComplete && !Element[Element_Level].IsComplete && (Buffer_Size - (Buffer_Offset + Element_Offset + BS->Offset_Get() + BT->Offset_Get()) < 64))
+        if (!FrameIsInBuffer() && !Element[Element_Level].IsComplete && (Buffer_Size - (Buffer_Offset + Element_Offset + BS->Offset_Get() + BT->Offset_Get()) < 64))
         {
             Element_WaitForMoreData();
             return;
@@ -4401,9 +4903,10 @@ void File__Analyze::Finish ()
     //frames of the track).
     if (!MustContinue && !IsSub && Frame_Count_NotParsedIncluded!=(int64u)-1)
     {
-        if (File_Size!=(int64u)-1 && Buffer_TotalBytes+Buffer_Offset>File_Size/4)
+        //With a packet parsed in parts, this is its end, its start is used as with a packet parsed at once
+        if (File_Size!=(int64u)-1 && Buffer_TotalBytes+Buffer_Offset-Packet_EndedSize>File_Size/4)
             MustContinue=true;
-        else if (File_Size==(int64u)-1 || File_Offset+Buffer_Offset<=File_Size/4)
+        else if (File_Size==(int64u)-1 || File_Offset+Buffer_Offset-Packet_EndedSize<=File_Size/4)
             Frame_Count_NotParsedIncluded=(int64u)-1;
     }
 
@@ -5605,7 +6108,7 @@ string File__Analyze::Conformance_Prefix(const char* Prefix)
     }
     return Result;
 }
-void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* Prefix)
+void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* Prefix, int64u Offset)
 {
     if (IsSub) {
         return;
@@ -5617,11 +6120,11 @@ void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* 
     Fill(Stream_General, 0, "IsTruncated", "Yes", Unlimited, true, true);
     Fill_SetOptions(Stream_General, 0, "IsTruncated", "N NT");
     if (ExpectedSize == (int64u)-1)
-        Fill_Conformance(conformance::General_FileSize_LessThanNeeded, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}});
+        Fill_Conformance(conformance::General_FileSize_LessThanNeeded, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}}, {}, Stream_Max, 0, Offset);
     else if (MoreThan)
-        Fill_Conformance(conformance::General_FileSize_LessThanMinimum, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"expected", ExpectedSize}});
+        Fill_Conformance(conformance::General_FileSize_LessThanMinimum, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"expected", ExpectedSize}}, {}, Stream_Max, 0, Offset);
     else
-        Fill_Conformance(conformance::General_FileSize_LessThanExpected, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"actual_percent", Percent_Get(File_Size, ExpectedSize)}, {"expected", ExpectedSize}});
+        Fill_Conformance(conformance::General_FileSize_LessThanExpected, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"actual_percent", Percent_Get(File_Size, ExpectedSize)}, {"expected", ExpectedSize}}, {}, Stream_Max, 0, Offset);
     Merge_Conformance();
     Frame_Count = Frame_Count_Save;
     Frame_Count_NotParsedIncluded = Frame_Count_NotParsedIncluded_Save;
@@ -5656,7 +6159,7 @@ void File__Analyze::DurationIssue(int64u ActualDuration, int64u ExpectedDuration
 #if MEDIAINFO_CONFORMANCE
 void File__Analyze::RanOutOfData(const char* Prefix)
 {
-    if (File_Offset + Buffer_Offset + Element_Size >= File_Size) {
+    if (File_Offset + Buffer_Offset + Packet_Element_Size_Get() >= File_Size) {
         return;
     }
     if (FrameIsAlwaysComplete && !Frame_Count_InThisBlock) {

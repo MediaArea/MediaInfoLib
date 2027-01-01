@@ -1794,6 +1794,7 @@ File_Mpegv::File_Mpegv()
     MPEG_Version=1;
     Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
+    PacketMustAlwaysBeComplete=false;
     TimeCodeIsNotTrustable=false;
     #if defined(MEDIAINFO_ANCILLARY_YES)
         Ancillary=NULL;
@@ -2946,13 +2947,24 @@ void File_Mpegv::Header_Parse()
 }
 
 //---------------------------------------------------------------------------
+bool File_Mpegv::Header_Parse_IsSliceWithoutContent(int8u start_code)
+{
+    #if MEDIAINFO_MACROBLOCKS
+        if (Macroblocks_Parse)
+            return false;
+    #endif //MEDIAINFO_MACROBLOCKS
+
+    return start_code && start_code<=0xAF;
+}
+
+//---------------------------------------------------------------------------
 bool File_Mpegv::Header_Parse_IsWaiting()
 {
     if (Buffer_Offset_Temp<4 || !Buffer[3] || Buffer[3]>0xAF) //Only slices, the other elements may be random access points
         return false;
 
     Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 4);
-    return Buffer_Offset_Temp+4>Buffer_Size;
+    return Buffer_Offset_Temp+4>Buffer_Size && !(Header_Parse_IsSliceWithoutContent(Buffer[3]) && Element_HeadIsEnough(0));
 }
 
 //---------------------------------------------------------------------------
@@ -2966,9 +2978,9 @@ bool File_Mpegv::Header_Parser_Fill_Size()
     //Must wait more data?
     if (Buffer_Offset_Temp+4>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
+        if (FrameIsInBuffer() || Config->IsFinishing)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
-        else
+        else if (!Header_Parse_IsSliceWithoutContent(Buffer[Buffer_Offset+3]) || !Element_Cut())
             return false;
     }
 
@@ -3383,6 +3395,8 @@ void File_Mpegv::slice_start()
     //VBI lines coded in the picture
     #if defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
         slice_start_Vbi();
+        if (Element_IsWaitingForMoreData())
+            return;
     #endif //defined(MEDIAINFO_VBI_YES) && MEDIAINFO_ADVANCED
 
     //Parsing
@@ -3764,10 +3778,15 @@ void File_Mpegv::slice_start_Vbi()
     //Search of the lines in the first frames, then only the detected lines
     static const int8u Vbi_Frame_Count_Max=16;
     bool IsSearching=Vbi_Frame_Count<Vbi_Frame_Count_Max;
+    if (!IsSearching && !Vbi_Rows_Detected)
+        return;
+    if (Packet_RemainingSize && Buffer_Size-Buffer_Offset<64*1024) //More than the size of 2 macroblock rows
+    {
+        Element_WaitForMoreData();
+        return;
+    }
     if (IsSearching)
         Vbi_Frame_Count++;
-    else if (!Vbi_Rows_Detected)
-        return;
     int8u slice_vertical_position_Max=(IsSearching || (Vbi_Rows_Detected>>16))?2:1;
 
     //Decoding of the slices of the 2 first macroblock rows, all slices are expected in the buffer

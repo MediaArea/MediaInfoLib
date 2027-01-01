@@ -560,11 +560,15 @@ File_Flv::File_Flv()
     Tag_IsMultitrack=false;
 
     //Temp
+    video_Parser_UntilFilled=false;
+    video_Parser_IsInParts=false;
     Searching_Duration=false;
     MetaData_NotTrustable=false;
     Header_NoStream=false;
     PreviousTagSize=(int32u)-1;
     PreviousTagSize_Add11=11;
+    Tag_Begin=0;
+    Tag_End=0;
     meta_filesize=(int64u)-1;
     meta_datarate=0;
     meta_duration=0;
@@ -756,6 +760,16 @@ void File_Flv::Streams_Finish()
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
         Stream.clear();
+}
+
+//---------------------------------------------------------------------------
+// Video track of the tag, NULL if this is not a known one
+File_Flv::stream* File_Flv::Tag_VideoTrack_Get()
+{
+    if (Tag_TrackId==Stream[Stream_Video].TrackId)
+        return &Stream[Stream_Video];
+    const auto Track=Tracks.find(std::make_pair(Stream_Video, Tag_TrackId));
+    return Track==Tracks.end()?NULL:&Track->second;
 }
 
 //---------------------------------------------------------------------------
@@ -988,7 +1002,15 @@ bool File_Flv::Synchronize()
         if (File_Offset+Buffer_Offset+15+BodyLength<File_Size)
         {
             if (Buffer_Offset+15+BodyLength+15>Buffer_Size && File_Offset+Buffer_Size<File_Size)
-                return false; //Need more data
+            {
+                //The end of a big tag is not waited for if this tag follows a tag which has the right size
+                const int64u Begin=File_Offset+Buffer_Offset;
+                const int64u Size=4+(int64u)BigEndian2int32u(Buffer+Buffer_Offset);
+                if (Begin!=Tag_End || (Tag_End-Tag_Begin!=Size && Tag_End-Tag_Begin!=Size+11) || Packet_NeededSize_Get(NULL, Begin, Begin+15+BodyLength)>=15+BodyLength)
+                    return false; //Need more data
+                PreviousTagSize_Add11=Tag_End-Tag_Begin==Size?11:0;
+                break;
+            }
 
             if (Buffer_Offset+15+BodyLength+4<=Buffer_Size //Else less than a PreviousTagSize before the end of the file
              && (Buffer[Buffer_Offset  ]
@@ -1092,6 +1114,7 @@ void File_Flv::Header_Parse()
     //Parsing
     int32u BodyLength;
     int8u Type;
+    DataMustAlwaysBeComplete=true;
     Get_B4 (PreviousTagSize,                                    "PreviousTagSize");
     if (File_Offset+Buffer_Offset+4<File_Size)
     {
@@ -1128,6 +1151,7 @@ void File_Flv::Header_Parse()
             Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base; //Also with a config, as the frame rate detection uses it
             if (!Skip_Timestamps && Item.TrackId==Tag_TrackId) //The other tracks are handled when their packets are parsed
                 TimeStamp_Update(Item);
+            DataMustAlwaysBeComplete=Type!=0x09 || Skip_Timestamps || (Tag_IsMultitrack?Tag_MultitrackType!=OneTrack:Item.TrackId!=Tag_TrackId); //The end of a big video frame is not waited for
         }
 
         if (Type==0)
@@ -1145,6 +1169,8 @@ void File_Flv::Header_Parse()
     }
 
     //Filling
+    Tag_Begin=File_Offset+Buffer_Offset;
+    Tag_End=Tag_Begin+Element_Offset+BodyLength;
     Header_Fill_Code2(Type, To_Text(Type, 16));
     Header_Fill_Size(Element_Offset+BodyLength);
 }
@@ -1152,6 +1178,13 @@ void File_Flv::Header_Parse()
 //---------------------------------------------------------------------------
 void File_Flv::Data_Parse()
 {
+    const auto Track=Tag_VideoTrack_Get();
+    if (!Packet_IsReady(Track?Track->Parser:NULL))
+        return;
+    video_Parser_IsInParts=false;
+    if (Element_IsComplete_Get())
+        DataMustAlwaysBeComplete=true;
+
     switch (Element_Code)
     {
         case 0x00 : Element_Name("End Of File"); break;
@@ -1195,10 +1228,38 @@ void File_Flv::Data_Parse()
         else
             File__Analyze::GoTo(File_Offset+Buffer_Offset-Header_Size-PreviousTagSize-4);
     }
-    else if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected && Tracks_AreParsed()
+    else if (Element_IsComplete_Get())
+        Data_Parse_Fill(File_Offset);
+
+    //Big video frame not needed or not parsed
+    if (!Element_IsComplete_Get() && !Packet_IsInProgress() && File_GoTo==(int64u)-1)
+        Packet_Parse(NULL, File_Offset+Buffer_Offset+Element_TotalSize_Get());
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::Packet_Parse_End()
+{
+    if (Searching_Duration)
+        return;
+
+    if (video_Parser_IsInParts)
+    {
+        const auto Track=Tag_VideoTrack_Get();
+        if (Track==&Stream[Stream_Video])
+            video_Parser_End();
+        else if (Track)
+            Track_Parse(Stream_Video, *Track, true);
+    }
+    Data_Parse_Fill(Tag_Begin);
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::Data_Parse_Fill(int64u Offset)
+{
+    if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected && Tracks_AreParsed()
           && (!Count_Get(Stream_Video) || Stream[Stream_Video].Delay!=(int32u)-1) && (!Count_Get(Stream_Audio) || Stream[Stream_Audio].Delay!=(int32u)-1) //The first time stamps are not available after the jump
           && ((Count_Get(Stream_Video) && Count_Get(Stream_Audio)) || Stream[Stream_Video].PacketCount+Stream[Stream_Audio].PacketCount>=16) //The header may not announce a stream, so its first tags are searched
-          && File_Offset+1024*1024*2<File_Size && Config->ParseSpeed<1.0) //All streams are parsed
+          && Offset+1024*1024*2<File_Size && Config->ParseSpeed<1.0) //All streams are parsed
     {
         Fill();
 
@@ -1325,6 +1386,35 @@ void File_Flv::video_Data(int8u Codec, bool IsEx)
         case 12 : video_HEVC(PacketType_plus1); break;
         default : Skip_XX(Element_Size-Element_Offset,          "Unknown");
                   video_stream_Count=false; //No more need of Video stream;
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::video_Parser(bool UntilFilled)
+{
+    video_Parser_UntilFilled=UntilFilled;
+
+    //Parsing
+    if (!Element_IsComplete_Get())
+    {
+        video_Parser_IsInParts=true;
+        Packet_Parse(Stream[Stream_Video].Parser, File_Offset+Buffer_Offset+Element_TotalSize_Get());
+        return;
+    }
+    Open_Buffer_Continue(Stream[Stream_Video].Parser);
+    video_Parser_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::video_Parser_End()
+{
+    //Disabling this stream
+    const auto Parser=Stream[Stream_Video].Parser;
+    if ((video_Parser_UntilFilled?(Parser->Status[IsFilled] || Parser->Status[IsFinished]):(Parser->Count_Get(Stream_Video)>0))
+     || Parser->File_GoTo!=(int64u)-1 || (Config->ParseSpeed<1.0 && Stream[Stream_Video].PacketCount>=300))
+    {
+        Parser->Open_Buffer_Unsynch();
+        video_stream_Count=false;
     }
 }
 
@@ -1535,15 +1625,7 @@ void File_Flv::video_AVC(int8u PacketType_plus1)
                 break;
         case 1 :
                 #ifdef MEDIAINFO_AVC_YES
-                    //Parsing
-                    Open_Buffer_Continue(Stream[Stream_Video].Parser);
-
-                    //Disabling this stream
-                    if (Stream[Stream_Video].Parser->File_GoTo!=(int64u)-1 || Stream[Stream_Video].Parser->Count_Get(Stream_Video)>0 || (Config->ParseSpeed<1.0 && Stream[Stream_Video].PacketCount>=300))
-                    {
-                        Stream[Stream_Video].Parser->Open_Buffer_Unsynch();
-                        video_stream_Count=false;
-                    }
+                    video_Parser();
                 #else
                     Skip_XX(Element_Size-Element_Offset,        "AVC Data");
                     video_stream_Count=false; //Unable to parse it
@@ -1586,15 +1668,10 @@ void File_Flv::video_VVC(int8u PacketType)
                         Parser->SizedBlocks_Probe=true; //Used if there is no usable configuration record
                     }
 
-                    //Parsing
-                    Open_Buffer_Continue(Stream[Stream_Video].Parser);
-
-                    //Disabling this stream
-                    if (PacketType!=SequenceStart && (Stream[Stream_Video].Parser->File_GoTo!=(int64u)-1 || Stream[Stream_Video].Parser->Count_Get(Stream_Video)>0 || (Config->ParseSpeed<1.0 && Stream[Stream_Video].PacketCount>=300)))
-                    {
-                        Stream[Stream_Video].Parser->Open_Buffer_Unsynch();
-                        video_stream_Count=false;
-                    }
+                    if (PacketType==SequenceStart)
+                        Open_Buffer_Continue(Stream[Stream_Video].Parser);
+                    else
+                        video_Parser();
                 #else
                     Skip_XX(Element_Size-Element_Offset,        "VVC Data");
                     video_stream_Count=false; //Unable to parse it
@@ -1688,15 +1765,7 @@ void File_Flv::video_HEVC(int8u PacketType_plus1)
                 break;
         case 1 :
                 #ifdef MEDIAINFO_HEVC_YES
-                    //Parsing
-                    Open_Buffer_Continue(Stream[Stream_Video].Parser);
-
-                    //Disabling this stream
-                    if (Stream[Stream_Video].Parser->File_GoTo!=(int64u)-1 || Stream[Stream_Video].Parser->Count_Get(Stream_Video)>0 || (Config->ParseSpeed<1.0 && Stream[Stream_Video].PacketCount>=300))
-                    {
-                        Stream[Stream_Video].Parser->Open_Buffer_Unsynch();
-                        video_stream_Count=false;
-                    }
+                    video_Parser();
                 #else
                     Skip_XX(Element_Size-Element_Offset,        "HEVC Data");
                     video_stream_Count=false; //Unable to parse it
@@ -1961,6 +2030,7 @@ bool File_Flv::ExHeader_Peek(const int8u* Data, size_t Data_Size, bool IsVideo, 
             return false;
         PacketType=Data[Pos]&0x0F;
         Tag_IsMultitrack=true;
+        Tag_MultitrackType=Data[Pos]>>4;
         Tag_TrackId=Data[Pos+5]; //After the types and the FourCC
     }
     if (IsVideo)
@@ -2069,17 +2139,8 @@ void File_Flv::ExTracks(stream_t StreamKind)
             }
             if (!Status[IsFilled] && (!Track.IsParsed || Config->ParseSpeed>=1.0))
             {
-                //Same parsing as for the first track, with the parser of this track
-                const bool IsNeeded_Save=IsNeeded;
-                IsNeeded=true;
                 Track.PacketCount++;
-                std::swap(First.Parser, Track.Parser);
-                std::swap(First.PacketCount, Track.PacketCount);
-                ExData(StreamKind);
-                std::swap(First.Parser, Track.Parser);
-                std::swap(First.PacketCount, Track.PacketCount);
-                Track.IsParsed=!IsNeeded;
-                IsNeeded=IsNeeded_Save;
+                Track_Parse(StreamKind, Track);
             }
         }
         if (Element_Offset<Element_Size)
@@ -2087,6 +2148,27 @@ void File_Flv::ExTracks(stream_t StreamKind)
         Element_Size=Element_Size_Save;
     }
     while (Tag_IsMultitrack && Tag_MultitrackType!=OneTrack && Element_Offset<Element_Size);
+}
+
+//---------------------------------------------------------------------------
+// Same parsing as for the first track, with the parser of this track
+// IsEnd: the end of its video frame, parsed in parts, is reached
+void File_Flv::Track_Parse(stream_t StreamKind, stream& Track, bool IsEnd)
+{
+    stream& First=Stream[StreamKind];
+    bool& IsNeeded=StreamKind==Stream_Video?video_stream_Count:audio_stream_Count;
+    const bool IsNeeded_Save=IsNeeded;
+    IsNeeded=true;
+    std::swap(First.Parser, Track.Parser);
+    std::swap(First.PacketCount, Track.PacketCount);
+    if (IsEnd)
+        video_Parser_End();
+    else
+        ExData(StreamKind);
+    std::swap(First.Parser, Track.Parser);
+    std::swap(First.PacketCount, Track.PacketCount);
+    Track.IsParsed=!IsNeeded;
+    IsNeeded=IsNeeded_Save;
 }
 
 //---------------------------------------------------------------------------
@@ -2219,6 +2301,8 @@ void File_Flv::ExData(stream_t StreamKind)
         }
         return;
     }
+    if (IsVideo)
+        return video_Parser(true);
     Open_Buffer_Continue(Parser);
 
     //Disabling this stream

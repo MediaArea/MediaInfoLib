@@ -73,6 +73,7 @@ File_Exr::File_Exr()
     //Configuration
     ParserName="EXR";
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
 }
 
 //***************************************************************************
@@ -162,7 +163,7 @@ void File_Exr::FileHeader_Parse()
     Frame_Count++;
     if (Frame_Count_NotParsedIncluded!=(int64u)-1)
         Frame_Count_NotParsedIncluded++;
-    ImageData_End=IsSub?(File_Offset+Buffer_Size):Config->File_Current_Size; //In a container, the image is the content of the buffer
+    ImageData_End=IsSub?(File_Offset+Buffer_Size+Packet_RemainingSize):Config->File_Current_Size; //In a container, the image is the content of the packet
 }
 
 //***************************************************************************
@@ -172,7 +173,7 @@ void File_Exr::FileHeader_Parse()
 //---------------------------------------------------------------------------
 bool File_Exr::Header_Begin()
 {
-    //Next image in a container
+    //Next image in a container or in a sequence of files
     if (ImageData_IsParsed)
     {
         if (Buffer_Offset+8>Buffer_Size)
@@ -248,7 +249,11 @@ bool File_Exr::Header_Begin()
 //---------------------------------------------------------------------------
 void File_Exr::Header_Parse()
 {
-    //File header of the next image in a container
+    //We actually don't need to load the whole image data, as we don't parse it
+    const int64u Begin=File_Offset+Buffer_Offset;
+    DataMustAlwaysBeComplete=name_End || ImageData_End<=Begin || (ImageData_End==(int64u)-1 && Packet_NeededSize_Get(NULL, Begin, ImageData_End)>=ImageData_End-Begin);
+
+    //File header of the next image in a container or in a sequence of files
     if (name_End==(size_t)-1)
     {
         Header_Fill_Code(0, "File header");
@@ -330,8 +335,9 @@ void File_Exr::Data_Parse()
 //---------------------------------------------------------------------------
 void File_Exr::ImageData()
 {
-    Skip_XX(Element_Size,                                       "data");
-    ImageData_IsParsed=IsSub;
+    const int64u End=File_Offset+Buffer_Offset+Element_TotalSize_Get();
+    Skip_XX(Element_TotalSize_Get(),                            "data");
+    ImageData_IsParsed=IsSub || (Config->File_Names.size()>1 && End<File_Size); //In a container or in a sequence of files
 
     //Stored image, if not the displayed one
     if (Frame_Count==1 && DataWindow_Width && DataWindow_Height
@@ -361,6 +367,15 @@ void File_Exr::ImageData()
 
     if (!Status[IsFilled])
         Fill();
+    if ((File_MayGrow() || End==(int64u)-1) && !Element_IsComplete_Get() && !Packet_RemainingSize)
+        Packet_Parse(NULL, End); //The image data is not needed, but its end is
+    else
+        Packet_Parse_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Exr::Packet_Parse_End()
+{
     if (Config->ParseSpeed<1.0)
         Finish();
 }

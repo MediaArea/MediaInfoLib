@@ -561,9 +561,14 @@ File_Dirac::File_Dirac()
     MustSynchronize=true;
     StreamSource=IsStream;
 
+    PacketMustAlwaysBeComplete=false;
+
     //In
     Frame_Count_Valid=1;
     Ignore_End_of_Sequence=false;
+
+    //Temp
+    picture_RemainingSize=0;
 }
 
 //***************************************************************************
@@ -678,6 +683,10 @@ bool File_Dirac::Synchronize()
 //---------------------------------------------------------------------------
 bool File_Dirac::Synched_Test()
 {
+    //Next data of the current picture
+    if (picture_RemainingSize)
+        return true;
+
     //Must have enough buffer for having header
     if (Buffer_Offset+4>Buffer_Size)
         return false;
@@ -718,12 +727,30 @@ void File_Dirac::Synched_Init()
 }
 
 //***************************************************************************
+// Buffer - Global
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Dirac::Read_Buffer_Unsynched()
+{
+    picture_RemainingSize=0;
+}
+
+//***************************************************************************
 // Buffer - Per element
 //***************************************************************************
 
 //---------------------------------------------------------------------------
 void File_Dirac::Header_Parse()
 {
+    //Next data of the current picture
+    if (picture_RemainingSize)
+    {
+        Header_Fill_Code2(picture_Parse_Code, To_Text_CC1(picture_Parse_Code));
+        Header_Parse_Part(picture_RemainingSize);
+        return;
+    }
+
     //Parsing
     int32u Previous_Parse_Offset;
     int8u  Parse_Code;
@@ -734,13 +761,46 @@ void File_Dirac::Header_Parse()
 
     //Filling
     Header_Fill_Code2(Parse_Code, To_Text_CC1(Parse_Code));
+    DataMustAlwaysBeComplete=true;
     if (!Next_Parse_Offset && (Parse_Code&0x08) && !Element_IsWaitingForMoreData()) //Picture from a real-time encoder which does not know its size
     {
-        if (!Header_Parser_Fill_Size())
+        if (!Header_Parser_Fill_Size() && !Packet_WaitForEnd())
             Element_WaitForMoreData();
         return;
     }
-    Header_Fill_Size((Parse_Code==0x10 && Next_Parse_Offset==0)?13:Next_Parse_Offset); //Speacial case if this is the End Of Sequence
+    const int64u Size=(Parse_Code==0x10 && Next_Parse_Offset==0)?13:Next_Parse_Offset; //Speacial case if this is the End Of Sequence
+    if (Size>Element_Size && Parse_Code && !Element_IsWaitingForMoreData() && Element_HeadIsEnough(Buffer_Offset)) //Not for a sequence header
+    {
+        if (Size>Packet_Element_Size_Get() && Packet_WaitForEnd()) //Cut by the end of the packet
+            return;
+        const bool IsFragment=(Parse_Code==0xCC && version_major>=3) || Parse_Code==0xEC;
+        if ((Parse_Code&0x08) && !IsFragment && (!Packet_RemainingSize || picture_HasQuantIndexes(Parse_Code)))
+        {
+            picture_Parse_Code=Parse_Code;
+            Header_Parse_Part(Size);
+            return;
+        }
+        DataMustAlwaysBeComplete=!Packet_RemainingSize; //Only the start is parsed
+    }
+    Header_Fill_Size(Size);
+}
+
+//---------------------------------------------------------------------------
+// Picture without its end in the buffer, the element is its data in the buffer
+void File_Dirac::Header_Parse_Part(int64u Size)
+{
+    int64u Part_Size=Buffer_Size-Buffer_Offset;
+    if (Part_Size<Size && !Packet_RemainingSize && File_Offset+Buffer_Size<File_Size)
+        Part_Size--; //Kept for the end of the stream, if the end of the picture never comes
+    if (Part_Size>Size)
+        Part_Size=Size;
+    if (!Part_Size)
+    {
+        Element_WaitForMoreData();
+        return;
+    }
+    Header_Fill_Size(Part_Size);
+    picture_RemainingSize=Size-Part_Size;
 }
 
 //---------------------------------------------------------------------------
@@ -766,7 +826,7 @@ bool File_Dirac::Header_Parser_Fill_Size()
     //Must wait more data?
     if (Buffer_Offset_Temp+4>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || Config->IsFinishing || File_Offset+Buffer_Size==File_Size)
+        if (FrameIsInBuffer() || Config->IsFinishing || File_Offset+Buffer_Size==File_Size)
             Buffer_Offset_Temp=Buffer_Size; //No other parse info header
         else
             return false;
@@ -799,7 +859,12 @@ bool File_Dirac::Header_Parser_QuickSearch()
         //Getting size
         auto Size = BigEndian2int32u(Buffer + Buffer_Offset + 5);
         if (Size <= 8) break;
-        if (Size > Buffer_Size - Buffer_Offset) return false;
+        if (Size > Buffer_Size - Buffer_Offset)
+        {
+            if (Packet_RemainingSize)
+                Buffer_Offset += Size; //The next data is from there
+            return false;
+        }
         Buffer_Offset += Size;
     }
 
@@ -1182,12 +1247,25 @@ void File_Dirac::Reserved()
 void File_Dirac::picture(bool IsFragment)
 {
     //Parsing
-    int8u Mode=Dirac_CompressionMode_Unknown;
-    if (!IsFragment && !(Element_Code&0x03) && version_major && version_major<=3) //Quantisation indexes of inter pictures are after the motion data, not read; version 0 is from software before the specification, with another picture syntax
-        Mode=picture_Compression_Mode();
+    if (Header_Size) //Else it is the next data of the picture
+    {
+        if (IsFragment || !picture_HasQuantIndexes((int8u)Element_Code) || !quant_indexes_Init())
+            Quant_Indexes=quant_indexes();
+    }
+    if (Quant_Indexes.Count || Quant_Indexes.Skip)
+        quant_indexes_Read(Buffer+Buffer_Offset+(size_t)Element_Offset, Element_Size-Element_Offset);
+    bool IsCut=Next_Parse_Offset?(Next_Parse_Offset>Header_Size+Element_Size):(Buffer_Offset+(size_t)Element_Size+4>Buffer_Size || CC4(Buffer+Buffer_Offset+(size_t)Element_Size)!=0x42424344); //Size unknown: cut if no parse info prefix follows it
     Skip_XX(Element_Size-Element_Offset,                        "Data");
+    if (picture_RemainingSize || !Header_Size)
+    {
+        if (picture_RemainingSize && (Packet_RemainingSize || File_Offset+Buffer_Offset+Element_Size<File_Size))
+            return; //The next data is needed
+        IsCut=picture_RemainingSize!=0;
+        picture_RemainingSize=0;
+    }
 
     FILLING_BEGIN();
+        const int8u Mode=Compression_Mode_Get(IsCut);
         if (Compression_Mode<Mode)
             Compression_Mode=Mode;
 
@@ -1231,15 +1309,23 @@ void File_Dirac::picture_fragment()
 }
 
 //---------------------------------------------------------------------------
+// Quantisation indexes of inter pictures are after the motion data, not read; version 0 is from software before the specification, with another picture syntax
+bool File_Dirac::picture_HasQuantIndexes(int8u Parse_Code)
+{
+    return !(Parse_Code&0x03) && version_major && version_major<=3;
+}
+
+//---------------------------------------------------------------------------
 // Compression mode from the quantisation indexes, read without decoding the coefficients
 // Read without the element functions: a picture not as expected is accepted as before, the parser synchronizing again only on a sequence header
-int8u File_Dirac::picture_Compression_Mode()
+// The start of the picture is parsed here, false if the quantisation indexes can not be read
+bool File_Dirac::quant_indexes_Init()
 {
     const int8u* Data=Buffer+Buffer_Offset+(size_t)Element_Offset;
-    int64u Data_Size=Element_Size-Element_Offset;
-    int64u BitPos=4*8, BitSize=Data_Size*8; //After the picture number
-    bool IsComplete=Next_Parse_Offset==Header_Size+Element_Size; //Else the data unit is cut or its size is unknown, and a count bigger than its data is not malformed
-    bool IsCut=Next_Parse_Offset?(Next_Parse_Offset>Header_Size+Element_Size):(Buffer_Offset+(size_t)Element_Size+4>Buffer_Size || CC4(Buffer+Buffer_Offset+(size_t)Element_Size)!=0x42424344); //Size unknown: cut if no parse info prefix follows it
+    const int64u Data_Size=Element_Size-Element_Offset;
+    const int64u BitSize=Data_Size*8;
+    int64u BitPos=4*8; //After the picture number
+    const bool IsComplete=Next_Parse_Offset==Header_Size+Element_Size+picture_RemainingSize; //Else the data unit is cut or its size is unknown, and a count bigger than its data is not malformed
     auto GetBit=[&]() -> bool {
         if (BitPos>=BitSize)
         {
@@ -1264,7 +1350,7 @@ int8u File_Dirac::picture_Compression_Mode()
         BitPos=(BitPos+7)&~(int64u)7;
     };
     auto Remain=[&]() -> int64u {
-        return BitPos<BitSize?BitSize-BitPos:0;
+        return BitPos<BitSize?BitSize-BitPos+picture_RemainingSize*8:0;
     };
     auto Loop_IsOK=[&](int64u Count, int64u RemainingSize, int64u MinBlockSize, const char* Name) -> bool {
         if (BitPos>BitSize) //Out of data, the count is not from the stream
@@ -1286,7 +1372,8 @@ int8u File_Dirac::picture_Compression_Mode()
 
     //Transform parameters
     GetUInt(); //Wavelet index
-    int32u dwt_depth=GetUInt(), dwt_depth_ho=0, slices_x=0, slices_y=0, slice_bytes_numerator=0, slice_bytes_denominator=0, slice_prefix_bytes=0, slice_size_scaler=0, quant_matrix_min=0;
+    int32u dwt_depth=GetUInt(), dwt_depth_ho=0, slices_x=0, slices_y=0;
+    Quant_Indexes=quant_indexes();
     if (version_major>=3)
     {
         if (GetBit())
@@ -1301,14 +1388,14 @@ int8u File_Dirac::picture_Compression_Mode()
         {
             int64u Levels=(int64u)dwt_depth+1;
             if (!Loop_IsOK(Levels, Remain(), 2, "codeblocks"))
-                return Dirac_CompressionMode_Unknown;
+                return false;
             for (int64u Level=0; Level<Levels; Level++)
             {
                 GetUInt();
                 GetUInt();
             }
             if (GetUInt()) //Codeblock mode 1, quantisation offsets of the codeblocks are in the coefficient data
-                return Dirac_CompressionMode_Unknown;
+                return false;
         }
     }
     else
@@ -1317,113 +1404,153 @@ int8u File_Dirac::picture_Compression_Mode()
         slices_y=GetUInt();
         if (Element_Code&0x20) //High quality
         {
-            slice_prefix_bytes=GetUInt();
-            slice_size_scaler=GetUInt();
+            Quant_Indexes.slice_prefix_bytes=GetUInt();
+            Quant_Indexes.slice_size_scaler=GetUInt();
         }
         else
         {
-            slice_bytes_numerator=GetUInt();
-            slice_bytes_denominator=GetUInt();
+            Quant_Indexes.slice_bytes_numerator=GetUInt();
+            Quant_Indexes.slice_bytes_denominator=GetUInt();
         }
         if (GetBit()) //Custom quantisation matrix
         {
             int64u Values=1+(int64u)dwt_depth_ho+3*(int64u)dwt_depth;
             if (!Loop_IsOK(Values, Remain(), 1, "quant_matrix"))
-                return Dirac_CompressionMode_Unknown;
-            quant_matrix_min=(int32u)-1;
+                return false;
+            Quant_Indexes.quant_matrix_min=(int32u)-1;
             for (int64u Pos=0; Pos<Values; Pos++)
             {
                 int32u Value=GetUInt();
-                if (quant_matrix_min>Value)
-                    quant_matrix_min=Value;
+                if (Quant_Indexes.quant_matrix_min>Value)
+                    Quant_Indexes.quant_matrix_min=Value;
             }
         }
     }
     Align();
     if (BitPos>BitSize)
-        return Dirac_CompressionMode_Unknown;
+        return false;
 
-    //Transform data, the quantiser of a subband or a slice is its index minus the quantisation matrix value
-    //A picture whose indexes are not all read is lossy if its data unit is cut by the end of the data and a quantiser read is not 0, else unknown:
-    //a data unit not cut but shorter than its subbands or slices may come from data shifted by a lost packet, its indexes are not trusted
-    int8u Mode=Dirac_CompressionMode_None;
-    auto QuantIndex=[&](int32u Value) {
-        if (Value>quant_matrix_min)
-            Mode=Dirac_CompressionMode_Lossy;
-        else if (Mode==Dirac_CompressionMode_None)
-            Mode=Dirac_CompressionMode_Lossless;
-    };
-    auto Mode_NotAllRead=[&]() -> int8u {
-        return (IsCut && Mode==Dirac_CompressionMode_Lossy)?Dirac_CompressionMode_Lossy:Dirac_CompressionMode_Unknown;
-    };
-    auto Loop_InData=[&](int64u& Count, int64u RemainingSize, int64u MinBlockSize, const char* Name) -> bool {
-        if (IsComplete)
-            return Loop_IsOK(Count, RemainingSize, MinBlockSize, Name);
-        if (Count>RemainingSize/MinBlockSize+1)
-            Count=RemainingSize/MinBlockSize+1; //The subbands or slices starting in the data, the last one may be cut, so the loop ends out of data before the count
-        return true;
-    };
+    //Transform data
+    const int64u TransformData_Size=Remain()/8;
+    int64u MinBlockSize;
+    Quant_Indexes.Skip=BitPos/8;
     if (!IsSliced)
     {
-        int64u Subbands=3*(1+3*(int64u)dwt_depth);
-        if (!Loop_InData(Subbands, Remain()/8, 1, "subbands"))
-            return Dirac_CompressionMode_Unknown;
-        for (int64u Pos=0; Pos<Subbands; Pos++)
-        {
-            int32u length=GetUInt();
-            int32u quant_index=length?GetUInt():0;
-            Align();
-            if (BitPos>BitSize)
-                return Mode_NotAllRead();
-            if (length)
-                QuantIndex(quant_index);
-            if ((int64u)length*8>Remain())
-                return Mode_NotAllRead();
-            BitPos+=(int64u)length*8;
-        }
+        Quant_Indexes.Syntax=quant_indexes::Subbands;
+        Quant_Indexes.Count=3*(1+3*(int64u)dwt_depth);
+        MinBlockSize=1;
     }
     else
     {
-        Data+=(size_t)(BitPos/8);
-        Data_Size-=BitPos/8;
-        int64u Slices=(int64u)slices_x*slices_y;
-        if (Element_Code&0x20) //High quality, prefix bytes, a quantisation index, then for each component a length of 1 byte and the data
+        Quant_Indexes.Count=(int64u)slices_x*slices_y;
+        if (Element_Code&0x20) //High quality
         {
-            if (!Loop_InData(Slices, Data_Size, (int64u)slice_prefix_bytes+4, "slices"))
-                return Dirac_CompressionMode_Unknown;
-            int64u Offset=0;
-            for (int64u Pos=0; Pos<Slices; Pos++)
-            {
-                int64u QuantIndex_Offset=Offset+slice_prefix_bytes;
-                if (QuantIndex_Offset>=Data_Size)
-                    return Mode_NotAllRead();
-                QuantIndex(Data[(size_t)QuantIndex_Offset]);
-                Offset=QuantIndex_Offset+1;
-                int8u Component=0;
-                for (; Component<3 && Offset<Data_Size; Component++)
-                    Offset+=1+(int64u)slice_size_scaler*Data[(size_t)Offset];
-                if (Component<3 || Offset>Data_Size)
-                    return Mode_NotAllRead();
-            }
+            Quant_Indexes.Syntax=quant_indexes::Slices_HighQuality;
+            MinBlockSize=(int64u)Quant_Indexes.slice_prefix_bytes+4;
+            if (Quant_Indexes.Count)
+                Quant_Indexes.Skip+=Quant_Indexes.slice_prefix_bytes;
         }
-        else if (slice_bytes_denominator && slice_bytes_numerator>=slice_bytes_denominator) //Low delay, slices of 1 byte or more with a quantisation index of 7 bits at their start
+        else if (Quant_Indexes.slice_bytes_denominator && Quant_Indexes.slice_bytes_numerator>=Quant_Indexes.slice_bytes_denominator) //Low delay, slices of 1 byte or more
         {
-            if (!Loop_InData(Slices, Data_Size, slice_bytes_numerator/slice_bytes_denominator, "slices"))
-                return Dirac_CompressionMode_Unknown;
-            for (int64u Pos=0; Pos<Slices; Pos++)
-            {
-                if (Pos*slice_bytes_numerator/slice_bytes_denominator>=Data_Size)
-                    return Mode_NotAllRead();
-                QuantIndex(Data[(size_t)(Pos*slice_bytes_numerator/slice_bytes_denominator)]>>1);
-                if ((Pos+1)*slice_bytes_numerator/slice_bytes_denominator>Data_Size)
-                    return Mode_NotAllRead();
-            }
+            Quant_Indexes.Syntax=quant_indexes::Slices_LowDelay;
+            MinBlockSize=Quant_Indexes.slice_bytes_numerator/Quant_Indexes.slice_bytes_denominator;
+        }
+        else
+            return false;
+    }
+    return !IsComplete || Loop_IsOK(Quant_Indexes.Count, TransformData_Size, MinBlockSize, IsSliced?"slices":"subbands");
+}
+
+//---------------------------------------------------------------------------
+// The quantiser of a subband or a slice is its index minus the quantisation matrix value
+void File_Dirac::quant_indexes_Read(const int8u* Data, int64u Size)
+{
+    auto& Q=Quant_Indexes;
+    auto QuantIndex=[&](int32u Value) {
+        if (Value>Q.quant_matrix_min)
+            Q.Mode=Dirac_CompressionMode_Lossy;
+        else if (Q.Mode==Dirac_CompressionMode_None)
+            Q.Mode=Dirac_CompressionMode_Lossless;
+    };
+
+    while (Q.Count && Q.Skip<Size)
+    {
+        Data+=(size_t)Q.Skip;
+        Size-=Q.Skip;
+        const int8u Value=*Data;
+        Q.Skip=1;
+        switch (Q.Syntax)
+        {
+            case quant_indexes::Subbands:
+                for (int8u Mask=0x80; Mask; Mask>>=1)
+                {
+                    const bool Bit=(Value&Mask)!=0;
+                    if (Q.Code_IsValue)
+                    {
+                        Q.Code_Value=(Q.Code_Value<<1)|(Bit?1:0);
+                        Q.Code_IsValue=false;
+                        continue;
+                    }
+                    if (!Bit)
+                    {
+                        Q.Code_IsValue=true;
+                        continue;
+                    }
+
+                    //End of the code
+                    const int32u Code=Q.Code_Value-1;
+                    Q.Code_Value=1;
+                    if (Q.Step)
+                        QuantIndex(Code);
+                    else
+                    {
+                        Q.Subband_Size=Code;
+                        if (Code)
+                        {
+                            Q.Step++;
+                            continue;
+                        }
+                    }
+                    Q.Step=0;
+                    Q.Skip+=Q.Subband_Size;
+                    Q.Count--;
+                    break;
+                }
+                break;
+            case quant_indexes::Slices_LowDelay:
+                QuantIndex(Value>>1);
+                Q.Skip=(Q.Pos+1)*Q.slice_bytes_numerator/Q.slice_bytes_denominator-Q.Pos*Q.slice_bytes_numerator/Q.slice_bytes_denominator;
+                Q.Pos++;
+                Q.Count--;
+                break;
+            case quant_indexes::Slices_HighQuality:
+                if (!Q.Step)
+                    QuantIndex(Value);
+                else
+                    Q.Skip+=(int64u)Q.slice_size_scaler*Value;
+                if (Q.Step<3)
+                    Q.Step++;
+                else
+                {
+                    Q.Step=0;
+                    Q.Count--;
+                    if (Q.Count)
+                        Q.Skip+=Q.slice_prefix_bytes;
+                }
+                break;
         }
     }
+    Q.Skip=Q.Skip>Size?(Q.Skip-Size):0;
+}
 
-    if (Mode==Dirac_CompressionMode_None)
-        Mode=Dirac_CompressionMode_Unknown;
-    return Mode;
+//---------------------------------------------------------------------------
+// A picture whose indexes are not all read is lossy if its data unit is cut by the end of the data and a quantiser read is not 0, else unknown:
+// a data unit not cut but shorter than its subbands or slices may come from data shifted by a lost packet, its indexes are not trusted
+int8u File_Dirac::Compression_Mode_Get(bool IsCut)
+{
+    if (Quant_Indexes.Count || Quant_Indexes.Skip)
+        return (IsCut && Quant_Indexes.Mode==Dirac_CompressionMode_Lossy)?Dirac_CompressionMode_Lossy:Dirac_CompressionMode_Unknown;
+    return Quant_Indexes.Mode==Dirac_CompressionMode_None?(int8u)Dirac_CompressionMode_Unknown:Quant_Indexes.Mode;
 }
 
 //***************************************************************************

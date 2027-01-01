@@ -77,6 +77,7 @@ private :
     void Header_Parse();
     bool Header_Parser_QuickSearch();
     bool Header_Parser_Fill_Size();
+    bool Header_Parse_IsSliceWithoutContent(int8u start_code);
     bool Header_Parse_IsWaiting();
     void Data_Parse();
 

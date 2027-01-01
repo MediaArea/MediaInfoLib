@@ -269,6 +269,8 @@ static void InputFormat_Fill(input_format& ToFill)
 File_CineForm::File_CineForm()
 :File__Analyze()
 {
+    //Configuration
+    PacketMustAlwaysBeComplete=false;
 }
 
 
@@ -291,23 +293,23 @@ void File_CineForm::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_CineForm::Read_Buffer_Continue()
 {
-    input_format InputFormat;
-    InputFormat.InputFormat=0;
-    InputFormat.ColorSpace=ColorSpace_Unkn; // Does not really exist
-    InputFormat.Pattern=Pattern_Unk; // Does not really exist
-    InputFormat.ChannelCount=0;
-    InputFormat.BitsPerComponent=0;
-    int16u ImageWidth=0;
-    int16u ImageHeight=0;
-    int32u SampleFlags=(int32u)-1;
-    int16u EncodedFormat=0;
-    int16u PatternWidth=0;
-    int16u PatternHeight=0;
-    int16u InterlacedFlags=(int16u)-1;
-    int16u PixtureAspectRatioX=0;
-    int16u PixtureAspectRatioY=0;
+    if (!Packet_IsContinued)
+    {
+        Format=0;
+        ChannelCount=0;
+        BitsPerComponent=0;
+        ImageWidth=0;
+        ImageHeight=0;
+        SampleFlags=(int32u)-1;
+        EncodedFormat=0;
+        PatternWidth=0;
+        PatternHeight=0;
+        InterlacedFlags=(int16u)-1;
+        PixtureAspectRatioX=0;
+        PixtureAspectRatioY=0;
+    }
 
-    while (Element_Size-Element_Offset>=4)// && Mask!=Mask_Total)
+    while (Element_Offset+4<=Element_Size)// && Mask!=Mask_Total)
     {
         // Tag
         // 0x0000 - 0x1FFF: Tag-Value (2+2)
@@ -352,18 +354,18 @@ void File_CineForm::Read_Buffer_Continue()
                     for (int16u i=0; i<Value; i++)
                         Skip_B4(                                "Offset");
                     break;
-                case  12: InputFormat.ChannelCount=Value; break;
+                case  12: ChannelCount=Value; break;
                 case  20: ImageWidth=Value; break;
                 case  21: if (!ImageHeight) ImageHeight=Value; break; //CroppedHeight has priority
                 case  63: InterlacedFlags=Value; break;
                 case  68: SampleFlags=Value; break;
                 case  65: PixtureAspectRatioX=Value; break;
                 case  66: PixtureAspectRatioY=Value; break;
-                case  70: if (!InputFormat.BitsPerComponent) InputFormat.BitsPerComponent=Value; break; // BitsPerComponent has the priority
-                case  71: InputFormat.InputFormat=Value; break;
+                case  70: if (!BitsPerComponent) BitsPerComponent=Value; break; // BitsPerComponent has the priority
+                case  71: Format=Value; break;
                 case  84: EncodedFormat=Value; break;
                 case  85: ImageHeight=Value; break; //CroppedHeight
-                case 101: InputFormat.BitsPerComponent=Value; break;
+                case 101: BitsPerComponent=Value; break;
                 case 106: PatternWidth=Value; break;
                 case 107: PatternHeight=Value; break;
                 default:;
@@ -371,7 +373,26 @@ void File_CineForm::Read_Buffer_Continue()
         }
         Element_End0();
     }
+    if (Packet_RemainingSize && (Element_IsWaitingForMoreData() || (Element_IsOK() && Element_Offset+4<=Element_Size+Packet_RemainingSize)))
+    {
+        //The next tags are in the next parts of the packet, the data up to there is not kept
+        if (!Element_IsWaitingForMoreData())
+        {
+            Buffer_Offset+=(size_t)Element_Offset;
+            Element_Offset=0;
+            Element_WaitForMoreData();
+        }
+        return;
+    }
+    Packet_Skip();
     Element_Offset=Element_Size;
+
+    input_format InputFormat;
+    InputFormat.InputFormat=Format;
+    InputFormat.ColorSpace=ColorSpace_Unkn; // Does not really exist
+    InputFormat.Pattern=Pattern_Unk; // Does not really exist
+    InputFormat.ChannelCount=ChannelCount;
+    InputFormat.BitsPerComponent=BitsPerComponent;
 
     FILLING_BEGIN();
         Accept("CineForm");

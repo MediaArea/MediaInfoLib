@@ -17,6 +17,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
+#include "MediaInfo/Audio/Auro.h"
 #include <deque>
 #include <vector>
 //---------------------------------------------------------------------------
@@ -73,7 +74,8 @@ public :
 
 private :
     #if defined(MEDIAINFO_PCM_YES)
-    std::vector<int8u> Auro_Buffer;
+    Auro_Detector      Auro;
+    size_t             Auro_Size; //Size of the data already given to the detector
     bool               Auro_Detected;
     void               Auro_Detect();
     #endif

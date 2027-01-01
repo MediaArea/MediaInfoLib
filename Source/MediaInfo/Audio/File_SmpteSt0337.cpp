@@ -224,6 +224,7 @@ File_SmpteSt0337::File_SmpteSt0337()
     #endif // MEDIAINFO_EVENTS
     MustSynchronize=true;
     Buffer_TotalBytes_FirstSynched_Max=1024*1024;
+    PacketMustAlwaysBeComplete=false;
     PTS_DTS_Needed=true;
 
     // In
@@ -1965,7 +1966,12 @@ void File_SmpteSt0337::Data_Parse()
 
     FILLING_BEGIN();
         if (Frame_Count) // Ignore first GuardBand_Before
-            FrameSizes[(IsSub && !GuardBand_Before && !GuardBand_After)?Buffer_Size:(GuardBand_Before+Element_Size+GuardBand_After)]++;
+        {
+            auto Frame_Size=GuardBand_Before+Element_Size+GuardBand_After;
+            if (IsSub && !GuardBand_Before && !GuardBand_After && !Packet_IsContinued && !Packet_RemainingSize && Buffer_Size<Element_Size*2) // Only one burst in the block
+                Frame_Size=Buffer_Size;
+            FrameSizes[Frame_Size]++;
+        }
 
         Frame_Count++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)

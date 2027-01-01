@@ -147,6 +147,10 @@ File_ProRes::File_ProRes()
     //Configuration
     ParserName="ProRes";
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
+
+    //Temp
+    PictureNumber=0;
 }
 
 //***************************************************************************
@@ -210,10 +214,19 @@ void File_ProRes::Read_Buffer_Continue()
         return;
 
     //Parsing
-    int32u  Name, creatorID;
-    int16u  hdrSize, version, frameWidth, frameHeight;
-    int8u   chrominance_factor{}, frame_type{}, primaries{}, transf_func{}, colorMatrix{}, alpha_info{};
-    bool    IsOk=true, luma, chroma;
+    if (!Packet_IsContinued)
+        PictureNumber=0;
+    if (!PictureNumber)
+    {
+    int16u  hdrSize;
+    bool    luma, chroma;
+    chrominance_factor=0;
+    frame_type=0;
+    primaries=0;
+    transf_func=0;
+    colorMatrix=0;
+    alpha_info=0;
+    IsOk=true;
     Element_Begin1("Header");
         Skip_B4(                                                "Size");
         Get_C4 (Name,                                           "Name");
@@ -259,10 +272,28 @@ void File_ProRes::Read_Buffer_Continue()
     Element_End();
     if (Name==0x69637066 && Element_Offset!=8+(int32u)hdrSize) // Coherency test icpf
         IsOk=false;
+    }
     if (Name==0x69637066) // icpf
     {
-    for (int8u PictureNumber=0; PictureNumber<(frame_type?2:1); PictureNumber++)
+    for (; PictureNumber<(frame_type?2:1); PictureNumber++)
     {
+        if (PictureNumber && Packet_RemainingSize)
+        {
+            if (!Trusted_Get())
+            {
+                Packet_Skip();
+                return;
+            }
+            if (Element_Offset>Element_Size)
+                return; //The header of the second picture is after the slices of the first one, the next data is from there
+
+            //The data before this picture is no more needed
+            Buffer_Offset+=(size_t)Element_Offset;
+            Element_Size-=Element_Offset;
+            Element_Offset=0;
+            if (Packet_Wait(8))
+                return;
+        }
         Element_Begin1("Picture layout");
             int16u total_slices;
             vector<int16u> slices_size;
@@ -273,6 +304,7 @@ void File_ProRes::Read_Buffer_Continue()
                 Get_B1 (pic_hdr_size,                               "pic_hdr_size");
                 if (pic_hdr_size<64)
                 {
+                    Packet_Skip();
                     Trusted_IsNot("pic_hdr_size");
                     Element_End();
                     Element_End();
@@ -282,6 +314,7 @@ void File_ProRes::Read_Buffer_Continue()
                 Get_B4 (pic_data_size,                              "pic_data_size");
                 if (pic_data_size<8)
                 {
+                    Packet_Skip();
                     Trusted_IsNot("pic_data_size");
                     Element_End();
                     Element_End();
@@ -296,6 +329,11 @@ void File_ProRes::Read_Buffer_Continue()
                 if (Element_Offset<pic_hdr_End)
                     Skip_XX(pic_hdr_End-Element_Offset,             "Unknown");
             Element_End();
+            if (Packet_Wait(total_slices*sizeof(int16u)))
+            {
+                Element_End();
+                return;
+            }
             Element_Begin1("Slice index table");
                 for (int16u Pos=0; Pos<total_slices; Pos++)
                 {
@@ -313,6 +351,10 @@ void File_ProRes::Read_Buffer_Continue()
         Element_End();
     }
     }
+    if (Packet_RemainingSize)
+        Packet_Skip(); //Slices and what is after them
+    else
+    {
     bool IsZeroes=true;
     for (size_t Pos=(size_t)Element_Offset; Pos<(size_t)Element_Size; Pos++)
         if (Buffer[Buffer_Offset+Pos])
@@ -321,6 +363,7 @@ void File_ProRes::Read_Buffer_Continue()
             break;
         }
     Skip_XX(Element_Size-Element_Offset,                        IsZeroes?"Zeroes":"Unknown");
+    }
 
     FILLING_BEGIN();
         if (IsOk && (Name==0x69637066 || Name==0x70727266) && !Status[IsAccepted]) //icpf (all but RAW) & prrf (RAW)

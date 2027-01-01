@@ -38,6 +38,12 @@ namespace MediaInfoLib
 {
 
 //***************************************************************************
+// Constants
+//***************************************************************************
+
+static const size_t Chunk_Size=64*1024;
+
+//***************************************************************************
 // Constructor/Destructor
 //***************************************************************************
 
@@ -56,6 +62,7 @@ File_ChannelSplitting::File_ChannelSplitting()
         Trace_Layers_Update(0); //Container1
     #endif //MEDIAINFO_TRACE
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     BitDepth=0;
@@ -66,6 +73,7 @@ File_ChannelSplitting::File_ChannelSplitting()
     Channel_Total=1;
 
     //Temp
+    FrameInfo_IsSent=false;
     Samples_Count=0;
 }
 
@@ -296,58 +304,52 @@ void File_ChannelSplitting::Read_Buffer_Continue()
     if (!Common)
         return;
 
-    //Size of buffer
-    for (int c=0; c<2; c++)
-        for (size_t i=0; i<Common->SplittedChannels[c].size(); i++)
-        {
-            common::channel* SplittedChannel=Common->SplittedChannels[c][i];
-
-            if (Buffer_Size/Common->SplittedChannels[c].size()>SplittedChannel->Buffer_Size_Max)
-                SplittedChannel->resize(Buffer_Size/Common->SplittedChannels[c].size());
-            SplittedChannel->Buffer_Size=0;
-        }
-
-    //Copying to splitted channels
+    const size_t BytesPerFrame=Channel_Total*(BitDepth/8);
+    const size_t Frame_Count_Total=Buffer_Size/BytesPerFrame;
+    Samples_Count+=Frame_Count_Total;
     Buffer_Offset=0;
-    bool OddChannelCount=Channel_Total&1;
-    size_t PairCount=Channel_Total/2;
-    size_t BytesPerSample=BitDepth/8;
-    size_t BytesToCopy=Channel_Total*BytesPerSample;
-    vector<common::channel*>& SplittedChannels0=Common->SplittedChannels[0];
-    vector<common::channel*>& SplittedChannels1=Common->SplittedChannels[1];
+    Skip_XX(Frame_Count_Total*BytesPerFrame,                    "Channel grouping data");
+    Element_Offset=0;
 
-    size_t Frame_Count_ToCopy=Buffer_Size/BytesToCopy;
-    Samples_Count+=Frame_Count_ToCopy;
-    for (size_t i=0; i<PairCount; i++)
+    //Parsing by chunks, for limiting the size of the buffers of the channels
+    size_t Frame_Count_Max=Chunk_Size/BytesPerFrame;
+    #if MEDIAINFO_TRACE
+        if (Config_Trace_Level) //The trace shows the block as a whole
+            Frame_Count_Max=Frame_Count_Total;
+    #endif //MEDIAINFO_TRACE
+    #if MEDIAINFO_DEMUX
+        if (Config_Demux) //The block is sent as a whole
+            Frame_Count_Max=Frame_Count_Total;
+    #endif //MEDIAINFO_DEMUX
+    if (!Packet_IsContinued)
+        FrameInfo_IsSent=false;
+    const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
+    size_t Frame_Pos=0;
+    do
     {
-        common::channel* SplittedChannel00=SplittedChannels0[i*2];
-        common::channel* SplittedChannel01=SplittedChannels0[i*2+1];
-        common::channel* SplittedChannel1= SplittedChannels1[i];
-
-        // Copy first channel data, second channel data, and both (interleaved with paired channel)
-        const int8u* Source=Buffer+i*2*BytesPerSample;
-        switch (BytesPerSample)
-        {
-            case 2 : ChannelSplitting_Copy<2>(Source, Frame_Count_ToCopy, BytesToCopy, SplittedChannel00, SplittedChannel01, SplittedChannel1); break;
-            case 3 : ChannelSplitting_Copy<3>(Source, Frame_Count_ToCopy, BytesToCopy, SplittedChannel00, SplittedChannel01, SplittedChannel1); break;
-            default: ChannelSplitting_Copy<4>(Source, Frame_Count_ToCopy, BytesToCopy, SplittedChannel00, SplittedChannel01, SplittedChannel1); break;
-        }
+        const size_t Frame_Count_ToCopy=Frame_Count_Total-Frame_Pos<Frame_Count_Max?(Frame_Count_Total-Frame_Pos):Frame_Count_Max;
+        Buffer_Offset=Frame_Pos*BytesPerFrame;
+        Channels_Copy(Frame_Count_ToCopy);
+        Frame_Pos+=Frame_Count_ToCopy;
+        if (FrameInfo_IsSent)
+            Frame_Count_NotParsedIncluded=(int64u)-1; //The parsers go on with their own count
+        else
+            FrameInfo_Send();
+        AllFilled=true;
+        AllFinished=true;
+        SplittedChannels_c=0;
+        SplittedChannels_i=0;
+        Read_Buffer_Continue_Parse(Frame_Pos>=Frame_Count_Total && !Packet_RemainingSize);
+        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
     }
-    if (OddChannelCount)
-    {
-        common::channel* SplittedChannel00=SplittedChannels0[Channel_Total-1];
-        const int8u* Source=Buffer+PairCount*2*BytesPerSample;
-        int8u* Dest=SplittedChannel00->Buffer+SplittedChannel00->Buffer_Size;
-        for (size_t f=0; f<Frame_Count_ToCopy; f++)
-        {
-            std::memcpy(Dest, Source, BytesPerSample);
-            Dest+=BytesPerSample;
-            Source+=BytesToCopy;
-        }
-        SplittedChannel00->Buffer_Size+=Frame_Count_ToCopy*BytesPerSample;
-    }
-    Buffer_Offset=Frame_Count_ToCopy*BytesToCopy;
+    while (Frame_Pos<Frame_Count_Total);
+    Buffer_Offset=Frame_Count_Total*BytesPerFrame;
+    Element_WaitForMoreData();
+}
 
+//---------------------------------------------------------------------------
+void File_ChannelSplitting::FrameInfo_Send()
+{
     for (int c=0; c<2; c++)
         for (size_t i=0; i<Common->SplittedChannels[c].size(); i++)
         {
@@ -362,20 +364,64 @@ void File_ChannelSplitting::Read_Buffer_Continue()
             }
         }
     FrameInfo=frame_info();
-    AllFilled=true;
-    AllFinished=true;
-    SplittedChannels_c=0;
-    SplittedChannels_i=0;
-    size_t ContentSize=Buffer_Offset;
-    Buffer_Offset=0;
-    Skip_XX(ContentSize,                                        "Channel grouping data");
-    Element_Offset=0;
-    Read_Buffer_Continue_Parse();
-    Buffer_Offset=ContentSize;
-    Element_WaitForMoreData();
+    FrameInfo_IsSent=true;
 }
 
-void File_ChannelSplitting::Read_Buffer_Continue_Parse()
+//---------------------------------------------------------------------------
+// From Buffer_Offset
+void File_ChannelSplitting::Channels_Copy(size_t Frame_Count_ToCopy)
+{
+    //Size of buffer
+    bool OddChannelCount=Channel_Total&1;
+    size_t PairCount=Channel_Total/2;
+    size_t BytesPerSample=BitDepth/8;
+    size_t BytesToCopy=Channel_Total*BytesPerSample;
+    for (int c=0; c<2; c++)
+        for (size_t i=0; i<Common->SplittedChannels[c].size(); i++)
+        {
+            common::channel* SplittedChannel=Common->SplittedChannels[c][i];
+
+            if (Frame_Count_ToCopy*BytesPerSample*(1+c)>SplittedChannel->Buffer_Size_Max)
+                SplittedChannel->resize(Frame_Count_ToCopy*BytesPerSample*(1+c));
+            SplittedChannel->Buffer_Size=0;
+        }
+
+    //Copying to splitted channels
+    vector<common::channel*>& SplittedChannels0=Common->SplittedChannels[0];
+    vector<common::channel*>& SplittedChannels1=Common->SplittedChannels[1];
+    for (size_t i=0; i<PairCount; i++)
+    {
+        common::channel* SplittedChannel00=SplittedChannels0[i*2];
+        common::channel* SplittedChannel01=SplittedChannels0[i*2+1];
+        common::channel* SplittedChannel1= SplittedChannels1[i];
+
+        // Copy first channel data, second channel data, and both (interleaved with paired channel)
+        const int8u* Source=Buffer+Buffer_Offset+i*2*BytesPerSample;
+        switch (BytesPerSample)
+        {
+            case 2 : ChannelSplitting_Copy<2>(Source, Frame_Count_ToCopy, BytesToCopy, SplittedChannel00, SplittedChannel01, SplittedChannel1); break;
+            case 3 : ChannelSplitting_Copy<3>(Source, Frame_Count_ToCopy, BytesToCopy, SplittedChannel00, SplittedChannel01, SplittedChannel1); break;
+            default: ChannelSplitting_Copy<4>(Source, Frame_Count_ToCopy, BytesToCopy, SplittedChannel00, SplittedChannel01, SplittedChannel1); break;
+        }
+    }
+    if (OddChannelCount)
+    {
+        common::channel* SplittedChannel00=SplittedChannels0[Channel_Total-1];
+        const int8u* Source=Buffer+Buffer_Offset+PairCount*2*BytesPerSample;
+        int8u* Dest=SplittedChannel00->Buffer+SplittedChannel00->Buffer_Size;
+        for (size_t f=0; f<Frame_Count_ToCopy; f++)
+        {
+            std::memcpy(Dest, Source, BytesPerSample);
+            Dest+=BytesPerSample;
+            Source+=BytesToCopy;
+        }
+        SplittedChannel00->Buffer_Size+=Frame_Count_ToCopy*BytesPerSample;
+    }
+}
+
+//---------------------------------------------------------------------------
+// IsBlockEnd: false if there is more data in the block, the status of the parsers is tested only at its end
+void File_ChannelSplitting::Read_Buffer_Continue_Parse(bool IsBlockEnd)
 {
     for (; SplittedChannels_c<2; SplittedChannels_c++)
     {
@@ -423,6 +469,8 @@ void File_ChannelSplitting::Read_Buffer_Continue_Parse()
                     }
                 }
             }
+            if (!IsBlockEnd)
+                continue;
             if (!Status[IsAccepted] && !SplittedChannel->IsPcm && SplittedChannel->Parsers.size()==1 && SplittedChannel->Parsers[0]->Status[IsAccepted])
                 Accept();
 
@@ -445,6 +493,8 @@ void File_ChannelSplitting::Read_Buffer_Continue_Parse()
         }
         SplittedChannels_i=0;
     }
+    if (!IsBlockEnd)
+        return;
     Frame_Count++;
     if (!Status[IsFilled] && AllFilled)
         Fill();

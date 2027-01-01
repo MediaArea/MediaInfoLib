@@ -186,6 +186,7 @@ void File_Ivf::FileHeader_Parse()
     if (MI) {
         MI->FrameIsAlwaysComplete = true;
         Open_Buffer_Init(MI.get());
+        DataMustAlwaysBeComplete = false; //The end of a big frame is not waited for
     }
     else {
         //No more need data
@@ -209,7 +210,20 @@ void File_Ivf::Header_Parse()
 //---------------------------------------------------------------------------
 void File_Ivf::Data_Parse()
 {
+    if (!Packet_IsReady(MI.get()))
+        return;
+    if (!Element_IsComplete_Get())
+    {
+        Packet_Parse(MI.get(), File_Offset+Buffer_Offset+Element_TotalSize_Get());
+        return;
+    }
     Open_Buffer_Continue(MI.get());
+    Packet_Parse_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Ivf::Packet_Parse_End()
+{
     if (MI->Status[IsFinished])
         Finish();
 }

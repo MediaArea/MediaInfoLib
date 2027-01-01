@@ -49,6 +49,8 @@ File_Vp8::File_Vp8()
         Trace_Layers_Update(8); //Stream
     #endif //MEDIAINFO_TRACE
 
+    PacketMustAlwaysBeComplete=false;
+
     //In
     Frame_Count_Valid=1;
     StreamKind=Stream_Video;
@@ -91,6 +93,8 @@ void File_Vp8::Streams_Finish()
 //---------------------------------------------------------------------------
 void File_Vp8::Read_Buffer_Continue()
 {
+    Packet_Skip(); //Only the first bytes are needed
+
     BS_Begin_LE(); //VP8 bitstream is Little Endian
     bool frame_type;
     Get_TB (    frame_type,                                     "frame type");

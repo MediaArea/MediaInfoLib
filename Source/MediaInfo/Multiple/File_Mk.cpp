@@ -2189,14 +2189,21 @@ void File_Mk::Header_Parse()
 
     if ((Name==Elements::Segment_Cluster_BlockGroup_Block || Name==Elements::Segment_Cluster_SimpleBlock) && Buffer_Offset+Element_Offset+Size>Buffer_Size && File_Offset+Buffer_Offset+Element_Offset+Size<=File_Size && File_Buffer_Size_Hint_Pointer) //Not for a block going past the end of the file, the missing bytes never come
     {
-        int64u Buffer_Size_Target = (size_t)(Buffer_Offset + Element_Offset + Size - Buffer_Size + Element_Offset); //+Element_Offset for next packet header
+        const int64u Size_Needed = Segment_Cluster_BlockGroup_Block_NeededSize_Get(Size);
+        if (Buffer_Offset + Element_Offset + Size_Needed > Buffer_Size)
+        {
+            if (Size_Needed >= Size)
+            {
+                int64u Buffer_Size_Target = (size_t)(Buffer_Offset + Element_Offset + Size - Buffer_Size + Element_Offset); //+Element_Offset for next packet header
 
-        if (Buffer_Size_Target<128 * 1024)
-            Buffer_Size_Target = 128 * 1024;
-        (*File_Buffer_Size_Hint_Pointer) = (size_t)Buffer_Size_Target;
+                if (Buffer_Size_Target<128 * 1024)
+                    Buffer_Size_Target = 128 * 1024;
+                (*File_Buffer_Size_Hint_Pointer) = (size_t)Buffer_Size_Target;
+            }
 
-        Element_WaitForMoreData();
-        return;
+            Element_WaitForMoreData();
+            return;
+        }
     }
 
     //Incoherencies
@@ -2248,6 +2255,14 @@ void File_Mk::Header_Parse()
         SegmentTrack_Offset_End=0;
         return;
     }
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Element_IsTruncated(size_t Level)
+{
+    File__Analyze::Element_IsTruncated(Level);
+    if (Level==1)
+        IsTruncated(Element[Level].Next, true, "Matroska", Element[Level].Begin);
 }
 
 //---------------------------------------------------------------------------
@@ -2742,8 +2757,20 @@ void File_Mk::Data_Parse()
             break;
     DATA_END
 
+    Data_Parse_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Data_Parse_End()
+{
+    if (Packet_IsInProgress())
+        Element_Offset=Element_Size; //All the data in the buffer is sent to the parsers
+
     if (!Element_IsWaitingForMoreData() && !CRC32Compute.empty())
         CRC32_Check();
+
+    if (Packet_IsInProgress())
+        return; //Not yet at the end of the block
 
     if (IsParsingSegmentTrack_SeekBackTo && File_Offset+Buffer_Offset+Element_Offset==SegmentTrack_Offset_End) //TODO: implement check at end of an element
     {
@@ -2778,6 +2805,41 @@ void File_Mk::Data_Parse()
             JumpTo(Segment_Seeks_RunBegin!=(int64u)-1?Segment_Seeks_RunBegin:Segment_Offset_End);
         }
     }
+}
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Mk::Packet_Parse_Continue(const int8u* ToAdd, size_t ToAdd_Size)
+{
+    File__Analyze::Packet_Parse_Continue(ToAdd, ToAdd_Size);
+
+    if (!CRC32Compute.empty())
+    {
+        //CRC-32 of the upper elements
+        Buffer=ToAdd;
+        Buffer_Size=ToAdd_Size;
+        Element_Size=ToAdd_Size;
+        CRC32_Check();
+        Buffer_Size=0;
+        Element_Size=0;
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Packet_Parse_End()
+{
+    #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+        stream& streamItem=Stream[TrackNumber];
+        for (size_t Pos=0; Pos<streamItem.Parsers_HiddenInPcm.size(); Pos++)
+            if (Pcm_HiddenParsers_Parsed(streamItem, Pos))
+                break;
+    #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+    Segment_Cluster_BlockGroup_Block_Lace_End();
+    Element_ThisIsAList(); //Same as for a block not parsed in parts
+    Data_Parse_End();
 }
 
 //***************************************************************************
@@ -3456,7 +3518,7 @@ void File_Mk::Segment_Cluster_BlockGroup()
 //---------------------------------------------------------------------------
 void File_Mk::Segment_Cluster_BlockGroup_Block()
 {
-    if (!Element_IsComplete_Get())
+    if (!Element_IsComplete_Get() && Segment_Cluster_BlockGroup_Block_NeededSize_Get(Element_TotalSize_Get())>Element_Size)
     {
         Element_WaitForMoreData();
         return;
@@ -3491,7 +3553,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
         Blocks.FrameCount++;
         if ((Header[2]&0x06) && Element_Offset+4<=Element_Size) //Lacing
             Blocks.FrameCount+=Header[3]; //Frame count minus 1
-        Blocks.Size+=Element_Size-(Element_Offset+3)+Segment_Cluster_BlockGroup_BlockAdditions_Size;
+        Blocks.Size+=Element_TotalSize_Get()-(Element_Offset+3)+Segment_Cluster_BlockGroup_BlockAdditions_Size;
         Segment_Cluster_BlockGroup_BlockAdditions_Size=0;
     }
     if (streamItem.Searching_Payload || streamItem.Searching_TimeStamps || streamItem.Searching_TimeStamp_Start || streamItem.TimeCode_Start==stream::TimeCode_None || !streamItem.BlockAdditions.empty()) //First time stamp also of tracks without parser (e.g. subtitles), for their delay
@@ -3624,7 +3686,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
     }
     else
     {
-        Laces.push_back(Element_Size-Element_Offset);
+        Laces.push_back(Element_TotalSize_Get()-Element_Offset);
     }
 
     //Block additions before the block, parsed now that their track and time stamp are known
@@ -3658,16 +3720,49 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
 }
 
 //---------------------------------------------------------------------------
+//Size of the start of the block to have in the buffer before parsing it, smaller than the block if its frame can be parsed in parts
+int64u File_Mk::Segment_Cluster_BlockGroup_Block_NeededSize_Get(int64u Size)
+{
+    const int64u Begin=File_Offset+Buffer_Offset+Element_Offset;
+    const int64u End=Begin+Size;
+    const int64u Size_Needed=Packet_NeededSize_Get(NULL, Begin, End);
+    if (Size_Needed>=Size || Begin+Size_Needed>File_Offset+Buffer_Size)
+        return Size_Needed;
+
+    //Track number, time code, flags
+    const int8u* Block=Buffer+Buffer_Offset+(size_t)Element_Offset;
+    size_t TrackNumber_Size=1;
+    while (TrackNumber_Size<8 && !(Block[0]&(0x80>>(TrackNumber_Size-1))))
+        TrackNumber_Size++;
+    int64u Number=Block[0]&(0x7F>>(TrackNumber_Size-1));
+    for (size_t Pos=1; Pos<TrackNumber_Size; Pos++)
+        Number=(Number<<8)|Block[Pos];
+    const auto Item=Stream.find(Number);
+    if (Item==Stream.end() || !Item->second.Searching_Payload)
+        return Size_Needed; //The frames are skipped
+    const auto& streamItem=Item->second;
+    if ((Block[TrackNumber_Size+2]&0x06) || streamItem.ContentCompAlgo==3)
+        return Size; //Several frames, or frame with bytes not in the file
+    if (streamItem.Parsers_HiddenInPcm.empty())
+        return Packet_NeededSize_Get(streamItem.Parser, Begin, End);
+    auto Parsers=streamItem.Parsers_HiddenInPcm;
+    Parsers.push_back(streamItem.Parser);
+    return Packet_NeededSize_Get(Parsers, Begin, End);
+}
+
+//---------------------------------------------------------------------------
 void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
 {
     stream& streamItem=Stream[TrackNumber];
-    #if MEDIAINFO_TRACE
-        const size_t Trace_Block_Count=streamItem.Trace_Segment_Cluster_Block_Count; //Copy, a finish during the parsing of the lace deletes the streams
-    #endif // MEDIAINFO_TRACE
 
     //Content compression
     if (streamItem.ContentCompAlgo!=(int32u)-1 && streamItem.ContentCompAlgo!=3)
         streamItem.Searching_Payload=false; //Unsupported
+
+    //Block parsed in parts, no jump in it if there is a CRC-32 to compute
+    const bool IsComplete=Element_IsComplete_Get();
+    const int64u End=File_Offset+Buffer_Offset+Element_TotalSize_Get();
+    Packet_MustBeRead=std::any_of(CRC32Compute.begin(), CRC32Compute.end(), [](const crc32& Item) {return Item.UpTo;});
 
     if (streamItem.Searching_Payload && streamItem.Parser)
     {
@@ -3727,12 +3822,57 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             if (Aac_IsCut)
                 ((File_Aac*)streamItem.Parser)->Frame_IsCut=true;
         #endif //MEDIAINFO_AAC_YES
+        if (!IsComplete)
+        {
+            #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+                Pcm_HiddenParsers_Continue(streamItem, End);
+            #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
+            Packet_Parse(streamItem.Parser, End);
+            return;
+        }
         #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
             if (Pcm_HiddenParsers_Continue(streamItem))
                 Element_Offset=Element_Size;
             else
         #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
             Open_Buffer_Continue(streamItem.Parser, (size_t)(Element_Size-Element_Offset));
+        #if defined(MEDIAINFO_AAC_YES)
+            if (Aac_IsCut)
+                ((File_Aac*)streamItem.Parser)->Frame_IsCut=false;
+        #endif //MEDIAINFO_AAC_YES
+
+        if (Save_Buffer!=Buffer)
+        {
+            //We must change the buffer for keeping out
+            Element_Offset=Save_Element_Size;
+            Element_Size=Save_Element_Size;
+            File_Offset=Save_File_Offset;
+            Buffer_Offset=Save_Buffer_Offset;
+            Buffer_Size=Save_Buffer_Size;
+            delete[] Buffer; Buffer=Save_Buffer;
+        }
+    }
+    else if (!IsComplete)
+    {
+        Packet_Parse(NULL, End);
+        return;
+    }
+    else
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
+
+    Segment_Cluster_BlockGroup_Block_Lace_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Segment_Cluster_BlockGroup_Block_Lace_End()
+{
+    stream& streamItem=Stream[TrackNumber];
+    #if MEDIAINFO_TRACE
+        const size_t Trace_Block_Count=streamItem.Trace_Segment_Cluster_Block_Count; //Copy, a finish during the parsing of the lace deletes the streams
+    #endif // MEDIAINFO_TRACE
+
+    if (streamItem.Searching_Payload && streamItem.Parser)
+    {
         if (streamItem.StreamKind==Stream_Video && streamItem.Parser->Frame_Count_InThisBlock)
         {
             if (streamItem.Parser->Field_Count_InThisBlock==1)
@@ -3740,10 +3880,6 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             else
                 streamItem.Field_Count_InThisBlock_Other++;
         }
-        #if defined(MEDIAINFO_AAC_YES)
-            if (Aac_IsCut)
-                ((File_Aac*)streamItem.Parser)->Frame_IsCut=false;
-        #endif //MEDIAINFO_AAC_YES
         if (streamItem.Parser->Status[IsFinished]
             || (streamItem.PacketCount>=300 && Config->ParseSpeed<1.0 && (Probe_IsRunning || !streamItem.Parser->MustExtendParsingDuration)) //Up to the end of the first pass for some substreams difficult to detect (e.g. captions)
             || (streamItem.PacketCount>=3 && Config->ParseSpeed==0)
@@ -3766,20 +3902,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block_Lace()
             if (Config->Demux_EventWasSent && Config->Demux_Unpacketize_Get())
                 Demux_EventWasSent=Element_Code;
         #endif //MEDIAINFO_DEMUX
-
-        if (Save_Buffer!=Buffer)
-        {
-            //We must change the buffer for keeping out
-            Element_Offset=Save_Element_Size;
-            Element_Size=Save_Element_Size;
-            File_Offset=Save_File_Offset;
-            Buffer_Offset=Save_Buffer_Offset;
-            Buffer_Size=Save_Buffer_Size;
-            delete[] Buffer; Buffer=Save_Buffer;
-        }
     }
-    else
-        Skip_XX(Element_Size-Element_Offset,                    "Data");
 
     //Filling
     Frame_Count++;
@@ -6512,38 +6635,58 @@ void File_Mk::Pcm_HiddenParsers_Create(int64u ID, stream& streamItem)
 }
 
 //---------------------------------------------------------------------------
+// End: offset in the file of the end of the block if it is parsed in parts, the result of the parsing is then checked at its end
 // Returns true if the parser of the track is now the one of the hidden stream, the block being already parsed by it
-bool File_Mk::Pcm_HiddenParsers_Continue(stream& streamItem)
+bool File_Mk::Pcm_HiddenParsers_Continue(stream& streamItem, int64u End)
 {
     auto& Parsers=streamItem.Parsers_HiddenInPcm;
+    if (streamItem.Parser->Status[IsAccepted]) //PCM
+    {
+        for (const auto Parser : Parsers)
+            delete Parser;
+        Parsers.clear();
+        return false;
+    }
+
     const auto Frame_Count_NotParsedIncluded_Save=Frame_Count_NotParsedIncluded;
-    for (size_t Pos=0; Pos<Parsers.size() && !streamItem.Parser->Status[IsAccepted];)
+    for (size_t Pos=0; Pos<Parsers.size(); Pos++)
     {
         auto Parser=Parsers[Pos];
         Parser->FrameInfo.PTS=FrameInfo.PTS;
         if (Frame_Count_NotParsedIncluded)
             Frame_Count_NotParsedIncluded=Parser->Frame_Count_NotParsedIncluded;
-        Open_Buffer_Continue(Parser, Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
-        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
-        if (Parser->Status[IsAccepted])
-            std::swap(streamItem.Parser, Parsers[Pos]);
-        else if (Parser->Status[IsFinished])
-        {
-            delete Parser;
-            Parsers.erase(Parsers.begin()+Pos);
-        }
+        if (End)
+            Packet_Parse(Parser, End);
         else
-            Pos++;
+            Open_Buffer_Continue(Parser, Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
+        Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Save;
+        if (!End && Pcm_HiddenParsers_Parsed(streamItem, Pos))
+            return true;
     }
-    if (Parsers.empty() || !streamItem.Parser->Status[IsAccepted])
-        return false;
+    return false;
+}
 
-    //Hidden stream found, or PCM
-    for (const auto Parser : Parsers)
-        delete Parser;
-    Parsers.clear();
-    streamItem.Parser_IsHiddenInPcm=streamItem.Parser->ParserName!="PCM";
-    return streamItem.Parser_IsHiddenInPcm;
+//---------------------------------------------------------------------------
+// Returns true if this hidden parser has accepted the stream, it is then the parser of the track
+bool File_Mk::Pcm_HiddenParsers_Parsed(stream& streamItem, size_t &Pos)
+{
+    auto& Parsers=streamItem.Parsers_HiddenInPcm;
+    if (Parsers[Pos]->Status[IsAccepted])
+    {
+        std::swap(streamItem.Parser, Parsers[Pos]);
+        for (const auto Parser : Parsers)
+            delete Parser;
+        Parsers.clear();
+        streamItem.Parser_IsHiddenInPcm=true;
+        return true;
+    }
+    if (Parsers[Pos]->Status[IsFinished])
+    {
+        delete Parsers[Pos];
+        Parsers.erase(Parsers.begin()+Pos);
+        Pos--;
+    }
+    return false;
 }
 #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
 

@@ -164,6 +164,7 @@ File_Av1::File_Av1()
         Trace_Layers_Update(8); //Stream
     #endif //MEDIAINFO_TRACE
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     Frame_Count_Valid=0;
@@ -429,6 +430,7 @@ void File_Av1::Header_Parse()
             return;
         }
     }
+    DataMustAlwaysBeComplete = true;
     BS_Begin();
     Mark_0 ();
     Get_S1 ( 4, obu_type,                                       "obu_type");
@@ -456,18 +458,34 @@ void File_Av1::Header_Parse()
     else if (IsAnnexB) {
     }
     else if (FrameIsAlwaysComplete) {
-        obu_size = Element_Size;
+        obu_size = Packet_Element_Size_Get();
     }
     else {
         Trusted_IsNot("obu_size");
     }
 
-    if (FrameIsAlwaysComplete && (Element_IsWaitingForMoreData() || obu_size>Element_Size))
+    if (Element_IsWaitingForMoreData() && Packet_RemainingSize)
+        return; //The header is partly in the next part of the packet
+    if (FrameIsAlwaysComplete && (Element_IsWaitingForMoreData() || obu_size>Packet_Element_Size_Get()))
     {
         // Trashing the remaining bytes, as the the frame is always complete so remaining bytes should not be prepending the next frame
         Buffer_Offset=Buffer_Size;
         Element_Offset=0;
+        if (Packet_RemainingSize) {
+            Reject(); // If not yet accepted, as for a complete packet
+            Packet_Skip();
+        }
         return;
+    }
+    if (!IsAnnexB && obu_size > Element_Size && (obu_type == 0x4 || obu_type == 0x6 || obu_type == 0xF)) { // tile_group, frame, padding
+        // Not parsed after the frame header
+        const int64u Begin = File_Offset + Buffer_Offset;
+        const int64u NeededSize = Packet_RemainingSize ? (Element_Offset + Element_Head_Size) : Packet_NeededSize_Get(NULL, Begin, Begin + obu_size);
+        if (NeededSize < obu_size && NeededSize > Element_Size) {
+            Element_WaitForMoreData();
+            return;
+        }
+        DataMustAlwaysBeComplete = NeededSize >= obu_size;
     }
 
     FILLING_BEGIN();
@@ -500,6 +518,21 @@ void File_Av1::Data_Parse()
 
     if (!Status[IsAccepted] && Frame_Count && !IsSub && File_Offset + Buffer_Offset + Element_TotalSize_Get() >= File_Size) {
         Accept();
+    }
+    if (!DataMustAlwaysBeComplete && !Packet_RemainingSize && !Status[IsFinished]) {
+        Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get()); // Raw stream, the content after the frame header is not needed
+    }
+}
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Av1::Packet_Parse_End()
+{
+    if (!Status[IsAccepted] && Frame_Count && File_Offset + Buffer_Offset >= File_Size) {
+        Accept(); // Last frame, the size of the file was unknown at its start
     }
 }
 

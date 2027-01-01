@@ -39,6 +39,21 @@ private :
     //Buffer - Global
     void Read_Buffer_OutOfBand();
     void Read_Buffer_Continue ();
+
+    //Temp - Frame header
+    int32u  Name;
+    int32u  creatorID;
+    int16u  version;
+    int16u  frameWidth;
+    int16u  frameHeight;
+    int8u   chrominance_factor;
+    int8u   frame_type;
+    int8u   primaries;
+    int8u   transf_func;
+    int8u   colorMatrix;
+    int8u   alpha_info;
+    bool    IsOk;
+    int8u   PictureNumber; //Next picture to parse in the frame, 0 if the frame header is not yet parsed
 };
 
 } //NameSpace

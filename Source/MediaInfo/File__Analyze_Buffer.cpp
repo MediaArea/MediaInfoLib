@@ -1981,7 +1981,8 @@ void File__Analyze::Skip_PA(const char* Name)
 //---------------------------------------------------------------------------
 void File__Analyze::Skip_XX(int64u Bytes, const char* Name)
 {
-    if (Element_Offset+Bytes!=Element_TotalSize_Get()) //Exception for seek to end of the element
+    if (Element_Offset+Bytes!=Element_TotalSize_Get() //Exception for seek to end of the element
+     && (!Packet_RemainingSize || Element_Offset>Packet_Element_Size_Get() || Bytes>Packet_Element_Size_Get()-Element_Offset)) //Exception for the next parts of the packet
     {
         INTEGRITY_SIZE_ATLEAST(Bytes);
     }

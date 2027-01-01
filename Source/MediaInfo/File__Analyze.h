@@ -130,6 +130,7 @@ public :
     void    Open_Buffer_Continue    (File__Analyze* Sub, const int8u* Buffer, size_t Buffer_Size, bool IsNewPacket=true, float64 Ratio=1.0);
     void    Open_Buffer_Continue    (File__Analyze* Sub, size_t Buffer_Size) {if (Element_Offset+Buffer_Size<=Element_Size) Open_Buffer_Continue(Sub, Buffer+Buffer_Offset+(size_t)Element_Offset, Buffer_Size); Element_Offset+=Buffer_Size;}
     void    Open_Buffer_Continue    (File__Analyze* Sub) {if (Element_Offset<=Element_Size) Open_Buffer_Continue(Sub, Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset)); Element_Offset=Element_Size;}
+    int64u  Open_Buffer_Position_Get() {return File_Offset+Buffer_Temp_Size;} //Position of the next data
     void    Open_Buffer_Position_Set(int64u File_Offset);
     void    Open_Buffer_Size_Set    (int64u File_Size);
     void    Open_Buffer_CheckFileModifications();
@@ -281,6 +282,7 @@ public :
     bool   Synched;                    //Data is synched
     bool   UnSynched_IsNotJunk;        //Data is actually synched
     bool   MustExtendParsingDuration;  //Data has some substreams difficult to detect (e.g. captions), must wait a bit before final filling
+    virtual int64u Frame_Count_Ended_Get() const {return Element_IsCut?Element_IsCut_Frame_Count:Frame_Count;} //Without the last frame if it is counted before the reception of its end
 
 protected :
     //***************************************************************************
@@ -323,6 +325,7 @@ protected :
     void Read_Buffer_Unsynched_OneFramePerFile ();
     virtual void Read_Buffer_Finalize ()      {}; //Temp, should be in File__Base caller
     bool Buffer_Parse();
+    bool Buffer_Parse_Data();
 
     //***************************************************************************
     // BitStream init
@@ -372,6 +375,7 @@ protected :
     void Header_Fill_Code (int64u Code, const char* Name);
     #define Header_Fill_Code2(A,B) (Config_Trace_Level?Header_Fill_Code(A,B):Header_Fill_Code(A)) //B is computed only if there is a trace
     void Header_Fill_Size (int64u Size);
+    virtual void Element_IsTruncated (size_t Level); //The element in progress at this level goes past the end of its upper element, its header was parsed before the size of the file was known
 
     //***************************************************************************
     // Data
@@ -382,6 +386,32 @@ protected :
 
     //Data - Parse
     virtual void Data_Parse ()                                                  {};
+
+    //***************************************************************************
+    // Packet (content of an element, for a sub-parser)
+    //***************************************************************************
+
+    //The end of a big packet is not waited for: Data_Parse() gives the available part of the packet to the sub-parser, then the next data goes
+    //directly to this sub-parser without being buffered here, up to the end of the packet or only for what the sub-parser needs (its File_GoTo)
+    int64u Packet_NeededSize_Get (File__Analyze* Sub, int64u Begin, int64u End); //Size of the start of the packet to have in the buffer before parsing it, smaller than the packet (offsets in the file) if it can be parsed in parts. Sub is NULL if the packet is only skipped
+    int64u Packet_NeededSize_Get (const std::vector<File__Analyze*>& Subs, int64u Begin, int64u End); //Same if several sub-parsers receive the packet (e.g. during the detection of the content)
+    bool Packet_IsReady (File__Analyze* Sub=NULL); //False if more data is needed before parsing the packet, which is all the data of the element
+    void Packet_Parse (File__Analyze* Sub, int64u End); //From Element_Offset, for a packet not completely in the buffer. Called for each sub-parser if there are several ones
+    virtual void Packet_Parse_Continue (const int8u* ToAdd, size_t ToAdd_Size); //Next part of the packet, at File_Offset
+    virtual void Packet_NextData (int64u)                                       {}; //Called when the next data must be read, with its offset in the file (e.g. for the hint about the size of the read)
+    virtual void Packet_Parse_End ()                                            {}; //Called instead of Data_Parse() when the packet is complete, Element_Size is what is after the packet in the element
+    bool Packet_IsInProgress () const                                           {return Packet_End!=0;}
+    bool File_MayGrow (); //The size of the file is checked again when its end is reached, so data missing at the end of the file may come later
+
+    //In the sub-parser, if PacketMustAlwaysBeComplete is set to false: it is called with the available part of the packet, then with the next ones
+    bool Packet_Wait (int64u Size); //Size bytes from Element_Offset are needed. True if some of them are in the next part of the packet, the parser is then called again with more data; else they are in the buffer or after the end of the packet
+    bool Packet_WaitForEnd (); //All the end of this packet is needed. True if it is not in the buffer, the parser is then called again with the complete packet; else the packet is complete, or too big for being in the buffer
+    void Packet_Skip (); //The next parts of the packet are not needed
+    int64u Packet_Element_Size_Get (); //Element_Size as if the packet was completely in the buffer
+    bool Element_CanBeInParts (); //For an element without its end in the buffer: true if its next data can be parsed without keeping the current one (packet received in parts, or stream without delimited frames)
+    static const size_t Element_Head_Size=16*1024; //For an element whose only the start is parsed, much more than the maximum size of a slice header
+    bool Element_HeadIsEnough (size_t Head_Offset); //For such element without its end in the buffer: true if its next data is not to be waited for. Head_Offset: start of the element in the buffer
+    bool Element_Cut (); //Same for the element at Buffer_Offset when it ends at the next start code. If true, the element is what is in the buffer and its next data is ignored up to this start code
 
     //Data - Info
     void Data_Info (const std::string& Parameter);
@@ -1705,6 +1735,7 @@ protected :
 
     //Configuration
     bool DataMustAlwaysBeComplete;  //Data must always be complete, else wait for more data
+    bool PacketMustAlwaysBeComplete; //A packet from the container must always be complete, else its parts are parsed when they are received (see Packet_RemainingSize), at least the first 32 KiB together
     bool MustUseAlternativeParser;  //Must use the second parser (example: for Data part)
 
     //Synchro
@@ -1728,6 +1759,16 @@ private :
     //***************************************************************************
 
     void Buffer_Clear(); //Clear the buffer
+    bool Packet_Manage (const int8u* &ToAdd, size_t &ToAdd_Size); //False if the packet goes on after this data, else ToAdd is the data after the packet
+    void Packet_GoTo (); //Jump to the next data needed by the sub-parser
+    void Packet_Close (bool IsCanceled=false);
+    void Element_End_Check (size_t Level); //End of the element in progress at this level, when the size of the file becomes known
+    std::vector<File__Analyze*> Packet_Parsers; //Sub-parsers receiving directly the next data, empty if the end of the packet is not needed
+    int64u Packet_End; //Offset in the file of the end of the packet in progress, 0 if there is no packet in progress
+    int64u Packet_EndedSize; //Size of the packet, with the header of its element, during Packet_Parse_End(), else 0
+    bool Packet_IsWaitingForEnd; //See Packet_WaitForEnd()
+    bool Element_IsCut; //See Element_Cut(), the data is ignored up to the next start code
+    int64u Element_IsCut_Frame_Count; //Frame_Count before this element
     int64u File_Size_Real; //Real file size while Open_Buffer_Finalize() parses the last data with the end of the data as File_Size, (int64u)-1 outside of it or if unknown
 protected :
     //Buffer
@@ -1752,6 +1793,12 @@ protected :
     int64u Buffer_AddedBytes; //Count of the bytes added to the buffer, Buffer[i] is the byte number Buffer_AddedBytes-Buffer_Size+i whatever File_Offset is, a number is never given to 2 bytes (e.g. after a jump)
     size_t Buffer_MinimumSize;
     size_t Buffer_MaximumSize;
+    int64u Buffer_NeededSize; //Size of the buffer, from the current element, needed for parsing this element, no more memory than needed is then reserved. 0 if unknown
+    int64u Packet_Offset; //Offset in the file of the packet from the container
+    int64u Packet_RemainingSize; //Count of bytes of the packet from the container not yet received, they are after the buffer. 0 if the packet is complete
+    bool Packet_IsContinued; //The data from the container is the next part of a packet
+    bool Packet_MustBeRead; //All the data of the packets is needed by this parser (e.g. checksum), not only what the sub-parser needs
+    bool FrameIsInBuffer () const                                               {return FrameIsAlwaysComplete && !Packet_RemainingSize;} //The end of the buffer is the end of the frame
     int64u Buffer_TotalBytes_FirstSynched_Max;
     int64u FirstSynched_TagEnd; //End of the ID3v2 tags at the start of the file, the first synchronization of a top-level parser which does not parse them is not searched before it
     int64u Buffer_TotalBytes_Fill_Max;
@@ -1762,6 +1809,7 @@ protected :
     friend class File_Riff;
     friend class File_Mpeg4;
     friend class File_Hevc;
+    friend class File__Nalu;
 
     //***************************************************************************
     // Helpers
@@ -1813,6 +1861,7 @@ public: //TO CHANGE
 public : //TO CHANGE
     int64u Header_Size;             //Size of the header of the current element
     bool   Header_IsProblem;        //The header of the current element is not trusted, its data is not parsed
+    bool   Header_IsTruncated;      //The end of the current element is after the end of its parent (e.g. the file), so its size is reduced
     std::string Details_Get(size_t Level=0) { std::string str; if (Element[Level].TraceNode.Print(Config_Trace_Format, str, Config_LineSeparator, File_Size) < 0) return std::string(); return str;}
     void   Details_Clear();
 protected :
@@ -1982,7 +2031,7 @@ public :
         void                Conformance_Pending_Set(const std::shared_ptr<void>& Pending);
         virtual string      CreateElementName();
         string              Conformance_Prefix(const char* Prefix); //Prefix, or parser name if no prefix, with "_" if ending with a digit
-        void                IsTruncated(int64u ExpectedSize = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr);
+        void                IsTruncated(int64u ExpectedSize = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr, int64u Offset = Conformance_Offset_Parser);
         void                DurationIssue(int64u ActualDuration, int64u ExpectedDuration = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr);
         void                RanOutOfData(const char* Prefix = nullptr);
         void                SynchLost(const char* Prefix = nullptr, int64u CountOfBytes = 0, bool AreZero = false, int64u Offset = (int64u)-1); //Offset of the first lost byte, by default CountOfBytes before the current position
@@ -1998,7 +2047,7 @@ public :
         void                Conformance_Stream_Erase(stream_t, size_t) {}
         string              CreateElementName() { return {}; }
         string              Conformance_Prefix(const char*) { return {}; }
-        void                IsTruncated(int64u /*ExpectedSize*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* = nullptr) {}
+        void                IsTruncated(int64u /*ExpectedSize*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* = nullptr, int64u = Conformance_Offset_Parser) {}
         void                DurationIssue(int64u /*ActualDuration*/, int64u /*ExpectedDuration*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* /*Prefix*/ = nullptr) {}
         void                RanOutOfData(const char* = nullptr) { Trusted_IsNot("out of data"); }
         void                SynchLost(const char* = nullptr, int64u /*CountOfBytes*/ = 0, bool /*AreZero*/ = false, int64u = (int64u)-1) { Trusted_IsNot("Synchronization lost"); }

@@ -88,8 +88,12 @@ private :
     //Buffer
     bool Header_Begin();
     void Header_Parse();
+    void Element_IsTruncated(size_t Level);
     void Data_Parse();
     bool BookMark_Needed();
+
+    //Buffer - Packet
+    void Packet_Parse_End();
 
     #if MEDIAINFO_CONFORMANCE
         string CreateElementName();
@@ -109,6 +113,7 @@ private :
     void jbrd();
     void jhgm();
     void jp2c();
+    void jp2c_End(int64u Missing_Size=0);
     void jp2h();
     void jp2h_colr();
     void jp2h_ihdr();
@@ -119,8 +124,12 @@ private :
     void jp2h_ricc() {jp2h_colr(); }
     void mdat();
     void mdat_xxxx();
+    int64u mdat_xxxx_NeededSize_Get(int32u StreamID, int64u Offset, int64u Size);
+    void mdat_xxxx_Parsed(size_t &Pos);
+    void mdat_xxxx_End();
     void mdat_ProbeCaption();
     void mdat_StreamJump();
+    bool mdat_ParseInOrder();
     void mdat_FirstPass_Resume_Jump();
     void meta();
     void meta_CreateStream();
@@ -502,6 +511,7 @@ private :
     void TimeCode_Associate(int32u TrackID);
     void AddCodecConfigurationBoxInfo();
     bool JpegXL_Codestream_Parse(bool IsLast);
+    void JpegXL_Codestream_Skip(const char* Name);
     void JpegXL_GainMap_Parse();
     void JpegXL_Finish();
     int8u PixelInformation(int32u Flags);
@@ -538,6 +548,7 @@ private :
     int32u                                  TopLevel_Name;
     int64u                                  mdat_FirstPass_Resume; //Position where the first pass resumes after the samples parsed before its end
     bool                                    mdat_SamplesParsedEarly;
+    bool                                    mdat_IsParsedInOrder; //Not seekable, the samples are parsed with their mdat
     bool                                    Adpcm_SizesAreFixed; //BookMark_Needed() may be called twice before the second pass
     bool                                    moov_mvex_IsPresent; //Movie fragments may follow
     int64u                                  moof_base_data_offset;
@@ -570,6 +581,8 @@ private :
     size_t                                  REDV_Count{};
     bool                                    JpegXL_IsPresent{}; //JPEG XL container
     int8u                                   JpegXL_Level{}; //0 if not present
+    std::unique_ptr<File__Analyze>          Jp2c_Parser; //JPEG 2000 content in progress
+    int64u                                  Jp2c_Size{};
     std::unique_ptr<File__Analyze>          JpegXL_Codestream_Parser; //Codestream, possibly split in jxlp boxes
     std::unique_ptr<File__Analyze>          JpegXL_GainMap; //Gain map image, shown after the main image
     std::unique_ptr<File__Analyze>          JpegXL_GainMap_Metadata; //ISO 21496-1 gain map metadata
@@ -683,6 +696,15 @@ private :
         int64u                  FirstUsedOffset;
         int64u                  LastUsedOffset;
         int64u                  ParsedEndOffset; //Offset after the last parsed sample
+        struct next_chunk
+        {
+            size_t              stco_Pos{};
+            size_t              stsc_Pos{};
+            size_t              stsz_Pos{};
+            size_t              FrameCount{};
+            size_t              stts_Durations_Size{};
+        };
+        next_chunk              NextChunk; //First chunk not yet in the list of samples
         int32u                  mvex_trex_default_sample_duration;
         int32u                  mvex_trex_default_sample_size;
         int32u                  TimeCode_TrackID;
@@ -930,6 +952,9 @@ private :
     typedef std::vector<mdat_Pos_Type> mdat_pos;
     static bool mdat_pos_sort (const File_Mpeg4::mdat_Pos_Type &i,const File_Mpeg4::mdat_Pos_Type &j) { return (i.Offset<j.Offset); }
     void IsParsing_mdat_Set();
+    void IsParsing_mdat_Clear();
+    void mdat_Pos_Fill();
+    void TimeCode_Prepare(int32u StreamID);
     #if MEDIAINFO_DEMUX
     void TimeCodeTrack_Check(stream &Stream_Temp, size_t Pos, int32u StreamID);
     #endif //MEDIAINFO_DEMUX

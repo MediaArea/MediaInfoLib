@@ -2410,7 +2410,7 @@ void File__Analyze::Streams_Finish_Global()
     //Video Frame count
     if (Count_Get(Stream_Video)==1 && Count_Get(Stream_Audio)==0 && Retrieve_IsEmpty(Stream_Video, 0, Video_FrameCount))
     {
-        if (Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size)
+        if (Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size+Packet_RemainingSize==File_Size)
             Fill(Stream_Video, 0, Video_FrameCount, Frame_Count_NotParsedIncluded);
         else if (Config->File_Names.size()>1 && StreamSource==IsStream)
             Fill(Stream_Video, 0, Video_FrameCount, Config->File_Names.size());
@@ -4386,7 +4386,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
 void File__Analyze::Streams_Finish_StreamOnly_Video(size_t Pos)
 {
     //Frame count
-    if (Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameCount) && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size)
+    if (Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameCount) && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size+Packet_RemainingSize==File_Size)
     {
         if (Count_Get(Stream_Video)==1 && Count_Get(Stream_Audio)==0)
             Fill(Stream_Video, 0, Video_FrameCount, Frame_Count_NotParsedIncluded);
@@ -5100,7 +5100,7 @@ void File__Analyze::Streams_Finish_StreamOnly_Audio(size_t Pos)
     }
 
     //Frame count
-    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount) && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size)
+    if (Retrieve_IsEmpty(Stream_Audio, Pos, Audio_FrameCount) && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size+Packet_RemainingSize==File_Size)
     {
         if (Count_Get(Stream_Video)==0 && Count_Get(Stream_Audio)==1)
             Fill(Stream_Audio, 0, Audio_FrameCount, Frame_Count_NotParsedIncluded);

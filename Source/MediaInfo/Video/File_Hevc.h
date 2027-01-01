@@ -29,6 +29,7 @@ public :
     bool   MustParse_VPS_SPS_PPS_FromFlv;
     bool   MustParse_VPS_SPS_PPS_FromLhvc;
     int64u SizedBlocks_FileThenStream;
+    bool   SizedBlocks_HasStartCodes; //Start codes were found in sized blocks, all the content of the next ones is searched
     //PartialFrames: complete frames parsed only up to their first slice segment header if the first frame (parsed with all its NAL units, for the slice count) has one frame picture and no other parsed NAL unit than slice segments or filler data after its first slice segment, e.g. by the probe of captions (in prefix SEI messages)
 
     //Constructor/Destructor

@@ -62,7 +62,13 @@ private :
     //Buffer
     bool Header_Begin();
     void Header_Parse();
+    void Element_IsTruncated(size_t Level);
     void Data_Parse();
+    void Data_Parse_End();
+
+    //Buffer - Packet
+    void Packet_Parse_Continue(const int8u* ToAdd, size_t ToAdd_Size);
+    void Packet_Parse_End();
 
     //Elements
     void Zero();
@@ -142,7 +148,9 @@ private :
     void Segment_Cluster_SimpleBlock();
     void Segment_Cluster_BlockGroup();
     void Segment_Cluster_BlockGroup_Block();
+    int64u Segment_Cluster_BlockGroup_Block_NeededSize_Get(int64u Size);
     void Segment_Cluster_BlockGroup_Block_Lace();
+    void Segment_Cluster_BlockGroup_Block_Lace_End();
     void Segment_Cluster_BlockGroup_BlockVirtual(){Skip_XX(Element_Size, "Data");};
     void Segment_Cluster_BlockGroup_BlockAdditions(){};
     void Segment_Cluster_BlockGroup_BlockAdditions_BlockMore();
@@ -504,7 +512,8 @@ private :
     void     Audio_Manage();
     #if defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
         void Pcm_HiddenParsers_Create(int64u ID, stream& streamItem);
-        bool Pcm_HiddenParsers_Continue(stream& streamItem);
+        bool Pcm_HiddenParsers_Continue(stream& streamItem, int64u End=0);
+        bool Pcm_HiddenParsers_Parsed(stream& streamItem, size_t &Pos);
     #endif //defined(MEDIAINFO_PCM_YES) && defined(MEDIAINFO_SMPTEST0337_YES)
     std::string   CodecID;
     infocodecid_format_t InfoCodecID_Format_Type{};

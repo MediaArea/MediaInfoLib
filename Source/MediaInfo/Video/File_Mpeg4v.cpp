@@ -252,6 +252,7 @@ File_Mpeg4v::File_Mpeg4v()
     //In
     Frame_Count_Valid=0;
     FrameIsAlwaysComplete=false;
+    PacketMustAlwaysBeComplete=false;
 
     //Temp
     video_object_layer_start_IsParsed=false;
@@ -827,9 +828,9 @@ bool File_Mpeg4v::Header_Parser_Fill_Size()
     //Must wait more data?
     if (Buffer_Offset_Temp+4>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
+        if (FrameIsInBuffer() || Config->IsFinishing)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
-        else
+        else if (Buffer[Buffer_Offset+3]!=0xB6 || !IsSub || !Element_Cut()) //Only the header of a VOP is parsed. The detection of a raw stream needs the whole VOP
             return false;
     }
 
@@ -1669,7 +1670,7 @@ void File_Mpeg4v::vop_start()
     Element_Info1(std::string("Frame " + To_Text(Frame_Count)));
 
     //Counting
-    if (File_Offset+Buffer_Offset+Element_Size==File_Size)
+    if (File_Offset+Buffer_Offset+Packet_Element_Size_Get()==File_Size)
         Frame_Count_Valid=Frame_Count; //Finish frames in case of there are less than Frame_Count_Valid frames
     Frame_Count++;
     Frame_Count_InThisBlock++;

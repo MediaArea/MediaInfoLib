@@ -38,6 +38,20 @@ private :
 
     //Buffer - Global
     void Read_Buffer_Continue();
+
+    //Temp - Values of the tags of the packet
+    int16u Format;
+    int16u ChannelCount;
+    int16u BitsPerComponent;
+    int16u ImageWidth;
+    int16u ImageHeight;
+    int32u SampleFlags;
+    int16u EncodedFormat;
+    int16u PatternWidth;
+    int16u PatternHeight;
+    int16u InterlacedFlags;
+    int16u PixtureAspectRatioX;
+    int16u PixtureAspectRatioY;
 };
 
 } //NameSpace

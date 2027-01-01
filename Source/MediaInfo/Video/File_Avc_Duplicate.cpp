@@ -99,6 +99,7 @@ bool File_Avc::File__Duplicate_Set (const std::string &Value)
 
     //Configuration of initial values
     frame_num_Old=(int32u)-1;
+    Duplicate_Buffer.resize(1024*1024);
     Duplicate_Buffer_Size=0;
     SPS_PPS_AlreadyDone=false;
     FLV=false;
@@ -130,9 +131,9 @@ void File_Avc::File__Duplicate_Write (int64u Element_Code, int32u frame_num)
     {
         if (Element_Code==7)
         {
-            if (ToAdd_Size>sizeof(Duplicate_Buffer))
+            if (ToAdd_Size>Duplicate_Buffer.size())
                 return;
-            std::memcpy(Duplicate_Buffer, ToAdd, ToAdd_Size);
+            std::memcpy(Duplicate_Buffer.data(), ToAdd, ToAdd_Size);
             Duplicate_Buffer_Size=ToAdd_Size;
 
         }
@@ -185,7 +186,7 @@ void File_Avc::File__Duplicate_Write (int64u Element_Code, int32u frame_num)
             Writer.Write(NALU, 2);
 
             //SPS
-            Writer.Write(Duplicate_Buffer, Duplicate_Buffer_Size);
+            Writer.Write(Duplicate_Buffer.data(), Duplicate_Buffer_Size);
             Duplicate_Buffer_Size=0;
 
             //PPS count
@@ -222,19 +223,19 @@ void File_Avc::File__Duplicate_Write (int64u Element_Code, int32u frame_num)
             int56u2BigEndian(Header+25, 0);
             Writer.Write(Header, 32);
 
-            Writer.Write(Duplicate_Buffer, Duplicate_Buffer_Size);
+            Writer.Write(Duplicate_Buffer.data(), Duplicate_Buffer_Size);
             Duplicate_Buffer_Size=0;
         }
 
 
         //NALU
-        if (Duplicate_Buffer_Size>sizeof(Duplicate_Buffer)-4 || ToAdd_Size>sizeof(Duplicate_Buffer)-Duplicate_Buffer_Size-4)
+        if (Duplicate_Buffer_Size>Duplicate_Buffer.size()-4 || ToAdd_Size>Duplicate_Buffer.size()-Duplicate_Buffer_Size-4)
             return;
-        int32u2BigEndian(Duplicate_Buffer+Duplicate_Buffer_Size, (int32u)ToAdd_Size); //4 bytes for NALU header
+        int32u2BigEndian(Duplicate_Buffer.data()+Duplicate_Buffer_Size, (int32u)ToAdd_Size); //4 bytes for NALU header
         Duplicate_Buffer_Size+=4;
 
         //Frame (partial)
-        std::memcpy(Duplicate_Buffer+Duplicate_Buffer_Size, ToAdd, ToAdd_Size);
+        std::memcpy(Duplicate_Buffer.data()+Duplicate_Buffer_Size, ToAdd, ToAdd_Size);
         Duplicate_Buffer_Size+=ToAdd_Size;
         frame_num_Old=frame_num;
     }

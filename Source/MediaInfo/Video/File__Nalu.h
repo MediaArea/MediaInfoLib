@@ -57,6 +57,9 @@ public :
     bool   SizedBlocks_Probe; //Sized blocks or Annex B decided by the content of the first complete block, e.g. no usable configuration record
     bool   PartialFrames; //Complete frames parsed only up to their first slice header if the first frame (parsed with all its NAL units, for the slice count) permits it, e.g. by the probe of captions (in SEI messages before the slices)
 
+    //Out
+    int64u Frame_Count_Ended_Get() const { return NaluEnd_IsNotFound ? NaluEnd_Frame_Count : Frame_Count; }
+
     //Helper for BitRate_Mode
     static void Fill_BitRate_Mode(File__Analyze* Instance, bool cbr_flag, bool cbr_flag_IsSet, bool cbr_flag_IsValid, int64u bit_rate_value, bool bit_rate_value_IsValid);
 
@@ -115,6 +118,9 @@ protected :
     bool Header_Parser_QuickSearch();
     bool Header_Parser_Fill_Size();
     bool Header_Parse_IsWaiting();
+    bool Header_Parse_HeadIsEnough(size_t Header_Offset); //For a NAL unit not completely in the buffer, the next data of the packet is then not waited for. Header_Offset: first byte of the NAL unit header
+    void TrailingZeroes_Remove(); //Not in the NAL unit
+    bool Nalu_IsCut() { return NaluEnd_IsNotFound || Element_Size<Packet_Element_Size_Get(); } //The element is only the start of a NAL unit
     virtual bool Header_Parser_QuickSearch_IsSearched(const int8u* Header)=0; //Header: first byte of the NAL unit header
 
     //Elements
@@ -148,6 +154,8 @@ protected :
     //File specific
     int8u                               lengthSizeMinusOne;
     bool                                Header_Parser_Fill_Size_KeepZeroByte; //The zero_byte before the start code of the next NAL unit stays in the element when frames are always complete
+    bool                                NaluEnd_IsNotFound; //Annex B, the last element is only the start of a NAL unit, the next start code is in the next parts of the packet
+    int64u                              NaluEnd_Frame_Count; //Frame_Count before this element
 
     //Temp
     hdr                                 HDR;

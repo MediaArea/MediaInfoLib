@@ -37,6 +37,7 @@ File_Fraps::File_Fraps()
 {
     //Configuration
     ParserName="Fraps";
+    PacketMustAlwaysBeComplete=false;
 }
 
 //***************************************************************************
@@ -57,6 +58,8 @@ void File_Fraps::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_Fraps::Read_Buffer_Continue()
 {
+    Packet_Skip(); //Only the first bytes are needed
+
     //Parsing
     int8u version, flags;
     Get_L1 (version,                                            "version");

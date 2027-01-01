@@ -37,6 +37,7 @@ File_Lagarith::File_Lagarith()
 {
     //Configuration
     ParserName="Lagarith";
+    PacketMustAlwaysBeComplete=false;
 }
 
 //***************************************************************************
@@ -57,6 +58,8 @@ void File_Lagarith::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_Lagarith::Read_Buffer_Continue()
 {
+    Packet_Skip(); //Only the first bytes are needed
+
     //Parsing
     int8u version;
     Get_L1 (version,                                            "version");

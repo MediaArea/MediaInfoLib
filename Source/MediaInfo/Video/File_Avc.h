@@ -587,7 +587,7 @@ private :
         bool   File__Duplicate_Set  (const std::string &Value); //Fill a new File__Duplicate value
         void   File__Duplicate_Write (int64u Element_Code, int32u frame_num=(int32u)-1);
         File__Duplicate__Writer Writer;
-        int8u  Duplicate_Buffer[1024*1024];
+        std::vector<int8u> Duplicate_Buffer; //Allocated only if there is something to duplicate
         size_t Duplicate_Buffer_Size;
         size_t frame_num_Old;
         bool   SPS_PPS_AlreadyDone;

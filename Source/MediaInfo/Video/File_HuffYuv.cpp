@@ -97,6 +97,7 @@ File_HuffYuv::File_HuffYuv()
         Trace_Layers_Update(8); //Stream
     #endif //MEDIAINFO_TRACE
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     BitCount=0;
@@ -133,6 +134,7 @@ void File_HuffYuv::Read_Buffer_OutOfBand()
 //---------------------------------------------------------------------------
 void File_HuffYuv::Read_Buffer_Continue()
 {
+    Packet_Skip(); //Only the first bytes are needed
     Skip_XX(Element_Size,                                       "Data");
 
     if (!Status[IsAccepted]) //No test except that the stream has no out of band data

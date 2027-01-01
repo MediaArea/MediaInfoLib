@@ -22,6 +22,7 @@
     #include "MediaInfo/File__Analyze.h"
 #endif
 #include <cfloat>
+#include <memory>
 #include <set>
 //---------------------------------------------------------------------------
 
@@ -548,8 +549,27 @@ struct complete_stream
             Table_IDs[ID] = new complete_stream::stream::table_id;
         }
     };
-    typedef std::vector<stream*> streams;
-    streams Streams; //Key is pid
+    struct streams //Key is pid, a stream is created at its first use (most of the PIDs are not in the file)
+    {
+        stream Default; //Copied for the creation of a stream, without parser nor table
+
+        bool empty() const {return Items.empty();}
+        size_t size() const {return Items.size();}
+        void resize(size_t Size) {Items.resize(Size);}
+        bool Exists(size_t pid) const {return Items[pid]!=nullptr;}
+        stream* operator[](size_t pid)
+        {
+            auto& Item=Items[pid];
+            if (!Item)
+                Item.reset(new stream(Default));
+            return Item.get();
+        }
+        void Reset(size_t pid) {Items[pid].reset(new stream);} //The PID is used for another content
+
+    private :
+        std::vector<std::unique_ptr<stream> > Items;
+    };
+    streams Streams;
     size_t Streams_NotParsedCount;
     size_t Streams_With_StartTimeStampCount;
     size_t Streams_With_EndTimeStampMoreThanxSecondsCount;
@@ -652,9 +672,6 @@ struct complete_stream
 
     ~complete_stream()
     {
-        for (size_t StreamID=0; StreamID<Streams.size(); StreamID++)
-            delete Streams[StreamID]; //Streams[StreamID]=NULL;
-
         #if MEDIAINFO_DUPLICATE
         std::map<const std::string, File__Duplicate_MpegTs*>::iterator Duplicates_Temp=Duplicates.begin();
         while (Duplicates_Temp!=Duplicates.end())

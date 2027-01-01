@@ -210,6 +210,9 @@ File__Nalu::File__Nalu(nalu_header Header, const char* Name)
     NaluHeader(Header),
     NaluName(Name)
 {
+    //Configuration
+    PacketMustAlwaysBeComplete=false;
+
     //In
     Frame_Count_Valid=0;
     SizedBlocks=false;
@@ -233,6 +236,8 @@ File__Nalu::File__Nalu(nalu_header Header, const char* Name)
     //File specific
     lengthSizeMinusOne=(int8u)-1;
     Header_Parser_Fill_Size_KeepZeroByte=false;
+    NaluEnd_IsNotFound=false;
+    NaluEnd_Frame_Count=0;
 
     //Temp
     ambient_viewing_environment_illuminance=0;
@@ -317,6 +322,32 @@ void File__Nalu::Streams_Fill_AmbientViewingEnvironment()
 //---------------------------------------------------------------------------
 bool File__Nalu::Synched_Test()
 {
+    //End of the last NAL unit, its data is not kept
+    if (NaluEnd_IsNotFound)
+    {
+        size_t End=Search_0x000001(Buffer_Offset_Temp>Buffer_Offset?Buffer_Offset_Temp:Buffer_Offset, 5);
+        Buffer_Offset_Temp=0;
+        NaluEnd_IsNotFound=End+5>Buffer_Size;
+        if (NaluEnd_IsNotFound && (FrameIsInBuffer() || Config->IsFinishing))
+        {
+            //The next bytes are a start, same end of the NAL unit as in Header_Parser_Fill_Size()
+            NaluEnd_IsNotFound=false;
+            End=Buffer_Size;
+            if (End>Buffer_Offset && !(Header_Parser_Fill_Size_KeepZeroByte && FrameIsAlwaysComplete) && !Buffer[End-1])
+                End--;
+            Buffer_Offset=End;
+            return false;
+        }
+        if (End>Buffer_Offset && !Buffer[End-1] && (NaluEnd_IsNotFound || !Header_Parser_Fill_Size_KeepZeroByte))
+            End--; //zero_byte, maybe
+        Buffer_Offset=End;
+        if (NaluEnd_IsNotFound)
+        {
+            Element_WaitForMoreData();
+            return false;
+        }
+    }
+
     //Must have enough buffer for having header
     if (Buffer_Offset+6>Buffer_Size)
         return false;
@@ -347,6 +378,12 @@ void File__Nalu::Read_Buffer_Continue()
 {
     if (!SizedBlocks_Probe || !FrameIsAlwaysComplete || Buffer_Offset>=Buffer_Size)
         return;
+    PacketMustAlwaysBeComplete=true; //Up to the next block with a known framing
+    if (Packet_RemainingSize)
+    {
+        Element_WaitForMoreData();
+        return;
+    }
 
     const auto Framing=NaluFraming_Probe(Buffer+Buffer_Offset, Buffer_Size-Buffer_Offset, NaluHeader, lengthSizeMinusOne);
     if (Framing==NaluFraming_Unknown)
@@ -354,6 +391,7 @@ void File__Nalu::Read_Buffer_Continue()
     if (!NaluFraming_Probe_ConfigurationRecord())
         return;
     SizedBlocks_Probe=false;
+    PacketMustAlwaysBeComplete=false;
     if (Framing==NaluFraming_AnnexB)
     {
         SizedBlocks=false;
@@ -390,6 +428,8 @@ void File__Nalu::Header_Parse_StartCode()
 //---------------------------------------------------------------------------
 bool File__Nalu::Header_Parse_Size(int32u &Size)
 {
+    if (lengthSizeMinusOne<=3 && Packet_Wait((int64u)lengthSizeMinusOne+1+Nalu_Header_Size(NaluHeader)))
+        return false;
     switch (lengthSizeMinusOne)
     {
         case 0: {
@@ -416,17 +456,57 @@ bool File__Nalu::Header_Parse_Size(int32u &Size)
                     Header_Fill_Size(Buffer_Size-Buffer_Offset);
                     return false;
     }
-    if (Element_Size<(int64u)lengthSizeMinusOne+1+Nalu_Header_Size(NaluHeader) || Size>Element_Size-Element_Offset)
+    if (Element_Size<(int64u)lengthSizeMinusOne+1+Nalu_Header_Size(NaluHeader) || Size>Packet_Element_Size_Get()-Element_Offset)
     {
         RanOutOfData(NaluName);
         return false;
+    }
+    DataMustAlwaysBeComplete=true;
+    if (Size>Element_Size-Element_Offset)
+    {
+        if (Packet_Wait(Element_Head_Size)) //Before knowing if the end of the NAL unit is needed
+            return false;
+        DataMustAlwaysBeComplete=!Header_Parse_HeadIsEnough(Buffer_Offset+(size_t)Element_Offset);
     }
     return true;
 }
 
 //---------------------------------------------------------------------------
+bool File__Nalu::Header_Parse_HeadIsEnough(size_t Header_Offset)
+{
+    if (!Element_HeadIsEnough(Header_Offset))
+        return false;
+    #if MEDIAINFO_DUPLICATE
+        if (Config->File_Duplicate_Get_AlwaysNeeded(0))
+            return false;
+    #endif //MEDIAINFO_DUPLICATE
+
+    //Slices (only their header is parsed), and content not parsed
+    int8u nal_unit_type;
+    switch (NaluHeader)
+    {
+        case NaluHeader_Avc:
+            nal_unit_type=Buffer[Header_Offset]&0x1F;
+            return (nal_unit_type>=1 && nal_unit_type<=5) || nal_unit_type==12 || (nal_unit_type>=19 && nal_unit_type<=21); //slices, filler_data, auxiliary slice and slice extensions
+        case NaluHeader_Hevc:
+            nal_unit_type=(Buffer[Header_Offset]&0x7E)>>1;
+            return nal_unit_type<32 || nal_unit_type==38 || nal_unit_type==63; //slice segments, filler_data, Dolby Vision enhancement layer
+        default:
+            nal_unit_type=Buffer[Header_Offset+1]>>3;
+            return nal_unit_type<12 || nal_unit_type==25; //slices, filler_data
+    }
+}
+
+//---------------------------------------------------------------------------
 bool File__Nalu::Header_Parse_IsWaiting()
 {
+    //End of the last NAL unit, its data is ignored when there is enough of it
+    if (NaluEnd_IsNotFound)
+    {
+        Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
+        return Buffer_Offset_Temp+5>Buffer_Size && Buffer_Size<Element_Head_Size;
+    }
+
     if (SizedBlocks || SizedBlocks_Probe || Buffer_Offset_Temp<4)
         return false;
 
@@ -450,7 +530,7 @@ bool File__Nalu::Header_Parse_IsWaiting()
     }
 
     Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
-    return Buffer_Offset_Temp+5>Buffer_Size;
+    return Buffer_Offset_Temp+5>Buffer_Size && !Header_Parse_HeadIsEnough(Buffer[2]?3:4);
 }
 
 //---------------------------------------------------------------------------
@@ -462,10 +542,16 @@ bool File__Nalu::Header_Parser_Fill_Size()
     Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
 
     //Must wait more data?
+    NaluEnd_IsNotFound=false;
     if (Buffer_Offset_Temp+5>Buffer_Size)
     {
-        if (FrameIsAlwaysComplete || Config->IsFinishing)
+        if (FrameIsInBuffer() || Config->IsFinishing)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
+        else if (!SizedBlocks && Header_Parse_HeadIsEnough(Buffer_Offset+(Buffer[Buffer_Offset+2]?3:4)))
+        {
+            NaluEnd_IsNotFound=true;
+            NaluEnd_Frame_Count=Frame_Count;
+        }
         else
             return false;
     }
@@ -477,6 +563,19 @@ bool File__Nalu::Header_Parser_Fill_Size()
     Header_Fill_Size(Buffer_Offset_Temp-Buffer_Offset);
     Buffer_Offset_Temp=0;
     return true;
+}
+
+//---------------------------------------------------------------------------
+void File__Nalu::TrailingZeroes_Remove()
+{
+    if (Nalu_IsCut())
+    {
+        Element[Element_Level].IsComplete=false; //More data is waited for if this part is not enough
+        return;
+    }
+
+    while (Element_Size && Buffer[Buffer_Offset+(size_t)Element_Size-1]==0)
+        Element_Size--;
 }
 
 //---------------------------------------------------------------------------

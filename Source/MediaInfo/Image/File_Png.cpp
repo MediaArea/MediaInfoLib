@@ -185,6 +185,9 @@ File_Png::File_Png()
 
     //In
     StreamKind=Stream_Image;
+
+    //Configuration
+    PacketMustAlwaysBeComplete=false;
 }
 
 //***************************************************************************
@@ -268,6 +271,8 @@ void File_Png::Streams_Finish()
         GainMap_Parser.reset();
     }
     if (Data_Size != (int64u)-1) {
+        if (!IsSub && Data_Size > File_Size)
+            Data_Size = File_Size; // File cut in its image data, its size was not yet known at the start of this data
         if (StreamKind == Stream_Video && !IsSub && File_Size != (int64u)-1 && !Config->File_Sizes.empty())
             Fill(Stream_Video, 0, Video_StreamSize, File_Size - (Config->File_Sizes.front() - Data_Size) * Config->File_Sizes.size()); //We guess that the metadata part has a fixed size
         if (StreamKind == Stream_Image && (IsSub || File_Size != (int64u)-1)) {
@@ -359,15 +364,28 @@ void File_Png::Header_Parse()
     Get_C4 (Chunk_Type,                                         "Chunk Type");
 
     //Filling
-    if (Chunk_Type==Elements::IDAT)
-        Element_ThisIsAList(); // No need of the content
-    Header_Fill_Size(12+Length); //+4 for CRC
+    const int64u Size=12+(int64u)Length; //+4 for CRC
+    DataMustAlwaysBeComplete=true;
+    if (Chunk_Type==Elements::IDAT && Size>Element_Size) // No need of the content
+    {
+        const int64u Begin=File_Offset+Buffer_Offset;
+        const int64u End=(Begin+Size>File_Size && !File_MayGrow())?File_Size:(Begin+Size); //The end of a cut chunk never comes
+        DataMustAlwaysBeComplete=Size<=Buffer_MaximumSize && !Packet_RemainingSize && Packet_NeededSize_Get(NULL, Begin, End)>=End-Begin;
+    }
+    Header_Fill_Size(Size);
     Header_Fill_Code2(Chunk_Type, To_Text_CC4(Chunk_Type));
 }
 
 //---------------------------------------------------------------------------
 void File_Png::Data_Parse()
 {
+    if (!DataMustAlwaysBeComplete)
+    {
+        IDAT();
+        if (!Packet_RemainingSize && !Status[IsFinished])
+            Packet_Parse(NULL, File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Only the size of the chunk is needed
+        return;
+    }
     if (Element_Size<4) //Chunk truncated before its CRC, e.g. at the end of the file
     {
         Skip_XX(Element_Size,                                   "(Incomplete)");
@@ -443,7 +461,7 @@ void File_Png::IDAT()
     IDATseen = true;
 
     //Parsing
-    Skip_XX(Element_TotalSize_Get()-4,                          "Data");
+    Skip_XX(Element_Size,                                       "Data");
     Param2("CRC",                                               "(Skipped) (4 bytes)");
     Data_Common();
     if (Config->ParseSpeed < 1.0 && Signature != 0x8B4A4E47 && Config->File_Names_Pos > 1) {
@@ -452,7 +470,7 @@ void File_Png::IDAT()
                 Data_Size = (int64u)-1;
             }
             else {
-                Data_Size += IsSub ? (Buffer_Size - (Buffer_Offset + Element_TotalSize_Get())) : (File_Size - (File_Offset + Buffer_Offset + Element_TotalSize_Get())); // We bet that there is no metadata at the end of the file
+                Data_Size += IsSub ? (Buffer_Size + Packet_RemainingSize - (Buffer_Offset + Element_TotalSize_Get())) : (File_Size - (File_Offset + Buffer_Offset + Element_TotalSize_Get())); // We bet that there is no metadata at the end of the file
             }
         }
         Finish();

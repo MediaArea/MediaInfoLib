@@ -167,7 +167,13 @@ protected :
     //Buffer - Per element
     bool Header_Begin();
     void Header_Parse();
+    void Element_IsTruncated(size_t) {} //Not reported, as with a known size of the file (the end of the element is then waited for)
     void Data_Parse();
+    void Data_Parse_End();
+
+    //Buffer - Packet
+    void Packet_NextData(int64u Offset);
+    void Packet_Parse_End();
 
     //Elements
     type ItemType;
@@ -816,6 +822,10 @@ protected :
     int64u Data_Skipped_End; //End of the element with content not read
     size_t Data_Skipped_Hint;
     bool   Data_Skipped_DataMustAlwaysBeComplete;
+    bool   Data_IsInParts; //Content of the current element is given to its parser as it is read
+    int64u Data_InParts_Begin; //Offset of the element with its content read in parts, (int64u)-1 if there is no such element in progress
+    int64u Data_InParts_ReadEnd; //End of the read of this content if it was read at once
+    int64u File_Offset_AsIfRead; //File_Offset if the content of the elements was read at once
     bool   Is1001;
     size_t IdIsAlwaysSame_Offset;
 
@@ -1012,6 +1022,16 @@ protected :
     };
     typedef std::map<int64u, essence> essences; //Key is TrackNumber, with BodySID in the high part if the TrackNumber is already the one of an essence of another package in another body
     essences Essences;
+    struct essence_current
+    {
+        essences::iterator Essence;
+        int64u      Size=0;
+        int64u      End=0;
+        bool        IsParsed=false; //Content is given to the parsers
+        frame_info  FrameInfo; //Of the container
+        int64u      Frame_Count_NotParsedIncluded=(int64u)-1; //Of the container
+    };
+    essence_current Essence_Current; //Current essence element
     struct streamsize_fromelements
     {
         size_t  StreamPos;
@@ -1602,6 +1622,9 @@ protected :
     void GoTo_Partition(int64u ByteOffset);
     bool Essence_IsNotNeeded();
     bool Essence_HeadIsEnough(); //Only the content of the current essence element already in the buffer is needed by the parser
+    int64u Essence_NeededSize_Get(const essences::iterator &Essence, int64u Size); //Size of the start of the content of the current essence element to have in the buffer before parsing it, smaller than its size if it can be parsed in parts
+    void Essence_Parsed(size_t &Pos);
+    void Essence_End();
     int64u Element_Size_AsIfRead();
     bool BookMark_Needed();
     bool ProbeCaption_IsPossible();

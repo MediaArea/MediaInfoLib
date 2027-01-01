@@ -23,7 +23,6 @@
 //---------------------------------------------------------------------------
 #include "MediaInfo/Audio/File_Pcm.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
-#include "MediaInfo/Audio/Auro.h"
 #include <cstring>
 //---------------------------------------------------------------------------
 
@@ -79,6 +78,7 @@ File_Pcm::File_Pcm()
     #endif //MEDIAINFO_TRACE
     StreamSource=IsStream;
     PTS_DTS_Needed=true;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     Frame_Count_Valid=16;
@@ -89,6 +89,7 @@ File_Pcm::File_Pcm()
     Sign='\0';
 
     //Temp
+    Auro_Size=0;
     Auro_Detected=false;
     #if MEDIAINFO_CONFORMANCE
     IsNotSilence=false;
@@ -308,13 +309,9 @@ void File_Pcm::Streams_Finish()
 void File_Pcm::Auro_Detect()
 {
     Auro_Detected=true;
-    if (Channels && Auro_Buffer.size()>=1000*3*(size_t)Channels)
-    {
-        std::string layout=Auro_DetectInPcm24Le((const unsigned char*)Auro_Buffer.data(), Auro_Buffer.size(), Channels);
-        if (!layout.empty())
-            Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, std::string("Auro-3D (")+Text_FromUTF8(layout)+")");
-    }
-    std::vector<int8u>().swap(Auro_Buffer); //Memory is freed
+    if (!Auro.Layout.empty() && Auro_Size>=1000*3*(size_t)Channels)
+        Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, std::string("Auro-3D (")+Text_FromUTF8(Auro.Layout)+")");
+    Auro=Auro_Detector(); //Memory is freed
 }
 
 //***************************************************************************
@@ -476,9 +473,18 @@ void File_Pcm::Data_Parse()
     //Parsing
     Skip_XX(Element_Size,                                       "Data"); //It is impossible to detect... Default is no detection, only filling
 
+    if (!Packet_IsContinued) //Once per block
     {
+        int64u Size=Element_Size;
+        if (Packet_RemainingSize)
+        {
+            //All the complete samples of the block
+            Size=Buffer_Size-Buffer_Offset+Packet_RemainingSize;
+            if (BitDepth*Channels/8)
+                Size-=Size%(BitDepth*Channels/8);
+        }
         if (BitDepth && Channels && SamplingRate)
-            FrameInfo.DUR=Element_Size*1000000000*8/BitDepth/Channels/SamplingRate;
+            FrameInfo.DUR=Size*1000000000*8/BitDepth/Channels/SamplingRate;
         if (FrameInfo.DUR!=(int64u)-1)
         {
             if (FrameInfo.DTS!=(int64u)-1)
@@ -500,18 +506,17 @@ void File_Pcm::Data_Parse()
         const size_t frame_bytes=3*(size_t)Channels;
         if ((size_t)Element_Size%frame_bytes==0)
         {
-            //About 2 seconds of audio are enough (Auro-3D data repeats about 50 times per second), detection done once on them
+            //About 2 seconds of audio are enough (Auro-3D data repeats about 50 times per second)
             size_t target_size=frame_bytes*(SamplingRate?SamplingRate*2:96000);
-            const size_t max_auro_buffer=4*1024*1024;
-            if (target_size>max_auro_buffer)
-                target_size=max_auro_buffer/frame_bytes*frame_bytes;
-            size_t old_size=Auro_Buffer.size();
+            const size_t max_auro_size=4*1024*1024;
+            if (target_size>max_auro_size)
+                target_size=max_auro_size/frame_bytes*frame_bytes;
             size_t to_add=(size_t)Element_Size;
-            if (to_add>target_size-old_size)
-                to_add=target_size-old_size;
-            Auro_Buffer.resize(old_size+to_add);
-            std::memcpy(Auro_Buffer.data()+old_size, Buffer+Buffer_Offset, to_add);
-            if (Auro_Buffer.size()>=target_size)
+            if (to_add>target_size-Auro_Size)
+                to_add=target_size-Auro_Size;
+            Auro.Parse(Buffer+Buffer_Offset, to_add, Channels);
+            Auro_Size+=to_add;
+            if (Auro_Size>=target_size)
                 Auro_Detect();
         }
     }

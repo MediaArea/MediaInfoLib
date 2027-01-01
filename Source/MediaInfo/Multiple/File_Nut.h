@@ -56,6 +56,7 @@ private :
     File__Analyze* Parser_Create(stream_t StreamKind, size_t StreamPos);
     bool Frame_Header_Parse();
     bool Frames_AreNeeded() const;
+    static bool Parser_IsNeeded(const File__Analyze* Parser);
     void Index_Search();
 
     //Temp

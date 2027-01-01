@@ -45,6 +45,7 @@ private :
     //Buffer - Per element
     void Header_Parse() override;
     void Data_Parse() override;
+    void Packet_Parse_End() override;
 
     //Temp
     std::unique_ptr<File__Analyze> MI;

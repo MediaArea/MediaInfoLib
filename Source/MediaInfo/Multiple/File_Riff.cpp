@@ -166,6 +166,7 @@ File_Riff::File_Riff()
     IsWaveBroken=false;
     IsNotWordAligned=false;
     IsNotWordAligned_Tested=false;
+    NotWordAligned_ToTest=(int64u)-1;
     SecondPass=false;
     DV_FromHeader=NULL;
     Kind=Kind_None;
@@ -944,6 +945,46 @@ void File_Riff::Read_Buffer_Continue()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+//Start of a chunk name right after the previous chunk
+static bool IsNotWordAligned_Check(const int8u* After, size_t After_Size)
+{
+    auto IsNameByte=[](int8u Value) {return (Value>='A' && Value<='z') || (Value>='0' && Value<='9') || Value==' ';};
+    auto IsName=[&IsNameByte](const int8u* Name) {return IsNameByte(Name[0]) && IsNameByte(Name[1]) && IsNameByte(Name[2]) && IsNameByte(Name[3]);};
+    if (!After_Size)
+        return false;
+    if (After[0]<'0' || After[0]>'9')
+        return IsNameByte(After[0]);
+    return After_Size>=5 && IsName(After) && !IsName(After+1); //Digit, e.g. "01wb" in AVI, but also a possible value of a padding byte followed by a name
+}
+
+//---------------------------------------------------------------------------
+//IsNotWordAligned is known, Level is the one of the last list which may be still open
+void File_Riff::IsNotWordAligned_End(size_t Level)
+{
+    IsNotWordAligned_Tested=true;
+    if (IsNotWordAligned)
+        for (const auto& List : NotWordAligned_PaddedLists)
+            if (List.first<=Level && Element[List.first].Next==List.second)
+                Element[List.first].Next--; //Still open list, its end was set with a padding byte
+    NotWordAligned_PaddedLists.clear();
+}
+
+//---------------------------------------------------------------------------
+//Jump to the end of a list, the presence of its padding byte is tested there if it is not known
+void File_Riff::GoTo_ListEnd(size_t Level)
+{
+    int64u End=Element[Level].Next;
+    for (const auto& List : NotWordAligned_PaddedLists)
+        if (List.first==Level && List.second==End)
+        {
+            End--;
+            NotWordAligned_ToTest=End;
+            break;
+        }
+    GoTo(End, "AVI");
+}
+
+//---------------------------------------------------------------------------
 bool File_Riff::Header_Begin()
 {
     while (File_Offset+Buffer_Offset<Buffer_DataToParse_End)
@@ -977,7 +1018,7 @@ bool File_Riff::Header_Begin()
             Element_Size=Buffer_DataToParse_End-(File_Offset+Buffer_Offset);
 
             //Alignment
-            if (Buffer_DataToParse_End%2 && Buffer_DataToParse_End<File_Size)
+            if (Buffer_DataToParse_End%2 && !IsNotWordAligned && Buffer_DataToParse_End<File_Size && Buffer_DataToParse_End!=NotWordAligned_ToTest)
             {
                 Element_Size++; //Always 2-byte aligned
                 if ((size_t)Element_Size>Buffer_Size-Buffer_Offset)
@@ -1029,7 +1070,7 @@ bool File_Riff::Header_Begin()
         if (ShouldStop && Buffer_DataToParse_End)
         {
             //Alignment
-            if (Buffer_DataToParse_End%2)
+            if (Buffer_DataToParse_End%2 && !IsNotWordAligned && Buffer_DataToParse_End!=NotWordAligned_ToTest)
                 Buffer_DataToParse_End++; //Always 2-byte aligned
 
             File_GoTo=Buffer_DataToParse_End;
@@ -1059,6 +1100,20 @@ bool File_Riff::Header_Begin()
             if (Config->Demux_EventWasSent)
                 return false;
         #endif //MEDIAINFO_DEMUX
+    }
+
+    //End of a big chunk or of a list with an odd size, is there a padding byte?
+    if (File_Offset+Buffer_Offset==NotWordAligned_ToTest)
+    {
+        if (Buffer_Size-Buffer_Offset<5 && File_Offset+Buffer_Size<File_Size)
+            return false; //Wait for more data
+        IsNotWordAligned=IsNotWordAligned_Check(Buffer+Buffer_Offset, Buffer_Size-Buffer_Offset);
+        IsNotWordAligned_End(Element_Level);
+        NotWordAligned_ToTest=(int64u)-1;
+        if (!IsNotWordAligned)
+            Buffer_Offset++;
+        while (Element_Level && File_Offset+Buffer_Offset>=Element[Element_Level].Next)
+            Element_End0();
     }
 
     return true;
@@ -1194,20 +1249,10 @@ void File_Riff::Header_Parse()
     bool IsNotWordAligned_Deferred=false;
     if (!IsNotWordAligned_Tested && !IsBigEndian && Size_Complete %2)
     {
-        auto IsNotWordAligned_Check=[](const int8u* After, size_t After_Size) //Start of a chunk name right after the chunk
-        {
-            auto IsNameByte=[](int8u Value) {return (Value>='A' && Value<='z') || (Value>='0' && Value<='9') || Value==' ';};
-            auto IsName=[&IsNameByte](const int8u* Name) {return IsNameByte(Name[0]) && IsNameByte(Name[1]) && IsNameByte(Name[2]) && IsNameByte(Name[3]);};
-            if (!After_Size)
-                return false;
-            if (After[0]<'0' || After[0]>'9')
-                return IsNameByte(After[0]);
-            return After_Size>=5 && IsName(After) && !IsName(After+1); //Digit, e.g. "01wb" in AVI, but also a possible value of a padding byte followed by a name
-        };
         if (File_Offset+Buffer_Offset+8+Size_Complete==File_Size)
             IsNotWordAligned=true;
         #if defined(MEDIAINFO_FILE_YES) //TODO: seek if file API is not available
-        else if (!File_Name.empty())
+        else if (!File_Name.empty() && Config->File_Partial_Begin_Get().empty()) //Offsets are not the ones of the file if only a part of it is read
         {
             File F(File_Name);
             F.GoTo(File_Offset+Buffer_Offset+8+Size_Complete); // TODO: remove this code and check non word aligned streams directly
@@ -1216,9 +1261,17 @@ void File_Riff::Header_Parse()
                 IsNotWordAligned=true;
         }
         #endif //defined(MEDIAINFO_FILE_YES)
-        else if (File_Offset+Buffer_Offset+8+Size_Complete<File_Size) //No file name (e.g. stdin), the bytes after the chunk from the buffer
+        else if (File_Offset+Buffer_Offset+8+Size_Complete<File_Size) //The bytes after the chunk from the buffer, e.g. no file name with stdin
         {
-            int64u After_Size=File_Size-(File_Offset+Buffer_Offset+8+Size_Complete);
+            const int64u Begin=File_Offset+Buffer_Offset;
+            const int64u End=Begin+8+Size_Complete;
+            auto Next=Stream_Structure.end();
+            if (Stream_Structure_Temp!=Next && Stream_Structure_Temp->first==Begin)
+            {
+                Next=Stream_Structure_Temp;
+                ++Next;
+            }
+            int64u After_Size=File_Size-End;
             if (After_Size>5)
                 After_Size=5;
             if (Size_Complete<=Buffer_Size-Buffer_Offset && 8+Size_Complete+After_Size<=Buffer_Size-Buffer_Offset) //Size_Complete alone first, the sum may wrap with a 64-bit size
@@ -1226,10 +1279,18 @@ void File_Riff::Header_Parse()
                 if (IsNotWordAligned_Check(Buffer+Buffer_Offset+8+(size_t)Size_Complete, (size_t)After_Size))
                     IsNotWordAligned=true;
             }
+            else if (Next!=Stream_Structure.end() && (Next->first==End || Next->first==End+1))
+                IsNotWordAligned=Next->first==End; //From the index
+            else if (AVI__movi_xxxx_IsFrame(Name, Element_Level-1) && Packet_NeededSize_Get((File__Analyze*)NULL, Begin, End)<End-Begin)
+            {
+                IsNotWordAligned_Deferred=true;
+                NotWordAligned_ToTest=End; //Once the end of the frame, parsed in parts, is received
+            }
             else if (Size_Complete<=Buffer_MaximumSize && 8+Size_Complete+After_Size<=Buffer_MaximumSize
                   && Name!=Elements::LIST && Name!=Elements::RIFF && Name!=Elements::RF64 && Name!=Elements::BW64 && Name!=Elements::ON2_
                   && Name!=Elements::WAVE_data && Name!=Elements::AIFF_SSND && Name!=Elements::WAVE_axml) //Not for a chunk whose content is not kept in the buffer
             {
+                Buffer_NeededSize=8+Size_Complete+After_Size;
                 Element_WaitForMoreData();
                 return;
             }
@@ -1237,14 +1298,7 @@ void File_Riff::Header_Parse()
                 IsNotWordAligned_Deferred=true; //Nothing to decide yet, the next odd-sized chunk is tested
         }
         if (!IsNotWordAligned_Deferred)
-        {
-            IsNotWordAligned_Tested=true;
-            if (IsNotWordAligned)
-                for (const auto& List : NotWordAligned_PaddedLists)
-                    if (List.first<Element_Level-1 && Element[List.first].Next==List.second)
-                        Element[List.first].Next--; //Still open list, its end was set with a padding byte
-            NotWordAligned_PaddedLists.clear();
-        }
+            IsNotWordAligned_End(Element_Level-2);
     }
 
     //Coherency
@@ -1260,7 +1314,7 @@ void File_Riff::Header_Parse()
     }
 
     //Alignment
-    if (Size_Complete%2 && !IsNotWordAligned && File_Offset+Buffer_Offset+Element_Offset+Size_Complete<File_Size)
+    if (Size_Complete%2 && !IsNotWordAligned && File_Offset+Buffer_Offset+Element_Offset+Size_Complete<File_Size && File_Offset+Buffer_Offset+8+Size_Complete!=NotWordAligned_ToTest)
     {
         Size_Complete++; //Always 2-byte aligned
         Alignement_ExtraByte=1;
@@ -1313,7 +1367,7 @@ void File_Riff::Header_Parse()
         Size_Complete=File_Size-(File_Offset+Buffer_Offset+8); //Non standard big files detection
     if (movi_Size && !Config->File_IsSeekable_Get() && Element_Level==(rec__Present?(size_t)5:(size_t)4) && Element[2].Code==Elements::AVI__movi && File_Offset+Buffer_Offset+8+Size_Complete-Alignement_ExtraByte>Element[2].Next)
     {
-        GoTo(Element[2].Next, "AVI"); //Not seekable, chunks parsed in one pass: a damaged chunk ends it, the old index is after the list
+        GoTo_ListEnd(2); //Not seekable, chunks parsed in one pass: a damaged chunk ends it, the old index is after the list
         return;
     }
     if (movi_Size && Size_Complete>movi_Size/2 && 8+Size_Complete>1024*1024 && !((Name&0xFFFF0000)==0x69780000 || (Name&0x0000FFFF)==0x00006978) && Element_Level==(rec__Present?(size_t)5:(size_t)4) && Buffer_Offset+8+Size_Complete>Buffer_Size)
@@ -1333,6 +1387,8 @@ void File_Riff::Header_Parse()
         {
             Buffer_DataToParse_Begin=File_Offset+Buffer_Offset+8;
             Buffer_DataToParse_End=End-Alignement_ExtraByte;
+            if (IsNotWordAligned_Deferred && Alignement_ExtraByte)
+                NotWordAligned_ToTest=Buffer_DataToParse_End;
             Alignement_ExtraByte=0; // Will be recalculated later
             Size_Complete=(Name==Elements::AIFF_SSND?8:0);
         }
@@ -1341,6 +1397,18 @@ void File_Riff::Header_Parse()
     //Filling
     Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Size_Complete+8);
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::Element_IsTruncated(size_t Level)
+{
+    for (const auto& List : NotWordAligned_PaddedLists)
+        if (List.first==Level && List.second==Element[Level].Next && List.second==Element[Level-1].Next+1)
+            return; //Only the padding byte is missing, the file is not word aligned
+
+    File__Analyze::Element_IsTruncated(Level);
+    if (Level==1)
+        IsTruncated(Element[Level].Next, true, "RIFF", Element[Level].Begin);
 }
 
 //---------------------------------------------------------------------------
@@ -1382,6 +1450,27 @@ string File_Riff::CreateElementName()
     return Result;
 }
 #endif
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Riff::Packet_Parse_End()
+{
+    Stream_ID=(int32u)(Element_Code&0xFFFF0000);
+    stream& StreamItem=Stream[Stream_ID];
+    if (!StreamItem.SearchingPayload)
+    {
+        AVI__movi_StreamJump();
+        return;
+    }
+
+    for (size_t Pos=0; Pos<StreamItem.Parsers.size(); Pos++)
+        if (StreamItem.Parsers[Pos])
+            AVI__movi_xxxx_Parsed(Pos);
+    AVI__movi_xxxx_End();
+}
 
 //***************************************************************************
 // Helpers

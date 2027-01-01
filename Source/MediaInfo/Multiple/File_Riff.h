@@ -62,9 +62,13 @@ private :
     //Buffer - Per element
     bool Header_Begin();
     void Header_Parse();
+    void Element_IsTruncated(size_t Level);
     void Data_Parse();
 
     bool BookMark_Needed();
+
+    //Buffer - Packet
+    void Packet_Parse_End();
 
     #if MEDIAINFO_CONFORMANCE
         string CreateElementName();
@@ -196,6 +200,9 @@ private :
     bool   IsNotWordAligned;
     bool   IsNotWordAligned_Tested;
     std::vector<std::pair<size_t, int64u> > NotWordAligned_PaddedLists; //Level and end of the odd-sized lists opened with a padding byte before the test
+    int64u NotWordAligned_ToTest; //Offset of the potential padding byte, if it is not tested before
+    void   IsNotWordAligned_End(size_t Level);
+    void   GoTo_ListEnd(size_t Level);
     bool   SecondPass;      //Second pass for streams
     File__Analyze*  DV_FromHeader;
     enum kind
@@ -282,7 +289,11 @@ private :
     void AVI__JUNK ();
     void AVI__MD5_ ();
     void AVI__movi ();
-    void AVI__movi_xxxx ();
+    void AVI__movi_xxxx (int64u End=0); //End: offset in the file of the end of the frame if it is parsed in parts
+    bool AVI__movi_xxxx_IsFrame (int32u Name, size_t Level);
+    int64u AVI__movi_xxxx_End_Get ();
+    void AVI__movi_xxxx_Parsed (size_t &Pos);
+    void AVI__movi_xxxx_End ();
     void AVI__movi_xxxx___dc ();
     void AVI__movi_xxxx___tx ();
     void AVI__movi_xxxx___wb ();

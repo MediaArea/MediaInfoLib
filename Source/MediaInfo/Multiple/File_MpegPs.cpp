@@ -3002,8 +3002,6 @@ void File_MpegPs::program_stream_map()
     Parser.From_TS=false;
     Parser.Complete_Stream=new complete_stream;
     Parser.Complete_Stream->Streams.resize(0x100);
-    for (size_t StreamID=0; StreamID<0x100; StreamID++)
-        Parser.Complete_Stream->Streams[StreamID]=new complete_stream::stream;
     Open_Buffer_Init(&Parser);
     Open_Buffer_Continue(&Parser);
     Finish(&Parser);
@@ -3887,7 +3885,7 @@ void File_MpegPs::video_stream()
     #endif //MEDIAINFO_EVENTS
     auto& Stream_Item=Streams[stream_id];
     if (Searching_TimeStamp_Start && FrameInfo.DTS!=(int64u)-1 && Stream_Item.FrameTimes.size()<64 && Stream_Item.Parsers.size()==1 && Stream_Item.Parsers[0] && !Stream_Item.Parsers[0]->Status[IsFinished])
-        Stream_Item.FrameTimes.push_back({FrameInfo.DTS, Stream_Item.Parsers[0]->Frame_Count});
+        Stream_Item.FrameTimes.push_back({FrameInfo.DTS, Stream_Item.Parsers[0]->Frame_Count_Ended_Get()});
     xxx_stream_Parse(Stream_Item, video_stream_Count);
     #if MEDIAINFO_DEMUX
         if (Config->Demux_EventWasSent)
@@ -4436,6 +4434,8 @@ void File_MpegPs::xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count)
             #if defined(MEDIAINFO_TELETEXT_YES)
                 Temp.Parsers[Pos]->Teletexts=Teletexts;
             #endif
+            if (IsSub && !FromTS)
+                Frame_Count_NotParsedIncluded=Temp.Parsers[Pos]->Frame_Count_NotParsedIncluded; //Not the one of another stream
             Open_Buffer_Continue(Temp.Parsers[Pos], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
             if (IsSub && Temp.Parsers[Pos]->Frame_Count_NotParsedIncluded!=(int64u)-1)
                 Frame_Count_NotParsedIncluded=Temp.Parsers[Pos]->Frame_Count_NotParsedIncluded;

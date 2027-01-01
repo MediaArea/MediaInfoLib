@@ -1381,7 +1381,7 @@ void File_Mpeg4::Data_Parse()
     ATOM(idsc)
     ATOM(jbrd)
     ATOM(jhgm)
-    ATOM(jp2c)
+    ATOM_PARTIAL(jp2c)
     LIST(jp2h)
         ATOM_BEGIN
         ATOM(jp2h_colr)
@@ -1389,9 +1389,9 @@ void File_Mpeg4::Data_Parse()
         ATOM(jp2h_ricc)
         ATOM_END
     ATOM(JXL_)
-    ATOM(jxlc)
+    ATOM_PARTIAL(jxlc)
     ATOM(jxll)
-    ATOM(jxlp)
+    ATOM_PARTIAL(jxlp)
     LIST(mdat)
         ATOM_DEFAULT_ALONE(mdat_xxxx)
     LIST(meta)
@@ -1868,6 +1868,38 @@ void File_Mpeg4::Data_Parse()
 }
 
 //***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::Packet_Parse_End()
+{
+    //Content of an atom
+    if (!IsParsing_mdat)
+    {
+        if (Jp2c_Parser)
+        {
+            const auto Size=File_Offset+Buffer_Offset-Element[Element_Level].Begin; //Less than expected if the file ends before, its size may have been unknown
+            const auto Missing_Size=Jp2c_Size-Size;
+            Jp2c_Size=Size;
+            jp2c_End(Missing_Size);
+        }
+        return;
+    }
+
+    const auto Item=Streams.find((int32u)Element_Code);
+    if (Item==Streams.end() || Item->second.Parsers.empty())
+    {
+        mdat_StreamJump();
+        return;
+    }
+
+    for (size_t Pos=0; Pos<Item->second.Parsers.size(); Pos++)
+        mdat_xxxx_Parsed(Pos);
+    mdat_xxxx_End();
+}
+
+//***************************************************************************
 // Elements
 //***************************************************************************
 
@@ -2335,16 +2367,20 @@ void File_Mpeg4::jbrd()
 //---------------------------------------------------------------------------
 void File_Mpeg4::jp2c()
 {
+    if (!Packet_IsReady())
+        return;
     Element_Name("JPEG 2000 content");
 
     #if defined(MEDIAINFO_JPEG_YES)
         //Creating the parser
-        File_Jpeg MI;
+        auto Parser=new File_Jpeg;
         if (IsSub)
-            MI.StreamKind=Jp2_StreamKind;
+            Parser->StreamKind=Jp2_StreamKind;
         else if (Config->File_Names.size()>1) //Several files, this is a video stream
-            MI.StreamKind=Stream_Video;
-        Open_Buffer_Init(&MI);
+            Parser->StreamKind=Stream_Video;
+        Jp2c_Parser.reset(Parser);
+        Jp2c_Size=Element_TotalSize_Get();
+        Open_Buffer_Init(Parser);
 
         //Demux
         #if MEDIAINFO_DEMUX
@@ -2363,8 +2399,20 @@ void File_Mpeg4::jp2c()
         #endif //MEDIAINFO_DEMUX
 
         //Parsing
-        Open_Buffer_Continue(&MI);
+        if (!Element_IsComplete_Get())
+        {
+            Packet_Parse(Parser, File_Offset+Buffer_Offset+Jp2c_Size);
+            return;
+        }
+        Open_Buffer_Continue(Parser);
+        jp2c_End();
+    #endif
+}
 
+//---------------------------------------------------------------------------
+void File_Mpeg4::jp2c_End(int64u Missing_Size)
+{
+    #if defined(MEDIAINFO_JPEG_YES)
         //Filling
         if (Frame_Count==0)
         {
@@ -2380,23 +2428,26 @@ void File_Mpeg4::jp2c()
             }
             Fill(Stream_General, 0, General_Format_Profile, "MPEG-4");
 
-            Finish(&MI);
-            Merge(MI, MI.StreamKind, 0, 0);
+            Finish(Jp2c_Parser.get());
+            Merge(*Jp2c_Parser, ((File_Jpeg*)Jp2c_Parser.get())->StreamKind, 0, 0);
+            const auto StreamSize=Retrieve_Value(Stream_Image, 0, Image_StreamSize).To_int64u();
+            if (Missing_Size && StreamSize>Missing_Size && Config->ParseSpeed<1.0) //Else it is the size of the received data
+                Fill(Stream_Image, 0, Image_StreamSize, StreamSize-Missing_Size, 10, true);
 
             Fill("MPEG-4");
             if (Config->File_Names.size()>1 && File_Size!=(int64u)-1)
             {
-                int64u OverHead=Config->File_Sizes[0]-Element_Size;
+                int64u OverHead=Config->File_Sizes[0]-Jp2c_Size;
                 Fill(Stream_Video, 0, Video_StreamSize, File_Size-Config->File_Names.size()*OverHead, 10, true);
             }
             if (Config->ParseSpeed<1.0 && (IsSub || Config->File_Names.size()>1)) //Else there may be metadata after the codestream
                 Finish("MPEG-4");
         }
+        Jp2c_Parser.reset();
         Frame_Count++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
             Frame_Count_NotParsedIncluded++;
     #endif
-
 }
 
 //---------------------------------------------------------------------------
@@ -2494,11 +2545,13 @@ void File_Mpeg4::JXL_()
 //---------------------------------------------------------------------------
 void File_Mpeg4::jxlc()
 {
+    if (!Packet_IsReady())
+        return;
     Element_Name("JPEG XL Codestream box");
 
     //Parsing
     if (JpegXL_Codestream_Parser || !JpegXL_Codestream_Parse(true))
-        Skip_XX(Element_Size,                                   "Codestream");
+        JpegXL_Codestream_Skip("Codestream");
 }
 
 //---------------------------------------------------------------------------
@@ -2518,6 +2571,8 @@ void File_Mpeg4::jxll()
 //---------------------------------------------------------------------------
 void File_Mpeg4::jxlp()
 {
+    if (!Packet_IsReady())
+        return;
     Element_Name("JPEG XL Partial Codestream box");
 
     //Parsing
@@ -2527,7 +2582,16 @@ void File_Mpeg4::jxlp()
 
     //The codestream is the concatenation of the partial codestreams
     if (!JpegXL_Codestream_Parse(index >> 31))
-        Skip_XX(Element_Size - Element_Offset,                  "Partial codestream");
+        JpegXL_Codestream_Skip("Partial codestream");
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::JpegXL_Codestream_Skip(const char* Name)
+{
+    if (Element_IsComplete_Get())
+        Skip_XX(Element_Size - Element_Offset,                  Name);
+    else
+        Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get());
 }
 
 //---------------------------------------------------------------------------
@@ -2545,7 +2609,10 @@ bool File_Mpeg4::JpegXL_Codestream_Parse(bool IsLast)
             return false;
         if (IsLast)
             MI->Codestream_IsPartial = false;
-        Open_Buffer_Continue(MI, (size_t)(Element_Size - Element_Offset));
+        if (Element_IsComplete_Get())
+            Open_Buffer_Continue(MI, (size_t)(Element_Size - Element_Offset));
+        else
+            Packet_Parse(MI, File_Offset + Buffer_Offset + Element_TotalSize_Get());
         return true;
     #else
         (void)IsLast;
@@ -2686,12 +2753,16 @@ void File_Mpeg4::mdat()
     if (File_Offset+Buffer_Offset>LastMdatPos)
         LastMdatPos=File_Offset+Buffer_Offset+Element_TotalSize_Get();
 
-    //Parsing
-    Skip_XX(Element_TotalSize_Get(),                            "Data");
-
     //ISM
     if (moof_traf_base_data_offset==(int64u)-1 && !data_offset_present && Stream!=Streams.end())
         Stream->second.stco.push_back(File_Offset+Buffer_Offset);
+
+    //Not seekable: the samples are parsed now
+    if (mdat_ParseInOrder())
+        return;
+
+    //Parsing
+    Skip_XX(Element_TotalSize_Get(),                            "Data");
 
     //moov is already parsed and all chunks are in this mdat: the samples are parsed now, then the first pass resumes after this mdat, instead of going to the end of the file and coming back
     if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && !moov_mvex_IsPresent && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1)
@@ -2713,9 +2784,56 @@ void File_Mpeg4::mdat()
 }
 
 //---------------------------------------------------------------------------
+//Not seekable: no jump back to the samples after the end of the first pass, they are parsed with their mdat, in the order of the file
+bool File_Mpeg4::mdat_ParseInOrder()
+{
+    const bool IsFirst=!mdat_IsParsedInOrder;
+    if (IsFirst && (IsSecondPass || IsSub || !mdat_MustParse || Config->ParseSpeed<0 || Config->File_IsSeekable_Get()
+     || (!File_Offset && Buffer_Size>=File_Size))) //All the file is in the buffer, jumps are possible
+        return false;
+    mdat_IsParsedInOrder=true;
+
+    //Samples of this mdat and of the next ones, without the ones already passed or not completely in this mdat
+    const int64u Begin=File_Offset+Buffer_Offset;
+    const int64u End=Begin+Element_TotalSize_Get();
+    mdat_Pos_Fill();
+    mdat_Pos.erase(std::remove_if(mdat_Pos.begin(), mdat_Pos.end(), [&](const mdat_Pos_Type& Item) {
+        return Item.Offset<Begin || (Item.Offset<End && Item.Offset+Item.Size>End && End<File_Size);
+    }), mdat_Pos.end());
+    if (IsFirst)
+    {
+        for (const auto StreamID : mdat_Pos_ToParseInPriority_StreamIDs)
+        {
+            Streams[StreamID].IsPriorityStream=false;
+            TimeCode_Prepare(StreamID);
+        }
+        mdat_Pos_ToParseInPriority_StreamIDs.clear();
+        mdat_Pos_NormalParsing=true;
+    }
+    mdat_Pos_Temp=mdat_Pos.data();
+    mdat_Pos_Max=mdat_Pos_Temp+mdat_Pos.size();
+    if (mdat_Pos.empty() || mdat_Pos_Temp->Offset>=End)
+        return false;
+
+    IsParsing_mdat_Set();
+    return true;
+}
+
+//---------------------------------------------------------------------------
 void File_Mpeg4::mdat_xxxx()
 {
-    if (!Element_IsComplete_Get())
+    const auto Item=Streams.find((int32u)Element_Code);
+    if (Item==Streams.end())
+    {
+        Skip_XX(Element_TotalSize_Get(),                        "Junk");
+        mdat_StreamJump();
+        return;
+    }
+
+    const bool IsComplete=Element_IsComplete_Get();
+    const int64u Begin=File_Offset+Buffer_Offset;
+    const int64u End=Begin+(IsComplete?Element_Size:Element_TotalSize_Get());
+    if (!IsComplete && mdat_xxxx_NeededSize_Get((int32u)Element_Code, Begin, End-Begin)>Element_Size)
     {
         Element_WaitForMoreData();
         return;
@@ -2727,14 +2845,19 @@ void File_Mpeg4::mdat_xxxx()
             Config->State_Set(((float)Buffer_TotalBytes)/File_Size);
     }
 
-    stream &Stream_Temp=Streams[(int32u)Element_Code];
+    stream &Stream_Temp=Item->second;
     if (Stream_Temp.Parsers.empty())
     {
+        if (!IsComplete)
+        {
+            Packet_Parse(NULL, End);
+            return;
+        }
         Skip_XX(Element_Size,                                   "Unknown");
         mdat_StreamJump();
         return;
     }
-    Stream_Temp.ParsedEndOffset=File_Offset+Buffer_Offset+Element_Size;
+    Stream_Temp.ParsedEndOffset=End;
 
     int64u Element_Size2=Element_Size; //End of the data for the parsers
     if (Stream_Temp.HasAtomStyle)
@@ -2887,13 +3010,16 @@ void File_Mpeg4::mdat_xxxx()
                     //Stream_Temp.Demux_Level&=~(1<<7); //Remove the flag, SPS/PPS sent
                     Demux_Level=Stream_Temp.Demux_Level;
                     File_Avc::avcintra_header AvcIntraHeader=File_Avc::AVC_Intra_Headers_Data(Stream_Temp.CodecID);
-                    size_t Buffer_Temp_Size=AvcIntraHeader.Size+(size_t)(Element_Size-Stream_Temp.Demux_Offset);
-                    int8u* Buffer_Temp_Data=new int8u[Buffer_Temp_Size];
-                    if (AvcIntraHeader.Data)
-                        memcpy(Buffer_Temp_Data, AvcIntraHeader.Data, AvcIntraHeader.Size);
-                    memcpy(Buffer_Temp_Data+AvcIntraHeader.Size, Buffer+Buffer_Offset+Stream_Temp.Demux_Offset, (size_t)(Element_Size-Stream_Temp.Demux_Offset));
-                    Demux(Buffer_Temp_Data, Buffer_Temp_Size, ContentType_MainStream);
-                    delete[] Buffer_Temp_Data;
+                    if (Config_Demux&Demux_Level)
+                    {
+                        size_t Buffer_Temp_Size=AvcIntraHeader.Size+(size_t)(Element_Size-Stream_Temp.Demux_Offset);
+                        int8u* Buffer_Temp_Data=new int8u[Buffer_Temp_Size];
+                        if (AvcIntraHeader.Data)
+                            memcpy(Buffer_Temp_Data, AvcIntraHeader.Data, AvcIntraHeader.Size);
+                        memcpy(Buffer_Temp_Data+AvcIntraHeader.Size, Buffer+Buffer_Offset+Stream_Temp.Demux_Offset, (size_t)(Element_Size-Stream_Temp.Demux_Offset));
+                        Demux(Buffer_Temp_Data, Buffer_Temp_Size, ContentType_MainStream);
+                        delete[] Buffer_Temp_Data;
+                    }
                     Open_Buffer_Continue(Stream_Temp.Parsers[0], AvcIntraHeader.Data, AvcIntraHeader.Size);
                     ShouldDemux = false;
                 }
@@ -2914,101 +3040,134 @@ void File_Mpeg4::mdat_xxxx()
         Stream_Temp.Parsers[Pos]->FrameInfo=FrameInfo;
         #endif //MEDIAINFO_DEMUX
 
+        if (!IsComplete)
+        {
+            Packet_Parse(Stream_Temp.Parsers[Pos], End);
+            continue;
+        }
         Open_Buffer_Continue(Stream_Temp.Parsers[Pos], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size2-Element_Offset));
         #if MEDIAINFO_DEMUX
             if (Config->Demux_EventWasSent && (Config->Demux_Unpacketize_Get() || Stream_Temp.Demux_Level==4)) //Intermediate, the parser demuxes also without unpacketize option
                 Stream_Temp.Demux_EventWasSent=true;
         #endif //MEDIAINFO_DEMUX
-        Element_Show();
-
-        if (!Stream_Temp.IsFilled && (Stream_Temp.Parsers[Pos]->Status[IsFilled] || Stream_Temp.Parsers[Pos]->Status[IsFinished]))
-        {
-            #if MEDIAINFO_DEMUX
-                if (Stream_Temp.TimeCode) //If this is a TimeCode track
-                {
-                    if (((File_Mpeg4_TimeCode*)Stream_Temp.Parsers[Pos])->Pos!=(int32u)-1)
-                    {
-                        for (std::map<int32u, stream>::iterator StreamTemp=Streams.begin(); StreamTemp!=Streams.end(); ++StreamTemp)
-                            if (StreamTemp->second.TimeCode_TrackID==(int32u)Element_Code)
-                            {
-                                TimeCode_FrameOffset=((File_Mpeg4_TimeCode*)Stream_Temp.Parsers[Pos])->Pos;
-                                TimeCode_DtsOffset=float64_int64s(((float64)TimeCode_FrameOffset)*1000000000*Stream_Temp.TimeCode->FrameDuration/Stream_Temp.TimeCode->TimeScale);
-                            }
-                    }
-                }
-            #endif //MEDIAINFO_DEMUX
-
-            Stream_Temp.IsFilled=true;
-
-            if (Config->ParseSpeed<1 && !mdat_Pos.empty() && !Stream_Temp.TimeCode)
-            {
-                bool File_Offset_Next_IsValid;
-                int64u File_Offset_Next;
-                if (mdat_Pos_Temp!=mdat_Pos_Max)
-                {
-                    File_Offset_Next=mdat_Pos_Temp->Offset;
-                    File_Offset_Next_IsValid=true;
-                }
-                else
-                {
-                    File_Offset_Next=(int64u)-1;
-                    File_Offset_Next_IsValid=false;
-                }
-                mdat_pos mdat_Pos_New;
-                for (mdat_Pos_Type* mdat_Pos_Item=&mdat_Pos[0]; mdat_Pos_Item<mdat_Pos_Max; ++mdat_Pos_Item)
-                    if (mdat_Pos_Item->StreamID!=(int32u)Element_Code)
-                        mdat_Pos_New.push_back(*mdat_Pos_Item);
-                mdat_Pos=std::move(mdat_Pos_New);
-                std::sort(mdat_Pos.begin(), mdat_Pos.end(), &mdat_pos_sort);
-                if (mdat_Pos.empty())
-                {
-                    mdat_Pos_Temp=nullptr;
-                    mdat_Pos_Max=nullptr;
-                }
-                else
-                {
-                    mdat_Pos_Temp=&mdat_Pos[0];
-                    mdat_Pos_Max=mdat_Pos_Temp+mdat_Pos.size();
-                }
-                if (File_Offset_Next_IsValid)
-                    for (; mdat_Pos_Temp<mdat_Pos_Max; ++mdat_Pos_Temp)
-                    {
-                        if (mdat_Pos_Temp->Offset>=File_Offset_Next)
-                            break;
-                    }
-                else
-                    mdat_Pos_Temp=mdat_Pos_Max;
-            }
-        }
-
-        //Multiple parsers
-        if (Stream_Temp.Parsers.size()>1)
-        {
-            if (!Stream_Temp.Parsers[Pos]->Status[IsAccepted] && Stream_Temp.Parsers[Pos]->Status[IsFinished])
-            {
-                delete static_cast<MediaInfoLib::File__Analyze*>(*(Stream_Temp.Parsers.begin()+Pos));
-                Stream_Temp.Parsers.erase(Stream_Temp.Parsers.begin()+Pos);
-                Pos--;
-            }
-            else if (Stream_Temp.Parsers[Pos]->Status[IsAccepted])
-            {
-                File__Analyze* Parser=Stream_Temp.Parsers[Pos];
-                for (size_t Pos2=0; Pos2<Stream_Temp.Parsers.size(); Pos2++)
-                {
-                    if (Pos2!=Pos)
-                        delete static_cast<MediaInfoLib::File__Analyze*>(*(Stream_Temp.Parsers.begin()+Pos2));
-                }
-                Stream_Temp.Parsers_Clear();
-                Stream_Temp.Parsers.push_back(Parser);
-            }
-        }
+        mdat_xxxx_Parsed(Pos);
     }
+    if (!IsComplete)
+        return; //Then Packet_Parse_End()
     if (Element_Size2<Element_Size)
     {
         Element_Offset=Element_Size2;
         Skip_XX(Element_Size-Element_Size2,                     "Data (unsupported)");
     }
 
+    mdat_xxxx_End();
+}
+
+//---------------------------------------------------------------------------
+//Size of the start of the sample to have in the buffer before parsing it, smaller than the sample if it can be parsed in parts
+int64u File_Mpeg4::mdat_xxxx_NeededSize_Get(int32u StreamID, int64u Offset, int64u Size)
+{
+    const auto Item=Streams.find(StreamID);
+    if (Item==Streams.end())
+        return Size;
+    const auto& Stream_Temp=Item->second;
+    if (Stream_Temp.HasAtomStyle)
+        return Size;
+    return Packet_NeededSize_Get(Stream_Temp.Parsers, Offset, Offset+Size);
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::mdat_xxxx_Parsed(size_t &Pos)
+{
+    Element_Show();
+
+    stream &Stream_Temp=Streams[(int32u)Element_Code];
+    if (!Stream_Temp.IsFilled && (Stream_Temp.Parsers[Pos]->Status[IsFilled] || Stream_Temp.Parsers[Pos]->Status[IsFinished]))
+    {
+        #if MEDIAINFO_DEMUX
+            if (Stream_Temp.TimeCode) //If this is a TimeCode track
+            {
+                if (((File_Mpeg4_TimeCode*)Stream_Temp.Parsers[Pos])->Pos!=(int32u)-1)
+                {
+                    for (std::map<int32u, stream>::iterator StreamTemp=Streams.begin(); StreamTemp!=Streams.end(); ++StreamTemp)
+                        if (StreamTemp->second.TimeCode_TrackID==(int32u)Element_Code)
+                        {
+                            TimeCode_FrameOffset=((File_Mpeg4_TimeCode*)Stream_Temp.Parsers[Pos])->Pos;
+                            TimeCode_DtsOffset=float64_int64s(((float64)TimeCode_FrameOffset)*1000000000*Stream_Temp.TimeCode->FrameDuration/Stream_Temp.TimeCode->TimeScale);
+                        }
+                }
+            }
+        #endif //MEDIAINFO_DEMUX
+
+        Stream_Temp.IsFilled=true;
+
+        if (Config->ParseSpeed<1 && !mdat_Pos.empty() && !Stream_Temp.TimeCode)
+        {
+            bool File_Offset_Next_IsValid;
+            int64u File_Offset_Next;
+            if (mdat_Pos_Temp!=mdat_Pos_Max)
+            {
+                File_Offset_Next=mdat_Pos_Temp->Offset;
+                File_Offset_Next_IsValid=true;
+            }
+            else
+            {
+                File_Offset_Next=(int64u)-1;
+                File_Offset_Next_IsValid=false;
+            }
+            mdat_pos mdat_Pos_New;
+            for (mdat_Pos_Type* mdat_Pos_Item=&mdat_Pos[0]; mdat_Pos_Item<mdat_Pos_Max; ++mdat_Pos_Item)
+                if (mdat_Pos_Item->StreamID!=(int32u)Element_Code)
+                    mdat_Pos_New.push_back(*mdat_Pos_Item);
+            mdat_Pos=std::move(mdat_Pos_New);
+            std::sort(mdat_Pos.begin(), mdat_Pos.end(), &mdat_pos_sort);
+            if (mdat_Pos.empty())
+            {
+                mdat_Pos_Temp=nullptr;
+                mdat_Pos_Max=nullptr;
+            }
+            else
+            {
+                mdat_Pos_Temp=&mdat_Pos[0];
+                mdat_Pos_Max=mdat_Pos_Temp+mdat_Pos.size();
+            }
+            if (File_Offset_Next_IsValid)
+                for (; mdat_Pos_Temp<mdat_Pos_Max; ++mdat_Pos_Temp)
+                {
+                    if (mdat_Pos_Temp->Offset>=File_Offset_Next)
+                        break;
+                }
+            else
+                mdat_Pos_Temp=mdat_Pos_Max;
+        }
+    }
+
+    //Multiple parsers
+    if (Stream_Temp.Parsers.size()>1)
+    {
+        if (!Stream_Temp.Parsers[Pos]->Status[IsAccepted] && Stream_Temp.Parsers[Pos]->Status[IsFinished])
+        {
+            delete static_cast<MediaInfoLib::File__Analyze*>(*(Stream_Temp.Parsers.begin()+Pos));
+            Stream_Temp.Parsers.erase(Stream_Temp.Parsers.begin()+Pos);
+            Pos--;
+        }
+        else if (Stream_Temp.Parsers[Pos]->Status[IsAccepted])
+        {
+            File__Analyze* Parser=Stream_Temp.Parsers[Pos];
+            for (size_t Pos2=0; Pos2<Stream_Temp.Parsers.size(); Pos2++)
+            {
+                if (Pos2!=Pos)
+                    delete static_cast<MediaInfoLib::File__Analyze*>(*(Stream_Temp.Parsers.begin()+Pos2));
+            }
+            Stream_Temp.Parsers_Clear();
+            Stream_Temp.Parsers.push_back(Parser);
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::mdat_xxxx_End()
+{
     //Next piece of data
     Element_Offset=Element_Size;
     Element_Show();
@@ -3148,6 +3307,13 @@ void File_Mpeg4::mdat_ProbeCaption()
 //---------------------------------------------------------------------------
 void File_Mpeg4::mdat_StreamJump()
 {
+    if (mdat_IsParsedInOrder)
+    {
+        while (mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp->Offset<File_Offset+Buffer_Offset+Element_Size)
+            mdat_Pos_Temp++; //Overlapping samples
+        return;
+    }
+
     #if MEDIAINFO_DEMUX
         if (Config->ParseSpeed>=1 && !mdat_Pos.empty() && !StreamOffset_Jump.empty())
         {
@@ -9177,6 +9343,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 {
                     File_Mpeg4* Parser=new File_Mpeg4;
                     Parser->Jp2_StreamKind=Stream_Video;
+                    Parser->PacketMustAlwaysBeComplete=false; //The codestream is given to its parser when it is received
                     Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
 
                     #if MEDIAINFO_DEMUX
