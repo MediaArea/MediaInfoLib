@@ -792,8 +792,12 @@ void File_AvsV::picture_start()
         for (int8u Pos=0x00; Pos<=0xAF; Pos++)
             NextCode_Add(Pos); //slice
         NextCode_Add(0xB0); //video_sequence_start
+        NextCode_Add(0xB1); //video_sequence_end
+        NextCode_Add(0xB2); //user_data_start
         NextCode_Add(0xB3); //picture_start
+        NextCode_Add(0xB5); //extension_start
         NextCode_Add(0xB6); //picture_start
+        NextCode_Add(0xB7); //video_edit
 
         //Autorisation of other streams
         for (int8u Pos=0x00; Pos<=0xAF; Pos++)
