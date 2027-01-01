@@ -67,6 +67,7 @@ namespace Elements
     const int64u moov_meta___ard=0xA9617264;
     const int64u moov_meta___arg=0xA9617267;
     const int64u moov_meta___aut=0xA9617574;
+    const int64u moov_meta___com=0xA9636F6D;
     const int64u moov_meta___con=0xA963696E;
     const int64u moov_meta___cmt=0xA9636D74;
     const int64u moov_meta___cpy=0xA9637079;
@@ -3573,6 +3574,7 @@ File_Mpeg4::method File_Mpeg4::Metadata_Get(std::string &Parameter, int64u Meta)
         case Elements::moov_meta___arg : Parameter="Arranger"; Method=Method_String; break;
         case Elements::moov_meta___ART : Parameter="Performer"; Method=Method_String; break;
         case Elements::moov_meta___aut : Parameter="Performer"; Method=Method_String; break;
+        case Elements::moov_meta___com : Parameter="Composer"; Method=Method_String; break;
         case Elements::moov_meta___con : Parameter="Conductor"; Method=Method_String; break;
         case Elements::moov_meta___cmt : Parameter="Comment"; Method=Method_String; break;
         case Elements::moov_meta___cpy : Parameter="Copyright"; Method=Method_String; break;
@@ -3694,8 +3696,19 @@ File_Mpeg4::method File_Mpeg4::Metadata_Get(std::string &Parameter, int64u Meta)
 //Get Metadata definition from string
 File_Mpeg4::method File_Mpeg4::Metadata_Get(std::string &Parameter, const std::string &Meta)
 {
-         if (Meta=="com.apple.quicktime.copyright") Parameter="Copyright";
+         if (Meta=="com.apple.quicktime.album") Parameter="Album";
+    else if (Meta=="com.apple.quicktime.artist") Parameter="Performer";
+    else if (Meta=="com.apple.quicktime.author") Parameter="Performer";
+    else if (Meta=="com.apple.quicktime.copyright") Parameter="Copyright";
+    else if (Meta=="com.apple.quicktime.director") Parameter="Director";
     else if (Meta=="com.apple.quicktime.displayname") Parameter="Title";
+    else if (Meta=="com.apple.quicktime.genre") Parameter="Genre";
+    else if (Meta=="com.apple.quicktime.information") Parameter="Title_More";
+    else if (Meta=="com.apple.quicktime.keywords") Parameter="Keywords";
+    else if (Meta=="com.apple.quicktime.producer") Parameter="Producer";
+    else if (Meta=="com.apple.quicktime.publisher") Parameter="Publisher";
+    else if (Meta=="com.apple.quicktime.title") Parameter="Title";
+    else if (Meta=="com.apple.quicktime.year") Parameter="Recorded_Date";
     else if (Meta=="aspect_ratio") Parameter="DisplayAspectRatio";
     else if (Meta=="date_recorded") Parameter="Recorded_Date";
     else if (Meta=="DATE") Parameter="Encoded_Date";
