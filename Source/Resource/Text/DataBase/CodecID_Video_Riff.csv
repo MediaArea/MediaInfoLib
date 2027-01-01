@@ -50,6 +50,8 @@ ASLC;AlparySoft Lossless;;;http://www.free-codecs.com/download/Alparysoft_Lossle
 ASV1;Asus 1;;;ftp://ftp.asuscom.de/pub/asuscom/treiber/vga/ASUS_VGA_TOOLS/asv2dec.zip;;;;
 ASV2;Asus 2;;;ftp://ftp.asuscom.de/pub/asuscom/treiber/vga/ASUS_VGA_TOOLS/asv2dec.zip;;;;
 ASVX;Asus X;;;ftp://ftp.asuscom.de/pub/asuscom/treiber/vga/ASUS_VGA_TOOLS/asv2dec.zip;;;;
+ATI1;DirectX TC;;DirectX Compressed Texture (BC4, 1 component)
+ATI2;DirectX TC;;DirectX Compressed Texture (BC5, 2 components)
 ATM4;MPEG-4 Visual;Nero;;http://www.nero.com;;;YUV;4:2:0
 AUR2;YUV;;Auravision Aura 2;;;;YUV;4:2:2
 AURA;YUV;;Auravision Aura 1;;;;YUV;4:1:1
@@ -76,6 +78,10 @@ AVUP;Avid;;Avid 10bit Packed (Quick Time);http://mirror01.iptelecom.net.ua/~vide
 AYUV;YUV;YUV;;;;;YUVA;4:4:4;8
 AZPR;QuickTime;;;http://www.apple.com/quicktime/download/standalone.html;;;;
 AZRP;QuickTime;;;http://www.apple.com/quicktime/download/standalone.html;;;;
+BC4S;DirectX TC;;DirectX Compressed Texture (BC4, 1 signed component)
+BC4U;DirectX TC;;DirectX Compressed Texture (BC4, 1 component)
+BC5S;DirectX TC;;DirectX Compressed Texture (BC5, 2 signed components)
+BC5U;DirectX TC;;DirectX Compressed Texture (BC5, 2 components)
 BGR ;RGB;RGB;;;;;RGB;
 BHIV;BeHere iVideo;;;;;;;
 BINK;Bink;;;;;;;
@@ -497,6 +503,7 @@ RV20;RealVideo 2;;H263, RealVideo 6;http://www.real.com;;;;
 RV30;RealVideo 3;;Between H263 and H264, RealVideo 8;http://www.real.com;;;;
 RV40;RealVideo 4;;H264, RealVideo 9;http://www.real.com;;;;
 RVX ;RDX;;Intel RDX;;;;;
+RXGB;DirectX TC;;DirectX Compressed Texture (DXT5 with red in the alpha channel)
 S263;H.263;;;http://ffdshow-tryout.sourceforge.net/;;;;
 S422;YUV;VideoCap C210;VideoCap C210;;;;YUV;
 SAN3;MPEG-4 Visual;;Direct copy of DivX 3.11;;;;YUV;4:2:0
