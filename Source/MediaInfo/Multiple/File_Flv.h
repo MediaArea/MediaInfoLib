@@ -141,6 +141,7 @@ private :
     int32u PreviousTagSize;
     int32u PreviousTagSize_Add11;
     int64u meta_filesize;
+    int64u meta_datarate; //Of the video or of the whole file
     float64 meta_duration;
 };
 

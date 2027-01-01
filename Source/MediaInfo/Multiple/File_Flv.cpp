@@ -566,6 +566,7 @@ File_Flv::File_Flv()
     PreviousTagSize=(int32u)-1;
     PreviousTagSize_Add11=11;
     meta_filesize=(int64u)-1;
+    meta_datarate=0;
     meta_duration=0;
 }
 
@@ -588,7 +589,7 @@ void File_Flv::Streams_Fill()
     //Coherency
     if (Count_Get(Stream_Video) && Count_Get(Stream_Audio) && !Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
     {
-        Fill(Stream_General, 0, General_OverallBitRate, Retrieve_Value(Stream_Video, 0, Video_BitRate));
+        meta_datarate=Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u(); //It may be the one of the whole file
         Clear(Stream_Video, 0, Video_BitRate);
     }
 
@@ -747,6 +748,10 @@ void File_Flv::Streams_Finish()
         StartEnd_Update(Track.second);
     if (Start<End && Retrieve_IsEmpty(Stream_General, 0, General_Duration))
         Fill(Stream_General, 0, General_Duration, End-Start);
+
+    //Bit rate of the metadata: only if it can not be computed from the file size and the duration
+    if (meta_datarate && Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && (File_Size==(int64u)-1 || Retrieve_IsEmpty(Stream_General, 0, General_Duration)))
+        Fill(Stream_General, 0, General_OverallBitRate, meta_datarate);
 
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
@@ -2310,8 +2315,8 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 else if (StringDataModified=="height") {ToFill="Height"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="duration") meta_duration=Value*1000;
                 else if (StringDataModified=="audiodatarate") {ToFill="BitRate"; StreamKind=Stream_Audio; ValueS=To_Text(Value*1000, 0);}
-                else if (StringDataModified=="framerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
-                else if (StringDataModified=="videoframerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="framerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="videoframerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="filesize") {if (Value>=0 && Value<18446744073709551616.0) meta_filesize=(int64u)Value;}
                 else if (StringDataModified=="audiosize") {ToFill="StreamSize"; StreamKind=Stream_Audio; ValueS=To_Text(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true;}
                 else if (StringDataModified=="videosize") {ToFill="StreamSize"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
@@ -2351,7 +2356,10 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 {
                     Fill(StreamKind, 0, ToFill.c_str(), ValueS, true);
                     if (ToFill=="FrameRate")
+                    {
+                        video_stream_FrameRate_Detected=true;
                         Fill(StreamKind, 0, "FrameRate_Mode", "CFR", Unlimited, true, true);
+                    }
                 }
             }
             break;
