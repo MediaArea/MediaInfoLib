@@ -35,6 +35,19 @@ namespace MediaInfoLib
 {
 
 //***************************************************************************
+// Infos
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+static const char* Theora_PixelFormat[4]=
+{
+    "4:2:0",
+    "",
+    "4:2:2",
+    "4:4:4",
+};
+
+//***************************************************************************
 // Format
 //***************************************************************************
 
@@ -67,6 +80,7 @@ void File_Theora::Identification()
 
     //Parsing
     int32u Version, PICW=0, PICH=0, FRN=0, FRD=0, PARN=0, PARD=0, NOMBR=0;
+    int8u  PF=1;
     Skip_B1   (                                                 "Signature");
     Skip_Local(6,                                               "Signature");
     Get_B3 (Version,                                            "Version");
@@ -82,12 +96,12 @@ void File_Theora::Identification()
         Get_B4 (FRD,                                            "FRD");
         Get_B3 (PARN,                                           "PARN");
         Get_B3 (PARD,                                           "PARD");
-        Skip_B1(                                                "CS"); // //0=4:2:0, 2=4:2:2, 3=4:4:4
+        Skip_B1(                                                "CS"); //The color space, 0=Undefined, 1=BT.470 System M, 2=BT.470 System B/G
         Get_B3 (NOMBR,                                          "NOMBR"); //The nominal bitrate of the stream
         BS_Begin();
         Skip_BS( 6,                                             "QUAL"); //The quality hint.
         Skip_BS( 5,                                             "KFGSHIFT");
-        Skip_BS( 2,                                             "PF"); //The Pixel Format
+        Get_S1 ( 2, PF,                                         "PF"); Param_Info1(Theora_PixelFormat[PF]); //The Pixel Format
         Skip_BS( 3,                                             "Reserved");
         BS_End();
     }
@@ -111,6 +125,9 @@ void File_Theora::Identification()
         Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, PixelRatio*PICW/PICH, true);
         if (NOMBR)
             Fill(Stream_Video, StreamPos_Last, Video_BitRate_Nominal, NOMBR);
+        Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "YUV");
+        Fill(Stream_Video, StreamPos_Last, Video_ChromaSubsampling, Theora_PixelFormat[PF]);
+        Fill(Stream_Video, StreamPos_Last, Video_BitDepth, 8);
     FILLING_END();
 }
 
