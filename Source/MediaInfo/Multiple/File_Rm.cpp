@@ -456,8 +456,8 @@ void File_Rm::MDPR()
 void File_Rm::MDPR_realvideo()
 {
     //Parsing
-    int32u Codec;
-    int16u Width, Height, FrameRate;
+    int32u Codec, FrameRate;
+    int16u Width, Height;
     Skip_B4(                                                    "Size");
     Skip_C4(                                                    "FCC");
     Get_C4 (Codec,                                              "Compression");
@@ -465,8 +465,7 @@ void File_Rm::MDPR_realvideo()
     Get_B2 (Height,                                             "Height");
     Skip_B2(                                                    "bpp"); //Do not use it
     Skip_B4(                                                    "Unknown");
-    Get_B2 (FrameRate,                                          "fps");
-    Skip_B2(                                                    "Unknown");
+    Get_B4 (FrameRate,                                          "fps"); Param_Info2(((float64)FrameRate)/0x10000, " fps"); //16.16 fixed point
     Skip_C4(                                                    "Type1");
     Skip_C4(                                                    "Type2");
 
@@ -480,11 +479,14 @@ void File_Rm::MDPR_realvideo()
     Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Codec));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width); //Width
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height); //Height
-    switch (FrameRate)
+    if (FrameRate)
     {
-        case 23 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(24000, 1001)); break; //Hard-coded frame rate?
-        case 29 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(30000, 1001)); break; //Hard-coded frame rate?
-        default : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, (float)FrameRate);
+        const float64 FrameRateF=((float64)FrameRate)/0x10000;
+        const int32u FrameRate_Num=float64_int32s(FrameRateF*1.001)*1000;
+        if (fabs(FrameRateF*1001/FrameRate_Num-1)<0.0001)
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(FrameRate_Num, 1001)); //e.g. 29.97
+        else
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRateF);
     }
 }
 
