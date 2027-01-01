@@ -46,6 +46,9 @@ namespace MediaInfoLib
 void File_Avc::Option_Manage()
 {
     #if MEDIAINFO_DUPLICATE
+        if (Streams.empty())
+            return; //Called again when the parser is synchronized
+
         //File__Duplicate configuration
         if (File__Duplicate_HasChanged())
         {
