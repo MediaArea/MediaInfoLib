@@ -738,6 +738,7 @@ File_Mpeg_Psi::File_Mpeg_Psi()
 
     //Temp
     transport_stream_id=0x0000; //Impossible
+    table_id_extension=0x0000;
     CRC_32=0;
     elementary_PID=0x0000;
     program_number=0x0000;
