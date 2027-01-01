@@ -41,6 +41,7 @@ public:
     std::map<std::string, std::string> Config; //Options of this resource, applied after the ones of the sequence
     int64u                          IgnoreEditsBefore;
     int64u                          IgnoreEditsAfter;
+    int64u                          RepeatCount; //Count of times this resource is played
 
     //Config
     #if MEDIAINFO_NEXTPACKET

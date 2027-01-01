@@ -190,6 +190,13 @@ static bool Mxf_IsSame(const int128u& A, const int128u& B)
         return; \
 
 //---------------------------------------------------------------------------
+namespace Apple
+{
+    const int64u MaxCLL             =0x0E20040105030101LL;
+    const int64u MaxFALL            =0x0E20040105030102LL;
+}
+
+//---------------------------------------------------------------------------
 namespace Arri
 {
     const int64u DmFramework        =0x0E1701020F000000LL;
@@ -397,6 +404,7 @@ static const char* Mxf_EssenceContainer(const int128u EssenceContainer)
                                                                                         case 0x18 : return "AAC (LATM/LOAS)";
                                                                                         case 0x1C : return "ProRes";
                                                                                         case 0x1D : return "IAB";
+                                                                                        case 0x1E : return "DNxUncompressed";
                                                                                         case 0x23 : return "FFV1";
                                                                                         case 0x25 : return "MGA";
                                                                                         default   : return "";
@@ -677,6 +685,7 @@ static const char* Mxf_EssenceCompression(const int128u EssenceCompression)
                                                                                         case 0x03 : return "VC-2";
                                                                                         case 0x04 : return "EXR";
                                                                                         case 0x06 : return "ProRes";
+                                                                                        case 0x07 : return "DNxUncompressed";
                                                                                         case 0x09 : return "FFV1";
                                                                                         default   : return "";
                                                                                     }
@@ -11018,17 +11027,22 @@ void File_Mxf::TimeCodeForDelay_Select(bool SetDTS)
             const auto Track=Tracks.find(TrackUID);
             if (Track==Tracks.end())
                 continue;
-            const auto Sequence=Components.find(Track->second.Sequence);
-            if (Sequence==Components.end() || Sequence->second.StructuralComponents.empty())
+            const auto Sequence_Item=Components.find(Track->second.Sequence);
+            if (Sequence_Item==Components.end() || Sequence_Item->second.StructuralComponents.empty())
                 continue;
-            const auto Reference=TimeCode_Reference(Package->second, Sequence->second, Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate, Track->second.Origin);
+            auto Sequence=Sequence_Item->second;
+            auto EditRate=Track->second.EditRate_Real?Track->second.EditRate_Real:Track->second.EditRate;
+            auto Origin=Track->second.Origin;
+            TimeCode_FromPulldown(Sequence, EditRate, Origin);
+            const auto Reference=TimeCode_Reference(Package->second, Sequence, EditRate, Origin);
             const auto IsReferenced=Reference.Pos!=(size_t)-1;
-            const auto Component=Components.find(Sequence->second.StructuralComponents[IsReferenced?Reference.Pos:0]);
+            const auto Component=Components.find(Sequence.StructuralComponents[IsReferenced?Reference.Pos:0]);
             if (Component==Components.end() || Component->second.MxfTimeCode.StartTimecode==(int64u)-1 || !Component->second.MxfTimeCode.RoundedTimecodeBase)
                 continue;
 
             //Note: Origin is not part of the StartTimecode for the first frame in the source package, see Streams_Finish_Component_ForTimeCode()
-            const auto Origin=IsReferenced?Reference.Origin:Track->second.Origin;
+            if (IsReferenced)
+                Origin=Reference.Origin;
             const auto Duration=IsReferenced?Reference.Duration:Component->second.Duration;
             MxfTimeCodeForDelay=Component->second.MxfTimeCode;
             MxfTimeCodeForDelay.StartTimecode+=Reference.Position;
@@ -11051,6 +11065,36 @@ void File_Mxf::TimeCodeForDelay_Select(bool SetDTS)
             break;
         }
     }
+}
+
+//---------------------------------------------------------------------------
+// A pulldown (e.g. in a 23.976 FPS track, from a 59.94 FPS tape) is replaced by its time code, with the frame rate of this time code
+void File_Mxf::TimeCode_FromPulldown(component& Sequence, float64& EditRate, int64s& Origin) const
+{
+    if (!EditRate || Sequence.StructuralComponents.size()!=1)
+        return;
+    const auto Pulldown=Components.find(Sequence.StructuralComponents[0]);
+    if (Pulldown==Components.end() || (!Pulldown->second.InputSegment.hi && !Pulldown->second.InputSegment.lo))
+        return;
+    const auto Input=Components.find(Pulldown->second.InputSegment);
+    if (Input==Components.end() || Input->second.MxfTimeCode.StartTimecode==(int64u)-1 || !Input->second.MxfTimeCode.RoundedTimecodeBase || Input->second.MxfTimeCode.RoundedTimecodeBase>=0x8000)
+        return;
+
+    Sequence.StructuralComponents[0]=Pulldown->second.InputSegment;
+    switch (Pulldown->second.PulldownKind)
+    {
+        case 2 : //OneToOneNTSC
+        case 3 : //OneToOnePAL
+        case 5 : //OneToOneHDSixty
+                 return; //Same frames, only the speed is different
+        default: ;
+    }
+    const auto EditRate_Rounded=float64_int64s(EditRate);
+    if (EditRate_Rounded<=0)
+        return;
+    const auto Ratio=((float64)Input->second.MxfTimeCode.RoundedTimecodeBase)/EditRate_Rounded;
+    EditRate*=Ratio;
+    Origin=float64_int64s(Origin*Ratio);
 }
 
 //---------------------------------------------------------------------------
@@ -12402,6 +12446,8 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             if (!Format_FromCompression.empty())
                 Format=Format_FromCompression; //EssenceCompression has priority
         }
+        else if (StreamKind_Last==Stream_Video && Descriptor->second.EssenceContainer.hi==0x060E2B34010101FFLL && Descriptor->second.EssenceContainer.lo==0x4B464141000D4D4FLL)
+            Format=Descriptor->second.Type==descriptor::Type_RGBA?"RGB":"YUV"; //Old private label of Avid for any essence, uncompressed pictures if there is no compression
         if (!CodecID.empty())
             for (size_t Pos=0; Pos<StreamWithSameID; Pos++)
                 Fill(StreamKind_Last, StreamPos_Last+Pos, Fill_Parameter(StreamKind_Last, Generic_CodecID), CodecID, true);
@@ -12417,7 +12463,9 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             if (SamplingRate)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 8*SamplingRate*32);
         }
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate)
+         && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM"
+          || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Profile)=="A-Law"))
         {
             int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
@@ -14817,13 +14865,15 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
     if (Component==Components.end() || Package==Packages.end())
         return;
     const auto IsSourcePackage=Package->second.IsSourcePackage;
-    auto Reference=TimeCode_Reference(Package->second, Component->second, EditRate, Origin);
+    auto Sequence=Component->second;
+    TimeCode_FromPulldown(Sequence, EditRate, Origin);
+    auto Reference=TimeCode_Reference(Package->second, Sequence, EditRate, Origin);
     const auto IsReferenced=Reference.Pos!=(size_t)-1;
     if (IsReferenced)
         Origin=Reference.Origin;
 
     //For the sequence, searching Structural componenents
-    for (size_t Pos=0; Pos<Component->second.StructuralComponents.size(); Pos++)
+    for (size_t Pos=0; Pos<Sequence.StructuralComponents.size(); Pos++)
     {
         if (IsReferenced && Pos<Reference.Pos)
             continue; //Before the essence in the timeline of the lower-level package
@@ -14832,13 +14882,13 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
             if (!Reference.Duration_Next)
                 break; //After the essence in the timeline of the lower-level package
             Reference.Position=0;
-            Reference.Duration=TimeCode_ComponentDuration(Component->second.StructuralComponents[Pos]);
+            Reference.Duration=TimeCode_ComponentDuration(Sequence.StructuralComponents[Pos]);
             if (Reference.Duration>Reference.Duration_Next)
                 Reference.Duration=Reference.Duration_Next;
             Reference.Duration_Next-=Reference.Duration;
             Origin=0; //Precharge is at the start of the essence
         }
-        components::iterator Component2=Components.find(Component->second.StructuralComponents[Pos]);
+        components::iterator Component2=Components.find(Sequence.StructuralComponents[Pos]);
         if (Component2!=Components.end() && Component2->second.MxfTimeCode.StartTimecode!=(int64u)-1 && !Config->File_IsReferenced_Get())
         {
             const auto StartTimecode=Component2->second.MxfTimeCode.StartTimecode+Reference.Position;
@@ -14848,9 +14898,9 @@ void File_Mxf::Streams_Finish_Component_ForTimeCode(const int128u ComponentUID, 
             const int64u PreCharge=(Origin>0 && (int64u)Origin<Duration)?((int64u)Origin):0;
             TimeCode TC=(Component2->second.MxfTimeCode.RoundedTimecodeBase && Component2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(StartTimecode+PreCharge+Config->File_IgnoreEditsBefore), Component2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
             bool IsHybridTimeCode=false;
-            if (Component->second.StructuralComponents.size()==2 && !Pos)
+            if (Sequence.StructuralComponents.size()==2 && !Pos)
             {
-                components::iterator Component_TC2=Components.find(Component->second.StructuralComponents[1]);
+                components::iterator Component_TC2=Components.find(Sequence.StructuralComponents[1]);
                 if (Component_TC2!=Components.end() && Component_TC2->second.MxfTimeCode.StartTimecode!=(int64u)-1)
                 {
                     TimeCode TC2=(Component_TC2->second.MxfTimeCode.RoundedTimecodeBase && Component_TC2->second.MxfTimeCode.RoundedTimecodeBase<0x8000)?TimeCode((int64_t)(Component_TC2->second.MxfTimeCode.StartTimecode+Reference.Position+PreCharge+Config->File_IgnoreEditsBefore), Component_TC2->second.MxfTimeCode.RoundedTimecodeBase-1, TimeCode::DropFrame(Component2->second.MxfTimeCode.DropFrame).FPS1001(Component2->second.MxfTimeCode.DropFrame)):TimeCode();
@@ -17916,6 +17966,7 @@ void File_Mxf::Data_Parse()
     GROUP(FillerGroup)
     GROUP(Sequence)
     GROUP(SourceClip)
+    GROUP(Pulldown)
     GROUP(TimecodeGroup)
     GROUP(ContentStorage)
     GROUP(EssenceData)
@@ -18169,6 +18220,15 @@ else if ((Primer_Value->second.hi>>24)==0x060E2B3401LL \
 #define ELEM____ARRI_(_CONST, _NAME, _CALL) \
 else if ((Primer_Value->second.hi>>32)==0x060E2B34 \
       && Primer_Value->second.lo==Arri::_CONST) \
+{ \
+    Element_Name(_NAME); \
+    _CALL(); \
+    Element_Offset=Element_Size; \
+}
+
+#define ELEM____APPLE(_CONST, _NAME, _CALL) \
+else if ((Primer_Value->second.hi>>32)==0x060E2B34 \
+      && Primer_Value->second.lo==Apple::_CONST) \
 { \
     Element_Name(_NAME); \
     _CALL(); \
@@ -18804,6 +18864,8 @@ void File_Mxf::PictureDescriptor()
     ELEM____UUID_(MasteringDisplayWhitePointChromaticity)
     ELEM____UUID_(MasteringDisplayMaximumLuminance)
     ELEM____UUID_(MasteringDisplayMinimumLuminance)
+    ELEM____APPLE(MaxCLL, "Maximum Content Light Level", Apple_MaxCLL)
+    ELEM____APPLE(MaxFALL, "Maximum Frame-Average Light Level", Apple_MaxFALL)
     ELEMENT_END()
     FileDescriptor();
 
@@ -19189,6 +19251,19 @@ void File_Mxf::SourceClip()
     ELEMENT(1101, SourceClip_SourcePackageID)
     ELEMENT(1102, SourceClip_SourceTrackID)
     ELEMENT(1201, SourceClip_StartPosition)
+    ELEMENT_MIDDLE()
+    ELEMENT_END()
+    StructuralComponent();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Pulldown()
+{
+    ELEMENT_BEGIN()
+    ELEMENT(0D01, Pulldown_InputSegment)
+    ELEMENT(0D02, Pulldown_PulldownKind)
+    ELEMENT(0D03, Pulldown_PulldownDirection)
+    ELEMENT(0D04, Pulldown_PhaseFrame)
     ELEMENT_MIDDLE()
     ELEMENT_END()
     StructuralComponent();
@@ -22594,6 +22669,32 @@ void File_Mxf::MasteringDisplayMinimumLuminance()
 }
 
 //---------------------------------------------------------------------------
+void File_Mxf::Apple_MaxCLL()
+{
+    //Parsing
+    int16u Value;
+    Get_B2 (Value,                                              "Data"); Element_Info1(Value);
+
+    FILLING_BEGIN();
+        if (Value)
+            Descriptor_Fill("MaxCLL", Variant(Value));
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Apple_MaxFALL()
+{
+    //Parsing
+    int16u Value;
+    Get_B2 (Value,                                              "Data"); Element_Info1(Value);
+
+    FILLING_BEGIN();
+        if (Value)
+            Descriptor_Fill("MaxFALL", Variant(Value));
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
 void File_Mxf::TextBasedObject()
 {
     Skip_UUID(                                                  "UUID");
@@ -24161,7 +24262,42 @@ void File_Mxf::Preface_DMSchemes()
 void File_Mxf::RGBADescriptor_PixelLayout()
 {
     //Parsing
-    Info_B4(Data,                                                "Data"); Element_Info1(Data);
+    int8u BitDepth=0;
+    bool IsSame=true, IsAlpha=true;
+    while (Element_Offset+2<=Element_Size)
+    {
+        int8u Code, Depth;
+        Element_Begin1("Component");
+        Get_B1 (Code,                                            "Code"); Param_Info1(string(1, Code>=0x20 && Code<0x7F?(char)Code:' '));
+        Get_B1 (Depth,                                           "Depth");
+        Element_End0();
+        if (!Code)
+            break;
+        switch (Depth)
+        {
+            case 0xFD : Depth=16; break; //Half float
+            case 0xFE : Depth=32; break; //Single precision float
+            case 0xFF : Depth=64; break; //Double precision float
+            default   : ;
+        }
+        if (Code=='F') //Fill
+            continue;
+        if (BitDepth && Depth!=BitDepth)
+            IsSame=false;
+        BitDepth=Depth;
+        if (Code!='A')
+            IsAlpha=false;
+    }
+
+    FILLING_BEGIN();
+        if (BitDepth && IsAlpha)
+            Descriptor_Fill("ColorSpace", "A"); //There is no other component
+        if (BitDepth && IsSame)
+        {
+            Descriptor_Fill("BitDepth", Variant(BitDepth));
+            ColorLevels_Compute(Descriptors.find(InstanceUID));
+        }
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -24243,6 +24379,44 @@ void File_Mxf::Sequence_StructuralComponents()
             Components[InstanceUID].StructuralComponents.push_back(Data);
         FILLING_END();
     }
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Pulldown_InputSegment()
+{
+    //Parsing
+    int128u Data;
+    Get_UUID (Data,                                             "InputSegment"); Element_Info1(To_Text_UUID(Data));
+
+    FILLING_BEGIN();
+        Components[InstanceUID].InputSegment=Data;
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Pulldown_PulldownKind()
+{
+    //Parsing
+    int8u Data;
+    Get_B1 (Data,                                               "PulldownKind"); Element_Info1(Data);
+
+    FILLING_BEGIN();
+        Components[InstanceUID].PulldownKind=Data;
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Pulldown_PulldownDirection()
+{
+    //Parsing
+    Info_B1(Data,                                               "PulldownDirection"); Element_Info1(Data);
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Pulldown_PhaseFrame()
+{
+    //Parsing
+    Info_B4(Data,                                               "PhaseFrame"); Element_Info1(Data);
 }
 
 //---------------------------------------------------------------------------
@@ -27817,7 +27991,8 @@ void File_Mxf::ChooseParser_Alaw(const essences::iterator &Essence, const descri
     File__Analyze* Parser=new File_Unknown();
     Open_Buffer_Init(Parser);
     Parser->Stream_Prepare(Stream_Audio);
-    Parser->Fill(Stream_Audio, 0, Audio_Format, "Alaw");
+    Parser->Fill(Stream_Audio, 0, Audio_Format, "ADPCM");
+    Parser->Fill(Stream_Audio, 0, Audio_Format_Profile, "A-Law");
     Essence->second.Parsers.push_back(Parser);
 }
 
