@@ -13556,6 +13556,7 @@ void File_Mpeg4::moov_udta_xxxx()
                 while (Element_Size-Element_Offset>4)
                 {
                     std::string ValueS;
+                    int16u Language=0x7FFF; //Unspecified
                     if (Size32)
                     {
                         Get_B4 (Size32,                         "Size");
@@ -13569,7 +13570,7 @@ void File_Mpeg4::moov_udta_xxxx()
                             Skip_XX(Element_Size-Element_Offset,"Unknown");
                             return;
                         }
-                        Info_B2(Language,                       "Language"); Param_Info1(Language_Get(Language));
+                        Get_B2 (Language,                       "Language"); Param_Info1(Language_Get(Language));
                         Get_String(Size16, ValueS,              "Value");
                     }
                     
@@ -13581,6 +13582,8 @@ void File_Mpeg4::moov_udta_xxxx()
                             Value=Text_FromUTF16BE(ValueS.c_str(), ValueS.size()); //Trying UTF-16 BE
                         if (Value.empty())
                             Value=Text_FromUTF8(ValueS.c_str(), ValueS.size());
+                        if (Value.empty() && Language<0x400)
+                            Value=Text_FromMacRoman(ValueS.c_str(), ValueS.size()); //Macintosh language code, the encoding is the one of Macintosh
                         if (Value.empty())
                             Value=Text_FromISO_8859_1(ValueS.c_str(), ValueS.size()); //Trying ISO 8859-1 by default...
 
