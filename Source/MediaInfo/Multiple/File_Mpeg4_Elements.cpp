@@ -1899,6 +1899,13 @@ void File_Mpeg4::Data_Parse()
             Get_B8S(_INFO,                                       _NAME); \
     } \
 
+//Seconds since 1904-01-01, or since 1970-01-01 with some writers (a date before 1970 is not possible, QuickTime did not exist)
+static inline int64s Date1904_To_Unix(int64u Value)
+{
+    const int64u Offset=2082844800;
+    return (int64s)(Value>=Offset?(Value-Offset):Value);
+}
+
 #define Get_DATE1904_DEPENDOFVERSION(_INFO, _NAME) \
     { \
         if (Version==0) \
@@ -1906,14 +1913,14 @@ void File_Mpeg4::Data_Parse()
             int32u Temp; \
             Get_B4(Temp,                                        _NAME); \
             if (Temp) \
-                _INFO=To_Text_Date(((int64s)Temp)-2082844800); \
+                _INFO=To_Text_Date(Date1904_To_Unix(Temp)); \
         } \
         else \
         { \
             int64u Temp; \
             Get_B8(Temp,                                        _NAME); \
             if (Temp) \
-                _INFO=To_Text_Date(((int64s)Temp)-2082844800); \
+                _INFO=To_Text_Date(Date1904_To_Unix(Temp)); \
         } \
         Param_Info1(_INFO); \
     } \
