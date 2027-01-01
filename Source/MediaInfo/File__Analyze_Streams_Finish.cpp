@@ -4074,6 +4074,12 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     RemoveCapitalization(General_Encoded_Hardware_CompanyName);
     RemoveCapitalization(General_Encoded_Library_CompanyName);
     RemoveCapitalization(General_Encoded_Application_CompanyName);
+    General_StreamPos_Count = Count_Get(Stream_General, StreamPos);
+    for (size_t i = MediaInfoLib::Config.Info_Get(Stream_General).size(); i < General_StreamPos_Count; i++) { // Not a predefined field
+        if (Retrieve(Stream_General, StreamPos, i, Info_Name).To_UTF8() == "LensMake") {
+            RemoveCapitalization(i);
+        }
+    }
 
     // Model is sometimes the actual name
     auto ModelToName = [&](size_t Parameter_CompanyName, size_t Parameter_Model, size_t Parameter_Name) {

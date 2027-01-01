@@ -528,14 +528,14 @@ DJI;FLIR;DJI;FLIR;DJI FLIR;;;01.15.00.43;DJI FLIR 01.15.00.43
 Caplio;RR330;Caplio;RR330;Caplio RR330;;;1.26R;Caplio RR330 1.26R
 7M 3X Digital Camera;DC-733i;7M 3X;DC-733i;7M 3X DC-733i;;;00.01.0527;7M 3X DC-733i 00.01.0527
 # Lens
-FUJIFILM;X-T2;Fujifilm;X-T2;Fujifilm X-T2;;;;;;;FUJIFILM;FUJIFILM;XF35mmF1.4 R;XF35mmF1.4 R
-LEICA CAMERA AG;LEICA Q (Typ 116);Leica;Q (Typ 116);Leica Q (Typ 116);;;;;;;LEICA CAMERA AG;LEICA;SUMMILUX 1:1.7/28 ASPH.;SUMMILUX 1:1.7/28 ASPH.
+FUJIFILM;X-T2;Fujifilm;X-T2;Fujifilm X-T2;;;;;;;FUJIFILM;Fujifilm;XF35mmF1.4 R;XF35mmF1.4 R
+LEICA CAMERA AG;LEICA Q (Typ 116);Leica;Q (Typ 116);Leica Q (Typ 116);;;;;;;LEICA CAMERA AG;Leica;SUMMILUX 1:1.7/28 ASPH.;SUMMILUX 1:1.7/28 ASPH.
 PENTAX;PENTAX Q-S1;Ricoh;Pentax Q-S1;Ricoh Pentax Q-S1;;;;;;;PENTAX;Ricoh;02 STANDARD ZOOM;02 STANDARD ZOOM
-RICOH IMAGING COMPANY, LTD.;PENTAX K-3;Ricoh;Pentax K-3;Ricoh Pentax K-3;;;;;;;RICOH IMAGING COMPANY, LTD.;RICOH;smc PENTAX-DA 35mm F2.4 AL;smc PENTAX-DA 35mm F2.4 AL
+RICOH IMAGING COMPANY, LTD.;PENTAX K-3;Ricoh;Pentax K-3;Ricoh Pentax K-3;;;;;;;RICOH IMAGING COMPANY, LTD.;Ricoh;smc PENTAX-DA 35mm F2.4 AL;smc PENTAX-DA 35mm F2.4 AL
 Canon;Canon EOS 5D;Canon;EOS 5D;Canon EOS 5D;;;;;;;Canon;Canon;EF50mm f/1.8 STM;EF50mm f/1.8 STM
-NIKON CORPORATION;NIKON Z 6;Nikon;Z 6;Nikon Z 6;;;;;;;NIKON;NIKON;NIKKOR Z 24-70mm f/4 S;NIKKOR Z 24-70mm f/4 S
+NIKON CORPORATION;NIKON Z 6;Nikon;Z 6;Nikon Z 6;;;;;;;NIKON;Nikon;NIKKOR Z 24-70mm f/4 S;NIKKOR Z 24-70mm f/4 S
 Apple;iPhone 6;Apple;iPhone 6;Apple iPhone 6;;;;;;;Apple;Apple;iPhone 6 back camera 4.15mm f/2.2;iPhone 6 back camera 4.15mm f/2.2
-SIGMA;fp;Sigma;fp;Sigma fp;;;;;;;SIGMA;SIGMA;45mm F2.8 DG DN | Contemporary 019;45mm F2.8 DG DN | Contemporary 019
+SIGMA;fp;Sigma;fp;Sigma fp;;;;;;;SIGMA;Sigma;45mm F2.8 DG DN | Contemporary 019;45mm F2.8 DG DN | Contemporary 019
 SONY;ILCE-7M3;Sony;ILCE-7M3;Sony ILCE-7M3;;;;;;;0;0;----;----
 # Values which are ignored, alone or with other words
 N/A;N/A
