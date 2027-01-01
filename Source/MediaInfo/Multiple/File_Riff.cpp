@@ -1207,7 +1207,7 @@ void File_Riff::Header_Parse()
         if (File_Offset+Buffer_Offset+8+Size_Complete==File_Size)
             IsNotWordAligned=true;
         #if defined(MEDIAINFO_FILE_YES) //TODO: seek if file API is not available
-        else if (!File_Name.empty())
+        else if (!File_Name.empty() && Config->File_Partial_Begin_Get().empty()) //Offsets are not the ones of the file if only a part of it is read
         {
             File F(File_Name);
             F.GoTo(File_Offset+Buffer_Offset+8+Size_Complete); // TODO: remove this code and check non word aligned streams directly
@@ -1216,7 +1216,7 @@ void File_Riff::Header_Parse()
                 IsNotWordAligned=true;
         }
         #endif //defined(MEDIAINFO_FILE_YES)
-        else if (File_Offset+Buffer_Offset+8+Size_Complete<File_Size) //No file name (e.g. stdin), the bytes after the chunk from the buffer
+        else if (File_Offset+Buffer_Offset+8+Size_Complete<File_Size) //The bytes after the chunk from the buffer, e.g. no file name with stdin
         {
             int64u After_Size=File_Size-(File_Offset+Buffer_Offset+8+Size_Complete);
             if (After_Size>5)
