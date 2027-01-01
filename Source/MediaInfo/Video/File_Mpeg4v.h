@@ -118,6 +118,7 @@ private :
     int8u  time_size;
     int8u  visual_object_verid;
     int8u  profile_and_level_indication;
+    bool   IsStudio; //Studio profiles have another syntax
     int8u  no_of_sprite_warping_points;
     int8u  aspect_ratio_info;
     int8u  par_width;
