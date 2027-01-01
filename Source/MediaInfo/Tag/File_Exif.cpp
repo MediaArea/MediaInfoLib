@@ -1919,36 +1919,49 @@ void File_Exif::Streams_Finish()
                 Parameter = (size_t)-1;
                 break;
             case IFDGPS::GPSLatitude: {
+                Parameter = (size_t)-1;
+                const auto GetValues = [&](int16u Tag) -> values {
+                    const auto Values = Infos_GPS.find(Tag);
+                    return Values != Infos_GPS.end() ? Values->second : values();
+                };
+                bool HasReference = false;
+                bool IsNull = true;
+                const auto GetPosition = [&](int16u Tag, int16u ReferenceTag) -> string {
+                    const auto Position = GetValues(Tag);
+                    if (Position.size() != 3 || Position[0].empty()) {
+                        return {};
+                    }
+                    for (const auto& Part : Position) {
+                        if (Variant(Part).To_float64()) {
+                            IsNull = false;
+                        }
+                    }
+                    string Text = Position[0] + "\xC2\xB0";
+                    if (Position[1] != "0" || Position[0].find('.') == string::npos) {
+                        Text += Position[1] + '\'';
+                    }
+                    if (Position[2] != "0" || (Position[0].find('.') == string::npos && Position[1].find('.') == string::npos)) {
+                        Text += Position[2] + '\"';
+                    }
+                    const auto Reference = Text_Trim(GetValues(ReferenceTag).Read());
+                    if (!Reference.empty()) {
+                        HasReference = true;
+                        Text += Reference;
+                    }
+                    return Text;
+                };
+                const auto Latitude = GetPosition(IFDGPS::GPSLatitude, IFDGPS::GPSLatitudeRef);
+                const auto Longitude = GetPosition(IFDGPS::GPSLongitude, IFDGPS::GPSLongitudeRef);
+                if (Latitude.empty() || Longitude.empty() || (IsNull && !HasReference)) { // Some cameras write a null position without reference if it is not known
+                    break;
+                }
                 Parameter = General_Recorded_Location;
-                const auto GPSLatitude = Infos_GPS.find(IFDGPS::GPSLatitude);
-                const auto GPSLatitudeRef = Infos_GPS.find(IFDGPS::GPSLatitudeRef);
-                const auto GPSLongitude = Infos_GPS.find(IFDGPS::GPSLongitude);
-                const auto GPSLongitudeRef = Infos_GPS.find(IFDGPS::GPSLongitudeRef);
-                const auto GPSAltitudeRef = Infos_GPS.find(IFDGPS::GPSAltitudeRef);
-                const auto GPSAltitude = Infos_GPS.find(IFDGPS::GPSAltitude);
-                if (GPSLatitude->second.size() == 3 && GPSLatitudeRef != Infos_GPS.end() && !GPSLatitudeRef->second.empty() && GPSLongitude != Infos_GPS.end() && GPSLongitude->second.size() == 3 && GPSLongitudeRef != Infos_GPS.end() && !GPSLongitudeRef->second.empty()) {
-                    Value = GPSLatitude->second.at(0) + "\xC2\xB0";
-                    if (GPSLatitude->second.at(1) != "0" || GPSLatitude->second.at(0).find('.') == string::npos) {
-                        Value += GPSLatitude->second.at(1) + '\'';
-                    }
-                    if (GPSLatitude->second.at(2) != "0" || (GPSLatitude->second.at(0).find('.') == string::npos && GPSLatitude->second.at(1).find('.') == string::npos)) {
-                        Value += GPSLatitude->second.at(2) + '\"';
-                    }
-                    Value += GPSLatitudeRef->second.at(0) + ' ';
-                    Value += GPSLongitude->second.at(0) + "\xC2\xB0";
-                    if (GPSLongitude->second.at(1) != "0" || GPSLongitude->second.at(0).find('.') == string::npos) {
-                        Value += GPSLongitude->second.at(1) + '\'';
-                    }
-                    if (GPSLongitude->second.at(2) != "0" || (GPSLongitude->second.at(0).find('.') == string::npos && GPSLongitude->second.at(1).find('.') == string::npos)) {
-                        Value += GPSLongitude->second.at(2) + '\"';;
-                    }
-                    Value += GPSLongitudeRef->second.at(0) + ' ';
-                    if (GPSAltitude != Infos_GPS.end()) {
-                        if (GPSAltitudeRef != Infos_GPS.end())
-                            if (Variant(GPSAltitudeRef->second.Read()).To_int8u() == 1 || Variant(GPSAltitudeRef->second.Read()).To_int8u() == 3)
-                                Value += "-";
-                        Value += GPSAltitude->second.Read() + 'm';
-                    }
+                Value = Latitude + ' ' + Longitude;
+                const auto Altitude = GetValues(IFDGPS::GPSAltitude).Read();
+                if (!Altitude.empty()) {
+                    const auto AltitudeReference = Variant(GetValues(IFDGPS::GPSAltitudeRef).Read()).To_int8u();
+                    Value += AltitudeReference == 1 || AltitudeReference == 3 ? " -" : " ";
+                    Value += Altitude + 'm';
                 }
                 break;
                 }
