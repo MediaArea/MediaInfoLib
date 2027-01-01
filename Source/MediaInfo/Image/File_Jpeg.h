@@ -215,8 +215,8 @@ private :
     void JPG4() {Skip_XX(Element_Size, "Data");}
     void JPG5() {Skip_XX(Element_Size, "Data");}
     void JPG6() {Skip_XX(Element_Size, "Data");}
-    void JPG7() {Skip_XX(Element_Size, "Data");}
-    void JPG8() {Skip_XX(Element_Size, "Data");}
+    void JPG7() {SOF_(55);} //JPEG-LS
+    void JPG8(); //JPEG-LS
     void JPG9() {Skip_XX(Element_Size, "Data");}
     void JPGA() {Skip_XX(Element_Size, "Data");}
     void JPGB() {Skip_XX(Element_Size, "Data");}
@@ -239,6 +239,7 @@ private :
     int64u Data_Size = 0;
     int64u Primary_Size = 0; //Size of the primary image from the multi-picture index, in a container
     int8u APPE_Adobe0_transform = 0;
+    bool IsJpegLs = false;
     bool  APP0_JFIF_Parsed = false;
     bool  SOS_SOD_Parsed = false;
     bool  Jp2k_SOT_Parsed = false; // After the main header

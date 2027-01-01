@@ -2170,8 +2170,8 @@ void File_Jpeg::Data_Parse()
         CASE_INFO(JPG4,                                         "JPG");
         CASE_INFO(JPG5,                                         "JPG");
         CASE_INFO(JPG6,                                         "JPG");
-        CASE_INFO(JPG7,                                         "JPG");
-        CASE_INFO(JPG8,                                         "JPG");
+        CASE_INFO(JPG7,                                         "JPEG-LS, Start of frame");
+        CASE_INFO(JPG8,                                         "JPEG-LS, Preset parameters");
         CASE_INFO(JPG9,                                         "JPG");
         CASE_INFO(JPGA,                                         "JPG");
         CASE_INFO(JPGB,                                         "JPG");
@@ -2705,6 +2705,7 @@ void File_Jpeg::SOD()
 void File_Jpeg::SOF_(int8u Encoding)
 {
     //Parsing
+    IsJpegLs=Encoding==55;
     vector<Jpeg_samplingfactor> SamplingFactors;
     int16u Height, Width;
     int8u  Resolution, Count;
@@ -2734,16 +2735,17 @@ void File_Jpeg::SOF_(int8u Encoding)
             Accept("JPEG");
             Fill("JPEG");
 
+            const char* const Format=IsJpegLs?"JPEG-LS":"JPEG";
             if (Retrieve_IsEmpty(Stream_General, 0, General_Format)) {
-                Fill(Stream_General, 0, General_Format, "JPEG");
+                Fill(Stream_General, 0, General_Format, Format);
             }
             if (Count_Get(StreamKind_Last)==0)
                 Stream_Prepare(StreamKind_Last);
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "JPEG", Unlimited, true, true);
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), "JPEG", Unlimited, true, true);
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), Format, Unlimited, true, true);
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), Format, Unlimited, true, true);
             if (StreamKind_Last==Stream_Image)
-                Fill(Stream_Image, StreamPos_Last, Image_Codec_String, "JPEG", Unlimited, true, true); //To Avoid automatic filling
-            if (StreamKind_Last==Stream_Video)
+                Fill(Stream_Image, StreamPos_Last, Image_Codec_String, Format, Unlimited, true, true); //To Avoid automatic filling
+            if (StreamKind_Last==Stream_Video && !IsJpegLs)
                 Fill(Stream_Video, StreamPos_Last, Video_InternetMediaType, "video/JPEG", Unlimited, true, true);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth), Resolution);
             Fill(StreamKind_Last, StreamPos_Last, "Height", Height*(Interlaced?2:1));
@@ -2786,7 +2788,8 @@ void File_Jpeg::SOF_(int8u Encoding)
                                 case 1 :    Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "Y"); break;
                                 case 2 :    Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YA"); break;
                                 case 3 :
-                                                 if (!APP0_JFIF_Parsed && Ci['R']==1 && Ci['G']==1 && Ci['B']==1)                                                       //RGB
+                                                 if (!APP0_JFIF_Parsed && ((Ci['R']==1 && Ci['G']==1 && Ci['B']==1)                                                     //RGB
+                                                                        || IsJpegLs))                                                                                   //no transform if not indicated
                                                 Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
                                             else if ((Ci['Y']==1 && ((Ci['C']==1 && Ci['c']==1)                                                                         //YCc
                                                                   || Ci['C']==2))                                                                                       //YCC
@@ -2863,6 +2866,34 @@ void File_Jpeg::SOF_(int8u Encoding)
 }
 
 //---------------------------------------------------------------------------
+void File_Jpeg::JPG8()
+{
+    if (!IsJpegLs)
+    {
+        Skip_XX(Element_Size,                                   "Data");
+        return;
+    }
+
+    //Parsing
+    int8u ID;
+    Get_B1 (ID,                                                 "ID - Parameter ID");
+    if (ID==2) //Mapping table
+    {
+        int8u Size;
+        Skip_B1(                                                "TID - Mapping table ID");
+        Get_B1 (Size,                                           "Wt - Width of a table entry");
+        Skip_XX(Element_Size-Element_Offset,                    "Table entries");
+
+        FILLING_BEGIN_PRECISE();
+            if (Size==3 && !Frame_Count && Field_Count%2==0 && Retrieve_Value(StreamKind_Last, StreamPos_Last, "ColorSpace")=="Y")
+                Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB", Unlimited, true, true); //Palette
+        FILLING_END();
+    }
+    else
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
+}
+
+//---------------------------------------------------------------------------
 void File_Jpeg::SOS()
 {
     //Parsing
@@ -2873,9 +2904,24 @@ void File_Jpeg::SOS()
         Skip_B1(                                                "Scan component selector");
         Skip_B1(                                                "Entropy coding table destination selector");
     }
+    if (IsJpegLs)
+    {
+        int8u NEAR_;
+        Get_B1 (NEAR_,                                          "NEAR - Near-lossless parameter");
+        Skip_B1(                                                "ILV - Interleave mode");
+        Skip_B1(                                                "Point transform");
+
+        FILLING_BEGIN_PRECISE();
+            if (!Frame_Count && Field_Count%2==0)
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Compression_Mode), NEAR_?"Lossy":"Lossless", Unlimited, true, true);
+        FILLING_END();
+    }
+    else
+    {
     Skip_B1(                                                    "Start of spectral or predictor selection");
     Skip_B1(                                                    "End of spectral selection");
     Skip_B1(                                                    "Successive approximation bit position");
+    }
 
     FILLING_BEGIN_PRECISE();
     SOS_SOD_Parsed=true;
