@@ -168,6 +168,7 @@ void File_Rm::Header_Parse()
     }
 
     //Filling
+    DataMustAlwaysBeComplete=Name!=Elements::DATA; //Only its header is parsed
     Header_Fill_Code2(Name, To_Text_CC4(Name));
     Header_Fill_Size(Size);
 }
@@ -195,7 +196,7 @@ void File_Rm::Data_Parse()
     ATOM( RMF)
     ATOM( RMP)
     ATOM(CONT)
-    LIST_SKIP(DATA)
+    ATOM_PARTIAL(DATA)
     ATOM(INDX)
     ATOM(MDPR)
     ATOM(PROP)
@@ -204,6 +205,12 @@ void File_Rm::Data_Parse()
     ATOM(RMMD)
     ATOM(TAG)
     DATA_END
+}
+
+//---------------------------------------------------------------------------
+void File_Rm::Packet_Parse_End()
+{
+    Finish("RealMedia");
 }
 
 //***************************************************************************
@@ -285,6 +292,12 @@ void File_Rm::DATA()
     NAME_VERSION("Data");
 
     //Currently, we stop here, enough info
+    if (File_Size==(int64u)-1 && !Element_IsComplete_Get())
+    {
+        Packet_Parse(NULL, File_Offset+Buffer_Offset+Element_TotalSize_Get()); //Up to the end, for the size of the file
+        return;
+    }
+    Skip_XX(Element_TotalSize_Get()-Element_Offset,             "Packets");
     Finish("RealMedia");
     return;
 
