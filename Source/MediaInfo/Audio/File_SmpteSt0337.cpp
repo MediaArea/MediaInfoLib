@@ -533,6 +533,8 @@ size_t File_SmpteSt0337::Read_Buffer_Seek (size_t Method, int64u Value, int64u I
 //---------------------------------------------------------------------------
 bool File_SmpteSt0337::FileHeader_Begin()
 {
+    FrameIsAlwaysComplete=false; //A data burst may continue in the next block of the container, whatever is the wrapping
+
     //False positives detection: Matroska and PDF files, the synchronization may find bursts in an attachment
     if (!IsSub || IsFormatCandidate)
     {
