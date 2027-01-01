@@ -67,6 +67,9 @@ private :
 
     bool BookMark_Needed();
 
+    //Buffer - Packet
+    void Packet_Parse_End();
+
     #if MEDIAINFO_CONFORMANCE
         string CreateElementName();
     #endif //MEDIAINFO_CONFORMANCE
@@ -286,7 +289,11 @@ private :
     void AVI__JUNK ();
     void AVI__MD5_ ();
     void AVI__movi ();
-    void AVI__movi_xxxx ();
+    void AVI__movi_xxxx (int64u End=0); //End: offset in the file of the end of the frame if it is parsed in parts
+    bool AVI__movi_xxxx_IsFrame (int32u Name, size_t Level);
+    int64u AVI__movi_xxxx_End_Get ();
+    void AVI__movi_xxxx_Parsed (size_t &Pos);
+    void AVI__movi_xxxx_End ();
     void AVI__movi_xxxx___dc ();
     void AVI__movi_xxxx___tx ();
     void AVI__movi_xxxx___wb ();

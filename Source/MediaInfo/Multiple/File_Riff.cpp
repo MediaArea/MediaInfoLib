@@ -1263,13 +1263,28 @@ void File_Riff::Header_Parse()
         #endif //defined(MEDIAINFO_FILE_YES)
         else if (File_Offset+Buffer_Offset+8+Size_Complete<File_Size) //The bytes after the chunk from the buffer, e.g. no file name with stdin
         {
-            int64u After_Size=File_Size-(File_Offset+Buffer_Offset+8+Size_Complete);
+            const int64u Begin=File_Offset+Buffer_Offset;
+            const int64u End=Begin+8+Size_Complete;
+            auto Next=Stream_Structure.end();
+            if (Stream_Structure_Temp!=Next && Stream_Structure_Temp->first==Begin)
+            {
+                Next=Stream_Structure_Temp;
+                ++Next;
+            }
+            int64u After_Size=File_Size-End;
             if (After_Size>5)
                 After_Size=5;
             if (Size_Complete<=Buffer_Size-Buffer_Offset && 8+Size_Complete+After_Size<=Buffer_Size-Buffer_Offset) //Size_Complete alone first, the sum may wrap with a 64-bit size
             {
                 if (IsNotWordAligned_Check(Buffer+Buffer_Offset+8+(size_t)Size_Complete, (size_t)After_Size))
                     IsNotWordAligned=true;
+            }
+            else if (Next!=Stream_Structure.end() && (Next->first==End || Next->first==End+1))
+                IsNotWordAligned=Next->first==End; //From the index
+            else if (AVI__movi_xxxx_IsFrame(Name, Element_Level-1) && Packet_NeededSize_Get((File__Analyze*)NULL, Begin, End)<End-Begin)
+            {
+                IsNotWordAligned_Deferred=true;
+                NotWordAligned_ToTest=End; //Once the end of the frame, parsed in parts, is received
             }
             else if (Size_Complete<=Buffer_MaximumSize && 8+Size_Complete+After_Size<=Buffer_MaximumSize
                   && Name!=Elements::LIST && Name!=Elements::RIFF && Name!=Elements::RF64 && Name!=Elements::BW64 && Name!=Elements::ON2_
@@ -1299,7 +1314,7 @@ void File_Riff::Header_Parse()
     }
 
     //Alignment
-    if (Size_Complete%2 && !IsNotWordAligned && File_Offset+Buffer_Offset+Element_Offset+Size_Complete<File_Size)
+    if (Size_Complete%2 && !IsNotWordAligned && File_Offset+Buffer_Offset+Element_Offset+Size_Complete<File_Size && File_Offset+Buffer_Offset+8+Size_Complete!=NotWordAligned_ToTest)
     {
         Size_Complete++; //Always 2-byte aligned
         Alignement_ExtraByte=1;
@@ -1435,6 +1450,27 @@ string File_Riff::CreateElementName()
     return Result;
 }
 #endif
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Riff::Packet_Parse_End()
+{
+    Stream_ID=(int32u)(Element_Code&0xFFFF0000);
+    stream& StreamItem=Stream[Stream_ID];
+    if (!StreamItem.SearchingPayload)
+    {
+        AVI__movi_StreamJump();
+        return;
+    }
+
+    for (size_t Pos=0; Pos<StreamItem.Parsers.size(); Pos++)
+        if (StreamItem.Parsers[Pos])
+            AVI__movi_xxxx_Parsed(Pos);
+    AVI__movi_xxxx_End();
+}
 
 //***************************************************************************
 // Helpers

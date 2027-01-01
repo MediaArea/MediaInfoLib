@@ -524,6 +524,13 @@ static std::string Riff_CodePage(int16u CodePage)
 //---------------------------------------------------------------------------
 void File_Riff::Data_Parse()
 {
+    //Frame parsed in parts
+    if (const int64u End=AVI__movi_xxxx_End_Get())
+    {
+        AVI__movi_xxxx(End);
+        return;
+    }
+
     //Alignement specific
     if (Alignement_ExtraByte<=Element_Size)
         Element_Size-=Alignement_ExtraByte;
@@ -2783,7 +2790,7 @@ void File_Riff::AVI__movi_rec__xxxx()
 }
 
 //---------------------------------------------------------------------------
-void File_Riff::AVI__movi_xxxx()
+void File_Riff::AVI__movi_xxxx(int64u End)
 {
     if (Element_Code==Elements::AVI__JUNK)
     {
@@ -2847,6 +2854,11 @@ void File_Riff::AVI__movi_xxxx()
     if (!StreamItem.SearchingPayload)
     {
         Element_DoNotShow();
+        if (End)
+        {
+            Packet_Parse(NULL, End);
+            return;
+        }
         AVI__movi_StreamJump();
         return;
     }
@@ -2884,32 +2896,13 @@ void File_Riff::AVI__movi_xxxx()
             if (FrameInfo.DTS!=(int64u)-1)
                 StreamItem.Parsers[Pos]->FrameInfo.DTS=FrameInfo.DTS;
 
-            Open_Buffer_Continue(StreamItem.Parsers[Pos], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
-            Element_Show();
-            if (StreamItem.Parsers.size()==1 && StreamItem.Parsers[Pos]->Buffer_Size>0)
-                StreamItem.ChunksAreComplete=false;
-
-            if (StreamItem.Parsers.size()>1)
+            if (End)
             {
-                if (!StreamItem.Parsers[Pos]->Status[IsAccepted] && StreamItem.Parsers[Pos]->Status[IsFinished])
-                {
-                    delete static_cast<MediaInfoLib::File__Analyze*>(*(StreamItem.Parsers.begin()+Pos));
-                    StreamItem.Parsers.erase(StreamItem.Parsers.begin()+Pos);
-                    Pos--;
-                }
-                else if (StreamItem.Parsers.size()>1 && StreamItem.Parsers[Pos]->Status[IsAccepted])
-                {
-                    File__Analyze* Parser= StreamItem.Parsers[Pos];
-                    for (size_t Pos2=0; Pos2<StreamItem.Parsers.size(); Pos2++)
-                    {
-                        if (Pos2!=Pos)
-                            delete static_cast<MediaInfoLib::File__Analyze*>(*(StreamItem.Parsers.begin()+Pos2));
-                    }
-                    StreamItem.Parsers.clear();
-                    StreamItem.Parsers.push_back(Parser);
-                    Pos=0;
-                }
+                Packet_Parse(StreamItem.Parsers[Pos], End);
+                continue;
             }
+            Open_Buffer_Continue(StreamItem.Parsers[Pos], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
+            AVI__movi_xxxx_Parsed(Pos);
 
             #if MEDIAINFO_DEMUX
                 if (Config->Demux_EventWasSent)
@@ -2919,6 +2912,85 @@ void File_Riff::AVI__movi_xxxx()
                 }
             #endif //MEDIAINFO_DEMUX
         }
+    if (End)
+    {
+        if (!Packet_IsInProgress()) //No parser
+            Packet_Parse(NULL, End);
+        return; //Then Packet_Parse_End()
+    }
+
+    AVI__movi_xxxx_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::AVI__movi_xxxx_Parsed(size_t &Pos)
+{
+    stream& StreamItem = Stream[Stream_ID];
+    Element_Show();
+    if (StreamItem.Parsers.size()==1 && StreamItem.Parsers[Pos]->Buffer_Size>0)
+        StreamItem.ChunksAreComplete=false;
+
+    if (StreamItem.Parsers.size()>1)
+    {
+        if (!StreamItem.Parsers[Pos]->Status[IsAccepted] && StreamItem.Parsers[Pos]->Status[IsFinished])
+        {
+            delete static_cast<MediaInfoLib::File__Analyze*>(*(StreamItem.Parsers.begin()+Pos));
+            StreamItem.Parsers.erase(StreamItem.Parsers.begin()+Pos);
+            Pos--;
+        }
+        else if (StreamItem.Parsers.size()>1 && StreamItem.Parsers[Pos]->Status[IsAccepted])
+        {
+            File__Analyze* Parser= StreamItem.Parsers[Pos];
+            for (size_t Pos2=0; Pos2<StreamItem.Parsers.size(); Pos2++)
+            {
+                if (Pos2!=Pos)
+                    delete static_cast<MediaInfoLib::File__Analyze*>(*(StreamItem.Parsers.begin()+Pos2));
+            }
+            StreamItem.Parsers.clear();
+            StreamItem.Parsers.push_back(Parser);
+            Pos=0;
+        }
+    }
+}
+
+//---------------------------------------------------------------------------
+//Is it a chunk of the movi list, having this level, with a frame?
+bool File_Riff::AVI__movi_xxxx_IsFrame(int32u Name, size_t Level)
+{
+    if (Level<3
+     || (Element[2].Code!=Elements::AVI__movi && Element[2].Code!=Elements::AVIX_movi)
+     || Level!=(Element[3].Code==Elements::AVI__movi_rec_?4:3))
+        return false;
+    switch (Name&0x0000FFFF) //2 last bytes
+    {
+        case Elements::AVI__movi_xxxx_____ :
+        case Elements::AVI__movi_xxxx___db :
+        case Elements::AVI__movi_xxxx___dc :
+        case Elements::AVI__movi_xxxx___wb : return true;
+        default : return false;
+    }
+}
+
+//---------------------------------------------------------------------------
+//Offset in the file of the end of the frame if this chunk can be parsed in parts, 0 if its content must be completely in the buffer
+int64u File_Riff::AVI__movi_xxxx_End_Get()
+{
+    if (Element_IsComplete_Get() || !AVI__movi_xxxx_IsFrame((int32u)Element_Code, Element_Level))
+        return 0;
+    const auto Item=Stream.find((int32u)(Element_Code&0xFFFF0000));
+    if (Item==Stream.end())
+        return 0;
+
+    const auto& StreamItem=Item->second;
+    const int64u Begin=File_Offset+Buffer_Offset;
+    const int64u End=Begin+Element_TotalSize_Get()-Alignement_ExtraByte;
+    const int64u Size_Needed=StreamItem.SearchingPayload?Packet_NeededSize_Get(StreamItem.Parsers, Begin, End):Packet_NeededSize_Get((File__Analyze*)NULL, Begin, End);
+    return (Size_Needed<End-Begin && Size_Needed<=Element_Size)?End:0;
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::AVI__movi_xxxx_End()
+{
     Element_Offset=Element_Size;
 
     //Some specific stuff
