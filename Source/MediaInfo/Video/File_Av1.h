@@ -56,6 +56,9 @@ private :
     void Header_Parse();
     void Data_Parse();
 
+    //Buffer - Packet
+    void Packet_Parse_End();
+
     //Elements
     void trailing_bits();
     void sequence_header();
