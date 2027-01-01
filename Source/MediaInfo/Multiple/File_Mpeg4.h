@@ -469,6 +469,8 @@ private :
     void RED2() {RED1();}
     void REDA();
     void REDV();
+    void RED_Directory(int64u End);
+    void RED_Tags_Fill();
     void REOB();
     void skip();
     void sidx();
@@ -557,6 +559,8 @@ private :
     size_t                                  meta_iprp_ipco_Buffer_Size; //Used as property_index if no buffer
     int16u                                  channelcount;
     int8u                                   Version_Temp; //Used when box version must be provided to nested boxes
+    std::map<int16u, std::string>           RED_Tags; //Texts of the directory
+    size_t                                  REDV_Count{};
     bool                                    JpegXL_IsPresent{}; //JPEG XL container
     int8u                                   JpegXL_Level{}; //0 if not present
     std::unique_ptr<File__Analyze>          JpegXL_Codestream_Parser; //Codestream, possibly split in jxlp boxes

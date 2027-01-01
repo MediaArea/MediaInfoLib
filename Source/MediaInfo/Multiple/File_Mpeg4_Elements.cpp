@@ -13834,19 +13834,159 @@ void File_Mpeg4::RDVS()
 void File_Mpeg4::RED1()
 {
     Element_Name("RED Header");
+    //Source: http://peter.schlaile.de/redcode/, FFmpeg and ExifTool
 
     //Parsing
-    Skip_XX(Element_Size,                                       "Data");
+    const bool IsVersion1=Element_Code==Elements::RED1;
+    int32u Width=0, Height=0, FrameRate_Num=0;
+    int16u FrameRate_Den=0;
+    int8u Channels=0;
+    Skip_B1(                                                    "Version (major)");
+    Skip_B1(                                                    "Version (minor)");
+    Skip_C2(                                                    "Format");
+    if (IsVersion1)
+    {
+        int16u FrameRate_Num16;
+        Skip_B4(                                                "Time scale");
+        Skip_B4(                                                "File number");
+        Skip_XX(32,                                             "Unknown");
+        Get_B4 (Width,                                          "Width");
+        Get_B4 (Height,                                         "Height");
+        Skip_B2(                                                "Unknown");
+        Get_B2 (FrameRate_Num16,                                "Frame rate numerator");
+        Get_B2 (FrameRate_Den,                                  "Frame rate denominator");
+        Get_B1 (Channels,                                       "Count of audio channels");
+        FrameRate_Num=FrameRate_Num16;
+        Skip_Local(257,                                         "File name");
+    }
+    else
+    {
+        int8u rdi_Count, rda_Count, rdx_Count;
+        Skip_XX(52,                                             "Unknown");
+        Get_B1 (rdi_Count,                                      "Count of rdi");
+        Get_B1 (rda_Count,                                      "Count of rda");
+        Get_B1 (rdx_Count,                                      "Count of rdx");
+        Skip_B1(                                                "Unknown");
+        for (int8u i=0; i<rdi_Count && Element_Offset<Element_Size; i++)
+        {
+            Element_Begin1("rdi");
+            int32u rdi_Width, rdi_Height, rdi_FrameRate_Num;
+            int16u rdi_FrameRate_Den;
+            Skip_C4(                                            "Name and number");
+            Skip_B4(                                            "Unknown");
+            Get_B4 (rdi_Width,                                  "Width");
+            Get_B4 (rdi_Height,                                 "Height");
+            Skip_B2(                                            "Unknown");
+            Get_B2 (rdi_FrameRate_Den,                          "Frame rate denominator");
+            Get_B4 (rdi_FrameRate_Num,                          "Frame rate numerator");
+            Element_End0();
+            if (!i)
+            {
+                Width=rdi_Width;
+                Height=rdi_Height;
+                FrameRate_Num=rdi_FrameRate_Num;
+                FrameRate_Den=rdi_FrameRate_Den;
+            }
+        }
+        Skip_XX(rda_Count*20,                                   "rda");
+        Skip_XX(rdx_Count*16,                                   "rdx");
+        if (Element_Offset+2<Element_Size)
+        {
+            Skip_B2(                                            "Directory size");
+            RED_Directory(Element_Size);
+        }
+    }
+    if (Element_Offset<Element_Size)
+        Skip_XX(Element_Size-Element_Offset,                    "Unknown");
 
     FILLING_BEGIN();
         Accept("R3D");
 
         Fill(Stream_General, 0, General_Format, "R3D");
-        Fill(Stream_General, 0, General_Format_Version, Element_Code==Elements::RED1?"Version 1":"Version 2");
-        //Source: http://peter.schlaile.de/redcode/
+        Fill(Stream_General, 0, General_Format_Version, IsVersion1?"Version 1":"Version 2");
 
-        Finish();
+        Stream_Prepare(Stream_Video);
+        Fill(Stream_Video, 0, Video_Format, IsVersion1?"JPEG 2000":"REDCODE");
+        if (IsVersion1)
+            Fill(Stream_Video, 0, Video_Format_Commercial_IfAny, "REDCODE");
+        if (Width && Height)
+        {
+            Fill(Stream_Video, 0, Video_Width, Width);
+            Fill(Stream_Video, 0, Video_Height, Height);
+        }
+        if (FrameRate_Num && FrameRate_Den)
+            Fill(Stream_Video, 0, Video_FrameRate, ((float64)FrameRate_Num)/FrameRate_Den);
+        if (Channels)
+        {
+            Stream_Prepare(Stream_Audio);
+            Fill(Stream_Audio, 0, Audio_Format, "PCM");
+            Fill(Stream_Audio, 0, Audio_Format_Settings_Endianness, "Big");
+            Fill(Stream_Audio, 0, Audio_Format_Settings_Sign, "Signed");
+            Fill(Stream_Audio, 0, Audio_Channel_s_, Channels);
+        }
+
+        if (!IsVersion1)
+        {
+            RED_Tags_Fill();
+            Finish(); //Else the other characteristics are in the first frames
+        }
     FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::RED_Directory(int64u End)
+{
+    Element_Begin1("Directory");
+    std::map<int16u, string> Tags;
+    while (Element_Offset+4<=End)
+    {
+        int16u Size, ID;
+        Element_Begin1("Tag");
+        Get_B2 (Size,                                           "Size");
+        Get_B2 (ID,                                             "ID"); Element_Info1(To_Text(ID, 16));
+        if (Size<4 || Element_Offset+Size-4>End)
+        {
+            Element_End0();
+            break; //End of the directory
+        }
+        if ((ID>>12)==1) //The kind of the value is in the first bits of the ID
+        {
+            string Value;
+            Get_UTF8(Size-4, Value,                             "Value"); Element_Info1(Value);
+            Tags[ID]=Value;
+        }
+        else
+            Skip_XX(Size-4,                                     "Value");
+        Element_End0();
+    }
+    Element_End0();
+
+    FILLING_BEGIN();
+        RED_Tags=std::move(Tags);
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::RED_Tags_Fill()
+{
+    const auto Tag=[&](int16u ID)
+    {
+        const auto Item=RED_Tags.find(ID);
+        return Item==RED_Tags.end()?string():Text_Trim(Item->second);
+    };
+    const auto Date=Tag(0x1023);
+    const auto Time=Tag(0x1024);
+    if (Date.size()==8)
+        Fill(Stream_General, 0, General_Encoded_Date, Date.substr(0, 4)+'-'+Date.substr(4, 2)+'-'+Date.substr(6)+(Time.size()==6?(' '+Time.substr(0, 2)+':'+Time.substr(2, 2)+':'+Time.substr(4)):string()));
+    Fill(Stream_General, 0, General_Encoded_Hardware_CompanyName, "RED");
+    Fill(Stream_General, 0, General_Encoded_Hardware_Model, Tag(0x1071));
+    Fill(Stream_General, 0, General_Encoded_Hardware_Version, Tag(0x1025));
+    const auto TimeCode=Tag(0x1001);
+    if (TimeCode.size()==11)
+    {
+        Fill(Stream_Video, 0, Video_TimeCode_FirstFrame, TimeCode);
+        Fill(Stream_Video, 0, Video_TimeCode_Source, "Container");
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -13855,9 +13995,23 @@ void File_Mpeg4::REDA()
     Element_Name("RED Audio");
 
     //Parsing
-    Skip_XX(Element_Size,                                       "Data");
+    int32u SamplingRate;
+    Skip_B4(                                                    "Time stamp");
+    Get_B4 (SamplingRate,                                       "Sampling rate");
+    Skip_B4(                                                    "Count of samples");
+    Skip_B4(                                                    "Packet number");
+    Skip_B2(                                                    "Unknown");
+    Skip_B1(                                                    "Version (major)");
+    Skip_B1(                                                    "Version (minor)");
+    Skip_B4(                                                    "Unknown");
+    Skip_XX(Element_Size-Element_Offset,                        "Data");
 
-    Finish();
+    FILLING_BEGIN();
+        if (Count_Get(Stream_Audio) && SamplingRate)
+            Fill(Stream_Audio, 0, Audio_SamplingRate, SamplingRate, 10, true);
+        if (REDV_Count)
+            Finish();
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -13866,25 +14020,74 @@ void File_Mpeg4::REDV()
     Element_Name("RED Video");
 
     //Parsing
-    /*
-    if (Streams[1].Parser==0)
+    int16u Size;
+    Skip_B4(                                                    "Time stamp");
+    Skip_B4(                                                    "Frame number");
+    Skip_B1(                                                    "Version (major)");
+    Skip_B1(                                                    "Version (minor)");
+    Get_B2 (Size,                                               "Unknown");
+    if (Size>4)
     {
-        Streams[1].Parser=new File_Mpeg4();
-        Open_Buffer_Init(Streams[1].Parser);
+        Skip_B2(                                                "Unknown");
+        Skip_B2(                                                "Unknown");
+        Skip_B4(                                                "Width");
+        Skip_B4(                                                "Height");
+        Skip_B4(                                                "Metadata size");
     }
-    */
+    while (!REDV_Count && Element_Offset+8<=Element_Size)
+    {
+        //JPEG 2000 file, each component is a color of the Bayer pattern
+        Element_Begin1("Box");
+        int64u End=Element_Offset;
+        int32u Box_Size, Name;
+        Get_B4 (Box_Size,                                       "Size");
+        Get_C4 (Name,                                           "Name"); Element_Info1(To_Text_CC4(Name));
+        End=Box_Size<8 || Box_Size>Element_Size-End?Element_Size:(End+Box_Size);
+        switch (Name)
+        {
+            case Elements::uuid :
+                {
+                    int128u UUID;
+                    Get_UUID(UUID,                              "UUID");
+                    if (UUID.hi==0x3575DDA04A6911DBLL && UUID.lo==0xBD870002A5D5C51BLL)
+                        RED_Directory(End);
+                }
+                break;
+            case Elements::jp2c :
+                {
+                    #if defined(MEDIAINFO_JPEG_YES)
+                        File_Jpeg MI;
+                        MI.StreamKind=Stream_Video;
+                        Open_Buffer_Init(&MI);
+                        Open_Buffer_Continue(&MI, Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(End-Element_Offset));
+                        Finish(&MI);
+                        FILLING_BEGIN();
+                            if (Count_Get(Stream_Video))
+                            {
+                                Fill(Stream_Video, 0, Video_BitDepth, MI.Retrieve(Stream_Video, 0, Video_BitDepth));
+                                Fill(Stream_Video, 0, Video_Compression_Mode, MI.Retrieve(Stream_Video, 0, Video_Compression_Mode));
+                            }
+                        FILLING_END();
+                    #endif //defined(MEDIAINFO_JPEG_YES)
+                    Element_Offset=End;
+                }
+                break;
+            default:;
+        }
+        if (Element_Offset<End)
+            Skip_XX(End-Element_Offset,                         "Data");
+        Element_End0();
+    }
+    if (Element_Offset<Element_Size)
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
 
-    //Parsing
-    Skip_B4(                                                    "Unknown");
-    Skip_B4(                                                    "Unknown");
-    Skip_B4(                                                    "Unknown");
-    Skip_B4(                                                    "Unknown");
-    Skip_C4(                                                    "CodecID");
-    Skip_B4(                                                    "Unknown");
-    //Open_Buffer_Continue(Streams[1].Parser);
-    Skip_XX(Element_Size-Element_Offset,                        "Data");
-
-    Finish();
+    FILLING_BEGIN();
+        if (!REDV_Count)
+            RED_Tags_Fill();
+        REDV_Count++;
+        if (!Count_Get(Stream_Audio) || !Retrieve_IsEmpty(Stream_Audio, 0, Audio_SamplingRate) || REDV_Count>=8)
+            Finish(); //Else waiting for the audio
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
