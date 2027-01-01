@@ -397,6 +397,7 @@ static const char* Mxf_EssenceContainer(const int128u EssenceContainer)
                                                                                         case 0x18 : return "AAC (LATM/LOAS)";
                                                                                         case 0x1C : return "ProRes";
                                                                                         case 0x1D : return "IAB";
+                                                                                        case 0x1E : return "DNxUncompressed";
                                                                                         case 0x23 : return "FFV1";
                                                                                         case 0x25 : return "MGA";
                                                                                         default   : return "";
@@ -677,6 +678,7 @@ static const char* Mxf_EssenceCompression(const int128u EssenceCompression)
                                                                                         case 0x03 : return "VC-2";
                                                                                         case 0x04 : return "EXR";
                                                                                         case 0x06 : return "ProRes";
+                                                                                        case 0x07 : return "DNxUncompressed";
                                                                                         case 0x09 : return "FFV1";
                                                                                         default   : return "";
                                                                                     }
