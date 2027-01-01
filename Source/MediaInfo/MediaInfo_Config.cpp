@@ -312,6 +312,7 @@ void MediaInfo_Config_Library_DivX            (InfoTable &Info);
 void MediaInfo_Config_Library_XviD            (InfoTable &Info);
 void MediaInfo_Config_Library_MainConcept_Avc (InfoTable &Info);
 void MediaInfo_Config_Library_VorbisCom       (InfoTable &Info);
+void MediaInfo_Config_Company                 (InfoTable &Info);
 //---------------------------------------------------------------------------
 
 //---------------------------------------------------------------------------
@@ -398,6 +399,7 @@ void MediaInfo_Config::Init(bool Force)
             Library[Format].clear();
         Iso639_1.clear();
         Iso639_2.clear();
+        Company.clear();
         for (size_t StreamKind=0; StreamKind<Stream_Max; StreamKind++)
         {
             Info_IsLoaded[StreamKind].store(false, std::memory_order_release);
@@ -3384,6 +3386,19 @@ std::string MediaInfo_Config::Library_Get (infolibrary_format_t Format, const st
     }
     }
     return Library[Format].Get(Value, KindOfLibraryInfo);
+}
+
+//---------------------------------------------------------------------------
+const InfoTable &MediaInfo_Config::Company_Get ()
+{
+    //Loading table if not yet done
+    {
+        CriticalSectionLocker CSL(CS);
+    if (Company.empty())
+        MediaInfo_Config_Company(Company);
+    }
+
+    return Company;
 }
 
 //---------------------------------------------------------------------------
