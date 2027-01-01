@@ -28,6 +28,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Nut.h"
+#include "MediaInfo/MediaInfo_Config.h"
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -84,6 +85,14 @@ void File_Nut::FileHeader_Parse()
 //---------------------------------------------------------------------------
 void File_Nut::Header_Parse()
 {
+    if (IndexPtr_IsExpected)
+    {
+        //End of the file
+        Header_Fill_Code(0, "index_ptr");
+        Header_Fill_Size(12);
+        return;
+    }
+
     //Parsing
     int8u  N;
     Peek_B1(N);
@@ -104,7 +113,7 @@ void File_Nut::Header_Parse()
     {
         //Frame
         Header_Fill_Code(0, "Frame");
-        Header_Fill_Size(File_Size-(File_Offset+Buffer_Offset+Element_Offset));
+        Header_Fill_Size(Buffer_Size-Buffer_Offset);
     }
 }
 
@@ -115,6 +124,33 @@ void File_Nut::Data_Parse()
         case Elements::_NAME : _NAME(); break;
 
     //Parsing
+    if (IndexPtr_IsExpected)
+    {
+        //Size of the index, which is the last element of the file
+        int64u index_ptr;
+        Get_B8 (index_ptr,                                      "index_ptr");
+        Skip_B4(                                                "checksum");
+        IndexPtr_IsExpected=false;
+        if (index_ptr>12 && index_ptr<File_Size-25) //25 is the size of the file header
+            GoToFromEnd(index_ptr, "Nut");
+        else
+            Finish("Nut");
+        return;
+    }
+    if (!Element_Code)
+    {
+        //Frames are not parsed, looking for the index at the end of the file
+        Skip_XX(Element_Size,                                   "Data");
+        if (!Index_IsSearched && File_Size>=25+12)
+        {
+            Index_IsSearched=true;
+            IndexPtr_IsExpected=true;
+            GoToFromEnd(12, "Nut");
+        }
+        else
+            Finish("Nut");
+        return;
+    }
     if (Element_Size < 4)
     {
         Skip_XX(Element_Size,                                   "Unknown");
@@ -159,11 +195,13 @@ void File_Nut::main()
     Skip_VS(                                                    "max_distance");
     Get_VS (time_base_count,                                    "time_base_count");
     Loop_CheckValue(time_base_count, 2, "time_base_count");
+    TimeBases.clear();
     for(int64u i=0; i<time_base_count; i++)
     {
-        Skip_VS(                                                "time_base_num");
-        Skip_VS(                                                "time_base_denom");
-        //time_base[i]= time_base_num/time_base_denom
+        int64u time_base_num, time_base_denom;
+        Get_VS (time_base_num,                                  "time_base_num");
+        Get_VS (time_base_denom,                                "time_base_denom");
+        TimeBases.push_back({time_base_num, time_base_denom});
     }
     int64u tmp_mul=1;
 
@@ -228,14 +266,22 @@ void File_Nut::stream()
     Element_Name("stream");
 
     //Parsing
-    int64u stream_class, fourcc_length, codec_specific_data_length;
-    Skip_VS(                                                    "stream_id");
+    int64u stream_id, stream_class, fourcc_length, codec_specific_data_length;
+    int64u width=0, height=0, sample_width=0, sample_height=0, samplerate_num=0, samplerate_denom=0, channel_count=0;
+    int32u fourcc=0;
+    Get_VS (stream_id,                                          "stream_id");
     Get_VS (stream_class,                                       "stream_class");
     Get_VS (fourcc_length,                                      "fourcc length");
     switch (fourcc_length)
     {
-        case 2 : Skip_C2(                                       "fourcc"); break;
-        case 4 : Skip_C4(                                       "fourcc"); break;
+        case 2 :
+            {
+                int16u fourcc2;
+                Get_C2 (fourcc2,                                "fourcc");
+                fourcc=((int32u)fourcc2)<<16;
+            }
+            break;
+        case 4 : Get_C4 (fourcc,                                "fourcc"); break;
         default: Skip_XX(fourcc_length,                         "fourcc");
     }
     Skip_VS(                                                    "time_base_id");
@@ -244,23 +290,26 @@ void File_Nut::stream()
     Skip_VS(                                                    "decode_delay");
     Skip_VS(                                                    "stream_flags");
     Get_VS (codec_specific_data_length,                         "codec_specific_data length");
+    bool IsAss=false;
+    if (fourcc==0x53534100 && codec_specific_data_length<=Element_Size-Element_Offset) //SSA, also used for ASS
+        IsAss=string((const char*)Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)codec_specific_data_length).find("[V4+ Styles]")!=string::npos;
     Skip_XX(codec_specific_data_length,                         "codec_specific_data");
     switch (stream_class)
     {
         case 0 : //video
             {
-                Skip_VS(                                        "width");
-                Skip_VS(                                        "height");
-                Skip_VS(                                        "sample_width");
-                Skip_VS(                                        "sample_height");
+                Get_VS (width,                                  "width");
+                Get_VS (height,                                 "height");
+                Get_VS (sample_width,                           "sample_width");
+                Get_VS (sample_height,                          "sample_height");
                 Skip_VS(                                        "colorspace_type");
             }
             break;
         case 1 : //audio
             {
-                Skip_VS(                                         "samplerate_num");
-                Skip_VS(                                         "samplerate_denom");
-                Skip_VS(                                         "channel_count");
+                Get_VS (samplerate_num,                         "samplerate_num");
+                Get_VS (samplerate_denom,                       "samplerate_denom");
+                Get_VS (channel_count,                          "channel_count");
             }
             break;
         case 2 : //subtitles
@@ -276,6 +325,37 @@ void File_Nut::stream()
 
     if (Element_Offset!=Element_Size)
         Skip_XX(Element_Size - Element_Offset,                  "Data");
+
+    FILLING_BEGIN();
+        if (Streams.find(stream_id)!=Streams.end())
+            return; //Headers may be repeated
+        stream_t StreamKind;
+        switch (stream_class)
+        {
+            case 0 : StreamKind=Stream_Video; break;
+            case 1 : StreamKind=Stream_Audio; break;
+            case 2 : StreamKind=Stream_Text; break;
+            default: StreamKind=Stream_Other;
+        }
+        Stream_Prepare(StreamKind);
+        Streams[stream_id]={StreamKind, StreamPos_Last};
+        Fill(StreamKind, StreamPos_Last, General_ID, stream_id);
+        Codec_Fill(StreamKind, StreamPos_Last, fourcc);
+        if (IsAss)
+            Fill(Stream_Text, StreamPos_Last, Text_Format, "ASS", Unlimited, true, true);
+        if (width)
+            Fill(Stream_Video, StreamPos_Last, Video_Width, width, 10, true);
+        if (height)
+            Fill(Stream_Video, StreamPos_Last, Video_Height, height, 10, true);
+        if (sample_width && sample_height)
+            Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, ((float64)sample_width)/sample_height, 3, true);
+        if (samplerate_num && samplerate_denom)
+            Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, (samplerate_num+samplerate_denom/2)/samplerate_denom, 10, true);
+        if (channel_count)
+            Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, channel_count, 10, true);
+        if (StreamKind==Stream_Audio && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
+            Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate).To_int64u()*channel_count*Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitDepth).To_int64u(), 10, true);
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -293,7 +373,20 @@ void File_Nut::index()
     Element_Name("index");
 
     //Parsing
-    Skip_XX(Element_Size,                                        "Data");
+    int64u max_pts;
+    Get_VS (max_pts,                                            "max_pts");
+    Skip_XX(Element_Size-Element_Offset,                        "Data");
+
+    FILLING_BEGIN();
+        if (!TimeBases.empty())
+        {
+            const auto& TimeBase=TimeBases[(size_t)(max_pts%TimeBases.size())];
+            max_pts/=TimeBases.size();
+            if (TimeBase.second)
+                Fill(Stream_General, 0, General_Duration, (Variant(max_pts)*TimeBase.first*1000/TimeBase.second).WithDecimals(0), true); //Time stamp of the last frame
+        }
+        Finish("Nut"); //This is the last element
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -302,7 +395,163 @@ void File_Nut::info()
     Element_Name("info");
 
     //Parsing
-    Skip_XX(Element_Size,                                        "Data");
+    int64u stream_id_plus1, chapter_id, count;
+    Get_VS (stream_id_plus1,                                    "stream_id_plus1");
+    Get_VS (chapter_id,                                         "chapter_id");
+    Skip_VS(                                                    "chapter_start");
+    Skip_VS(                                                    "chapter_len");
+    Get_VS (count,                                              "count");
+    for (int64u i=0; i<count && Element_Offset<Element_Size; i++)
+    {
+        Element_Begin1("field");
+        int64u length, type;
+        string name, value;
+        Get_VS (length,                                         "name length");
+        Get_UTF8(length, name,                                  "name");
+        Get_VS (type,                                           "type or value");
+        switch (type) //Signed: 2 is for -1, 4 for -2, 6 for -3, 8 for -4...
+        {
+            case 2 :
+            case 4 :
+                    if (type==4)
+                    {
+                        Get_VS (length,                         "type length");
+                        Skip_UTF8(length,                       "type");
+                    }
+                    Get_VS (length,                             "value length");
+                    Get_UTF8(length, value,                     "value");
+                    if (type==4)
+                        value.clear(); //Binary or unknown
+                    break;
+            case 6 :
+            case 8 :
+                    Skip_VS(                                    "value");
+                    break;
+            default:
+                    if (!(type&1) && type)
+                        Skip_VS(                                "numerator");
+        }
+        Element_Info1(name);
+        Element_End0();
+
+        FILLING_BEGIN();
+            if (value.empty() || chapter_id)
+                continue;
+            stream_t StreamKind=Stream_General;
+            size_t StreamPos=0;
+            if (stream_id_plus1)
+            {
+                const auto Stream=Streams.find(stream_id_plus1-1);
+                if (Stream==Streams.end())
+                    continue;
+                StreamKind=Stream->second.first;
+                StreamPos=Stream->second.second;
+            }
+            const auto Name=Text_LowerCase(name);
+            if (Name=="r_frame_rate")
+            {
+                const auto Slash=value.find('/');
+                const auto Num=Variant(value.substr(0, Slash)).To_float64();
+                const auto Den=Slash==string::npos?1:Variant(value.substr(Slash+1)).To_float64();
+                if (StreamKind==Stream_Video && Num>0 && Den>0 && Num/Den<1000) //Else it is a time base
+                    Fill(Stream_Video, StreamPos, Video_FrameRate, Num/Den, 3, true);
+            }
+            else if (Name=="disposition")
+            {
+                if (value=="default")
+                    Fill(StreamKind, StreamPos, "Default", "Yes", Unlimited, true, true);
+                else if (value=="forced")
+                    Fill(StreamKind, StreamPos, "Forced", "Yes", Unlimited, true, true);
+            }
+            else if (Name=="language" || Name=="x-language")
+            {
+                if (StreamKind!=Stream_General)
+                    Fill(StreamKind, StreamPos, "Language", value, true);
+            }
+            else if (Name=="title")
+                Fill(StreamKind, StreamPos, "Title", value);
+            else if (Name=="encoder")
+                Fill(StreamKind, StreamPos, StreamKind==Stream_General?"Encoded_Application":"Encoded_Library", value);
+            else if (StreamKind==Stream_General)
+            {
+                     if (Name=="author" || Name=="artist")
+                    Fill(Stream_General, 0, General_Performer, value);
+                else if (Name=="description")
+                    Fill(Stream_General, 0, General_Description, value);
+                else if (Name=="copyright")
+                    Fill(Stream_General, 0, General_Copyright, value);
+                else if (Name=="comment")
+                    Fill(Stream_General, 0, General_Comment, value);
+                else if (Name!="uses" && Name!="depends" && Name!="replaces")
+                    Fill(Stream_General, 0, name.c_str(), value);
+            }
+        FILLING_END();
+    }
+}
+
+//***************************************************************************
+// Helpers
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Nut::Codec_Fill(stream_t StreamKind, size_t StreamPos, int32u fourcc)
+{
+    if (!fourcc)
+        return;
+
+    //Format tag of WAV, in little-endian
+    if (StreamKind==Stream_Audio && !(fourcc&0xFFFF))
+    {
+        CodecID_Fill(To_Text(((fourcc>>24)|(fourcc>>8))&0xFFFF, 16), Stream_Audio, StreamPos, InfoCodecID_Format_Riff);
+        return;
+    }
+
+    const auto CodecID=To_Text_CC4(fourcc);
+    switch (StreamKind)
+    {
+        case Stream_Video:
+            CodecID_Fill(CodecID, Stream_Video, StreamPos, MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Riff, CodecID).empty()?InfoCodecID_Format_Mpeg4:InfoCodecID_Format_Riff);
+            break;
+        case Stream_Audio:
+            {
+                //PCM: "P", kind of sample, interleaved ("D") or planar ("P"), bit depth, in the order of the endianness
+                const bool IsLittle=(fourcc>>24)=='P';
+                const int8u Kind=(int8u)(IsLittle?(fourcc>>16):(fourcc>>8));
+                const int8u Layout=(int8u)(IsLittle?(fourcc>>8):(fourcc>>16));
+                const int8u BitDepth=(int8u)(IsLittle?fourcc:(fourcc>>24));
+                if ((IsLittle || (fourcc&0xFF)=='P') && (Kind=='S' || Kind=='U' || Kind=='F') && (Layout=='D' || Layout=='P') && BitDepth && BitDepth<=64)
+                {
+                    Fill(Stream_Audio, StreamPos, Audio_Format, "PCM");
+                    Fill(Stream_Audio, StreamPos, Audio_CodecID, IsLittle?(CodecID.substr(0, 3)+'['+To_Text(BitDepth)+']'):('['+To_Text(BitDepth)+']'+To_Text_CC3(fourcc&0xFFFFFF)));
+                    if (BitDepth>8)
+                        Fill(Stream_Audio, StreamPos, Audio_Format_Settings_Endianness, IsLittle?"Little":"Big");
+                    if (Kind=='F')
+                        Fill(Stream_Audio, StreamPos, Audio_Format_Profile, "Float");
+                    else
+                        Fill(Stream_Audio, StreamPos, Audio_Format_Settings_Sign, Kind=='S'?"Signed":"Unsigned");
+                    Fill(Stream_Audio, StreamPos, Audio_BitDepth, BitDepth);
+                    Fill(Stream_Audio, StreamPos, Audio_BitRate_Mode, "CBR");
+                }
+                else
+                    CodecID_Fill(CodecID, Stream_Audio, StreamPos, InfoCodecID_Format_Mpeg4);
+            }
+            break;
+        case Stream_Text:
+            Fill(Stream_Text, StreamPos, Text_CodecID, CodecID);
+            switch (fourcc)
+            {
+                case 0x41535300: Fill(Stream_Text, StreamPos, Text_Format, "ASS"); break; //ASS
+                case 0x53534100: Fill(Stream_Text, StreamPos, Text_Format, "SSA"); break; //SSA
+                case 0x55544638: Fill(Stream_Text, StreamPos, Text_Format, "UTF-8"); break; //UTF8
+                case 0x44564453: Fill(Stream_Text, StreamPos, Text_Format, "VobSub"); break; //DVDS
+                case 0x44564253: Fill(Stream_Text, StreamPos, Text_Format, "DVB Subtitle"); break; //DVBS
+                case 0x44564254: Fill(Stream_Text, StreamPos, Text_Format, "Teletext"); break; //DVBT
+                default:;
+            }
+            break;
+        default:
+            Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_CodecID), CodecID);
+    }
 }
 
 }

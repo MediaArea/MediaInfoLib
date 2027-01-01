@@ -17,6 +17,9 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
+#include <map>
+#include <utility>
+#include <vector>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -40,6 +43,15 @@ private :
     void syncpoint();
     void index();
     void info();
+
+    //Helpers
+    void Codec_Fill(stream_t StreamKind, size_t StreamPos, int32u fourcc);
+
+    //Temp
+    std::vector<std::pair<int64u, int64u> > TimeBases; //Numerator and denominator
+    std::map<int64u, std::pair<stream_t, size_t> > Streams; //Kind and position, per stream ID
+    bool Index_IsSearched{};
+    bool IndexPtr_IsExpected{};
 };
 
 } //NameSpace
