@@ -22,6 +22,12 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Audio/File_Caf.h"
+#if defined(MEDIAINFO_MPEG4_YES)
+    #include "MediaInfo/Multiple/File_Mpeg4_Descriptors.h"
+#endif
+#if defined(MEDIAINFO_AC3_YES)
+    #include "MediaInfo/Audio/File_Ac3.h"
+#endif
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -33,6 +39,10 @@ namespace MediaInfoLib
 
 const char* Mpeg4_chan(int16u Ordering);
 const char* Mpeg4_chan_Layout(int16u Ordering);
+#if defined(MEDIAINFO_MPEG4_YES)
+std::string Mpeg4_chan_ChannelDescription(int64u ChannelLabels);
+std::string Mpeg4_chan_ChannelDescription_Layout(int32u ChannelLabel);
+#endif
 
 //***************************************************************************
 // Constants
@@ -41,6 +51,7 @@ const char* Mpeg4_chan_Layout(int16u Ordering);
 //---------------------------------------------------------------------------
 namespace Elements
 {
+    const int64u chan=0x6368616E;
     const int64u data=0x64617461;
     const int64u desc=0x64657363;
     const int64u free=0x66726565;
@@ -121,6 +132,8 @@ void File_Caf::Header_Parse()
     int32u  ChunkType;
     Get_B4 (ChunkType,                                          "ChunkType");
     Get_B8(ChunkSize,                                           "ChunkSize");
+    if (ChunkType==Elements::data && ChunkSize==(int64u)-1 && File_Size!=(int64u)-1)
+        ChunkSize=File_Size-(File_Offset+Buffer_Offset+12); //Unknown size, up to the end of the file
 
     //Filling
     Header_Fill_Code2(ChunkType, To_Text_CC4(ChunkType));
@@ -142,6 +155,7 @@ void File_Caf::Data_Parse()
     //Parsing
     switch (Element_Code)
     {
+        ELEMENT_CASE(chan, "Channel Layout");
         ELEMENT_CASE(data, "Audio Data");
         ELEMENT_CASE(desc, "Audio Description");
         ELEMENT_CASE(free, "Free");
@@ -159,17 +173,91 @@ void File_Caf::Data_Parse()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+void File_Caf::chan()
+{
+    //Parsing
+    vector<int32u> ChannelLabels;
+    int32u ChannelLayoutTag, ChannelBitmap, NumberChannelDescriptions;
+    Get_B4 (ChannelLayoutTag,                                   "ChannelLayoutTag");
+    Get_B4 (ChannelBitmap,                                      "ChannelBitmap");
+    Get_B4 (NumberChannelDescriptions,                          "NumberChannelDescriptions");
+    for (int32u i=0; i<NumberChannelDescriptions && Element_Offset+20<=Element_Size; i++)
+    {
+        int32u ChannelLabel;
+        Element_Begin1("ChannelDescription");
+        Get_B4 (ChannelLabel,                                   "ChannelLabel");
+        Skip_B4(                                                "ChannelFlags");
+        Skip_BF4(                                               "Coordinates (0)");
+        Skip_BF4(                                               "Coordinates (1)");
+        Skip_BF4(                                               "Coordinates (2)");
+        Element_End0();
+        ChannelLabels.push_back(ChannelLabel);
+    }
+
+    FILLING_BEGIN();
+        string ChannelPositions, ChannelLayout;
+        const int16u Ordering=(int16u)(ChannelLayoutTag>>16);
+        if (Ordering>1)
+        {
+            ChannelPositions=Mpeg4_chan(Ordering);
+            ChannelLayout=Mpeg4_chan_Layout(Ordering);
+        }
+        #if defined(MEDIAINFO_MPEG4_YES)
+        else
+        {
+            if (Ordering) //The channels are in the bitmap, bit n is the channel label n+1
+            {
+                ChannelLabels.clear();
+                for (int32u Bit=0; Bit<18; Bit++)
+                    if (ChannelBitmap&(1<<Bit))
+                        ChannelLabels.push_back(Bit+1);
+            }
+            int64u Labels=0;
+            bool Labels_IsValid=true;
+            for (const auto& ChannelLabel : ChannelLabels)
+            {
+                if (ChannelLabel<64)
+                    Labels|=((int64u)1)<<ChannelLabel;
+                else
+                    Labels_IsValid=false;
+                if (!ChannelLayout.empty())
+                    ChannelLayout+=' ';
+                ChannelLayout+=Mpeg4_chan_ChannelDescription_Layout(ChannelLabel);
+            }
+            ChannelPositions=Labels_IsValid?Mpeg4_chan_ChannelDescription(Labels):ChannelLayout;
+        }
+        #endif //defined(MEDIAINFO_MPEG4_YES)
+        if (!ChannelPositions.empty() && !ChannelLayout.empty())
+        {
+            Fill(Stream_Audio, 0, Audio_ChannelPositions, ChannelPositions, true, true);
+            Fill(Stream_Audio, 0, Audio_ChannelLayout, ChannelLayout, true, true);
+        }
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
 void File_Caf::data()
 {
     //Parsing
-    Skip_XX(Element_Size,                                       "Data");
+    Skip_B4(                                                    "EditCount");
+    Skip_XX(Element_Size-Element_Offset,                        "Data");
 
-    Fill(Stream_Audio, 0, Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration)?Audio_StreamSize:Audio_Source_StreamSize, Element_Size);
+    int64u Size=Element_TotalSize_Get();
+    if (Size<=4)
+        return;
+    Size-=4; //EditCount
+    Fill(Stream_Audio, 0, Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration)?Audio_StreamSize:Audio_Source_StreamSize, Size);
 
     //TODO: put this code in the common section Streams_Finish_StreamOnly()
     int64u BitRate=Retrieve_Value(Stream_Audio, 0, "BitRate");
-    if (BitRate && Element_Size && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Duration))
-        Fill(Stream_Audio, 0, Audio_Duration, Element_Size*8*1000/BitRate);
+    if (!Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration))
+    {
+        if (!BitRate)
+            if (const int64u Source_Duration=Retrieve_Value(Stream_Audio, 0, Audio_Source_Duration).To_int64u())
+                Fill(Stream_Audio, 0, Audio_BitRate, (Variant(Size)*8*1000/Source_Duration).Rounded());
+    }
+    else if (BitRate && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Duration))
+        Fill(Stream_Audio, 0, Audio_Duration, Size*8*1000/BitRate);
 }
 
 //---------------------------------------------------------------------------
@@ -246,6 +334,64 @@ void File_Caf::info()
 
 //---------------------------------------------------------------------------
 void File_Caf::kuki()
+{
+    const Ztring Format=Retrieve(Stream_Audio, 0, Audio_Format);
+    if (Format==__T("ALAC"))
+    {
+        kuki_alac();
+        return;
+    }
+
+    //Parsing
+    #if defined(MEDIAINFO_MPEG4_YES)
+        if ((Format==__T("AAC") || Format==__T("USAC")) && Element_Size && Buffer[Buffer_Offset]==0x03) //ES_Descriptor
+        {
+            File_Mpeg4_Descriptors MI;
+            MI.KindOfStream=Stream_Audio;
+            MI.PosOfStream=0;
+            Open_Buffer_Init(&MI);
+            Open_Buffer_Continue(&MI);
+            Open_Buffer_Finalize(&MI);
+            FILLING_BEGIN();
+                Fill(Stream_Audio, 0, Audio_BitRate_Nominal, MI.Retrieve(Stream_Audio, 0, Audio_BitRate));
+                MI.Clear(Stream_Audio, 0, Audio_BitRate); //The real value is computed from the size of the content
+                MI.Clear(Stream_Audio, 0, Audio_CodecID);
+                Merge(MI, Stream_Audio, 0, 0, false);
+                if (MI.Parser)
+                {
+                    Open_Buffer_Finalize(MI.Parser);
+                    MI.Parser->Clear(Stream_Audio, 0, Audio_CodecID);
+                    Merge(*MI.Parser, Stream_Audio, 0, 0);
+                }
+            FILLING_END();
+            return;
+        }
+    #endif //defined(MEDIAINFO_MPEG4_YES)
+    #if defined(MEDIAINFO_AC3_YES)
+        if ((Format==__T("AC-3") || Format==__T("E-AC-3")) && Element_Size>8)
+        {
+            int32u Name;
+            Skip_B4(                                            "Size");
+            Get_C4 (Name,                                       "Name");
+            if (Name==0x64616333 || Name==0x64656333) //"dac3", "dec3"
+            {
+                File_Ac3 MI;
+                Open_Buffer_Init(&MI);
+                (Name==0x64616333?MI.MustParse_dac3:MI.MustParse_dec3)=true;
+                Open_Buffer_Continue(&MI);
+                Open_Buffer_Finalize(&MI);
+                FILLING_BEGIN();
+                    Merge(MI, Stream_Audio, 0, 0, false);
+                FILLING_END();
+                return;
+            }
+        }
+    #endif //defined(MEDIAINFO_AC3_YES)
+    Skip_XX(Element_Size-Element_Offset,                        "Data");
+}
+
+//---------------------------------------------------------------------------
+void File_Caf::kuki_alac()
 {
     //Parsing
     int8u  bitDepth, numChannels;

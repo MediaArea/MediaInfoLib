@@ -926,11 +926,11 @@ void File__Analyze::Skip_VS()
         more_data=BS->GetB();
         Info=128*Info+BS->Get1(7);
     }
-    while (more_data && Size<=8 && BS->Remain());
+    while (more_data && Size<10 && BS->Remain()); //Up to 64 bits
     BS_End();
 
     //Integrity
-    if (more_data || Size>8)
+    if (more_data)
     {
         Trusted_IsNot("Variable Size Value parsing error");
         Info=0;

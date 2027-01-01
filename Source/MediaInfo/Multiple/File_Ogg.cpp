@@ -93,6 +93,17 @@ void File_Ogg::Streams_Fill()
                 if (Stream_Temp->second.StreamKind==Stream_Audio)
                     Fill(Stream_Temp->second.StreamKind, Stream_Temp->second.StreamPos, Fill_Parameter(Stream_Temp->second.StreamKind, Generic_Duration), float64_int64s(((float64)(Stream_Temp->second.absolute_granule_position))*1000/Stream_Temp->second.absolute_granule_position_Resolution), 10, true);
             }
+            if (!IsSub && Stream_Temp->second.absolute_granule_position && Stream_Temp->second.StreamKind==Stream_Video && !SizedBlocks && !XiphLacing)
+            {
+                const auto FrameCount=((File_Ogg_SubElement*)Stream_Temp->second.Parser)->FrameCount_Get(Stream_Temp->second.absolute_granule_position);
+                const auto FrameRate=Retrieve_Value(Stream_Video, Stream_Temp->second.StreamPos, Video_FrameRate).To_float64();
+                if (FrameCount)
+                {
+                    Fill(Stream_Video, Stream_Temp->second.StreamPos, Video_FrameCount, FrameCount, 10, true);
+                    if (FrameRate)
+                        Fill(Stream_Video, Stream_Temp->second.StreamPos, Video_Duration, FrameCount*1000/FrameRate, 0, true);
+                }
+            }
             if (!IsSub)
             {
                 if (Stream_Temp->second.StreamKind==Stream_Max)
@@ -325,7 +336,9 @@ void File_Ogg::Header_Parse()
     Header_Fill_Size(27+page_segments+total_page_size);
     Header_Fill_Code2(stream_serial_number, To_Text(stream_serial_number, 16));
     FILLING_BEGIN();
-        Stream[stream_serial_number].absolute_granule_position=absolute_granule_position;
+        auto& Stream_Item=Stream[stream_serial_number];
+        if (absolute_granule_position!=(int64u)-1) //No packet finishes on this page
+            Stream_Item.absolute_granule_position=absolute_granule_position;
     FILLING_END();
 }
 

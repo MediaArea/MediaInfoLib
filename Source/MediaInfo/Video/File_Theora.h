@@ -28,6 +28,10 @@ namespace MediaInfoLib
 
 class File_Theora : public File__Analyze
 {
+public :
+    //Out
+    int64u FrameCount_Get(int64u granule_position) const; //Count of frames from the start of the stream
+
 private :
     //Buffer - Per element
     void Header_Parse();
@@ -36,6 +40,10 @@ private :
     //Elements
     void Identification();
     void Setup();
+
+    //Temp
+    int32u Version=0;
+    int8u  KFGSHIFT=0;
 };
 
 } //NameSpace

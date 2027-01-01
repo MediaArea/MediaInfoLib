@@ -105,6 +105,7 @@ namespace Elements
     OGG_ID(MNG,      8A4D4E47, 0D0A1A0A, 8)
     OGG_ID(OpusHead, 4F707573, 48656164, 8)
     OGG_ID(OpusTags, 4F707573, 54616773, 8)
+    OGG_ID(OVP80,          4F, 56503830, 5)
     OGG_ID(PCM,      50434D20, 20202020, 8)
     OGG_ID(PNG,      89504E47, 0D0A1A0A, 8)
     OGG_ID(Speex,    53706565, 78202020, 8)
@@ -140,6 +141,8 @@ File_Ogg_SubElement::File_Ogg_SubElement()
     //Temp
     Parser=NULL;
     Parser_IsFlac=false;
+    Parser_IsTheora=false;
+    IsVp8=false;
     OldSize=0;
     Identified=false;
     WithType=true;
@@ -231,6 +234,18 @@ void File_Ogg_SubElement::Streams_Merge_Tags()
         if (Parser_IsFlac && ((File_Flac*)Parser)->VorbisComment_Parser)
             Merge(*((File_Flac*)Parser)->VorbisComment_Parser, Stream_General, 0, 0, false);
     #endif
+}
+
+//---------------------------------------------------------------------------
+int64u File_Ogg_SubElement::FrameCount_Get(int64u absolute_granule_position)
+{
+    #if defined(MEDIAINFO_THEORA_YES)
+        if (Parser_IsTheora)
+            return ((File_Theora*)Parser)->FrameCount_Get(absolute_granule_position);
+    #endif
+    if (IsVp8)
+        return absolute_granule_position>>32; //Then count of invisible frames and distance to the last key frame
+    return 0;
 }
 
 //***************************************************************************
@@ -391,6 +406,7 @@ void File_Ogg_SubElement::Identification()
     ELEMENT_CASE(OggMIDI)
     ELEMENT_CASE(MNG)
     ELEMENT_CASE(OpusHead)
+    ELEMENT_CASE(OVP80)
     ELEMENT_CASE(PCM)
     ELEMENT_CASE(PNG)
     ELEMENT_CASE(Speex)
@@ -548,6 +564,44 @@ void File_Ogg_SubElement::Identification_OpusHead()
 }
 
 //---------------------------------------------------------------------------
+void File_Ogg_SubElement::Identification_OVP80()
+{
+    Element_Info1("VP8");
+
+    //Parsing
+    int32u PixelAspectRatio_Num, PixelAspectRatio_Den, FrameRate_Num, FrameRate_Den;
+    int16u Width, Height;
+    Skip_Local(5,                                               "Signature");
+    Skip_B1(                                                    "Header type");
+    Skip_B1(                                                    "Version major");
+    Skip_B1(                                                    "Version minor");
+    Get_B2 (Width,                                              "Width");
+    Get_B2 (Height,                                             "Height");
+    Get_B3 (PixelAspectRatio_Num,                               "Pixel aspect ratio numerator");
+    Get_B3 (PixelAspectRatio_Den,                               "Pixel aspect ratio denominator");
+    Get_B4 (FrameRate_Num,                                      "Frame rate numerator");
+    Get_B4 (FrameRate_Den,                                      "Frame rate denominator");
+    if (Element_Offset<Element_Size)
+        Skip_XX(Element_Size-Element_Offset,                    "Unknown");
+
+    //Filling
+    Stream_Prepare(Stream_Video);
+    Fill(Stream_Video, 0, Video_Format, "VP8");
+    Fill(Stream_Video, 0, Video_Codec, "VP8");
+    Fill(Stream_Video, 0, Video_Width, Width);
+    Fill(Stream_Video, 0, Video_Height, Height);
+    if (PixelAspectRatio_Num && PixelAspectRatio_Den)
+        Fill(Stream_Video, 0, Video_PixelAspectRatio, ((float64)PixelAspectRatio_Num)/PixelAspectRatio_Den, 3);
+    if (FrameRate_Num && FrameRate_Den)
+        Fill(Stream_Video, 0, Video_FrameRate, Variant(FrameRate_Num)/FrameRate_Den);
+    Fill(Stream_Video, 0, Video_ColorSpace, "YUV");
+    Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0");
+    Fill(Stream_Video, 0, Video_BitDepth, 8);
+    WithType=false;
+    IsVp8=true;
+}
+
+//---------------------------------------------------------------------------
 void File_Ogg_SubElement::Identification_MNG()
 {
     #if defined(MEDIAINFO__YES)
@@ -606,6 +660,7 @@ void File_Ogg_SubElement::Identification_theora()
     #if defined(MEDIAINFO_THEORA_YES)
         StreamKind_Last=Stream_Video;
         Parser=new File_Theora;
+        Parser_IsTheora=true;
     #else
         Stream_Prepare(Stream_Audio);
         Fill(Stream_Video, 0, Text_Format, "Theora");
@@ -857,6 +912,7 @@ void File_Ogg_SubElement::Comment()
     int32u ID_Identification_Size;
     if (0) ;
     ELEMENT_CASE(OpusTags)  ID_Identification_Size=8;
+    ELEMENT_CASE(OVP80)     ID_Identification_Size=7; //With the header type and a space
     else if (WithType)
     {
         if (0) ;
@@ -916,10 +972,11 @@ void File_Ogg_SubElement::Default()
 {
     Element_Name("Frame");
 
+    if (!WithType && (Parser || IsVp8))
+        Comment(); //In case of comments
+
     if (Parser)
     {
-        if (!WithType)
-            Comment(); //In case of comments
         #if defined(MEDIAINFO_FLAC_YES)
             if (Parser_IsFlac)
             {
