@@ -2753,12 +2753,16 @@ void File_Mpeg4::mdat()
     if (File_Offset+Buffer_Offset>LastMdatPos)
         LastMdatPos=File_Offset+Buffer_Offset+Element_TotalSize_Get();
 
-    //Parsing
-    Skip_XX(Element_TotalSize_Get(),                            "Data");
-
     //ISM
     if (moof_traf_base_data_offset==(int64u)-1 && !data_offset_present && Stream!=Streams.end())
         Stream->second.stco.push_back(File_Offset+Buffer_Offset);
+
+    //Not seekable: the samples are parsed now
+    if (mdat_ParseInOrder())
+        return;
+
+    //Parsing
+    Skip_XX(Element_TotalSize_Get(),                            "Data");
 
     //moov is already parsed and all chunks are in this mdat: the samples are parsed now, then the first pass resumes after this mdat, instead of going to the end of the file and coming back
     if (!IsSecondPass && !IsSub && FirstMoovPos!=(int64u)-1 && !IsFragmented && !moov_mvex_IsPresent && mdat_MustParse && !Config->File_IsGrowing && File_Size!=(int64u)-1)
@@ -2780,8 +2784,52 @@ void File_Mpeg4::mdat()
 }
 
 //---------------------------------------------------------------------------
+//Not seekable: no jump back to the samples after the end of the first pass, they are parsed with their mdat, in the order of the file
+bool File_Mpeg4::mdat_ParseInOrder()
+{
+    const bool IsFirst=!mdat_IsParsedInOrder;
+    if (IsFirst && (IsSecondPass || IsSub || !mdat_MustParse || Config->ParseSpeed<0 || Config->File_IsSeekable_Get()
+     || (!File_Offset && Buffer_Size>=File_Size))) //All the file is in the buffer, jumps are possible
+        return false;
+    mdat_IsParsedInOrder=true;
+
+    //Samples of this mdat and of the next ones, without the ones already passed or not completely in this mdat
+    const int64u Begin=File_Offset+Buffer_Offset;
+    const int64u End=Begin+Element_TotalSize_Get();
+    mdat_Pos_Fill();
+    mdat_Pos.erase(std::remove_if(mdat_Pos.begin(), mdat_Pos.end(), [&](const mdat_Pos_Type& Item) {
+        return Item.Offset<Begin || (Item.Offset<End && Item.Offset+Item.Size>End && End<File_Size);
+    }), mdat_Pos.end());
+    if (IsFirst)
+    {
+        for (const auto StreamID : mdat_Pos_ToParseInPriority_StreamIDs)
+        {
+            Streams[StreamID].IsPriorityStream=false;
+            TimeCode_Prepare(StreamID);
+        }
+        mdat_Pos_ToParseInPriority_StreamIDs.clear();
+        mdat_Pos_NormalParsing=true;
+    }
+    mdat_Pos_Temp=mdat_Pos.data();
+    mdat_Pos_Max=mdat_Pos_Temp+mdat_Pos.size();
+    if (mdat_Pos.empty() || mdat_Pos_Temp->Offset>=End)
+        return false;
+
+    IsParsing_mdat_Set();
+    return true;
+}
+
+//---------------------------------------------------------------------------
 void File_Mpeg4::mdat_xxxx()
 {
+    const auto Item=Streams.find((int32u)Element_Code);
+    if (Item==Streams.end())
+    {
+        Skip_XX(Element_TotalSize_Get(),                        "Junk");
+        mdat_StreamJump();
+        return;
+    }
+
     const bool IsComplete=Element_IsComplete_Get();
     const int64u Begin=File_Offset+Buffer_Offset;
     const int64u End=Begin+(IsComplete?Element_Size:Element_TotalSize_Get());
@@ -2797,7 +2845,7 @@ void File_Mpeg4::mdat_xxxx()
             Config->State_Set(((float)Buffer_TotalBytes)/File_Size);
     }
 
-    stream &Stream_Temp=Streams[(int32u)Element_Code];
+    stream &Stream_Temp=Item->second;
     if (Stream_Temp.Parsers.empty())
     {
         if (!IsComplete)
@@ -3259,6 +3307,13 @@ void File_Mpeg4::mdat_ProbeCaption()
 //---------------------------------------------------------------------------
 void File_Mpeg4::mdat_StreamJump()
 {
+    if (mdat_IsParsedInOrder)
+    {
+        while (mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp->Offset<File_Offset+Buffer_Offset+Element_Size)
+            mdat_Pos_Temp++; //Overlapping samples
+        return;
+    }
+
     #if MEDIAINFO_DEMUX
         if (Config->ParseSpeed>=1 && !mdat_Pos.empty() && !StreamOffset_Jump.empty())
         {

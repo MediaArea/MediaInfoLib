@@ -129,6 +129,7 @@ private :
     void mdat_xxxx_End();
     void mdat_ProbeCaption();
     void mdat_StreamJump();
+    bool mdat_ParseInOrder();
     void mdat_FirstPass_Resume_Jump();
     void meta();
     void meta_CreateStream();
@@ -547,6 +548,7 @@ private :
     int32u                                  TopLevel_Name;
     int64u                                  mdat_FirstPass_Resume; //Position where the first pass resumes after the samples parsed before its end
     bool                                    mdat_SamplesParsedEarly;
+    bool                                    mdat_IsParsedInOrder; //Not seekable, the samples are parsed with their mdat
     bool                                    Adpcm_SizesAreFixed; //BookMark_Needed() may be called twice before the second pass
     bool                                    moov_mvex_IsPresent; //Movie fragments may follow
     int64u                                  moof_base_data_offset;
@@ -694,6 +696,15 @@ private :
         int64u                  FirstUsedOffset;
         int64u                  LastUsedOffset;
         int64u                  ParsedEndOffset; //Offset after the last parsed sample
+        struct next_chunk
+        {
+            size_t              stco_Pos{};
+            size_t              stsc_Pos{};
+            size_t              stsz_Pos{};
+            size_t              FrameCount{};
+            size_t              stts_Durations_Size{};
+        };
+        next_chunk              NextChunk; //First chunk not yet in the list of samples
         int32u                  mvex_trex_default_sample_duration;
         int32u                  mvex_trex_default_sample_size;
         int32u                  TimeCode_TrackID;
@@ -941,6 +952,9 @@ private :
     typedef std::vector<mdat_Pos_Type> mdat_pos;
     static bool mdat_pos_sort (const File_Mpeg4::mdat_Pos_Type &i,const File_Mpeg4::mdat_Pos_Type &j) { return (i.Offset<j.Offset); }
     void IsParsing_mdat_Set();
+    void IsParsing_mdat_Clear();
+    void mdat_Pos_Fill();
+    void TimeCode_Prepare(int32u StreamID);
     #if MEDIAINFO_DEMUX
     void TimeCodeTrack_Check(stream &Stream_Temp, size_t Pos, int32u StreamID);
     #endif //MEDIAINFO_DEMUX
