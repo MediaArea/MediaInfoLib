@@ -126,6 +126,8 @@ void File_Nut::FileHeader_Parse()
 //---------------------------------------------------------------------------
 void File_Nut::Header_Parse()
 {
+    DataMustAlwaysBeComplete=true;
+
     if (IndexPtr_IsExpected)
     {
         //End of the file
@@ -214,6 +216,7 @@ bool File_Nut::Frame_Header_Parse()
     }
     data_size-=ElisionHeaders[(size_t)Frame.header_idx].size();
 
+    DataMustAlwaysBeComplete=Parser_IsNeeded(Streams[Frame.stream_id].Parser.get()); //Else the frame is skipped
     Header_Fill_Code(1, "Frame");
     Header_Fill_Size(Element_Offset+data_size);
     return true;
@@ -633,6 +636,12 @@ void File_Nut::frame()
 {
     Element_Info1(Frame.stream_id);
 
+    if (!Element_IsComplete_Get()) //No parser needs it
+    {
+        Skip_XX(Element_TotalSize_Get(),                        "Data");
+        return;
+    }
+
     //Parsing
     if (Frame.flags&FrameFlags::sm_data)
     {
@@ -640,7 +649,7 @@ void File_Nut::frame()
         frame_side_data();
     }
     const auto Parser=Streams[Frame.stream_id].Parser.get();
-    if (!Parser || Parser->Status[IsFilled] || Parser->Status[IsFinished] || !Element_IsOK())
+    if (!Parser_IsNeeded(Parser) || !Element_IsOK())
     {
         Skip_XX(Element_Size-Element_Offset,                    "Data");
         return;
@@ -721,9 +730,15 @@ bool File_Nut::Frames_AreNeeded() const
     if (FrameCodes.empty() || Index_IsSearched || File_Offset+Buffer_Offset>=16*1024*1024)
         return false;
     for (const auto& Stream : Streams)
-        if (Stream.second.Parser && !Stream.second.Parser->Status[IsFilled] && !Stream.second.Parser->Status[IsFinished])
+        if (Parser_IsNeeded(Stream.second.Parser.get()))
             return true;
     return false;
+}
+
+//---------------------------------------------------------------------------
+bool File_Nut::Parser_IsNeeded(const File__Analyze* Parser)
+{
+    return Parser && !Parser->Status[IsFilled] && !Parser->Status[IsFinished];
 }
 
 //---------------------------------------------------------------------------
