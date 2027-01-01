@@ -2251,6 +2251,14 @@ void File_Mk::Header_Parse()
 }
 
 //---------------------------------------------------------------------------
+void File_Mk::Element_IsTruncated(size_t Level)
+{
+    File__Analyze::Element_IsTruncated(Level);
+    if (Level==1)
+        IsTruncated(Element[Level].Next, true, "Matroska", Element[Level].Begin);
+}
+
+//---------------------------------------------------------------------------
 void File_Mk::Data_Parse()
 {
     #define LIS2(_ATOM, _NAME) \

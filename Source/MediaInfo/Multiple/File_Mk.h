@@ -62,6 +62,7 @@ private :
     //Buffer
     bool Header_Begin();
     void Header_Parse();
+    void Element_IsTruncated(size_t Level);
     void Data_Parse();
 
     //Elements

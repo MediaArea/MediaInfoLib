@@ -1344,6 +1344,14 @@ void File_Riff::Header_Parse()
 }
 
 //---------------------------------------------------------------------------
+void File_Riff::Element_IsTruncated(size_t Level)
+{
+    File__Analyze::Element_IsTruncated(Level);
+    if (Level==1)
+        IsTruncated(Element[Level].Next, true, "RIFF", Element[Level].Begin);
+}
+
+//---------------------------------------------------------------------------
 bool File_Riff::BookMark_Needed()
 {
     if (!movi_Size || SecondPass || !Config->File_IsSeekable_Get()) //Not seekable: the chunks are parsed in the first pass

@@ -167,6 +167,7 @@ protected :
     //Buffer - Per element
     bool Header_Begin();
     void Header_Parse();
+    void Element_IsTruncated(size_t) {} //Not reported, as with a known size of the file (the end of the element is then waited for)
     void Data_Parse();
 
     //Elements

@@ -280,6 +280,7 @@ protected :
     inline void Header_Fill_Code (int64u Code, const std::string&) {Header_Fill_Code(Code);};
     #define Header_Fill_Code2(A,B) Header_Fill_Code(A)
     void Header_Fill_Size (int64u Size);
+    virtual void Element_IsTruncated (size_t Level); //The element in progress at this level goes past the end of its upper element, its header was parsed before the size of the file was known
 
     //***************************************************************************
     // Data
@@ -1586,6 +1587,7 @@ private :
     //***************************************************************************
 
     void Buffer_Clear(); //Clear the buffer
+    void Element_End_Check (size_t Level); //End of the element in progress at this level, when the size of the file becomes known
     int64u File_Size_Real; //Real file size while Open_Buffer_Finalize() parses the last data with the end of the data as File_Size, (int64u)-1 outside of it or if unknown
 protected :
     //Buffer
@@ -1678,9 +1680,11 @@ public : //For very quick access, to not use except if you know what you do
     {
         int64u  Code;               //Code filled in the file
         int64u  Next;               //
+        int64u  Begin;              //Offset of the content, if it is an element with a header
         bool    WaitForMoreData;    //This element is not complete, we need more data
         bool    UnTrusted;          //This element has a problem
         bool    IsComplete;         //This element is fully buffered, no need of more
+        bool    IsNamed;            //The code was known when the size was filled, it is in the messages about the size
     };
     std::vector<element_details> Element;
 
@@ -1832,7 +1836,7 @@ public :
         void                Conformance_Pending_Set(const std::shared_ptr<void>& Pending);
         virtual string      CreateElementName();
         string              Conformance_Prefix(const char* Prefix); //Prefix, or parser name if no prefix, with "_" if ending with a digit
-        void                IsTruncated(int64u ExpectedSize = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr);
+        void                IsTruncated(int64u ExpectedSize = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr, int64u Offset = Conformance_Offset_Parser);
         void                DurationIssue(int64u ActualDuration, int64u ExpectedDuration = (int64u)-1, bool MoreThan = false, const char* Prefix = nullptr);
         void                RanOutOfData(const char* Prefix = nullptr);
         void                SynchLost(const char* Prefix = nullptr, int64u CountOfBytes = 0, bool AreZero = false, int64u Offset = (int64u)-1); //Offset of the first lost byte, by default CountOfBytes before the current position
@@ -1848,7 +1852,7 @@ public :
         void                Conformance_Stream_Erase(stream_t, size_t) {}
         string              CreateElementName() { return {}; }
         string              Conformance_Prefix(const char*) { return {}; }
-        void                IsTruncated(int64u /*ExpectedSize*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* = nullptr) {}
+        void                IsTruncated(int64u /*ExpectedSize*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* = nullptr, int64u = Conformance_Offset_Parser) {}
         void                DurationIssue(int64u /*ActualDuration*/, int64u /*ExpectedDuration*/ = (int64u)-1, bool /*MoreThan*/ = false, const char* /*Prefix*/ = nullptr) {}
         void                RanOutOfData(const char* = nullptr) { Trusted_IsNot(); }
         void                SynchLost(const char* = nullptr, int64u /*CountOfBytes*/ = 0, bool /*AreZero*/ = false, int64u = (int64u)-1) { Trusted_IsNot(); }

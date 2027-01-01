@@ -418,9 +418,11 @@ struct element_details
 
     int64u       Code;               //Code filled in the file
     int64u       Next;               //
+    int64u       Begin;              //Offset of the content, if it is an element with a header
     bool         WaitForMoreData;    //This element is not complete, we need more data
     bool         UnTrusted;          //This element has a problem
     bool         IsComplete;         //This element is fully buffered, no need of more
+    bool         IsNamed;            //The code was known when the size was filled, it is in the messages about the size
 
 #if MEDIAINFO_TRACE
     Element_Node TraceNode;

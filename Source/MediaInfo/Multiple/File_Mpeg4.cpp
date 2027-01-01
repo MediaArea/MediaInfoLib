@@ -2704,6 +2704,14 @@ void File_Mpeg4::Header_Parse()
 }
 
 //---------------------------------------------------------------------------
+void File_Mpeg4::Element_IsTruncated(size_t Level)
+{
+    File__Analyze::Element_IsTruncated(Level);
+    if (Level==1)
+        IsTruncated(Element[Level].Next, false, "MPEG-4", Element[Level].Begin);
+}
+
+//---------------------------------------------------------------------------
 struct Mpeg4_muxing
 {
     int64u  MinimalOffset;

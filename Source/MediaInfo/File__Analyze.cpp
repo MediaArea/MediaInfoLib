@@ -1933,6 +1933,9 @@ void File__Analyze::Open_Buffer_Size_Set (int64u File_Size_)
         if (Element[Pos].Next==File_Size)
             Element[Pos].Next=File_Size_;
     File_Size=File_Size_;
+    if (!IsSub)
+        for (size_t Level=1; Level<=Element_Level; Level++)
+            Element_End_Check(Level);
     if (!IsSub && Count_Get(Stream_General) && Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
     {
         Fill(Stream_General, 0, General_FileSize, File_Size);
@@ -3360,6 +3363,8 @@ void File__Analyze::Header_Fill_Size(int64u Size)
         Size=Element_Offset; //At least what we read before!!!
 
     //Filling
+    Elem1.Begin=File_Offset+Buffer_Offset+Element_Offset;
+    Elem1.IsNamed=Elem1.Code!=0;
     if (Element_Level==1)
         Elem1.Next=File_Offset+Buffer_Offset+Size;
     else if (File_Offset+Buffer_Offset+Size>Element[Element_Level-2].Next
@@ -3384,6 +3389,28 @@ void File__Analyze::Header_Fill_Size(int64u Size)
         Elem1.TraceNode.Size=Elem1.Next-(File_Offset+Buffer_Offset);
     }
     #endif //MEDIAINFO_TRACE
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Element_End_Check(size_t Level)
+{
+    const int64u End=Element[Level-1].Next;
+    if (Element[Level].Next<=End)
+        return;
+    if (Element[Level].Next!=(int64u)-1)
+        Element_IsTruncated(Level);
+    Element[Level].Next=End;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Element_IsTruncated(size_t Level)
+{
+    //As in Header_Fill_Size()
+    const auto& Elem=Element[Level];
+    const size_t Element_Level_Save=Element_Level;
+    Element_Level=Level+Elem.IsNamed; //CreateElementName() does not include the last level
+    Fill_Conformance(conformance::General_ElementSize_MoreThanPermitted, {{"element", CreateElementName()}, {"actual", Elem.Next-Elem.Begin}, {"expected", Element[Level-1].Next-Elem.Begin}}, {}, Stream_General, 0, Elem.Begin);
+    Element_Level=Element_Level_Save;
 }
 
 //***************************************************************************
@@ -5603,7 +5630,7 @@ string File__Analyze::Conformance_Prefix(const char* Prefix)
     }
     return Result;
 }
-void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* Prefix)
+void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* Prefix, int64u Offset)
 {
     if (IsSub) {
         return;
@@ -5615,11 +5642,11 @@ void File__Analyze::IsTruncated(int64u ExpectedSize, bool MoreThan, const char* 
     Fill(Stream_General, 0, "IsTruncated", "Yes", Unlimited, true, true);
     Fill_SetOptions(Stream_General, 0, "IsTruncated", "N NT");
     if (ExpectedSize == (int64u)-1)
-        Fill_Conformance(conformance::General_FileSize_LessThanNeeded, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}});
+        Fill_Conformance(conformance::General_FileSize_LessThanNeeded, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}}, {}, Stream_Max, 0, Offset);
     else if (MoreThan)
-        Fill_Conformance(conformance::General_FileSize_LessThanMinimum, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"expected", ExpectedSize}});
+        Fill_Conformance(conformance::General_FileSize_LessThanMinimum, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"expected", ExpectedSize}}, {}, Stream_Max, 0, Offset);
     else
-        Fill_Conformance(conformance::General_FileSize_LessThanExpected, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"actual_percent", Percent_Get(File_Size, ExpectedSize)}, {"expected", ExpectedSize}});
+        Fill_Conformance(conformance::General_FileSize_LessThanExpected, {{"prefix", Conformance_Prefix(Prefix)}, {"actual", File_Size}, {"actual_percent", Percent_Get(File_Size, ExpectedSize)}, {"expected", ExpectedSize}}, {}, Stream_Max, 0, Offset);
     Merge_Conformance();
     Frame_Count = Frame_Count_Save;
     Frame_Count_NotParsedIncluded = Frame_Count_NotParsedIncluded_Save;
