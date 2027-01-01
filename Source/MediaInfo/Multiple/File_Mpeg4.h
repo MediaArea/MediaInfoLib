@@ -894,6 +894,10 @@ private :
             IsAv2=false;
         }
     };
+    //Key of a stream: the ID of a track, or the ID of an item with an offset, as an item and a track may have the same ID
+    static const int32u Item_KeyOffset=0xC0000000;
+    static int32u Item_Key(int32u ID) {return Item_KeyOffset+(ID&~Item_KeyOffset);}
+    static int32u Key_ID(int32u Key) {return Key<Item_KeyOffset || Key==(int32u)-1?Key:(Key&~Item_KeyOffset);}
     typedef std::map<int32u, stream> streams;
     streams             Streams;
     streams::iterator   Stream;
@@ -937,7 +941,7 @@ private :
         int64u offset{};
         int64u length{};
     };
-    std::map<int16u, idat_item> idat_items;
+    std::map<int32u, idat_item> idat_items;
     std::vector<int8u> meta_idat_Buffer; //Content of idat when it is before iloc
 };
 

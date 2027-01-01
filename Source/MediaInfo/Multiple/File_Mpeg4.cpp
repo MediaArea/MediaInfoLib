@@ -821,7 +821,7 @@ void File_Mpeg4::Streams_Finish()
                         Merge(*Streams[*TrackID].Parsers[0], Stream_Video, 0, StreamPos_Last);
                     }
                     if (TempString.size()) TempString.append(",");
-                    TempString.append(To_Text(*TrackID));
+                    TempString.append(To_Text(Key_ID(*TrackID)));
                 }
                 if (TempString.size())
                 {
@@ -835,7 +835,7 @@ void File_Mpeg4::Streams_Finish()
                 {
                     if (!TempString.empty())
                         TempString.append(",");
-                    TempString.append(To_Text(*TrackID));
+                    TempString.append(To_Text(Key_ID(*TrackID)));
                 }
                 if (!TempString.empty())
                 {
@@ -2550,7 +2550,7 @@ void File_Mpeg4::Header_Parse()
         }
 
         //Filling
-        Header_Fill_Code2(mdat_Pos_Temp->StreamID, To_Text(mdat_Pos_Temp->StreamID));
+        Header_Fill_Code2(mdat_Pos_Temp->StreamID, To_Text(Key_ID(mdat_Pos_Temp->StreamID)));
         Header_Fill_Size(mdat_Pos_Temp->Size);
         if (Buffer_Offset+mdat_Pos_Temp->Size<=Buffer_Size) //Only if we will not need it later (in case of partial data, this function will be called again for the same chunk)
         {
@@ -3854,8 +3854,8 @@ void File_Mpeg4::IsParsing_mdat_Set()
         {
             if (StreamTemp->second.TimeCode)
                 TimeCode_IsPresent = true;
-            else if (StreamTemp->first >= TimeCode_ID)
-                TimeCode_ID = StreamTemp->first + 1;
+            else if (Key_ID(StreamTemp->first) >= TimeCode_ID)
+                TimeCode_ID = Key_ID(StreamTemp->first) + 1;
         }
 
         if (!TimeCode_IsPresent && TimeCode_ID)

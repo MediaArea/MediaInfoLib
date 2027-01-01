@@ -2776,6 +2776,8 @@ void File_Mpeg4::mdat_xxxx()
                 Stream_Temp.stts_FramePos++;
             }
 
+            const auto Element_Code_Save=Element_Code;
+            Element_Code=Key_ID((int32u)Element_Code); //Element_Code is use for stream identifier
             bool ShouldDemux=true;
             #if defined(MEDIAINFO_AVC_YES)
             if (Stream_Temp.Demux_Level&(1<<7) && Element_Size-Stream_Temp.Demux_Offset)
@@ -2843,6 +2845,7 @@ void File_Mpeg4::mdat_xxxx()
                 Demux_Level=Stream_Temp.Demux_Level;
                 Demux(Buffer+Buffer_Offset+Stream_Temp.Demux_Offset, (size_t)(Element_Size-Stream_Temp.Demux_Offset), ContentType_MainStream);
             }
+            Element_Code=Element_Code_Save;
         }
     #endif //MEDIAINFO_DEMUX
 
@@ -3168,7 +3171,7 @@ void File_Mpeg4::meta_idat()
         if (Stream_Item == Streams.end() || item.second.offset > Element_Size || item.second.length > Element_Size - item.second.offset)
             continue;
         for (auto Parser : Stream_Item->second.Parsers) {
-            Element_Begin1(To_Text(item.first));
+            Element_Begin1(To_Text(Key_ID(item.first)));
             Element_Offset = item.second.offset;
             Open_Buffer_Continue(Parser, (size_t)item.second.length);
             Open_Buffer_Finalize(Parser);
@@ -3251,7 +3254,7 @@ void File_Mpeg4::meta_CreateStream()
     Current.StreamPos=StreamPos_Last;
     Current.IsEnabled=(meta_pitm_item_ID==(int32u)-1 || meta_pitm_item_ID==moov_trak_tkhd_TrackID)?true:false;
     Current.IsImage=true;
-    Fill(StreamKind_Last, StreamPos_Last, General_ID, moov_trak_tkhd_TrackID, 10, true);
+    Fill(StreamKind_Last, StreamPos_Last, General_ID, Key_ID(moov_trak_tkhd_TrackID), 10, true);
     meta_iinf_infe_Fill();
 }
 
@@ -3280,6 +3283,7 @@ void File_Mpeg4::meta_iinf_infe()
     int16u protection_index;
     string content_type;
     Get_B4_DEPENDOFVERSION(3, item_ID,                          "item_ID"); Element_Info1("item_ID " + std::to_string(item_ID));
+    item_ID=Item_Key(item_ID);
     Get_B2 (protection_index,                                   "protection_index");
     Get_C4 (item_type,                                          "item_type"); Element_Info1(To_Text_CC4(item_type));
     Skip_NulString(                                             "item_name");
@@ -3459,9 +3463,10 @@ void File_Mpeg4::meta_iloc()
     {
         Element_Begin1("item");
         int64u base_offset;
-        int16u item_ID, extent_count;
+        int16u item_ID16, extent_count;
         int8u construction_method{};
-        Get_S2 (16, item_ID,                                    "item_ID"); Element_Info1("item_ID " + std::to_string(item_ID));
+        Get_S2 (16, item_ID16,                                  "item_ID"); Element_Info1("item_ID " + std::to_string(item_ID16));
+        const int32u item_ID=Item_Key(item_ID16);
         if (Version)
         {
             Skip_S2(12,                                         "reserved");
@@ -3933,6 +3938,7 @@ void File_Mpeg4::meta_iprp_ipma()
         }
         else
             Get_B4 (item_ID,                                    "item_ID");
+        item_ID=Item_Key(item_ID);
         Get_B1 (association_count,                              "association_count");
         Loop_CheckValue(association_count, 1 + (Flags & 1), "association_count");
         for (int8u j=0; j<association_count; j++)
@@ -4038,12 +4044,14 @@ void File_Mpeg4::meta_iref_xxxx()
     int32u from_item_ID;
     int16u ref_count;
     Get_B4_DEPENDOFVERSION(1, from_item_ID,                     "from_item_ID");
+    from_item_ID=Item_Key(from_item_ID);
     Get_B2 (ref_count,                                          "ref_count");
     Loop_CheckValue(ref_count, Version < 1 ? 2 : 4, "ref_count");
     for (int16u i=0; i<ref_count; i++)
     {
         int32u to_item_ID;
         Get_B4_DEPENDOFVERSION(1, to_item_ID,                   "to_item_ID");
+        to_item_ID=Item_Key(to_item_ID);
         if (Element_Code==0x63647363 && Streams[from_item_ID].infe_item_type==0x69743335) //cdsc of an ITU-T T.35 metadata item, merged in the item it describes as for the metadata tracks
         {
             Streams[to_item_ID].Meta.push_back(from_item_ID);
@@ -4072,9 +4080,9 @@ void File_Mpeg4::meta_pitm()
     Get_B4_DEPENDOFVERSION(1, item_ID,                          "item_ID");
 
     FILLING_BEGIN();
-        meta_pitm_item_ID=item_ID;
+        meta_pitm_item_ID=Item_Key(item_ID);
         for (streams::iterator Temp=Streams.begin(); Temp!=Streams.end(); ++Temp)
-            if (Temp->first!=item_ID)
+            if (Temp->second.IsImage && Temp->first!=meta_pitm_item_ID)
                 Temp->second.IsEnabled=false;
     FILLING_END();
 }
@@ -4413,9 +4421,9 @@ void File_Mpeg4::mini()
             Fill(Stream_Video, StreamPos_Last, "MaxCLL", MaxCLL_);
             Fill(Stream_Video, StreamPos_Last, "MaxFALL", MaxFALL_);
         };
-        meta_pitm_item_ID=1;
+        meta_pitm_item_ID=Item_Key(1);
         {
-            moov_trak_tkhd_TrackID=1;
+            moov_trak_tkhd_TrackID=Item_Key(1);
             META_CREATESTREAM();
             Current.infe_item_type=infe_type;
             CodecID_Fill(To_Text_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
@@ -4429,7 +4437,7 @@ void File_Mpeg4::mini()
         }
         if (alpha_flag)
         {
-            moov_trak_tkhd_TrackID=2;
+            moov_trak_tkhd_TrackID=Item_Key(2);
             META_CREATESTREAM();
             Current.infe_item_type=infe_type;
             CodecID_Fill(To_Text_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
@@ -4437,17 +4445,17 @@ void File_Mpeg4::mini()
             Fill(Stream_Video, StreamPos_Last, Video_Height, height, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_BitDepth, bit_depth);
             Current.Infos["Type"]="Alpha";
-            Current.Infos_List["Auxiliary for"].push_back(1);
-            Streams[1].Infos_List["Auxiliary"].push_back(2);
+            Current.Infos_List["Auxiliary for"].push_back(Item_Key(1));
+            Streams[Item_Key(1)].Infos_List["Auxiliary"].push_back(Item_Key(2));
             if (alpha_is_premultiplied)
             {
-                Streams[1].Infos_List["Reference for"].push_back(2);
-                Current.Infos_List["Reference"].push_back(1);
+                Streams[Item_Key(1)].Infos_List["Reference for"].push_back(Item_Key(2));
+                Current.Infos_List["Reference"].push_back(Item_Key(1));
             }
         }
         if (gainmap_flag)
         {
-            moov_trak_tkhd_TrackID=3;
+            moov_trak_tkhd_TrackID=Item_Key(3);
             META_CREATESTREAM();
             Current.infe_item_type=0x746D6170; //tmap
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "ISO 21496-1 Gain map metadata");
@@ -4460,9 +4468,9 @@ void File_Mpeg4::mini()
             {
                 if (to_item_ID==4 && !gainmap_item_data_size)
                     continue;
-                Current.Infos_List["Derived from"].push_back(to_item_ID);
-                Streams[to_item_ID].Infos_List["Derived"].push_back(3);
-                Current.iref_dimg.push_back(to_item_ID);
+                Current.Infos_List["Derived from"].push_back(Item_Key(to_item_ID));
+                Streams[Item_Key(to_item_ID)].Infos_List["Derived"].push_back(Item_Key(3));
+                Current.iref_dimg.push_back(Item_Key(to_item_ID));
             }
             auto Parser=new File_GainMap();
             Parser->StreamKind=Stream_Video; //Item stream kind before its conversion to image
@@ -4471,7 +4479,7 @@ void File_Mpeg4::mini()
         }
         if (gainmap_item_data_size)
         {
-            moov_trak_tkhd_TrackID=4;
+            moov_trak_tkhd_TrackID=Item_Key(4);
             META_CREATESTREAM();
             Current.infe_item_type=infe_type;
             CodecID_Fill(To_Text_CC4(infe_type), StreamKind_Last, StreamPos_Last, InfoCodecID_Format_Mpeg4);
@@ -4498,13 +4506,13 @@ void File_Mpeg4::mini()
                 continue;
                 #endif
             Open_Buffer_Init(Parser);
-            auto& Stream=Streams[item_ID];
+            auto& Stream=Streams[Item_Key(item_ID)];
             Stream.Parsers.push_back(Parser);
             Stream.StreamKind=Stream_General;
             Stream.StreamPos=0;
             Stream.Tags_Format=item_ID==6?Tags_Exif:Tags_Xmp;
-            Stream.Infos_List["Describes for"].push_back(1);
-            Streams[1].Infos_List["Describes"].push_back(item_ID);
+            Stream.Infos_List["Describes for"].push_back(Item_Key(1));
+            Streams[Item_Key(1)].Infos_List["Describes"].push_back(Item_Key(item_ID));
         }
     FILLING_ELSE();
         Skip_XX(Element_Size-Element_Offset,                    "Data");
@@ -4525,13 +4533,13 @@ void File_Mpeg4::mini()
     mini_Chunk("gainmap_item_codec_config", gainmap_item_codec_config_size, [&]() { mini_CodecConfiguration(4, codec_config_type); });
     mini_Chunk("icc_data", icc_data_size, [&]()
     {
-        moov_trak_tkhd_TrackID=1;
+        moov_trak_tkhd_TrackID=Item_Key(1);
         META_CREATESTREAM();
         moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof();
     });
     mini_Chunk("tmap_icc_data", tmap_icc_data_size, [&]()
     {
-        moov_trak_tkhd_TrackID=3;
+        moov_trak_tkhd_TrackID=Item_Key(3);
         META_CREATESTREAM();
         moov_trak_mdia_minf_stbl_stsd_xxxx_colr_prof();
     });
@@ -4546,7 +4554,7 @@ void File_Mpeg4::mini()
     FILLING_BEGIN();
         for (int32u item_ID=1; item_ID<=4; item_ID++)
         {
-            auto Stream_Item=Streams.find(item_ID);
+            auto Stream_Item=Streams.find(Item_Key(item_ID));
             if (Stream_Item!=Streams.end())
                 Stream_Item->second.stsz_StreamSize+=item_ID==1?main_item_data_size:(item_ID==2?alpha_item_data_size:(item_ID==3?gainmap_metadata_size:gainmap_item_data_size));
         }
@@ -4558,7 +4566,7 @@ void File_Mpeg4::mini_CodecConfiguration(int32u item_ID, int32u codec_config_typ
 {
     //Parsing the codec configuration of an item, as the equivalent property
     Element_Offset=0;
-    moov_trak_tkhd_TrackID=item_ID;
+    moov_trak_tkhd_TrackID=Item_Key(item_ID);
     META_CREATESTREAM();
     int64u Element_Code_Save=Element_Code;
     Element_Code=codec_config_type;
@@ -4679,7 +4687,7 @@ void File_Mpeg4::mini_HdrProperties(string& MaxCLL, string& MaxFALL, string& Mas
 void File_Mpeg4::mini_ItemData(int32u item_ID)
 {
     //Parsing the data of an item, as data in idat
-    const auto Stream_Item=Streams.find(item_ID);
+    const auto Stream_Item=Streams.find(Item_Key(item_ID));
     if (Stream_Item==Streams.end())
         return;
     for (auto Parser : Stream_Item->second.Parsers)
@@ -9379,7 +9387,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_apvC()
         File_Apv* Parser=new File_Apv;
         Parser->FrameIsAlwaysComplete=true;
         #if MEDIAINFO_DEMUX
-            Element_Code=moov_trak_tkhd_TrackID;
+            Element_Code=Key_ID(moov_trak_tkhd_TrackID);
         #endif //MEDIAINFO_DEMUX
         Open_Buffer_Init(Parser);
         Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
@@ -9458,7 +9466,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_av1C()
         File_Av1* Parser=new File_Av1;
         Parser->FrameIsAlwaysComplete=true;
         #if MEDIAINFO_DEMUX
-            Element_Code=moov_trak_tkhd_TrackID;
+            Element_Code=Key_ID(moov_trak_tkhd_TrackID);
         #endif //MEDIAINFO_DEMUX
         Open_Buffer_Init(Parser);
         Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
@@ -9512,7 +9520,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_av2C()
         Parser->FrameIsAlwaysComplete=true;
         Parser->IsAnnexB=true;
         #if MEDIAINFO_DEMUX
-            Element_Code=moov_trak_tkhd_TrackID;
+            Element_Code=Key_ID(moov_trak_tkhd_TrackID);
         #endif //MEDIAINFO_DEMUX
         Open_Buffer_Init(Parser);
         Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
@@ -9597,7 +9605,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_avcC()
             File_Avc* Parser=new File_Avc;
             Parser->FrameIsAlwaysComplete=true;
             #if MEDIAINFO_DEMUX
-                Element_Code=moov_trak_tkhd_TrackID;
+                Element_Code=Key_ID(moov_trak_tkhd_TrackID);
                 if (Config->Demux_Avc_Transcode_Iso14496_15_to_Iso14496_10_Get())
                 {
                     Streams[moov_trak_tkhd_TrackID].Demux_Level=4; //Intermediate
@@ -10729,7 +10737,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_hvcC()
         File_Hevc* Parser=new File_Hevc;
         Parser->FrameIsAlwaysComplete=true;
         #if MEDIAINFO_DEMUX
-            Element_Code=moov_trak_tkhd_TrackID;
+            Element_Code=Key_ID(moov_trak_tkhd_TrackID);
             if (Config->Demux_Hevc_Transcode_Iso14496_15_to_AnnexB_Get())
             {
                 Streams[moov_trak_tkhd_TrackID].Demux_Level=4; //Intermediate
@@ -10826,7 +10834,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_lhvC()
         File_Hevc* Parser=(File_Hevc*)Stream_Temp.Parsers[0];
         Parser->FrameIsAlwaysComplete=true;
         #if MEDIAINFO_DEMUX
-            Element_Code=moov_trak_tkhd_TrackID;
+            Element_Code=Key_ID(moov_trak_tkhd_TrackID);
             if (Config->Demux_Hevc_Transcode_Iso14496_15_to_AnnexB_Get())
             {
                 Streams[moov_trak_tkhd_TrackID].Demux_Level=4; //Intermediate
