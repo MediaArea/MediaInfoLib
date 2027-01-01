@@ -468,6 +468,7 @@ public :
     #if MEDIAINFO_EVENTS
     MediaInfo_Config_PerPackage* Config_PerPackage;
     bool          Config_PerPackage_IsOwned; //Else it is the one of the referencing file
+    bool          Events_Disabled; //Content parsed by a temporary parser, its events are sent by the real parser
     bool          Events_TimestampShift_Disabled;
     Ztring        File_Names_RootDirectory; //Folder of the referencing file with its path separator, removed from the names of the events
     std::map<Ztring, Ztring> File_Names_FromFolder; //Names of the events for the opened names of the listed files, as listed (as Source)

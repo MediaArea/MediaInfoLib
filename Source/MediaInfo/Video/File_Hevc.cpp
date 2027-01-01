@@ -951,34 +951,18 @@ bool File_Hevc::Demux_UnpacketizeContainer_Test()
         }
     };
 
-    if (!Status[IsAccepted])
+    bool MustDemux=IFrame_Count || RandomAccess;
+    if (MustDemux && !Status[IsAccepted])
     {
         if (Config->Demux_EventWasSent)
         {
             Buffer_Restore();
             return false;
         }
-        File_Hevc* MI=new File_Hevc;
-        Element_Code=(int64u)-1;
-        Open_Buffer_Init(MI);
-        #ifdef MEDIAINFO_EVENTS
-            MediaInfo_Config_PerPackage* Config_PerPackage_Temp=MI->Config->Config_PerPackage;
-            MI->Config->Config_PerPackage=NULL;
-        #endif //MEDIAINFO_EVENTS
-        Open_Buffer_Continue(MI, Buffer, Buffer_Size);
-        #ifdef MEDIAINFO_EVENTS
-            MI->Config->Config_PerPackage=Config_PerPackage_Temp;
-        #endif //MEDIAINFO_EVENTS
-        bool IsOk=MI->Status[IsAccepted];
-        delete MI;
-        if (!IsOk)
-        {
-            Buffer_Restore();
-            return false;
-        }
+        MustDemux=Demux_UnpacketizeContainer_IsAccepted(new File_Hevc);
     }
 
-    if (IFrame_Count || RandomAccess)
+    if (MustDemux)
     {
         int64u PTS_Temp=FrameInfo.PTS;
         if (!IsSub)

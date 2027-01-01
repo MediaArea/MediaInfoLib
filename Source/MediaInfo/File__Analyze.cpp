@@ -5189,6 +5189,28 @@ void File__Analyze::Demux_UnpacketizeContainer_Demux_Clear ()
     //    Element_End0();
     //Element_Begin1("Frame or Field");
 }
+
+//A frame is demuxed before its parsing and only if the stream is accepted, so it is tested with a temporary parser
+bool File__Analyze::Demux_UnpacketizeContainer_IsAccepted (File__Analyze* Parser)
+{
+    Element_Code=(int64u)-1;
+    Open_Buffer_Init(Parser);
+    #if MEDIAINFO_EVENTS
+        const bool Events_Disabled_Save=Config->Events_Disabled;
+        MediaInfo_Config_PerPackage* const Config_PerPackage_Save=Config->Config_PerPackage;
+        Config->Events_Disabled=true;
+        Config->Config_PerPackage=NULL;
+    #endif //MEDIAINFO_EVENTS
+    Open_Buffer_Continue(Parser, Buffer+Buffer_Offset, Buffer_Size-Buffer_Offset);
+    #if MEDIAINFO_EVENTS
+        Config->Events_Disabled=Events_Disabled_Save;
+        Config->Config_PerPackage=Config_PerPackage_Save;
+    #endif //MEDIAINFO_EVENTS
+    const bool ToReturn=Parser->Status[IsAccepted];
+    delete Parser;
+
+    return ToReturn;
+}
 #endif //MEDIAINFO_DEMUX
 
 //***************************************************************************

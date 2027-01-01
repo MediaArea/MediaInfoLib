@@ -2794,21 +2794,16 @@ bool File_Mpegv::Demux_UnpacketizeContainer_Test()
         }
 
         bool RandomAccess=Buffer[Buffer_Offset+3]==0xB3;
-        if (!Status[IsAccepted])
+        bool MustDemux=IFrame_IsParsed || RandomAccess;
+        if (MustDemux && !Status[IsAccepted])
         {
             if (Config->Demux_EventWasSent)
                 return false;
-            File_Mpegv* MI=new File_Mpegv;
-            MI->FrameIsAlwaysComplete=FrameIsAlwaysComplete;
-            Element_Code=(int64u)-1;
-            Open_Buffer_Init(MI);
-            Open_Buffer_Continue(MI, Buffer, Buffer_Size);
-            bool IsOk=MI->Status[IsAccepted];
-            delete MI;
-            if (!IsOk)
-                return false;
+            File_Mpegv* Parser=new File_Mpegv;
+            Parser->FrameIsAlwaysComplete=FrameIsAlwaysComplete;
+            MustDemux=Demux_UnpacketizeContainer_IsAccepted(Parser);
         }
-        if (IFrame_IsParsed || RandomAccess)
+        if (MustDemux)
             Demux_UnpacketizeContainer_Demux(RandomAccess);
         else
             Demux_UnpacketizeContainer_Demux_Clear();

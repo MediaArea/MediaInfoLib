@@ -300,6 +300,7 @@ MediaInfo_Config_MediaInfo::MediaInfo_Config_MediaInfo()
     #if MEDIAINFO_EVENTS
         Config_PerPackage=NULL;
         Config_PerPackage_IsOwned=false;
+        Events_Disabled=false;
         Events_TimestampShift_Disabled=false;
     #endif //MEDIAINFO_EVENTS
     #if MEDIAINFO_DEMUX
@@ -3152,7 +3153,7 @@ void MediaInfo_Config_MediaInfo::Event_Send (File__Analyze* Source, const int8u*
 {
     CriticalSectionLocker CSL(CS);
 
-    if (!Data_Content || Data_Size<sizeof(int32u))
+    if (Events_Disabled || !Data_Content || Data_Size<sizeof(int32u))
         return;
     int32u Code;
     std::memcpy(&Code, Data_Content, sizeof(Code));

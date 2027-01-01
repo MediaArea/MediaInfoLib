@@ -763,21 +763,18 @@ bool File_Mpeg4v::Demux_UnpacketizeContainer_Test()
         if (Demux_Offset+4>Buffer_Size && !Config->IsFinishing)
             return false; //No complete frame
 
-        if (!Status[IsAccepted])
+        bool MustDemux=Status[IsAccepted] || video_object_layer_start_IsParsed;
+        if (!MustDemux)
         {
             if (Config->Demux_EventWasSent)
                 return false;
-            File_Mpeg4v* MI=new File_Mpeg4v;
-            Element_Code=(int64u)-1;
-            Open_Buffer_Init(MI);
-            Open_Buffer_Continue(MI, Buffer, Buffer_Size);
-            bool IsOk=MI->Status[IsAccepted];
-            delete MI;
-            if (!IsOk)
-                return false;
+            MustDemux=Demux_UnpacketizeContainer_IsAccepted(new File_Mpeg4v);
         }
 
-        Demux_UnpacketizeContainer_Demux(Buffer[Buffer_Offset+3]==0xB0);
+        if (MustDemux)
+            Demux_UnpacketizeContainer_Demux(Buffer[Buffer_Offset+3]==0xB0);
+        else
+            Demux_UnpacketizeContainer_Demux_Clear();
     }
 
     return true;
