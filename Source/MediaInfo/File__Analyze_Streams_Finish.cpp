@@ -4147,7 +4147,10 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
                 ApplicationU=Text_UpperCase_SameSize(ApplicationU);
                 if (ApplicationU.size() > CompanyNameU.size() && ApplicationU[CompanyNameU.size()] == ' ' && ApplicationU.rfind(CompanyNameU, 0) == 0) {
                     Fill(Stream_General, StreamPos, Parameter_CompanyName, CompanyName);
-                    Fill(Stream_General, StreamPos, Parameter_Name, Application.substr(CompanyName.size() + 1), true);
+                    const auto Name = Application.substr(CompanyName.size() + 1);
+                    const auto Words = Company_Words(Name);
+                    const auto IsCompanyOnly = all_of(Words.begin(), Words.end(), [](const company_word& Word) { return Word.IsSuffix; }); // E.g. "LG Electronics Inc."
+                    Set(Parameter_Name, IsCompanyOnly ? string() : Name);
                     if (!CheckName) {
                         Clear(Stream_General, StreamPos, Parameter);
                     }
