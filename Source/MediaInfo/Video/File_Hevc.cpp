@@ -1688,7 +1688,7 @@ void File_Hevc::video_parameter_set()
             Mark_1();
         if (vps_max_layers_minus1 && vps_base_layer_internal_flag)
         {
-            ps.resize(ps.size()+1);
+            ps.push_back(ps.back()); //Same profile as the previous one if not present
             profile_tier_level(ps.back(), false, vps_max_sub_layers_minus1);
         }
         Get_SB (splitting_flag,                                 "splitting_flag");
@@ -1902,7 +1902,7 @@ void File_Hevc::video_parameter_set()
         {
             bool vps_profile_present_flag;
             Get_SB(vps_profile_present_flag,                    "vps_profile_present_flag");
-            ps.resize(ps.size()+1);
+            ps.push_back(ps.back()); //Same profile as the previous one if not present
             profile_tier_level(ps.back(), vps_profile_present_flag, vps_max_sub_layers_minus1);
         }
         auto NumLayerSets = vps_num_layer_sets_minus1 + 1 + num_add_layer_sets;
@@ -3720,7 +3720,12 @@ void File_Hevc::profile_tier_level(profile_tier_level_struct& p, bool profilePre
                 //    Trusted_IsNot("general_profile_compatibility_flag not valid");
             }
             else
-                Skip_SB(                                        "general_profile_compatibility_flag");
+            {
+                bool general_profile_compatibility_flag;
+                Get_SB (    general_profile_compatibility_flag, "general_profile_compatibility_flag");
+                if (general_profile_compatibility_flag && !p.profile_idc)
+                    p.profile_idc=profile_pos; //No profile, but the bitstream conforms to the one having this compatibility flag
+            }
     Element_End0();
     Element_Begin1("general_profile_compatibility_flags");
         Get_SB (    p.general_progressive_source_flag,          "general_progressive_source_flag");
