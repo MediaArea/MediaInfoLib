@@ -206,7 +206,7 @@ private :
     void Segment_Tracks_TrackEntry_TrackTranslate_TrackTranslateCodec(){UInteger_Info();};
     void Segment_Tracks_TrackEntry_TrackTranslate_TrackTranslateTrackID(){Skip_XX(Element_Size, "Data");};
     void Segment_Tracks_TrackEntry_Video();
-    void Segment_Tracks_TrackEntry_Video_FlagInterlaced(){UInteger_Info();};
+    void Segment_Tracks_TrackEntry_Video_FlagInterlaced();
     void Segment_Tracks_TrackEntry_Video_FieldOrder();
     void Segment_Tracks_TrackEntry_Video_StereoMode();
     void Segment_Tracks_TrackEntry_Video_AlphaMode(){UInteger_Info();};
@@ -221,7 +221,7 @@ private :
     void Segment_Tracks_TrackEntry_Video_DisplayHeight();
     void Segment_Tracks_TrackEntry_Video_DisplayUnit(){UInteger_Info();};
     void Segment_Tracks_TrackEntry_Video_AspectRatioType(){UInteger_Info();};
-    void Segment_Tracks_TrackEntry_Video_ColourSpace(){Skip_XX(Element_Size, "Data");};
+    void Segment_Tracks_TrackEntry_Video_ColourSpace();
     void Segment_Tracks_TrackEntry_Video_GammaValue(){Float_Info();};
     void Segment_Tracks_TrackEntry_Video_FrameRate();
     void Segment_Tracks_TrackEntry_Video_Colour(){};
@@ -379,8 +379,17 @@ private :
 
     struct stream
     {
-        std::vector<int64u>     TimeCodes;
-        int64u                  TimeCode_Start;
+        static const int64s     TimeCode_None=0x7FFFFFFFFFFFFFFFLL;
+        std::vector<int64s>     TimeCodes;
+        int64s                  TimeCode_Start; //Negative if the track starts before 0
+        struct blocks
+        {
+            int64s              TimeCode_Min{TimeCode_None};
+            int64s              TimeCode_Max{-TimeCode_None};
+            int64u              FrameCount{}; //A block may have several frames
+            int64u              Size{}; //With the block additions, without the headers
+        };
+        blocks                  Blocks; //All the blocks of the segment
         int64u                  TrackUID;
         File__Analyze*          Parser;
         bool                    Parser_IsAacRaw{}; //File_Aac for frames without ADTS or LATM framing
@@ -407,6 +416,9 @@ private :
         std::map<std::string, Variant> Infos;
         int64u                  TrackDefaultDuration;
         std::map<int64u, int64u> Segment_Cluster_BlockGroup_BlockDuration_Counts;
+        int32u                  UncompressedFourCC{}; //Only used by V_UNCOMPRESSED
+        int32u                  ProResFourCC{}; //Only used by V_PRORES
+        int8u                   FlagInterlaced{}; //0=undetermined, 1=interlaced, 2=progressive
         int64u                  PixelCropBottom;
         int64u                  PixelCropLeft;
         int64u                  PixelCropRight;
@@ -431,7 +443,7 @@ private :
 
         stream()
         {
-            TimeCode_Start=(int64u)-1;
+            TimeCode_Start=TimeCode_None;
             TrackUID=(int64u)-1;
             Parser=NULL;
             StreamKind=Stream_Max;
@@ -647,6 +659,9 @@ private :
     int64u              Segment_Seeks_ParsedFrom{(int64u)-1}; //Start of the content already parsed up to the end of the segment
     int64u              Segment_Cluster_First{(int64u)-1};
     int64u              Segment_Cluster_End{(int64u)-1};
+    bool                Segment_IsTruncated{}; //Its end is after the end of the file
+    bool                Segment_IsPartlyParsed{}; //Some blocks may be skipped
+    bool                Segment_Cluster_IsUnlimited{}; //Current cluster has an unknown size
     int64u              Segment_Cues_End{};
 
     //Probe of the middle of the file, for the streams with some substreams difficult to detect (e.g. captions, TrueHD presentation starting later)
@@ -671,6 +686,7 @@ private :
         std::vector<int8u> Data;
     };
     std::vector<block_addition_pending> Segment_Cluster_BlockGroup_BlockAdditions_Pending; //Block additions before the block of the block group, parsed after it
+    int64u              Segment_Cluster_BlockGroup_BlockAdditions_Size{}; //Of the block additions before the block of the block group
     std::vector<int64u> Laces;
     size_t              Laces_Pos;
     #if MEDIAINFO_DEMUX

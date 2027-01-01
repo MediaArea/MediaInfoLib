@@ -366,9 +366,13 @@ void File_Wvpk::Data_Parse()
         Get_L2 (version,                                        "version");
     if (version/0x100==0x4)
     {
+        int32u block_samples=0;
+        bool IsFirst=true;
         while (Element_Offset<Element_Size)
         {
-            int32u total_samples=(int32u)-1, block_index=(int32u)-1, block_samples=0, flags, blocksize=(int32u)-1;
+            if (!IsFirst)
+                Element_Begin1("Block Header"); //Matroska with more than 2 channels
+            int32u total_samples=(int32u)-1, block_index=(int32u)-1, flags, blocksize=(int32u)-1;
             int8u block_index_u8=0, total_samples_u8=0;
             bool initial_block=true, final_block=true;
             if (!FromMKV)
@@ -378,8 +382,9 @@ void File_Wvpk::Data_Parse()
                 Get_L4 (total_samples,                              "total_samples");
                 Get_L4 (block_index,                                "block_index");
             }
-            if (!FromMKV || Element_Offset==0)
-                Get_L4 (block_samples,                              "block_samples");
+            if (!FromMKV || IsFirst)
+                Get_L4 (block_samples,                              "block_samples"); //Common to all the blocks of the frame with Matroska
+            IsFirst=false;
             if (block_samples!=0) //empty frames have other values empty
             {
                 if (!FromMKV)
@@ -489,6 +494,8 @@ void File_Wvpk::Data_Parse()
             }
         }
     }
+    else
+        Element_End0();
 
     //Filling
     if (!Status[IsAccepted])
