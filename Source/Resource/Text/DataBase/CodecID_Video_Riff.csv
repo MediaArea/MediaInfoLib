@@ -1,8 +1,9 @@
+012v;YUV;;Uncompressed 10-bit 4:2:2;;;;YUV;4:2:2;10
 0x00000000;RGB;;Basic Windows bitmap format. 1, 4 and 8 bpp versions are palettised. 16, 24 and 32bpp contain raw RGB samples;http://www.fourcc.org/indexrgb.htm;;;;;
-0x01000000;RLE;;Run length encoded 8bpp RGB image;http://www.fourcc.org/indexrgb.htm;;;;;
+0x01000000;RLE;;Run length encoded 8bpp RGB image;http://www.fourcc.org/indexrgb.htm;;;RGB;;
 0x02000010;MPEG Video;;;;;;YUV;4:2:0
-0x02000000;RLE;;Run length encoded 4bpp RGB image;http://www.fourcc.org/indexrgb.htm;;;;;
-0x03000000;RGB;;Raw RGB with arbitrary sample packing within a pixel. Packing and precision of R, G and B components is determined by bit masks for each;http://www.fourcc.org/indexrgb.htm;;;;;
+0x02000000;RLE;;Run length encoded 4bpp RGB image;http://www.fourcc.org/indexrgb.htm;;;RGB;;
+0x03000000;RGB;;Raw RGB with arbitrary sample packing within a pixel. Packing and precision of R, G and B components is determined by bit masks for each;http://www.fourcc.org/indexrgb.htm;;;RGB;;
 1978;RGB;A.M.Paredes predictor;;http://www.pegasusimaging.com/cgi-bin/download2.cgi?LVIDB;;;RGB;;
  BIT;RGB;;;;;;RGB;;
  JPG;JPEG;;;;;;YUV
@@ -36,6 +37,7 @@ ALPH;Ziracom;;Ziracom Digital Communications Inc.;;;;;
 AMM2;AMV2 MT;AMV2 MT Video Codec Version 2;;http://amamaman.hp.infoseek.co.jp/english/amv2_e.html;;;;
 AMPG;MPEG-1;VideoONE;;http://www.array.com;;;YUV;4:2:0
 AMR ;AMR;;Speech codec;;;;;
+AMV2;AMV2;;AMV2 MT Video Codec;http://amamaman.hp.infoseek.co.jp/english/amv2_e.html;;;;
 AMV3;AMV3;AMV3 Video Codec Version 3;;http://amamaman.hp.infoseek.co.jp/english/amv2_e.html;;;YUV;4:2:0
 ANIM;RDX;Intel;;;;;;
 AP41;MPEG-4 Visual;AngelPotion;Hack of MS MPEG-4 v3;http://www.divxity.com/download/ap4v1-702.exe;;;YUV;4:2:0
@@ -53,8 +55,8 @@ ASVX;Asus X;;;ftp://ftp.asuscom.de/pub/asuscom/treiber/vga/ASUS_VGA_TOOLS/asv2de
 ATI1;DirectX TC;;DirectX Compressed Texture (BC4, 1 component)
 ATI2;DirectX TC;;DirectX Compressed Texture (BC5, 2 components)
 ATM4;MPEG-4 Visual;Nero;;http://www.nero.com;;;YUV;4:2:0
-AUR2;YUV;;Auravision Aura 2;;;;YUV;4:2:2
-AURA;YUV;;Auravision Aura 1;;;;YUV;4:1:1
+AUR2;YUV;;Auravision Aura 2;;;;YUV;4:2:2;8
+AURA;YUV;;Auravision Aura 1;;;;YUV;4:1:1;8
 AUVX;AUVX;;USH GmbH;;;;;
 AV01;AV1;;;;;;
 AV02;AV2;;;;;;
@@ -107,27 +109,27 @@ CFCC;JPEG;DPS Perception;Dummy format - only AVI header;;;;YUV
 CFHD;CineForm;;CineForm 10-bit Visually Perfect HD (Wavelet);;;;;
 CGDI;Camcorder;;Camcorder Video (MS Office 97);;;;;
 CHAM;Champagne;;Winnov Caviara Champagne;;;;;
-CHQX;Canopus HQX;;;;;;;
+CHQX;Canopus HQX;;;;;;;;10
 CJPG;JPEG;Creative;Creative Video Blaster Webcam Go JPEG;;;;YUV
 CLJR;YUV;Cirrus Logic;Less than 8 bits per Y, U and V sample.;http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:1
-CLLC;Canopus Lossless;;;;;;;
+CLLC;Canopus Lossless;;;;;;;;8
 CLPL;YUV;;Format similar to YV12 but including a level of indirection.;;;;YUV;
 CM10;MediaShow;;CyberLink Corporation;http://www.cyberlink.com;;;;
 CMYK;CMYK;;Common Data Format in Printing;;;;;
 CNGA;Cinegy Daniel;;;https://www.cinegy.com;;;RGBA;
 COL0;MPEG-4 Visual;;Hacked MS MPEG-4 v3;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
-COL1;MPEG-4 Visual;;Hacked MS MPEG-4 v3;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
+COL1;MPEG-4 Visual;;Hacked MS MPEG-4 v3;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0;8
 CPLA;YUV;Weitek;;;;;YUV;4:2:0
-CRAM;MS Video;;Microsoft Video 1;;;;;
-CSCD;CamStudio;;RenderSoft CamStudio lossless (LZO & GZIP compression);;;;;
+CRAM;MS Video;;Microsoft Video 1;;;;RGB;
+CSCD;CamStudio;;RenderSoft CamStudio lossless (LZO & GZIP compression);;;;RGB;
 CT10;TalkingShow;;CyberLink Corporation;http://www.cyberlink.com;;;;
 CTRX;Citrix;;Citrix Scalable Video;;;;;
-CUVC;Canopus HQ;;;;;;;
+CUVC;Canopus HQ;;;;;;;4:2:2;8
 CVID;Cinepak;;;http://www.cinepak.com/text.html;;;;
 cvid;Cinepak;;;http://www.cinepak.com/text.html;;;;
 CWLT;WLT;;Microsoft Color WLT DIB;;;;;
-CYUV;YUV;Creative Labs;;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:2
-cyuv;YUV;;;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:2
+CYUV;YUV;Creative Labs;;http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:1
+cyuv;YUV;;;http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:1
 CYUY;YUV;ATI;;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:2
 D261;H.261;DEC;;;;;;
 D263;H.263;DEC;;;;;;
@@ -138,12 +140,12 @@ DCL1;Data Connextion;;Conferencing;;;;;
 DCT0;WniWni;;;;;;;
 DFSC;VFW;;DebugMode FrameServer VFW;;;;;
 DIB ;RGB;;;;;;RGB;
-DIV1;MPEG-4 Visual;FFMpeg;Hacked MS MPEG-4 V1;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
-DIV2;MPEG-4 Visual;MS MPEG-4 1/2;;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
-DIV3;MPEG-4 Visual;DivX 3 Low;;http://www.divx.com;;;YUV;4:2:0
-DIV4;MPEG-4 Visual;DivX 3 Fast;;http://www.divx.com;;;YUV;4:2:0
+DIV1;MPEG-4 Visual;FFMpeg;Hacked MS MPEG-4 V1;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0;8
+DIV2;MPEG-4 Visual;MS MPEG-4 1/2;;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0;8
+DIV3;MPEG-4 Visual;DivX 3 Low;;http://www.divx.com;;;YUV;4:2:0;8
+DIV4;MPEG-4 Visual;DivX 3 Fast;;http://www.divx.com;;;YUV;4:2:0;8
 DIV5;MPEG-4 Visual;DivX 5;;http://www.divx.com;;;YUV;4:2:0
-DIV6;MPEG-4 Visual;MS MPEG-4 v3;;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
+DIV6;MPEG-4 Visual;MS MPEG-4 v3;;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0;8
 DIVX;MPEG-4 Visual;DivX 4;Project Mayo;http://mediaarea.net/DIVX;;;YUV;4:2:0
 divx;MPEG-4 Visual;DivX;Mainly used by Google;http://www.divx.com;;;YUV;4:2:0
 DJPG;JPEG;Broadway 101;Data Translation, Inc.;;;;YUV
@@ -166,7 +168,7 @@ DRWX;DV;Pinnacle;;;;;YUV;
 DSVD;DV;Microsoft;;;;;YUV;
 DTMT;Media-100;;;;;;
 DTNT;Media-100;;;;;;
-DUCK;TrueMotion S;Duck Corporation;;;;;
+DUCK;TrueMotion S;Duck Corporation;;;;;RGB
 DV10;RGB;BlueFish;BlueFish444 (lossless RGBA, YUV 10-bit);;;;RGB
 DV25;DV;DVCPro;;;;;YUV
 dv25;DV;DVCPro;;;;;YUV
@@ -197,6 +199,7 @@ DVX1;DVX 1 SP;;Lucent DVX1000SP Video Decoder;;;;;
 DVX2;DVX 2 S;;Lucent DVX2000S Video Decoder;;;;;
 DVX3;DVX 3 S;;Lucent DVX3000S Video Decoder;;;;;
 DX50;MPEG-4 Visual;DivX 5;;http://mediaarea.net/DX50;;;YUV;4:2:0
+DXDI;DXV;Resolume;;;;;;
 DXGM;EA GameVideo;;;;;;;
 DXT1;DirectX TC;;DirectX Compressed Texture (1bit alpha channel)
 DXT2;DirectX TC;;DirectX Compressed Texture
@@ -218,23 +221,26 @@ FFDS;FFDS;;;http://ffdshow-tryout.sourceforge.net/;;;;
 FFV1;FFV1;;;http://ffdshow-tryout.sourceforge.net/;;;;
 FFV2;FFV2;;;http://ffdshow-tryout.sourceforge.net/;;;;
 FFVH;HuffYUV;;;http://ffdshow-tryout.sourceforge.net/;;;;
+FICV;FIC;;Mirillis FIC Video;;;;YUV;4:2:0;8
 FLIC;FLI/FLC;Autodesk;;;;;;
 FLJP;DField JPEG;;D-Vision Field Encoded JPEG with LSI (or Targa emulation);;;;;
-FLV1;Sorenson Spark;;;http://ffdshow-tryout.sourceforge.net/;;;;
+FLV1;Sorenson Spark;;;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0;8
 FLV4;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Heightened Sharpness;;;
 FMJP;JPEG;D-Vision;;;;;YUV
 FMP4;MPEG-4 Visual;;;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
+FMVC;FMVC;;FM Screen Capture Codec;;;;RGB;
 FPS1;Fraps;;;http://www.fraps.com/;;;;
 FRLE;JPEG;SoftLab-Nsk;SoftLab-NSK Y16 + Alpha RLE;;;;YUV
 FRWA;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward JPEG with Alpha-channel;;;;YUV
 FRWD;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward JPEG;;;;YUV
 FRWT;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward JPEG with Alpha-channel;;;;YUV
-FRWU;JPEG;SoftLab-Nsk;SoftLab-NSK Vision Forward Uncompressed;;;;YUV
+FRWU;YUV;SoftLab-Nsk;SoftLab-NSK Vision Forward Uncompressed;;;;YUV;4:2:2;8
 FVF1;Itered Fractal;;;;;;;
 FVFW;FVFW;;;http://ffdshow-tryout.sourceforge.net/;;;;
 FXT1;3DFX;;;;;;;
-G2M2;GoToMeeting2;;Citrix Systems, Inc.;http://www.gotomeeting.com/;;;;
-G2M3;GoToMeeting3;;Citrix Systems, Inc.;http://www.gotomeeting.com/;;;;
+G2M2;GoToMeeting2;;Citrix Systems, Inc.;http://www.gotomeeting.com/;;;RGB;
+G2M3;GoToMeeting3;;Citrix Systems, Inc.;http://www.gotomeeting.com/;;;RGB;
+G2M4;GoToMeeting4;;Citrix Systems, Inc.;http://www.gotomeeting.com/;;;RGB;
 GEPJ;JPEG;White Pine;;;;;YUV
 GJPG;Grand Tech GT891x;;;;;;;
 GLCC;GigaLink;;;;;;;
@@ -243,13 +249,13 @@ GMP4;GeoVision Advanced MPEG-4;;;http://www.geovision.com.tw/;;;;
 GM40;GeoVision Advanced MPEG-4;;;http://www.geovision.com.tw/;;;;
 GPEG;JPEG;Gabest;;http://sourceforge.net/project/showfiles.php?group_id=82303&package_id=84358;;;YUV
 GPJM;JPEG;Pinnacle;;;;;YUV
-GREY;YUV;;Simple grayscale video;http://www.fourcc.org/indexyuv.htm;;;YUV;
+GREY;YUV;;Simple grayscale video;http://www.fourcc.org/indexyuv.htm;;;Y;;8
 GWLT;MS GWLT;;Microsoft Greyscale WLT DIB;;;;;
 GXVE;ViVD V2;SoftMedia;;;;;;
 H260;H.260;;;;;;;
 H261;H.261;;;;;;;
 H262;MPEG Video;;;;;;YUV;4:2:0
-H263;H.263;;;;;;;
+H263;H.263;;;;;;YUV;4:2:0;8
 h263;H.263;;;http://www.apple.com/quicktime/download/standalone.html;;;;
 H264;AVC;;;;;;YUV;4:2:0
 h264;AVC;;;;;;YUV;4:2:0
@@ -265,7 +271,7 @@ HFYU;HuffYUV;;;;;;;
 HMCR;Rendition;;Rendition Motion Compensation Format;;;;;
 HMRR;Rendition;;Rendition Motion Compensation Format;;;;;
 i263;H.263;;;;;;;
-I420;YUV;;8 bit Y plane followed by 8 bit 2x2 subsampled U and V planes.;;;;;
+I420;YUV;;8 bit Y plane followed by 8 bit 2x2 subsampled U and V planes.;;;;YUV;4:2:0;8
 IAN ;Indeo 4;;;;;;;
 ICLB;CellB;;InSoft CellB Videoconferencing;;;;;
 IDM0;Wavelets 2;;IDM Motion Wavelets 2.0;;;;;
@@ -282,43 +288,46 @@ IMC3;YUV;;As IMC1, except that U and V are swapped;;;;YUV;
 IMC4;YUV;;As IMC2, except that U and V are swapped;;;;YUV;
 IMG ;YUV;;;;;;YUV;
 IMJG;Accom JPEG;;Accom SphereOUS JPEG with Alpha-channel;;;;;
+IMM6;IMM6;Infinity;;;;;;
 IPDV;I-O DV;;I-O Data Device Giga AVI DV;;;;
 IPJ2;JPEG 2000;;Image Power JPEG 2000;;;;
 IR21;Indeo 2.1;;;;;;
 IRAW;YUV;;;http://www.fourcc.org/indexyuv.htm;;;YUV
+ISCC;RSCC;;innoHeim/Rsupport Screen Capture Codec;;;;RGB;
 ISME;ISME;;Intel;;;;
 IUYV;YUV;;Lead 16bpp. Interlaced version of UYVY (line order 0, 2, 4,....,1, 3, 5....);;;;YUV
-IV30;Indeo 3;;Intel Indeo Video 3;;;;
-IV31;Indeo 3;;Intel Indeo Video 3.1;;;;
-IV32;Indeo 3;;Intel Indeo Video 3.2;;;;
-IV33;Indeo 3;;Intel Indeo Video 3.3;;;;
-IV34;Indeo 3;;Intel Indeo Video 3.4;;;;
-IV35;Indeo 3;;Intel Indeo Video 3.5;;;;
-IV36;Indeo 3;;Intel Indeo Video 3.6;;;;
-IV37;Indeo 3;;Intel Indeo Video 3.7;;;;
-IV38;Indeo 3;;Intel Indeo Video 3.8;;;;
-IV39;Indeo 3;;Intel Indeo Video 3.9;;;;
-IV40;Indeo 4;;Intel Indeo Video 4.0;;;;
-IV41;Indeo 4;;Intel Indeo Video 4.1;;;;
-IV42;Indeo 4;;Intel Indeo Video 4.2;;;;
-IV43;Indeo 4;;Intel Indeo Video 4.3;;;;
-IV44;Indeo 4;;Intel Indeo Video 4.4;;;;
-IV45;Indeo 4;;Intel Indeo Video 4.5;;;;
-IV46;Indeo 4;;Intel Indeo Video 4.6;;;;
-IV47;Indeo 4;;Intel Indeo Video 4.7;;;;
-IV48;Indeo 4;;Intel Indeo Video 4.8;;;;
-IV49;Indeo 4;;Intel Indeo Video 4.9;;;;
-IV50;Indeo 4;;Intel Indeo Video 5.0 Wavelet;http://www.fourcc.org/indexyuv.htm;;;
+IV30;Indeo 3;;Intel Indeo Video 3;;;;YUV;4:1:0;8
+IV31;Indeo 3;;Intel Indeo Video 3.1;;;;YUV;4:1:0;8
+IV32;Indeo 3;;Intel Indeo Video 3.2;;;;YUV;4:1:0;8
+IV33;Indeo 3;;Intel Indeo Video 3.3;;;;YUV;4:1:0;8
+IV34;Indeo 3;;Intel Indeo Video 3.4;;;;YUV;4:1:0;8
+IV35;Indeo 3;;Intel Indeo Video 3.5;;;;YUV;4:1:0;8
+IV36;Indeo 3;;Intel Indeo Video 3.6;;;;YUV;4:1:0;8
+IV37;Indeo 3;;Intel Indeo Video 3.7;;;;YUV;4:1:0;8
+IV38;Indeo 3;;Intel Indeo Video 3.8;;;;YUV;4:1:0;8
+IV39;Indeo 3;;Intel Indeo Video 3.9;;;;YUV;4:1:0;8
+IV40;Indeo 4;;Intel Indeo Video 4.0;;;;YUV;4:1:0;8
+IV41;Indeo 4;;Intel Indeo Video 4.1;;;;YUV;4:1:0;8
+IV42;Indeo 4;;Intel Indeo Video 4.2;;;;YUV;4:1:0;8
+IV43;Indeo 4;;Intel Indeo Video 4.3;;;;YUV;4:1:0;8
+IV44;Indeo 4;;Intel Indeo Video 4.4;;;;YUV;4:1:0;8
+IV45;Indeo 4;;Intel Indeo Video 4.5;;;;YUV;4:1:0;8
+IV46;Indeo 4;;Intel Indeo Video 4.6;;;;YUV;4:1:0;8
+IV47;Indeo 4;;Intel Indeo Video 4.7;;;;YUV;4:1:0;8
+IV48;Indeo 4;;Intel Indeo Video 4.8;;;;YUV;4:1:0;8
+IV49;Indeo 4;;Intel Indeo Video 4.9;;;;YUV;4:1:0;8
+IV50;Indeo 5;;Intel Indeo Video 5.0 Wavelet;http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:0;8
 IY41;YUV;;Lead 16bpp. Interlaced version of Y41P (line order 0, 2, 4,....,1, 3, 5....);http://www.fourcc.org/indexyuv.htm;;;YUV
 IYU1;YUV;;IEEE1394 12bpp. 12 bit format used in mode 2 of the IEEE 1394 Digital Camera 1.04 spec;http://www.fourcc.org/indexyuv.htm;;;YUV
 IYU2;YUV;;IEEE1394 24bpp. 24 bit format used in mode 2 of the IEEE 1394 Digital Camera 1.04 spec;;;;YUV
-IYUV;YUV;;Intel Indeo iYUV 4:2:0;;;;YUV
+IYUV;YUV;;Intel Indeo iYUV 4:2:0;;;;YUV;4:2:0;8
 JBYR;Kensington;;Kensington Video;http://ffdshow-tryout.sourceforge.net/;;;
 JFIF;JPEG;;;;;;YUV
 JPEG;JPEG;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV
 JPG;JPEG;;;http://mirror01.iptelecom.net.ua/~video/codecs/PICVideo.Lossless.JPEG.codec.v2.10.27.exe;;;YUV
 JPGL;JPEG;Pegasus;DIVIO JPEG Light for WebCams (Pegasus Lossless JPEG);;;;YUV
-KMVC;Karl;;Karl Morton's Video (presumably);http://www.apple.com/quicktime/download/standalone.html;;;;
+KGV1;KGV1;;Kega Game Video;;;;RGB;
+KMVC;Karl;;Karl Morton's Video (presumably);http://www.apple.com/quicktime/download/standalone.html;;;RGB;
 kpcd;Photo CD;;Kodak Photo CD;;;;;
 L261;H.261;Lead Technologies;;;;;;
 L263;H.263+;Lead Technologies;;;;;;
@@ -334,18 +343,34 @@ LJPG;JPEG;Lead;;http://mirror01.iptelecom.net.ua/~video/codecs/LEAD.MCMP-JPEG.v1
 Ljpg;JPEG;Lead;;;;;YUV
 LMP2;MPEG-PS;Lead;;;;;;
 LOCO;LOCO;;Lossless;;;;;
-LSCR;Lead Screen capture;;;;;;;
+LSCR;Lead Screen capture;;;;;;RGB;
 LSV0;LSV0;;Infinop Inc.;;;;;
 LSVC;Vmail;;Vianet Lighting Strike Vmail (Streaming);;;;;
 LSVM;Vmail;;Vianet Lighting Strike Vmail (Streaming);;;;;
 LSVW;Infinop;;Infinop Lightning Strike multiple bit rate video codec.;;;;;
 LSVX;Vmail;;Vianet Lightning Strike Video Codec;;;;;
 LZO1;LZO;;LZO compressed (lossless);;;;;
+M0G0;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;Y;;10
+M0RA;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;RGBA;4:4:4:4;10
+M0RG;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;RGB;4:4:4;10
+M0Y0;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUV;4:2:0;10
+M0Y2;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUV;4:2:2;10
+M0Y4;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUV;4:4:4;10
 M101;YUV;Matrox;;;;;YUV;
 M261;H.261;Microsoft;;;;;;
 M263;H.263;Microsoft;;;;;;
+M2RA;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;RGBA;4:4:4:4;12
+M2RG;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;RGB;4:4:4;12
 M4CC;MPEG-4 Visual;ESS Divo;;;;;YUV;4:2:0
 M4S2;MPEG-4 Visual;Microsoft;;;;;YUV;4:2:0
+M8G0;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;Y;;8
+M8RA;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;RGBA;4:4:4:4;8
+M8RG;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;RGB;4:4:4;8
+M8Y0;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUV;4:2:0;8
+M8Y2;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUV;4:2:2;8
+M8Y4;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUV;4:4:4;8
+M8YA;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;YUVA;4:4:4:4;8
+MAGY;MagicYUV;;MagicYUV Lossless Video Codec;https://www.magicyuv.com;;;;
 MC12;ATI Motion;;ATI Motion Compensation Format;;;;;
 MC24;JPEG;MainConcept;;;;;YUV
 MCAM;ATI Motion;;ATI Motion Compensation Format;;;;;
@@ -367,9 +392,9 @@ MMIF;MPEG Video;Matrox;I-frame;;;;YUV;4:2:0
 MNVD;MindVid;;MindBend MindVid LossLess;;;;;
 MP2V;MPEG Video;;Media Excel MPEG-2 Video;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
 MP2v;MPEG Video;;MPEG-2 Video;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
-MP41;MPEG-4 Visual;Microsoft;Microsoft MPEG-4 v1 (pre-standard);http://ffdshow-tryout.sourceforge.net/;;;;
-MP42;MPEG-4 Visual;Microsoft;Microsoft MPEG-4 v2 (pre-standard);http://www.apple.com/quicktime/download/standalone.html;;;;
-MP43;MPEG-4 Visual;Microsoft;Microsoft MPEG-4 v3 (pre-standard);;;;;
+MP41;MPEG-4 Visual;Microsoft;Microsoft MPEG-4 v1 (pre-standard);http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0;8
+MP42;MPEG-4 Visual;Microsoft;Microsoft MPEG-4 v2 (pre-standard);http://www.apple.com/quicktime/download/standalone.html;;;YUV;4:2:0;8
+MP43;MPEG-4 Visual;Microsoft;Microsoft MPEG-4 v3 (pre-standard);;;;YUV;4:2:0;8
 MP4S;MPEG-4 Visual;MS MPEG-4 v3;Microsoft MPEG-4 (Windows Media 7.0);;;;YUV;4:2:0
 MP4V;MPEG-4 Visual;;Apple QuickTime MPEG-4 native;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
 MPEG;MPEG Video;;Chromatic MPEG 1 Video I Frame;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
@@ -379,19 +404,20 @@ mpg1;MPEG Video;Ffmpeg;(MPEG-1/2) FFmpeg;http://ffdshow-tryout.sourceforge.net/;
 MPG2;MPEG Video;Ffmpeg;(MPEG-1/2) FFmpeg;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
 mpg2;MPEG Video;Ffmpeg;(MPEG-1/2) FFmpeg;http://ffdshow-tryout.sourceforge.net/;;;YUV;4:2:0
 MPG3;MPEG-4 Visual;FFmpeg DivX 3;(MPEG-4) MS MPEG-4 v3;;;;YUV;4:2:0
-MPG4;MPEG-4 Visual;MS MPEG-4 v1;Microsoft MPEG-4 v1;;;;YUV;4:2:0
+MPG4;MPEG-4 Visual;MS MPEG-4 v1;Microsoft MPEG-4 v1;;;;YUV;4:2:0;8
 MPGI;MPEG Video;Sigma;Sigma Design MPEG-1 I-frame;;;;YUV;4:2:0
 MPNG;PNG;;Motion PNG;;;;;
 MRCA;Mrcodec;;FAST Multimedia;;;;;
 MRLE;RLE;;Microsoft RLE;;;;RGB;
-MSS1;Screen Video;Windows;Windows Screen Video;;;;;
-MSS2;Windows Media;;Windows Media 9;;;;;
+MSS1;Screen Video;Windows;Windows Screen Video;;;;RGB;
+MSS2;Windows Media;;Windows Media 9;;;;RGB;
 MSUC;MSU;;MSU LossLess;;;;;
 MSUD;MSU;;MSU LossLess;;;;;
 MSV1;Microsoft Video 1;;Microsoft Video 1;;;;;
-MSVC;Microsoft Video 1;;Microsoft Video 1;;;;;
+MSVC;Microsoft Video 1;;Microsoft Video 1;;;;RGB;
 MSZH;AVImszh;;Lossless (ZIP compression);;;;;
 MTGA;TGA;;Motion TGA images (24, 32 bpp);;;;;
+MTS2;MTS2;;Microsoft Expression Encoder Screen;;;;;
 MTX1;JPEG;Matrox;;;;;YUV
 MTX2;JPEG;Matrox;;;;;YUV
 MTX3;JPEG;Matrox;;;;;YUV
@@ -420,7 +446,7 @@ NT00;YUV;LightWave;NewTek LightWave HDTV YUV with Alpha-channel;;;;YUV;
 NTN1;NogaTech Video 1;;Nogatech Video Compression 1;;;;;
 NTN2;NogaTech Video 2;;Nogatech Video Compression 2 (GrabBee hardware coder);;;;;
 NUV1;Nuppel;;NuppelVideo;;;;;
-NV12;YUV;;8-bit Y plane followed by an interleaved U/V plane with 2x2 subsampling;;;;YUV;
+NV12;YUV;;8-bit Y plane followed by an interleaved U/V plane with 2x2 subsampling;;;;YUV;4:2:0;8
 NV21;YUV;;As NV12 with U and V reversed in the interleaved plane;;;;YUV;
 NVDS;Nvidia Texture;;Nvidia Texture Format;;;;;
 NVHS;Nvidia Texture;;Nvidia Texture Format (GeForce 3);;;;;
@@ -470,8 +496,10 @@ QDRW;Palettized Video;;Apple;;;;;
 QPEG;QPEG 1.1;;Q-Team QPEG 1.1;;;;;
 QPEQ;QPEG 1.1;;Q-Team QPEG 1.1;;;;;
 R210;YUV;;BlackMagic YUV (Quick Time);;;;YUV;
+r210;RGB;;;;;;RGB;4:4:4;10
 R411;DV;Radius;Radius DV NTSC YUV;;;;YUV;
 R420;DV;Radius;Radius DV PAL YUV;;;;YUV;
+RASC;RASC;;RemotelyAnywhere Screen Capture;;;;RGB;
 RAV_;MPEG-1;GroupTron;GroupTRON ReferenceAVI (dummy for MPEG compressor);;;;YUV;4:2:0
 RAVI;MPEG-1;GroupTron;GroupTRON ReferenceAVI (dummy for MPEG compressor);;;;YUV;4:2:0
 RAW ;RGB;;Full Frames (Uncompressed);;;;RGB;
@@ -494,14 +522,15 @@ RLE8;RLE;;RLE 8bpp RGB;http://www.fourcc.org/indexrgb.htm;;;RGB;
 RLND;Roland;;Roland Corporation;;;;;
 RMP4;MPEG-4 Visual;RealMagic;REALmagic MPEG-4 Video (Sigma Design, built on XviD);;;;YUV;4:2:0
 ROQV;Id RoQ;;Id RoQ File Video Decoder;;;;;
-RT21;Intel Video 2.1;;Intel Real Time Video 2.1;;;;;
+RSCC;RSCC;;innoHeim/Rsupport Screen Capture Codec;;;;RGB;
+RT21;Intel Video 2.1;;Intel Real Time Video 2.1;;;;YUV;4:1:0;8
 RTV0;NewTek VideoToaster;;NewTek VideoToaster (dummy format - only AVI header);;;;;
 RUD0;Rududu;;Rududu video;;;;;
-RV10;RealVideo 1;;H263, RealVideo 5;http://www.real.com;;;;
+RV10;RealVideo 1;;H263, RealVideo 5;http://www.real.com;;;YUV;4:2:0;8
 RV13;RealVideo 1;;H263, RealVideo 5;http://www.real.com;;;;
-RV20;RealVideo 2;;H263, RealVideo 6;http://www.real.com;;;;
-RV30;RealVideo 3;;Between H263 and H264, RealVideo 8;http://www.real.com;;;;
-RV40;RealVideo 4;;H264, RealVideo 9;http://www.real.com;;;;
+RV20;RealVideo 2;;H263, RealVideo 6;http://www.real.com;;;YUV;4:2:0;8
+RV30;RealVideo 3;;Between H263 and H264, RealVideo 8;http://www.real.com;;;YUV;4:2:0;8
+RV40;RealVideo 4;;H264, RealVideo 9;http://www.real.com;;;YUV;4:2:0;8
 RVX ;RDX;;Intel RDX;;;;;
 RXGB;DirectX TC;;DirectX Compressed Texture (DXT5 with red in the alpha channel)
 S263;H.263;;;http://ffdshow-tryout.sourceforge.net/;;;;
@@ -533,6 +562,7 @@ smc ;SMC;;Apple Graphics (SMC);http://www.apple.com/quicktime/download/standalon
 SMSC;Radius;;;;;;;
 SMSD;Radius;;;;;;;
 SMSV;Wavelet Video;;WorldConnect Wavelet Streaming Video;;;;;
+SMV2;AVC;;;;;;YUV
 SNOW;Snow;;;http://ffdshow-tryout.sourceforge.net/;;;;
 SP40;YUV;SunPlus;SunPlus YUV;;;;YUV;
 SP44;MegaCam;;SunPlus Aiptek MegaCam;;;;;
@@ -546,6 +576,7 @@ SP61;MegaCam;;SunPlus Aiptek MegaCam;;;;;
 SPIG;Spigot;;Radius Spigot;;;;;
 SPLC;ACM audio;;Splash Studios ACM Audio;;;;;
 SPRK;Spark;;;;;;;
+SPV1;Screenpresso;;;https://www.screenpresso.com;;;RGB;
 SQZ2;VXTreme 2;;Microsoft VXTreme Video V2;;;;;
 STVA;ST Imager;;ST Microelectronics CMOS Imager Data (Bayer);;;;;
 STVB;ST Imager;;ST Microelectronics CMOS Imager Data (Nudged Bayer);;;;;
@@ -553,9 +584,9 @@ STVC;ST Imager;;ST Microelectronics CMOS Imager Data (Bunched);;;;;
 STVX;ST Imager;;ST Microelectronics CMOS Imager Data (Extended Data Format);;;;;
 STVY;ST Imager;;ST Microelectronics CMOS Imager Data (Extended Data Format with Correction Data);;;;;
 SV10;Sorenson;;Sorenson Media Video R1;;;;;
-SVQ1;AVC;Sorenson 1;Sorenson Media Video 1 (Apple QuickTime 3);;;;;
+SVQ1;AVC;Sorenson 1;Sorenson Media Video 1 (Apple QuickTime 3);;;;YUV;4:1:0;8
 SVQ2;AVC;Sorenson 2;Sorenson Media Video 2 (Apple QuickTime 4);;;;;
-SVQ3;AVC;Sorenson 3;Sorenson Media Video 3 (Apple QuickTime 5);;;;;
+SVQ3;AVC;Sorenson 3;Sorenson Media Video 3 (Apple QuickTime 5);;;;YUV;4:2:0;8
 SWC1;JPEG;MainConcept;MainConcept JPEG;;;;YUV
 T420;YUV;Toshiba;Toshiba YUV 4:2:0;;;;YUV;
 TGA ;TGA;Apple;Apple TGA (with Alpha-channel)
@@ -564,16 +595,18 @@ TIFF;Apple TIFF;;Apple TIFF (with Alpha-channel)
 TIM2;Pinnacle DVI;;Pinnacle RAL DVI
 TLMS;TeraLogic;;TeraLogic Motion Intraframe
 TLST;TeraLogic;;TeraLogic Motion Intraframe
-TM10;Duck;;Duck TrueMotion
-TM20;Duck 2;;Duck TrueMotion 2.0
-TM2A;Duck Archiver 2;;Duck TrueMotion Archiver 2.0
-TM2X;Duck 2;;Duck TrueMotion 2X
+TM10;Duck;;Duck TrueMotion;;;;RGB
+TM20;Duck 2;;Duck TrueMotion 2.0;;;;RGB
+TM2A;Duck Archiver 2;;Duck TrueMotion Archiver 2.0;;;;RGB
+TM2X;Duck 2;;Duck TrueMotion 2X;;;;RGB
 TMIC;TeraLogic;;TeraLogic Motion Intraframe
 TMOT;Horizons TM S;;Horizons Technology TrueMotion Video
-TR20;Duck TM RT2;;Duck TrueMotion RT 2.0
+TR20;Duck TM RT2;;Duck TrueMotion RT 2.0;;;;YUV;4:1:0;8
 TRLE;Akula;;Akula Alpha Pro Custom AVI (LossLess)
-TSCC;TechSmith;;TechSmith Screen Capture
-tscc;TechSmith;;TechSmith Screen Capture
+TSC2;TechSmith 2;;TechSmith Screen Codec 2;;;;;
+tsc2;TechSmith 2;;TechSmith Screen Codec 2;;;;;
+TSCC;TechSmith;;TechSmith Screen Capture;;;;RGB
+tscc;TechSmith;;TechSmith Screen Capture;;;;RGB
 TV10;Tecomac;;Tecomac Low-Bit Rate;;;;;
 TVJP;Pinnacle/Truevision;;TrueVision Field Encoded JPEG (Targa emulation);;;;;
 TVMJ;Pinnacle/Truevision;;Truevision TARGA JPEG Hardware (or Targa emulation);;;;;
@@ -584,26 +617,38 @@ U<Y ;YUV;Discreet;Discreet UC YUV 4:2:2:4 10 bit;;;;YUV;
 U<YA;YUV;Discreet;Discreet UC YUV 4:2:2:4 10 bit (with Alpha-channel);;;;YUV;
 U263;H.263;UB;UB Video H.263/H.263+/H.263++ Decoder;http://eMajix.com;;;;
 UCOD;ClearVideo;;ClearVideo (fractal compression-based);;;;;
-ULH0;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:0
-ULH2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2
-ULRA;RGBA;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGBA;4:4:4:4
-ULRG;RGB;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGB;4:4:4
-ULTI;Ultimotion;;IBM Ultimotion;;;;;
-ULY0;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:0
-ULY2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2
+ULH0;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:0;8
+ULH2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2;8
+ULH4;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:4:4;8
+ULRA;RGBA;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGBA;4:4:4:4;8
+ULRG;RGB;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGB;4:4:4;8
+ULTI;Ultimotion;;IBM Ultimotion;;;;YUV;4:1:0;8
+ULY0;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:0;8
+ULY2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2;8
+ULY4;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:4:4;8
+UMH2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2;8
+UMH4;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:4:4;8
 UMP4;MPEG-4 Visual;UB;UB Video MPEG 4;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:0
+UMRA;RGBA;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGBA;4:4:4:4;8
+UMRG;RGB;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGB;4:4:4;8
+UMY2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2;8
+UMY4;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:4:4;8
+UQRA;RGBA;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGBA;4:4:4:4;10
+UQRG;RGB;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;RGB;4:4:4;10
+UQY0;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:0;10
+UQY2;YUV;Ut Video;Ut Video Lossless Codec;http://umezawa.dyndns.info/archive/utvideo;;;YUV;4:2:2;10
 UYNV;YUV;;Nvidia 16bpp. A direct copy of UYVY registered by Nvidia to work around problems in some olds which did not like hardware which offered more than 2 UYVY surfaces.;http://www.fourcc.org/indexyuv.htm;;;YUV;
 UYVP;YUV;;Evans & Sutherland 24bpp. YUV 4:2:2 extended precision 10-bits per component in U0Y0V0Y1 order;;;;YUV;
 UYVU;YUV;SoftLab;SoftLab-NSK Forward YUV;http://www.fourcc.org/indexyuv.htm;;;YUV;
-UYVY;YUV;;Uncompressed 16bpp. YUV 4:2:2 (Y sample at every pixel, U and V sampled at every second pixel horizontally on each line). A macropixel contains 2 pixels in 1 u_int32.;;;;YUV;4:2:2
+UYVY;YUV;;Uncompressed 16bpp. YUV 4:2:2 (Y sample at every pixel, U and V sampled at every second pixel horizontally on each line). A macropixel contains 2 pixels in 1 u_int32.;;;;YUV;4:2:2;8
 V210;YUV;;Optibase VideoPump 10-bit 4:2:2 Component YUV;;;;;
-v210;YUV;AJA Video Systems Xena;;;;;YUV;4:2:2
+v210;YUV;AJA Video Systems Xena;;;;;YUV;4:2:2;10
 V261;VX3000S;;Lucent VX3000S;;;;;
 V422;YUV;Vitec;;;;;YUV;4:2:2
 V655;YUV;Vitec;Vitec Multimedia 16 bit YUV 4:2:2 (6:5:5) format;;;;YUV;
-VBLE;MarcFD VBLE;;MarcFD VBLE Lossless;;;;;
-VCR1;ATI Video 1;;ATI VCR 1.0;;;;;
-VCR2;ATI Video 2;;ATI VCR 2.0 (MPEG YV12);;;;;
+VBLE;MarcFD VBLE;;MarcFD VBLE Lossless;;;;YUV;4:2:0;8
+VCR1;ATI Video 1;;ATI VCR 1.0;;;;YUV;4:1:0;8
+VCR2;ATI Video 2;;ATI VCR 2.0 (MPEG YV12);;;;YUV;4:2:0;8
 VCR3;ATI Video 3;;ATI VCR 3.0;;;;;
 VCR4;ATI Video 4;;ATI VCR 4.0;;;;;
 VCR5;ATI Video 5;;ATI VCR 5.0;;;;;
@@ -624,24 +669,26 @@ VIFP;VFAPI;;Virtual Frame API (VFAPI dummy format);;;;;
 VIV1;H.263;Vivo;;;;;;
 VIV2;H.263;Vivo;;;;;;
 VIVO;H.263;Vivo;;;;;;
-VIXL;JPEG;Miro XL;Miro Video XL;http://mirror01.iptelecom.net.ua/~video/codecs/miroVIDEO-XL.codec.v2.2.exe;;;YUV
+VIXL;VideoXL;Miro XL;Miro Video XL;http://mirror01.iptelecom.net.ua/~video/codecs/miroVIDEO-XL.codec.v2.2.exe;;;YUV;4:1:1;8
 VJPG;JPEG;;;;;;YUV
 VLV1;Videologic;;;;;;;
-VMNC;Vmware;;;http://www.vmware.com/;;;;
-VP30;VP3;On2;;;;;;
-VP31;VP3;On2;;;;;;
-VP32;VP3;On2;;;;;;
-VP40;VP4;On2;;;;;;
-VP50;VP5;On2;;;;;;
-VP60;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Simple;;;
-VP61;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Advanced;;;
-VP62;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Heightened Sharpness;;;
-VP6A;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Alpha;;;
-VP6F;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Heightened Sharpness;;;
-VP70;VP7;On2;;;General;;;
-VP71;VP7;On2;;;Error Resilient;;;
-VP72;VP7;On2;;;;;;
-VP80;VP8;;;http://www.webmproject.org;;;YUV;4:2:0
+VMNC;Vmware;;;http://www.vmware.com/;;;RGB;
+VMnc;Vmware;;;http://www.vmware.com/;;;RGB;
+VP3 ;VP3;On2;;;;;YUV;4:2:0;8
+VP30;VP3;On2;;;;;YUV;4:2:0;8
+VP31;VP3;On2;;;;;YUV;4:2:0;8
+VP32;VP3;On2;;;;;YUV;4:2:0;8
+VP40;VP4;On2;;;;;YUV;4:2:0;8
+VP50;VP5;On2;;;;;YUV;4:2:0;8
+VP60;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Simple;;YUV;4:2:0;8
+VP61;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Advanced;;YUV;4:2:0;8
+VP62;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Heightened Sharpness;;YUV;4:2:0;8
+VP6A;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Alpha;;YUVA;4:2:0;8
+VP6F;VP6;On2;;http://ftp.pub.cri74.org/pub/win9x/video/codecs/VP6/vp6_vfw_codec.exe;Heightened Sharpness;;YUV;4:2:0;8
+VP70;VP7;On2;;;General;;YUV;4:2:0;8
+VP71;VP7;On2;;;Error Resilient;;YUV;4:2:0;8
+VP72;VP7;On2;;;;;YUV;4:2:0;8
+VP80;VP8;;;http://www.webmproject.org;;;YUV;4:2:0;8
 VP90;VP9;;;http://www.webmproject.org;;;;
 VQC1;Vector 1;;Vector-quantised 1 (high compression) http://eprints.ecs.soton.ac.uk/archive/00001310/01/VTC97-js.pdf;;;;;
 VQC2;Vector 2;;Vector-quantised 2 (high robustness against channel errors) http://eprints.ecs.soton.ac.uk/archive/00001310/01/VTC97-js.pdf;;;;;
@@ -656,13 +703,13 @@ VX1K;DVX 1 S;;Lucent VX1000S Video;;;;;
 VX2K;DVX 2 S;;Lucent VX2000S Video;;;;;
 VXSP;DVX 1 SP;;Lucent VX1000SP Video;;;;;
 VYU9;YUV;ATI;;;;;YUV;
-VYUY;YUV;ATI;;;;;YUV;
+VYUY;YUV;ATI;;;;;YUV;4:2:2;8
 WBVC;W9960;;Winbond Electronics W9960;;;;;
-WHAM;Microsoft Video 1;;;;;;;
+WHAM;Microsoft Video 1;;;;;;RGB;
 WINX;Winnov;;;;;;;
 WJPG;JPEG;Winbond ;Winbond JPEG (AverMedia USB devices);;;;YUV
-WMV1;WMV1;;Windows Media Video 7;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;;;
-WMV2;WMV2;;Windows Media Video 8;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;;;
+WMV1;WMV1;;Windows Media Video 7;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;;YUV;4:2:0;8
+WMV2;WMV2;;Windows Media Video 8;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;;YUV;4:2:0;8
 WMV3;VC-1;WMV3;Windows Media Video 9;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;;;
 WMVA;VC-1;WMV;Windows Media Video;http://ffdshow-tryout.sourceforge.net/;;;;
 WMVP;WMV3;;Windows Media Video V9;;;;;
@@ -682,6 +729,7 @@ X264;AVC;;XiWave GNU GPL x264 MPEG-4;;;;;
 XJPG;JPEG;Xirlink;;;;;YUV
 XLV0;NetXL Video;;NetXL Inc. XL Video Decoder;;;;;
 XMPG;MPEG Video;Xing;XING MPEG (I frame only);;;;YUV;4:2:0
+xtor;Dxtory;;Dxtory;;;;;
 XVID;MPEG-4 Visual;XviD;;http://mediaarea.net/XVID;;;YUV;4:2:0
 XVIX;MPEG-4 Visual;XviD;Based on XviD MPEG-4;http://www.xvid.org/Downloads.15.0.html;;;YUV;4:2:0
 XWV0;XiWave Video;;;;;;;
@@ -695,19 +743,20 @@ XWV7;XiWave Video;;;;;;;
 XWV8;XiWave Video;;;;;;;
 XWV9;XiWave Video;;;;;;;
 XXAN;Origin VideoGame;;Used in Wing Commander 3 and 4;;;;;
+Xxan;Xan;;Wing Commander IV;;;;YUV;4:2:0;8
 XYZP;YUV;;Extended PAL format XYZ palette;;;;YUV;
 Y211;YUV;;Packed YUV format with Y sampled at every second pixel across each line and U and V sampled at every fourth pixel;;;;YUV;
 Y216;YUV;Targa;Pinnacle TARGA CineWave YUV (Quick Time);;;;YUV;
-Y411;YUV;;YUV 4:1:1 Packed;;;;YUV;4:1:1
+Y411;YUV;;YUV 4:1:1 Packed;;;;YUV;4:1:1;8
 Y41B;YUV;;YUV 4:1:1 Planar;;;;YUV;4:1:1
-Y41P;YUV;;Conexant (ex Brooktree) YUV 4:1:1 Raw;http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:1
+Y41P;YUV;;Conexant (ex Brooktree) YUV 4:1:1 Raw;http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:1;8
 Y41T;YUV;;Format as for Y41P, but the lsb of each Y component is used to signal pixel transparency;;;;YUVA;4:1:1
-Y422;YUV;;Direct copy of UYVY as used by ADS Technologies Pyro WebCam firewire camera;;;;YUV;4:2:2
-Y42B;YUV;;YUV 4:2:2 Planar;;;;YUV;4:2:2
+Y422;YUV;;Direct copy of UYVY as used by ADS Technologies Pyro WebCam firewire camera;;;;YUV;4:2:2;8
+Y42B;YUV;;YUV 4:2:2 Planar;;;;YUV;4:2:2;8
 Y42T;YUV;;Format as for UYVY, but the lsb of each Y component is used to signal pixel transparency;;;;YUVA;4:2:2
 Y444;YUV;;IYU2 (iRez Stealth Fire camera);;;;YUV;
-Y8  ;GrayScale;;Simple grayscale video;;;;Y;
-Y800;GrayScale;;Simple grayscale video;;;;Y;
+Y8  ;GrayScale;;Simple grayscale video;;;;Y;;8
+Y800;GrayScale;;Simple grayscale video;;;;Y;;8
 YC12;YUV;;Intel YUV12;http://www.fourcc.org/indexyuv.htm;;;YUV;
 YCCK;YUV;;;;;;YUV;
 YMPG;MPEG-PS;;YMPEG Alpha (dummy for MPEG-2 compressor);;;;;
@@ -716,17 +765,18 @@ YU92;YUV;;Intel - YUV;;;;YUV;
 YUNV;YUV;;A direct copy of YUY2 registered by Nvidia to work around problems in some olds which did not like hardware that offered more than 2 YUY2 surfaces;;;;YUV;
 YUV2;YUV;;Apple Component Video (YUV 4:2:2);http://www.apple.com/quicktime/download/standalone.html;;;YUV;;
 YUV8;YUV;;Winnov Caviar YUV8 ;http://www.fourcc.org/indexyuv.htm;;;YUV;;
-YUV9;YUV;;Intel YUV9;;;;YUV;;
+YUV9;YUV;;Intel YUV9;;;;YUV;4:1:0;8
 YUVP;YUV;;YUV 4:2:2 extended precision 10-bits per component in Y0U0Y1V0 order;;;;YUV;4:2:2;10
-YUY2;YUV;;YUV 4:2:2 as for UYVY but with different component ordering within the u_int32 macropixel;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:2;
+YUY2;YUV;;YUV 4:2:2 as for UYVY but with different component ordering within the u_int32 macropixel;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:2;8
 YUYP;YUV;;Evans & Sutherland;;;;YUV;;
 YUYV;YUV;;Canopus YUV format;http://www.fourcc.org/indexyuv.htm;;;YUV;;
-YV12;YUV;;ATI YVU12 4:2:0 Planar;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:0;
+YV12;YUV;;ATI YVU12 4:2:0 Planar;http://www.fourcc.org/indexyuv.htm;;;YUV;4:2:0;8
 YV16;YUV;;Elecard YUV 4:2:2 Planar;;;;YUV;4:2:2;
 YV92;YUV;;Intel Smart Video Recorder YVU9;;;;YUV;;
-YVU9;YUV;;Brooktree YVU9 Raw (YVU9 Planar);http://www.fourcc.org/indexyuv.htm;;;YUV;;
-YVYU;YUV;;YUV 4:2:2 as for UYVY but with different component ordering within the u_int32 macropixel;;;;YUV;4:2:2;
+YVU9;YUV;;Brooktree YVU9 Raw (YVU9 Planar);http://www.fourcc.org/indexyuv.htm;;;YUV;4:1:0;8
+YVYU;YUV;;YUV 4:2:2 as for UYVY but with different component ordering within the u_int32 macropixel;;;;YUV;4:2:2;8
+ZECO;ZeroCodec;;ZeroCodec Lossless Video;;;;YUV;4:2:2;8
 ZLIB;AVIzlib;;Lossless (ZIP compression);;;;;;
-ZMBV;Zip;;Zip Motion Blocks Video;;;;;;
+ZMBV;Zip;;Zip Motion Blocks Video;;;;RGB;;
 ZPEG;Video Zipper;;Metheus Video Zipper;;;;;;
 ZYGO;ZyGo;;ZyGo Video;;;;;;
