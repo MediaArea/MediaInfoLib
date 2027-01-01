@@ -6411,6 +6411,14 @@ void File_Mpeg4::moov_trak_edts_elst()
         Stream.edts.push_back(edts);
     }
 
+    //Unknown duration of the track, e.g. if the edits are repeated without limit (animated images)
+    if (Stream.tkhd_Duration==(int64u)-1 && !Stream.edts.empty())
+    {
+        Stream.tkhd_Duration=0;
+        for (const auto& edts : Stream.edts)
+            Stream.tkhd_Duration+=edts.Duration;
+    }
+
     #if MEDIAINFO_CONFORMANCE
         if (Count)
             Stream.FirstOutputtedDecodedSample=Stream.edts.front().Delay;
@@ -6744,7 +6752,7 @@ void File_Mpeg4::moov_trak_mdia_mdhd()
         Streams[moov_trak_tkhd_TrackID].mdhd_TimeScale=TimeScale;
 
         //Coherency tests
-        if (Streams[moov_trak_tkhd_TrackID].tkhd_Duration*1.01>=Duration*0.99 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*0.99<=Duration*1.01 && TimeScale && moov_mvhd_TimeScale!=TimeScale && moov_mvhd_TimeScale)
+        if (Streams[moov_trak_tkhd_TrackID].tkhd_Duration!=(int64u)-1 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*1.01>=Duration*0.99 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*0.99<=Duration*1.01 && TimeScale && moov_mvhd_TimeScale!=TimeScale && moov_mvhd_TimeScale)
         {
             float64 Ratio=((float64)TimeScale)/((float64)moov_mvhd_TimeScale);
             Streams[moov_trak_tkhd_TrackID].tkhd_Duration=float64_int64s(Streams[moov_trak_tkhd_TrackID].tkhd_Duration/Ratio);
@@ -12436,7 +12444,7 @@ void File_Mpeg4::moov_trak_tkhd()
             Fill(StreamKind_Last, StreamPos_Last, "Tagged_Date", Date_Modified);
         }
         Fill(StreamKind_Last, StreamPos_Last, General_ID, moov_trak_tkhd_TrackID, 10, true);
-        Streams[moov_trak_tkhd_TrackID].tkhd_Duration=Duration;
+        Streams[moov_trak_tkhd_TrackID].tkhd_Duration=!Version && Duration==(int32u)-1?(int64u)-1:Duration; //-1 is for an unknown duration
         if (moov_trak_tkhd_Height*d!=0)
             moov_trak_tkhd_DisplayAspectRatio=(moov_trak_tkhd_Width*a)/(moov_trak_tkhd_Height*d);
         moov_trak_tkhd_Rotation=(float32)(std::atan2(b, a)*180.0/3.141592653589793);
