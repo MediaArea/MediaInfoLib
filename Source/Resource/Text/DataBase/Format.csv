@@ -41,7 +41,7 @@ Ogg;;;M;Ogg;;oga ogg ogm ogv ogx opus spx;;https://en.wikipedia.org/wiki/Ogg;
 PMP;;;M;Pmp;Playstation Portable;pmp;;;
 PTX;;;M;Ptx;;ptx;;;
 QuickTime;;;M;Mpeg4;Original Apple specifications;braw mov qt mqv qti qtif;video/quicktime;http://www.apple.com/quicktime/download/standalone.html;
-RealMedia;;;M;Rm;;rm rmvb ra;application/vnd.rn-realmedia;;
+RealMedia;;;M;Rm;;rm rmvb rmhd ra;application/vnd.rn-realmedia;;
 RIFF-MMP;;;M;Riff;RIFF Multimedia Movie;;;;
 ShockWave;;;M;Swf;;swf;application/x-shockwave;http://www.macromedia.com/go/getflashplayer;
 SKM;;;M;Skm;Sky Korean Mobilephone;skm;;http://www.isky.co.kr/html/cs/download.jsp;

@@ -42,7 +42,9 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 namespace Elements
 {
+    const int32u   RA=0x2E7261FD; //RealAudio file
     const int32u  RMF=0x2E524D46;
+    const int32u  RMP=0x2E524D50; //RealMedia HD
     const int32u CONT=0x434F4E54;
     const int32u DATA=0x44415441;
     const int32u INDX=0x494E4458;
@@ -78,13 +80,14 @@ bool File_Rm::FileHeader_Begin()
 
     if (4>Buffer_Size)
         return false;
-    if (Buffer[0]!=0x2E //".RMF"
-     || Buffer[1]!=0x52
-     || Buffer[2]!=0x4D
-     || Buffer[3]!=0x46)
+    switch (BigEndian2int32u(Buffer))
     {
-        Reject();
-        return false;
+        case Elements::RA :
+        case Elements::RMF :
+        case Elements::RMP :
+                    break;
+        default :   Reject();
+                    return false;
     }
 
     return true;
@@ -110,7 +113,34 @@ void File_Rm::Header_Parse()
     int32u Name, Size;
     Get_C4 (Name,                                               "Name");
 
-    if (Name==Elements::RMMD)
+    if (Name==Elements::RA && !(File_Offset+Buffer_Offset))
+    {
+        if (Element_Size<22)
+        {
+            Element_WaitForMoreData();
+            return;
+        }
+
+        switch (BigEndian2int16u(Buffer+4)) //Version
+        {
+            case 3 :    Size=8+BigEndian2int16u(Buffer+6); break;
+            case 4 :
+            case 5 :    Size=BigEndian2int32u(Buffer+18);
+                        if (Size<0x10000)
+                            Size+=16;
+                        else
+                            Size=0;
+                        break;
+            default:    Size=0;
+        }
+        if (!Size)
+        {
+            Reject();
+            return;
+        }
+        Element_Offset-=4; //The name is parsed with the header
+    }
+    else if (Name==Elements::RMMD)
     {
         Size=8; //Name + Size of the Metadata section (after Version) in bytes.
     }
@@ -161,7 +191,9 @@ void File_Rm::Data_Parse()
 
     //Parsing
     DATA_BEGIN
+    ATOM(  RA)
     ATOM( RMF)
+    ATOM( RMP)
     ATOM(CONT)
     LIST_SKIP(DATA)
     ATOM(INDX)
@@ -191,6 +223,18 @@ void File_Rm::Data_Parse()
         Skip_XX(Element_Size-Element_Offset,                    "Data"); \
         return; \
     } \
+
+//---------------------------------------------------------------------------
+void File_Rm::RA()
+{
+    Element_Name("RealAudio");
+
+    //Parsing
+    MDPR_realaudio(true);
+
+    //Currently, we stop here, enough info
+    Finish("RealMedia");
+}
 
 //---------------------------------------------------------------------------
 void File_Rm::RMF()
@@ -345,15 +389,13 @@ void File_Rm::MDPR()
     //Parsing TypeSpecific
     Element_Info1(mime_type.c_str());
     MDPR_IsStream=true;
-         if (mime_type=="audio/x-pn-multirate-realaudio")
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type=="audio/X-MP3-draft-00")
+         if (mime_type=="audio/X-MP3-draft-00")
     {
         Stream_Prepare(Stream_Audio);
         CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "MPEG1AL3");
     }
-    else if (mime_type=="audio/x-pn-realaudio")
+    else if (mime_type=="audio/x-pn-realaudio" || mime_type=="audio/x-pn-multirate-realaudio")
         MDPR_realaudio();
     else if (mime_type=="audio/x-pn-realaudio-encrypted")
     {
@@ -371,9 +413,7 @@ void File_Rm::MDPR()
         Stream_Prepare(Stream_Audio);
     else if (mime_type=="video/text")
         Stream_Prepare(Stream_Text);
-    else if (mime_type=="video/x-pn-multirate-realvideo")
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type=="video/x-pn-realvideo")
+    else if (mime_type=="video/x-pn-realvideo" || mime_type=="video/x-pn-multirate-realvideo")
         MDPR_realvideo();
     else if (mime_type=="video/x-pn-realvideo-encrypted")
     {
@@ -382,16 +422,8 @@ void File_Rm::MDPR()
     }
     else if (mime_type.find("video/")==0)
         Stream_Prepare(Stream_Video);
-    else if (mime_type=="logical-audio/x-pn-multirate-realaudio")
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type.find("logical-audio/")==0)
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type=="logical-fileinfo")
-        MDPR_fileinfo();
-    //else if (mime_type=="logical-video/x-pn-multirate-realvideo")
-    //    MDPR_IsStream=false; //What do we with this?
-    //else if (mime_type.find("logical-video/")==0)
-    //    MDPR_IsStream=false; //What do we with this?
+    else if (mime_type.find("logical-")==0)
+        MDPR_logical(stream_number, mime_type=="logical-fileinfo");
     else
         MDPR_IsStream=false;
 
@@ -400,6 +432,9 @@ void File_Rm::MDPR()
         if (MDPR_IsStream)
         {
             Fill(StreamKind_Last, StreamPos_Last, General_ID, stream_number);
+            const auto LogicalStream=LogicalStreams.find(stream_number);
+            if (LogicalStream!=LogicalStreams.end())
+                Fill(StreamKind_Last, StreamPos_Last, "AlternateGroup", LogicalStream->second);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitRate), avg_bit_rate, 10, true);
             //Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), start_time);
             //Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
@@ -412,8 +447,8 @@ void File_Rm::MDPR()
 void File_Rm::MDPR_realvideo()
 {
     //Parsing
-    int32u Codec;
-    int16u Width, Height, FrameRate;
+    int32u Codec, FrameRate;
+    int16u Width, Height;
     Skip_B4(                                                    "Size");
     Skip_C4(                                                    "FCC");
     Get_C4 (Codec,                                              "Compression");
@@ -421,8 +456,7 @@ void File_Rm::MDPR_realvideo()
     Get_B2 (Height,                                             "Height");
     Skip_B2(                                                    "bpp"); //Do not use it
     Skip_B4(                                                    "Unknown");
-    Get_B2 (FrameRate,                                          "fps");
-    Skip_B2(                                                    "Unknown");
+    Get_B4 (FrameRate,                                          "fps"); Param_Info2(((float64)FrameRate)/0x10000, " fps"); //16.16 fixed point
     Skip_C4(                                                    "Type1");
     Skip_C4(                                                    "Type2");
 
@@ -436,55 +470,43 @@ void File_Rm::MDPR_realvideo()
     Fill(Stream_Video, StreamPos_Last, Video_Codec, To_Text_CC4(Codec));
     Fill(Stream_Video, StreamPos_Last, Video_Width, Width); //Width
     Fill(Stream_Video, StreamPos_Last, Video_Height, Height); //Height
-    switch (FrameRate)
+    if (FrameRate)
     {
-        case 23 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(24000, 1001)); break; //Hard-coded frame rate?
-        case 29 : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(30000, 1001)); break; //Hard-coded frame rate?
-        default : Fill(Stream_Video, StreamPos_Last, Video_FrameRate, (float)FrameRate);
+        const float64 FrameRateF=((float64)FrameRate)/0x10000;
+        const int32u FrameRate_Num=float64_int32s(FrameRateF*1.001)*1000;
+        if (fabs(FrameRateF*1001/FrameRate_Num-1)<0.0001)
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Variant::Fraction(FrameRate_Num, 1001)); //e.g. 29.97
+        else
+            Fill(Stream_Video, StreamPos_Last, Video_FrameRate, FrameRateF);
     }
 }
 
 //---------------------------------------------------------------------------
-void File_Rm::MDPR_realaudio()
+void File_Rm::MDPR_realaudio(bool IsFile)
 {
     //Parsing
     string FourCC3="lpcJ"; //description of this codec : http://focus.ti.com/lit/an/spra136/spra136.pdf http://en.wikipedia.org/wiki/VSELP
     string FourCC4;
-    int32u FourCC5=0, BytesPerMinute=0;
+    int32u FourCC5=0, AudioBytes=0, BytesPerMinute=0;
     int16u Version, Samplerate=8000, Samplesize=16, Channels=0;
     Skip_C4(                                                    "Header signature");
     Get_B2 (Version,                                            "Version");
     INTEGRITY_VERSION(5);
     if (Version==3)
     {
-        string title, author, copyright, comment;
-        int32u length;
-        int8u title_len, author_len, copyright_len, comment_len;
         Skip_B2(                                                "Header size"); //Header size, after this tag.
         Get_B2 (Channels,                                       "Channels");
-        Skip_B4(                                                "Uknown");
-        Skip_B4(                                                "Uknown");
-        Skip_B4(                                                "Data size");
-        Get_B1 (title_len,                                      "title_len"); //The length of the title data in bytes.
-        Get_Local(title_len, title,                             "title"); //An array of ASCII characters that represents the title information for the RealMedia file.
-        Get_B1 (author_len,                                     "author_len"); //The length of the author data in bytes.
-        Get_Local(author_len, author,                           "author"); //An array of ASCII characters that represents the author information for the RealMedia file.
-        Get_B1 (copyright_len,                                  "copyright_len"); //The length of the copyright data in bytes.
-        Get_Local(copyright_len, copyright,                     "copyright"); //An array of ASCII characters that represents the copyright information for the RealMedia file.
-        Get_B1 (comment_len,                                    "comment_len"); //The length of the comment data in bytes.
-        Get_Local(comment_len, comment,                         "comment"); //An array of ASCII characters that represents the comment information for the RealMedia file.
+        Skip_B4(                                                "Unknown");
+        Get_B4 (BytesPerMinute,                                 "BytesPerMinute");
+        Get_B4 (AudioBytes,                                     "Data size");
+        realaudio_metadata();
         if (Element_Offset<Element_Size) //Optional
         {
-            Skip_B1(                                            "Uknown");
-            Get_B4 (length,                                     "Fourcc string length");
-            Get_Local(length, FourCC3,                          "Fourcc string");
+            int8u length;
+            Skip_B1(                                            "Unknown");
+            Get_B1 (length,                                     "FourCC string length");
+            Get_Local(length, FourCC3,                          "FourCC string");
         }
-
-        //Filling
-        Fill(Stream_General, 0, General_Title, title);
-        Fill(Stream_General, 0, General_Performer, author);
-        Fill(Stream_General, 0, General_Copyright, copyright);
-        Fill(Stream_General, 0, General_Comment, comment);
     }
     if (Version==4 || Version==5)
     {
@@ -495,7 +517,7 @@ void File_Rm::MDPR_realaudio()
         Skip_B4(                                                "Header size");
         Skip_B2(                                                "Codec flavor");
         Skip_B4(                                                "Coded frame size");
-        Skip_B4(                                                "AudioBytes");
+        Get_B4 (AudioBytes,                                     "AudioBytes");
         Get_B4 (BytesPerMinute,                                 "BytesPerMinute");
         Skip_B4(                                                "Unknown");
         Skip_B2(                                                "Sub packet h");
@@ -539,7 +561,12 @@ void File_Rm::MDPR_realaudio()
     {
         Skip_B1(                                                "Unknown");
     }
-    if (Version==4 || Version==5)
+    if (IsFile)
+    {
+        if (Version==4 || Version==5)
+            realaudio_metadata();
+    }
+    else if (Version==4 || Version==5)
     {
         int32u length;
         Get_B4 (length,                                         "Codec extradata length");
@@ -548,7 +575,11 @@ void File_Rm::MDPR_realaudio()
 
     //Filling
     if (!Status[IsAccepted])
-        Accept("RealMedia"); //Is subs
+    {
+        Accept("RealMedia"); //Is subs or RealAudio file
+        if (IsFile)
+            Fill(Stream_General, 0, General_Format, "RealMedia");
+    }
 
     Stream_Prepare(Stream_Audio);
     if (Version==3)
@@ -574,6 +605,36 @@ void File_Rm::MDPR_realaudio()
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, Channels);
     if (BytesPerMinute)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, BytesPerMinute*8/60, 10, true);
+    if (IsFile && AudioBytes)
+    {
+        Fill(Stream_Audio, StreamPos_Last, Audio_StreamSize, AudioBytes);
+        if (BytesPerMinute)
+            Fill(Stream_Audio, StreamPos_Last, Audio_Duration, ((int64u)AudioBytes)*60000/BytesPerMinute);
+        if (File_Offset+Buffer_Offset+Element_Size+AudioBytes>File_Size)
+            IsTruncated(File_Offset+Buffer_Offset+Element_Size+AudioBytes, false, "RealAudio");
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Rm::realaudio_metadata()
+{
+    //Parsing
+    string title, author, copyright, comment;
+    int8u title_len, author_len, copyright_len, comment_len;
+    Get_B1 (title_len,                                          "title_len"); //The length of the title data in bytes.
+    Get_Local(title_len, title,                                 "title"); //An array of ASCII characters that represents the title information for the RealMedia file.
+    Get_B1 (author_len,                                         "author_len"); //The length of the author data in bytes.
+    Get_Local(author_len, author,                               "author"); //An array of ASCII characters that represents the author information for the RealMedia file.
+    Get_B1 (copyright_len,                                      "copyright_len"); //The length of the copyright data in bytes.
+    Get_Local(copyright_len, copyright,                         "copyright"); //An array of ASCII characters that represents the copyright information for the RealMedia file.
+    Get_B1 (comment_len,                                        "comment_len"); //The length of the comment data in bytes.
+    Get_Local(comment_len, comment,                             "comment"); //An array of ASCII characters that represents the comment information for the RealMedia file.
+
+    //Filling
+    Fill(Stream_General, 0, General_Title, title);
+    Fill(Stream_General, 0, General_Performer, author);
+    Fill(Stream_General, 0, General_Copyright, copyright);
+    Fill(Stream_General, 0, General_Comment, comment);
 }
 
 //---------------------------------------------------------------------------
@@ -605,7 +666,7 @@ void File_Rm::MDPR_ralf()
 }
 
 //---------------------------------------------------------------------------
-void File_Rm::MDPR_fileinfo()
+void File_Rm::MDPR_logical(int16u stream_number, bool IsFileInfo)
 {
     MDPR_IsStream=false;
 
@@ -617,11 +678,15 @@ void File_Rm::MDPR_fileinfo()
     Get_B2 (num_physical_streams,                               "num_physical_streams"); //The number of physical streams that make up this logical stream.
     for (int16u Pos=0; Pos<num_physical_streams; Pos++)
     {
-        Skip_B2(                                                "physical_stream_numbers"); //The list of physical stream numbers that comprise this logical stream.
-        Skip_B4(                                                "data_offsets"); //The list of data offsets indicating the start of the data section for each physical stream.
+        int16u physical_stream_number;
+        Get_B2 (physical_stream_number,                         "physical_stream_number"); //The list of physical stream numbers that comprise this logical stream.
+        if (num_physical_streams>1)
+            LogicalStreams[physical_stream_number]=stream_number;
     }
-    Get_B2 (num_rules,                                          "num_rules"); //The number of ASM rules for the logical stream. Each physical stream in the logical stream has at least one ASM rule associated with it or it will never get played. The mapping of ASM rule numbers to physical stream numbers is stored in a list immediately following this member. These physical stream numbers refer to the stream_number  field found in the Media Properties Object for each physical stream belonging to this logical stream.
     for (int16u Pos=0; Pos<num_physical_streams; Pos++)
+        Skip_B4(                                                "data_offset"); //The list of data offsets indicating the start of the data section for each physical stream.
+    Get_B2 (num_rules,                                          "num_rules"); //The number of ASM rules for the logical stream. Each physical stream in the logical stream has at least one ASM rule associated with it or it will never get played. The mapping of ASM rule numbers to physical stream numbers is stored in a list immediately following this member. These physical stream numbers refer to the stream_number  field found in the Media Properties Object for each physical stream belonging to this logical stream.
+    for (int16u Pos=0; Pos<num_rules; Pos++)
         Skip_B2(                                                "rule_to_physical_stream_number_map"); //The list of physical stream numbers that map to each rule. Each entry in the map corresponds to a 0-based rule number. The value in each entry is set to the physical stream number for the rule.
     Get_B2 (num_properties,                                     "num_properties"); //The number of NameValueProperty structures contained in this structure. These name/value structures can be used to identify properties of this logical stream (for example, language).
 
@@ -645,7 +710,13 @@ void File_Rm::MDPR_fileinfo()
             case 0 : //Unsigned integer
                 Skip_B4(                                        "value_data"); break; //unsigned integer
             case 2 : //String
-                Skip_Local(value_length,                        "value_data"); break; //string
+                {
+                string value;
+                Get_Local(value_length, value,                  "value_data"); //string
+                if (IsFileInfo)
+                    MDPR_logical_fileinfo(name, value);
+                break;
+                }
             default : Skip_XX(value_length,                     "unknown");
         }
         Element_End0();
@@ -653,10 +724,47 @@ void File_Rm::MDPR_fileinfo()
 }
 
 //---------------------------------------------------------------------------
+void File_Rm::MDPR_logical_fileinfo(const std::string& name, string value)
+{
+    while (!value.empty() && !value.back())
+        value.pop_back(); //Null terminator
+    if (value.empty())
+        return;
+
+    if (name=="Creation Date" || name=="Modification Date")
+    {
+        //Month/Day/Year Hour:Minute:Second
+        static const char Separators[]="// ::";
+        int32u Fields[6]={};
+        size_t Field=0;
+        for (const auto Char : value)
+        {
+            if (Char>='0' && Char<='9')
+                Fields[Field]=Fields[Field]*10+(Char-'0');
+            else if (Field<5 && Char==Separators[Field])
+                Field++;
+            else
+                return;
+        }
+        if (Field!=5 || !Fields[0] || Fields[0]>12 || !Fields[1] || Fields[1]>31 || Fields[2]<1000 || Fields[2]>9999 || Fields[3]>23 || Fields[4]>59 || Fields[5]>60)
+            return;
+        auto TwoDigits=[](int32u Value) {return (Value<10?"0":"")+std::to_string(Value);};
+        const string Date=std::to_string(Fields[2])+'-'+TwoDigits(Fields[0])+'-'+TwoDigits(Fields[1])+' '+TwoDigits(Fields[3])+':'+TwoDigits(Fields[4])+':'+TwoDigits(Fields[5]);
+        Fill(Stream_General, 0, name=="Creation Date"?General_Encoded_Date:General_Tagged_Date, Date);
+    }
+    else if (name=="Generated By")
+        Fill(Stream_General, 0, General_Encoded_Application, value);
+    else if (name=="Description")
+        Fill(Stream_General, 0, General_Description, value);
+    else if (name=="Keywords")
+        Fill(Stream_General, 0, General_Keywords, value);
+}
+
+//---------------------------------------------------------------------------
 void File_Rm::PROP()
 {
     NAME_VERSION("PROPerties");
-    INTEGRITY_VERSION(0);
+    INTEGRITY_VERSION(2);
 
     //Parsing
     int32u avg_bit_rate, duration;
@@ -668,7 +776,10 @@ void File_Rm::PROP()
     Skip_B4(                                                    "num_packets"); //The number of packets in the media data.
     Get_B4 (duration,                                           "duration"); //The duration of the file in milliseconds.
     Skip_B4(                                                    "preroll"); //The number of milliseconds to prebuffer before starting playback.
-    Skip_B4(                                                    "index_offset"); //The offset in bytes from the start of the file to the start of the index header object.
+    if (Version==2)
+        Skip_B8(                                                "index_offset"); //The offset in bytes from the start of the file to the start of the index header object.
+    else
+        Skip_B4(                                                "index_offset"); //The offset in bytes from the start of the file to the start of the index header object.
     Skip_B4(                                                    "data_offset"); //The offset in bytes from the start of the file to the start of the Data Section. \n Note: There can be a number of Data_Chunk_Headers in a RealMedia file. The data_offset  value specifies the offset in bytes to the first Data_Chunk_Header. The offsets to the other Data_Chunk_Headers can be derived from the next_data_header field in a Data_Chunk_Header.
     Skip_B2(                                                    "num_streams"); //The total number of media properties headers in the main headers section.
     Get_B2 (flags,                                              "flags"); //Bit mask containing information about this file.

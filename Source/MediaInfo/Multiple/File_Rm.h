@@ -44,15 +44,19 @@ private :
     void Data_Parse();
 
     //Elements
+    void   RA();
     void  RMF();
+    void  RMP() {RMF();}
     void CONT();
     void DATA();
     void INDX();
     void MDPR();
     void MDPR_realvideo();
-    void MDPR_realaudio();
+    void MDPR_realaudio(bool IsFile=false);
+    void realaudio_metadata();
     void MDPR_ralf();
-    void MDPR_fileinfo();
+    void MDPR_logical(int16u stream_number, bool IsFileInfo);
+    void MDPR_logical_fileinfo(const std::string& name, string value);
     void PROP();
     void RJMD();
     void RJMD_property(std::string Name, int8u Depth=0);
@@ -61,6 +65,7 @@ private :
     void TAG ();
 
     //Temp
+    std::map<int16u, int16u> LogicalStreams; //Key is the physical stream number, value is the logical stream number
     bool MDPR_IsStream;
 };
 
