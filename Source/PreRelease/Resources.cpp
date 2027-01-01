@@ -272,6 +272,11 @@ ZenLib::Ztring Resources_Create()
         return Result;
     Out+=Contents;
 
+    Result=Resources_Create_Item(L"DataBase", L"Company", L"InfoTable", Contents);
+    if (!Result.empty())
+        return Result;
+    Out+=Contents;
+
     Result=Resources_Create_Item(L"MediaInfo", L"Summary", L"ZtringListList", Contents);
     if (!Result.empty())
         return Result;

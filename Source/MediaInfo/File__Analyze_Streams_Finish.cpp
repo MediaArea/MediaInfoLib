@@ -144,203 +144,6 @@ private:
 };
 
 //---------------------------------------------------------------------------
-static const char* CompanySuffixes =
-    ".,LTD\n"
-    "5MP\n"
-    "AB\n"
-    "AG\n"
-    "CAMERA\n"
-    "CO\n"
-    "CO.\n"
-    "CO.,\n"
-    "CO.LTD.\n"
-    "COMPANY\n"
-    "COMPUTER\n"
-    "CORP\n"
-    "CORP.\n"
-    "CORPORATION\n"
-    "CORPORATION.\n"
-    "DIGITAL\n"
-    "DIGITCAM\n"
-    "DSC\n"
-    "ELEC\n"
-    "ELEC.\n"
-    "ELECTRIC\n"
-    "ELECTRONICS\n"
-    "ENTERTAINMENT\n"
-    "EUROPE\n"
-    "FILM\n"
-    "FOTOTECHNIC\n"
-    "GERMANY\n"
-    "GMBH\n"
-    "GROUP\n"
-    "IMAGING\n"
-    "INC\n"
-    "INC.\n"
-    "INTERNATIONAL\n"
-    "KOREA\n"
-    "LABORATORIES\n"
-    "LIMITED\n"
-    "LIMITED.\n"
-    "LIVING\n"
-    "LTD\n"
-    "LTD.\n"
-    "MOBILE\n"
-    "MOBILITY\n"
-    "OP\n"
-    "OPTICAL\n"
-    "PHOTO\n"
-    "PRODUCTS\n"
-    "SOLUTIONS\n"
-    "SYSTEMS\n"
-    "TECH\n"
-    "TECHNOLOGIES\n"
-    "TECHNOLOGY\n"
-    "WIRELESS\n"
-;
-
-//---------------------------------------------------------------------------
-static const char* CompanyNames =
-    "ACER\n"
-    "AGFA\n"
-    "AIPTEK\n"
-    "APPLE\n"
-    "ASUS\n"
-    "ASHAMPOO\n"
-    "BENQ\n"
-    "BUSHNELL\n"
-    "CANON\n"
-    "CASIO\n"
-    "DIGILIFE\n"
-    "EPSON\n"
-    "FRAUNHOFER\n"
-    "FUJI\n"
-    "FUJIFILM\n"
-    "GATEWAY\n"
-    "GE\n"
-    "GOOGLE\n"
-    "HASSELBLAD\n"
-    "HITACHI\n"
-    "HONOR\n"
-    "HP\n"
-    "HUAWEI\n"
-    "INSTA360\n"
-    "JENOPTIK\n"
-    "KODAK\n"
-    "KONICA\n"
-    "KYOCERA\n"
-    "JENOPTIFIED\n"
-    "LEGEND\n"
-    "LEICA\n"
-    "LUMICRON\n"
-    "MAGINON\n"
-    "MAGINON\n"
-    "MAMIYA\n"
-    "MEDION\n"
-    "MICROSOFT\n"
-    "MINOLTA\n"
-    "MOTOROLA\n"
-    "MOULTRIE\n"
-    "MUSTEK\n"
-    "NIKON\n"
-    "NIKON\n"
-    "ODYS\n"
-    "OLYMPUS\n"
-    "PANTECH\n"
-    "PARROT\n"
-    "PENTACON\n"
-    "PIONEER\n"
-    "POLAROID\n"
-    "RECONYX\n"
-    "RED\n"
-    "RICOH\n"
-    "ROLLEI\n"
-    "SAGEM\n"
-    "SAMSUNG\n"
-    "SANYO\n"
-    "SEALIFE\n"
-    "SHARP\n"
-    "SIGMA\n"
-    "SKANHEX\n"
-    "SONY\n"
-    "SUNPLUS\n"
-    "SUPRA\n"
-    "T-MOBILE\n"
-    "TESCO\n"
-    "TOSHIBA\n"
-    "TRAVELER\n"
-    "TRUST\n"
-    "VISTAQUEST\n"
-    "VIVITAR\n"
-    "VIVO\n"
-    "VODAFONE\n"
-    "XIAOMI\n"
-    "YAKUMO\n"
-    "YASHICA\n"
-    "ZEISS\n"
-    "ZJMEDIA\n"
-    "ZTE\n"
-;
-
-//---------------------------------------------------------------------------
-static const char* CompanyNames_Replace =
-    "AGFA GEVAERT;Agfa\n"
-    "AGFAPHOTO;Agfa\n"
-    "BENQ;BenQ\n"
-    "BENQ-SIEMENS;BenQ\n"
-    "BLACKBERRY;BlackBerry\n"
-    "CAMERA;\n"
-    "CONCORD;Jenoptik\n"
-    "CREATIVE;Creative Labs\n"
-    "CREO/LEAF;Leaf\n"
-    "DEFAULT;\n"
-    "DOCOMO;DoCoMo\n"
-    "EASTMAN KODAK;KODAK\n"
-    "FLIR SYSTEMS;FLIR\n"
-    "FS-NIKON;Nikon\n"
-    "FUJI;FUJIFILM\n"
-    "GENERAL;GE\n"
-    "GEDSC;GE\n"
-    "GRANDTECH;Jenoptik\n"
-    "HMD GLOBAL;HMD\n"
-    "HEWLETT PACKARD;HP\n"
-    "HEWLETT-PACKARD;HP\n"
-    "JENIMAGE;JENOPTIK\n"
-    "JK;Kodak\n"
-    "KONICA MINOLTA;Konica Minolta\n"
-    "KONICA;Konica Minolta\n"
-    "LG CYON;LG\n"
-    "LG MOBILE;LG\n"
-    "LGE;LG\n"
-    "MINOLTA;Konica Minolta\n"
-    "MOTOROL;MOTOROLA\n"
-    "NORITSU KOKI;Noritsu Koki\n"
-    "NTT DOCOMO;DoCoMo\n"
-    "OC;OpenCube\n"
-    "OM;Olympus\n"
-    "OPENCUBE;OpenCube\n"
-    "PENTAX RICOH;Ricoh\n"
-    "PENTAX;Ricoh\n"
-    "PLA100Z;Polaroid\n"
-    "PRAKTICA;Pentacon\n"
-    "RESEARCH IN MOTION;BlackBerry\n"
-    "SAMSUNG ANYCALL;Samsung\n"
-    "SAMSUNG DIGITAL IMA;Samsung\n"
-    "SAMSUNG TECHWIN;Samsung\n"
-    "SAMSUNG TECHWIN CO,.;Samsung\n"
-    "SONY ERICSSON;Sony Ericsson\n"
-    "SEIKO EPSON;Epson\n"
-    "SKANHEX TECHWIN;Skanhex\n"
-    "SUPRA / MAGINON;supra / Maginon\n"
-    "T-MOBILE;T-Mobile\n"
-    "TELEDYNE FLIR;FLIR\n"
-    "THOMSON GRASS VALLEY;Grass Valley\n"
-    "VIVICAM;Vivitar\n"
-    "WWL;Polaroid\n"
-    "XIAOYI;Xiaomi\n"
-;
-
-//---------------------------------------------------------------------------
 static const char* Model_Replace_Canon = // Based on https://en.wikipedia.org/wiki/Canon_EOS and https://wiki.magiclantern.fm/camera_models_map
     "EOS 1500D;EOS 2000D\n"
     "EOS 200D Mark II;EOS 250D\n"
@@ -2092,12 +1895,12 @@ static const char* Model_Name_Xiaomi =
     "XIG07;14T\n"
 ;
 
-static const char* Model_Name_DS_Global =
-    "POLSP01;Polaroid Snap\n"
+static const char* Model_Name_Polaroid =
+    "POLSP01;Snap\n"
 ;
 
 static const FindReplaceCompany_struct Model_Name[] = {
-    { "DS GLOBAL", Model_Name_DS_Global, nullptr },
+    { "Polaroid", Model_Name_Polaroid, nullptr },
     { "Sony", Model_Name_Sony, "Xperia " },
     { "Sony Ericsson", Model_Name_Sony_Ericsson, "Xperia " },
     { "Samsung", Model_Name_Samsung, "Galaxy " },
@@ -2119,6 +1922,264 @@ extern MediaInfo_Config Config;
 extern size_t DolbyVision_Compatibility_Pos(const string& Value);
 extern const char* DolbyVision_Compatibility[];
 //---------------------------------------------------------------------------
+
+//---------------------------------------------------------------------------
+// Companies: fields of Company.csv
+enum company_field {
+    Company_Key,    // Name as written in the files: words in upper case, separated by a space, without punctuation
+    Company_Name,   // Name to display
+    Company_Brand,  // Brand to keep at the beginning of the model, if the company is its owner (e.g. "Pentax" for "Ricoh Pentax K10D")
+    Company_Use,    // Empty for a name, else:
+                    // - "Alone": word of the language, name only if there is no other word, or before a model if this is already the company
+                    // - "Prefix": name kept before a model if there is no space between them (e.g. "HTC_P3300")
+                    // - "Model": beginning of the models of a company, for the files without the name of the company
+                    // - "None": not a company (e.g. a chip)
+                    // - "Generic": word ignored after a name of this table, not after another name as it may be a part of it (e.g. "General Mobile")
+                    // - "Suffix": word ignored after any name
+};
+
+//---------------------------------------------------------------------------
+// Words of a name, without case nor punctuation (e.g. CASIO COMPUTER CO LTD for "CASIO COMPUTER CO.,LTD.")
+struct company_word {
+    string Text;
+    size_t Begin;
+    size_t End;
+    bool   IsSuffix;
+    bool   IsGeneric; // Or suffix
+};
+static vector<company_word> Company_Words(const string& Value)
+{
+    const auto& Table = MediaInfoLib::Config.Company_Get();
+    const auto ValueU = Text_UpperCase_SameSize(Value);
+    auto IsInWord = [&](size_t Pos) {
+        const auto Character = (unsigned char)ValueU[Pos];
+        return Character >= 0x80 || Character == '/' || (Character >= '0' && Character <= '9') || (Character >= 'A' && Character <= 'Z');
+    };
+    vector<company_word> Words;
+    for (size_t Begin = 0; Begin < ValueU.size(); Begin++) {
+        auto End = Begin;
+        while (End < ValueU.size() && IsInWord(End)) {
+            End++;
+        }
+        const auto Text = ValueU.substr(Begin, End - Begin);
+        if (Text.find_first_not_of('/') != string::npos) { // Else separator (e.g. "supra / Maginon")
+            const auto Use = Table.Get(Text, Company_Use);
+            Words.push_back({ Text, Begin, End, Use == "Suffix", Use == "Suffix" || Use == "Generic" });
+        }
+        Begin = End;
+    }
+    return Words;
+}
+
+//---------------------------------------------------------------------------
+// Longest name of the table (or beginning of model) at the beginning of the words, Count is its count of words
+static size_t Company_Find(const vector<company_word>& Words, size_t& Count, bool IsModel = false)
+{
+    const auto& Table = MediaInfoLib::Config.Company_Get();
+    auto Result = InfoTable::Unknown;
+    string Key;
+    for (size_t i = 0; i < Words.size() && i < 4; i++) { // Maximum count of words in the table
+        if (i) {
+            Key += ' ';
+        }
+        Key += Words[i].Text;
+        auto Line = Table.Find(Key);
+        if (Line == InfoTable::Unknown) {
+            // With a number, only for what is not a company and for the models (e.g. the chip "MSM6500", the model "Digimax101")
+            Line = Table.Find(Key.substr(0, Key.find_last_not_of("0123456789") + 1));
+            if (Line == InfoTable::Unknown || (!IsModel && !Table.Text(Line, Company_Name).empty())) {
+                continue;
+            }
+        }
+        const auto Use = Table.Text(Line, Company_Use);
+        if (Use != "Generic" && Use != "Suffix" && (Use == "Model") == IsModel) {
+            Result = Line;
+            Count = i + 1;
+        }
+    }
+    return Result;
+}
+
+//---------------------------------------------------------------------------
+struct company {
+    string Name;            // To display, empty if there is no company
+    string Brand;           // To keep at the beginning of the model
+    string Model;           // Model or version found after the name
+    bool   IsKnown = false; // In the table
+};
+
+//---------------------------------------------------------------------------
+// Company from the name written in a file. Model is the one of the hardware if this is its company, else NULL
+static company Company_FromName(const string& Value, const string* Model = nullptr)
+{
+    company Company;
+    auto Words = Company_Words(Value);
+    size_t Begin = 0;
+    if (Words.size() > 2 && Words[0].Text == "C" && Words[0].Begin == 1 && Value[0] == '(' && Words[1].Text.size() == 4 && Words[1].Text.find_first_not_of("0123456789") == string::npos) {
+        Words.erase(Words.begin(), Words.begin() + 2); // Copyright (e.g. "(C) 2003 Gateway,Inc.")
+        Begin = Words[0].Begin;
+    }
+
+    // Name of the table, and the other words except the generic ones
+    size_t Count = 0;
+    const auto Line = Company_Find(Words, Count);
+    vector<company_word> Others;
+    for (auto i = Count; i < Words.size(); i++) {
+        if (!Words[i].IsGeneric) {
+            Others.push_back(Words[i]);
+        }
+    }
+    if (Line != InfoTable::Unknown) {
+        const auto& Table = MediaInfoLib::Config.Company_Get();
+        if (Model && Table.Text(Line, Company_Use) != "Alone") {
+            // Words of the model, else with a number this is a model or a version
+            const auto Model_Words = Company_Words(*Model);
+            Others.erase(remove_if(Others.begin(), Others.end(), [&](const company_word& Word) {
+                return any_of(Model_Words.begin(), Model_Words.end(), [&](const company_word& Model_Word) { return Model_Word.Text == Word.Text; });
+            }), Others.end());
+            if (any_of(Others.begin(), Others.end(), [](const company_word& Word) { return Word.Text.find_first_of("0123456789") != string::npos; })) {
+                Company.Model = Value.substr(Others.front().Begin, Others.back().End - Others.front().Begin);
+                Others.clear();
+            }
+        }
+        if (Others.empty()) { // Else this is another company (e.g. "Leica Geosystems" is not "Leica")
+            if (Table.Text(Line, Company_Name).empty()) {
+                return {}; // Not a company (e.g. a chip)
+            }
+            Company.Name = Table.Text(Line, Company_Name);
+            Company.Brand = Table.Text(Line, Company_Brand);
+            Company.IsKnown = true;
+            return Company;
+        }
+    }
+    else if (all_of(Others.begin(), Others.end(), [](const company_word& Word) { return Word.Text[0] >= '0' && Word.Text[0] <= '9'; })
+          && (Others.size() != 1 || Others[0].Text.find_first_not_of('0') == string::npos)) {
+        return Company; // Only generic words (e.g. "Digital Camera"), several numbers (e.g. "7M 3X" for the megapixels and the zoom) or 0
+    }
+
+    // Name which is not in the table: as written, without its suffixes
+    auto End = Value.size();
+    for (auto i = Words.size() - 1; i && Words[i].IsSuffix && Value[Words[i].Begin - 1] != '-'; i--) {
+        End = Words[i].Begin;
+    }
+    Company.Name = Value.substr(Begin, End - Begin);
+    if (End != Value.size()) {
+        Company.Name.resize(Company.Name.find_last_not_of(" ,-_(&") + 1);
+    }
+    return Company;
+}
+
+//---------------------------------------------------------------------------
+// Only one company: if there are several names (e.g. from several sources), the first one of the table, else the first one
+static company Company_FromField(const string& Value, const string* Model = nullptr)
+{
+    auto Company = Company_FromName(Value, Model);
+    if ((Company.IsKnown && Company.Model.empty()) || Value.find(" / ") == string::npos) {
+        return Company;
+    }
+    Company = {};
+    for (size_t Begin = 0; Begin < Value.size();) {
+        const auto End = min(Value.find(" / ", Begin), Value.size());
+        const auto Item = Company_FromName(Value.substr(Begin, End - Begin), Model);
+        if (Item.IsKnown) {
+            return Item;
+        }
+        if (Company.Name.empty()) {
+            Company = Item;
+        }
+        Begin = End + 3;
+    }
+    return Company;
+}
+
+//---------------------------------------------------------------------------
+// Removes the company from the beginning of the name of a product, its brand is kept (e.g. "Pentax K10D" for "PENTAX K10D")
+// If the company is not in the table (and is empty if CanReplace is false), it is the one of the product
+static void Company_Move(company& Company, string& Product, bool CanReplace)
+{
+    const auto Words = Company_Words(Product);
+    size_t Count = 0;
+    const auto Line = Company_Find(Words, Count);
+    if (Line != InfoTable::Unknown && !Words[0].Begin) {
+        const auto& Table = MediaInfoLib::Config.Company_Get();
+        const auto Name = Table.Text(Line, Company_Name);
+        const auto Use = Table.Text(Line, Company_Use);
+        if (!Name.empty() && (Company.IsKnown ? Name == Company.Name : (Use != "Alone" && (CanReplace || Company.Name.empty())))) {
+            // A company which only starts with the same name is kept (e.g. "Leica Geosystems" for "LEICA BLK360")
+            size_t Company_Count = 0;
+            if (Company.IsKnown || Company_Find(Company_Words(Company.Name), Company_Count) != Line) {
+                Company.Name = Name;
+                Company.Brand = Table.Text(Line, Company_Brand);
+                Company.IsKnown = true;
+            }
+            const auto End = Words[Count - 1].End;
+            const auto Separator = End < Product.size() ? Product[End] : ' ';
+            if (Separator == ' ' || (Separator == '_' && Use != "Prefix")) {
+                Product.replace(0, min(End + 1, Product.size()), Company.Brand.empty() ? string() : (Company.Brand + ' '));
+                Text_TrimRight(Product, ' ');
+            }
+            return;
+        }
+    }
+
+    // Company which is not in the table
+    const auto Size = Company.Name.size();
+    if (!Company.IsKnown && Size && Size < Product.size() && Product[Size] == ' ' && Text_UpperCase_SameSize(Product.substr(0, Size)) == Text_UpperCase_SameSize(Company.Name)) {
+        Product.erase(0, Size + 1);
+    }
+}
+
+//---------------------------------------------------------------------------
+// Adds the brand to the name of a product if it is not there, else it would be lost (e.g. "Optio E85" from "PENTAX", the company is Ricoh)
+static void Company_AddBrand(const company& Company, string& Product)
+{
+    if (!Company.Brand.empty() && !Product.empty() && Text_UpperCase(Product).find(Text_UpperCase(Company.Brand)) == string::npos) {
+        Product.insert(0, Company.Brand + ' ');
+    }
+}
+
+//---------------------------------------------------------------------------
+// Company and name of a product to display, the company is not repeated if the name starts with it (e.g. "LG D855" for "LG-D855", "NintendoDS", but "RED REDCODE")
+static string Company_Display(const string& Company, const string& Product)
+{
+    if (Company.empty() || Product.empty()) {
+        return Company + Product;
+    }
+    const auto Size = Company.size();
+    if (Product.size() >= Size && Text_UpperCase_SameSize(Product.substr(0, Size)) == Text_UpperCase_SameSize(Company)) {
+        const auto Begin = Product.find_first_not_of(" -_/", Size);
+        if (Begin == string::npos) {
+            return Company;
+        }
+        if (Begin != Size) {
+            return Company + ' ' + Product.substr(Begin);
+        }
+        const auto Next = (unsigned char)Product[Size];
+        const auto IsAfterLowerCase = Product[Size - 1] >= 'a' && Product[Size - 1] <= 'z';
+        if (Next < 0x80 && !(Next >= 'a' && Next <= 'z') && (!(Next >= 'A' && Next <= 'Z') || IsAfterLowerCase)) {
+            return Product;
+        }
+    }
+    return Company + ' ' + Product;
+}
+
+//---------------------------------------------------------------------------
+// Name of a company or of a product for comparisons, without the generic words (e.g. "SAGEM" for "Mobile SAGEM")
+static string Company_Compare(const string& Value)
+{
+    auto Company = Company_FromField(Value);
+    if (!Company.IsKnown) {
+        string Words;
+        for (const auto& Word : Company_Words(Value)) {
+            if (!Word.IsGeneric) {
+                Words += Words.empty() ? "" : " ";
+                Words += Word.Text;
+            }
+        }
+        Company = Company_FromName(Words);
+    }
+    return Text_UpperCase(Company.Name);
+}
 
 //---------------------------------------------------------------------------
 string File__Analyze_Encoded_Library_String (const string &CompanyName, const string &Name, const string &Version, const string &Date, const string &Encoded_Library)
@@ -3409,45 +3470,14 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         Clear(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName);
     }
 
-    // Words in upper case without the legal suffixes and the other generic words of the company names, with the other name of the company if any
-    auto CompanyWords = [](const string& Value) {
-        const auto ValueU = Text_UpperCase(Value);
-        string Result;
-        for (size_t Begin = 0; Begin < ValueU.size();) {
-            const auto End = min(ValueU.find_first_of(" ,", Begin), ValueU.size());
-            const auto Word = ValueU.substr(Begin, End - Begin);
-            auto IsGeneric = Word.empty();
-            for (const auto& CompanySuffix : NewlineRange(CompanySuffixes)) {
-                if (!IsGeneric && !Word.compare(0, string::npos, CompanySuffix.data(), CompanySuffix.size())) {
-                    IsGeneric = true;
-                }
-            }
-            if (!IsGeneric) {
-                if (!Result.empty()) {
-                    Result += ' ';
-                }
-                Result += Word;
-            }
-            Begin = End + 1;
-        }
-        const auto Replacement = Find_Replacement(CompanyNames_Replace, Result);
-        if (Replacement.data()) {
-            Result.assign(Replacement.data(), Replacement.size());
-        }
-        return Text_UpperCase(Result);
-    };
-
     // The hardware given as performer, e.g. the make written as artist of Exif by some phones ("LG Electronics Inc.", or "Mobile SAGEM" for "SAGEM"): it is not a performer
     // (not for the writing application: the make or the model of some files is the software written by a tool, e.g. "FinePixViewer Ver.4.2", or a build number of the firmware)
     {
-        const auto CompanyName = CompanyWords(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8());
-        auto ModelU = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
-        ModelU=Text_Trim(ModelU);
-        ModelU=Text_UpperCase_SameSize(ModelU);
-        auto NameU = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
-        NameU=Text_UpperCase_SameSize(NameU);
+        const auto CompanyName = Company_Compare(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8());
+        const auto ModelU = Company_Compare(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8());
+        const auto NameU = Company_Compare(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8());
         auto IsHardware = [&](const string& Value) {
-            const auto ValueU = CompanyWords(Value);
+            const auto ValueU = Company_Compare(Value);
             return !ValueU.empty() && ((!CompanyName.empty() && (ValueU == CompanyName || ValueU == CompanyName + ' ' + ModelU)) || ValueU == ModelU || ValueU == NameU);
         };
         const auto Parameter = General_Performer;
@@ -3541,16 +3571,15 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         string ModelU = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
         ModelU=Text_UpperCase_SameSize(ModelU);
         if (Application.find(" / ") != string::npos && !ModelU.empty() && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Hardware_Version)) {
-            const string CompanyName = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8();
-            string CompanyNameU = CompanyName;
-            CompanyNameU=Text_UpperCase_SameSize(CompanyNameU);
+            const auto CompanyName = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8()).Name;
+            const auto CompanyNameU = Text_UpperCase_SameSize(CompanyName);
             const auto Space = ModelU.find(' ');
             const string ModelU_WithoutCompany = Space == string::npos ? string() : ModelU.substr(Space + 1);
-            string NameU = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8(); // Or from the model, filled below, e.g. "Polaroid Snap" for "POLSP01"
+            string NameU = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8(); // Or from the model, filled below, e.g. "Snap" for "POLSP01"
             if (NameU.empty()) {
                 const auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
                 for (const auto& ToSearch : Model_Name) {
-                    if (CompanyNameU == Text_UpperCase(ToSearch.CompanyName)) {
+                    if (CompanyName == ToSearch.CompanyName) {
                         const auto Result = Find_Replacement(ToSearch.Find, Model);
                         if (Result.data()) {
                             NameU = (ToSearch.Prefix ? string(ToSearch.Prefix) : string()) + string(Result.data(), Result.size());
@@ -3757,11 +3786,6 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
                 Replace(Parameter, "KODAK EasyShare" + Value.substr(15));
                 continue;
             }
-            if (Value.rfind("PENTAX ", 0) == 0) {
-                Replace(Parameter, "Pentax " + Value.substr(7));
-                Fill(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName, "Ricoh", Unlimited, true, true);
-                continue;
-            }
             {
             auto Pos = Value.find("(R)");
             if (Pos != string::npos) {
@@ -3815,74 +3839,81 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     RemoveUseless(General_Encoded_Hardware_CompanyName);
     RemoveUseless(General_Encoded_Hardware_Model);
 
-    // Remove company legal suffixes and rename some company trademarks
-    auto RemoveLegal = [&](size_t Parameter) {
-        bool DoAgain;
-        do {
-            DoAgain = false;
-            const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
-            if (CompanyName.empty()) {
-                return;
-            }
-            auto CompanyNameU = CompanyName;
-            CompanyNameU=Text_UpperCase_SameSize(CompanyNameU);
-            for (const auto& CompanySuffix : NewlineRange(CompanySuffixes)) {
-                auto len = CompanySuffix.size();
-                auto CompanySuffixU = string(CompanySuffix.data(), len);
-                len++;
-                if (len < CompanyNameU.size() - 1
-                    && (CompanyNameU[CompanyNameU.size() - len] == ' '
-                        || CompanyNameU[CompanyNameU.size() - len] == ','
-                        || CompanyNameU[CompanyNameU.size() - len] == '_'
-                        || CompanyNameU[CompanyNameU.size() - len] == '-')
-                    && CompanyNameU.find(CompanySuffixU, CompanyNameU.size() - len) != string::npos) {
-                    if (len < CompanyName.size() && CompanyName[CompanyName.size() - (len + 1)] == ',') {
-                        len++;
-                    }
-                    Replace(Parameter, CompanyName.substr(0, CompanyName.size() - len));
-                    DoAgain = true;
-                    break;
-                }
-                if (CompanyNameU == CompanySuffixU) {
-                    Clear(Stream_General, StreamPos, Parameter);
-                }
-            }
-        } while (DoAgain);
-
-        {
-            const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
-            auto CompanyNameU = CompanyName;
-            CompanyNameU=Text_UpperCase_SameSize(CompanyNameU);
-            if (CompanyNameU.size() > 8
-                && CompanyNameU[0] == '('
-                && CompanyNameU[1] == 'C'
-                && CompanyNameU[2] == ')'
-                && CompanyNameU[3] == ' '
-                && IsAsciiDigit(CompanyNameU[4])
-                && IsAsciiDigit(CompanyNameU[5])
-                && IsAsciiDigit(CompanyNameU[6])
-                && IsAsciiDigit(CompanyNameU[7])
-                && CompanyNameU[8] == ' ') {
-                Replace(Parameter, CompanyName.substr(9));
-            }
+    auto Set = [&](size_t Parameter, const string& Value) {
+        if (Value.empty()) {
+            Clear(Stream_General, StreamPos, Parameter);
         }
-
-        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
-        auto CompanyNameU = CompanyName;
-        CompanyNameU=Text_UpperCase_SameSize(CompanyNameU);
-        auto Result = Find_Replacement(CompanyNames_Replace, CompanyNameU);
-        if (Result.data()) {
-            Fill(Stream_General, StreamPos, Parameter, Result.data(), Result.size(), true, true);
+        else if (Value != Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8()) {
+            Replace(Parameter, Value);
         }
     };
-    RemoveLegal(General_Encoded_Hardware_CompanyName);
-    RemoveLegal(General_Encoded_Library_CompanyName);
-    RemoveLegal(General_Encoded_Application_CompanyName);
-    auto General_StreamPos_Count = Count_Get(Stream_General, StreamPos);
-    for (size_t i = MediaInfoLib::Config.Info_Get(Stream_General).size(); i < General_StreamPos_Count; i++) { // Not a predefined field
-        const auto Name = Retrieve(Stream_General, StreamPos, i, Info_Name).To_UTF8();
-        if (Name == "LensMake") {
-            RemoveLegal(i);
+
+    // Brand at the beginning of the software (e.g. "Pentax 645Z Ver. 1.00" for "PENTAX 645Z Ver. 1.00"), its owner is the company of the hardware if there is no other information
+    for (const auto Parameter : { General_Encoded_Application, General_Encoded_Library }) {
+        company Company;
+        auto Value = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
+        Company_Move(Company, Value, false);
+        if (!Company.Brand.empty()) {
+            Set(Parameter, Value);
+            if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName)) {
+                Set(General_Encoded_Hardware_CompanyName, Company.Name);
+            }
+        }
+    }
+
+    // Company of the hardware
+    company Hardware;
+    {
+        auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+        auto Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
+        Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8(), &Model);
+
+        // Model written with the company (e.g. "hp photosmart 120"), or version if there is already a model
+        if (Model.empty()) {
+            Model = Hardware.Model;
+        }
+        else if (!Hardware.Model.empty() && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Hardware_Version)) {
+            Fill(Stream_General, StreamPos, General_Encoded_Hardware_Version, Hardware.Model);
+        }
+
+        // Company written with the model
+        const auto Hardware_Name = Hardware.IsKnown ? string() : Hardware.Name;
+        const auto HasModel = !Model.empty();
+        Company_Move(Hardware, Model, true);
+        if (HasModel && Model.empty()) {
+            Model = Hardware_Name; // Inverted (e.g. "KU580" and "LG Innotek")
+        }
+        Company_Move(Hardware, Name, true);
+
+        // Company from the series of the model, if there is no company or if it is a reference (e.g. "ES.M550" and "SPH-M550")
+        if (!Hardware.IsKnown && (Hardware.Name.empty() || Hardware.Name.find_first_of("0123456789") != string::npos)) {
+            size_t Count = 0;
+            const auto Line = Company_Find(Company_Words(Model), Count, true);
+            if (Line != InfoTable::Unknown) {
+                Hardware.Name = MediaInfoLib::Config.Company_Get().Text(Line, Company_Name);
+                Hardware.IsKnown = true;
+            }
+        }
+
+        Company_AddBrand(Hardware, Name.empty() ? Model : Name);
+        Set(General_Encoded_Hardware_CompanyName, Hardware.Name);
+        Set(General_Encoded_Hardware_Model, Model);
+        Set(General_Encoded_Hardware_Name, Name);
+    }
+
+    // Company of the lens
+    {
+        const auto LensMake = Retrieve_Value(Stream_General, StreamPos, "LensMake").To_UTF8();
+        const auto Company = Company_FromField(LensMake);
+        if (Company.Name != LensMake) {
+            Clear(Stream_General, StreamPos, "LensMake");
+            Fill(Stream_General, StreamPos, "LensMake", Company.Name);
+        }
+        const auto LensModel = Retrieve_Value(Stream_General, StreamPos, "LensModel").To_UTF8();
+        auto LensModel_New = LensModel;
+        Company_AddBrand(Company, LensModel_New);
+        if (LensModel_New != LensModel) {
+            Fill(Stream_General, StreamPos, "LensModel", LensModel_New, true);
         }
     }
 
@@ -4006,74 +4037,16 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     MoveVersion(General_Encoded_Application_Name, General_Encoded_Application_Version, 0);
     MoveVersion(General_Encoded_Application, General_Encoded_Application_Version, General_Encoded_Application_Name);
 
-    // Move company name found in name field
-    auto MoveCompanyName = [&](size_t Parameter_Search, size_t Parameter_CompanyName) {
-        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
-        const auto& Search = Retrieve_Value(Stream_General, StreamPos, Parameter_Search).To_UTF8();
-
-        auto CompanyNameU = CompanyName;
-        auto SearchU = Search;
-        CompanyNameU=Text_UpperCase_SameSize(CompanyNameU);
-        SearchU=Text_UpperCase_SameSize(SearchU);
-        if (!CompanyNameU.empty() && SearchU.size() > CompanyNameU .size() && SearchU[CompanyNameU.size()] == ' ' && SearchU.rfind(CompanyNameU, 0) == 0) {
-            Fill(Stream_General, StreamPos, Parameter_Search, Search.substr(CompanyName.size() + 1), true);
-        }
-        else {
-            for (const auto& ToSearch : NewlineRange(CompanyNames)) {
-                if (SearchU.rfind(ToSearch.data(), 0, ToSearch.size()) == 0) {
-                    const auto ToSearch_Len = ToSearch.size();
-                    if (SearchU.size() > ToSearch_Len
-                        && (SearchU[ToSearch_Len] == ' '
-                        || SearchU[ToSearch_Len] == '_')) {
-                        auto CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8();
-                        CompanyName=Text_UpperCase_SameSize(CompanyName);
-                        auto CompanyName2 = string(Search.substr(0, ToSearch_Len));
-                        CompanyName2=Text_UpperCase_SameSize(CompanyName2);
-                        if (CompanyName2 != CompanyName) {
-                            Fill(Stream_General, StreamPos, Parameter_CompanyName, Search.substr(0, ToSearch_Len));
-                        }
-                        Fill(Stream_General, StreamPos, Parameter_Search, Search.substr(ToSearch_Len + 1), true);
-                        break;
-                    }
-                    if (!SearchU.compare(0, SearchU.size(), ToSearch.data(), ToSearch.size())) {
-                        Fill(Stream_General, StreamPos, Parameter_CompanyName, Search);
-                        Clear(Stream_General, StreamPos, Parameter_Search);
-                    }
-                }
-            }
-        }
+    // Companies of the software
+    auto MoveCompanyName = [&](size_t Parameter_CompanyName, size_t Parameter_Name) {
+        auto Company = Company_FromField(Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8());
+        auto Name = Retrieve_Value(Stream_General, StreamPos, Parameter_Name).To_UTF8();
+        Company_Move(Company, Name, false);
+        Set(Parameter_CompanyName, Company.Name);
+        Set(Parameter_Name, Name);
     };
-    MoveCompanyName(General_Encoded_Hardware_Model, General_Encoded_Hardware_CompanyName);
-    MoveCompanyName(General_Encoded_Library_Name, General_Encoded_Library_CompanyName);
-    MoveCompanyName(General_Encoded_Application_Name, General_Encoded_Application_CompanyName);
-
-    // Remove capitalization
-    auto RemoveCapitalization = [&](size_t Parameter) {
-        const auto& CompanyName = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
-        if (CompanyName.size() < 2) {
-            return;
-        }
-        auto CompanyNameU = CompanyName;
-        CompanyNameU=Text_UpperCase_SameSize(CompanyNameU);
-        for (const auto& ToSearch : NewlineRange(CompanyNames)) {
-            if (CompanyNameU.size() > 3 && !CompanyNameU.compare(0, CompanyNameU.size(), ToSearch.data(), ToSearch.size())) {
-                auto Result = Find_Replacement(CompanyNames_Replace, CompanyNameU);
-                if (Result.data()) {
-                    break;
-                }
-                for (size_t i = 1; i < CompanyName.size(); i++) {
-                    auto& Letter = CompanyNameU[i];
-                    if (Letter >= 'A' && Letter <= 'Z') {
-                        CompanyNameU[i] += 'a' - 'A';
-                    }
-                }
-                Fill(Stream_General, StreamPos, Parameter, CompanyNameU, true, true);
-            }
-        }
-    };
-    RemoveCapitalization(General_Encoded_Hardware_CompanyName);
-    RemoveCapitalization(General_Encoded_Library_CompanyName);
-    RemoveCapitalization(General_Encoded_Application_CompanyName);
+    MoveCompanyName(General_Encoded_Library_CompanyName, General_Encoded_Library_Name);
+    MoveCompanyName(General_Encoded_Application_CompanyName, General_Encoded_Application_Name);
 
     // Model is sometimes the actual name
     auto ModelToName = [&](size_t Parameter_CompanyName, size_t Parameter_Model, size_t Parameter_Name) {
@@ -4141,16 +4114,6 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     };
     FillModelName(General_Encoded_Hardware_CompanyName, General_Encoded_Hardware_Model, General_Encoded_Hardware_Name);
 
-    // Brand of a product of a licensee, e.g. "Polaroid" for "DS GLOBAL"
-    {
-        const auto CompanyName = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8();
-        const auto Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
-        if (CompanyName == "DS GLOBAL" && Name.rfind("Polaroid ", 0) == 0) {
-            Fill(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName, Name.substr(0, 8), true, true);
-            Fill(Stream_General, StreamPos, General_Encoded_Hardware_Name, Name.substr(9), true, true);
-        }
-    }
-
     // Attempt to derive Samsung Galaxy model number
     auto DetermineModel = [&](size_t Parameter_CompanyName, size_t Parameter_Application, size_t Parameter_Model) {
         if (!Retrieve_IsEmpty(Stream_General, StreamPos, Parameter_Model))
@@ -4201,7 +4164,10 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
                 ApplicationU=Text_UpperCase_SameSize(ApplicationU);
                 if (ApplicationU.size() > CompanyNameU.size() && ApplicationU[CompanyNameU.size()] == ' ' && ApplicationU.rfind(CompanyNameU, 0) == 0) {
                     Fill(Stream_General, StreamPos, Parameter_CompanyName, CompanyName);
-                    Fill(Stream_General, StreamPos, Parameter_Name, Application.substr(CompanyName.size() + 1), true);
+                    const auto Name = Application.substr(CompanyName.size() + 1);
+                    const auto Words = Company_Words(Name);
+                    const auto IsCompanyOnly = all_of(Words.begin(), Words.end(), [](const company_word& Word) { return Word.IsSuffix; }); // E.g. "LG Electronics Inc."
+                    Set(Parameter_Name, IsCompanyOnly ? string() : Name);
                     if (!CheckName) {
                         Clear(Stream_General, StreamPos, Parameter);
                     }
@@ -4245,23 +4211,21 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         CopyName(General_Encoded_Hardware_Name, General_Encoded_Application_Name, General_Encoded_Hardware_Name);
         CopyName(General_Encoded_Hardware_Model, General_Encoded_Application_Name, General_Encoded_Hardware_Model);
     }
-    if (Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8().rfind("Pentax ", 0) == 0) {
-        const string Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
-        const string Application_Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
-        if (!Application_Name.empty()) {
-            // From the camera company: the firmware (named as the model, with or without "Pentax "), the Pentax software, and the software of a picture not modified after its recording; not other software (e.g. an editor)
-            const auto IsFirmware = Application_Name == Model || Application_Name == Model.substr(7);
-            const auto IsPentaxSoftware = Application_Name.rfind("Pentax ", 0) == 0;
-            const Variant Encoded_Date=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Date);
-            const auto IsNotModified = !Encoded_Date.empty() && Encoded_Date == Retrieve_Value(Stream_General, StreamPos, General_Recorded_Date).To_UTF8();
-            if ((IsFirmware || IsPentaxSoftware || IsNotModified) && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
-            }
-            if (Application_Name == Model.substr(7)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_Name, Model, true);
+    if (!Hardware.Brand.empty()) {
+        const auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+        const auto Application_Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
+        if (Model == Hardware.Brand + ' ' + Application_Name) { // Firmware named as the model without its brand
+            Set(General_Encoded_Application_Name, Model);
+        }
+        else if (Hardware.Brand == "Pentax" && !Application_Name.empty() && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
+            // Also from the company of the camera: the software of a picture not modified after its recording; not other software (e.g. an editor)
+            const auto Encoded_Date = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Date);
+            if (!Encoded_Date.empty() && Encoded_Date == Retrieve_Value(Stream_General, StreamPos, General_Recorded_Date).To_UTF8()) {
+                Set(General_Encoded_Application_CompanyName, Hardware.Name);
             }
         }
     }
+
 
     // Copy company name from other sources
     auto CopyCompanyName = [&](size_t Parameter_CompanyName_Source, size_t Parameter_CompanyName_Dest, size_t Parameter_Name_Source, size_t Parameter_Name_Dest) {
@@ -4359,10 +4323,10 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     // (same company and same version, e.g. "OPENCUBE MxfTk 2.4" for "OpenCube MXFTk 2.4", "AmberFin MXF Express 1.3" for a library 1.3.0.5.1 of AmberFin;
     // not the same name, as the firmware of a camera is often named as the camera)
     {
-        const auto Hardware_CompanyName = CompanyWords(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8());
+        const auto Hardware_CompanyName = Company_Compare(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8());
         if (!Hardware_CompanyName.empty()) {
             auto IsSameCompany = [&](size_t Parameter) {
-                return CompanyWords(Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8()) == Hardware_CompanyName;
+                return Company_Compare(Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8()) == Hardware_CompanyName;
             };
             auto IsSameVersion = [&](size_t Parameter) {
                 // The hardware version is the start of the software version, with whole components, e.g. "1.3" in "1.3.0.5.1" but not in "1.30"
@@ -4403,20 +4367,9 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         const auto& Model = Retrieve_Value(Stream_General, StreamPos, Parameter_Model).To_UTF8();
         const auto& Version = Retrieve_Value(Stream_General, StreamPos, Parameter_Version).To_UTF8();
 
-        auto Value = CompanyName;
-        if (!Name.empty() && !Value.empty()) {
-            Value += ' ';
-        }
-        Value += Name;
-        if (HasModel && !Model.empty())
-        {
-            if (!Value.empty())
-                Value += ' ';
-            if (!Name.empty())
-                Value += '(';
-            Value += Model;
-            if (!Name.empty())
-                Value += ')';
+        auto Value = Company_Display(CompanyName, HasModel && Name.empty() ? Model : Name);
+        if (HasModel && !Name.empty() && !Model.empty()) {
+            Value += " (" + Model + ')';
         }
         if (!Value.empty() && !Version.empty()) {
             Value += ' ';

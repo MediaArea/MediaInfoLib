@@ -288,6 +288,8 @@ public :
 
           std::string Library_Get (infolibrary_format_t Format, const std::string &Value, infolibrary_t KindOfLibraryInfo=InfoLibrary_Version);
 
+    const InfoTable &Company_Get (); //Names of companies as written in files;name to display, empty if it is not a company;brand to keep in the model;use, see File__Analyze_Streams_Finish.cpp
+
           std::string Iso639_1_Get (const std::string &Value);
           std::string Iso639_2_Get (const std::string &Value);
           std::string Iso639_Find (const std::string &Value);
@@ -581,6 +583,7 @@ private :
     InfoTable       Library[InfoLibrary_Format_Max];
     InfoTable       Iso639_1;
     InfoTable       Iso639_2;
+    InfoTable       Company;
     text_table      Info[Stream_Max]; //General info
     std::atomic<bool> Info_IsLoaded[Stream_Max]; //Info can be read without lock
     std::vector<int16u> Info_Index[Stream_Max]; //Hash table of the names in Info, content is the position in Info
