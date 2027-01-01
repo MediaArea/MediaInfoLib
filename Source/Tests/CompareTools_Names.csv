@@ -1,0 +1,445 @@
+Tool;Field;Name;MediaInfo
+# The first line with the name is used, a line is not needed if only the case or the punctuation is different
+
+# Containers
+FFmpeg;Format;aac;AAC|ADTS|ADIF|USAC|ER AAC *
+FFmpeg;Format;act|wav;Wave
+FFmpeg;Format;ape;Monkey's Audio
+FFmpeg;Format;apng;APNG|PNG
+FFmpeg;Format;asf;Windows Media
+FFmpeg;Format;ass;ASS|SSA
+FFmpeg;Format;avi;AVI|DivX|AMV
+FFmpeg;Format;bmp_pipe;Bitmap
+FFmpeg;Format;cavsvideo;AVS Video
+FFmpeg;Format;dds_pipe;DDS
+FFmpeg;Format;dnxhd;VC-3
+FFmpeg;Format;dpx_pipe;DPX
+FFmpeg;Format;dtshd;DTS
+FFmpeg;Format;exr_pipe;EXR
+FFmpeg;Format;flv;Flash Video
+FFmpeg;Format;h264;AVC
+FFmpeg;Format;iff;DSDIFF|AIFF
+FFmpeg;Format;image2;JPEG|JPEG-LS|TGA|JPEG XL
+FFmpeg;Format;imf;IMF CPL|IMF AM
+FFmpeg;Format;j2k_pipe;JPEG 2000
+FFmpeg;Format;jpeg_mpf|jpeg_pipe|mxg;JPEG
+FFmpeg;Format;jpegls_pipe;JPEG-LS
+FFmpeg;Format;jpegxl_anim;JPEG XL
+FFmpeg;Format;jpegxl_pipe;JPEG XL*
+FFmpeg;Format;m4v;MPEG-4 Visual
+FFmpeg;Format;matroska,webm;Matroska|WebM
+FFmpeg;Format;mov,mp4,m4a,3gp,3g2,mj2;MP4|QuickTime|HEIF|Motion JPEG 2000
+FFmpeg;Format;mp3;MPEG Audio
+FFmpeg;Format;mpc;Musepack SV7
+FFmpeg;Format;mpc8;Musepack SV8
+FFmpeg;Format;mpeg;MPEG-PS
+FFmpeg;Format;mpegts;MPEG-TS|BDAV
+FFmpeg;Format;mv;Silicon Graphics movie
+FFmpeg;Format;obu;AV1
+FFmpeg;Format;oma;OpenMG
+FFmpeg;Format;pcx_pipe;PCX
+FFmpeg;Format;png_pipe;PNG
+FFmpeg;Format;psd_pipe;PSD
+FFmpeg;Format;qcp;QLCM
+FFmpeg;Format;rka;RK Audio
+FFmpeg;Format;rm;RealMedia
+FFmpeg;Format;s337m;SMPTE ST 337
+FFmpeg;Format;shn;Shorten
+FFmpeg;Format;srt;SubRip
+FFmpeg;Format;tiff_pipe;TIFF|DNG|NEF|ARW|NRW
+FFmpeg;Format;truehd;MLP FBA|TrueHD
+FFmpeg;Format;vqf;TwinVQ
+FFmpeg;Format;w64;Wave64
+FFmpeg;Format;webp_anim;WebP|VP8|VP8L
+FFmpeg;Format;webp_pipe;WebP
+FFmpeg;Format;wv;WavPack
+# Video
+FFmpeg;Format;012v|aura|aura2|cljr|cyuv|frwu|v210|v410;YUV
+FFmpeg;Format;8bps;RGB|RLE
+FFmpeg;Format;aasc|msrle|qtrle;RLE
+FFmpeg;Format;avrn|mjpeg|mjpegb|mxpeg|smvjpeg;JPEG
+FFmpeg;Format;cavs;AVS Video
+FFmpeg;Format;cfhd;CineForm
+FFmpeg;Format;cllc;Canopus Lossless
+FFmpeg;Format;cscd;CamStudio
+FFmpeg;Format;dnxuc;DNxUncompressed
+FFmpeg;Format;dvvideo;DV
+FFmpeg;Format;ffvhuff;HuffYUV
+FFmpeg;Format;flic;FLIC|FLC|FLI
+FFmpeg;Format;flv1;Sorenson Spark
+FFmpeg;Format;g2m;GoToMeeting*|G2M4
+FFmpeg;Format;hap;Hap*
+FFmpeg;Format;hq_hqa;Canopus HQ|Canopus HQA
+FFmpeg;Format;hqx;Canopus HQX
+FFmpeg;Format;indeo2;Intel Video 2.1
+FFmpeg;Format;kmvc;Karl
+FFmpeg;Format;lead;Lead Video
+FFmpeg;Format;lscr;Lead Screen capture
+FFmpeg;Format;mpeg1video;MPEG Video
+FFmpeg;Format;mpeg2video;MPEG Video|ATI Video 2
+FFmpeg;Format;mpeg4|msmpeg4v1|msmpeg4v2|msmpeg4v3;MPEG-4 Visual
+FFmpeg;Format;mss1;Screen Video
+FFmpeg;Format;mss2;Windows Media
+FFmpeg;Format;msvideo1;MS Video
+FFmpeg;Format;mszh;AVImszh
+FFmpeg;Format;qdraw;QuickDraw
+FFmpeg;Format;qpeg;QPEG*
+FFmpeg;Format;r210;RGB
+FFmpeg;Format;rawvideo;RGB*|YUV*|Y|Raw|uncv
+FFmpeg;Format;rpza;Road Pizza
+FFmpeg;Format;rscc;RSCC|ISCC
+FFmpeg;Format;rv10;RealVideo 1
+FFmpeg;Format;rv20;RealVideo 2
+FFmpeg;Format;rv30;RealVideo 3
+FFmpeg;Format;rv40;RealVideo 4
+FFmpeg;Format;rv60;RealVideo 6
+FFmpeg;Format;sp5x;MegaCam|JPEG
+FFmpeg;Format;svq1;Sorenson 1
+FFmpeg;Format;svq3;Sorenson 3
+FFmpeg;Format;truemotion1;TrueMotion S
+FFmpeg;Format;truemotion2;Duck 2
+FFmpeg;Format;truemotion2rt;Duck TM RT2
+FFmpeg;Format;tscc;TechSmith
+FFmpeg;Format;tscc2;TechSmith 2
+FFmpeg;Format;ulti;Ultimotion
+FFmpeg;Format;utvideo;YUV*|RGB*|Ut Video
+FFmpeg;Format;vble;MarcFD VBLE
+FFmpeg;Format;vc1image|wmv3|wmv3image;VC-1
+FFmpeg;Format;vcr1;ATI Video 1
+FFmpeg;Format;vcr2;ATI Video 2
+FFmpeg;Format;vixl;VideoXL
+FFmpeg;Format;vmnc;Vmware
+FFmpeg;Format;vp6a;VP6|VP6A
+FFmpeg;Format;vp6f;VP6
+FFmpeg;Format;vqc;Vector 1
+FFmpeg;Format;wnv1;WinNov
+FFmpeg;Format;xan_wc4;Xan
+FFmpeg;Format;zlib;AVIzlib
+FFmpeg;Format;zmbv;Zip|ZMBV
+# Images: MediaInfo shows the compression as the format of the stream
+FFmpeg;Format;bmp|dds|targa|tiff;*
+FFmpeg;Format;webp;WebP|VP8|VP8L
+# Audio
+FFmpeg;Format;aac_latm;AAC|USAC|ER AAC *
+FFmpeg;Format;acelp_kelvin|sipr;ACELP
+FFmpeg;Format;adpcm_adx;ADX
+FFmpeg;Format;adpcm_g722;G.722
+FFmpeg;Format;amr_nb|amr_wb;AMR
+FFmpeg;Format;atrac3p;Atrac3plus|Atrac3
+FFmpeg;Format;avc;VP6|VP7
+FFmpeg;Format;cook;Cooker
+FFmpeg;Format;dts;DTS|DTS *
+FFmpeg;Format;eac3;E-AC-3|AC-3
+FFmpeg;Format;gsm|gsm_ms;GSM 6.10
+FFmpeg;Format;imc;Music Coder
+FFmpeg;Format;mp1|mp2;MPEG Audio
+FFmpeg;Format;mp4als;ALS
+FFmpeg;Format;msnsiren;Siren
+FFmpeg;Format;musepack7;Musepack SV7
+FFmpeg;Format;musepack8;Musepack SV8
+FFmpeg;Format;pcm_alaw|pcm_mulaw;ADPCM|PCM
+FFmpeg;Format;qdm2;Qdesign 2
+FFmpeg;Format;qdmc;QDesign 1|Qdesign 1
+FFmpeg;Format;ra_144;VSELP
+FFmpeg;Format;ra_288;G.728
+FFmpeg;Format;ralf;RealAudio Lossless
+FFmpeg;Format;adpcm_*;ADPCM
+FFmpeg;Format;dsd_*;DSD
+FFmpeg;Format;pcm_*|s302m;PCM
+FFmpeg;Format;wma*;WMA
+# Text
+FFmpeg;Format;arib_caption;ARIB STD B24/B37
+FFmpeg;Format;dvb_teletext;Teletext*
+FFmpeg;Format;dvd_subtitle;VobSub|RLE
+FFmpeg;Format;hdmv_pgs_subtitle;PGS
+FFmpeg;Format;mov_text;Timed Text
+FFmpeg;Format;subrip;SubRip|UTF-8
+FFmpeg;Format;text;UTF-8
+
+ExifTool;Format;3GP|3G2|CR3|M4A|M4V;MP4
+ExifTool;Format;AAC;ADTS
+ExifTool;Format;APE;Monkey's Audio
+ExifTool;Format;ASF|WMA|WMV;Windows Media
+ExifTool;Format;AVIF|HEIC|HEIFS|MIF3;HEIF
+ExifTool;Format;BMP;Bitmap
+ExifTool;Format;BTF|CR2|IIQ;TIFF
+ExifTool;Format;EIP|NUMBERS|ODS;ZIP
+ExifTool;Format;ELF executable|ELF shared library;ELF
+ExifTool;Format;Extended WEBP|WEBP (lossless);WebP
+ExifTool;Format;FLV;Flash Video
+ExifTool;Format;ISO;ISO 9660
+ExifTool;Format;J2C|JP2;JPEG 2000
+ExifTool;Format;JPEG;JPEG|JPEG-LS
+ExifTool;Format;JPS;JPEG
+ExifTool;Format;JXL|JXL Codestream;JPEG XL
+ExifTool;Format;M2T;MPEG-TS
+ExifTool;Format;M2TS;BDAV|MPEG-TS
+ExifTool;Format;M2V;MPEG Video
+ExifTool;Format;Mach-O dynamic link library|Mach-O executable;Mach-O
+ExifTool;Format;Mach-O static library;Static library
+ExifTool;Format;MKA;Matroska|WebM
+ExifTool;Format;MKS|MKV;Matroska
+ExifTool;Format;MOV;QuickTime
+ExifTool;Format;MP3;MPEG Audio
+ExifTool;Format;MP4;MP4|QuickTime
+ExifTool;Format;MPC;Musepack SV7|Musepack SV8
+ExifTool;Format;MPEG;MPEG-PS|MPEG Video|MPEG-4 Visual|AVS Video
+ExifTool;Format;NEF;TIFF|NEF
+ExifTool;Format;OGV|OPUS;Ogg
+ExifTool;Format;RA|RAM|RM|RMVB;RealMedia
+ExifTool;Format;RIFF;QLCM|AMV
+ExifTool;Format;SWF;ShockWave
+ExifTool;Format;TXT;SAMI|SCC|SubRip|WebVTT
+ExifTool;Format;URL;ASS|SSA
+ExifTool;Format;VOB;MPEG-PS
+ExifTool;Format;WAV;Wave
+ExifTool;Format;Win32 EXE;MZ
+ExifTool;Format;WV;WavPack
+ExifTool;Format;XML;IMF *|DCP *
+
+# AVC
+FFmpeg;Format_Profile;high;High|Progressive High*|Stereo High*|Multiview High*
+# AVS Video
+FFmpeg;Format_Profile;jizhun;Base
+# HEVC
+FFmpeg;Format_Profile;main;Main|Multiview Main*|MP
+FFmpeg;Format_Profile;main 10;Main 10|Multiview Main 10*
+FFmpeg;Format_Profile;rext;Main 4:*|Main 12*|Main 16*|Main Intra*|Monochrome*|High Throughput 4:4:4 16*
+FFmpeg;Format_Profile;main still picture;Main Still
+# JPEG 2000
+FFmpeg;Format_Profile;jpeg 2000 codestream restriction 0;Profile-0
+FFmpeg;Format_Profile;jpeg 2000 codestream restriction 1;Profile-1
+FFmpeg;Format_Profile;jpeg 2000 digital cinema 2k;D-Cinema 2k
+FFmpeg;Format_Profile;jpeg 2000 digital cinema 4k;D-Cinema 4k
+# MPEG-4 Visual
+FFmpeg;Format_Profile;simple profile;Simple
+FFmpeg;Format_Profile;advanced simple profile;Advanced Simple
+# ProRes
+FFmpeg;Format_Profile;proxy;422 Proxy
+FFmpeg;Format_Profile;lt;422 LT
+FFmpeg;Format_Profile;standard;422
+FFmpeg;Format_Profile;hq;422 HQ
+FFmpeg;Format_Profile;xq;4444 XQ
+# VP9
+FFmpeg;Format_Profile;profile 0;0
+FFmpeg;Format_Profile;profile 1;1
+FFmpeg;Format_Profile;profile 2;2
+FFmpeg;Format_Profile;profile 3;3
+
+# VC-3, its profile is for the kind of bitstream
+FFmpeg;Format_Commercial;dnxhd;DNxHD*
+
+# AAC
+FFmpeg;Format_AdditionalFeatures;he-aac;* SBR
+FFmpeg;Format_AdditionalFeatures;he-aacv2;* SBR PS
+FFmpeg;Format_AdditionalFeatures;ld|eld|xhe-aac;*
+# DTS
+FFmpeg;Format_AdditionalFeatures;dts;-
+FFmpeg;Format_AdditionalFeatures;dts 96/24;x96
+FFmpeg;Format_AdditionalFeatures;dts-es;ES*
+FFmpeg;Format_AdditionalFeatures;dts-hd hra;*XBR*|*XXCH*|*X96*
+FFmpeg;Format_AdditionalFeatures;dts-hd ma;*XLL*
+FFmpeg;Format_AdditionalFeatures;dts-hd ma + dts:x;*XLL X*
+# E-AC-3 and TrueHD
+FFmpeg;Format_AdditionalFeatures;dolby digital plus + dolby atmos;JOC*|Dep JOC*
+FFmpeg;Format_AdditionalFeatures;dolby truehd + dolby atmos;*16-ch*
+
+FFmpeg;ScanType;Interlaced;Interlaced|MBAFF
+
+# Names of PSD
+FFmpeg;ColorSpace;RGB;RGB|Indexed
+FFmpeg;ColorSpace;Y;Y|Grayscale|Bitmap|Duotone
+FFmpeg;ColorSpace;YA;YA|Grayscale
+
+FFmpeg;colour_range;tv;Limited
+FFmpeg;colour_range;pc;Full
+
+FFmpeg;colour_primaries;bt709;BT.709|SMPTE 274M
+FFmpeg;colour_primaries;bt470m;BT.470 System M
+FFmpeg;colour_primaries;bt470bg;BT.601 PAL
+FFmpeg;colour_primaries;smpte170m;BT.601 NTSC
+FFmpeg;colour_primaries;film;Generic film
+FFmpeg;colour_primaries;smpte428;XYZ
+FFmpeg;colour_primaries;smpte431;DCI P3
+FFmpeg;colour_primaries;smpte432;Display P3
+FFmpeg;colour_primaries;ebu3213;EBU Tech 3213
+
+FFmpeg;transfer_characteristics;bt470m|gamma22;BT.470 System M
+FFmpeg;transfer_characteristics;bt470bg|gamma28;BT.470 System B/G
+FFmpeg;transfer_characteristics;smpte170m;BT.601
+FFmpeg;transfer_characteristics;log100;Logarithmic (100:1)
+FFmpeg;transfer_characteristics;log316;Logarithmic (316.22777:1)
+FFmpeg;transfer_characteristics;iec61966-2-4;xvYCC
+FFmpeg;transfer_characteristics;bt1361e;BT.1361
+FFmpeg;transfer_characteristics;iec61966-2-1;sRGB/sYCC
+FFmpeg;transfer_characteristics;bt2020-10;BT.2020 (10-bit)
+FFmpeg;transfer_characteristics;bt2020-12;BT.2020 (12-bit)
+FFmpeg;transfer_characteristics;smpte2084;PQ
+FFmpeg;transfer_characteristics;smpte428;SMPTE 428M
+FFmpeg;transfer_characteristics;arib-std-b67;HLG
+
+FFmpeg;matrix_coefficients;gbr;Identity
+FFmpeg;matrix_coefficients;fcc;FCC 73.682
+FFmpeg;matrix_coefficients;bt470bg;BT.470 System B/G|BT.601
+FFmpeg;matrix_coefficients;smpte170m;BT.601|BT.470 System B/G
+FFmpeg;matrix_coefficients;bt2020nc;BT.2020 non-constant
+FFmpeg;matrix_coefficients;bt2020c;BT.2020 constant
+FFmpeg;matrix_coefficients;smpte2085;Y'D'zD'x
+FFmpeg;matrix_coefficients;chroma-derived-nc;Chromaticity-derived non-constant
+FFmpeg;matrix_coefficients;chroma-derived-c;Chromaticity-derived constant
+
+FFmpeg;ChromaSubsampling_Position;left;Type 0
+FFmpeg;ChromaSubsampling_Position;center;Type 1
+FFmpeg;ChromaSubsampling_Position;topleft;Type 2
+FFmpeg;ChromaSubsampling_Position;top;Type 3
+FFmpeg;ChromaSubsampling_Position;bottomleft;Type 4
+FFmpeg;ChromaSubsampling_Position;bottom;Type 5
+
+ExifTool;InternetMediaType;application/octet-stream|application/unknown;-|*
+ExifTool;InternetMediaType;application/vnd.adobe.photoshop;image/psd
+ExifTool;InternetMediaType;application/vnd.oasis.opendocument.spreadsheet|application/x-captureone|application/x-iwork-numbers-sffnumbers;application/zip
+ExifTool;InternetMediaType;application/vnd.rn-realmedia-vbr|audio/x-pn-realaudio|audio/x-ralf-mpeg4-generic|video/x-pn-realvideo;application/vnd.rn-realmedia
+ExifTool;InternetMediaType;application/x-gzip;application/gzip
+ExifTool;InternetMediaType;application/x-matroska|video/x-matroska;video/matroska
+ExifTool;InternetMediaType;application/x-shockwave-flash;application/x-shockwave
+ExifTool;InternetMediaType;audio/x-matroska;audio/matroska|audio/webm
+ExifTool;InternetMediaType;audio/x-wav;audio/vnd.wave
+ExifTool;InternetMediaType;image/heif;image/heif|image/heic
+ExifTool;InternetMediaType;image/jpeg;image/jpeg|image/jls
+ExifTool;InternetMediaType;image/x-canon-cr2|image/x-nikon-nef|image/x-raw|image/x-tiff-big;image/tiff
+ExifTool;InternetMediaType;image/x-canon-cr3;video/mp4
+ExifTool;InternetMediaType;image/x-dpx;image/dpx
+ExifTool;InternetMediaType;image/x-icon;image/vnd.microsoft.icon
+ExifTool;InternetMediaType;image/x-j2c;image/jp2
+ExifTool;InternetMediaType;image/x-jps;image/jpeg
+ExifTool;InternetMediaType;video/3gpp;video/3gpp|audio/3gpp
+ExifTool;InternetMediaType;video/mp4;video/mp4|audio/mp4
+ExifTool;InternetMediaType;video/mpeg;video/MP2P|video/MP2T|video/MPV
+ExifTool;InternetMediaType;video/x-dv;video/DV
+ExifTool;InternetMediaType;video/x-ms-asf;video/x-ms-wmv|audio/x-ms-wma
+ExifTool;InternetMediaType;video/x-msvideo;video/vnd.avi
+
+ExifTool;CodecID;avc1;avc1|7
+ExifTool;CodecID;mp4a;mp4a*
+ExifTool;CodecID;mp4v;mp4v*
+ExifTool;CodecID;a_aac;A_AAC*
+ExifTool;CodecID;msvc;CRAM|MSVC|VIXL
+ExifTool;CodecID;msVo;566F
+ExifTool;CodecID;qpeg;QPEG|Q1.0
+ExifTool;CodecID;rle;rle*|RLE|0x01000000
+
+# Names which are not the one of the company, a name with only the legal form in addition (e.g. "CASIO COMPUTER CO.,LTD.") is not needed here
+ExifTool;Encoded_Hardware_CompanyName;4113;Canon
+ExifTool;Encoded_Hardware_CompanyName;AgfaPhoto;Agfa
+ExifTool;Encoded_Hardware_CompanyName;Arashi Vision;Insta360
+ExifTool;Encoded_Hardware_CompanyName;Asahi Optical*|Caplio|PENTAX*;Ricoh
+ExifTool;Encoded_Hardware_CompanyName;Concord*|GrandTech*|JENIMAGE*|JENOPTIFIED;Jenoptik
+ExifTool;Encoded_Hardware_CompanyName;Creative*;Creative Labs
+ExifTool;Encoded_Hardware_CompanyName;DS GLOBAL|PLA100Z|WWL*;Polaroid
+ExifTool;Encoded_Hardware_CompanyName;FUJI PHOTO FILM*;Fujifilm
+ExifTool;Encoded_Hardware_CompanyName;GEDSC IMAGING*|General Imaging*;GE
+ExifTool;Encoded_Hardware_CompanyName;Hewlett*Packard*;HP
+ExifTool;Encoded_Hardware_CompanyName;HMD Global;Nokia
+ExifTool;Encoded_Hardware_CompanyName;HT;HTC
+ExifTool;Encoded_Hardware_CompanyName;JK Imaging*;Kodak
+ExifTool;Encoded_Hardware_CompanyName;Konica*|Minolta*;Konica Minolta
+ExifTool;Encoded_Hardware_CompanyName;KYE*;Genius
+ExifTool;Encoded_Hardware_CompanyName;LGE;LG
+ExifTool;Encoded_Hardware_CompanyName;Motorol;Motorola
+ExifTool;Encoded_Hardware_CompanyName;Noritsu;Noritsu Koki
+ExifTool;Encoded_Hardware_CompanyName;OM Digital Solutions;Olympus
+ExifTool;Encoded_Hardware_CompanyName;PRAKTICA;Pentacon
+ExifTool;Encoded_Hardware_CompanyName;Prometheus;Browning
+ExifTool;Encoded_Hardware_CompanyName;Research In Motion;BlackBerry
+ExifTool;Encoded_Hardware_CompanyName;SEMC;Sony Ericsson
+ExifTool;Encoded_Hardware_CompanyName;Victor;JVC
+ExifTool;Encoded_Hardware_CompanyName;ViviCam;Vivitar
+ExifTool;Encoded_Hardware_CompanyName;XIAOYI;Xiaomi
+# Not a name
+ExifTool;Encoded_Hardware_CompanyName;5.0M Digital Camera|7M 3X Digital Camera|CAMERA|DEFAULT|DigiCam|Digital|Digital Camera|DSC;-
+
+ExifTool;extra.LensMake;PENTAX*;Ricoh
+# The brand is added because the company is its owner
+ExifTool;extra.LensModel;0? STANDARD *;Pentax 0? STANDARD *
+
+# Name of the model in Europe instead of the one in America or in Japan
+ExifTool;Encoded_Hardware_Model;Canon EOS 8000D;EOS 760D
+ExifTool;Encoded_Hardware_Model;Canon EOS 9000D;EOS 77D
+ExifTool;Encoded_Hardware_Model;Canon EOS*Kiss*|Canon EOS*REBEL*;EOS *D
+ExifTool;Encoded_Hardware_Model;KODAK DC2?? ZOOM DIGITAL CAMERA (*);DC2?? Zoom (*)
+# Only the name of the company, shown as such
+ExifTool;Encoded_Hardware_Model;SONY|ZTE;-
+# Without the sign of the registered trademarks
+ExifTool;Encoded_Hardware_Model;Sidekick(R) 3;Sidekick 3
+ExifTool;Encoded_Application;RealProducer(R) *;RealProducer *
+
+# Numbers of ID3, or these numbers + 1 in MPEG-4
+ExifTool;Genre;18;Rock
+ExifTool;Genre;(18);Techno
+ExifTool;Genre;78;Rock & Roll
+ExifTool;Genre;255;-
+
+ExifTool;colour_primaries;1;BT.709
+ExifTool;colour_primaries;2;-
+ExifTool;colour_primaries;4;BT.470 System M
+ExifTool;colour_primaries;5;BT.601 PAL
+ExifTool;colour_primaries;6;BT.601 NTSC
+ExifTool;colour_primaries;7;SMPTE 240M
+ExifTool;colour_primaries;8;Generic film
+ExifTool;colour_primaries;9;BT.2020
+ExifTool;colour_primaries;10;XYZ
+ExifTool;colour_primaries;11;DCI P3
+ExifTool;colour_primaries;12;Display P3
+ExifTool;colour_primaries;22;EBU Tech 3213
+
+ExifTool;transfer_characteristics;1;BT.709
+ExifTool;transfer_characteristics;2;-
+ExifTool;transfer_characteristics;4;BT.470 System M
+ExifTool;transfer_characteristics;5;BT.470 System B/G
+ExifTool;transfer_characteristics;6;BT.601
+ExifTool;transfer_characteristics;7;SMPTE 240M
+ExifTool;transfer_characteristics;8;Linear
+ExifTool;transfer_characteristics;13;sRGB/sYCC
+ExifTool;transfer_characteristics;14;BT.2020 (10-bit)
+ExifTool;transfer_characteristics;15;BT.2020 (12-bit)
+ExifTool;transfer_characteristics;16;PQ
+ExifTool;transfer_characteristics;17;SMPTE 428M
+ExifTool;transfer_characteristics;18;HLG
+
+ExifTool;matrix_coefficients;0;Identity
+ExifTool;matrix_coefficients;1;BT.709
+ExifTool;matrix_coefficients;2;-
+ExifTool;matrix_coefficients;5;BT.470 System B/G
+ExifTool;matrix_coefficients;6;BT.601
+ExifTool;matrix_coefficients;7;SMPTE 240M
+ExifTool;matrix_coefficients;9;BT.2020 non-constant
+ExifTool;matrix_coefficients;10;BT.2020 constant
+
+# Channels: the surround ones are on the side or at the back
+FFmpeg;Channel;BC;Cb|Cs
+FFmpeg;Channel;BL|SL;Lb|Lrs|Ls|Lsr|Lss
+FFmpeg;Channel;BR|SR;Rb|Rrs|Rs|Rsr|Rss
+FFmpeg;Channel;DL;Lt
+FFmpeg;Channel;DR;Rt
+FFmpeg;Channel;FC;C|M
+FFmpeg;Channel;FL;L
+FFmpeg;Channel;FLC;Lc
+FFmpeg;Channel;FR;R
+FFmpeg;Channel;FRC;Rc
+FFmpeg;Channel;SDL;Lsd
+FFmpeg;Channel;SDR;Rsd
+FFmpeg;Channel;TBL;Lvs|Tbl
+FFmpeg;Channel;TBR;Rvs|Tbr
+FFmpeg;Channel;WL;Lw
+FFmpeg;Channel;WR;Rw
+
+# Horizontal and vertical sampling factors
+ExifTool;ChromaSubsampling;1 1;4:4:4
+ExifTool;ChromaSubsampling;1 2;4:4:0
+ExifTool;ChromaSubsampling;2 1;4:2:2
+ExifTool;ChromaSubsampling;2 2;4:2:0
+ExifTool;ChromaSubsampling;4 1;4:1:1
+ExifTool;ChromaSubsampling;4 2;4:1:0
+
+# Kind of image
+FFmpeg;Type;cover;*

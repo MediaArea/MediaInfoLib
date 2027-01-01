@@ -1,0 +1,301 @@
+File;Tool;Stream;Field;MediaInfo;Other;When;Tolerance;Reason
+
+# Formats
+
+# Contents without header
+*.amv2|*.BIN|*.dec|*.pcm|*.s16|*.sw|garbage.ac4|he_free.bit|license.txt;;;Format;-;;;;Content without header, or not valid: the detection by the other tool is wrong
+*.pmp|*.x3f;FFmpeg;;Format;-;mjpeg;;;FFmpeg shows only the JPEG images which are in this format
+;ExifTool;General;Format;-|ADTS|AMR|AVC|E-AC-3|IVF;MP3;;;ExifTool looks for the synchronization bytes of MPEG Audio in any content, the detection is wrong
+;ExifTool;General;Format;-|MPEG-4 Visual;ICO;;;ExifTool detects an icon from only 4 bytes, the detection is wrong
+
+# Several formats in the file
+mpegts-png-prefix*;;;Format;;;;;MPEG-TS packets with the signature of PNG: the file is valid for both formats, or only the first bytes are tested
+;FFmpeg;General;Format;H.263|JPEG|MPEG Video|MPEG-4 Visual|Wave;ea|iv8|lmlm4|mxg|nc|osq|pva|vivo;;;The container is not supported by MediaInfo, it shows the format which is found in it
+
+# Truncated or specific files
+tiff-not-mpegts|luckynight_cover.wv;;;Format;-;;;;The file is cut and has only the first bytes of its content
+EXT_A_ericsson_3.bit;;;Format;-;;;;The extensions of the parameter sets are the ones of a draft of HEVC, they are not valid and FFmpeg shows no size
+crew_cif.nal;;;Format;-;;;;AVC with the size of the units before the start codes, it is not a raw stream
+*.pcd|*.PCT|*.PIC|*.pfm|*.pict|*.ptx|*.xface;FFmpeg;;Format;-;image2;;;MediaInfo does not support this format, FFmpeg detects it only from the file name extension
+
+# Streams
+;ExifTool;;Stream;?*;-;;;ExifTool shows the characteristics of the file, not the list of its streams
+;FFmpeg;;Stream;?*;-;MuxingMode=?* & Type=-|Confidence|Depth|GainMap|Image|Thumbnail;;The stream is inside another one or in the metadata (e.g. captions, thumbnail, video of a motion photo), FFmpeg does not show it
+;FFmpeg;Image;Stream;?*;-;Type=Thumbnail;;FFmpeg shows only the main image
+MISB.ts|MISB2.ts|dvbsubtest_filter.ts|shanghai-522-dra.ts|sync-frames.ts;FFmpeg;;Stream;-;;;;The stream is in the program map table of MPEG-TS but it has no packet in the file, MediaInfo shows only the streams with content
+mpegts/pmtchange.ts;FFmpeg;;Stream;-;ac3;;;The program map table changes in the file, FFmpeg adds the streams of each version of the table even if they have no packet
+mpegts/loewe.ts;FFmpeg;;Stream;-;;;;The file is cut: it has only some packets of these streams, not enough for knowing their characteristics
+omneon_8.3.0.0_xdcam_startc_footer.mxf;FFmpeg;Audio;Stream|Format*|Channels|ChannelLayout|BitDepth|BitRate;;;;;Each pair of mono tracks carries a stream of Dolby E (SMPTE ST 337), MediaInfo shows its content instead of 2 tracks of PCM
+s302_*_DolbyE_*.ts;FFmpeg;Audio;;;;;;The PCM carries a stream of Dolby E (SMPTE ST 337), MediaInfo shows its content instead of PCM
+;FFmpeg;;Stream|Duration|OverallBitRate;-;;General.Format=AMV|Silicon Graphics movie|WTV;;MediaInfo only detects this format, it does not show its streams
+;FFmpeg;Audio;;-;;Format=Shorten;;MediaInfo only detects this format, it does not show its characteristics
+pcm_dvda-96k24bit.aob;FFmpeg;;Stream|Duration|OverallBitRate;-;;;;MediaInfo does not support the linear PCM of DVD-Audio, only the one of DVD-Video
+mxpeg/m1.mxg;FFmpeg;;Stream|FrameRate|FrameCount;-;;;;The container is not supported by MediaInfo, it shows only the first JPEG image
+Flash.flv;FFmpeg;;Stream;-;text;;;FFmpeg shows the script data (metadata) as a stream
+;ExifTool;;Stream;-;;General.Format=AVI|Flash Video;;ExifTool shows the flags of the header, the stream is not in the file or is not valid
+;FFmpeg;Image;Stream;ISO 21496-1 Gain map metadata|sato;;;;Derived image item, FFmpeg shows only the coded image items
+heif-conformance/C015.heic|heif-conformance/C021.heic;FFmpeg;Image;Stream|Format*|BitDepth|ChromaSubsampling|ColorSpace;-|HEVC|Image Overlay;;;;MediaInfo shows the overlay and its input images, FFmpeg shows only the input images which are used
+CanonRaw.cr2;FFmpeg;Image;;;;;;FFmpeg shows only the first image of the TIFF file, and with the format of the preview
+probe-format/codec-aac-late-psm;FFmpeg;;;;;;;The program stream map is after the first packets, FFmpeg uses only the stream identifiers and shows MPEG Audio
+
+# Formats of the streams
+;FFmpeg;Audio;Format*|BitDepth|BitRate*;*Voxware*|*PCM*|8|16|-;;General.Format=AVI & CodecID=61|62;;The codecs of Duck (DK3 and DK4) use format tags which are registered for other codecs
+wc4-xan/wc4*.avi;FFmpeg;Audio;Format|BitDepth;;;;;FFmpeg deduces the DPCM of Xan from the format of the video, the format tag is the one of PCM
+;FFmpeg;Audio;Format|Channels|ChannelLayout;;;Format=IAMF;;MediaInfo shows IAMF as the format of the whole presentation, FFmpeg shows each of its audio elements
+citrix/*.wav;FFmpeg;Audio;Format;DIGITAL;adpcm_citrix;;;The format tag 400 is registered for another codec
+act/REC0*.act;FFmpeg;Audio;;;;;;The Wave header indicates PCM, FFmpeg detects the format of the voice recorders by the size of the packets
+QuickTime.m4a;FFmpeg;Image;;-;;;;The covers have only some dummy bytes, FFmpeg shows the format of the box type
+mpeg4/mpeg4_sstp_dpcm.m4v;FFmpeg;Video;Format_Profile;-;;;;The profile is not in this stream (no visual object sequence), FFmpeg always shows this one for the Studio object types
+;FFmpeg;Text;Format_Profile;-;Profile A;Format=ARIB STD B24/B37;;MediaInfo handles only the captions with this profile, it does not show it
+
+# Not supported by MediaInfo
+;FFmpeg;General;Format;-;4xm|aa|adp|aea|alias_pix|alp|anm|apac|apc|apm|aqtitle|argo_asf|ast|avs|bethsoftvid|bfi|bfstm|bink|binka|bmv|brender_pix|brstm|c93|cdg|cdxl|cine|daud|dfa|dra|ds2|dsicin|dss|dxa|ea|ea_cdata|evc|film_cpk|fits|g722|g723_1|g728|gdv|hdr_pipe|hnm|hxvs|idcin|iff|ipmovie|iss|jacosub|jpegxs_pipe|jv|kvag|lcevc|lrc|microdvd|mlv|mm|moflex|mpl2|mpsub|msnwctcp|mtv|mvi|nistsphere|nuv|paf|pfm_pipe|pgm_pipe|pjs|pp_bnk|ppm_pipe|psxstr|qoa|realtext|redspark|rl2|roq|rpl|rsd|rw2_pipe|sacd|sgi_pipe|siff|smjpeg|smk|smush|sol|stl|subviewer|subviewer1|sunrast_pipe|sup|svg_pipe|thp|tiertexseq|tmv|tty|txd|vc1test|vmd|vobsub|voc|vplayer|wc3movie|wsaud|wsvqa|xa|xbm_pipe|xmv|xwma|yop;;;MediaInfo does not support this format
+;ExifTool;General;Format;-;AA|AAE|AFM|CRW|CSV|CZI|DFONT|DICOM|DJVU (multi-page)|DR4|DS2|DSS|EPS|FIT|FITS|FLIF|FPF|HDR|HTML|ICS|INDD|INX|ITC|JSON|LFP|LNK|MacOS|MIE|MIFF|MOBI|MOI|MRC|MRW|PCAPNG|PCD|PFA|PFB|PFM|PGF|PGM|PICT|PLIST|PMP|PPM|PPT|PSP|RAF|RAM|RAW|RIFF|RTF|RW2|SVG|TNEF|Torrent|TTF|TXT|URL|VCard|VRD|WPG|X3F|XCF|XISF|XML|XMP;;;MediaInfo does not support this format
+
+# Internet media types
+;ExifTool;;InternetMediaType;-|text/vtt;application/x-mswinurl|application/xml|text/plain;Format=ASS|SSA|IMF *|SAMI|SCC|SubRip|WebVTT;;ExifTool shows the type of any text or XML file, ASS and SSA being detected as an Internet shortcut
+;ExifTool;;InternetMediaType;-;application/x-iso9660-image|audio/x-monkeys-audio|audio/x-musepack|video/m2ts|video/x-ms-wtv|video/x-red-r3d;;;There is no registered type for this format
+;ExifTool;;InternetMediaType;-;video/mpeg;Format=AVS Video;;ExifTool reads AVS Video as MPEG Video because of the same start codes, its values are wrong
+
+# Tags and dates
+
+# Dates
+;FFmpeg;Video|Audio|Text;Encoded_Date;;;General.Format=MP4|QuickTime;;MediaInfo shows the date of the track header ('tkhd'), FFmpeg the one of the media header ('mdhd')
+;FFmpeg;General;Encoded_Date;-;1601-01-01*|1970-01-01*;General.Format=Windows Media;;The date is not set in the file, or is the origin of the dates of Unix
+wav/200828-005.wav;FFmpeg;;Encoded_Date;2020-08-28 13:36:19;13:36:19;;;FFmpeg shows only the time of the 'bext' chunk
+r3d/4MB-sample.r3d;ExifTool;;Recorded_Date;1990-12-27 04:29:58;;;;MediaInfo shows the date of the shot, which is also the one in the original file name
+Pentax.avi;ExifTool;;Recorded_Date;2009-10-27 12:14:34;2009:10:27 12:14:00;;;MediaInfo shows the date of the AVI header, the one of the private data of the camera has no seconds
+probe-format/roundup2015;ExifTool;;Recorded_Date;-;2070:01:01*;;;The date in the DV stream is not valid
+SamsungSM-C115.jpg;ExifTool;;Encoded_Date;2014-06-30 14:05:22+01:00;2014:01:04 09:38:45;;;MediaInfo shows the date of XMP, which is updated by the application which modified the image, ExifTool shows first the one of Exif
+
+# Applications and cameras
+;FFmpeg;Video;Encoded_Application;;;General.Format=Matroska|MP4|QuickTime;;MediaInfo shows the library indicated by the stream, FFmpeg the tag of the container or the name of the compressor
+audiomatch/tones_nero_*.m4a;FFmpeg|ExifTool;;Encoded_Application;-;Nero AAC codec / *;;;MediaInfo shows it as the library of the audio stream
+AAC.aac;ExifTool;;Encoded_Application;-;Lavc*;;;MediaInfo shows it as the library of the audio stream
+exif/embedded_small.mp3;FFmpeg;;Encoded_Application;LAME*;Lavf*;;;MediaInfo shows the encoder of the audio stream, FFmpeg the application which wrote the tags
+gapless/lame-split-delay.nut;FFmpeg;Audio;Encoded_Application;LAME*;Lavc*;;;MediaInfo shows the library indicated by the stream, FFmpeg the tag of the container
+Agfa_ePhotoCL30.jpg|CanonPowerShot600.jpg|CanonPowerShotA5.jpg|CanonPowerShotPro70.jpg|CasioQV-7000SX.jpg|CasioQVCI.jpg|FLIR_*.jpg|OlympusD?00L.jpg|OlympusD620L.jpg|QuickTime.mov|Reconyx*.jpg;ExifTool;;Recorded_Date|Encoded_Hardware_CompanyName|Encoded_Hardware_Model;-|2011-11-07 10:54:11|5/30/2007 *;;;;Private metadata of a camera manufacturer (e.g. maker notes, CIFF of Canon, APP12 of Agfa and Olympus), not supported by MediaInfo
+;ExifTool;;Encoded_Hardware_CompanyName;-|LG|Moultrie|Mustek|Samsung|Sony Ericsson;Corelogic|Digital MultiCam II|ES.M*|KU580|M6550B-*|MSM*|New_MSM|Q6065*|Telechips|WIA;;;The name of a chip, of a software or of the model is written instead of the one of the manufacturer, MediaInfo uses the one of the model if it is known
+LG_KU580.jpg;ExifTool;;Encoded_Hardware_Model;KU580;LG Innotek;;;The manufacturer and the model are inverted in the file
+RicohG800.jpg;ExifTool;;Encoded_Application;Adobe Photoshop Camera Raw 8.5;G800 Firmware;;;MediaInfo shows the last application of the history in XMP
+;ExifTool;;extra.LensModel;-;N/A;;;The lens is not known
+PhaseOne.iiq;ExifTool;;Encoded_Application|Width|Height;-|1;;;;"Private data of Phase One, not supported by MediaInfo; the image of the TIFF part is reduced to 1 pixel in this test file"
+MISB*.ts;ExifTool;;Recorded_Location;-;;;;Location in the KLV metadata of each frame (MISB ST 0601), not supported by MediaInfo
+
+# Title, artists, comments
+;ExifTool;;Encoded_Application|Encoded_Hardware_CompanyName|Performer|Comment;;????????? *ACD Systems|@????@|SKY*?*|?????~?N;;;Text in a local encoding which is not indicated (e.g. Windows-1251, EUC-KR, Shift JIS), not readable also with ExifTool
+;ExifTool;;Comment;-;A 462 427 *|A393599B*|PL *|none|User comments;;;Measures of the camera or default text, without a valid character code
+;ExifTool;;Comment;-;Unicode|††*;;;There are only spaces, after a character code which is not written in upper case or with the size of the ASCII ones
+AiptekDV3100.jpg|DoCoMoM702iG.jpg|KonicaKD-20M.jpg|KonicaRevioKD-100.jpg|LumicronLDC-4013.jpg;ExifTool;;Comment;;;;;The comment has a null character at the beginning or before other data, MediaInfo shows the text up to it
+KodakMiniVideoZm1.jpg|Rollei_dsx410.jpg;ExifTool;;Comment;;stman Kodak|02 13:09:23;;;The offset of the comment is the one of a part of another text
+MotorolaMilestone.jpg;ExifTool;;Comment;;;;;The comment is in UTF-8 with a byte order mark, ExifTool reads it as UTF-16
+NokiaN76.jpg;ExifTool;;Keywords;Альбом;;;;The text of IPTC is in UTF-8 without indication of the encoding, ExifTool reads it as ISO 8859-1
+LeicaQ3MONO.jpg;ExifTool;;Title;-;L1020049.JPG;;;It is the file name in the C2PA metadata, MediaInfo indicates only the presence of them
+;ExifTool;;Performer;-;DXG Digital Camera|LG Electronics*|Mobile SAGEM|PC Cam 9?0 Slim|Picasa|Polaroid;;;Name of the camera or of the application, MediaInfo does not show it as an artist
+;ExifTool;;Copyright;-;2020|Copyright 2008;;;There is no name of an owner, MediaInfo does not show it as a copyright
+Camera3MP-9?2.jpg;ExifTool;;Copyright;Digital CameraV*;;;;ExifTool shows what follows the null character as the copyright of the editor of the image, it is a part of another text
+chained-meta.ogg;FFmpeg;;Title;First Stream;Second Stream;;;The file has chained streams: MediaInfo shows the tags of the first one, FFmpeg the ones of the last one
+cover_art/*.wma;;;Album_Performer|Performer;;;;;MediaInfo shows the artist of the album (WM/AlbumArtist) as the performer and the contributing artists (Author) as the accompaniment
+QuickTime.mov;FFmpeg;General;Album|Comment|Composer|Genre|Performer;;"*;*";;;FFmpeg joins the values of the 2 lists of metadata of the file
+AIFF.aif;FFmpeg;;Performer;Phil Harvey;the artist;;;MediaInfo shows the chunk of AIFF, FFmpeg the ID3 tag
+mkv/hdr10tags-both.mkv;FFmpeg;General;Title|Description;;Edition *;;;FFmpeg shows the tags of the edition as the ones of the file
+gapless/gapless-itunes.mp3;ExifTool;;Comment;-;(iTunSMPB) *;;;Technical data of iTunes for the gapless playback, it is not a comment
+codestreams_profile0/p0_03.j2k|codestreams_profile0/p0_15.j2k;ExifTool;;Comment;;;;;The file has 2 comments, MediaInfo shows only the second one because it begins with the text of the first one
+mxpeg/m1.mxg;ExifTool;;Comment;;;;;MediaInfo shows all the comments of the image, ExifTool only the first one
+ExifTool.jpg;ExifTool;;Album|Comment;;2013-09-01|*PhotoStudio*;;;Private metadata of an application (Media Jukebox, PhotoStudio), MediaInfo shows the comment of JPEG
+XMP.jpg;ExifTool;;Title|Keywords;-;;;;The XMP packet is in UTF-16, only UTF-8 is permitted in JPEG
+Flash.swf|ExtendedXMP.jpg;ExifTool;;Performer|Title;-|Just ExifTool again;Phil|PhilToo|Guess Who|PDF Title;;;pdf:Author, pdf:Creator and pdf:Title are not properties of the XMP specification
+DPX.dpx;ExifTool;;Description;-;CPD;;;It is the description of the image element (kind of density), not of the content
+PCX.pcx;ExifTool;;Encoded_Application;-;5;;;It is the version of the format, which ExifTool shows as the name of an application
+*.pdf;ExifTool;;Encoded_Hardware_*|Mastered_Date|Recorded_Date|extra.IrisFNumber|extra.ISOSensitivity;;;;;ExifTool shows also the metadata of the images which are in the document
+;;General;Title|Genre|Duration;-;;General.Format=WTV;;MediaInfo only detects this format, it does not show its metadata
+MXF.mxf;FFmpeg;;TimeCode_FirstFrame;00:00:00;00:00:00:0;;;The edit rate is 1, there is no frame number
+AFCP.jpg;ExifTool;;Keywords;-;;;;Metadata in the AFCP trailer, not supported by MediaInfo
+
+# Sizes, aspect ratios, chroma subsampling
+;ExifTool;Image;Width|Height;;;General.Format=EXR;;MediaInfo and FFmpeg show the size of the display window, ExifTool the one of the data window
+;ExifTool;Image;Width|Height;;;General.Format=JPEG 2000;;MediaInfo and FFmpeg show the size of the image area, ExifTool does not remove the offset of this area in the reference grid
+JXL2.jxl;ExifTool;;Width|Height;-;;;;The codestream is not valid, it has only dummy bytes after its first fields
+CanonRaw.cr2|Nikon.nef;;Image;;;;;;The file has several images: MediaInfo does not show the same one as the other tool as the first image (raw image, preview, thumbnail)
+;ExifTool;General|Video;Width|Height|Duration|FrameRate;;;General.Format=AVS Video;;ExifTool reads AVS Video as MPEG Video because of the same start codes, its values are wrong
+;ExifTool;Video;Width|Height|FrameRate;;;General.Format=Flash Video;;ExifTool shows the values of the metadata, MediaInfo the ones of the stream
+h264/extradata-reload-multi-stsd.mov|hevc/extradata-reload-multi-stsd.mov|mov/multi-stsd-edits.mov|vp9-test-vectors/vp90-2-05-resize.ivf|vvc-conformance/BOUNDARY_A_3.bit|vvc-conformance/RPR_A_4.bit;FFmpeg;Video;Width|Height|DisplayAspectRatio|Format_Level;;;;;The size changes during the stream, MediaInfo and FFmpeg do not show the one of the same part
+hevc/paired_fields.hevc|vvc-conformance/FIELD_A_4.bit;FFmpeg;Video;Height|DisplayAspectRatio;;;;;The pictures are fields, MediaInfo shows the height of a frame
+r3d/4MB-sample.r3d;FFmpeg;Video;Width|Height|ColorSpace;;;;;MediaInfo shows the size of the sensor area, FFmpeg the one of its decoder: each component of the Bayer pattern is an image of half the size
+smv/clock.smv;FFmpeg;;Width|Height;;;;;MediaInfo shows the size of the header, FFmpeg the one of the JPEG images
+real/rv40-176x144.rm;FFmpeg;Video;Width|PixelAspectRatio;;;;;MediaInfo shows the size of the container, FFmpeg the one of the stream
+duck/sonic3dblast_intro-partial.avi;FFmpeg;Video;Width|PixelAspectRatio;;;;;The codec stores half of the width, MediaInfo shows the size of the container
+mxf/Sony-00001.mxf;FFmpeg;Video;Height|PixelAspectRatio;;;;;FFmpeg counts the 32 lines of the vertical blanking interval which are stored with the picture
+mpeg2/sony-ct3.bs;FFmpeg;Video;PixelAspectRatio;;;;;The aspect ratio is for the size of the sequence display extension, as specified by the standard, FFmpeg uses the size of the picture
+dnxhd/dnxhd100_cid1260.mov;FFmpeg;Video;PixelAspectRatio;1.333;1;;;FFmpeg ignores the 'pasp' atom for this format
+canopus/hqx422.avi|imm6/imm6.avi;FFmpeg;Video;PixelAspectRatio;1.000;;;;The aspect ratio is only in the content of this format, not parsed by MediaInfo
+;ExifTool;;ChromaSubsampling;-;;Format=JPEG;;The sampling factors have no usual name, or the image is not YUV, ExifTool uses only the factors of the first component
+
+# Default values
+;FFmpeg;Video;FrameRate;-;30;General.Format=APV;;FFmpeg shows 30 fps for any raw APV stream, there is no frame rate in the stream
+;FFmpeg;Video;FrameRate;;25;General.Format=AV1|AVC|AVS Video|Dirac|HEVC|MPEG Video|MPEG-4 Visual|VC-1|VC-3|VVC;;FFmpeg shows 25 fps for any raw stream, whatever is the frame rate in the stream
+;FFmpeg;;ChromaSubsampling_Position;-;;;;MediaInfo shows the position only if it is in the stream, FFmpeg shows also the default position of the format
+;FFmpeg;;colour_range;-;;;;MediaInfo shows the range only if it is in the stream, FFmpeg shows also the default range of the format
+;FFmpeg;;ChannelLayout;-;FC|FL FR;;;The format has no information about the channels, FFmpeg guesses them from their count
+
+# Images
+gif/tc217.gif;FFmpeg;;Duration|FrameRate|FrameCount|OverallBitRate;-;;;;All the delays are null: it is an image with several parts for having more than 256 colors, FFmpeg shows an animation with its default delay
+;FFmpeg;Image;FrameCount;-;1;;;FFmpeg shows an image as a video with 1 frame
+;FFmpeg;Image;FrameRate;-;;;;FFmpeg shows an image as a video with 1 frame
+;ExifTool;Image;FrameRate;-;;;;Metadata of a camera which also makes videos
+;FFmpeg;Image;DisplayAspectRatio;-;;;;MediaInfo does not show an aspect ratio which is not in the image
+;FFmpeg;;matrix_coefficients;-;bt470bg|gbr;Format=JPEG|PNG|APNG|WebP|VP8|DPX|JPEG XL;;MediaInfo shows the matrix only if it is in the stream, FFmpeg shows the one which is fixed by the format
+;FFmpeg;;transfer_characteristics;-;linear;Format=EXR;;FFmpeg shows always linear for OpenEXR, whatever is the content
+;FFmpeg;;PixelAspectRatio;-;1;;;MediaInfo does not show a pixel aspect ratio which is not in the image
+CanonPowerShot600.jpg|SonyCLIE_PEG-NR70V.jpg;FFmpeg;;PixelAspectRatio;-;;;;FFmpeg shows the ratio of the numbers of dots per inch of JFIF, which is the inverse of the aspect ratio of the pixels
+;FFmpeg;;Format_Profile;-;;Format=JPEG;;MediaInfo does not show the process of JPEG
+
+# Streams with several parts
+mvc-2view*.264;FFmpeg;Video;Format_Level;-;;;;MediaInfo shows the level of each view with its profile
+VPS_A_3.bit;FFmpeg;Video;Format_Level;;;;;The stream has 2 layers with different sizes, MediaInfo shows the level of the largest one
+
+# Truncated files
+;;;Duration|FrameCount|BitRate|OverallBitRate;;;General.extra.IsTruncated=Yes;;The file is truncated: MediaInfo shows the value of the header, the other tools may show the one of the remaining content
+*partial*;;;Duration|FrameCount|BitRate|OverallBitRate;;;;;The file is truncated: the value depends on the use of the header or of the remaining content
+
+# Audio in MPEG-4 and Flash
+;ExifTool;Audio;BitDepth;-;16|32;;;The field of the container has no meaning for a compressed format
+;ExifTool;Audio;Channels|SamplingRate|BitDepth;;;General.Format=MP4|QuickTime;;ExifTool shows the fields of the sample description box, which are template values for a compressed format (2 channels, 16 bits, half of the sampling rate with SBR)
+;ExifTool;Audio;Channels|SamplingRate|BitDepth;;;General.Format=Flash Video;;ExifTool shows the flags of the tag header, which have no meaning for these formats
+;ExifTool;Audio;BitRate;;;General.Format=Flash Video;;ExifTool shows the value of the metadata, MediaInfo the one of the stream
+mov/01snd09.mov;FFmpeg;Audio;BitDepth;-;;;;The configuration of ALAC is in the 'wave' atom without an atom around it, the file is not conforming
+
+# Audio
+;;Audio;SamplingRate;;48000;Format=Opus;;MediaInfo shows the sampling rate of the source, which is in the header, the other tools the one of the decoder
+;FFmpeg;Audio;SamplingRate|BitDepth;;352800|8;SamplingRate=2822400;;FFmpeg counts the 1-bit samples of DSD by groups of 8
+;FFmpeg;Audio;Channels|ChannelLayout|Format_AdditionalFeatures;;2|FL FR|HE-AACv2;Format=AAC & Channels=1 & Format_AdditionalFeatures=LC SBR;;FFmpeg shows mono HE-AAC as stereo because parametric stereo may be present, MediaInfo shows it only if it is in the stream
+aac/al_sbr_ps_0?_new.mp4;FFmpeg;Audio;Format_AdditionalFeatures;LC SBR PS;HE-AAC;;;Parametric stereo is signaled in the configuration of the decoder, FFmpeg shows the profile of the first frames
+aac/latm_stereo_to_51.ts;FFmpeg;Audio;Channels|ChannelLayout;;;;;The configuration changes during the stream, MediaInfo and FFmpeg do not show the one of the same part
+;FFmpeg;Audio;ChannelLayout;* Lw Rw;* FLC FRC;Format=DTS;;FFmpeg converts the wide channels of DTS to the nearest channels of Wave
+;FFmpeg;Audio;BitDepth;-;24;Format=MLP FBA;;There is no bit depth in the header of MLP FBA (Dolby TrueHD), FFmpeg shows always 24
+IMAADPCM_3bits.wav;FFmpeg;Audio;BitDepth;3;4;;;The Wave header indicates 3 bits, FFmpeg shows always 4 for this codec
+dolby_e/16-11;FFmpeg;Audio;SamplingRate;48000;44800;;;FFmpeg shows the internal sampling rate of Dolby E (1792 samples per frame), MediaInfo the one of the transport
+ac4/crc-bad-first-frame*.ts|ac4/sync-frames.ts;FFmpeg;Audio;;-;;;;The file has frames with a wrong CRC, MediaInfo needs 4 consecutive valid frames
+dra/shanghai-522-dra.ts;FFmpeg;Audio;;-;;;;MediaInfo does not parse the content of DRA
+;FFmpeg;Audio;BitDepth|BitRate;-;;General.Format=R3D;;There is no bit depth in the header of R3D, FFmpeg shows the one of its decoder
+lossless-audio/*_24bit.wma;FFmpeg;Audio;BitRate;;;;;FFmpeg shows the value of the header, which is a nominal one for WMA Lossless, MediaInfo the one of the stream
+;ExifTool;Audio;SamplingRate;;1|2;;;ExifTool shows the code of the value in the header of MPEG Audio
+;ExifTool;Audio;BitRate;;;General.Format=MPEG Audio;;ExifTool looks only for the first bytes which are like a frame header, and does not support the free format
+;ExifTool;Audio;Channels|SamplingRate;;;General.Format=QLCM;;ExifTool reads QCP as Wave, the values have no meaning
+;ExifTool;Audio;Channels;6;2;General.Format=Wave & Format=AC-3|DTS;;ExifTool shows the value of the Wave header, MediaInfo the one of the stream
+MXF.mxf;FFmpeg;Audio;BitDepth|BitRate;8|64000;;;;FFmpeg does not support PCM with 8 bits in MXF, its values are for 16 bits
+DV.dv;ExifTool;Audio;Channels;2;4;;;MediaInfo shows the channels of each of the 2 streams, ExifTool the total
+mov/aac-fragmented-v1.mov;ExifTool;;Duration|OverallBitRate;;;;;ExifTool does not count the fragments
+mov/frag-recording-negative-cts.mov;ExifTool;;Duration|OverallBitRate;;;;;ExifTool does not count the fragments
+
+# Durations, counts of frames and bit rates
+;FFmpeg;Video;FrameCount;-;;General.Format=APV|AV1|AVC|AVS Video|Dirac|HEVC|MPEG-4 Visual|VC-3|VVC;;MediaInfo shows the count of frames of a raw stream only if it is read up to its end, and not for all the formats
+FM1_BT_B.h264|FM1_FT_E.264|FM2_SVA_?.264;FFmpeg;;FrameCount;;;;;FFmpeg splits the pictures of AVC with the arbitrary order of slices
+intra_refresh.h264;FFmpeg;;FrameCount;;;;;MediaInfo does not count the frames before the first intra frame
+;FFmpeg;Video;FrameCount;;;General.Format=AVC|HEVC|VVC & ScanType=Interlaced|MBAFF;;MediaInfo counts the frames, FFmpeg counts each field of a raw stream
+;FFmpeg;;OverallBitRate;;;Format=DTS;;MediaInfo shows the value of the DTS-HD header, FFmpeg computes it from the size of the file
+;FFmpeg;Video;BitRate;;;Format=DV;;MediaInfo shows the bit rate of the video part only, FFmpeg shows the one of the whole DV frames
+avi/rgb565-24bit.avi|h264/ref_10.avi|iv32/OPENINGH.avi|lagarith/lagarith-1.3.27-black-frames-and-off-by-ones.avi|mjpeg/ajpg_sample.avi|mjpeg/mjpeg_field_order.avi|spv1/bunny.avi|vqc/samp1.avi;FFmpeg;;FrameCount|BitRate;;;;;FFmpeg ignores the empty chunks of AVI, each of them repeats the previous frame
+;FFmpeg;Video;BitRate;;;General.Format=AVI;15%;FFmpeg computes the bit rate of AVI without the duration of the last frame
+cover_art/*.wma|g2m/g2m3.asf|mov/displaymatrix.mov|mov/white_zombie_scrunch-part.mov|mss1/screen_codec.wmv|real/ra3_in_rm_file.rm|real/ra_288.rm|real/ra_cook.rm|real/rv30.rm|real/spygames-2MB.rmvb|real/teenagelament_cut.ram|sipr/sipr_16k.rm|sipr/sipr_6k5.rm|sipr/sipr_8k5.rm|tdsc/tdsc.asf|wmapro/*.wma|wmv8/wmv_drm.wmv|exif/embedded_small.mp3|flv/Enigma_Principles_of_Lust-part.flv|h264/brokensps.flv|h264/test-4867.flv|nsv/witchblade-51kbps.nsv|pmp/demo.pmp|probe-format/mp3-with-art|qcp/evrc.qcp|rv60/*.rmhd|Flash.flv|real/jap.rm|real/rv20-fragment.rm|mxf/omneon_8.3.0.0_xdcam_startc_footer.mxf|probe-format/roundup997|smv/clock.smv|RIFF.wav;FFmpeg;;Duration|FrameRate|FrameCount|BitRate|OverallBitRate;;;;;The file is cut: MediaInfo shows the value of the header, FFmpeg the one of the remaining content or an estimation
+vorbis/*_small.ogg;FFmpeg;;Duration;;;;;The file is cut: MediaInfo uses the time stamp of the last page, which is incomplete, and FFmpeg the one of the previous page
+QuickTime.m4a|QuickTime.mov;FFmpeg;;Duration|BitRate;;;;;Most of the content is removed from the file, MediaInfo shows the values of the header
+aac/sbr_edit_end.mp4|mov/mov-2elist-elist1-ends-bframe.mov|mov/mov_editlist_reorder_delay.mp4|mov/mov_neg_first_pts_discard.mov|mov/mov_stream_shorter_than_movie.mov|quickdraw/Airplane.mov|tscc/rec.trec;FFmpeg;;Duration|FrameRate|FrameCount;;;;;MediaInfo shows the duration of the track header, FFmpeg computes it from the edit list
+;FFmpeg;General;Duration|OverallBitRate;;;General.Format=BDAV|MPEG-TS;;MediaInfo uses the clock of the program (PCR), FFmpeg the time stamps of the streams
+;ExifTool;General;Duration;;;General.Format=BDAV|MPEG-TS;;MediaInfo uses the clock of the program (PCR), ExifTool the time stamps of the first stream without the duration of the last frame
+;FFmpeg;General|Audio;Duration|BitRate|OverallBitRate;;;General.Format=ADTS|MPEG Audio;;Without count of frames in the file, the duration is an estimation from the first frames or from the size of the file, or is not shown by MediaInfo
+;FFmpeg;Text;Duration;;;General.Format=Matroska;;FFmpeg shows the duration of the file
+;FFmpeg;Video;BitRate;-;;Format=MPEG Video;;MediaInfo shows the bit rate of the sequence header as the maximum bit rate
+mpeg1/full_pel.m1v;FFmpeg;;Duration;;;;;FFmpeg uses the value of the sequence header for a variable bit rate as a real bit rate
+;FFmpeg;Audio;BitDepth|BitRate;;;General.Format=DV;;The samples are stored with 12 bits, FFmpeg shows the values of its decoder, with 16 bits
+;FFmpeg;Video;FrameRate;;50|60;General.Format=BDAV|MPEG-PS;;FFmpeg shows the field rate, there is not enough content for computing the average frame rate
+;FFmpeg;Video;FrameRate|FrameCount;;1000;;;FFmpeg shows the time base of the container, there is not enough content for computing the average frame rate
+;FFmpeg;Video;FrameRate;;29.97*;General.Format=WebM & FrameRate=30.000;;The time stamps in milliseconds are compatible with both values
+;FFmpeg;Video;FrameRate|FrameCount;-;;General.Format=Windows Media;;MediaInfo shows a variable frame rate without its average value
+;FFmpeg;Video;FrameRate;;;General.Format=Windows Media;0.5;MediaInfo shows the most frequent frame rate, FFmpeg the average one
+hevc/dv84.mov|qtrle/*.mov|smc/cass_schi.qt|svq3/Vertical400kbit.sorenson3.mov;FFmpeg;;FrameRate;;;;;MediaInfo shows the most frequent frame rate, FFmpeg the average one
+;FFmpeg;Video;FrameRate;;;General.Format=APNG|GIF|JPEG XL|WebP;;FFmpeg changes the shortest durations of the images of an animation, or ignores the one of the last image
+;FFmpeg;Video;FrameCount;;;General.Format=RealMedia;;MediaInfo computes the count of frames from the duration and the frame rate of the header
+;FFmpeg;Audio;BitRate;;;Format=ADPCM & CodecID=ima4;;FFmpeg does not count the 2 bytes of header of each packet of 34 bytes
+;FFmpeg;;OverallBitRate;;;General.Format=IMF CPL;;MediaInfo uses the size of all the files of the composition, FFmpeg the size of the playlist
+imc/imc.avi;FFmpeg;;Duration;;;;;MediaInfo uses the count of packets of the header, FFmpeg the size of the content
+qcp/0036580847.QCP;FFmpeg;;Duration;;;;;MediaInfo uses the count of packets, FFmpeg shows an estimation from a bit rate which is the maximum one
+iamf/test_000096.iamf;FFmpeg;;Duration|BitRate|OverallBitRate;;;;;FFmpeg shows an estimation from the bit rate
+mss2/*.wmv;FFmpeg;;FrameCount;;;;;MediaInfo computes the count of frames from the duration and the frame rate of the header
+*.jxl;FFmpeg;;FrameCount;;;;;FFmpeg shows an animation as a single packet
+musepack/inside-mp8.mpc;FFmpeg;;Duration;;;;;FFmpeg ignores the last packet, which is incomplete
+;ExifTool;General;Duration;;;General.Format=AVI|MPEG Audio|MPEG Video|MPEG-PS|Ogg|QLCM|Wave;;ExifTool computes the duration from the size of the file and a nominal bit rate, or from the counts of a header which is not for the remaining content
+webp/anim.webp;ExifTool;;Duration;12.200;;;;ExifTool keeps only 12 bits of the duration of each image, it is stored with 24 bits
+;ExifTool;General;Duration;;;General.Format=Windows Media;10;ExifTool does not subtract the preroll
+;ExifTool;General;Duration;;;General.Format=MXF;;ExifTool shows the longest duration of the metadata, also if it is unknown (432431.99 s) or not the one of the essence of the file
+Flash.flv|flv/Enigma_Principles_of_Lust-part.flv|h264/test-4867.flv;ExifTool;;Duration;;;;;ExifTool shows the metadata, which are not for the content of the file (cut file or wrong value)
+flash-vp6/300x180-Scr-f8-056alpha.flv;;;Duration;23.250;;;;MediaInfo uses the time stamp of the last frame, the other tools the metadata
+duck/salsa-audio-only.avi;;;Duration;;;;;The codecs of Duck (DK3 and DK4) use format tags which are registered for other codecs, so the count of samples of the header has another meaning
+duck/sop-audio-only.avi;;;Duration;39.424;;;;MediaInfo uses the count of blocks of the header, FFmpeg counts also the blocks after them
+;ExifTool;Video;FrameRate;;1000;;;ExifTool shows the time base of the container
+;ExifTool;Video;FrameRate;;;General.Format=AVI|MP4|QuickTime;;MediaInfo shows the most frequent frame rate, ExifTool computes an average value without the specific durations of the last samples
+h264/mixed-nal-coding.mp4;FFmpeg;Video;FrameRate|BitRate;;;;;The last frame has a null duration in the file: MediaInfo shows the most frequent frame rate, FFmpeg the average one
+flv/multitrack.flv;FFmpeg;Video;FrameRate;23.976;24.41*;;;FFmpeg shows an estimation from the first packets
+mov/mov-frag-encrypted.mp4;FFmpeg;Video;BitRate;128396;;;;MediaInfo uses the size of the frames, the value of FFmpeg is greater than the bit rate of the whole file
+nellymoser/nellymoser-discont.flv;FFmpeg;Video;BitRate;-;;;;FFmpeg shows the value of the metadata, which is greater than the bit rate of the whole file
+mpeg2/t.mpg;FFmpeg;Video;Duration|FrameCount;;;;;The first picture has no time stamp: MediaInfo starts with the next intra frame, FFmpeg with the next time stamp
+cavs/cavs.mpg;FFmpeg;;Duration;6.840;;;;Only some pictures have a time stamp in the file, FFmpeg ignores the ones after the last time stamp
+sub/scte20.ts;FFmpeg;Video;FrameCount;;;;;FFmpeg counts also the first 2 frames, which are displayed before the first intra frame and can not be decoded
+sipr/sipr_5k0.rm;FFmpeg;;OverallBitRate;20000;;;;MediaInfo shows the value of the header, FFmpeg computes it from the size of the file
+fli/intel.dat;FFmpeg;Video;FrameRate;-;14;;;The header has only its first fields, without frame rate, FFmpeg uses a default value
+caf/aac-empty.caf;FFmpeg;Audio;BitRate;-;;;;The file has no audio packet, MediaInfo does not show a bit rate
+h264/H264_might_overflow.mkv;;Video;Duration|FrameRate;-;;;;The file is cut and a frame is missing: MediaInfo shows a variable frame rate without its average value, the other tools the default duration of a frame
+r3d/4MB-sample.r3d;FFmpeg;Video;FrameCount;-;;;;The file is cut, MediaInfo does not count its frames
+mpeg2/xdcam8mp2-1s_small.ts;FFmpeg;Video;FrameCount;;;;;There are gaps between the time stamps, MediaInfo computes the count of frames from the duration, FFmpeg counts the pictures
+mpegts/pmtchange.ts;FFmpeg;Video;Duration|FrameRate|FrameCount;-;;;;The file has only a few packets of these streams, without their sequence header
+mov/440hz-10ms.m4a|mov/mixed_two_mdats.mp4;FFmpeg;Audio;BitRate;-;;;;The track plays less than a half of frame, MediaInfo does not know which frame is used, FFmpeg shows the bit rate of the whole content
+
+# Color and scan type
+;FFmpeg;Video;ColorSpace|ChromaSubsampling|BitDepth|ScanType|ScanOrder|colour_*|transfer_characteristics|matrix_coefficients;-;;Format=ATI Video 2|AVImszh|AVIzlib|Canopus HQ|Canopus HQX|Canopus Lossless|Cinepak|DXV|Dxtory|Fraps|Hap*|IMM6|LCEVC|Lead Video|LOCO|MagicYUV|Media 100|MegaCam|MTS2|NotchLC|Pixlet|PNG|QPEG *|TDSC|TechSmith 2|uncv|Vector 1|WinNov;;MediaInfo does not parse the content of this format, and the container does not provide this information
+;FFmpeg;Video;Width|Height|FrameRate|FrameCount;-;;General.Format=MPEG-TS & Format=LCEVC;;MediaInfo does not parse the content of LCEVC, and the container does not provide this information
+avid/avid_ntsc_interlaced.avi|mjpegb/*|smv/*;FFmpeg;Video;;-;;Format=JPEG;;JPEG without the usual markers (Avid AVRn, Motion JPEG format B, SMV), not parsed by MediaInfo
+;FFmpeg;Video;ColorSpace;-;YUV;Format=AVC|HEVC|VVC|VP9 & ChromaSubsampling=4:4:4;;4:4:4 without matrix coefficients may be RGB, FFmpeg shows its pixel format
+;FFmpeg;Video;BitDepth;-;;Format=ProRes;;The bit depth is not in the bitstream of ProRes, FFmpeg shows the one of its decoder
+;FFmpeg;Video;ScanType;-;Progressive;Format=VP8;;VP8 has no information about the kind of scan
+;FFmpeg;Video;ColorSpace|ChromaSubsampling;Y|-;YUV|4:2:0;Format=AVC & ColorSpace=Y;;Monochrome stream, FFmpeg decodes it as 4:2:0
+;FFmpeg;Video|Image;ColorSpace;Y|RGB|YUVA;RGB|RGBA;Format=RLE|RSCC|GIF|VP8|WebP;;FFmpeg shows the pixel format of its decoder (greyscale palette decoded as RGB, alpha always present, conversion to RGBA of mixed animations)
+av1/still_picture_rgb.obu|dnxhd/dnxhr444_cid1270.mov;FFmpeg;;ColorSpace|ChromaSubsampling;RGB|-;YUV|4:4:4;;;RGB is indicated in the bitstream
+;FFmpeg;Video;BitDepth;-;8;CodecID=CLJR|CYUV|cyuv;;The samples are stored with less than 8 bits
+duck/phant2-940.duk|duck/vf2end-partial.avi|mss2/rle555*.wmv|zmbv/zmbv_15bit.avi;FFmpeg;Video;BitDepth;8;5;;;The container indicates 24 bits per pixel, the content (not parsed by MediaInfo) is 15 bits per pixel
+h264/reinit-*|hevc/paramchange_*;FFmpeg;;ChromaSubsampling|BitDepth|Width|Height|DisplayAspectRatio|Format_Profile|Format_Level|ColorSpace;;;;;The parameters change during the stream, MediaInfo and FFmpeg do not show the ones of the same part
+mxf/Avid-00005.mxf|mxf/Meridian-Apple_ProResProxy-HDR10.mxf;FFmpeg;Video;ChromaSubsampling|BitDepth;;;;;MediaInfo shows the value of the MXF descriptor
+cavs/jizhun-422-hisilicon.avs;FFmpeg;Video;ChromaSubsampling;4:2:2;4:2:0;;;The sequence header indicates 4:2:2, not supported by FFmpeg
+cavs/cavs.mpg;FFmpeg;Video;ChromaSubsampling|BitDepth;-;;;;The sequence header has reserved values
+h264/unescaped_extradata.mp4;FFmpeg;;;;;;;The parameter sets of the avcC box are not conforming (no emulation prevention bytes)
+mkv/prores_bz2.mkv;FFmpeg;Video;ScanType|ScanOrder|colour_*|transfer_characteristics|matrix_coefficients;-;;;;Frames compressed with bzip2, not supported by MediaInfo
+mxf/C0023S01.mxf;FFmpeg;Video;ChromaSubsampling;-;;;;The header of the MPEG-4 Visual stream is only in the MXF metadata, not parsed by MediaInfo
+mxf/opatom_essencegroup_alpha_raw.mxf;FFmpeg;Video;ColorSpace;A;Y;;;Alpha channel in a private format of Avid
+*.pmp;FFmpeg;;;-;;;;MediaInfo parses only the header of PMP
+;FFmpeg;Video;ScanOrder;-;TFF;Format=AVC & ScanType=MBAFF;;The order of the fields is not in the stream, FFmpeg shows its default value
+CVSE2_Sony_B.jsv|CVSE3_Sony_H.jsv|PPH10I4_Panasonic_A.264|PPH10I5_Panasonic_A.264|PPH422I4_Panasonic_A.264|PPH422I5_Panasonic_A.264;FFmpeg;Video;ScanType|ScanOrder;Progressive|-;Interlaced|TFF;;;The stream has only frames, without indication of an interlaced content (or with pic_struct values incompatible with frame_mbs_only_flag)
+hevc/paired_fields.hevc;FFmpeg;Video;ScanType;Interlaced;Progressive;;;The pictures are fields (pic_struct)
+mpeg2/sony-ct3.bs|mpegts/pmtchange.ts;FFmpeg;Video;ScanType|ScanOrder;-;;;;Progressive and interlaced frames are mixed, or there is no complete frame, MediaInfo does not show a scan type
+dv/dvcprohd_1080p25.mov;FFmpeg;Video;ScanType;Interlaced;Progressive;;;MediaInfo shows the value of the DV stream, FFmpeg the one of the container
+;FFmpeg;Video;ScanOrder;;;General.Format=QuickTime & Format=ProRes|AIC|DV;;The field order comes from the stream or from the 'fiel' atom as specified by Apple (TN2162), FFmpeg interprets the atom differently
+;FFmpeg;Image;ColorSpace|ChromaSubsampling|BitDepth;-|RGB|RGBA;;General.Format=DDS;;FFmpeg shows the pixel format of its decoder, the block compression is decoded as RGBA 8 bits
+;FFmpeg;Image;BitDepth;16|24|32;;Format=Raw|RLE|Bit field & General.Format=Bitmap|TGA;;MediaInfo shows the count of bits per pixel for these formats
+;FFmpeg;Image;ColorSpace;RGBA;RGB;General.Format=TGA|PSD;;The alpha channel is ignored by FFmpeg
+;FFmpeg;Image;BitDepth;32;16;General.Format=EXR;;32-bit integers are decoded by FFmpeg as 16 bits
+;FFmpeg;Image;ColorSpace|ChromaSubsampling;-;YUVA|4:2:0;General.Format=JPEG 2000;;4 components without color specification, FFmpeg uses their subsampling for choosing a pixel format
+;FFmpeg;Image|Video;ChromaSubsampling;-;;Format=JPEG;;The sampling factors have no usual name, FFmpeg shows the pixel format of its decoder
+avif/st_*.avif;FFmpeg;Image;ColorSpace;RGB;YUV;;;The matrix coefficients indicate RGB (identity), FFmpeg shows the pixel format of AV1
+heif/gain_map_tmap.heic;FFmpeg;Image;colour_*|transfer_characteristics|matrix_coefficients;;;;;MediaInfo shows the color of the whole image, FFmpeg the one of its tiles
+;FFmpeg;Image;matrix_coefficients;-|Identity;bt470bg;Format=JPEG|JPEG-LS;;Default value of FFmpeg, it is not in the file
+;FFmpeg;Image;transfer_characteristics;-;bt470m|bt470bg;Format=PNG;;FFmpeg converts the gamma value of PNG to a transfer characteristics value
+JXL4.jxl;FFmpeg;Image;colour_primaries|transfer_characteristics;-;;;;FFmpeg analyzes the ICC profile of the codestream
+;FFmpeg;Image;Title;-;;General.Format=HEIF|MP4;;The names of the items are for the internal use of the encoder (e.g. Color, Alpha)
+;;Image|Video;Width|Height|DisplayAspectRatio;;;General.Format=HEIF|JPEG|Matroska|MP4|QuickTime & Rotation=90*|270*;;MediaInfo shows the size after the rotation
+hevc/atc-sei-reset.hevc;FFmpeg;Video;colour_primaries|matrix_coefficients;-;;;;The parameters change during the stream, MediaInfo and FFmpeg do not show the ones of the same part
+h264/attachment631-small.mp4|h264/thezerotheorem-cut.mp4;FFmpeg;Video;Format_Level;;;;;The level of the configuration box is not the one of the stream, MediaInfo and FFmpeg do not show the same one
+dv/dvcprohd_*.mov;FFmpeg;Video;transfer_characteristics;-;bt470m;;;FFmpeg converts the gamma value of the container (2.2) to a transfer characteristic
+;FFmpeg;Video;transfer_characteristics;BT.601;bt470bg;General.Format=MXF;;The label of MXF is for BT.470 without the system (M or B/G), and is used for usual BT.601 content
+heif/gain_map_tmap.heic;ExifTool;Image;colour_primaries|transfer_characteristics|matrix_coefficients;;2;;;ExifTool shows the color information of the gain map, MediaInfo the one of the image
+
+# Time codes, languages
+mov/mp4-with-mov-in24-ver.mp4;FFmpeg;;TimeCode_FirstFrame;-;00:00:00:00;;;The file is cut before the time code, the value of FFmpeg is not from the file
+ac3/mp3ac325-4864-small.ts;FFmpeg;Audio;Language;-;;;;The program has each audio stream twice, with and without language: MediaInfo shows the last one
