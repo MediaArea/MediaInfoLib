@@ -1990,7 +1990,7 @@ void File_Avc::Data_Parse()
     {
         case 0x00 : Element_Name("unspecified"); Skip_XX(Element_Size-Element_Offset, "Data"); break;
         case 0x01 : slice_layer_without_partitioning_non_IDR(); break;
-        case 0x02 : Element_Name("slice_data_partition_a_layer"); Skip_XX(Element_Size-Element_Offset, "Data"); break;
+        case 0x02 : slice_data_partition_a_layer(); break;
         case 0x03 : Element_Name("slice_data_partition_b_layer"); Skip_XX(Element_Size-Element_Offset, "Data"); break;
         case 0x04 : Element_Name("slice_data_partition_c_layer"); Skip_XX(Element_Size-Element_Offset, "Data"); break;
         case 0x05 : slice_layer_without_partitioning_IDR(); break;
@@ -2069,6 +2069,19 @@ void File_Avc::Data_Parse()
 void File_Avc::slice_layer_without_partitioning_non_IDR()
 {
     Element_Name("slice_layer_without_partitioning (non-IDR)");
+
+    //Parsing
+    BS_Begin_EmulationPrevention();
+    slice_header();
+    slice_data(true);
+    BS_End();
+}
+
+//---------------------------------------------------------------------------
+// Packet "02"
+void File_Avc::slice_data_partition_a_layer()
+{
+    Element_Name("slice_data_partition_a_layer");
 
     //Parsing
     BS_Begin_EmulationPrevention();
@@ -2321,7 +2334,7 @@ void File_Avc::slice_header()
         if ((*seq_parameter_set_Item)->vui_parameters && (*seq_parameter_set_Item)->vui_parameters->time_scale && (*seq_parameter_set_Item)->vui_parameters->num_units_in_tick)
             tc=float64_int64s(((float64)1000000000)/((float64)(*seq_parameter_set_Item)->vui_parameters->time_scale/(*seq_parameter_set_Item)->vui_parameters->num_units_in_tick/(((*seq_parameter_set_Item)->frame_mbs_only_flag || (*seq_parameter_set_Item)->pic_order_cnt_type!=2)?2:1)/FrameRate_Divider)/((!(*seq_parameter_set_Item)->frame_mbs_only_flag && field_pic_flag)?2:1));
 
-        if ((*seq_parameter_set_Item)->pic_order_cnt_type!=1 && first_mb_in_slice==0 && (Element_Code!=0x14 || seq_parameter_sets.empty()) && TemporalReferences_Reserved) //Not slice_layer_extension except if MVC only
+        if (first_mb_in_slice==0 && (Element_Code!=0x14 || seq_parameter_sets.empty())) //Not slice_layer_extension except if MVC only
         {
             if (field_pic_flag)
             {
@@ -2333,7 +2346,9 @@ void File_Avc::slice_header()
             }
             else
                 Structure_Frame++;
-
+        }
+        if ((*seq_parameter_set_Item)->pic_order_cnt_type!=1 && first_mb_in_slice==0 && (Element_Code!=0x14 || seq_parameter_sets.empty()) && TemporalReferences_Reserved) //Not slice_layer_extension except if MVC only
+        {
             //Frame order detection
             int64s pic_order_cnt=0;
             switch ((*seq_parameter_set_Item)->pic_order_cnt_type)

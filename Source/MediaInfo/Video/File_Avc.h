@@ -409,6 +409,7 @@ private :
     //Elements
     void slice_layer_without_partitioning_IDR();
     void slice_layer_without_partitioning_non_IDR();
+    void slice_data_partition_a_layer();
     void slice_header();
     void slice_data (bool AllCategories);
     void seq_parameter_set();
