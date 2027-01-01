@@ -1296,6 +1296,10 @@ void File_Mk::Streams_Finish()
         //Video specific
         if (StreamKind_Last==Stream_Video)
         {
+            //Uncompressed frames
+            if (Temp->second.UncompressedFourCC && Retrieve_Value(Stream_Video, StreamPos_Last, Video_CodecID)=="V_UNCOMPRESSED")
+                CodecID_Fill(To_Text_CC4(Temp->second.UncompressedFourCC), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
+
             const auto& Projection=Temp->second.Projection;
             if (!Projection.Type && !Projection.Yaw && !Projection.Pitch
              && Projection.Roll>=-180 && Projection.Roll<=180)
@@ -5491,6 +5495,26 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_PixelCropRight()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         Stream[TrackNumber].PixelCropRight=UInteger;
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Segment_Tracks_TrackEntry_Video_ColourSpace()
+{
+    //Parsing
+    if (Element_Size!=4)
+    {
+        Skip_XX(Element_Size,                                   "Data");
+        return;
+    }
+    int32u UncompressedFourCC;
+    Get_C4 (UncompressedFourCC,                                 "Data");
+
+    //Filling
+    FILLING_BEGIN();
+        if (Segment_Info_Count>1)
+            return; //First element has the priority
+        Stream[TrackNumber].UncompressedFourCC=UncompressedFourCC;
     FILLING_END();
 }
 

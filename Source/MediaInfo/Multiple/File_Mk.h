@@ -221,7 +221,7 @@ private :
     void Segment_Tracks_TrackEntry_Video_DisplayHeight();
     void Segment_Tracks_TrackEntry_Video_DisplayUnit(){UInteger_Info();};
     void Segment_Tracks_TrackEntry_Video_AspectRatioType(){UInteger_Info();};
-    void Segment_Tracks_TrackEntry_Video_ColourSpace(){Skip_XX(Element_Size, "Data");};
+    void Segment_Tracks_TrackEntry_Video_ColourSpace();
     void Segment_Tracks_TrackEntry_Video_GammaValue(){Float_Info();};
     void Segment_Tracks_TrackEntry_Video_FrameRate();
     void Segment_Tracks_TrackEntry_Video_Colour(){};
@@ -407,6 +407,7 @@ private :
         std::map<std::string, Variant> Infos;
         int64u                  TrackDefaultDuration;
         std::map<int64u, int64u> Segment_Cluster_BlockGroup_BlockDuration_Counts;
+        int32u                  UncompressedFourCC{}; //Only used by V_UNCOMPRESSED
         int64u                  PixelCropBottom;
         int64u                  PixelCropLeft;
         int64u                  PixelCropRight;
