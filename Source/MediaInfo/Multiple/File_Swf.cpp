@@ -22,6 +22,9 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Swf.h"
+#if defined(MEDIAINFO_XMP_YES)
+    #include "MediaInfo/Tag/File_Xmp.h"
+#endif
 #include <zlib.h>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
@@ -304,7 +307,7 @@ bool File_Swf::FileHeader_Begin()
     //Compressed file
     if (File_Size>16*1024*1024)
         return true; //The file is too big, we will not parse all, only say this is SWF
-    if (CC4(Buffer+4)<4*16*1024*1024) //FileLength
+    if (LittleEndian2int32u(Buffer+4)>4*16*1024*1024) //FileLength
         return true; //The file is too big, we will not parse all, only say this is SWF
     Buffer_MaximumSize=(size_t)File_Size;
     if (Buffer_Size!=File_Size)
@@ -649,6 +652,22 @@ void File_Swf::DefineVideoStream()
     Fill(Stream_Video, StreamPos_Last, Video_FrameCount, NumFrames);
 }
 
+//---------------------------------------------------------------------------
+void File_Swf::Metadata()
+{
+    //Parsing
+    #if defined(MEDIAINFO_XMP_YES)
+        File_Xmp MI;
+        MI.NoTrace=true; //The content is in the trace as text
+        Open_Buffer_Init(&MI);
+        Open_Buffer_Continue(&MI, Buffer+Buffer_Offset, (size_t)Element_Size);
+        Open_Buffer_Finalize(&MI);
+        Element_Show(); //Else the element is removed from the trace, the sub-parser having no trace
+        Merge_Tags(MI, Tags_Xmp);
+    #endif //defined(MEDIAINFO_XMP_YES)
+    Skip_UTF8(Element_Size,                                     "XML data");
+}
+
 //***************************************************************************
 // Helpers
 //***************************************************************************
@@ -659,6 +678,7 @@ bool File_Swf::Decompress()
     if (Buffer_Size!=File_Size)
     {
         //We must have the complete file in memory, but this is too big (not handled by FileHeader_Begin()), only saying this is SWF
+        Accept("SWF");
         Fill(Stream_General, 0, General_Format, "ShockWave");
 
         Stream_Prepare(Stream_Video);

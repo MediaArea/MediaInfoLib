@@ -35,7 +35,6 @@ private :
     //Streams management
     void Streams_Fill();
     void Streams_Finish();
-    void Streams_Finish_PerStream(stream_t StreamID);
 
     //Buffer - File header
     bool FileHeader_Begin();
@@ -54,7 +53,12 @@ private :
 
     //Elements
     void header();
+    bool ExHeader_Peek(const int8u* Data, size_t Data_Size, bool IsVideo, bool& IsConfig);
+    void ExHeader(bool IsVideo, bool IsCommand);
+    void ExTracks(stream_t StreamKind);
+    void ExData(stream_t StreamKind);
     void video();
+    void video_Data(int8u Codec, bool IsEx=false);
     void video_H263();
     void video_ScreenVideo(int8u Version);
     void video_VP6(bool WithAlpha);
@@ -62,8 +66,10 @@ private :
     void video_HEVC(int8u PacketType_plus1);
     void video_VVC(int8u PacketType);
     void audio();
+    void audio_Data(int8u Codec, bool IsEx=false);
     void audio_MPEG();
-    void audio_AAC();
+    void audio_AAC(int8u PacketType_plus1);
+    void audio_MultichannelConfig();
     void meta();
     void meta_SCRIPTDATAOBJECT();
     void meta_SCRIPTDATAVARIABLE();
@@ -79,6 +85,11 @@ private :
         int32u                  Delay;
         int32u                  TimeStamp;
         std::vector<int32u>     Durations;
+        std::vector<int32u>     FrameTimes; //Time stamps of the first frames, for the frame rate of the video tracks
+        size_t                  StreamPos;
+        int32u                  FourCc;     //With extended header
+        int16u                  TrackId;    //With several tracks
+        bool                    IsParsed;
 
         stream()
         {
@@ -86,6 +97,10 @@ private :
             PacketCount=0;
             Delay=(int32u)-1;
             TimeStamp=(int32u)-1;
+            StreamPos=(size_t)-1;
+            FourCc=0;
+            TrackId=(int16u)-1;
+            IsParsed=false;
         }
 
         ~stream()
@@ -93,7 +108,22 @@ private :
             delete Parser; //Parser=NULL;
         }
     };
-    std::vector<stream> Stream; //Null, Video, Audio
+    std::vector<stream> Stream; //Null, Video, Audio (the first track of each kind)
+    std::map<std::pair<stream_t, int8u>, stream> Tracks; //The other tracks
+    bool Tracks_AreParsed();
+    bool Tracks_HaveTimeStamp();
+    void TimeStamp_Update(stream& Item);
+    void FrameTime_Add(stream& Item);
+    void FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& FrameTimes);
+    void Streams_Finish_PerStream(stream_t StreamKind, size_t StreamPos, stream& Item);
+    void FourCc_Fill(stream_t StreamKind, size_t StreamPos, int32u FourCc);
+
+    //Tag
+    int32u Tag_FourCc;
+    int8u  Tag_PacketType;
+    int8u  Tag_MultitrackType;
+    int8u  Tag_TrackId;
+    bool   Tag_IsMultitrack;
 
     //Count
     bool   video_stream_Count;
@@ -101,16 +131,17 @@ private :
 
     //Temp
     bool   video_stream_FrameRate_Detected;
-    std::vector<int32u> video_stream_FrameRate;
     int32u Time;
     int8u  meta_Level;
     int8u  meta_Depth;
     std::map<int8u, bool> meta_LevelFinished;
     bool Searching_Duration;
     bool MetaData_NotTrustable;
+    bool Header_NoStream;
     int32u PreviousTagSize;
     int32u PreviousTagSize_Add11;
     int64u meta_filesize;
+    int64u meta_datarate; //Of the video or of the whole file
     float64 meta_duration;
 };
 

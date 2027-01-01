@@ -32,11 +32,20 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Flv.h"
+#if defined(MEDIAINFO_AV1_YES)
+    #include "MediaInfo/Video/File_Av1.h"
+#endif
 #if defined(MEDIAINFO_AVC_YES)
     #include "MediaInfo/Video/File_Avc.h"
 #endif
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
+#endif
+#if defined(MEDIAINFO_VP8_YES)
+    #include "MediaInfo/Video/File_Vp8.h"
+#endif
+#if defined(MEDIAINFO_VP9_YES)
+    #include "MediaInfo/Video/File_Vp9.h"
 #endif
 #if defined(MEDIAINFO_VVC_YES)
     #include "MediaInfo/Video/File_Vvc.h"
@@ -44,8 +53,17 @@
 #if defined(MEDIAINFO_AAC_YES)
     #include "MediaInfo/Audio/File_Aac.h"
 #endif
+#if defined(MEDIAINFO_AC3_YES)
+    #include "MediaInfo/Audio/File_Ac3.h"
+#endif
+#if defined(MEDIAINFO_FLAC_YES)
+    #include "MediaInfo/Audio/File_Flac.h"
+#endif
 #if defined(MEDIAINFO_MPEGA_YES)
     #include "MediaInfo/Audio/File_Mpega.h"
+#endif
+#if defined(MEDIAINFO_OPUS_YES)
+    #include "MediaInfo/Audio/File_Opus.h"
 #endif
 #if defined(MEDIAINFO_RM_YES)
     #include "MediaInfo/Multiple/File_Rm.h"
@@ -245,6 +263,26 @@ static const char* Flv_CodecID_Hint_Video[16]=
     "",
 };
 
+static const char* Flv_ColorSpace_Video[16]=
+{
+    "",
+    "",
+    "YUV",
+    "RGB",
+    "YUV",
+    "YUVA",
+    "RGB",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+};
+
 #if MEDIAINFO_TRACE
 static const char* Flv_H263_PictureSize[]=
 {
@@ -366,6 +404,11 @@ enum flv_PacketType {
     Metadata,
     MPEG2TSSequenceStart,
     Multitrack,
+    ModEx,
+};
+enum flv_PacketType_Audio { //Same as for video except these ones
+    Audio_MultichannelConfig=4,
+    Audio_Multitrack,
 };
 #if MEDIAINFO_TRACE
 static const char* Flv_PacketType[] =
@@ -377,7 +420,7 @@ static const char* Flv_PacketType[] =
     "Metadata",
     "MPEG2TSSequenceStart",
     "Multitrack",
-    "",
+    "ModEx",
     "",
     "",
     "",
@@ -387,6 +430,14 @@ static const char* Flv_PacketType[] =
     "",
     "",
 };
+static const char* Flv_PacketType_Get(bool IsVideo, int8u PacketType)
+{
+    if (!IsVideo && PacketType==Audio_MultichannelConfig)
+        return "MultichannelConfig";
+    if (!IsVideo && PacketType==Audio_Multitrack)
+        return "Multitrack";
+    return Flv_PacketType[PacketType];
+}
 #endif //MEDIAINFO_TRACE
 
 enum flv_MultiTrackType {
@@ -501,11 +552,21 @@ File_Flv::File_Flv()
     //Internal
     Stream.resize(3); //Null, Video, Audio
 
+    //Tag
+    Tag_FourCc=0;
+    Tag_PacketType=0;
+    Tag_MultitrackType=0;
+    Tag_TrackId=0;
+    Tag_IsMultitrack=false;
+
     //Temp
     Searching_Duration=false;
     MetaData_NotTrustable=false;
+    Header_NoStream=false;
     PreviousTagSize=(int32u)-1;
+    PreviousTagSize_Add11=11;
     meta_filesize=(int64u)-1;
+    meta_datarate=0;
     meta_duration=0;
 }
 
@@ -516,37 +577,24 @@ File_Flv::File_Flv()
 //---------------------------------------------------------------------------
 void File_Flv::Streams_Fill()
 {
+    //Streams not announced by the header
+    if (Header_NoStream)
+    {
+        if (!Stream[Stream_Video].PacketCount && Count_Get(Stream_Video))
+            Stream_Erase(Stream_Video, 0);
+        if (!Stream[Stream_Audio].PacketCount && Count_Get(Stream_Audio))
+            Stream_Erase(Stream_Audio, 0);
+    }
+
     //Coherency
     if (Count_Get(Stream_Video) && Count_Get(Stream_Audio) && !Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
     {
-        Fill(Stream_General, 0, General_OverallBitRate, Retrieve_Value(Stream_Video, 0, Video_BitRate));
+        meta_datarate=Retrieve_Value(Stream_Video, 0, Video_BitRate).To_int64u(); //It may be the one of the whole file
         Clear(Stream_Video, 0, Video_BitRate);
     }
 
     //Trying to detect VFR
-    std::vector<int64u> video_stream_FrameRate_Between;
-    for (size_t Pos=1; Pos<video_stream_FrameRate.size(); Pos++)
-        video_stream_FrameRate_Between.push_back(video_stream_FrameRate[Pos]-video_stream_FrameRate[Pos-1]);
-    std::sort(video_stream_FrameRate_Between.begin(), video_stream_FrameRate_Between.end());
-    if (!video_stream_FrameRate_Between.empty())
-    {
-        if (video_stream_FrameRate_Between[0]*0.9<video_stream_FrameRate_Between[video_stream_FrameRate_Between.size()-1]
-         && video_stream_FrameRate_Between[0]*1.1>video_stream_FrameRate_Between[video_stream_FrameRate_Between.size()-1])
-        {
-            float Time;
-            if (video_stream_FrameRate.size()>30)
-                Time=((float)(video_stream_FrameRate[30]-video_stream_FrameRate[0]))/30; //30 frames for handling 30 fps rounding problems
-            else
-                Time=((float)(video_stream_FrameRate[video_stream_FrameRate.size()-1]-video_stream_FrameRate[0]))/(video_stream_FrameRate.size()-1); //30 frames for handling 30 fps rounding problems
-            if (Time)
-            {
-                Fill(Stream_Video, 0, Video_FrameRate, 1000/Time);
-                Fill(Stream_Video, 0, Video_FrameRate_Mode, "CFR");
-            }
-        }
-        else
-            Fill(Stream_Video, 0, Video_FrameRate_Mode, "VFR");
-    }
+    FrameRate_Fill(0, Stream[Stream_Video].FrameTimes);
 
     //Parsers
     if (Stream[Stream_Video].Parser!=NULL)
@@ -589,8 +637,8 @@ void File_Flv::Streams_Finish()
     //Duration
     //if (meta_duration)
     //    Fill(Stream_General, 0, General_Duration, meta_duration, 10, true);
-    Streams_Finish_PerStream(Stream_Video);
-    Streams_Finish_PerStream(Stream_Audio);
+    Streams_Finish_PerStream(Stream_Video, 0, Stream[Stream_Video]);
+    Streams_Finish_PerStream(Stream_Audio, 0, Stream[Stream_Audio]);
 
     /*
     float64 FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
@@ -642,22 +690,68 @@ void File_Flv::Streams_Finish()
         File__Analyze::Finish(Stream[Stream_Audio].Parser);
         Merge(*Stream[Stream_Audio].Parser, Stream_Audio, 0, 0);
     }
+    if (Count_Get(Stream_Audio) && Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
+    {
+        //More precise than with the time stamps
+        const int64u BitRate=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u()*Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int64u()*Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u();
+        if (BitRate)
+            Fill(Stream_Audio, 0, Audio_BitRate, BitRate, 10, true);
+    }
+
+    //Other tracks
+    for (auto& Item : Tracks)
+    {
+        const stream_t StreamKind=Item.first.first;
+        stream& Track=Item.second;
+        if (Track.StreamPos==(size_t)-1)
+        {
+            if (!Count_Get(StreamKind))
+                continue; //There is always a first track
+            File__Analyze::Stream_Prepare(StreamKind);
+            Track.StreamPos=StreamPos_Last;
+            Fill(StreamKind, 0, General_ID, Stream[StreamKind].TrackId, 10, true);
+            Fill(StreamKind, Track.StreamPos, General_ID, Item.first.second);
+            FourCc_Fill(StreamKind, Track.StreamPos, Track.FourCc);
+            if (StreamKind==Stream_Video)
+                FrameRate_Fill(Track.StreamPos, Track.FrameTimes);
+            if (Track.Delay!=(int32u)-1)
+            {
+                Fill(StreamKind, Track.StreamPos, Fill_Parameter(StreamKind, Generic_Delay), Track.Delay);
+                Fill(StreamKind, Track.StreamPos, Fill_Parameter(StreamKind, Generic_Delay_Source), "Container");
+            }
+        }
+        Streams_Finish_PerStream(StreamKind, Track.StreamPos, Track);
+        if (Track.Parser)
+        {
+            File__Analyze::Finish(Track.Parser);
+            Merge(*Track.Parser, StreamKind, 0, Track.StreamPos);
+        }
+    }
 
     if (Retrieve_IsEmpty(Stream_General, 0, General_Duration) && Retrieve_IsEmpty(Stream_Video, 0, Video_Duration) && meta_duration)
         Fill(Stream_General, 0, General_Duration, meta_duration, 0, true);
 
     //Without duration in the metadata: the streams may start and end at different times
     int32u Start=(int32u)-1, End=0;
-    for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
-        if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Stream[StreamKind].Delay<=Stream[StreamKind].TimeStamp)
+    const auto StartEnd_Update=[&Start, &End](const stream& Item) {
+        if (Item.TimeStamp!=(int32u)-1 && Item.Delay<=Item.TimeStamp)
         {
-            if (Start>Stream[StreamKind].Delay)
-                Start=Stream[StreamKind].Delay;
-            if (End<Stream[StreamKind].TimeStamp)
-                End=Stream[StreamKind].TimeStamp;
+            if (Start>Item.Delay)
+                Start=Item.Delay;
+            if (End<Item.TimeStamp)
+                End=Item.TimeStamp;
         }
+    };
+    for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
+        StartEnd_Update(Stream[StreamKind]);
+    for (const auto& Track : Tracks)
+        StartEnd_Update(Track.second);
     if (Start<End && Retrieve_IsEmpty(Stream_General, 0, General_Duration))
         Fill(Stream_General, 0, General_Duration, End-Start);
+
+    //Bit rate of the metadata: only if it can not be computed from the file size and the duration
+    if (meta_datarate && Retrieve_IsEmpty(Stream_General, 0, General_OverallBitRate) && (File_Size==(int64u)-1 || Retrieve_IsEmpty(Stream_General, 0, General_Duration)))
+        Fill(Stream_General, 0, General_OverallBitRate, meta_datarate);
 
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
@@ -665,24 +759,95 @@ void File_Flv::Streams_Finish()
 }
 
 //---------------------------------------------------------------------------
-void File_Flv::Streams_Finish_PerStream(stream_t StreamKind)
+bool File_Flv::Tracks_AreParsed()
 {
-    if (Stream[StreamKind].TimeStamp!=(int32u)-1)
+    if (File_Offset+Buffer_Offset>=16*1024*1024)
+        return true; //No more search of the content of these tracks
+    for (const auto& Track : Tracks)
+        if (!Track.second.IsParsed || Track.second.Delay==(int32u)-1 || (Track.first.first==Stream_Video && Track.second.FrameTimes.size()<=30))
+            return false;
+    return true;
+}
+
+//---------------------------------------------------------------------------
+bool File_Flv::Tracks_HaveTimeStamp()
+{
+    for (const auto& Track : Tracks)
+        if (Track.second.TimeStamp==(int32u)-1)
+            return false;
+    return true;
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::TimeStamp_Update(stream& Item)
+{
+    if (Item.Delay==(int32u)-1 && !Status[IsFilled]) //Not with a tag from the end of the file
+        Item.Delay=Time;
+    else if (Item.TimeStamp!=(int32u)-1 && Time>Item.TimeStamp)
+        Item.Durations.push_back(Time-Item.TimeStamp);
+    if (!Searching_Duration || Item.TimeStamp==(int32u)-1)
+        Item.TimeStamp=Time;
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::FrameTime_Add(stream& Item)
+{
+    if (!Status[IsFilled] && Item.FrameTimes.size()<=30 && (Item.FrameTimes.empty() || Time!=Item.FrameTimes.back())) //if 2 block witht the same timestamp
+        Item.FrameTimes.push_back(Time);
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& FrameTimes)
+{
+    if (FrameTimes.size()<2)
+        return;
+    std::vector<int64u> Intervals;
+    for (size_t Pos=1; Pos<FrameTimes.size(); Pos++)
+        Intervals.push_back(FrameTimes[Pos]-FrameTimes[Pos-1]);
+    std::sort(Intervals.begin(), Intervals.end());
+    if (Intervals.front()*0.9<Intervals.back() && Intervals.front()*1.1>Intervals.back())
+    {
+        const float Interval=((float)(FrameTimes.back()-FrameTimes.front()))/Intervals.size(); //30 frames for handling 30 fps rounding problems
+        if (Interval)
+        {
+            Fill(Stream_Video, StreamPos, Video_FrameRate, 1000/Interval);
+            Fill(Stream_Video, StreamPos, Video_FrameRate_Mode, "CFR");
+        }
+    }
+    else
+        Fill(Stream_Video, StreamPos, Video_FrameRate_Mode, "VFR");
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::FourCc_Fill(stream_t StreamKind, size_t StreamPos, int32u FourCc)
+{
+    CodecID_Fill(To_Text_CC4(FourCc), StreamKind, StreamPos, InfoCodecID_Format_Mpeg4);
+    if (FourCc==0x6D703461) //mp4a
+        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format), "AAC", Unlimited, true, true);
+    else if (Retrieve_IsEmpty(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format)))
+        Fill(StreamKind, StreamPos, Fill_Parameter(StreamKind, Generic_Format), To_Text_CC4(FourCc));
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::Streams_Finish_PerStream(stream_t StreamKind, size_t StreamPos, stream& Item)
+{
+    if (Item.TimeStamp!=(int32u)-1)
     {
         //Calculating the last timestamp (last block included)
-        if (!Stream[StreamKind].Durations.empty())
+        if (!Item.Durations.empty())
         {
             int64u Durations_Total=0;
-            for (size_t Pos=0; Pos<Stream[StreamKind].Durations.size(); Pos++)
-                Durations_Total+=Stream[StreamKind].Durations[Pos];
-            int32u Duration_Average=float32_int32s(((float32)Durations_Total)/Stream[StreamKind].Durations.size());
-            Stream[StreamKind].TimeStamp+=Duration_Average;
+            for (size_t Pos=0; Pos<Item.Durations.size(); Pos++)
+                Durations_Total+=Item.Durations[Pos];
+            int32u Duration_Average=float32_int32s(((float32)Durations_Total)/Item.Durations.size());
+            Item.TimeStamp+=Duration_Average;
         }
 
-        int32u Duration=Stream[StreamKind].TimeStamp;
-        if (Stream[StreamKind].Delay<=Duration)
-            Duration-=Stream[StreamKind].Delay;
-        Fill(StreamKind, 0, "Duration", Duration, 10, true);
+        int32u Duration=Item.TimeStamp;
+        if (Item.Delay<=Duration)
+            Duration-=Item.Delay;
+        if (Duration) //Else there is only one tag, its duration is not known
+            Fill(StreamKind, StreamPos, "Duration", Duration, 10, true);
     }
 }
 
@@ -743,7 +908,8 @@ void File_Flv::FileHeader_Parse()
         Fill(Stream_General, 0, General_Format, "Flash Video");
         if (!video_stream_Count && !audio_stream_Count)
         {
-            //TODO: quick and awful hack for a file having both bools unset, should detect directly the streams
+            //Both bools are unset, the streams are searched, and removed if they have no tag
+            Header_NoStream=true;
             video_stream_Count=true;
             audio_stream_Count=true;
         }
@@ -803,7 +969,7 @@ bool File_Flv::Synchronize()
             size_t NeedMoreData=Buffer_Size>=30?(Buffer_Size-29):0; //First position without 30 bytes from it
             if (NeedMoreData<Buffer_Offset)
                 NeedMoreData=Buffer_Offset;
-            if (NeedMoreData<=Zeroes_Last && File_Offset+NeedMoreData+15<File_Size)
+            if (NeedMoreData<=Zeroes_Last && File_Offset+NeedMoreData+15<File_Size && File_Offset+Buffer_Size<File_Size)
             {
                 Buffer_Offset=NeedMoreData;
                 return false; //Need more data
@@ -821,10 +987,11 @@ bool File_Flv::Synchronize()
             break; //Last block
         if (File_Offset+Buffer_Offset+15+BodyLength<File_Size)
         {
-            if (Buffer_Offset+15+BodyLength+15>Buffer_Size)
+            if (Buffer_Offset+15+BodyLength+15>Buffer_Size && File_Offset+Buffer_Size<File_Size)
                 return false; //Need more data
 
-            if ((Buffer[Buffer_Offset  ]
+            if (Buffer_Offset+15+BodyLength+4<=Buffer_Size //Else less than a PreviousTagSize before the end of the file
+             && (Buffer[Buffer_Offset  ]
               || Buffer[Buffer_Offset+1]
               || Buffer[Buffer_Offset+2]
               || Buffer[Buffer_Offset+3]>=11)
@@ -896,6 +1063,12 @@ void File_Flv::Read_Buffer_Unsynched()
         Stream[Stream_Audio].TimeStamp=(int32u)-1;
         if (Stream[Stream_Audio].Parser)
             Stream[Stream_Audio].Parser->Open_Buffer_Unsynch();
+        for (auto& Track : Tracks)
+        {
+            Track.second.TimeStamp=(int32u)-1;
+            if (Track.second.Parser)
+                Track.second.Parser->Open_Buffer_Unsynch();
+        }
     }
 }
 
@@ -930,54 +1103,31 @@ void File_Flv::Header_Parse()
         Get_B1 (Timestamp_Extended,                             "Timestamp_Extended"); //TimeStamp = Timestamp_Extended*0x01000000+Timestamp_Base
         Skip_B3(                                                "StreamID");
 
-        // For audio, check if it's just an audio config.
+        // Check if it's just a config (muxers may put it at time stamp 0 whatever the time stamp of the first frame is), and the track.
         bool Skip_Timestamps=false;
-        if (Type==0x08)
+        Tag_IsMultitrack=false;
+        Tag_TrackId=0;
+        if (Type==0x08 || Type==0x09)
         {
-            int16u  Format_Info;
-            Peek_B2(Format_Info);
-            int8u   Format=(Format_Info>>12)&0x0F;
-            if (Format==10 && (Format_Info&0xFF)==0) // AAC sequence header
-                Skip_Timestamps=true;
-        }
-
-        // For video, check if it's just a video config (muxers may put it at time stamp 0 whatever the time stamp of the first frame is).
-        if (Type==0x09 && BodyLength>=2 && File_Offset+Buffer_Offset+Element_Offset+2<=File_Size) //The last tag may be truncated
-        {
-            int16u  Format_Info;
-            Peek_B2(Format_Info);
-            if (Format_Info&0x8000) // isExVideoHeader
+            const int8u* Body=Buffer+Buffer_Offset+(size_t)Element_Offset;
+            size_t Body_Size=Buffer_Size-(Buffer_Offset+(size_t)Element_Offset);
+            const bool Body_IsPartial=Body_Size<BodyLength;
+            if (!Body_IsPartial)
+                Body_Size=BodyLength;
+            if (!ExHeader_Peek(Body, Body_Size, Type==0x09, Skip_Timestamps) && Body_IsPartial && File_Offset+Buffer_Size<File_Size) //The last tag may be truncated
             {
-                int8u PacketType=(Format_Info>>8)&0x0F;
-                if (PacketType==Multitrack)
-                    PacketType=Format_Info&0x0F;
-                if (PacketType==SequenceStart && ((Format_Info>>12)&0x07)!=Command)
-                    Skip_Timestamps=true;
-            }
-            else
-            {
-                int8u Codec=(Format_Info>>8)&0x0F;
-                if ((Codec==7 || Codec==12) && (Format_Info&0xFF)==0) // AVC or HEVC sequence header
-                    Skip_Timestamps=true;
+                Element_WaitForMoreData();
+                return; //The kind of tag is not known yet
             }
         }
-        if (Element_IsWaitingForMoreData())
-            return; //The kind of tag is not known yet
-
-        //Filling
-        if ((Type==0x08 && !Skip_Timestamps) || Type==0x09)
+        if (Type==0x08 || Type==0x09)
         {
-            Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base; //Also with a video config, as the frame rate detection uses it
-            stream_t StreamKind=(Type==0x08)?Stream_Audio:Stream_Video;
-            if (!Skip_Timestamps)
-            {
-                if (Stream[StreamKind].Delay==(int32u)-1 && !Status[IsFilled]) //Not with a tag from the end of the file
-                    Stream[StreamKind].Delay=Time;
-                else if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Time>Stream[StreamKind].TimeStamp)
-                    Stream[StreamKind].Durations.push_back(Time-Stream[StreamKind].TimeStamp);
-                if (!Searching_Duration || Stream[StreamKind].TimeStamp==(int32u)-1)
-                    Stream[StreamKind].TimeStamp=Time;
-            }
+            stream& Item=Stream[Type==0x08?Stream_Audio:Stream_Video];
+            if (Item.TrackId==(int16u)-1)
+                Item.TrackId=Tag_TrackId;
+            Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base; //Also with a config, as the frame rate detection uses it
+            if (!Skip_Timestamps && Item.TrackId==Tag_TrackId) //The other tracks are handled when their packets are parsed
+                TimeStamp_Update(Item);
         }
 
         if (Type==0)
@@ -1029,7 +1179,8 @@ void File_Flv::Data_Parse()
     if (Searching_Duration)
     {
         if ((((Count_Get(Stream_Video)==0 || Stream[Stream_Video].TimeStamp!=(int32u)-1)
-           && (Count_Get(Stream_Audio)==0 || Stream[Stream_Audio].TimeStamp!=(int32u)-1))
+           && (Count_Get(Stream_Audio)==0 || Stream[Stream_Audio].TimeStamp!=(int32u)-1)
+           && Tracks_HaveTimeStamp())
           || (File_Size>1024*1024*2 && File_Offset+Buffer_Offset-Header_Size-PreviousTagSize-4<File_Size-1024*1024))
          && Config->ParseSpeed<1.0)
             File__Analyze::Finish();
@@ -1044,7 +1195,7 @@ void File_Flv::Data_Parse()
         else
             File__Analyze::GoTo(File_Offset+Buffer_Offset-Header_Size-PreviousTagSize-4);
     }
-    else if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected
+    else if (!Status[IsFilled] && !video_stream_Count && !audio_stream_Count && video_stream_FrameRate_Detected && Tracks_AreParsed()
           && (!Count_Get(Stream_Video) || Stream[Stream_Video].Delay!=(int32u)-1) && (!Count_Get(Stream_Audio) || Stream[Stream_Audio].Delay!=(int32u)-1) //The first time stamps are not available after the jump
           && ((Count_Get(Stream_Video) && Count_Get(Stream_Audio)) || Stream[Stream_Video].PacketCount+Stream[Stream_Audio].PacketCount>=16) //The header may not announce a stream, so its first tags are searched
           && File_Offset+1024*1024*2<File_Size && Config->ParseSpeed<1.0) //All streams are parsed
@@ -1077,11 +1228,10 @@ void File_Flv::video()
     }
 
     //Handling FrameRate
-    if (!video_stream_FrameRate_Detected)
+    if (!video_stream_FrameRate_Detected && Tag_TrackId==Stream[Stream_Video].TrackId)
     {
-        if (video_stream_FrameRate.empty() || Time!=video_stream_FrameRate[video_stream_FrameRate.size()-1]) //if 2 block witht the same timestamp
-            video_stream_FrameRate.push_back(Time);
-        if (video_stream_FrameRate.size()>30)
+        FrameTime_Add(Stream[Stream_Video]);
+        if (Stream[Stream_Video].FrameTimes.size()>30)
             video_stream_FrameRate_Detected=true;
     }
 
@@ -1092,13 +1242,11 @@ void File_Flv::video()
     }
 
     //Needed?
-    if (!video_stream_Count && Config->ParseSpeed<1.0)
+    if (!video_stream_Count && !Tag_IsMultitrack && Config->ParseSpeed<1.0)
         return; //No more need of Video stream
 
     //Parsing
-    int32u videoFourCc=0;
-    int8u Codec, FrameType;
-    int8u PacketType = 0;
+    int8u Codec=0, FrameType;
     Element_Begin1("Stream header");
     BS_Begin();
     Peek_S1(4, FrameType);
@@ -1108,76 +1256,48 @@ void File_Flv::video()
         FrameType&=0x7;
         Skip_SB(                                                "isExVideoHeader");
         Skip_S1(3,                                              "videoFrameType"); Param_Info1(Flv_FrameType[FrameType]);
-        Get_S1 (4, PacketType,                                  "videoPacketType"); Param_Info1(Flv_PacketType[PacketType]);
-        if (PacketType!=Metadata && FrameType==Command)
-            Skip_S1(8,                                          "videoCommand");
-        else if (PacketType==Multitrack)
-        {
-            int8u MultitrackType;
-            Get_S1 (4, MultitrackType,                          "AvMultitrackType"); Param_Info1(Flv_MultitrackType[MultitrackType]);
-            Get_S1 (4, PacketType,                              "videoPacketType"); Param_Info1(Flv_PacketType[PacketType]);
-        }
-        BS_End();
-        Get_C4 (videoFourCc,                                    "videoFourCc"); // The first one if ManyTracksManyCodecs
-        BS_Begin();
+        ExHeader(true, FrameType==Command);
     }
     else
     {
     Skip_S1(4,                                                  "frameType"); Param_Info1(Flv_FrameType[FrameType]);
     Get_S1 (4, Codec,                                           "codecID"); Param_Info1(Flv_Codec_Video[Codec]); Element_Info1(Flv_Codec_Video[Codec]);
-    }
     BS_End();
+    }
     Element_End0();
 
     FILLING_BEGIN();
-        //Filling
-        if (Retrieve_IsEmpty(Stream_Video, 0, Video_Format))
+        //Extended header: a command frame has no video data, the metadata are not parsed
+        if (isExVideoHeader)
         {
-            if (Count_Get(Stream_Video)==0)
-                File__Analyze::Stream_Prepare(Stream_Video);
-            if (isExVideoHeader)
-            {
-                CodecID_Fill(To_Text_CC4(videoFourCc), Stream_Video, 0, InfoCodecID_Format_Mpeg4);
-            }
+            if (FrameType==Command || Tag_PacketType==Metadata)
+                Skip_XX(Element_Size-Element_Offset,            "Data");
             else
+                ExTracks(Stream_Video);
+        }
+        else
+        {
+            //Filling
+            if (Retrieve_IsEmpty(Stream_Video, 0, Video_Format))
             {
+                if (Count_Get(Stream_Video)==0)
+                    File__Analyze::Stream_Prepare(Stream_Video);
                 Fill(Stream_Video, 0, Video_Format, Flv_Format_Video[Codec]);
                 Fill(Stream_Video, 0, Video_Format_Profile, Flv_Format_Profile_Video[Codec]);
                 Fill(Stream_Video, 0, Video_Codec, Flv_Codec_Video[Codec]);
                 Fill(Stream_Video, 0, Video_CodecID, Codec);
                 Fill(Stream_Video, 0, Video_CodecID_Hint, Flv_CodecID_Hint_Video[Codec]);
-            }
-            Fill(Stream_Video, 0, Video_BitDepth, 8); //FLV is not known to support another bit depth
+                Fill(Stream_Video, 0, Video_ColorSpace, Flv_ColorSpace_Video[Codec]);
+                if (*Flv_ColorSpace_Video[Codec]=='Y')
+                    Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0"); //The only one supported by Sorenson Spark and VP6
+                Fill(Stream_Video, 0, Video_BitDepth, 8); //FLV is not known to support another bit depth
 
-            MustSynchronize=true; // Now, synchronization test is possible
-        }
-        if (isExVideoHeader)
-        {
-            switch (videoFourCc)
-            {
-                case 0x61766331: Codec= 7; break; //AVC
-                case 0x68766331: Codec=12; break; //HEVC
-                default: Codec=(int8u)-1;
+                MustSynchronize=true; // Now, synchronization test is possible
+                Synched=true; // The next tag is just after this one
             }
-        }
 
-        //Parsing video data
-        if (isExVideoHeader && PacketType!=Metadata && FrameType==Command)
-            Skip_XX(Element_Size-Element_Offset,                "Unknown"); //No video data in a command frame
-        else if (isExVideoHeader && videoFourCc==0x76766331)
-            video_VVC(PacketType);
-        else
-        switch (Codec)
-        {
-            case  2 : video_H263(); break;
-            case  3 : video_ScreenVideo(1); break;
-            case  4 : video_VP6(false); break;
-            case  5 : video_VP6(true); break;
-            case  6 : video_ScreenVideo(2); break;
-            case  7 : video_AVC(PacketType+isExVideoHeader); break;
-            case 12 : video_HEVC(PacketType+isExVideoHeader); break;
-            default : Skip_XX(Element_Size-Element_Offset,      "Unknown");
-                      video_stream_Count=false; //No more need of Video stream;
+            //Parsing video data
+            video_Data(Codec);
         }
     FILLING_END();
 
@@ -1188,6 +1308,24 @@ void File_Flv::video()
         Demux(Buffer+Buffer_Offset+1, (size_t)(Element_Size-1), ContentType_MainStream);
         Demux_Level=Demux_Level_old;
     #endif //MEDIAINFO_DEMUX
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::video_Data(int8u Codec, bool IsEx)
+{
+    const int8u PacketType_plus1=IsEx?(Tag_PacketType+1):0;
+    switch (Codec)
+    {
+        case  2 : video_H263(); break;
+        case  3 : video_ScreenVideo(1); break;
+        case  4 : video_VP6(false); break;
+        case  5 : video_VP6(true); break;
+        case  6 : video_ScreenVideo(2); break;
+        case  7 : video_AVC(PacketType_plus1); break;
+        case 12 : video_HEVC(PacketType_plus1); break;
+        default : Skip_XX(Element_Size-Element_Offset,          "Unknown");
+                  video_stream_Count=false; //No more need of Video stream;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -1587,7 +1725,7 @@ void File_Flv::audio()
         audio_stream_Count=true;
 
     //Needed?
-    if (!audio_stream_Count && Config->ParseSpeed<1.0)
+    if (!audio_stream_Count && !Tag_IsMultitrack && Config->ParseSpeed<1.0)
         return; //No more need of Audio stream
 
     //Parsing
@@ -1596,6 +1734,16 @@ void File_Flv::audio()
     Element_Begin1("Stream header");
     BS_Begin();
     Get_S1 (4, codec,                                           "codec"); Param_Info1(Flv_Codec_Audio[codec]); Element_Info1(Flv_Codec_Audio[codec]);
+    if (codec==9) // Extended header
+    {
+        ExHeader(false, false);
+        Element_End0();
+
+        FILLING_BEGIN();
+            ExTracks(Stream_Audio);
+        FILLING_END();
+        return;
+    }
     Get_S1 (2, sampling_rate,                                   "sampling_rate"); Param_Info1(To_Text(Flv_SamplingRate[sampling_rate])+" Hz");
     Get_SB (   is_16bit,                                        "is_16bit"); Param_Info1(To_Text(Flv_Resolution[is_16bit])+" bits");
     Get_SB (   is_stereo,                                       "is_stereo"); Param_Info1(To_Text(Flv_Channels[is_stereo])+" channel(s)");
@@ -1620,11 +1768,14 @@ void File_Flv::audio()
             //Filling
             if (Count_Get(Stream_Audio)==0)
                 File__Analyze::Stream_Prepare(Stream_Audio);
-            Fill(Stream_Audio, 0, Audio_Channel_s_, Flv_Channels[is_stereo], 10, true);
+            if (codec!=10) //Always stereo and 44.1 kHz with AAC, whatever the content is
+            {
+                Fill(Stream_Audio, 0, Audio_Channel_s_, Flv_Channels[is_stereo], 10, true);
+                if (sampling_rate<4)
+                    Fill(Stream_Audio, 0, Audio_SamplingRate, Flv_SamplingRate[sampling_rate], 10, true);
+            }
             if (codec!=2 && codec!=10 && codec!=14) //MPEG Audio and AAC are not fixed bit depth
                 Fill(Stream_Audio, 0, Audio_BitDepth, Flv_Resolution[is_16bit], 10, true);
-            if (sampling_rate<4)
-                Fill(Stream_Audio, 0, Audio_SamplingRate, Flv_SamplingRate[sampling_rate], 10, true);
             Fill(Stream_Audio, 0, Audio_Format, Flv_Format_Audio[codec]);
             Fill(Stream_Audio, 0, Audio_Format_Profile, Flv_Format_Profile_Audio[codec]);
             Fill(Stream_Audio, 0, Audio_Codec, Flv_Codec_Audio[codec]);
@@ -1641,18 +1792,25 @@ void File_Flv::audio()
             }
 
             MustSynchronize=true; // Now, synchronization test is possible
+            Synched=true; // The next tag is just after this one
         }
 
         //Parsing audio data
-        switch (codec)
-        {
-            case  2 :
-            case 14 : audio_MPEG(); break;
-            case 10 : audio_AAC(); break;
-            default : Skip_XX(Element_Size-Element_Offset,      "Unknown");
-                      audio_stream_Count=false; //No more need of Audio stream
-        }
+        audio_Data(codec);
     FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::audio_Data(int8u Codec, bool IsEx)
+{
+    switch (Codec)
+    {
+        case  2 :
+        case 14 : audio_MPEG(); break;
+        case 10 : audio_AAC(IsEx?(Tag_PacketType+1):0); break;
+        default : Skip_XX(Element_Size-Element_Offset,          "Unknown");
+                  audio_stream_Count=false; //No more need of Audio stream
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -1679,7 +1837,7 @@ void File_Flv::audio_MPEG()
 }
 
 //---------------------------------------------------------------------------
-void File_Flv::audio_AAC()
+void File_Flv::audio_AAC(int8u PacketType_plus1)
 {
     if (Element_Offset>=Element_Size)
     {
@@ -1687,7 +1845,12 @@ void File_Flv::audio_AAC()
         return;
     }
     int8u AACPacketType;
+    if (PacketType_plus1)
+        AACPacketType=PacketType_plus1-1; //Same values for the sequence header and the frames
+    else
+    {
     Get_B1 (AACPacketType,                                      "AACPacketType"); Param_Info1(Flv_AACPacketType(AACPacketType));
+    }
 
     switch (AACPacketType)
     {
@@ -1742,6 +1905,327 @@ void File_Flv::audio_AAC()
                 break;
         default: Skip_XX(Element_Size-Element_Offset,           "Unknown");
                 audio_stream_Count=false; //Unable to parse it
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::audio_MultichannelConfig()
+{
+    //Parsing
+    Element_Begin1("MultichannelConfig");
+    int8u ChannelOrder, ChannelCount;
+    Get_B1 (ChannelOrder,                                       "audioChannelOrder"); Param_Info1(ChannelOrder==0?"Unspecified":(ChannelOrder==1?"Native":(ChannelOrder==2?"Custom":"")));
+    Get_B1 (ChannelCount,                                       "channelCount"); //Also in the configuration of the codec or in its frames
+    if (ChannelOrder==1)
+        Skip_B4(                                                "audioChannelFlags");
+    if (ChannelOrder==2)
+        Skip_XX(ChannelCount,                                   "audioChannelMapping");
+    Element_End0();
+}
+
+//---------------------------------------------------------------------------
+// Start of an audio or video tag: is it only a config, and which track (the first one if there are several tracks in the tag)
+// Return value is false if there are not enough bytes
+bool File_Flv::ExHeader_Peek(const int8u* Data, size_t Data_Size, bool IsVideo, bool& IsConfig)
+{
+    if (Data_Size<2)
+        return false;
+    const int8u Codec=Data[0]>>4;
+    if (IsVideo?(Codec<8):(Codec!=9)) // No extended header
+    {
+        if (!Data[1]) // AVC, HEVC or AAC sequence header
+            IsConfig=IsVideo?((Data[0]&0x0F)==7 || (Data[0]&0x0F)==12):(Codec==10);
+        return true;
+    }
+
+    size_t Pos=1;
+    int8u PacketType=Data[0]&0x0F;
+    while (PacketType==ModEx)
+    {
+        if (Pos+3>Data_Size)
+            return false;
+        size_t Size=(size_t)Data[Pos++]+1;
+        if (Size==256)
+        {
+            Size=(((size_t)Data[Pos]<<8)|Data[Pos+1])+1;
+            Pos+=2;
+        }
+        Pos+=Size;
+        if (Pos>=Data_Size)
+            return false;
+        PacketType=Data[Pos++]&0x0F;
+    }
+    if (PacketType==(IsVideo?(int8u)Multitrack:(int8u)Audio_Multitrack))
+    {
+        if (Pos+6>Data_Size)
+            return false;
+        PacketType=Data[Pos]&0x0F;
+        Tag_IsMultitrack=true;
+        Tag_TrackId=Data[Pos+5]; //After the types and the FourCC
+    }
+    if (IsVideo)
+        IsConfig=PacketType==SequenceStart && (Codec&0x07)!=Command;
+    else
+        IsConfig=PacketType==SequenceStart || PacketType==Audio_MultichannelConfig;
+    return true;
+}
+
+//---------------------------------------------------------------------------
+// Extended header, after its first 4 bits
+void File_Flv::ExHeader(bool IsVideo, bool IsCommand)
+{
+    //Parsing
+    Tag_FourCc=0;
+    Tag_MultitrackType=OneTrack;
+    Tag_IsMultitrack=false;
+    Get_S1 (4, Tag_PacketType,                                  IsVideo?"videoPacketType":"audioPacketType"); Param_Info1(Flv_PacketType_Get(IsVideo, Tag_PacketType));
+    while (Tag_PacketType==ModEx)
+    {
+        BS_End();
+        int8u Size_minus1;
+        Get_B1 (Size_minus1,                                    "modExDataSize");
+        int32u Size=(int32u)Size_minus1+1;
+        if (Size==256)
+        {
+            int16u Size2_minus1;
+            Get_B2 (Size2_minus1,                               "modExDataSize");
+            Size=(int32u)Size2_minus1+1;
+        }
+        Skip_XX(Size,                                           "modExData");
+        BS_Begin();
+        Skip_S1(4,                                              "packetModExType");
+        Get_S1 (4, Tag_PacketType,                              IsVideo?"videoPacketType":"audioPacketType"); Param_Info1(Flv_PacketType_Get(IsVideo, Tag_PacketType));
+    }
+    if (IsCommand && Tag_PacketType!=Metadata)
+    {
+        Skip_S1(8,                                              "videoCommand");
+        BS_End();
+        return;
+    }
+    if (Tag_PacketType==(IsVideo?(int8u)Multitrack:(int8u)Audio_Multitrack))
+    {
+        Tag_IsMultitrack=true;
+        Get_S1 (4, Tag_MultitrackType,                          "AvMultitrackType"); Param_Info1(Flv_MultitrackType[Tag_MultitrackType]);
+        Get_S1 (4, Tag_PacketType,                              IsVideo?"videoPacketType":"audioPacketType"); Param_Info1(Flv_PacketType_Get(IsVideo, Tag_PacketType));
+    }
+    BS_End();
+    if (!Tag_IsMultitrack || Tag_MultitrackType!=ManyTracksManyCodecs)
+    {
+    Get_C4 (Tag_FourCc,                                         IsVideo?"videoFourCc":"audioFourCc"); Element_Info1(To_Text_CC4(Tag_FourCc));
+    }
+}
+
+//---------------------------------------------------------------------------
+// Content of a tag with an extended header
+void File_Flv::ExTracks(stream_t StreamKind)
+{
+    const bool IsVideo=StreamKind==Stream_Video;
+    bool& IsNeeded=IsVideo?video_stream_Count:audio_stream_Count;
+    do
+    {
+        //Track header
+        const int64u Element_Size_Save=Element_Size;
+        Tag_TrackId=0;
+        if (Tag_IsMultitrack)
+        {
+            Element_Begin1("Track header");
+            if (Tag_MultitrackType==ManyTracksManyCodecs)
+                Get_C4 (Tag_FourCc,                             IsVideo?"videoFourCc":"audioFourCc");
+            Get_B1 (Tag_TrackId,                                IsVideo?"videoTrackId":"audioTrackId"); Element_Info1(Tag_TrackId);
+            if (Tag_MultitrackType!=OneTrack)
+            {
+                int32u Size;
+                Get_B3 (Size,                                   IsVideo?"sizeOfVideoTrack":"sizeOfAudioTrack");
+                if (Size<Element_Size-Element_Offset)
+                    Element_Size=Element_Offset+Size;
+            }
+            Element_End0();
+        }
+
+        //Track data
+        stream& First=Stream[StreamKind];
+        if (Tag_TrackId==First.TrackId)
+        {
+            if (Retrieve_IsEmpty(StreamKind, 0, Fill_Parameter(StreamKind, Generic_Format)))
+            {
+                if (!Count_Get(StreamKind))
+                    File__Analyze::Stream_Prepare(StreamKind);
+                FourCc_Fill(StreamKind, 0, Tag_FourCc);
+                MustSynchronize=true; // Now, synchronization test is possible
+                Synched=true; // The next tag is just after this one
+            }
+            if (IsNeeded || Config->ParseSpeed>=1.0)
+                ExData(StreamKind);
+        }
+        else if (!Status[IsFilled] || Tracks.find(std::make_pair(StreamKind, Tag_TrackId))!=Tracks.end()) //Tracks only at the end of the file are ignored
+        {
+            stream& Track=Tracks[std::make_pair(StreamKind, Tag_TrackId)];
+            Track.FourCc=Tag_FourCc;
+            if (Tag_PacketType!=SequenceStart && (IsVideo || Tag_PacketType!=Audio_MultichannelConfig))
+            {
+                TimeStamp_Update(Track);
+                if (IsVideo)
+                    FrameTime_Add(Track);
+            }
+            if (!Status[IsFilled] && (!Track.IsParsed || Config->ParseSpeed>=1.0))
+            {
+                //Same parsing as for the first track, with the parser of this track
+                const bool IsNeeded_Save=IsNeeded;
+                IsNeeded=true;
+                Track.PacketCount++;
+                std::swap(First.Parser, Track.Parser);
+                std::swap(First.PacketCount, Track.PacketCount);
+                ExData(StreamKind);
+                std::swap(First.Parser, Track.Parser);
+                std::swap(First.PacketCount, Track.PacketCount);
+                Track.IsParsed=!IsNeeded;
+                IsNeeded=IsNeeded_Save;
+            }
+        }
+        if (Element_Offset<Element_Size)
+            Skip_XX(Element_Size-Element_Offset,                "Data");
+        Element_Size=Element_Size_Save;
+    }
+    while (Tag_IsMultitrack && Tag_MultitrackType!=OneTrack && Element_Offset<Element_Size);
+}
+
+//---------------------------------------------------------------------------
+// Content of a track with an extended header
+void File_Flv::ExData(stream_t StreamKind)
+{
+    //Content of the packet
+    const bool IsVideo=StreamKind==Stream_Video;
+    bool& IsNeeded=IsVideo?video_stream_Count:audio_stream_Count;
+    const bool IsConfig=Tag_PacketType==SequenceStart;
+    if (!IsVideo && Tag_PacketType==Audio_MultichannelConfig)
+        return audio_MultichannelConfig();
+    if (!IsConfig && Tag_PacketType!=CodedFrames && !(IsVideo && Tag_PacketType==CodedFramesX))
+        return;
+
+    //Parser
+    File__Analyze*& Parser=Stream[StreamKind].Parser;
+    if (IsVideo)
+        switch (Tag_FourCc)
+        {
+            case 0x61766331: return video_Data(7, true); //avc1
+            case 0x68766331: return video_Data(12, true); //hvc1
+            case 0x76766331: return video_VVC(Tag_PacketType); //vvc1
+            #if defined(MEDIAINFO_AV1_YES)
+            case 0x61763031: //av01
+                if (!Parser)
+                {
+                    File_Av1* MI=new File_Av1;
+                    MI->FrameIsAlwaysComplete=true;
+                    Parser=MI;
+                    Open_Buffer_Init(Parser);
+                }
+                break;
+            #endif
+            #if defined(MEDIAINFO_VP8_YES)
+            case 0x76703038: //vp08
+                if (!Parser)
+                {
+                    Parser=new File_Vp8;
+                    Open_Buffer_Init(Parser);
+                }
+                break;
+            #endif
+            #if defined(MEDIAINFO_VP9_YES)
+            case 0x76703039: //vp09
+                if (!Parser)
+                {
+                    File_Vp9* MI=new File_Vp9;
+                    MI->fromMP4=true;
+                    Parser=MI;
+                    Open_Buffer_Init(Parser);
+                }
+                break;
+            #endif
+            default: ;
+        }
+    else
+        switch (Tag_FourCc)
+        {
+            case 0x2E6D7033: return audio_Data(2, true); //.mp3
+            case 0x6D703461: return audio_Data(10, true); //mp4a
+            #if defined(MEDIAINFO_OPUS_YES)
+            case 0x4F707573: //Opus
+                if (!Parser)
+                {
+                    Parser=new File_Opus;
+                    Open_Buffer_Init(Parser);
+                }
+                break;
+            #endif
+            #if defined(MEDIAINFO_AC3_YES)
+            case 0x61632D33: //ac-3
+            case 0x65632D33: //ec-3
+                if (!Parser)
+                {
+                    Parser=new File_Ac3;
+                    Open_Buffer_Init(Parser);
+                }
+                break;
+            #endif
+            #if defined(MEDIAINFO_FLAC_YES)
+            case 0x664C6143: //fLaC
+                if (!Parser)
+                {
+                    File_Flac* MI=new File_Flac;
+                    MI->NoFileHeader=true;
+                    Parser=MI;
+                    Open_Buffer_Init(Parser);
+                }
+                break;
+            #endif
+            default: ;
+        }
+    if (!Parser)
+    {
+        IsNeeded=false; //Unable to parse it
+        return;
+    }
+
+    //Parsing
+    if (IsConfig)
+    {
+        const size_t Size=(size_t)(Element_Size-Element_Offset);
+        switch (Tag_FourCc)
+        {
+            case 0x61763031: //av01
+                Open_Buffer_OutOfBand(Parser);
+                break;
+            case 0x76703038: //vp08
+                break; //Nothing more than in the frames
+            case 0x76703039: //vp09
+                if (Size>=12)
+                    Skip_B4(                                    "Version / Flags"); //Some writers use the content of the MP4 box
+                Open_Buffer_OutOfBand(Parser);
+                break;
+            case 0x664C6143: //fLaC
+                if (Size==34) //STREAMINFO without its block header, some writers
+                {
+                    int8u STREAMINFO[38]={0x80, 0x00, 0x00, 34};
+                    std::memcpy(STREAMINFO+4, Buffer+Buffer_Offset+(size_t)Element_Offset, 34);
+                    Open_Buffer_Continue(Parser, STREAMINFO, 38);
+                    break;
+                }
+                if (Size>=4)
+                    Skip_C4(                                    "Signature");
+                Open_Buffer_Continue(Parser);
+                break;
+            default:
+                Open_Buffer_Continue(Parser);
+        }
+        return;
+    }
+    Open_Buffer_Continue(Parser);
+
+    //Disabling this stream
+    if (Parser->Status[IsFilled] || Parser->Status[IsFinished] || Parser->File_GoTo!=(int64u)-1 || (Config->ParseSpeed<1.0 && Stream[StreamKind].PacketCount>=300))
+    {
+        Parser->Open_Buffer_Unsynch();
+        IsNeeded=false;
     }
 }
 
@@ -1831,8 +2315,8 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 else if (StringDataModified=="height") {ToFill="Height"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="duration") meta_duration=Value*1000;
                 else if (StringDataModified=="audiodatarate") {ToFill="BitRate"; StreamKind=Stream_Audio; ValueS=To_Text(Value*1000, 0);}
-                else if (StringDataModified=="framerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
-                else if (StringDataModified=="videoframerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_FrameRate_Detected=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="framerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
+                else if (StringDataModified=="videoframerate") {ToFill="FrameRate"; StreamKind=Stream_Video; ValueS=To_Text(Value, 3); video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
                 else if (StringDataModified=="filesize") {if (Value>=0 && Value<18446744073709551616.0) meta_filesize=(int64u)Value;}
                 else if (StringDataModified=="audiosize") {ToFill="StreamSize"; StreamKind=Stream_Audio; ValueS=To_Text(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true;}
                 else if (StringDataModified=="videosize") {ToFill="StreamSize"; StreamKind=Stream_Video; ValueS=To_Text(Value, 0); if (Value>File_Size) MetaData_NotTrustable=true; video_stream_Count=true;} //1 file with FrameRate tag and video stream but no video present tag
@@ -1872,7 +2356,10 @@ void File_Flv::meta_SCRIPTDATAVALUE_Content(const std::string &StringData)
                 {
                     Fill(StreamKind, 0, ToFill.c_str(), ValueS, true);
                     if (ToFill=="FrameRate")
+                    {
+                        video_stream_FrameRate_Detected=true;
                         Fill(StreamKind, 0, "FrameRate_Mode", "CFR", Unlimited, true, true);
+                    }
                 }
             }
             break;
