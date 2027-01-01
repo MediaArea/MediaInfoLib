@@ -2889,7 +2889,10 @@ void File_Aac::GASpecificConfig (size_t Start)
     Element_Begin1("GASpecificConfig");
     bool frameLengthFlag, dependsOnCoreCoder, extensionFlag;
     Get_SB (   frameLengthFlag,                                 "frameLengthFlag");
-    frame_length=frameLengthFlag==0?1024:960; Param_Info2(frame_length, " bytes");
+    frame_length=frameLengthFlag==0?1024:960;
+    if (audioObjectType==23) //ER AAC LD
+        frame_length/=2;
+    Param_Info2(frame_length, " bytes");
     Get_SB (   dependsOnCoreCoder,                              "dependsOnCoreCoder");
     if (dependsOnCoreCoder)
         Skip_S2(14,                                             "coreCoderDelay");
@@ -2952,6 +2955,7 @@ void File_Aac::program_config_element(size_t Start)
         Skip_SB(                                                "pseudo_surround_enable");
     TEST_SB_END();
     bool front1_element_is_cpe=false;
+    vector<int8u> Elements_Channels; //Count of channels of each front, side and back element
     if (!num_side_channel_elements && num_back_channel_elements && num_back_channel_elements<3) // Hack: e.g. in case of 5.1, 7.1
     {
         num_side_channel_elements=1;
@@ -2975,6 +2979,7 @@ void File_Aac::program_config_element(size_t Start)
             Channels_Front++;
             Channels++;
         }
+        Elements_Channels.push_back(front_element_is_cpe?2:1);
         Element_End0();
     }
     for (int8u Pos=0; Pos<num_side_channel_elements; Pos++)
@@ -2993,6 +2998,7 @@ void File_Aac::program_config_element(size_t Start)
             Channels_Side++;
             Channels++;
         }
+        Elements_Channels.push_back(side_element_is_cpe?2:1);
         Element_End0();
     }
     for (int8u Pos=0; Pos<num_back_channel_elements; Pos++)
@@ -3011,6 +3017,7 @@ void File_Aac::program_config_element(size_t Start)
             Channels_Back++;
             Channels++;
         }
+        Elements_Channels.push_back(back_element_is_cpe?2:1);
         Element_End0();
     }
     for (int8u Pos=0; Pos<num_lfe_channel_elements; Pos++)
@@ -3039,6 +3046,61 @@ void File_Aac::program_config_element(size_t Start)
         Skip_S1(8-Align,                                        "byte_alignment");
     Get_S1 (8, comment_field_bytes,                             "comment_field_bytes");
     Loop_CheckValue_BS(comment_field_bytes, 8, "comment_field_bytes");
+    string Height_Positions, Height_Layout;
+    int8u Channels_Top=0, Channels_Bottom=0;
+    const int8u Height_Bits=(int8u)(Elements_Channels.size()*2);
+    int8u Height_Sync=0;
+    if (comment_field_bytes>=2+(Height_Bits+7)/8)
+        Peek_S1(8, Height_Sync);
+    if (Height_Sync==0xAC)
+    {
+        //Height of each element
+        Element_Begin1("height_extension");
+        Skip_S1(8,                                              "height_extension_sync");
+        static const char* const Height_Name[2][3]={{"High", "HiSide", "HiRear"}, {"LowFront", "LowSide", "LowRear"}};
+        static const char* const Height_Channel[2][3][2]=
+        {
+            {{"Cv ", "Lv Rv "}, {"Ts ", "Lvss Rvss "}, {"Cvr ", "Lvr Rvr "}},
+            {{"Bfc ", "Bfl Bfr "}, {"? ", "? ? "}, {"? ", "? ? "}},
+        };
+        int8u Height_Count[2][3][2]={};
+        const int8u Elements_Count[3]={num_front_channel_elements, num_side_channel_elements, num_back_channel_elements};
+        size_t Element_Pos=0;
+        for (int8u Kind=0; Kind<3; Kind++)
+            for (int8u Pos=0; Pos<Elements_Count[Kind]; Pos++)
+            {
+                int8u height_info;
+                Get_S1 (2, height_info,                         Kind==0?"front_element_height_info":(Kind==1?"side_element_height_info":"back_element_height_info")); Param_Info1C((height_info==1 || height_info==2), height_info==1?"Top":"Bottom");
+                const int8u Element_Channels=Elements_Channels[Element_Pos++];
+                if (height_info!=1 && height_info!=2)
+                    continue;
+                Height_Count[height_info-1][Kind][Element_Channels-1]++;
+                (height_info==1?Channels_Top:Channels_Bottom)+=Element_Channels;
+                switch (Kind)
+                {
+                    case 0 : Channels_Front-=Element_Channels; num_front_channel_elements--; break;
+                    case 1 : Channels_Side-=Element_Channels; break;
+                    default: Channels_Back-=Element_Channels;
+                }
+            }
+        if (Height_Bits%8)
+            Skip_S1(8-Height_Bits%8,                            "byte_alignment");
+        Skip_S1(8,                                              "height_info_crc_check");
+        comment_field_bytes-=2+(Height_Bits+7)/8;
+        for (int8u Layer=0; Layer<2; Layer++)
+            for (int8u Kind=0; Kind<3; Kind++)
+            {
+                const int8u Centers=Height_Count[Layer][Kind][0], Pairs=Height_Count[Layer][Kind][1];
+                if (!Centers && !Pairs)
+                    continue;
+                Height_Positions+=string(", ")+Height_Name[Layer][Kind]+':'+(Pairs?" L":"")+(Centers?" C":"")+(Pairs?" R":"");
+                for (int8u i=0; i<Centers; i++)
+                    Height_Layout+=i?"? ":Height_Channel[Layer][Kind][0];
+                for (int8u i=0; i<Pairs; i++)
+                    Height_Layout+=i?"? ? ":Height_Channel[Layer][Kind][1];
+            }
+        Element_End0();
+    }
     if (comment_field_bytes)
     {
         Element_Begin1("comment_field_data");
@@ -3093,13 +3155,23 @@ void File_Aac::program_config_element(size_t Start)
     {
         case  0 : break;
         case  1 : Channels_Positions+=", LFE"; ChannelLayout+="LFE "; break;
-        case  2 : Channels_Positions+=", LFE LFE2"; ChannelLayout+="LFE LFE2"; break;
+        case  2 : Channels_Positions+=", LFE LFE2"; ChannelLayout+="LFE LFE2 "; break;
         default : Channels_Positions+=", LFE: "; Channels_Positions+=To_Text(Channels_LFE); ChannelLayout+="LFE "; for (size_t i=1; i<Channels_LFE; i++) ChannelLayout+="? "; //Which config?
     }
+    Channels_Positions+=Height_Positions;
+    ChannelLayout+=Height_Layout;
     Channels_Positions2=To_Text(Channels_Front)+'/'
                        +To_Text(Channels_Side)+'/'
                        +To_Text(Channels_Back)
                        +(Channels_LFE?".1":"");
+    if (Channels_Top || Channels_Bottom)
+    {
+        if (!Channels_LFE)
+            Channels_Positions2+=".0";
+        Channels_Positions2+='.'+To_Text(Channels_Top);
+        if (Channels_Bottom)
+            Channels_Positions2+='.'+To_Text(Channels_Bottom);
+    }
     if (!ChannelLayout.empty())
         ChannelLayout.resize(ChannelLayout.size()-1);
 
@@ -3221,7 +3293,7 @@ void File_Aac::raw_data_block(size_t BitsNotIncluded)
             case 0x03 : lfe_channel_element();              break; //ID_LFE
             case 0x04 : data_stream_element();              break; //ID_DSE
             case 0x05 : program_config_element(Start);      break; //ID_PCE
-            case 0x06 : fill_element(id_syn_ele_Previous);  break; //ID_FIL
+            case 0x06 : fill_element(id_syn_ele_Previous, Start); break; //ID_FIL
             case 0x07 :                                     break; //ID_END
             default   :                                          ; //Can not happen
         }
@@ -3518,7 +3590,7 @@ void File_Aac::data_stream_element()
 }
 
 //---------------------------------------------------------------------------
-void File_Aac::fill_element(int8u id_syn_ele)
+void File_Aac::fill_element(int8u id_syn_ele, size_t Start)
 {
     //Parsing
     int8u  count;
@@ -3535,11 +3607,38 @@ void File_Aac::fill_element(int8u id_syn_ele)
         if (Data_BS_Remain()>=8*cnt)
         {
             size_t End=Data_BS_Remain()-8*cnt;
-            extension_payload(End, id_syn_ele);
+            extension_payload(End, id_syn_ele, Start);
         }
         else
             Skip_BS(Data_BS_Remain(),                           "(Error)");
     }
+}
+
+//---------------------------------------------------------------------------
+// Some encoders (e.g. Lavc, FAAC) write their name in a fill element, aligned on the bytes of the raw data block
+void File_Aac::encoder_name(size_t Start, size_t End)
+{
+    const size_t Alignment=(8-(Start-Data_BS_Remain())%8)%8;
+    if (Data_BS_Remain()<End+Alignment+8)
+        return;
+    Skip_BS(Alignment,                                          "byte_alignment");
+    string Name;
+    while (Data_BS_Remain()>=End+8)
+    {
+        int8u Value;
+        Get_S1 (8, Value,                                       "name");
+        if (!Value)
+        {
+            if (Name.empty())
+                continue;
+            break;
+        }
+        if (Value<0x20 || Value>=0x7F || (Name.size()<4 && !((Value|0x20)>='a' && (Value|0x20)<='z')))
+            return; //Not a name
+        Name+=(char)Value;
+    }
+    if (Name.size()>=4)
+        Infos["Encoded_Library"]=Name;
 }
 
 //---------------------------------------------------------------------------
@@ -3953,7 +4052,7 @@ void File_Aac::spectral_data()
 }
 
 //---------------------------------------------------------------------------
-void File_Aac::extension_payload(size_t End, int8u id_aac)
+void File_Aac::extension_payload(size_t End, int8u id_aac, size_t Start)
 {
     Element_Begin1("extension_payload");
     int8u extension_type;
@@ -3998,6 +4097,10 @@ void File_Aac::extension_payload(size_t End, int8u id_aac)
                     }
                     break;
         case 0 : //EXT_FILL
+                    if (Data_BS_Remain()-End<8*64 && Infos.find("Encoded_Library")==Infos.end())
+                        encoder_name(Start, End);
+                    Skip_BS(Data_BS_Remain()-End,               "other_bits");
+                    break;
         default:
             Skip_BS(Data_BS_Remain()-End,                       "other_bits");
     }
@@ -4295,7 +4398,9 @@ void File_Aac::hcod_binary(int8u CodeBook, int8s* Values, int8u Values_Count)
 void File_Aac::ELDSpecificConfig ()
 {
     Element_Begin1("ELDSpecificConfig");
-    Skip_SB("frameLengthFlag");
+    bool frameLengthFlag;
+    Get_SB(frameLengthFlag,"frameLengthFlag");
+    frame_length=frameLengthFlag?480:512; Param_Info2(frame_length, " bytes");
     Skip_SB("aacSectionDataResilienceFlag");
     Skip_SB("aacScalefactorDataResilienceFlag");
     Skip_SB("aacSpectralDataResilienceFlag");

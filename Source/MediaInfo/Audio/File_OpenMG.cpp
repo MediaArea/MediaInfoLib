@@ -42,9 +42,8 @@ static const char* OpenMG_CodecID_Format (int8u CodecID)
 {
     switch (CodecID)
     {
-        case  0 :
-        case  1 :
-                    return "Atrac3";
+        case  0 :   return "Atrac3";
+        case  1 :   return "Atrac3plus";
         case  3 :   return "MPEG Audio";
         case  4 :   return "PCM";
         case  5 :   return "WMA";
@@ -53,12 +52,13 @@ static const char* OpenMG_CodecID_Format (int8u CodecID)
 }
 
 //---------------------------------------------------------------------------
-static const char* OpenMG_CodecID_Encryption (int8u CodecID)
+static const char* OpenMG_Encryption (int16u EncryptionID)
 {
-    switch (CodecID)
+    switch (EncryptionID)
     {
-        case  1 :   return "SDMI";
-        default :   return "";
+        case 0xFF80 :
+        case 0xFFFF :   return "";
+        default     :   return "SDMI";
     }
 }
 
@@ -69,7 +69,7 @@ static int32u OpenMG_SamplingRate (int8u SamplingRate_Code)
     {
         case   0 : return 32000;
         case   1 : return 44100;
-        case   2 : return 44800;
+        case   2 : return 48000;
         case   3 : return 88200;
         case   4 : return 96000;
         default  : return 0;
@@ -179,21 +179,25 @@ bool File_OpenMG::FileHeader_Begin()
 void File_OpenMG::FileHeader_Parse()
 {
     //Parsing
-    int16u Size, FrameSize=0;
+    int16u Size, EncryptionID, FrameSize=0;
     int8u  Flags, CodecID, SamplingRate_Code=0, Channels_Code=0;
     bool  JointStereo=false;
     Skip_C3(                                                    "Code");
     Get_B1 (Flags,                                              "Flags");
     Get_B2 (Size,                                               "Size");
-    Skip_XX(26,                                                 "Unknown");
+    Get_B2 (EncryptionID,                                       "Encryption ID"); Param_Info1(OpenMG_Encryption(EncryptionID));
+    Skip_XX(24,                                                 "Unknown");
     Get_B1 (CodecID,                                            "Coded ID"); Param_Info1(OpenMG_CodecID_Format(CodecID));
-    if (CodecID<=1) //Atrac3
+    if (CodecID<=1) //Atrac3 or Atrac3plus
     {
         BS_Begin();
-        Skip_S1(7,                                              "Unknown");
+        Skip_S1(6,                                              "Unknown");
         Get_SB (   JointStereo,                                 "Joint Stereo");
+        Skip_SB(                                                "Unknown");
         Get_S1 (3, SamplingRate_Code,                           "Sampling Rate"); Param_Info2(OpenMG_SamplingRate(SamplingRate_Code), " Hz");
         Get_S1 (3, Channels_Code,                               "Channels"); Param_Info2(OpenMG_Channels(Channels_Code), " channel(s)");
+        if (!CodecID)
+            Channels_Code=2; //Atrac3 is always stereo, the field is not used
         Get_S2 (10, FrameSize,                                  "Frame size");
         BS_End();
     }
@@ -205,26 +209,26 @@ void File_OpenMG::FileHeader_Parse()
             File__Tags_Helper::Accept();
 
             Fill(Stream_Audio, 0, Audio_Format, OpenMG_CodecID_Format(CodecID));
-            Fill(Stream_Audio, 0, Audio_Encryption, OpenMG_CodecID_Encryption(CodecID));
+            Fill(Stream_Audio, 0, Audio_Encryption, OpenMG_Encryption(EncryptionID));
             int64u StreamSize=(int64u)-1;
             if (File_Size!=(int64u)-1)
             {
-                StreamSize=File_Size-(Buffer_Offset+Element_Size);
+                StreamSize=File_Size-(File_Offset+Buffer_Offset+Element_Offset);
                 Fill(Stream_Audio, 0, Audio_StreamSize, StreamSize);
             }
-            if (CodecID<=1) // Atrac3
+            if (CodecID<=1) // Atrac3 or Atrac3plus
             {
                 Fill(Stream_Audio, 0, Audio_Channel_s_, OpenMG_Channels(Channels_Code));
                 Fill(Stream_Audio, 0, Audio_ChannelPositions, OpenMG_ChannelPositions(Channels_Code));
                 Fill(Stream_Audio, 0, Audio_ChannelLayout, OpenMG_ChannelLayout(Channels_Code));
-                if (Channels_Code==1 && JointStereo)
+                if (!CodecID && JointStereo)
                     Fill(Stream_Audio, 0, Audio_Format_Settings_Mode, "Joint Stereo");
                 Fill(Stream_Audio, 0, Audio_SamplingRate, OpenMG_SamplingRate(SamplingRate_Code));
 
-                if (CodecID==1) //Protected
-                    FrameSize++; //Not sure
+                if (CodecID) //Atrac3plus
+                    FrameSize++;
                 FrameSize<<=3; //8-byte  blocks
-                int64u BitRate=OpenMG_SamplingRate(SamplingRate_Code)*FrameSize/256;
+                int64u BitRate=OpenMG_SamplingRate(SamplingRate_Code)*FrameSize/(CodecID?256:128); //2048 samples per frame with Atrac3plus, else 1024
                 Fill(Stream_Audio, 0, Audio_BitRate, BitRate);
                 if (StreamSize!=(int64u)-1 && BitRate)
                     Fill(Stream_Audio, 0, Audio_Duration, StreamSize*8*1000/BitRate);

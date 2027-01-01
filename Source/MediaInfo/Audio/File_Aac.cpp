@@ -314,7 +314,7 @@ void File_Aac::Streams_Finish()
         bool FrameLength_IsKnown;
         if (Mode==Mode_LATM)
         {
-            //The frame length is the one of GASpecificConfig, and of the last configuration if there are several streams
+            //The frame length is the one of GASpecificConfig or ELDSpecificConfig, and of the last configuration if there are several streams
             switch (streamCnt==1?audioObjectTypes[0]:0)
             {
                 case  1:
@@ -327,7 +327,9 @@ void File_Aac::Streams_Finish()
                 case 19:
                 case 20:
                 case 21:
-                case 22: FrameLength_IsKnown=true; break;
+                case 22:
+                case 23:
+                case 39: FrameLength_IsKnown=true; break;
                 default: FrameLength_IsKnown=false;
             }
         }

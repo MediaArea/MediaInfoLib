@@ -371,13 +371,13 @@ void File_Aac::ALSSpecificConfig(size_t Start, size_t End)
     bool chan_config,chan_sort,crc_enabled,aux_data_enabled;
     int32u samp_freq, samples;
     int16u channels,frame_length;
-    int8u ra_flag,random_access, file_type;
+    int8u ra_flag,random_access, file_type, resolution;
     Skip_BS(32,"als_id");
     Get_BS (32, samp_freq,                                      "samp_freq");
     Get_BS (32, samples,                                        "samples");
     Get_S2 (16, channels,                                       "channels"); Param_Info2(channels+1, " channel(s)");
     Get_S1 (3, file_type,                                       "file_type");
-    Skip_S1(3,"resolution");
+    Get_S1 (3, resolution,                                      "resolution"); Param_Info2((resolution+1)*8, " bits");
     Skip_SB("floating");
     Skip_SB("msb_first");
     Get_S2 (16,frame_length,"frame_length");
@@ -475,6 +475,8 @@ void File_Aac::ALSSpecificConfig(size_t Start, size_t End)
     FILLING_BEGIN();
         //Filling
         Infos["Channel(s)"]=Variant(channels+1);
+        if (resolution<4)
+            Infos["BitDepth"]=Variant((resolution+1)*8);
 
         //The ALS configuration has priority over the generic one
         channelConfiguration=0;

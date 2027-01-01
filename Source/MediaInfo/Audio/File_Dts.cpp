@@ -2421,7 +2421,7 @@ void File_Dts::Data_Parse()
     Element_Info1C((FrameInfo.PTS!=(int64u)-1), "PTS "+To_Text_Duration(float64_int64s(((float64)FrameInfo.PTS)/1000000)));
 
     //Counting
-    if (File_Offset+Buffer_Offset+Element_Size==File_Size)
+    if (File_Offset+Buffer_Offset+Element_Size==(Stream_Offset_Max==(int64u)-1?File_Size:Stream_Offset_Max)) //The DTS-HD file format may have a footer after the last frame
         Frame_Count_Valid=Frame_Count; //Finish frames in case of there are less than Frame_Count_Valid frames
     if (Element_Code==0 || !Core_Exists)
     {

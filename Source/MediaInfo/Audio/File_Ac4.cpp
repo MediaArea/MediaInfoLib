@@ -1902,16 +1902,24 @@ bool File_Ac4::Synchronize()
         Synched=true; //For using Synched_Test()
         int8s i=0;
         const int8s count=(Frame_Count_Valid && Frame_Count_Valid<4)?Frame_Count_Valid:4;
+        bool CRC_IsChecked=true;
         for (; i<count; i++) //4 frames in a row tested
         {
             if (!Synched_Test())
             {
+                if (i && CRC_IsChecked && Config->IsFinishing)
+                {
+                    i=count; //No more frames up to the end of the file, the CRC of the previous ones is enough
+                    break;
+                }
                 Buffer_Offset=Buffer_Offset_Current;
                 Synched=false;
                 return false;
             }
             if (!Synched)
                 break;
+            if (!(sync_word&1))
+                CRC_IsChecked=false;
             Buffer_Offset+=frame_size;
         }
         Buffer_Offset=Buffer_Offset_Current;
