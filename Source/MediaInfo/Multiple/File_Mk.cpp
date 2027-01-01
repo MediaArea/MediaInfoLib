@@ -1652,6 +1652,8 @@ void File_Mk::Streams_Finish()
         {
             if (Temp->second.FlagInterlaced && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ScanType))
                 Fill(Stream_Video, StreamPos_Last, Video_ScanType, Temp->second.FlagInterlaced==1?"Interlaced":"Progressive");
+            if (Temp->second.ProResFourCC && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ChromaSubsampling))
+                Fill(Stream_Video, StreamPos_Last, Video_ChromaSubsampling, MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, To_Text_CC4(Temp->second.ProResFourCC), InfoCodecID_ChromaSubsampling));
         }
 
         //BlockAdditions
@@ -4852,6 +4854,7 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate__Parse()
         int32u FourCC;
         Get_C4 (FourCC,                                         "FourCC");
         Fill(Stream_Video, streamItem.StreamPos, Video_Format_Profile, MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, To_Text_CC4(FourCC), InfoCodecID_Profile));
+        streamItem.ProResFourCC=FourCC;
     }
     else
         Open_Buffer_OutOfBand(streamItem.Parser);

@@ -408,6 +408,7 @@ private :
         int64u                  TrackDefaultDuration;
         std::map<int64u, int64u> Segment_Cluster_BlockGroup_BlockDuration_Counts;
         int32u                  UncompressedFourCC{}; //Only used by V_UNCOMPRESSED
+        int32u                  ProResFourCC{}; //Only used by V_PRORES
         int8u                   FlagInterlaced{}; //0=undetermined, 1=interlaced, 2=progressive
         int64u                  PixelCropBottom;
         int64u                  PixelCropLeft;
