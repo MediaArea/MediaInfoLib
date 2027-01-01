@@ -118,8 +118,6 @@ private :
     int8u  picture_Parse_Code;
     int32u Next_Parse_Offset;
     int32u version_major;
-    bool   IsVc2;
-    bool   HasDiracOnlyPicture;
     int8u  Compression_Mode;
     int32u frame_width;
     int32u frame_height;

@@ -1,6 +1,10 @@
 I changed some elements in the interface.
 No break in binary compatibily (no crash), but some details.
 
+26.12 --> 27.01
+---------------
+- Dirac: VC-2 streams have "Dirac" as Format instead of "VC-2", as before 26.12
+
 26.10 --> 26.12
 ---------------
 - MPEG-4: General Format is the common name of the brand ("MP4", "QuickTime", "HEIF", "Motion JPEG 2000") instead of "MPEG-4", "QuickTime" is no more in Format_Profile
