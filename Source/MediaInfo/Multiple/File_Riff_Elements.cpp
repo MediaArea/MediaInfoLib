@@ -310,6 +310,7 @@ namespace Elements
     const int32u AVI__CSET=0x43534554;
     const int32u AVI__cset=0x63736574;
     const int32u AVI__Cr8r=0x43723872;
+    const int32u AVI__pmx=0x5F504D58;
     const int32u AVI__exif=0x65786966;
     const int32u AVI__exif_ecor=0x65636F72;
     const int32u AVI__exif_emdl=0x656D646C;
@@ -469,6 +470,7 @@ namespace Elements
     const int32u WAVE_data=0x64617461;
     const int32u WAVE_dbmd=0x64626D64;
     const int32u WAVE_ds64=0x64733634;
+    const int32u WAVE_exif=0x65786966;
     const int32u WAVE_fact=0x66616374;
     const int32u WAVE_fmt_=0x666D7420;
     const int32u WAVE_ID3_=0x49443320;
@@ -544,6 +546,7 @@ void File_Riff::Data_Parse()
         ATOM_END_DEFAULT
     LIST(AVI_)
         ATOM_BEGIN
+        ATOM(AVI__pmx)
         ATOM(AVI__Cr8r);
         ATOM(AVI__CSET)
         ATOM(AVI__cset)
@@ -696,6 +699,8 @@ void File_Riff::Data_Parse()
         ATOM(WAVE_cue_)
         ATOM(WAVE_dbmd)
         ATOM(WAVE_ds64)
+        LIST(WAVE_exif)
+            ATOM_DEFAULT_ALONE(WAVE_exif_xxxx)
         ATOM(WAVE_fact)
         ATOM(WAVE_fmt_)
         ATOM(WAVE_ID3_)
@@ -1107,7 +1112,15 @@ void File_Riff::AVI__exif_xxxx()
         case Elements::AVI__exif_emdl : Fill(Stream_General, 0, General_Encoded_Hardware_Name, Value); break;
         case Elements::AVI__exif_emnt : Fill(Stream_General, 0, "MakerNotes", Value); break;
         case Elements::AVI__exif_erel : Fill(Stream_General, 0, "RelatedImageFile", Value); break;
-        case Elements::AVI__exif_etim : Fill(Stream_General, 0, General_Encoded_Date, Value); break;
+        case Elements::AVI__exif_etim :
+                                    {
+                                    const string Date=Retrieve_Value(Stream_General, 0, General_Recorded_Date).To_UTF8();
+                                    if (Date.size()==10)
+                                        Fill(Stream_General, 0, General_Recorded_Date, Date+' '+Value, true); //The date is in INFO/ICRD
+                                    else
+                                        Fill(Stream_General, 0, General_Encoded_Date, Value);
+                                    }
+                                    break;
         case Elements::AVI__exif_eucm : Fill(Stream_General, 0, General_Comment, Value); break;
         case Elements::AVI__exif_ever : break; //Exif version
         default:                    Fill(Stream_General, 0, To_Text_CC4((int32u)Element_Code).c_str(), Value);
@@ -1444,6 +1457,8 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
         //Coherancy
         if (BitsPerSample && SamplesPerSec*BitsPerSample*Channels/8==AvgBytesPerSec*8)
             AvgBytesPerSec*=8; //Found in one file. TODO: Provide information to end user about such error
+        else if (BitsPerSample>=8 && (int64u)SamplesPerSec*BitsPerSample*Channels==AvgBytesPerSec)
+            AvgBytesPerSec/=8; //Bits instead of bytes
 
         //Computing of missing value
         if (!BitsPerSample && AvgBytesPerSec && SamplesPerSec && Channels)
@@ -1582,6 +1597,8 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
             AVI__hdlr_strl_strf_auds_Vorbis();
         else if (FormatTag==0x6750) //Vorbis with Config in this chunk
             AVI__hdlr_strl_strf_auds_Vorbis2();
+        else if (FormatTag==0x0166 && Option_Size==34) //XMA2
+            AVI__hdlr_strl_strf_auds_Xma2();
         else if (FormatTag==0xFFFE) //Extensible Wave
             AVI__hdlr_strl_strf_auds_ExtensibleWave(BitsPerSample);
         else if (Element_Offset+Option_Size<=Element_Size)
@@ -1696,6 +1713,35 @@ void File_Riff::AVI__hdlr_strl_strf_auds_Vorbis2()
         Skip_XX(Element_Size-Element_Offset,                    "(Vorbis headers)");
     #endif
     Element_End0();
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::AVI__hdlr_strl_strf_auds_Xma2()
+{
+    //Parsing
+    Element_Begin1("XMA2WAVEFORMATEX");
+    int32u ChannelMask;
+    Skip_L2(                                                    "NumStreams");
+    Get_L4 (ChannelMask,                                        "ChannelMask");
+    Skip_L4(                                                    "SamplesEncoded");
+    Skip_L4(                                                    "BytesPerBlock");
+    Skip_L4(                                                    "PlayBegin");
+    Skip_L4(                                                    "PlayLength");
+    Skip_L4(                                                    "LoopBegin");
+    Skip_L4(                                                    "LoopLength");
+    Skip_L1(                                                    "LoopCount");
+    Skip_L1(                                                    "EncoderVersion");
+    Skip_L2(                                                    "BlockCount");
+    Element_End0();
+
+    FILLING_BEGIN();
+        if (ChannelMask)
+        {
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, ExtensibleWave_ChannelMask(ChannelMask));
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, ExtensibleWave_ChannelMask2(ChannelMask));
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, ExtensibleWave_ChannelMask_ChannelLayout(ChannelMask));
+        }
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -2689,12 +2735,12 @@ void File_Riff::AVI__movi()
     }
 
     //Probing rec (with index, this is not always tested in the flow
-    if (Element_Size<12)
+    if (Element_Size<12 && Element_Size<Element_TotalSize_Get())
     {
         Element_WaitForMoreData();
         return;
     }
-    if (CC4(Buffer+Buffer_Offset+8)==0x72656320) //"rec "
+    if (Element_Size>=12 && CC4(Buffer+Buffer_Offset+8)==0x72656320) //"rec "
         rec__Present=true;
 
     //Filling
@@ -4557,7 +4603,7 @@ void File_Riff::WAVE_fact()
         {
         int64u SamplesCount64=SamplesCount==(int32u)-1?WAVE_fact_samplesCount:SamplesCount;
         float64 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
-        if (SamplesCount64!=(int64u)-1 && SamplingRate)
+        if (SamplesCount64 && SamplesCount64!=(int64u)-1 && SamplingRate) //0 if not updated at the end of the recording
         {
             //Calculating
             float64 Duration=((float64)SamplesCount64)*1000/SamplingRate;
@@ -4827,7 +4873,7 @@ void File_Riff::Parser_Pcm(stream& StreamItem, int16u Channels, int16u BitsPerSa
     #endif
 
     #if defined(MEDIAINFO_SMPTEST0337_YES)
-    if (Channels<=2 && BitsPerSample<=32 && SamplesPerSec==48000) //Some SMPTE ST 337 streams are hidden in PCM stream
+    if (Channels<=2 && BitsPerSample<=32 && (SamplesPerSec==48000 || SamplesPerSec==44100 || SamplesPerSec==32000)) //Some SMPTE ST 337 or IEC 61937 streams are hidden in PCM stream
     {
         File_SmpteSt0337* Parser=new File_SmpteSt0337;
         Parser->BitDepth=(int8u)BitsPerSample;

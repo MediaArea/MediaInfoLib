@@ -1398,6 +1398,12 @@ void File_Riff::TimeCode_Fill(const string &Name, const string &Value)
         Fill(Stream_Video, StreamPos, Video_TimeCode_FirstFrame, Value);
         Fill(Stream_Video, StreamPos, Video_TimeCode_Source, Name);
     }
+    if (!Count_Get(Stream_Video))
+        for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Audio); StreamPos++)
+        {
+            Fill(Stream_Audio, StreamPos, Audio_TimeCode_FirstFrame, Value);
+            Fill(Stream_Audio, StreamPos, Audio_TimeCode_Source, Name);
+        }
 }
 
 //***************************************************************************

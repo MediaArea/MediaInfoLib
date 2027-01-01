@@ -234,6 +234,7 @@ private :
     void AVI__CSET();
     void AVI__cset() { AVI__CSET(); }
     void AVI__Cr8r ();
+    void AVI__pmx () {WAVE__pmx();}
     void AVI__exif ();
     void AVI__exif_xxxx ();
     void AVI__goog ();
@@ -254,6 +255,7 @@ private :
     void AVI__hdlr_strl_strf_auds_Aac(bool IsHEAACWAVEFORMAT=false);
     void AVI__hdlr_strl_strf_auds_Vorbis();
     void AVI__hdlr_strl_strf_auds_Vorbis2();
+    void AVI__hdlr_strl_strf_auds_Xma2();
     void AVI__hdlr_strl_strf_auds_ExtensibleWave(int16u BitsPerSample);
     void AVI__hdlr_strl_strf_iavs ();
     void AVI__hdlr_strl_strf_mids ();
@@ -360,6 +362,8 @@ private :
     void WAVE_data_Continue ();
     void WAVE_dbmd ();
     void WAVE_ds64 ();
+    void WAVE_exif () {AVI__exif();}
+    void WAVE_exif_xxxx () {AVI__exif_xxxx();}
     void WAVE_fact ();
     void WAVE_fmt_ ();
     void WAVE_ID3_ ();
