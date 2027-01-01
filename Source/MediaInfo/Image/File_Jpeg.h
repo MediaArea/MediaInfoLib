@@ -237,6 +237,8 @@ private :
 
     //Temp
     int64u Data_Size = 0;
+    int64u Data_File_Size = 0; //Sum of the sizes of the file used for the end of the data of each image
+    int32u Data_File_Size_Count = 0;
     int64u Primary_Size = 0; //Size of the primary image from the multi-picture index, in a container
     int8u APPE_Adobe0_transform = 0;
     bool IsJpegLs = false;

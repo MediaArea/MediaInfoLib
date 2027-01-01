@@ -1567,6 +1567,11 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
 //---------------------------------------------------------------------------
 void File_Jpeg::Streams_Finish()
 {
+    if (Data_Size != (int64u)-1)
+        Data_Size += Data_File_Size_Count * File_Size - Data_File_Size; //The size of the file may have been unknown when the data was found
+    Data_File_Size = 0;
+    Data_File_Size_Count = 0;
+
     for (auto& Item : Seek_Items_WithoutFirstImageOffset) {
         if (Item.second.Size < Data_Size) //Else the other image is not in the file
             Data_Size -= Item.second.Size;
@@ -1726,6 +1731,8 @@ void File_Jpeg::Synched_Init()
     SOS_SOD_Parsed=false;
     CME_Text_Parsed=false;
     Data_Size=0;
+    Data_File_Size=0;
+    Data_File_Size_Count=0;
     APPE_Adobe0_transform=(int8u)-1;
 }
 
@@ -2713,6 +2720,10 @@ void File_Jpeg::SOD()
     #endif //MEDIAINFO_CONFORMANCE
     if (Data_Size != (int64u)-1) {
         Data_Size += IsSub ? (Buffer_Size + Packet_RemainingSize - (Buffer_Offset + Element_Size)) : (File_Size - (File_Offset + Buffer_Offset + Element_Size));
+        if (!IsSub) {
+            Data_File_Size += File_Size;
+            Data_File_Size_Count++;
+        }
     }
     Data_Common();
     if (Interlaced)
@@ -2970,6 +2981,10 @@ void File_Jpeg::SOS()
             End = Primary_Size; //Followed by the other images of the index
         }
         Data_Size += End - (Buffer_Offset + Element_Size);
+        if (!IsSub) {
+            Data_File_Size += File_Size;
+            Data_File_Size_Count++;
+        }
     }
     Primary_Size = 0;
     Data_Common();
@@ -3011,6 +3026,8 @@ void File_Jpeg::SOS()
         const int64u End = IsSub ? Buffer_Size : File_Size;
         if (Item.first < End) //Else the other image is not in the file
             Data_Size -= End - Item.first;
+        Data_File_Size = 0;
+        Data_File_Size_Count = 0;
         Streams_Finish_PerImage();
         while (Element_Level)
             Element_End0();
