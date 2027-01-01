@@ -55,7 +55,7 @@ private :
     void MDPR_realaudio(bool IsFile=false);
     void realaudio_metadata();
     void MDPR_ralf();
-    void MDPR_fileinfo();
+    void MDPR_logical(int16u stream_number);
     void PROP();
     void RJMD();
     void RJMD_property(std::string Name, int8u Depth=0);
@@ -64,6 +64,7 @@ private :
     void TAG ();
 
     //Temp
+    std::map<int16u, int16u> LogicalStreams; //Key is the physical stream number, value is the logical stream number
     bool MDPR_IsStream;
 };
 

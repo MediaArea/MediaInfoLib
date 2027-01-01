@@ -389,15 +389,13 @@ void File_Rm::MDPR()
     //Parsing TypeSpecific
     Element_Info1(mime_type.c_str());
     MDPR_IsStream=true;
-         if (mime_type=="audio/x-pn-multirate-realaudio")
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type=="audio/X-MP3-draft-00")
+         if (mime_type=="audio/X-MP3-draft-00")
     {
         Stream_Prepare(Stream_Audio);
         CodecID_Fill(string(mime_type.c_str()), Stream_Audio, StreamPos_Last, InfoCodecID_Format_Real);
         Fill(Stream_Audio, StreamPos_Last, Audio_Codec, "MPEG1AL3");
     }
-    else if (mime_type=="audio/x-pn-realaudio")
+    else if (mime_type=="audio/x-pn-realaudio" || mime_type=="audio/x-pn-multirate-realaudio")
         MDPR_realaudio();
     else if (mime_type=="audio/x-pn-realaudio-encrypted")
     {
@@ -415,9 +413,7 @@ void File_Rm::MDPR()
         Stream_Prepare(Stream_Audio);
     else if (mime_type=="video/text")
         Stream_Prepare(Stream_Text);
-    else if (mime_type=="video/x-pn-multirate-realvideo")
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type=="video/x-pn-realvideo")
+    else if (mime_type=="video/x-pn-realvideo" || mime_type=="video/x-pn-multirate-realvideo")
         MDPR_realvideo();
     else if (mime_type=="video/x-pn-realvideo-encrypted")
     {
@@ -426,16 +422,8 @@ void File_Rm::MDPR()
     }
     else if (mime_type.find("video/")==0)
         Stream_Prepare(Stream_Video);
-    else if (mime_type=="logical-audio/x-pn-multirate-realaudio")
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type.find("logical-audio/")==0)
-        MDPR_IsStream=false; //What do we with this?
-    else if (mime_type=="logical-fileinfo")
-        MDPR_fileinfo();
-    //else if (mime_type=="logical-video/x-pn-multirate-realvideo")
-    //    MDPR_IsStream=false; //What do we with this?
-    //else if (mime_type.find("logical-video/")==0)
-    //    MDPR_IsStream=false; //What do we with this?
+    else if (mime_type.find("logical-")==0)
+        MDPR_logical(stream_number);
     else
         MDPR_IsStream=false;
 
@@ -444,6 +432,9 @@ void File_Rm::MDPR()
         if (MDPR_IsStream)
         {
             Fill(StreamKind_Last, StreamPos_Last, General_ID, stream_number);
+            const auto LogicalStream=LogicalStreams.find(stream_number);
+            if (LogicalStream!=LogicalStreams.end())
+                Fill(StreamKind_Last, StreamPos_Last, "AlternateGroup", LogicalStream->second);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitRate), avg_bit_rate, 10, true);
             //Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), start_time);
             //Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
@@ -675,7 +666,7 @@ void File_Rm::MDPR_ralf()
 }
 
 //---------------------------------------------------------------------------
-void File_Rm::MDPR_fileinfo()
+void File_Rm::MDPR_logical(int16u stream_number)
 {
     MDPR_IsStream=false;
 
@@ -687,11 +678,15 @@ void File_Rm::MDPR_fileinfo()
     Get_B2 (num_physical_streams,                               "num_physical_streams"); //The number of physical streams that make up this logical stream.
     for (int16u Pos=0; Pos<num_physical_streams; Pos++)
     {
-        Skip_B2(                                                "physical_stream_numbers"); //The list of physical stream numbers that comprise this logical stream.
-        Skip_B4(                                                "data_offsets"); //The list of data offsets indicating the start of the data section for each physical stream.
+        int16u physical_stream_number;
+        Get_B2 (physical_stream_number,                         "physical_stream_number"); //The list of physical stream numbers that comprise this logical stream.
+        if (num_physical_streams>1)
+            LogicalStreams[physical_stream_number]=stream_number;
     }
-    Get_B2 (num_rules,                                          "num_rules"); //The number of ASM rules for the logical stream. Each physical stream in the logical stream has at least one ASM rule associated with it or it will never get played. The mapping of ASM rule numbers to physical stream numbers is stored in a list immediately following this member. These physical stream numbers refer to the stream_number  field found in the Media Properties Object for each physical stream belonging to this logical stream.
     for (int16u Pos=0; Pos<num_physical_streams; Pos++)
+        Skip_B4(                                                "data_offset"); //The list of data offsets indicating the start of the data section for each physical stream.
+    Get_B2 (num_rules,                                          "num_rules"); //The number of ASM rules for the logical stream. Each physical stream in the logical stream has at least one ASM rule associated with it or it will never get played. The mapping of ASM rule numbers to physical stream numbers is stored in a list immediately following this member. These physical stream numbers refer to the stream_number  field found in the Media Properties Object for each physical stream belonging to this logical stream.
+    for (int16u Pos=0; Pos<num_rules; Pos++)
         Skip_B2(                                                "rule_to_physical_stream_number_map"); //The list of physical stream numbers that map to each rule. Each entry in the map corresponds to a 0-based rule number. The value in each entry is set to the physical stream number for the rule.
     Get_B2 (num_properties,                                     "num_properties"); //The number of NameValueProperty structures contained in this structure. These name/value structures can be used to identify properties of this logical stream (for example, language).
 
