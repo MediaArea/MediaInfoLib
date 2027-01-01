@@ -76,6 +76,15 @@ private :
     //Temp
     std::string  maximum_content_light_level;
     std::string  maximum_frame_average_light_level;
+    struct configuration
+    {
+        string  Format_Profile;
+        int8u   BitDepth{};
+        string  ColorSpace;
+        string  ChromaSubsampling;
+        string  ChromaSubsampling_Position;
+    };
+    configuration Configuration; //From the configuration box, used if there is no sequence header
     bool  sequence_header_Parsed{};
     bool  SeenFrameHeader{};
     bool  reduced_still_picture_header{};

@@ -100,6 +100,15 @@ static const char* Av1_frame_type[4] =
 #endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
+static string Av1_Profile_Level(int8u seq_profile, int8u seq_level_idx)
+{
+    string Profile=Av1_seq_profile(seq_profile);
+    if (seq_level_idx!=31)
+        Profile+="@L"+std::to_string(2+(seq_level_idx>>2))+"."+std::to_string(seq_level_idx&3);
+    return Profile;
+}
+
+//---------------------------------------------------------------------------
 static const char* Av1_chroma_sample_position[3] =
 {
     "Type 0",
@@ -191,6 +200,16 @@ void File_Av1::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_Av1::Streams_Finish()
 {
+    //Configuration box, if there is no sequence header
+    if (!sequence_header_Parsed && Configuration.BitDepth)
+    {
+        Fill(Stream_Video, 0, Video_Format_Profile, Configuration.Format_Profile, true);
+        Fill(Stream_Video, 0, Video_BitDepth, Configuration.BitDepth, 10, true);
+        Fill(Stream_Video, 0, Video_ColorSpace, Configuration.ColorSpace, true);
+        Fill(Stream_Video, 0, Video_ChromaSubsampling, Configuration.ChromaSubsampling, true);
+        Fill(Stream_Video, 0, Video_ChromaSubsampling_Position, Configuration.ChromaSubsampling_Position, true);
+    }
+
     Fill(Stream_Video, 0, Video_Format_Settings_GOP, GOP_Detect(GOP));
     for (const auto& item : scalability_structure_seen) {
         string svc = "Scalable Video Coding (";
@@ -331,23 +350,42 @@ bool File_Av1::FileHeader_Begin()
 void File_Av1::Read_Buffer_OutOfBand()
 {
     //Parsing
-    bool initial_presentation_delay_present;
+    int8u version, seq_profile, seq_level_idx_0, chroma_sample_position;
+    bool high_bitdepth, twelve_bit, monochrome, chroma_subsampling_x, chroma_subsampling_y, initial_presentation_delay_present;
     BS_Begin();
     Mark_1 ();
-    Skip_S1(7,                                                  "version");
-    Skip_S1(3,                                                  "seq_profile");
-    Skip_S1(5,                                                  "seq_level_idx_0");
+    Get_S1 (7, version,                                         "version");
+    Get_S1 (3, seq_profile,                                     "seq_profile"); Param_Info1(Av1_seq_profile(seq_profile));
+    Get_S1 (5, seq_level_idx_0,                                 "seq_level_idx_0");
     Skip_SB(                                                    "seq_tier_0");
-    Skip_SB(                                                    "high_bitdepth");
-    Skip_SB(                                                    "twelve_bit");
-    Skip_SB(                                                    "monochrome");
-    Skip_SB(                                                    "chroma_subsampling_x");
-    Skip_SB(                                                    "chroma_subsampling_y");
-    Skip_S1(2,                                                  "chroma_sample_position");
+    Get_SB (   high_bitdepth,                                   "high_bitdepth");
+    Get_SB (   twelve_bit,                                      "twelve_bit");
+    Get_SB (   monochrome,                                      "monochrome");
+    Get_SB (   chroma_subsampling_x,                            "chroma_subsampling_x");
+    Get_SB (   chroma_subsampling_y,                            "chroma_subsampling_y");
+    Get_S1 (2, chroma_sample_position,                          "chroma_sample_position");
     Skip_S1(3,                                                  "reserved");
     Get_SB (   initial_presentation_delay_present,              "initial_presentation_delay_present");
     Skip_S1(4,                                                  initial_presentation_delay_present?"initial_presentation_delay_minus_one":"reserved");
     BS_End();
+
+    FILLING_BEGIN();
+        if (version==1)
+        {
+            Configuration.Format_Profile=Av1_Profile_Level(seq_profile, seq_level_idx_0);
+            Configuration.BitDepth=high_bitdepth?(twelve_bit?12:10):8;
+            if (monochrome)
+                Configuration.ColorSpace="Y";
+            else if (chroma_subsampling_x) //Else it may be RGB, it depends on the matrix coefficients
+            {
+                Configuration.ColorSpace="YUV";
+                Configuration.ChromaSubsampling=chroma_subsampling_y?"4:2:0":"4:2:2";
+                if (chroma_subsampling_y && chroma_sample_position)
+                    Configuration.ChromaSubsampling_Position=Av1_chroma_sample_position[chroma_sample_position-1];
+            }
+            Accept();
+        }
+    FILLING_END();
 
     Open_Buffer_Continue(Buffer, Buffer_Size);
 }
@@ -656,7 +694,7 @@ void File_Av1::sequence_header()
     FILLING_BEGIN_PRECISE();
         if (!sequence_header_Parsed)
         {
-            Fill(Stream_Video, 0, Video_Format_Profile, Text_FromUTF8(Av1_seq_profile(seq_profile))+(seq_level_idx[0]==31?std::string():("@L"+To_Text(2+(seq_level_idx[0]>>2))+"."+To_Text(seq_level_idx[0]&3))));
+            Fill(Stream_Video, 0, Video_Format_Profile, Av1_Profile_Level(seq_profile, seq_level_idx[0]));
             Fill(Stream_Video, 0, Video_Width, max_frame_width_minus_1+1);
             Fill(Stream_Video, 0, Video_Height, max_frame_height_minus_1+1);
             Fill(Stream_Video, 0, Video_BitDepth, BitDepth);
