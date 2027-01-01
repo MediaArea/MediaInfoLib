@@ -209,6 +209,7 @@ protected :
     virtual bool Synched_Test()   {return true;}; //Test is synchro is OK
     virtual void Synched_Init()   {}; //When synched, we can Init data
     bool Synchro_Manage();
+    bool Synchro_Manage_Search(size_t Search_Begin);
     bool Synchro_Manage_Test();
 
     //***************************************************************************
@@ -1658,6 +1659,10 @@ protected :
     bool Packet_MustBeRead; //All the data of the packets is needed by this parser (e.g. checksum), not only what the sub-parser needs
     bool FrameIsInBuffer () const                                               {return FrameIsAlwaysComplete && !Packet_RemainingSize;} //The end of the buffer is the end of the frame
     int64u Buffer_TotalBytes_FirstSynched_Max;
+    int64u Buffer_TotalBytes_Padding; //Size of the runs of a repeated byte in the data searched since the last synchronization
+    int64u Buffer_TotalBytes_Padding_Searched; //End of the data in which the padding is counted
+    int64u Padding_Run; //Size of the current run of Padding_Byte
+    int8u  Padding_Byte;
     int64u FirstSynched_TagEnd; //End of the ID3v2 tags at the start of the file, the first synchronization of a top-level parser which does not parse them is not searched before it
     int64u Buffer_TotalBytes_Fill_Max;
     friend class File__Tags_Helper;

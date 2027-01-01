@@ -674,6 +674,10 @@ void conformance_data::Streams_Finish_Conformance()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+static const int64u Buffer_TotalBytes_FirstSynched_Max_Default=16*1024*1024;
+static const int64u Padding_Size_Min=4*1024; //Shorter runs of a repeated byte are frequent in data which is not padding, e.g. the rows of raw pictures
+
+//---------------------------------------------------------------------------
 File__Analyze::File__Analyze ()
 :File__Base()
 {
@@ -777,12 +781,16 @@ File__Analyze::File__Analyze ()
     SubStream_IsEnding=false;
     Buffer_TotalBytes_FirstSynched=0;
     Buffer_TotalBytes_LastSynched=0;
+    Buffer_TotalBytes_Padding=0;
+    Buffer_TotalBytes_Padding_Searched=0;
+    Padding_Run=0;
+    Padding_Byte=0;
     Buffer_TotalBytes=0;
     FirstSynched_TagEnd=0;
     if (MediaInfoLib::Config.FormatDetection_MaximumOffset_Get())
         Buffer_TotalBytes_FirstSynched_Max=MediaInfoLib::Config.FormatDetection_MaximumOffset_Get();
     else
-        Buffer_TotalBytes_FirstSynched_Max=16*1024*1024;
+        Buffer_TotalBytes_FirstSynched_Max=Buffer_TotalBytes_FirstSynched_Max_Default;
     if (Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-64*1024*1024)
         Buffer_TotalBytes_Fill_Max=Buffer_TotalBytes_FirstSynched_Max+64*1024*1024;
     else
@@ -3368,9 +3376,9 @@ bool File__Analyze::Synchro_Manage()
     //Trying to synchronize
     if (!Synched)
     {
-        //Buffer_TotalBytes_Fill_Max, the ID3v2 tags at the start are not counted before the first synchronization
-        int64u TagSize=File_Offset_FirstSynched==(int64u)-1?FirstSynched_TagEnd:0;
-        if (!Status[IsFilled] && Buffer_TotalBytes>=TagSize && Buffer_TotalBytes-TagSize>=Buffer_TotalBytes_Fill_Max)
+        //Buffer_TotalBytes_Fill_Max, the ID3v2 tags at the start are not counted before the first synchronization, nor the padding
+        int64u NotCounted=(File_Offset_FirstSynched==(int64u)-1?FirstSynched_TagEnd:0)+Buffer_TotalBytes_Padding;
+        if (!Status[IsFilled] && Buffer_TotalBytes>=NotCounted && Buffer_TotalBytes-NotCounted>=Buffer_TotalBytes_Fill_Max)
         {
             Open_Buffer_Unsynch();
             GoToFromEnd(0);
@@ -3399,17 +3407,7 @@ bool File__Analyze::Synchro_Manage()
                 FirstSynched_TagEnd+=Tag_Size;
             }
         }
-        int64u Synchro_Start=Buffer_TotalBytes+Buffer_Offset;
-        bool Synchro_Result=Synchronize();
-        if (!Synchro_Result && Status[IsFinished])
-            Finish(); //Finish
-        //Before the first synchronization, the limit is tested where the search starts: a search started before it may wait for more data after it (e.g. at a candidate), the next search is rejected if it goes further than where it starts; the ID3v2 tags at the start are not counted
-        if (!IsSub && !Status[IsAccepted] && (File_Offset_FirstSynched==(int64u)-1?(Synchro_Start>=FirstSynched_TagEnd && Synchro_Start-FirstSynched_TagEnd>=Buffer_TotalBytes_FirstSynched_Max && Buffer_TotalBytes+Buffer_Offset>Synchro_Start):(!Synchro_Result && Buffer_TotalBytes+Buffer_Offset>=Buffer_TotalBytes_FirstSynched_Max)))
-        {
-            Reject();
-            return false;
-        }
-        if (!Synchro_Result)
+        if (!Synchro_Manage_Search(Buffer_Offset))
             return false; //Wait for more data
         Synched=true;
         if (!IsSub)
@@ -3437,8 +3435,61 @@ bool File__Analyze::Synchro_Manage()
 }
 
 //---------------------------------------------------------------------------
+bool File__Analyze::Synchro_Manage_Search(size_t Search_Begin)
+{
+    bool Synchro_Result=Synchronize();
+    if (!Synchro_Result && Status[IsFinished])
+        Finish(); //Finish
+
+    //The limit is tested on the position where the search stops and not on the blocks of data received; the ID3v2 tags at the start are not counted
+    if (!IsSub && !Status[IsAccepted])
+    {
+        int64u Searched_Max=Buffer_TotalBytes_FirstSynched_Max;
+        if (Searched_Max<Buffer_TotalBytes_FirstSynched_Max_Default && !MediaInfoLib::Config.FormatDetection_MaximumOffset_Get())
+        {
+            //Limit of the parser: the padding is not counted, up to the default limit
+            if (Buffer_TotalBytes+Search_Begin<Buffer_TotalBytes_Padding_Searched)
+                Search_Begin=(size_t)(Buffer_TotalBytes_Padding_Searched-Buffer_TotalBytes); //Searched again by parsers moving back
+            for (; Search_Begin<Buffer_Offset && Search_Begin<Buffer_Size; Search_Begin++)
+            {
+                if (Buffer[Search_Begin]!=Padding_Byte)
+                {
+                    Padding_Byte=Buffer[Search_Begin];
+                    Padding_Run=0;
+                }
+                Padding_Run++;
+                if (Padding_Run>=Padding_Size_Min)
+                    Buffer_TotalBytes_Padding+=Padding_Run==Padding_Size_Min?Padding_Size_Min:1;
+            }
+            Buffer_TotalBytes_Padding_Searched=Buffer_TotalBytes+Search_Begin;
+            Searched_Max+=Buffer_TotalBytes_Padding;
+            if (Padding_Run<Padding_Size_Min)
+                Searched_Max+=Padding_Run; //May be the start of padding
+            if (Searched_Max>Buffer_TotalBytes_FirstSynched_Max_Default)
+                Searched_Max=Buffer_TotalBytes_FirstSynched_Max_Default;
+            if (Synchro_Result)
+            {
+                Buffer_TotalBytes_Padding=0;
+                Padding_Run=0;
+            }
+        }
+        const int64u Position=Buffer_TotalBytes+Buffer_Offset;
+        const int64u Start=FirstSynched_TagEnd>Buffer_TotalBytes_LastSynched?FirstSynched_TagEnd:Buffer_TotalBytes_LastSynched;
+        if (Position>=Start && Position-Start>=Searched_Max)
+        {
+            Reject();
+            return false;
+        }
+    }
+
+    return Synchro_Result;
+}
+
+//---------------------------------------------------------------------------
 bool File__Analyze::Synchro_Manage_Test()
 {
+    const size_t Search_Begin=Buffer_Offset; //Synched_Test() may skip padding
+
     //Testing if synchro is OK
     if (Synched)
     {
@@ -3480,14 +3531,8 @@ bool File__Analyze::Synchro_Manage_Test()
     //Trying to synchronize
     if (!Synched)
     {
-        if (!Synchronize())
-        {
-            if (Status[IsFinished])
-                Finish(); //Finish
-            if (!IsSub && File_Offset_FirstSynched==(int64u)-1 && Buffer_TotalBytes+Buffer_Offset>=Buffer_TotalBytes_LastSynched+Buffer_TotalBytes_FirstSynched_Max)
-                Reject();
+        if (!Synchro_Manage_Search(Search_Begin))
             return false; //Wait for more data
-        }
         Synched=true;
         if (!IsSub)
         {
