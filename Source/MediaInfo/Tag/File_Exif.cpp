@@ -1573,7 +1573,8 @@ void File_Exif::Streams_Finish()
             }
         }
         else if (ParameterC) {
-            if (Retrieve_Value(Stream_General, 0, ParameterC) == Value) {
+            Value.erase(Value.find_last_not_of(' ') + 1); // Padding of some texts, e.g. the name of the lens
+            if (Value.empty() || Retrieve_Value(Stream_General, 0, ParameterC) == Value) {
                 return;
             }
             Fill(Stream_General, 0, ParameterC, Value);
