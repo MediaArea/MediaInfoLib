@@ -3562,7 +3562,7 @@ void File_Jpeg::COM()
         Fill(StreamKind, StreamPos_Last, "Encoded_Application_CompanyName", "Avid");
     }
     else {
-        Fill(StreamKind, StreamPos_Last, "Comment", Comment);
+        Fill(StreamKind, StreamPos_Last, "Comment", Text_FromAscii(Comment.c_str(), Comment.size())); // The encoding is not specified
     }
 }
 
