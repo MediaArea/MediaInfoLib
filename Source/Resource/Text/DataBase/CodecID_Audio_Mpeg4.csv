@@ -11,8 +11,8 @@ ACE8;ACE 8;;ACE 8-to-3;;
 ADP4;ADPCM;Intel;;;
 agsm;GSM 6.10;;;;
 alac;ALAC;;Apple Lossless Audio Codec;http://www.apple.com/quicktime/download/standalone.html;
-alaw;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;
-ALAW;ADPCM;;;;
+alaw;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;;;;;8
+ALAW;ADPCM;;;;;;;;8
 apac;APAC;;;
 CBD2;CBD2;;Cuberoot-Delta-Exact DPCM;;
 dtsc;DTS;;;http://www.dts.com;
@@ -36,7 +36,7 @@ G728;CELP;;G.728;;
 GSM ;GSM 6.10;;;;
 iamf;IAMF;;;
 ilbc;iLBC;;Internet Low Bitrate Codec;;
-ima4;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;
+ima4;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;;;;;4
 in24;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
 in32;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
 ipcm;PCM;;;;
@@ -66,8 +66,8 @@ SDX2;SDX2;;Squareroot-Delta-Exact DPCM;;
 sevc;EVRC;;;http://www.apple.com/quicktime/download/standalone.html;
 sowt;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
 twos;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
-ulaw;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;
-ULAW;ADPCM;;;;
+ulaw;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;;;;;8
+ULAW;ADPCM;;;;;;;;8
 usac;USAC;;;;
 VAPC;ADPCM;Nintendo 64;VADPCM;;
 vdva;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
