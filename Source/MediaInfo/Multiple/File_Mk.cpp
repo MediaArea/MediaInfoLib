@@ -1332,7 +1332,7 @@ void File_Mk::Streams_Finish()
                 std::sort(Temp->second.TimeCodes.begin(), Temp->second.TimeCodes.end()); //This is PTS, no DTS --> Some frames are out of order
                 for (size_t Pos=1; Pos<Temp->second.TimeCodes.size(); Pos++)
                 {
-                    int64u Duration=Temp->second.TimeCodes[Pos]-Temp->second.TimeCodes[Pos-1];
+                    int64u Duration=(int64u)Temp->second.TimeCodes[Pos]-(int64u)Temp->second.TimeCodes[Pos-1];
                     if (Duration)
                         FrameRate_Between.push_back(Duration);
                 }
@@ -1443,7 +1443,7 @@ void File_Mk::Streams_Finish()
         }
 
         //Delay
-        if (Temp->second.TimeCode_Start!=(int64u)-1 && TimecodeScale)
+        if (Temp->second.TimeCode_Start!=stream::TimeCode_None && TimecodeScale && std::fabs((float64)Temp->second.TimeCode_Start*TimecodeScale)<=(float64)INT64_MAX) //Not valid if more than 64 bits in nanoseconds
         {
             //From TimeCode
             Variant Delay=Variant(Temp->second.TimeCode_Start)*TimecodeScale/1000000;
@@ -3441,7 +3441,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
         const size_t Trace_Block_Count=streamItem.Trace_Segment_Cluster_Block_Count; //Copy, a finish during the parsing of the block deletes the streams
     #endif // MEDIAINFO_TRACE
     streamItem.PacketCount++;
-    if (streamItem.Searching_Payload || streamItem.Searching_TimeStamps || streamItem.Searching_TimeStamp_Start || streamItem.TimeCode_Start==(int64u)-1 || !streamItem.BlockAdditions.empty()) //First time stamp also of tracks without parser (e.g. subtitles), for their delay
+    if (streamItem.Searching_Payload || streamItem.Searching_TimeStamps || streamItem.Searching_TimeStamp_Start || streamItem.TimeCode_Start==stream::TimeCode_None || !streamItem.BlockAdditions.empty()) //First time stamp also of tracks without parser (e.g. subtitles), for their delay
     {
         //Parsing
         int16u TimeCodeU;
@@ -3453,7 +3453,7 @@ void File_Mk::Segment_Cluster_BlockGroup_Block()
         #endif //MEDIAINFO_DEMUX
 
         FILLING_BEGIN();
-            if (Segment_Cluster_TimeCode_Value+TimeCode<streamItem.TimeCode_Start && !Probe_IsRunning) //Does not work well: streamItem.Searching_TimeStamp_Start)
+            if ((int64s)(Segment_Cluster_TimeCode_Value+TimeCode)<streamItem.TimeCode_Start && !Probe_IsRunning) //Does not work well: streamItem.Searching_TimeStamp_Start)
             {
                 FILLING_BEGIN();
                       streamItem.TimeCode_Start=Segment_Cluster_TimeCode_Value+TimeCode;
@@ -6572,7 +6572,7 @@ bool File_Mk::Stream_IsWaitingForLateTrack() const
     //up to 30 seconds after the first block of the file so a track without block or with an unrecognized payload does not make the whole file parsed
     if (!Config->ParseSpeed || !TimecodeScale)
         return false;
-    int64u TimeCode_First=(int64u)-1;
+    int64s TimeCode_First=stream::TimeCode_None;
     bool IsWaiting=false;
     for (const auto& Item : Stream)
     {
@@ -6584,7 +6584,7 @@ bool File_Mk::Stream_IsWaitingForLateTrack() const
         if (!Stream_Item.PacketCount || (Stream_Item.Searching_Payload && Stream_Item.Parser && !Stream_Item.Parser->Status[IsAccepted]))
             IsWaiting=true;
     }
-    return IsWaiting && TimeCode_First!=(int64u)-1 && Segment_Cluster_TimeCode_Value<TimeCode_First+30000000000ULL/TimecodeScale;
+    return IsWaiting && TimeCode_First!=stream::TimeCode_None && (int64s)(Segment_Cluster_TimeCode_Value-(int64u)TimeCode_First)<(int64s)(30000000000ULL/TimecodeScale);
 }
 
 //---------------------------------------------------------------------------

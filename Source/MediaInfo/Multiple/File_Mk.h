@@ -379,8 +379,9 @@ private :
 
     struct stream
     {
-        std::vector<int64u>     TimeCodes;
-        int64u                  TimeCode_Start;
+        static const int64s     TimeCode_None=0x7FFFFFFFFFFFFFFFLL;
+        std::vector<int64s>     TimeCodes;
+        int64s                  TimeCode_Start; //Negative if the track starts before 0
         int64u                  TrackUID;
         File__Analyze*          Parser;
         bool                    Parser_IsAacRaw{}; //File_Aac for frames without ADTS or LATM framing
@@ -434,7 +435,7 @@ private :
 
         stream()
         {
-            TimeCode_Start=(int64u)-1;
+            TimeCode_Start=TimeCode_None;
             TrackUID=(int64u)-1;
             Parser=NULL;
             StreamKind=Stream_Max;
