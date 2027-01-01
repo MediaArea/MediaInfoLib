@@ -533,7 +533,9 @@ void File_Mpeg4v::Streams_Fill()
         Fill(Stream_Video, 0, Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(colour_primaries), colour_primaries).c_str());
         Fill(Stream_Video, 0, Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(transfer_characteristics), transfer_characteristics).c_str());
         Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_colour_description(Mpegv_matrix_coefficients(matrix_coefficients), matrix_coefficients).c_str());
-        Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients), Unlimited, true, true);
+        const char* ColorSpace=Mpegv_matrix_coefficients_ColorSpace(matrix_coefficients);
+        if (ColorSpace && *ColorSpace)
+            Fill(Stream_Video, 0, Video_ColorSpace, ColorSpace, Unlimited, true, true);
     }
     if (low_delay)
     {
@@ -1017,6 +1019,7 @@ void File_Mpeg4v::video_object_layer_start()
         Get_S1 (8, par_width,                                   "par_width");
         Get_S1 (8, par_height,                                  "par_height");
     }
+    chroma_format=1; //4:2:0 is the only one, it is present only with vol_control_parameters
     TEST_SB_SKIP(                                               "vol_control_parameters");
         Get_S1 (2, chroma_format,                               "chroma_format"); Param_Info1(Mpeg4v_ChromaSubsampling[chroma_format]);
         Get_SB (   low_delay,                                   "low_delay");
