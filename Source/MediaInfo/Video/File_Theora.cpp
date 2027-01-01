@@ -48,6 +48,20 @@ static const char* Theora_PixelFormat[4]=
 };
 
 //***************************************************************************
+// Out
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+int64u File_Theora::FrameCount_Get(int64u granule_position) const
+{
+    //Position of the last key frame, then count of frames since this key frame
+    int64u FrameCount=(granule_position>>KFGSHIFT)+(granule_position&((((int64u)1)<<KFGSHIFT)-1));
+    if (Version<0x030201)
+        FrameCount++; //The first frame was the frame 0
+    return FrameCount;
+}
+
+//***************************************************************************
 // Format
 //***************************************************************************
 
@@ -79,7 +93,7 @@ void File_Theora::Identification()
     Element_Name("Identification");
 
     //Parsing
-    int32u Version, PICW=0, PICH=0, FRN=0, FRD=0, PARN=0, PARD=0, NOMBR=0;
+    int32u PICW=0, PICH=0, FRN=0, FRD=0, PARN=0, PARD=0, NOMBR=0;
     int8u  PF=1;
     Skip_B1   (                                                 "Signature");
     Skip_Local(6,                                               "Signature");
@@ -100,7 +114,7 @@ void File_Theora::Identification()
         Get_B3 (NOMBR,                                          "NOMBR"); //The nominal bitrate of the stream
         BS_Begin();
         Skip_BS( 6,                                             "QUAL"); //The quality hint.
-        Skip_BS( 5,                                             "KFGSHIFT");
+        Get_S1 ( 5, KFGSHIFT,                                   "KFGSHIFT");
         Get_S1 ( 2, PF,                                         "PF"); Param_Info1(Theora_PixelFormat[PF]); //The Pixel Format
         Skip_BS( 3,                                             "Reserved");
         BS_End();

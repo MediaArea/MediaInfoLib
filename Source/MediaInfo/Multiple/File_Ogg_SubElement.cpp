@@ -140,6 +140,7 @@ File_Ogg_SubElement::File_Ogg_SubElement()
     //Temp
     Parser=NULL;
     Parser_IsFlac=false;
+    Parser_IsTheora=false;
     OldSize=0;
     Identified=false;
     WithType=true;
@@ -231,6 +232,16 @@ void File_Ogg_SubElement::Streams_Merge_Tags()
         if (Parser_IsFlac && ((File_Flac*)Parser)->VorbisComment_Parser)
             Merge(*((File_Flac*)Parser)->VorbisComment_Parser, Stream_General, 0, 0, false);
     #endif
+}
+
+//---------------------------------------------------------------------------
+int64u File_Ogg_SubElement::FrameCount_Get(int64u absolute_granule_position)
+{
+    #if defined(MEDIAINFO_THEORA_YES)
+        if (Parser_IsTheora)
+            return ((File_Theora*)Parser)->FrameCount_Get(absolute_granule_position);
+    #endif
+    return 0;
 }
 
 //***************************************************************************
@@ -606,6 +617,7 @@ void File_Ogg_SubElement::Identification_theora()
     #if defined(MEDIAINFO_THEORA_YES)
         StreamKind_Last=Stream_Video;
         Parser=new File_Theora;
+        Parser_IsTheora=true;
     #else
         Stream_Prepare(Stream_Audio);
         Fill(Stream_Video, 0, Text_Format, "Theora");

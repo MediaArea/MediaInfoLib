@@ -35,6 +35,9 @@ public :
     bool     InAnotherContainer;
     int64u   absolute_granule_position_Resolution;
 
+    //Out
+    int64u   FrameCount_Get(int64u absolute_granule_position); //0 if unknown
+
 protected :
     //Streams management
     void Streams_Fill();
@@ -84,6 +87,7 @@ private :
     //Temp
     File__Analyze*  Parser;
     bool            Parser_IsFlac;
+    bool            Parser_IsTheora;
     size_t          OldSize;
     bool            Identified;
     bool            WithType;
