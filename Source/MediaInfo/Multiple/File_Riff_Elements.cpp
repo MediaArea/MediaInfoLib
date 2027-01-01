@@ -4559,7 +4559,7 @@ void File_Riff::WAVE_fact()
         {
         int64u SamplesCount64=SamplesCount==(int32u)-1?WAVE_fact_samplesCount:SamplesCount;
         float64 SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
-        if (SamplesCount64!=(int64u)-1 && SamplingRate)
+        if (SamplesCount64 && SamplesCount64!=(int64u)-1 && SamplingRate) //0 if not updated at the end of the recording
         {
             //Calculating
             float64 Duration=((float64)SamplesCount64)*1000/SamplingRate;
