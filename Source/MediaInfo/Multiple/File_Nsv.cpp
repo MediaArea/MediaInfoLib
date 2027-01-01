@@ -710,7 +710,10 @@ void File_Nsv::Header_Parse()
                     FrameRate=S*Nsv_FrameRate_Multiplier[framerate_idx&3];
                 }
                 if (FrameRate)
+                {
                     FrameInfo.DUR=float64_int64s(1000000000/FrameRate);
+                    Fill(Stream_Video, 0, Video_FrameRate, FrameRate, 3, true);
+                }
                 FrameInfo.PTS=0;
             }
             if (width)
