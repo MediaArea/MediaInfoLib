@@ -929,6 +929,19 @@ static string Mk_Language_Normalized(const string& Language)
 }
 
 //---------------------------------------------------------------------------
+static bool Mk_TrackDefaultDuration_IsReliable(int64u DefaultDuration)
+{
+    switch (DefaultDuration)
+    {
+        case 32999999 : // Seen in some 30 fps stream, not the one for all frames
+        case 41999998 : // Seen in some 24 fps stream, not the one for all frames
+        case 41999999 : // Seen in some 24 fps stream, not the one for all frames
+                        return false;
+        default       : return true;
+    }
+}
+
+//---------------------------------------------------------------------------
 // DefaultDuration is in whole nanoseconds, so 1/1.001 frame rates are not exact (e.g. 16683333 for 60000/1001), and the
 // rounding error at high frame rates is above the tolerance of the 1.001 detection when the frame rate is filled
 static float64 Mk_FrameRate_FromDefaultDuration(int64u DefaultDuration)
@@ -1166,7 +1179,10 @@ void File_Mk::Streams_Finish()
                     if (Statistics_Duration && Statistics_FrameCount)
                     {
                         FrameRate_FromTags = Statistics_FrameCount/Statistics_Duration;
-                        if (float64_int64s(FrameRate_FromTags) - FrameRate_FromTags*1.001 > -0.0001
+                        if (Temp->second.TrackDefaultDuration && Mk_TrackDefaultDuration_IsReliable(Temp->second.TrackDefaultDuration)
+                         && std::fabs(Statistics_FrameCount*Temp->second.TrackDefaultDuration/1000000000-Statistics_Duration)<=0.001)
+                            FrameRate_FromTags=Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration); //Same duration with the often used 1 ms precision of Statistics_Duration, and more precise especially with few frames
+                        else if (float64_int64s(FrameRate_FromTags) - FrameRate_FromTags*1.001 > -0.0001
                          && float64_int64s(FrameRate_FromTags) - FrameRate_FromTags*1.001 < +0.0001)
                         {
                             // Checking 1.001 frame rates, Statistics_Duration is has often only a 1 ms precision so we test between -1ms and +1ms
@@ -1340,8 +1356,8 @@ void File_Mk::Streams_Finish()
                     FrameRate_Between_Kept-=FrameRate_Between_Kept/10; //We remove the last ones, in order to ignore skipped frames (bug of the muxer?)
                 else if (FrameRate_Between_Kept>=7)
                     FrameRate_Between_Kept-=4; //We remove the last ones, in order to ignore skipped frames (bug of the muxer?)
-                while (FrameRate_Between_Kept<FrameRate_Between.size() && FrameRate_Between[FrameRate_Between_Kept]==FrameRate_Between[FrameRate_Between_Kept-1])
-                    FrameRate_Between_Kept++; //Same duration as a kept one so not from skipped frames, removing only some of them would bias the average when time codes are rounded (e.g. 41 and 42 ms at 23.976 fps)
+                while (FrameRate_Between_Kept && FrameRate_Between_Kept<FrameRate_Between.size() && (FrameRate_Between[FrameRate_Between_Kept]==FrameRate_Between[FrameRate_Between_Kept-1] || FrameRate_Between[FrameRate_Between_Kept]<=FrameRate_Between[0]+1))
+                    FrameRate_Between_Kept++; //Same duration as a kept one (or only the rounding is different) so not from skipped frames, removing only some of them would bias the average when time codes are rounded (e.g. 41 and 42 ms at 23.976 fps)
                 FrameRate_Between.resize(FrameRate_Between_Kept);
                 if (FrameRate_Between.size()>2
                  && FrameRate_Between[0]*0.9<FrameRate_Between[FrameRate_Between.size()-1]
@@ -1356,6 +1372,8 @@ void File_Mk::Streams_Finish()
                     float64 FrameRate_FromCluster=0;
                     if (Temp->second.TrackDefaultDuration && Time>=Temp->second.TrackDefaultDuration/TimecodeScale*0.95 && Time<=Temp->second.TrackDefaultDuration/TimecodeScale*1.05)
                         FrameRate_FromCluster=Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration); //TrackDefaultDuration is maybe more precise than the time code
+                    else if (Temp->second.FrameRate && std::fabs(Time*TimecodeScale*Temp->second.FrameRate/1000000000-1)<=0.05)
+                        FrameRate_FromCluster=Temp->second.FrameRate; //Same for the FrameRate element
                     else if (Time)
                         FrameRate_FromCluster=1000000000/Time/TimecodeScale;
 
@@ -1389,11 +1407,7 @@ void File_Mk::Streams_Finish()
             }
 
             // In case there are not enough frames for computing frame rate, trying to rely on TrackDefaultDuration as a fallback
-            if (!IsVfr && !RelyOnParser && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate) && Temp->second.TrackDefaultDuration
-             && Temp->second.TrackDefaultDuration!=32999999 // Seen in some 30 fps stream, not the one for all frames
-             && Temp->second.TrackDefaultDuration!=41999998 // Seen in some 24 fps stream, not the one for all frames
-             && Temp->second.TrackDefaultDuration!=41999999 // Seen in some 24 fps stream, not the one for all frames
-                )
+            if (!IsVfr && !RelyOnParser && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate) && Temp->second.TrackDefaultDuration && Mk_TrackDefaultDuration_IsReliable(Temp->second.TrackDefaultDuration))
             {
                 if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate))
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Mk_FrameRate_FromDefaultDuration(Temp->second.TrackDefaultDuration)/(IsOneFieldPerBlock?2:1));
