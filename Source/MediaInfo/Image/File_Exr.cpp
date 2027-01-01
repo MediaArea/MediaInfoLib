@@ -299,10 +299,12 @@ void File_Exr::Data_Parse()
 
          if (name_End==0)
         ImageData();
+    else if (name=="capDate" && type=="string")
+        capDate();
     else if (name=="channels" && type=="chlist")
         channels();
     else if (name=="comments" && type=="string")
-        comments();
+        text(General_Comment);
     else if (name=="compression" && type=="compression" && Element_Size==1)
         compression();
     else if (name=="dataWindow" && type=="box2i" && Element_Size==16)
@@ -311,10 +313,16 @@ void File_Exr::Data_Parse()
         displayWindow();
     else if (name=="framesPerSecond" && type=="rational" && Element_Size==8)
         framesPerSecond();
+    else if (name=="owner" && type=="string")
+        text(General_Owner);
     else if (name=="pixelAspectRatio" && type=="float" && Element_Size==4)
         pixelAspectRatio();
+    else if ((name=="software" || name=="Software" || name=="writer") && type=="string") //Not standard, e.g. OpenImageIO and ProEXR
+        text(General_Encoded_Application);
     else if (name=="timeCode" && type=="timecode" && Element_Size==8)
         timeCode();
+    else if (name=="utcOffset" && type=="float" && Element_Size==4)
+        utcOffset();
     else
         Skip_XX(Element_Size,                                   "value");
 }
@@ -332,6 +340,10 @@ void File_Exr::ImageData()
         Fill(StreamKind_Last, 0, "Stored_Width", DataWindow_Width);
         Fill(StreamKind_Last, 0, "Stored_Height", DataWindow_Height);
     }
+
+    //Date, with its offset if known
+    if (Frame_Count==1 && !Recorded_Date.empty())
+        Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date+Recorded_Date_Offset);
 
     //Compression mode, lossless if not indicated
     bool IsLossy;
@@ -461,7 +473,7 @@ void File_Exr::channels()
 }
 
 //---------------------------------------------------------------------------
-void File_Exr::comments ()
+void File_Exr::capDate()
 {
     //Parsing
     string value;
@@ -469,7 +481,11 @@ void File_Exr::comments ()
 
     //Filling
     if (Frame_Count==1)
-        Fill(Stream_General, 0, General_Comment, value);
+    {
+        if (value.size()==19 && value[4]==':' && value[7]==':') //YYYY:MM:DD hh:mm:ss
+            value[4]=value[7]='-';
+        Recorded_Date=value;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -565,6 +581,18 @@ void File_Exr::pixelAspectRatio ()
 }
 
 //---------------------------------------------------------------------------
+void File_Exr::text(size_t Parameter)
+{
+    //Parsing
+    string value;
+    Get_UTF8(Element_Size, value,                               "value");
+
+    //Filling
+    if (Frame_Count==1)
+        Fill(Stream_General, 0, Parameter, value);
+}
+
+//---------------------------------------------------------------------------
 void File_Exr::timeCode ()
 {
     //Parsing
@@ -583,6 +611,30 @@ void File_Exr::timeCode ()
     TimeCode TC(HH, MM, SS, FF, 99, TimeCode::flags().DropFrame(Drop).Field(Field));
     if (Frame_Count==1)
         Fill(StreamKind_Last, 0, "TimeCode", TC.ToString());
+}
+
+//---------------------------------------------------------------------------
+void File_Exr::utcOffset()
+{
+    //Parsing
+    float value;
+    Get_LF4(value,                                              "value"); //In seconds, to add to capDate for having UTC
+
+    //Filling
+    if (Frame_Count==1 && value>=-14*3600 && value<=14*3600)
+    {
+        int Minutes=(int)(value/60);
+        Recorded_Date_Offset=Minutes>0?'-':'+';
+        if (Minutes<0)
+            Minutes=-Minutes;
+        for (int Value : {Minutes/60, Minutes%60})
+        {
+            if (Recorded_Date_Offset.size()>1)
+                Recorded_Date_Offset+=':';
+            Recorded_Date_Offset+='0'+Value/10;
+            Recorded_Date_Offset+='0'+Value%10;
+        }
+    }
 }
 
 } //NameSpace

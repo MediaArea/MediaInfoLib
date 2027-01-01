@@ -76,18 +76,22 @@ private :
 
     //Elements
     void ImageData();
+    void capDate();
     void channels();
-    void comments();
     void compression();
     void dataWindow();
     void displayWindow();
     void framesPerSecond();
     void pixelAspectRatio();
+    void text(size_t Parameter);
     void timeCode();
+    void utcOffset();
 
     //Temp
     std::string         name;
     std::string         type;
+    std::string         Recorded_Date;
+    std::string         Recorded_Date_Offset;
     int8u               CompressionValue=(int8u)-1;
     bool                HasPixelType[3]={}; //0 = unsigned integer, 1 = half, 2 = float
     size_t              name_End;
