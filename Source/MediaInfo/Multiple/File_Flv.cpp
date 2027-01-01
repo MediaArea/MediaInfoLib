@@ -567,6 +567,7 @@ File_Flv::File_Flv()
     Header_NoStream=false;
     PreviousTagSize=(int32u)-1;
     PreviousTagSize_Add11=11;
+    Synched_IsForced=false;
     Tag_Begin=0;
     Tag_End=0;
     meta_filesize=(int64u)-1;
@@ -1037,6 +1038,16 @@ bool File_Flv::Synchronize()
 }
 
 //---------------------------------------------------------------------------
+// The next tag is just after this one
+void File_Flv::Synched_Force()
+{
+    Synched=true;
+    Synched_IsForced=true;
+    if (File_Offset_FirstSynched==(int64u)-1)
+        File_Offset_FirstSynched=File_Offset+Buffer_Offset; //Else the parser can not be unsynchronized
+}
+
+//---------------------------------------------------------------------------
 bool File_Flv::Synched_Test()
 {
     if (File_Offset+Buffer_Offset+4==File_Size)
@@ -1045,6 +1056,24 @@ bool File_Flv::Synched_Test()
     //Must have enough buffer for having header
     if (Buffer_Offset+15>Buffer_Size)
         return false;
+
+    //First tag after the start of the synchronization tests
+    if (Synched_IsForced)
+    {
+        Synched_IsForced=false;
+        switch (Buffer[Buffer_Offset+4])
+        {
+            case 0x00 :
+            case 0x08 :
+            case 0x09 :
+            case 0x12 :
+            case 0xFA :
+                        break;
+            default   :
+                        Synched=false; //Not a tag
+                        return true;
+        }
+    }
 
     //Quick test of synchro
     if (Buffer[Buffer_Offset  ]==0
@@ -1354,7 +1383,7 @@ void File_Flv::video()
                 Fill(Stream_Video, 0, Video_BitDepth, 8); //FLV is not known to support another bit depth
 
                 MustSynchronize=true; // Now, synchronization test is possible
-                Synched=true; // The next tag is just after this one
+                Synched_Force();
             }
 
             //Parsing video data
@@ -1861,7 +1890,7 @@ void File_Flv::audio()
             }
 
             MustSynchronize=true; // Now, synchronization test is possible
-            Synched=true; // The next tag is just after this one
+            Synched_Force();
         }
 
         //Parsing audio data
@@ -2122,7 +2151,7 @@ void File_Flv::ExTracks(stream_t StreamKind)
                     File__Analyze::Stream_Prepare(StreamKind);
                 FourCc_Fill(StreamKind, 0, Tag_FourCc);
                 MustSynchronize=true; // Now, synchronization test is possible
-                Synched=true; // The next tag is just after this one
+                Synched_Force();
             }
             if (IsNeeded || Config->ParseSpeed>=1.0)
                 ExData(StreamKind);
