@@ -58,11 +58,14 @@ protected :
     void ImageData();
     void CopyrightFlag();
     void CaptionDigest();
+    void EXIFData1();
+    void ICCProfile();
     void IPTCNAA();
     void JPEGQuality();
     void Thumbnail();
     void URL();
     void VersionInfo();
+    void XMPMetadata();
     void Thumbnail_New() { Thumbnail(); }
 
     //Temp

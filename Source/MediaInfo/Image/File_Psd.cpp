@@ -32,8 +32,17 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Image/File_Psd.h"
+#if defined(MEDIAINFO_EXIF_YES)
+    #include "MediaInfo/Tag/File_Exif.h"
+#endif
+#if defined(MEDIAINFO_ICC_YES)
+    #include "MediaInfo/Tag/File_Icc.h"
+#endif
 #if defined(MEDIAINFO_IIM_YES)
     #include "MediaInfo/Tag/File_Iim.h"
+#endif
+#if defined(MEDIAINFO_XMP_YES)
+    #include "MediaInfo/Tag/File_Xmp.h"
 #endif
 //---------------------------------------------------------------------------
 
@@ -451,12 +460,15 @@ void File_Psd::ImageResourcesBlock()
     switch (Element_Code) {
     ELEMENT_CASE(CaptionDigest);
     ELEMENT_CASE(CopyrightFlag);
+    ELEMENT_CASE(EXIFData1);
+    ELEMENT_CASE(ICCProfile);
     ELEMENT_CASE(IPTCNAA);
     ELEMENT_CASE(JPEGQuality);
     ELEMENT_CASE(Thumbnail);
     ELEMENT_CASE(Thumbnail_New);
     ELEMENT_CASE(URL);
     ELEMENT_CASE(VersionInfo);
+    ELEMENT_CASE(XMPMetadata);
     default: Skip_XX(Element_Size,                              "(Data)");
     }
 
@@ -488,6 +500,38 @@ void File_Psd::CopyrightFlag()
 void File_Psd::CaptionDigest()
 {
     Skip_Hexa(16,                                               "Digest");
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::EXIFData1()
+{
+    //Parsing
+    #if defined(MEDIAINFO_EXIF_YES)
+    File_Exif MI;
+    Open_Buffer_Init(&MI);
+    Open_Buffer_Continue(&MI, (size_t)(Element_Size < Resource_Size ? Element_Size : Resource_Size)); //Without the padding byte
+    Open_Buffer_Finalize(&MI);
+    Merge_Tags(MI, Tags_Exif);
+    #else
+    Skip_XX(Element_Size - Element_Offset,                      "EXIF metadata");
+    #endif
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::ICCProfile()
+{
+    //Parsing
+    #if defined(MEDIAINFO_ICC_YES)
+    File_Icc MI;
+    MI.StreamKind = Stream_Image;
+    MI.IsAdditional = true;
+    Open_Buffer_Init(&MI);
+    Open_Buffer_Continue(&MI, (size_t)(Element_Size < Resource_Size ? Element_Size : Resource_Size)); //Without the padding byte
+    Open_Buffer_Finalize(&MI);
+    Merge(MI, Stream_Image, 0, 0);
+    #else
+    Skip_XX(Element_Size - Element_Offset,                      "ICC profile");
+    #endif
 }
 
 //---------------------------------------------------------------------------
@@ -543,6 +587,21 @@ void File_Psd::URL()
     FILLING_BEGIN_PRECISE()
         Fill(Stream_General, 0, "URL", url);
     FILLING_END()
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::XMPMetadata()
+{
+    //Parsing
+    #if defined(MEDIAINFO_XMP_YES)
+    File_Xmp MI;
+    Open_Buffer_Init(&MI);
+    Open_Buffer_Continue(&MI, (size_t)(Element_Size < Resource_Size ? Element_Size : Resource_Size)); //Without the padding byte
+    Open_Buffer_Finalize(&MI);
+    Merge_Tags(MI, Tags_Xmp);
+    #else
+    Skip_UTF8(Element_Size - Element_Offset,                    "XMP metadata");
+    #endif
 }
 
 //---------------------------------------------------------------------------
