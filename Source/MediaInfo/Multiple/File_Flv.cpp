@@ -525,6 +525,7 @@ File_Flv::File_Flv()
     Searching_Duration=false;
     MetaData_NotTrustable=false;
     PreviousTagSize=(int32u)-1;
+    PreviousTagSize_Add11=11;
     meta_filesize=(int64u)-1;
     meta_duration=0;
 }
@@ -702,7 +703,8 @@ void File_Flv::Streams_Finish_PerStream(stream_t StreamKind)
         int32u Duration=Stream[StreamKind].TimeStamp;
         if (Stream[StreamKind].Delay<=Duration)
             Duration-=Stream[StreamKind].Delay;
-        Fill(StreamKind, 0, "Duration", Duration, 10, true);
+        if (Duration) //Else there is only one tag, its duration is not known
+            Fill(StreamKind, 0, "Duration", Duration, 10, true);
     }
 }
 
@@ -1173,6 +1175,7 @@ void File_Flv::video()
             Fill(Stream_Video, 0, Video_BitDepth, 8); //FLV is not known to support another bit depth
 
             MustSynchronize=true; // Now, synchronization test is possible
+            Synched=true; // The next tag is just after this one
         }
         if (isExVideoHeader)
         {
@@ -1664,6 +1667,7 @@ void File_Flv::audio()
             }
 
             MustSynchronize=true; // Now, synchronization test is possible
+            Synched=true; // The next tag is just after this one
         }
 
         //Parsing audio data
