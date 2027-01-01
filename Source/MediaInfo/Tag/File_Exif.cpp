@@ -1808,7 +1808,12 @@ void File_Exif::Streams_Finish()
                 break;
             }
             case IFDExif::ExposureProgram: ParameterC = "AutoExposureMode"; Value = Exif_IFDExif_ExposureProgram_Name(Variant(Item.second.Read()).To_int16u()); break;
-            case IFDExif::PhotographicSensitivity: if (Variant(Item.second.Read()).To_int16u()) ParameterC = "ISOSensitivity"; break;
+            case IFDExif::PhotographicSensitivity:
+                Value = Item.second.empty() ? string() : Item.second.front(); // Some cameras write several times the value, or zeros after it
+                if (Variant(Value).To_int16u()) {
+                    ParameterC = "ISOSensitivity";
+                }
+                break;
             case IFDExif::SensitivityType: {
                 int16u ISOSensitivityType = 0;
                 switch (Variant(Item.second.Read()).To_int16u()) {
