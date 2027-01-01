@@ -101,6 +101,9 @@
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include "MediaInfo/File_Unknown.h"
 #include <ZenLib/Utils.h>
+#if defined(MEDIAINFO_FILE_YES)
+    #include "ZenLib/File.h"
+#endif
 #include <algorithm>
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Events_Internal.h"
@@ -582,7 +585,9 @@ void File_MpegPs::Streams_Finish()
         Streams_Finish_PerStream(StreamID, Streams_Extension[StreamID], KindOfStream_Extension);
 
     //The time stamps say nothing about the duration if the clock restarts in the part which is not parsed
+    const int64u Clock_Duration_Total=Clock_NotParsedPart_Duration();
     if (ClockRestart_IsInNotParsedPart)
+    {
         for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Text; StreamKind++)
             for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
             {
@@ -591,7 +596,10 @@ void File_MpegPs::Streams_Finish()
                 Clear((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_StreamSize));
                 if (StreamKind==Stream_Audio)
                     Clear(Stream_Audio, StreamPos, Audio_SamplingCount);
+                if (Clock_Duration_Total && StreamKind!=Stream_Text)
+                    Fill((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration), Clock_Duration_Total/90);
             }
+    }
 
     //Bitrate coherancy
     if (!IsSub && FrameInfo.PTS>0 && FrameInfo.PTS!=(int64u)-1 && FrameInfo.DTS!=0 && File_Size!=(int64u)-1)
@@ -873,6 +881,34 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
     }
     if (!Duration && !Retrieve_IsEmpty(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)))
         Duration=Retrieve_Value(Temp.StreamKind, Temp.StreamPos, Fill_Parameter(Temp.StreamKind, Generic_Duration)).To_int64u();
+
+    //The time stamps are approximate at each clock restart, the count of frames is exact if all is parsed. Not used if the difference is big, e.g. missing frames or still pictures
+    if (Duration && Temp.StreamKind==Stream_Video && Config->ParseSpeed>=1.0 && ClockRestart_Count && !ClockRestart_IsInNotParsedPart && Retrieve_Value(Stream_Video, Temp.StreamPos, Video_FrameRate_Mode)!="VFR")
+    {
+        const float64 FrameRate=Retrieve_Value(Stream_Video, Temp.StreamPos, Video_FrameRate).To_float64();
+        const int64u FrameCount=Retrieve_Value(Stream_Video, Temp.StreamPos, Video_FrameCount).To_int64u();
+        const int64u Duration_Frames=FrameRate?float64_int64s(FrameCount*1000/FrameRate):0;
+        if (Duration_Frames!=Duration && Duration_Frames+Duration/200>=Duration && Duration_Frames<=Duration+Duration/200)
+        {
+            Duration=Duration_Frames;
+            Fill(Stream_Video, Temp.StreamPos, Video_Duration, Duration, 10, true);
+        }
+    }
+    if (Duration && Temp.StreamKind==Stream_Audio && Config->ParseSpeed>=1.0 && ClockRestart_Count && !ClockRestart_IsInNotParsedPart && !Temp.Parsers.empty() && Temp.Parsers[0] && Temp.Parsers[0]->ParserName=="PCM VOB")
+    {
+        //Same with the count of bytes, without the header of each packet
+        const int64u Headers_Size=Temp.Parsers[0]->Frame_Count*6;
+        const int64u Size=Temp.Payload_Size>Headers_Size?(Temp.Payload_Size-Headers_Size):0;
+        const float64 BitRate=Retrieve_Value(Stream_Audio, Temp.StreamPos, Audio_BitRate).To_float64();
+        const int64u Duration_Bytes=BitRate?float64_int64s(Size*8000/BitRate):0;
+        if (Duration_Bytes!=Duration && Duration_Bytes+Duration/200>=Duration && Duration_Bytes<=Duration+Duration/200)
+        {
+            Duration=Duration_Bytes;
+            Fill(Stream_Audio, Temp.StreamPos, Audio_Duration, Duration, 10, true);
+            Clear(Stream_Audio, Temp.StreamPos, Audio_SamplingCount); //Computed from the duration
+        }
+    }
+
     if (Duration)
     {
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
@@ -1598,7 +1634,11 @@ bool File_MpegPs::Header_Parse_PES_packet(int8u stream_id)
 }
 
 //---------------------------------------------------------------------------
-static const int64u ClockRestart_Min=3*90000; //More than the reordering of the frames and than the interleaved units of a multi-angle DVD
+// Clock discontinuities
+static const int64u ClockRestart_Min=3*90000; //More than the interleaved units of a multi-angle DVD
+static const int64u ClockRestart_Next_Min=90000/5; //After a first restart, more than the reordering of the frames
+static const int64u ClockForward_Min=90000; //More than the maximum distance between 2 clocks (0.7 s)
+static const int64u ClockCycle_Half=0x100000000LL; //33 bits, cyclic
 
 //---------------------------------------------------------------------------
 void File_MpegPs::TimeStamp_BeginNearZero_Test(int64u TimeStamp, bool IsPTS)
@@ -1614,13 +1654,183 @@ void File_MpegPs::TimeStamp_BeginNearZero_Test(int64u TimeStamp, bool IsPTS)
 //---------------------------------------------------------------------------
 void File_MpegPs::PTS_ClockRestart_Apply(ps_stream &Stream)
 {
-    //Both the clock and the time stamp must go back, else a lone corrupted value would be a restart
-    if (Stream.ClockRestart_Count!=ClockRestart_Count && Stream.TimeStamp_End.PTS.TimeStamp!=(int64u)-1 && FrameInfo.PTS+Stream.ClockRestart_Offset+ClockRestart_Min<Stream.TimeStamp_End.PTS.TimeStamp)
+    //Both the clock and the time stamp must jump, else a lone corrupted clock would be a restart
+    if (Stream.ClockRestart_Count!=ClockRestart_Count && Stream.TimeStamp_End.PTS.TimeStamp!=(int64u)-1)
     {
-        Stream.ClockRestart_Offset=Stream.TimeStamp_End.PTS.TimeStamp-FrameInfo.PTS;
+        const int64u End=Stream.TimeStamp_End.PTS.TimeStamp;
+        const int64u PTS=FrameInfo.PTS+Stream.ClockRestart_Offset;
+        if (PTS+ClockRestart_Next_Min<End || PTS>End+ClockForward_Min)
+        {
+            if (ClockRestart_Offset_Count!=ClockRestart_Count)
+            {
+                //After the end of all the streams, the last time stamp of a stream may be far from its end, and same offset for all the streams for keeping them synchronized
+                int64u End_Max=End;
+                for (int8u StreamID=0xC0; StreamID<=0xEF; StreamID++)
+                {
+                    const int64u End_Stream=Streams[StreamID].TimeStamp_End.PTS.TimeStamp;
+                    if (End_Stream!=(int64u)-1 && End_Stream>End_Max && End_Stream<End+ClockForward_Min)
+                        End_Max=End_Stream;
+                }
+                const int64u End_Private=Streams[0xBD].TimeStamp_End.PTS.TimeStamp;
+                if (End_Private!=(int64u)-1 && End_Private>End_Max && End_Private<End+ClockForward_Min)
+                    End_Max=End_Private;
+                ClockRestart_Offset=End_Max-FrameInfo.PTS;
+                ClockRestart_Offset_Count=ClockRestart_Count;
+            }
+            Stream.ClockRestart_Offset=ClockRestart_Offset;
+        }
         Stream.ClockRestart_Count=ClockRestart_Count;
     }
     FrameInfo.PTS+=Stream.ClockRestart_Offset;
+}
+
+//---------------------------------------------------------------------------
+void File_MpegPs::Clock_Test(int64u Clock, bool IsAfterJump)
+{
+    const int64u Pos=File_Offset+Buffer_Offset;
+    const bool IsFirst=Clock_Last_Pos==(int64u)-1;
+    if (!IsFirst && Pos<=Clock_Last_Pos)
+        return; //Already parsed, e.g. before a seek
+
+    const bool IsBackward=Clock<Clock_Last && Clock+ClockCycle_Half>Clock_Last;
+    if (IsFirst || IsAfterJump)
+    {
+        if (!IsFirst)
+        {
+            if (IsBackward && Clock+ClockRestart_Min<Clock_Last)
+                ClockRestart_IsInNotParsedPart=true;
+            if (!NotParsedPart_End_Pos)
+            {
+                NotParsedPart_Begin_Clock=Clock_Last;
+                NotParsedPart_Begin_Pos=Clock_Last_Pos;
+                NotParsedPart_End_Clock=Clock;
+                NotParsedPart_End_Pos=Pos;
+            }
+        }
+        Clock_Forward_Pos=(int64u)-1;
+        Clock_Part_Begin=Clock;
+        Clock_Part_Pos=Pos;
+    }
+    else if (IsBackward)
+    {
+        //Back to the clock before a jump forward, e.g. a few packets from another place or a corrupted clock
+        const bool IsReturn=Clock_Forward_Pos!=(int64u)-1 && Pos-Clock_Forward_Pos<1024*1024 && Clock+ClockForward_Min>=Clock_Forward_From && Clock<Clock_Forward_From+ClockRestart_Min;
+
+        if (Clock+(ClockRestart_Count?ClockRestart_Next_Min:ClockRestart_Min)<Clock_Last)
+        {
+            //The bit rate of MPEG-1 is usually constant, if the clock is far faster than the data then the part before is incomplete (e.g. a fast forward) and its time stamps are the ones of the complete content
+            const bool IsIncomplete=MPEG_Version==1 && Clock>Clock_Part_Begin && Clock_Last>Clock_Part_Begin && Clock_Last-Clock_Part_Begin<ClockCycle_Half
+                && (Pos-Clock_Part_Pos)*90000*2<(Clock_Last-Clock_Part_Begin)*program_mux_rate*50;
+
+            if (ClockRestart_Count || (!IsReturn && !IsIncomplete))
+                ClockRestart_Count++;
+            Clock_Part_Begin=Clock;
+            Clock_Part_Pos=Pos;
+        }
+        Clock_Forward_Pos=(int64u)-1;
+    }
+    else if (Clock>Clock_Last+ClockForward_Min && Clock<Clock_Last+ClockCycle_Half)
+    {
+        Clock_Forward_From=Clock_Last;
+        Clock_Forward_Pos=Pos;
+        if (ClockRestart_Count)
+            ClockRestart_Count++; //E.g. the clock is again the one before the restart, after a few packets from another place
+    }
+    else if (Clock>Clock_Last)
+        Clock_Duration+=Clock-Clock_Last;
+    Clock_Last=Clock;
+    Clock_Last_Pos=Pos;
+}
+
+//---------------------------------------------------------------------------
+// Duration (90 kHz) of the content, with the part which is not parsed estimated from a few clocks, 0 if unknown or not needed
+int64u File_MpegPs::Clock_NotParsedPart_Duration()
+{
+    if (IsSub || !NotParsedPart_End_Pos || !program_mux_rate || File_Size==(int64u)-1)
+        return 0;
+
+    //Needed only if the time stamps are known as wrong: the clock went back, or the bit rate would be more than the maximum
+    if (!ClockRestart_IsInNotParsedPart)
+    {
+        float64 Duration=0;
+        for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
+            for (size_t StreamPos=0; StreamPos<Count_Get((stream_t)StreamKind); StreamPos++)
+            {
+                const float64 Duration_Stream=Retrieve_Value((stream_t)StreamKind, StreamPos, Fill_Parameter((stream_t)StreamKind, Generic_Duration)).To_float64();
+                if (Duration<Duration_Stream)
+                    Duration=Duration_Stream;
+            }
+        if (!Duration || File_Size/(Duration/1000)<=((float64)program_mux_rate)*50*1.05)
+            return 0;
+    }
+
+    #if defined(MEDIAINFO_FILE_YES)
+        if (Config->File_Names.size()>1)
+            return 0;
+        File F;
+        if (!F.Open(File_Name) || (int64u)F.Size_Get()!=File_Size)
+            return 0;
+
+        const int64u Size=NotParsedPart_End_Pos-NotParsedPart_Begin_Pos;
+        const int64u Step=Size/128>1024*1024?(Size/128):(1024*1024);
+        int8u Temp[0x4000];
+        int64u Clock_Previous=NotParsedPart_Begin_Clock, Pos_Previous=NotParsedPart_Begin_Pos;
+        int64u Known_Clock=0, Known_Size=0, Unknown_Size=0;
+        bool IsBackward_Found=false;
+        for (int64u Pos=NotParsedPart_Begin_Pos+Step;; Pos+=Step)
+        {
+            int64u Clock=(int64u)-1, Clock_Pos=0;
+            if (Pos<NotParsedPart_End_Pos)
+            {
+                if (!F.GoTo(Pos))
+                    return 0;
+                const size_t Temp_Size=F.Read(Temp, sizeof(Temp));
+                for (size_t i=0; i+9<=Temp_Size && Pos+i<NotParsedPart_End_Pos; i++)
+                    if (!Temp[i] && !Temp[i+1] && Temp[i+2]==0x01 && Temp[i+3]==0xBA)
+                    {
+                        const int8u* T=Temp+i+4;
+                        if ((T[0]&0xC4)==0x44)
+                            Clock=(((int64u)(T[0]&0x38))<<27) | (((int64u)(T[0]&0x03))<<28) | (((int64u)T[1])<<20) | (((int64u)(T[2]&0xF8))<<12) | (((int64u)(T[2]&0x03))<<13) | (((int64u)T[3])<<5) | (T[4]>>3);
+                        else if ((T[0]&0xF1)==0x21)
+                            Clock=(((int64u)(T[0]&0x0E))<<29) | (((int64u)T[1])<<22) | (((int64u)(T[2]&0xFE))<<14) | (((int64u)T[3])<<7) | (T[4]>>1);
+                        else
+                            continue;
+                        Clock_Pos=Pos+i;
+                        break;
+                    }
+                if (Clock==(int64u)-1)
+                    continue;
+            }
+            else
+            {
+                Clock=NotParsedPart_End_Clock;
+                Clock_Pos=NotParsedPart_End_Pos;
+            }
+
+            //The clock is used only if it is coherent with the maximum bit rate and if it is not a jump
+            const int64u Part_Size=Clock_Pos-Pos_Previous;
+            const int64u Part_Clock_Min=Part_Size*90000/(((int64u)program_mux_rate)*50);
+            if (Clock<Clock_Previous)
+                IsBackward_Found=true;
+            if (Clock>Clock_Previous && Clock-Clock_Previous>=Part_Clock_Min*95/100 && Clock-Clock_Previous<=Part_Clock_Min*8)
+            {
+                Known_Clock+=Clock-Clock_Previous;
+                Known_Size+=Part_Size;
+            }
+            else
+                Unknown_Size+=Part_Size;
+            Clock_Previous=Clock;
+            Pos_Previous=Clock_Pos;
+            if (Clock_Pos==NotParsedPart_End_Pos)
+                break;
+        }
+        if (Known_Size<Size/2 || !IsBackward_Found)
+            return 0; //Not enough coherent clocks
+        ClockRestart_IsInNotParsedPart=true;
+        return Clock_Duration+Known_Clock+float64_int64s(((float64)Unknown_Size)*Known_Clock/Known_Size);
+    #else //defined(MEDIAINFO_FILE_YES)
+        return 0;
+    #endif //defined(MEDIAINFO_FILE_YES)
 }
 
 //---------------------------------------------------------------------------
@@ -2634,18 +2844,7 @@ void File_MpegPs::pack_start()
         }
 
         //Clock restart, e.g. concatenated recordings
-        if (File_Offset+Buffer_Offset>Clock_Last_Pos) //Not already parsed, e.g. before a seek
-        {
-            int64u Clock=Streams[0xBA].TimeStamp_End.PTS.TimeStamp;
-            if (Clock+ClockRestart_Min<Clock_Last && Clock+0x100000000LL>Clock_Last) //33 bits, cyclic
-            {
-                ClockRestart_Count++;
-                if (IsAfterJump)
-                    ClockRestart_IsInNotParsedPart=true;
-            }
-            Clock_Last=Clock;
-            Clock_Last_Pos=File_Offset+Buffer_Offset;
-        }
+        Clock_Test(Streams[0xBA].TimeStamp_End.PTS.TimeStamp, IsAfterJump);
 
         #if MEDIAINFO_IBIUSAGE
             if (!IsSub)
