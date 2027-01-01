@@ -465,6 +465,10 @@ void File_Vvc::Streams_Fill(const seq_parameter_set_struct& seq_parameter_set_It
 //---------------------------------------------------------------------------
 void File_Vvc::Streams_Finish()
 {
+    //Frame count of a raw stream, a frame is 2 pictures if the fields are separated
+    if (!IsSub && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size && Retrieve_Value(Stream_Video, 0, Video_ScanType_StoreMethod)=="SeparatedFields")
+        Fill(Stream_Video, 0, Video_FrameCount, (Frame_Count_NotParsedIncluded+1)/2);
+
     //ITU-T T.35, captions
     #if defined(MEDIAINFO_T35_YES)
         T35_Pictures_Fill();
