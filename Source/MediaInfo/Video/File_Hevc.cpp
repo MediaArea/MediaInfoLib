@@ -183,6 +183,7 @@ File_Hevc::File_Hevc()
     MustParse_VPS_SPS_PPS_FromFlv=false;
     MustParse_VPS_SPS_PPS_FromLhvc=false;
     SizedBlocks_FileThenStream=0;
+    SizedBlocks_HasStartCodes=false;
 
     //Temporal references
     TemporalReferences_Min=0;
@@ -1121,7 +1122,8 @@ void File_Hevc::Header_Parse()
     //Specific case
     if (MustParse_VPS_SPS_PPS)
     {
-        Header_Fill_Size(Element_Size);
+        DataMustAlwaysBeComplete=true;
+        Header_Fill_Size(Packet_Element_Size_Get());
         Header_Fill_Code((int64u)-1, "Specific");
         return;
     }
@@ -1130,6 +1132,8 @@ void File_Hevc::Header_Parse()
     int8u nal_unit_type;
     if (!SizedBlocks || SizedBlocks_FileThenStream)
     {
+        const size_t Header_Offset=Buffer_Offset+(Buffer[Buffer_Offset+2]?3:4);
+        DataMustAlwaysBeComplete=true;
         Header_Parse_StartCode();
         BS_Begin();
         Mark_0 ();
@@ -1147,10 +1151,10 @@ void File_Hevc::Header_Parse()
 
         //Partial frames, after the first frame if it has one picture and no other parsed NAL unit than slice segments after its first slice segment (e.g. no Dolby Vision RPU)
         const auto IsSliceSegment=nal_unit_type<=9 || (nal_unit_type>=16 && nal_unit_type<=21);
-        if (FirstFrame_Offset==File_Offset && !IsSliceSegment && (nal_unit_type<36 || nal_unit_type>38)) //Not end of sequence, end of bitstream or filler data
+        if (FirstFrame_Offset==Packet_Offset && !IsSliceSegment && (nal_unit_type<36 || nal_unit_type>38)) //Not end of sequence, end of bitstream or filler data
             FirstFrame_OtherNal=true;
         PartialFrames_IsRest=false;
-        if (PartialFrames && FrameIsAlwaysComplete && !SizedBlocks && IsSliceSegment && FirstFrame_Offset!=File_Offset && FirstFrame_Pictures==1 && !FirstFrame_OtherNal)
+        if (PartialFrames && FrameIsAlwaysComplete && !SizedBlocks && IsSliceSegment && FirstFrame_Offset!=Packet_Offset && FirstFrame_Pictures==1 && !FirstFrame_OtherNal)
         {
             //Only frame pictures, not fields
             PartialFrames_IsRest=true;
@@ -1160,7 +1164,10 @@ void File_Hevc::Header_Parse()
         }
 
         if (PartialFrames_IsRest)
-            Header_Fill_Size(Buffer_Size-Buffer_Offset); //The rest of the frame from its first slice segment, without search of the next NAL units
+        {
+            DataMustAlwaysBeComplete=!Header_Parse_HeadIsEnough(Header_Offset);
+            Header_Fill_Size(Buffer_Size-Buffer_Offset+Packet_RemainingSize); //The rest of the frame from its first slice segment, without search of the next NAL units
+        }
         else if (!Header_Parser_Fill_Size())
         {
             Element_WaitForMoreData();
@@ -1187,6 +1194,9 @@ void File_Hevc::Header_Parse()
         //In case there are more than 1 NAL in the block (in Stream format), trying to find the first NAL being a slice
         size_t Buffer_Offset_Temp=Buffer_Offset+lengthSizeMinusOne+1;
         size_t Buffer_Offset_Temp_Max=Buffer_Offset_Temp+Size;
+        const bool IsInBuffer=Buffer_Offset_Temp_Max<=Buffer_Size;
+        if (!IsInBuffer)
+            Buffer_Offset_Temp_Max=Buffer_Size;
         while (Buffer_Offset_Temp+3<=Buffer_Offset_Temp_Max)
         {
             if (CC3(Buffer+Buffer_Offset_Temp)==0x000001) //Zero bytes without start code are padding of the NAL unit
@@ -1202,6 +1212,10 @@ void File_Hevc::Header_Parse()
                 Buffer_Offset_Temp--;
         }
         if (Buffer_Offset_Temp+3<=Buffer_Offset_Temp_Max)
+            SizedBlocks_HasStartCodes=true;
+        if (SizedBlocks_HasStartCodes)
+            DataMustAlwaysBeComplete=true;
+        if (Buffer_Offset_Temp+3<=Buffer_Offset_Temp_Max && IsInBuffer)
         {
             SizedBlocks_FileThenStream=File_Offset+Buffer_Offset_Temp_Max;
             Size=static_cast<int32u>(Buffer_Offset_Temp-(Buffer_Offset+Element_Offset));
@@ -1265,11 +1279,7 @@ void File_Hevc::Data_Parse()
 
     //Trailing zeroes
     int64u Element_Size_SaveBeforeZeroes=Element_Size;
-    if (Element_Size)
-    {
-        while (Element_Size && Buffer[Buffer_Offset+(size_t)Element_Size-1]==0)
-            Element_Size--;
-    }
+    TrailingZeroes_Remove();
 
     //Searching emulation_prevention_three_byte
     int8u* Buffer_3Bytes=NULL;
@@ -1459,7 +1469,8 @@ void File_Hevc::slice_segment_layer()
     BS_Begin_EmulationPrevention();
     slice_segment_header();
     BS_End();
-    pic_struct_Pending=(int8u)-1; //Belongs to this access unit only
+    if (!Element_IsWaitingForMoreData())
+        pic_struct_Pending=(int8u)-1; //Belongs to this access unit only
     Skip_XX(Element_Size-Element_Offset,                        "(ToDo)");
 
     FILLING_BEGIN();
@@ -1470,8 +1481,8 @@ void File_Hevc::slice_segment_layer()
         if (FrameIsAlwaysComplete && first_slice_segment_in_pic_flag)
         {
             if (FirstFrame_Offset==(int64u)-1)
-                FirstFrame_Offset=File_Offset;
-            if (FirstFrame_Offset==File_Offset)
+                FirstFrame_Offset=Packet_Offset;
+            if (FirstFrame_Offset==Packet_Offset)
                 FirstFrame_Pictures++;
         }
 
@@ -4261,6 +4272,7 @@ void File_Hevc::VPS_SPS_PPS()
     MustParse_VPS_SPS_PPS=false;
     FILLING_BEGIN_PRECISE();
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
+        PacketMustAlwaysBeComplete=false;
         Accept("HEVC");
     FILLING_ELSE();
         //The configuration record is not a frame
@@ -4435,6 +4447,7 @@ void File_Hevc::VPS_SPS_PPS_FromMatroska()
     MustParse_VPS_SPS_PPS=false;
     FILLING_BEGIN_PRECISE();
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
+        PacketMustAlwaysBeComplete=false;
         Accept("HEVC");
     FILLING_ELSE();
         SizedBlocks_Probe=true; //The size of the NAL unit length and the framing are not reliable

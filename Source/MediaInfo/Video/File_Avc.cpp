@@ -1774,7 +1774,8 @@ void File_Avc::Header_Parse()
     //Specific case
     if (MustParse_SPS_PPS)
     {
-        Header_Fill_Size(Element_Size);
+        DataMustAlwaysBeComplete=true;
+        Header_Fill_Size(Packet_Element_Size_Get());
         Header_Fill_Code((int64u)-1, "Specific");
         return;
     }
@@ -1783,6 +1784,8 @@ void File_Avc::Header_Parse()
     int8u nal_unit_type;
     if (!SizedBlocks)
     {
+        const size_t Header_Offset=Buffer_Offset+(Buffer[Buffer_Offset+2]?3:4);
+        DataMustAlwaysBeComplete=true;
         Header_Parse_StartCode();
         BS_Begin();
         Mark_0 ();
@@ -1790,7 +1793,7 @@ void File_Avc::Header_Parse()
         Get_S1 ( 5, nal_unit_type,                              "nal_unit_type");
         BS_End();
         PartialFrames_IsRest=false;
-        if (PartialFrames && FrameIsAlwaysComplete && (nal_unit_type==1 || nal_unit_type==5) && FirstFrame_Offset!=File_Offset && FirstFrame_Pictures==1) //After the first frame, if it has one picture
+        if (PartialFrames && FrameIsAlwaysComplete && (nal_unit_type==1 || nal_unit_type==5) && FirstFrame_Offset!=Packet_Offset && FirstFrame_Pictures==1) //After the first frame, if it has one picture
         {
             //Only progressive pictures, not fields
             PartialFrames_IsRest=true;
@@ -1799,7 +1802,10 @@ void File_Avc::Header_Parse()
                     PartialFrames_IsRest=false;
         }
         if (PartialFrames_IsRest)
-            Header_Fill_Size(Buffer_Size-Buffer_Offset); //The rest of the frame from its first slice, without search of the next slices
+        {
+            DataMustAlwaysBeComplete=!Header_Parse_HeadIsEnough(Header_Offset);
+            Header_Fill_Size(Buffer_Size-Buffer_Offset+Packet_RemainingSize); //The rest of the frame from its first slice, without search of the next slices
+        }
         else if (!Header_Parser_Fill_Size())
         {
             Element_WaitForMoreData();
@@ -1947,11 +1953,7 @@ void File_Avc::Data_Parse()
 
     //Trailing zeroes
     int64u Element_Size_SaveBeforeZeroes=Element_Size;
-    if (Element_Size)
-    {
-        while (Element_Size && Buffer[Buffer_Offset+(size_t)Element_Size-1]==0)
-            Element_Size--;
-    }
+    TrailingZeroes_Remove();
 
     //Dump of the SPS/PPS - Init
     #if MEDIAINFO_ADVANCED2
@@ -2302,8 +2304,8 @@ void File_Avc::slice_header()
         if (FrameIsAlwaysComplete && !first_mb_in_slice)
         {
             if (FirstFrame_Offset==(int64u)-1 && Element_Code!=20) //Not slice_layer_extension
-                FirstFrame_Offset=File_Offset;
-            if (FirstFrame_Offset==File_Offset)
+                FirstFrame_Offset=Packet_Offset;
+            if (FirstFrame_Offset==Packet_Offset)
                 FirstFrame_Pictures++;
         }
 
@@ -2825,7 +2827,7 @@ void File_Avc::slice_header()
         //Counting
         if (Frame_Count!=(int64u)-1)
         {
-            if (File_Offset+Buffer_Offset+Element_Size==File_Size)
+            if (File_Offset+Buffer_Offset+Packet_Element_Size_Get()==File_Size)
                 Frame_Count_Valid=Frame_Count; //Finish frames in case of there are less than Frame_Count_Valid frames
             Frame_Count++;
             if (IFrame_Count && Frame_Count_NotParsedIncluded!=(int64u)-1)
@@ -2866,7 +2868,7 @@ void File_Avc::slice_header()
                     Finish("AVC");
             }
             if (FrameIsAlwaysComplete && !first_mb_in_slice && FrameSizes.size()<=1)
-                FrameSizes[Buffer_Size]++;
+                FrameSizes[(size_t)(File_Offset+Buffer_Size+Packet_RemainingSize-Packet_Offset)]++;
         }
     FILLING_END();
 }
@@ -2985,6 +2987,9 @@ void File_Avc::ParameterSet_Compare(bool IsPps, int32u Id)
 //
 void File_Avc::slice_data(bool /*AllCategories*/)
 {
+    if (Element_IsWaitingForMoreData())
+        return; //The slice header is not complete
+
     Element_Begin1("slice_data");
 
     Skip_BS(Data_BS_Remain(),                                   "(ToDo)");
@@ -4297,6 +4302,11 @@ void File_Avc::filler_data()
 {
     Element_Name("filler_data");
 
+    if (Nalu_IsCut())
+    {
+        Skip_XX(Element_Size,                                   "ff_bytes");
+        return;
+    }
     while (Element_Offset<Element_Size)
     {
         int8u FF;
@@ -4993,6 +5003,7 @@ void File_Avc::SPS_PPS()
 
         MustParse_SPS_PPS=false;
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
+        PacketMustAlwaysBeComplete=false;
         if (!Status[IsAccepted])
             Accept("AVC");
     FILLING_ELSE();

@@ -1809,6 +1809,7 @@ protected :
     friend class File_Riff;
     friend class File_Mpeg4;
     friend class File_Hevc;
+    friend class File__Nalu;
 
     //***************************************************************************
     // Helpers

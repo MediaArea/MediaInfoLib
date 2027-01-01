@@ -561,7 +561,8 @@ void File_Vvc::Header_Parse()
     //Specific case
     if (MustParse_VPS_SPS_PPS)
     {
-        Header_Fill_Size(Element_Size);
+        DataMustAlwaysBeComplete=true;
+        Header_Fill_Size(Packet_Element_Size_Get());
         Header_Fill_Code((int64u)-1, "Specific");
         return;
     }
@@ -640,8 +641,7 @@ void File_Vvc::Data_Parse()
 
     //Trailing zeroes
     int64u Element_Size_SaveBeforeZeroes=Element_Size;
-    while (Element_Size && Buffer[Buffer_Offset+(size_t)Element_Size-1]==0)
-        Element_Size--;
+    TrailingZeroes_Remove();
 
     //Parsing
     switch (Element_Code)
@@ -2220,6 +2220,7 @@ void File_Vvc::VPS_SPS_PPS()
     MustParse_VPS_SPS_PPS=false;
     FILLING_BEGIN_PRECISE();
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
+        PacketMustAlwaysBeComplete=false;
         Accept("VVC");
     FILLING_ELSE();
         //The configuration record is not a frame
