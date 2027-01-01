@@ -1800,7 +1800,7 @@ void File_Mpeg4::Streams_Finish()
         const Variant Format_Profile=Retrieve_Value(Stream_General, 0, General_Format_Profile);
         if (Retrieve_Value(Stream_General, 0, General_Format)=="MP4" && Format_Profile.Text_StartsWith("3GPP"))
             Fill(Stream_General, 0, General_InternetMediaType, string(IsAudioOnly?"audio/":"video/")+(Format_Profile.Text_StartsWith("3GPP2")?"3gpp2":"3gpp"), true);
-        else if (IsAudioOnly)
+        else if (IsAudioOnly && Retrieve_Value(Stream_General, 0, General_Format)!="QuickTime") //video/quicktime is also for the QuickTime files without video
             Fill(Stream_General, 0, General_InternetMediaType, "audio/mp4", Unlimited, true, true);
     }
 

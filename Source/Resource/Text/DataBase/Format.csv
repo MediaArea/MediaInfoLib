@@ -20,11 +20,11 @@ HDS F4M;Flash Media Manifest;;M;HdsF4m;;f4m;
 HEIF;;;M;Mpeg4;;heif hif avci avcs heic heics avif avis vvic vvis;;
 HLS;;;M;Hls;;m3u8;;
 Google Video;;;M;Riff;Hack of AVI;gvi;video/vnd.avi;http://video.google.com/playerdownload.html;
-ICC;;;;Icc;;icc icm;;;
+ICC;;;;Icc;;icc icm;application/vnd.iccprofile;;
 ISM;Internet Streaming Media;;M;Ism;;ism;;;
 IVF;;;M;Ivf;;ivf;;;
 LXF;;;M;Lxf;;lxf;video/lxf;;
-Matroska;;;M;Mk;;mkv mk3d mka mks;;https://matroska.org/downloads/windows.html;
+Matroska;;;M;Mk;;mkv mk3d mka mks;video/matroska;https://matroska.org/downloads/windows.html;
 MMT/TLV;;;M;Tlv;MMT (MPEG Media Transport) over TLV, ARIB STD-B32/B60;mmts;;;
 TLV;;;M;Tlv;Type Length Value, ITU-R BT.1869, ARIB STD-B32;tlv;;;
 TMF;;;M;Tar;TiVo Media Format;tmf;;;
@@ -77,7 +77,7 @@ AAC;;;A;;Advanced Audio Codec;;;;Lossy
 AC-3;;;A;Ac3;Audio Coding 3;ac3;;https://en.wikipedia.org/wiki/AC3;Lossy
 AC-4;;;A;Ac4;Audio Coding 4;ac4;;;Lossy
 ADIF;;;A;Adif;Audio Data Interchange Format;;;;
-ADTS;;;A;Adts;Audio Data Transport Stream;aac aacp adts;;;
+ADTS;;;A;Adts;Audio Data Transport Stream;aac aacp adts;audio/aac;;
 ALS;;;A;Als;MPEG-4 Audio Lossless Coding;als;;http://www.nue.tu-berlin.de/forschung/projekte/lossless/mp4als.html#downloads;Lossless
 AMR;;;A;Amr;Adaptive Multi-Rate;amr awb;audio/AMR;http://www.apple.com/quicktime/download/standalone.html;
 APAC;;;A;;Apple Positional Audio Codec;;;http://www.apple.com/;Lossy
@@ -100,7 +100,7 @@ DTS-HD;;;A;Dts;Digital Theater Systems;dts dtshd dtsma dtshdma;;;Lossy
 DTS-UHD;;;A;Dts;;dtsx;;;
 E-AC-3;;;A;Ac3;Enhanced AC-3;dd+ ec3 eac3;audio/eac3;https://en.wikipedia.org/wiki/Dolby_Digital_Plus;Lossy
 Extended Module;;;A;Xm;;xm;;;
-FLAC;;;A;Flac;Free Lossless Audio Codec;fla flac;audio/x-flac;https://xiph.org/flac/;Lossless
+FLAC;;;A;Flac;Free Lossless Audio Codec;fla flac;audio/flac;https://xiph.org/flac/;Lossless
 G.719;;;A;;;;audio/G719;;Lossy
 G.722;;;A;;;;audio/G722;;Lossy
 G.722.1;;;A;;;;audio/G7221;;Lossy
@@ -135,7 +135,7 @@ TwinVQ;;;A;TwinVQ;Transform domain Weighted INterleave Vector Quantization;vqf;;
 Vorbis;;;A;;;;audio/vorbis;http://www.vorbis.com/;Lossy
 Wave;;;A;Riff;;act at3 at9 bw64 wav;audio/vnd.wave;;
 Wave64;;;A;Riff;;w64;;;
-WavPack;;;A;Wvpk;;wv wvc;;http://www.wavpack.com;
+WavPack;;;A;Wvpk;;wv wvc;audio/x-wavpack;http://www.wavpack.com;
 Amiga Icon;;;I;AmigaIcon;Amiga Workbench Icon;info;image/x-amiga-icon;;Lossless
 APNG;;;I;Png;Animated Portable Network Graphic;apng png pns;image/apng;http://www.w3.org/TR/png/;Lossless
 Arri Raw;;;I;Arri Raw;;ari;;;
@@ -145,7 +145,7 @@ BPG;;;I;Bpg;Better Portable Graphics;bpg;image/bpg;http://bellard.org/bpg/;
 DDS;;;I;Dds;DirectDraw Surface;dds;;;
 DNG;;;I;Tiff;Digital Negative;dng;image/x-adobe-dng;http://www.adobe.com/;
 DPX;;;I;Dpx;;dpx cin;;;Lossless
-EXR;;;I;Exr;;exr;;;Lossless
+EXR;;;I;Exr;;exr;image/x-exr;;Lossless
 DIB;;;I;Riff;RIFF Device Independent Bitmap;;;;Lossless
 GIF;;;I;Gif;Graphics Interchange Format;gif gis;image/gif;;Lossless
 ICO;;;I;Ico;;ico;image/vnd.microsoft.icon;;Lossless
@@ -168,6 +168,7 @@ TGA;;;I;Tga;;tga;image/tga;;
 7-Zip;;;C;7z;;7z;;http://7-zip.org;
 ACE;;;C;Ace;;ace;;http://winace.com;
 ELF;;;C;Elf;;so;;;
+GZip;;;C;Gzip;;gz;application/gzip;;
 ISO 9660;;;C;Iso9660;;iso;;;
 Mach-O;;;C;MachO;;o dylib kext;;;
 Mach-O Universal;;;C;MachO;;o dylib kext;;;
@@ -184,7 +185,7 @@ CPC Captioning;;;T;Other;;txt;;http://www.cpcweb.com/Captioning/cap_software.htm
 Cheeta;;;T;Other;;asc;;;Lossless
 N19;;;T;N19;;stl;;;Lossless
 PAC;;;T;PAC;;pac fpc;;;
-PDF;;;T;PDF;;pdf;;;
+PDF;;;T;PDF;;pdf;application/pdf;;
 SAMI;;;T;Sami;;smi sami;;;Lossless
 SCC;;;T;SCC;;scc sc2;;;Lossless
 SubRip;;;T;SubRip;;srt;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless

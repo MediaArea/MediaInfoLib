@@ -882,6 +882,31 @@ std::string File_Mpeg4_sv3d_Mesh_index_type(int8u Value)
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+// Internet media type per brand, ISO/IEC 23008-12 and AV1 Image File Format
+static const char* Mpeg4_Heif_InternetMediaType(int32u Brand)
+{
+    switch (Brand)
+    {
+        case 0x61766369 : return "image/avci";              //avci
+        case 0x61766373 : return "image/avcs";              //avcs
+        case 0x61766966 :                                   //avif
+        case 0x61766973 : return "image/avif";              //avis
+        case 0x68656963 :                                   //heic
+        case 0x6865696D :                                   //heim
+        case 0x68656973 :                                   //heis
+        case 0x68656978 : return "image/heic";              //heix
+        case 0x68657663 :                                   //hevc
+        case 0x6865766D :                                   //hevm
+        case 0x68657673 :                                   //hevs
+        case 0x68657678 : return "image/heic-sequence";     //hevx
+        case 0x6D696631 :                                   //mif1
+        case 0x6D696632 : return "image/heif";              //mif2
+        case 0x6D736631 : return "image/heif-sequence";     //msf1
+        default         : return "";
+    }
+}
+
+//---------------------------------------------------------------------------
 namespace Elements
 {
     const int64u bloc=0x626C6F63;
@@ -2159,6 +2184,16 @@ void File_Mpeg4::ftyp()
         }
         if (Retrieve_IsEmpty(Stream_General, 0, General_Format))
             Fill(Stream_General, 0, General_Format, To_Text_CC4(MajorBrand));
+        if (Retrieve_Value(Stream_General, 0, General_Format)=="HEIF")
+            for (const auto Brand : ftyps)
+            {
+                const char* InternetMediaType=Mpeg4_Heif_InternetMediaType(Brand);
+                if (*InternetMediaType)
+                {
+                    Fill(Stream_General, 0, General_InternetMediaType, InternetMediaType);
+                    break;
+                }
+            }
         string CodecID_String=To_Text_CC4(MajorBrand);
         if (MajorBrand==Elements::ftyp_qt)
         {
