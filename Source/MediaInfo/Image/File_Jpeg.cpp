@@ -2029,6 +2029,9 @@ void File_Jpeg::Synched_Init()
 #if MEDIAINFO_DEMUX
 bool File_Jpeg::Demux_UnpacketizeContainer_Test()
 {
+    if (Packet_RemainingSize || Packet_IsContinued)
+        return true; //Packets are complete if there is a demux, and the search of the fields needs a complete packet
+
     if (!IsSub)
     {
         if (!Status[IsAccepted])
