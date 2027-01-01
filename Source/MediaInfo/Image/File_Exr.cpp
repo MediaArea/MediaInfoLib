@@ -343,6 +343,7 @@ void File_Exr::ImageData()
 struct Exr_channel
 {
     string name;
+    int32u pixelType;
     int32u xSampling;
     int32u ySampling;
 };
@@ -367,7 +368,7 @@ void File_Exr::channels()
         Exr_channel Channel;
         Get_String(name_Size, Channel.name,                 "name"); Element_Info1(Channel.name);
         Element_Offset++; //Null byte
-        Skip_L4(                                            "pixel type");
+        Get_L4 (Channel.pixelType,                          "pixel type");
         Skip_L1(                                            "pLinear");
         Skip_B3(                                            "reserved");
         Get_L4 (Channel.xSampling,                          "xSampling");
@@ -377,37 +378,39 @@ void File_Exr::channels()
         Element_End0();
     }
 
-    //Color space
-    /* TODO: not finished
-    bool HasAlpha=false;
+    //Filling
+    if (Frame_Count!=1)
+        return;
+
+    //Channels of the image, the ones with a layer name ("layer.channel") and not about color (e.g. depth) are not considered
+    auto Channel_Get=[&](const char* Name) -> const Exr_channel* {
+        for (const auto& Channel : ChannelList)
+            if (Channel.name==Name)
+                return &Channel;
+        return nullptr;
+    };
+    const Exr_channel* C[3]={}; //R, G, B or Y, first chroma, second chroma
     string ColorSpace, ChromaSubsampling;
-    if (!ChannelList.empty() && ChannelList[0].name=="A")
-    {
-        HasAlpha=true;
-        ChannelList.erase(ChannelList.begin());
-    }
-    if (ChannelList.size()==1 && ChannelList[0].name=="Y")
-    {
-        ColorSpace="Y";
-    }
-    else if (ChannelList.size()==3 && ChannelList[0].name=="V" && ChannelList[1].name=="U" && ChannelList[2].name=="Y")
+    if ((C[0]=Channel_Get("R")) && (C[1]=Channel_Get("G")) && (C[2]=Channel_Get("B")))
+        ColorSpace="RGB";
+    else if ((C[0]=Channel_Get("Y")) && (((C[1]=Channel_Get("RY")) && (C[2]=Channel_Get("BY"))) || ((C[1]=Channel_Get("U")) && (C[2]=Channel_Get("V")))))
     {
         ColorSpace="YUV";
 
         //Chroma subsampling
-        if (ChannelList[2].xSampling==1 && ChannelList[2].xSampling==1 && ChannelList[0].xSampling==ChannelList[1].xSampling && ChannelList[0].ySampling==ChannelList[1].ySampling)
+        if (C[0]->xSampling==1 && C[0]->ySampling==1 && C[1]->xSampling==C[2]->xSampling && C[1]->ySampling==C[2]->ySampling)
         {
-            switch (ChannelList[0].xSampling)
+            switch (C[1]->xSampling)
             {
                 case 1 :
-                        switch (ChannelList[0].ySampling)
+                        switch (C[1]->ySampling)
                         {
                             case 1 : ChromaSubsampling="4:4:4"; break;
                             default: ;
                         }
                         break;
                 case 2 :
-                        switch (ChannelList[0].ySampling)
+                        switch (C[1]->ySampling)
                         {
                             case 1 : ChromaSubsampling="4:2:2"; break;
                             case 2 : ChromaSubsampling="4:2:0"; break;
@@ -415,7 +418,7 @@ void File_Exr::channels()
                         }
                         break;
                 case 4 :
-                        switch (ChannelList[0].ySampling)
+                        switch (C[1]->ySampling)
                         {
                             case 1 : ChromaSubsampling="4:1:1"; break;
                             case 2 : ChromaSubsampling="4:1:0"; break;
@@ -426,23 +429,19 @@ void File_Exr::channels()
             }
         }
     }
-    else if (ChannelList.size()==3 && ChannelList[0].name=="B" && ChannelList[1].name=="G" && ChannelList[2].name=="R")
+    else if (C[0])
     {
-        ColorSpace="RGB";
+        ColorSpace="Y";
+        C[1]=C[2]=C[0];
     }
-    else
-    {
-        //TODO
-    }
-    if (!ColorSpace.empty())
-    {
-        if (HasAlpha)
-            ColorSpace+='A';
-        Fill(StreamKind_Last, 0, "ColorSpace", ColorSpace);
-    }
-    if (!ChromaSubsampling.empty())
-        Fill(StreamKind_Last, 0, "ChromaSubsampling", ChromaSubsampling);
-    */
+    if (ColorSpace.empty())
+        return;
+    if (Channel_Get("A"))
+        ColorSpace+='A';
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), ColorSpace);
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ChromaSubsampling), ChromaSubsampling);
+    if (C[0]->pixelType<=2 && C[0]->pixelType==C[1]->pixelType && C[0]->pixelType==C[2]->pixelType)
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_BitDepth), C[0]->pixelType==1?16:32); //0 = unsigned integer, 1 = half, 2 = float
 }
 
 //---------------------------------------------------------------------------
