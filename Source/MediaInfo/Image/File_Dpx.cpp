@@ -500,7 +500,13 @@ void File_Dpx::Header_Parse()
         Header_Fill_Size(Size);
     }
     else
-        Header_Fill_Size(Sizes[Sizes_Pos]);
+    {
+        int64u Size=Sizes[Sizes_Pos];
+        const int64u Size_Max=Config->File_Current_Size-(File_Offset+Buffer_Offset);
+        if (Size>Size_Max)
+            Size=Size_Max; //Truncated file, already indicated
+        Header_Fill_Size(Size);
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -747,7 +753,9 @@ void File_Dpx::GenericSectionHeader_Dpx()
 
     FILLING_BEGIN();
         //Coherency tests
-        if (File_Offset+Buffer_Offset+Size_Total!=Config->File_Current_Size)
+        if (Size_Header<=Size_Total && File_Offset+Buffer_Offset+Size_Header>Config->File_Current_Size)
+            IsTruncated(File_Offset+Buffer_Offset+Size_Total, false, "DPX"); //Before the image data
+        else if (File_Offset+Buffer_Offset+Size_Total!=Config->File_Current_Size)
             Size_Total=(int32u)(Config->File_Current_Size-(File_Offset+Buffer_Offset)); //The total size is bigger than the real size
         if (Size_Generic==(int32u)-1)
             Size_Generic=(int32u)Element_Size;
