@@ -291,6 +291,15 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
     Skip_L4(                                                    "Vertical resolution");
     Skip_L4(                                                    "Number of colors in the color palette");
     Skip_L4(                                                    "Number of important colors used");
+    int32u AlphaMask=0;
+    if (Version>1 || CompressionMethod==3) //Bit field: with the first version of the header, masks are after the header
+    {
+        Skip_L4(                                                "Red Channel bit mask");
+        Skip_L4(                                                "Green Channel bit mask");
+        Skip_L4(                                                "Blue Channel bit mask");
+        if (Version>2)
+            Get_L4 (AlphaMask,                                  "Alpha Channel bit mask");
+    }
 
     FILLING_BEGIN();
         bool IsRGB=false;
@@ -302,7 +311,8 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
         }
         else if (CompressionMethod==3) //Bit field
         {
-            BitsPerPixel=0; //Not supported
+            IsRGB=true;
+            IsAlpha=AlphaMask?true:false;
         }
         else
         {
@@ -344,34 +354,27 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
         Fill(Stream_Image, 0, Image_ColorSpace, ColorSpace);
     FILLING_END();
 
-    if (Version>1)
+    if (Version>3)
     {
-        Skip_L4(                                                "Red Channel bit mask");
-        Skip_L4(                                                "Green Channel bit mask");
-        Skip_L4(                                                "Blue Channel bit mask");
-        if (Version>2)
+        Skip_L4(                                                "Color Space type");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Red Gamma");
+        Skip_L4(                                                "Green Gamma");
+        Skip_L4(                                                "Blue Gamma");
+        if (Version>4)
         {
-            Skip_L4(                                            "Alpha Channel bit mask");
-            if (Version>3)
-            {
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Red Gamma");
-                Skip_L4(                                        "Green Gamma");
-                Skip_L4(                                        "Blue Gamma");
-                if (Version>4)
-                {
-                    Skip_L4(                                    "Intent");
-                    Skip_L4(                                    "ProfileData");
-                    Skip_L4(                                    "ProfileSize");
-                    Skip_L4(                                    "Reserved");
-                }
-            }
+            Skip_L4(                                            "Intent");
+            Skip_L4(                                            "ProfileData");
+            Skip_L4(                                            "ProfileSize");
+            Skip_L4(                                            "Reserved");
         }
     }
 }
