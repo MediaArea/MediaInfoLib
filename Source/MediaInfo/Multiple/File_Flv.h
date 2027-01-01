@@ -35,7 +35,6 @@ private :
     //Streams management
     void Streams_Fill();
     void Streams_Finish();
-    void Streams_Finish_PerStream(stream_t StreamID);
 
     //Buffer - File header
     bool FileHeader_Begin();
@@ -86,6 +85,7 @@ private :
         int32u                  Delay;
         int32u                  TimeStamp;
         std::vector<int32u>     Durations;
+        std::vector<int32u>     FrameTimes; //Time stamps of the first frames, for the frame rate of the video tracks
         size_t                  StreamPos;
         int32u                  FourCc;     //With extended header
         int16u                  TrackId;    //With several tracks
@@ -111,6 +111,11 @@ private :
     std::vector<stream> Stream; //Null, Video, Audio (the first track of each kind)
     std::map<std::pair<stream_t, int8u>, stream> Tracks; //The other tracks
     bool Tracks_AreParsed();
+    bool Tracks_HaveTimeStamp();
+    void TimeStamp_Update(stream& Item);
+    void FrameTime_Add(stream& Item);
+    void FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& FrameTimes);
+    void Streams_Finish_PerStream(stream_t StreamKind, size_t StreamPos, stream& Item);
     void FourCc_Fill(stream_t StreamKind, size_t StreamPos, int32u FourCc);
 
     //Tag
@@ -126,7 +131,6 @@ private :
 
     //Temp
     bool   video_stream_FrameRate_Detected;
-    std::vector<int32u> video_stream_FrameRate;
     int32u Time;
     int8u  meta_Level;
     int8u  meta_Depth;

@@ -593,29 +593,7 @@ void File_Flv::Streams_Fill()
     }
 
     //Trying to detect VFR
-    std::vector<int64u> video_stream_FrameRate_Between;
-    for (size_t Pos=1; Pos<video_stream_FrameRate.size(); Pos++)
-        video_stream_FrameRate_Between.push_back(video_stream_FrameRate[Pos]-video_stream_FrameRate[Pos-1]);
-    std::sort(video_stream_FrameRate_Between.begin(), video_stream_FrameRate_Between.end());
-    if (!video_stream_FrameRate_Between.empty())
-    {
-        if (video_stream_FrameRate_Between[0]*0.9<video_stream_FrameRate_Between[video_stream_FrameRate_Between.size()-1]
-         && video_stream_FrameRate_Between[0]*1.1>video_stream_FrameRate_Between[video_stream_FrameRate_Between.size()-1])
-        {
-            float Time;
-            if (video_stream_FrameRate.size()>30)
-                Time=((float)(video_stream_FrameRate[30]-video_stream_FrameRate[0]))/30; //30 frames for handling 30 fps rounding problems
-            else
-                Time=((float)(video_stream_FrameRate[video_stream_FrameRate.size()-1]-video_stream_FrameRate[0]))/(video_stream_FrameRate.size()-1); //30 frames for handling 30 fps rounding problems
-            if (Time)
-            {
-                Fill(Stream_Video, 0, Video_FrameRate, 1000/Time);
-                Fill(Stream_Video, 0, Video_FrameRate_Mode, "CFR");
-            }
-        }
-        else
-            Fill(Stream_Video, 0, Video_FrameRate_Mode, "VFR");
-    }
+    FrameRate_Fill(0, Stream[Stream_Video].FrameTimes);
 
     //Parsers
     if (Stream[Stream_Video].Parser!=NULL)
@@ -658,8 +636,8 @@ void File_Flv::Streams_Finish()
     //Duration
     //if (meta_duration)
     //    Fill(Stream_General, 0, General_Duration, meta_duration, 10, true);
-    Streams_Finish_PerStream(Stream_Video);
-    Streams_Finish_PerStream(Stream_Audio);
+    Streams_Finish_PerStream(Stream_Video, 0, Stream[Stream_Video]);
+    Streams_Finish_PerStream(Stream_Audio, 0, Stream[Stream_Audio]);
 
     /*
     float64 FrameRate=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
@@ -733,7 +711,15 @@ void File_Flv::Streams_Finish()
             Fill(StreamKind, 0, General_ID, Stream[StreamKind].TrackId, 10, true);
             Fill(StreamKind, Track.StreamPos, General_ID, Item.first.second);
             FourCc_Fill(StreamKind, Track.StreamPos, Track.FourCc);
+            if (StreamKind==Stream_Video)
+                FrameRate_Fill(Track.StreamPos, Track.FrameTimes);
+            if (Track.Delay!=(int32u)-1)
+            {
+                Fill(StreamKind, Track.StreamPos, Fill_Parameter(StreamKind, Generic_Delay), Track.Delay);
+                Fill(StreamKind, Track.StreamPos, Fill_Parameter(StreamKind, Generic_Delay_Source), "Container");
+            }
         }
+        Streams_Finish_PerStream(StreamKind, Track.StreamPos, Track);
         if (Track.Parser)
         {
             File__Analyze::Finish(Track.Parser);
@@ -746,14 +732,19 @@ void File_Flv::Streams_Finish()
 
     //Without duration in the metadata: the streams may start and end at different times
     int32u Start=(int32u)-1, End=0;
-    for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
-        if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Stream[StreamKind].Delay<=Stream[StreamKind].TimeStamp)
+    const auto StartEnd_Update=[&Start, &End](const stream& Item) {
+        if (Item.TimeStamp!=(int32u)-1 && Item.Delay<=Item.TimeStamp)
         {
-            if (Start>Stream[StreamKind].Delay)
-                Start=Stream[StreamKind].Delay;
-            if (End<Stream[StreamKind].TimeStamp)
-                End=Stream[StreamKind].TimeStamp;
+            if (Start>Item.Delay)
+                Start=Item.Delay;
+            if (End<Item.TimeStamp)
+                End=Item.TimeStamp;
         }
+    };
+    for (size_t StreamKind=Stream_Video; StreamKind<=Stream_Audio; StreamKind++)
+        StartEnd_Update(Stream[StreamKind]);
+    for (const auto& Track : Tracks)
+        StartEnd_Update(Track.second);
     if (Start<End && Retrieve_IsEmpty(Stream_General, 0, General_Duration))
         Fill(Stream_General, 0, General_Duration, End-Start);
 
@@ -768,9 +759,58 @@ bool File_Flv::Tracks_AreParsed()
     if (File_Offset+Buffer_Offset>=16*1024*1024)
         return true; //No more search of the content of these tracks
     for (const auto& Track : Tracks)
-        if (!Track.second.IsParsed)
+        if (!Track.second.IsParsed || Track.second.Delay==(int32u)-1 || (Track.first.first==Stream_Video && Track.second.FrameTimes.size()<=30))
             return false;
     return true;
+}
+
+//---------------------------------------------------------------------------
+bool File_Flv::Tracks_HaveTimeStamp()
+{
+    for (const auto& Track : Tracks)
+        if (Track.second.TimeStamp==(int32u)-1)
+            return false;
+    return true;
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::TimeStamp_Update(stream& Item)
+{
+    if (Item.Delay==(int32u)-1 && !Status[IsFilled]) //Not with a tag from the end of the file
+        Item.Delay=Time;
+    else if (Item.TimeStamp!=(int32u)-1 && Time>Item.TimeStamp)
+        Item.Durations.push_back(Time-Item.TimeStamp);
+    if (!Searching_Duration || Item.TimeStamp==(int32u)-1)
+        Item.TimeStamp=Time;
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::FrameTime_Add(stream& Item)
+{
+    if (!Status[IsFilled] && Item.FrameTimes.size()<=30 && (Item.FrameTimes.empty() || Time!=Item.FrameTimes.back())) //if 2 block witht the same timestamp
+        Item.FrameTimes.push_back(Time);
+}
+
+//---------------------------------------------------------------------------
+void File_Flv::FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& FrameTimes)
+{
+    if (FrameTimes.size()<2)
+        return;
+    std::vector<int64u> Intervals;
+    for (size_t Pos=1; Pos<FrameTimes.size(); Pos++)
+        Intervals.push_back(FrameTimes[Pos]-FrameTimes[Pos-1]);
+    std::sort(Intervals.begin(), Intervals.end());
+    if (Intervals.front()*0.9<Intervals.back() && Intervals.front()*1.1>Intervals.back())
+    {
+        const float Interval=((float)(FrameTimes.back()-FrameTimes.front()))/Intervals.size(); //30 frames for handling 30 fps rounding problems
+        if (Interval)
+        {
+            Fill(Stream_Video, StreamPos, Video_FrameRate, 1000/Interval);
+            Fill(Stream_Video, StreamPos, Video_FrameRate_Mode, "CFR");
+        }
+    }
+    else
+        Fill(Stream_Video, StreamPos, Video_FrameRate_Mode, "VFR");
 }
 
 //---------------------------------------------------------------------------
@@ -784,25 +824,25 @@ void File_Flv::FourCc_Fill(stream_t StreamKind, size_t StreamPos, int32u FourCc)
 }
 
 //---------------------------------------------------------------------------
-void File_Flv::Streams_Finish_PerStream(stream_t StreamKind)
+void File_Flv::Streams_Finish_PerStream(stream_t StreamKind, size_t StreamPos, stream& Item)
 {
-    if (Stream[StreamKind].TimeStamp!=(int32u)-1)
+    if (Item.TimeStamp!=(int32u)-1)
     {
         //Calculating the last timestamp (last block included)
-        if (!Stream[StreamKind].Durations.empty())
+        if (!Item.Durations.empty())
         {
             int64u Durations_Total=0;
-            for (size_t Pos=0; Pos<Stream[StreamKind].Durations.size(); Pos++)
-                Durations_Total+=Stream[StreamKind].Durations[Pos];
-            int32u Duration_Average=float32_int32s(((float32)Durations_Total)/Stream[StreamKind].Durations.size());
-            Stream[StreamKind].TimeStamp+=Duration_Average;
+            for (size_t Pos=0; Pos<Item.Durations.size(); Pos++)
+                Durations_Total+=Item.Durations[Pos];
+            int32u Duration_Average=float32_int32s(((float32)Durations_Total)/Item.Durations.size());
+            Item.TimeStamp+=Duration_Average;
         }
 
-        int32u Duration=Stream[StreamKind].TimeStamp;
-        if (Stream[StreamKind].Delay<=Duration)
-            Duration-=Stream[StreamKind].Delay;
+        int32u Duration=Item.TimeStamp;
+        if (Item.Delay<=Duration)
+            Duration-=Item.Delay;
         if (Duration) //Else there is only one tag, its duration is not known
-            Fill(StreamKind, 0, "Duration", Duration, 10, true);
+            Fill(StreamKind, StreamPos, "Duration", Duration, 10, true);
     }
 }
 
@@ -1018,6 +1058,12 @@ void File_Flv::Read_Buffer_Unsynched()
         Stream[Stream_Audio].TimeStamp=(int32u)-1;
         if (Stream[Stream_Audio].Parser)
             Stream[Stream_Audio].Parser->Open_Buffer_Unsynch();
+        for (auto& Track : Tracks)
+        {
+            Track.second.TimeStamp=(int32u)-1;
+            if (Track.second.Parser)
+                Track.second.Parser->Open_Buffer_Unsynch();
+        }
     }
 }
 
@@ -1074,24 +1120,9 @@ void File_Flv::Header_Parse()
             stream& Item=Stream[Type==0x08?Stream_Audio:Stream_Video];
             if (Item.TrackId==(int16u)-1)
                 Item.TrackId=Tag_TrackId;
-            else if (Item.TrackId!=Tag_TrackId)
-                Skip_Timestamps=true; //Only the time stamps of the first track are used
-        }
-
-        //Filling
-        if ((Type==0x08 && !Skip_Timestamps) || Type==0x09)
-        {
-            Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base; //Also with a video config, as the frame rate detection uses it
-            stream_t StreamKind=(Type==0x08)?Stream_Audio:Stream_Video;
-            if (!Skip_Timestamps)
-            {
-                if (Stream[StreamKind].Delay==(int32u)-1 && !Status[IsFilled]) //Not with a tag from the end of the file
-                    Stream[StreamKind].Delay=Time;
-                else if (Stream[StreamKind].TimeStamp!=(int32u)-1 && Time>Stream[StreamKind].TimeStamp)
-                    Stream[StreamKind].Durations.push_back(Time-Stream[StreamKind].TimeStamp);
-                if (!Searching_Duration || Stream[StreamKind].TimeStamp==(int32u)-1)
-                    Stream[StreamKind].TimeStamp=Time;
-            }
+            Time=(((int32u)Timestamp_Extended)<<24)|Timestamp_Base; //Also with a config, as the frame rate detection uses it
+            if (!Skip_Timestamps && Item.TrackId==Tag_TrackId) //The other tracks are handled when their packets are parsed
+                TimeStamp_Update(Item);
         }
 
         if (Type==0)
@@ -1143,7 +1174,8 @@ void File_Flv::Data_Parse()
     if (Searching_Duration)
     {
         if ((((Count_Get(Stream_Video)==0 || Stream[Stream_Video].TimeStamp!=(int32u)-1)
-           && (Count_Get(Stream_Audio)==0 || Stream[Stream_Audio].TimeStamp!=(int32u)-1))
+           && (Count_Get(Stream_Audio)==0 || Stream[Stream_Audio].TimeStamp!=(int32u)-1)
+           && Tracks_HaveTimeStamp())
           || (File_Size>1024*1024*2 && File_Offset+Buffer_Offset-Header_Size-PreviousTagSize-4<File_Size-1024*1024))
          && Config->ParseSpeed<1.0)
             File__Analyze::Finish();
@@ -1193,9 +1225,8 @@ void File_Flv::video()
     //Handling FrameRate
     if (!video_stream_FrameRate_Detected && Tag_TrackId==Stream[Stream_Video].TrackId)
     {
-        if (video_stream_FrameRate.empty() || Time!=video_stream_FrameRate[video_stream_FrameRate.size()-1]) //if 2 block witht the same timestamp
-            video_stream_FrameRate.push_back(Time);
-        if (video_stream_FrameRate.size()>30)
+        FrameTime_Add(Stream[Stream_Video]);
+        if (Stream[Stream_Video].FrameTimes.size()>30)
             video_stream_FrameRate_Detected=true;
     }
 
@@ -2021,11 +2052,17 @@ void File_Flv::ExTracks(stream_t StreamKind)
             if (IsNeeded || Config->ParseSpeed>=1.0)
                 ExData(StreamKind);
         }
-        else if (!Status[IsFilled])
+        else if (!Status[IsFilled] || Tracks.find(std::make_pair(StreamKind, Tag_TrackId))!=Tracks.end()) //Tracks only at the end of the file are ignored
         {
             stream& Track=Tracks[std::make_pair(StreamKind, Tag_TrackId)];
             Track.FourCc=Tag_FourCc;
-            if (!Track.IsParsed || Config->ParseSpeed>=1.0)
+            if (Tag_PacketType!=SequenceStart && (IsVideo || Tag_PacketType!=Audio_MultichannelConfig))
+            {
+                TimeStamp_Update(Track);
+                if (IsVideo)
+                    FrameTime_Add(Track);
+            }
+            if (!Status[IsFilled] && (!Track.IsParsed || Config->ParseSpeed>=1.0))
             {
                 //Same parsing as for the first track, with the parser of this track
                 const bool IsNeeded_Save=IsNeeded;
