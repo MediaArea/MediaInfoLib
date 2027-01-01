@@ -6036,8 +6036,8 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
                     }
                     else
                     {
-                        auto Pos2=Pos1+1;
-                        auto Pos3=Pos2+1;
+                        auto Pos2=Pos==Video_MasteringDisplay_Luminance?(size_t)Video_MasteringDisplay_Luminance_Original:(Pos1+1);
+                        auto Pos3=Pos2+ShowSource_Offset; //Same distance as between the value and its source
                         Fill(StreamKind, StreamPos_To, Pos3, ToAdd.Retrieve_Value(StreamKind, StreamPos_From, Pos1));
                         Fill(StreamKind, StreamPos_To, Pos2, ToFill_Value);
                     }
@@ -6052,6 +6052,10 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
         else if (StreamKind==Stream_Video && Pos>1 && (ShowSource_IsInList((video)(Pos-1))==1 || ShowSource_IsInList((video)(Pos-2))==2))
         {
             //Ignore
+        }
+        else if (StreamKind==Stream_Video && (Pos==Video_MasteringDisplay_Luminance_Min || Pos==Video_MasteringDisplay_Luminance_Max))
+        {
+            //Ignore, filled from the value which is kept
         }
         else if (!ToFill_Value.empty() && (Erase || (Pos < Size_NotExtra && Retrieve_IsEmpty(StreamKind, StreamPos_To, Pos)) || (Pos >= Size_NotExtra && Stream_More_IsEmpty(StreamKind, StreamPos_To, ToAdd.Retrieve(StreamKind, StreamPos_From, Pos, Info_Name).To_UTF8().c_str()))))
         {
