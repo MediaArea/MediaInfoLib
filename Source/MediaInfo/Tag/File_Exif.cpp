@@ -1917,9 +1917,8 @@ void File_Exif::Streams_Finish()
             switch (Item.first) {
             case IFDGPS::GPSVersionID: {
                 ParameterC = "ExifGPSVersion";
-                const auto GPSVersionID = Infos_GPS.find(IFDGPS::GPSVersionID);
-                if (GPSVersionID->second.size() == 4) {
-                    Value = GPSVersionID->second.at(0) + "." + GPSVersionID->second.at(1) + "." + GPSVersionID->second.at(2) + "." + GPSVersionID->second.at(3);
+                if (Item.second.size() > 1) { // Should be 4 numbers, some phones write 3 numbers or a text
+                    Value = Text_Join(Item.second, ".");
                 }
                 break;
             }
