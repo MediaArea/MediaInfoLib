@@ -41,9 +41,9 @@ namespace MediaInfoLib
 void File_Flic::FileHeader_Parse()
 {
     //Parsing
-    int32u DelayBetweenFrames;
+    int32u Size, DelayBetweenFrames;
     int16u Type, Frames, Width, Height, BitsPerPixel, AspectX=0, AspectY=0;
-    Skip_L4(                                                    "Size of FLIC including this header");
+    Get_L4 (Size,                                               "Size of FLIC including this header");
     Get_L2 (Type,                                               "File type");
     Get_L2 (Frames,                                             "Number of frames in first segment");
     Get_L2 (Width,                                              "Width");
@@ -96,6 +96,13 @@ void File_Flic::FileHeader_Parse()
 
         //Filling
         Accept("FLIC");
+
+        if (Size==12) //Only the first fields of the header (files of the game Magic Carpet), the other ones are already the content
+        {
+            BitsPerPixel=8;
+            DelayBetweenFrames=0;
+            AspectX=0;
+        }
 
         Fill(Stream_General, 0, General_Format, "FLIC");
 
