@@ -1444,6 +1444,8 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
         //Coherancy
         if (BitsPerSample && SamplesPerSec*BitsPerSample*Channels/8==AvgBytesPerSec*8)
             AvgBytesPerSec*=8; //Found in one file. TODO: Provide information to end user about such error
+        else if (BitsPerSample>=8 && (int64u)SamplesPerSec*BitsPerSample*Channels==AvgBytesPerSec)
+            AvgBytesPerSec/=8; //Bits instead of bytes
 
         //Computing of missing value
         if (!BitsPerSample && AvgBytesPerSec && SamplesPerSec && Channels)
