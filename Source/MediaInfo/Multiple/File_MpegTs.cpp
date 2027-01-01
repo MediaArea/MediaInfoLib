@@ -896,7 +896,7 @@ void File_MpegTs::Streams_Update_Programs_PerStream(size_t StreamID)
         if (StreamKind_Last!=Stream_Max && Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format)))
         {
             auto format_identifier=Temp->registration_format_identifier;
-            if (!format_identifier)
+            if (!format_identifier && !Temp->program_numbers.empty())
                 format_identifier=Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Temp->program_numbers[0]].registration_format_identifier;
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), Mpeg_Psi_stream_type_Format(Temp->stream_type, format_identifier));
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), Mpeg_Psi_stream_type_Codec(Temp->stream_type, format_identifier));
@@ -3260,7 +3260,7 @@ void File_MpegTs::PES()
     complete_stream::stream* const Stream=Complete_Stream->Streams[pid]; //The same one during the whole packet
 
     //Info
-    DETAILS_INFO(if (Complete_Stream->transport_stream_id_IsValid) Element_Info1(Mpeg_Psi_stream_type_Info(Stream->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier));)
+    DETAILS_INFO(if (Complete_Stream->transport_stream_id_IsValid && !Stream->program_numbers.empty()) Element_Info1(Mpeg_Psi_stream_type_Info(Stream->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier));)
 
     //Demux
     #if MEDIAINFO_DEMUX
@@ -3327,6 +3327,7 @@ void File_MpegTs::PES()
 
         //If unknown stream_type
         if (Complete_Stream->transport_stream_id_IsValid
+         && !Stream->program_numbers.empty()
          && Mpeg_Psi_stream_type_StreamKind(Stream->stream_type, Complete_Stream->Transport_Streams[Complete_Stream->transport_stream_id].Programs[Stream->program_numbers[0]].registration_format_identifier)==Stream_Max
          && Stream->stream_type!=0x06 //Exception for private data
          && Stream->stream_type!=0x12 //Exception for SL-packetized stream, the format is in the IOD
