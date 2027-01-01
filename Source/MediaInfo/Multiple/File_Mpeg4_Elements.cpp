@@ -2432,7 +2432,8 @@ void File_Mpeg4::JXL_()
     Get_B4(signature,                                           "Signature");
     FILLING_BEGIN_PRECISE()
         if (signature == 0x0D0A870A) {
-            Fill(Stream_General, 0, General_Format, "JPEG XL");
+            if (!JpegXL_IsPresent) //Else concatenated files
+                Fill(Stream_General, 0, General_Format, "JPEG XL");
             JpegXL_IsPresent = true;
         }
     FILLING_END()
