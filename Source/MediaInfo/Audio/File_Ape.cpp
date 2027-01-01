@@ -120,20 +120,21 @@ bool File_Ape::FileHeader_Begin()
 void File_Ape::FileHeader_Parse()
 {
     //Parsing
-    int32u Identifier, SampleRate=0, TotalFrames=0, FinalFrameSamples=0, SamplesPerFrame=0, SeekElements;
+    int32u Identifier, SampleRate=0, TotalFrames=0, FinalFrameSamples=0, SamplesPerFrame=0;
     int16u Version, CompressionLevel=0, Flags=0, Channels=0, Resolution=0;
     Get_C4 (Identifier,                                         "Identifier");
     Get_L2 (Version,                                            "Version");
     if (Version<3980) //<3.98
     {
-        bool Resolution8=false, Resolution24=false, no_wav_header;
+        int32u WavHeaderDataBytes, SeekElements;
+        bool Resolution8=false, peak_level, Resolution24=false, seek_elements, no_wav_header;
         Get_L2 (CompressionLevel,                               "CompressionLevel"); Param_Info1(Ape_Codec_Settings(CompressionLevel));
         Get_L2 (Flags,                                          "FormatFlags");
             Get_Flags (Flags, 0, Resolution8,                   "8-bit");
             Skip_Flags(Flags, 1,                                "crc-32");
-            Skip_Flags(Flags, 2,                                "peak_level");
+            Get_Flags (Flags, 2, peak_level,                    "peak_level");
             Get_Flags (Flags, 3, Resolution24,                  "24-bit");
-            Skip_Flags(Flags, 4,                                "seek_elements");
+            Get_Flags (Flags, 4, seek_elements,                 "seek_elements");
             Get_Flags (Flags, 5, no_wav_header,                 "no_wav_header");
         if (Resolution8)
             Resolution=8;
@@ -143,16 +144,20 @@ void File_Ape::FileHeader_Parse()
             Resolution=16;
         Get_L2 (Channels,                                       "Channels");
         Get_L4 (SampleRate,                                     "SampleRate");
-        Skip_L4(                                                "WavHeaderDataBytes");
+        Get_L4 (WavHeaderDataBytes,                             "WavHeaderDataBytes");
         Skip_L4(                                                "WavTerminatingBytes");
         Get_L4 (TotalFrames,                                    "TotalFrames");
         Get_L4 (FinalFrameSamples,                              "FinalFrameSamples");
         SamplesPerFrame=Ape_SamplesPerFrame(Version, CompressionLevel);
-        Skip_L4(                                                "PeakLevel");
-        Get_L4 (SeekElements,                                   "SeekElements");
+        if (peak_level)
+            Skip_L4(                                            "PeakLevel");
+        if (seek_elements)
+            Get_L4 (SeekElements,                               "SeekElements");
+        else
+            SeekElements=TotalFrames;
         if (!no_wav_header)
-            Skip_XX(44,                                         "RIFF header");
-        Skip_XX(SeekElements*4,                                 "Seek table");
+            Skip_XX(WavHeaderDataBytes,                         "RIFF header");
+        Skip_XX(((int64u)SeekElements)*4,                       "Seek table");
     }
     else
     {
