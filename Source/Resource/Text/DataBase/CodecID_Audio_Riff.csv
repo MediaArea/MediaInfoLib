@@ -32,7 +32,7 @@ C;MPEG Audio;;;;MPEG-2 5.1
 28;LRC;Merging Technologies;;
 30;AC-2;Dolby Laboratories;;
 31;GSM 6.10;Microsoft;;http://www.microsoft.com/windows/
-32;Microsoft Audio;;;
+32;GSM 6.10;MSN Audio;;http://www.microsoft.com/windows/
 33;ADPCM;Antex;;
 34;VQLPC;Control Resources;;
 35;REAL;DSP Solutions;;
@@ -130,6 +130,8 @@ FF;AAC;;;;
 161;WMA;;Windows Media Audio;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;Version 2
 162;WMA;;Windows Media Audio;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;Pro;
 163;WMA;;Windows Media Audio;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;Lossless;
+165;XMA;;Xbox Media Audio;;;
+166;XMA2;;Xbox Media Audio 2;;;
 170;ADPCM;Unisys Nap;;;;
 171;ADPCM;Unisys Nap;;;U-law;
 172;ADPCM;Unisys Nap;;;A-law;
@@ -162,6 +164,7 @@ FF;AAC;;;;
 280;Telum;;;
 281;TelumIA;;;
 285;ADPCM;Norcom Voice Systems;;
+28E;Siren;MSN;;;;
 300;FM_TOWNS_SND;Fujitsu;;
 350;Dev;Micronas Semiconductors, Inc.;;
 351;CELP833;Micronas Semiconductors, Inc.;;

@@ -1,5 +1,8 @@
+0x03000000;RGB;;;;;;RGB;;
 2vuy;YUV;;;;;;YUV;4:2:2;8
 2Vuy;YUV;;;;;;YUV;4:2:2
+601N;Media 100;;;;;;;
+601P;Media 100;;;;;;;
 8BPS;RGB;;;;;;RGB;8:8:8
 ac16;YUV;;;;;;YUV;4:2:2
 ac32;YUV;;;;;;YUV;4:2:2
@@ -77,12 +80,17 @@ CFHD;CineForm;;CineForm High-Definition (HD) wavelet codec;http://www.cineform.c
 CHQX;Canopus HQX;;;;;;;
 CLLC;Canopus Lossless;;;;;;;
 CNGA;Cinegy Daniel;;;https://www.cinegy.com;;;RGBA;
+CRAW;CRAW;;Canon RAW;;;;;
 CUVC;Canopus HQ;;;;;;;
 cmyk;CMYK;;;;;;;
 cvid;Cinepak;;;http://www.apple.com/quicktime/download/standalone.html;;;;
 DNL2;Cinegy Daniel2;;;https://www.cinegy.com;;;;
 drac;Dirac;;Dirac Video Coder;http://www.bbc.co.uk/rd/projects/dirac/index.shtml;;;;
 dslv;Cross Fade;;;http://www.apple.com/quicktime/download/standalone.html;;;;
+dtNT;Media 100;;;;;;;
+dtnt;Media 100;;;;;;;
+dtPA;Media 100;;;;;;;
+dtpa;Media 100;;;;;;;
 DV10;Digital Voodoo;;Digital Voodoo 10 bit Uncompressed 4:2:2 codec;http://www.digitalvoodoo.net/;;;;
 dv5n;DV;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;4:2:2
 dv5p;DV;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;4:2:2
@@ -105,11 +113,16 @@ dvpp;DV;DVCPRO;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;4:
 DVTV;Digital Voodoo;;Digital Voodoo intermediate 2vuy;http://www.digitalvoodoo.net/;;;;
 DVVT;Digital Voodoo;;Digital Voodoo intermediate v210;http://www.digitalvoodoo.net/;;;;
 DXD3;DXV;;Resolume;https://resolume.com/software/codec;;Version 3;;
+DXDI;DXV;Resolume;;;;;;
 encv;(Encrypted);;;http://www.apple.com/quicktime/download/standalone.html;;;;
 FFV1;FFV1;;;;;;;
 gif ;M-GIF;;;;;;;
 Hap1;Hap;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
 Hap5;Hap Alpha;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
+Hap7;Hap R;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
+HapA;Hap Alpha-Only;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
+HapH;Hap HDR;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
+HapM;Hap Q Alpha;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
 HapY;Hap Q;;Hap Video Codec;https://github.com/Vidvox/hap;;;;
 h261;H.261;;;http://www.apple.com/quicktime/download/standalone.html;;;;
 h263;H.263;;;http://www.apple.com/quicktime/download/standalone.html;;;;
@@ -134,6 +147,8 @@ hdve;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;
 hdvf;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;
 hvc1;HEVC;;High Efficiency Video Coding;http://www.itu.int/;;;;
 hev1;HEVC;;High Efficiency Video Coding;http://www.itu.int/;;;;
+IV32;Indeo 3;;Intel Indeo Video 3.2;;;;YUV;4:1:0;8
+IV50;Indeo 5;;Intel Indeo Video 5.0 Wavelet;;;;YUV;4:1:0;8
 lhv1;HEVC;;High Efficiency Video Coding;http://www.itu.int/;;;;
 lhe1;HEVC;;High Efficiency Video Coding;http://www.itu.int/;;;;
 icod;AIC;;Apple Intermediate Codec;http://www.apple.com/quicktime/download/standalone.html;;;YUV;4:2:0
@@ -141,6 +156,7 @@ j420;YUV;;;;;;YUV;4:2:0
 jpeg;JPEG;;;http://www.apple.com/quicktime/download/standalone.html;;;;
 kpcd;Photo CD;;;;;;;
 LMP2;MPEG Video;;;;;;YUV;
+lvc1;LCEVC;;Low Complexity Enhancement Video Coding;;;;;
 M105;Matrox;;;http://www.matrox.com/;;;;
 m1v ;MPEG Video;;;;;;;
 m2v1;MPEG Video;;;;;;;
@@ -158,12 +174,15 @@ mx4p;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;
 mx5n;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;
 mx5p;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV;
 myuv;YUV;;;;;;YUV;4:2:0
+nclc;NotchLC;;;https://notch.one;;;;
 ncpa;ProRes;;;http://www.apple.com/quicktime/download/standalone.html;Normal;;YUV;4:2:2
 ovc1;VC-1;;Smooth Streaming Media Video;http://alexzambelli.com/blog/2009/02/10/smooth-streaming-architecture/;;;;
 png ;PNG;;;;;;;
 PIM1;MPEG Video;;;;;;YUV;
 PIM2;MPEG Video;;;;;;YUV;
 PNTG;MacPaint;;Apple MacPaint image format;http://www.apple.com/quicktime/download/standalone.html;;;;
+pxlt;Pixlet;;Apple Pixlet Video;;;;;
+qdrw;QuickDraw;;Apple QuickDraw;;;;RGB;
 r210;RGB;Blackmagic Design;;;;;RGB;
 R210;RGB;Blackmagic Design;;;;;RGB;
 raw ;RGB;;;http://www.apple.com/quicktime/download/standalone.html;;;RGB;
@@ -176,19 +195,25 @@ Shr2;SheerVideo;;SheerVideo Y'CbCr[A] 4:4:4;http://www.bitjazz.com/;;;;
 Shr3;SheerVideo;;SheerVideo Y'CbCr 4:2:2;http://www.bitjazz.com/;;;;
 Shr4;SheerVideo;;SheerVideo Y'CbCr 4:2:2;http://www.bitjazz.com/;;;;
 SJDS;SoftImage DS Compressed;;;;;;
+smc ;SMC;;Apple Graphics;http://www.apple.com/quicktime/download/standalone.html;;;RGB;
 SUDS;SoftImage DS Uncompressed;;;;;;
 SV10;Sorenson;;Sorenson Media Video R1;http://www.apple.com/quicktime/download/standalone.html;;;;
 SVQ1;Sorenson 1;;Sorenson Media Video 1 (Apple QuickTime 3);http://www.apple.com/quicktime/download/standalone.html;;;;
 SVQ2;Sorenson 2;;Sorenson Media Video 2 (Apple QuickTime 4);http://www.apple.com/quicktime/download/standalone.html;;;;
 SVQ3;Sorenson 3;;Sorenson Media Video 3 (Apple QuickTime 5);http://www.apple.com/quicktime/download/standalone.html;;;;
+tsc2;TechSmith 2;;TechSmith Screen Codec 2;;;;;
 v210;YUV;AJA Video Systems Xena;;;;;YUV;4:2:2
 V210;YUV;AJA Video Systems Xena;;;;;YUV;4:2:2
+v410;YUV;;;;;;YUV;4:4:4;10
 vc-1;VC-1;;SMPTE VC-1;http://www.smpte.org/;;;YUV;
 vp08;VP8;;;http://www.webmproject.org;;;YUV;4:2:0
 vp09;VP9;;;http://www.webmproject.org;;;YUV;4:2:0
+VP6A;VP6;On2;;;Alpha;;YUVA;4:2:0;8
+VP6F;VP6;On2;;;Heightened Sharpness;;YUV;4:2:0;8
 vvc1;VVC;;Versatile Video Coding;;;;;
 vvi1;VVC;;Versatile Video Coding;;;;;
 WMV3;VC-1;WMV3;Windows Media Video 9;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;;;;
+WRAW;RGB;;Uncompressed Windows BMP image format;;;;RGB;
 WRLE;Bitmap;;Windows BMP image format;http://www.apple.com/quicktime/download/standalone.html;;;YUV;
 xd50;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV
 xd51;MPEG Video;;;http://www.apple.com/quicktime/download/standalone.html;;;YUV
