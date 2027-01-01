@@ -245,6 +245,26 @@ static const char* Flv_CodecID_Hint_Video[16]=
     "",
 };
 
+static const char* Flv_ColorSpace_Video[16]=
+{
+    "",
+    "",
+    "YUV",
+    "RGB",
+    "YUV",
+    "YUVA",
+    "RGB",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+};
+
 #if MEDIAINFO_TRACE
 static const char* Flv_H263_PictureSize[]=
 {
@@ -1146,6 +1166,9 @@ void File_Flv::video()
                 Fill(Stream_Video, 0, Video_Codec, Flv_Codec_Video[Codec]);
                 Fill(Stream_Video, 0, Video_CodecID, Codec);
                 Fill(Stream_Video, 0, Video_CodecID_Hint, Flv_CodecID_Hint_Video[Codec]);
+                Fill(Stream_Video, 0, Video_ColorSpace, Flv_ColorSpace_Video[Codec]);
+                if (*Flv_ColorSpace_Video[Codec]=='Y')
+                    Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0"); //The only one supported by Sorenson Spark and VP6
             }
             Fill(Stream_Video, 0, Video_BitDepth, 8); //FLV is not known to support another bit depth
 
