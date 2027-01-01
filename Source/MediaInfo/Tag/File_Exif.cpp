@@ -2213,6 +2213,10 @@ void File_Exif::Header_Parse()
         #endif //MEDIAINFO_TRACE
         auto SizePerBlock = Exif_Type_Size(IfdItems.begin()->second.Type);
         auto Size = static_cast<int32u>(SizePerBlock) * IfdItems.begin()->second.Count;
+        if (HasAllData() && Size > Buffer_Size - Buffer_Offset) { // The next IFDs are still parsed
+            Size = static_cast<int32u>(Buffer_Size - Buffer_Offset);
+            IfdItems.begin()->second.Count = Size / SizePerBlock;
+        }
         const auto Next = IfdItems.upper_bound(IfdItems.begin()->first);
         if (Next != IfdItems.end()) {
             // Found buggy IFD with 2 items having the right size but the second item has a buggy offset
@@ -2479,8 +2483,10 @@ void File_Exif::Read_Directory()
         }
         auto IFDBase = (IsSub ? 0 : File_Offset) + (Buffer_Offset - OffsetFromContainer);
         auto IsInsideDirectory = IFDOffset >= IFDBase && IFDOffset < IFDBase + Element_Size;
+        auto IsOutOfData = HasAllData() && IFDOffset >= static_cast<int64u>(Buffer_Size - OffsetFromContainer); // e.g. after the APP1 segment of a JPEG file
         if (IFDOffset // Offset cannot be zero. Zero usually means no data.
-            && !IsInsideDirectory) { // Offset can not be inside the directory
+            && !IsInsideDirectory // Offset can not be inside the directory
+            && !IsOutOfData) {
             const auto SameOffset = IfdItems.find(IFDOffset);
             if (SameOffset != IfdItems.end() && Size > 0x100) {
                 IfdItems.erase(SameOffset); // Not the same big value several times
