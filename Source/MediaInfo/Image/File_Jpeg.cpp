@@ -1959,9 +1959,9 @@ bool File_Jpeg::Header_Parser_Fill_Size()
 
     while (Buffer_Offset_Temp+2<=Buffer_Size)
     {
-        while (Buffer_Offset_Temp<Buffer_Size && Buffer[Buffer_Offset_Temp]!=0xFF)
-            Buffer_Offset_Temp++;
-        if (Buffer_Offset_Temp+2<=Buffer_Size && Buffer[Buffer_Offset_Temp+1]==0xD9) //EOI
+        const auto Marker=(const int8u*)memchr(Buffer+Buffer_Offset_Temp, 0xFF, Buffer_Size-Buffer_Offset_Temp);
+        Buffer_Offset_Temp=Marker?(size_t)(Marker-Buffer):Buffer_Size;
+        if (Buffer_Offset_Temp+2>Buffer_Size || Buffer[Buffer_Offset_Temp+1]==0xD9) //EOI, or to be continued with the next data
             break;
         Buffer_Offset_Temp++;
     }
