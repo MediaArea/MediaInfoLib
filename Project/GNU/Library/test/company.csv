@@ -48,15 +48,15 @@ Concord Camera Corp.;Concord 4340z;Jenoptik;Concord 4340z;Jenoptik Concord 4340z
 Concord Camera GmbH;JD 10.0z3 EasyShot;Jenoptik;JD 10.0z3 EasyShot;Jenoptik JD 10.0z3 EasyShot
 Concord Corporation;Concord 2000;Jenoptik;Concord 2000;Jenoptik Concord 2000
 Corelogic;SAMSUNG SGH-T809;Samsung;SGH-T809;Samsung SGH-T809
-Creative;Creative DC-CAM 3000Z;Creative Labs;Creative DC-CAM 3000Z;Creative Labs Creative DC-CAM 3000Z
+Creative;Creative DC-CAM 3000Z;Creative Labs;DC-CAM 3000Z;Creative Labs DC-CAM 3000Z
 Creative Labs;DiVi CAM 516;Creative Labs;DiVi CAM 516;Creative Labs DiVi CAM 516
 Creative Technology Ltd.;CR530;Creative Labs;CR530;Creative Labs CR530
 Daisy Multimedia;?;Daisy Multimedia;?;Daisy Multimedia ?
 Daisy Multimedia Ltd;DM425Zr;Daisy Multimedia;DM425Zr;Daisy Multimedia DM425Zr
 DEFAULT;SLIM5L;;SLIM5L;SLIM5L
 DigiCam;DC 1070;;DC 1070;DC 1070
-DIGILIFE;DDC-580;Digilife;DDC-580;Digilife DDC-580
-DigiLife;DDC-680;Digilife;DDC-680;Digilife DDC-680
+DIGILIFE;DDC-580;DigiLife;DDC-580;DigiLife DDC-580
+DigiLife;DDC-680;DigiLife;DDC-680;DigiLife DDC-680
 Digital;Digital Camera;;Digital Camera;Digital Camera
 Digital Camera;5MP-9J2;;5MP-9J2;5MP-9J2
 Digital MultiCam II;Moultrie Game Camera;Moultrie;Game Camera;Moultrie Game Camera
@@ -99,7 +99,7 @@ Genius;DV210;Genius;DV210;Genius DV210
 Google;Glass 1;Google;Glass 1;Google Glass 1
 google;Nexus S;Google;Nexus S;Google Nexus S
 GoPro;GoPro Fusion;GoPro;Fusion;GoPro Fusion
-Gopro;HD3;Gopro;HD3;Gopro HD3
+Gopro;HD3;GoPro;HD3;GoPro HD3
 GrandTech GmbH;JD 5.0Z3 C;Jenoptik;JD 5.0Z3 C;Jenoptik JD 5.0Z3 C
 HASSELBLAD;HV;Hasselblad;HV;Hasselblad HV
 Hasselblad;CFV 100C/907X;Hasselblad;CFV 100C/907X;Hasselblad CFV 100C/907X
@@ -126,7 +126,7 @@ Infisense;P2_USB_IR;Infisense;P2_USB_IR;Infisense P2_USB_IR
 Insta360;Insta360 ONE X;Insta360;ONE X;Insta360 ONE X
 JENIMAGE;JD C 3.1 z3;Jenoptik;JD C 3.1 z3;Jenoptik JD C 3.1 z3
 Jenimage Europe GmbH;Jenoptik JD 6.0 z3 MPEG4;Jenoptik;JD 6.0 z3 MPEG4;Jenoptik JD 6.0 z3 MPEG4
-JENOPTIFIED;JD4.1Z8;Jenoptified;JD4.1Z8;Jenoptified JD4.1Z8
+JENOPTIFIED;JD4.1Z8;Jenoptik;JD4.1Z8;Jenoptik JD4.1Z8
 JENOPTIK;JD 2100f;Jenoptik;JD 2100f;Jenoptik JD 2100f
 Jenoptik Camera GmbH;Jenoptik JD C5.0SL;Jenoptik;JD C5.0SL;Jenoptik JD C5.0SL
 JENOPTIK OPTICAL CO,LTD;JD2100Z3S;Jenoptik;JD2100Z3S;Jenoptik JD2100Z3S
@@ -155,7 +155,7 @@ KONICA MINOLTA CAMERA, Inc.;DiMAGE G400;Konica Minolta;DiMAGE G400;Konica Minolt
 Konica Minolta Camera, Inc.;DiMAGE A2;Konica Minolta;DiMAGE A2;Konica Minolta DiMAGE A2
 Konica Minolta Photo Imaging, Inc.;DiMAGE G600;Konica Minolta;DiMAGE G600;Konica Minolta DiMAGE G600
 KU580;LG Innotek;LG;KU580;LG KU580
-KYE Systems Corp.;G-Shot A435;KYE;G-Shot A435;KYE G-Shot A435
+KYE Systems Corp.;G-Shot A435;Genius;G-Shot A435;Genius G-Shot A435
 KYOCERA;FC-S3;Kyocera;FC-S3;Kyocera FC-S3
 Kyocera;Hydro;Kyocera;Hydro;Kyocera Hydro
 LEGEND;Lenovo V20C;Legend;Lenovo V20C;Legend Lenovo V20C
@@ -229,7 +229,7 @@ Nikon;Nikon COOLSCAN IV ED;Nikon;COOLSCAN IV ED;Nikon COOLSCAN IV ED
 NIKON CORPORATION;COOLPIX A;Nikon;COOLPIX A;Nikon COOLPIX A
 Nintendo;Nintendo 3DS;Nintendo;3DS;Nintendo 3DS
 Nokia;2330c-2;Nokia;2330c-2;Nokia 2330c-2
-Noritsu;S2 Film Scanner;Noritsu;S2 Film Scanner;Noritsu S2 Film Scanner
+Noritsu;S2 Film Scanner;Noritsu Koki;S2 Film Scanner;Noritsu Koki S2 Film Scanner
 NORITSU KOKI;QSS-29_31;Noritsu Koki;QSS-29_31;Noritsu Koki QSS-29_31
 NTT DoCoMo;eggy;DoCoMo;eggy;DoCoMo eggy
 Nucam Corporation;SP-1300;Nucam;SP-1300;Nucam SP-1300
@@ -263,7 +263,7 @@ Polaroid;PDC2300Z;Polaroid;PDC2300Z;Polaroid PDC2300Z
 Polaroid PDC 1050;;Polaroid PDC 1050;;Polaroid PDC 1050
 Polaroid PDC 6350;Polaroid PDC 6350;Polaroid;PDC 6350;Polaroid PDC 6350
 PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI
-Prometheus;BTC-6PXD;Prometheus;BTC-6PXD;Prometheus BTC-6PXD
+Prometheus;BTC-6PXD;Browning;BTC-6PXD;Browning BTC-6PXD
 Q6065BSNAXHZ33504;Samsung SCH-U440;Samsung;SCH-U440;Samsung SCH-U440
 RECONYX;HC550 HYPERFIRE;Reconyx;HC550 HYPERFIRE;Reconyx HC550 HYPERFIRE
 Reconyx;RapidFire;Reconyx;RapidFire;Reconyx RapidFire
@@ -305,14 +305,14 @@ SANYO Electric Co.,Ltd;AZ1;Sanyo;AZ1;Sanyo AZ1
  SANYO Electric Co.,Ltd.;VPC-S1080;Sanyo;VPC-S1080;Sanyo VPC-S1080
 SANYO Electric Co.,Ltd.;C4;Sanyo;C4;Sanyo C4
 SANYO Electric Co.Ltd.;503;Sanyo;503;Sanyo 503
-SEALIFE;SEALIFE DC2000;Sealife;DC2000;Sealife DC2000
-SeaLife;DC1000;Sealife;DC1000;Sealife DC1000
+SEALIFE;SEALIFE DC2000;SeaLife;DC2000;SeaLife DC2000
+SeaLife;DC1000;SeaLife;DC1000;SeaLife DC1000
 SEIKO EPSON CORP.;CP-800;Epson;CP-800;Epson CP-800
-SEMC;X10i;SEMC;X10i;SEMC X10i
+SEMC;X10i;Sony Ericsson;X10i;Sony Ericsson Xperia X10 (X10i);Xperia X10
 SHARP;705SH;Sharp;705SH;Sharp 705SH
 SIGMA;SIGMA DP1;Sigma;DP1;Sigma DP1
 Sigma;Sigma BF;Sigma;BF;Sigma BF
-Sipix Corporation;SC 2100;Sipix;SC 2100;Sipix SC 2100
+Sipix Corporation;SC 2100;SiPix;SC 2100;SiPix SC 2100
 SK Teletech;IM-8100;SK Teletech;IM-8100;SK Teletech IM-8100
 SKANHEX;636Z3;Skanhex;636Z3;Skanhex 636Z3
 Skanhex;521z3;Skanhex;521z3;Skanhex 521z3
@@ -327,7 +327,7 @@ Sony Computer Entertainment Inc.;PSP-300;Sony;PSP-300;Sony PSP-300
 SONY Corporation;UPX;Sony;UPX;Sony UPX
 SONY ERICSSON;SONY ERICSSON W205;Sony Ericsson;W205;Sony Ericsson W205
 Sony Ericsson;C510;Sony Ericsson;C510;Sony Ericsson C510
-SonyEricsson;XPERIA X1;SonyEricsson;XPERIA X1;SonyEricsson XPERIA X1
+SonyEricsson;XPERIA X1;Sony Ericsson;XPERIA X1;Sony Ericsson XPERIA X1
 Sprint;KATANA DLX;Sprint;KATANA DLX;Sprint KATANA DLX
 Sunplus;DVC202;Sunplus;DVC202;Sunplus DVC202
 SUNPLUS TECHNOLOGY CO.,  LTD.;SPCA536;Sunplus;SPCA536;Sunplus SPCA536
@@ -353,9 +353,9 @@ Trust;550 POWER;Trust;550 POWER;Trust 550 POWER
 Trust Computer Products;1220S PowerC@m Optical Zoom;Trust;1220S PowerC@m Optical Zoom;Trust 1220S PowerC@m Optical Zoom
 UMAX;AstraPix 590;UMAX;AstraPix 590;UMAX AstraPix 590
 Uniden Corporation;UDC-5M;Uniden;UDC-5M;Uniden UDC-5M
-Victor;GC-X1;Victor;GC-X1;Victor GC-X1
+Victor;GC-X1;JVC;GC-X1;JVC GC-X1
 ViewQuest;VQ-2110;ViewQuest;VQ-2110;ViewQuest VQ-2110
-VISTAQUEST;VQ1015;Vistaquest;VQ1015;Vistaquest VQ1015
+VISTAQUEST;VQ1015;VistaQuest;VQ1015;VistaQuest VQ1015
 ViviCam;8010;Vivitar;8010;Vivitar 8010
    Vivitar;ViviCam 8380;Vivitar;ViviCam 8380;Vivitar ViviCam 8380
 VIVITAR;DVR-200;Vivitar;DVR-200;Vivitar DVR-200
@@ -393,43 +393,43 @@ Front Porch Digital;;Front Porch Digital;;Front Porch Digital
 JK Electronics;;JK;;JK
 OM Systems Inc.;;OM Systems;;OM Systems
 OM SYSTEM;OM-3;OM SYSTEM;OM-3;OM SYSTEM OM-3
-TECNO MOBILE LIMITED;TECNO KG5k;TECNO;KG5k;TECNO KG5k
-INFINIX MOBILITY LIMITED;Infinix X6816;INFINIX;X6816;INFINIX X6816
+TECNO MOBILE LIMITED;TECNO KG5k;Tecno;KG5k;Tecno KG5k
+INFINIX MOBILITY LIMITED;Infinix X6816;Infinix;X6816;Infinix X6816
 itel;itel A665L;itel;A665L;itel A665L
-OPPO;CPH2399;OPPO;CPH2399;OPPO CPH2399
-realme;RMX3472;realme;RMX3472;realme RMX3472
+OPPO;CPH2399;Oppo;CPH2399;Oppo CPH2399
+realme;RMX3472;Realme;RMX3472;Realme RMX3472
 Fairphone;FP5;Fairphone;FP5;Fairphone FP5
 Nothing;A063;Nothing;A063;Nothing A063
-LENOVO;Lenovo TB-X606F;LENOVO;TB-X606F;LENOVO TB-X606F
+LENOVO;Lenovo TB-X606F;Lenovo;TB-X606F;Lenovo TB-X606F
 Lenovo;Lenovo TB-X606F;Lenovo;TB-X606F;Lenovo TB-X606F
-GIONEE;GIONEE M7;GIONEE;M7;GIONEE M7
+GIONEE;GIONEE M7;Gionee;M7;Gionee M7
 Meizu;MEIZU 20;Meizu;20;Meizu 20
 TCL;T671H;TCL;T671H;TCL T671H
-TCL Communication Ltd.;6058D;TCL Communication;6058D;TCL Communication 6058D
-TCT;ALCATEL ONE TOUCH 4033X;TCT;ALCATEL ONE TOUCH 4033X;TCT ALCATEL ONE TOUCH 4033X
-wiko;U316AT;wiko;U316AT;wiko U316AT
-WIKO;W-K600;WIKO;W-K600;WIKO W-K600
+TCL Communication Ltd.;6058D;TCL;6058D;TCL 6058D
+TCT;ALCATEL ONE TOUCH 4033X;Alcatel;ONE TOUCH 4033X;Alcatel ONE TOUCH 4033X
+wiko;U316AT;Wiko;U316AT;Wiko U316AT
+WIKO;W-K600;Wiko;W-K600;Wiko W-K600
 HMD Global;Nokia G42 5G;Nokia;;Nokia G42 5G;G42 5G
 HMD Global;HMD Skyline;HMD;;HMD Skyline;Skyline
 HONOR;ANY-LX1;Honor;ANY-LX1;Honor ANY-LX1
 asus;ASUS_AI2302;Asus;AI2302;Asus AI2302
-ASUSTeK Computer Inc.;ZE620KL;ASUSTeK;ZE620KL;ASUSTeK ZE620KL
+ASUSTeK Computer Inc.;ZE620KL;Asus;ZE620KL;Asus ZE620KL
 Google Inc.;Pixel 6;Google;Pixel 6;Google Pixel 6
 motorola;moto g84 5G;Motorola;moto g84 5G;Motorola moto g84 5G
-Motorola Mobility LLC;XT1572;Motorola Mobility LLC;XT1572;Motorola Mobility LLC XT1572
-LENOVO;Lenovo L38111;LENOVO;L38111;LENOVO L38111
+Motorola Mobility LLC;XT1572;Motorola;XT1572;Motorola XT1572
+LENOVO;Lenovo L38111;Lenovo;L38111;Lenovo L38111
 Hasselblad AB;X2D 100C;Hasselblad;X2D 100C;Hasselblad X2D 100C
-Phase One A/S;IQ4 150MP;Phase One A/S;IQ4 150MP;Phase One A/S IQ4 150MP
+Phase One A/S;IQ4 150MP;Phase One;IQ4 150MP;Phase One IQ4 150MP
 Phase One;IQ4 150MP;Phase One;IQ4 150MP;Phase One IQ4 150MP
 Blackmagic Design;Blackmagic Cinema Camera;Blackmagic Design;Blackmagic Cinema Camera;Blackmagic Design Blackmagic Cinema Camera
 ARRI;ALEXA Mini;ARRI;ALEXA Mini;ARRI ALEXA Mini
 Canon Inc.;EOS R5;Canon;EOS R5;Canon EOS R5
 Canon Production Printing;;Canon Production Printing;;Canon Production Printing
-Carl Zeiss;ZX1;Carl Zeiss;ZX1;Carl Zeiss ZX1
-Carl Zeiss AG;ZX1;Carl Zeiss;ZX1;Carl Zeiss ZX1
-CARL ZEISS;ZX1;CARL ZEISS;ZX1;CARL ZEISS ZX1
+Carl Zeiss;ZX1;Zeiss;ZX1;Zeiss ZX1
+Carl Zeiss AG;ZX1;Zeiss;ZX1;Zeiss ZX1
+CARL ZEISS;ZX1;Zeiss;ZX1;Zeiss ZX1
 Panasonic Corporation;DC-GH6;Panasonic;DC-GH6;Panasonic DC-GH6
-PANASONIC;DC-GH6;PANASONIC;DC-GH6;PANASONIC DC-GH6
+PANASONIC;DC-GH6;Panasonic;DC-GH6;Panasonic DC-GH6
 Ricoh Company, Ltd.;GR;Ricoh;GR;Ricoh GR
 Nikon Corporation;Z 9;Nikon;Z 9;Nikon Z 9
 SONY CORPORATION;ILCE-1;Sony;ILCE-1;Sony ILCE-1
@@ -448,7 +448,7 @@ HP Inc.;;HP;;HP
 Vivitar Corp;;Vivitar;;Vivitar
 Sharp Corporation;SH-51A;Sharp;SH-51A;Sharp SH-51A
 KYOCERA Corporation;KYV47;Kyocera;KYV47;Kyocera KYV47
-Red Digital Cinema;KOMODO;Red Digital Cinema;KOMODO;Red Digital Cinema KOMODO
+Red Digital Cinema;KOMODO;RED;KOMODO;RED KOMODO
 RED;KOMODO;RED;KOMODO;RED KOMODO
 RaspberryPi;RP_imx219;RaspberryPi;RP_imx219;RaspberryPi RP_imx219
 AEE Technology;S71;AEE;S71;AEE S71
@@ -456,7 +456,7 @@ Garmin International;VIRB;Garmin;VIRB;Garmin VIRB
 YI Technology;YI M1;YI;M1;YI M1
 SJCAM;SJ8;SJCAM;SJ8;SJCAM SJ8
 Autel Robotics;XT705;Autel Robotics;XT705;Autel Robotics XT705
-Parrot SA;Anafi;Parrot SA;Anafi;Parrot SA Anafi
+Parrot SA;Anafi;Parrot;Anafi;Parrot Anafi
 Skydio;X10;Skydio;X10;Skydio X10
 FLIR Systems, Inc.;E8;FLIR;E8;FLIR E8
 Leica Geosystems;;Leica Geosystems;;Leica Geosystems
@@ -466,15 +466,15 @@ Yashica Co., Ltd.;;Yashica;;Yashica
 Toshiba Corp.;;Toshiba;;Toshiba
 Hitachi, Ltd.;;Hitachi;;Hitachi
 Hitachi Kokusai Electric Inc.;;Hitachi Kokusai;;Hitachi Kokusai
-Ikegami Tsushinki Co., Ltd.;;Ikegami Tsushinki;;Ikegami Tsushinki
+Ikegami Tsushinki Co., Ltd.;;Ikegami;;Ikegami
 Grass Valley Group;;Grass Valley;;Grass Valley
 Thomson Grass Valley;;Grass Valley;;Grass Valley
 Avid Technology, Inc.;;Avid;;Avid
-AVID;;AVID;;AVID
+AVID;;Avid;;Avid
 Avid;;Avid;;Avid
 # Company only in the model, or written with a model or a version
 ;NIKON D100;Nikon;D100;Nikon D100
-;CONCORD 3045;;CONCORD 3045;CONCORD 3045
+;CONCORD 3045;Jenoptik;Concord 3045;Jenoptik Concord 3045
 ;PENTAX Optio 330;Ricoh;Pentax Optio 330;Ricoh Pentax Optio 330
 ;SCH-R610;Samsung;SCH-R610;Samsung SCH-R610
 ;Trust 610 LCD POWERC@M ZOOM;;Trust 610 LCD POWERC@M Zoom;Trust 610 LCD POWERC@M Zoom
@@ -489,15 +489,15 @@ Leica Geosystems;BLK360;Leica Geosystems;BLK360;Leica Geosystems BLK360
 LEICA Geosystems;LEICA BLK360;Leica;BLK360;Leica BLK360
 Canon Medical Systems;;Canon Medical Systems;;Canon Medical Systems
 RED Digital Cinema;RED KOMODO;RED;KOMODO;RED KOMODO
-RED Digital Cinema;REDCODE;RED Digital Cinema;REDCODE;RED Digital Cinema REDCODE
+RED Digital Cinema;REDCODE;RED;REDCODE;RED REDCODE
 Nintendo;NintendoDS;Nintendo;NintendoDS;NintendoDS
 LG;LGM-V300K;LG;LGM-V300K;LG LGM-V300K
 SAMSUNG;SAMSUNG-SGH-I337;Samsung;SAMSUNG-SGH-I337;Samsung SGH-I337
 SAMSUNG;SAMSUNG/VP-D590;Samsung;SAMSUNG/VP-D590;Samsung VP-D590
 HTC;HTC_P3300;HTC;HTC_P3300;HTC P3300
 Concord Camera Corp.;EYE_Q3040;Jenoptik;EYE_Q3040;Jenoptik EYE_Q3040
-VIVITAR;VIVICAM 5340S;Vivitar;VIVICAM 5340S;Vivitar VIVICAM 5340S
-Pentacon;PRAKTICA LM7403;Pentacon;PRAKTICA LM7403;Pentacon PRAKTICA LM7403
+VIVITAR;VIVICAM 5340S;Vivitar;ViviCam 5340S;Vivitar ViviCam 5340S
+Pentacon;PRAKTICA LM7403;Pentacon;Praktica LM7403;Pentacon Praktica LM7403
 SAMSUNG / SAMSUNG;SM-G900F;Samsung;SM-G900F;Samsung Galaxy S5 (SM-G900F);Galaxy S5
 Foo / Canon / Nikon;X1;Canon;X1;Canon X1
 Foo / Bar;X1;Foo;X1;Foo X1
@@ -517,10 +517,10 @@ PENTAX;Optio E65;Ricoh;Optio E65;Ricoh Optio E65;;;Optio E65 Ver 1.;Ricoh Optio 
 PENTAX Corporation;PENTAX K10D;Ricoh;Pentax K10D;Ricoh Pentax K10D;;;K10D Ver 1.00;Ricoh Pentax K10D 1.00
 PENTAX;PENTAX K-3;Ricoh;Pentax K-3;Ricoh Pentax K-3;;;PENTAX Digital Camera Utility 5;Pentax Utility 5
 ;;Ricoh;;Ricoh;;;PENTAX 645Z Ver. 1.00;Ricoh Pentax 645Z 1.00
-Concord Corporation;Concord 2000;Jenoptik;Concord 2000;Jenoptik Concord 2000;;;Concord 1.0;Concord 1.0
+Concord Corporation;Concord 2000;Jenoptik;Concord 2000;Jenoptik Concord 2000;;;Concord 1.0;Jenoptik Concord 1.0
 Concord Camera Corp.;Eye-Q 3340z;Jenoptik;Eye-Q 3340z;Jenoptik Eye-Q 3340z;;;1.04;Jenoptik Eye-Q 3340z 1.04
 Concord Camera Corp.;Eye-Q 3340z;Jenoptik;Eye-Q 3340z;Jenoptik Eye-Q 3340z;;;Eye-Q 3340z 1.04;Jenoptik Eye-Q 3340z 1.04
-Vivitar;Vivicam 2005;Vivitar;Vivicam 2005;Vivitar Vivicam 2005;;;COACHWare 1.0;COACHWare 1.0
+Vivitar;Vivicam 2005;Vivitar;ViviCam 2005;Vivitar ViviCam 2005;;;COACHWare 1.0;COACHWare 1.0
 PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI;;;DV V0.a900;DV 0.a900
 BlackBerry;BlackBerry Passport;BlackBerry;Passport;BlackBerry Passport;;;BlackBerry 10.3.1.2576;BlackBerry Passport 10.3.1.2576
 FUJIFILM;Digital Q1;Fujifilm;Digital Q1;Fujifilm Digital Q1;;;Fuji Q1 Ver 1.01;Fujifilm Q1 1.01

@@ -3,42 +3,57 @@ AGFA;Agfa
 AGFA GEVAERT;Agfa
 AGFAPHOTO;Agfa
 AIPTEK;Aiptek
+ALCATEL;Alcatel
 APPLE;Apple
+ARASHI VISION;Insta360
+ARRI;ARRI
 ASAHI OPTICAL;Ricoh;Pentax
 ASHAMPOO;Ashampoo
 ASUS;Asus
-ASUSTEK;ASUSTeK
+ASUSTEK;Asus
+AVID;Avid
 BBK;BBK
 BENQ;BenQ
 BENQ SIEMENS;BenQ
 BLACKBERRY;BlackBerry
+BLACKMAGIC DESIGN;Blackmagic Design
+BROWNING;Browning
 BUSHNELL;Bushnell
 CANON;Canon
+CARL ZEISS;Zeiss
 CASIO;Casio
-CONCORD;Jenoptik;;Alone
+CONCORD;Jenoptik;Concord
 CORELOGIC;;;None
 CREATIVE;Creative Labs;;Alone
 CREATIVE LABS;Creative Labs
 CREO/LEAF;Leaf
+DAISY MULTIMEDIA;Daisy Multimedia
 DEFAULT;;;None
 DIGICAM;;;None
-DIGILIFE;Digilife
+DIGILIFE;DigiLife
 DJI;DJI
 DOCOMO;DoCoMo
 DS GLOBAL;Polaroid
+DXG;DXG
+DXO;DxO
 EASTMAN KODAK;Kodak
 EPSON;Epson
 FLIR;FLIR;;Prefix
+FLY;Fly;;Alone
 FRAUNHOFER;Fraunhofer
 FS NIKON;Nikon
 FUJI;Fujifilm
 FUJIFILM;Fujifilm
+GARMIN;Garmin
 GATEWAY;Gateway
 GE;GE
 GEDSC;GE
 GENERAL ELECTRIC;GE
 GENERAL IMAGING;GE
+GENIUS;Genius;;Alone
+GIONEE;Gionee
 GOOGLE;Google
+GOPRO;GoPro
 GRANDTECH;Jenoptik
 GRASS VALLEY;Grass Valley
 HASSELBLAD;Hasselblad
@@ -48,30 +63,41 @@ HMD;HMD
 HMD GLOBAL;HMD
 HONOR;Honor
 HP;HP
+HT;HTC;;Alone
 HTC;HTC;;Prefix
 HUAWEI;Huawei
-INFINIX;INFINIX
+IKEGAMI;Ikegami
+IKEGAMI TSUSHINKI;Ikegami
+INFINIX;Infinix
+INFISENSE;Infisense
 INSTA360;Insta360
+ITEL;itel
 JENIMAGE;Jenoptik
-JENOPTIFIED;Jenoptified
+JENOPTIFIED;Jenoptik
 JENOPTIK;Jenoptik
 JK IMAGING;Kodak
+JVC;JVC
 KODAK;Kodak
 KONICA;Konica Minolta
 KONICA MINOLTA;Konica Minolta
-KYE;KYE
+KYE;Genius
 KYOCERA;Kyocera
 LEAF;Leaf;;Alone
 LEGEND;Legend
 LEICA;Leica
+LENOVO;Lenovo
 LG;LG
 LG CYON;LG
 LG INNOTEK;LG
 LGE;LG
+LIGHT;Light;;Alone
+LOGITECH;Logitech
 LUMICRON;Lumicron
 MAGINON;Maginon
 MAMIYA;Mamiya
 MEDION;Medion
+MEIZU;Meizu
+MERCURY PERIPHERALS;Mercury Peripherals
 MICROSOFT;Microsoft
 MINOLTA;Konica Minolta
 MOTOROL;Motorola
@@ -79,26 +105,42 @@ MOTOROLA;Motorola
 MOULTRIE;Moultrie
 MSM;;;None
 MUSTEK;Mustek
+NEC;NEC
 NEW MSM;;;None
 NIKON;Nikon
+NINTENDO;Nintendo
+NOKIA;Nokia
+NORITSU;Noritsu Koki
 NORITSU KOKI;Noritsu Koki
+NOTHING;Nothing;;Alone
 NTT DOCOMO;DoCoMo
+NUCAM;Nucam
 OC;OpenCube;;Alone
 ODYS;Odys
 OLYMPUS;Olympus
 OM DIGITAL SOLUTIONS;Olympus
+ONEPLUS;OnePlus
 OPENCUBE;OpenCube
+OPPO;Oppo
+OREGON SCIENTIFIC;Oregon Scientific
+PACKARD BELL;Packard Bell
+PANASONIC;Panasonic
 PANTECH;Pantech
 PARROT;Parrot
 PENTACON;Pentacon
 PENTAX;Ricoh;Pentax
 PENTAX RICOH;Ricoh
+PHASE ONE;Phase One
 PIONEER;Pioneer
 PLA100Z;Polaroid
 POLAROID;Polaroid
-PRAKTICA;Pentacon;;Alone
+PRAKTICA;Pentacon;Praktica
+PROMETHEUS;Browning;;Alone
+REALME;Realme
 RECONYX;Reconyx
 RED;RED
+RED DIGITAL CINEMA;RED
+RED GIANT;Red Giant
 RESEARCH IN MOTION;BlackBerry
 RICOH;Ricoh
 ROLLEI;Rollei
@@ -108,19 +150,25 @@ SAMSUNG ANYCALL;Samsung
 SAMSUNG DIGITAL IMA;Samsung
 SAMSUNG TECHWIN;Samsung
 SANYO;Sanyo
-SEALIFE;Sealife
+SEALIFE;SeaLife
 SEIKO EPSON;Epson
+SEMC;Sony Ericsson
 SHARP;Sharp
 SIGMA;Sigma
+SIPIX;SiPix
 SKANHEX;Skanhex
 SKANHEX TECHWIN;Skanhex
 SONY;Sony
 SONY ERICSSON;Sony Ericsson
+SONYERICSSON;Sony Ericsson
+SPRINT;Sprint;;Alone
 SUNPLUS;Sunplus
 SUPRA;Supra
 SUPRA MAGINON;supra / Maginon
 T MOBILE;T-Mobile
-TECNO;TECNO
+TCL;TCL
+TCL COMMUNICATION;TCL
+TECNO;Tecno
 TELECHIPS;;;None
 TELEDYNE FLIR;FLIR
 TESCO;Tesco
@@ -128,12 +176,18 @@ THOMSON GRASS VALLEY;Grass Valley
 TOSHIBA;Toshiba
 TRAVELER;Traveler
 TRUST;Trust;;Alone
-VISTAQUEST;Vistaquest
-VIVICAM;Vivitar;;Alone
+UMAX;UMAX
+UNIDEN;Uniden
+VICTOR;JVC;;Alone
+VICTOR COMPANY OF JAPAN;JVC
+VIEWQUEST;ViewQuest
+VISTAQUEST;VistaQuest
+VIVICAM;Vivitar;ViviCam
 VIVITAR;Vivitar
 VIVO;Vivo
 VODAFONE;Vodafone
 WIA;;;None
+WIKO;Wiko
 WWL;Polaroid
 XIAOMI;Xiaomi
 XIAOYI;Xiaomi
@@ -163,8 +217,11 @@ PHOTO;;;Generic
 PRODUCTS;;;Generic
 SOLUTIONS;;;Generic
 SYSTEMS;;;Generic
+A/S;;;Suffix
 AB;;;Suffix
 AG;;;Suffix
+AS;;;Suffix
+BV;;;Suffix
 CO;;;Suffix
 COMPANY;;;Suffix
 CORP;;;Suffix
@@ -178,13 +235,19 @@ GERMANY;;;Suffix
 GMBH;;;Suffix
 GROUP;;;Suffix
 INC;;;Suffix
+INCORPORATED;;;Suffix
 INTERNATIONAL;;;Suffix
+KG;;;Suffix
+KK;;;Suffix
 KOREA;;;Suffix
 LABORATORIES;;;Suffix
 LIMITED;;;Suffix
+LLC;;;Suffix
 LTD;;;Suffix
 OP;;;Suffix
 OPTICAL;;;Suffix
+PLC;;;Suffix
+SA;;;Suffix
 TECH;;;Suffix
 TECHNOLOGIES;;;Suffix
 TECHNOLOGY;;;Suffix

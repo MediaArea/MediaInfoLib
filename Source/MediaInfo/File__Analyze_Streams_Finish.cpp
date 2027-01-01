@@ -1930,7 +1930,7 @@ enum company_field {
     Company_Name,   // Name to display
     Company_Brand,  // Brand to keep at the beginning of the model, if the company is its owner (e.g. "Pentax" for "Ricoh Pentax K10D")
     Company_Use,    // Empty for a name, else:
-                    // - "Alone": word of the language, name only if there is no other word
+                    // - "Alone": word of the language, name only if there is no other word, or before a model if this is already the company
                     // - "Prefix": name kept before a model if there is no space between them (e.g. "HTC_P3300")
                     // - "Model": beginning of the models of a company, for the files without the name of the company
                     // - "None": not a company (e.g. a chip)
@@ -2092,7 +2092,7 @@ static void Company_Move(company& Company, string& Product, bool CanReplace)
         const auto& Table = MediaInfoLib::Config.Company_Get();
         const auto Name = Table.Text(Line, Company_Name);
         const auto Use = Table.Text(Line, Company_Use);
-        if (!Name.empty() && Use != "Alone" && (Company.IsKnown ? Name == Company.Name : (CanReplace || Company.Name.empty()))) {
+        if (!Name.empty() && (Company.IsKnown ? Name == Company.Name : (Use != "Alone" && (CanReplace || Company.Name.empty())))) {
             Company.Name = Name;
             Company.Brand = Table.Text(Line, Company_Brand);
             Company.IsKnown = true;
