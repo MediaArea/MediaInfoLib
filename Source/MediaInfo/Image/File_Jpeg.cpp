@@ -1567,7 +1567,8 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
 void File_Jpeg::Streams_Finish()
 {
     for (auto& Item : Seek_Items_WithoutFirstImageOffset) {
-        Data_Size -= Item.second.Size;
+        if (Item.second.Size < Data_Size) //Else the other image is not in the file
+            Data_Size -= Item.second.Size;
     }
 
     Streams_Finish_PerImage();
@@ -2170,8 +2171,8 @@ void File_Jpeg::Data_Parse()
         CASE_INFO(JPG4,                                         "JPG");
         CASE_INFO(JPG5,                                         "JPG");
         CASE_INFO(JPG6,                                         "JPG");
-        CASE_INFO(JPG7,                                         "JPG");
-        CASE_INFO(JPG8,                                         "JPG");
+        CASE_INFO(JPG7,                                         "JPEG-LS, Start of frame");
+        CASE_INFO(JPG8,                                         "JPEG-LS, Preset parameters");
         CASE_INFO(JPG9,                                         "JPG");
         CASE_INFO(JPGA,                                         "JPG");
         CASE_INFO(JPGB,                                         "JPG");
@@ -2351,16 +2352,16 @@ void File_Jpeg::Jp2k_TileParts_Parse()
 void File_Jpeg::SIZ()
 {
     //Parsing
-    vector<float> SamplingFactors;
     vector<int8u> BitDepths;
-    int8u SamplingFactors_Max=0;
-    int32u Xsiz, Ysiz;
+    int8u Subs[4][2]={}; //Horizontal and vertical subsampling of the first components
+    int8u Subs_Min[2]={};
+    int32u Xsiz, Ysiz, XOsiz, YOsiz;
     int16u Rsiz, Count;
     Get_B2 (Rsiz,                                               "Rsiz - Capability of the codestream");
     Get_B4 (Xsiz,                                               "Xsiz - Image size X");
     Get_B4 (Ysiz,                                               "Ysiz - Image size Y");
-    Skip_B4(                                                    "XOsiz - Image offset X");
-    Skip_B4(                                                    "YOsiz - Image offset Y");
+    Get_B4 (XOsiz,                                              "XOsiz - Image offset X");
+    Get_B4 (YOsiz,                                              "YOsiz - Image offset Y");
     Skip_B4(                                                    "tileW - Size of tile W");
     Skip_B4(                                                    "tileH - Size of tile H");
     Skip_B4(                                                    "XTOsiz - Upper-left tile offset X");
@@ -2386,12 +2387,15 @@ void File_Jpeg::SIZ()
         Element_End0();
 
         //Filling list of HiVi
-        if (compSubsX)
+        if (Pos<4)
         {
-            SamplingFactors.push_back(((float)compSubsY)/compSubsX);
-            if (((float)compSubsY)/compSubsX>SamplingFactors_Max)
-                SamplingFactors_Max=(int8u)((float)compSubsY)/compSubsX;
+            Subs[Pos][0]=compSubsX;
+            Subs[Pos][1]=compSubsY;
         }
+        if (compSubsX && (!Subs_Min[0] || compSubsX<Subs_Min[0]))
+            Subs_Min[0]=compSubsX;
+        if (compSubsY && (!Subs_Min[1] || compSubsY<Subs_Min[1]))
+            Subs_Min[1]=compSubsY;
 
         if (BitDepths.empty() || BitDepth!=BitDepths[0])
             BitDepths.push_back(BitDepth);
@@ -2427,8 +2431,15 @@ void File_Jpeg::SIZ()
             Fill(StreamKind_Last, StreamPos_Last, "Format_Profile", Jpeg2000_Rsiz(Rsiz));
             if (StreamKind_Last==Stream_Image)
                 Fill(Stream_Image, StreamPos_Last, Image_Codec_String, "JPEG 2000", Unlimited, true, true); //To Avoid automatic filling
-            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Width:(size_t)Video_Width, Xsiz);
-            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Height:(size_t)Video_Height, Ysiz*(Interlaced?2:1)); //If image is from interlaced content, must multiply height by 2
+            //The image is the area after the offsets in the reference grid, and each component has 1 sample per subsampling unit of this grid
+            auto Samples_Get=[](int64u End, int64u Begin, int8u Sub) -> int64u {
+                if (!Sub)
+                    Sub=1; //Not valid
+                int64u Value_End=(End+Sub-1)/Sub, Value_Begin=(Begin+Sub-1)/Sub;
+                return Value_End>Value_Begin?(Value_End-Value_Begin):0;
+            };
+            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Width:(size_t)Video_Width, Samples_Get(Xsiz, XOsiz, Subs_Min[0]));
+            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Height:(size_t)Video_Height, Samples_Get(Ysiz, YOsiz, Subs_Min[1])*(Interlaced?2:1)); //If image is from interlaced content, must multiply height by 2
             if (Interlaced)
                 Fill(StreamKind_Last, StreamPos_Last, "ScanType", "Interlaced", Unlimited, true, true);
 
@@ -2436,21 +2447,26 @@ void File_Jpeg::SIZ()
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth), 1+BitDepths[0]);
 
             //Chroma subsampling
-            if (SamplingFactors_Max)
-                while (SamplingFactors_Max<4)
-                {
-                    for (size_t Pos=0; Pos<SamplingFactors.size(); Pos++)
-                        SamplingFactors[Pos]*=2;
-                    SamplingFactors_Max*=2;
-                }
-            while (SamplingFactors.size()<3)
-                SamplingFactors.push_back(0);
             string ChromaSubsampling;
-            for (size_t Pos=0; Pos<SamplingFactors.size(); Pos++)
-                ChromaSubsampling+=To_Text(SamplingFactors[Pos], 0)+':';
+            if (Count==1)
+                ChromaSubsampling="4:0:0";
+            else if ((Count==3 || Count==4)
+             && Subs[0][0] && Subs[0][1] && !(Subs[1][0]%Subs[0][0]) && !(Subs[1][1]%Subs[0][1]) //First component has the best definition
+             && Subs[1][0]==Subs[2][0] && Subs[1][1]==Subs[2][1]
+             && (Count==3 || (Subs[3][0]==Subs[0][0] && Subs[3][1]==Subs[0][1])))
+            {
+                int8u SubX=Subs[1][0]/Subs[0][0], SubY=Subs[1][1]/Subs[0][1];
+                     if (SubX==1 && SubY==1) ChromaSubsampling="4:4:4";
+                else if (SubX==1 && SubY==2) ChromaSubsampling="4:4:0";
+                else if (SubX==2 && SubY==1) ChromaSubsampling="4:2:2";
+                else if (SubX==2 && SubY==2) ChromaSubsampling="4:2:0";
+                else if (SubX==4 && SubY==1) ChromaSubsampling="4:1:1";
+                else if (SubX==4 && (SubY==2 || SubY==4)) ChromaSubsampling="4:1:0";
+                if (Count==4 && !ChromaSubsampling.empty())
+                    ChromaSubsampling+=":4";
+            }
             if (!ChromaSubsampling.empty())
             {
-                ChromaSubsampling.resize(ChromaSubsampling.size()-1);
                 Fill(StreamKind_Last, StreamPos_Last, "ChromaSubsampling", ChromaSubsampling);
 
                 //Not for sure
@@ -2458,10 +2474,12 @@ void File_Jpeg::SIZ()
                     Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "XYZ");
                 else if (!IsSub)
                 {
-                    if (ChromaSubsampling=="4:2:0" || ChromaSubsampling=="4:2:2")
-                        Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
+                    if (ChromaSubsampling=="4:0:0")
+                        Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "Y");
                     else if (ChromaSubsampling=="4:4:4")
                         Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
+                    else if (Count==3)
+                        Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
                 }
             }
         }
@@ -2705,6 +2723,7 @@ void File_Jpeg::SOD()
 void File_Jpeg::SOF_(int8u Encoding)
 {
     //Parsing
+    IsJpegLs=Encoding==55;
     vector<Jpeg_samplingfactor> SamplingFactors;
     int16u Height, Width;
     int8u  Resolution, Count;
@@ -2734,16 +2753,17 @@ void File_Jpeg::SOF_(int8u Encoding)
             Accept("JPEG");
             Fill("JPEG");
 
+            const char* const Format=IsJpegLs?"JPEG-LS":"JPEG";
             if (Retrieve_IsEmpty(Stream_General, 0, General_Format)) {
-                Fill(Stream_General, 0, General_Format, "JPEG");
+                Fill(Stream_General, 0, General_Format, Format);
             }
             if (Count_Get(StreamKind_Last)==0)
                 Stream_Prepare(StreamKind_Last);
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "JPEG", Unlimited, true, true);
-            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), "JPEG", Unlimited, true, true);
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), Format, Unlimited, true, true);
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec), Format, Unlimited, true, true);
             if (StreamKind_Last==Stream_Image)
-                Fill(Stream_Image, StreamPos_Last, Image_Codec_String, "JPEG", Unlimited, true, true); //To Avoid automatic filling
-            if (StreamKind_Last==Stream_Video)
+                Fill(Stream_Image, StreamPos_Last, Image_Codec_String, Format, Unlimited, true, true); //To Avoid automatic filling
+            if (StreamKind_Last==Stream_Video && !IsJpegLs)
                 Fill(Stream_Video, StreamPos_Last, Video_InternetMediaType, "video/JPEG", Unlimited, true, true);
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth), Resolution);
             Fill(StreamKind_Last, StreamPos_Last, "Height", Height*(Interlaced?2:1));
@@ -2786,12 +2806,13 @@ void File_Jpeg::SOF_(int8u Encoding)
                                 case 1 :    Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "Y"); break;
                                 case 2 :    Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YA"); break;
                                 case 3 :
-                                                 if (!APP0_JFIF_Parsed && Ci['R']==1 && Ci['G']==1 && Ci['B']==1)                                                       //RGB
+                                                 if (!APP0_JFIF_Parsed && ((Ci['R']==1 && Ci['G']==1 && Ci['B']==1)                                                     //RGB
+                                                                        || APPE_Adobe0_transform==0                                                                     //no transform
+                                                                        || IsJpegLs))                                                                                   //no transform if not indicated
                                                 Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
                                             else if ((Ci['Y']==1 && ((Ci['C']==1 && Ci['c']==1)                                                                         //YCc
                                                                   || Ci['C']==2))                                                                                       //YCC
                                                   || APP0_JFIF_Parsed                                                                                                   //APP0 JFIF header present so YCC
-                                                  || APPE_Adobe0_transform==0                                                                                           //transform set to YCC
                                                   || (SamplingFactors[0].Ci==0 && SamplingFactors[1].Ci==1 && SamplingFactors[2].Ci==2)                                 //012
                                                   || (SamplingFactors[0].Ci==1 && SamplingFactors[1].Ci==2 && SamplingFactors[2].Ci==3))                                //123
                                                 Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
@@ -2863,6 +2884,34 @@ void File_Jpeg::SOF_(int8u Encoding)
 }
 
 //---------------------------------------------------------------------------
+void File_Jpeg::JPG8()
+{
+    if (!IsJpegLs)
+    {
+        Skip_XX(Element_Size,                                   "Data");
+        return;
+    }
+
+    //Parsing
+    int8u ID;
+    Get_B1 (ID,                                                 "ID - Parameter ID");
+    if (ID==2) //Mapping table
+    {
+        int8u Size;
+        Skip_B1(                                                "TID - Mapping table ID");
+        Get_B1 (Size,                                           "Wt - Width of a table entry");
+        Skip_XX(Element_Size-Element_Offset,                    "Table entries");
+
+        FILLING_BEGIN_PRECISE();
+            if (Size==3 && !Frame_Count && Field_Count%2==0 && Retrieve_Value(StreamKind_Last, StreamPos_Last, "ColorSpace")=="Y")
+                Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB", Unlimited, true, true); //Palette
+        FILLING_END();
+    }
+    else
+        Skip_XX(Element_Size-Element_Offset,                    "Data");
+}
+
+//---------------------------------------------------------------------------
 void File_Jpeg::SOS()
 {
     //Parsing
@@ -2873,9 +2922,24 @@ void File_Jpeg::SOS()
         Skip_B1(                                                "Scan component selector");
         Skip_B1(                                                "Entropy coding table destination selector");
     }
+    if (IsJpegLs)
+    {
+        int8u NEAR_;
+        Get_B1 (NEAR_,                                          "NEAR - Near-lossless parameter");
+        Skip_B1(                                                "ILV - Interleave mode");
+        Skip_B1(                                                "Point transform");
+
+        FILLING_BEGIN_PRECISE();
+            if (!Frame_Count && Field_Count%2==0)
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Compression_Mode), NEAR_?"Lossy":"Lossless", Unlimited, true, true);
+        FILLING_END();
+    }
+    else
+    {
     Skip_B1(                                                    "Start of spectral or predictor selection");
     Skip_B1(                                                    "End of spectral selection");
     Skip_B1(                                                    "Successive approximation bit position");
+    }
 
     FILLING_BEGIN_PRECISE();
     SOS_SOD_Parsed=true;
@@ -2923,7 +2987,9 @@ void File_Jpeg::SOS()
             continue;
         }
         Item.second.IsParsed = true;
-        Data_Size -= (IsSub ? Buffer_Size : File_Size) - Item.first;
+        const int64u End = IsSub ? Buffer_Size : File_Size;
+        if (Item.first < End) //Else the other image is not in the file
+            Data_Size -= End - Item.first;
         Streams_Finish_PerImage();
         while (Element_Level)
             Element_End0();
@@ -3221,28 +3287,36 @@ void File_Jpeg::APP1_XMP_Extension()
     Get_B4 (Size,                                               "Full length");
     Get_B4 (Offset,                                             "Chunk offset");
     #if defined(MEDIAINFO_XMP_YES)
-    auto Item = XmpExt_List.find(GUID);
-    if (Item == XmpExt_List.end()) {
-        if (Offset) {
-            Skip_XX(Element_Size - Element_Offset,              "(Missing start of content)");
-            return;
-        }
-        xmpext XmpExt(new File_Xmp());
-        Open_Buffer_Init(XmpExt.Parser.get());
-        Item = XmpExt_List.emplace(GUID, std::move(XmpExt)).first;
-    }
-    if (Offset != Item->second.LastOffset) {
-        Skip_XX(Element_Size - Element_Offset,                  "(Missing intermediate content)");
+    auto& XmpExt = XmpExt_List[GUID];
+    if (XmpExt.Parser) {
+        Skip_XX(Element_Size - Element_Offset,                  "(Content already complete)");
         return;
     }
-    Item->second.LastOffset += (int32u)(Element_Size - Element_Offset);
-    auto& MI = *(File_Xmp*)Item->second.Parser.get();
-    MI.Wait = Item->second.LastOffset < Size;
+    string Chunk((const char*)Buffer + Buffer_Offset + (size_t)Element_Offset, (size_t)(Element_Size - Element_Offset));
+    if (Offset == XmpExt.Content.size()) {
+        XmpExt.Content += Chunk;
+        for (auto Next = XmpExt.Chunks.find((int32u)XmpExt.Content.size()); Next != XmpExt.Chunks.end(); Next = XmpExt.Chunks.find((int32u)XmpExt.Content.size())) {
+            XmpExt.Content += Next->second;
+            XmpExt.Chunks.erase(Next);
+        }
+    }
+    else if (Offset > XmpExt.Content.size())
+        XmpExt.Chunks.emplace(Offset, std::move(Chunk)); // Chunks may be in any order
+    if (XmpExt.Content.empty() || XmpExt.Content.size() < Size) {
+        Skip_UTF8(Element_Size - Element_Offset,                "XMP metadata");
+        return;
+    }
+    XmpExt.Parser.reset(new File_Xmp());
+    auto& MI = *(File_Xmp*)XmpExt.Parser.get();
+    Open_Buffer_Init(&MI);
     auto Element_Offset_Sav = Element_Offset;
     MI.NoTrace = true; // Handle trace here to see each chunk
     gc_items GContainerItems;
     MI.GContainerItems = &GContainerItems;
-    Open_Buffer_Continue(&MI);
+    Element_Offset = Element_Size - XmpExt.Content.size(); // Virtual start of the content, its end is the end of this chunk
+    Open_Buffer_Continue(&MI, (const int8u*)XmpExt.Content.c_str(), XmpExt.Content.size(), false);
+    XmpExt.Content.clear();
+    XmpExt.Chunks.clear();
     MI.GContainerItems = nullptr;
     if (!GContainerItems.empty()) {
         int64u ImgOffset = 0;

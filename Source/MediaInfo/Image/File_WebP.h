@@ -61,6 +61,8 @@ private:
 
     //Temp
     File_Icc* ICC_Parser = nullptr;
+    int32u Canvas_Width = 0;
+    int32u Canvas_Height = 0;
     int32u FrameDuration = 0;
     int64u TotalDuration = 0;
     bool HasAlpha = false;

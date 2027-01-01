@@ -2449,7 +2449,8 @@ void File_Mpeg4::JXL_()
     Get_B4(signature,                                           "Signature");
     FILLING_BEGIN_PRECISE()
         if (signature == 0x0D0A870A) {
-            Fill(Stream_General, 0, General_Format, "JPEG XL");
+            if (!JpegXL_IsPresent) //Else concatenated files
+                Fill(Stream_General, 0, General_Format, "JPEG XL");
             JpegXL_IsPresent = true;
         }
     FILLING_END()
@@ -2549,6 +2550,14 @@ void File_Mpeg4::JpegXL_Finish()
         JpegXL_Codestream_Parser.reset();
     }
     #endif
+
+    //Codestream not readable, or only the tags of the file
+    if (!Count_Get(Stream_Video)) {
+        if (!Count_Get(Stream_Image))
+            Stream_Prepare(Stream_Image);
+        if (Retrieve_IsEmpty(Stream_Image, 0, Image_Format))
+            Fill(Stream_Image, 0, Image_Format, "JPEG XL");
+    }
 
     if (JpegXL_Level) {
         for (const auto StreamKind : { Stream_Image, Stream_Video })

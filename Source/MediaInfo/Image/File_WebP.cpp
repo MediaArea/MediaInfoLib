@@ -88,6 +88,10 @@ void File_WebP::Streams_Finish()
         Fill(Stream_Video, 0, Video_FrameCount, Frame_Count);
         Fill(Stream_Video, 0, Video_FrameRate_Mode, FrameDuration ? "CFR" : "VFR");
         Fill(Stream_Video, 0, Video_Duration, TotalDuration);
+        if (Canvas_Width && Canvas_Height) { // The frames may be smaller
+            Fill(Stream_Video, 0, Video_Width, Canvas_Width, 10, true);
+            Fill(Stream_Video, 0, Video_Height, Canvas_Height, 10, true);
+        }
     }
     if (HasAlpha) {
         auto ColorSpace = Retrieve(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace)).To_UTF8();
@@ -362,8 +366,14 @@ void File_WebP::WEBP_VP8X()
     Skip_SB(                                                    "Animation");
     BS_End();
     Skip_L3(                                                    "Reserved");
-    Skip_L3(                                                    "Canvas Width minus 1");
-    Skip_L3(                                                    "Canvas Height minus 1");
+    int32u Width, Height;
+    Get_L3 (Width,                                              "Canvas Width minus 1");
+    Get_L3 (Height,                                             "Canvas Height minus 1");
+
+    FILLING_BEGIN();
+        Canvas_Width = Width + 1;
+        Canvas_Height = Height + 1;
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------

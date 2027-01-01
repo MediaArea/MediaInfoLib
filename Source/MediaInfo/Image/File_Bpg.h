@@ -34,6 +34,12 @@ protected :
 
     //Buffer - Global
     void Read_Buffer_Continue ();
+
+    //Elements
+    void extension_data(int64u End);
+
+    //Helpers
+    bool Header_IsComplete();
 };
 
 } //NameSpace
