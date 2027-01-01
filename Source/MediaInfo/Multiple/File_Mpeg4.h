@@ -92,6 +92,9 @@ private :
     void Data_Parse();
     bool BookMark_Needed();
 
+    //Buffer - Packet
+    void Packet_Parse_End();
+
     #if MEDIAINFO_CONFORMANCE
         string CreateElementName();
     #endif //MEDIAINFO_CONFORMANCE
@@ -120,6 +123,9 @@ private :
     void jp2h_ricc() {jp2h_colr(); }
     void mdat();
     void mdat_xxxx();
+    int64u mdat_xxxx_NeededSize_Get(int32u StreamID, int64u Offset, int64u Size);
+    void mdat_xxxx_Parsed(size_t &Pos);
+    void mdat_xxxx_End();
     void mdat_ProbeCaption();
     void mdat_StreamJump();
     void mdat_FirstPass_Resume_Jump();

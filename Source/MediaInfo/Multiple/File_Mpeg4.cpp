@@ -2563,7 +2563,7 @@ void File_Mpeg4::Header_Parse()
         //Filling
         Header_Fill_Code2(mdat_Pos_Temp->StreamID, To_Text(Key_ID(mdat_Pos_Temp->StreamID)));
         Header_Fill_Size(mdat_Pos_Temp->Size);
-        if (Buffer_Offset+mdat_Pos_Temp->Size<=Buffer_Size) //Only if we will not need it later (in case of partial data, this function will be called again for the same chunk)
+        if (Buffer_Offset+mdat_xxxx_NeededSize_Get(mdat_Pos_Temp->StreamID, File_Offset+Buffer_Offset, mdat_Pos_Temp->Size)<=Buffer_Size) //Only if we will not need it later (in case of partial data, this function will be called again for the same chunk)
         {
             mdat_Pos_Temp++;
             while (mdat_Pos_Temp!=mdat_Pos_Max)
@@ -2579,7 +2579,8 @@ void File_Mpeg4::Header_Parse()
             Element_WaitForMoreData();
 
         //Hints
-        if (File_Buffer_Size_Hint_Pointer && mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp->Offset+mdat_Pos_Temp->Size>File_Offset+Buffer_Size && mdat_Pos_Temp->Offset<File_Offset+Buffer_Size+128*1024)
+        if (File_Buffer_Size_Hint_Pointer && mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp->Offset+mdat_Pos_Temp->Size>File_Offset+Buffer_Size && mdat_Pos_Temp->Offset<File_Offset+Buffer_Size+128*1024
+         && mdat_xxxx_NeededSize_Get(mdat_Pos_Temp->StreamID, mdat_Pos_Temp->Offset, mdat_Pos_Temp->Size)>=mdat_Pos_Temp->Size) //Not if it is parsed in parts
         {
             size_t Buffer_Size_Target=(size_t)(mdat_Pos_Temp->Offset+mdat_Pos_Temp->Size-(File_Offset+Buffer_Size));
             if (Buffer_Size_Target<128*1024)
@@ -2972,7 +2973,8 @@ bool File_Mpeg4::BookMark_Needed()
 
         //For each stream
         for (std::map<int32u, stream>::iterator Temp=Streams.begin(); Temp!=Streams.end(); ++Temp)
-            if (!Temp->second.Parsers.empty() && !Temp->second.Parsers.front()->Status[IsFinished])
+            if (!Temp->second.Parsers.empty() && !Temp->second.Parsers.front()->Status[IsFinished]
+             && !(Temp->second.IsFilled && !Temp->second.TimeCode && Config->ParseSpeed<1)) //Else its samples were removed from the list, they are not needed
         {
             //Limit the detection
             #if defined(MEDIAINFO_SMPTEST0337_YES) && defined(MEDIAINFO_PCM_YES)
