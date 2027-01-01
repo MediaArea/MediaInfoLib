@@ -248,10 +248,18 @@ bool File_Wvpk::Synchronize()
             if (Buffer_Size-Buffer_Offset<8)
                 return false; //Need more data
             int64u Size=(int64u)LittleEndian2int32u(Buffer+Buffer_Offset+4)+8;
+            if (!IsSub && File_Offset+Buffer_Offset+Size==File_Size)
+                break; //while(), this is the only block
             if (Size>Buffer_Size-Buffer_Offset-4)
                 return false; //Need more data
 
             //Testing
+            const int32u Next=BigEndian2int32u(Buffer+Buffer_Offset+Size);
+            if (Next==0x41504554 || (Next>>8)==0x544147) //"APET" or "TAG"
+            {
+                Frame_Count_Valid=Frame_Count+1;
+                break; //while(), this is the only block, it is followed by tags
+            }
             if (Buffer[Buffer_Offset+Size  ]!=0x77
              || Buffer[Buffer_Offset+Size+1]!=0x76
              || Buffer[Buffer_Offset+Size+2]!=0x70
