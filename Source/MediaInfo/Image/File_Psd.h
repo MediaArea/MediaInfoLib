@@ -55,17 +55,27 @@ protected :
     void ImageResources();
     void ImageResourcesBlock();
     void LayerAndMaskInformation();
+    bool LayerCount_TaggedBlock(int64u End);
+    void LayerCount();
+    void MergedTransparency_Fill();
     void ImageData();
     void CopyrightFlag();
     void CaptionDigest();
+    void EXIFData1();
+    void ICCProfile();
     void IPTCNAA();
     void JPEGQuality();
     void Thumbnail();
     void URL();
     void VersionInfo();
+    void XMPMetadata();
     void Thumbnail_New() { Thumbnail(); }
 
+    //Helpers
+    void Get_Size(int64u& Size, bool IsSize64, const char* Name);
+
     //Temp
+    int16u Version = 0;
     int64u Alignment_ExtraByte = 0; //Padding from the container
     int32u Resource_Size = 0; //Size of the data of the current image resource, without its padding
 };

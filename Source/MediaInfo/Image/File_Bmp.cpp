@@ -52,6 +52,17 @@ static const char* Bmp_CompressionMethod[]
 };
 static const size_t Bmp_CompressionMethod_Size=sizeof(Bmp_CompressionMethod)/sizeof(Bmp_CompressionMethod[0]);
 
+//---------------------------------------------------------------------------
+static const char* Bmp_CompressionMethod_Os2[]
+{
+    "Raw",
+    "RLE8",
+    "RLE4",
+    "Huffman 1D",
+    "RLE24",
+};
+static const size_t Bmp_CompressionMethod_Os2_Size=sizeof(Bmp_CompressionMethod_Os2)/sizeof(Bmp_CompressionMethod_Os2[0]);
+
 //***************************************************************************
 // Static stuff
 //***************************************************************************
@@ -110,8 +121,26 @@ void File_Bmp::Read_Buffer_Continue()
     FILLING_BEGIN();
         if (!FromIco && Size!=(int32u)-1 && Size!=File_Size)
         {
-            Reject("BMP");
-            return;
+            //The file size is wrong in some files or there may be something after the image, in that case the other fields are checked
+            if (Buffer_Size<30)
+            {
+                Element_Offset=0;
+                Element_WaitForMoreData();
+                return;
+            }
+            const int32u DIB_Size_Temp=LittleEndian2int32u(Buffer+14);
+            const size_t ColorPlanes_Pos=DIB_Size_Temp==12?22:26;
+            const int16u BitsPerPixel=LittleEndian2int16u(Buffer+ColorPlanes_Pos+2);
+            if (LittleEndian2int32u(Buffer+6) //Reserved
+             || (DIB_Size_Temp!=12 && DIB_Size_Temp!=40 && DIB_Size_Temp!=52 && DIB_Size_Temp!=56 && DIB_Size_Temp!=64 && DIB_Size_Temp!=108 && DIB_Size_Temp!=124)
+             || Offset<14+DIB_Size_Temp
+             || Offset>=File_Size
+             || LittleEndian2int16u(Buffer+ColorPlanes_Pos)!=1
+             || (BitsPerPixel!=1 && BitsPerPixel!=2 && BitsPerPixel!=4 && BitsPerPixel!=8 && BitsPerPixel!=16 && BitsPerPixel!=24 && BitsPerPixel!=32))
+            {
+                Reject("BMP");
+                return;
+            }
         }
 
         Accept("BMP");
@@ -170,12 +199,28 @@ void File_Bmp::BitmapCoreHeader(int8u Version)
     #endif //MEDIAINFO_TRACE
 
     //Parsing
-    int16u Width, Height, BitsPerPixel;
+    int32u Width, Height, CompressionMethod=0;
+    int16u BitsPerPixel;
     Skip_L4(                                                    "Size");
-    Get_L2 (Width,                                              "Width");
-    Get_L2 (Height,                                             "Height");
+    if (Version>1)
+    {
+        Get_L4 (Width,                                          "Width");
+        Get_L4 (Height,                                         "Height");
+    }
+    else
+    {
+        int16u Width16, Height16;
+        Get_L2 (Width16,                                        "Width");
+        Get_L2 (Height16,                                       "Height");
+        Width=Width16;
+        Height=Height16;
+    }
     Skip_L2(                                                    "Color planes");
     Get_L2 (BitsPerPixel,                                       "Bits per pixel");
+    if (Version>1)
+    {
+        Get_L4 (CompressionMethod,                              "Compression method"); Param_Info1C(CompressionMethod<Bmp_CompressionMethod_Os2_Size, Bmp_CompressionMethod_Os2[CompressionMethod]);
+    }
 
     FILLING_BEGIN();
         if (BitsPerPixel<8)
@@ -185,11 +230,23 @@ void File_Bmp::BitmapCoreHeader(int8u Version)
         Fill(Stream_Image, 0, Image_Height, FromIco?Height/2:Height);
         Fill(Stream_Image, 0, Image_BitDepth, BitsPerPixel);
         Fill(Stream_Image, 0, Image_ColorSpace, "RGB");
+        if (!FromIco)
+        {
+            if (CompressionMethod<Bmp_CompressionMethod_Os2_Size)
+            {
+                Fill(Stream_Image, 0, Image_Format, Bmp_CompressionMethod_Os2[CompressionMethod]);
+                Fill(Stream_Image, 0, Image_Codec, Bmp_CompressionMethod_Os2[CompressionMethod]);
+            }
+            else
+            {
+                Fill(Stream_Image, 0, Image_Format, CompressionMethod);
+                Fill(Stream_Image, 0, Image_Codec, CompressionMethod);
+            }
+        }
     FILLING_END();
 
     if (Version>1) //V2 additional fields for information only
     {
-        Skip_L4(                                                "Compression");
         Skip_L4(                                                "ImageDataSize");
         Skip_L4(                                                "XResolution");
         Skip_L4(                                                "YResolution");
@@ -234,6 +291,15 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
     Skip_L4(                                                    "Vertical resolution");
     Skip_L4(                                                    "Number of colors in the color palette");
     Skip_L4(                                                    "Number of important colors used");
+    int32u AlphaMask=0;
+    if (Version>1 || CompressionMethod==3) //Bit field: with the first version of the header, masks are after the header
+    {
+        Skip_L4(                                                "Red Channel bit mask");
+        Skip_L4(                                                "Green Channel bit mask");
+        Skip_L4(                                                "Blue Channel bit mask");
+        if (Version>2)
+            Get_L4 (AlphaMask,                                  "Alpha Channel bit mask");
+    }
 
     FILLING_BEGIN();
         bool IsRGB=false;
@@ -245,7 +311,8 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
         }
         else if (CompressionMethod==3) //Bit field
         {
-            BitsPerPixel=0; //Not supported
+            IsRGB=true;
+            IsAlpha=AlphaMask?true:false;
         }
         else
         {
@@ -287,34 +354,27 @@ void File_Bmp::BitmapInfoHeader(int8u Version)
         Fill(Stream_Image, 0, Image_ColorSpace, ColorSpace);
     FILLING_END();
 
-    if (Version>1)
+    if (Version>3)
     {
-        Skip_L4(                                                "Red Channel bit mask");
-        Skip_L4(                                                "Green Channel bit mask");
-        Skip_L4(                                                "Blue Channel bit mask");
-        if (Version>2)
+        Skip_L4(                                                "Color Space type");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Color Space endpoints");
+        Skip_L4(                                                "Red Gamma");
+        Skip_L4(                                                "Green Gamma");
+        Skip_L4(                                                "Blue Gamma");
+        if (Version>4)
         {
-            Skip_L4(                                            "Alpha Channel bit mask");
-            if (Version>3)
-            {
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Color Space endpoints");
-                Skip_L4(                                        "Red Gamma");
-                Skip_L4(                                        "Green Gamma");
-                Skip_L4(                                        "Blue Gamma");
-                if (Version>4)
-                {
-                    Skip_L4(                                    "Intent");
-                    Skip_L4(                                    "ProfileData");
-                    Skip_L4(                                    "ProfileSize");
-                    Skip_L4(                                    "Reserved");
-                }
-            }
+            Skip_L4(                                            "Intent");
+            Skip_L4(                                            "ProfileData");
+            Skip_L4(                                            "ProfileSize");
+            Skip_L4(                                            "Reserved");
         }
     }
 }

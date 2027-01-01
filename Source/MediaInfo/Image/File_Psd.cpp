@@ -32,9 +32,19 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Image/File_Psd.h"
+#if defined(MEDIAINFO_EXIF_YES)
+    #include "MediaInfo/Tag/File_Exif.h"
+#endif
+#if defined(MEDIAINFO_ICC_YES)
+    #include "MediaInfo/Tag/File_Icc.h"
+#endif
 #if defined(MEDIAINFO_IIM_YES)
     #include "MediaInfo/Tag/File_Iim.h"
 #endif
+#if defined(MEDIAINFO_XMP_YES)
+    #include "MediaInfo/Tag/File_Xmp.h"
+#endif
+#include <algorithm>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -320,7 +330,7 @@ void File_Psd::FileHeader_Parse()
 
     //Parsing
     int32u Width, Height;
-    int16u BitsDepth, Version, channels, ColorMode;
+    int16u BitsDepth, channels, ColorMode;
     Skip_C4(                                                    "Signature");
     Get_B2 (Version,                                            "Version"); //  1 = PSD, 2 = PSB
     Skip_B6(                                                    "Reserved");
@@ -359,8 +369,8 @@ void File_Psd::Header_Parse()
     case Step_ColorModeData:
     case Step_ImageResources:
     case Step_LayerAndMaskInformation: {
-        int32u Size;
-        Get_B4 (Size,                                       "Size");
+        int64u Size;
+        Get_Size(Size, Step == Step_LayerAndMaskInformation && Version == 2, "Size");
         Header_Fill_Size(Element_Offset + Size);
         Element_ThisIsAList();
         break;
@@ -451,12 +461,15 @@ void File_Psd::ImageResourcesBlock()
     switch (Element_Code) {
     ELEMENT_CASE(CaptionDigest);
     ELEMENT_CASE(CopyrightFlag);
+    ELEMENT_CASE(EXIFData1);
+    ELEMENT_CASE(ICCProfile);
     ELEMENT_CASE(IPTCNAA);
     ELEMENT_CASE(JPEGQuality);
     ELEMENT_CASE(Thumbnail);
     ELEMENT_CASE(Thumbnail_New);
     ELEMENT_CASE(URL);
     ELEMENT_CASE(VersionInfo);
+    ELEMENT_CASE(XMPMetadata);
     default: Skip_XX(Element_Size,                              "(Data)");
     }
 
@@ -466,8 +479,102 @@ void File_Psd::ImageResourcesBlock()
 void File_Psd::LayerAndMaskInformation()
 {
     Element_Name("Layer and mask information");
-    Skip_XX(Element_Size,                                       "(Data)");
+
+    //The element may be big, only the beginning is needed
+    const auto End = (std::min)(Element_Size, (int64u)0x1000);
+    if (Buffer_Size - Buffer_Offset < End) {
+        Element_WaitForMoreData();
+        return;
+    }
+
+    //Layer count
+    const int64u Size_Size = Version == 2 ? 8 : 4;
+    int64u Size = 0, MaskSize = 0;
+    if (Size_Size + 2 <= End)
+        Get_Size(Size, Version == 2,                            "Layers info section size");
+    if (Size)
+        LayerCount();
+    else if (Element_Offset + 4 <= End) {
+        //With more than 8 bits per component, layers are in a tagged block
+        Get_Size(MaskSize, false,                               "Global layer mask info size");
+        if (MaskSize <= End - Element_Offset) {
+            Skip_XX(MaskSize,                                   "Global layer mask info");
+            while (Element_Offset + 8 + Size_Size + 2 <= End && LayerCount_TaggedBlock(End));
+        }
+    }
+
+    Skip_XX(Element_Size - Element_Offset,                      "(Data)");
     Step = Step_ImageData;
+}
+
+//---------------------------------------------------------------------------
+bool File_Psd::LayerCount_TaggedBlock(int64u End)
+{
+    Element_Begin1("Tagged block");
+    int64u Size;
+    int32u Signature, Key;
+    bool IsLayers = false, IsSize64 = false;
+    Get_C4 (Signature,                                          "Signature");
+    Get_C4 (Key,                                                "Key");
+    switch (Key) {
+    case 0x4C617972: //Layr
+    case 0x4C723136: //Lr16
+    case 0x4C723332: //Lr32
+        IsLayers = true;
+        [[fallthrough]];
+    case 0x4C4D736B: //LMsk
+        IsSize64 = Version == 2;
+        break;
+    case 0x4D743136: //Mt16
+    case 0x4D743332: //Mt32
+    case 0x4D74726E: //Mtrn
+        IsSize64 = Version == 2;
+        MergedTransparency_Fill(); //Saving merged transparency
+        break;
+    default:;
+    }
+    Get_Size(Size, IsSize64,                                    "Size");
+    if (IsLayers)
+        LayerCount();
+    Size = (Size + 3) & ~(int64u)3;
+    bool HasNext = !IsLayers && Signature == 0x3842494D && Size <= End - Element_Offset; //"8BIM"
+    if (HasNext)
+        Skip_XX(Size,                                           "(Data)");
+    Element_End0();
+    return HasNext;
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::LayerCount()
+{
+    int16u Count;
+    Get_B2 (Count,                                              "Layer count"); Param_Info2((int16s)Count, " layers");
+    if (Count & 0x8000)
+        MergedTransparency_Fill(); //Negative value: the first alpha channel contains the transparency data for the merged result
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::MergedTransparency_Fill()
+{
+    auto ColorSpace = Retrieve(Stream_Image, 0, Image_ColorSpace).To_UTF8();
+    if (ColorSpace == "RGB" || ColorSpace == "CMYK")
+        Fill(Stream_Image, 0, Image_ColorSpace, ColorSpace + 'A', true);
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::Get_Size(int64u& Size, bool IsSize64, const char* Name)
+{
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
+    if (IsSize64) {
+        Get_B8 (Size,                                           Name);
+    }
+    else {
+        int32u Size32;
+        Get_B4 (Size32,                                         Name);
+        Size = Size32;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -488,6 +595,38 @@ void File_Psd::CopyrightFlag()
 void File_Psd::CaptionDigest()
 {
     Skip_Hexa(16,                                               "Digest");
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::EXIFData1()
+{
+    //Parsing
+    #if defined(MEDIAINFO_EXIF_YES)
+    File_Exif MI;
+    Open_Buffer_Init(&MI);
+    Open_Buffer_Continue(&MI, (size_t)(Element_Size < Resource_Size ? Element_Size : Resource_Size)); //Without the padding byte
+    Open_Buffer_Finalize(&MI);
+    Merge_Tags(MI, Tags_Exif);
+    #else
+    Skip_XX(Element_Size - Element_Offset,                      "EXIF metadata");
+    #endif
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::ICCProfile()
+{
+    //Parsing
+    #if defined(MEDIAINFO_ICC_YES)
+    File_Icc MI;
+    MI.StreamKind = Stream_Image;
+    MI.IsAdditional = true;
+    Open_Buffer_Init(&MI);
+    Open_Buffer_Continue(&MI, (size_t)(Element_Size < Resource_Size ? Element_Size : Resource_Size)); //Without the padding byte
+    Open_Buffer_Finalize(&MI);
+    Merge(MI, Stream_Image, 0, 0);
+    #else
+    Skip_XX(Element_Size - Element_Offset,                      "ICC profile");
+    #endif
 }
 
 //---------------------------------------------------------------------------
@@ -543,6 +682,21 @@ void File_Psd::URL()
     FILLING_BEGIN_PRECISE()
         Fill(Stream_General, 0, "URL", url);
     FILLING_END()
+}
+
+//---------------------------------------------------------------------------
+void File_Psd::XMPMetadata()
+{
+    //Parsing
+    #if defined(MEDIAINFO_XMP_YES)
+    File_Xmp MI;
+    Open_Buffer_Init(&MI);
+    Open_Buffer_Continue(&MI, (size_t)(Element_Size < Resource_Size ? Element_Size : Resource_Size)); //Without the padding byte
+    Open_Buffer_Finalize(&MI);
+    Merge_Tags(MI, Tags_Xmp);
+    #else
+    Skip_UTF8(Element_Size - Element_Offset,                    "XMP metadata");
+    #endif
 }
 
 //---------------------------------------------------------------------------

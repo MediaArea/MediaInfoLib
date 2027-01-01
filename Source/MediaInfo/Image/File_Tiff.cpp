@@ -180,7 +180,8 @@ static const char* Tiff_ExtraSamples_ColorSpace(int32u ExtraSamples)
 {
     switch (ExtraSamples)
     {
-        case     1 : return "A";
+        case     1 : //Associated alpha
+        case     2 : return "A"; //Unassociated alpha
         default    : return ""; //Unknown
     }
 }

@@ -299,10 +299,12 @@ void File_Exr::Data_Parse()
 
          if (name_End==0)
         ImageData();
+    else if (name=="capDate" && type=="string")
+        capDate();
     else if (name=="channels" && type=="chlist")
         channels();
     else if (name=="comments" && type=="string")
-        comments();
+        text(General_Comment);
     else if (name=="compression" && type=="compression" && Element_Size==1)
         compression();
     else if (name=="dataWindow" && type=="box2i" && Element_Size==16)
@@ -311,10 +313,16 @@ void File_Exr::Data_Parse()
         displayWindow();
     else if (name=="framesPerSecond" && type=="rational" && Element_Size==8)
         framesPerSecond();
+    else if (name=="owner" && type=="string")
+        text(General_Owner);
     else if (name=="pixelAspectRatio" && type=="float" && Element_Size==4)
         pixelAspectRatio();
+    else if ((name=="software" || name=="Software" || name=="writer") && type=="string") //Not standard, e.g. OpenImageIO and ProEXR
+        text(General_Encoded_Application);
     else if (name=="timeCode" && type=="timecode" && Element_Size==8)
         timeCode();
+    else if (name=="utcOffset" && type=="float" && Element_Size==4)
+        utcOffset();
     else
         Skip_XX(Element_Size,                                   "value");
 }
@@ -333,6 +341,24 @@ void File_Exr::ImageData()
         Fill(StreamKind_Last, 0, "Stored_Height", DataWindow_Height);
     }
 
+    //Date, with its offset if known
+    if (Frame_Count==1 && !Recorded_Date.empty())
+        Fill(Stream_General, 0, General_Recorded_Date, Recorded_Date+Recorded_Date_Offset);
+
+    //Compression mode, lossless if not indicated
+    bool IsLossy;
+    switch (CompressionValue)
+    {
+        case 0x05 : IsLossy=HasPixelType[2]; break; //PXR24, 32-bit float values are converted to 24-bit
+        case 0x06 :
+        case 0x07 : IsLossy=HasPixelType[1]; break; //B44 and B44A, only 16-bit float values are compressed
+        case 0x08 :
+        case 0x09 : IsLossy=true; break; //DWAA and DWAB
+        default   : IsLossy=false;
+    }
+    if (Frame_Count==1 && IsLossy)
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Compression_Mode), "Lossy", Unlimited, true, true);
+
     if (!Status[IsFilled])
         Fill();
     if (Config->ParseSpeed<1.0)
@@ -343,6 +369,7 @@ void File_Exr::ImageData()
 struct Exr_channel
 {
     string name;
+    int32u pixelType;
     int32u xSampling;
     int32u ySampling;
 };
@@ -367,47 +394,51 @@ void File_Exr::channels()
         Exr_channel Channel;
         Get_String(name_Size, Channel.name,                 "name"); Element_Info1(Channel.name);
         Element_Offset++; //Null byte
-        Skip_L4(                                            "pixel type");
+        Get_L4 (Channel.pixelType,                          "pixel type");
         Skip_L1(                                            "pLinear");
         Skip_B3(                                            "reserved");
         Get_L4 (Channel.xSampling,                          "xSampling");
         Get_L4 (Channel.ySampling,                          "ySampling");
+        if (Frame_Count==1 && Channel.pixelType<=2)
+            HasPixelType[Channel.pixelType]=true;
         ChannelList.push_back(Channel);
 
         Element_End0();
     }
 
-    //Color space
-    /* TODO: not finished
-    bool HasAlpha=false;
+    //Filling
+    if (Frame_Count!=1)
+        return;
+
+    //Channels of the image, the ones with a layer name ("layer.channel") and not about color (e.g. depth) are not considered
+    auto Channel_Get=[&](const char* Name) -> const Exr_channel* {
+        for (const auto& Channel : ChannelList)
+            if (Channel.name==Name)
+                return &Channel;
+        return nullptr;
+    };
+    const Exr_channel* C[3]={}; //R, G, B or Y, first chroma, second chroma
     string ColorSpace, ChromaSubsampling;
-    if (!ChannelList.empty() && ChannelList[0].name=="A")
-    {
-        HasAlpha=true;
-        ChannelList.erase(ChannelList.begin());
-    }
-    if (ChannelList.size()==1 && ChannelList[0].name=="Y")
-    {
-        ColorSpace="Y";
-    }
-    else if (ChannelList.size()==3 && ChannelList[0].name=="V" && ChannelList[1].name=="U" && ChannelList[2].name=="Y")
+    if ((C[0]=Channel_Get("R")) && (C[1]=Channel_Get("G")) && (C[2]=Channel_Get("B")))
+        ColorSpace="RGB";
+    else if ((C[0]=Channel_Get("Y")) && (((C[1]=Channel_Get("RY")) && (C[2]=Channel_Get("BY"))) || ((C[1]=Channel_Get("U")) && (C[2]=Channel_Get("V")))))
     {
         ColorSpace="YUV";
 
         //Chroma subsampling
-        if (ChannelList[2].xSampling==1 && ChannelList[2].xSampling==1 && ChannelList[0].xSampling==ChannelList[1].xSampling && ChannelList[0].ySampling==ChannelList[1].ySampling)
+        if (C[0]->xSampling==1 && C[0]->ySampling==1 && C[1]->xSampling==C[2]->xSampling && C[1]->ySampling==C[2]->ySampling)
         {
-            switch (ChannelList[0].xSampling)
+            switch (C[1]->xSampling)
             {
                 case 1 :
-                        switch (ChannelList[0].ySampling)
+                        switch (C[1]->ySampling)
                         {
                             case 1 : ChromaSubsampling="4:4:4"; break;
                             default: ;
                         }
                         break;
                 case 2 :
-                        switch (ChannelList[0].ySampling)
+                        switch (C[1]->ySampling)
                         {
                             case 1 : ChromaSubsampling="4:2:2"; break;
                             case 2 : ChromaSubsampling="4:2:0"; break;
@@ -415,7 +446,7 @@ void File_Exr::channels()
                         }
                         break;
                 case 4 :
-                        switch (ChannelList[0].ySampling)
+                        switch (C[1]->ySampling)
                         {
                             case 1 : ChromaSubsampling="4:1:1"; break;
                             case 2 : ChromaSubsampling="4:1:0"; break;
@@ -426,27 +457,23 @@ void File_Exr::channels()
             }
         }
     }
-    else if (ChannelList.size()==3 && ChannelList[0].name=="B" && ChannelList[1].name=="G" && ChannelList[2].name=="R")
+    else if (C[0])
     {
-        ColorSpace="RGB";
+        ColorSpace="Y";
+        C[1]=C[2]=C[0];
     }
-    else
-    {
-        //TODO
-    }
-    if (!ColorSpace.empty())
-    {
-        if (HasAlpha)
-            ColorSpace+='A';
-        Fill(StreamKind_Last, 0, "ColorSpace", ColorSpace);
-    }
-    if (!ChromaSubsampling.empty())
-        Fill(StreamKind_Last, 0, "ChromaSubsampling", ChromaSubsampling);
-    */
+    if (ColorSpace.empty())
+        return;
+    if (Channel_Get("A"))
+        ColorSpace+='A';
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), ColorSpace);
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ChromaSubsampling), ChromaSubsampling);
+    if (C[0]->pixelType<=2 && C[0]->pixelType==C[1]->pixelType && C[0]->pixelType==C[2]->pixelType)
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_BitDepth), C[0]->pixelType==1?16:32); //0 = unsigned integer, 1 = half, 2 = float
 }
 
 //---------------------------------------------------------------------------
-void File_Exr::comments ()
+void File_Exr::capDate()
 {
     //Parsing
     string value;
@@ -454,7 +481,11 @@ void File_Exr::comments ()
 
     //Filling
     if (Frame_Count==1)
-        Fill(Stream_General, 0, General_Comment, value);
+    {
+        if (value.size()==19 && value[4]==':' && value[7]==':') //YYYY:MM:DD hh:mm:ss
+            value[4]=value[7]='-';
+        Recorded_Date=value;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -469,18 +500,23 @@ void File_Exr::compression ()
     switch (value)
     {
         case 0x00 : Compression="raw"; break;
-        case 0x01 : Compression="RLZ"; break;
+        case 0x01 : Compression="RLE"; break;
         case 0x02 : Compression="ZIPS"; break;
         case 0x03 : Compression="ZIP"; break;
         case 0x04 : Compression="PIZ"; break;
         case 0x05 : Compression="PXR24"; break;
         case 0x06 : Compression="B44"; break;
         case 0x07 : Compression="B44A"; break;
+        case 0x08 : Compression="DWAA"; break;
+        case 0x09 : Compression="DWAB"; break;
         default   : ;
     }
 
     if (Frame_Count==1)
+    {
+        CompressionValue=value;
         Fill(StreamKind_Last, 0, "Format_Compression", Compression.c_str());
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -545,6 +581,18 @@ void File_Exr::pixelAspectRatio ()
 }
 
 //---------------------------------------------------------------------------
+void File_Exr::text(size_t Parameter)
+{
+    //Parsing
+    string value;
+    Get_UTF8(Element_Size, value,                               "value");
+
+    //Filling
+    if (Frame_Count==1)
+        Fill(Stream_General, 0, Parameter, value);
+}
+
+//---------------------------------------------------------------------------
 void File_Exr::timeCode ()
 {
     //Parsing
@@ -563,6 +611,30 @@ void File_Exr::timeCode ()
     TimeCode TC(HH, MM, SS, FF, 99, TimeCode::flags().DropFrame(Drop).Field(Field));
     if (Frame_Count==1)
         Fill(StreamKind_Last, 0, "TimeCode", TC.ToString());
+}
+
+//---------------------------------------------------------------------------
+void File_Exr::utcOffset()
+{
+    //Parsing
+    float value;
+    Get_LF4(value,                                              "value"); //In seconds, to add to capDate for having UTC
+
+    //Filling
+    if (Frame_Count==1 && value>=-14*3600 && value<=14*3600)
+    {
+        int Minutes=(int)(value/60);
+        Recorded_Date_Offset=Minutes>0?'-':'+';
+        if (Minutes<0)
+            Minutes=-Minutes;
+        for (int Value : {Minutes/60, Minutes%60})
+        {
+            if (Recorded_Date_Offset.size()>1)
+                Recorded_Date_Offset+=':';
+            Recorded_Date_Offset+='0'+Value/10;
+            Recorded_Date_Offset+='0'+Value%10;
+        }
+    }
 }
 
 } //NameSpace

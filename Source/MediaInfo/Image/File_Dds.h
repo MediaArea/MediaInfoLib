@@ -35,6 +35,7 @@ public :
 private :
     //Streams management
     void Streams_Accept();
+    void PixelFormat_Fill();
 
     //Buffer - File header
     bool FileHeader_Begin();
@@ -60,6 +61,9 @@ private :
     int32u pfFlags;
     int32u FourCC;
     int32u Caps2;
+    int32u RGBBitCount;
+    int32u BitMasks[3];
+    int32u dxgiFormat;
 };
 
 } //NameSpace

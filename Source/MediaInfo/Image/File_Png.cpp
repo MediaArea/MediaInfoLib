@@ -165,6 +165,7 @@ namespace Elements
 static const char* Keywords_Mapping[][2]= 
 {
     { "Author", "Performer" },
+    { "comment", "Comment" }, //ImageMagick
     { "Creation Time", "Encoded_Date" },
     { "Software", "Encoded_Application" },
 };
@@ -553,6 +554,21 @@ void File_Png::IHDR()
     Data_Common();
 }
 
+
+//---------------------------------------------------------------------------
+void File_Png::tRNS()
+{
+    //Parsing
+    Skip_XX(Element_Size,                                       "(Data)"); //Transparent color or alpha of the palette
+
+    FILLING_BEGIN();
+        auto ColorSpace=Retrieve(StreamKind, 0, "ColorSpace").To_UTF8();
+        if (ColorSpace=="RGB" || ColorSpace=="Y")
+            Fill(StreamKind, 0, "ColorSpace", ColorSpace+'A', true);
+    FILLING_END();
+
+    Data_Common();
+}
 
 //---------------------------------------------------------------------------
 void File_Png::MHDR()

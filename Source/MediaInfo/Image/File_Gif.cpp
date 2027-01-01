@@ -103,6 +103,8 @@ void File_Gif::Read_Buffer_Continue()
     }
     int64u DelayTime_Total=0;
     int32u RepeatCount=(int32u)-1;
+    bool HasTransparency=false;
+    string Comment;
     Element_Begin1("Data");
         while (Element_Offset<Element_Size-1)
         {
@@ -215,7 +217,11 @@ void File_Gif::Read_Buffer_Continue()
                                     if (Size==4)
                                     {
                                         Element_Info1("Graphic Control Extension");
-                                        Skip_L1(                    "Flags");
+                                        int8u Flags;
+                                        Get_L1 (Flags,              "Flags");
+                                            Skip_Flags(Flags, 0,    "Transparent Color Flag");
+                                        if (Flags&1)
+                                            HasTransparency=true;
                                         int16u DelayTime;
                                         Get_L2 (DelayTime,          "Delay Time");
                                         Skip_L1(                    "Transparent Color Index");
@@ -225,6 +231,13 @@ void File_Gif::Read_Buffer_Continue()
                                     }
                                     [[fallthrough]];
                                 default:
+                                    if (Label==0xFE)
+                                    {
+                                        string Value;
+                                        Get_UTF8(Size, Value,       "Comment Data");
+                                        Comment+=Value;
+                                        break;
+                                    }
                                     Skip_XX(Size,                   "Data Values");
                             }
                         }
@@ -255,6 +268,9 @@ void File_Gif::Read_Buffer_Continue()
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "GIF");
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format_Profile), Version);
         Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "GIF"+Version);
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), HasTransparency?"RGBA":"RGB");
+        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_BitDepth), 8);
+        Fill(Stream_General, 0, General_Comment, Comment);
         if (PixelAspectRatio)
             Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant::Fraction(PixelAspectRatio+15, 64));
         if (RepeatCount != (int32u)-1) {

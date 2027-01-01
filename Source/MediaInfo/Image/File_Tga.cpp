@@ -58,18 +58,18 @@ static const char* Tga_Image_Type_Compression(int8u Image_Type)
 }
 
 //---------------------------------------------------------------------------
-static const char* Tga_Image_Type_ColorSpace(int8u Image_Type)
+static const char* Tga_Image_Type_ColorSpace(int8u Image_Type, bool HasAlpha)
 {
     switch (Image_Type)
     {
         case  1 :
-        case  2 :
         case  9 :
-        case 10 :
         case 32 :
-        case 33 : return "RGB";
+        case 33 : return "RGB"; //The alpha bits are from the palette
+        case  2 :
+        case 10 : return HasAlpha?"RGBA":"RGB";
         case  3 :
-        case 11 : return "Y";
+        case 11 : return HasAlpha?"YA":"Y";
         default : return "";
     }
 }
@@ -100,7 +100,7 @@ void File_Tga::Streams_Fill()
 
     Stream_Prepare(Stream_Image);
     Fill(Stream_Image, 0, Image_Format, Tga_Image_Type_Compression(Image_Type));
-    Fill(Stream_Image, 0, Image_ColorSpace, Tga_Image_Type_ColorSpace(Image_Type));
+    Fill(Stream_Image, 0, Image_ColorSpace, Tga_Image_Type_ColorSpace(Image_Type, Image_Descriptor&0x0F)); //Count of alpha bits per pixel
     Fill(Stream_Image, 0, Image_CodecID, Image_Type);
     Fill(Stream_Image, 0, Image_Width, Image_Width_);
     Fill(Stream_Image, 0, Image_Height, Image_Height_);
@@ -219,8 +219,14 @@ void File_Tga::Read_Buffer_Continue()
                             return;
                             ;
             }
-            static const int64u MinFileSizeCheck=18+255+0x1000;
-            if (File_Size!=(int64u)-1 && File_Size>MinFileSizeCheck && Image_Width_*Image_Height_*(Pixel_Depth>>3)<File_Size-MinFileSizeCheck)
+            const int64u Pixels=((int64u)Image_Width_)*Image_Height_;
+            const int64u Pixel_Size=Pixel_Depth>>3;
+            int64u File_Size_Max=18+255+((int64u)Color_map_Length)*((Color_map_Entry_Size+7)>>3)+Pixels*Pixel_Size;
+            if (Image_Type&8)
+                File_Size_Max+=Pixels; //RLE packet headers
+            File_Size_Max+=495+((int64u)Image_Height_)*4+(2+64*64*Pixel_Size)+2048; //Extension area, scan line table, postage stamp image, color correction table
+            File_Size_Max+=0x1000; //Unknown content
+            if (File_Size!=(int64u)-1 && File_Size>File_Size_Max)
             {
                 Reject();
                 return;
@@ -270,14 +276,7 @@ void File_Tga::Image_Color_Map_Data()
     Element_Begin1("Image/Color Map Data");
     Get_Local(ID_Length, Image_ID,                              "Image ID");
     if (Color_Map_Type==1)
-    {
-        int64u EntrySizeInBits=8;
-        if (Color_map_Entry_Size<24)
-            EntrySizeInBits=Color_map_Entry_Size/3;
-
-        Skip_XX(Color_map_Length*EntrySizeInBits/8,             "Color Map Data");
-
-    }
+        Skip_XX(((int64u)Color_map_Length)*((Color_map_Entry_Size+7)>>3), "Color Map Data");
     int64u ImageDataEnd;
     if (File_Size==(int64u)-1 || File_Size-Element_Offset<26)
     {
