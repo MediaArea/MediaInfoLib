@@ -175,6 +175,7 @@ File_AvsV::File_AvsV()
 {
     //Config
     MustSynchronize=true;
+    PTS_DTS_Needed=true;
 
     //In
     Frame_Count_Valid=30;
@@ -260,6 +261,9 @@ void File_AvsV::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_AvsV::Streams_Finish()
 {
+    if (DTS_Begin!=(int64u)-1 && DTS_End>DTS_Begin)
+        Fill(Stream_Video, 0, Video_Duration, float64_int64s(((float64)(DTS_End-DTS_Begin))/1000000));
+
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
         Streams.clear();
@@ -790,6 +794,15 @@ void File_AvsV::picture_start()
         }
         else
             progressive_frame_Count++;
+        if (FrameInfo.DTS!=(int64u)-1)
+        {
+            //The container may provide the time stamp of some pictures only
+            if (DTS_Begin==(int64u)-1)
+                DTS_Begin=FrameInfo.DTS;
+            if (AvsV_frame_rate[frame_rate_code])
+                FrameInfo.DTS+=float64_int64s(1000000000/(float64)AvsV_frame_rate[frame_rate_code]);
+            DTS_End=FrameInfo.DTS;
+        }
 
         //NextCode
         NextCode_Test();
@@ -804,17 +817,18 @@ void File_AvsV::picture_start()
         NextCode_Add(0xB6); //picture_start
         NextCode_Add(0xB7); //video_edit
 
-        //Autorisation of other streams
-        for (int8u Pos=0x00; Pos<=0xAF; Pos++)
-            Streams[Pos].Searching_Payload=true; //slice
-
         //Filling only if not already done
         if (Frame_Count>=Frame_Count_Valid && Count_Get(Stream_Video)==0)
         {
-            //No need of more
             Accept("AVS Video");
-            Finish("AVS Video");
+            Fill("AVS Video");
+            if (!IsSub) //Else the next time stamps are needed for the duration
+                Finish("AVS Video");
         }
+
+        //Autorisation of other streams
+        for (int8u Pos=0x00; Pos<=0xAF; Pos++)
+            Streams[Pos].Searching_Payload=!Status[IsFilled]; //slice
     FILLING_END();
 }
 
