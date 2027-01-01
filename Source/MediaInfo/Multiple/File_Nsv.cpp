@@ -864,6 +864,9 @@ void File_Nsv::Data_Parse()
                                                                     Open_Buffer_Init(Parser);
                                                                     Parser->Stream_Prepare(Stream_Video);
                                                                     Parser->Fill(Stream_Video, 0, Video_Format, "VP"+string(1, (Stream.codecid>>8)&0xFF));
+                                                                    Parser->Fill(Stream_Video, 0, Video_ColorSpace, "YUV");
+                                                                    Parser->Fill(Stream_Video, 0, Video_ChromaSubsampling, "4:2:0");
+                                                                    Parser->Fill(Stream_Video, 0, Video_BitDepth, 8);
                                                                     break;
                                             case Elements::YV12:
                                                                     Parser=new File_Unknown;
