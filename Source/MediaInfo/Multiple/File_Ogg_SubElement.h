@@ -69,6 +69,7 @@ private :
     void Identification_OggMIDI();
     void Identification_MNG();
     void Identification_OpusHead();
+    void Identification_OVP80();
     void Identification_PCM();
     void Identification_PNG();
     void Identification_Speex();
@@ -88,6 +89,7 @@ private :
     File__Analyze*  Parser;
     bool            Parser_IsFlac;
     bool            Parser_IsTheora;
+    bool            IsVp8;
     size_t          OldSize;
     bool            Identified;
     bool            WithType;
