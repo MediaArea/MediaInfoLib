@@ -164,6 +164,7 @@ File_Av1::File_Av1()
         Trace_Layers_Update(8); //Stream
     #endif //MEDIAINFO_TRACE
     StreamSource=IsStream;
+    PacketMustAlwaysBeComplete=false;
 
     //In
     Frame_Count_Valid=0;
@@ -429,6 +430,7 @@ void File_Av1::Header_Parse()
             return;
         }
     }
+    DataMustAlwaysBeComplete = true;
     BS_Begin();
     Mark_0 ();
     Get_S1 ( 4, obu_type,                                       "obu_type");
@@ -456,18 +458,33 @@ void File_Av1::Header_Parse()
     else if (IsAnnexB) {
     }
     else if (FrameIsAlwaysComplete) {
-        obu_size = Element_Size;
+        obu_size = Packet_Element_Size_Get();
     }
     else {
         Trusted_IsNot("obu_size");
     }
 
-    if (FrameIsAlwaysComplete && (Element_IsWaitingForMoreData() || obu_size>Element_Size))
+    if (Element_IsWaitingForMoreData() && Packet_RemainingSize)
+        return; //The header is partly in the next part of the packet
+    if (FrameIsAlwaysComplete && (Element_IsWaitingForMoreData() || obu_size>Packet_Element_Size_Get()))
     {
         // Trashing the remaining bytes, as the the frame is always complete so remaining bytes should not be prepending the next frame
         Buffer_Offset=Buffer_Size;
         Element_Offset=0;
+        if (Packet_RemainingSize) {
+            Reject(); // If not yet accepted, as for a complete packet
+            Packet_Skip();
+        }
         return;
+    }
+    if (!IsAnnexB && obu_size > Element_Size && (obu_type == 0x4 || obu_type == 0x6 || obu_type == 0xF)) { // tile_group, frame, padding
+        // Not parsed after the frame header
+        const int64u NeededSize = Packet_RemainingSize ? (Element_Offset + Element_Head_Size) : obu_size;
+        if (NeededSize < obu_size && NeededSize > Element_Size) {
+            Element_WaitForMoreData();
+            return;
+        }
+        DataMustAlwaysBeComplete = NeededSize >= obu_size;
     }
 
     FILLING_BEGIN();
