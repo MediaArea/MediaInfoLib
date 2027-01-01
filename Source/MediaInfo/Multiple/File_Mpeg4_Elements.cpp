@@ -608,7 +608,7 @@ static void Mpeg4_chan_ChannelDescription_Group (std::string& Text, int64u Chann
     Text+=Letters;
 }
 
-static std::string Mpeg4_chan_ChannelDescription (int64u ChannelLabels)
+std::string Mpeg4_chan_ChannelDescription (int64u ChannelLabels)
 {
     //The labels 1 to 18 are the speaker positions of WAVEFORMATEXTENSIBLE, in the same order (as in the channel bitmap)
     static const int8u Side[][3]={{10, 0, 11}, {55, 0, 56}}; //Side left and right, side surround
@@ -681,7 +681,7 @@ static std::string Mpeg4_chan_ChannelDescription (int64u ChannelLabels)
 }
 
 //---------------------------------------------------------------------------
-static string Mpeg4_chan_ChannelDescription_Layout (int32u ChannelLabel)
+string Mpeg4_chan_ChannelDescription_Layout (int32u ChannelLabel)
 {
     switch(ChannelLabel)
     {

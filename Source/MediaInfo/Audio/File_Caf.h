@@ -41,11 +41,13 @@ protected :
     void Data_Parse();
 
     //Elements
+    void chan();
     void data();
     void desc();
     void free();
     void info();
     void kuki();
+    void kuki_alac();
     void pakt();
     void uuid();
 };
