@@ -175,6 +175,7 @@ File_AvsV::File_AvsV()
 {
     //Config
     MustSynchronize=true;
+    PTS_DTS_Needed=true;
 
     //In
     Frame_Count_Valid=30;
@@ -214,7 +215,10 @@ void File_AvsV::Streams_Fill()
     }
     else if (AvsV_aspect_ratio[aspect_ratio])
         Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, AvsV_aspect_ratio[aspect_ratio], 3, true);
+    Fill(Stream_Video, 0, Video_ColorSpace, "YUV");
     Fill(Stream_Video, 0, Video_ChromaSubsampling, AvsV_chroma_format[chroma_format]);
+    if (sample_precision==1)
+        Fill(Stream_Video, 0, Video_BitDepth, 8);
     if (progressive_frame_Count && progressive_frame_Count!=Frame_Count)
     {
         //This is mixed
@@ -238,7 +242,8 @@ void File_AvsV::Streams_Fill()
             }
         }
     }
-    Fill(Stream_Video, 0, Video_BitRate_Nominal, bit_rate*8);
+    if (bit_rate && bit_rate<=100000000/400) //Some streams have an unrealistic value
+        Fill(Stream_Video, 0, Video_BitRate_Nominal, bit_rate*400);
 
     //From extensions
     Fill(Stream_Video, 0, Video_Standard, AvsV_video_format[video_format]);
@@ -256,6 +261,9 @@ void File_AvsV::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_AvsV::Streams_Finish()
 {
+    if (DTS_Begin!=(int64u)-1 && DTS_End>DTS_Begin)
+        Fill(Stream_Video, 0, Video_Duration, float64_int64s(((float64)(DTS_End-DTS_Begin))/1000000));
+
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
         Streams.clear();
@@ -301,6 +309,7 @@ void File_AvsV::Synched_Init()
     profile_id=0;
     level_id=0;
     chroma_format=0;
+    sample_precision=0;
     aspect_ratio=0;
     frame_rate_code=0;
     video_format=5; //Unspecified video format
@@ -459,13 +468,13 @@ void File_AvsV::video_sequence_start()
     Get_S2 (14, horizontal_size,                                "horizontal_size");
     Get_S2 (14, vertical_size,                                  "vertical_size");
     Get_S1 ( 2, chroma_format,                                  "chroma_format");
-    Skip_S1( 3,                                                 "sample_precision");
+    Get_S1 ( 3, sample_precision,                               "sample_precision");
     Get_S1 ( 4, aspect_ratio,                                   "aspect_ratio"); Param_Info1(AvsV_aspect_ratio[aspect_ratio]);
     Get_S1 ( 4, frame_rate_code,                                "frame_rate_code"); Param_Info1(AvsV_frame_rate[frame_rate_code]);
     Get_S3 (18, bit_rate_lower,                                 "bit_rate_lower");
     Mark_1 ();
     Get_S3 (12, bit_rate_upper,                                 "bit_rate_upper");
-    bit_rate=(bit_rate_upper<<18)+bit_rate_lower; Param_Info2(bit_rate*8, " bps");
+    bit_rate=(bit_rate_upper<<18)+bit_rate_lower; Param_Info2(((int64u)bit_rate)*400, " bps");
     Get_SB (    low_delay,                                      "low_delay");
     Mark_1 ();
     Skip_S3(18,                                                 "bbv_buffer_size");
@@ -785,6 +794,15 @@ void File_AvsV::picture_start()
         }
         else
             progressive_frame_Count++;
+        if (FrameInfo.DTS!=(int64u)-1)
+        {
+            //The container may provide the time stamp of some pictures only
+            if (DTS_Begin==(int64u)-1)
+                DTS_Begin=FrameInfo.DTS;
+            if (AvsV_frame_rate[frame_rate_code])
+                FrameInfo.DTS+=float64_int64s(1000000000/(float64)AvsV_frame_rate[frame_rate_code]);
+            DTS_End=FrameInfo.DTS;
+        }
 
         //NextCode
         NextCode_Test();
@@ -792,20 +810,25 @@ void File_AvsV::picture_start()
         for (int8u Pos=0x00; Pos<=0xAF; Pos++)
             NextCode_Add(Pos); //slice
         NextCode_Add(0xB0); //video_sequence_start
+        NextCode_Add(0xB1); //video_sequence_end
+        NextCode_Add(0xB2); //user_data_start
         NextCode_Add(0xB3); //picture_start
+        NextCode_Add(0xB5); //extension_start
         NextCode_Add(0xB6); //picture_start
-
-        //Autorisation of other streams
-        for (int8u Pos=0x00; Pos<=0xAF; Pos++)
-            Streams[Pos].Searching_Payload=true; //slice
+        NextCode_Add(0xB7); //video_edit
 
         //Filling only if not already done
         if (Frame_Count>=Frame_Count_Valid && Count_Get(Stream_Video)==0)
         {
-            //No need of more
             Accept("AVS Video");
-            Finish("AVS Video");
+            Fill("AVS Video");
+            if (!IsSub) //Else the next time stamps are needed for the duration
+                Finish("AVS Video");
         }
+
+        //Autorisation of other streams
+        for (int8u Pos=0x00; Pos<=0xAF; Pos++)
+            Streams[Pos].Searching_Payload=!Status[IsFilled]; //slice
     FILLING_END();
 }
 

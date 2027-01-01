@@ -50,9 +50,11 @@ namespace MediaInfoLib
 namespace Elements
 {
     const int32u AC_3=0x41432D33; //Exactly AC-3
+    const int32u AC_4=0x41432D34; //Exactly AC-4
     const int32u AVSV=0x41565356; //AVSV
     const int32u BSSD=0x42535344; //PCM
     const int32u CUEI=0x43554549; //SCTE
+    const int32u DRA1=0x44524131; //DRA
     const int32u DTS1=0x44545331; //DTS
     const int32u DTS2=0x44545332; //DTS
     const int32u DTS3=0x44545333; //DTS
@@ -865,8 +867,10 @@ const char* Mpeg_Descriptors_registration_format_identifier_Format(int32u format
     switch (format_identifier)
     {
         case Elements::AC_3 : return "AC-3";
+        case Elements::AC_4 : return "AC-4";
         case Elements::BSSD : return "PCM"; //AES3
         case Elements::CUEI : return "SCTE 35 2003 - Digital Program Insertion Cueing Message for Cable";
+        case Elements::DRA1 : return "DRA";
         case Elements::DTS1 : return "DTS"; //512
         case Elements::DTS2 : return "DTS"; //1024
         case Elements::DTS3 : return "DTS"; //2048
@@ -890,8 +894,10 @@ stream_t Mpeg_Descriptors_registration_format_identifier_StreamKind(int32u forma
     switch (format_identifier)
     {
         case Elements::AC_3 : return Stream_Audio;
+        case Elements::AC_4 : return Stream_Audio;
         case Elements::AVSV : return Stream_Video;
         case Elements::BSSD : return Stream_Audio;
+        case Elements::DRA1 : return Stream_Audio;
         case Elements::DTS1 : return Stream_Audio;
         case Elements::DTS2 : return Stream_Audio;
         case Elements::DTS3 : return Stream_Audio;

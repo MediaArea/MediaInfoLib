@@ -85,6 +85,7 @@ private :
     int8u   profile_id;                         //From video_sequence_start
     int8u   level_id;                           //From video_sequence_start
     int8u   chroma_format;                      //From video_sequence_start
+    int8u   sample_precision;                   //From video_sequence_start
     int8u   aspect_ratio;                       //From video_sequence_start
     int8u   frame_rate_code;                    //From video_sequence_start
     int8u   video_format;                       //From sequence_display
