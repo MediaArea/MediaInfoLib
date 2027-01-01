@@ -2183,6 +2183,14 @@ void File_Exif::FileHeader_Parse()
         currentIFD = Kind_MPF;
     }
 
+    //IFD without the one of the image
+    if (FirstIFD == FirstIFD_Exif) {
+        currentIFD = Kind_Exif;
+    }
+    else if (FirstIFD == FirstIFD_GPS) {
+        currentIFD = Kind_GPS;
+    }
+
     if (!SkipHeader) { // Some Makernotes do not have typical header
         Get_C4(Alignment,                                       "Alignment");
         if (Alignment == 0x49492A00 || Alignment == 0x49492B00)

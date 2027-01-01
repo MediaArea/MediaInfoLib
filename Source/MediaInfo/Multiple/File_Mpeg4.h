@@ -349,8 +349,10 @@ private :
     void moov_trak_mdia_minf_stbl_stsd_xxxx_vexu_must();
     void moov_trak_mdia_minf_stbl_stsd_xxxx_vpcC();
     void moov_trak_mdia_minf_stbl_stsd_xxxx_vvcC();
+    void moov_trak_mdia_minf_stbl_stsd_xxxx_wfex();
     void moov_trak_mdia_minf_stbl_stsd_xxxx_wave();
     void moov_trak_mdia_minf_stbl_stsd_xxxx_wave_acbf();
+    void moov_trak_mdia_minf_stbl_stsd_xxxx_wave_alac() {moov_trak_mdia_minf_stbl_stsd_xxxx_alac();}
     void moov_trak_mdia_minf_stbl_stsd_xxxx_wave_dec3() {moov_trak_mdia_minf_stbl_stsd_xxxx_dec3();}
     void moov_trak_mdia_minf_stbl_stsd_xxxx_wave_enda();
     void moov_trak_mdia_minf_stbl_stsd_xxxx_wave_frma();
@@ -456,6 +458,8 @@ private :
     void moov_udta_Xtra();
     void moov_udta_yrrc();
     void moov_udta_xxxx();
+    void moov_uuid();
+    void moov_uuid_Canon();
     void pdin();
     void PICT();
     void pckg();
@@ -468,11 +472,15 @@ private :
     void RED2() {RED1();}
     void REDA();
     void REDV();
+    void RED_Directory(int64u End);
+    void RED_Tags_Fill();
     void REOB();
     void skip();
     void sidx();
     void uuid();
     void uuid_C2PA();
+    void uuid_Exif();
+    void uuid_Xmp();
     void wide();
     void xml_();
 
@@ -516,6 +524,8 @@ private :
     std::vector<std::string>                moov_udta_meta_keys_List;
     size_t                                  moov_udta_meta_keys_ilst_Pos;
     int32u                                  moov_mvhd_TimeScale;
+    float32                                 moov_mvhd_Scale_Width;
+    float32                                 moov_mvhd_Scale_Height;
     int32u                                  Vendor;
     std::string                             Vendor_Version;
     std::string                             DisplayAspectRatio;
@@ -556,6 +566,8 @@ private :
     size_t                                  meta_iprp_ipco_Buffer_Size; //Used as property_index if no buffer
     int16u                                  channelcount;
     int8u                                   Version_Temp; //Used when box version must be provided to nested boxes
+    std::map<int16u, std::string>           RED_Tags; //Texts of the directory
+    size_t                                  REDV_Count{};
     bool                                    JpegXL_IsPresent{}; //JPEG XL container
     int8u                                   JpegXL_Level{}; //0 if not present
     std::unique_ptr<File__Analyze>          JpegXL_Codestream_Parser; //Codestream, possibly split in jxlp boxes
@@ -651,6 +663,9 @@ private :
         int64u                  ctts_SampleCount;
         bool                    ctts_HasOffset;
         int64u                  tfdt_First; //Decoding time of the first sample of a fragmented file
+        int64u                  tfdt_Last; //Decoding time of the first sample of the last fragment
+        int64u                  tfdt_Last_Duration; //Sum of the sample durations before the last fragment
+        int64u                  tfdt_Duration; //Duration before the last fragment, from the decoding times as fragments may overlap or have a gap between them
         int64u                  stsz_Sample_Size;
         int64u                  stsz_Sample_Multiplier;
         int64u                  stsz_SamplesPerPacket; //stsz_Sample_Multiplier is the size of a packet if more than 1
@@ -791,6 +806,9 @@ private :
             ctts_SampleCount=0;
             ctts_HasOffset=false;
             tfdt_First=0;
+            tfdt_Last=0;
+            tfdt_Last_Duration=0;
+            tfdt_Duration=0;
             mdhd_TimeScale=0;
             mdhd_Duration=0;
             stts_Min=(int32u)-1;
@@ -893,6 +911,10 @@ private :
             IsAv2=false;
         }
     };
+    //Key of a stream: the ID of a track, or the ID of an item with an offset, as an item and a track may have the same ID
+    static const int32u Item_KeyOffset=0xC0000000;
+    static int32u Item_Key(int32u ID) {return Item_KeyOffset+(ID&~Item_KeyOffset);}
+    static int32u Key_ID(int32u Key) {return Key<Item_KeyOffset || Key==(int32u)-1?Key:(Key&~Item_KeyOffset);}
     typedef std::map<int32u, stream> streams;
     streams             Streams;
     streams::iterator   Stream;
@@ -936,7 +958,7 @@ private :
         int64u offset{};
         int64u length{};
     };
-    std::map<int16u, idat_item> idat_items;
+    std::map<int32u, idat_item> idat_items;
     std::vector<int8u> meta_idat_Buffer; //Content of idat when it is before iloc
 };
 

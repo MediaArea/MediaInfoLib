@@ -47,6 +47,8 @@ public:
     //In
     bool FromHeif = false;
     bool IgnoreOrientation = false; //e.g. JPEG XL, the orientation is in the codestream
+    enum first_ifd : int8u { FirstIFD_Image, FirstIFD_Exif, FirstIFD_GPS };
+    first_ifd FirstIFD = FirstIFD_Image; //e.g. Canon CR3, the Exif and GPS IFDs are not in the one of the image
     mp_entries* MPEntries = nullptr;
 
     //Out

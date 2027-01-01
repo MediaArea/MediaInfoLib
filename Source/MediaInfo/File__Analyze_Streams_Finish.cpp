@@ -3039,6 +3039,15 @@ static Variant Duration_FromFrameCount(const Variant& FrameCount, const Variant&
     return Variant(FrameCount_Int)*1000/FrameRate;
 }
 
+// Same but the known duration if it is another one (e.g. some frames are missing or have another duration)
+static Variant Duration_FromFrameCount(const Variant& FrameCount, const Variant& FrameRate, const Variant& Duration)
+{
+    const Variant Result=Duration_FromFrameCount(FrameCount, FrameRate);
+    if (Result.empty() || std::fabs(Result.To_float64()-Duration.To_float64())>1000/FrameRate.To_float64())
+        return Duration;
+    return Result;
+}
+
 //---------------------------------------------------------------------------
 void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
 {
@@ -3051,7 +3060,7 @@ void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
     {
         Variant Duration;
         if (StreamKind==Stream_Video && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameRate))
-            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
+            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate), Retrieve_Value(Stream_Video, Pos, Video_Duration)); //More precise (example: 1 frame at 29.97 fps)
         if (Duration.empty())
             Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration));
         int64u StreamSize=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize));
@@ -3064,7 +3073,7 @@ void File__Analyze::Streams_Finish_StreamOnly(stream_t StreamKind, size_t Pos)
     {
         Variant Duration;
         if (StreamKind==Stream_Video && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, Pos, Video_FrameRate))
-            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
+            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, Pos, Video_FrameCount), Retrieve_Value(Stream_Video, Pos, Video_FrameRate), Retrieve_Value(Stream_Video, Pos, Video_Duration)); //More precise (example: 1 frame at 29.97 fps)
         if (Duration.empty())
             Duration=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_Duration));
         int64u StreamSize_Encoded=Retrieve_Value(StreamKind, Pos, Fill_Parameter(StreamKind, Generic_StreamSize_Encoded));
@@ -5468,7 +5477,7 @@ void File__Analyze::Streams_Finish_InterStreams()
     {
         Variant Duration;
         if (Count_Get(Stream_Video)==1 && Retrieve_Value(Stream_General, 0, General_Duration).Text_IsSame(Retrieve_Value(Stream_Video, 0, General_Duration)) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameCount) && !Retrieve_IsEmpty(Stream_Video, 0, Video_FrameRate))
-            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, 0, Video_FrameCount), Retrieve_Value(Stream_Video, 0, Video_FrameRate)); //More precise (example: 1 frame at 29.97 fps)
+            Duration=Duration_FromFrameCount(Retrieve_Value(Stream_Video, 0, Video_FrameCount), Retrieve_Value(Stream_Video, 0, Video_FrameRate), Retrieve_Value(Stream_Video, 0, Video_Duration)); //More precise (example: 1 frame at 29.97 fps)
         if (Duration.empty())
             Duration=Retrieve_Value(Stream_General, 0, General_Duration);
         Fill(Stream_General, 0, General_OverallBitRate, (Retrieve_Value(Stream_General, 0, General_FileSize)*8000/Duration).Rounded());
