@@ -1809,6 +1809,7 @@ public :
         bool Demux_UnpacketizeContainer_Test_OneFramePerFile();
         void Demux_UnpacketizeContainer_Demux(bool random_access=true);
         void Demux_UnpacketizeContainer_Demux_Clear();
+        bool Demux_UnpacketizeContainer_IsAccepted(File__Analyze* Parser); //Parser is deleted
         bool Demux_EventWasSent_Accept_Specific;
     #else //MEDIAINFO_DEMUX
         #define Demux(_A, _B, _C)

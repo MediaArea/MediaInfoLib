@@ -4938,6 +4938,7 @@ void File_Mpeg4::moof()
 
     IsFragmented=true;
     moof_base_data_offset=File_Offset+Buffer_Offset-Header_Size;
+    moof_data_End=moof_base_data_offset;
     data_offset_present=true;
     for (auto& Stream : Streams)
         Stream.second.FramePos_Offset=Stream.second.stts_FrameCount;
@@ -4959,6 +4960,7 @@ void File_Mpeg4::moof_traf()
 
     //Filling
     moof_traf_base_data_offset=(int64u)-1;
+    moof_traf_implicit_base_data_offset=moof_data_End; //Start of the moof, or end of the data of the previous track fragment
     if (Streams.empty())
         Streams[(int32u)-1]; //Creating a virtual track in case there is no track
     Stream=Streams.begin(); //Using first track in case there is no track header
@@ -5030,13 +5032,14 @@ void File_Mpeg4::moof_traf_tfhd()
     NAME_VERSION_FLAG("Track Fragment Header", 0);
 
     //Parsing
-    bool base_data_offset_present, sample_description_index_present, default_sample_duration_present, default_sample_size_present, default_sample_flags_present;
+    bool base_data_offset_present, sample_description_index_present, default_sample_duration_present, default_sample_size_present, default_sample_flags_present, default_base_is_moof;
         Get_Flags (Flags,  0, base_data_offset_present,         "base-data-offset-present");
         Get_Flags (Flags,  1, sample_description_index_present, "sample-description-index-present");
         Get_Flags (Flags,  3, default_sample_duration_present,  "default-sample-duration-present");
         Get_Flags (Flags,  4, default_sample_size_present,      "default-sample-size-present");
         Get_Flags (Flags,  5, default_sample_flags_present,     "default-sample-flags-present");
         Skip_Flags(Flags, 16,                                   "duration-is-empty");
+        Get_Flags (Flags, 17, default_base_is_moof,             "default-base-is-moof");
     Get_B4 (moov_trak_tkhd_TrackID,                             "track_ID");
     if (base_data_offset_present)
         Get_B8 (moof_traf_base_data_offset,                     "base_data_offset");
@@ -5074,6 +5077,8 @@ void File_Mpeg4::moof_traf_tfhd()
             moof_traf_default_sample_duration=Stream->second.mvex_trex_default_sample_duration;
         if (!default_sample_size_present)
             moof_traf_default_sample_size=Stream->second.mvex_trex_default_sample_size;
+        if (default_base_is_moof)
+            moof_traf_implicit_base_data_offset=moof_base_data_offset;
     FILLING_END();
 }
 
@@ -5094,7 +5099,7 @@ void File_Mpeg4::moof_traf_trun()
     Get_B4 (sample_count,                                       "sample_count");
     if (!sample_size_present)
         Loop_CheckValue(sample_count, File_Size, moof_traf_default_sample_size?moof_traf_default_sample_size:1, "sample_count"); //Samples are not in this box, but they are in the file
-    int64u data_offset_Final=moof_traf_base_data_offset!=(int64u)-1?moof_traf_base_data_offset:moof_base_data_offset;
+    int64u data_offset_Final=moof_traf_base_data_offset!=(int64u)-1?moof_traf_base_data_offset:moof_traf_implicit_base_data_offset;
     if (data_offset_present)
     {
         int32u data_offset;
@@ -5103,14 +5108,18 @@ void File_Mpeg4::moof_traf_trun()
     }
 
     //Filling
+    const int32u Chunk_Number=(int32u)Stream->second.stco.size()+1;
     if (moof_traf_base_data_offset!=(int64u)-1 || data_offset_present)
         Stream->second.stco.push_back(data_offset_Final);
     const int64u FirstSamplePos=Stream->second.stts_FrameCount;
+    const int64u stsz_StreamSize_Begin=Stream->second.stsz_StreamSize;
     stream::stsc_struct Stsc;
     if (Stream->second.stsc.empty())
         Stsc.FirstChunk=1;
     else
         Stsc.FirstChunk=Stream->second.stsc[Stream->second.stsc.size()-1].FirstChunk+1;
+    if (Stsc.FirstChunk<Chunk_Number)
+        Stsc.FirstChunk=Chunk_Number; //Several chunks of the moov may share the same item
     Stsc.SamplesPerChunk=sample_count;
     Stream->second.stsc.push_back(Stsc);
     FILLING_BEGIN();
@@ -5217,6 +5226,7 @@ void File_Mpeg4::moof_traf_trun()
             Stream->second.ctts_Add(1, (int32s)sample_composition_time_offset); //Negative with version 1
         Element_End0();
     }
+    moof_data_End=data_offset_Final+(Stream->second.stsz_StreamSize-stsz_StreamSize_Begin);
 }
 
 //---------------------------------------------------------------------------

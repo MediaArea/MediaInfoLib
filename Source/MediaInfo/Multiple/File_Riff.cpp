@@ -593,7 +593,7 @@ void File_Riff::Streams_Finish ()
                 #if defined(MEDIAINFO_MPEGA_YES)
                 if (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="MPEG Audio")
                 {
-                    if (Temp->second.Parsers[0] && Temp->second.PacketPos==((File_Mpega*)Temp->second.Parsers[0])->Frame_Count_Valid) //Only for stream with one frame per chunk
+                    if (!Temp->second.IsPcm && Temp->second.Parsers[0] && Temp->second.PacketPos==((File_Mpega*)Temp->second.Parsers[0])->Frame_Count_Valid) //Only for stream with one frame per chunk, not for MPEG Audio in a PCM stream (SMPTE ST 337)
                     {
                         Variant Version=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Version);
                         Variant Layer=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Profile);

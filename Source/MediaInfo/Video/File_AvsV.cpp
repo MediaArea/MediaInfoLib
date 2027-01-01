@@ -827,8 +827,9 @@ void File_AvsV::picture_start()
         }
 
         //Autorisation of other streams
-        for (int8u Pos=0x00; Pos<=0xAF; Pos++)
-            Streams[Pos].Searching_Payload=!Status[IsFilled]; //slice
+        if (!Status[IsFinished]) //Else the list is already purged
+            for (int8u Pos=0x00; Pos<=0xAF; Pos++)
+                Streams[Pos].Searching_Payload=!Status[IsFilled]; //slice
     FILLING_END();
 }
 
