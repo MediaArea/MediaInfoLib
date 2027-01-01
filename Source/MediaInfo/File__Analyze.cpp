@@ -3229,6 +3229,8 @@ bool File__Analyze::Header_Manage()
     if (Elem2.UnTrusted) //Problem
     {
         Elem2.UnTrusted=false;
+        if (!Element_Level) //The parser is finished, the levels are already closed
+            return false;
         Header_Fill_Code(0, "Problem");
         if (MustSynchronize)
         {
