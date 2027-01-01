@@ -2786,24 +2786,25 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD, bool Is64Bit)
 //---------------------------------------------------------------------------
 void File_Exif::GetValueOffsetu(ifditem &IfdItem)
 {
-    auto GetDecimalPlaces = [](int64s numerator, int64s denominator) -> int8u {
+    auto GetDigits = [](int64s value) -> int8u {
+        int8u count{ 1 };
+        while (value >= 10) {
+            ++count;
+            value /= 10;
+        }
+        return count;
+    };
+    auto GetDecimalPlaces = [&](int64s numerator, int64s denominator) -> int8u {
         numerator = std::abs(numerator);
         denominator = std::abs(denominator);
-        if (denominator == 1)
-            return 0;
-        int8u count{ 1 };
-        while (denominator > 10) {
-            ++count;
-            denominator /= 10;
-        }
-        if (denominator == 10)
-            return count;
-        if (numerator == 1)
-            return count + 3;
-        if (numerator == 10)
-            return count + 2;
-        if (numerator == 100)
-            return count + 1;
+        const int8u count = GetDigits(denominator);
+        int64s power_of_10{ 1 };
+        for (int8u i = 1; i < count; ++i)
+            power_of_10 *= 10;
+        if (denominator == power_of_10)
+            return count - 1; // Exact value
+        if (numerator && numerator < denominator)
+            return count + 4 - GetDigits(numerator); // 4 or 5 significant digits
         if (count < 3)
             return 3;
         return count;
