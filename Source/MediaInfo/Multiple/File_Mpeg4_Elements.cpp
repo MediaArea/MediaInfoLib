@@ -1277,6 +1277,11 @@ namespace Elements
     const int64u moov_udta_XMP_=0x584D505F;
     const int64u moov_udta_Xtra=0x58747261;
     const int64u moov_udta_yrrc=0x79727263;
+    const int64u moov_uuid=0x75756964;
+    const int64u moov_uuid_Canon_CMT1=0x434D5431;
+    const int64u moov_uuid_Canon_CMT2=0x434D5432;
+    const int64u moov_uuid_Canon_CMT4=0x434D5434;
+    const int64u moov_uuid_Canon_CNCV=0x434E4356;
     const int64u pdin=0x7064696E;
     const int64u PICT=0x50494354;
     const int64u pckg=0x70636B67;
@@ -1810,6 +1815,7 @@ void File_Mpeg4::Data_Parse()
             ATOM(moov_udta_yrrc)
             ATOM_DEFAULT (moov_udta_xxxx); //User data
             ATOM_END_DEFAULT
+        ATOM(moov_uuid)
         ATOM_END
     ATOM(pdin)
     ATOM(PICT)
@@ -13798,6 +13804,51 @@ void File_Mpeg4::moov_udta_xxxx()
                 Skip_XX(4,                                      "Value");
             }
             break;
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::moov_uuid()
+{
+    if (Name_UUID.hi == 0x85C0B687820F11E0LL && Name_UUID.lo == 0x8111F4CE462B6A48LL) {
+        moov_uuid_Canon();
+    }
+}
+
+//---------------------------------------------------------------------------
+// Canon CR3 and CRM, each IFD of the Exif metadata is in its own box
+void File_Mpeg4::moov_uuid_Canon()
+{
+    Element_Name("Canon");
+
+    //Parsing
+    while (Element_Offset + 8 <= Element_Size) {
+        Element_Begin0();
+        int32u Size, Name;
+        Get_B4 (Size,                                           "Size");
+        Get_C4 (Name,                                           "Name"); Element_Name(To_Text_CC4(Name));
+        const int64u Remaining = Element_Size - Element_Offset;
+        const int64u DataSize = Size < 8 || Size - 8 > Remaining ? Remaining : (Size - 8);
+        #if defined(MEDIAINFO_EXIF_YES)
+            const auto Exif = [&](File_Exif::first_ifd FirstIFD) {
+                File_Exif MI;
+                MI.FirstIFD = FirstIFD;
+                Open_Buffer_Init(&MI);
+                Open_Buffer_Continue(&MI, (size_t)DataSize);
+                Open_Buffer_Finalize(&MI);
+                Merge_Tags(MI, Tags_Exif);
+            };
+        #endif
+        switch (Name) {
+        #if defined(MEDIAINFO_EXIF_YES)
+        case Elements::moov_uuid_Canon_CMT1: Exif(File_Exif::FirstIFD_Image); break;
+        case Elements::moov_uuid_Canon_CMT2: Exif(File_Exif::FirstIFD_Exif); break;
+        case Elements::moov_uuid_Canon_CMT4: Exif(File_Exif::FirstIFD_GPS); break;
+        #endif
+        case Elements::moov_uuid_Canon_CNCV: Skip_Local(DataSize, "Compressor version"); break;
+        default: Skip_XX(DataSize,                              "Data");
+        }
+        Element_End0();
     }
 }
 

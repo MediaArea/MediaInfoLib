@@ -458,6 +458,8 @@ private :
     void moov_udta_Xtra();
     void moov_udta_yrrc();
     void moov_udta_xxxx();
+    void moov_uuid();
+    void moov_uuid_Canon();
     void pdin();
     void PICT();
     void pckg();
