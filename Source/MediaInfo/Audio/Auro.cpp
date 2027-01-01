@@ -351,15 +351,6 @@ static bool auro_adol_channel_input_config_get_carrier_layout(uint32_t cfg_id, u
     }
 }
 
-static bool block_has_valid_sync_and_crc(const std::vector<int32_t>& samples) {
-    A3DSyncInfo sync;
-    if (!parse_sync_pcm24_at(samples, 0, static_cast<int>(samples.size()), true, sync))
-        return false;
-    uint16_t crc = compute_crc16_ccitt_over_pcm24_at(samples, 0, static_cast<int>(samples.size()));
-    uint16_t stored_crc16 = extract_stored_crc16_from_header_first16_at(samples, 0);
-    return crc == stored_crc16;
-}
-
 static bool extract_layout_and_cfg_from_a3d_block_at(const std::vector<int32_t>& samples, int start, int block_size, uint32_t& out_layout_id, uint32_t& out_cfg_id) {
     A3DSyncInfo sync;
     if (!parse_sync_pcm24_at(samples, start, block_size, true, sync))
@@ -465,117 +456,93 @@ std::string Auro_ChannelLayoutToString(std::uint32_t layout_id) {
     return std::string();
 }
 
-std::string Auro_DetectInPcm24Le(const unsigned char* buffer, size_t size, int channels) {
-    if (!buffer || channels <= 0) return std::string();
+// In real audio a run of 16 odd samples is rare (a valid block comes first), but with constant or always odd samples
+// every position is a candidate block and the time explodes (seconds per MB), so the count of candidates is limited
+static const int max_candidates = 1024;
+static const size_t max_block = 4096;
+
+void Auro_Detector::Parse(const unsigned char* buffer, size_t size, int channels) {
+    if (!buffer || channels <= 0 || !Layout.empty()) return;
     const size_t frame_bytes = 3 * (size_t)channels;
-    if (frame_bytes == 0) return std::string();
-    size_t num_frames = size / frame_bytes;
-    if (num_frames < 17) return std::string();
+    const size_t num_frames = size / frame_bytes;
+    Channels.resize((size_t)channels);
+    Last.resize(15 * frame_bytes);
 
-    // A block begins with 16 odd samples, one of them is at a multiple of 16: nothing to detect if there is no such run
-    bool has_run = false;
-    for (size_t fr = 0; !has_run && fr < num_frames; fr += 16) {
-        const unsigned char* frame = buffer + fr * frame_bytes;
-        for (size_t ci = 0; ci < (size_t)channels; ++ci) {
-            const unsigned char* p = frame + 3 * ci;
-            if (!(p[0] & 1)) continue;
-            size_t begin = fr, end = fr + 1;
-            while (begin && fr - begin < 15 && (buffer[(begin - 1) * frame_bytes + 3 * ci] & 1)) begin--;
-            while (end < num_frames && end - begin < 16 && (buffer[end * frame_bytes + 3 * ci] & 1)) end++;
-            if (end - begin >= 16) {
-                has_run = true;
-                break;
-            }
-        }
-    }
-    if (!has_run) return std::string();
-
-    const int max_block = 4096;
-    const size_t ring_size = (size_t)(max_block + 64);
-    std::vector<std::vector<int32_t> > rings((size_t)channels);
-    for (int c = 0; c < channels; ++c)
-        rings[c].resize(ring_size, 0);
-    std::vector<int> run_ones((size_t)channels, 0);
-    std::vector<int64_t> sample_idx((size_t)channels, -1);
-    std::vector<std::vector<std::pair<int64_t, int> > > pending((size_t)channels);
-    // In real audio a run of 16 odd samples is rare (a valid block comes first), but with constant or always odd samples
-    // every position is a candidate block and the time explodes (seconds per MB), so the count of candidates is limited
-    const int max_candidates = 1024;
-    std::vector<int> candidates((size_t)channels, 0);
-
-    for (size_t fr = 0; fr < num_frames; ++fr) {
-        const unsigned char* frame = buffer + fr * frame_bytes;
-        for (int ci = 0; ci < channels; ++ci) {
-            const unsigned char* p = frame + 3 * (size_t)ci;
+    size_t frames_end = num_frames; // Up to the end of the first valid block, whatever is its channel
+    for (size_t ci = 0; ci < (size_t)channels; ++ci) {
+        channel& Channel = Channels[ci];
+        const auto is_odd = [&](size_t fr) { return (buffer[fr * frame_bytes + 3 * ci] & 1) != 0; };
+        const auto sample = [&](size_t fr, size_t back) { // Sample at fr - back, it may be in the previous data
+            const unsigned char* p = (fr >= back ? (buffer + (fr - back) * frame_bytes) : (Last.data() + (15 + fr - back) * frame_bytes)) + 3 * ci;
             int32_t v = (int32_t)(p[0] | (p[1] << 8) | (p[2] << 16));
-            if (v & 0x800000) v -= (1 << 24);
+            return (v & 0x800000) ? (v - (1 << 24)) : v;
+        };
 
-            sample_idx[ci]++;
-            size_t ring_idx = (size_t)(sample_idx[ci] % (int64_t)ring_size);
-            rings[ci][ring_idx] = v;
-
-            if ((v & 1) != 0) {
-                run_ones[ci]++;
-            } else {
-                run_ones[ci] = 0;
-                continue;
+        for (size_t fr = 0; fr < frames_end; ++fr) {
+            if (Channel.Candidates.empty() && Channel.Run < 15) {
+                // A block begins with 16 odd samples: from the place of the last one, back to the last even sample
+                size_t last = fr + 15 - Channel.Run;
+                if (last >= frames_end) last = frames_end - 1;
+                size_t count = 0;
+                while (count <= last - fr && is_odd(last - count)) ++count;
+                Channel.Run = (count > last - fr ? Channel.Run : 0) + (int)count;
+                fr = last;
             }
+            else
+                Channel.Run = is_odd(fr) ? (Channel.Run + 1) : 0;
+            if (!Channel.Candidates.empty())
+                Channel.Samples.push_back(sample(fr, 0));
 
-            if (run_ones[ci] >= 16 && candidates[ci] < max_candidates) {
-                int64_t start = sample_idx[ci] - 15;
-                if (start >= 0 && start + 15 <= (int64_t)num_frames - 1) {
-                    std::vector<int32_t> first16;
-                    first16.reserve(16);
-                    for (int k = 0; k < 16; ++k) {
-                        int64_t idx = start + k;
-                        first16.push_back(rings[ci][(size_t)(idx % (int64_t)ring_size)]);
-                    }
-                    A3DSyncInfo sh;
-                    if (parse_sync_header_first16(first16, sh)) {
-                        pending[ci].push_back(std::make_pair(start, sh.block_size));
-                        candidates[ci]++;
-                    }
+            // Start of a block
+            if (Channel.Run >= 16 && Channel.Candidates_Count < max_candidates) {
+                std::vector<int32_t> first16;
+                first16.reserve(16);
+                for (size_t back = 16; back; --back)
+                    first16.push_back(sample(fr, back - 1));
+                A3DSyncInfo sync;
+                if (parse_sync_header_first16(first16, sync)) {
+                    if (Channel.Candidates.empty())
+                        Channel.Samples = first16;
+                    Channel.Candidates.push_back(std::make_pair(Channel.Samples.size() - 16, (size_t)sync.block_size));
+                    Channel.Candidates_Count++;
                 }
             }
 
-            if (!pending[ci].empty()) {
-                int64_t cur = sample_idx[ci];
-                std::vector<std::pair<int64_t, int> > new_pending;
-                for (size_t pi = 0; pi < pending[ci].size(); ++pi) {
-                    int64_t st = pending[ci][pi].first;
-                    int bs = pending[ci][pi].second;
-                    int64_t end = st + bs - 1;
-                    if (end > cur) {
-                        new_pending.push_back(std::make_pair(st, bs));
-                        continue;
-                    }
-                    if (st < 0 || end >= (int64_t)num_frames) continue;
-                    std::vector<int32_t> block;
-                    block.reserve((size_t)bs);
-                    for (int k = 0; k < bs; ++k) {
-                        int64_t idx = st + k;
-                        block.push_back(rings[ci][(size_t)(idx % (int64_t)ring_size)]);
-                    }
-                    if (!block_has_valid_sync_and_crc(block))
-                        continue;
-                    uint32_t layout_id = 0;
-                    uint32_t cfg_id = 0;
-                    if (extract_layout_and_cfg_from_a3d_block_at(block, 0, bs, layout_id, cfg_id)) {
-                        uint32_t carrier_layout_unused = 0;
-                        bool has_carrier = auro_adol_channel_input_config_get_carrier_layout(cfg_id, carrier_layout_unused);
-                        (void)carrier_layout_unused;
-                        if (has_carrier) {
-                            std::string layout_str = Auro_ChannelLayoutToString(layout_id);
-                            if (!layout_str.empty())
-                                return layout_str;
-                        }
+            // End of blocks
+            for (size_t i = 0; i < Channel.Candidates.size();) {
+                const size_t start = Channel.Candidates[i].first;
+                const size_t block_size = Channel.Candidates[i].second;
+                if (start + block_size > Channel.Samples.size()) {
+                    ++i;
+                    continue;
+                }
+                uint32_t layout_id = 0, cfg_id = 0, carrier_layout_unused = 0;
+                if (extract_layout_and_cfg_from_a3d_block_at(Channel.Samples, (int)start, (int)block_size, layout_id, cfg_id)
+                 && auro_adol_channel_input_config_get_carrier_layout(cfg_id, carrier_layout_unused)) {
+                    const std::string layout = Auro_ChannelLayoutToString(layout_id);
+                    if (!layout.empty()) {
+                        Layout = layout;
+                        frames_end = fr;
+                        break;
                     }
                 }
-                pending[ci] = new_pending;
+                Channel.Candidates.erase(Channel.Candidates.begin() + i);
+            }
+
+            // Samples are kept only for the candidates
+            const size_t used = Channel.Candidates.empty() ? Channel.Samples.size() : Channel.Candidates[0].first;
+            if (used >= max_block || (used && Channel.Candidates.empty())) {
+                Channel.Samples.erase(Channel.Samples.begin(), Channel.Samples.begin() + used);
+                for (auto& Candidate : Channel.Candidates)
+                    Candidate.first -= used;
             }
         }
     }
-    return std::string();
+
+    // A block may begin at the end of this data
+    const size_t size_kept = num_frames < 15 ? (15 - num_frames) * frame_bytes : 0;
+    std::memmove(Last.data(), Last.data() + Last.size() - size_kept, size_kept);
+    std::memcpy(Last.data() + size_kept, buffer + num_frames * frame_bytes - (Last.size() - size_kept), Last.size() - size_kept);
 }
 
 } // namespace MediaInfoLib
