@@ -58,18 +58,18 @@ static const char* Tga_Image_Type_Compression(int8u Image_Type)
 }
 
 //---------------------------------------------------------------------------
-static const char* Tga_Image_Type_ColorSpace(int8u Image_Type)
+static const char* Tga_Image_Type_ColorSpace(int8u Image_Type, bool HasAlpha)
 {
     switch (Image_Type)
     {
         case  1 :
-        case  2 :
         case  9 :
-        case 10 :
         case 32 :
-        case 33 : return "RGB";
+        case 33 : return "RGB"; //The alpha bits are from the palette
+        case  2 :
+        case 10 : return HasAlpha?"RGBA":"RGB";
         case  3 :
-        case 11 : return "Y";
+        case 11 : return HasAlpha?"YA":"Y";
         default : return "";
     }
 }
@@ -100,7 +100,7 @@ void File_Tga::Streams_Fill()
 
     Stream_Prepare(Stream_Image);
     Fill(Stream_Image, 0, Image_Format, Tga_Image_Type_Compression(Image_Type));
-    Fill(Stream_Image, 0, Image_ColorSpace, Tga_Image_Type_ColorSpace(Image_Type));
+    Fill(Stream_Image, 0, Image_ColorSpace, Tga_Image_Type_ColorSpace(Image_Type, Image_Descriptor&0x0F)); //Count of alpha bits per pixel
     Fill(Stream_Image, 0, Image_CodecID, Image_Type);
     Fill(Stream_Image, 0, Image_Width, Image_Width_);
     Fill(Stream_Image, 0, Image_Height, Image_Height_);
