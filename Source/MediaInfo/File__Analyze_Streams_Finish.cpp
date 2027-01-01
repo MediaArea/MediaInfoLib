@@ -2080,6 +2080,31 @@ static void Company_Move(company& Company, string& Product)
 }
 
 //---------------------------------------------------------------------------
+// Company and name of a product to display, the company is not repeated if the name starts with it (e.g. "LG D855" for "LG-D855", "NintendoDS", but "RED REDCODE")
+static string Company_Display(const string& Company, const string& Product)
+{
+    if (Company.empty() || Product.empty()) {
+        return Company + Product;
+    }
+    const auto Size = Company.size();
+    if (Product.size() >= Size && Text_UpperCase_SameSize(Product.substr(0, Size)) == Text_UpperCase_SameSize(Company)) {
+        const auto Begin = Product.find_first_not_of(" -_/", Size);
+        if (Begin == string::npos) {
+            return Company;
+        }
+        if (Begin != Size) {
+            return Company + ' ' + Product.substr(Begin);
+        }
+        const auto Next = (unsigned char)Product[Size];
+        const auto IsAfterLowerCase = Product[Size - 1] >= 'a' && Product[Size - 1] <= 'z';
+        if (Next < 0x80 && !(Next >= 'a' && Next <= 'z') && (!(Next >= 'A' && Next <= 'Z') || IsAfterLowerCase)) {
+            return Product;
+        }
+    }
+    return Company + ' ' + Product;
+}
+
+//---------------------------------------------------------------------------
 // Name of a company or of a product for comparisons, without the generic words (e.g. "SAGEM" for "Mobile SAGEM")
 static string Company_Compare(const string& Value)
 {
@@ -4238,20 +4263,9 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         const auto& Model = Retrieve_Value(Stream_General, StreamPos, Parameter_Model).To_UTF8();
         const auto& Version = Retrieve_Value(Stream_General, StreamPos, Parameter_Version).To_UTF8();
 
-        auto Value = CompanyName;
-        if (!Name.empty() && !Value.empty()) {
-            Value += ' ';
-        }
-        Value += Name;
-        if (HasModel && !Model.empty())
-        {
-            if (!Value.empty())
-                Value += ' ';
-            if (!Name.empty())
-                Value += '(';
-            Value += Model;
-            if (!Name.empty())
-                Value += ')';
+        auto Value = Company_Display(CompanyName, HasModel && Name.empty() ? Model : Name);
+        if (HasModel && !Name.empty() && !Model.empty()) {
+            Value += " (" + Model + ')';
         }
         if (!Value.empty() && !Version.empty()) {
             Value += ' ';

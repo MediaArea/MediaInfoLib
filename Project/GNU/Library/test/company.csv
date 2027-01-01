@@ -72,7 +72,7 @@ DXG TECH CORP;DCS711;DXG;DCS711;DXG DCS711
 DXG Technologies,Inc.;DXG DZ358;DXG;DZ358;DXG DZ358
 DXG Technology Co. Ltd.;FashionCam;DXG;FashionCam;DXG FashionCam
 DXG TECHNOLOGY CO., LTD.;010101;DXG;010101;DXG 010101
-DXG Technology Corp.;DXG106;DXG;DXG106;DXG DXG106
+DXG Technology Corp.;DXG106;DXG;DXG106;DXG106
 DxO;DxO ONE;DxO;ONE;DxO ONE
 Eastman Kodak;KODAK Mini Video Camera, Zm1;Kodak;Mini Video Camera, Zm1;Kodak Mini Video Camera, Zm1
 EASTMAN KODAK COMPANY;KODAK DX4900 ZOOM DIGITAL CAMERA;Kodak;DX4900 Zoom;Kodak DX4900 Zoom
@@ -172,7 +172,7 @@ LG Elec.;BL40;LG;BL40;LG BL40
 LG ELECTRONICS;CU720;LG;CU720;LG CU720
 LG Electronics;GC900;LG;GC900;LG GC900
 LG electronics;GS155;LG;GS155;LG GS155
-LG Electronics Inc;LG-VX8560;LG;LG-VX8560;LG LG-VX8560
+LG Electronics Inc;LG-VX8560;LG;LG-VX8560;LG VX8560
  LG Electronics Inc.;A310;LG;A310;LG A310
 LG Electronics Inc.;GB-220;LG;GB-220;LG GB-220
 LG Electronics, Inc.;LG RUMOR2;LG;RUMOR2;LG RUMOR2
@@ -490,8 +490,11 @@ LEICA Geosystems;LEICA BLK360;LEICA Geosystems / Leica;BLK360;LEICA Geosystems /
 Canon Medical Systems;;Canon Medical Systems;;Canon Medical Systems
 RED Digital Cinema;RED KOMODO;RED Digital Cinema / RED;KOMODO;RED Digital Cinema / RED KOMODO
 RED Digital Cinema;REDCODE;RED Digital Cinema;REDCODE;RED Digital Cinema REDCODE
-Nintendo;NintendoDS;Nintendo;NintendoDS;Nintendo NintendoDS
+Nintendo;NintendoDS;Nintendo;NintendoDS;NintendoDS
 LG;LGM-V300K;LG;LGM-V300K;LG LGM-V300K
+SAMSUNG;SAMSUNG-SGH-I337;Samsung;SAMSUNG-SGH-I337;Samsung SGH-I337
+SAMSUNG;SAMSUNG/VP-D590;Samsung;SAMSUNG/VP-D590;Samsung VP-D590
+HTC;HTC_P3300;HTC;HTC_P3300;HTC P3300
 Concord Camera Corp.;EYE_Q3040;Jenoptik;EYE_Q3040;Jenoptik EYE_Q3040
 VIVITAR;VIVICAM 5340S;Vivitar;VIVICAM 5340S;Vivitar VIVICAM 5340S
 Pentacon;PRAKTICA LM7403;Pentacon;PRAKTICA LM7403;Pentacon PRAKTICA LM7403
@@ -522,7 +525,7 @@ PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI;;;DV V0.a90
 BlackBerry;BlackBerry Passport;BlackBerry;Passport;BlackBerry Passport;;;BlackBerry 10.3.1.2576;BlackBerry Passport 10.3.1.2576
 FUJIFILM;Digital Q1;Fujifilm;Digital Q1;Fujifilm Digital Q1;;;Fuji Q1 Ver 1.01;Fujifilm Q1 1.01
 ;Digimax101;;Digimax101;Digimax101;;;SAMSUNG F/W VE1.27;SAMSUNG F/W VE1.27
-FLIR Systems AB;FLIR_i7;FLIR;FLIR_i7;FLIR FLIR_i7;;;Common_dll v8.0.6b1;Common_dll 8.0.6b1
+FLIR Systems AB;FLIR_i7;FLIR;FLIR_i7;FLIR i7;;;Common_dll v8.0.6b1;Common_dll 8.0.6b1
 DJI;FLIR;DJI / FLIR;;DJI / FLIR;;;01.15.00.43;01.15.00.43
 Caplio;RR330;Caplio;RR330;Caplio RR330;;;1.26R;Caplio RR330 1.26R
 7M 3X Digital Camera;DC-733i;7M 3X;DC-733i;7M 3X DC-733i;;;00.01.0527;7M 3X DC-733i 00.01.0527
