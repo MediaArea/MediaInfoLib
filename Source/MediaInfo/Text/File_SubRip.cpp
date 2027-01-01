@@ -31,7 +31,7 @@
 #endif //MEDIAINFO_EVENTS
 using namespace std;
 //---------------------------------------------------------------------------
-static vector<vector<string> > SubRip_Events(const string& Text) // Lines per event, only the empty events and lines at the end are missing
+static vector<vector<string> > SubRip_Events(const string& Text) // Lines per event, empty lines before an event are ignored and only the empty events and lines at the end are missing
 {
     vector<vector<string> > Events;
     size_t Event=0, Line=0;
@@ -39,7 +39,9 @@ static vector<vector<string> > SubRip_Events(const string& Text) // Lines per ev
     {
         if (Text[Pos]=='\n')
         {
-            if (Pos+1<Text.size() && Text[Pos+1]=='\n')
+            if (Event>=Events.size()) // No line in this event yet
+                Pos++;
+            else if (Pos+1<Text.size() && Text[Pos+1]=='\n')
             {
                 Pos+=2;
                 Event++;
@@ -364,6 +366,7 @@ bool File_SubRip::FileHeader_Begin()
             #else //WINDOWS
             Temp=Text_FromISO_8859_1(Text, Size);
             #endif //WINDOWS
+        Text_Replace_All(Temp, "\r\r\n", "\n"); // Text with CR LF converted again from LF to CR LF
         Text_Replace_All(Temp, "\r\n", "\n");
         Text_Replace_All(Temp, "\r", "\n");
         return SubRip_Events(Temp);
@@ -383,6 +386,13 @@ bool File_SubRip::FileHeader_Begin()
         {
             const auto& Event_Lines=List[Pos];
             int64u NewNumber=Event_Lines.empty()?0:Variant(Event_Lines[0]).To_int64u();
+            const bool HasTimes=Event_Lines.size()>1 && Event_Lines[1].size()>22 && Event_Lines[1][2]==':' && Event_Lines[1][5]==':' && Event_Lines[1].find(" --> ")!=string::npos;
+            if (!Pos && HasTimes && Event_Lines[0][0]>='0' && Event_Lines[0][0]<='9')
+            {
+                IsOk=(size_t)-1; // The first event is enough, other ones may have syntax errors
+                break;
+            }
+
             if (NewNumber==Number)
                 IsOk++;
             else
@@ -392,7 +402,7 @@ bool File_SubRip::FileHeader_Begin()
             }
             Number++;
 
-            if (Event_Lines.size()>1 && Event_Lines[1].size()>22 && Event_Lines[1][2]==':' && Event_Lines[1][5]==':' && Event_Lines[1].find(" --> ")!=string::npos)
+            if (HasTimes)
                 IsOk++;
             else
                 IsNok++;

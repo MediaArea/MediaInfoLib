@@ -1831,6 +1831,14 @@ void File_Mk::Streams_Finish()
         }
     }
 
+    //Internet media type
+    if (!Count_Get(Stream_Video) && Count_Get(Stream_Audio))
+    {
+        const Variant Format=Retrieve_Value(Stream_General, 0, General_Format);
+        if (Format=="Matroska" || Format=="WebM")
+            Fill(Stream_General, 0, General_InternetMediaType, Format=="WebM"?"audio/webm":"audio/matroska", Unlimited, true, true);
+    }
+
     //Purge what is not needed anymore
     if (!File_Name.empty()) //Only if this is not a buffer, with buffer we can have more data
         Stream.clear();

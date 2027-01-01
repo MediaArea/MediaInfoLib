@@ -857,7 +857,26 @@ size_t Reader_File::Format_Test_PerParser_Continue (MediaInfo_Internal* MI)
 
     //Is this file detected?
     if (!Status[File__Analyze::IsAccepted])
-        return 0;
+    {
+        if (Status[File__Analyze::IsFinished] || MI->IsTerminating() || MI->Config.RequestTerminate || !MI->Info)
+            return 0;
+
+        //The parser may wait for the end of the file before accepting it (e.g. a raw video stream with only one frame)
+        MI->Info->Open_Buffer_Finalize();
+        #if MEDIAINFO_DEMUX
+            if (MI->Config.Demux_EventWasSent)
+                return 2; //Must return immediately
+        #endif //MEDIAINFO_DEMUX
+        Status=MI->Info->Status;
+        if (!Status[File__Analyze::IsAccepted])
+        {
+            #if MEDIAINFO_TRACE
+                MI->Info->Details_Clear();
+            #endif //MEDIAINFO_TRACE
+            MI->Config.IsFinishing=false; //The next parser starts from the beginning of the file
+            return 0;
+        }
+    }
 
     MI->Open_Buffer_Finalize();
 

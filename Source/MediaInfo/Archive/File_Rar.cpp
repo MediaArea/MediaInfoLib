@@ -111,10 +111,28 @@ bool File_Rar::FileHeader_Begin()
      || Buffer[3]!=0x21
      || Buffer[4]!=0x1A
      || Buffer[5]!=0x07
-     || Buffer[6]!=0x00)
+     || Buffer[6]>0x01)
     {
         Reject("RAR");
         return false;
+    }
+
+    //RAR 5.0, the signature has 8 bytes and the blocks are different
+    if (Buffer[6]==0x01)
+    {
+        if (Buffer_Size<8)
+            return false; //Must wait for more data
+        if (Buffer[7]!=0x00)
+        {
+            Reject("RAR");
+            return false;
+        }
+
+        Accept("RAR");
+        Fill(Stream_General, 0, General_Format, "RAR");
+        Fill(Stream_General, 0, General_Format_Version, "Version 5");
+        Finish("RAR");
+        return true;
     }
 
     state=0;

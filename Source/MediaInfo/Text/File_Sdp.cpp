@@ -102,7 +102,7 @@ bool File_Sdp::Synchronize()
         if (Buffer_Current > Buffer_Size || Remaining <= 2) {
             if (i
                 && ((IsSub && Buffer_Current == Buffer_Size)
-                    || (File_Offset + Buffer_Offset < File_Size && File_Offset + Buffer_Size == File_Size))) {
+                    || ((Status[IsAccepted] || !(File_Offset + Buffer_Offset)) && File_Offset + Buffer_Offset < File_Size && File_Offset + Buffer_Size == File_Size))) { // Fewer packets than expected only if they are at the beginning, else it is only a few bytes looking like a packet
                 break;
             }
             return false; // Wait for more data

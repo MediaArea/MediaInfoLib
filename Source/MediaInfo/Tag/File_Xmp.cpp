@@ -31,6 +31,14 @@ using namespace std;
 namespace MediaInfoLib
 {
 
+//Root element: x:xmpmeta, x:xapmeta in the first versions, or with another prefix, e.g. xmp:xmpmeta written by Windows
+static bool IsMeta(const tfsxml_string& name)
+{
+    const string Name(name.buf, name.len);
+    const auto Local = Name.substr(Name.find(':') + 1); //Whole name if there is no prefix
+    return Local == "xmpmeta" || Local == "xapmeta";
+}
+
 #define NS(X) #X ":"
 
 #define XML_XMP_START \
@@ -38,43 +46,32 @@ namespace MediaInfoLib
         Reject("XMP"); \
         return false; \
     } \
-    Result = tfsxml_next(&p, &n); if (Result != 0) { \
-        Reject("XMP"); \
-        return false; \
-    } \
-    if (!tfsxml_strncmp_charp(n, "?xpacket begin=", 15)) { \
-        Result = tfsxml_enter(&p); if (Result > 0) { \
-            Reject("XMP"); \
-            return false; \
-        } \
-        Result = tfsxml_next(&p, &n); if (Result != 0) { \
-            Reject("XMP"); \
-            return false; \
-        } \
-    } \
-    if (!tfsxml_strcmp_charp(n, "x:xmpmeta")) { \
+    XML_XMP_NEXT \
+    const bool HasMeta = IsMeta(n); \
+    if (HasMeta) { \
         Result = tfsxml_enter(&p); if (Result != 0) { \
             Reject("XMP"); \
             return false; \
         } \
+        XML_XMP_NEXT \
+    } \
+    if ((HasMeta || IsSub) && !tfsxml_strcmp_charp(n, "rdf:RDF")) { /* x:xmpmeta is optional, but other formats also have rdf:RDF as root element */ \
+        Accept("XMP"); \
+
+#define XML_XMP_NEXT \
+    do { \
         Result = tfsxml_next(&p, &n); if (Result != 0) { \
             Reject("XMP"); \
             return false; \
         } \
-        if (!tfsxml_strcmp_charp(n, "rdf:RDF")) { \
-            Accept("XMP"); \
+    } while (n.len && (*n.buf == '?' || *n.buf == '!')); /* Packet wrapper, other processing instructions, comments */ \
 
 #define XML_XMP_END \
-        } \
-        else { \
-            Reject("XMP"); \
-            return false; \
-        } \
     } \
     else { \
-            Reject("XMP"); \
-            return false; \
-        } \
+        Reject("XMP"); \
+        return false; \
+    } \
 
 #define XML_ELEMENT_START \
     Result = tfsxml_enter(&p); \

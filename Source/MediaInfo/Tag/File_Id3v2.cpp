@@ -957,15 +957,34 @@ void File_Id3v2::APIC()
         Skip_B1(                                                "Zero");
     }
     Get_B1 (PictureType,                                        "Picture_type"); Element_Info1(Id3v2_PictureType(PictureType));
+    size_t Description_Size=SizeUpTo0();
+    bool Is2ByteZero=false;
+    if (Encoding==1 || Encoding==2)
+    {
+        //UTF-16, 2-byte zero (some writers use a 1-byte zero if the description is empty)
+        const int8u* const Data=Buffer+Buffer_Offset+(size_t)Element_Offset;
+        const size_t Data_Size=(size_t)(Element_Size-Element_Offset);
+        size_t Pos=0;
+        while (Pos+2<=Data_Size && (Data[Pos] || Data[Pos+1]))
+            Pos+=2;
+        if (Pos+2<=Data_Size && (Description_Size || !Pos || Encoding==2))
+        {
+            Description_Size=Pos;
+            Is2ByteZero=true;
+        }
+    }
     switch (Encoding)
     {
-        case 0 : Get_ISO_8859_1 (SizeUpTo0(), Description,      "Description"); break;
-        case 1 : Get_UTF16      (SizeUpTo0(), Description,      "Description"); break;
-        case 2 : Get_UTF16B     (SizeUpTo0(), Description,      "Description"); break;
-        case 3 : Get_UTF8       (SizeUpTo0(), Description,      "Description"); break;
-        default: Skip_XX        (SizeUpTo0(),                   "Description");
+        case 0 : Get_ISO_8859_1 (Description_Size, Description, "Description"); break;
+        case 1 : Get_UTF16      (Description_Size, Description, "Description"); break;
+        case 2 : Get_UTF16B     (Description_Size, Description, "Description"); break;
+        case 3 : Get_UTF8       (Description_Size, Description, "Description"); break;
+        default: Skip_XX        (Description_Size,              "Description");
     }
-    Skip_B1(                                                    "Zero");
+    if (Is2ByteZero)
+        Skip_B2(                                                "Zero");
+    else
+        Skip_B1(                                                "Zero");
 
     //Filling
     Fill_Name();

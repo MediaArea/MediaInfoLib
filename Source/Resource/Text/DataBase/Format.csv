@@ -20,19 +20,19 @@ HDS F4M;Flash Media Manifest;;M;HdsF4m;;f4m;
 HEIF;;;M;Mpeg4;;heif hif avci avcs heic heics avif avis vvic vvis;;
 HLS;;;M;Hls;;m3u8;;
 Google Video;;;M;Riff;Hack of AVI;gvi;video/vnd.avi;http://video.google.com/playerdownload.html;
-ICC;;;;Icc;;icc icm;;;
+ICC;;;;Icc;;icc icm;application/vnd.iccprofile;;
 ISM;Internet Streaming Media;;M;Ism;;ism;;;
 IVF;;;M;Ivf;;ivf;;;
 LXF;;;M;Lxf;;lxf;video/lxf;;
-Matroska;;;M;Mk;;mkv mk3d mka mks;;https://matroska.org/downloads/windows.html;
+Matroska;;;M;Mk;;mkv mk3d mka mks;video/matroska;https://matroska.org/downloads/windows.html;
 MMT/TLV;;;M;Tlv;MMT (MPEG Media Transport) over TLV, ARIB STD-B32/B60;mmts;;;
 TLV;;;M;Tlv;Type Length Value, ITU-R BT.1869, ARIB STD-B32;tlv;;;
 TMF;;;M;Tar;TiVo Media Format;tmf;;;
 TY;;;M;Ty;TiVo TY;ty ty+;;;
 Motion JPEG 2000;;;M;Mpeg4;;mj2 mjp2;video/mj2;;
-MPEG-PS;;;M;MpegPs;;mpeg mpg m2p vob vro pss evo;video/MP2P;;
+MPEG-PS;;;M;MpegPs;;mpeg mpg m2p vob vro pss evo aob;video/MP2P;;
 MPEG-TS;;;M;MpegTs;;ts m2t m2s m4t m4s tmf ts tp trp ty;video/MP2T;;
-MP4;;;M;Mpeg4;;mp4 m4v m4a m4b m4p m4r aax ismv isma ismt uvu 3gp 3gpp 3ga 3gpa 3g2 3gpp2 k3g cmfv cmfa cmft cmfm f4v f4p f4a f4b f4f;video/mp4;;
+MP4;;;M;Mpeg4;;mp4 m4v m4a m4b m4p m4r aax ismv isma ismt uvu 3gp 3gpp 3ga 3gpa 3g2 3gpp2 k3g cmfv cmfa cmft cmfm f4v f4p f4a f4b f4f cr3;video/mp4;;
 MTV;;;M;Other;Chinese hack of MPEG-1 layer 3;mtv;;http://en.wikipedia.org/wiki/Chinese_MP4/MTV_Player;
 MXF;;;M;Mxf;;mxf;application/mxf;;
 NSV;;;M;Nsv;Nullsoft Streaming Video;nsv;;http://winamp.com;
@@ -77,9 +77,9 @@ AAC;;;A;;Advanced Audio Codec;;;;Lossy
 AC-3;;;A;Ac3;Audio Coding 3;ac3;;https://en.wikipedia.org/wiki/AC3;Lossy
 AC-4;;;A;Ac4;Audio Coding 4;ac4;;;Lossy
 ADIF;;;A;Adif;Audio Data Interchange Format;;;;
-ADTS;;;A;Adts;Audio Data Transport Stream;aac aacp adts;;;
+ADTS;;;A;Adts;Audio Data Transport Stream;aac aacp adts;audio/aac;;
 ALS;;;A;Als;MPEG-4 Audio Lossless Coding;als;;http://www.nue.tu-berlin.de/forschung/projekte/lossless/mp4als.html#downloads;Lossless
-AMR;;;A;Amr;Adaptive Multi-Rate;amr;audio/AMR;http://www.apple.com/quicktime/download/standalone.html;
+AMR;;;A;Amr;Adaptive Multi-Rate;amr awb;audio/AMR;http://www.apple.com/quicktime/download/standalone.html;
 APAC;;;A;;Apple Positional Audio Codec;;;http://www.apple.com/;Lossy
 Atrac;;;A;;Adaptive Transform Acoustic Coding;;audio/ATRAC;;Lossy
 Atrac3;;;A;;Adaptive Transform Acoustic Coding 3;;audio/ATRAC3;;Lossy
@@ -100,7 +100,7 @@ DTS-HD;;;A;Dts;Digital Theater Systems;dts dtshd dtsma dtshdma;;;Lossy
 DTS-UHD;;;A;Dts;;dtsx;;;
 E-AC-3;;;A;Ac3;Enhanced AC-3;dd+ ec3 eac3;audio/eac3;https://en.wikipedia.org/wiki/Dolby_Digital_Plus;Lossy
 Extended Module;;;A;Xm;;xm;;;
-FLAC;;;A;Flac;Free Lossless Audio Codec;fla flac;audio/x-flac;https://xiph.org/flac/;Lossless
+FLAC;;;A;Flac;Free Lossless Audio Codec;fla flac;audio/flac;https://xiph.org/flac/;Lossless
 G.719;;;A;;;;audio/G719;;Lossy
 G.722;;;A;;;;audio/G722;;Lossy
 G.722.1;;;A;;;;audio/G7221;;Lossy
@@ -135,7 +135,7 @@ TwinVQ;;;A;TwinVQ;Transform domain Weighted INterleave Vector Quantization;vqf;;
 Vorbis;;;A;;;;audio/vorbis;http://www.vorbis.com/;Lossy
 Wave;;;A;Riff;;act at3 at9 bw64 wav;audio/vnd.wave;;
 Wave64;;;A;Riff;;w64;;;
-WavPack;;;A;Wvpk;;wv wvc;;http://www.wavpack.com;
+WavPack;;;A;Wvpk;;wv wvc;audio/x-wavpack;http://www.wavpack.com;
 Amiga Icon;;;I;AmigaIcon;Amiga Workbench Icon;info;image/x-amiga-icon;;Lossless
 APNG;;;I;Png;Animated Portable Network Graphic;apng png pns;image/apng;http://www.w3.org/TR/png/;Lossless
 Arri Raw;;;I;Arri Raw;;ari;;;
@@ -144,8 +144,8 @@ Bitmap;;;I;Bmp;;bmp bms;image/bmp;;Lossless
 BPG;;;I;Bpg;Better Portable Graphics;bpg;image/bpg;http://bellard.org/bpg/;
 DDS;;;I;Dds;DirectDraw Surface;dds;;;
 DNG;;;I;Tiff;Digital Negative;dng;image/x-adobe-dng;http://www.adobe.com/;
-DPX;;;I;Dpx;;dpx cin;;;Lossless
-EXR;;;I;Exr;;exr;;;Lossless
+DPX;;;I;Dpx;;dpx cin;image/dpx;;Lossless
+EXR;;;I;Exr;;exr;image/x-exr;;Lossless
 DIB;;;I;Riff;RIFF Device Independent Bitmap;;;;Lossless
 GIF;;;I;Gif;Graphics Interchange Format;gif gis;image/gif;;Lossless
 ICO;;;I;Ico;;ico;image/vnd.microsoft.icon;;Lossless
@@ -163,34 +163,35 @@ PNG;;;I;Png;Portable Network Graphic;png pns;image/png;http://www.w3.org/TR/png/
 PSD;;;I;Psd;Photoshop File Format;psd;image/psd;http://www.adobe.com/;Lossless
 RIFF Palette;;;I;Riff;RIFF Palette;;;;
 RLE;;;I;;Run-length encoding;rle;;;
-TIFF;;;I;Tiff;Tag Image File Format;3fr arw btf cr2 dcr erf exif kdc mef mos nef nrw pef sr2 srf srw tf8 tiff tif;image/tiff;;
+TIFF;;;I;Tiff;Tag Image File Format;3fr arw btf cr2 dcr erf exif iiq kdc mef mos nef nrw pef sr2 srf srw tf8 tiff tif;image/tiff;;
 TGA;;;I;Tga;;tga;image/tga;;
 7-Zip;;;C;7z;;7z;;http://7-zip.org;
 ACE;;;C;Ace;;ace;;http://winace.com;
 ELF;;;C;Elf;;so;;;
+GZip;;;C;Gzip;;gz;application/gzip;;
 ISO 9660;;;C;Iso9660;;iso;;;
 Mach-O;;;C;MachO;;o dylib kext;;;
 Mach-O Universal;;;C;MachO;;o dylib kext;;;
 MZ;;;C;Mz;;exe dll efi;;;
 RAR;;;C;Rar;From Rarlabs;rar;application/x-rar-compressed;http://rarlabs.com;
 TAR;;;C;Tar;;tar;;
-ZIP;;;C;Zip;;zip docx odt xlsx ods;application/zip;http://winzip.com;
+ZIP;;;C;Zip;;zip docx eip key numbers odp ods odt pages pptx xlsx;application/zip;http://winzip.com;
 Adobe encore DVD;;;T;Other;;txt;;http://www.adobe.fr/products/encore/;Lossless
 AQTitle;;;T;Other;;aqt;;http://www.volny.cz/aberka/czech/aqt.html;Lossless
-ASS;;;T;Other;;ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
+ASS;;;T;Other;;ass ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
 Captions 32;;;T;Other;;txt;;;Lossless
 Captions Inc;;;T;Other;;txt;;;Lossless
 CPC Captioning;;;T;Other;;txt;;http://www.cpcweb.com/Captioning/cap_software.htm;Lossless
 Cheeta;;;T;Other;;asc;;;Lossless
 N19;;;T;N19;;stl;;;Lossless
 PAC;;;T;PAC;;pac fpc;;;
-PDF;;;T;PDF;;pdf;;;
+PDF;;;T;PDF;;pdf;application/pdf;;
 SAMI;;;T;Sami;;smi sami;;;Lossless
 SCC;;;T;SCC;;scc sc2;;;Lossless
 SubRip;;;T;SubRip;;srt;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
-TTML;;;T;TTML;Timed Text Markup Language;dfxp ttml imsc imscr;;https://en.wikipedia.org/wiki/Timed_Text_Markup_Language;Lossless
+TTML;;;T;TTML;Timed Text Markup Language;dfxp ttml imsc imscr;application/ttml+xml;https://en.wikipedia.org/wiki/Timed_Text_Markup_Language;Lossless
 SSA;;;T;Other;;ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
-WebVTT;;;T;WebVTT;;vtt;;;Lossless
+WebVTT;;;T;WebVTT;;vtt;text/vtt;;Lossless
 Blender;;;O;Other;;blenders;;http://www.blender3d.com;
 AutoCAD;;;O;Other;;;;http://www.autodesk.com;
 PlayLater Video;;;V;Other;;;;http://www.playon.tv/playlater;
