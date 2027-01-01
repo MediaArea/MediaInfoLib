@@ -663,6 +663,9 @@ private :
         int64u                  ctts_SampleCount;
         bool                    ctts_HasOffset;
         int64u                  tfdt_First; //Decoding time of the first sample of a fragmented file
+        int64u                  tfdt_Last; //Decoding time of the first sample of the last fragment
+        int64u                  tfdt_Last_Duration; //Sum of the sample durations before the last fragment
+        int64u                  tfdt_Duration; //Duration before the last fragment, from the decoding times as fragments may overlap or have a gap between them
         int64u                  stsz_Sample_Size;
         int64u                  stsz_Sample_Multiplier;
         int64u                  stsz_SamplesPerPacket; //stsz_Sample_Multiplier is the size of a packet if more than 1
@@ -803,6 +806,9 @@ private :
             ctts_SampleCount=0;
             ctts_HasOffset=false;
             tfdt_First=0;
+            tfdt_Last=0;
+            tfdt_Last_Duration=0;
+            tfdt_Duration=0;
             mdhd_TimeScale=0;
             mdhd_Duration=0;
             stts_Min=(int32u)-1;

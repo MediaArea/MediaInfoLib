@@ -4800,8 +4800,17 @@ void File_Mpeg4::moof_traf_tfdt()
     }
 
     FILLING_BEGIN();
-        if (Stream!=Streams.end() && !Stream->second.stts_FrameCount)
-            Stream->second.tfdt_First=baseMediaDecodeTime;
+        if (Stream==Streams.end())
+            return;
+        auto& Stream_Item=Stream->second;
+        if (!Stream_Item.stts_FrameCount)
+            Stream_Item.tfdt_First=baseMediaDecodeTime;
+        else if (baseMediaDecodeTime>Stream_Item.tfdt_Last)
+            Stream_Item.tfdt_Duration+=baseMediaDecodeTime-Stream_Item.tfdt_Last;
+        else //Times restart
+            Stream_Item.tfdt_Duration+=Stream_Item.stts_Duration-Stream_Item.tfdt_Last_Duration;
+        Stream_Item.tfdt_Last=baseMediaDecodeTime;
+        Stream_Item.tfdt_Last_Duration=Stream_Item.stts_Duration;
     FILLING_END();
 }
 

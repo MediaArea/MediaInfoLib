@@ -879,7 +879,7 @@ void File_Mpeg4::Streams_Finish()
         if (IsFragmented)
         {
             if (Temp->second.mdhd_TimeScale)
-                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), (Variant(Temp->second.stts_Duration)*1000/Temp->second.mdhd_TimeScale).WithDecimals(0), true);
+                Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Duration), (Variant(Temp->second.tfdt_Duration+(Temp->second.stts_Duration-Temp->second.tfdt_Last_Duration))*1000/Temp->second.mdhd_TimeScale).WithDecimals(0), true); //Until the end of the last fragment
             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_FrameCount), Temp->second.stts_FrameCount, 10, true);
             if (Temp->second.StreamKind==Stream_Text && Retrieve_Value(Stream_Text, StreamPos_Last, Text_Format)=="Timed Text")
                 Fill(Stream_Text, StreamPos_Last, Text_Events_Total, Temp->second.stsz_MoreThan2_Count, 10, true);
