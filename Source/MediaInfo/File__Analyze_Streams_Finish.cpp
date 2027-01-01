@@ -348,6 +348,8 @@ static const char* Model_Replace_Canon = // Based on https://en.wikipedia.org/wi
     "EOS 770D;EOS 77D\n"
     "EOS 8000D;EOS 760D\n"
     "EOS 9000D;EOS 77D\n"
+    "EOS DIGITAL REBEL XS;EOS 1000D\n"
+    "EOS DIGITAL REBEL XSI;EOS 450D\n"
     "EOS DIGITAL REBEL XT;EOS 350D\n"
     "EOS DIGITAL REBEL XTI;EOS 400D\n"
     "EOS DIGITAL REBEL;EOS 300D\n"
