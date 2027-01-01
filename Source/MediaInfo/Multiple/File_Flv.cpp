@@ -679,6 +679,7 @@ void File_Flv::Streams_Finish()
     if (Stream[Stream_Video].Parser!=NULL)
     {
         File__Analyze::Finish(Stream[Stream_Video].Parser);
+        FrameRate_Adapt(0, Stream[Stream_Video]);
         Merge(*Stream[Stream_Video].Parser, Stream_Video, 0, 0);
 
         //Video and Text are together, e.g. captions in the video stream
@@ -729,6 +730,8 @@ void File_Flv::Streams_Finish()
         if (Track.Parser)
         {
             File__Analyze::Finish(Track.Parser);
+            if (StreamKind==Stream_Video)
+                FrameRate_Adapt(Track.StreamPos, Track);
             Merge(*Track.Parser, StreamKind, 0, Track.StreamPos);
         }
     }
@@ -831,6 +834,20 @@ void File_Flv::FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& Frame
     }
     else
         Fill(Stream_Video, StreamPos, Video_FrameRate_Mode, "VFR");
+}
+
+//---------------------------------------------------------------------------
+// With a few frames, the time stamps (in milliseconds) are less precise than the frame rate of the video stream
+void File_Flv::FrameRate_Adapt(size_t StreamPos, const stream& Item)
+{
+    if (Item.FrameTimes.size()<2 || Item.FrameTimes.size()>30 || Retrieve_Value(Stream_Video, StreamPos, Video_FrameRate_Mode)!="CFR")
+        return;
+    const float64 FrameRate=Item.Parser->Retrieve_Value(Stream_Video, 0, Video_FrameRate).To_float64();
+    if (!FrameRate)
+        return;
+    const float64 Difference=(float64)(Item.FrameTimes.back()-Item.FrameTimes.front())-(Item.FrameTimes.size()-1)*1000/FrameRate;
+    if (Difference>=-1 && Difference<=1)
+        Fill(Stream_Video, StreamPos, Video_FrameRate, FrameRate, 3, true);
 }
 
 //---------------------------------------------------------------------------

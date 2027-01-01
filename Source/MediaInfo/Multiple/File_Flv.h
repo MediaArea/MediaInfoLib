@@ -123,6 +123,7 @@ private :
     void Synched_Force();
     void FrameTime_Add(stream& Item);
     void FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& FrameTimes);
+    void FrameRate_Adapt(size_t StreamPos, const stream& Item);
     void Streams_Finish_PerStream(stream_t StreamKind, size_t StreamPos, stream& Item);
     void FourCc_Fill(stream_t StreamKind, size_t StreamPos, int32u FourCc);
 
