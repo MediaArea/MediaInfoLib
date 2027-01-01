@@ -1280,6 +1280,8 @@ void File_Wm::Header_ExtendedContentDescription()
                 Fill(Stream_General, 0, General_EncodedBy, Value);
             else if (Name=="WM/EncoderSettings")
                 Fill(Stream_General, 0, General_Encoded_Library_Settings, Value);
+            else if (Name=="WM/EncodingSettings")
+                Fill(Stream_General, 0, Value.rfind("Lavf", 0)?General_Encoded_Library_Settings:General_Encoded_Application, Value); //FFmpeg has its name there
             else if (Name=="WM/EncodingTime")
             {
                  string Encoded_Date_New=To_Text_Date((int64s)(Value_Int64/10000000)-11644473600LL);
