@@ -1647,6 +1647,13 @@ void File_Mk::Streams_Finish()
             }
         }
 
+        //Values of the container, if they are not in the stream
+        if (StreamKind_Last==Stream_Video)
+        {
+            if (Temp->second.FlagInterlaced && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_ScanType))
+                Fill(Stream_Video, StreamPos_Last, Video_ScanType, Temp->second.FlagInterlaced==1?"Interlaced":"Progressive");
+        }
+
         //BlockAdditions
         for (auto Add=Temp->second.BlockAdditions.begin(); Add!=Temp->second.BlockAdditions.end(); ++Add)
         {
@@ -5589,6 +5596,21 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_PixelWidth()
             parser->Width=UInteger;
         }
         #endif
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Segment_Tracks_TrackEntry_Video_FlagInterlaced()
+{
+    //Parsing
+    int64u UInteger=UInteger_Get();
+
+    //Filling
+    FILLING_BEGIN();
+        if (Segment_Info_Count>1)
+            return; //First element has the priority
+        if (UInteger==1 || UInteger==2)
+            Stream[TrackNumber].FlagInterlaced=(int8u)UInteger;
     FILLING_END();
 }
 

@@ -206,7 +206,7 @@ private :
     void Segment_Tracks_TrackEntry_TrackTranslate_TrackTranslateCodec(){UInteger_Info();};
     void Segment_Tracks_TrackEntry_TrackTranslate_TrackTranslateTrackID(){Skip_XX(Element_Size, "Data");};
     void Segment_Tracks_TrackEntry_Video();
-    void Segment_Tracks_TrackEntry_Video_FlagInterlaced(){UInteger_Info();};
+    void Segment_Tracks_TrackEntry_Video_FlagInterlaced();
     void Segment_Tracks_TrackEntry_Video_FieldOrder();
     void Segment_Tracks_TrackEntry_Video_StereoMode();
     void Segment_Tracks_TrackEntry_Video_AlphaMode(){UInteger_Info();};
@@ -408,6 +408,7 @@ private :
         int64u                  TrackDefaultDuration;
         std::map<int64u, int64u> Segment_Cluster_BlockGroup_BlockDuration_Counts;
         int32u                  UncompressedFourCC{}; //Only used by V_UNCOMPRESSED
+        int8u                   FlagInterlaced{}; //0=undetermined, 1=interlaced, 2=progressive
         int64u                  PixelCropBottom;
         int64u                  PixelCropLeft;
         int64u                  PixelCropRight;
