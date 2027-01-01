@@ -357,7 +357,7 @@ bool File__Tags_Helper::Synched_Test()
                 Parser_Buffer_Size=ApeTagItems_Size;
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 #ifdef MEDIAINFO_APETAG_YES
                     Parser=new File_ApeTag;
@@ -403,7 +403,7 @@ bool File__Tags_Helper::Synched_Test()
                 }
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 #ifdef MEDIAINFO_ID3V2_YES
                     Parser=new File_Id3v2;
@@ -463,7 +463,7 @@ bool File__Tags_Helper::Synched_Test()
                 }
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 #ifdef MEDIAINFO_APETAG_YES
                     Parser=new File_ApeTag;
@@ -504,7 +504,7 @@ bool File__Tags_Helper::Synched_Test()
                     return false;
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 Parser_Format=File__Analyze::Tags_Lyrics3;
                 if (Pos2!=std::string::npos)
