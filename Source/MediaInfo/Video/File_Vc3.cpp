@@ -444,6 +444,7 @@ File_Vc3::File_Vc3()
 {
     //Configuration
     ParserName="VC-3";
+    PacketMustAlwaysBeComplete=false;
 
     //In
     Frame_Count_Valid=0;
@@ -651,10 +652,10 @@ void File_Vc3::Read_Buffer_Unsynched()
 bool File_Vc3::Header_Begin()
 {
     //Handling of the extra 4 bytes in a MOV container having 2 frames in a sample
-    if (IsSub && Buffer_Offset+4==Buffer_Size)
+    if (IsSub && Buffer_Offset+4==Buffer_Size && !Packet_RemainingSize)
     {
         int32u FrameSize=BigEndian2int32u(Buffer+Buffer_Offset);
-        if (FrameSize && (Buffer_Offset%FrameSize)==0)
+        if (FrameSize && ((File_Offset+Buffer_Offset-Packet_Offset)%FrameSize)==0)
         {
             Skip_B4(                                                "Frame size?");
             Buffer_Offset+=4;
@@ -683,6 +684,7 @@ bool File_Vc3::Header_Begin()
         if (!Status[IsFilled] && Frame_Count>=Frame_Count_Valid)
             Fill("VC-3");
         Buffer_Offset=Buffer_Size;
+        Packet_Skip();
         return false;
     }
 
@@ -706,8 +708,9 @@ void File_Vc3::Header_Parse()
             Reject();
             return;
         }
-        Size=Buffer_Size; //Hoping that the packet is complete. TODO: add a flag in the container parser saying if the packet is complete
+        Size=(size_t)(Buffer_Size+Packet_RemainingSize); //Hoping that the packet is complete. TODO: add a flag in the container parser saying if the packet is complete
     }
+    DataMustAlwaysBeComplete=!Packet_RemainingSize; //Only the header is parsed
     Header_Fill_Size(Size);
 }
 
@@ -739,12 +742,17 @@ void File_Vc3::Data_Parse()
         Skip_XX( 3,                                             "Reserved");
         MacroblockScanIndices();
         Element_End0();
+        if (Element_Size<Packet_Element_Size_Get())
+            Skip_XX(Packet_Element_Size_Get()-Element_Offset,   "Data");
+        else
+        {
         Element_Begin1("Payload");
         Skip_XX(Element_Size-Element_Offset-4,                  "Data");
         Element_End0();
         Element_Begin1("EOF");
         Skip_B4(                                                CRCF?"CRC":"Signature");
         Element_End0();
+        }
     }
     else
     {
@@ -754,6 +762,8 @@ void File_Vc3::Data_Parse()
     }
 
     FILLING_BEGIN();
+        const int64u Packet_BufferSize=Buffer_Size+Packet_RemainingSize;
+        const int64u FrameSize=Packet_Element_Size_Get();
         Frame_Count++;
         Frame_Count_InThisBlock++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
@@ -766,7 +776,7 @@ void File_Vc3::Data_Parse()
         else if (FrameInfo.DUR!=(int64u)-1)
         {
             if (Frame_Count_InThisBlock==1)
-                FrameInfo.DUR/=Buffer_Size/Element_Size;
+                FrameInfo.DUR/=Packet_BufferSize/FrameSize;
             FrameInfo.PTS=FrameInfo.DTS+=FrameInfo.DUR;
         }
         else
@@ -775,7 +785,7 @@ void File_Vc3::Data_Parse()
         }
         if (!Status[IsAccepted])
             Accept("VC-3");
-        if (!Status[IsFilled] && Frame_Count>=Frame_Count_Valid && Buffer_Offset+Element_Size>=Buffer_Size)
+        if (!Status[IsFilled] && Frame_Count>=Frame_Count_Valid && Buffer_Offset+FrameSize>=Packet_BufferSize)
         {
             Fill("VC-3");
 
