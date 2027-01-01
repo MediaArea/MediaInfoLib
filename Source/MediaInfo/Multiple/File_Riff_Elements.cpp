@@ -432,7 +432,9 @@ namespace Elements
     const int32u MTrk=0x4D54726B;
     const int32u PAL_=0x50414C20;
     const int32u QLCM=0x514C434D;
+    const int32u QLCM_data=0x64617461;
     const int32u QLCM_fmt_=0x666D7420;
+    const int32u QLCM_vrat=0x76726174;
     const int32u rcrd=0x72637264;
     const int32u rcrd_desc=0x64657363;
     const int32u rcrd_fld_=0x666C6420;
@@ -637,7 +639,9 @@ void File_Riff::Data_Parse()
     LIST_SKIP(PAL_)
     LIST(QLCM)
         ATOM_BEGIN
+        ATOM_PARTIAL(QLCM_data)
         ATOM(QLCM_fmt_)
+        ATOM(QLCM_vrat)
         ATOM_END
     #if defined(MEDIAINFO_GXF_YES)
     LIST(rcrd)
@@ -3500,19 +3504,17 @@ void File_Riff::QLCM_fmt_()
     Get_L2 (sample_size,                                        "sample-size");
     Element_Begin1("rate-map-table");
         Get_L4 (num_rates,                                      "num-rates");
-        Loop_CheckValue(num_rates, 4, "num-rates");
-        for (int32u rate=0; rate<num_rates; rate++)
+        for (int8u rate=0; rate<8; rate++) //Always 8 entries, the last ones may be not used
         {
-            Skip_L2(                                            "rate-size");
-            Skip_L2(                                            "rate-octet");
+            Skip_L1(                                            "rate-size");
+            Skip_L1(                                            "rate-octet");
         }
     Element_End0();
     Skip_L4(                                                    "Reserved");
     Skip_L4(                                                    "Reserved");
     Skip_L4(                                                    "Reserved");
     Skip_L4(                                                    "Reserved");
-    if (Element_Offset<Element_Size)
-        Skip_L4(                                                "Reserved"); //Some files don't have the 5th reserved dword
+    Skip_L4(                                                    "Reserved");
 
     FILLING_BEGIN_PRECISE();
         Stream_Prepare (Stream_Audio);
@@ -3528,6 +3530,46 @@ void File_Riff::QLCM_fmt_()
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, sampling_rate);
         Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, sample_size);
         Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 1);
+        Fill(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame, block_size);
+    FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::QLCM_data()
+{
+    Element_Name("Data");
+
+    if (Count_Get(Stream_Audio) && Buffer_DataToParse_End<=File_Size) //Else truncated file
+        Fill(Stream_Audio, 0, Audio_StreamSize, Buffer_DataToParse_End?(Buffer_DataToParse_End-Buffer_DataToParse_Begin):(Element_TotalSize_Get()-Alignement_ExtraByte), 10, true);
+    Skip_XX(Element_TotalSize_Get(),                            "Data");
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::QLCM_vrat()
+{
+    Element_Name("Variable rate");
+
+    //Parsing
+    int32u var_rate_flag, size_in_packets;
+    Get_L4 (var_rate_flag,                                      "var-rate-flag");
+    Get_L4 (size_in_packets,                                    "size-in-packets");
+
+    FILLING_BEGIN();
+        if (!Count_Get(Stream_Audio))
+            return;
+        if (var_rate_flag)
+        {
+            Fill(Stream_Audio, 0, Audio_BitRate_Mode, "VBR");
+            Fill(Stream_Audio, 0, Audio_BitRate_Nominal, Retrieve_Value(Stream_Audio, 0, Audio_BitRate));
+            Clear(Stream_Audio, 0, Audio_BitRate);
+        }
+        const int64u SamplesPerFrame=Retrieve_Value(Stream_Audio, 0, Audio_SamplesPerFrame).To_int64u();
+        const int64u SamplingRate=Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int64u();
+        if (size_in_packets && SamplesPerFrame && SamplingRate)
+        {
+            Fill(Stream_Audio, 0, Audio_FrameCount, size_in_packets);
+            Fill(Stream_Audio, 0, Audio_Duration, size_in_packets*SamplesPerFrame*1000/SamplingRate);
+        }
     FILLING_END();
 }
 

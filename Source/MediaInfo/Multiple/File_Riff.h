@@ -316,7 +316,9 @@ private :
     void MTrk ();
     void PAL_ ();
     void QLCM ();
+    void QLCM_data ();
     void QLCM_fmt_ ();
+    void QLCM_vrat ();
     #if defined(MEDIAINFO_GXF_YES)
     void rcrd ();
     void rcrd_desc ();
