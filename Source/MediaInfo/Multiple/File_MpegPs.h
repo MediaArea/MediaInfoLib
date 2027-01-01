@@ -240,6 +240,14 @@ private :
         size_t         ClockRestart_Count{};
         int64u         ClockRestart_Offset{}; //Added to the time stamps after a clock restart, for having them following the ones before
 
+        struct frame_time
+        {
+            int64u TimeStamp; //In nanoseconds
+            int64u Frame_Count; //Before it
+        };
+        std::vector<frame_time> FrameTimes; //Of the first PES with a time stamp
+        float64 FrameRate_FromFrameTimes() const;
+
         void Streams_Update()
         {
              for (size_t Pos = 0; Pos<Parsers.size(); Pos++)

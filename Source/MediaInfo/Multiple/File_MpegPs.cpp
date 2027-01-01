@@ -105,6 +105,7 @@
     #include "ZenLib/File.h"
 #endif
 #include <algorithm>
+#include <cmath>
 #if MEDIAINFO_EVENTS
     #include "MediaInfo/MediaInfo_Events_Internal.h"
 #endif //MEDIAINFO_EVENTS
@@ -451,6 +452,26 @@ void File_MpegPs::Streams_Fill_PerStream(size_t StreamID, ps_stream &Temp, kindo
 }
 
 //---------------------------------------------------------------------------
+float64 File_MpegPs::ps_stream::FrameRate_FromFrameTimes() const
+{
+    //Without the first one, the parser may know that there is a frame only with the start of the next one
+    if (FrameTimes.size()<8)
+        return 0;
+    const auto& First=FrameTimes[1];
+    const auto& Last=FrameTimes.back();
+    if (Last.Frame_Count<=First.Frame_Count || Last.TimeStamp<=First.TimeStamp)
+        return 0;
+    const float64 Interval=((float64)(Last.TimeStamp-First.TimeStamp))/(Last.Frame_Count-First.Frame_Count);
+    for (size_t Pos=2; Pos<FrameTimes.size(); Pos++)
+    {
+        const float64 Expected=First.TimeStamp+(FrameTimes[Pos].Frame_Count-First.Frame_Count)*Interval;
+        if (std::fabs(FrameTimes[Pos].TimeStamp-Expected)>1000000) //1 ms, they may be rounded
+            return 0; //Not constant
+    }
+    return 1000000000/Interval;
+}
+
+//---------------------------------------------------------------------------
 void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t Count, size_t StreamPos_Begin)
 {
     const bool IsAppended=StreamPos_Begin==(size_t)-1; //Else inserted after the streams of this stream
@@ -474,6 +495,12 @@ void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Tem
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Format), Mpeg_Psi_stream_type_Format(Temp.stream_type, 0x0000));
         if (Retrieve_IsEmpty(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Codec)) && Temp.stream_type!=0)
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Codec), Mpeg_Psi_stream_type_Codec(Temp.stream_type, 0x0000));
+        if (StreamKind_Last==Stream_Video && Retrieve_IsEmpty(Stream_Video, StreamPos, Video_FrameRate) && Retrieve_Value(Stream_Video, StreamPos, Video_ScanType_StoreMethod)!="SeparatedFields")
+        {
+            const auto FrameRate=Temp.FrameRate_FromFrameTimes();
+            if (FrameRate)
+                Fill(Stream_Video, StreamPos, Video_FrameRate, FrameRate);
+        }
 
         if (Temp.TimeStamp_Start.PTS.TimeStamp!=(int64u)-1)
         {
@@ -3858,7 +3885,10 @@ void File_MpegPs::video_stream()
     #if MEDIAINFO_EVENTS
         StreamIDs[StreamIDs_Size-1]=Element_Code;
     #endif //MEDIAINFO_EVENTS
-    xxx_stream_Parse(Streams[stream_id], video_stream_Count);
+    auto& Stream_Item=Streams[stream_id];
+    if (Searching_TimeStamp_Start && FrameInfo.DTS!=(int64u)-1 && Stream_Item.FrameTimes.size()<64 && Stream_Item.Parsers.size()==1 && Stream_Item.Parsers[0] && !Stream_Item.Parsers[0]->Status[IsFinished])
+        Stream_Item.FrameTimes.push_back({FrameInfo.DTS, Stream_Item.Parsers[0]->Frame_Count});
+    xxx_stream_Parse(Stream_Item, video_stream_Count);
     #if MEDIAINFO_DEMUX
         if (Config->Demux_EventWasSent)
         {
