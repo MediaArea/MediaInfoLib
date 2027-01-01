@@ -2534,6 +2534,14 @@ void File_Mpeg4::JpegXL_Finish()
     }
     #endif
 
+    //Codestream not readable, or only the tags of the file
+    if (!Count_Get(Stream_Video)) {
+        if (!Count_Get(Stream_Image))
+            Stream_Prepare(Stream_Image);
+        if (Retrieve_IsEmpty(Stream_Image, 0, Image_Format))
+            Fill(Stream_Image, 0, Image_Format, "JPEG XL");
+    }
+
     if (JpegXL_Level) {
         for (const auto StreamKind : { Stream_Image, Stream_Video })
             if (Count_Get(StreamKind)) {
