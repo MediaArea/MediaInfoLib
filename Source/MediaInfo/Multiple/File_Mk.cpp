@@ -5109,8 +5109,8 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_vids()
             }
             Fill(Stream_Video, StreamPos_Last, Video_Width, Width, 10, true);
             Fill(Stream_Video, StreamPos_Last, Video_Height, Height, 10, true);
-            if (Resolution==32 && Compression==0x74736363) //tscc
-                Fill(StreamKind_Last, StreamPos_Last, "BitDepth", 8);
+            if (!Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_BitDepth))
+                ; //The format has only one bit depth
             else if (Compression==0x44495633) //DIV3
                 Fill(StreamKind_Last, StreamPos_Last, "BitDepth", 8);
             else if (Compression==0x44585342) //DXSB
@@ -5120,15 +5120,16 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate_vids()
             else if (Compression==0x00000000 //RGB
                   || MediaInfoLib::Config.CodecID_Get(StreamKind_Last, InfoCodecID_Format_Riff, To_Text_CC4(Compression), InfoCodecID_ColorSpace).find("RGB")!=std::string::npos) //RGB codecs
             {
-                if (Resolution==32)
+                const Variant Format=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Format);
+                if (Resolution==32 && (Format=="RGB" || Format=="RLE" || Format=="PNG")) //4th byte is not used by other formats
                 {
-                    if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))=="RGB") //Not RLE or PNG
+                    if (Format=="RGB") //Not RLE or PNG
                         Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "RGBA", Unlimited, true, true);
                     Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGBA", Unlimited, true, true);
                     Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution/4); //With Alpha
                 }
                 else
-                    Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution<=16?8:(Resolution/3)); //indexed or normal
+                    Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution>=15 && Resolution<=30?(Resolution/3):8); //normal or indexed
             }
             else if (Compression==0x56503632 //VP62
                   || MediaInfoLib::Config.CodecID_Get(StreamKind_Last, InfoCodecID_Format_Riff, To_Text_CC4(Compression), InfoCodecID_Format)=="H.263" //H.263

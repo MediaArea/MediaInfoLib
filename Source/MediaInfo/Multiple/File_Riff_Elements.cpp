@@ -1981,22 +1981,21 @@ void File_Riff::AVI__hdlr_strl_strf_vids()
     Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Codec_CC), To_Text_CC4(Compression).c_str()); //FormatTag
     Fill(StreamKind_Last, StreamPos_Last, "Width", Width, 10, true);
     Fill(StreamKind_Last, StreamPos_Last, "Height", Height>=0x80000000?(-((int32s)Height)):Height, 10, true); // AVI can use negative height for raw to signal that it's coded top-down, not bottom-up
-    if (Resolution==32 && Compression==0x74736363) //tscc
-        Fill(StreamKind_Last, StreamPos_Last, "BitDepth", 8);
+    if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth)))
+        ; //The format has only one bit depth
     else if (Compression==0x44495633) //DIV3
         Fill(StreamKind_Last, StreamPos_Last, "BitDepth", 8);
-    else if (MediaInfoLib::Config.CodecID_Get(StreamKind_Last, InfoCodecID_Format_Riff, To_Text_CC4(Compression)).find("Canopus")!=std::string::npos) //Canopus codecs
-        Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution/3);
-        else if (Compression==0x44585342) //DXSB
+    else if (Compression==0x44585342) //DXSB
         Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution);
     else if (MediaInfoLib::Config.CodecID_Get(StreamKind_Last, InfoCodecID_Format_Riff, To_Text_CC4(Compression), InfoCodecID_ColorSpace).find("RGBA")!=std::string::npos) //RGB codecs
         Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution/4);
     else if (Compression==0x00000000 //RGB
             || MediaInfoLib::Config.CodecID_Get(StreamKind_Last, InfoCodecID_Format_Riff, To_Text_CC4(Compression), InfoCodecID_ColorSpace).find("RGB")!=std::string::npos) //RGB codecs
     {
-        if (Resolution==32)
+        const Variant Format=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format));
+        if (Resolution==32 && (Format=="RGB" || Format=="RLE" || Format=="PNG")) //4th byte is not used by other formats
         {
-            if (Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format))=="RGB") //Not RLE or PNG
+            if (Format=="RGB") //Not RLE or PNG
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "RGBA", Unlimited, true, true);
             if (StreamKind_Last==Stream_Video)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGBA", Unlimited, true, true);
@@ -2006,7 +2005,7 @@ void File_Riff::AVI__hdlr_strl_strf_vids()
         {
             if (StreamKind_Last==Stream_Video)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, "RGB", Unlimited, true, true);
-            Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution<=16?8:(Resolution/3)); //indexed or normal
+            Fill(StreamKind_Last, StreamPos_Last, "BitDepth", Resolution>=15 && Resolution<=30?(Resolution/3):8); //normal or indexed
         }
     }
     else if (Compression==0x56503632 //VP62
