@@ -104,6 +104,7 @@ File_Apv::File_Apv()
 {
     StreamSource = IsStream;
     FrameIsAlwaysComplete = false;
+    PacketMustAlwaysBeComplete = false;
 }
 
 //---------------------------------------------------------------------------
@@ -247,9 +248,9 @@ void File_Apv::Header_Parse()
     case 2: {
         Get_B4 (au_size,                                        "au_size");
         FILLING_BEGIN();
+            DataMustAlwaysBeComplete = false; // Before the check of the size, a frame may be bigger than the maximum size of the buffer
             Header_Fill_Size(Element_Offset + au_size);
             Header_Fill_Code(0, "raw_bitstream_access_unit");
-            DataMustAlwaysBeComplete = false;
         FILLING_END();
         break;
     }
@@ -267,9 +268,9 @@ void File_Apv::Header_Parse()
             break;
         }
         FILLING_BEGIN();
+            DataMustAlwaysBeComplete = false;
             Header_Fill_Size(au_size);
             Header_Fill_Code(0, "access_unit");
-            DataMustAlwaysBeComplete = false;
         FILLING_END();
         break;
     }
@@ -283,8 +284,6 @@ void File_Apv::Header_Parse()
             Skip_B1(                                            "reserved_zero_8bits");
         Element_End0();
         FILLING_BEGIN();
-            Header_Fill_Size(4 + pbu_size);
-            Header_Fill_Code(pbu_type, Apv_pbu_type(pbu_type).c_str());
             switch (pbu_type) {
             case 65:
             case 66:
@@ -294,6 +293,8 @@ void File_Apv::Header_Parse()
             default:
                 DataMustAlwaysBeComplete = false;
             }
+            Header_Fill_Size(4 + pbu_size);
+            Header_Fill_Code(pbu_type, Apv_pbu_type(pbu_type).c_str());
         FILLING_END();
         break;
     }
@@ -301,9 +302,20 @@ void File_Apv::Header_Parse()
         int32u tile_size;
         Get_B4 (tile_size,                                      "tile_size");
         FILLING_BEGIN();
-            Header_Fill_Size(Element_Offset + tile_size);
-            Header_Fill_Code(0, PosTiles < frame_info_Current.NumTiles ? "tile" : "filler");
+            const int64u Size = Element_Offset + tile_size;
             DataMustAlwaysBeComplete = true;
+            if (Size > Element_Size && PosTiles < frame_info_Current.NumTiles && (!Packet_RemainingSize || Size <= Packet_Element_Size_Get())) {
+                // Only the header of a tile is parsed
+                const int64u Begin = File_Offset + Buffer_Offset;
+                const int64u NeededSize = Packet_RemainingSize ? (Element_Offset + Element_Head_Size) : Packet_NeededSize_Get(NULL, Begin, Begin + Size);
+                if (NeededSize < Size && NeededSize > Element_Size) {
+                    Element_WaitForMoreData();
+                    return;
+                }
+                DataMustAlwaysBeComplete = NeededSize >= Size;
+            }
+            Header_Fill_Size(Size);
+            Header_Fill_Code(0, PosTiles < frame_info_Current.NumTiles ? "tile" : "filler");
         FILLING_END();
         break;
     }
@@ -583,10 +595,27 @@ void File_Apv::tile()
     if (Element_Offset_begin + tile_header_size != Element_Offset)
         Trusted_IsNot("Size is wrong (tile_header_size)");
     Element_End0();
-    for (int8u i = 0; i < frame_info_Current.NumComps; ++i) {
-        Skip_XX(tile_data_sizes.at(i),                          "tile_data");
+    if (!DataMustAlwaysBeComplete) { // The end of the tile is not in the buffer
+        int64u Size = Element_Offset;
+        for (auto tile_data_size : tile_data_sizes) {
+            Size += tile_data_size;
+        }
+        if (Size > (Packet_RemainingSize ? Packet_Element_Size_Get() : Element_TotalSize_Get())) {
+            Trusted_IsNot("Size is wrong (tile_data_size)");
+        }
+        else {
+            Skip_XX(Element_Size - Element_Offset,              "tile_data");
+        }
+        if (!Packet_RemainingSize && !Status[IsFinished]) {
+            Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get()); // Raw stream, the content after the tile header is not needed
+        }
     }
-    Skip_XX(Element_Size - Element_Offset,                      "tile_dummy_byte");
+    else {
+        for (int8u i = 0; i < frame_info_Current.NumComps; ++i) {
+            Skip_XX(tile_data_sizes.at(i),                      "tile_data");
+        }
+        Skip_XX(Element_Size - Element_Offset,                  "tile_dummy_byte");
+    }
     PosTiles++;
 }
 

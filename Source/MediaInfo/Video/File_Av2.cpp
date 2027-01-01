@@ -114,6 +114,27 @@ static const char* Av2_obu_type(int8u obu_type)
 }
 
 //---------------------------------------------------------------------------
+static bool Av2_IsFrameOrPadding(int8u obu_type)
+{
+    switch (obu_type)
+    {
+    case  4 :
+    case  5 :
+    case  6 :
+    case  7 :
+    case 10 :
+    case 11 :
+    case 12 :
+    case 13 :
+    case 14 :
+    case 19 :
+    case 21 :
+    case 25 : return true;
+    default : return false;
+    }
+}
+
+//---------------------------------------------------------------------------
 const char* Av2_seq_profile_idc(int8u seq_profile_idc)
 {
     switch (seq_profile_idc)
@@ -327,6 +348,7 @@ File_Av2::File_Av2()
 {
     StreamSource = IsStream;
     FrameIsAlwaysComplete = false;
+    PacketMustAlwaysBeComplete = false;
 }
 
 //---------------------------------------------------------------------------
@@ -618,8 +640,9 @@ void File_Av2::Header_Parse()
         obu_size += Element_Offset;
     }
     else {
-        obu_size = Element_Size;
+        obu_size = Packet_Element_Size_Get();
     }
+    DataMustAlwaysBeComplete = true;
 
     Element_Name("obu_header");
     bool obu_header_extension_flag;
@@ -639,6 +662,16 @@ void File_Av2::Header_Parse()
     BS_End();
 
     FILLING_BEGIN();
+    if (obu_size > Element_Size && Av2_IsFrameOrPadding(obu_type) && (!Packet_RemainingSize || obu_size <= Packet_Element_Size_Get())) {
+        // Not parsed after the frame header
+        const int64u Begin = File_Offset + Buffer_Offset;
+        const int64u NeededSize = Packet_RemainingSize ? (Element_Offset + Element_Head_Size) : Packet_NeededSize_Get(NULL, Begin, Begin + obu_size);
+        if (NeededSize < obu_size && NeededSize > Element_Size) {
+            Element_WaitForMoreData();
+            return;
+        }
+        DataMustAlwaysBeComplete = NeededSize >= obu_size;
+    }
     Header_Fill_Size(obu_size);
     Header_Fill_Code(obu_type, Av2_obu_type(obu_type));
     FILLING_END();
@@ -690,6 +723,21 @@ void File_Av2::Data_Parse()
 
     if (!Status[IsAccepted] && Frame_Count && !IsSub && File_Offset + Buffer_Offset + Element_TotalSize_Get() >= File_Size) {
         Accept();
+    }
+    if (!DataMustAlwaysBeComplete && !Packet_RemainingSize && !Status[IsFinished]) {
+        Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get()); // Raw stream, the content after the frame header is not needed
+    }
+}
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Av2::Packet_Parse_End()
+{
+    if (!Status[IsAccepted] && Frame_Count && File_Offset + Buffer_Offset >= File_Size) {
+        Accept(); // Last frame, the size of the file was unknown at its start
     }
 }
 
