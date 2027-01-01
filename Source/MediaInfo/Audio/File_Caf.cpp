@@ -121,6 +121,8 @@ void File_Caf::Header_Parse()
     int32u  ChunkType;
     Get_B4 (ChunkType,                                          "ChunkType");
     Get_B8(ChunkSize,                                           "ChunkSize");
+    if (ChunkType==Elements::data && ChunkSize==(int64u)-1 && File_Size!=(int64u)-1)
+        ChunkSize=File_Size-(File_Offset+Buffer_Offset+12); //Unknown size, up to the end of the file
 
     //Filling
     Header_Fill_Code2(ChunkType, To_Text_CC4(ChunkType));
@@ -162,14 +164,25 @@ void File_Caf::Data_Parse()
 void File_Caf::data()
 {
     //Parsing
-    Skip_XX(Element_Size,                                       "Data");
+    Skip_B4(                                                    "EditCount");
+    Skip_XX(Element_Size-Element_Offset,                        "Data");
 
-    Fill(Stream_Audio, 0, Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration)?Audio_StreamSize:Audio_Source_StreamSize, Element_Size);
+    int64u Size=Element_TotalSize_Get();
+    if (Size<=4)
+        return;
+    Size-=4; //EditCount
+    Fill(Stream_Audio, 0, Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration)?Audio_StreamSize:Audio_Source_StreamSize, Size);
 
     //TODO: put this code in the common section Streams_Finish_StreamOnly()
     int64u BitRate=Retrieve_Value(Stream_Audio, 0, "BitRate");
-    if (BitRate && Element_Size && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Duration))
-        Fill(Stream_Audio, 0, Audio_Duration, Element_Size*8*1000/BitRate);
+    if (!Retrieve_IsEmpty(Stream_Audio, 0, Audio_Source_Duration))
+    {
+        if (!BitRate)
+            if (const int64u Source_Duration=Retrieve_Value(Stream_Audio, 0, Audio_Source_Duration).To_int64u())
+                Fill(Stream_Audio, 0, Audio_BitRate, (Variant(Size)*8*1000/Source_Duration).Rounded());
+    }
+    else if (BitRate && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Duration))
+        Fill(Stream_Audio, 0, Audio_Duration, Size*8*1000/BitRate);
 }
 
 //---------------------------------------------------------------------------
