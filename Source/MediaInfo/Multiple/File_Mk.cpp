@@ -4836,7 +4836,14 @@ void File_Mk::Segment_Tracks_TrackEntry_CodecPrivate__Parse()
     #endif // MEDIAINFO_DEMUX
 
     //Parsing
-    Open_Buffer_OutOfBand(streamItem.Parser);
+    if (Element_Size==4 && streamItem.StreamKind==Stream_Video && Retrieve_Value(Stream_Video, streamItem.StreamPos, Video_CodecID)=="V_PRORES")
+    {
+        int32u FourCC;
+        Get_C4 (FourCC,                                         "FourCC");
+        Fill(Stream_Video, streamItem.StreamPos, Video_Format_Profile, MediaInfoLib::Config.CodecID_Get(Stream_Video, InfoCodecID_Format_Mpeg4, To_Text_CC4(FourCC), InfoCodecID_Profile));
+    }
+    else
+        Open_Buffer_OutOfBand(streamItem.Parser);
 
     //Filling
     if (!streamItem.Parser->Status[IsFinished]) //Can be finnished here...
