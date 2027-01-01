@@ -697,6 +697,7 @@ File__Analyze::File__Analyze ()
     StreamSource_IsShared=false;
 
     //In
+    Sub_Level=0;
     #if MEDIAINFO_EVENTS
         StreamIDs_Size=1;
         ParserIDs[0]=0x0;
@@ -999,12 +1000,7 @@ void File__Analyze::Open_Buffer_Init (File__Analyze* Sub)
 void File__Analyze::Open_Buffer_Init (File__Analyze* Sub, int64u File_Size_)
 {
     //Integrity
-    if (Sub==NULL
-        #if MEDIAINFO_EVENTS
-                || StreamIDs_Size==0
-                || StreamIDs_Size>=sizeof(StreamIDs)/sizeof(*StreamIDs)-1
-        #endif
-                )
+    if (Sub==NULL)
         return;
 
     //Parsing
@@ -1013,6 +1009,18 @@ void File__Analyze::Open_Buffer_Init (File__Analyze* Sub, int64u File_Size_)
     #else //MEDIAINFO_TRACE
         Sub->Init(Config);
     #endif //MEDIAINFO_TRACE
+    Sub->IsSub=true;
+    Sub->Sub_Level=Sub_Level+1;
+    if (Sub->Sub_Level>=15
+        #if MEDIAINFO_EVENTS
+                || StreamIDs_Size==0
+                || StreamIDs_Size>=sizeof(StreamIDs)/sizeof(*StreamIDs)-1
+        #endif
+                )
+    {
+        Sub->Reject(); //Too many nested parsers, e.g. an image which is its own thumbnail in a damaged file
+        return;
+    }
     #if MEDIAINFO_EVENTS
         Sub->ParserIDs[StreamIDs_Size]=Sub->ParserIDs[0];
         Sub->StreamIDs_Width[StreamIDs_Size]=Sub->StreamIDs_Width[0];
@@ -1025,7 +1033,6 @@ void File__Analyze::Open_Buffer_Init (File__Analyze* Sub, int64u File_Size_)
         Sub->StreamIDs[StreamIDs_Size-1]=Element_Code;
         Sub->StreamIDs_Size=StreamIDs_Size+1;
     #endif //MEDIAINFO_EVENTS
-    Sub->IsSub=true;
     Sub->File_Name_WithoutDemux=IsSub?File_Name_WithoutDemux:File_Name;
     Sub->Open_Buffer_Init(File_Size_);
 }
@@ -3229,6 +3236,8 @@ bool File__Analyze::Header_Manage()
     if (Elem2.UnTrusted) //Problem
     {
         Elem2.UnTrusted=false;
+        if (!Element_Level) //The parser is finished, the levels are already closed
+            return false;
         Header_Fill_Code(0, "Problem");
         if (MustSynchronize)
         {

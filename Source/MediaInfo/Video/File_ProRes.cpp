@@ -168,7 +168,7 @@ void File_ProRes::Streams_Fill()
 void File_ProRes::Read_Buffer_OutOfBand()
 {
     //Handling FFmpeg style (glbl atom)
-    while (Element_Offset<Element_Size)
+    while (Element_Offset+8<=Element_Size)
     {
         Element_Begin1("Atom");
             int32u  Size, Name;

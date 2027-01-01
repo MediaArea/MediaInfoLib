@@ -918,15 +918,16 @@ void File_Mpeg4::Streams_Finish()
                 else
                 {
                     FrameCount=0;
-                    int64u Ticks_Max=float64_int64s(((float64)Temp->second.tkhd_Duration)/moov_mvhd_TimeScale*Temp->second.mdhd_TimeScale);
-                    int64u Ticks=0;
+                    const float64 Ticks_Max=float64_int64s(((float64)Temp->second.tkhd_Duration)/moov_mvhd_TimeScale*Temp->second.mdhd_TimeScale);
+                    float64 Ticks=0;
                     for (size_t stts_Pos=0; stts_Pos<Temp->second.stts.size(); stts_Pos++)
                     {
-                        int64u Ticks_Complete = (int64u)Temp->second.stts[stts_Pos].SampleCount * (int64u)Temp->second.stts[stts_Pos].SampleDuration;
+                        const float64 SampleDuration=(int32s)Temp->second.stts[stts_Pos].SampleDuration; //Negative if 0x80000000 or more
+                        const float64 Ticks_Complete=Temp->second.stts[stts_Pos].SampleCount*SampleDuration;
                         if (Ticks+Ticks_Complete>=Ticks_Max)
                         {
-                            if (Temp->second.stts[stts_Pos].SampleDuration)
-                                FrameCount+=float64_int64s(((float64)(Ticks_Max-Ticks))/Temp->second.stts[stts_Pos].SampleDuration);
+                            if (SampleDuration)
+                                FrameCount+=float64_int64s((Ticks_Max-Ticks)/SampleDuration);
                             break;
                         }
                         Ticks+=Ticks_Complete;
@@ -2634,7 +2635,7 @@ void File_Mpeg4::Header_Parse()
         //Until the end of the atom if 0, else not in specs but currently handled as 0
         else
         {
-            if (Element_Level == 2 && Config->File_Sizes.size() > 1)
+            if (Element_Level == 2 && Config->File_Sizes.size() > 1 && File_Offset + Buffer_Offset < Config->File_Sizes[0])
                 Size = Config->File_Sizes[0] - (File_Offset + Buffer_Offset); //TODO: Element_TotalSize_Get() should not use complete sequence size
             else
                 Size = Element_TotalSize_Get();

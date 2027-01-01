@@ -3694,6 +3694,15 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         }
     }
 
+    // Replace a value, or remove it if the new one is ignored by Fill() (e.g. "N/A")
+    auto Replace = [&](size_t Parameter, const string& Value) {
+        const auto Previous = Retrieve_Value(Stream_General, StreamPos, Parameter);
+        Fill(Stream_General, StreamPos, Parameter, Value, true);
+        if (Retrieve_Value(Stream_General, StreamPos, Parameter).Text_IsSame(Previous)) {
+            Clear(Stream_General, StreamPos, Parameter);
+        }
+    };
+
     // Remove useless characters
     auto RemoveUseless = [&](size_t Parameter) {
         for (;;) {
@@ -3706,81 +3715,81 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
                 continue;
             }
             if (Value.front() == '[' && Value.back() == ']') {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(1, Value.size() - 2), true);
+                Replace(Parameter, Value.substr(1, Value.size() - 2));
                 continue;
             }
             if (Value.front() == '<' && Value.back() == '>') {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(1, Value.size() - 2), true);
+                Replace(Parameter, Value.substr(1, Value.size() - 2));
                 continue;
             }
             if (Value.rfind("< ", 0) == 0 && Value.find(" >", Value.size() - 2) != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(2, Value.size() - 4), true);
+                Replace(Parameter, Value.substr(2, Value.size() - 4));
                 continue;
             }
             if (Value.rfind("Digital Camera ", 0) == 0) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(15), true);
+                Replace(Parameter, Value.substr(15));
                 continue;
             }
             if (Value.rfind("encoded by ", 0) == 0) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(11), true);
+                Replace(Parameter, Value.substr(11));
                 continue;
             }
             if (Value.rfind("This file was made by ", 0) == 0) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(22), true);
+                Replace(Parameter, Value.substr(22));
                 continue;
             }
             if (Value.rfind("made by ", 0) == 0) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(8), true);
+                Replace(Parameter, Value.substr(8));
                 continue;
             }
             if (Value.rfind("KODAK EASYSHARE ", 0) == 0) {
-                Fill(Stream_General, StreamPos, Parameter, "KODAK EasyShare" + Value.substr(15), true);
+                Replace(Parameter, "KODAK EasyShare" + Value.substr(15));
                 continue;
             }
             if (Value.rfind("PENTAX ", 0) == 0) {
-                Fill(Stream_General, StreamPos, Parameter, "Pentax " + Value.substr(7), true);
+                Replace(Parameter, "Pentax " + Value.substr(7));
                 Fill(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName, "Ricoh", Unlimited, true, true);
                 continue;
             }
             {
             auto Pos = Value.find("(R)");
             if (Pos != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(0, Pos) + Value.substr(Pos + 3), true);
+                Replace(Parameter, Value.substr(0, Pos) + Value.substr(Pos + 3));
                 continue;
             }
             }
             {
             auto Pos = Value.find(" DIGITAL CAMERA");
             if (Pos != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(0, Pos) + Value.substr(Pos + 15), true);
+                Replace(Parameter, Value.substr(0, Pos) + Value.substr(Pos + 15));
                 continue;
             }
             }
             {
             auto Pos = Value.find(" Digital Camera");
             if (Pos != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(0, Pos) + Value.substr(Pos + 15), true);
+                Replace(Parameter, Value.substr(0, Pos) + Value.substr(Pos + 15));
                 continue;
             }
             }
             {
             auto Pos = Value.find(" Series");
             if (Pos != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(0, Pos) + Value.substr(Pos + 7), true);
+                Replace(Parameter, Value.substr(0, Pos) + Value.substr(Pos + 7));
                 continue;
             }
             }
             {
             auto Pos = Value.find(" series");
             if (Pos != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(0, Pos) + Value.substr(Pos + 7), true);
+                Replace(Parameter, Value.substr(0, Pos) + Value.substr(Pos + 7));
                 continue;
             }
             }
             {
             auto Pos = Value.find(" ZOOM");
             if (Pos != string::npos) {
-                Fill(Stream_General, StreamPos, Parameter, Value.substr(0, Pos) + " Zoom" + Value.substr(Pos + 5), true);
+                Replace(Parameter, Value.substr(0, Pos) + " Zoom" + Value.substr(Pos + 5));
                 continue;
             }
             }
@@ -3819,7 +3828,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
                     if (len < CompanyName.size() && CompanyName[CompanyName.size() - (len + 1)] == ',') {
                         len++;
                     }
-                    Fill(Stream_General, StreamPos, Parameter, CompanyName.substr(0, CompanyName.size() - len), true);
+                    Replace(Parameter, CompanyName.substr(0, CompanyName.size() - len));
                     DoAgain = true;
                     break;
                 }
@@ -3843,7 +3852,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
                 && IsAsciiDigit(CompanyNameU[6])
                 && IsAsciiDigit(CompanyNameU[7])
                 && CompanyNameU[8] == ' ') {
-                Fill(Stream_General, StreamPos, Parameter, CompanyName.substr(9), true);
+                Replace(Parameter, CompanyName.substr(9));
             }
         }
 
