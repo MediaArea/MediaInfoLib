@@ -86,18 +86,19 @@ protected :
         int16u Type;
         int32u Count;
     };
-    typedef std::map<int32u, ifditem> ifditems; //Key is byte offset
+    typedef std::multimap<int64u, ifditem> ifditems; //Key is byte offset
     ifditems IfdItems;
     typedef std::map<int16u, values> infos; //Key is tag value
     std::map<int8u, infos> Infos; // Key is the kind of IFD
-    std::map<int32u, int8u> IFD_Offsets; // Value is the kind of IFD
-    std::set<int32u> MPF_IFD_Offsets; // MPF IFDs are chained to MPF IFDs
+    std::map<int64u, int8u> IFD_Offsets; // Value is the kind of IFD
+    std::set<int64u> MPF_IFD_Offsets; // MPF IFDs are chained to MPF IFDs
     bool MPF_ImageUIDList_IsParsed = false;
     std::unique_ptr<File__Analyze> ICC_Parser;
     int64u ExpectedFileSize = 0;
     int64s OffsetFromContainer = 0;
     int8u currentIFD = 0;
     bool LittleEndian = false;
+    bool IsBigTiff = false; // 64-bit offsets and counts
     bool IsMakernote = false;
     int32u MakernoteOffset = 0;
     bool HasFooter = false;
@@ -105,11 +106,15 @@ protected :
     //Helpers
     void Get_X2(int16u& Info, const char* Name);
     void Get_X4(int32u& Info, const char* Name);
+    void Get_X8(int64u& Info, const char* Name);
     #define Info_X2(_INFO, _NAME)   int16u  _INFO; Get_X2  (_INFO, _NAME)
     #define Info_X4(_INFO, _NAME)   int32u  _INFO; Get_X4  (_INFO, _NAME)
-    void Get_IFDOffset(int8u KindOfIFD = (int8u)-1);
+    void Get_IFDOffset(int8u KindOfIFD = (int8u)-1, bool Is64Bit = false);
     void GetValueOffsetu(ifditem& IfdItem);
     void GoToOffset(int64u GoTo_);
+    void GoToNext(int64u GoTo_); //Same but from the data of an element
+    bool IsNextIFDOffset(int64u DirectoriesSize);
+    bool HasAllData() const { return IsSub && !FromHeif; } //The data of a HEIF item may be in several extents
 };
 
 } //NameSpace

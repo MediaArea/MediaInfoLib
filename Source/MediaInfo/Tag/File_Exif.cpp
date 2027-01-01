@@ -76,6 +76,9 @@ namespace Exif_Type {
     const int16u FLOAT      = 11;
     const int16u DOUBLE     = 12;
     const int16u IFD        = 13;
+    const int16u LONG8      = 16; // BigTIFF
+    const int16u SLONG8     = 17; // BigTIFF
+    const int16u IFD8       = 18; // BigTIFF
     const int16u UTF8       = 129;
 }
 
@@ -98,6 +101,9 @@ static const char* Exif_Type_Name(int16u Type)
     case Exif_Type::FLOAT       : return "FLOAT";
     case Exif_Type::DOUBLE      : return "DOUBLE";
     case Exif_Type::IFD         : return "IFD";
+    case Exif_Type::LONG8       : return "LONG8";
+    case Exif_Type::SLONG8      : return "SLONG8";
+    case Exif_Type::IFD8        : return "IFD8";
     case Exif_Type::UTF8        : return "UTF-8";
     default                     : return "";
     }
@@ -122,6 +128,9 @@ static int8u Exif_Type_Size(int16u Type)
     case Exif_Type::FLOAT       : return 4;
     case Exif_Type::DOUBLE      : return 8;
     case Exif_Type::IFD         : return 4;
+    case Exif_Type::LONG8       : return 8;
+    case Exif_Type::SLONG8      : return 8;
+    case Exif_Type::IFD8        : return 8;
     case Exif_Type::UTF8        : return 1;
     default                     : return 0;
     }
@@ -1529,8 +1538,25 @@ std::string mp_entry::Type() const
 //---------------------------------------------------------------------------
 void File_Exif::Streams_Finish()
 {
-    const auto Infos_Image_It = Infos.find(Kind_IFD0);
-    const auto Infos_Exif_It = Infos.find(Kind_Exif);
+    // Some cameras write Exif tags in the IFD of the image or tags of the image in the Exif IFD, used if they are not at the right place
+    auto Infos_Image_It = Infos.find(Kind_IFD0);
+    if (Infos_Image_It != Infos.end()) {
+        const auto FirstExifTag = Infos_Image_It->second.lower_bound(IFDExif::ExposureTime);
+        if (FirstExifTag != Infos_Image_It->second.end()) {
+            Infos[Kind_Exif].insert(FirstExifTag, Infos_Image_It->second.end());
+        }
+    }
+    auto Infos_Exif_It = Infos.find(Kind_Exif);
+    if (Infos_Exif_It != Infos.end()) {
+        for (const auto Tag : { IFD0::ImageDescription, IFD0::Make, IFD0::Model, IFD0::Software, IFD0::DateTime, IFD0::Artist, IFD0::Copyright }) {
+            const auto Item = Infos_Exif_It->second.find(Tag);
+            if (Item != Infos_Exif_It->second.end()) {
+                Infos[Kind_IFD0].insert(*Item);
+            }
+        }
+    }
+
+    Infos_Image_It = Infos.find(Kind_IFD0);
     const auto Infos_GPS_It = Infos.find(Kind_GPS);
     const auto Infos_Interop_It = Infos.find(Kind_Interop);
 
@@ -1547,7 +1573,8 @@ void File_Exif::Streams_Finish()
             }
         }
         else if (ParameterC) {
-            if (Retrieve_Value(Stream_General, 0, ParameterC) == Value) {
+            Value.erase(Value.find_last_not_of(' ') + 1); // Padding of some texts, e.g. the name of the lens
+            if (Value.empty() || Retrieve_Value(Stream_General, 0, ParameterC) == Value) {
                 return;
             }
             Fill(Stream_General, 0, ParameterC, Value);
@@ -1563,7 +1590,8 @@ void File_Exif::Streams_Finish()
 
     auto MergeDateTimeSubSecOffset = [&](const values& DateTime, int16u SubSecTimeTag, int16u OffsetTimeTag) -> string {
         string Value = DateTime.Read();
-        if (Infos_Exif_It != Infos.end()) {
+        const bool IsKnown = Value.find_first_of("123456789") != string::npos; // Some cameras write spaces or zeros if the date is not known
+        if (IsKnown && Infos_Exif_It != Infos.end()) {
             const auto& Infos_Exif = Infos_Exif_It->second;
             // Some cameras write spaces when the content is not known, e.g. "   :  " as offset
             const auto SubSecTime = Infos_Exif.find(SubSecTimeTag);
@@ -1773,9 +1801,21 @@ void File_Exif::Streams_Finish()
                 ParameterS = !ShutterSpeed_Time.empty() ? ShutterSpeed_Time + " s" : "";
                 break;
             }
-            case IFDExif::FNumber: ParameterC = "IrisFNumber"; Value=To_Text(Variant(Item.second.Read()).To_float64(), 1); break;
+            case IFDExif::FNumber: {
+                const auto FNumber = Variant(Item.second.Read()).To_float64();
+                if (FNumber) { // Else not known
+                    ParameterC = "IrisFNumber";
+                    Value = To_Text(FNumber, 1);
+                }
+                break;
+            }
             case IFDExif::ExposureProgram: ParameterC = "AutoExposureMode"; Value = Exif_IFDExif_ExposureProgram_Name(Variant(Item.second.Read()).To_int16u()); break;
-            case IFDExif::PhotographicSensitivity: if (Variant(Item.second.Read()).To_int16u()) ParameterC = "ISOSensitivity"; break;
+            case IFDExif::PhotographicSensitivity:
+                Value = Item.second.empty() ? string() : Item.second.front(); // Some cameras write several times the value, or zeros after it
+                if (Variant(Value).To_int16u()) {
+                    ParameterC = "ISOSensitivity";
+                }
+                break;
             case IFDExif::SensitivityType: {
                 int16u ISOSensitivityType = 0;
                 switch (Variant(Item.second.Read()).To_int16u()) {
@@ -1879,9 +1919,8 @@ void File_Exif::Streams_Finish()
             switch (Item.first) {
             case IFDGPS::GPSVersionID: {
                 ParameterC = "ExifGPSVersion";
-                const auto GPSVersionID = Infos_GPS.find(IFDGPS::GPSVersionID);
-                if (GPSVersionID->second.size() == 4) {
-                    Value = GPSVersionID->second.at(0) + "." + GPSVersionID->second.at(1) + "." + GPSVersionID->second.at(2) + "." + GPSVersionID->second.at(3);
+                if (Item.second.size() > 1) { // Should be 4 numbers, some phones write 3 numbers or a text
+                    Value = Text_Join(Item.second, ".");
                 }
                 break;
             }
@@ -1893,36 +1932,49 @@ void File_Exif::Streams_Finish()
                 Parameter = (size_t)-1;
                 break;
             case IFDGPS::GPSLatitude: {
+                Parameter = (size_t)-1;
+                const auto GetValues = [&](int16u Tag) -> values {
+                    const auto Values = Infos_GPS.find(Tag);
+                    return Values != Infos_GPS.end() ? Values->second : values();
+                };
+                bool HasReference = false;
+                bool IsNull = true;
+                const auto GetPosition = [&](int16u Tag, int16u ReferenceTag) -> string {
+                    const auto Position = GetValues(Tag);
+                    if (Position.size() != 3 || Position[0].empty()) {
+                        return {};
+                    }
+                    for (const auto& Part : Position) {
+                        if (Variant(Part).To_float64()) {
+                            IsNull = false;
+                        }
+                    }
+                    string Text = Position[0] + "\xC2\xB0";
+                    if (Position[1] != "0" || Position[0].find('.') == string::npos) {
+                        Text += Position[1] + '\'';
+                    }
+                    if (Position[2] != "0" || (Position[0].find('.') == string::npos && Position[1].find('.') == string::npos)) {
+                        Text += Position[2] + '\"';
+                    }
+                    const auto Reference = Text_Trim(GetValues(ReferenceTag).Read());
+                    if (!Reference.empty()) {
+                        HasReference = true;
+                        Text += Reference;
+                    }
+                    return Text;
+                };
+                const auto Latitude = GetPosition(IFDGPS::GPSLatitude, IFDGPS::GPSLatitudeRef);
+                const auto Longitude = GetPosition(IFDGPS::GPSLongitude, IFDGPS::GPSLongitudeRef);
+                if (Latitude.empty() || Longitude.empty() || (IsNull && !HasReference)) { // Some cameras write a null position without reference if it is not known
+                    break;
+                }
                 Parameter = General_Recorded_Location;
-                const auto GPSLatitude = Infos_GPS.find(IFDGPS::GPSLatitude);
-                const auto GPSLatitudeRef = Infos_GPS.find(IFDGPS::GPSLatitudeRef);
-                const auto GPSLongitude = Infos_GPS.find(IFDGPS::GPSLongitude);
-                const auto GPSLongitudeRef = Infos_GPS.find(IFDGPS::GPSLongitudeRef);
-                const auto GPSAltitudeRef = Infos_GPS.find(IFDGPS::GPSAltitudeRef);
-                const auto GPSAltitude = Infos_GPS.find(IFDGPS::GPSAltitude);
-                if (GPSLatitude->second.size() == 3 && GPSLatitudeRef != Infos_GPS.end() && !GPSLatitudeRef->second.empty() && GPSLongitude != Infos_GPS.end() && GPSLongitude->second.size() == 3 && GPSLongitudeRef != Infos_GPS.end() && !GPSLongitudeRef->second.empty()) {
-                    Value = GPSLatitude->second.at(0) + "\xC2\xB0";
-                    if (GPSLatitude->second.at(1) != "0" || GPSLatitude->second.at(0).find('.') == string::npos) {
-                        Value += GPSLatitude->second.at(1) + '\'';
-                    }
-                    if (GPSLatitude->second.at(2) != "0" || (GPSLatitude->second.at(0).find('.') == string::npos && GPSLatitude->second.at(1).find('.') == string::npos)) {
-                        Value += GPSLatitude->second.at(2) + '\"';
-                    }
-                    Value += GPSLatitudeRef->second.at(0) + ' ';
-                    Value += GPSLongitude->second.at(0) + "\xC2\xB0";
-                    if (GPSLongitude->second.at(1) != "0" || GPSLongitude->second.at(0).find('.') == string::npos) {
-                        Value += GPSLongitude->second.at(1) + '\'';
-                    }
-                    if (GPSLongitude->second.at(2) != "0" || (GPSLongitude->second.at(0).find('.') == string::npos && GPSLongitude->second.at(1).find('.') == string::npos)) {
-                        Value += GPSLongitude->second.at(2) + '\"';;
-                    }
-                    Value += GPSLongitudeRef->second.at(0) + ' ';
-                    if (GPSAltitude != Infos_GPS.end()) {
-                        if (GPSAltitudeRef != Infos_GPS.end())
-                            if (Variant(GPSAltitudeRef->second.Read()).To_int8u() == 1 || Variant(GPSAltitudeRef->second.Read()).To_int8u() == 3)
-                                Value += "-";
-                        Value += GPSAltitude->second.Read() + 'm';
-                    }
+                Value = Latitude + ' ' + Longitude;
+                const auto Altitude = GetValues(IFDGPS::GPSAltitude).Read();
+                if (!Altitude.empty()) {
+                    const auto AltitudeReference = Variant(GetValues(IFDGPS::GPSAltitudeRef).Read()).To_int8u();
+                    Value += AltitudeReference == 1 || AltitudeReference == 3 ? " -" : " ";
+                    Value += Altitude + 'm';
                 }
                 break;
                 }
@@ -2133,18 +2185,28 @@ void File_Exif::FileHeader_Parse()
 
     if (!SkipHeader) { // Some Makernotes do not have typical header
         Get_C4(Alignment,                                       "Alignment");
-        if (Alignment == 0x49492A00)
+        if (Alignment == 0x49492A00 || Alignment == 0x49492B00)
             LittleEndian = true;
-        else if (Alignment == 0x4D4D002A)
+        else if (Alignment == 0x4D4D002A || Alignment == 0x4D4D002B)
             LittleEndian = false;
         else
         {
             Reject();
             return;
         }
+        if (Alignment == 0x49492B00 || Alignment == 0x4D4D002B) {
+            int16u OffsetSize, Reserved;
+            Get_X2 (OffsetSize,                                 "Offset size");
+            Get_X2 (Reserved,                                   "Reserved");
+            if (OffsetSize != 8 || Reserved) {
+                Reject();
+                return;
+            }
+            IsBigTiff = true;
+        }
 
-        //The only IFD that is known at forehand is the first one, it's offset is placed byte 4-7 in the file.
-        Get_IFDOffset(currentIFD);
+        //The only IFD that is known at forehand is the first one, it's offset is placed byte 4-7 (8-15 in BigTIFF) in the file.
+        Get_IFDOffset(currentIFD, IsBigTiff);
     }
 
     FILLING_BEGIN();
@@ -2159,6 +2221,8 @@ void File_Exif::FileHeader_Parse()
             return;
         }
         Accept();
+        if (IsBigTiff)
+            Fill(Stream_General, 0, General_Format_Profile, "BigTIFF");
         Stream_Prepare(Stream_Image);
 
         //Initial IFD
@@ -2192,21 +2256,24 @@ void File_Exif::Header_Parse()
         #endif //MEDIAINFO_TRACE
         auto SizePerBlock = Exif_Type_Size(IfdItems.begin()->second.Type);
         auto Size = static_cast<int32u>(SizePerBlock) * IfdItems.begin()->second.Count;
-        if (IfdItems.size() > 1) {
+        if (HasAllData() && Size > Buffer_Size - Buffer_Offset) { // The next IFDs are still parsed
+            Size = static_cast<int32u>(Buffer_Size - Buffer_Offset);
+            IfdItems.begin()->second.Count = Size / SizePerBlock;
+        }
+        const auto Next = IfdItems.upper_bound(IfdItems.begin()->first);
+        if (Next != IfdItems.end()) {
             // Found buggy IFD with 2 items having the right size but the second item has a buggy offset
-            auto Next = IfdItems.begin();
-            ++Next;
             auto MaxSize = Next->first - IfdItems.begin()->first;
             if (Size > MaxSize) {
                 bool IsCurated = false;
-                if (IfdItems.size() > 2) {
+                auto Next2 = Next;
+                ++Next2;
+                if (Next2 != IfdItems.end()) {
                     auto Size1 = static_cast<int32u>(Exif_Type_Size(Next->second.Type)) * Next->second.Count;
-                    auto Next2 = Next;
-                    ++Next2;
                     auto MaxSize2 = Next2->first - IfdItems.begin()->first;
                     if (Size + Size1 == MaxSize2) {
-                        IfdItems[IfdItems.begin()->first + Size] = Next->second;
-                        IfdItems.erase(Next->first);
+                        IfdItems.insert({ IfdItems.begin()->first + Size, Next->second });
+                        IfdItems.erase(Next);
                         IsCurated = true;
                     }
                 }
@@ -2254,22 +2321,58 @@ void File_Exif::Header_Parse()
     }
 
     //Get number of directories for this IFD
-    int16u NrOfDirectories;
-    Get_X2 (NrOfDirectories,                                    "NrOfDirectories");
-    
+    int64u NrOfDirectories;
+    if (IsBigTiff)
+        Get_X8 (NrOfDirectories,                                "NrOfDirectories");
+    else {
+        int16u NrOfDirectories16;
+        Get_X2 (NrOfDirectories16,                              "NrOfDirectories");
+        NrOfDirectories = NrOfDirectories16;
+    }
+    const int8u OffsetSize = IsBigTiff ? 8 : 4;
+
     //Filling
     Header_Fill_Code(0xFFFFFFFF, "IFD"); //OxFFFFFFFF can not be a Tag, so using it as a magic value
     auto Size = Element_Offset;
     if (NrOfDirectories <= 0x100) { // 
-        Size += 12 * static_cast<int64u>(NrOfDirectories); // 12 bytes per directory
-        Size += static_cast<int64u>(currentIFD != Kind_MakernoteSony) << 2; // 4 bytes for next IFD offset, Sony Makernote IFD does not have offset to next IFD
-        if (currentIFD != Kind_MakernoteSony && Size < Element_Size) { //TODO: when directory is not in full 
-            if (Buffer[Buffer_Offset + (size_t)Size - (LittleEndian ? 1 : 4)]) {
-                Size -= 4;
-            }
+        Size += (IsBigTiff ? 20 : 12) * NrOfDirectories; // 12 bytes per directory, 20 in BigTIFF
+        if (currentIFD != Kind_MakernoteSony && IsNextIFDOffset(Size)) { // Next IFD offset, Sony Makernote IFD does not have offset to next IFD
+            Size += OffsetSize;
         }
     }
     Header_Fill_Size(Size);
+}
+
+//---------------------------------------------------------------------------
+// Some tools do not write the offset of the next IFD, what follows the directories is the first value
+bool File_Exif::IsNextIFDOffset(int64u DirectoriesSize)
+{
+    const int8u OffsetSize = IsBigTiff ? 8 : 4;
+    if (DirectoriesSize + OffsetSize > Element_Size) { //TODO: when directory is not in full
+        return DirectoriesSize > Element_Size || !HasAllData();
+    }
+    const int8u* Directory = Buffer + Buffer_Offset;
+    const int8u* const NextIFD = Directory + (size_t)DirectoriesSize;
+    if (NextIFD[LittleEndian ? OffsetSize - 1 : 0]) { // Too big for an offset
+        return false;
+    }
+    const auto FirstValueOffset = (IsSub ? 0 : File_Offset) + (Buffer_Offset - OffsetFromContainer) + DirectoriesSize;
+    for (Directory += IsBigTiff ? 8 : 2; Directory < NextIFD; Directory += IsBigTiff ? 20 : 12) {
+        const int16u Type = LittleEndian ? LittleEndian2int16u(Directory + 2) : BigEndian2int16u(Directory + 2);
+        int64u Count, Offset;
+        if (IsBigTiff) {
+            Count = LittleEndian ? LittleEndian2int64u(Directory + 4) : BigEndian2int64u(Directory + 4);
+            Offset = LittleEndian ? LittleEndian2int64u(Directory + 12) : BigEndian2int64u(Directory + 12);
+        }
+        else {
+            Count = LittleEndian ? LittleEndian2int32u(Directory + 4) : BigEndian2int32u(Directory + 4);
+            Offset = LittleEndian ? LittleEndian2int32u(Directory + 8) : BigEndian2int32u(Directory + 8);
+        }
+        if (Offset == FirstValueOffset && Count && Exif_Type_Size(Type) && Count > OffsetSize / Exif_Type_Size(Type)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -2289,27 +2392,27 @@ void File_Exif::Data_Parse()
             Infos[currentIFD].clear();
 
             //Parsing new IFD
-            while (Element_Size - Element_Offset >= 12)
+            while (Element_Size - Element_Offset >= (IsBigTiff ? 20 : 12))
                 Read_Directory();
             if (Element_Offset < Element_Size) // Some IFD does not have offset to next IFD
-                Get_IFDOffset(currentIFD == Kind_IFD0 ? (int8u)Kind_IFD1 : currentIFD == Kind_IFD1 ? (int8u)Kind_IFD2 : currentIFD == Kind_MPF ? (int8u)Kind_MPF : (int8u)-1);
+                Get_IFDOffset(currentIFD == Kind_IFD0 ? (int8u)Kind_IFD1 : currentIFD == Kind_IFD1 ? (int8u)Kind_IFD2 : currentIFD == Kind_MPF ? (int8u)Kind_MPF : (int8u)-1, IsBigTiff);
         }
     }
     else
     {
         //Handling remaining IFD data from a previous IFD
         GetValueOffsetu(IfdItems.begin()->second); //Parsing the IFD item
-        IfdItems.erase(IfdItems.begin()->first); //Removing IFD item from the list of IFD items to parse
+        IfdItems.erase(IfdItems.begin()); //Removing IFD item from the list of IFD items to parse
     }
 
     //Some items are not inside the directory, jumping to the offset
     if (!IfdItems.empty())
-        GoToOffset(IfdItems.begin()->first);
+        GoToNext(IfdItems.begin()->first);
     else
     {
         //This IFD is finished, going to the next IFD
         if (!IFD_Offsets.empty()) {
-            GoToOffset(IFD_Offsets.begin()->first);
+            GoToNext(IFD_Offsets.begin()->first);
             currentIFD = IFD_Offsets.begin()->second;
             IFD_Offsets.erase(IFD_Offsets.begin());
             return;
@@ -2323,7 +2426,7 @@ void File_Exif::Data_Parse()
                 const auto ImageOffset = Infos_Thumbnail.find(IFD0::JPEGInterchangeFormat);
                 if (ImageOffset != Infos_Thumbnail.end() && ImageOffset->second.size() == 1) {
                     int32u IFD_Offset = Variant(ImageOffset->second.at(0)).To_int32u();
-                    GoToOffset(IFD_Offset);
+                    GoToNext(IFD_Offset);
                     currentIFD = Kind_ParsingThumbnail;
                     return;
                 }
@@ -2338,7 +2441,7 @@ void File_Exif::Data_Parse()
                 const auto ImageOffset = Infos_Thumbnail.find(IFD0::JPEGInterchangeFormat);
                 if (ImageOffset != Infos_Thumbnail.end() && ImageOffset->second.size() == 1) {
                     int32u IFD_Offset = Variant(ImageOffset->second.at(0)).To_int32u();
-                    GoToOffset(IFD_Offset);
+                    GoToNext(IFD_Offset);
                     currentIFD = Kind_ParsingNikonPreview;
                     return;
                 }
@@ -2362,8 +2465,19 @@ void File_Exif::Read_Directory()
     ifditem IfdItem{};
     Get_X2 (IfdItem.Tag,                                        "TagID"); Param_Info1(Exif_Tag_Description(currentIFD, IfdItem.Tag));
     Get_X2 (IfdItem.Type,                                       "Data type"); Param_Info1(Exif_Type_Name(IfdItem.Type));
-    Get_X4 (IfdItem.Count,                                      "Number of components");
-    
+    const int8u SizeMax = IsBigTiff ? 8 : 4; // Of a value inside the directory
+    if (IsBigTiff) {
+        int64u Count;
+        Get_X8 (Count,                                          "Number of components");
+        IfdItem.Count = static_cast<int32u>(Count);
+        if (IfdItem.Count != Count) { // Too many data, we don't need it
+            Skip_XX(8,                                          "IFD offset");
+            Element_End0();
+            return;
+        }
+    }
+    else
+        Get_X4 (IfdItem.Count,                                  "Number of components");
 
     #ifdef MEDIAINFO_TRACE
     Element_Name(Exif_Tag_Description(currentIFD, IfdItem.Tag).c_str());
@@ -2371,38 +2485,61 @@ void File_Exif::Read_Directory()
 
 
     int32u Size = Exif_Type_Size(IfdItem.Type) * IfdItem.Count;
+    if (currentIFD == Kind_Exif && IfdItem.Tag == IFDExif::ExposureBiasValue && Size == Exif_Type_Size(Exif_Type::SRATIONAL)) {
+        IfdItem.Type = Exif_Type::SRATIONAL; // Some cameras write another type (e.g. RATIONAL, 4 x SHORT) for the same content
+        IfdItem.Count = 1;
+    }
 
-    if (Size <= 4)
+    if (Size <= SizeMax)
     {
+        int8u KindOfIFD = (int8u)-1;
         if (currentIFD == Kind_IFD0 && IfdItem.Tag == IFD0::IFDExif) {
-            Get_IFDOffset(Kind_Exif);
+            KindOfIFD = Kind_Exif;
         }
         else if (currentIFD == Kind_IFD0 && IfdItem.Tag == IFD0::GPSInfoIFD) {
-            Get_IFDOffset(Kind_GPS);
+            KindOfIFD = Kind_GPS;
         }
         else if (currentIFD == Kind_Exif && IfdItem.Tag == IFDExif::InteroperabilityIFD) {
-            Get_IFDOffset(Kind_Interop);
+            KindOfIFD = Kind_Interop;
         }
         else if (currentIFD == Kind_MakernoteNikon && IfdItem.Tag == IFDMakernoteNikon::PreviewIFD) {
-            Get_IFDOffset(Kind_NikonPreview);
+            KindOfIFD = Kind_NikonPreview;
+        }
+        if (KindOfIFD != (int8u)-1) {
+            Get_IFDOffset(KindOfIFD, Size > 4);
+            if (IsBigTiff && Size <= 4)
+                Skip_XX(4,                                      "Padding");
         }
         else {
             GetValueOffsetu(IfdItem);
 
             //Padding up, skip dummy bytes
-            if (Size < 4)
-                Skip_XX(static_cast<int64u>(4) - Size,          "Padding");
+            if (Size < SizeMax)
+                Skip_XX(static_cast<int64u>(SizeMax) - Size,    "Padding");
         }
     }
     else
     {
-        int32u IFDOffset;
-        Get_X4 (IFDOffset,                                      "IFD offset");
+        int64u IFDOffset;
+        if (IsBigTiff)
+            Get_X8 (IFDOffset,                                  "IFD offset");
+        else {
+            int32u IFDOffset32;
+            Get_X4 (IFDOffset32,                                "IFD offset");
+            IFDOffset = IFDOffset32;
+        }
         auto IFDBase = (IsSub ? 0 : File_Offset) + (Buffer_Offset - OffsetFromContainer);
         auto IsInsideDirectory = IFDOffset >= IFDBase && IFDOffset < IFDBase + Element_Size;
+        auto IsOutOfData = HasAllData() && IFDOffset >= static_cast<int64u>(Buffer_Size - OffsetFromContainer); // e.g. after the APP1 segment of a JPEG file
         if (IFDOffset // Offset cannot be zero. Zero usually means no data.
-            && !IsInsideDirectory)  // Offset can not be inside the directory
-            IfdItems[IFDOffset] = IfdItem;
+            && !IsInsideDirectory // Offset can not be inside the directory
+            && !IsOutOfData) {
+            const auto SameOffset = IfdItems.find(IFDOffset);
+            if (SameOffset != IfdItems.end() && Size > 0x100) {
+                IfdItems.erase(SameOffset); // Not the same big value several times
+            }
+            IfdItems.insert({ IFDOffset, IfdItem }); // Several items may have the same offset, e.g. original and digitized dates
+        }
         auto End = IFDOffset + Size;
         if (ExpectedFileSize < End)
             ExpectedFileSize = End;
@@ -2425,19 +2562,35 @@ void File_Exif::MulticodeString(values& Info)
     Get_C8(CharacterCode,                                       "Character Code");
     auto Size = Element_Size - Element_Offset;
     switch (CharacterCode) {                                    // [Character Code] Character Encoding (Character Set)
-        case 0x0000000000000000LL: {                            // [Undefined Text] - (-)
-            //TODO: check if ASCII
-            Get_ISO_8859_1(Size, Value,                         "Value");
+        case 0x0000000000000000LL:                              // [Undefined Text] - (-)
+        case 0x4153434949000000LL: {                            // [ASCII] ANSI INCITS 4 (ANSI INCITS 4)
+            string Data;
+            Get_String(Size, Data,                              "Value");
+            Value = Text_FromAscii(Data.c_str(), Data.size());
+            if (std::any_of(Value.begin(), Value.end(), [](char Character) { return !(Character & 0xE0) && Character != '\t' && Character != '\n' && Character != '\r'; })) {
+                Value.clear(); // Private data of some cameras
+            }
             break;
         }
-        case 0x4153434949000000LL:                              // [ASCII] ANSI INCITS 4 (ANSI INCITS 4)
-            Get_ISO_8859_1(Size, Value,                         "Value");
-            break;
         case 0x554E49434F444500LL: {                            // [UNICODE] UTF-8 (Unicode)
-            Peek_UTF8(Size, Value);
-            if ((int64u)std::count_if(Value.begin(), Value.end(), [](char Character) { return (Character & 0xC0) != 0x80; }) >= (Size - 1) / 4) // UTF-8 string may (shall) have a trailing NULL, and max 4 bytes per character
+            // UTF-16 in the first versions of the specifications, some tools do not use the byte order of the other values (e.g. always little endian): the null bytes, except the padding, are in the high bytes of the characters
+            const int8u* Text = Buffer + Buffer_Offset + (size_t)Element_Offset;
+            auto Text_Size = (size_t)Size;
+            while (Text_Size && !Text[Text_Size - 1]) {
+                --Text_Size;
+            }
+            size_t Nulls[2]{}; // Position is even, odd
+            for (size_t Pos = 0; Pos < Text_Size; ++Pos) {
+                if (!Text[Pos]) {
+                    ++Nulls[Pos % 2];
+                }
+            }
+            if (!Nulls[0] && !Nulls[1]) {
+                Peek_UTF8(Text_Size, Value);
+            }
+            if (!Value.empty())
                 Skip_UTF8(Size,                                 "Value");
-            else if (LittleEndian)
+            else if (Nulls[0] == Nulls[1] ? LittleEndian : (Nulls[1] > Nulls[0]))
                 Get_UTF16L(Size, Value,                         "Value");
             else
                 Get_UTF16B(Size, Value,                         "Value");
@@ -2620,10 +2773,28 @@ void File_Exif::Get_X4(int32u& Info, const char* Name)
 }
 
 //---------------------------------------------------------------------------
-void File_Exif::Get_IFDOffset(int8u KindOfIFD)
+void File_Exif::Get_X8(int64u& Info, const char* Name)
 {
-    int32u IFDOffset;
-    Get_X4 (IFDOffset,                                          "IFD offset");
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
+    if (LittleEndian)
+        Get_L8(Info, Name);
+    else
+        Get_B8(Info, Name);
+}
+
+//---------------------------------------------------------------------------
+void File_Exif::Get_IFDOffset(int8u KindOfIFD, bool Is64Bit)
+{
+    int64u IFDOffset;
+    if (Is64Bit)
+        Get_X8 (IFDOffset,                                      "IFD offset");
+    else {
+        int32u IFDOffset32;
+        Get_X4 (IFDOffset32,                                    "IFD offset");
+        IFDOffset = IFDOffset32;
+    }
     if (IFDOffset && (IFDOffset < 8 || IFDOffset > File_Size - File_Offset))
         IFDOffset = 0;
     if (KindOfIFD == Kind_MPF && IFDOffset && !MPF_IFD_Offsets.insert(IFDOffset).second) {
@@ -2635,30 +2806,31 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD)
         IFDOffset = 0;
     }
     if (KindOfIFD != (int8u)-1 && IFDOffset)
-        IFD_Offsets[IFDOffset] = KindOfIFD;
+        IFD_Offsets.insert({ IFDOffset, KindOfIFD }); // First kind if the offset is already used, e.g. GPS also used for Interoperability by Windows Phone 7
 }
 
 //---------------------------------------------------------------------------
 void File_Exif::GetValueOffsetu(ifditem &IfdItem)
 {
-    auto GetDecimalPlaces = [](int64s numerator, int64s denominator) -> int8u {
+    auto GetDigits = [](int64s value) -> int8u {
+        int8u count{ 1 };
+        while (value >= 10) {
+            ++count;
+            value /= 10;
+        }
+        return count;
+    };
+    auto GetDecimalPlaces = [&](int64s numerator, int64s denominator) -> int8u {
         numerator = std::abs(numerator);
         denominator = std::abs(denominator);
-        if (denominator == 1)
-            return 0;
-        int8u count{ 1 };
-        while (denominator > 10) {
-            ++count;
-            denominator /= 10;
-        }
-        if (denominator == 10)
-            return count;
-        if (numerator == 1)
-            return count + 3;
-        if (numerator == 10)
-            return count + 2;
-        if (numerator == 100)
-            return count + 1;
+        const int8u count = GetDigits(denominator);
+        int64s power_of_10{ 1 };
+        for (int8u i = 1; i < count; ++i)
+            power_of_10 *= 10;
+        if (denominator == power_of_10)
+            return count - 1; // Exact value
+        if (numerator && numerator < denominator)
+            return count + 4 - GetDigits(numerator); // 4 or 5 significant digits
         if (count < 3)
             return 3;
         return count;
@@ -2723,14 +2895,14 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             if (currentIFD == Kind_Exif && IfdItem.Tag == IFDExif::UserComment && IfdItem.Count >= 8 && Element_Offset + 8 <= Element_Size) {
                 // Some tools write the type ASCII for the content of the type UNDEFINED, which begins with a character code
                 const int64u CharacterCode = BigEndian2int64u(Buffer + Buffer_Offset + (size_t)Element_Offset);
-                if (CharacterCode == 0x4153434949000000LL || CharacterCode == 0x554E49434F444500LL || CharacterCode == 0x4A49530000000000LL) {
+                if (!CharacterCode || CharacterCode == 0x4153434949000000LL || CharacterCode == 0x554E49434F444500LL || CharacterCode == 0x4A49530000000000LL) {
                     MulticodeString(Info);
                     break;
                 }
             }
             string Data;
             Get_String(IfdItem.Count, Data,                     "Data"); Element_Info1(Data.c_str());
-            Info.push_back(Text_FromUTF8(Data.c_str()));
+            Info.push_back(Text_FromAscii(Data.c_str(), Data.size()));
         }
         break;
     case Exif_Type::UTF8:                                       /* UTF-8 */
@@ -2800,6 +2972,26 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             if (Count != IfdItem.Count) {
                 Skip_XX((IfdItem.Count - static_cast<int64u>(Count)) * 4, "(Not parsed)");
             }
+        }
+        break;
+    case Exif_Type::IFD8:                                       /* 64-bit (8-byte) unsigned integer IFD offset */
+    case Exif_Type::LONG8:                                      /* 64-bit (8-byte) unsigned integer */
+        {
+        auto Count = IfdItem.Count > 16 ? 16 : IfdItem.Count;
+        for (int16u Pos=0; Pos<Count; Pos++)
+        {
+            if (currentIFD == Kind_IFD0 && IfdItem.Tag == IFD0::SubIFDs && Pos < 3) {
+                Get_IFDOffset(Kind_SubIFD0 + Pos, true);
+                continue;
+            }
+            int64u Ret64;
+            Get_X8 (Ret64, IfdItem.Type == Exif_Type::IFD8 ? "IFD Offset" : "Data");
+            Element_Info1(To_Text(Ret64));
+            Info.push_back(To_Text(Ret64));
+        }
+        if (Count != IfdItem.Count) {
+            Skip_XX((IfdItem.Count - static_cast<int64u>(Count)) * 8, "(Not parsed)");
+        }
         }
         break;
     case Exif_Type::RATIONAL:                                   /* 2x32-bit (2x4-byte) unsigned integers */
@@ -2887,13 +3079,14 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             break;
         }
         if (
+            (currentIFD == Kind_IFD0 && (IfdItem.Tag == IFD0::ImageDescription || IfdItem.Tag == IFD0::Make || IfdItem.Tag == IFD0::Model || IfdItem.Tag == IFD0::Software)) || // Should be ASCII
             (currentIFD == Kind_Exif && (IfdItem.Tag == IFDExif::ExifVersion || IfdItem.Tag == IFDExif::FlashpixVersion)) ||
             (currentIFD == Kind_Interop && IfdItem.Tag == IFDInterop::InteroperabilityVersion) ||
             (currentIFD == Kind_MPF && IfdItem.Tag == IFDMPF::MPFVersion)
             ) {
             string Data;
             Get_String(IfdItem.Count, Data,                     "Data"); Element_Info1(Data.c_str());
-            Info.push_back(Text_FromUTF8(Data.c_str()));
+            Info.push_back(Text_FromAscii(Data.c_str(), Data.size()));
             break;
         }
         switch (currentIFD) {
@@ -2995,6 +3188,18 @@ void File_Exif::GoToOffset(int64u GoTo_)
     Element_Offset = GoTo_ - (Buffer_Offset - OffsetFromContainer);
     if (!IsSub) {
         Element_Offset -= File_Offset;
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Exif::GoToNext(int64u GoTo_)
+{
+    GoToOffset(GoTo_);
+    if (Element_Offset < Element_Size) {
+        //The next part begins inside the current element, e.g. after a value having a count which is too big: going backward from the end of the element
+        Buffer_Offset += (size_t)Element_Size;
+        Element_Offset -= Element_Size;
+        Element_Size = 0;
     }
 }
 

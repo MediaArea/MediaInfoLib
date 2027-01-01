@@ -279,10 +279,73 @@ bool DateTime_Adapt_Finalize(string& Value_, string& Value, bool IsUtc)
     Value_ = Value;
     return true;
 }
+// Date beginning with the year, with other separators or without leading zeros, e.g. "2009.03.19 13:13:13.000", "2010: 6: 7 20:13:11" or "2010:9:11 13:25:0" in Exif
+static void DateTime_Adapt_Separators(string& Value)
+{
+    static const struct
+    {
+        const char* Separators;
+        char        Separator;
+        int         Min;
+        int         Max;
+    }
+    Parts[] =
+    {
+        { ":-./", '-', 1, 12 }, // Month
+        { ":-./", '-', 1, 31 }, // Day
+        { ":T"  , ' ', 0, 23 }, // Hours
+        { ":."  , ':', 0, 59 }, // Minutes
+        { ":."  , ':', 0, 60 }, // Seconds
+    };
+    const size_t Parts_Size = sizeof(Parts) / sizeof(Parts[0]);
+
+    size_t Pos = Value.find_first_not_of("0123456789");
+    if (Pos != 4)
+        return;
+    string Result(Value, 0, Pos);
+    char Separator = '\0';
+    size_t i = 0;
+    for (; i < Parts_Size; i++)
+    {
+        size_t Next = Value.find_first_not_of(' ', Pos);
+        if (Next == string::npos)
+            break;
+        if (Value[Next] && strchr(Parts[i].Separators, Value[Next]) && ((i != 1 && i != 4) || Value[Next] == Separator))
+        {
+            Separator = Value[Next];
+            Next = Value.find_first_not_of(' ', Next + 1);
+            if (Next == string::npos)
+                return;
+        }
+        else if (i != 2 || Next == Pos) // There may be only spaces before the hours
+            break;
+        int Number = 0;
+        size_t Digits = 0;
+        for (; Next < Value.size() && Value[Next] >= '0' && Value[Next] <= '9' && Digits <= 2; Next++, Digits++)
+            Number = Number * 10 + (Value[Next] - '0');
+        if (!Digits || Digits > 2 || Number < Parts[i].Min || Number > Parts[i].Max)
+            return;
+        Result += Parts[i].Separator;
+        Result += (char)('0' + Number / 10);
+        Result += (char)('0' + Number % 10);
+        Pos = Next;
+    }
+    if (i < 2 || i == 3) // Not a full date, or hours without minutes
+        return;
+    const size_t End = Value.find_last_not_of(' ') + 1;
+    if (End > Pos)
+        Result.append(Value, Pos, End - Pos); // Fraction, time zone
+    Value = Result;
+}
 bool DateTime_Adapt(string& Value_)
 {
     if (Value_.size() < 4)
         return false;
+    if (Value_.find_first_not_of(" 0:-/.TZ") == string::npos)
+    {
+        Value_.clear(); // Not known, e.g. "0000:00:00 00:00:00" or "    :  :     :  :  " in Exif
+        return true;
+    }
     string Value(Value_);
 
     // UTC prefix
@@ -294,7 +357,9 @@ bool DateTime_Adapt(string& Value_)
     }
     else
         IsUtc = false;
-    
+
+    DateTime_Adapt_Separators(Value);
+
     // Unix style
     if (Value.size() < 5)
         return false;
@@ -3808,6 +3873,28 @@ std::string File__Analyze::Text_FromLocal (const char* Value, size_t Value_Size)
     #else //WINDOWS
         return Text_FromISO_8859_1(Value, Value_Size); //The most commonly used charset before UTF-8
     #endif //WINDOWS
+}
+
+//---------------------------------------------------------------------------
+// Text of a format which should have only ASCII: UTF-8 if it is valid UTF-8, else ISO-8859-1 if most of the characters are ASCII (e.g. with a
+// copyright sign), else nothing because it is another encoding or not a text
+std::string File__Analyze::Text_FromAscii (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn=Text_FromUTF8(Value, Value_Size);
+    if (!ToReturn.empty())
+        return ToReturn;
+    size_t Size=0, NotAscii=0;
+    for (; Size<Value_Size && Value[Size]; Size++) //Up to the first zero byte
+    {
+        const unsigned char Character=(unsigned char)Value[Size];
+        if (Character>=0x80)
+            NotAscii++;
+        else if (Character<0x20 && Character!='\t' && Character!='\n' && Character!='\r')
+            return ToReturn;
+    }
+    if (NotAscii<(Size+1)/2)
+        ToReturn=Text_FromISO_8859_1(Value, Size);
+    return ToReturn;
 }
 
 //---------------------------------------------------------------------------

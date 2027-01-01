@@ -1442,6 +1442,7 @@ public :
     static std::string Text_FromUTF8 (const std::string& Value) {return Text_FromUTF8(Value.c_str(), Value.size());}
     static std::string Text_FromUTF8 (const char* Value) {return Text_FromUTF8(Value, Unlimited);}
     static std::string Text_FromLocal (const char* Value, size_t Value_Size);
+    static std::string Text_FromAscii (const char* Value, size_t Value_Size);
     static std::string Text_FromISO_6937_2 (const char* Value, size_t Value_Size);
     static std::string Text_FromISO_8859_1 (const char* Value, size_t Value_Size);
     static std::string Text_FromISO_8859_2 (const char* Value, size_t Value_Size);
