@@ -20,23 +20,13 @@ artifact="MediaInfo_DLL_${version}_Mac_x86_64+arm64"
 #-----------------------------------------------------------------------
 # Clean
 rm -fr "${release_directory}/MediaInfoLib"
-rm -fr "${release_directory}/build"
 rm -f "${release_directory}/${artifact}.tar.bz2"
 rm -f "${release_directory}/${artifact}.tar.xz"
 
 #-----------------------------------------------------------------------
-# Build Brotli (bundled in the archive; static, both architectures, so the
-# library does not depend on a Brotli of the build machine)
-mkdir "${release_directory}/build"
-cmake -S "${release_directory}/../../brotli" -B "${release_directory}/build/brotli" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBROTLI_BUILD_TOOLS=OFF -DBROTLI_DISABLE_TESTS=ON \
-      -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET="${macosx_version_min}" \
-      -DCMAKE_INSTALL_PREFIX="${release_directory}/build/output" -DCMAKE_INSTALL_LIBDIR=lib
-cmake --build "${release_directory}/build/brotli" --target install
-
-#-----------------------------------------------------------------------
 # Build
 pushd "${release_directory}/../.."
-    PKG_CONFIG_PATH="${release_directory}/build/output/lib/pkgconfig" ./SO_Compile.sh --enable-arch-x86_64 --enable-arch-arm64 --with-macosx-version-min="${macosx_version_min}" --with-brotli
+    ./SO_Compile.sh --enable-arch-x86_64 --enable-arch-arm64 --with-macosx-version-min="${macosx_version_min}"
 popd
 
 dylib="${release_directory}/../Project/GNU/Library/.libs/libmediainfo.0.dylib"
