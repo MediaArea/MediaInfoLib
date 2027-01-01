@@ -115,6 +115,7 @@ protected :
     void GetValueOffsetu(ifditem& IfdItem);
     void GoToOffset(int64u GoTo_);
     void GoToNext(int64u GoTo_); //Same but from the data of an element
+    void GoToImage(int64u GoTo_); //Same but for an image
     bool IsNextIFDOffset(int64u DirectoriesSize);
     bool HasAllData() const { return IsSub && !FromHeif; } //The data of a HEIF item may be in several extents
 };
