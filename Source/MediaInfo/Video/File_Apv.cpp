@@ -75,7 +75,7 @@ static string APV_Profile(int8u profile_idc)
 static string APV_Colorspace(int8u chroma_format_idc)
 {
     switch (chroma_format_idc) {
-    case 0:
+    case 0: return "Y";
     case 2:
     case 3: return "YUV";
     case 4: return "YUVA";
