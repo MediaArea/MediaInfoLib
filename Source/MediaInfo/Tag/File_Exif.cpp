@@ -2479,6 +2479,10 @@ void File_Exif::Read_Directory()
 
 
     int32u Size = Exif_Type_Size(IfdItem.Type) * IfdItem.Count;
+    if (currentIFD == Kind_Exif && IfdItem.Tag == IFDExif::ExposureBiasValue && Size == Exif_Type_Size(Exif_Type::SRATIONAL)) {
+        IfdItem.Type = Exif_Type::SRATIONAL; // Some cameras write another type (e.g. RATIONAL, 4 x SHORT) for the same content
+        IfdItem.Count = 1;
+    }
 
     if (Size <= SizeMax)
     {
