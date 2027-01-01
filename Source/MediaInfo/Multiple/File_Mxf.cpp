@@ -24163,7 +24163,38 @@ void File_Mxf::Preface_DMSchemes()
 void File_Mxf::RGBADescriptor_PixelLayout()
 {
     //Parsing
-    Info_B4(Data,                                                "Data"); Element_Info1(Data);
+    int8u BitDepth=0;
+    bool IsSame=true;
+    while (Element_Offset+2<=Element_Size)
+    {
+        int8u Code, Depth;
+        Element_Begin1("Component");
+        Get_B1 (Code,                                            "Code"); Param_Info1(string(1, Code>=0x20 && Code<0x7F?(char)Code:' '));
+        Get_B1 (Depth,                                           "Depth");
+        Element_End0();
+        if (!Code)
+            break;
+        switch (Depth)
+        {
+            case 0xFD : Depth=16; break; //Half float
+            case 0xFE : Depth=32; break; //Single precision float
+            case 0xFF : Depth=64; break; //Double precision float
+            default   : ;
+        }
+        if (Code=='F') //Fill
+            continue;
+        if (BitDepth && Depth!=BitDepth)
+            IsSame=false;
+        BitDepth=Depth;
+    }
+
+    FILLING_BEGIN();
+        if (BitDepth && IsSame)
+        {
+            Descriptor_Fill("BitDepth", Variant(BitDepth));
+            ColorLevels_Compute(Descriptors.find(InstanceUID));
+        }
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
