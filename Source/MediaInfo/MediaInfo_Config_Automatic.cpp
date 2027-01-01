@@ -6990,6 +6990,7 @@ void MediaInfo_Config_Company (InfoTable &Info)
     "LEICA;Leica\n"
     "LG;LG\n"
     "LG CYON;LG\n"
+    "LG INNOTEK;LG\n"
     "LGE;LG\n"
     "LUMICRON;Lumicron\n"
     "MAGINON;Maginon\n"

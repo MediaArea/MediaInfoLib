@@ -2048,9 +2048,32 @@ static company Company_FromName(const string& Value)
 }
 
 //---------------------------------------------------------------------------
+// Only one company: if there are several names (e.g. from several sources), the first one of the table, else the first one
+static company Company_FromField(const string& Value)
+{
+    auto Company = Company_FromName(Value);
+    if (Company.IsKnown || Value.find(" / ") == string::npos) {
+        return Company;
+    }
+    Company = {};
+    for (size_t Begin = 0; Begin < Value.size();) {
+        const auto End = min(Value.find(" / ", Begin), Value.size());
+        const auto Item = Company_FromName(Value.substr(Begin, End - Begin));
+        if (Item.IsKnown) {
+            return Item;
+        }
+        if (Company.Name.empty()) {
+            Company = Item;
+        }
+        Begin = End + 3;
+    }
+    return Company;
+}
+
+//---------------------------------------------------------------------------
 // Removes the company from the beginning of the name of a product, its brand is kept (e.g. "Pentax K10D" for "PENTAX K10D")
-// Another company is added to the company of the file
-static void Company_Move(company& Company, string& Product)
+// If the company is not in the table (and is empty if CanReplace is false), it is the one of the product
+static void Company_Move(company& Company, string& Product, bool CanReplace)
 {
     const auto Words = Company_Words(Product);
     size_t Count = 0;
@@ -2059,15 +2082,16 @@ static void Company_Move(company& Company, string& Product)
         const auto& Table = MediaInfoLib::Config.Company_Get();
         const auto Name = Table.Text(Line, Company_Name);
         const auto Use = Table.Text(Line, Company_Use);
-        const auto End = Words[Count - 1].End;
-        const auto Separator = End < Product.size() ? Product[End] : ' ';
-        if (Use != "Alone" && (Separator == ' ' || (Separator == '_' && Use != "Prefix"))) {
-            if (Name != Company.Name) {
-                Company.Name = Company.Name.empty() ? Name : (Company.Name + " / " + Name);
-            }
+        if (Use != "Alone" && (Company.IsKnown ? Name == Company.Name : (CanReplace || Company.Name.empty()))) {
+            Company.Name = Name;
             Company.Brand = Table.Text(Line, Company_Brand);
-            Product.replace(0, min(End + 1, Product.size()), Company.Brand.empty() ? string() : (Company.Brand + ' '));
-            Text_TrimRight(Product, ' ');
+            Company.IsKnown = true;
+            const auto End = Words[Count - 1].End;
+            const auto Separator = End < Product.size() ? Product[End] : ' ';
+            if (Separator == ' ' || (Separator == '_' && Use != "Prefix")) {
+                Product.replace(0, min(End + 1, Product.size()), Company.Brand.empty() ? string() : (Company.Brand + ' '));
+                Text_TrimRight(Product, ' ');
+            }
             return;
         }
     }
@@ -2108,7 +2132,7 @@ static string Company_Display(const string& Company, const string& Product)
 // Name of a company or of a product for comparisons, without the generic words (e.g. "SAGEM" for "Mobile SAGEM")
 static string Company_Compare(const string& Value)
 {
-    auto Company = Company_FromName(Value);
+    auto Company = Company_FromField(Value);
     if (!Company.IsKnown) {
         string Words;
         for (const auto& Word : Company_Words(Value)) {
@@ -3512,7 +3536,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         string ModelU = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
         ModelU=Text_UpperCase_SameSize(ModelU);
         if (Application.find(" / ") != string::npos && !ModelU.empty() && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Hardware_Version)) {
-            const auto CompanyName = Company_FromName(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8()).Name;
+            const auto CompanyName = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8()).Name;
             const auto CompanyNameU = Text_UpperCase_SameSize(CompanyName);
             const auto Space = ModelU.find(' ');
             const string ModelU_WithoutCompany = Space == string::npos ? string() : ModelU.substr(Space + 1);
@@ -3793,7 +3817,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     for (const auto Parameter : { General_Encoded_Application, General_Encoded_Library }) {
         company Company;
         auto Value = Retrieve_Value(Stream_General, StreamPos, Parameter).To_UTF8();
-        Company_Move(Company, Value);
+        Company_Move(Company, Value, false);
         if (!Company.Brand.empty()) {
             Set(Parameter, Value);
             if (Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName)) {
@@ -3802,20 +3826,27 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         }
     }
 
-    // Companies, and products without their company
-    auto MoveCompanyName = [&](size_t Parameter_CompanyName, size_t Parameter_Name) {
-        auto Company = Company_FromName(Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8());
-        auto Name = Retrieve_Value(Stream_General, StreamPos, Parameter_Name).To_UTF8();
-        Company_Move(Company, Name);
-        Set(Parameter_CompanyName, Company.Name);
-        Set(Parameter_Name, Name);
-    };
-    MoveCompanyName(General_Encoded_Hardware_CompanyName, General_Encoded_Hardware_Model);
+    // Company of the hardware
+    {
+        auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+        auto Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8());
+
+        // Company written with the model
+        const auto Hardware_Name = Hardware.IsKnown ? string() : Hardware.Name;
+        const auto HasModel = !Model.empty();
+        Company_Move(Hardware, Model, true);
+        if (HasModel && Model.empty()) {
+            Model = Hardware_Name; // Inverted (e.g. "KU580" and "LG Innotek")
+        }
+
+        Set(General_Encoded_Hardware_CompanyName, Hardware.Name);
+        Set(General_Encoded_Hardware_Model, Model);
+    }
 
     // Company of the lens
     {
         const auto LensMake = Retrieve_Value(Stream_General, StreamPos, "LensMake").To_UTF8();
-        const auto Company = Company_FromName(LensMake);
+        const auto Company = Company_FromField(LensMake);
         if (Company.Name != LensMake) {
             Clear(Stream_General, StreamPos, "LensMake");
             Fill(Stream_General, StreamPos, "LensMake", Company.Name);
@@ -3942,6 +3973,14 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     MoveVersion(General_Encoded_Application_Name, General_Encoded_Application_Version, 0);
     MoveVersion(General_Encoded_Application, General_Encoded_Application_Version, General_Encoded_Application_Name);
 
+    // Companies of the software
+    auto MoveCompanyName = [&](size_t Parameter_CompanyName, size_t Parameter_Name) {
+        auto Company = Company_FromField(Retrieve_Value(Stream_General, StreamPos, Parameter_CompanyName).To_UTF8());
+        auto Name = Retrieve_Value(Stream_General, StreamPos, Parameter_Name).To_UTF8();
+        Company_Move(Company, Name, false);
+        Set(Parameter_CompanyName, Company.Name);
+        Set(Parameter_Name, Name);
+    };
     MoveCompanyName(General_Encoded_Library_CompanyName, General_Encoded_Library_Name);
     MoveCompanyName(General_Encoded_Application_CompanyName, General_Encoded_Application_Name);
 
