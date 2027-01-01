@@ -122,6 +122,7 @@ const char* Mpeg_Psi_stream_type_Format(int8u stream_type, int32u format_identif
         case 0x33 :
         case 0x34 : return "VVC";
         case 0x35 : return "EVC";
+        case 0x36 : return "LCEVC";
         case 0x42 : return "AVS Video";
         default :
             switch (format_identifier)
@@ -265,6 +266,7 @@ stream_t Mpeg_Psi_stream_type_StreamKind(int32u stream_type, int32u format_ident
         case 0x33 :
         case 0x34 :
         case 0x35 :
+        case 0x36 :
         case 0x42 :
                     return Stream_Video;
         case 0x03 :
@@ -390,6 +392,7 @@ const char* Mpeg_Psi_stream_type_Info_Table[] =
     "VVC video stream or a VVC temporal video sub-bitstream conforming to one or more profiles defined in Annex A of Rec. ITU-T H.266 | ISO/IEC 23090-3",
     "VVC temporal video subset of a VVC video stream conforming to one or more profiles defined in Annex A of Rec. ITU-T H.266 | ISO/IEC 23090-3",
     "EVC video stream or an EVC temporal video sub-bitstream conforming to one or more profiles defined in ISO/IEC 23094-1",
+    "LCEVC video stream conforming to one or more profiles defined in ISO/IEC 23094-2",
 };
 const size_t Mpeg_Psi_stream_type_Info_Table_Size=sizeof(Mpeg_Psi_stream_type_Info_Table)/sizeof(*Mpeg_Psi_stream_type_Info_Table);
 const char* Mpeg_Psi_stream_type_Info(int8u stream_type, int32u format_identifier)
