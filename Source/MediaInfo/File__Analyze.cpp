@@ -1439,7 +1439,12 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     //Buffer handling
     if (Buffer_Size && Buffer_Offset<=Buffer_Size) //all is not used
     {
-        if (Buffer_Temp_Size==0) //If there was no copy
+        if (IsSub && Status[IsFinished]) //The next data is not parsed, only the count of the bytes not used is kept
+        {
+            delete[] Buffer_Temp; Buffer_Temp=NULL; Buffer_Temp_Size=0; Buffer_Temp_Size_Max=0;
+            Buffer=NULL;
+        }
+        else if (Buffer_Temp_Size==0) //If there was no copy
         {
             #if MEDIAINFO_DEMUX
             if (!IsSub && Config->Demux_EventWasSent && Config->File_Buffer_Repeat_IsSupported && Buffer_Offset==0) //If there was no byte consumed
