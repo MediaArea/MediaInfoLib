@@ -214,7 +214,10 @@ void File_AvsV::Streams_Fill()
     }
     else if (AvsV_aspect_ratio[aspect_ratio])
         Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, AvsV_aspect_ratio[aspect_ratio], 3, true);
+    Fill(Stream_Video, 0, Video_ColorSpace, "YUV");
     Fill(Stream_Video, 0, Video_ChromaSubsampling, AvsV_chroma_format[chroma_format]);
+    if (sample_precision==1)
+        Fill(Stream_Video, 0, Video_BitDepth, 8);
     if (progressive_frame_Count && progressive_frame_Count!=Frame_Count)
     {
         //This is mixed
@@ -238,7 +241,8 @@ void File_AvsV::Streams_Fill()
             }
         }
     }
-    Fill(Stream_Video, 0, Video_BitRate_Nominal, bit_rate*8);
+    if (bit_rate && bit_rate<=100000000/400) //Some streams have an unrealistic value
+        Fill(Stream_Video, 0, Video_BitRate_Nominal, bit_rate*400);
 
     //From extensions
     Fill(Stream_Video, 0, Video_Standard, AvsV_video_format[video_format]);
@@ -301,6 +305,7 @@ void File_AvsV::Synched_Init()
     profile_id=0;
     level_id=0;
     chroma_format=0;
+    sample_precision=0;
     aspect_ratio=0;
     frame_rate_code=0;
     video_format=5; //Unspecified video format
@@ -459,13 +464,13 @@ void File_AvsV::video_sequence_start()
     Get_S2 (14, horizontal_size,                                "horizontal_size");
     Get_S2 (14, vertical_size,                                  "vertical_size");
     Get_S1 ( 2, chroma_format,                                  "chroma_format");
-    Skip_S1( 3,                                                 "sample_precision");
+    Get_S1 ( 3, sample_precision,                               "sample_precision");
     Get_S1 ( 4, aspect_ratio,                                   "aspect_ratio"); Param_Info1(AvsV_aspect_ratio[aspect_ratio]);
     Get_S1 ( 4, frame_rate_code,                                "frame_rate_code"); Param_Info1(AvsV_frame_rate[frame_rate_code]);
     Get_S3 (18, bit_rate_lower,                                 "bit_rate_lower");
     Mark_1 ();
     Get_S3 (12, bit_rate_upper,                                 "bit_rate_upper");
-    bit_rate=(bit_rate_upper<<18)+bit_rate_lower; Param_Info2(bit_rate*8, " bps");
+    bit_rate=(bit_rate_upper<<18)+bit_rate_lower; Param_Info2(((int64u)bit_rate)*400, " bps");
     Get_SB (    low_delay,                                      "low_delay");
     Mark_1 ();
     Skip_S3(18,                                                 "bbv_buffer_size");
