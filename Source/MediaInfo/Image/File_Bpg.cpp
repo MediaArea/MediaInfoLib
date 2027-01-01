@@ -41,32 +41,35 @@ static const char* Bpg_ColorSpace(int8u ColorSpace)
     switch (ColorSpace)
     {
         case 0:
+        case 2:
         case 3:
-        case 4: return "YUV";
+        case 4:
+        case 5: return "YUV";
         case 1: return "RGB";
-        case 2: return "YCgCo";
         default: return "";
     }
-};
+}
 
 //---------------------------------------------------------------------------
-static const char* Bpg_colour_primaries(int8u ColorSpace)
+static const char* Bpg_matrix_coefficients(int8u ColorSpace)
 {
     switch (ColorSpace)
     {
         case 0: return "BT.601";
-        case 3: return "BT.701";
-        case 4: return "BT.2020";
+        case 1: return "Identity";
+        case 2: return "YCgCo";
+        case 3: return "BT.709";
+        case 4: return "BT.2020 non-constant";
+        case 5: return "BT.2020 constant";
         default: return "";
     }
-};
+}
 
 //---------------------------------------------------------------------------
 static const char* Bpg_Pixel_format(int8u PixelFormat)
 {
     switch (PixelFormat)
     {
-        case 0 : return "Grayscale";
         case 1 :
         case 4 : return "4:2:0";
         case 2 :
@@ -74,8 +77,7 @@ static const char* Bpg_Pixel_format(int8u PixelFormat)
         case 3 : return "4:4:4";
         default: return "";
     }
-
-};
+}
 
 //***************************************************************************
 // Static stuff
@@ -117,7 +119,7 @@ void File_Bpg::Read_Buffer_Continue()
         Get_SB (Alpha1_flag,                                    "Alpha1 Present Flag");
         Get_S1 (4, BitsDepth,                                   "bit_depth_minus_8");
 
-        Get_S1(4, ColorSpace,                                   "color_space"); Param_Info1(Bpg_ColorSpace(ColorSpace)); Param_Info1(Bpg_colour_primaries(ColorSpace));
+        Get_S1(4, ColorSpace,                                   "color_space"); Param_Info1(Bpg_ColorSpace(ColorSpace)); Param_Info1(Bpg_matrix_coefficients(ColorSpace));
         Get_SB (ExtensionPresentFlag,                           "Extension Present Flag");
         Get_SB (Alpha2_flag,                                    "Alpha2 Present Flag");
         Get_SB (limited_range_flag,                             "limited_range_flag");
@@ -137,9 +139,17 @@ void File_Bpg::Read_Buffer_Continue()
         Fill(Stream_Image, 0, Image_Width, Width);
         Fill(Stream_Image, 0, Image_Height, Height);
         Fill(Stream_Image, 0, Image_Format, "BPG");
-        Fill(Stream_Image, 0, Image_ChromaSubsampling, Bpg_Pixel_format(pixelformat));
-        Fill(Stream_Image, 0, Image_ColorSpace, Bpg_ColorSpace(ColorSpace));
-        Fill(Stream_Image, 0, Image_colour_primaries, Bpg_colour_primaries(ColorSpace));
+        if (ColorSpace!=1) //Not RGB
+            Fill(Stream_Image, 0, Image_ChromaSubsampling, Bpg_Pixel_format(pixelformat));
+        string ColorSpace_Name=pixelformat?Bpg_ColorSpace(ColorSpace):"Y";
+        if (Alpha1_flag)
+            ColorSpace_Name+='A';
+        else if (Alpha2_flag)
+            ColorSpace_Name="CMYK"; //The alpha plane contains the white component
+        Fill(Stream_Image, 0, Image_ColorSpace, ColorSpace_Name);
+        Fill(Stream_Image, 0, Image_colour_range, limited_range_flag?"Limited":"Full");
+        if (pixelformat)
+            Fill(Stream_Image, 0, Image_matrix_coefficients, Bpg_matrix_coefficients(ColorSpace));
         Fill(Stream_Image, 0, Image_BitDepth, BitsDepth + 8);
         Fill(Stream_Image, 0, Image_Codec, "BPG");
     FILLING_END();
