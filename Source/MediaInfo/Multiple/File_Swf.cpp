@@ -304,7 +304,7 @@ bool File_Swf::FileHeader_Begin()
     //Compressed file
     if (File_Size>16*1024*1024)
         return true; //The file is too big, we will not parse all, only say this is SWF
-    if (CC4(Buffer+4)<4*16*1024*1024) //FileLength
+    if (LittleEndian2int32u(Buffer+4)>4*16*1024*1024) //FileLength
         return true; //The file is too big, we will not parse all, only say this is SWF
     Buffer_MaximumSize=(size_t)File_Size;
     if (Buffer_Size!=File_Size)
@@ -659,6 +659,7 @@ bool File_Swf::Decompress()
     if (Buffer_Size!=File_Size)
     {
         //We must have the complete file in memory, but this is too big (not handled by FileHeader_Begin()), only saying this is SWF
+        Accept("SWF");
         Fill(Stream_General, 0, General_Format, "ShockWave");
 
         Stream_Prepare(Stream_Video);
