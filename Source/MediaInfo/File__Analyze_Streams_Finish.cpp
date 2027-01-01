@@ -2130,6 +2130,15 @@ static void Company_Move(company& Company, string& Product, bool CanReplace)
 }
 
 //---------------------------------------------------------------------------
+// Adds the brand to the name of a product if it is not there, else it would be lost (e.g. "Optio E85" from "PENTAX", the company is Ricoh)
+static void Company_AddBrand(const company& Company, string& Product)
+{
+    if (!Company.Brand.empty() && !Product.empty() && Text_UpperCase(Product).find(Text_UpperCase(Company.Brand)) == string::npos) {
+        Product.insert(0, Company.Brand + ' ');
+    }
+}
+
+//---------------------------------------------------------------------------
 // Company and name of a product to display, the company is not repeated if the name starts with it (e.g. "LG D855" for "LG-D855", "NintendoDS", but "RED REDCODE")
 static string Company_Display(const string& Company, const string& Product)
 {
@@ -3853,10 +3862,11 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     }
 
     // Company of the hardware
+    company Hardware;
     {
         auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
         auto Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
-        auto Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8(), &Model);
+        Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8(), &Model);
 
         // Model written with the company (e.g. "hp photosmart 120"), or version if there is already a model
         if (Model.empty()) {
@@ -3885,6 +3895,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
             }
         }
 
+        Company_AddBrand(Hardware, Name.empty() ? Model : Name);
         Set(General_Encoded_Hardware_CompanyName, Hardware.Name);
         Set(General_Encoded_Hardware_Model, Model);
         Set(General_Encoded_Hardware_Name, Name);
@@ -3897,6 +3908,12 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         if (Company.Name != LensMake) {
             Clear(Stream_General, StreamPos, "LensMake");
             Fill(Stream_General, StreamPos, "LensMake", Company.Name);
+        }
+        const auto LensModel = Retrieve_Value(Stream_General, StreamPos, "LensModel").To_UTF8();
+        auto LensModel_New = LensModel;
+        Company_AddBrand(Company, LensModel_New);
+        if (LensModel_New != LensModel) {
+            Fill(Stream_General, StreamPos, "LensModel", LensModel_New, true);
         }
     }
 
@@ -4194,23 +4211,21 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         CopyName(General_Encoded_Hardware_Name, General_Encoded_Application_Name, General_Encoded_Hardware_Name);
         CopyName(General_Encoded_Hardware_Model, General_Encoded_Application_Name, General_Encoded_Hardware_Model);
     }
-    if (Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8().rfind("Pentax ", 0) == 0) {
-        const string Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
-        const string Application_Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
-        if (!Application_Name.empty()) {
-            // From the camera company: the firmware (named as the model, with or without "Pentax "), the Pentax software, and the software of a picture not modified after its recording; not other software (e.g. an editor)
-            const auto IsFirmware = Application_Name == Model || Application_Name == Model.substr(7);
-            const auto IsPentaxSoftware = Application_Name.rfind("Pentax ", 0) == 0;
-            const Variant Encoded_Date=Retrieve_Value(Stream_General, StreamPos, General_Encoded_Date);
-            const auto IsNotModified = !Encoded_Date.empty() && Encoded_Date == Retrieve_Value(Stream_General, StreamPos, General_Recorded_Date).To_UTF8();
-            if ((IsFirmware || IsPentaxSoftware || IsNotModified) && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_CompanyName, Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName));
-            }
-            if (Application_Name == Model.substr(7)) {
-                Fill(Stream_General, StreamPos, General_Encoded_Application_Name, Model, true);
+    if (!Hardware.Brand.empty()) {
+        const auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+        const auto Application_Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Application_Name).To_UTF8();
+        if (Model == Hardware.Brand + ' ' + Application_Name) { // Firmware named as the model without its brand
+            Set(General_Encoded_Application_Name, Model);
+        }
+        else if (Hardware.Brand == "Pentax" && !Application_Name.empty() && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Application_CompanyName)) {
+            // Also from the company of the camera: the software of a picture not modified after its recording; not other software (e.g. an editor)
+            const auto Encoded_Date = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Date);
+            if (!Encoded_Date.empty() && Encoded_Date == Retrieve_Value(Stream_General, StreamPos, General_Recorded_Date).To_UTF8()) {
+                Set(General_Encoded_Application_CompanyName, Hardware.Name);
             }
         }
     }
+
 
     // Copy company name from other sources
     auto CopyCompanyName = [&](size_t Parameter_CompanyName_Source, size_t Parameter_CompanyName_Dest, size_t Parameter_Name_Source, size_t Parameter_Name_Dest) {

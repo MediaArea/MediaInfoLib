@@ -38,12 +38,12 @@ CAMERA;5MP-9Q3;;5MP-9Q3;5MP-9Q3
 Camera;DC-4330;;DC-4330;DC-4330
 Canon;Canon DIGITAL IXUS i zoom;Canon;DIGITAL IXUS i zoom;Canon DIGITAL IXUS i zoom
 Canon Inc.;CanoScan FB630U/FB636U;Canon;CanoScan FB630U/FB636U;Canon CanoScan FB630U/FB636U
-Caplio;RR330;Caplio;RR330;Caplio RR330
+Caplio;RR330;Ricoh;Caplio RR330;Ricoh Caplio RR330
 CASIO;G'z One Type-V;Casio;G'z One Type-V;Casio G'z One Type-V
 CASIO COMPUTER CO., LTD.;EX-FR10;Casio;EX-FR10;Casio EX-FR10
 CASIO COMPUTER CO.,LTD;EX-M20;Casio;EX-M20;Casio EX-M20
 CASIO COMPUTER CO.,LTD.;EX-10;Casio;EX-10;Casio EX-10
-Concord camera Corp;EyeQ 3103;Jenoptik;EyeQ 3103;Jenoptik EyeQ 3103
+Concord camera Corp;EyeQ 3103;Jenoptik;Concord EyeQ 3103;Jenoptik Concord EyeQ 3103
 Concord Camera Corp.;Concord 4340z;Jenoptik;Concord 4340z;Jenoptik Concord 4340z
 Concord Camera GmbH;JD 10.0z3 EasyShot;Jenoptik;JD 10.0z3 EasyShot;Jenoptik JD 10.0z3 EasyShot
 Concord Corporation;Concord 2000;Jenoptik;Concord 2000;Jenoptik Concord 2000
@@ -253,8 +253,8 @@ PARROT;Bebop Drone;Parrot;Bebop Drone;Parrot Bebop Drone
 PENTACON;DC60;Pentacon;DC60;Pentacon DC60
 Pentacon;DCZ  8.1;Pentacon;DCZ  8.1;Pentacon DCZ  8.1
 PENTACON GERMANY;luxmedia 7103;Pentacon;luxmedia 7103;Pentacon luxmedia 7103
-PENTAX;Optio E65;Ricoh;Optio E65;Ricoh Optio E65
-PENTAX Corporation;IQ Digital 59e;Ricoh;IQ Digital 59e;Ricoh IQ Digital 59e
+PENTAX;Optio E65;Ricoh;Pentax Optio E65;Ricoh Pentax Optio E65
+PENTAX Corporation;IQ Digital 59e;Ricoh;Pentax IQ Digital 59e;Ricoh Pentax IQ Digital 59e
 PENTAX RICOH IMAGING;GR;Ricoh;GR;Ricoh GR
 PIONEER;DC1310;Pioneer;DC1310;Pioneer DC1310
 PLA100Z;Polaroid i1032;Polaroid;i1032;Polaroid i1032
@@ -262,7 +262,7 @@ POLAROID;Model a500;Polaroid;Model a500;Polaroid Model a500
 Polaroid;PDC2300Z;Polaroid;PDC2300Z;Polaroid PDC2300Z
 Polaroid PDC 1050;;Polaroid;PDC 1050;Polaroid PDC 1050
 Polaroid PDC 6350;Polaroid PDC 6350;Polaroid;PDC 6350;Polaroid PDC 6350
-PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI
+PRAKTICA;DVC 10.1 HDMI;Pentacon;Praktica DVC 10.1 HDMI;Pentacon Praktica DVC 10.1 HDMI
 Prometheus;BTC-6PXD;Browning;BTC-6PXD;Browning BTC-6PXD
 Q6065BSNAXHZ33504;Samsung SCH-U440;Samsung;SCH-U440;Samsung SCH-U440
 RECONYX;HC550 HYPERFIRE;Reconyx;HC550 HYPERFIRE;Reconyx HC550 HYPERFIRE
@@ -356,7 +356,7 @@ Uniden Corporation;UDC-5M;Uniden;UDC-5M;Uniden UDC-5M
 Victor;GC-X1;JVC;GC-X1;JVC GC-X1
 ViewQuest;VQ-2110;ViewQuest;VQ-2110;ViewQuest VQ-2110
 VISTAQUEST;VQ1015;VistaQuest;VQ1015;VistaQuest VQ1015
-ViviCam;8010;Vivitar;8010;Vivitar 8010
+ViviCam;8010;Vivitar;ViviCam 8010;Vivitar ViviCam 8010
    Vivitar;ViviCam 8380;Vivitar;ViviCam 8380;Vivitar ViviCam 8380
 VIVITAR;DVR-200;Vivitar;DVR-200;Vivitar DVR-200
 Vivitar;V 3755;Vivitar;V 3755;Vivitar V 3755
@@ -495,7 +495,7 @@ LG;LGM-V300K;LG;LGM-V300K;LG LGM-V300K
 SAMSUNG;SAMSUNG-SGH-I337;Samsung;SAMSUNG-SGH-I337;Samsung SGH-I337
 SAMSUNG;SAMSUNG/VP-D590;Samsung;SAMSUNG/VP-D590;Samsung VP-D590
 HTC;HTC_P3300;HTC;HTC_P3300;HTC P3300
-Concord Camera Corp.;EYE_Q3040;Jenoptik;EYE_Q3040;Jenoptik EYE_Q3040
+Concord Camera Corp.;EYE_Q3040;Jenoptik;Concord EYE_Q3040;Jenoptik Concord EYE_Q3040
 VIVITAR;VIVICAM 5340S;Vivitar;ViviCam 5340S;Vivitar ViviCam 5340S
 Pentacon;PRAKTICA LM7403;Pentacon;Praktica LM7403;Pentacon Praktica LM7403
 SAMSUNG / SAMSUNG;SM-G900F;Samsung;SM-G900F;Samsung Galaxy S5 (SM-G900F);Galaxy S5
@@ -508,31 +508,31 @@ LGE;GB210;LG;GB210;LG GB210;;;LG Electronics;LG;LG Electronics
 Acer;Liquid S2;Acer;Liquid S2;Acer Liquid S2;;;Acer Camera;Acer Camera
 SAMSUNG;SM-G900F;Samsung;SM-G900F;Samsung Galaxy S5 (SM-G900F);Galaxy S5;;G900FXXU1ANE2;G900FXXU1ANE2;SAMSUNG
 SAMSUNG;SM-G900F;Samsung;SM-G900F;Samsung Galaxy S5 (SM-G900F);Galaxy S5;;G900FXXU1ANE2;G900FXXU1ANE2;Jane Doe;Jane Doe
-PRAKTICA;Dpix 5000WP;Pentacon;Dpix 5000WP;Pentacon Dpix 5000WP;;;Ver:1.2.10;Ver:1.2.10;Digital Camera;Digital Camera
+PRAKTICA;Dpix 5000WP;Pentacon;Praktica Dpix 5000WP;Pentacon Praktica Dpix 5000WP;;;Ver:1.2.10;Ver:1.2.10;Digital Camera;Digital Camera
 Canon;Canon EOS 5D;Canon;EOS 5D;Canon EOS 5D;;;Adobe Photoshop CS2 Windows;Adobe Photoshop CS2;Canon Inc.
 NIKON CORPORATION;NIKON D70;Nikon;D70;Nikon D70;;;Nikon Transfer 1.5.3 W;Nikon Transfer 1.5.3 W
 NIKON CORPORATION;NIKON D70;Nikon;D70;Nikon D70;;;Ver.1.01;Nikon D70 1.01
-PENTAX;Optio E85;Ricoh;Optio E85;Ricoh Optio E85;;;PENTAX Optio E85 Ver 1.0000;Ricoh Pentax Optio E85 1.0000
-PENTAX;Optio E65;Ricoh;Optio E65;Ricoh Optio E65;;;Optio E65 Ver 1.;Ricoh Optio E65 1.
+PENTAX;Optio E85;Ricoh;Pentax Optio E85;Ricoh Pentax Optio E85;;;PENTAX Optio E85 Ver 1.0000;Ricoh Pentax Optio E85 1.0000
+PENTAX;Optio E65;Ricoh;Pentax Optio E65;Ricoh Pentax Optio E65;;;Optio E65 Ver 1.;Ricoh Pentax Optio E65 1.
 PENTAX Corporation;PENTAX K10D;Ricoh;Pentax K10D;Ricoh Pentax K10D;;;K10D Ver 1.00;Ricoh Pentax K10D 1.00
 PENTAX;PENTAX K-3;Ricoh;Pentax K-3;Ricoh Pentax K-3;;;PENTAX Digital Camera Utility 5;Pentax Utility 5
 ;;Ricoh;;Ricoh;;;PENTAX 645Z Ver. 1.00;Ricoh Pentax 645Z 1.00
 Concord Corporation;Concord 2000;Jenoptik;Concord 2000;Jenoptik Concord 2000;;;Concord 1.0;Jenoptik Concord 1.0
-Concord Camera Corp.;Eye-Q 3340z;Jenoptik;Eye-Q 3340z;Jenoptik Eye-Q 3340z;;;1.04;Jenoptik Eye-Q 3340z 1.04
-Concord Camera Corp.;Eye-Q 3340z;Jenoptik;Eye-Q 3340z;Jenoptik Eye-Q 3340z;;;Eye-Q 3340z 1.04;Jenoptik Eye-Q 3340z 1.04
+Concord Camera Corp.;Eye-Q 3340z;Jenoptik;Concord Eye-Q 3340z;Jenoptik Concord Eye-Q 3340z;;;1.04;Jenoptik Concord Eye-Q 3340z 1.04
+Concord Camera Corp.;Eye-Q 3340z;Jenoptik;Concord Eye-Q 3340z;Jenoptik Concord Eye-Q 3340z;;;Eye-Q 3340z 1.04;Jenoptik Concord Eye-Q 3340z 1.04
 Vivitar;Vivicam 2005;Vivitar;ViviCam 2005;Vivitar ViviCam 2005;;;COACHWare 1.0;COACHWare 1.0
-PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI;;;DV V0.a900;DV 0.a900
+PRAKTICA;DVC 10.1 HDMI;Pentacon;Praktica DVC 10.1 HDMI;Pentacon Praktica DVC 10.1 HDMI;;;DV V0.a900;DV 0.a900
 BlackBerry;BlackBerry Passport;BlackBerry;Passport;BlackBerry Passport;;;BlackBerry 10.3.1.2576;BlackBerry Passport 10.3.1.2576
 FUJIFILM;Digital Q1;Fujifilm;Digital Q1;Fujifilm Digital Q1;;;Fuji Q1 Ver 1.01;Fujifilm Q1 1.01
 ;Digimax101;Samsung;Digimax101;Samsung Digimax101;;;SAMSUNG F/W VE1.27;Samsung F/W VE1.27
 FLIR Systems AB;FLIR_i7;FLIR;FLIR_i7;FLIR i7;;;Common_dll v8.0.6b1;Common_dll 8.0.6b1
 DJI;FLIR;DJI;FLIR;DJI FLIR;;;01.15.00.43;DJI FLIR 01.15.00.43
-Caplio;RR330;Caplio;RR330;Caplio RR330;;;1.26R;Caplio RR330 1.26R
+Caplio;RR330;Ricoh;Caplio RR330;Ricoh Caplio RR330;;;1.26R;Ricoh Caplio RR330 1.26R
 7M 3X Digital Camera;DC-733i;;DC-733i;DC-733i;;;00.01.0527;DC-733i 00.01.0527
 # Lens
 FUJIFILM;X-T2;Fujifilm;X-T2;Fujifilm X-T2;;;;;;;FUJIFILM;Fujifilm;XF35mmF1.4 R;XF35mmF1.4 R
 LEICA CAMERA AG;LEICA Q (Typ 116);Leica;Q (Typ 116);Leica Q (Typ 116);;;;;;;LEICA CAMERA AG     ;Leica;SUMMILUX 1:1.7/28 ASPH.;SUMMILUX 1:1.7/28 ASPH.
-PENTAX;PENTAX Q-S1;Ricoh;Pentax Q-S1;Ricoh Pentax Q-S1;;;;;;;PENTAX;Ricoh;02 STANDARD ZOOM;02 STANDARD ZOOM
+PENTAX;PENTAX Q-S1;Ricoh;Pentax Q-S1;Ricoh Pentax Q-S1;;;;;;;PENTAX;Ricoh;02 STANDARD ZOOM;Pentax 02 STANDARD ZOOM
 RICOH IMAGING COMPANY, LTD.;PENTAX K-3;Ricoh;Pentax K-3;Ricoh Pentax K-3;;;;;;;RICOH IMAGING COMPANY, LTD.;Ricoh;smc PENTAX-DA 35mm F2.4 AL;smc PENTAX-DA 35mm F2.4 AL
 Canon;Canon EOS 5D;Canon;EOS 5D;Canon EOS 5D;;;;;;;Canon;Canon;EF50mm f/1.8 STM;EF50mm f/1.8 STM
 NIKON CORPORATION;NIKON Z 6;Nikon;Z 6;Nikon Z 6;;;;;;;NIKON;Nikon;NIKKOR Z 24-70mm f/4 S;NIKKOR Z 24-70mm f/4 S
