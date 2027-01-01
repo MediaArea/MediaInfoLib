@@ -197,6 +197,9 @@ private :
     bool   IsNotWordAligned;
     bool   IsNotWordAligned_Tested;
     std::vector<std::pair<size_t, int64u> > NotWordAligned_PaddedLists; //Level and end of the odd-sized lists opened with a padding byte before the test
+    int64u NotWordAligned_ToTest; //Offset of the potential padding byte, if it is not tested before
+    void   IsNotWordAligned_End(size_t Level);
+    void   GoTo_ListEnd(size_t Level);
     bool   SecondPass;      //Second pass for streams
     File__Analyze*  DV_FromHeader;
     enum kind

@@ -3062,8 +3062,8 @@ void File_Riff::AVI__movi_StreamJump()
             ToJump=Index_Pos.begin()->first;
         if (ToJump>File_Size)
             ToJump=File_Size;
-        if (ToJump>=File_Offset+Buffer_Offset+Element_TotalSize_Get(Element_Level-2)) //We want always Element movi
-            GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get(Element_Level-2), "AVI"); //Not in this chunk
+        if (ToJump>=Element[2].Next) //We want always Element movi
+            GoTo_ListEnd(2); //Not in this chunk
         else if (ToJump!=File_Offset+Buffer_Offset+(Element_Code==Elements::AVI__movi?0:Element_Size))
             GoTo(ToJump, "AVI"); //Not just after
     }
@@ -3071,7 +3071,6 @@ void File_Riff::AVI__movi_StreamJump()
     {
         //Jumping
         Element_Show();
-        const int64u List_End=File_Offset+Buffer_Offset+Element_TotalSize_Get(Element_Level-2); //End of the movi list, from a chunk in it
         if (rec__Present)
             Element_End0();
         Info("movi, Jumping to end of chunk");
@@ -3090,7 +3089,7 @@ void File_Riff::AVI__movi_StreamJump()
             Finish("AVI"); //The rest is already parsed
         }
         else
-            GoTo(List_End, "AVI"); //Not only the end of this chunk, the next chunks would be parsed one by one up to the end of the list
+            GoTo_ListEnd(2); //The movi list, not only the end of this chunk, the next chunks would be parsed one by one up to the end of the list
     }
     else if (Stream_Structure_Temp!=Stream_Structure.end())
     {
@@ -3100,8 +3099,8 @@ void File_Riff::AVI__movi_StreamJump()
         if (Stream_Structure_Temp!=Stream_Structure.end())
         {
             int64u ToJump=Stream_Structure_Temp->first;
-            if (ToJump>=File_Offset+Buffer_Offset+Element_TotalSize_Get(Element_Level-2))
-                GoTo(File_Offset+Buffer_Offset+Element_TotalSize_Get(Element_Level-2), "AVI"); //Not in this chunk
+            if (ToJump>=Element[2].Next)
+                GoTo_ListEnd(2); //Not in this chunk
             else if (ToJump!=File_Offset+Buffer_Offset+Element_Size)
                 GoTo(ToJump, "AVI"); //Not just after
         }
