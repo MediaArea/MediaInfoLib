@@ -1287,7 +1287,11 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     if (File_GoTo!=(int64u)-1)
     {
         if (File_GoTo<File_Offset)
+        {
+            if (!IsSub && !Config->File_IsSeekable_Get() && !Config->File_IsForwardOnly)
+                ForceFinish(); //Not seekable: the data needed is no more available
             return; //Seek must be done before
+        }
         if (File_GoTo>=File_Offset+ToAdd_Size)
         {
             File_Offset+=ToAdd_Size;
@@ -1400,15 +1404,9 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     //Demand to go elsewhere
     if (File_GoTo!=(int64u)-1)
     {
-        if (Config->File_IsSeekable_Get() || Config->File_IsForwardOnly) //Forward only: the next data is after this buffer, skipped up to a jump forward
-        {
-            if (File_GoTo>=File_Size)
-                File_GoTo=File_Size;
-            Buffer_Clear();
-        }
-        else
-            File_Offset+=Buffer_Offset;
-
+        if (File_GoTo>=File_Size)
+            File_GoTo=File_Size;
+        Buffer_Clear(); //Not seekable: the next data is after this buffer, skipped up to a jump forward
         return;
     }
     if (Buffer_Offset>=Buffer_Size)

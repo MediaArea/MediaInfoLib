@@ -2977,7 +2977,9 @@ void File_Mxf::Streams_Finish()
 
     //Sizes
     #if MEDIAINFO_ADVANCED
-        if (Footer_Position!=(int64u)-1)
+        if (File_Size==(int64u)-1)
+            ; //Neither the size of the footer nor the end of the file are known
+        else if (Footer_Position!=(int64u)-1)
             Fill(Stream_General, 0, General_FooterSize, File_Size-Footer_Position);
         else if ((Config->ParseSpeed>-1 || (!Partitions.empty() && Partitions[0].FooterPartition && Partitions[0].FooterPartition>=File_Size)) && Retrieve_IsEmpty(Stream_General, 0, "IsTruncated")) //If not already detected
         {

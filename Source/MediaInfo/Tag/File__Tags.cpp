@@ -755,6 +755,9 @@ void File__Tags_Helper::GoToFromEnd (int64u GoToFromEnd, const char* ParserName)
         return;
     }
 
+    if (GoToFromEnd && !Base->IsSub && !Base->Config->File_IsSeekable_Get() && !Base->Config->File_IsForwardOnly)
+        return; //Not seekable: no jump back after the search of the end tags, the data is parsed up to its end
+
     if (GoToFromEnd>Base->File_Size)
     {
         if (ParserName)

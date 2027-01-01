@@ -69,9 +69,10 @@ public :
     size_t Open_Buffer_SegmentChange ();
     #endif //MEDIAINFO_ADVANCED2
     std::bitset<32> Open_Buffer_Continue (const ZenLib::int8u* Buffer, size_t Buffer_Size);
+    std::bitset<32> Open_Buffer_Continue_Data (const ZenLib::int8u* Buffer, size_t Buffer_Size); //Without any jump
     std::bitset<32> Open_Buffer_Continue_WithJumps (const ZenLib::int8u* Buffer, size_t Buffer_Size, ZenLib::int64u File_Offset); //Jumps inside this data, being at File_Offset, are done with it
     std::bitset<32> Open_Buffer_Continue_FromUser (const ZenLib::int8u* Buffer, size_t Buffer_Size); //Buffer API
-    ZenLib::int64u Open_Buffer_Continue_GoTo_Get ();
+    ZenLib::int64u Open_Buffer_Continue_GoTo_Get (bool IsInternal=false); //No jump for the caller if not seekable
     bool   Open_Buffer_Position_Set(int64u File_Offset);
     void Open_Buffer_CheckFileModifications();
     #if MEDIAINFO_SEEK

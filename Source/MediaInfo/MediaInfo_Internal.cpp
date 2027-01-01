@@ -1797,6 +1797,19 @@ void MediaInfo_Internal::Open_Buffer_Unsynch ()
 //---------------------------------------------------------------------------
 std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, size_t ToAdd_Size)
 {
+    if (Config.File_IsSeekable_Get() || Config.File_IsForwardOnly)
+        return Open_Buffer_Continue_Data(ToAdd, ToAdd_Size);
+
+    //Not seekable, the caller does no jump: the jumps forward are done by the parser by skipping the data, and the jumps inside this data are done here
+    CS.Enter();
+    int64u File_Offset=Info?Info->Open_Buffer_Position_Get():0;
+    CS.Leave();
+    return Open_Buffer_Continue_WithJumps(ToAdd, ToAdd_Size, File_Offset);
+}
+
+//---------------------------------------------------------------------------
+std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_Data (const int8u* ToAdd, size_t ToAdd_Size)
+{
     CriticalSectionLocker CSL(CS);
     MEDIAINFO_DEBUG_BUFFER_SAVE(ToAdd, ToAdd_Size);
     if (Info==NULL)
@@ -1872,13 +1885,6 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
 
     return 1;
     #else
-    //The parser wanted seek but the buffer is not seekable
-    if (Info->File_GoTo!=(int64u)-1 && Config.File_IsSeekable_Get()==0 && !Config.File_IsForwardOnly) //A forward only reader does the jumps forward by skipping the data, and the jumps inside the data it has
-    {
-        Info->Fill();
-        Info->File_GoTo=(int64u)-1;
-    }
-
     #if MEDIAINFO_HASH
         if (Info->Status[File__Analyze::IsFinished] && Info->Hash_Only_Offset!=(int64u)-1)
         {
@@ -1895,13 +1901,17 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue (const int8u* ToAdd, si
 //---------------------------------------------------------------------------
 std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_WithJumps (const int8u* ToAdd, size_t ToAdd_Size, int64u File_Offset)
 {
-    std::bitset<32> Status=Open_Buffer_Continue(ToAdd, ToAdd_Size);
+    std::bitset<32> Status=Open_Buffer_Continue_Data(ToAdd, ToAdd_Size);
+    #if MEDIAINFO_COMPRESS
+        if (MediaInfoLib::Config.FlagsX_Get(Flags_Input_zlib) || MediaInfoLib::Config.FlagsX_Get(Flags_Input_base64))
+            return Status; //Offsets are the ones of the decoded content
+    #endif //MEDIAINFO_COMPRESS
 
     std::vector<int64u> Jumps;
     size_t Pos=ToAdd_Size;
     while (!Status[File__Analyze::IsFinished] && !Config.RequestTerminate)
     {
-        int64u GoTo=Open_Buffer_Continue_GoTo_Get();
+        int64u GoTo=Open_Buffer_Continue_GoTo_Get(true);
         if (GoTo!=(int64u)-1)
         {
             if (GoTo<File_Offset || GoTo>=File_Offset+ToAdd_Size)
@@ -1920,7 +1930,7 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_WithJumps (const int8u*
         size_t Size=ToAdd_Size-Pos;
         if (Size>1024*1024)
             Size=1024*1024; //The parser may copy what it is given at each small jump
-        Status=Open_Buffer_Continue(ToAdd+Pos, Size);
+        Status=Open_Buffer_Continue_Data(ToAdd+Pos, Size);
         Pos+=Size;
     }
 
@@ -1931,19 +1941,15 @@ std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_WithJumps (const int8u*
 std::bitset<32> MediaInfo_Internal::Open_Buffer_Continue_FromUser (const int8u* ToAdd, size_t ToAdd_Size)
 {
     bool IsWholeFile=ToAdd_Size==Config.File_Size;
-    #if MEDIAINFO_COMPRESS
-        if (MediaInfoLib::Config.FlagsX_Get(Flags_Input_zlib) || MediaInfoLib::Config.FlagsX_Get(Flags_Input_base64))
-            IsWholeFile=false; //Offsets are the ones of the decoded content
-    #endif //MEDIAINFO_COMPRESS
 
     return IsWholeFile?Open_Buffer_Continue_WithJumps(ToAdd, ToAdd_Size, 0):Open_Buffer_Continue(ToAdd, ToAdd_Size);
 }
 
 //---------------------------------------------------------------------------
-int64u MediaInfo_Internal::Open_Buffer_Continue_GoTo_Get ()
+int64u MediaInfo_Internal::Open_Buffer_Continue_GoTo_Get (bool IsInternal)
 {
     CriticalSectionLocker CSL(CS);
-    if (Info==NULL)
+    if (Info==NULL || (!IsInternal && !Config.File_IsSeekable_Get()))
         return (int64u)-1;
 
     #if MEDIAINFO_HASH
