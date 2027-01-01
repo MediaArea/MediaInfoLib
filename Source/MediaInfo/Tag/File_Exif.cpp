@@ -2332,12 +2332,12 @@ void File_Exif::Data_Parse()
 
     //Some items are not inside the directory, jumping to the offset
     if (!IfdItems.empty())
-        GoToOffset(IfdItems.begin()->first);
+        GoToNext(IfdItems.begin()->first);
     else
     {
         //This IFD is finished, going to the next IFD
         if (!IFD_Offsets.empty()) {
-            GoToOffset(IFD_Offsets.begin()->first);
+            GoToNext(IFD_Offsets.begin()->first);
             currentIFD = IFD_Offsets.begin()->second;
             IFD_Offsets.erase(IFD_Offsets.begin());
             return;
@@ -2351,7 +2351,7 @@ void File_Exif::Data_Parse()
                 const auto ImageOffset = Infos_Thumbnail.find(IFD0::JPEGInterchangeFormat);
                 if (ImageOffset != Infos_Thumbnail.end() && ImageOffset->second.size() == 1) {
                     int32u IFD_Offset = Variant(ImageOffset->second.at(0)).To_int32u();
-                    GoToOffset(IFD_Offset);
+                    GoToNext(IFD_Offset);
                     currentIFD = Kind_ParsingThumbnail;
                     return;
                 }
@@ -2366,7 +2366,7 @@ void File_Exif::Data_Parse()
                 const auto ImageOffset = Infos_Thumbnail.find(IFD0::JPEGInterchangeFormat);
                 if (ImageOffset != Infos_Thumbnail.end() && ImageOffset->second.size() == 1) {
                     int32u IFD_Offset = Variant(ImageOffset->second.at(0)).To_int32u();
-                    GoToOffset(IFD_Offset);
+                    GoToNext(IFD_Offset);
                     currentIFD = Kind_ParsingNikonPreview;
                     return;
                 }
@@ -3084,6 +3084,18 @@ void File_Exif::GoToOffset(int64u GoTo_)
     Element_Offset = GoTo_ - (Buffer_Offset - OffsetFromContainer);
     if (!IsSub) {
         Element_Offset -= File_Offset;
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Exif::GoToNext(int64u GoTo_)
+{
+    GoToOffset(GoTo_);
+    if (Element_Offset < Element_Size) {
+        //The next part begins inside the current element, e.g. after a value having a count which is too big: going backward from the end of the element
+        Buffer_Offset += (size_t)Element_Size;
+        Element_Offset -= Element_Size;
+        Element_Size = 0;
     }
 }
 

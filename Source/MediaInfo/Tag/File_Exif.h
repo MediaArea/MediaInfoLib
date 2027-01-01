@@ -112,6 +112,7 @@ protected :
     void Get_IFDOffset(int8u KindOfIFD = (int8u)-1, bool Is64Bit = false);
     void GetValueOffsetu(ifditem& IfdItem);
     void GoToOffset(int64u GoTo_);
+    void GoToNext(int64u GoTo_); //Same but from the data of an element
 };
 
 } //NameSpace
