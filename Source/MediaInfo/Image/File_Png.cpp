@@ -165,6 +165,7 @@ namespace Elements
 static const char* Keywords_Mapping[][2]= 
 {
     { "Author", "Performer" },
+    { "comment", "Comment" }, //ImageMagick
     { "Creation Time", "Encoded_Date" },
     { "Software", "Encoded_Application" },
 };
