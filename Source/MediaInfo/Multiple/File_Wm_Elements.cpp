@@ -54,6 +54,13 @@ using namespace ZenLib;
 namespace MediaInfoLib
 {
 
+#if defined(MEDIAINFO_RIFF_YES)
+//---------------------------------------------------------------------------
+extern std::string ExtensibleWave_ChannelMask (int32u ChannelMask); //In Multiple/File_Riff_Elements.cpp
+extern std::string ExtensibleWave_ChannelMask2 (int32u ChannelMask); //In Multiple/File_Riff_Elements.cpp
+extern std::string ExtensibleWave_ChannelMask_ChannelLayout(int32u ChannelMask); //In Multiple/File_Riff_Elements.cpp
+#endif
+
 //***************************************************************************
 // Constants
 //***************************************************************************
@@ -392,9 +399,13 @@ void File_Wm::Header_StreamProperties_Audio ()
         Element_Begin1("Codec Specific Data");
         switch (CodecID)
         {
-            case 0x0161 :
+            case 0x0161 : Header_StreamProperties_Audio_WMA(); break;
             case 0x0162 :
-            case 0x0163 : Header_StreamProperties_Audio_WMA(); break;
+            case 0x0163 : if (Data_Size>=18)
+                            Header_StreamProperties_Audio_WMAPro();
+                          else
+                            Header_StreamProperties_Audio_WMA();
+                          break;
             case 0x1610 : Header_StreamProperties_Audio_HEAac(); break;
             case 0x7A21 :
             case 0x7A22 : Header_StreamProperties_Audio_AMR(); break;
@@ -433,6 +444,32 @@ void File_Wm::Header_StreamProperties_Audio_WMA ()
     Skip_L4(                                                    "SamplesPerBlock");
     Skip_L2(                                                    "EncodeOptions");
     Skip_L4(                                                    "SuperBlockAlign");
+}
+
+//---------------------------------------------------------------------------
+void File_Wm::Header_StreamProperties_Audio_WMAPro ()
+{
+    Element_Info1("WMA Pro or Lossless");
+
+    //Parsing
+    int32u ChannelMask;
+    Skip_L2(                                                    "ValidBitsPerSample");
+    Get_L4 (ChannelMask,                                        "ChannelMask");
+    Skip_L4(                                                    "Reserved1");
+    Skip_L4(                                                    "Reserved2");
+    Skip_L2(                                                    "EncodeOptions");
+    Skip_L2(                                                    "Reserved3");
+
+    FILLING_BEGIN();
+        #if defined(MEDIAINFO_RIFF_YES)
+            if (ChannelMask)
+            {
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, ExtensibleWave_ChannelMask(ChannelMask));
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, ExtensibleWave_ChannelMask2(ChannelMask));
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, ExtensibleWave_ChannelMask_ChannelLayout(ChannelMask));
+            }
+        #endif
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
