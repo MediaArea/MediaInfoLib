@@ -310,6 +310,7 @@ namespace Elements
     const int32u AVI__CSET=0x43534554;
     const int32u AVI__cset=0x63736574;
     const int32u AVI__Cr8r=0x43723872;
+    const int32u AVI__pmx=0x5F504D58;
     const int32u AVI__exif=0x65786966;
     const int32u AVI__exif_ecor=0x65636F72;
     const int32u AVI__exif_emdl=0x656D646C;
@@ -545,6 +546,7 @@ void File_Riff::Data_Parse()
         ATOM_END_DEFAULT
     LIST(AVI_)
         ATOM_BEGIN
+        ATOM(AVI__pmx)
         ATOM(AVI__Cr8r);
         ATOM(AVI__CSET)
         ATOM(AVI__cset)

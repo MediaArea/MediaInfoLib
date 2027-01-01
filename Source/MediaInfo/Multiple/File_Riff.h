@@ -234,6 +234,7 @@ private :
     void AVI__CSET();
     void AVI__cset() { AVI__CSET(); }
     void AVI__Cr8r ();
+    void AVI__pmx () {WAVE__pmx();}
     void AVI__exif ();
     void AVI__exif_xxxx ();
     void AVI__goog ();
