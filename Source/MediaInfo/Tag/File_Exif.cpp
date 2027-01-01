@@ -1538,8 +1538,25 @@ std::string mp_entry::Type() const
 //---------------------------------------------------------------------------
 void File_Exif::Streams_Finish()
 {
-    const auto Infos_Image_It = Infos.find(Kind_IFD0);
-    const auto Infos_Exif_It = Infos.find(Kind_Exif);
+    // Some cameras write Exif tags in the IFD of the image or tags of the image in the Exif IFD, used if they are not at the right place
+    auto Infos_Image_It = Infos.find(Kind_IFD0);
+    if (Infos_Image_It != Infos.end()) {
+        const auto FirstExifTag = Infos_Image_It->second.lower_bound(IFDExif::ExposureTime);
+        if (FirstExifTag != Infos_Image_It->second.end()) {
+            Infos[Kind_Exif].insert(FirstExifTag, Infos_Image_It->second.end());
+        }
+    }
+    auto Infos_Exif_It = Infos.find(Kind_Exif);
+    if (Infos_Exif_It != Infos.end()) {
+        for (const auto Tag : { IFD0::ImageDescription, IFD0::Make, IFD0::Model, IFD0::Software, IFD0::DateTime, IFD0::Artist, IFD0::Copyright }) {
+            const auto Item = Infos_Exif_It->second.find(Tag);
+            if (Item != Infos_Exif_It->second.end()) {
+                Infos[Kind_IFD0].insert(*Item);
+            }
+        }
+    }
+
+    Infos_Image_It = Infos.find(Kind_IFD0);
     const auto Infos_GPS_It = Infos.find(Kind_GPS);
     const auto Infos_Interop_It = Infos.find(Kind_Interop);
 
