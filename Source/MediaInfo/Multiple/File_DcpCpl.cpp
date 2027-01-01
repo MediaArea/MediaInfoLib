@@ -523,6 +523,14 @@ bool File_DcpCpl::FileHeader_Begin()
                                                         if (!strcmp(ResItemName, "Id") && Resource_Id.empty())
                                                             Resource_Id=Text_FromUTF8(ResText);
 
+                                                        //RepeatCount
+                                                        if (!strcmp(ResItemName, "RepeatCount"))
+                                                        {
+                                                            const auto RepeatCount=atoi(ResText);
+                                                            if (RepeatCount>0)
+                                                                Resource->RepeatCount=RepeatCount;
+                                                        }
+
                                                         //SourceDuration
                                                         if (!strcmp(ResItemName, "SourceDuration"))
                                                             Resource->IgnoreEditsAfter=Resource->IgnoreEditsBefore+atoi(ResText);

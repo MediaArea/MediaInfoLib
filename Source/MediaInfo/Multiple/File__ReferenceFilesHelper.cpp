@@ -1979,19 +1979,26 @@ void File__ReferenceFilesHelper::ParseReference_Finalize_PerStream ()
             if (MiOpenResult)
             {
                 BitRate_Before=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_BitRate)).To_float64();
+                const int64u RepeatCount=Sequences[Sequences_Current]->Resources[Pos]->RepeatCount;
+                const Variant FrameCount_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_FrameCount));
                 const Variant Duration_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_Duration));
                 if (!Duration_Temp2.empty() && Duration_Temp!=(int64u)-1)
-                    Duration_Temp+=Duration_Temp2.To_int64u();
+                {
+                    const float64 FrameRate_Temp=RepeatCount>1?MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_FrameRate)).To_float64():0;
+                    if (FrameRate_Temp && !FrameCount_Temp2.empty())
+                        Duration_Temp+=float64_int64s(FrameCount_Temp2.To_int64u()*RepeatCount*1000/FrameRate_Temp); //The duration is rounded
+                    else
+                        Duration_Temp+=Duration_Temp2.To_int64u()*RepeatCount;
+                }
                 else
                     Duration_Temp=(int64u)-1;
-                const Variant FrameCount_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_FrameCount));
                 if (!FrameCount_Temp2.empty() && FrameCount_Temp!=(int64u)-1)
-                    FrameCount_Temp+=FrameCount_Temp2.To_int64u();
+                    FrameCount_Temp+=FrameCount_Temp2.To_int64u()*RepeatCount;
                 else
                     FrameCount_Temp=(int64u)-1;
                 const Variant StreamSize_Temp2=MI2.Retrieve(StreamKind_Last, StreamPos_From, MI->Fill_Parameter(StreamKind_Last, Generic_StreamSize));
                 if (!StreamSize_Temp2.empty() && StreamSize_Temp!=(int64u)-1)
-                    StreamSize_Temp+=StreamSize_Temp2.To_int64u();
+                    StreamSize_Temp+=StreamSize_Temp2.To_int64u()*RepeatCount;
                 else
                     StreamSize_Temp=(int64u)-1;
                 const Variant FileSize_Temp2=MI2.Retrieve(Stream_General, 0, General_FileSize);

@@ -49,6 +49,7 @@ resource::resource()
     EditRate=0;
     IgnoreEditsBefore=0;
     IgnoreEditsAfter=(int64u)-1;
+    RepeatCount=1;
 
     //Config
     #if MEDIAINFO_NEXTPACKET
