@@ -113,7 +113,7 @@ Hitachi Living Systems, Ltd.;HDC-303X;Hitachi;HDC-303X;Hitachi HDC-303X
 HMD Global;Nokia 8.3 5G;Nokia;;Nokia 8.3 5G;8.3 5G
 HONOR;FNE-NX9;Honor;FNE-NX9;Honor FNE-NX9
 HP;DeskJet F300;HP;DeskJet F300;HP DeskJet F300
-hp photosmart 120;;hp photosmart 120;;hp photosmart 120
+hp photosmart 120;;HP;photosmart 120;HP photosmart 120
 HT;HTC Touch Diamond P370;HTC;Touch Diamond P370;HTC Touch Diamond P370
 HTC;7 Mozart;HTC;7 Mozart;HTC 7 Mozart
 HTC;T-Mobile G1;HTC;T-Mobile G1;HTC T-Mobile G1
@@ -210,7 +210,7 @@ Motorol;A760;Motorola;A760;Motorola A760
 MOTOROLA;E1070;Motorola;E1070;Motorola E1070
 Motorola;A1600;Motorola;A1600;Motorola A1600
 motorola;DROID3;Motorola;DROID3;Motorola DROID3
-Motorola C.320.01.07.31.07;Megapixel;Motorola C.320.01.07.31.07;Megapixel;Motorola C.320.01.07.31.07 Megapixel
+Motorola C.320.01.07.31.07;Megapixel;Motorola;Megapixel;Motorola Megapixel C.320.01.07.31.07;;C.320.01.07.31.07
 Motorola Korea Inc;MOTOROLA - V9m;Motorola;- V9m;Motorola - V9m
 Motorola Mobility;Xoom;Motorola;Xoom;Motorola Xoom
 MOULTRIE;A-5;Moultrie;A-5;Moultrie A-5
@@ -260,7 +260,7 @@ PIONEER;DC1310;Pioneer;DC1310;Pioneer DC1310
 PLA100Z;Polaroid i1032;Polaroid;i1032;Polaroid i1032
 POLAROID;Model a500;Polaroid;Model a500;Polaroid Model a500
 Polaroid;PDC2300Z;Polaroid;PDC2300Z;Polaroid PDC2300Z
-Polaroid PDC 1050;;Polaroid PDC 1050;;Polaroid PDC 1050
+Polaroid PDC 1050;;Polaroid;PDC 1050;Polaroid PDC 1050
 Polaroid PDC 6350;Polaroid PDC 6350;Polaroid;PDC 6350;Polaroid PDC 6350
 PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI
 Prometheus;BTC-6PXD;Browning;BTC-6PXD;Browning BTC-6PXD
@@ -483,10 +483,10 @@ LG Innotek;KU580;LG;KU580;LG KU580
 Foo Corp.;FOO X1;Foo;X1;Foo X1
 Foo Corp.;Samsung X1;Samsung;X1;Samsung X1
 Canon EOS 5D;Canon EOS 5D;Canon;EOS 5D;Canon EOS 5D
-Nikon D100 Ver1.0;NIKON D100;Nikon;D100;Nikon D100
+Nikon D100 Ver1.0;NIKON D100;Nikon;D100;Nikon D100 Ver1.0;;Ver1.0
 Nothing;Nothing Phone (1);Nothing;Phone (1);Nothing Phone (1)
 Leica Geosystems;BLK360;Leica Geosystems;BLK360;Leica Geosystems BLK360
-LEICA Geosystems;LEICA BLK360;Leica;BLK360;Leica BLK360
+LEICA Geosystems;LEICA BLK360;LEICA Geosystems;BLK360;LEICA Geosystems BLK360
 Canon Medical Systems;;Canon Medical Systems;;Canon Medical Systems
 RED Digital Cinema;RED KOMODO;RED;KOMODO;RED KOMODO
 RED Digital Cinema;REDCODE;RED;REDCODE;RED REDCODE

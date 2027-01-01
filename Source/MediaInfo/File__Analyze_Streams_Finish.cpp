@@ -2004,12 +2004,13 @@ static size_t Company_Find(const vector<company_word>& Words, size_t& Count, boo
 struct company {
     string Name;            // To display, empty if there is no company
     string Brand;           // To keep at the beginning of the model
+    string Model;           // Model or version found after the name
     bool   IsKnown = false; // In the table
 };
 
 //---------------------------------------------------------------------------
-// Company from the name written in a file
-static company Company_FromName(const string& Value)
+// Company from the name written in a file. Model is the one of the hardware if this is its company, else NULL
+static company Company_FromName(const string& Value, const string* Model = nullptr)
 {
     company Company;
     auto Words = Company_Words(Value);
@@ -2030,6 +2031,17 @@ static company Company_FromName(const string& Value)
     }
     if (Line != InfoTable::Unknown) {
         const auto& Table = MediaInfoLib::Config.Company_Get();
+        if (Model && Table.Text(Line, Company_Use) != "Alone") {
+            // Words of the model, else with a number this is a model or a version
+            const auto Model_Words = Company_Words(*Model);
+            Others.erase(remove_if(Others.begin(), Others.end(), [&](const company_word& Word) {
+                return any_of(Model_Words.begin(), Model_Words.end(), [&](const company_word& Model_Word) { return Model_Word.Text == Word.Text; });
+            }), Others.end());
+            if (any_of(Others.begin(), Others.end(), [](const company_word& Word) { return Word.Text.find_first_of("0123456789") != string::npos; })) {
+                Company.Model = Value.substr(Others.front().Begin, Others.back().End - Others.front().Begin);
+                Others.clear();
+            }
+        }
         if (Others.empty()) { // Else this is another company (e.g. "Leica Geosystems" is not "Leica")
             if (Table.Text(Line, Company_Name).empty()) {
                 return {}; // Not a company (e.g. a chip)
@@ -2059,16 +2071,16 @@ static company Company_FromName(const string& Value)
 
 //---------------------------------------------------------------------------
 // Only one company: if there are several names (e.g. from several sources), the first one of the table, else the first one
-static company Company_FromField(const string& Value)
+static company Company_FromField(const string& Value, const string* Model = nullptr)
 {
-    auto Company = Company_FromName(Value);
-    if (Company.IsKnown || Value.find(" / ") == string::npos) {
+    auto Company = Company_FromName(Value, Model);
+    if ((Company.IsKnown && Company.Model.empty()) || Value.find(" / ") == string::npos) {
         return Company;
     }
     Company = {};
     for (size_t Begin = 0; Begin < Value.size();) {
         const auto End = min(Value.find(" / ", Begin), Value.size());
-        const auto Item = Company_FromName(Value.substr(Begin, End - Begin));
+        const auto Item = Company_FromName(Value.substr(Begin, End - Begin), Model);
         if (Item.IsKnown) {
             return Item;
         }
@@ -2093,9 +2105,13 @@ static void Company_Move(company& Company, string& Product, bool CanReplace)
         const auto Name = Table.Text(Line, Company_Name);
         const auto Use = Table.Text(Line, Company_Use);
         if (!Name.empty() && (Company.IsKnown ? Name == Company.Name : (Use != "Alone" && (CanReplace || Company.Name.empty())))) {
-            Company.Name = Name;
-            Company.Brand = Table.Text(Line, Company_Brand);
-            Company.IsKnown = true;
+            // A company which only starts with the same name is kept (e.g. "Leica Geosystems" for "LEICA BLK360")
+            size_t Company_Count = 0;
+            if (Company.IsKnown || Company_Find(Company_Words(Company.Name), Company_Count) != Line) {
+                Company.Name = Name;
+                Company.Brand = Table.Text(Line, Company_Brand);
+                Company.IsKnown = true;
+            }
             const auto End = Words[Count - 1].End;
             const auto Separator = End < Product.size() ? Product[End] : ' ';
             if (Separator == ' ' || (Separator == '_' && Use != "Prefix")) {
@@ -3839,7 +3855,15 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     // Company of the hardware
     {
         auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
-        auto Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8());
+        auto Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8(), &Model);
+
+        // Model written with the company (e.g. "hp photosmart 120"), or version if there is already a model
+        if (Model.empty()) {
+            Model = Hardware.Model;
+        }
+        else if (!Hardware.Model.empty() && Retrieve_IsEmpty(Stream_General, StreamPos, General_Encoded_Hardware_Version)) {
+            Fill(Stream_General, StreamPos, General_Encoded_Hardware_Version, Hardware.Model);
+        }
 
         // Company written with the model
         const auto Hardware_Name = Hardware.IsKnown ? string() : Hardware.Name;
