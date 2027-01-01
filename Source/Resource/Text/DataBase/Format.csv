@@ -56,7 +56,7 @@ AVS Video;;;V;AvsV;Audio Video Standard, Video part;;;http://www.avs.org.cn/;Los
 AVS3 Video;;;V;Avs3V;Audio Video Standard 3, Video part;avs3;;http://www.avs.org.cn/;Lossy
 Cinegy Daniel;;;V;;;;;https://www.cinegy.com;
 Cinegy Daniel2;;;V;;;;;https://www.cinegy.com;
-Dirac;;;V;Dirac;;drc;;http://diracvideo.org/;
+Dirac;;;V;Dirac;;drc vc2;;http://diracvideo.org/;
 FFV1;;;V;;;;;;Lossless
 FFV2;;;V;;;;;;Lossless
 FLC;;;V;Flic;;fli flc;;http://www.chem.nott.ac.uk/flc.html;Lossy
@@ -69,7 +69,6 @@ MPEG Video;;;V;Mpegv;;mpgv mpv mp1v m1v mp2v m2v;video/MPV;;Lossy
 MPEG-4 Visual;;;V;Mpeg4;;m4v mp4v;video/MP4V-ES;;Lossy
 Theora;;;V;;;;;http://www.theora.org/;Lossy
 VC-1;;;V;Vc1;;vc1;video/vc1;;Lossy
-VC-2;;;V;Dirac;;drc vc2;;;
 YUV4MPEG2;;;V;Y4m;;y4m;;;Lossless
 VP8;;;V;;;;;http://www.webmproject.org/;Lossy
 YUV;;;V;;;;;;Lossless

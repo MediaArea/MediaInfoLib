@@ -398,7 +398,7 @@ static const char* Mxf_EssenceContainer(const int128u EssenceContainer)
                                                                                         case 0x10 : return "AVC";
                                                                                         case 0x11 : return "VC-3";
                                                                                         case 0x13 : return "Timed Text";
-                                                                                        case 0x15 : return "VC-2";
+                                                                                        case 0x15 : return "Dirac";
                                                                                         case 0x16 : return "AAC (ADIF)";
                                                                                         case 0x17 : return "AAC (ADTS)";
                                                                                         case 0x18 : return "AAC (LATM/LOAS)";
@@ -682,7 +682,7 @@ static const char* Mxf_EssenceCompression(const int128u EssenceCompression)
                                                                                     switch (Code6)
                                                                                     {
                                                                                         case 0x01 : return "JPEG 2000";
-                                                                                        case 0x03 : return "VC-2";
+                                                                                        case 0x03 : return "Dirac";
                                                                                         case 0x04 : return "EXR";
                                                                                         case 0x06 : return "ProRes";
                                                                                         case 0x07 : return "DNxUncompressed";
@@ -28542,7 +28542,7 @@ void File_Mxf::ChooseParser_Vc2(const essences::iterator& Essence, const descrip
         File__Analyze* Parser=new File_Unknown();
         Open_Buffer_Init(Parser);
         Parser->Stream_Prepare(Stream_Video);
-        Parser->Fill(Stream_Video, 0, Video_Format, "VC-2");
+        Parser->Fill(Stream_Video, 0, Video_Format, "Dirac");
     #endif
     Essence->second.Parsers.push_back(Parser);
 }
