@@ -3885,7 +3885,7 @@ void File_MpegPs::video_stream()
     #endif //MEDIAINFO_EVENTS
     auto& Stream_Item=Streams[stream_id];
     if (Searching_TimeStamp_Start && FrameInfo.DTS!=(int64u)-1 && Stream_Item.FrameTimes.size()<64 && Stream_Item.Parsers.size()==1 && Stream_Item.Parsers[0] && !Stream_Item.Parsers[0]->Status[IsFinished])
-        Stream_Item.FrameTimes.push_back({FrameInfo.DTS, Stream_Item.Parsers[0]->Frame_Count});
+        Stream_Item.FrameTimes.push_back({FrameInfo.DTS, Stream_Item.Parsers[0]->Frame_Count_Ended_Get()});
     xxx_stream_Parse(Stream_Item, video_stream_Count);
     #if MEDIAINFO_DEMUX
         if (Config->Demux_EventWasSent)
