@@ -1983,6 +1983,8 @@ void File_Riff::AVI__hdlr_strl_strf_vids()
     Fill(StreamKind_Last, StreamPos_Last, "Height", Height>=0x80000000?(-((int32s)Height)):Height, 10, true); // AVI can use negative height for raw to signal that it's coded top-down, not bottom-up
     if (!Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth)))
         ; //The format has only one bit depth
+    else if (Compression==0x03000000) //RGB with masks
+        ; //It depends on the masks
     else if (Compression==0x44495633) //DIV3
         Fill(StreamKind_Last, StreamPos_Last, "BitDepth", 8);
     else if (Compression==0x44585342) //DXSB
