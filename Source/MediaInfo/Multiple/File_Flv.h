@@ -50,15 +50,21 @@ private :
     //Buffer - Per element
     void Header_Parse();
     void Data_Parse();
+    void Data_Parse_Fill(int64u Offset);
+    void Packet_Parse_End();
 
     //Elements
     void header();
     bool ExHeader_Peek(const int8u* Data, size_t Data_Size, bool IsVideo, bool& IsConfig);
     void ExHeader(bool IsVideo, bool IsCommand);
     void ExTracks(stream_t StreamKind);
+    struct stream;
+    void Track_Parse(stream_t StreamKind, stream& Track, bool IsEnd=false);
     void ExData(stream_t StreamKind);
     void video();
     void video_Data(int8u Codec, bool IsEx=false);
+    void video_Parser(bool UntilFilled=false);
+    void video_Parser_End();
     void video_H263();
     void video_ScreenVideo(int8u Version);
     void video_VP6(bool WithAlpha);
@@ -110,6 +116,7 @@ private :
     };
     std::vector<stream> Stream; //Null, Video, Audio (the first track of each kind)
     std::map<std::pair<stream_t, int8u>, stream> Tracks; //The other tracks
+    stream* Tag_VideoTrack_Get();
     bool Tracks_AreParsed();
     bool Tracks_HaveTimeStamp();
     void TimeStamp_Update(stream& Item);
@@ -131,6 +138,8 @@ private :
 
     //Temp
     bool   video_stream_FrameRate_Detected;
+    bool   video_Parser_UntilFilled; //Else the parser is no more needed when it has a stream
+    bool   video_Parser_IsInParts; //The frame of the tag is given in parts to the parser
     int32u Time;
     int8u  meta_Level;
     int8u  meta_Depth;
@@ -140,6 +149,8 @@ private :
     bool Header_NoStream;
     int32u PreviousTagSize;
     int32u PreviousTagSize_Add11;
+    int64u Tag_Begin;
+    int64u Tag_End;
     int64u meta_filesize;
     int64u meta_datarate; //Of the video or of the whole file
     float64 meta_duration;
