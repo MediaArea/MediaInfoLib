@@ -1024,7 +1024,7 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
                         Fill(Stream_Video, 0, Video_Interlacement, "PPF");
         }
     }
-    else if (Structure_Field>0)
+    else if (Structure_Field>0 || seq_parameter_set_Item->pic_struct_FirstDetected==1 || seq_parameter_set_Item->pic_struct_FirstDetected==2) //The count is not available with all types of picture order count
     {
         Fill(Stream_Video, 0, Video_ScanType, "Interlaced");
         Fill(Stream_Video, 0, Video_Interlacement, "Interlaced");
@@ -1090,7 +1090,10 @@ void File_Avc::Streams_Fill(std::vector<seq_parameter_set_struct*>::iterator seq
             }
             else
             {
-                switch (seq_parameter_set_Item->pic_struct_FirstDetected)
+                auto pic_struct=seq_parameter_set_Item->pic_struct_FirstDetected;
+                if (pic_struct==(int8u)-1 && seq_parameter_set_Item->mb_adaptive_frame_field_flag && Structure_Frame>0)
+                    pic_struct=seq_parameter_set_Item->pic_struct_PicOrderCnt;
+                switch (pic_struct)
                 {
                     case  1 :
                                 Fill(Stream_Video, 0, Video_ScanOrder, (string) "TFF");
@@ -2311,6 +2314,8 @@ void File_Avc::slice_header()
         //pic_struct
         if (field_pic_flag && (*seq_parameter_set_Item)->pic_struct_FirstDetected==(int8u)-1)
             (*seq_parameter_set_Item)->pic_struct_FirstDetected=bottom_field_flag?2:1; //2=BFF, 1=TFF
+        if (delta_pic_order_cnt_bottom && !(*seq_parameter_set_Item)->frame_mbs_only_flag && (*seq_parameter_set_Item)->pic_struct_PicOrderCnt==(int8u)-1)
+            (*seq_parameter_set_Item)->pic_struct_PicOrderCnt=delta_pic_order_cnt_bottom<0?4:3; //4=BFF, 3=TFF
 
         //Saving some info
         if ((*seq_parameter_set_Item)->vui_parameters && (*seq_parameter_set_Item)->vui_parameters->time_scale && (*seq_parameter_set_Item)->vui_parameters->num_units_in_tick)
