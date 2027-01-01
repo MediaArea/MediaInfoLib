@@ -2283,6 +2283,10 @@ File_Mxf::File_Mxf()
     Data_Skipped_End=(int64u)-1;
     Data_Skipped_Hint=0;
     Data_Skipped_DataMustAlwaysBeComplete=false;
+    Data_IsInParts=false;
+    Data_InParts_Begin=(int64u)-1;
+    Data_InParts_ReadEnd=0;
+    File_Offset_AsIfRead=0;
     Is1001=false;
     IdIsAlwaysSame_Offset=0;
     PartitionMetadata_PreviousPartition=(int64u)-1;
@@ -15308,6 +15312,8 @@ void File_Mxf::Read_Buffer_Continue()
 
     Read_Buffer_CheckFileModifications();
 
+    File_Offset_AsIfRead=File_Offset;
+
     //After a jump over content not read, the next hint is the one used when content is read
     if (Data_Skipped_Hint && File_Offset==Data_Skipped_End)
     {
@@ -15652,6 +15658,14 @@ void File_Mxf::Read_Buffer_Unsynched()
     {
         (*File_Buffer_Size_Hint_Pointer)=Data_Skipped_Hint; //Same hint as if the content was read
         Data_Skipped_Hint=0;
+    }
+
+    //Content in parts not complete
+    if (Data_InParts_Begin!=(int64u)-1)
+    {
+        if (File_Buffer_Size_Hint_Pointer)
+            (*File_Buffer_Size_Hint_Pointer)=128*1024;
+        Data_InParts_Begin=(int64u)-1;
     }
 
     Position_Update(File_GoTo==(int64u)-1?(File_Offset+Buffer_Offset):File_GoTo, true);
@@ -16824,6 +16838,7 @@ void File_Mxf::Header_Parse()
     const auto IsEssence=(Code.hi>>8)==0x060E2B34010201LL; //Filler code in the essence registry is parsed as essence
     Data_IsSkipped=IsEssence?Essence_IsNotNeeded():IsFiller;
     Data_Skipped_End=(int64u)-1;
+    Data_IsInParts=false;
     if (IsFiller)
         DataMustAlwaysBeComplete=false;
     if (Config->ParseSpeed<0
@@ -17035,19 +17050,40 @@ void File_Mxf::Header_Parse()
             }
             else if (!IsClip || Length<=File_Size/2)
             {
-                if (File_Buffer_Size_Hint_Pointer)
-                {
-                    int64u Buffer_Size_Target=(size_t)(Buffer_Offset+Element_Offset+Length-Buffer_Size+24); //+24 for next packet header
+                int64u Buffer_Size_Target=(size_t)(Buffer_Offset+Element_Offset+Length-Buffer_Size+24); //+24 for next packet header
 
-                    if (Buffer_Size_Target<128*1024)
-                        Buffer_Size_Target=128*1024;
-                    //if ((*File_Buffer_Size_Hint_Pointer)<Buffer_Size_Target)
-                    (*File_Buffer_Size_Hint_Pointer)=(size_t)Buffer_Size_Target;
+                if (Buffer_Size_Target<128*1024)
+                    Buffer_Size_Target=128*1024;
+
+                //Content in parts if possible, the reads end at the same offset as if the content was read at once, for having the same parsing limits
+                if (IsEssence && !IsClip && File_Offset+Buffer_Offset<IsParsingMiddle_MaxOffset) //Else the caption probe ends before this element
+                {
+                    const auto NeededSize=Essence_NeededSize_Get(Essences.find(Essence_Key((int32u)Code.lo, BodySID_Get())), Length);
+                    if (NeededSize<Length)
+                    {
+                        if (Data_InParts_Begin!=File_Offset+Buffer_Offset)
+                        {
+                            Data_InParts_Begin=File_Offset+Buffer_Offset;
+                            Data_InParts_ReadEnd=File_Offset+Buffer_Size+Buffer_Size_Target;
+                        }
+                        Data_IsInParts=Buffer_Offset+Element_Offset+NeededSize<=Buffer_Size;
+                        if (Data_IsInParts)
+                        {
+                            Data_Skipped_DataMustAlwaysBeComplete=DataMustAlwaysBeComplete;
+                            DataMustAlwaysBeComplete=false;
+                        }
+                        else
+                            Buffer_Size_Target=Buffer_Offset+Element_Offset+NeededSize-Buffer_Size;
+                    }
                 }
 
-
-                Element_WaitForMoreData();
-                return;
+                if (!Data_IsInParts)
+                {
+                    if (File_Buffer_Size_Hint_Pointer)
+                        (*File_Buffer_Size_Hint_Pointer)=(size_t)Buffer_Size_Target;
+                    Element_WaitForMoreData();
+                    return;
+                }
             }
         }
     }
@@ -17083,7 +17119,7 @@ void File_Mxf::Data_Parse()
         FrameInfo=frame_info();
     }
 
-    if (!Element_IsComplete_Get() && !Buffer_End && Data_Skipped_End==(int64u)-1) {
+    if (!Element_IsComplete_Get() && !Buffer_End && Data_Skipped_End==(int64u)-1 && !Data_IsInParts) {
         Element_WaitForMoreData();
         return;
     }
@@ -17277,12 +17313,15 @@ void File_Mxf::Data_Parse()
             Essences_FirstEssence_Parsed=true;
         }
 
-        if (Data_Skipped_End!=(int64u)-1)
+        if (Data_Skipped_End!=(int64u)-1 || Data_IsInParts)
             DataMustAlwaysBeComplete=Data_Skipped_DataMustAlwaysBeComplete;
 
         if (IsParsingEnd)
         {
-            NextRandomIndexPack();
+            if (Data_IsInParts)
+                Packet_Parse(NULL, File_Offset+Buffer_Offset+Element_Size_AsIfRead());
+            else
+                NextRandomIndexPack();
             return;
         }
         if (IsParsingMiddle_MaxOffset==(int64u)-1 && IsParsingMiddle_MinOffset!=(int64u)-1)
@@ -17318,8 +17357,6 @@ void File_Mxf::Data_Parse()
         }
         if (Essence->second.Element_Starts.size()<2)
             Essence->second.Element_Starts.insert(Buffer_End?Buffer_Begin:(File_Offset+Buffer_Offset)); //An element parsed in several parts is the same element
-        if (SystemItem_Checks.ContentPackage_Elements.size()<256) //Content packages have a few elements, limited if there is no System Item
-            SystemItem_Checks.ContentPackage_Elements.push_back(Code_Compare4);
         if (Code_Compare4==0x17010201) //Frame-wrapped ANC Data, size of the element for checking compliance with specifications
         {
             const auto Size=Header_Size+Element_Size_AsIfRead();
@@ -17546,6 +17583,19 @@ void File_Mxf::Data_Parse()
             }
         }
 
+        //The parsers may need all the content, it is known only when they are created
+        if (Data_IsInParts && Essence_NeededSize_Get(Essence, Element_Size_AsIfRead())>=Element_Size_AsIfRead())
+        {
+            if (File_Buffer_Size_Hint_Pointer)
+                (*File_Buffer_Size_Hint_Pointer)=(size_t)(Data_InParts_ReadEnd-(File_Offset+Buffer_Size));
+            Data_InParts_Begin=(int64u)-1;
+            Element_WaitForMoreData();
+            return;
+        }
+
+        if (SystemItem_Checks.ContentPackage_Elements.size()<256) //Content packages have a few elements, limited if there is no System Item
+            SystemItem_Checks.ContentPackage_Elements.push_back(Code_Compare4);
+
         //A part is not a frame if the essence has several frames, even if the metadata says it is frame wrapped
         if (Buffer_End)
             for (const auto& Track : Tracks)
@@ -17591,8 +17641,11 @@ void File_Mxf::Data_Parse()
         }
 
         //Frame info is specific to the container, and it is not updated
-        const frame_info FrameInfo_Temp=FrameInfo;
-        int64u Frame_Count_NotParsedIncluded_Temp=Frame_Count_NotParsedIncluded;
+        Essence_Current.Essence=Essence;
+        Essence_Current.Size=Element_Size_AsIfRead();
+        Essence_Current.End=File_Offset+Buffer_Offset+Essence_Current.Size;
+        Essence_Current.FrameInfo=FrameInfo;
+        Essence_Current.Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded;
         if (!IsSub) //Updating for MXF only if MXF is not embedded in another container
         {
             FrameInfo=frame_info();
@@ -17669,7 +17722,8 @@ void File_Mxf::Data_Parse()
 
         #endif //MEDIAINFO_DEMUX
 
-        if (!Data_IsSkipped && !Essence->second.Parsers.empty() && !(*(Essence->second.Parsers.begin()))->Status[IsFinished])
+        Essence_Current.IsParsed=!Data_IsSkipped && !Essence->second.Parsers.empty() && !(*(Essence->second.Parsers.begin()))->Status[IsFinished];
+        if (Essence_Current.IsParsed)
         {
             if (Code_Compare3!=0x0E090502 && ((Code_Compare4&0xFF00FF00)==0x17000100 || (Code_Compare4&0xFF00FF00)==0x17000200))
             {
@@ -17795,6 +17849,11 @@ void File_Mxf::Data_Parse()
                         if (Essence->second.FrameInfo.DUR!=(int64u)-1)
                             Essence->second.Parsers[Pos]->FrameInfo.DUR=Essence->second.FrameInfo.DUR;
                     }
+                    if (Data_IsInParts)
+                    {
+                        Packet_Parse(Essence->second.Parsers[Pos], File_Offset+Buffer_Offset+Element_Size_AsIfRead());
+                        continue;
+                    }
                     Open_Buffer_Continue(Essence->second.Parsers[Pos], Buffer+Buffer_Offset, (size_t)Element_Size);
                     #if MEDIAINFO_DEMUX
                         if (Demux_Level==4 && Config->Demux_EventWasSent && Essence->second.StreamKind==Stream_Video && Essence->second.Parsers[Pos]->ParserIDs[StreamIDs_Size]==MediaInfo_Parser_Jpeg) // Only File_Jpeg. TODO: limit to File_Jpeg instead of video streams
@@ -17803,135 +17862,24 @@ void File_Mxf::Data_Parse()
                             Demux_CurrentEssence=Essence;
                         }
                     #endif //MEDIAINFO_DEMUX
-                    switch (Essence->second.Parsers[Pos]->Field_Count_InThisBlock)
-                    {
-                        case 1 : Essence->second.Field_Count_InThisBlock_1++; break;
-                        case 2 : Essence->second.Field_Count_InThisBlock_2++; break;
-                        default: ;
-                    }
-
-                    //Multiple parsers
-                    if (Essence->second.Parsers.size()>1)
-                    {
-                        if (!Essence->second.Parsers[Pos]->Status[IsAccepted] && Essence->second.Parsers[Pos]->Status[IsFinished])
-                        {
-                            delete static_cast<MediaInfoLib::File__Analyze*>(*(Essence->second.Parsers.begin()+Pos));
-                            Essence->second.Parsers.erase(Essence->second.Parsers.begin()+Pos);
-                            Pos--;
-                        }
-                        else if (Essence->second.Parsers.size()>1 && Essence->second.Parsers[Pos]->Status[IsAccepted])
-                        {
-                            File__Analyze* Parser=Essence->second.Parsers[Pos];
-                            for (size_t Pos2=0; Pos2<Essence->second.Parsers.size(); Pos2++)
-                            {
-                                if (Pos2!=Pos)
-                                    delete static_cast<MediaInfoLib::File__Analyze*>(*(Essence->second.Parsers.begin()+Pos2));
-                            }
-                            Essence->second.Parsers.clear();
-                            Essence->second.Parsers.push_back(Parser);
-                        }
-                    }
-
-                    if (!Status[IsAccepted] && !Essence->second.Parsers.empty() && Essence->second.Parsers[0]->Status[IsAccepted])
-                        Accept();
+                    Essence_Parsed(Pos);
                 }
 
                 Element_Offset=Element_Size;
             }
-
-            if (Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Status[IsAccepted] && Essence->second.Frame_Count_NotParsedIncluded==(int64u)-1)
-            {
-                Essence->second.FrameInfo.DTS=Essence->second.Parsers[0]->FrameInfo.DTS;
-                Essence->second.FrameInfo.PTS=Essence->second.Parsers[0]->FrameInfo.PTS;
-                Essence->second.FrameInfo.DUR=Essence->second.Parsers[0]->FrameInfo.DUR;
-            }
-            else if (Buffer_End)
-            {
-                Essence->second.Frame_Count_NotParsedIncluded=(int64u)-1;
-                Essence->second.FrameInfo=frame_info();
-            }
-            else
-            {
-                if (Essence->second.Frame_Count_NotParsedIncluded!=(int64u)-1)
-                    Essence->second.Frame_Count_NotParsedIncluded++;
-                if (Essence->second.FrameInfo.DTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
-                    Essence->second.FrameInfo.DTS+=Essence->second.FrameInfo.DUR;
-                if (Essence->second.FrameInfo.PTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
-                    Essence->second.FrameInfo.PTS+=Essence->second.FrameInfo.DUR;
-            }
-
-            //Disabling this Streams
-            if (!Essence->second.IsFilled && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Status[IsFilled])
-            {
-                if (Streams_Count>0)
-                    Streams_Count--;
-                Essence->second.IsFilled=true;
-                if (Config->ParseSpeed<1.0 && IsSub)
-                {
-                    Fill();
-                    Open_Buffer_Unsynch();
-                }
-            }
         }
+        else if (Data_IsInParts)
+            Packet_Parse(NULL, File_Offset+Buffer_Offset+Element_Size_AsIfRead());
         else
-        {
             Skip_XX(Element_Size,                               "Data");
 
-            //Frame info as if the content was parsed
-            if (Data_IsSkipped && !Essence->second.Parsers.empty() && !(*(Essence->second.Parsers.begin()))->Status[IsFinished])
-            {
-                if (Essence->second.Frame_Count_NotParsedIncluded!=(int64u)-1)
-                    Essence->second.Frame_Count_NotParsedIncluded++;
-                if (Essence->second.FrameInfo.DTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
-                    Essence->second.FrameInfo.DTS+=Essence->second.FrameInfo.DUR;
-                if (Essence->second.FrameInfo.PTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
-                    Essence->second.FrameInfo.PTS+=Essence->second.FrameInfo.DUR;
-            }
-        }
-
-        //Frame info is specific to the container, and it is not updated
-        if (Essence->first==Essences_UsedForFrameCount)
+        if (Packet_IsInProgress())
         {
-            FrameInfo=Essence->second.FrameInfo;
-            Frame_Count_NotParsedIncluded=Essence->second.Frame_Count_NotParsedIncluded;
+            FrameInfo=Essence_Current.FrameInfo;
+            Frame_Count_NotParsedIncluded=Essence_Current.Frame_Count_NotParsedIncluded;
+            return; //Then Packet_Parse_End() when all the content is read
         }
-        else
-        {
-            FrameInfo=FrameInfo_Temp;
-            Frame_Count_NotParsedIncluded=Frame_Count_NotParsedIncluded_Temp;
-        }
-
-        //Ignore tail
-        #if MEDIAINFO_DEMUX
-            if (DemuxedSampleCount_Total!=(int64u)-1 && DemuxedSampleCount_Current!=(int64u)-1)
-            {
-                DemuxedSampleCount_Total+=DemuxedSampleCount_Current;
-                Frame_Count_NotParsedIncluded=DemuxedSampleCount_Total;
-            }
-        #endif //MEDIAINFO_DEMUX
-        if (Config->ParseSpeed>=1.0 && Frame_Count_NotParsedIncluded!=(int64u)-1 && Config->File_IgnoreEditsAfter!=(int64u)-1)
-        {
-            descriptors::iterator SingleDescriptor=Descriptor_Single();
-            int64u RealSampleRate=(SingleDescriptor==Descriptors.end() || SingleDescriptor->second.StreamKind!=Stream_Audio)?((int64u)Config->File_EditRate):SingleDescriptor->second.Infos["SamplingRate"].To_int64u();
-            int64u IgnoreSamplesAfter;
-            if (!RealSampleRate || RealSampleRate==Config->File_EditRate)
-                IgnoreSamplesAfter=Config->File_IgnoreEditsAfter;
-            else
-                IgnoreSamplesAfter=float64_int64s(((float64)Config->File_IgnoreEditsAfter)/Config->File_EditRate*RealSampleRate);
-            if (Frame_Count_NotParsedIncluded>=IgnoreSamplesAfter)
-            {
-                if (PartitionMetadata_FooterPartition!=(int64u)-1 && PartitionMetadata_FooterPartition>=File_Offset+Buffer_Offset+Element_Size)
-                    GoTo_Partition(PartitionMetadata_FooterPartition);
-                else
-                    GoToFromEnd(0);
-                }
-        }
-        #if MEDIAINFO_DEMUX
-            if (DemuxedSampleCount_Total!=(int64u)-1)
-            {
-                Frame_Count_NotParsedIncluded=(int64u)-1;
-            }
-        #endif //MEDIAINFO_DEMUX
+        Essence_End();
     }
     break;
     case 0x060E2B34010101LL: {
@@ -18134,6 +18082,12 @@ void File_Mxf::Data_Parse()
         Skip_XX(Element_Size,                                   "Unknown");
     }
 
+    Data_Parse_End();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Data_Parse_End()
+{
     if (Buffer_End && (File_Offset+Buffer_Offset+Element_Size>=Buffer_End || File_GoTo!=(int64u)-1) )
     {
         Buffer_Begin=(int64u)-1;
@@ -18144,7 +18098,7 @@ void File_Mxf::Data_Parse()
     }
 
     if ((!IsParsingEnd && IsParsingMiddle_MaxOffset==(int64u)-1 && Config->ParseSpeed<1.0)
-     && ((!IsSub && File_Offset>=Buffer_PaddingBytes+(Config->ParseSpeed<=0?0x1000000:0x4000000)) //TODO: 64 MB by default (security), should be changed
+     && ((!IsSub && File_Offset_AsIfRead>=Buffer_PaddingBytes+(Config->ParseSpeed<=0?0x1000000:0x4000000)) //TODO: 64 MB by default (security), should be changed
       || (Streams_Count==0 && !Descriptors.empty())))
     {
         Fill();
@@ -18174,6 +18128,53 @@ void File_Mxf::Data_Parse()
 
     if (File_Offset+Buffer_Offset+Element_Size_AsIfRead()>=RandomIndexPacks_MaxOffset && !Partitions_IsCalculatingHeaderByteCount) //Else the size of the partition pack with its fill is known only from the next element, the jump is done when its header is parsed
         NextRandomIndexPack();
+}
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Mxf::Packet_NextData(int64u Offset)
+{
+    if (!File_Buffer_Size_Hint_Pointer)
+        return;
+
+    const auto Size=Data_InParts_ReadEnd-Offset;
+    (*File_Buffer_Size_Hint_Pointer)=Size<128*1024?(size_t)Size:128*1024;
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Packet_Parse_End()
+{
+    //Same limits as if the content was read at once
+    File_Offset_AsIfRead=Data_InParts_Begin;
+    Data_InParts_Begin=(int64u)-1;
+    if (File_Buffer_Size_Hint_Pointer)
+        (*File_Buffer_Size_Hint_Pointer)=128*1024;
+
+    if (IsParsingEnd)
+    {
+        NextRandomIndexPack();
+        return;
+    }
+
+    //Stream size is sometime easy to find, as in Data_Parse() when the size of the file is known before the element
+    if (Essence_Current.Essence->second.Stream_Size==(int64u)-1 && Essence_Current.Size>=File_Size*0.98)
+        Essence_Current.Essence->second.Stream_Size=Essence_Current.Size;
+
+    //Not counted if the file ends before its end, as when the size of the file is known (the end of the element is then waited for)
+    if (File_Offset+Buffer_Offset<Essence_Current.End)
+    {
+        Essence_Current.Essence->second.Element_Count--;
+        return;
+    }
+
+    if (Essence_Current.IsParsed)
+        for (size_t Pos=0; Pos<Essence_Current.Essence->second.Parsers.size(); Pos++)
+            Essence_Parsed(Pos);
+    Essence_End();
+    Data_Parse_End();
 }
 
 //***************************************************************************
@@ -29021,10 +29022,156 @@ bool File_Mxf::Essence_HeadIsEnough()
 }
 
 //---------------------------------------------------------------------------
+int64u File_Mxf::Essence_NeededSize_Get(const essences::iterator &Essence, int64u Size)
+{
+    if ((Code.lo>>32)!=0x0E090502 && (((int32u)Code.lo&0xFF00FF00)==0x17000100 || ((int32u)Code.lo&0xFF00FF00)==0x17000200))
+        return Size; //Ancillary, SMPTE ST 436: several packets in the content
+
+    const auto Begin=File_Offset+Buffer_Offset+Element_Offset;
+    if (Essence!=Essences.end() && !Data_IsSkipped && !IsParsingEnd)
+        return Packet_NeededSize_Get(Essence->second.Parsers, Begin, Begin+Size);
+    return Packet_NeededSize_Get((File__Analyze*)NULL, Begin, Begin+Size);
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Essence_Parsed(size_t &Pos)
+{
+    auto& Essence=Essence_Current.Essence->second;
+    switch (Essence.Parsers[Pos]->Field_Count_InThisBlock)
+    {
+        case 1 : Essence.Field_Count_InThisBlock_1++; break;
+        case 2 : Essence.Field_Count_InThisBlock_2++; break;
+        default: ;
+    }
+
+    //Multiple parsers
+    if (Essence.Parsers.size()>1)
+    {
+        if (!Essence.Parsers[Pos]->Status[IsAccepted] && Essence.Parsers[Pos]->Status[IsFinished])
+        {
+            delete static_cast<MediaInfoLib::File__Analyze*>(*(Essence.Parsers.begin()+Pos));
+            Essence.Parsers.erase(Essence.Parsers.begin()+Pos);
+            Pos--;
+        }
+        else if (Essence.Parsers[Pos]->Status[IsAccepted])
+        {
+            File__Analyze* Parser=Essence.Parsers[Pos];
+            for (size_t Pos2=0; Pos2<Essence.Parsers.size(); Pos2++)
+            {
+                if (Pos2!=Pos)
+                    delete static_cast<MediaInfoLib::File__Analyze*>(*(Essence.Parsers.begin()+Pos2));
+            }
+            Essence.Parsers.clear();
+            Essence.Parsers.push_back(Parser);
+        }
+    }
+
+    if (!Status[IsAccepted] && !Essence.Parsers.empty() && Essence.Parsers[0]->Status[IsAccepted])
+        Accept();
+}
+
+//---------------------------------------------------------------------------
+void File_Mxf::Essence_End()
+{
+    //The content of the current essence element is parsed or skipped
+    const auto Essence=Essence_Current.Essence;
+    if (Essence_Current.IsParsed)
+    {
+        if (Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Status[IsAccepted] && Essence->second.Frame_Count_NotParsedIncluded==(int64u)-1)
+        {
+            Essence->second.FrameInfo.DTS=Essence->second.Parsers[0]->FrameInfo.DTS;
+            Essence->second.FrameInfo.PTS=Essence->second.Parsers[0]->FrameInfo.PTS;
+            Essence->second.FrameInfo.DUR=Essence->second.Parsers[0]->FrameInfo.DUR;
+        }
+        else if (Buffer_End)
+        {
+            Essence->second.Frame_Count_NotParsedIncluded=(int64u)-1;
+            Essence->second.FrameInfo=frame_info();
+        }
+        else
+        {
+            if (Essence->second.Frame_Count_NotParsedIncluded!=(int64u)-1)
+                Essence->second.Frame_Count_NotParsedIncluded++;
+            if (Essence->second.FrameInfo.DTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
+                Essence->second.FrameInfo.DTS+=Essence->second.FrameInfo.DUR;
+            if (Essence->second.FrameInfo.PTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
+                Essence->second.FrameInfo.PTS+=Essence->second.FrameInfo.DUR;
+        }
+
+        //Disabling this Streams
+        if (!Essence->second.IsFilled && Essence->second.Parsers.size()==1 && Essence->second.Parsers[0]->Status[IsFilled])
+        {
+            if (Streams_Count>0)
+                Streams_Count--;
+            Essence->second.IsFilled=true;
+            if (Config->ParseSpeed<1.0 && IsSub)
+            {
+                Fill();
+                Open_Buffer_Unsynch();
+            }
+        }
+    }
+    else if (Data_IsSkipped && !Essence->second.Parsers.empty() && !(*(Essence->second.Parsers.begin()))->Status[IsFinished])
+    {
+        //Frame info as if the content was parsed
+        if (Essence->second.Frame_Count_NotParsedIncluded!=(int64u)-1)
+            Essence->second.Frame_Count_NotParsedIncluded++;
+        if (Essence->second.FrameInfo.DTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
+            Essence->second.FrameInfo.DTS+=Essence->second.FrameInfo.DUR;
+        if (Essence->second.FrameInfo.PTS!=(int64u)-1 && Essence->second.FrameInfo.DUR!=(int64u)-1)
+            Essence->second.FrameInfo.PTS+=Essence->second.FrameInfo.DUR;
+    }
+
+    //Frame info is specific to the container, and it is not updated
+    if (Essence->first==Essences_UsedForFrameCount)
+    {
+        FrameInfo=Essence->second.FrameInfo;
+        Frame_Count_NotParsedIncluded=Essence->second.Frame_Count_NotParsedIncluded;
+    }
+    else
+    {
+        FrameInfo=Essence_Current.FrameInfo;
+        Frame_Count_NotParsedIncluded=Essence_Current.Frame_Count_NotParsedIncluded;
+    }
+
+    //Ignore tail
+    #if MEDIAINFO_DEMUX
+        if (DemuxedSampleCount_Total!=(int64u)-1 && DemuxedSampleCount_Current!=(int64u)-1)
+        {
+            DemuxedSampleCount_Total+=DemuxedSampleCount_Current;
+            Frame_Count_NotParsedIncluded=DemuxedSampleCount_Total;
+        }
+    #endif //MEDIAINFO_DEMUX
+    if (Config->ParseSpeed>=1.0 && Frame_Count_NotParsedIncluded!=(int64u)-1 && Config->File_IgnoreEditsAfter!=(int64u)-1)
+    {
+        descriptors::iterator SingleDescriptor=Descriptor_Single();
+        int64u RealSampleRate=(SingleDescriptor==Descriptors.end() || SingleDescriptor->second.StreamKind!=Stream_Audio)?((int64u)Config->File_EditRate):SingleDescriptor->second.Infos["SamplingRate"].To_int64u();
+        int64u IgnoreSamplesAfter;
+        if (!RealSampleRate || RealSampleRate==Config->File_EditRate)
+            IgnoreSamplesAfter=Config->File_IgnoreEditsAfter;
+        else
+            IgnoreSamplesAfter=float64_int64s(((float64)Config->File_IgnoreEditsAfter)/Config->File_EditRate*RealSampleRate);
+        if (Frame_Count_NotParsedIncluded>=IgnoreSamplesAfter)
+        {
+            if (PartitionMetadata_FooterPartition!=(int64u)-1 && PartitionMetadata_FooterPartition>=File_Offset+Buffer_Offset+Element_Size)
+                GoTo_Partition(PartitionMetadata_FooterPartition);
+            else
+                GoToFromEnd(0);
+        }
+    }
+    #if MEDIAINFO_DEMUX
+        if (DemuxedSampleCount_Total!=(int64u)-1)
+        {
+            Frame_Count_NotParsedIncluded=(int64u)-1;
+        }
+    #endif //MEDIAINFO_DEMUX
+}
+
+//---------------------------------------------------------------------------
 int64u File_Mxf::Element_Size_AsIfRead()
 {
     //Size of the content of the current element, including the content not read
-    return Data_Skipped_End==(int64u)-1?Element_Size:Element_TotalSize_Get();
+    return Data_Skipped_End==(int64u)-1 && !Data_IsInParts?Element_Size:Element_TotalSize_Get();
 }
 
 //---------------------------------------------------------------------------
