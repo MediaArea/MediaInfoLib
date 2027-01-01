@@ -562,6 +562,7 @@ File_Flv::File_Flv()
     //Temp
     Searching_Duration=false;
     MetaData_NotTrustable=false;
+    Header_NoStream=false;
     PreviousTagSize=(int32u)-1;
     PreviousTagSize_Add11=11;
     meta_filesize=(int64u)-1;
@@ -575,6 +576,15 @@ File_Flv::File_Flv()
 //---------------------------------------------------------------------------
 void File_Flv::Streams_Fill()
 {
+    //Streams not announced by the header
+    if (Header_NoStream)
+    {
+        if (!Stream[Stream_Video].PacketCount && Count_Get(Stream_Video))
+            Stream_Erase(Stream_Video, 0);
+        if (!Stream[Stream_Audio].PacketCount && Count_Get(Stream_Audio))
+            Stream_Erase(Stream_Audio, 0);
+    }
+
     //Coherency
     if (Count_Get(Stream_Video) && Count_Get(Stream_Audio) && !Retrieve_IsEmpty(Stream_Video, 0, Video_BitRate) && Retrieve_IsEmpty(Stream_Audio, 0, Audio_BitRate))
     {
@@ -846,7 +856,8 @@ void File_Flv::FileHeader_Parse()
         Fill(Stream_General, 0, General_Format, "Flash Video");
         if (!video_stream_Count && !audio_stream_Count)
         {
-            //TODO: quick and awful hack for a file having both bools unset, should detect directly the streams
+            //Both bools are unset, the streams are searched, and removed if they have no tag
+            Header_NoStream=true;
             video_stream_Count=true;
             audio_stream_Count=true;
         }

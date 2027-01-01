@@ -133,6 +133,7 @@ private :
     std::map<int8u, bool> meta_LevelFinished;
     bool Searching_Duration;
     bool MetaData_NotTrustable;
+    bool Header_NoStream;
     int32u PreviousTagSize;
     int32u PreviousTagSize_Add11;
     int64u meta_filesize;
