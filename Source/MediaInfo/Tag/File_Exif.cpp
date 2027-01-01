@@ -1590,7 +1590,8 @@ void File_Exif::Streams_Finish()
 
     auto MergeDateTimeSubSecOffset = [&](const values& DateTime, int16u SubSecTimeTag, int16u OffsetTimeTag) -> string {
         string Value = DateTime.Read();
-        if (Infos_Exif_It != Infos.end()) {
+        const bool IsKnown = Value.find_first_of("123456789") != string::npos; // Some cameras write spaces or zeros if the date is not known
+        if (IsKnown && Infos_Exif_It != Infos.end()) {
             const auto& Infos_Exif = Infos_Exif_It->second;
             // Some cameras write spaces when the content is not known, e.g. "   :  " as offset
             const auto SubSecTime = Infos_Exif.find(SubSecTimeTag);

@@ -283,6 +283,11 @@ bool DateTime_Adapt(string& Value_)
 {
     if (Value_.size() < 4)
         return false;
+    if (Value_.find_first_not_of(" 0:-/.TZ") == string::npos)
+    {
+        Value_.clear(); // Not known, e.g. "0000:00:00 00:00:00" or "    :  :     :  :  " in Exif
+        return true;
+    }
     string Value(Value_);
 
     // UTC prefix
