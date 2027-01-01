@@ -2561,10 +2561,24 @@ void File_Exif::MulticodeString(values& Info)
             Get_ISO_8859_1(Size, Value,                         "Value");
             break;
         case 0x554E49434F444500LL: {                            // [UNICODE] UTF-8 (Unicode)
-            Peek_UTF8(Size, Value);
-            if ((int64u)std::count_if(Value.begin(), Value.end(), [](char Character) { return (Character & 0xC0) != 0x80; }) >= (Size - 1) / 4) // UTF-8 string may (shall) have a trailing NULL, and max 4 bytes per character
+            // UTF-16 in the first versions of the specifications, some tools do not use the byte order of the other values (e.g. always little endian): the null bytes, except the padding, are in the high bytes of the characters
+            const int8u* Text = Buffer + Buffer_Offset + (size_t)Element_Offset;
+            auto Text_Size = (size_t)Size;
+            while (Text_Size && !Text[Text_Size - 1]) {
+                --Text_Size;
+            }
+            size_t Nulls[2]{}; // Position is even, odd
+            for (size_t Pos = 0; Pos < Text_Size; ++Pos) {
+                if (!Text[Pos]) {
+                    ++Nulls[Pos % 2];
+                }
+            }
+            if (!Nulls[0] && !Nulls[1]) {
+                Peek_UTF8(Text_Size, Value);
+            }
+            if (!Value.empty())
                 Skip_UTF8(Size,                                 "Value");
-            else if (LittleEndian)
+            else if (Nulls[0] == Nulls[1] ? LittleEndian : (Nulls[1] > Nulls[0]))
                 Get_UTF16L(Size, Value,                         "Value");
             else
                 Get_UTF16B(Size, Value,                         "Value");
