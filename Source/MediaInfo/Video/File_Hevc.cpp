@@ -1605,7 +1605,9 @@ void File_Hevc::video_parameter_set()
     //    BS_End();
     //    return; //Problem, not valid
     //}
-    Skip_S2(16,                                                 "vps_reserved_0xffff_16bits");
+    int16u vps_reserved_0xffff_16bits;
+    Get_S2 (16, vps_reserved_0xffff_16bits,                     "vps_reserved_0xffff_16bits");
+    vps_reserved_IsValid=vps_reserved_0xffff_16bits==0xFFFF;
     ps.resize(1);
     profile_tier_level(ps[0], true, vps_max_sub_layers_minus1);
     Get_SB (   vps_sub_layer_ordering_info_present_flag,        "vps_sub_layer_ordering_info_present_flag");
@@ -1676,6 +1678,10 @@ void File_Hevc::video_parameter_set()
     TEST_SB_END();
     vector<int16u> view_id_val;
     TESTELSE_SB_SKIP(                                           "vps_extension_flag");
+        if (!vps_max_layers_minus1)
+            Extension_NotParsed(                                "vps_extension_data"); //Content is about the other layers, and is not defined in the first version of the specification
+        else
+        {
         int8u view_id_len;
         bool splitting_flag, vps_nuh_layer_id_present_flag;
         for (auto Bits=(Data_BS_Remain()%8); Bits; Bits--)
@@ -1911,6 +1917,7 @@ void File_Hevc::video_parameter_set()
             num_add_olss = 0;
         }
         Skip_BS(Data_BS_Remain(),                               "(Not parsed)");
+        }
     TESTELSE_SB_ELSE(                                           "vps_extension_flag");
         rbsp_trailing_bits();
     TESTELSE_SB_END();
@@ -2209,13 +2216,9 @@ void File_Hevc::seq_parameter_set()
             Element_End0();
         }
         if (sps_extension_4bits)
-        {
-            Skip_BS(Data_BS_Remain(),                           "(Not parsed)");
-            RiskCalculationN++; //xxx_extension_flag is set, we can not check the end of the content, so a bit risky
-            RiskCalculationD++;
-        }
+            Extension_NotParsed(                                "(Not parsed)");
     TEST_SB_END();
-    if (!sps_extension_4bits) //Else the end of the content is not known, already counted as a risk
+    if (!sps_extension_4bits) //Else the end of the content is not known
         rbsp_trailing_bits();
     BS_End();
 
@@ -4434,12 +4437,24 @@ void File_Hevc::EndOfxPS(const char* FlagName, const char* DataName)
         (void)DataName;
     #endif //MEDIAINFO_TRACE
     TESTELSE_SB_SKIP(                                           FlagName);
-        Skip_BS(Data_BS_Remain(),                               DataName);
-        RiskCalculationN++; //xxx_extension_flag is set, we can not check the end of the content, so a bit risky
-        RiskCalculationD++;
+        Extension_NotParsed(                                    DataName);
     TESTELSE_SB_ELSE(                                           FlagName);
         rbsp_trailing_bits();
     TESTELSE_SB_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Hevc::Extension_NotParsed(const char* Name)
+{
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
+    Skip_BS(Data_BS_Remain(),                                   Name);
+    if (!vps_reserved_IsValid) //Else the fixed bits of the video parameter set already show that it is this format
+    {
+        RiskCalculationN++; //xxx_extension_flag is set, we can not check the end of the content, so a bit risky
+        RiskCalculationD++;
+    }
 }
 
 } //NameSpace
