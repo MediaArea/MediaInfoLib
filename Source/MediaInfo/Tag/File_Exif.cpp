@@ -2890,7 +2890,7 @@ void File_Exif::GetValueOffsetu(ifditem &IfdItem)
             }
             string Data;
             Get_String(IfdItem.Count, Data,                     "Data"); Element_Info1(Data.c_str());
-            Info.push_back(Text_FromUTF8(Data.c_str()));
+            Info.push_back(Text_FromAscii(Data.c_str(), Data.size()));
         }
         break;
     case Exif_Type::UTF8:                                       /* UTF-8 */

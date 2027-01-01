@@ -3811,6 +3811,28 @@ std::string File__Analyze::Text_FromLocal (const char* Value, size_t Value_Size)
 }
 
 //---------------------------------------------------------------------------
+// Text of a format which should have only ASCII: UTF-8 if it is valid UTF-8, else ISO-8859-1 if most of the characters are ASCII (e.g. with a
+// copyright sign), else nothing because it is another encoding or not a text
+std::string File__Analyze::Text_FromAscii (const char* Value, size_t Value_Size)
+{
+    std::string ToReturn=Text_FromUTF8(Value, Value_Size);
+    if (!ToReturn.empty())
+        return ToReturn;
+    size_t Size=0, NotAscii=0;
+    for (; Size<Value_Size && Value[Size]; Size++) //Up to the first zero byte
+    {
+        const unsigned char Character=(unsigned char)Value[Size];
+        if (Character>=0x80)
+            NotAscii++;
+        else if (Character<0x20 && Character!='\t' && Character!='\n' && Character!='\r')
+            return ToReturn;
+    }
+    if (NotAscii<(Size+1)/2)
+        ToReturn=Text_FromISO_8859_1(Value, Size);
+    return ToReturn;
+}
+
+//---------------------------------------------------------------------------
 static const int16u ISO_8859_2_Table[]=
 {
     0x00A0, 0x0104, 0x02D8, 0x0141, 0x00A4, 0x013D, 0x015A, 0x00A7, //A0
