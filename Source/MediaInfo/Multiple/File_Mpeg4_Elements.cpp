@@ -8396,6 +8396,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxSound()
             CodecID_Fill(Codec, Stream_Audio, StreamPos_Last, InfoCodecID_Format_Riff);
             Fill(Stream_Audio, StreamPos_Last, Audio_Codec, Codec, true);
             Fill(Stream_Audio, StreamPos_Last, Audio_Codec_CC, Codec, true);
+            if (CodecI==0x02 || CodecI==0x11) //Microsoft ADPCM and IMA ADPCM, the sample size is the one of the decoded samples
+                Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, 4, 10, true);
         }
         #if defined(MEDIAINFO_AAC_YES)
         if ((Version == 1 || Version == 2) && Element_Code == Elements::moov_trak_mdia_minf_stbl_stsd_mp4a) //This is not normal, but I don't know where is audioObjectType, default to 2 (AAC LC)
