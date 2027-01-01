@@ -41,6 +41,7 @@ private :
     void Header_StreamProperties();
     void Header_StreamProperties_Audio();
     void Header_StreamProperties_Audio_WMA();
+    void Header_StreamProperties_Audio_WMAPro();
     void Header_StreamProperties_Audio_HEAac();
     void Header_StreamProperties_Audio_AMR();
     void Header_StreamProperties_Video();
@@ -69,6 +70,9 @@ private :
     void Header_ErrorCorrection();
     void Header_ContentDescription();
     void Header_ExtendedContentDescription();
+    void Header_Tag(const std::string& Name, std::string& Value, int64u Value_Int64);
+    void Header_Picture(int64u Size);
+    void Header_Id3v2(int64u Size);
     void Header_ExtendedContentDescription_ASFLeakyBucketPairs(int16u Value_Length);
     void Header_StreamBitRate();
     void Header_ContentBranding();
@@ -138,7 +142,15 @@ private :
         int16u  Type;
         std::string  Info;
     };
+    struct tag
+    {
+        std::string Name;
+        std::string Value;
+        int64u  Value_Int64;
+    };
     std::map<int16u, stream>    Stream;
+    std::vector<tag>            Library_Tags;
+    std::map<std::string, int16u> Library_Languages;
     int16u                      Stream_Number; //In header: current pos, in Data: Count of enabled parsers
     std::vector<std::string> Languages;
     std::vector<codecinfo>      CodecInfos;

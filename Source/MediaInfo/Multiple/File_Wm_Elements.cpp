@@ -43,6 +43,9 @@
 #if defined(MEDIAINFO_AAC_YES)
     #include "MediaInfo/Audio/File_Aac.h"
 #endif
+#if defined(MEDIAINFO_ID3V2_YES)
+    #include "MediaInfo/Tag/File_Id3v2.h"
+#endif
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #if MEDIAINFO_DEMUX
     #include "ThirdParty/base64/base64.h"
@@ -53,6 +56,13 @@ using namespace ZenLib;
 
 namespace MediaInfoLib
 {
+
+#if defined(MEDIAINFO_RIFF_YES)
+//---------------------------------------------------------------------------
+extern std::string ExtensibleWave_ChannelMask (int32u ChannelMask); //In Multiple/File_Riff_Elements.cpp
+extern std::string ExtensibleWave_ChannelMask2 (int32u ChannelMask); //In Multiple/File_Riff_Elements.cpp
+extern std::string ExtensibleWave_ChannelMask_ChannelLayout(int32u ChannelMask); //In Multiple/File_Riff_Elements.cpp
+#endif
 
 //***************************************************************************
 // Constants
@@ -271,10 +281,13 @@ void File_Wm::Header_FileProperties()
     //Filling
     if (MaximumBitRate)
         Fill(Stream_General, 0, General_OverallBitRate_Maximum, MaximumBitRate);
-    string Encoded_Date_New=To_Text_Date((int64s)(CreationDate/10000000)-11644473600LL);
-    const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
-    if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
-        Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
+    if (CreationDate>116444736000000000ULL) //Else it is not set (1601-01-01 or 1970-01-01)
+    {
+        string Encoded_Date_New=To_Text_Date((int64s)(CreationDate/10000000)-11644473600LL);
+        const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
+        if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
+            Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
+    }
     if (PlayDuration/1000>Preroll)
         Fill(Stream_General, 0, General_Duration, PlayDuration/10000-Preroll);
     FileProperties_Preroll=(int32u)(Preroll);
@@ -392,9 +405,13 @@ void File_Wm::Header_StreamProperties_Audio ()
         Element_Begin1("Codec Specific Data");
         switch (CodecID)
         {
-            case 0x0161 :
+            case 0x0161 : Header_StreamProperties_Audio_WMA(); break;
             case 0x0162 :
-            case 0x0163 : Header_StreamProperties_Audio_WMA(); break;
+            case 0x0163 : if (Data_Size>=18)
+                            Header_StreamProperties_Audio_WMAPro();
+                          else
+                            Header_StreamProperties_Audio_WMA();
+                          break;
             case 0x1610 : Header_StreamProperties_Audio_HEAac(); break;
             case 0x7A21 :
             case 0x7A22 : Header_StreamProperties_Audio_AMR(); break;
@@ -433,6 +450,32 @@ void File_Wm::Header_StreamProperties_Audio_WMA ()
     Skip_L4(                                                    "SamplesPerBlock");
     Skip_L2(                                                    "EncodeOptions");
     Skip_L4(                                                    "SuperBlockAlign");
+}
+
+//---------------------------------------------------------------------------
+void File_Wm::Header_StreamProperties_Audio_WMAPro ()
+{
+    Element_Info1("WMA Pro or Lossless");
+
+    //Parsing
+    int32u ChannelMask;
+    Skip_L2(                                                    "ValidBitsPerSample");
+    Get_L4 (ChannelMask,                                        "ChannelMask");
+    Skip_L4(                                                    "Reserved1");
+    Skip_L4(                                                    "Reserved2");
+    Skip_L2(                                                    "EncodeOptions");
+    Skip_L2(                                                    "Reserved3");
+
+    FILLING_BEGIN();
+        #if defined(MEDIAINFO_RIFF_YES)
+            if (ChannelMask)
+            {
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, ExtensibleWave_ChannelMask(ChannelMask));
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, ExtensibleWave_ChannelMask2(ChannelMask));
+                Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, ExtensibleWave_ChannelMask_ChannelLayout(ChannelMask));
+            }
+        #endif
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
@@ -822,6 +865,8 @@ void File_Wm::Header_HeaderExtension_LanguageList()
 //---------------------------------------------------------------------------
 void File_Wm::Header_HeaderExtension_MetadataLibrary()
 {
+    Header_HeaderExtension_Metadata();
+
     Element_Name("Metadata Library");
 }
 
@@ -831,6 +876,7 @@ void File_Wm::Header_HeaderExtension_Metadata()
     Element_Name("Metadata");
 
     //Parsing
+    const bool IsLibrary=Element_Code==Elements::Header_HeaderExtension_MetadataLibrary;
     float32 AspectRatioX=0, AspectRatioY=0;
     int16u Count;
     Get_L2 (Count,                                              "Description Records Count");
@@ -840,8 +886,8 @@ void File_Wm::Header_HeaderExtension_Metadata()
         string Name, Data;
         int64u Data_Int64=0;
         int32u Data_Length;
-        int16u StreamNumber, Name_Length, Data_Type;
-        Skip_L2(                                                "Reserved");
+        int16u Language, StreamNumber, Name_Length, Data_Type;
+        Get_L2 (Language,                                       IsLibrary?"Language List Index":"Reserved");
         Get_L2 (StreamNumber,                                   "Stream Number");
         Get_L2 (Name_Length,                                    "Name Length");
         Get_L2 (Data_Type,                                      "Data Type");
@@ -850,7 +896,10 @@ void File_Wm::Header_HeaderExtension_Metadata()
         switch (Data_Type)
         {
             case 0x00 : Get_UTF16L(Data_Length, Data,           "Data"); break;
-            case 0x01 : Skip_XX(Data_Length,                    "Data"); Data="(Binary)"; break;
+            case 0x01 :
+                        if (Name=="WM/Picture") Header_Picture(Data_Length);
+                        else if (Name=="ID3") Header_Id3v2(Data_Length);
+                        else {Skip_XX(Data_Length,              "Data"); Data="(Binary)";} break;
             case 0x02 : {int16u Data_Int; Get_L2 (Data_Int,     "Data"); Data=(Data_Int==0)?"No":"Yes"; Data_Int64=Data_Int;} break;
             case 0x03 : {int32u Data_Int; Get_L4 (Data_Int,     "Data"); Data=To_Text(Data_Int); Data_Int64=Data_Int;} break;
             case 0x04 : {int64u Data_Int; Get_L8 (Data_Int,     "Data"); Data=To_Text(Data_Int); Data_Int64=Data_Int;} break;
@@ -861,7 +910,14 @@ void File_Wm::Header_HeaderExtension_Metadata()
         Element_Info1(Data);
         Element_End0();
 
-        if (Name=="IsVBR")
+        if (IsLibrary && !StreamNumber)
+        {
+            //Tags of the whole file, in the first language
+            const bool IsTag=!Data_Type || (Data_Type>=0x02 && Data_Type<=0x05);
+            if (IsTag && Language==Library_Languages.emplace(Name, Language).first->second)
+                Library_Tags.push_back({Name, Data, Data_Int64});
+        }
+        else if (Name=="IsVBR")
             Stream[StreamNumber].Info["BitRate_Mode"]=(Data_Int64==0)?"CBR":"VBR";
         else if (Name=="AspectRatioX")
         {
@@ -884,7 +940,7 @@ void File_Wm::Header_HeaderExtension_Metadata()
         else if (Name=="WM/WMADRCAverageReference") {}
         else if (Name=="WM/WMADRCAverageTarget") {}
         else if (Name=="WM/WMADRCPeakTarget") {}
-        else
+        else if (!Data.empty())
             Stream[StreamNumber].Info[Name]=Data;
     }
 }
@@ -1137,59 +1193,13 @@ void File_Wm::Header_ExtendedContentDescription()
             Element_End0();
             return;
         }
-        int64u Value_End=Element_Offset+Value_Length;
         switch (Value_Type)
         {
             case 0x00 : Get_UTF16L(Value_Length, Value,         "Value"); break;
             case 0x01 :
                         if (Name=="ASFLeakyBucketPairs") Header_ExtendedContentDescription_ASFLeakyBucketPairs(Value_Length);
-                        else if (Name=="WM/Picture") {
-                            string Mime, Description;
-                            int32u Data_Size;
-                            int8u PictureType;
-                            if (Value_Length<5)
-                            {
-                                Trusted_IsNot("Invalid picture length");
-                                Element_End0();
-                                return;
-                            }
-                            Get_L1 (PictureType,                                    "Picture Ttype"); Element_Info1(Id3v2_PictureType(PictureType));
-                            Get_L4 (Data_Size,                                      "Data size");
-                            int64u End = Element_Offset;
-                            while (End + 1 < Value_End && (Buffer[Buffer_Offset+End] || Buffer[Buffer_Offset+End+1])) {
-                                End += 2;
-                            }
-                            if (End+1>=Value_End)
-                            {
-                                Trusted_IsNot("Unterminated picture text");
-                                Element_End0();
-                                return;
-                            }
-                            Get_UTF16L (End-Element_Offset, Mime,                   "Mime Type");
-                            Skip_L2(                                                "Zero");
-                            End = Element_Offset;
-                            while (End + 1 < Value_End && (Buffer[Buffer_Offset+End] || Buffer[Buffer_Offset+End+1])) {
-                                End += 2;
-                            }
-                            if (End+1>=Value_End)
-                            {
-                                Trusted_IsNot("Unterminated picture text");
-                                Element_End0();
-                                return;
-                            }
-                            Get_UTF16L (End-Element_Offset, Description,            "Description");
-                            Skip_L2(                                                "Zero");
-                            if (Data_Size>Value_End-Element_Offset)
-                            {
-                                Trusted_IsNot("Invalid picture data size");
-                                Element_End0();
-                                return;
-                            }
-                            auto Element_Size_Save = Element_Size;
-                            Element_Size = Element_Offset + Data_Size;
-                            Attachment("WM/Picture", Description, Id3v2_PictureType(PictureType).c_str(), Mime, true);
-                            Element_Size = Element_Size_Save;
-                        }
+                        else if (Name=="WM/Picture") Header_Picture(Value_Length);
+                        else if (Name=="ID3") Header_Id3v2(Value_Length);
                         else {Skip_XX(Value_Length,             "Value"); Value="(Binary)";} break;
             case 0x02 : {int32u Value_Int; Get_L4 (Value_Int,   "Value"); Value=(Value_Int==0)?"No":"Yes"; Value_Int64=Value_Int;} break;
             case 0x03 : {int32u Value_Int; Get_L4 (Value_Int,   "Value"); Value=To_Text(Value_Int); Value_Int64=Value_Int;} break;
@@ -1202,130 +1212,210 @@ void File_Wm::Header_ExtendedContentDescription()
         Element_End0();
 
         //Filling
-        if (!Value.empty())
+        Header_Tag(Name, Value, Value_Int64);
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_Wm::Header_Tag(const string& Name, string& Value, int64u Value_Int64)
+{
+    if (Value.empty())
+        return;
+
+         if (Name=="Agility FPS") {}
+    else if (Name=="ASFLeakyBucketPairs") {} //Already done elsewhere
+    else if (Name=="AspectRatioX") Header_ExtendedContentDescription_AspectRatioX=Value_Int64;
+    else if (Name=="AspectRatioY") Header_ExtendedContentDescription_AspectRatioY=Value_Int64;
+    else if (Name=="Author")
+        Fill(Stream_General, 0, General_Performer, Value);
+    else if (Name=="Buffer Average") {}
+    else if (Name=="DVR Index Granularity") {}
+    else if (Name=="DVR File Version") {}
+    else if (Name=="IsVBR")
+        Fill(Stream_General, 0, General_OverallBitRate_Mode, Value_Int64==0?"CBR":"VBR");
+    else if (Name=="VBR Peak") {} //Already in "Stream Bitrate" chunk
+    else if (Name=="WMFSDKVersion") {}
+    else if (Name=="WMFSDKNeeded") {}
+    else if (Name=="WM/AlbumTitle")
+        Fill(Stream_General, 0, General_Album, Value);
+    else if (Name=="WM/AlbumArtist")
+    {
+        const Variant Previous=Retrieve_Value(Stream_General, 0, General_Performer);
+        if (!Previous.empty() && Previous != Value)
+            Fill(Stream_General, 0, General_Accompaniment, Previous); // Microsoft "Contributing artists"
+        Fill(Stream_General, 0, General_Performer, Value, true);
+    }
+    else if (Name=="WM/ArtistSortOrder")
+        Fill(Stream_General, 0, General_Performer_Sort, Value);
+    else if (Name=="WM/AuthorURL")
+        Fill(Stream_General, 0, "Author/Url", Value);
+    else if (Name=="WM/BeatsPerMinute")
+        Fill(Stream_General, 0, General_BPM, Value);
+    else if (Name=="WM/Binary")
+        Fill(Stream_General, 0, General_Cover, "Y");
+    else if (Name=="WM/Comments")
+        Fill(Stream_General, 0, General_Comment, Value, true); //Clear last value
+    else if (Name=="WM/Composer")
+        Fill(Stream_General, 0, General_Composer, Value);
+    else if (Name=="WM/Conductor")
+        Fill(Stream_General, 0, General_Conductor, Value);
+    else if (Name=="WM/EncodedBy")
+        Fill(Stream_General, 0, General_EncodedBy, Value);
+    else if (Name=="WM/EncoderSettings")
+        Fill(Stream_General, 0, General_Encoded_Library_Settings, Value);
+    else if (Name=="WM/EncodingSettings")
+        Fill(Stream_General, 0, Value.rfind("Lavf", 0)?General_Encoded_Library_Settings:General_Encoded_Application, Value); //FFmpeg has its name there
+    else if (Name=="WM/EncodingTime")
+    {
+         string Encoded_Date_New=To_Text_Date((int64s)(Value_Int64/10000000)-11644473600LL);
+         const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
+         if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
+            Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
+    }
+    else if (Name=="WM/Genre")
+        Fill(Stream_General, 0, General_Genre, Value, true); //Clear last value
+    else if (Name=="WM/GenreID")
+    {
+        if (Retrieve_IsEmpty(Stream_General, 0, General_Genre))
+            Fill(Stream_General, 0, General_Genre, Value);
+    }
+    else if (Name=="WM/Language")
+        Language_ForAll=Value;
+    else if (Name=="WM/MediaCredits")
+        Fill(Stream_General, 0, General_ThanksTo, Value);
+    else if (Name=="WM/MediaPrimaryClassID") {}
+    else if (Name=="WM/MCDI") {}
+    else if (Name=="WM/ModifiedBy")
+        Fill(Stream_General, 0, General_RemixedBy, Value);
+    else if (Name=="WM/OriginalAlbumTitle")
+        Fill(Stream_General, 0, "Original/Album", Value);
+    else if (Name=="WM/OriginalReleaseTime")
+    {
+         if (Value.size()<10 || Value.rfind("0001-01-01", 0)==string::npos)
+             Fill(Stream_General, 0, "Original/Released_Date", Value);
+    }
+    else if (Name=="WM/ParentalRating")
+        Fill(Stream_General, 0, General_LawRating, Value);
+    else if (Name=="WM/ParentalRatingReason")
+        Fill(Stream_General, 0, General_LawRating_Reason, Value);
+    else if (Name=="WM/PartOfSet") {
+        if (Value.find('/')!=Error)
         {
-                 if (Name=="Agility FPS") {}
-            else if (Name=="ASFLeakyBucketPairs") {} //Already done elsewhere
-            else if (Name=="AspectRatioX") Header_ExtendedContentDescription_AspectRatioX=Value_Int64;
-            else if (Name=="AspectRatioY") Header_ExtendedContentDescription_AspectRatioY=Value_Int64;
-            else if (Name=="Buffer Average") {}
-            else if (Name=="DVR Index Granularity") {}
-            else if (Name=="DVR File Version") {}
-            else if (Name=="IsVBR")
-                Fill(Stream_General, 0, General_OverallBitRate_Mode, Value_Int64==0?"CBR":"VBR");
-            else if (Name=="VBR Peak") {} //Already in "Stream Bitrate" chunk
-            else if (Name=="WMFSDKVersion") {}
-            else if (Name=="WMFSDKNeeded") {}
-            else if (Name=="WM/AlbumTitle")
-                Fill(Stream_General, 0, General_Album, Value);
-            else if (Name=="WM/AlbumArtist")
-            {
-                const Variant Previous=Retrieve_Value(Stream_General, 0, General_Performer);
-                if (!Previous.empty() && Previous != Value)
-                    Fill(Stream_General, 0, General_Accompaniment, Previous); // Microsoft "Contributing artists"
-                Fill(Stream_General, 0, General_Performer, Value, true);
-            }
-            else if (Name=="WM/ArtistSortOrder")
-                Fill(Stream_General, 0, General_Performer_Sort, Value);
-            else if (Name=="WM/AuthorURL")
-                Fill(Stream_General, 0, "Author/Url", Value);
-            else if (Name=="WM/BeatsPerMinute")
-                Fill(Stream_General, 0, General_BPM, Value);
-            else if (Name=="WM/Binary")
-                Fill(Stream_General, 0, General_Cover, "Y");
-            else if (Name=="WM/Comments")
-                Fill(Stream_General, 0, General_Comment, Value, true); //Clear last value
-            else if (Name=="WM/Composer")
-                Fill(Stream_General, 0, General_Composer, Value);
-            else if (Name=="WM/Conductor")
-                Fill(Stream_General, 0, General_Conductor, Value);
-            else if (Name=="WM/EncodedBy")
-                Fill(Stream_General, 0, General_EncodedBy, Value);
-            else if (Name=="WM/EncoderSettings")
-                Fill(Stream_General, 0, General_Encoded_Library_Settings, Value);
-            else if (Name=="WM/EncodingTime")
-            {
-                 string Encoded_Date_New=To_Text_Date((int64s)(Value_Int64/10000000)-11644473600LL);
-                 const string& Encoded_Date_Old=Retrieve_Value(Stream_General, 0, General_Encoded_Date).To_UTF8();
-                 if (Encoded_Date_Old.empty() || Encoded_Date_New!=Encoded_Date_Old)
-                    Fill(Stream_General, 0, General_Encoded_Date, Encoded_Date_New);
-            }
-            else if (Name=="WM/Genre")
-                Fill(Stream_General, 0, General_Genre, Value, true); //Clear last value
-            else if (Name=="WM/GenreID")
-            {
-                if (Retrieve_IsEmpty(Stream_General, 0, General_Genre))
-                    Fill(Stream_General, 0, General_Genre, Value);
-            }
-            else if (Name=="WM/Language")
-                Language_ForAll=Value;
-            else if (Name=="WM/MediaCredits")
-                Fill(Stream_General, 0, General_ThanksTo, Value);
-            else if (Name=="WM/MediaPrimaryClassID") {}
-            else if (Name=="WM/MCDI") {}
-            else if (Name=="WM/ModifiedBy")
-                Fill(Stream_General, 0, General_RemixedBy, Value);
-            else if (Name=="WM/OriginalAlbumTitle")
-                Fill(Stream_General, 0, "Original/Album", Value);
-            else if (Name=="WM/OriginalReleaseTime")
-            {
-                 if (Value.size()<10 || Value.rfind("0001-01-01", 0)==string::npos)
-                     Fill(Stream_General, 0, "Original/Released_Date", Value);
-            }
-            else if (Name=="WM/ParentalRating")
-                Fill(Stream_General, 0, General_LawRating, Value);
-            else if (Name=="WM/ParentalRatingReason")
-                Fill(Stream_General, 0, General_LawRating_Reason, Value);
-            else if (Name=="WM/PartOfSet") {
-                if (Value.find('/')!=Error)
-                {
-                    Fill(Stream_General, 0, General_Part_Position_Total, Text_SubString(Value, "/", ""));
-                    Fill(Stream_General, 0, General_Part_Position, Text_SubString(Value, "", "/"));
-                }
-                else
-                    Fill(Stream_General, 0, General_Part_Position, Value);
-            }
-            else if (Name=="WM/SetSubTitle")
-                Fill(Stream_General, 0, General_Part, Value);
-            else if (Name=="WM/Provider")
-                Fill(Stream_General, 0, "Provider", Value);
-            else if (Name=="WM/Publisher")
-                Fill(Stream_General, 0, General_Publisher, Value);
-            else if (Name=="WM/RadioStationName")
-                Fill(Stream_General, 0, General_ServiceName, Value);
-            else if (Name=="WM/RadioStationOwner")
-                Fill(Stream_General, 0, General_ServiceProvider, Value);
-            else if (Name=="WM/SubTitle")
-                Fill(Stream_General, 0, General_Title_More, Value);
-            else if (Name=="WM/SubTitleDescription")
-                Fill(Stream_General, 0, General_Title_More, Value);
-            else if (Name=="WM/ToolName")
-                Fill(Stream_General, 0, General_Encoded_Application, Value);
-            else if (Name=="WM/ToolVersion")
-                Fill(Stream_General, 0, General_Encoded_Application, Retrieve_Value(Stream_General, 0, General_Encoded_Application).To_UTF8()+" "+Value, true);
-            else if (Name=="WM/TrackNumber")
-                Fill(Stream_General, 0, General_Track_Position, Value, true); //Clear last value, like WM/Track
-            else if (Name=="WM/Track")
-            {
-                if (Retrieve_IsEmpty(Stream_General, 0, General_Track_Position))
-                    Fill(Stream_General, 0, General_Track_Position, Variant(Value).To_int32u()+1);
-            }
-            else if (Name=="WM/UniqueFileIdentifier")
-            {
-                if (Value.empty() || Value[0]!=';') //Test if there is only the separator
-                {
-                    Text_Replace(Value, ";", MediaInfoLib::Config.TagSeparator_Get());
-                    Fill(Stream_General, 0, General_UniqueID, Value);
-                }
-            }
-            else if (Name=="WM/Writer")
-                Fill(Stream_General, 0, General_WrittenBy, Value);
-            else if (Name=="WM/Year")
-                Fill(Stream_General, 0, General_Recorded_Date, Value);
-            else
-                Fill(Stream_General, 0, Name.c_str(), Value);
+            Fill(Stream_General, 0, General_Part_Position_Total, Text_SubString(Value, "/", ""));
+            Fill(Stream_General, 0, General_Part_Position, Text_SubString(Value, "", "/"));
+        }
+        else
+            Fill(Stream_General, 0, General_Part_Position, Value);
+    }
+    else if (Name=="WM/SetSubTitle")
+        Fill(Stream_General, 0, General_Part, Value);
+    else if (Name=="WM/Provider")
+        Fill(Stream_General, 0, "Provider", Value);
+    else if (Name=="WM/Publisher")
+        Fill(Stream_General, 0, General_Publisher, Value);
+    else if (Name=="WM/RadioStationName")
+        Fill(Stream_General, 0, General_ServiceName, Value);
+    else if (Name=="WM/RadioStationOwner")
+        Fill(Stream_General, 0, General_ServiceProvider, Value);
+    else if (Name=="WM/SubTitle")
+        Fill(Stream_General, 0, General_Title_More, Value);
+    else if (Name=="WM/SubTitleDescription")
+        Fill(Stream_General, 0, General_Title_More, Value);
+    else if (Name=="WM/ToolName")
+        Fill(Stream_General, 0, General_Encoded_Application, Value);
+    else if (Name=="WM/ToolVersion")
+        Fill(Stream_General, 0, General_Encoded_Application, Retrieve_Value(Stream_General, 0, General_Encoded_Application).To_UTF8()+" "+Value, true);
+    else if (Name=="WM/TrackNumber")
+        Fill(Stream_General, 0, General_Track_Position, Value, true); //Clear last value, like WM/Track
+    else if (Name=="WM/Track")
+    {
+        if (Retrieve_IsEmpty(Stream_General, 0, General_Track_Position))
+            Fill(Stream_General, 0, General_Track_Position, Variant(Value).To_int32u()+1);
+    }
+    else if (Name=="WM/UniqueFileIdentifier")
+    {
+        if (Value.empty() || Value[0]!=';') //Test if there is only the separator
+        {
+            Text_Replace(Value, ";", MediaInfoLib::Config.TagSeparator_Get());
+            Fill(Stream_General, 0, General_UniqueID, Value);
         }
     }
+    else if (Name=="WM/Writer")
+        Fill(Stream_General, 0, General_WrittenBy, Value);
+    else if (Name=="WM/Year")
+        Fill(Stream_General, 0, General_Recorded_Date, Value);
+    else
+        Fill(Stream_General, 0, Name.c_str(), Value);
+}
+
+//---------------------------------------------------------------------------
+void File_Wm::Header_Picture(int64u Size)
+{
+    if (Size<5 || Size>Element_Size-Element_Offset)
+    {
+        Trusted_IsNot("Invalid picture length");
+        return;
+    }
+
+    //Parsing
+    const int64u Value_End=Element_Offset+Size;
+    string Mime, Description;
+    int32u Data_Size;
+    int8u PictureType;
+    Get_L1 (PictureType,                                        "Picture Ttype"); Element_Info1(Id3v2_PictureType(PictureType));
+    Get_L4 (Data_Size,                                          "Data size");
+    for (string* const Value : { &Mime, &Description })
+    {
+        int64u End=Element_Offset;
+        while (End+1<Value_End && (Buffer[Buffer_Offset+(size_t)End] || Buffer[Buffer_Offset+(size_t)End+1]))
+            End+=2;
+        if (End+1>=Value_End)
+        {
+            Trusted_IsNot("Unterminated picture text");
+            return;
+        }
+        Get_UTF16L (End-Element_Offset, *Value,                 Value==&Mime?"Mime Type":"Description");
+        Skip_L2(                                                "Zero");
+    }
+    if (Data_Size>Value_End-Element_Offset)
+    {
+        Trusted_IsNot("Invalid picture data size");
+        return;
+    }
+    const int64u Element_Size_Save=Element_Size;
+    Element_Size=Element_Offset+Data_Size;
+    Attachment("WM/Picture", Description, Id3v2_PictureType(PictureType).c_str(), Mime, true);
+    Element_Size=Element_Size_Save;
+    Element_Offset=Value_End;
+}
+
+//---------------------------------------------------------------------------
+void File_Wm::Header_Id3v2(int64u Size)
+{
+    #if defined(MEDIAINFO_ID3V2_YES)
+        if (Size>Element_Size-Element_Offset)
+        {
+            Trusted_IsNot("Invalid ID3v2 length");
+            return;
+        }
+
+        //Parsing
+        const int64u Element_Size_Save=Element_Size;
+        Element_Size=Element_Offset+Size;
+        File_Id3v2 MI;
+        Open_Buffer_Init(&MI, Size);
+        Open_Buffer_Continue(&MI);
+        Finish(&MI);
+        Element_Size=Element_Size_Save;
+        Merge_Tags(MI, Tags_Id3v2);
+        for (size_t Pos=0; Pos<MI.Count_Get(Stream_Image); Pos++)
+        {
+            Stream_Prepare(Stream_Image);
+            Merge(MI, Stream_Image, Pos, StreamPos_Last);
+        }
+    #else
+        Skip_XX(Size,                                           "ID3v2");
+    #endif
 }
 
 //---------------------------------------------------------------------------

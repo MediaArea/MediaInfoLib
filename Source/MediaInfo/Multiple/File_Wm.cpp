@@ -95,6 +95,18 @@ void File_Wm::Streams_Finish()
         Fill("BitRate", CurrentBitRate[StreamNumber]);
     */
 
+    //Tags of the metadata library, if they are not in the other objects
+    if (!Library_Tags.empty())
+    {
+        File_Wm MI;
+        Open_Buffer_Init(&MI);
+        MI.Accept();
+        for (auto& Tag : Library_Tags)
+            MI.Header_Tag(Tag.Name, Tag.Value, Tag.Value_Int64);
+        Merge(MI, Stream_General, 0, 0, false);
+        Library_Tags.clear();
+    }
+
     std::map<int16u, stream>::iterator Temp=Stream.begin();
     while (Temp!=Stream.end())
     {
@@ -168,6 +180,8 @@ void File_Wm::Streams_Finish()
                 if (Temp->second.AverageTimePerFrame>0)
                     Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"?2:1)), 3, true);
             }
+            if (Retrieve_IsEmpty(Stream_Video, Temp->second.StreamPos, Video_FrameRate))
+                Fill(Stream_Video, Temp->second.StreamPos, Video_Duration, Retrieve_Value(Stream_General, 0, General_Duration)); //Else it is computed from the count of frames
         }
         if (Temp->second.AverageBitRate>0)
             Fill(Temp->second.StreamKind, Temp->second.StreamPos, "BitRate", Temp->second.AverageBitRate, 10, true);
@@ -213,7 +227,11 @@ void File_Wm::Streams_Finish()
         ++Temp;
     }
 
-    if (Count_Get(Stream_Video)==0 && Count_Get(Stream_Image)==0)
+    bool IsAudioOnly=Count_Get(Stream_Video)==0;
+    for (size_t Pos=0; Pos<Count_Get(Stream_Image); Pos++)
+        if (Retrieve_IsEmpty(Stream_Image, Pos, Image_MuxingMode)) //Else it is an attached picture, not a stream
+            IsAudioOnly=false;
+    if (IsAudioOnly)
         Fill(Stream_General, 0, General_InternetMediaType, "audio/x-ms-wma", Unlimited, true, true);
 
     //Purge what is not needed anymore
