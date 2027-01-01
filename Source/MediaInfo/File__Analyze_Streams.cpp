@@ -8245,6 +8245,8 @@ void File__Analyze::CodecID_Fill(const std::string &Value, stream_t StreamKind, 
     //Specific cases
     if (Value=="v210" || Value=="V210")
         Fill(Stream_Video, StreamPos, Video_BitDepth, 10);
+    if (StreamKind==Stream_Video && Value.size()==4 && Value[0]=='U' && (Value[1]=='L' || Value[1]=='M') && (Value[2]=='Y' || Value[2]=='H') && (Value[3]=='0' || Value[3]=='2' || Value[3]=='4')) //Ut Video, YUV
+        Fill(Stream_Video, StreamPos, Video_matrix_coefficients, Value[2]=='Y'?"BT.601":"BT.709", Unlimited, true, true);
 }
 
 //---------------------------------------------------------------------------
