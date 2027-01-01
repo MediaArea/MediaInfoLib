@@ -28,6 +28,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Image/File_Gif.h"
+#include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #if defined(MEDIAINFO_XMP_YES)
     #include "MediaInfo/Tag/File_Xmp.h"
 #endif
@@ -35,6 +36,40 @@
 
 namespace MediaInfoLib
 {
+
+//***************************************************************************
+// Streams management
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Gif::Streams_Finish()
+{
+    if (State==State_Header)
+        return;
+
+    Stream_Prepare(DelayTime_Total?Stream_Video:Stream_Image);
+    if (DelayTime_Total)
+    {
+        Fill(Stream_Video, 0, Video_Duration, Variant::Fraction(((int64s)DelayTime_Total)*10, 1));
+        Fill(Stream_Video, 0, Video_FrameCount, Frame_Count);
+    }
+    Fill(StreamKind_Last, 0, "Width", Width);
+    Fill(StreamKind_Last, 0, "Height", Height);
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "GIF");
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format_Profile), Version);
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "GIF"+Version);
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), HasTransparency?"RGBA":"RGB");
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_BitDepth), 8);
+    Fill(Stream_General, 0, General_Comment, Comment);
+    if (PixelAspectRatio)
+        Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant::Fraction(PixelAspectRatio+15, 64));
+    if (RepeatCount != (int32u)-1) {
+        if (RepeatCount == 0)
+            Fill(StreamKind_Last, 0, "RepeatCount", "Unlimited");
+        else
+            Fill(StreamKind_Last, 0, "RepeatCount", RepeatCount);
+    }
+}
 
 //***************************************************************************
 // Static stuff
@@ -52,8 +87,17 @@ bool File_Gif::FileHeader_Begin()
         Reject("GIF");
         return false;
     }
+    if (Buffer_Size<6)
+        return false; //Must wait for more data
+    if (CC3(Buffer+3)!=0x383761 && CC3(Buffer+3)!=0x383961) //"87a" and "89a"
+    {
+        Reject("GIF");
+        return false;
+    }
 
     //All should be OK...
+    Accept("GIF");
+    Fill(Stream_General, 0, General_Format, "GIF");
     return true;
 }
 
@@ -65,18 +109,80 @@ bool File_Gif::FileHeader_Begin()
 void File_Gif::Read_Buffer_Continue()
 {
     if (!Element_Size)
-        return; //All is parsed in one call, the parser is called again if the parsing continues after Finish()
+        return; //All is already parsed, the parser is called again if the parsing continues after Finish()
 
-    if (!IsSub && Buffer_Offset+Element_Size<File_Size)
+    const bool IsLast=File_Offset+Buffer_Offset+Element_Size>=File_Size;
+    #if MEDIAINFO_TRACE
+        if (!IsLast && !IsSub && Trace_Activated)
+        {
+            Element_WaitForMoreData(); //The trace is filled at once
+            return;
+        }
+    #endif //MEDIAINFO_TRACE
+
+    //Parsing
+    if (State==State_Header && Element_Size>=13)
+        Header();
+    if (State==State_GlobalColorTable && Element_Size-Element_Offset>=3*(int64u)GlobalColorTable_Entries)
+        GlobalColorTable();
+    if (State>=State_Block)
+        Data();
+    if (IsLast && Element_Offset + 1 == Element_Size) //TODO: conformance checks
     {
-        Element_WaitForMoreData();
+        Skip_L1(                                                "Trailer");
+        Finish("GIF");
         return;
     }
 
+    //The parsed blocks are not kept
+    Buffer_Offset+=(size_t)Element_Offset;
+    Element_Offset=0;
+    Element_WaitForMoreData();
+}
+
+//---------------------------------------------------------------------------
+bool File_Gif::Block_IsComplete()
+{
+    const int8u* Block=Buffer+Buffer_Offset+(size_t)Element_Offset;
+    const size_t Size=(size_t)(Element_Size-Element_Offset);
+    switch (Block[0])
+    {
+        case 0x2C: //Without the image data
+            if (Size<11)
+                return false;
+            return Size>=11+((Block[9]&0x80)?(3*((size_t)2<<(Block[9]&0x07))):0);
+        case 0x21:
+        {
+            size_t Pos=2;
+            while (Pos<Size && Block[Pos])
+            {
+                const bool IsXmp=Block[1]==0xFF && Block[Pos]==11 && Pos+12<=Size && !memcmp(Block+Pos+1, "XMP DataXMP", 11);
+                Pos+=1+Block[Pos];
+                if (IsXmp) //Not in sub-blocks, ends with 0
+                {
+                    const int8u* End=Pos<Size?(const int8u*)memchr(Block+Pos, 0x00, Size-Pos):NULL;
+                    if (!End)
+                        return false;
+                    Pos+=257; //With the trailer
+                    if (Pos<=(size_t)(End-Block))
+                        Pos=(size_t)(End-Block)+1;
+                }
+            }
+            return Pos<Size;
+        }
+        default: return true;
+    }
+}
+
+//***************************************************************************
+// Blocks
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Gif::Header()
+{
     //Parsing
-    string Version;
-    int16u Width, Height;
-    int8u  BackgroundColorIndex, PixelAspectRatio, Resolution, GCT_Size;
+    int8u  BackgroundColorIndex, Resolution, GCT_Size;
     bool GCT_Flag, Sort;
     Element_Begin1("Header");
         Skip_UTF8 (3,                                           "Header");
@@ -94,19 +200,32 @@ void File_Gif::Read_Buffer_Continue()
         Get_L1 (BackgroundColorIndex,                           "Background Color Index");
         Get_L1 (PixelAspectRatio,                               "Pixel Aspect Ratio");
     Element_End0();
-    if (GCT_Flag) {
-        Element_Begin1("Global Color Table");
-        for (int16u i = 0; i < GCT_Entries; ++i) {
-            Skip_Hexa(3,                                        "RGB Triplet");
-        }
-        Element_End0();
+
+    GlobalColorTable_Entries=GCT_Entries;
+    State=GCT_Flag?State_GlobalColorTable:State_Block;
+}
+
+//---------------------------------------------------------------------------
+void File_Gif::GlobalColorTable()
+{
+    Element_Begin1("Global Color Table");
+    for (int16u i = 0; i < GlobalColorTable_Entries; ++i) {
+        Skip_Hexa(3,                                            "RGB Triplet");
     }
-    int64u DelayTime_Total=0;
-    int32u RepeatCount=(int32u)-1;
-    bool HasTransparency=false;
-    string Comment;
+    Element_End0();
+
+    State=State_Block;
+}
+
+//---------------------------------------------------------------------------
+void File_Gif::Data()
+{
     Element_Begin1("Data");
-        while (Element_Offset<Element_Size-1)
+        if (State==State_ImageData)
+            Image_Data();
+        if (State==State_Unknown)
+            Element_Offset=Element_Size-1;
+        while (State==State_Block && Element_Offset+1<Element_Size && (Config->IsFinishing || Block_IsComplete())) //The last byte of the file is the trailer, and the last block may be truncated
         {
             Element_Begin0();
                 int8u Label;
@@ -122,6 +241,8 @@ void File_Gif::Read_Buffer_Continue()
                         Skip_L2(                                    "Image Top Position");
                         Skip_L2(                                    "Image Width");
                         Skip_L2(                                    "Image Height");
+                        bool GCT_Flag;
+                        int8u GCT_Size;
                         BS_Begin();
                         Get_SB (   GCT_Flag,                        "Local Color Table Flag");
                         Skip_SB(                                    "Interlace Flag");
@@ -140,15 +261,7 @@ void File_Gif::Read_Buffer_Continue()
                         }
                         Element_Begin1("Image Data");
                         Skip_L1(                                    "LZW Minimum Code Size");
-                        while (Element_Offset<Element_Size)
-                        {
-                            int8u Size;
-                            Get_L1(Size,                            "Block Size");
-                            if (!Size)
-                                break;
-                            Skip_XX(Size,                           "Data Values");
-                        }
-                        Element_End0();
+                        Image_Data();
                         Element_End0();
                         break;
                     }
@@ -247,41 +360,30 @@ void File_Gif::Read_Buffer_Continue()
                     default: ;
                         if (Element_Offset<Element_Size)
                             Skip_XX(Element_Size-Element_Offset-1,  "Unknown");
+                        State=State_Unknown;
                 }
             Element_End0();
-        Element_End0();
-    }
-    if (Element_Offset < Element_Size) //TODO: conformance checks
-        Skip_L1(                                                "Trailer");
+        }
+    Element_End0();
+}
 
-    FILLING_BEGIN();
-        Accept("GIF");
-
-        Stream_Prepare(DelayTime_Total?Stream_Video:Stream_Image);
-        if (DelayTime_Total)
+//---------------------------------------------------------------------------
+void File_Gif::Image_Data()
+{
+    State=State_ImageData;
+    while (Element_Offset<Element_Size)
+    {
+        if (Element_Offset+1+Buffer[Buffer_Offset+(size_t)Element_Offset]>Element_Size)
+            return; //To be continued with more data
+        int8u Size;
+        Get_L1(Size,                                            "Block Size");
+        if (!Size)
         {
-            Fill(Stream_Video, 0, Video_Duration, Variant::Fraction(((int64s)DelayTime_Total)*10, 1));
-            Fill(Stream_Video, 0, Video_FrameCount, Frame_Count);
+            State=State_Block;
+            return;
         }
-        Fill(StreamKind_Last, 0, "Width", Width);
-        Fill(StreamKind_Last, 0, "Height", Height);
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "GIF");
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format_Profile), Version);
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "GIF"+Version);
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_ColorSpace), HasTransparency?"RGBA":"RGB");
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_BitDepth), 8);
-        Fill(Stream_General, 0, General_Comment, Comment);
-        if (PixelAspectRatio)
-            Fill(StreamKind_Last, 0, "PixelAspectRatio", Variant::Fraction(PixelAspectRatio+15, 64));
-        if (RepeatCount != (int32u)-1) {
-            if (RepeatCount == 0)
-                Fill(StreamKind_Last, 0, "RepeatCount", "Unlimited");
-            else
-                Fill(StreamKind_Last, 0, "RepeatCount", RepeatCount);
-        }
-
-        Finish("GIF");
-    FILLING_END();
+        Skip_XX(Size,                                           "Data Values");
+    }
 }
 
 } //NameSpace
