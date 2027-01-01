@@ -168,6 +168,8 @@ void File_Wm::Streams_Finish()
                 if (Temp->second.AverageTimePerFrame>0)
                     Fill(Stream_Video, Temp->second.StreamPos, Video_FrameRate_Nominal, ((float)10000000)/(Temp->second.AverageTimePerFrame*(Temp->second.Parser && Temp->second.Parser->Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced"?2:1)), 3, true);
             }
+            if (Retrieve_IsEmpty(Stream_Video, Temp->second.StreamPos, Video_FrameRate))
+                Fill(Stream_Video, Temp->second.StreamPos, Video_Duration, Retrieve_Value(Stream_General, 0, General_Duration)); //Else it is computed from the count of frames
         }
         if (Temp->second.AverageBitRate>0)
             Fill(Temp->second.StreamKind, Temp->second.StreamPos, "BitRate", Temp->second.AverageBitRate, 10, true);
