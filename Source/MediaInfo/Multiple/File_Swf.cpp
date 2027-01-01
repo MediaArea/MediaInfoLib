@@ -22,6 +22,9 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Swf.h"
+#if defined(MEDIAINFO_XMP_YES)
+    #include "MediaInfo/Tag/File_Xmp.h"
+#endif
 #include <zlib.h>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
@@ -647,6 +650,22 @@ void File_Swf::DefineVideoStream()
         Fill(Stream_Video, StreamPos_Last, Video_Codec, Swf_Codec_Video[CodecID]);
     }
     Fill(Stream_Video, StreamPos_Last, Video_FrameCount, NumFrames);
+}
+
+//---------------------------------------------------------------------------
+void File_Swf::Metadata()
+{
+    //Parsing
+    #if defined(MEDIAINFO_XMP_YES)
+        File_Xmp MI;
+        MI.NoTrace=true; //The content is in the trace as text
+        Open_Buffer_Init(&MI);
+        Open_Buffer_Continue(&MI, Buffer+Buffer_Offset, (size_t)Element_Size);
+        Open_Buffer_Finalize(&MI);
+        Element_Show(); //Else the element is removed from the trace, the sub-parser having no trace
+        Merge_Tags(MI, Tags_Xmp);
+    #endif //defined(MEDIAINFO_XMP_YES)
+    Skip_UTF8(Element_Size,                                     "XML data");
 }
 
 //***************************************************************************

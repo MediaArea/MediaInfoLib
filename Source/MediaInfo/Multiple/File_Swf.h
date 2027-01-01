@@ -100,7 +100,7 @@ private :
     void CSMTextSettings()              {};
     void DefineFont3()                  {};
     void SymbolClass()                  {};
-    void Metadata()                     {};
+    void Metadata();
     void DefineScalingGrid()            {};
     void DoABC()                        {};
     void DefineShape4()                 {};
