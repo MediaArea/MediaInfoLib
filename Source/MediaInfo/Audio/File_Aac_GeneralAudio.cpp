@@ -2955,6 +2955,7 @@ void File_Aac::program_config_element(size_t Start)
         Skip_SB(                                                "pseudo_surround_enable");
     TEST_SB_END();
     bool front1_element_is_cpe=false;
+    vector<int8u> Elements_Channels; //Count of channels of each front, side and back element
     if (!num_side_channel_elements && num_back_channel_elements && num_back_channel_elements<3) // Hack: e.g. in case of 5.1, 7.1
     {
         num_side_channel_elements=1;
@@ -2978,6 +2979,7 @@ void File_Aac::program_config_element(size_t Start)
             Channels_Front++;
             Channels++;
         }
+        Elements_Channels.push_back(front_element_is_cpe?2:1);
         Element_End0();
     }
     for (int8u Pos=0; Pos<num_side_channel_elements; Pos++)
@@ -2996,6 +2998,7 @@ void File_Aac::program_config_element(size_t Start)
             Channels_Side++;
             Channels++;
         }
+        Elements_Channels.push_back(side_element_is_cpe?2:1);
         Element_End0();
     }
     for (int8u Pos=0; Pos<num_back_channel_elements; Pos++)
@@ -3014,6 +3017,7 @@ void File_Aac::program_config_element(size_t Start)
             Channels_Back++;
             Channels++;
         }
+        Elements_Channels.push_back(back_element_is_cpe?2:1);
         Element_End0();
     }
     for (int8u Pos=0; Pos<num_lfe_channel_elements; Pos++)
@@ -3042,6 +3046,61 @@ void File_Aac::program_config_element(size_t Start)
         Skip_S1(8-Align,                                        "byte_alignment");
     Get_S1 (8, comment_field_bytes,                             "comment_field_bytes");
     Loop_CheckValue_BS(comment_field_bytes, 8, "comment_field_bytes");
+    string Height_Positions, Height_Layout;
+    int8u Channels_Top=0, Channels_Bottom=0;
+    const int8u Height_Bits=(int8u)(Elements_Channels.size()*2);
+    int8u Height_Sync=0;
+    if (comment_field_bytes>=2+(Height_Bits+7)/8)
+        Peek_S1(8, Height_Sync);
+    if (Height_Sync==0xAC)
+    {
+        //Height of each element
+        Element_Begin1("height_extension");
+        Skip_S1(8,                                              "height_extension_sync");
+        static const char* const Height_Name[2][3]={{"High", "HiSide", "HiRear"}, {"LowFront", "LowSide", "LowRear"}};
+        static const char* const Height_Channel[2][3][2]=
+        {
+            {{"Cv ", "Lv Rv "}, {"Ts ", "Lvss Rvss "}, {"Cvr ", "Lvr Rvr "}},
+            {{"Bfc ", "Bfl Bfr "}, {"? ", "? ? "}, {"? ", "? ? "}},
+        };
+        int8u Height_Count[2][3][2]={};
+        const int8u Elements_Count[3]={num_front_channel_elements, num_side_channel_elements, num_back_channel_elements};
+        size_t Element_Pos=0;
+        for (int8u Kind=0; Kind<3; Kind++)
+            for (int8u Pos=0; Pos<Elements_Count[Kind]; Pos++)
+            {
+                int8u height_info;
+                Get_S1 (2, height_info,                         Kind==0?"front_element_height_info":(Kind==1?"side_element_height_info":"back_element_height_info")); Param_Info1C((height_info==1 || height_info==2), height_info==1?"Top":"Bottom");
+                const int8u Element_Channels=Elements_Channels[Element_Pos++];
+                if (height_info!=1 && height_info!=2)
+                    continue;
+                Height_Count[height_info-1][Kind][Element_Channels-1]++;
+                (height_info==1?Channels_Top:Channels_Bottom)+=Element_Channels;
+                switch (Kind)
+                {
+                    case 0 : Channels_Front-=Element_Channels; num_front_channel_elements--; break;
+                    case 1 : Channels_Side-=Element_Channels; break;
+                    default: Channels_Back-=Element_Channels;
+                }
+            }
+        if (Height_Bits%8)
+            Skip_S1(8-Height_Bits%8,                            "byte_alignment");
+        Skip_S1(8,                                              "height_info_crc_check");
+        comment_field_bytes-=2+(Height_Bits+7)/8;
+        for (int8u Layer=0; Layer<2; Layer++)
+            for (int8u Kind=0; Kind<3; Kind++)
+            {
+                const int8u Centers=Height_Count[Layer][Kind][0], Pairs=Height_Count[Layer][Kind][1];
+                if (!Centers && !Pairs)
+                    continue;
+                Height_Positions+=string(", ")+Height_Name[Layer][Kind]+':'+(Pairs?" L":"")+(Centers?" C":"")+(Pairs?" R":"");
+                for (int8u i=0; i<Centers; i++)
+                    Height_Layout+=i?"? ":Height_Channel[Layer][Kind][0];
+                for (int8u i=0; i<Pairs; i++)
+                    Height_Layout+=i?"? ? ":Height_Channel[Layer][Kind][1];
+            }
+        Element_End0();
+    }
     if (comment_field_bytes)
     {
         Element_Begin1("comment_field_data");
@@ -3099,10 +3158,20 @@ void File_Aac::program_config_element(size_t Start)
         case  2 : Channels_Positions+=", LFE LFE2"; ChannelLayout+="LFE LFE2 "; break;
         default : Channels_Positions+=", LFE: "; Channels_Positions+=To_Text(Channels_LFE); ChannelLayout+="LFE "; for (size_t i=1; i<Channels_LFE; i++) ChannelLayout+="? "; //Which config?
     }
+    Channels_Positions+=Height_Positions;
+    ChannelLayout+=Height_Layout;
     Channels_Positions2=To_Text(Channels_Front)+'/'
                        +To_Text(Channels_Side)+'/'
                        +To_Text(Channels_Back)
                        +(Channels_LFE?".1":"");
+    if (Channels_Top || Channels_Bottom)
+    {
+        if (!Channels_LFE)
+            Channels_Positions2+=".0";
+        Channels_Positions2+='.'+To_Text(Channels_Top);
+        if (Channels_Bottom)
+            Channels_Positions2+='.'+To_Text(Channels_Bottom);
+    }
     if (!ChannelLayout.empty())
         ChannelLayout.resize(ChannelLayout.size()-1);
 
