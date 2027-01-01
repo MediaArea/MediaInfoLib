@@ -1303,12 +1303,21 @@ void File_Mk::Streams_Finish()
                 CodecID_Fill(To_Text_CC4(Temp->second.UncompressedFourCC), Stream_Video, StreamPos_Last, InfoCodecID_Format_Riff);
 
             const auto& Projection=Temp->second.Projection;
-            if (!Projection.Type && !Projection.Yaw && !Projection.Pitch
+            const bool IsFlipped=Projection.Yaw==180 || Projection.Yaw==-180;
+            if (!Projection.Type && (!Projection.Yaw || IsFlipped) && !Projection.Pitch
              && Projection.Roll>=-180 && Projection.Roll<=180)
             {
                 // RFC 9559 stores counter-clockwise roll. Report clockwise rotation as in MP4.
+                // A yaw of 180 degrees exchanges left and right before the roll, it is reported after the rotation, which is then in the other direction.
                 // Rounded to the displayed precision so that a roll close to 0 or 180 is not shown as 0 or -180.
-                auto Rotation=std::round(-Projection.Roll*1000)/1000;
+                auto Rotation=std::round((IsFlipped?Projection.Roll:-Projection.Roll)*1000)/1000;
+                if (IsFlipped)
+                {
+                    const bool IsVertical=Rotation==-180 || Rotation==-90 || Rotation==180; //As with the Exif orientation: without rotation instead of 180 degrees, 90 degrees instead of -90
+                    if (IsVertical)
+                        Rotation+=Rotation>0?-180:180;
+                    Fill(Stream_Video, StreamPos_Last, Video_Mirror, IsVertical?"Vertical":"Horizontal");
+                }
                 if (Rotation<=-180)
                     Rotation+=360;
                 if (Rotation)
