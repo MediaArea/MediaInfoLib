@@ -4939,6 +4939,7 @@ void File_Mpeg4::moof()
     IsFragmented=true;
     moof_base_data_offset=File_Offset+Buffer_Offset-Header_Size;
     moof_data_End=moof_base_data_offset;
+    moof_Size=Header_Size+Element_TotalSize_Get();
     data_offset_present=true;
     for (auto& Stream : Streams)
         Stream.second.FramePos_Offset=Stream.second.stts_FrameCount;
@@ -4961,6 +4962,7 @@ void File_Mpeg4::moof_traf()
     //Filling
     moof_traf_base_data_offset=(int64u)-1;
     moof_traf_implicit_base_data_offset=moof_data_End; //Start of the moof, or end of the data of the previous track fragment
+    moof_traf_implicit_base_data_offset_IsChecked=false;
     if (Streams.empty())
         Streams[(int32u)-1]; //Creating a virtual track in case there is no track
     Stream=Streams.begin(); //Using first track in case there is no track header
@@ -5078,7 +5080,10 @@ void File_Mpeg4::moof_traf_tfhd()
         if (!default_sample_size_present)
             moof_traf_default_sample_size=Stream->second.mvex_trex_default_sample_size;
         if (default_base_is_moof)
+        {
             moof_traf_implicit_base_data_offset=moof_base_data_offset;
+            moof_traf_implicit_base_data_offset_IsChecked=true;
+        }
     FILLING_END();
 }
 
@@ -5104,8 +5109,11 @@ void File_Mpeg4::moof_traf_trun()
     {
         int32u data_offset;
         Get_B4 (data_offset,                                    "data_offset");
+        if (moof_traf_base_data_offset==(int64u)-1 && !moof_traf_implicit_base_data_offset_IsChecked && (int32s)data_offset>0 && data_offset>=moof_Size)
+            data_offset_Final=moof_traf_implicit_base_data_offset=moof_base_data_offset; //Some muxers (e.g. Adobe HDS) write offsets from the start of moof without indicating it, the first offset is then after moof
         data_offset_Final+=data_offset;
     }
+    moof_traf_implicit_base_data_offset_IsChecked=true;
 
     //Filling
     const int32u Chunk_Number=(int32u)Stream->second.stco.size()+1;
