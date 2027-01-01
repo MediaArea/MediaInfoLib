@@ -86,7 +86,7 @@ protected :
         int16u Type;
         int32u Count;
     };
-    typedef std::map<int64u, ifditem> ifditems; //Key is byte offset
+    typedef std::multimap<int64u, ifditem> ifditems; //Key is byte offset
     ifditems IfdItems;
     typedef std::map<int16u, values> infos; //Key is tag value
     std::map<int8u, infos> Infos; // Key is the kind of IFD

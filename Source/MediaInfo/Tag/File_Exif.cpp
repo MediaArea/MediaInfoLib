@@ -2213,21 +2213,20 @@ void File_Exif::Header_Parse()
         #endif //MEDIAINFO_TRACE
         auto SizePerBlock = Exif_Type_Size(IfdItems.begin()->second.Type);
         auto Size = static_cast<int32u>(SizePerBlock) * IfdItems.begin()->second.Count;
-        if (IfdItems.size() > 1) {
+        const auto Next = IfdItems.upper_bound(IfdItems.begin()->first);
+        if (Next != IfdItems.end()) {
             // Found buggy IFD with 2 items having the right size but the second item has a buggy offset
-            auto Next = IfdItems.begin();
-            ++Next;
             auto MaxSize = Next->first - IfdItems.begin()->first;
             if (Size > MaxSize) {
                 bool IsCurated = false;
-                if (IfdItems.size() > 2) {
+                auto Next2 = Next;
+                ++Next2;
+                if (Next2 != IfdItems.end()) {
                     auto Size1 = static_cast<int32u>(Exif_Type_Size(Next->second.Type)) * Next->second.Count;
-                    auto Next2 = Next;
-                    ++Next2;
                     auto MaxSize2 = Next2->first - IfdItems.begin()->first;
                     if (Size + Size1 == MaxSize2) {
-                        IfdItems[IfdItems.begin()->first + Size] = Next->second;
-                        IfdItems.erase(Next->first);
+                        IfdItems.insert({ IfdItems.begin()->first + Size, Next->second });
+                        IfdItems.erase(Next);
                         IsCurated = true;
                     }
                 }
@@ -2356,7 +2355,7 @@ void File_Exif::Data_Parse()
     {
         //Handling remaining IFD data from a previous IFD
         GetValueOffsetu(IfdItems.begin()->second); //Parsing the IFD item
-        IfdItems.erase(IfdItems.begin()->first); //Removing IFD item from the list of IFD items to parse
+        IfdItems.erase(IfdItems.begin()); //Removing IFD item from the list of IFD items to parse
     }
 
     //Some items are not inside the directory, jumping to the offset
@@ -2481,8 +2480,13 @@ void File_Exif::Read_Directory()
         auto IFDBase = (IsSub ? 0 : File_Offset) + (Buffer_Offset - OffsetFromContainer);
         auto IsInsideDirectory = IFDOffset >= IFDBase && IFDOffset < IFDBase + Element_Size;
         if (IFDOffset // Offset cannot be zero. Zero usually means no data.
-            && !IsInsideDirectory)  // Offset can not be inside the directory
-            IfdItems[IFDOffset] = IfdItem;
+            && !IsInsideDirectory) { // Offset can not be inside the directory
+            const auto SameOffset = IfdItems.find(IFDOffset);
+            if (SameOffset != IfdItems.end() && Size > 0x100) {
+                IfdItems.erase(SameOffset); // Not the same big value several times
+            }
+            IfdItems.insert({ IFDOffset, IfdItem }); // Several items may have the same offset, e.g. original and digitized dates
+        }
         auto End = IFDOffset + Size;
         if (ExpectedFileSize < End)
             ExpectedFileSize = End;
@@ -2733,7 +2737,7 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD, bool Is64Bit)
         IFDOffset = 0;
     }
     if (KindOfIFD != (int8u)-1 && IFDOffset)
-        IFD_Offsets[IFDOffset] = KindOfIFD;
+        IFD_Offsets.insert({ IFDOffset, KindOfIFD }); // First kind if the offset is already used, e.g. GPS also used for Interoperability by Windows Phone 7
 }
 
 //---------------------------------------------------------------------------
