@@ -2789,12 +2789,12 @@ void File_Jpeg::SOF_(int8u Encoding)
                                 case 2 :    Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YA"); break;
                                 case 3 :
                                                  if (!APP0_JFIF_Parsed && ((Ci['R']==1 && Ci['G']==1 && Ci['B']==1)                                                     //RGB
+                                                                        || APPE_Adobe0_transform==0                                                                     //no transform
                                                                         || IsJpegLs))                                                                                   //no transform if not indicated
                                                 Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
                                             else if ((Ci['Y']==1 && ((Ci['C']==1 && Ci['c']==1)                                                                         //YCc
                                                                   || Ci['C']==2))                                                                                       //YCC
                                                   || APP0_JFIF_Parsed                                                                                                   //APP0 JFIF header present so YCC
-                                                  || APPE_Adobe0_transform==0                                                                                           //transform set to YCC
                                                   || (SamplingFactors[0].Ci==0 && SamplingFactors[1].Ci==1 && SamplingFactors[2].Ci==2)                                 //012
                                                   || (SamplingFactors[0].Ci==1 && SamplingFactors[1].Ci==2 && SamplingFactors[2].Ci==3))                                //123
                                                 Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
