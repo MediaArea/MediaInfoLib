@@ -965,6 +965,7 @@ void File__MultipleParsing::Read_Buffer_Init()
             Parser[Pos]->Init(Config, Stream, Stream_More);
         #endif //MEDIAINFO_TRACE
         Parser[Pos]->IsSub=IsSub;
+        Parser[Pos]->Sub_Level=Sub_Level;
         Parser[Pos]->IsFormatCandidate=IsSub;
         #if MEDIAINFO_EVENTS
             //A candidate parser takes the place of this parser, so its events have the stream IDs of this parser, with

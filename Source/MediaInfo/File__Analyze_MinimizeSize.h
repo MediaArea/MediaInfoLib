@@ -58,6 +58,7 @@ public :
 
     //In
     std::string ParserName;
+    size_t  Sub_Level; //Count of parents, 0 for the top level parser
     #if MEDIAINFO_EVENTS
         size_t  StreamIDs_Size;
         int64u  StreamIDs[16];
