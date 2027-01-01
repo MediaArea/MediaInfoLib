@@ -924,7 +924,7 @@ bool File_Flv::Synchronize()
             size_t NeedMoreData=Buffer_Size>=30?(Buffer_Size-29):0; //First position without 30 bytes from it
             if (NeedMoreData<Buffer_Offset)
                 NeedMoreData=Buffer_Offset;
-            if (NeedMoreData<=Zeroes_Last && File_Offset+NeedMoreData+15<File_Size)
+            if (NeedMoreData<=Zeroes_Last && File_Offset+NeedMoreData+15<File_Size && File_Offset+Buffer_Size<File_Size)
             {
                 Buffer_Offset=NeedMoreData;
                 return false; //Need more data
@@ -942,10 +942,11 @@ bool File_Flv::Synchronize()
             break; //Last block
         if (File_Offset+Buffer_Offset+15+BodyLength<File_Size)
         {
-            if (Buffer_Offset+15+BodyLength+15>Buffer_Size)
+            if (Buffer_Offset+15+BodyLength+15>Buffer_Size && File_Offset+Buffer_Size<File_Size)
                 return false; //Need more data
 
-            if ((Buffer[Buffer_Offset  ]
+            if (Buffer_Offset+15+BodyLength+4<=Buffer_Size //Else less than a PreviousTagSize before the end of the file
+             && (Buffer[Buffer_Offset  ]
               || Buffer[Buffer_Offset+1]
               || Buffer[Buffer_Offset+2]
               || Buffer[Buffer_Offset+3]>=11)
