@@ -227,7 +227,11 @@ void File_Wm::Streams_Finish()
         ++Temp;
     }
 
-    if (Count_Get(Stream_Video)==0 && Count_Get(Stream_Image)==0)
+    bool IsAudioOnly=Count_Get(Stream_Video)==0;
+    for (size_t Pos=0; Pos<Count_Get(Stream_Image); Pos++)
+        if (Retrieve_IsEmpty(Stream_Image, Pos, Image_MuxingMode)) //Else it is an attached picture, not a stream
+            IsAudioOnly=false;
+    if (IsAudioOnly)
         Fill(Stream_General, 0, General_InternetMediaType, "audio/x-ms-wma", Unlimited, true, true);
 
     //Purge what is not needed anymore
