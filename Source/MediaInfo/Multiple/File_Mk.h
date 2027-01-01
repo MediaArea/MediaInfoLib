@@ -382,6 +382,14 @@ private :
         static const int64s     TimeCode_None=0x7FFFFFFFFFFFFFFFLL;
         std::vector<int64s>     TimeCodes;
         int64s                  TimeCode_Start; //Negative if the track starts before 0
+        struct blocks
+        {
+            int64s              TimeCode_Min{TimeCode_None};
+            int64s              TimeCode_Max{-TimeCode_None};
+            int64u              FrameCount{}; //A block may have several frames
+            int64u              Size{}; //With the block additions, without the headers
+        };
+        blocks                  Blocks; //All the blocks of the segment
         int64u                  TrackUID;
         File__Analyze*          Parser;
         bool                    Parser_IsAacRaw{}; //File_Aac for frames without ADTS or LATM framing
@@ -651,6 +659,8 @@ private :
     int64u              Segment_Seeks_ParsedFrom{(int64u)-1}; //Start of the content already parsed up to the end of the segment
     int64u              Segment_Cluster_First{(int64u)-1};
     int64u              Segment_Cluster_End{(int64u)-1};
+    bool                Segment_IsTruncated{}; //Its end is after the end of the file
+    bool                Segment_IsPartlyParsed{}; //Some blocks may be skipped
     bool                Segment_Cluster_IsUnlimited{}; //Current cluster has an unknown size
     int64u              Segment_Cues_End{};
 
@@ -676,6 +686,7 @@ private :
         std::vector<int8u> Data;
     };
     std::vector<block_addition_pending> Segment_Cluster_BlockGroup_BlockAdditions_Pending; //Block additions before the block of the block group, parsed after it
+    int64u              Segment_Cluster_BlockGroup_BlockAdditions_Size{}; //Of the block additions before the block of the block group
     std::vector<int64u> Laces;
     size_t              Laces_Pos;
     #if MEDIAINFO_DEMUX
