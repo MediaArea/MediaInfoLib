@@ -358,7 +358,7 @@ void File_Vp9::Read_Buffer_Continue()
             {
                 Fill(Stream_Video, 0, Video_Format_Profile, profile, 10, true);
                 Fill(Stream_Video, 0, Video_BitDepth, bit_depth, 10, true);
-                Fill(Stream_Video, 0, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(colorspace));
+                Fill(Stream_Video, 0, Video_ColorSpace, (colorspace==2 && subsampling)?"YUV":Mpegv_matrix_coefficients_ColorSpace(colorspace)); //Unknown color space, but chroma is subsampled only if there is chroma
                 Fill(Stream_Video, 0, Video_matrix_coefficients, Mpegv_matrix_coefficients(colorspace), Unlimited, true, true);
                 if (colorspace)
                 {
