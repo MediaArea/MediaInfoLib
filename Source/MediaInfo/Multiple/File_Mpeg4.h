@@ -113,6 +113,7 @@ private :
     void jbrd();
     void jhgm();
     void jp2c();
+    void jp2c_End(int64u Missing_Size=0);
     void jp2h();
     void jp2h_colr();
     void jp2h_ihdr();
@@ -509,6 +510,7 @@ private :
     void TimeCode_Associate(int32u TrackID);
     void AddCodecConfigurationBoxInfo();
     bool JpegXL_Codestream_Parse(bool IsLast);
+    void JpegXL_Codestream_Skip(const char* Name);
     void JpegXL_GainMap_Parse();
     void JpegXL_Finish();
     int8u PixelInformation(int32u Flags);
@@ -577,6 +579,8 @@ private :
     size_t                                  REDV_Count{};
     bool                                    JpegXL_IsPresent{}; //JPEG XL container
     int8u                                   JpegXL_Level{}; //0 if not present
+    std::unique_ptr<File__Analyze>          Jp2c_Parser; //JPEG 2000 content in progress
+    int64u                                  Jp2c_Size{};
     std::unique_ptr<File__Analyze>          JpegXL_Codestream_Parser; //Codestream, possibly split in jxlp boxes
     std::unique_ptr<File__Analyze>          JpegXL_GainMap; //Gain map image, shown after the main image
     std::unique_ptr<File__Analyze>          JpegXL_GainMap_Metadata; //ISO 21496-1 gain map metadata

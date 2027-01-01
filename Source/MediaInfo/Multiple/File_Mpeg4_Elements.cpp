@@ -1381,7 +1381,7 @@ void File_Mpeg4::Data_Parse()
     ATOM(idsc)
     ATOM(jbrd)
     ATOM(jhgm)
-    ATOM(jp2c)
+    ATOM_PARTIAL(jp2c)
     LIST(jp2h)
         ATOM_BEGIN
         ATOM(jp2h_colr)
@@ -1389,9 +1389,9 @@ void File_Mpeg4::Data_Parse()
         ATOM(jp2h_ricc)
         ATOM_END
     ATOM(JXL_)
-    ATOM(jxlc)
+    ATOM_PARTIAL(jxlc)
     ATOM(jxll)
-    ATOM(jxlp)
+    ATOM_PARTIAL(jxlp)
     LIST(mdat)
         ATOM_DEFAULT_ALONE(mdat_xxxx)
     LIST(meta)
@@ -1874,6 +1874,19 @@ void File_Mpeg4::Data_Parse()
 //---------------------------------------------------------------------------
 void File_Mpeg4::Packet_Parse_End()
 {
+    //Content of an atom
+    if (!IsParsing_mdat)
+    {
+        if (Jp2c_Parser)
+        {
+            const auto Size=File_Offset+Buffer_Offset-Element[Element_Level].Begin; //Less than expected if the file ends before, its size may have been unknown
+            const auto Missing_Size=Jp2c_Size-Size;
+            Jp2c_Size=Size;
+            jp2c_End(Missing_Size);
+        }
+        return;
+    }
+
     const auto Item=Streams.find((int32u)Element_Code);
     if (Item==Streams.end() || Item->second.Parsers.empty())
     {
@@ -2354,16 +2367,20 @@ void File_Mpeg4::jbrd()
 //---------------------------------------------------------------------------
 void File_Mpeg4::jp2c()
 {
+    if (!Packet_IsReady())
+        return;
     Element_Name("JPEG 2000 content");
 
     #if defined(MEDIAINFO_JPEG_YES)
         //Creating the parser
-        File_Jpeg MI;
+        auto Parser=new File_Jpeg;
         if (IsSub)
-            MI.StreamKind=Jp2_StreamKind;
+            Parser->StreamKind=Jp2_StreamKind;
         else if (Config->File_Names.size()>1) //Several files, this is a video stream
-            MI.StreamKind=Stream_Video;
-        Open_Buffer_Init(&MI);
+            Parser->StreamKind=Stream_Video;
+        Jp2c_Parser.reset(Parser);
+        Jp2c_Size=Element_TotalSize_Get();
+        Open_Buffer_Init(Parser);
 
         //Demux
         #if MEDIAINFO_DEMUX
@@ -2382,8 +2399,20 @@ void File_Mpeg4::jp2c()
         #endif //MEDIAINFO_DEMUX
 
         //Parsing
-        Open_Buffer_Continue(&MI);
+        if (!Element_IsComplete_Get())
+        {
+            Packet_Parse(Parser, File_Offset+Buffer_Offset+Jp2c_Size);
+            return;
+        }
+        Open_Buffer_Continue(Parser);
+        jp2c_End();
+    #endif
+}
 
+//---------------------------------------------------------------------------
+void File_Mpeg4::jp2c_End(int64u Missing_Size)
+{
+    #if defined(MEDIAINFO_JPEG_YES)
         //Filling
         if (Frame_Count==0)
         {
@@ -2399,23 +2428,26 @@ void File_Mpeg4::jp2c()
             }
             Fill(Stream_General, 0, General_Format_Profile, "MPEG-4");
 
-            Finish(&MI);
-            Merge(MI, MI.StreamKind, 0, 0);
+            Finish(Jp2c_Parser.get());
+            Merge(*Jp2c_Parser, ((File_Jpeg*)Jp2c_Parser.get())->StreamKind, 0, 0);
+            const auto StreamSize=Retrieve_Value(Stream_Image, 0, Image_StreamSize).To_int64u();
+            if (Missing_Size && StreamSize>Missing_Size && Config->ParseSpeed<1.0) //Else it is the size of the received data
+                Fill(Stream_Image, 0, Image_StreamSize, StreamSize-Missing_Size, 10, true);
 
             Fill("MPEG-4");
             if (Config->File_Names.size()>1 && File_Size!=(int64u)-1)
             {
-                int64u OverHead=Config->File_Sizes[0]-Element_Size;
+                int64u OverHead=Config->File_Sizes[0]-Jp2c_Size;
                 Fill(Stream_Video, 0, Video_StreamSize, File_Size-Config->File_Names.size()*OverHead, 10, true);
             }
             if (Config->ParseSpeed<1.0 && (IsSub || Config->File_Names.size()>1)) //Else there may be metadata after the codestream
                 Finish("MPEG-4");
         }
+        Jp2c_Parser.reset();
         Frame_Count++;
         if (Frame_Count_NotParsedIncluded!=(int64u)-1)
             Frame_Count_NotParsedIncluded++;
     #endif
-
 }
 
 //---------------------------------------------------------------------------
@@ -2513,11 +2545,13 @@ void File_Mpeg4::JXL_()
 //---------------------------------------------------------------------------
 void File_Mpeg4::jxlc()
 {
+    if (!Packet_IsReady())
+        return;
     Element_Name("JPEG XL Codestream box");
 
     //Parsing
     if (JpegXL_Codestream_Parser || !JpegXL_Codestream_Parse(true))
-        Skip_XX(Element_Size,                                   "Codestream");
+        JpegXL_Codestream_Skip("Codestream");
 }
 
 //---------------------------------------------------------------------------
@@ -2537,6 +2571,8 @@ void File_Mpeg4::jxll()
 //---------------------------------------------------------------------------
 void File_Mpeg4::jxlp()
 {
+    if (!Packet_IsReady())
+        return;
     Element_Name("JPEG XL Partial Codestream box");
 
     //Parsing
@@ -2546,7 +2582,16 @@ void File_Mpeg4::jxlp()
 
     //The codestream is the concatenation of the partial codestreams
     if (!JpegXL_Codestream_Parse(index >> 31))
-        Skip_XX(Element_Size - Element_Offset,                  "Partial codestream");
+        JpegXL_Codestream_Skip("Partial codestream");
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::JpegXL_Codestream_Skip(const char* Name)
+{
+    if (Element_IsComplete_Get())
+        Skip_XX(Element_Size - Element_Offset,                  Name);
+    else
+        Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get());
 }
 
 //---------------------------------------------------------------------------
@@ -2564,7 +2609,10 @@ bool File_Mpeg4::JpegXL_Codestream_Parse(bool IsLast)
             return false;
         if (IsLast)
             MI->Codestream_IsPartial = false;
-        Open_Buffer_Continue(MI, (size_t)(Element_Size - Element_Offset));
+        if (Element_IsComplete_Get())
+            Open_Buffer_Continue(MI, (size_t)(Element_Size - Element_Offset));
+        else
+            Packet_Parse(MI, File_Offset + Buffer_Offset + Element_TotalSize_Get());
         return true;
     #else
         (void)IsLast;
@@ -9240,6 +9288,7 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxxVideo()
                 {
                     File_Mpeg4* Parser=new File_Mpeg4;
                     Parser->Jp2_StreamKind=Stream_Video;
+                    Parser->PacketMustAlwaysBeComplete=false; //The codestream is given to its parser when it is received
                     Streams[moov_trak_tkhd_TrackID].Parsers.push_back(Parser);
 
                     #if MEDIAINFO_DEMUX
