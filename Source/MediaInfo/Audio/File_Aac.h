@@ -273,7 +273,8 @@ protected :
     void coupling_channel_element           ();
     void lfe_channel_element                ();
     void data_stream_element                ();
-    void fill_element                       (int8u old_id);
+    void fill_element                       (int8u old_id, size_t Start);
+    void encoder_name                       (size_t Start, size_t End);
     void gain_control_data                  ();
 
     //Elements - Subsidiary
@@ -283,7 +284,7 @@ protected :
     void tns_data                           ();
     void ltp_data                           ();
     void spectral_data                      ();
-    void extension_payload                  (size_t End, int8u id_aac);
+    void extension_payload                  (size_t End, int8u id_aac, size_t Start);
     void dynamic_range_info                 ();
     void sac_extension_data                 (size_t End);
 

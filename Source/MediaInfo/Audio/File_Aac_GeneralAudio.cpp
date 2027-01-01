@@ -3293,7 +3293,7 @@ void File_Aac::raw_data_block(size_t BitsNotIncluded)
             case 0x03 : lfe_channel_element();              break; //ID_LFE
             case 0x04 : data_stream_element();              break; //ID_DSE
             case 0x05 : program_config_element(Start);      break; //ID_PCE
-            case 0x06 : fill_element(id_syn_ele_Previous);  break; //ID_FIL
+            case 0x06 : fill_element(id_syn_ele_Previous, Start); break; //ID_FIL
             case 0x07 :                                     break; //ID_END
             default   :                                          ; //Can not happen
         }
@@ -3590,7 +3590,7 @@ void File_Aac::data_stream_element()
 }
 
 //---------------------------------------------------------------------------
-void File_Aac::fill_element(int8u id_syn_ele)
+void File_Aac::fill_element(int8u id_syn_ele, size_t Start)
 {
     //Parsing
     int8u  count;
@@ -3607,11 +3607,38 @@ void File_Aac::fill_element(int8u id_syn_ele)
         if (Data_BS_Remain()>=8*cnt)
         {
             size_t End=Data_BS_Remain()-8*cnt;
-            extension_payload(End, id_syn_ele);
+            extension_payload(End, id_syn_ele, Start);
         }
         else
             Skip_BS(Data_BS_Remain(),                           "(Error)");
     }
+}
+
+//---------------------------------------------------------------------------
+// Some encoders (e.g. Lavc, FAAC) write their name in a fill element, aligned on the bytes of the raw data block
+void File_Aac::encoder_name(size_t Start, size_t End)
+{
+    const size_t Alignment=(8-(Start-Data_BS_Remain())%8)%8;
+    if (Data_BS_Remain()<End+Alignment+8)
+        return;
+    Skip_BS(Alignment,                                          "byte_alignment");
+    string Name;
+    while (Data_BS_Remain()>=End+8)
+    {
+        int8u Value;
+        Get_S1 (8, Value,                                       "name");
+        if (!Value)
+        {
+            if (Name.empty())
+                continue;
+            break;
+        }
+        if (Value<0x20 || Value>=0x7F || (Name.size()<4 && !((Value|0x20)>='a' && (Value|0x20)<='z')))
+            return; //Not a name
+        Name+=(char)Value;
+    }
+    if (Name.size()>=4)
+        Infos["Encoded_Library"]=Name;
 }
 
 //---------------------------------------------------------------------------
@@ -4025,7 +4052,7 @@ void File_Aac::spectral_data()
 }
 
 //---------------------------------------------------------------------------
-void File_Aac::extension_payload(size_t End, int8u id_aac)
+void File_Aac::extension_payload(size_t End, int8u id_aac, size_t Start)
 {
     Element_Begin1("extension_payload");
     int8u extension_type;
@@ -4070,6 +4097,10 @@ void File_Aac::extension_payload(size_t End, int8u id_aac)
                     }
                     break;
         case 0 : //EXT_FILL
+                    if (Data_BS_Remain()-End<8*64 && Infos.find("Encoded_Library")==Infos.end())
+                        encoder_name(Start, End);
+                    Skip_BS(Data_BS_Remain()-End,               "other_bits");
+                    break;
         default:
             Skip_BS(Data_BS_Remain()-End,                       "other_bits");
     }
