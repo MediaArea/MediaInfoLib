@@ -16,10 +16,12 @@ BUSHNELL;Bushnell
 CANON;Canon
 CASIO;Casio
 CONCORD;Jenoptik;;Alone
+CORELOGIC;;;None
 CREATIVE;Creative Labs;;Alone
 CREATIVE LABS;Creative Labs
 CREO/LEAF;Leaf
 DEFAULT;;;None
+DIGICAM;;;None
 DIGILIFE;Digilife
 DJI;DJI
 DOCOMO;DoCoMo
@@ -75,7 +77,9 @@ MINOLTA;Konica Minolta
 MOTOROL;Motorola
 MOTOROLA;Motorola
 MOULTRIE;Moultrie
+MSM;;;None
 MUSTEK;Mustek
+NEW MSM;;;None
 NIKON;Nikon
 NORITSU KOKI;Noritsu Koki
 NTT DOCOMO;DoCoMo
@@ -117,6 +121,7 @@ SUPRA;Supra
 SUPRA MAGINON;supra / Maginon
 T MOBILE;T-Mobile
 TECNO;TECNO
+TELECHIPS;;;None
 TELEDYNE FLIR;FLIR
 TESCO;Tesco
 THOMSON GRASS VALLEY;Grass Valley
@@ -128,6 +133,7 @@ VIVICAM;Vivitar;;Alone
 VIVITAR;Vivitar
 VIVO;Vivo
 VODAFONE;Vodafone
+WIA;;;None
 WWL;Polaroid
 XIAOMI;Xiaomi
 XIAOYI;Xiaomi
@@ -136,6 +142,11 @@ YASHICA;Yashica
 ZEISS;Zeiss
 ZJMEDIA;Zjmedia
 ZTE;ZTE
+DIGIMAX;Samsung;;Model
+SCH;Samsung;;Model
+SGH;Samsung;;Model
+SM;Samsung;;Model
+SPH;Samsung;;Model
 5MP;;;Generic
 CAMERA;;;Generic
 COMPUTER;;;Generic

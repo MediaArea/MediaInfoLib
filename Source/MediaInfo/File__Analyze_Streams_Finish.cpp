@@ -1932,6 +1932,8 @@ enum company_field {
     Company_Use,    // Empty for a name, else:
                     // - "Alone": word of the language, name only if there is no other word
                     // - "Prefix": name kept before a model if there is no space between them (e.g. "HTC_P3300")
+                    // - "Model": beginning of the models of a company, for the files without the name of the company
+                    // - "None": not a company (e.g. a chip)
                     // - "Generic": word ignored after a name of this table, not after another name as it may be a part of it (e.g. "General Mobile")
                     // - "Suffix": word ignored after any name
 };
@@ -1970,8 +1972,8 @@ static vector<company_word> Company_Words(const string& Value)
 }
 
 //---------------------------------------------------------------------------
-// Longest name of the table at the beginning of the words, Count is its count of words
-static size_t Company_Find(const vector<company_word>& Words, size_t& Count)
+// Longest name of the table (or beginning of model) at the beginning of the words, Count is its count of words
+static size_t Company_Find(const vector<company_word>& Words, size_t& Count, bool IsModel = false)
 {
     const auto& Table = MediaInfoLib::Config.Company_Get();
     auto Result = InfoTable::Unknown;
@@ -1981,12 +1983,16 @@ static size_t Company_Find(const vector<company_word>& Words, size_t& Count)
             Key += ' ';
         }
         Key += Words[i].Text;
-        const auto Line = Table.Find(Key);
+        auto Line = Table.Find(Key);
         if (Line == InfoTable::Unknown) {
-            continue;
+            // With a number, only for what is not a company and for the models (e.g. the chip "MSM6500", the model "Digimax101")
+            Line = Table.Find(Key.substr(0, Key.find_last_not_of("0123456789") + 1));
+            if (Line == InfoTable::Unknown || (!IsModel && !Table.Text(Line, Company_Name).empty())) {
+                continue;
+            }
         }
         const auto Use = Table.Text(Line, Company_Use);
-        if (Use != "Generic" && Use != "Suffix") {
+        if (Use != "Generic" && Use != "Suffix" && (Use == "Model") == IsModel) {
             Result = Line;
             Count = i + 1;
         }
@@ -2025,14 +2031,18 @@ static company Company_FromName(const string& Value)
     if (Line != InfoTable::Unknown) {
         const auto& Table = MediaInfoLib::Config.Company_Get();
         if (Others.empty()) { // Else this is another company (e.g. "Leica Geosystems" is not "Leica")
+            if (Table.Text(Line, Company_Name).empty()) {
+                return {}; // Not a company (e.g. a chip)
+            }
             Company.Name = Table.Text(Line, Company_Name);
             Company.Brand = Table.Text(Line, Company_Brand);
             Company.IsKnown = true;
             return Company;
         }
     }
-    else if (Others.empty()) {
-        return Company; // Only generic words (e.g. "Digital Camera")
+    else if (all_of(Others.begin(), Others.end(), [](const company_word& Word) { return Word.Text[0] >= '0' && Word.Text[0] <= '9'; })
+          && (Others.size() != 1 || Others[0].Text.find_first_not_of('0') == string::npos)) {
+        return Company; // Only generic words (e.g. "Digital Camera"), several numbers (e.g. "7M 3X" for the megapixels and the zoom) or 0
     }
 
     // Name which is not in the table: as written, without its suffixes
@@ -2082,7 +2092,7 @@ static void Company_Move(company& Company, string& Product, bool CanReplace)
         const auto& Table = MediaInfoLib::Config.Company_Get();
         const auto Name = Table.Text(Line, Company_Name);
         const auto Use = Table.Text(Line, Company_Use);
-        if (Use != "Alone" && (Company.IsKnown ? Name == Company.Name : (CanReplace || Company.Name.empty()))) {
+        if (!Name.empty() && Use != "Alone" && (Company.IsKnown ? Name == Company.Name : (CanReplace || Company.Name.empty()))) {
             Company.Name = Name;
             Company.Brand = Table.Text(Line, Company_Brand);
             Company.IsKnown = true;
@@ -3837,6 +3847,16 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         Company_Move(Hardware, Model, true);
         if (HasModel && Model.empty()) {
             Model = Hardware_Name; // Inverted (e.g. "KU580" and "LG Innotek")
+        }
+
+        // Company from the series of the model, if there is no company or if it is a reference (e.g. "ES.M550" and "SPH-M550")
+        if (!Hardware.IsKnown && (Hardware.Name.empty() || Hardware.Name.find_first_of("0123456789") != string::npos)) {
+            size_t Count = 0;
+            const auto Line = Company_Find(Company_Words(Model), Count, true);
+            if (Line != InfoTable::Unknown) {
+                Hardware.Name = MediaInfoLib::Config.Company_Get().Text(Line, Company_Name);
+                Hardware.IsKnown = true;
+            }
         }
 
         Set(General_Encoded_Hardware_CompanyName, Hardware.Name);

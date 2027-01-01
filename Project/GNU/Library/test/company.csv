@@ -2,8 +2,8 @@ Exif:Make;Exif:Model;Encoded_Hardware_CompanyName;Encoded_Hardware_Model;Encoded
 # Names of companies written in the photos of the corpus of ExifTool, each one with a model
   (C) 2003 Gateway,Inc.;DC-M40;Gateway;DC-M40;Gateway DC-M40
 (C) 2003 Gateway,Inc.;DC-M50;Gateway;DC-M50;Gateway DC-M50
-5.0M Digital Camera;MP5;5.0M;MP5;5.0M MP5
-7M 3X Digital Camera;DC-733i;7M 3X;DC-733i;7M 3X DC-733i
+5.0M Digital Camera;MP5;;MP5;MP5
+7M 3X Digital Camera;DC-733i;;DC-733i;DC-733i
 ?;DC2320;;DC2320;DC2320
 ACER;ACER E101;Acer;E101;Acer E101
 Acer;Acer Liquid;Acer;Liquid;Acer Liquid
@@ -54,7 +54,7 @@ Creative Technology Ltd.;CR530;Creative Labs;CR530;Creative Labs CR530
 Daisy Multimedia;?;Daisy Multimedia;?;Daisy Multimedia ?
 Daisy Multimedia Ltd;DM425Zr;Daisy Multimedia;DM425Zr;Daisy Multimedia DM425Zr
 DEFAULT;SLIM5L;;SLIM5L;SLIM5L
-DigiCam;DC 1070;DigiCam;DC 1070;DigiCam DC 1070
+DigiCam;DC 1070;;DC 1070;DC 1070
 DIGILIFE;DDC-580;Digilife;DDC-580;Digilife DDC-580
 DigiLife;DDC-680;Digilife;DDC-680;Digilife DDC-680
 Digital;Digital Camera;;Digital Camera;Digital Camera
@@ -79,8 +79,8 @@ EASTMAN KODAK COMPANY;KODAK DX4900 ZOOM DIGITAL CAMERA;Kodak;DX4900 Zoom;Kodak D
 Eastman Kodak Company;DC210 Zoom (V05.00);Kodak;DC210 Zoom (V05.00);Kodak DC210 Zoom (V05.00)
 EPSON;EPSON CX3900/CX4000/DX4000;Epson;CX3900/CX4000/DX4000;Epson CX3900/CX4000/DX4000
 Epson;CX4400;Epson;CX4400;Epson CX4400
-ES.M550;SPH-M550;ES.M550;SPH-M550;ES.M550 SPH-M550
-ES.M810;SPH-M810;ES.M810;SPH-M810;ES.M810 SPH-M810
+ES.M550;SPH-M550;Samsung;SPH-M550;Samsung SPH-M550
+ES.M810;SPH-M810;Samsung;SPH-M810;Samsung SPH-M810
 FLIR;Duo Pro R;FLIR;Duo Pro R;FLIR Duo Pro R
 FLIR Systems;FLIR AX5;FLIR;AX5;FLIR AX5
 FLIR Systems AB;*;FLIR;*;FLIR *
@@ -214,10 +214,10 @@ Motorola C.320.01.07.31.07;Megapixel;Motorola C.320.01.07.31.07;Megapixel;Motoro
 Motorola Korea Inc;MOTOROLA - V9m;Motorola;- V9m;Motorola - V9m
 Motorola Mobility;Xoom;Motorola;Xoom;Motorola Xoom
 MOULTRIE;A-5;Moultrie;A-5;Moultrie A-5
-MSM6100;KC3500;MSM6100;KC3500;MSM6100 KC3500
-MSM6250;SGH-Z510;MSM6250;SGH-Z510;MSM6250 SGH-Z510
-MSM6500;MICRON_AU75C;MSM6500;MICRON_AU75C;MSM6500 MICRON_AU75C
-MSM6550;SPH-M610;MSM6550;SPH-M610;MSM6550 SPH-M610
+MSM6100;KC3500;;KC3500;KC3500
+MSM6250;SGH-Z510;Samsung;SGH-Z510;Samsung SGH-Z510
+MSM6500;MICRON_AU75C;;MICRON_AU75C;MICRON_AU75C
+MSM6550;SPH-M610;Samsung;SPH-M610;Samsung SPH-M610
 MSM6550;Samsung SCH-A990;Samsung;SCH-A990;Samsung SCH-A990
 MUSTEK;DV5300SE;Mustek;DV5300SE;Mustek DV5300SE
 Mustek;5LF-SF;Mustek;5LF-SF;Mustek 5LF-SF
@@ -369,7 +369,7 @@ VODAFONE 710;Vodafone 710;Vodafone;710;Vodafone 710
 Vodafone Group;Vodafone 715;Vodafone;715;Vodafone 715
 VODAFONE V720;Vodafone V720;Vodafone;V720;Vodafone V720
 VODAFONE V810;Vodafone V810;Vodafone;V810;Vodafone V810
-WIA;1200 UB Plus;WIA;1200 UB Plus;WIA 1200 UB Plus
+WIA;1200 UB Plus;;1200 UB Plus;1200 UB Plus
 WIA;MUSTEK 1248UB;Mustek;1248UB;Mustek 1248UB
 WWL;ION300;Polaroid;ION300;Polaroid ION300
 WWL .,LTD;MovixII;Polaroid;MovixII;Polaroid MovixII
@@ -476,7 +476,7 @@ Avid;;Avid;;Avid
 ;NIKON D100;Nikon;D100;Nikon D100
 ;CONCORD 3045;;CONCORD 3045;CONCORD 3045
 ;PENTAX Optio 330;Ricoh;Pentax Optio 330;Ricoh Pentax Optio 330
-;SCH-R610;;SCH-R610;SCH-R610
+;SCH-R610;Samsung;SCH-R610;Samsung SCH-R610
 ;Trust 610 LCD POWERC@M ZOOM;;Trust 610 LCD POWERC@M Zoom;Trust 610 LCD POWERC@M Zoom
 ;KU580;;KU580;KU580
 LG Innotek;KU580;LG;KU580;LG KU580
@@ -524,11 +524,11 @@ Vivitar;Vivicam 2005;Vivitar;Vivicam 2005;Vivitar Vivicam 2005;;;COACHWare 1.0;C
 PRAKTICA;DVC 10.1 HDMI;Pentacon;DVC 10.1 HDMI;Pentacon DVC 10.1 HDMI;;;DV V0.a900;DV 0.a900
 BlackBerry;BlackBerry Passport;BlackBerry;Passport;BlackBerry Passport;;;BlackBerry 10.3.1.2576;BlackBerry Passport 10.3.1.2576
 FUJIFILM;Digital Q1;Fujifilm;Digital Q1;Fujifilm Digital Q1;;;Fuji Q1 Ver 1.01;Fujifilm Q1 1.01
-;Digimax101;;Digimax101;Digimax101;;;SAMSUNG F/W VE1.27;SAMSUNG F/W VE1.27
+;Digimax101;Samsung;Digimax101;Samsung Digimax101;;;SAMSUNG F/W VE1.27;Samsung F/W VE1.27
 FLIR Systems AB;FLIR_i7;FLIR;FLIR_i7;FLIR i7;;;Common_dll v8.0.6b1;Common_dll 8.0.6b1
 DJI;FLIR;DJI;FLIR;DJI FLIR;;;01.15.00.43;DJI FLIR 01.15.00.43
 Caplio;RR330;Caplio;RR330;Caplio RR330;;;1.26R;Caplio RR330 1.26R
-7M 3X Digital Camera;DC-733i;7M 3X;DC-733i;7M 3X DC-733i;;;00.01.0527;7M 3X DC-733i 00.01.0527
+7M 3X Digital Camera;DC-733i;;DC-733i;DC-733i;;;00.01.0527;DC-733i 00.01.0527
 # Lens
 FUJIFILM;X-T2;Fujifilm;X-T2;Fujifilm X-T2;;;;;;;FUJIFILM;Fujifilm;XF35mmF1.4 R;XF35mmF1.4 R
 LEICA CAMERA AG;LEICA Q (Typ 116);Leica;Q (Typ 116);Leica Q (Typ 116);;;;;;;LEICA CAMERA AG     ;Leica;SUMMILUX 1:1.7/28 ASPH.;SUMMILUX 1:1.7/28 ASPH.
@@ -538,7 +538,7 @@ Canon;Canon EOS 5D;Canon;EOS 5D;Canon EOS 5D;;;;;;;Canon;Canon;EF50mm f/1.8 STM;
 NIKON CORPORATION;NIKON Z 6;Nikon;Z 6;Nikon Z 6;;;;;;;NIKON;Nikon;NIKKOR Z 24-70mm f/4 S;NIKKOR Z 24-70mm f/4 S
 Apple;iPhone 6;Apple;iPhone 6;Apple iPhone 6;;;;;;;Apple;Apple;iPhone 6 back camera 4.15mm f/2.2;iPhone 6 back camera 4.15mm f/2.2
 SIGMA;fp;Sigma;fp;Sigma fp;;;;;;;SIGMA               ;Sigma;45mm F2.8 DG DN | Contemporary 019;45mm F2.8 DG DN | Contemporary 019
-SONY;ILCE-7M3;Sony;ILCE-7M3;Sony ILCE-7M3;;;;;;;0;0;----;----
+SONY;ILCE-7M3;Sony;ILCE-7M3;Sony ILCE-7M3;;;;;;;0;;----;----
 # Values which are ignored, alone or with other words
 N/A;N/A
 [N/A];[N/A]
