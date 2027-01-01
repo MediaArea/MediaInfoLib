@@ -1567,7 +1567,8 @@ void File_Jpeg::GainMap_Merge(size_t StreamPos)
 void File_Jpeg::Streams_Finish()
 {
     for (auto& Item : Seek_Items_WithoutFirstImageOffset) {
-        Data_Size -= Item.second.Size;
+        if (Item.second.Size < Data_Size) //Else the other image is not in the file
+            Data_Size -= Item.second.Size;
     }
 
     Streams_Finish_PerImage();
@@ -2986,7 +2987,9 @@ void File_Jpeg::SOS()
             continue;
         }
         Item.second.IsParsed = true;
-        Data_Size -= (IsSub ? Buffer_Size : File_Size) - Item.first;
+        const int64u End = IsSub ? Buffer_Size : File_Size;
+        if (Item.first < End) //Else the other image is not in the file
+            Data_Size -= End - Item.first;
         Streams_Finish_PerImage();
         while (Element_Level)
             Element_End0();
