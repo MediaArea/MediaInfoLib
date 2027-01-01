@@ -210,6 +210,7 @@ protected :
     void FillerGroup();
     void Sequence();
     void SourceClip();
+    void Pulldown();
     void TimecodeGroup();
     void ContentStorage();
     void EssenceData();
@@ -555,6 +556,10 @@ protected :
     void RGBADescriptor_ComponentMinRef();               //3407
     void RGBADescriptor_AlphaMaxRef();                   //3408
     void RGBADescriptor_AlphaMinRef();                   //3409
+    void Pulldown_InputSegment();                               //0D01
+    void Pulldown_PulldownKind();                               //0D02
+    void Pulldown_PulldownDirection();                          //0D03
+    void Pulldown_PhaseFrame();                                 //0D04
     void Sequence_StructuralComponents();                       //1001
     void SourceClip_SourcePackageID();                          //1101
     void SourceClip_SourceTrackID();                            //1102
@@ -1253,6 +1258,8 @@ protected :
             int64u SourceTrackID_Offset;
         #endif //MEDIAINFO_CONFORMANCE
         std::vector<int128u> StructuralComponents; //Sequence from MaterialPackage only
+        int128u InputSegment; //Pulldown only
+        int8u   PulldownKind; //Pulldown only
         mxftimecode MxfTimeCode;
         #if MEDIAINFO_ADVANCED
             bool IsTruncated; //Duration is the count of elements in the file, not the declared one
@@ -1263,6 +1270,7 @@ protected :
             Duration=(int64u)-1;
             StartPosition=(int64u)-1;
             SourceTrackID=(int32u)-1;
+            PulldownKind=(int8u)-1;
             #if MEDIAINFO_ADVANCED
                 IsTruncated=false;
             #endif //MEDIAINFO_ADVANCED
@@ -1288,6 +1296,10 @@ protected :
             }
             if (!New.StructuralComponents.empty())
                 StructuralComponents=New.StructuralComponents;
+            if (New.InputSegment.hi || New.InputSegment.lo)
+                InputSegment=New.InputSegment;
+            if (New.PulldownKind!=(int8u)-1)
+                PulldownKind=New.PulldownKind;
             if (New.MxfTimeCode.StartTimecode!=(int64u)-1)
                 MxfTimeCode.StartTimecode=New.MxfTimeCode.StartTimecode;
             if (New.MxfTimeCode.RoundedTimecodeBase)
@@ -1309,6 +1321,7 @@ protected :
         int64u Duration_Next=0; //Of the essence in the next time code components
         int64s Origin=0; //Of the track of the essence (precharge)
     };
+    void TimeCode_FromPulldown(component& Sequence, float64& EditRate, int64s& Origin) const;
     int64u TimeCode_ComponentDuration(const int128u& ComponentUID) const; //Time code component or filler in the sequence of a time code track, (int64u)-1 if unknown
     timecode_reference TimeCode_Reference(const package& Package, const component& Sequence, float64 EditRate, int64s Origin) const;
 
