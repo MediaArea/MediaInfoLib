@@ -1399,7 +1399,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     }
 
     //Still the same element (e.g. a slice in a lot of small container packets), its header is not parsed again
-    if (Buffer_Offset_Temp && !Buffer_Offset && Buffer_Temp_Size
+    if (!Buffer_Offset && Buffer_Temp_Size
      && IsSub && Synched && !Element_IsCut && MustSynchronize && !Element_Level && Element[0].WaitForMoreData
      && !FrameIsInBuffer() && !MustParseTheHeaderFile && !SubStream_IsEnding
      && File_Offset+Buffer_Size<File_Size && Buffer_Size>=Buffer_MinimumSize && Buffer_Size<=Buffer_MaximumSize

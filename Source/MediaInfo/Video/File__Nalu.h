@@ -57,6 +57,9 @@ public :
     bool   SizedBlocks_Probe; //Sized blocks or Annex B decided by the content of the first complete block, e.g. no usable configuration record
     bool   PartialFrames; //Complete frames parsed only up to their first slice header if the first frame (parsed with all its NAL units, for the slice count) permits it, e.g. by the probe of captions (in SEI messages before the slices)
 
+    //Out
+    int64u Frame_Count_Ended_Get() const { return NaluEnd_IsNotFound ? NaluEnd_Frame_Count : Frame_Count; }
+
     //Helper for BitRate_Mode
     static void Fill_BitRate_Mode(File__Analyze* Instance, bool cbr_flag, bool cbr_flag_IsSet, bool cbr_flag_IsValid, int64u bit_rate_value, bool bit_rate_value_IsValid);
 
@@ -152,6 +155,7 @@ protected :
     int8u                               lengthSizeMinusOne;
     bool                                Header_Parser_Fill_Size_KeepZeroByte; //The zero_byte before the start code of the next NAL unit stays in the element when frames are always complete
     bool                                NaluEnd_IsNotFound; //Annex B, the last element is only the start of a NAL unit, the next start code is in the next parts of the packet
+    int64u                              NaluEnd_Frame_Count; //Frame_Count before this element
 
     //Temp
     hdr                                 HDR;

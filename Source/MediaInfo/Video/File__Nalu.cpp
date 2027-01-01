@@ -237,6 +237,7 @@ File__Nalu::File__Nalu(nalu_header Header, const char* Name)
     lengthSizeMinusOne=(int8u)-1;
     Header_Parser_Fill_Size_KeepZeroByte=false;
     NaluEnd_IsNotFound=false;
+    NaluEnd_Frame_Count=0;
 
     //Temp
     ambient_viewing_environment_illuminance=0;
@@ -324,7 +325,8 @@ bool File__Nalu::Synched_Test()
     //End of the last NAL unit, its data is not kept
     if (NaluEnd_IsNotFound)
     {
-        size_t End=Search_0x000001(Buffer_Offset, 5);
+        size_t End=Search_0x000001(Buffer_Offset_Temp>Buffer_Offset?Buffer_Offset_Temp:Buffer_Offset, 5);
+        Buffer_Offset_Temp=0;
         NaluEnd_IsNotFound=End+5>Buffer_Size;
         if (NaluEnd_IsNotFound && (FrameIsInBuffer() || Config->IsFinishing))
         {
@@ -340,7 +342,10 @@ bool File__Nalu::Synched_Test()
             End--; //zero_byte, maybe
         Buffer_Offset=End;
         if (NaluEnd_IsNotFound)
+        {
+            Element_WaitForMoreData();
             return false;
+        }
     }
 
     //Must have enough buffer for having header
@@ -469,7 +474,7 @@ bool File__Nalu::Header_Parse_Size(int32u &Size)
 //---------------------------------------------------------------------------
 bool File__Nalu::Header_Parse_HeadIsEnough(size_t Header_Offset)
 {
-    if (!Packet_RemainingSize || !Element_HeadIsEnough(Header_Offset))
+    if (!Element_HeadIsEnough(Header_Offset))
         return false;
     #if MEDIAINFO_DUPLICATE
         if (Config->File_Duplicate_Get_AlwaysNeeded(0))
@@ -495,6 +500,13 @@ bool File__Nalu::Header_Parse_HeadIsEnough(size_t Header_Offset)
 //---------------------------------------------------------------------------
 bool File__Nalu::Header_Parse_IsWaiting()
 {
+    //End of the last NAL unit, its data is ignored when there is enough of it
+    if (NaluEnd_IsNotFound)
+    {
+        Buffer_Offset_Temp=Search_0x000001(Buffer_Offset_Temp, 5);
+        return Buffer_Offset_Temp+5>Buffer_Size && Buffer_Size<Element_Head_Size;
+    }
+
     if (SizedBlocks || SizedBlocks_Probe || Buffer_Offset_Temp<4)
         return false;
 
@@ -536,7 +548,10 @@ bool File__Nalu::Header_Parser_Fill_Size()
         if (FrameIsInBuffer() || Config->IsFinishing)
             Buffer_Offset_Temp=Buffer_Size; //We are sure that the next bytes are a start
         else if (!SizedBlocks && Header_Parse_HeadIsEnough(Buffer_Offset+(Buffer[Buffer_Offset+2]?3:4)))
+        {
             NaluEnd_IsNotFound=true;
+            NaluEnd_Frame_Count=Frame_Count;
+        }
         else
             return false;
     }
