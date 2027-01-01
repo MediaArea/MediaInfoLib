@@ -3855,6 +3855,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
     // Company of the hardware
     {
         auto Model = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Model).To_UTF8();
+        auto Name = Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_Name).To_UTF8();
         auto Hardware = Company_FromField(Retrieve_Value(Stream_General, StreamPos, General_Encoded_Hardware_CompanyName).To_UTF8(), &Model);
 
         // Model written with the company (e.g. "hp photosmart 120"), or version if there is already a model
@@ -3872,6 +3873,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
         if (HasModel && Model.empty()) {
             Model = Hardware_Name; // Inverted (e.g. "KU580" and "LG Innotek")
         }
+        Company_Move(Hardware, Name, true);
 
         // Company from the series of the model, if there is no company or if it is a reference (e.g. "ES.M550" and "SPH-M550")
         if (!Hardware.IsKnown && (Hardware.Name.empty() || Hardware.Name.find_first_of("0123456789") != string::npos)) {
@@ -3885,6 +3887,7 @@ void File__Analyze::Streams_Finish_StreamOnly_General_Curate(size_t StreamPos)
 
         Set(General_Encoded_Hardware_CompanyName, Hardware.Name);
         Set(General_Encoded_Hardware_Model, Model);
+        Set(General_Encoded_Hardware_Name, Name);
     }
 
     // Company of the lens
