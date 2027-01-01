@@ -18,6 +18,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
+#include <memory>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -47,6 +48,9 @@ private:
     void Header_Parse();
     void Data_Parse();
 
+    //Buffer - Packet
+    void Packet_Parse_End();
+
     //Elements
     void WEBP() {};
     void WEBP_ALPH();
@@ -55,12 +59,14 @@ private:
     void WEBP_EXIF();
     void WEBP_ICCP();
     void WEBP_VP8_();
+    void WEBP_VP8_End();
     void WEBP_VP8L();
     void WEBP_VP8X();
     void WEBP_XMP_();
 
     //Temp
     File_Icc* ICC_Parser = nullptr;
+    std::unique_ptr<File__Analyze> VP8_Parser; //VP8 content in progress
     int32u Canvas_Width = 0;
     int32u Canvas_Height = 0;
     int32u FrameDuration = 0;

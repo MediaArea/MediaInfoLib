@@ -140,6 +140,9 @@ void File_WebP::Header_Parse()
     Alignment_ExtraByte = Size % 2 && Size < File_Size - (File_Offset + Buffer_Offset + Element_Offset);
     Size += Alignment_ExtraByte;
 
+    //Only the start of the images is needed, if the end of the chunk is known
+    DataMustAlwaysBeComplete = File_MayGrow() && Size > File_Size - (File_Offset + Buffer_Offset + Element_Offset);
+
     //Top level chunks
     if (Name == Elements::RIFF) {
         Get_C4 (Name,                                           "Real Name");
@@ -155,37 +158,50 @@ void File_WebP::Header_Parse()
 void File_WebP::Data_Parse()
 {
     //Alignment
-    if (Alignment_ExtraByte) {
+    const bool HasExtraByte = Alignment_ExtraByte && Element_IsComplete_Get(); //Else it is after the available data
+    if (HasExtraByte) {
         Element_Size--;
     }
 
     DATA_BEGIN
     LIST(WEBP)
         ATOM_BEGIN
-        ATOM(WEBP_ALPH)
+        ATOM_PARTIAL(WEBP_ALPH)
         ATOM(WEBP_ANIM)
         LIST(WEBP_ANMF)
             ATOM_BEGIN
-            ATOM(WEBP_ALPH)
-            ATOM(WEBP_VP8_)
-            ATOM(WEBP_VP8L)
+            ATOM_PARTIAL(WEBP_ALPH)
+            ATOM_PARTIAL(WEBP_VP8_)
+            ATOM_PARTIAL(WEBP_VP8L)
         ATOM_END
         ATOM(WEBP_EXIF)
         ATOM(WEBP_ICCP)
-        ATOM(WEBP_VP8_)
-        ATOM(WEBP_VP8L)
+        ATOM_PARTIAL(WEBP_VP8_)
+        ATOM_PARTIAL(WEBP_VP8L)
         ATOM(WEBP_VP8X)
         ATOM(WEBP_XMP_)
         ATOM_END
     DATA_END
 
     //Alignment
-    if (Alignment_ExtraByte) {
+    if (HasExtraByte) {
         bool HasAlignment = Element_Offset == Element_Size;
         Element_Size++;
         if (HasAlignment) {
             Skip_B1(                                            "Alignment");
         }
+    }
+}
+
+//***************************************************************************
+// Buffer - Packet
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_WebP::Packet_Parse_End()
+{
+    if (VP8_Parser) {
+        WEBP_VP8_End();
     }
 }
 
@@ -196,9 +212,17 @@ void File_WebP::Data_Parse()
 //---------------------------------------------------------------------------
 void File_WebP::WEBP_ALPH()
 {
-    Skip_XX(Element_Size,                                       "(Not parsed)"); 
+    if (!Packet_IsReady()) {
+        return;
+    }
 
     HasAlpha = true;
+
+    if (!Element_IsComplete_Get()) {
+        Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get());
+        return;
+    }
+    Skip_XX(Element_Size,                                       "(Not parsed)");
 }
 
 //---------------------------------------------------------------------------
@@ -294,30 +318,54 @@ void File_WebP::WEBP_ICCP()
 //---------------------------------------------------------------------------
 void File_WebP::WEBP_VP8_()
 {
+    if (!Packet_IsReady()) {
+        return;
+    }
+    const auto End = Element_IsComplete_Get() ? 0 : (File_Offset + Buffer_Offset + Element_TotalSize_Get() - Alignment_ExtraByte);
+
     if (!Frame_Count) {
         Stream_Prepare(Stream_Image);
     }
 
     #if defined(MEDIAINFO_VP8_YES)
-    File_Vp8 MI;
-    MI.StreamKind = StreamKind_Last;
-    Open_Buffer_Init(&MI);
-    Open_Buffer_Continue(&MI);
+    auto MI = new File_Vp8;
+    VP8_Parser.reset(MI);
+    MI->StreamKind = StreamKind_Last;
+    Open_Buffer_Init(MI);
+    if (End) {
+        Packet_Parse(MI, End);
+        return;
+    }
+    Open_Buffer_Continue(MI);
+    WEBP_VP8_End();
+    #else
+    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "VP8");
+    if (End) {
+        Packet_Parse(NULL, End);
+        return;
+    }
+    Skip_XX(Element_Size,                                       "(Data)");
+    #endif
+}
 
+//---------------------------------------------------------------------------
+void File_WebP::WEBP_VP8_End()
+{
     FILLING_BEGIN();
         if (Frame_Count <= 1) { // Using first frame data
-            Merge(MI, StreamKind_Last, 0, 0);
+            Merge(*VP8_Parser, StreamKind_Last, 0, 0);
         }
     FILLING_END();
-    #else
-    Skip_XX(Element_Size,                                       "(Data)");
-    Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "VP8");
-    #endif
+    VP8_Parser.reset();
 }
 
 //---------------------------------------------------------------------------
 void File_WebP::WEBP_VP8L()
 {
+    if (!Packet_IsReady()) {
+        return;
+    }
+
     if (!Frame_Count) {
         Stream_Prepare(Stream_Image);
     }
@@ -338,7 +386,12 @@ void File_WebP::WEBP_VP8L()
     Get_TB (    alpha_is_used,                                  "alpha_is_used");
     Get_T1 ( 3, version_number,                                 "version_number");
     BS_End_LE();
-    Skip_XX(Element_Size - Element_Offset,                      version_number ? "(Unsupported)" : "(Not parsed)");
+    if (Element_IsComplete_Get()) {
+        Skip_XX(Element_Size - Element_Offset,                  version_number ? "(Unsupported)" : "(Not parsed)");
+    }
+    else {
+        Packet_Parse(NULL, File_Offset + Buffer_Offset + Element_TotalSize_Get());
+    }
 
     FILLING_BEGIN();
         if (Frame_Count <= 1) { // Using first frame data
