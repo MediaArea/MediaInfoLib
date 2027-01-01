@@ -826,6 +826,7 @@ void File_Dirac::Data_Parse()
         case 0x09 : Inter_Non_Reference_Picture_1(); break;
         case 0x0A : Inter_Non_Reference_Picture_2(); break;
         case 0xCC : if (version_major<3) Reference_Picture_Low(); else Low_Delay_Picture_Fragment(); break;
+        case 0x88 : //Low delay of encoders older than VC-2
         case 0xC8 : Intra_Non_Reference_Picture_Low(); break;
         case 0xE8 : High_Quality_Picture(); break;
         case 0xEC : High_Quality_Picture_Fragment(); break;
@@ -988,6 +989,7 @@ void File_Dirac::Sequence_header()
         Streams[0x09].Searching_Payload=true; //Inter_Non_Reference_Picture_1
         Streams[0x0A].Searching_Payload=true; //Inter_Non_Reference_Picture_2
         Streams[0xCC].Searching_Payload=true; //Reference_Picture_Low
+        Streams[0x88].Searching_Payload=true; //Intra_Non_Reference_Picture_Low (encoders older than VC-2)
         Streams[0xC8].Searching_Payload=true; //Intra_Non_Reference_Picture_Low
         Streams[0xE8].Searching_Payload=true; //High_Quality_Picture
         Streams[0xEC].Searching_Payload=true; //High_Quality_Picture_Fragment
