@@ -55,7 +55,8 @@ private :
     void MDPR_realaudio(bool IsFile=false);
     void realaudio_metadata();
     void MDPR_ralf();
-    void MDPR_logical(int16u stream_number);
+    void MDPR_logical(int16u stream_number, bool IsFileInfo);
+    void MDPR_logical_fileinfo(const std::string& name, string value);
     void PROP();
     void RJMD();
     void RJMD_property(std::string Name, int8u Depth=0);
