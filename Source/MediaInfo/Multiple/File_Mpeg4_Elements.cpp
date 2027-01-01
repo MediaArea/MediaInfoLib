@@ -2887,13 +2887,16 @@ void File_Mpeg4::mdat_xxxx()
                     //Stream_Temp.Demux_Level&=~(1<<7); //Remove the flag, SPS/PPS sent
                     Demux_Level=Stream_Temp.Demux_Level;
                     File_Avc::avcintra_header AvcIntraHeader=File_Avc::AVC_Intra_Headers_Data(Stream_Temp.CodecID);
-                    size_t Buffer_Temp_Size=AvcIntraHeader.Size+(size_t)(Element_Size-Stream_Temp.Demux_Offset);
-                    int8u* Buffer_Temp_Data=new int8u[Buffer_Temp_Size];
-                    if (AvcIntraHeader.Data)
-                        memcpy(Buffer_Temp_Data, AvcIntraHeader.Data, AvcIntraHeader.Size);
-                    memcpy(Buffer_Temp_Data+AvcIntraHeader.Size, Buffer+Buffer_Offset+Stream_Temp.Demux_Offset, (size_t)(Element_Size-Stream_Temp.Demux_Offset));
-                    Demux(Buffer_Temp_Data, Buffer_Temp_Size, ContentType_MainStream);
-                    delete[] Buffer_Temp_Data;
+                    if (Config_Demux&Demux_Level)
+                    {
+                        size_t Buffer_Temp_Size=AvcIntraHeader.Size+(size_t)(Element_Size-Stream_Temp.Demux_Offset);
+                        int8u* Buffer_Temp_Data=new int8u[Buffer_Temp_Size];
+                        if (AvcIntraHeader.Data)
+                            memcpy(Buffer_Temp_Data, AvcIntraHeader.Data, AvcIntraHeader.Size);
+                        memcpy(Buffer_Temp_Data+AvcIntraHeader.Size, Buffer+Buffer_Offset+Stream_Temp.Demux_Offset, (size_t)(Element_Size-Stream_Temp.Demux_Offset));
+                        Demux(Buffer_Temp_Data, Buffer_Temp_Size, ContentType_MainStream);
+                        delete[] Buffer_Temp_Data;
+                    }
                     Open_Buffer_Continue(Stream_Temp.Parsers[0], AvcIntraHeader.Data, AvcIntraHeader.Size);
                     ShouldDemux = false;
                 }

@@ -17646,13 +17646,16 @@ void File_Mxf::Data_Parse()
                     //Stream_Temp.Demux_Level|= (1<<6); //In case of seek, we need to send again SPS/PPS //Deactivated because Hydra does not decode after a seek + 1 SPS/PPS only.
                     //Stream_Temp.Demux_Level&=~(1<<7); //Remove the flag, SPS/PPS sent
                     File_Avc::avcintra_header AvcIntraHeader=File_Avc::AVC_Intra_Headers_Data(Essence->second.ShouldCheckAvcHeaders);
-                    size_t Buffer_Temp_Size=AvcIntraHeader.Size+(size_t)(Element_Size);
-                    int8u* Buffer_Temp_Data=new int8u[Buffer_Temp_Size];
-                    if (AvcIntraHeader.Data)
-                        memcpy(Buffer_Temp_Data, AvcIntraHeader.Data, AvcIntraHeader.Size);
-                    memcpy(Buffer_Temp_Data+AvcIntraHeader.Size, Buffer+Buffer_Offset, (size_t)(Element_Size));
-                    Demux(Buffer_Temp_Data, Buffer_Temp_Size, ContentType_MainStream);
-                    delete[] Buffer_Temp_Data;
+                    if (Config_Demux&Demux_Level)
+                    {
+                        size_t Buffer_Temp_Size=AvcIntraHeader.Size+(size_t)(Element_Size);
+                        int8u* Buffer_Temp_Data=new int8u[Buffer_Temp_Size];
+                        if (AvcIntraHeader.Data)
+                            memcpy(Buffer_Temp_Data, AvcIntraHeader.Data, AvcIntraHeader.Size);
+                        memcpy(Buffer_Temp_Data+AvcIntraHeader.Size, Buffer+Buffer_Offset, (size_t)(Element_Size));
+                        Demux(Buffer_Temp_Data, Buffer_Temp_Size, ContentType_MainStream);
+                        delete[] Buffer_Temp_Data;
+                    }
                     Open_Buffer_Continue(Essence->second.Parsers[0], AvcIntraHeader.Data, AvcIntraHeader.Size);
                 }
 
