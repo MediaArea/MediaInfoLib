@@ -64,7 +64,6 @@ private:
     void metadata_iamf_tags();
 
     //Temp
-    int64u Frame_Count_Valid{};
     std::unique_ptr<File__Analyze> Parser_Opus;
     std::unique_ptr<File__Analyze> Parser_Flac;
     std::unique_ptr<File__Analyze> Parser_T35;

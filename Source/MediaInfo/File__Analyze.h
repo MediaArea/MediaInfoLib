@@ -271,6 +271,8 @@ public :
     int64u DTS_Begin;                  //In nanoseconds
     int64u DTS_End;                    //In nanoseconds
     int64u Frame_Count;
+    int64u Frame_Count_Valid;          //Count of frames for having a valid stream, 0 if not used
+    int64u Frame_Count_NotCounted;     //Frames before the last loss of synchronization when in competition, they are added to Frame_Count_Valid
     int64u Frame_Count_Previous;
     int64u Frame_Count_InThisBlock;
     int64u Field_Count;
@@ -1586,6 +1588,9 @@ public :
     //Actions
     void Accept        (const char* ParserName=NULL);
     void Accept        (File__Analyze* Parser);
+    #if MEDIAINFO_EVENTS
+    void Accept_Events ();
+    #endif //MEDIAINFO_EVENTS
     void Reject        (const char* ParserName=NULL);
     void Reject        (File__Analyze* Parser);
     void Update        (const char* ParserName=NULL);

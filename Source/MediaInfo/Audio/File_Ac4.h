@@ -32,7 +32,6 @@ class File_Ac4 : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
     bool   MustParse_dac4;
 
     struct loudness_info

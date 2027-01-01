@@ -30,7 +30,6 @@ class File_H263 : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
 
     //Constructor/Destructor
     File_H263();

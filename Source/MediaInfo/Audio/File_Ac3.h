@@ -26,7 +26,6 @@ class File_Ac3 : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
     bool   MustParse_dac3;
     bool   MustParse_dec3;
     bool   MustParse_dmlp;

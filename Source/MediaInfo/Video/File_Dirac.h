@@ -30,7 +30,6 @@ class File_Dirac : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
     bool   Ignore_End_of_Sequence;
 
     //Constructor/Destructor

@@ -741,6 +741,8 @@ File__Analyze::File__Analyze ()
 
     //Out
     Frame_Count=0;
+    Frame_Count_Valid=0;
+    Frame_Count_NotCounted=0;
     Frame_Count_Previous=0;
     Frame_Count_InThisBlock=0;
     Field_Count=0;
@@ -3474,6 +3476,14 @@ bool File__Analyze::Synchro_Manage_Test()
             Trusted_IsNot("Synchronization lost");
             while (Element_Level)
                 Element_End();
+
+            //The frames before the loss may be there by chance or be in the packets of another format, they do not count for selecting this parser
+            if (IsInCompetition && Status[IsAccepted] && !Status[IsFilled] && Frame_Count_Valid)
+            {
+                Frame_Count_Valid-=min(Frame_Count_NotCounted, Frame_Count_Valid); //May be reduced by the parser
+                Frame_Count_NotCounted=min(Frame_Count, Frame_Count_Valid); //Limited, else a stream with regular losses never has enough frames
+                Frame_Count_Valid+=Frame_Count_NotCounted;
+            }
         }
     }
 
@@ -4799,28 +4809,47 @@ void File__Analyze::Accept (const char* ParserName_Char)
         Streams_Accept();
     }
 
+    if (!Frame_Count_Valid
+     #if MEDIAINFO_DEMUX
+     || Config_Demux
+     #endif //MEDIAINFO_DEMUX
+     #if MEDIAINFO_NEXTPACKET
+     || Config->NextPacket_Get()
+     #endif //MEDIAINFO_NEXTPACKET
+        )
+        IsInCompetition=false; //No count of frames to wait for, or the demuxed content is needed now
     #if MEDIAINFO_EVENTS
-        if (!IsSub)
-        {
-            EVENT_BEGIN (General, Parser_Selected, 0)
-                std::memset(Event.Name, 0, 16);
-            if (!ParserName.empty()) {
-                MEDIAINFO_MSVC_SUPPRESS(4996, justification: "ensured it is null terminated") //'strncpy': This function or variable may be unsafe.
-                strncpy(Event.Name, ParserName.c_str(), 15);
-                Event.Name[15] = '\0';
-            }
-            EVENT_END   ()
-
-            #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
-                if (!Demux_EventWasSent_Accept_Specific && Config->NextPacket_Get())
-                    Config->Demux_EventWasSent=true;
-            #endif //MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
-        }
-
-        Config->Event_Accepted(this);
+        if (!IsInCompetition)
+            Accept_Events();
     #endif //MEDIAINFO_EVENTS
 }
 
+//---------------------------------------------------------------------------
+#if MEDIAINFO_EVENTS
+void File__Analyze::Accept_Events()
+{
+    if (!IsSub)
+    {
+        EVENT_BEGIN (General, Parser_Selected, 0)
+            std::memset(Event.Name, 0, 16);
+        if (!ParserName.empty()) {
+            MEDIAINFO_MSVC_SUPPRESS(4996, justification: "ensured it is null terminated") //'strncpy': This function or variable may be unsafe.
+            strncpy(Event.Name, ParserName.c_str(), 15);
+            Event.Name[15] = '\0';
+        }
+        EVENT_END   ()
+
+        #if MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
+            if (!Demux_EventWasSent_Accept_Specific && Config->NextPacket_Get())
+                Config->Demux_EventWasSent=true;
+        #endif //MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
+    }
+
+    Config->Event_Accepted(this);
+}
+#endif //MEDIAINFO_EVENTS
+
+//---------------------------------------------------------------------------
 void File__Analyze::Accept (File__Analyze* Parser)
 {
     if (Parser==NULL)

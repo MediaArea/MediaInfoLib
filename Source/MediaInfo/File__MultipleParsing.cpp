@@ -456,8 +456,16 @@
 
 //---------------------------------------------------------------------------
 
+#include <algorithm>
+
 namespace MediaInfoLib
 {
+
+//---------------------------------------------------------------------------
+static int64u Begin_Get(const File__Analyze* Parser)
+{
+    return Parser->File_Offset_FirstSynched==(int64u)-1?0:Parser->File_Offset_FirstSynched; //From the beginning if there is no synchronization
+}
 
 //***************************************************************************
 // Out
@@ -466,7 +474,10 @@ namespace MediaInfoLib
 //---------------------------------------------------------------------------
 File__Analyze* File__MultipleParsing::Parser_Get()
 {
-    if (Parser.size()!=1)
+    const auto First=Parser_First_Get();
+    if (First<Parser.size())
+        Parser_Select(First);
+    if (Parser.size()!=1 || (!Status[IsAccepted] && !Parser[0]->Status[IsAccepted]))
         return NULL;
 
     File__Analyze* ToReturn=Parser[0]; //The first parser
@@ -960,13 +971,14 @@ void File__MultipleParsing::Read_Buffer_Init()
     {
         //Parsing
         #if MEDIAINFO_TRACE
-            Parser[Pos]->Init(Config, Details, Stream, Stream_More);
+            Parser[Pos]->Init(Config, Details, Parser.size()>1?NULL:Stream, Stream_More); //In competition, with its own streams up to its selection, several parsers may be accepted
         #else //MEDIAINFO_TRACE
-            Parser[Pos]->Init(Config, Stream, Stream_More);
+            Parser[Pos]->Init(Config, Parser.size()>1?NULL:Stream, Stream_More);
         #endif //MEDIAINFO_TRACE
         Parser[Pos]->IsSub=IsSub;
         Parser[Pos]->Sub_Level=Sub_Level;
         Parser[Pos]->IsFormatCandidate=IsSub;
+        Parser[Pos]->IsInCompetition=Parser.size()>1;
         #if MEDIAINFO_EVENTS
             //A candidate parser takes the place of this parser, so its events have the stream IDs of this parser, with
             //its own parser ID (as a top level parser, it gets them from the configuration as this parser does)
@@ -988,6 +1000,8 @@ void File__MultipleParsing::Read_Buffer_Init()
         Parser[Pos]->File_Name=File_Name;
         Parser[Pos]->File_Name_WithoutDemux=File_Name_WithoutDemux;
         Parser[Pos]->Open_Buffer_Init(File_Size);
+        if (!IsSub && File_Size!=(int64u)-1 && !Parser[Pos]->Retrieve_IsEmpty(Stream_General, 0, General_FileSize))
+            Parser[Pos]->Fill(Stream_General, 0, General_FileSize, File_Size, 10, true); //Size changed after the acceptance
     }
 }
 
@@ -1055,23 +1069,30 @@ static File_MpegTs* NoPatPmt_Get(File__Analyze* Parser)
 //---------------------------------------------------------------------------
 void File__MultipleParsing::Read_Buffer_Continue_Block(const int8u* Block, size_t Block_Size, bool Block_IsLast)
 {
+    const auto Block_Offset=File_Offset+(Block-Buffer);
+    const auto Data_IsLast=Block_IsLast && File_Offset+Buffer_Size==File_Size;
+    std::vector<File__Analyze*> Accepted; //Before this block
+    if (!IsSub && Parser.size()>1)
+        for (const auto Candidate : Parser)
+            if (Candidate->Status[IsAccepted])
+                Accepted.push_back(Candidate);
+
     for (size_t Pos=0; Pos<Parser.size(); Pos++)
     {
-        //Parsing
-        if (!IsSub)
+        //Size and position of the data
+        if (!IsSub && (!Config->IsFinishing || !Parser[Pos]->Status[IsAccepted]))
             Parser[Pos]->Open_Buffer_Size_Set(File_Size); //Stream of unknown size: its end is the file size when finishing or when the end of the input is known (e.g. stdin), for the candidate parsers and their top level elements as for this parser
-        Parser[Pos]->Open_Buffer_Continue(Block, Block_Size);
-        if (Block_IsLast && File_Offset+Buffer_Size==File_Size && Parser[Pos]->File_GoTo>=File_Size)
+        if (!IsSub && File_Size!=(int64u)-1 && Parser[Pos]->File_Size==(int64u)-1)
         {
-            //Config is shared by all the candidate parsers: the finalization of one of
-            //them must not make the next ones parse as if they were finishing, and the
-            //finalization of this parser (end of data of unknown size) must not make a
-            //candidate skip the parsing of the data it waits with
-            bool IsFinishing=Config->IsFinishing;
-            Config->IsFinishing=false;
-            Parser[Pos]->Open_Buffer_Finalize();
-            Config->IsFinishing=IsFinishing;
+            Parser[Pos]->File_Size=File_Size; //Already accepted when finishing: as in its own finalization
+            if (Parser[Pos]->Element[0].Next==(int64u)-1)
+                Parser[Pos]->Element[0].Next=File_Size;
         }
+        if (!IsSub && Parser.size()>1 && Parser[Pos]->Status[IsAccepted] && Parser[Pos]->File_GoTo==(int64u)-1)
+            Parser[Pos]->Open_Buffer_Position_Set(Block_Offset); //May be changed by the caller after the acceptance
+
+        //Parsing
+        Parser[Pos]->Open_Buffer_Continue(Block, Block_Size);
 
         //Testing if the parser failed
         if (Parser[Pos]->Status[IsFinished] && !Parser[Pos]->Status[IsAccepted])
@@ -1085,63 +1106,167 @@ void File__MultipleParsing::Read_Buffer_Continue_Block(const int8u* Block, size_
                     NoPatPmt->NoPatPmt_Wait=false;
             #endif
             Pos--; //for the next position
+            continue;
+        }
+
+        #if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_TSP_YES)
+            //MPEG-TS is found, only the presence of PAT/PMT is not yet known: the parsers of the other formats are erased
+            File_MpegTs* NoPatPmt=Parser.size()>2?NoPatPmt_Get(Parser[Pos]):NULL;
+            if (NoPatPmt && NoPatPmt->NoPatPmt_IsFound && NoPatPmt->NoPatPmt_Wait)
+            {
+                for (size_t To_Delete_Pos=0; To_Delete_Pos<Parser.size(); To_Delete_Pos++)
+                    if (To_Delete_Pos!=Pos-1 && To_Delete_Pos!=Pos)
+                        delete Parser[To_Delete_Pos]; //Parser[Pos]=NULL
+                Parser={Parser[Pos-1], Parser[Pos]};
+                Pos=1;
+            }
+        #endif
+
+        //If Parser is found, erasing all the other parsers
+        if (Parser.size()>1 && Parser[Pos]->Status[IsAccepted] && !Parser[Pos]->IsInCompetition)
+        {
+            Parser_Select(Pos);
+            break;
+        }
+    }
+
+    //A raw stream is found when it has enough frames for being valid or when there is no more data, else the other parsers are still tested (e.g. ADTS frames in MPEG-TS packets); all the parsers have parsed this block, the stream having the first data is preferred, except if it is not yet valid after a loss of synchronization (e.g. some bytes looking like frames before the stream)
+    if (Parser.size()>1)
+    {
+        const auto IsFound=[](const File__Analyze* Candidate) {return Candidate->Status[IsAccepted] && (Candidate->Frame_Count>=Candidate->Frame_Count_Valid || Candidate->Status[IsFilled] || Candidate->Status[IsFinished] || Candidate->File_GoTo!=(int64u)-1);};
+        auto First=(size_t)-1;
+        if (std::any_of(Parser.begin(), Parser.end(), IsFound))
+        {
+            for (size_t Pos=0; Pos<Parser.size(); Pos++)
+                if (Parser[Pos]->Status[IsAccepted] && (IsFound(Parser[Pos]) || !Parser[Pos]->Frame_Count_NotCounted) && (First==(size_t)-1 || Begin_Get(Parser[Pos])<Begin_Get(Parser[First])))
+                    First=Pos;
         }
         else
         {
-            #if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_TSP_YES)
-                //MPEG-TS is found, only the presence of PAT/PMT is not yet known: the parsers of the other formats are erased
-                File_MpegTs* NoPatPmt=Parser.size()>2?NoPatPmt_Get(Parser[Pos]):NULL;
-                if (NoPatPmt && NoPatPmt->NoPatPmt_IsFound && NoPatPmt->NoPatPmt_Wait)
-                {
-                    for (size_t To_Delete_Pos=0; To_Delete_Pos<Parser.size(); To_Delete_Pos++)
-                        if (To_Delete_Pos!=Pos-1 && To_Delete_Pos!=Pos)
-                            delete Parser[To_Delete_Pos]; //Parser[Pos]=NULL
-                    Parser={Parser[Pos-1], Parser[Pos]};
-                    Pos=1;
-                }
-            #endif
-
-            //If Parser is found, erasing all the other parsers
-            if (Parser.size()>1 && Parser[Pos]->Status[IsAccepted])
-            {
-                File__Analyze* Temp=Parser[Pos];
-                for (size_t To_Delete_Pos=0; To_Delete_Pos<Parser.size(); To_Delete_Pos++)
-                    if (To_Delete_Pos!=Pos)
-                        delete Parser[To_Delete_Pos]; //Parser[Pos]=NULL
-                Parser.clear();
-                Parser.push_back(Temp);
-                Pos=0;
-            }
-
-            if (Parser.size()==1)
-            {
-                //Status
-                if (!Status[IsAccepted] && Parser[Pos]->Status[IsAccepted])
-                    Accept();
-                if (!Status[IsFilled] && Parser[Pos]->Status[IsFilled])
-                    Fill();
-                if (!Status[IsUpdated] && Parser[Pos]->Status[IsUpdated])
-                    Update();
-                if (!Status[IsFinished] && Parser[Pos]->Status[IsFinished])
-                    Finish();
-
-                //Seek if requested
-                if (Parser[0]->File_GoTo<File_Size)
-                    File_GoTo=Parser[0]->File_GoTo;
-                else if (Parser[0]->File_GoTo==File_Size && File_Size!=(int64u)-1 && !Parser[0]->Status[IsAccepted])
-                {
-                    delete Parser[0];
-                    Parser.clear();
-                }
-
-                //Clean
-                #if MEDIAINFO_TRACE
-                    if (Details)
-                        Details->clear();
-                #endif //MEDIAINFO_TRACE
-            }
+            First=Parser_First_Get();
+            if (First<Parser.size() && !Data_IsLast && Block_Offset+Block_Size-Begin_Get(Parser[First])<Buffer_TotalBytes_FirstSynched_Max) //Limit for a stream whose frames are not counted, e.g. slices which can not be parsed
+                First=(size_t)-1;
         }
+        if (First<Parser.size())
+            Parser_Select(First);
     }
+
+    //Finalizing, except a parser accepted before this block: the caller finalizes it, as if it was already selected
+    if (Data_IsLast && (Parser.size()!=1 || std::find(Accepted.begin(), Accepted.end(), Parser[0])==Accepted.end()))
+        for (size_t Pos=0; Pos<Parser.size(); Pos++)
+            if (Parser[Pos]->File_GoTo>=File_Size)
+            {
+                //Config is shared by all the candidate parsers: the finalization of one of
+                //them must not make the next ones parse as if they were finishing, and the
+                //finalization of this parser (end of data of unknown size) must not make a
+                //candidate skip the parsing of the data it waits with
+                bool IsFinishing=Config->IsFinishing;
+                Config->IsFinishing=false;
+                Parser[Pos]->Open_Buffer_Finalize();
+                Config->IsFinishing=IsFinishing;
+
+                if (Parser[Pos]->Status[IsAccepted])
+                {
+                    Parser_Select(Pos);
+                    break;
+                }
+                if (Parser[Pos]->Status[IsFinished])
+                {
+                    delete Parser[Pos];
+                    Parser.erase(Parser.begin()+Pos);
+                    #if defined(MEDIAINFO_BDAV_YES) || defined(MEDIAINFO_MPEGTS_YES) || defined(MEDIAINFO_TSP_YES)
+                        //The parser without PAT/PMT has already parsed this block, it is accepted before its finalization
+                        File_MpegTs* NoPatPmt=Pos<Parser.size()?NoPatPmt_Get(Parser[Pos]):NULL;
+                        if (NoPatPmt)
+                        {
+                            NoPatPmt->NoPatPmt_Wait=false;
+                            NoPatPmt->Open_Buffer_Continue((const int8u*)NULL, 0);
+                        }
+                    #endif
+                    Pos--; //for the next position
+                    #if MEDIAINFO_TRACE
+                        if (Details)
+                            Details->clear();
+                    #endif //MEDIAINFO_TRACE
+                }
+            }
+
+    if (Parser.size()==1)
+    {
+        Parser_Select(0);
+
+        //Status
+        if (!Status[IsAccepted] && Parser[0]->Status[IsAccepted])
+            Accept();
+        if (!Status[IsFilled] && Parser[0]->Status[IsFilled])
+            Fill();
+        if (!Status[IsUpdated] && Parser[0]->Status[IsUpdated])
+            Update();
+        if (!Status[IsFinished] && Parser[0]->Status[IsFinished])
+            Finish();
+
+        //Seek if requested
+        if (Parser[0]->File_GoTo<File_Size)
+            File_GoTo=Parser[0]->File_GoTo;
+        else if (Parser[0]->File_GoTo==File_Size && File_Size!=(int64u)-1 && !Parser[0]->Status[IsAccepted])
+        {
+            delete Parser[0];
+            Parser.clear();
+        }
+
+        //Clean
+        #if MEDIAINFO_TRACE
+            if (Details)
+                Details->clear();
+        #endif //MEDIAINFO_TRACE
+    }
+}
+
+//---------------------------------------------------------------------------
+size_t File__MultipleParsing::Parser_First_Get() const
+{
+    //Accepted parser having the first data
+    auto First=(size_t)-1;
+    for (size_t Pos=0; Pos<Parser.size(); Pos++)
+        if (Parser[Pos]->Status[IsAccepted] && (First==(size_t)-1 || Begin_Get(Parser[Pos])<Begin_Get(Parser[First])))
+            First=Pos;
+    return First;
+}
+
+//---------------------------------------------------------------------------
+void File__MultipleParsing::Parser_Select(size_t Pos)
+{
+    const auto Selected=Parser[Pos];
+    for (const auto Candidate : Parser)
+        if (Candidate!=Selected)
+            delete Candidate;
+    Parser.clear();
+    Parser.push_back(Selected);
+    if (Selected->Stream==Stream)
+        return; //Already done
+
+    //Its streams are now the streams of this parser
+    Stream->swap(*Selected->Stream);
+    Stream_More->swap(*Selected->Stream_More);
+    delete Selected->Stream;
+    delete Selected->Stream_More;
+    Selected->Stream=Stream;
+    Selected->Stream_More=Stream_More;
+    Selected->Stream_MustBeDeleted=false;
+    if (!IsSub && Selected->Status[IsFinished])
+        Config->File_ExpandSubs_Update((void**)(&Stream_More));
+
+    //No more competition, the events and the filling were waiting for it
+    if (!Selected->Status[IsFilled])
+        Selected->Frame_Count_Valid-=std::min(Selected->Frame_Count_NotCounted, Selected->Frame_Count_Valid);
+    #if MEDIAINFO_EVENTS
+        const auto Events_AreWaiting=Selected->IsInCompetition && Selected->Status[IsAccepted];
+    #endif //MEDIAINFO_EVENTS
+    Selected->IsInCompetition=false;
+    #if MEDIAINFO_EVENTS
+        if (Events_AreWaiting)
+            Selected->Accept_Events();
+    #endif //MEDIAINFO_EVENTS
 }
 
 } //NameSpace

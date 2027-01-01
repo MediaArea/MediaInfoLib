@@ -1742,6 +1742,8 @@ size_t MediaInfo_Internal::Open_Buffer_Init (int64u File_Size_, int64u File_Offs
     if (File_Offset_!=(int64u)-1 && Info)
     {
         CriticalSectionLocker CSL(CS);
+        if (File_Offset_!=Info->Open_Buffer_Position_Get())
+            Open_Buffer_Interrupted();
         Info->Open_Buffer_Position_Set(File_Offset_);
     }
 
@@ -2000,6 +2002,33 @@ size_t MediaInfo_Internal::Open_Buffer_Seek (size_t Method, int64u Value, int64u
 #endif //MEDIAINFO_SEEK
 
 //---------------------------------------------------------------------------
+void MediaInfo_Internal::Open_Buffer_Select ()
+{
+    //No more contiguous data, a parser waiting for more frames before its selection is selected with the frames it has
+    if (Info_IsMultipleParsing)
+        if (const auto Parser=((File__MultipleParsing*)Info)->Parser_Get())
+        {
+            delete Info;
+            Info=Parser;
+            Info_IsMultipleParsing=false;
+        }
+}
+
+//---------------------------------------------------------------------------
+void MediaInfo_Internal::Open_Buffer_Interrupted ()
+{
+    Open_Buffer_Select();
+
+    //Some data is skipped and the parser has enough frames without the ones added during the competition, but no frame was parsed since its selection
+    if (Config.ParseSpeed<1.0 && Info->File_Size!=(int64u)-1 && Info->Open_Buffer_Position_Get()<Info->File_Size
+     && Info->Frame_Count_NotCounted && Info->Status[File__Analyze::IsAccepted] && !Info->Status[File__Analyze::IsFilled] && Info->Frame_Count>=Info->Frame_Count_Valid)
+    {
+        Info->Fill();
+        Info->Open_Buffer_Unsynch();
+    }
+}
+
+//---------------------------------------------------------------------------
 size_t MediaInfo_Internal::Open_Buffer_Finalize ()
 {
     CriticalSectionLocker CSL(CS);
@@ -2007,6 +2036,9 @@ size_t MediaInfo_Internal::Open_Buffer_Finalize ()
     if (Info==NULL)
         return 0;
 
+    Open_Buffer_Interrupted();
+    if (Info_IsMultipleParsing)
+        Info->File_GoTo=(int64u)-1; //Nothing found, the jump requested by the last parser is not done
     Info->Open_Buffer_Finalize();
     #if MEDIAINFO_DEMUX
         if (Config.Demux_EventWasSent)

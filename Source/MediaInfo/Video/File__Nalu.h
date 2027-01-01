@@ -52,7 +52,6 @@ class File__Nalu :
 {
 public :
     //In
-    int64u Frame_Count_Valid;
     bool   SizedBlocks;
     bool   SizedBlocks_Probe; //Sized blocks or Annex B decided by the content of the first complete block, e.g. no usable configuration record
     bool   PartialFrames; //Complete frames parsed only up to their first slice header if the first frame (parsed with all its NAL units, for the slice count) permits it, e.g. by the probe of captions (in SEI messages before the slices)

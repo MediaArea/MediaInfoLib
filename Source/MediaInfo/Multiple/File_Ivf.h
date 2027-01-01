@@ -33,7 +33,6 @@ class File_Ivf : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
 private :
     //Streams management
     void Streams_Finish() override;

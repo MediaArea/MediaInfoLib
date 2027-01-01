@@ -210,7 +210,10 @@ void File_Cdxa::Streams_Finish ()
 
     //The format may be known only at the end of the data
     if (MI->Info)
+    {
+        MI->Open_Buffer_Select();
         MI->Info->Open_Buffer_Finalize();
+    }
 
     //If nothing
     if (MI->Info==NULL || !MI->Info->Status[IsAccepted] || MI->Info->Retrieve_IsEmpty(Stream_General, 0, General_Format))

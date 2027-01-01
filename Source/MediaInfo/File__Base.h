@@ -126,6 +126,7 @@ public :
     int64u File_GoTo; //How many byte to skip?
     bool   IsSub;
     bool   IsFormatCandidate=false; //Tested with other parsers by File__MultipleParsing on data given by another parser (cover, attachment...), the format is not given by the container
+    bool   IsInCompetition=false; //Tested with other parsers by File__MultipleParsing, which may select another one even if this one is accepted
     bool   MustAdaptSubOffsets=false;
 
     //Divers

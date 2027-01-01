@@ -24,7 +24,6 @@ class File_Vp9 : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid{};
     bool fromMP4{};
 
     //Constructor/Destructor

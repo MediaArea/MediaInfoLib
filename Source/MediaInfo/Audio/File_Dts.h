@@ -27,7 +27,6 @@ class File_Dts_Common : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
 
     //Buffer - File header
     bool FileHeader_Begin();
