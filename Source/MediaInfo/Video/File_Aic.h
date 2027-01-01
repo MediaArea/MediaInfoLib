@@ -28,6 +28,10 @@ namespace MediaInfoLib
 
 class File_Aic : public File__Analyze
 {
+public :
+    //Constructor/Destructor
+    File_Aic();
+
 private :
     //Streams management
     void Streams_Fill();

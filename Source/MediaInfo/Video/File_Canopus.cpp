@@ -39,6 +39,7 @@ File_Canopus::File_Canopus()
 {
     //Configuration
     ParserName="Canopus";
+    PacketMustAlwaysBeComplete=false;
 }
 
 //***************************************************************************
@@ -72,9 +73,15 @@ void File_Canopus::Read_Buffer_Continue()
                                 Element_Name("Information");
                                 int32u Info_Size;
                                 Get_L4 (Info_Size,              "Size");
+                                if (Packet_Wait(Info_Size))
+                                {
+                                    Element_End0();
+                                    return;
+                                }
                                 int64u Info_End=Element_Offset+Info_Size;
                                 if (Info_Size<16 || Info_End>Element_Size)
                                 {
+                                    Packet_Skip();
                                     Skip_XX(Element_Size-Element_Offset, "Problem");
                                     Element_End0();
                                     return;
@@ -137,6 +144,8 @@ void File_Canopus::Read_Buffer_Continue()
         }
         Element_End0();
     }
+    if (!Element_IsWaitingForMoreData())
+        Packet_Skip(); //The remaining data is not parsed
 
     FILLING_BEGIN();
         if (!Status[IsAccepted])

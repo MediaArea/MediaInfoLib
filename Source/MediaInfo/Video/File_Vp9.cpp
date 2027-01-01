@@ -112,6 +112,7 @@ File_Vp9::File_Vp9()
     #if MEDIAINFO_TRACE
         Trace_Layers_Update(8); //Stream
     #endif //MEDIAINFO_TRACE
+    PacketMustAlwaysBeComplete=false;
 }
 
 //---------------------------------------------------------------------------
@@ -226,6 +227,8 @@ void File_Vp9::Read_Buffer_Continue()
 {
     if (!Status[IsAccepted])
         Accept();
+
+    Packet_Skip(); //Only the first bytes are needed
 
     Element_Begin1("uncompressed_header");
     BS_Begin();

@@ -28,6 +28,18 @@ namespace MediaInfoLib
 {
 
 //***************************************************************************
+// Constructor/Destructor
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+File_Aic::File_Aic()
+:File__Analyze()
+{
+    //Configuration
+    PacketMustAlwaysBeComplete=false;
+}
+
+//***************************************************************************
 // Streams management
 //***************************************************************************
 
@@ -62,7 +74,7 @@ void File_Aic::Header_Parse()
     int16u Sync;
     Get_B2 (Sync,                                               "Sync");
     Get_B4 (Size,                                               "Size");
-    if (Sync!=0x0116 || Size<24 || Size!=Buffer_Size)
+    if (Sync!=0x0116 || Size<24 || Size!=Buffer_Size+Packet_RemainingSize)
     {
         Reject("AIC");
         return;
@@ -81,6 +93,7 @@ void File_Aic::Header_Parse()
     Skip_B3(                                                    "Unknown");
     Skip_B3(                                                    "Unknown");
 
+    DataMustAlwaysBeComplete=!Packet_RemainingSize; //Only the header is parsed
     Header_Fill_Code(0, "Frame");
     Header_Fill_Size(Size);
 }
