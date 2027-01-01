@@ -711,6 +711,13 @@ void File_Flv::Streams_Finish()
         File__Analyze::Finish(Stream[Stream_Audio].Parser);
         Merge(*Stream[Stream_Audio].Parser, Stream_Audio, 0, 0);
     }
+    if (Count_Get(Stream_Audio) && Retrieve_Value(Stream_Audio, 0, Audio_Format)=="PCM")
+    {
+        //More precise than with the time stamps
+        const int64u BitRate=Retrieve_Value(Stream_Audio, 0, Audio_Channel_s_).To_int64u()*Retrieve_Value(Stream_Audio, 0, Audio_SamplingRate).To_int64u()*Retrieve_Value(Stream_Audio, 0, Audio_BitDepth).To_int64u();
+        if (BitRate)
+            Fill(Stream_Audio, 0, Audio_BitRate, BitRate, 10, true);
+    }
 
     //Other tracks
     for (auto& Item : Tracks)
