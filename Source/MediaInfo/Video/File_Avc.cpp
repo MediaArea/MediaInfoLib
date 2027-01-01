@@ -1629,6 +1629,10 @@ void File_Avc::Synched_Init()
     Config_IsRepeated=false;
     tc=0;
     pic_order_cnt_Displayed=numeric_limits<decltype(pic_order_cnt_Displayed)>::max();
+    pic_order_cnt_Previous=numeric_limits<decltype(pic_order_cnt_Previous)>::max();
+    pic_order_cnt_Displayed_Ref=0;
+    pic_order_cnt_PerFrame_Count=0;
+    pic_order_cnt_IsPerFrame=false;
     PTS_Next=(int64u)-1;
     PTS_IsFromContainer=false;
 
@@ -1695,6 +1699,7 @@ void File_Avc::Read_Buffer_Unsynched()
     TemporalReferences_Offset_pic_order_cnt_lsb_Last=0;
     TemporalReferences_pic_order_cnt_Min=numeric_limits<decltype(TemporalReferences_pic_order_cnt_Min)>::max();
     pic_order_cnt_Displayed=numeric_limits<decltype(pic_order_cnt_Displayed)>::max();
+    pic_order_cnt_Previous=numeric_limits<decltype(pic_order_cnt_Previous)>::max();
     Slices_CountInThisFrame=0;
 
     //Pictures info
@@ -2461,7 +2466,10 @@ void File_Avc::slice_header()
                     TemporalReferences_Offset+=TemporalReferences_Reserved;
                     pic_order_cnt-=TemporalReferences_Reserved;
                     if (pic_order_cnt_Displayed!=numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
+                    {
                         pic_order_cnt_Displayed-=TemporalReferences_Reserved;
+                        pic_order_cnt_Displayed_Ref-=TemporalReferences_Reserved;
+                    }
                     TemporalReferences_pic_order_cnt_Min-=TemporalReferences_Reserved/2;
                     switch ((*seq_parameter_set_Item)->pic_order_cnt_type)
                     {
@@ -2602,14 +2610,30 @@ void File_Avc::slice_header()
                 }
                 if ((*seq_parameter_set_Item)->pic_order_cnt_type != 1 && (Element_Code != 0x14 || seq_parameter_sets.empty())) //Not slice_layer_extension except if MVC only
                 {
-                    const int64s Divisor=field_pic_flag?1:(((*seq_parameter_set_Item)->frame_mbs_only_flag?2:(((*seq_parameter_set_Item)->pic_order_cnt_type==2)?1:2)));
+                    //Some encoders increment the picture order count by 1 per frame instead of 2
+                    if ((*seq_parameter_set_Item)->pic_order_cnt_type || field_pic_flag || Element_Code==5 || pic_order_cnt_Previous==numeric_limits<decltype(pic_order_cnt_Previous)>::max())
+                        pic_order_cnt_PerFrame_Count=0;
+                    else if (pic_order_cnt==pic_order_cnt_Previous+1 || pic_order_cnt==pic_order_cnt_Previous-1)
+                    {
+                        pic_order_cnt_PerFrame_Count++;
+                        if (!pic_order_cnt_IsPerFrame && ((*seq_parameter_set_Item)->frame_mbs_only_flag || pic_order_cnt_PerFrame_Count>=2)) //A change of the field order may be a difference of 1, but not twice consecutively
+                        {
+                            pic_order_cnt_IsPerFrame=true;
+                            if (pic_order_cnt_Displayed!=numeric_limits<decltype(pic_order_cnt_Displayed)>::max())
+                                pic_order_cnt_Displayed=pic_order_cnt_Displayed_Ref+(pic_order_cnt_Displayed-pic_order_cnt_Displayed_Ref)/2; //It was computed with 2 per frame
+                        }
+                    }
+                    else
+                        pic_order_cnt_PerFrame_Count=0;
+                    pic_order_cnt_Previous=field_pic_flag?numeric_limits<decltype(pic_order_cnt_Previous)>::max():pic_order_cnt;
+                    const int64s Divisor=(field_pic_flag || pic_order_cnt_IsPerFrame)?1:(((*seq_parameter_set_Item)->frame_mbs_only_flag?2:(((*seq_parameter_set_Item)->pic_order_cnt_type==2)?1:2)));
                     const bool IsFirstInBlock=IsSub && !Frame_Count_InThisBlock;
                     if (IsFirstInBlock && FrameInfo.PTS!=(int64u)-1 && FrameInfo.PTS!=PTS_Next)
                         PTS_IsFromContainer=true;
                     if (IsFirstInBlock && (!PTS_IsFromContainer || FrameInfo.PTS!=PTS_Next || FrameInfo.DTS==(int64u)-1))
                     {
                         //Time stamps from the container, the ones of the next pictures are computed from them
-                        pic_order_cnt_Displayed=pic_order_cnt;
+                        pic_order_cnt_Displayed=pic_order_cnt_Displayed_Ref=pic_order_cnt;
                         if (tc && PTS_IsFromContainer && FrameInfo.PTS!=(int64u)-1 && FrameInfo.DTS!=(int64u)-1)
                             pic_order_cnt_Displayed-=float64_int64s(((float64)(int64s)(FrameInfo.PTS-FrameInfo.DTS))*Divisor/tc);
                     }
@@ -2621,7 +2645,7 @@ void File_Avc::slice_header()
                             // At IDR frames, frame reordering resets. In
                             // general, IDRs should be decodable without
                             // considering any prior frame's POC metadata.
-                            pic_order_cnt_Displayed=pic_order_cnt;
+                            pic_order_cnt_Displayed=pic_order_cnt_Displayed_Ref=pic_order_cnt;
                             if (tc && PTS_End>FrameInfo.DTS)
                                 pic_order_cnt_Displayed-=(PTS_End-FrameInfo.DTS)*Divisor/tc; //All the previous frames are displayed before
                         }
@@ -2631,13 +2655,16 @@ void File_Avc::slice_header()
                             if (MissingFieldCount<0)
                             {
                                 FrameInfo.PTS=FrameInfo.DTS;
-                                pic_order_cnt_Displayed=pic_order_cnt;
+                                pic_order_cnt_Displayed=pic_order_cnt_Displayed_Ref=pic_order_cnt;
                                 if (!PTS_IsFromContainer && IFrame_Count<=1)
                                 {
                                     int64s Temp=MissingFieldCount;
                                     Temp*=tc;
                                     Temp/=Divisor;
-                                    PTS_Begin-=Temp;
+                                    PTS_Begin-=Temp; //The previous pictures are displayed later than expected
+                                    PTS_End-=Temp;
+                                    if (PTS_Begin>FrameInfo.PTS)
+                                        PTS_Begin=FrameInfo.PTS; //This picture is displayed before all the previous ones, e.g. leading pictures at the beginning of the stream
                                 }
                             }
                             else
@@ -2672,7 +2699,7 @@ void File_Avc::slice_header()
             if (slice_type==2 || slice_type==7) //IFrame
                 FirstPFrameInGop_IsParsed=false;
         }
-        else
+        if (first_mb_in_slice || (Element_Code==0x14 && !seq_parameter_sets.empty())) //Not a new frame, or the dependent view of the same frame
         {
             if (FrameInfo.PTS!=(int64u)-1)
                 FrameInfo.PTS-=tc;
