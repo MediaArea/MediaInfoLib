@@ -2348,7 +2348,7 @@ void File_Mpeg4::jp2c()
                 int64u OverHead=Config->File_Sizes[0]-Element_Size;
                 Fill(Stream_Video, 0, Video_StreamSize, File_Size-Config->File_Names.size()*OverHead, 10, true);
             }
-            if (Config->ParseSpeed<1.0)
+            if (Config->ParseSpeed<1.0 && (IsSub || Config->File_Names.size()>1)) //Else there may be metadata after the codestream
                 Finish("MPEG-4");
         }
         Frame_Count++;
@@ -14208,6 +14208,12 @@ void File_Mpeg4::uuid()
     if (Name_UUID.hi == 0xD8FEC3D61B0E483CLL && Name_UUID.lo == 0x92975828877EC481LL) {
         uuid_C2PA();
     }
+    if (Name_UUID.hi == 0x4A70675469666645LL && Name_UUID.lo == 0x7869662D3E4A5032LL) { // "JpgTiffExif->JP2"
+        uuid_Exif();
+    }
+    if (Name_UUID.hi == 0xBE7ACFCB97A942E8LL && Name_UUID.lo == 0x9C71999491E3AFACLL) {
+        uuid_Xmp();
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -14232,6 +14238,41 @@ void File_Mpeg4::uuid_C2PA()
         Skip_XX(Element_Size,                                   "(Not parsed)");
     #endif
 }
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::uuid_Exif()
+{
+    Element_Name("Exif");
+
+    //Parsing
+    #if defined(MEDIAINFO_EXIF_YES)
+        File_Exif MI;
+        Open_Buffer_Init(&MI);
+        Open_Buffer_Continue(&MI);
+        Open_Buffer_Finalize(&MI);
+        Merge_Tags(MI, Tags_Exif);
+    #else
+        Skip_XX(Element_Size,                                   "Exif metadata");
+    #endif
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::uuid_Xmp()
+{
+    Element_Name("XMP");
+
+    //Parsing
+    #if defined(MEDIAINFO_XMP_YES)
+        File_Xmp MI;
+        Open_Buffer_Init(&MI);
+        Open_Buffer_Continue(&MI);
+        Open_Buffer_Finalize(&MI);
+        Merge_Tags(MI, Tags_Xmp);
+    #else
+        Skip_UTF8(Element_Size,                                 "XMP metadata");
+    #endif
+}
+
 //---------------------------------------------------------------------------
 void File_Mpeg4::wide()
 {

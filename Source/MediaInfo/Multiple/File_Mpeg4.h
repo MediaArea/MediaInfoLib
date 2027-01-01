@@ -477,6 +477,8 @@ private :
     void sidx();
     void uuid();
     void uuid_C2PA();
+    void uuid_Exif();
+    void uuid_Xmp();
     void wide();
     void xml_();
 
