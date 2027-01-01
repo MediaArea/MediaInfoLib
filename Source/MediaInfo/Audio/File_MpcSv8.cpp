@@ -240,13 +240,14 @@ void File_MpcSv8::SH()
     }
     Param_Info1(Mpc_SampleFreq[SampleFrequency]);
     Skip_S1(5,                                                  "Max used bands");
-    Get_S1 (4, ChannelCount,                                    "Channel count");
+    Get_S1 (4, ChannelCount,                                    "Channel count minus 1"); Param_Info2(ChannelCount+1, " channel(s)");
     Get_SB (   MidSideStereo,                                   "Mid side stereo used");
     Skip_S1(3,                                                  "Audio block frames");
     BS_End();
 
     //Filling
     FILLING_BEGIN();
+        Fill(Stream_Audio, 0, Audio_Channel_s_, ChannelCount+1);
         Fill(Stream_Audio, 0, Audio_SamplingRate, Mpc_SampleFreq[SampleFrequency]);
         if (SampleCount)
         {
