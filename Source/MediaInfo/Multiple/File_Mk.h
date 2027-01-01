@@ -650,6 +650,7 @@ private :
     int64u              Segment_Seeks_ParsedFrom{(int64u)-1}; //Start of the content already parsed up to the end of the segment
     int64u              Segment_Cluster_First{(int64u)-1};
     int64u              Segment_Cluster_End{(int64u)-1};
+    bool                Segment_Cluster_IsUnlimited{}; //Current cluster has an unknown size
     int64u              Segment_Cues_End{};
 
     //Probe of the middle of the file, for the streams with some substreams difficult to detect (e.g. captions, TrueHD presentation starting later)

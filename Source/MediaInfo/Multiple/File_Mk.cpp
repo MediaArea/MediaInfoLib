@@ -237,6 +237,7 @@ namespace Elements
 {
     //Common
     const int64u Zero=(int32u)-1; //Should be (int64u)-1 but Borland C++ does not like this
+    const int64u Segment_Cluster_EndOfUnlimited=(int32u)-2; //Not an element of the file
     const int64u CRC32=0x3F;
     const int64u Void=0x6C;
 
@@ -2063,10 +2064,41 @@ void File_Mk::Header_Parse()
     }
     if (NameIsValid)
     {
+    //Cluster of unknown size (e.g. live content), its end is the first element which can not be in it
+    if (Segment_Cluster_IsUnlimited && Element_Level>=2 && Element[Element_Level-2].Code==Elements::Segment_Cluster && Element_Offset+4<=Element_Size)
+    {
+        int32u ID;
+        Peek_B4(ID);
+        switch (ID)
+        {
+            case 0x1043A770 : //Chapters
+            case 0x114D9B74 : //SeekHead
+            case 0x1254C367 : //Tags
+            case 0x1549A966 : //Info
+            case 0x1654AE6B : //Tracks
+            case 0x18538067 : //Segment
+            case 0x1941A469 : //Attachments
+            case 0x1A45DFA3 : //EBML
+            case 0x1C53BB6B : //Cues
+            case 0x1F43B675 : //Cluster
+                                Segment_Cluster_IsUnlimited=false;
+                                Segment_Cluster_End=File_Offset+Buffer_Offset;
+                                if (Element_Level-2<CRC32Compute.size() && CRC32Compute[Element_Level-2].UpTo)
+                                    CRC32Compute[Element_Level-2].UpTo=File_Offset+Buffer_Offset;
+                                Element[Element_Level-2].Next=File_Offset+Buffer_Offset;
+                                Element[Element_Level-1].Next=File_Offset+Buffer_Offset;
+                                Header_Fill_Code(Elements::Segment_Cluster_EndOfUnlimited);
+                                return;
+            default         : ;
+        }
+    }
+
     Get_EB (Name,                                               "Name");
     auto Element_Offset_Before = Element_Offset;
     Get_EB (Size,                                               "Size");
     auto Size_Size = Element_Offset - Element_Offset_Before;
+    if (Name==Elements::Segment_Cluster)
+        Segment_Cluster_IsUnlimited=false;
     if ((Size & 0x7F) == 0x7F) {
         int64u Unlimited_Value = 0;
         while (Size_Size) {
@@ -2078,6 +2110,8 @@ void File_Mk::Header_Parse()
         {
             Param_Info1("Unlimited");
             Size = Element_TotalSize_Get() - Element_Offset;
+            if (Name==Elements::Segment_Cluster)
+                Segment_Cluster_IsUnlimited=true;
         }
     }
 
@@ -2217,6 +2251,15 @@ void File_Mk::Data_Parse()
         ATOM(CRC32) \
         ATOM(Void) \
         ATOM_END
+
+    //End of a cluster of unknown size, it is not an element of the file
+    if (Element_Code==Elements::Segment_Cluster_EndOfUnlimited)
+    {
+        Element_DoNotShow();
+        if (!CRC32Compute.empty())
+            CRC32_Check();
+        return;
+    }
 
     //Parsing
     DATA_BEGIN
