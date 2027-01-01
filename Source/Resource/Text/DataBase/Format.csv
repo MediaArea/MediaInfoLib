@@ -30,9 +30,9 @@ TLV;;;M;Tlv;Type Length Value, ITU-R BT.1869, ARIB STD-B32;tlv;;;
 TMF;;;M;Tar;TiVo Media Format;tmf;;;
 TY;;;M;Ty;TiVo TY;ty ty+;;;
 Motion JPEG 2000;;;M;Mpeg4;;mj2 mjp2;video/mj2;;
-MPEG-PS;;;M;MpegPs;;mpeg mpg m2p vob vro pss evo;video/MP2P;;
+MPEG-PS;;;M;MpegPs;;mpeg mpg m2p vob vro pss evo aob;video/MP2P;;
 MPEG-TS;;;M;MpegTs;;ts m2t m2s m4t m4s tmf ts tp trp ty;video/MP2T;;
-MP4;;;M;Mpeg4;;mp4 m4v m4a m4b m4p m4r aax ismv isma ismt uvu 3gp 3gpp 3ga 3gpa 3g2 3gpp2 k3g cmfv cmfa cmft cmfm f4v f4p f4a f4b f4f;video/mp4;;
+MP4;;;M;Mpeg4;;mp4 m4v m4a m4b m4p m4r aax ismv isma ismt uvu 3gp 3gpp 3ga 3gpa 3g2 3gpp2 k3g cmfv cmfa cmft cmfm f4v f4p f4a f4b f4f cr3;video/mp4;;
 MTV;;;M;Other;Chinese hack of MPEG-1 layer 3;mtv;;http://en.wikipedia.org/wiki/Chinese_MP4/MTV_Player;
 MXF;;;M;Mxf;;mxf;application/mxf;;
 NSV;;;M;Nsv;Nullsoft Streaming Video;nsv;;http://winamp.com;
@@ -79,7 +79,7 @@ AC-4;;;A;Ac4;Audio Coding 4;ac4;;;Lossy
 ADIF;;;A;Adif;Audio Data Interchange Format;;;;
 ADTS;;;A;Adts;Audio Data Transport Stream;aac aacp adts;;;
 ALS;;;A;Als;MPEG-4 Audio Lossless Coding;als;;http://www.nue.tu-berlin.de/forschung/projekte/lossless/mp4als.html#downloads;Lossless
-AMR;;;A;Amr;Adaptive Multi-Rate;amr;audio/AMR;http://www.apple.com/quicktime/download/standalone.html;
+AMR;;;A;Amr;Adaptive Multi-Rate;amr awb;audio/AMR;http://www.apple.com/quicktime/download/standalone.html;
 APAC;;;A;;Apple Positional Audio Codec;;;http://www.apple.com/;Lossy
 Atrac;;;A;;Adaptive Transform Acoustic Coding;;audio/ATRAC;;Lossy
 Atrac3;;;A;;Adaptive Transform Acoustic Coding 3;;audio/ATRAC3;;Lossy
@@ -163,7 +163,7 @@ PNG;;;I;Png;Portable Network Graphic;png pns;image/png;http://www.w3.org/TR/png/
 PSD;;;I;Psd;Photoshop File Format;psd;image/psd;http://www.adobe.com/;Lossless
 RIFF Palette;;;I;Riff;RIFF Palette;;;;
 RLE;;;I;;Run-length encoding;rle;;;
-TIFF;;;I;Tiff;Tag Image File Format;3fr arw btf cr2 dcr erf exif kdc mef mos nef nrw pef sr2 srf srw tf8 tiff tif;image/tiff;;
+TIFF;;;I;Tiff;Tag Image File Format;3fr arw btf cr2 dcr erf exif iiq kdc mef mos nef nrw pef sr2 srf srw tf8 tiff tif;image/tiff;;
 TGA;;;I;Tga;;tga;image/tga;;
 7-Zip;;;C;7z;;7z;;http://7-zip.org;
 ACE;;;C;Ace;;ace;;http://winace.com;
@@ -174,10 +174,10 @@ Mach-O Universal;;;C;MachO;;o dylib kext;;;
 MZ;;;C;Mz;;exe dll efi;;;
 RAR;;;C;Rar;From Rarlabs;rar;application/x-rar-compressed;http://rarlabs.com;
 TAR;;;C;Tar;;tar;;
-ZIP;;;C;Zip;;zip docx odt xlsx ods;application/zip;http://winzip.com;
+ZIP;;;C;Zip;;zip docx eip key numbers odp ods odt pages pptx xlsx;application/zip;http://winzip.com;
 Adobe encore DVD;;;T;Other;;txt;;http://www.adobe.fr/products/encore/;Lossless
 AQTitle;;;T;Other;;aqt;;http://www.volny.cz/aberka/czech/aqt.html;Lossless
-ASS;;;T;Other;;ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
+ASS;;;T;Other;;ass ssa;;http://ffdshow.sourceforge.net/tikiwiki/tiki-index.php?page=Getting+ffdshow;Lossless
 Captions 32;;;T;Other;;txt;;;Lossless
 Captions Inc;;;T;Other;;txt;;;Lossless
 CPC Captioning;;;T;Other;;txt;;http://www.cpcweb.com/Captioning/cap_software.htm;Lossless
