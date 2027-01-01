@@ -933,10 +933,17 @@ void File_Mpeg4::Streams_Finish()
                         FrameCount+=Temp->second.stts[stts_Pos].SampleCount;
                     }
                 }
+                const bool IsPartOfFrame=!FrameCount && Temp->second.tkhd_Duration && Temp->second.stts_FrameCount; //The track is shorter than a half of frame
+                if (IsPartOfFrame)
+                    FrameCount=1;
                 if ((Temp->second.stts.size()!=1 || Temp->second.mdhd_TimeScale<100 || Temp->second.stts[0].SampleDuration!=1) && !Temp->second.IsPcm)
                     Fill(StreamKind_Last, StreamPos_Last, "FrameCount", FrameCount, 10, true);
 
-                if (Temp->second.stsz_Total.empty())
+                if (IsPartOfFrame && Temp->second.stts_FrameCount!=1)
+                {
+                    //It is not known which frame is used
+                }
+                else if (Temp->second.stsz_Total.empty())
                     Fill(StreamKind_Last, StreamPos_Last, "StreamSize", FrameCount*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier/Temp->second.stsz_SamplesPerPacket);
                 else if (FrameCount<=Temp->second.stsz_Total.size())
                 {
