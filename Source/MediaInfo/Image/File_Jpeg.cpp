@@ -2351,16 +2351,16 @@ void File_Jpeg::Jp2k_TileParts_Parse()
 void File_Jpeg::SIZ()
 {
     //Parsing
-    vector<float> SamplingFactors;
     vector<int8u> BitDepths;
-    int8u SamplingFactors_Max=0;
-    int32u Xsiz, Ysiz;
+    int8u Subs[4][2]={}; //Horizontal and vertical subsampling of the first components
+    int8u Subs_Min[2]={};
+    int32u Xsiz, Ysiz, XOsiz, YOsiz;
     int16u Rsiz, Count;
     Get_B2 (Rsiz,                                               "Rsiz - Capability of the codestream");
     Get_B4 (Xsiz,                                               "Xsiz - Image size X");
     Get_B4 (Ysiz,                                               "Ysiz - Image size Y");
-    Skip_B4(                                                    "XOsiz - Image offset X");
-    Skip_B4(                                                    "YOsiz - Image offset Y");
+    Get_B4 (XOsiz,                                              "XOsiz - Image offset X");
+    Get_B4 (YOsiz,                                              "YOsiz - Image offset Y");
     Skip_B4(                                                    "tileW - Size of tile W");
     Skip_B4(                                                    "tileH - Size of tile H");
     Skip_B4(                                                    "XTOsiz - Upper-left tile offset X");
@@ -2386,12 +2386,15 @@ void File_Jpeg::SIZ()
         Element_End0();
 
         //Filling list of HiVi
-        if (compSubsX)
+        if (Pos<4)
         {
-            SamplingFactors.push_back(((float)compSubsY)/compSubsX);
-            if (((float)compSubsY)/compSubsX>SamplingFactors_Max)
-                SamplingFactors_Max=(int8u)((float)compSubsY)/compSubsX;
+            Subs[Pos][0]=compSubsX;
+            Subs[Pos][1]=compSubsY;
         }
+        if (compSubsX && (!Subs_Min[0] || compSubsX<Subs_Min[0]))
+            Subs_Min[0]=compSubsX;
+        if (compSubsY && (!Subs_Min[1] || compSubsY<Subs_Min[1]))
+            Subs_Min[1]=compSubsY;
 
         if (BitDepths.empty() || BitDepth!=BitDepths[0])
             BitDepths.push_back(BitDepth);
@@ -2427,8 +2430,15 @@ void File_Jpeg::SIZ()
             Fill(StreamKind_Last, StreamPos_Last, "Format_Profile", Jpeg2000_Rsiz(Rsiz));
             if (StreamKind_Last==Stream_Image)
                 Fill(Stream_Image, StreamPos_Last, Image_Codec_String, "JPEG 2000", Unlimited, true, true); //To Avoid automatic filling
-            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Width:(size_t)Video_Width, Xsiz);
-            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Height:(size_t)Video_Height, Ysiz*(Interlaced?2:1)); //If image is from interlaced content, must multiply height by 2
+            //The image is the area after the offsets in the reference grid, and each component has 1 sample per subsampling unit of this grid
+            auto Samples_Get=[](int64u End, int64u Begin, int8u Sub) -> int64u {
+                if (!Sub)
+                    Sub=1; //Not valid
+                int64u Value_End=(End+Sub-1)/Sub, Value_Begin=(Begin+Sub-1)/Sub;
+                return Value_End>Value_Begin?(Value_End-Value_Begin):0;
+            };
+            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Width:(size_t)Video_Width, Samples_Get(Xsiz, XOsiz, Subs_Min[0]));
+            Fill(StreamKind_Last, StreamPos_Last, StreamKind_Last==Stream_Image?(size_t)Image_Height:(size_t)Video_Height, Samples_Get(Ysiz, YOsiz, Subs_Min[1])*(Interlaced?2:1)); //If image is from interlaced content, must multiply height by 2
             if (Interlaced)
                 Fill(StreamKind_Last, StreamPos_Last, "ScanType", "Interlaced", Unlimited, true, true);
 
@@ -2436,21 +2446,26 @@ void File_Jpeg::SIZ()
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth), 1+BitDepths[0]);
 
             //Chroma subsampling
-            if (SamplingFactors_Max)
-                while (SamplingFactors_Max<4)
-                {
-                    for (size_t Pos=0; Pos<SamplingFactors.size(); Pos++)
-                        SamplingFactors[Pos]*=2;
-                    SamplingFactors_Max*=2;
-                }
-            while (SamplingFactors.size()<3)
-                SamplingFactors.push_back(0);
             string ChromaSubsampling;
-            for (size_t Pos=0; Pos<SamplingFactors.size(); Pos++)
-                ChromaSubsampling+=To_Text(SamplingFactors[Pos], 0)+':';
+            if (Count==1)
+                ChromaSubsampling="4:0:0";
+            else if ((Count==3 || Count==4)
+             && Subs[0][0] && Subs[0][1] && !(Subs[1][0]%Subs[0][0]) && !(Subs[1][1]%Subs[0][1]) //First component has the best definition
+             && Subs[1][0]==Subs[2][0] && Subs[1][1]==Subs[2][1]
+             && (Count==3 || (Subs[3][0]==Subs[0][0] && Subs[3][1]==Subs[0][1])))
+            {
+                int8u SubX=Subs[1][0]/Subs[0][0], SubY=Subs[1][1]/Subs[0][1];
+                     if (SubX==1 && SubY==1) ChromaSubsampling="4:4:4";
+                else if (SubX==1 && SubY==2) ChromaSubsampling="4:4:0";
+                else if (SubX==2 && SubY==1) ChromaSubsampling="4:2:2";
+                else if (SubX==2 && SubY==2) ChromaSubsampling="4:2:0";
+                else if (SubX==4 && SubY==1) ChromaSubsampling="4:1:1";
+                else if (SubX==4 && (SubY==2 || SubY==4)) ChromaSubsampling="4:1:0";
+                if (Count==4 && !ChromaSubsampling.empty())
+                    ChromaSubsampling+=":4";
+            }
             if (!ChromaSubsampling.empty())
             {
-                ChromaSubsampling.resize(ChromaSubsampling.size()-1);
                 Fill(StreamKind_Last, StreamPos_Last, "ChromaSubsampling", ChromaSubsampling);
 
                 //Not for sure
@@ -2458,10 +2473,12 @@ void File_Jpeg::SIZ()
                     Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "XYZ");
                 else if (!IsSub)
                 {
-                    if (ChromaSubsampling=="4:2:0" || ChromaSubsampling=="4:2:2")
-                        Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
+                    if (ChromaSubsampling=="4:0:0")
+                        Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "Y");
                     else if (ChromaSubsampling=="4:4:4")
                         Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "RGB");
+                    else if (Count==3)
+                        Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", "YUV");
                 }
             }
         }
