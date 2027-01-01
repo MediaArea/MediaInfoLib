@@ -1799,7 +1799,14 @@ void File_Exif::Streams_Finish()
                 ParameterS = !ShutterSpeed_Time.empty() ? ShutterSpeed_Time + " s" : "";
                 break;
             }
-            case IFDExif::FNumber: ParameterC = "IrisFNumber"; Value=To_Text(Variant(Item.second.Read()).To_float64(), 1); break;
+            case IFDExif::FNumber: {
+                const auto FNumber = Variant(Item.second.Read()).To_float64();
+                if (FNumber) { // Else not known
+                    ParameterC = "IrisFNumber";
+                    Value = To_Text(FNumber, 1);
+                }
+                break;
+            }
             case IFDExif::ExposureProgram: ParameterC = "AutoExposureMode"; Value = Exif_IFDExif_ExposureProgram_Name(Variant(Item.second.Read()).To_int16u()); break;
             case IFDExif::PhotographicSensitivity: if (Variant(Item.second.Read()).To_int16u()) ParameterC = "ISOSensitivity"; break;
             case IFDExif::SensitivityType: {
