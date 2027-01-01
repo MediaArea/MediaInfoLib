@@ -1584,6 +1584,8 @@ void File_Riff::AVI__hdlr_strl_strf_auds()
             AVI__hdlr_strl_strf_auds_Vorbis();
         else if (FormatTag==0x6750) //Vorbis with Config in this chunk
             AVI__hdlr_strl_strf_auds_Vorbis2();
+        else if (FormatTag==0x0166 && Option_Size==34) //XMA2
+            AVI__hdlr_strl_strf_auds_Xma2();
         else if (FormatTag==0xFFFE) //Extensible Wave
             AVI__hdlr_strl_strf_auds_ExtensibleWave(BitsPerSample);
         else if (Element_Offset+Option_Size<=Element_Size)
@@ -1698,6 +1700,35 @@ void File_Riff::AVI__hdlr_strl_strf_auds_Vorbis2()
         Skip_XX(Element_Size-Element_Offset,                    "(Vorbis headers)");
     #endif
     Element_End0();
+}
+
+//---------------------------------------------------------------------------
+void File_Riff::AVI__hdlr_strl_strf_auds_Xma2()
+{
+    //Parsing
+    Element_Begin1("XMA2WAVEFORMATEX");
+    int32u ChannelMask;
+    Skip_L2(                                                    "NumStreams");
+    Get_L4 (ChannelMask,                                        "ChannelMask");
+    Skip_L4(                                                    "SamplesEncoded");
+    Skip_L4(                                                    "BytesPerBlock");
+    Skip_L4(                                                    "PlayBegin");
+    Skip_L4(                                                    "PlayLength");
+    Skip_L4(                                                    "LoopBegin");
+    Skip_L4(                                                    "LoopLength");
+    Skip_L1(                                                    "LoopCount");
+    Skip_L1(                                                    "EncoderVersion");
+    Skip_L2(                                                    "BlockCount");
+    Element_End0();
+
+    FILLING_BEGIN();
+        if (ChannelMask)
+        {
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, ExtensibleWave_ChannelMask(ChannelMask));
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions_String2, ExtensibleWave_ChannelMask2(ChannelMask));
+            Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, ExtensibleWave_ChannelMask_ChannelLayout(ChannelMask));
+        }
+    FILLING_END();
 }
 
 //---------------------------------------------------------------------------
