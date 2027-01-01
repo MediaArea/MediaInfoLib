@@ -2290,14 +2290,43 @@ void File_Exif::Header_Parse()
     auto Size = Element_Offset;
     if (NrOfDirectories <= 0x100) { // 
         Size += (IsBigTiff ? 20 : 12) * NrOfDirectories; // 12 bytes per directory, 20 in BigTIFF
-        Size += currentIFD != Kind_MakernoteSony ? OffsetSize : 0; // Next IFD offset, Sony Makernote IFD does not have offset to next IFD
-        if (currentIFD != Kind_MakernoteSony && Size < Element_Size) { //TODO: when directory is not in full 
-            if (Buffer[Buffer_Offset + (size_t)Size - (LittleEndian ? 1 : OffsetSize)]) {
-                Size -= OffsetSize;
-            }
+        if (currentIFD != Kind_MakernoteSony && IsNextIFDOffset(Size)) { // Next IFD offset, Sony Makernote IFD does not have offset to next IFD
+            Size += OffsetSize;
         }
     }
     Header_Fill_Size(Size);
+}
+
+//---------------------------------------------------------------------------
+// Some tools do not write the offset of the next IFD, what follows the directories is the first value
+bool File_Exif::IsNextIFDOffset(int64u DirectoriesSize)
+{
+    const int8u OffsetSize = IsBigTiff ? 8 : 4;
+    if (DirectoriesSize + OffsetSize > Element_Size) { //TODO: when directory is not in full
+        return DirectoriesSize > Element_Size || !HasAllData();
+    }
+    const int8u* Directory = Buffer + Buffer_Offset;
+    const int8u* const NextIFD = Directory + (size_t)DirectoriesSize;
+    if (NextIFD[LittleEndian ? OffsetSize - 1 : 0]) { // Too big for an offset
+        return false;
+    }
+    const auto FirstValueOffset = (IsSub ? 0 : File_Offset) + (Buffer_Offset - OffsetFromContainer) + DirectoriesSize;
+    for (Directory += IsBigTiff ? 8 : 2; Directory < NextIFD; Directory += IsBigTiff ? 20 : 12) {
+        const int16u Type = LittleEndian ? LittleEndian2int16u(Directory + 2) : BigEndian2int16u(Directory + 2);
+        int64u Count, Offset;
+        if (IsBigTiff) {
+            Count = LittleEndian ? LittleEndian2int64u(Directory + 4) : BigEndian2int64u(Directory + 4);
+            Offset = LittleEndian ? LittleEndian2int64u(Directory + 12) : BigEndian2int64u(Directory + 12);
+        }
+        else {
+            Count = LittleEndian ? LittleEndian2int32u(Directory + 4) : BigEndian2int32u(Directory + 4);
+            Offset = LittleEndian ? LittleEndian2int32u(Directory + 8) : BigEndian2int32u(Directory + 8);
+        }
+        if (Offset == FirstValueOffset && Count && Exif_Type_Size(Type) && Count > OffsetSize / Exif_Type_Size(Type)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 //---------------------------------------------------------------------------
