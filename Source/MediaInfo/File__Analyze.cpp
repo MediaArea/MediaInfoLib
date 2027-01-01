@@ -3195,17 +3195,14 @@ bool File__Analyze::Header_Manage()
     }
 
     //Header begin
-    auto& Elem = Element[Element_Level];
-    auto& Elem1 = Element[Element_Level + 1];
-    auto& Elem2 = Element[Element_Level + 2];
-    Element_Size=Elem.Next-(File_Offset+Buffer_Offset);
+    Element_Size=Element[Element_Level].Next-(File_Offset+Buffer_Offset);
     Element_Offset=0;
     if (!Header_Begin())
     {
         //Jumping to the end of the file if needed
         if (!EOF_AlreadyDetected && Config->ParseSpeed<1 && File_GoTo==(int64u)-1)
         {
-            Elem.WaitForMoreData=false;
+            Element[Element_Level].WaitForMoreData=false;
             Detect_EOF();
             if ((File_GoTo!=(int64u)-1 && File_GoTo>File_Offset+Buffer_Offset) || (Status[IsFinished] && !ShouldContinueParsing))
                 EOF_AlreadyDetected=true;
@@ -3222,6 +3219,9 @@ bool File__Analyze::Header_Manage()
     }
 
     //Going in a lower level
+    auto& Elem = Element[Element_Level]; //Header_Begin() may have changed the level
+    auto& Elem1 = Element[Element_Level + 1];
+    auto& Elem2 = Element[Element_Level + 2];
     Element_Size=Elem.Next-(File_Offset+Buffer_Offset+Element_Offset);
     Elem.UnTrusted=false;
     if (Elem.Next<File_Offset+Buffer_Offset+Element_Offset || Buffer_Offset+Element_Size>Buffer_Size) //Also when the data is after the end of this level, see Header_Fill_Size()
