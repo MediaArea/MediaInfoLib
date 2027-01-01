@@ -12426,7 +12426,9 @@ void File_Mxf::Streams_Finish_Descriptor(descriptors::iterator Descriptor)
             if (SamplingRate)
                Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, 8*SamplingRate*32);
         }
-        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate) && Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM")
+        if (StreamKind_Last==Stream_Audio && Retrieve_IsEmpty(Stream_Audio, StreamPos_Last, Audio_BitRate)
+         && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="PCM"
+          || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format_Profile)=="A-Law"))
         {
             int64u Channels=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Channel_s_);
             int64u SamplingRate=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_SamplingRate);
