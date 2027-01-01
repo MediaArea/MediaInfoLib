@@ -229,10 +229,11 @@ private :
     void GainMap_Merge(size_t StreamPos);
     void Jp2k_SPcod(bool PrecinctUsed, int8u& Transformation);
     void Jp2k_Compression_Mode();
-    bool Jp2k_Passes_Parse();
+    bool Jp2k_Data_Parse(int64u Begin, int64u& Needed);
+    void Jp2k_Frame_End();
     #if MEDIAINFO_CONFORMANCE
     void Jp2k_MainHeader_Parse();
-    void Jp2k_TileParts_Parse();
+    bool Jp2k_TileParts_Parse(int64u Begin, bool IsEnd);
     #endif //MEDIAINFO_CONFORMANCE
 
     //Temp
@@ -250,13 +251,22 @@ private :
     int8u Jp2k_COD_Transformation = (int8u)-1; // From main header COD
     int16u Jp2k_Components_Count = 0;
     int16u Jp2k_COC_Count = 0; // In main header
-    std::unique_ptr<jp2k_passes> Jp2k_Passes; // First codestream, before its data
     bool  CME_Text_Parsed = false;
+
+    //Data of the first JPEG 2000 codestream, parsed when it is received
+    bool  Jp2k_Data_IsParsing = false; //More data is needed
+    bool  Jp2k_Data_IsParsed = false; //Its end is in the current element
+    std::unique_ptr<jp2k_passes> Jp2k_Passes;
+    int64u Jp2k_Passes_Offset = 0; //Next data to parse
+    std::vector<int8u> Jp2k_Field2_Start; //Start of a 2nd field, if there may be one, it is the same as the start of the first one (up to the SIZ marker segment)
+    int64u Jp2k_Field2_Offset = 0; //Next data in which it is searched
     #if MEDIAINFO_CONFORMANCE
     std::map<int16u, std::string> Jp2k_MainHeader_Current;
     bool  Jp2k_MainHeader_IsCurrent = false;
-    int64u Jp2k_SOT_Offset = (int64u)-1; //Offset of the first SOT marker of the first codestream
-    int32u Jp2k_SOT_Psot = 0; //Length of the first tile-part of the first codestream
+    int64u Jp2k_SOT_Offset = (int64u)-1; //Offset of the SOT marker of the last found tile-part of the first codestream
+    int32u Jp2k_SOT_Psot = 0; //Length of this tile-part
+    int64u Jp2k_SOT_Header = 0; //Offset of the next marker in the header of this tile-part, 0 if it is parsed
+    size_t Jp2k_SOT_Count = 0;
     #endif //MEDIAINFO_CONFORMANCE
     int64u GContainerItems_Offset = 0;
     size_t Seek_Items_PrimaryStreamPos = 0;
