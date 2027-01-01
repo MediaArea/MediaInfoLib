@@ -95,6 +95,18 @@ void File_Wm::Streams_Finish()
         Fill("BitRate", CurrentBitRate[StreamNumber]);
     */
 
+    //Tags of the metadata library, if they are not in the other objects
+    if (!Library_Tags.empty())
+    {
+        File_Wm MI;
+        Open_Buffer_Init(&MI);
+        MI.Accept();
+        for (auto& Tag : Library_Tags)
+            MI.Header_Tag(Tag.Name, Tag.Value, Tag.Value_Int64);
+        Merge(MI, Stream_General, 0, 0, false);
+        Library_Tags.clear();
+    }
+
     std::map<int16u, stream>::iterator Temp=Stream.begin();
     while (Temp!=Stream.end())
     {
