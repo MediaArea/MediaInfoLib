@@ -772,6 +772,7 @@ File__Analyze::File__Analyze ()
     Buffer_AddedBytes=0;
     Buffer_MinimumSize=0;
     Buffer_MaximumSize=16*1024*1024;
+    Buffer_NeededSize=0;
     SubStream_IsEnding=false;
     Buffer_TotalBytes_FirstSynched=0;
     Buffer_TotalBytes_LastSynched=0;
@@ -1307,6 +1308,13 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
             int8u* Old=Buffer_Temp;
             size_t Buffer_Temp_Size_Max_ToAdd=ToAdd_Size>32768?ToAdd_Size:32768;
             if (Buffer_Temp_Size_Max_ToAdd<Buffer_Temp_Size_Max) Buffer_Temp_Size_Max_ToAdd=Buffer_Temp_Size_Max;
+            if (Buffer_NeededSize>Buffer_Temp_Size_Max) //Not more than needed, with a margin because the data of the last call may continue after the element
+            {
+                const int64u Size=Buffer_Temp_Size+ToAdd_Size;
+                const int64u Size_Max=Size<Buffer_NeededSize?(Buffer_NeededSize+(ToAdd_Size>65536?ToAdd_Size:65536)):Size;
+                if (Status[IsAccepted] || Buffer_Temp_Size_Max+Buffer_Temp_Size_Max_ToAdd>Size_Max) //Before the format is accepted, the element may be a false detection
+                    Buffer_Temp_Size_Max_ToAdd=(size_t)(Size_Max-Buffer_Temp_Size_Max);
+            }
             Buffer_Temp_Size_Max+=Buffer_Temp_Size_Max_ToAdd;
             Buffer_Temp=new int8u[Buffer_Temp_Size_Max];
             memcpy_Unaligned_Unaligned(Buffer_Temp, Old, Buffer_Temp_Size);
@@ -1374,6 +1382,7 @@ void File__Analyze::Open_Buffer_Continue_Parse (const int8u* ToAdd, size_t ToAdd
     if (Buffer_Size>=Buffer_MinimumSize || File_Offset+Buffer_Size==File_Size) //Parsing only if we have enough buffer
     {
         SubStream_IsEnding=SubStream_IsEnding && File_Offset+Buffer_Size>=File_Size;
+        Buffer_NeededSize=0;
         while (Open_Buffer_Continue_Loop());
         SubStream_IsEnding=false;
     }
@@ -2380,6 +2389,7 @@ void File__Analyze::Buffer_Clear()
     Buffer_Offset=0;
     Buffer_Offset_Temp=0;
     Buffer_MinimumSize=0;
+    Buffer_NeededSize=0;
     Element_Offset=0;
     Element_Size=0;
 
@@ -3257,13 +3267,16 @@ bool File__Analyze::Header_Manage()
             Header_Fill_Size(Element_Offset);
         }
     }
-    if (Element_IsWaitingForMoreData() || ((!FrameIsAlwaysComplete && DataMustAlwaysBeComplete && Elem1.Next>File_Offset+Buffer_Size) || File_GoTo!=(int64u)-1) //Wait or want to have a comple data chunk
+    const bool Data_IsNotComplete=!FrameIsAlwaysComplete && DataMustAlwaysBeComplete && Elem1.Next>File_Offset+Buffer_Size;
+    if (Element_IsWaitingForMoreData() || Data_IsNotComplete || File_GoTo!=(int64u)-1 //Wait or want to have a comple data chunk
         #if MEDIAINFO_DEMUX
             || (Config->Demux_EventWasSent)
         #endif //MEDIAINFO_DEMUX
     )
     {
         //The header is not complete, need more data
+        if (Data_IsNotComplete && !Element_IsWaitingForMoreData() && Elem1.Next-(File_Offset+Buffer_Offset)<=Buffer_MaximumSize)
+            Buffer_NeededSize=Elem1.Next-(File_Offset+Buffer_Offset);
         Elem2.WaitForMoreData=true;
         if (File_Offset+Buffer_Size>=File_Size)
             Merge_Conformance(); //Items of the header keep their position, the data never comes

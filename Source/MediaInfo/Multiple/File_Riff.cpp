@@ -1230,6 +1230,7 @@ void File_Riff::Header_Parse()
                   && Name!=Elements::LIST && Name!=Elements::RIFF && Name!=Elements::RF64 && Name!=Elements::BW64 && Name!=Elements::ON2_
                   && Name!=Elements::WAVE_data && Name!=Elements::AIFF_SSND && Name!=Elements::WAVE_axml) //Not for a chunk whose content is not kept in the buffer
             {
+                Buffer_NeededSize=8+Size_Complete+After_Size;
                 Element_WaitForMoreData();
                 return;
             }

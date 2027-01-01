@@ -1612,6 +1612,7 @@ protected :
     int64u Buffer_AddedBytes; //Count of the bytes added to the buffer, Buffer[i] is the byte number Buffer_AddedBytes-Buffer_Size+i whatever File_Offset is, a number is never given to 2 bytes (e.g. after a jump)
     size_t Buffer_MinimumSize;
     size_t Buffer_MaximumSize;
+    int64u Buffer_NeededSize; //Size of the buffer, from the current element, needed for parsing this element, no more memory than needed is then reserved. 0 if unknown
     int64u Buffer_TotalBytes_FirstSynched_Max;
     int64u FirstSynched_TagEnd; //End of the ID3v2 tags at the start of the file, the first synchronization of a top-level parser which does not parse them is not searched before it
     int64u Buffer_TotalBytes_Fill_Max;
