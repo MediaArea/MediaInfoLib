@@ -4937,6 +4937,7 @@ void File_Mpeg4::moof_traf_trun()
     }
 
     //Filling
+    const int32u Chunk_Number=(int32u)Stream->second.stco.size()+1;
     if (moof_traf_base_data_offset!=(int64u)-1 || data_offset_present)
         Stream->second.stco.push_back(data_offset_Final);
     const int64u FirstSamplePos=Stream->second.stts_FrameCount;
@@ -4945,6 +4946,8 @@ void File_Mpeg4::moof_traf_trun()
         Stsc.FirstChunk=1;
     else
         Stsc.FirstChunk=Stream->second.stsc[Stream->second.stsc.size()-1].FirstChunk+1;
+    if (Stsc.FirstChunk<Chunk_Number)
+        Stsc.FirstChunk=Chunk_Number; //Several chunks of the moov may share the same item
     Stsc.SamplesPerChunk=sample_count;
     Stream->second.stsc.push_back(Stsc);
     FILLING_BEGIN();
