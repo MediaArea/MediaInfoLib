@@ -1714,7 +1714,9 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         //Endianess
         Fill(Stream_Audio, StreamPos, Audio_Format_Settings_Endianness, BigEndian?"Big":"Little");
         Fill(Stream_Audio, StreamPos, "bsid", bsid_Max);
-
+    }
+    if (Core_IsPresent && Core_Metadata_IsShown(StreamPos))
+    {
         Fill(Stream_Audio, StreamPos, "dialnorm", FirstFrame_Dolby[Program].dialnorm==0?-31:-FirstFrame_Dolby[Program].dialnorm);
         Fill_SetOptions(Stream_Audio, StreamPos, "dialnorm", "N NT");
         Fill(Stream_Audio, StreamPos, "dialnorm/String", std::to_string(FirstFrame_Dolby[Program].dialnorm==0?-31:-FirstFrame_Dolby[Program].dialnorm)+" dB");
@@ -1743,7 +1745,9 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
             Fill(Stream_Audio, StreamPos, "dynrng/String", To_Text(Value, 2)+" dB");
             Fill_SetOptions(Stream_Audio, StreamPos, "dynrng/String", "Y NTN");
         }
-
+    }
+    if (Core_IsPresent)
+    {
         for (int8u Pos2=0; Pos2<9; Pos2++)
         {
             if (acmod_Max[Program][Pos2]==(int8u)-1)
@@ -1765,7 +1769,7 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
             }
         }
 
-        if (!StreamPos) //EMDF programme information, not per program
+        if (!StreamPos && Core_Metadata_IsShown(StreamPos)) //EMDF programme information, not per program
         {
             if (dynrngprof)
                 Fill(Stream_Audio, StreamPos, "dynrngprof", AC3_dynrngprof_Get(dynrngprof));
@@ -1855,6 +1859,8 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         Fill(Stream_Audio, StreamPos, Audio_Format_Commercial_IfAny, "Dolby Digital");
 
     // Other metadata
+    if (!Core_Metadata_IsShown(StreamPos))
+        return;
     if (cmixlev_Max[Program][0]<=2)
     {
         string Value = To_Text(-3 - ((float)cmixlev_Max[Program][0]) * 1.5, 1);
@@ -1904,6 +1910,13 @@ void File_Ac3::Streams_Fill_PerProgram(size_t StreamPos, int8u Program, bool Has
         Fill(Stream_Audio, StreamPos, "adconvtyp", "HDCD");
         Fill_SetOptions(Stream_Audio, StreamPos, "adconvtyp", "Y NTY");
     }
+}
+
+//---------------------------------------------------------------------------
+bool File_Ac3::Core_Metadata_IsShown(size_t StreamPos)
+{
+    //TrueHD has its own levels, see the presentations
+    return MediaInfoLib::Config.LegacyStreamDisplay_Get() || !Retrieve_Value(Stream_Audio, StreamPos, Audio_Format).Text_StartsWith("MLP");
 }
 
 //---------------------------------------------------------------------------
@@ -2098,6 +2111,9 @@ void File_Ac3::Streams_Finish()
 //---------------------------------------------------------------------------
 void File_Ac3::Streams_Finish_PerProgram(size_t StreamPos, int8u Program)
 {
+    if (!Core_Metadata_IsShown(StreamPos))
+        return;
+
     const std::vector<int64u>& dialnorms_Program=dialnorms[Program];
     const std::vector<int64u>& comprs_Program=comprs[Program];
     const std::vector<int64u>& dynrngs_Program=dynrngs[Program];
