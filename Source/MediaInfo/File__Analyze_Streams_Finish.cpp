@@ -2563,7 +2563,7 @@ void File__Analyze::Streams_Finish_Global()
 
     //Picture rotated by about a quarter turn: dimensions as displayed
     //Done once, by the top level parser, after the merge of sub-parsers and referenced files
-    if (!Config->File_IsReferenced_Get())
+    if (!Config->File_IsReferenced_Get() && !Dimensions_AreDisplayed)
     {
         for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Video); StreamPos++)
             Streams_Finish_Rotation(Stream_Video, StreamPos);
