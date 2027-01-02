@@ -679,6 +679,8 @@ bool File_Mpega::FileHeader_Begin()
         File__Tags_Helper::Reject("MPEG Audio");
         return false;
     }
+    if (!FileHeader_Begin_Signature())
+        return false;
 
     //Seems OK
     if (!Frame_Count_Valid)

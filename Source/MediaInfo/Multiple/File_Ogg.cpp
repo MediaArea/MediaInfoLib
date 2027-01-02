@@ -168,16 +168,13 @@ bool File_Ogg::FileHeader_Begin()
         return false; //Must wait for more data
 
     //False positives detection: Detect AVI files, or the parser can synchronize with OggS stream in a AVI chunk
-    if (CC4(Buffer)==0x52494646  //"RIFF"
-     || ((!IsSub || IsFormatCandidate) && CC4(Buffer)==0x1A45DFA3)  //Matroska
-     || ((!IsSub || IsFormatCandidate) && CC4(Buffer)==0x25504446)) //PDF
+    if (CC4(Buffer)==0x52494646) //"RIFF"
     {
         Finish("OGG");
         return false;
     }
 
-    //All should be OK...
-    return true;
+    return FileHeader_Begin_Signature(0x4F676753);
 }
 
 //***************************************************************************

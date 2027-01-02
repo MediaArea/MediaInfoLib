@@ -497,6 +497,11 @@ File__MultipleParsing::File__MultipleParsing()
         Trace_DoNotSave=true;
     #endif //MEDIAINFO_TRACE
 
+    //Before the formats with a synchronization, which may be found in the files of the image
+    #if defined(MEDIAINFO_ISO9660_YES)
+        Parser.push_back(new File_Iso9660());
+    #endif
+
     // Multiple
     #if defined(MEDIAINFO_AAF_YES)
         Parser.push_back(new File_Aaf());
@@ -896,9 +901,6 @@ File__MultipleParsing::File__MultipleParsing()
     #endif
     #if defined(MEDIAINFO_GZIP_YES)
         Parser.push_back(new File_Gzip());
-    #endif
-    #if defined(MEDIAINFO_ISO9660_YES)
-        Parser.push_back(new File_Iso9660());
     #endif
     #if defined(MEDIAINFO_MACHO_YES)
         Parser.push_back(new File_MachO());

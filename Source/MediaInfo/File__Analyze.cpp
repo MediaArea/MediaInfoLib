@@ -2920,6 +2920,8 @@ bool File__Analyze::FileHeader_Begin_0x000001()
     // No need to check if inside a container
     if (IsSub)
     {
+        if (!FileHeader_Begin_Signature())
+            return false;
         if (!MustSynchronize)
         {
             Synched_Init();
@@ -3039,8 +3041,69 @@ bool File__Analyze::FileHeader_Begin_0x000001()
         }
     }
 
-    //All should be OK...
-    return true;
+    return FileHeader_Begin_Signature();
+}
+
+//---------------------------------------------------------------------------
+//For the parsers searching their synchronization after unknown bytes, the content of a file of another format (cover, attachment, wrapped stream...) may have it
+bool File__Analyze::FileHeader_Begin_Signature(int32u Magic4_Own)
+{
+    // No need to check if the format is given by a container
+    if (IsSub && !IsFormatCandidate)
+        return true;
+
+    //Element_Size
+    const auto Start=Buffer+Buffer_Offset;
+    const auto Size=Buffer_Size-Buffer_Offset;
+    if (Size<16)
+        return File_Offset+Buffer_Size>=File_Size; //Else not enough buffer for a test
+
+    //Signature of the parser
+    const int32u Magic4=BigEndian2int32u(Start);
+    if (Magic4==Magic4_Own)
+        return true;
+
+    bool IsOther;
+    switch (Magic4)
+    {
+        case 0x1A45DFA3 : //Matroska
+        case 0x25504446 : //PDF
+        case 0x060E2B34 : //MXF
+        case 0x4F676753 : //Ogg
+        case 0x664C6143 : //FLAC
+        case 0x7776706B : //WavPack
+        case 0x2E736E64 : //AU
+        case 0x464C5601 : //FLV
+        case 0x706D706D : //PMP
+        case 0x504B0304 : //ZIP
+        case 0x89504E47 : //PNG
+        case 0x49492A00 : //TIFF, little endian
+        case 0x4D4D002A : //TIFF, big endian
+        case 0x53445058 : //DPX, big endian
+        case 0x58504453 : //DPX, little endian
+        case 0x762F3101 : //EXR
+        case 0xFF4FFF51 : //JPEG 2000 code stream
+                            IsOther=true;
+                            break;
+        case 0x00000000 : //GXF
+                            IsOther=Start[4]==0x01 && BigEndian2int16u(Start+14)==0xE1E2;
+                            break;
+        case 0x47494638 : //GIF, "GIF8" may be the start of a MPEG-TS packet
+                            IsOther=(Start[4]==0x37 || Start[4]==0x39) && Start[5]==0x61;
+                            break;
+        case 0x52494646 : //RIFF, may be the run-in of a MXF file
+                            IsOther=Magic4_Own!=0x060E2B34;
+                            break;
+        case 0x4C454954 : //LXF
+                            IsOther=BigEndian2int32u(Start+4)==0x43480000;
+                            break;
+        default         :
+                            IsOther=(Magic4&0xFFFFFFC0)==0xFFD8FFC0 //JPEG, SOI then a marker
+                                 || BigEndian2int32u(Start+4)==0x66747970; //MPEG-4, ftyp
+    }
+    if (IsOther)
+        Reject();
+    return !IsOther;
 }
 
 //---------------------------------------------------------------------------

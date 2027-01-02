@@ -1684,6 +1684,7 @@ protected :
     //***************************************************************************
 
     bool FileHeader_Begin_0x000001();
+    bool FileHeader_Begin_Signature(int32u Magic4_Own=(int32u)-1);
     bool FileHeader_Begin_XML(tinyxml2::XMLDocument &Document, bool Reject_IfMalformed=true);
     size_t FileHeader_Begin_XML_Start();
     bool Synchronize_0x000001(bool NeedFour = false);
