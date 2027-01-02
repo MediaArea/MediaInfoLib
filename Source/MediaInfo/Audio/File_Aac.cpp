@@ -1022,6 +1022,9 @@ bool File_Aac::Demux_UnpacketizeContainer_Test()
 }
 bool File_Aac::Demux_UnpacketizeContainer_Test_ADTS()
 {
+    if (Buffer_Offset+6>Buffer_Size)
+        return false; //No complete header
+
     int16u aac_frame_length=(BigEndian2int24u(Buffer+Buffer_Offset+3)>>5)&0x1FFF; //13 bits
     Demux_Offset=Buffer_Offset+aac_frame_length;
 
@@ -1034,6 +1037,9 @@ bool File_Aac::Demux_UnpacketizeContainer_Test_ADTS()
 }
 bool File_Aac::Demux_UnpacketizeContainer_Test_LATM()
 {
+    if (Buffer_Offset+3>Buffer_Size)
+        return false; //No complete header
+
     int16u audioMuxLengthBytes=BigEndian2int16u(Buffer+Buffer_Offset+1)&0x1FFF; //13 bits
     Demux_Offset=Buffer_Offset+3+audioMuxLengthBytes;
 

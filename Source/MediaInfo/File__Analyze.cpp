@@ -5785,6 +5785,8 @@ void File__Analyze::Demux (const int8u* Buffer, size_t Buffer_Size, contenttype 
 void File__Analyze::Demux_UnpacketizeContainer_Demux (bool random_access)
 {
     Demux_random_access=random_access;
+    if (Demux_Offset>Buffer_Size)
+        Demux_Offset=Buffer_Size; //Frame cut by the end of the file
 
     if (StreamIDs_Size>=2)
         Element_Code=StreamIDs[StreamIDs_Size-2];
