@@ -554,6 +554,7 @@ private :
     int64u                                  moof_base_data_offset;
     int64u                                  moof_data_End; //End of the data of the last track run
     int32u                                  FrameCount_MaxPerStream;
+    static const int32u SameSizeSamples_Max=0x200000; //Arbitrary limit on the count, for all tracks, of samples having only a count and a common size in the file, if the file size is unknown
     bool                                    data_offset_present;
     int64u                                  moof_traf_base_data_offset;
     int64u                                  moof_Size;
