@@ -475,18 +475,18 @@ else
 	have_libz="no"
 fi
 if test "$have_libz" != "yes"; then
-	if test -e ../../../../Shared/Source/zlib/libz.a || test -e ../../../../Shared/Source/zlib/libz.la; then
+	if test -e ../../../Source/zlib/libz.a || test -e ../../../Source/zlib/libz.la; then
 		with_zlib="builtin"
 	else
 		AC_MSG_NOTICE([zlib is not found, trying to download and compile it])
-		if test -e ../../../../Shared/Project/zlib/Compile.sh; then
-			cd ../../../../Shared/Project/zlib
+		if test -e ../../zlib/Compile.sh; then
+			cd ../../zlib
 			chmod u+x Compile.sh
 			# Since zlib configure answer :unknown option: --build=
 			#./Compile.sh --build=$build_alias
 			./Compile.sh
 			cd $Home
-			if test -e ../../../../Shared/Source/zlib/libz.a || test -e ../../../../Shared/Source/zlib/libz.la; then
+			if test -e ../../../Source/zlib/libz.a || test -e ../../../Source/zlib/libz.la; then
 				with_zlib="builtin"
 			else
 				with_zlib="no"
@@ -497,10 +497,10 @@ if test "$have_libz" != "yes"; then
 			AC_MSG_ERROR([zlib is not found, please install development package of zlib])
 		fi
 	fi
-	CXXFLAGS="$CXXFLAGS -I../../../../Shared/Source/zlib"
-	LIBS="$LIBS -L../../../../Shared/Source/zlib"
-	MediaInfoLib_LIBS="$MediaInfoLib_LIBS -L../../../../Shared/Source/zlib -lz"
-	MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static -L../../../../Shared/Source/zlib -lz"
+	CXXFLAGS="$CXXFLAGS -I../../../Source/zlib"
+	LIBS="$LIBS -L../../../Source/zlib"
+	MediaInfoLib_LIBS="$MediaInfoLib_LIBS -L../../../Source/zlib -lz"
+	MediaInfoLib_LIBS_Static="$MediaInfoLib_LIBS_Static -L../../../Source/zlib -lz"
 else
     with_zlib="system"
     LIBS="$LIBS -lz"
