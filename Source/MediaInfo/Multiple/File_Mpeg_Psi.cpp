@@ -1290,12 +1290,13 @@ void File_Mpeg_Psi::Table_02()
                 if (FileWithRightPID_Pos!=(size_t)-1)
                 {
                     const vector<string> ID_List=Text_Split(MIs[FileWithRightPID_Pos]->Retrieve(Stream_Video, 0, Video_ID).To_UTF8());
-                    if (ID_List.size()==2)
+                    const int16u Base_PID=ID_List.size()==2?Variant(ID_List[1]).To_int16u():(int16u)-1;
+                    if (Base_PID<Complete_Stream->Streams.size() && Complete_Stream->Streams[Base_PID]->Kind!=complete_stream::stream::psi) //From another file, may be anything
                     {
-                        Complete_Stream->Streams[Variant(ID_List[1]).To_int16u()]->SubStream_pid=elementary_PID;
-                        Complete_Stream->Streams[elementary_PID]->SubStream_pid=Variant(ID_List[1]).To_int16u();
+                        Complete_Stream->Streams[Base_PID]->SubStream_pid=elementary_PID;
+                        Complete_Stream->Streams[elementary_PID]->SubStream_pid=Base_PID;
 
-                        elementary_PID=Variant(ID_List[1]).To_int16u();
+                        elementary_PID=Base_PID;
                         stream_type=0x1B;
 
                         bool IsAlreadyPresent=false;
