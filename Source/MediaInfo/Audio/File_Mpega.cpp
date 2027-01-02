@@ -440,6 +440,10 @@ void File_Mpega::Streams_Fill()
         }
     #endif //MEDIAINFO_ADVANCED
 
+    //Commercial name
+    if (layer==1 && Retrieve_IsEmpty(Stream_Audio, 0, Audio_Format_Commercial_IfAny)) //Layer 3
+        Fill(Stream_Audio, 0, Audio_Format_Commercial_IfAny, "MP3");
+
     //Tags
     File__Tags_Helper::Streams_Fill();
 }
