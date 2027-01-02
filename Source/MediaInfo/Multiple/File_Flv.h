@@ -120,8 +120,10 @@ private :
     bool Tracks_AreParsed();
     bool Tracks_HaveTimeStamp();
     void TimeStamp_Update(stream& Item);
+    void Synched_Force();
     void FrameTime_Add(stream& Item);
     void FrameRate_Fill(size_t StreamPos, const std::vector<int32u>& FrameTimes);
+    void FrameRate_Adapt(size_t StreamPos, const stream& Item);
     void Streams_Finish_PerStream(stream_t StreamKind, size_t StreamPos, stream& Item);
     void FourCc_Fill(stream_t StreamKind, size_t StreamPos, int32u FourCc);
 
@@ -149,6 +151,7 @@ private :
     bool Header_NoStream;
     int32u PreviousTagSize;
     int32u PreviousTagSize_Add11;
+    bool   Synched_IsForced; //The next tag is not yet checked
     int64u Tag_Begin;
     int64u Tag_End;
     int64u meta_filesize;
