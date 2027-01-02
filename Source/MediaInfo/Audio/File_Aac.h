@@ -28,6 +28,42 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
+// Variable bit rate detected from the size of windows of about 1 second
+struct aac_bitrate_windows
+{
+    void Add(int64u FrameSize, int32u FramesPerSecond)
+    {
+        if (!FramesPerSecond)
+            return; //Sampling rate not yet known
+        Size+=FrameSize;
+        Frames++;
+        if (Frames<FramesPerSecond)
+            return;
+        if (Size_Min>Size)
+            Size_Min=Size;
+        if (Size_Max<Size)
+            Size_Max=Size;
+        Restart();
+    }
+    void Restart()
+    {
+        Size=0;
+        Frames=0;
+    }
+    bool IsVbr(int32u Channels) const
+    {
+        //With a constant bit rate, the bit reservoir (6144 bits per channel) may be filled in a window and emptied in another one
+        return Channels && Size_Max && Size_Max-Size_Min>(int64u)Channels*2*6144/8;
+    }
+
+private:
+    int64u  Size=0;
+    int64u  Size_Min=(int64u)-1;
+    int64u  Size_Max=0;
+    int32u  Frames=0;
+};
+
+//---------------------------------------------------------------------------
 enum Aac_OutputChannel : int8u // Fixed type, so CICP indexes up to 127 and (Aac_OutputChannel)-1 are valid values
 {
     //USAC
@@ -223,6 +259,7 @@ protected :
     bool    protection_absent;
     int64u  FrameSize_Min;
     int64u  FrameSize_Max;
+    aac_bitrate_windows BitRate_Windows;
     int64u  FrameSize_Total; //Headers included, since the start of the parsing or the last jump
     int64u  LastFrame_End; //Since the start of the parsing or the last jump
     int64u  LastFrame_TagsSize; //TagsSize at the end of the last frame
