@@ -2618,49 +2618,72 @@ text_table Text_Table(const std::string& Text, const std::string& LineSeparator,
         const size_t Pos=Text.find_first_of("\r\n");
         EndOfLine=(Pos!=string::npos && Text[Pos]=='\r')?(Text.compare(Pos, 2, "\r\n")?"\r":"\r\n"):"\n";
     }
-    const char Stops[]={'"', Separator, EndOfLine[0], '\0'};
+    const char Stops[]={Separator, EndOfLine[0], '\0'};
 
     text_table Table;
     size_t Line=0, Item=0;
     bool InQuotes=false;
-    for (size_t Pos=0; Pos<Text.size(); )
+    bool ItemStarted=false;
+    const auto Append=[&](const char* Data, size_t Size)
     {
-        if (Text[Pos]=='"')
-        {
-            if (!InQuotes || Pos+1>=Text.size() || Text[Pos+1]!='"')
-            {
-                Pos++;
-                InQuotes=!InQuotes;
-                continue;
-            }
-            Pos++; //Doubled quote, the second one is in the item
-        }
-        else if (!InQuotes)
-        {
-            if (!Text.compare(Pos, EndOfLine.size(), EndOfLine))
-            {
-                Pos+=EndOfLine.size();
-                Line++;
-                Item=0;
-                continue;
-            }
-            if (Text[Pos]==Separator)
-            {
-                Pos++;
-                Item++;
-                continue;
-            }
-        }
-
-        //This character and the next ones up to the next one which may begin a quote or a separator
-        size_t End=InQuotes?Text.find('"', Pos+1):Text.find_first_of(Stops, Pos+1);
-        if (End==string::npos)
-            End=Text.size();
         if (Line>=Table.size())
             Table.resize(Line+1);
         if (Item>=Table[Line].size())
             Table[Line].resize(Item+1);
-        Table[Line][Item].append(Text, Pos, End-Pos);
+        Table[Line][Item].append(Data, Size);
+    };
+    for (size_t Pos=0; Pos<Text.size(); )
+    {
+        if (InQuotes)
+        {
+            if (Text[Pos]=='"')
+            {
+                if (Pos+1<Text.size() && Text[Pos+1]=='"')
+                {
+                    Append("\"", 1);
+                    Pos+=2;
+                    continue;
+                }
+                InQuotes=false;
+                Pos++;
+                continue;
+            }
+            size_t End=Text.find('"', Pos);
+            if (End==string::npos)
+                End=Text.size();
+            Append(Text.data()+Pos, End-Pos);
+            Pos=End;
+            continue;
+        }
+        if (!ItemStarted && Text[Pos]=='"')
+        {
+            InQuotes=true;
+            ItemStarted=true;
+            Pos++;
+            continue;
+        }
+        if (!Text.compare(Pos, EndOfLine.size(), EndOfLine))
+        {
+            Pos+=EndOfLine.size();
+            Line++;
+            Item=0;
+            ItemStarted=false;
+            continue;
+        }
+        if (Text[Pos]==Separator)
+        {
+            Pos++;
+            Item++;
+            ItemStarted=false;
+            continue;
+        }
+
+        //This character and the next ones up to the next separator or end of line
+        size_t End=Text.find_first_of(Stops, Pos+1);
+        if (End==string::npos)
+            End=Text.size();
+        Append(Text.data()+Pos, End-Pos);
+        ItemStarted=true;
         Pos=End;
     }
     return Table;
