@@ -958,6 +958,7 @@ void File__MultipleParsing::Streams_Finish()
     if (Parser.size()==1 && Parser.front()->Status[IsAccepted])
     {
         Parser.front()->Finish();
+        Streams_Finish_IsDone=Parser.front()->Status[IsFinished];
     }
 }
 
