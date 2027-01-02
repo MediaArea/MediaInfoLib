@@ -11802,8 +11802,8 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_xxxx_udts()
         #endif
         if (!DecoderProfileCode)
             Fill(Stream_Audio, StreamPos_Last, Audio_Format_Commercial_IfAny, "DTS:X P2");
-        Fill(Stream_Audio, StreamPos_Last, Audio_FrameRate, "Not Indicated");
         #if defined(MEDIAINFO_DTSUHD_YES)
+        Fill(Stream_Audio, StreamPos_Last, Audio_FrameRate, Variant(FrequencyCodeTable[BaseSamplingFrequencyCode])/FrameDuration, true); //FrameDuration is in periods of the base sampling frequency
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, SampleRate, 10, true); //This is the maximum sampling frequency
         #endif
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplesPerFrame, FrameDuration);

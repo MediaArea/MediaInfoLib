@@ -929,10 +929,10 @@ bool File__Tags_Helper::DetectBeginOfEndTags_Test()
             if (CC8(Base->Buffer+((size_t)((Base->File_Size-File_EndTagSize-32)-Base->File_Offset)))==CC8("APETAGEX"))
             {
                 ApeTag_Size=LittleEndian2int32u(Base->Buffer+((size_t)((Base->File_Size-File_EndTagSize-32+12)-Base->File_Offset)));
-                if (ApeTag_Size<32 || LastTag_End+ApeTag_Size>Base->File_Size-File_EndTagSize)
-                    ApeTag_Size=32; //Malformed size, the footer alone
-                else if (LittleEndian2int32u(Base->Buffer+((size_t)((Base->File_Size-File_EndTagSize-32+8)-Base->File_Offset)))!=1000 && (LittleEndian2int32u(Base->Buffer+((size_t)((Base->File_Size-File_EndTagSize-32+20)-Base->File_Offset)))&0x80000000) && LastTag_End+ApeTag_Size+32<=Base->File_Size-File_EndTagSize) //Contains a header, not in the tag size, APEv1 has no header
+                if (ApeTag_Size>=32 && LittleEndian2int32u(Base->Buffer+((size_t)((Base->File_Size-File_EndTagSize-32+8)-Base->File_Offset)))!=1000 && (LittleEndian2int32u(Base->Buffer+((size_t)((Base->File_Size-File_EndTagSize-32+20)-Base->File_Offset)))&0x80000000) && LastTag_End+ApeTag_Size+32<=Base->File_Size-File_EndTagSize) //Contains a header, not in the tag size, APEv1 has no header
                     ApeTag_Size+=32;
+                if (ApeTag_Size<32 || LastTag_End+ApeTag_Size>=Base->File_Size-File_EndTagSize)
+                    ApeTag_Size=32; //Malformed size (e.g. it covers all the stream), the footer alone
                 File_EndTagSize+=ApeTag_Size;
                 ApeTag_Offset=Base->File_Size-File_EndTagSize;
                 TagSizeIsFinal=false;
@@ -966,7 +966,7 @@ bool File__Tags_Helper::DetectBeginOfEndTags_Test()
                                | ((Size>>2)&0x1FC000)
                                | ((Size>>3)&0x0FE00000))
                                +20;
-                if (Tag_Size<=Base->File_Size-File_EndTagSize)
+                if (LastTag_End+Tag_Size<Base->File_Size-File_EndTagSize) //Else malformed size, it covers all the stream
                 {
                     Id3v2_Size=Tag_Size;
                     File_EndTagSize+=Id3v2_Size;

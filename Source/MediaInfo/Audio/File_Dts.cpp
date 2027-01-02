@@ -1420,7 +1420,7 @@ void File_Dts::Streams_Fill_Core_ES()
 {
     Streams_Fill_Core();
 
-    if (!ES && !Presence[presence_Core_XCh])
+    if ((!ES && !Presence[presence_Core_XCh]) || Core_Core_AMODE>=16) //User defined channels of the core are not known
         return;
 
     int8u Channels_Before=Variant(Data[Channels].back()).To_int8u();
@@ -1460,8 +1460,6 @@ void File_Dts::Streams_Fill_Core(bool With96k)
     string Core_BitRate;
     if (bit_rate<25)
         Core_BitRate=To_Text(BitRate_Get(), 0);
-    else if (bit_rate==29)
-        Core_BitRate="Open";
     else
         Core_BitRate="Unknown";
 
@@ -1474,10 +1472,11 @@ void File_Dts::Streams_Fill_Core(bool With96k)
     }
     else
     {
-        Data[Channels].push_back("User Defined");
-        Data[ChannelPositions].push_back(string("User Defined")+(Core_Core_LFF?", LFE":""));
-        Data[ChannelPositions2].push_back(string("User Defined")+(Core_Core_LFF?".1":""));
-        Data[ChannelLayout].push_back(string("User Defined")+(Core_Core_LFF?" LFE":""));
+        //User defined
+        Data[Channels].push_back(string());
+        Data[ChannelPositions].push_back(string());
+        Data[ChannelPositions2].push_back(string());
+        Data[ChannelLayout].push_back(string());
     }
     Data[BitDepth].push_back(bits_per_sample<sizeof(DTS_Resolution)?To_Text(DTS_Resolution[bits_per_sample]):string());
     Data[SamplingRate].push_back(sample_frequency<sizeof(DTS_SamplingRate)/sizeof(*DTS_SamplingRate)?To_Text(DTS_SamplingRate[sample_frequency]*(1+With96k)):string());
