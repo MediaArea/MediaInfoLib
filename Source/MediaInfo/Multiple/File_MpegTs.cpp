@@ -3495,7 +3495,26 @@ void File_MpegTs::PES()
         Stream->Parser->Teletexts=&Stream->Teletexts;
     #endif
 
+    //A PES always starts at the start of the payload, the previous one is incomplete if some packets are lost
+    bool PES_IsCut=false;
+    #if defined(MEDIAINFO_MPEGPS_YES)
+        if (payload_unit_start_indicator
+        #if MEDIAINFO_DEMUX
+         && !Config_Demux
+        #endif //MEDIAINFO_DEMUX
+         && Element_Size>=3 && BigEndian2int24u(Buffer+Buffer_Offset)==0x000001 //Else payload_unit_start_indicator is wrong
+         && ((File_MpegPs*)Stream->Parser)->PES_IsInProgress())
+        {
+            ((File_MpegPs*)Stream->Parser)->PES_IsCut=true;
+            Open_Buffer_Continue(Stream->Parser, Buffer, 0, false);
+            ((File_MpegPs*)Stream->Parser)->PES_IsCut=false;
+            PES_IsCut=true;
+        }
+    #endif //defined(MEDIAINFO_MPEGPS_YES)
+
     Open_Buffer_Continue(Stream->Parser);
+    if (PES_IsCut)
+        Element_Show(); //It has the trace of the previous PES, even if the new one is not complete
     PES_Parse_Finish();
 }
 

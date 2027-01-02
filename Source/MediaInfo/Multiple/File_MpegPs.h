@@ -87,9 +87,11 @@ public :
     #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
         bool FromAribStdB24B37;
     #endif //defined(MEDIAINFO_ARIBSTDB24B37_YES)
+    bool   PES_IsCut; //No more data for the PES in progress, its end is lost
 
     //Out
     bool   HasTimeStamps;
+    bool   PES_IsInProgress() const {return Buffer_DataSizeToParse || (Buffer_Size && !video_stream_Unlimited);}
 
     //Constructor/Destructor
     File_MpegPs();
