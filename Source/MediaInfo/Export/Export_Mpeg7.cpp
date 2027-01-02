@@ -1786,7 +1786,7 @@ void Mpeg7_Transform_Visual(Node* Parent, MediaInfo_Internal &MI, size_t StreamP
         string Value=Text_LowerCase(MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8());
         if (!Value.empty())
         {
-            if (Value=="mbaff" || Value=="interlaced")
+            if (Value=="interlaced")
                 Node_Frame->Add_Attribute("structure", "interlaced");
             else if (Value=="progressive")
                 Node_Frame->Add_Attribute("structure", "progressive");

@@ -723,10 +723,7 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
     //scanningFormat
     if (!MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).empty())
     {
-        string ScanType=MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8();
-        if (ScanType=="MBAFF")
-            ScanType="Interlaced";
-        ScanType=Text_LowerCase(ScanType);
+        const string ScanType=Text_LowerCase(MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).To_UTF8());
         Child->Add_Child("ebucore:scanningFormat", ScanType, true);
      }
 
@@ -821,7 +818,7 @@ void EbuCore_Transform_Video(Node* Parent, MediaInfo_Internal &MI, size_t Stream
 
     //technicalAttributeBoolean - Format_Settings_MBAFF
     if (MI.Retrieve(Stream_Video, StreamPos, Video_Format)=="AVC" && !MI.Retrieve(Stream_Video, StreamPos, Video_ScanType).empty())
-        Child->Add_Child("ebucore:technicalAttributeBoolean", MI.Retrieve(Stream_Video, StreamPos, Video_ScanType)=="MBAFF"?"true":"false", "typeLabel", "MBAFF", true);
+        Child->Add_Child("ebucore:technicalAttributeBoolean", MI.Retrieve(Stream_Video, StreamPos, Video_Format_Settings_PictureStructure)=="MBAFF"?"true":"false", "typeLabel", "MBAFF", true);
 
     //technicalAttributeBoolean - FpaPass
     Add_TechnicalAttributeBoolean_IfNotEmpty(MI, Stream_Other, As11_UkDpp_Pos, "FpaPass", Child, "MBAFF");

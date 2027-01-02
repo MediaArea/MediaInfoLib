@@ -332,7 +332,7 @@ void File_MpegPs::Streams_Fill()
             if (Time)
             {
                 float64 FrameRate_Container=1000/Time;
-                if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced")
+                if (Retrieve_Value(Stream_Video, 0, Video_ScanType)=="Interlaced" && Retrieve_Value(Stream_Video, 0, Video_Format_Settings_PictureStructure)!="MBAFF")
                     FrameRate_Container/=2; //PTS is per field
                 float64 FrameRate_Original=Retrieve_Value(Stream_Video, 0, Video_FrameRate);
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)

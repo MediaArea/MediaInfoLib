@@ -7,6 +7,7 @@ videoEncoding@typeLabel";essenceTrackEncoding@version;ec:hasVideoEncodingFormat 
 Format_Profile;Format;videoEncoding@typeLabel;;ec:videoEncodingProfile
 Format_Level;Format;videoEncoding@typeLabel;;ec:videoEncodingLevel
 MultiView_Count;;flag_3D;;mi:flag_3D
+Format_Settings_PictureStructure;;technicalAttributeBoolean@typeLabel;;mi:MBAFF (AVC)
 Format_Settings_GOP;CodingHints@intraFrameDistance @anchorFrameDistance;;;mi:GOP, ec:iFrameSize (N)
 CodecID;;codec/codecIdentifier;essenceTrackEncoding;ec:hasVideoCodec / ec:VideoCodec / ec:hasIdentifier / ec:Identifier / ec:identifierValue
 Duration;;;essenceTrackDuration;ec:hasDuration / ec:NormalPlayTime / ec:isoDuration
@@ -23,7 +24,7 @@ Standard;;;essenceTrackStandard;ec:hasStandard / ec:Standard / skos:prefLabel
 ChromaSubsampling;"Format@colorDomain (for color vs gray)
 Format/ColorSampling";;;mi:ChromaSubsampling
 BitDepth;Pixel@bitsPer;sampleSize;essenceTrackBitDepth;ec:bitDepth
-ScanType;Format@structure;scanningFormat;;ec:scanningFormat (progressive, interlaced), mi:MBAFF (AVC)
+ScanType;Format@structure;scanningFormat;;ec:scanningFormat (progressive, interlaced)
 ScanOrder;MediaFormat/System;scanningOrder;;mi:scanningOrder (top, bottom, pulldown)
 Delay;;;essenceTrackTimeStart;
 Gop_OpenClosed;CodingHints@openGOP (Extended only);;;

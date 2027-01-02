@@ -130,7 +130,7 @@ ExifTool;Encoded_Hardware_CompanyName;Hewlett*Packard*;HP
 ```text
 File;Tool;Stream;Field;MediaInfo;Other;When;Tolerance;Reason
 ;ExifTool;Image;Width|Height;;;General.Format=EXR;;MediaInfo and FFmpeg show the size of the display window, ExifTool the one of the data window
-;FFmpeg;Video;FrameCount;;;General.Format=AVC|HEVC|VVC & ScanType=Interlaced|MBAFF;;MediaInfo counts the frames, FFmpeg counts each field of a raw stream
+;FFmpeg;Video;FrameCount;;;General.Format=AVC|HEVC|VVC & ScanType=Interlaced;;MediaInfo counts the frames, FFmpeg counts each field of a raw stream
 ```
 
 ## Handling a new difference
