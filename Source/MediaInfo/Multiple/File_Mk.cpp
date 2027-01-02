@@ -959,6 +959,76 @@ static float64 Mk_FrameRate_FromDefaultDuration(int64u DefaultDuration)
 }
 
 //---------------------------------------------------------------------------
+//The ENCODER tag of a track and the library of its stream name the same encoder with more or less details
+enum encoder_choice
+{
+    Encoder_FromTag,
+    Encoder_FromStream,
+    Encoder_Mismatch,
+};
+static encoder_choice Mk_Encoder_Choose(const string& Tag_Source, const string& Library_Source)
+{
+    auto IsLetter=[](char Value) { return Value>='a' && Value<='z'; };
+    auto IsVersion=[](char Value) { return (Value>='0' && Value<='9') || Value=='.'; };
+    auto Lowercase=[](string Value)
+    {
+        for (auto& Item : Value)
+            if (Item>='A' && Item<='Z')
+                Item+='a'-'A';
+        return Value;
+    };
+    const string Tag=Lowercase(Tag_Source);
+    const string Library=Lowercase(Library_Source);
+
+    //One is the other one with more details (e.g. "Lavc62.11.100 mpeg4" and "Lavc62.11.100"), the longest one is used
+    if (Tag.empty() || Library.find(Tag)!=string::npos)
+        return Encoder_FromStream;
+    if (Tag.find(Library)!=string::npos)
+        return Encoder_FromTag;
+
+    //Lavf writes its own name in the Vorbis comments, this is not the encoder
+    if (!Library.compare(0, 4, "lavf") && !Tag.compare(0, 4, "lavc"))
+        return Encoder_FromTag;
+
+    //Same encoder with another name (e.g. "Lavc62.11.100 libx264" and "x264 - core 165"), only the stream has the version of the encoder
+    const string Names=Library.substr(0, Library.find(" - ")); //Name, then version and settings
+    bool HasName=false;
+    for (size_t Pos=0; Pos<Names.size();)
+    {
+        if (!IsLetter(Names[Pos]))
+        {
+            Pos++;
+            continue;
+        }
+        const size_t Begin=Pos;
+        while (Pos<Names.size() && IsLetter(Names[Pos]))
+            Pos++;
+        size_t Version_Begin=Pos;
+        while (Pos<Names.size() && IsVersion(Names[Pos]))
+            Pos++;
+        if (Version_Begin-Begin==1)
+            Version_Begin=Pos; //e.g. x264
+        string Name=Names.substr(Begin, Version_Begin-Begin);
+        if (!Name.compare(0, 3, "lib") && Name.size()>5)
+            Name.erase(0, 3);
+        if (Name.size()<3)
+            continue;
+        HasName=true;
+        size_t Tag_Pos=Tag.find(Name);
+        if (Tag_Pos==string::npos)
+            continue;
+        Tag_Pos+=Name.size();
+        size_t Tag_End=Tag_Pos;
+        while (Tag_End<Tag.size() && IsVersion(Tag[Tag_End]))
+            Tag_End++;
+        if (Tag_End!=Tag_Pos && Pos!=Version_Begin && Tag.compare(Tag_Pos, Tag_End-Tag_Pos, Names, Version_Begin, Pos-Version_Begin))
+            return Encoder_Mismatch; //Another version
+        return Encoder_FromStream;
+    }
+    return HasName?Encoder_Mismatch:Encoder_FromStream;
+}
+
+//---------------------------------------------------------------------------
 void File_Mk::Streams_Finish()
 {
     Segment_Tags_Tag_Targets_Remap();
@@ -1006,6 +1076,7 @@ void File_Mk::Streams_Finish()
             Temp->second.StreamKind=StreamKind_Last;
             Temp->second.StreamPos=StreamPos_Last;
         }
+        string Encoded_Library_FromTags;
         float64 FrameRate_FromTags = 0.0;
         bool HasStats=false;
         size_t Track_StreamCount=1; //Several streams in the track, e.g. programs
@@ -1271,6 +1342,7 @@ void File_Mk::Streams_Finish()
                     if (Tag->first!="BPS" && (Tag->first!="Language" || Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Language"))) // Prioritize Tracks block over tags
                         Fill(StreamKind_Last, StreamPos_Last, Tag->first.c_str(), Tag->second);
                 }
+                Encoded_Library_FromTags=Retrieve_Value(StreamKind_Last, StreamPos_Last, "Encoded_Library").To_UTF8();
             }
         }
 
@@ -1752,9 +1824,27 @@ void File_Mk::Streams_Finish()
         if (Temp->second.FrameRate!=0 && Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_FrameRate))
             Fill(Stream_Video, StreamPos_Last, Video_FrameRate, Temp->second.FrameRate, 3);
 
-        //Flags, for each stream of the track
+        //Flags and check of the encoder tag, for each stream of the track
         for (size_t StreamPos=StreamPos_Last; StreamPos<StreamPos_Last+Track_StreamCount; StreamPos++)
         {
+            const string Encoded_Library=Retrieve_Value(StreamKind_Last, StreamPos, "Encoded_Library").To_UTF8();
+            if (!Encoded_Library.empty())
+                switch (Mk_Encoder_Choose(Encoded_Library_FromTags, Encoded_Library))
+                {
+                    case Encoder_FromTag:
+                        if (Encoded_Library!=Encoded_Library_FromTags)
+                        {
+                            for (const char* Field : {"Encoded_Library/String", "Encoded_Library/Name", "Encoded_Library/Version", "Encoded_Library/Date"})
+                                Clear(StreamKind_Last, StreamPos, Field);
+                            Fill(StreamKind_Last, StreamPos, "Encoded_Library", Encoded_Library_FromTags, true);
+                        }
+                        break;
+                    case Encoder_FromStream:
+                        break;
+                    case Encoder_Mismatch:
+                        Fill_Conformance(conformance::Tags_Value_Mismatch, {{"format_field", "Matroska"}, {"name_field", "Encoded_Library"}, {"format", "Matroska"}, {"name", "Encoded_Library"}, {"expected_format", Retrieve_Value(StreamKind_Last, StreamPos, "Format").To_UTF8()}, {"actual", Encoded_Library_FromTags}, {"expected", Encoded_Library}}, {}, StreamKind_Last, StreamPos, (int64u)-1);
+                        break;
+                }
             Fill(StreamKind_Last, StreamPos, "Default", Temp->second.ServiceKind[Service_Default]?"Yes":"No");
             Fill(StreamKind_Last, StreamPos, "Forced", Temp->second.ServiceKind[Service_Forced]?"Yes":"No");
             if (Temp->second.ServiceKind[Service_Disabled])
