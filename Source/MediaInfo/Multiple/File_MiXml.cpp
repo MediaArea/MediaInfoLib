@@ -224,6 +224,9 @@ File_MiXml::File_MiXml()
     #if MEDIAINFO_EVENTS
         ParserIDs[0]=MediaInfo_Parser_MiXml;
     #endif //MEDIAINFO_EVENTS
+
+    //Configuration
+    Dimensions_AreDisplayed=true;
 }
 
 //***************************************************************************

@@ -857,6 +857,7 @@ void File_Avc::Streams_Fill()
                 Streams_Fill_subset(subset_seq_parameter_set_Item);
             Fill(Stream_Video, 0, Video_MultiView_Count, (*subset_seq_parameter_set_Item)->num_views_minus1+1);
         }
+    Streams_Fill_FramePacking();
 
     #if MEDIAINFO_ADVANCED2
         for (size_t Pos = 0; Pos<Dump_SPS.size(); Pos++)
@@ -3259,6 +3260,7 @@ void File_Avc::sei_message(int32u &seq_parameter_set_id)
         case  5 :   sei_message_user_data_unregistered(payloadSize); break;
         case  6 :   sei_message_recovery_point(); break;
         case 32 :   sei_message_mainconcept(payloadSize); break;
+        case 45 :   sei_message_frame_packing_arrangement(); break;
         case 147:   sei_alternative_transfer_characteristics(); break;
         case 137:   sei_message_mastering_display_colour_volume(); break;
         case 144:   sei_message_light_level(); break;

@@ -6097,6 +6097,7 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
     string BitRate_Maximum_Temp=Retrieve_Value(StreamKind, StreamPos_To, "BitRate_Maximum").To_UTF8();
     string CodecID_Temp=Retrieve_Value(StreamKind, StreamPos_To, "CodecID").To_UTF8();
     string Title_Temp=Retrieve_Value(StreamKind, StreamPos_To, "Title").To_UTF8();
+    const Variant MultiView_Layout_Temp=Retrieve_Value(StreamKind, StreamPos_To, "MultiView_Layout"); //We want to keep the MultiView_Layout of the container
 
     //Merging
     size_t Size=ToAdd.Count_Get(StreamKind, StreamPos_From);
@@ -6182,6 +6183,8 @@ size_t File__Analyze::Merge(File__Analyze &ToAdd, stream_t StreamKind, size_t St
             Fill(Stream_Video, StreamPos_To, Video_Height_Original, (*Stream)[Stream_Video][StreamPos_To][Video_Height].To_UTF8(), true);
             Fill(Stream_Video, StreamPos_To, Video_Height, Height_Temp, true);
         }
+        if (!MultiView_Layout_Temp.empty())
+            Fill(Stream_Video, StreamPos_To, Video_MultiView_Layout, MultiView_Layout_Temp, true);
         if (!PixelAspectRatio_Temp.empty() && !PixelAspectRatio_Temp.Text_IsSame(Retrieve_Value(Stream_Video, StreamPos_To, Video_PixelAspectRatio)))
         {
             Fill(Stream_Video, StreamPos_To, Video_PixelAspectRatio_Original, PixelAspectRatio_Original, true);

@@ -98,6 +98,7 @@ protected :
     void Streams_Fill_ColourDescription(int8u colour_primaries, int8u transfer_characteristics, int8u matrix_coefficients);
     void Streams_Fill_PreferredTransferCharacteristics();
     void Streams_Fill_AmbientViewingEnvironment();
+    void Streams_Fill_FramePacking();
 
     //Buffer - File header
     bool FileHeader_Begin() { return FileHeader_Begin_0x000001(); }
@@ -124,6 +125,7 @@ protected :
 
     //Elements
     void sei_message_header(int32u &payloadType, int32u &payloadSize);
+    void sei_message_frame_packing_arrangement();
     void sei_message_mastering_display_colour_volume();
     void sei_message_light_level();
     void sei_alternative_transfer_characteristics();
@@ -169,6 +171,7 @@ protected :
     std::string                              ambient_viewing_environment_illuminance_string;
     std::string                              ambient_viewing_environment_chromaticity;
     int8u                               preferred_transfer_characteristics;
+    std::string                         frame_packing_arrangement;
 
 private :
     const nalu_header                   NaluHeader;

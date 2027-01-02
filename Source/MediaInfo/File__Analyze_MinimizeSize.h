@@ -1542,6 +1542,7 @@ public :
     void Streams_Finish_HumanReadable();
 
 protected :
+    void Streams_Finish_MultiView(size_t StreamPos);
     void Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPos);
     void Streams_Finish_StreamOnly();
     void Streams_Finish_StreamOnly(stream_t StreamKid, size_t StreamPos);
@@ -1596,6 +1597,7 @@ protected :
     };
     stream_source   StreamSource;
     bool            StreamSource_IsShared; //Several streams of the same kind (e.g. programs) share the stream, its size is not the one of the first stream
+    bool            Dimensions_AreDisplayed; //The dimensions are already the ones at display (e.g. rotated), they must not be adapted again
 
     //Configuration
     bool DataMustAlwaysBeComplete;  //Data must always be complete, else wait for more data

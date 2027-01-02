@@ -2561,12 +2561,19 @@ void File__Analyze::Streams_Finish_Global()
     Streams_Finish_StreamOnly();
     Streams_Finish_StreamOnly_General_Curate(0);
 
+    //Several views packed in a frame: dimensions of one view, as displayed
     //Picture rotated by about a quarter turn: dimensions as displayed
     //Done once, by the top level parser, after the merge of sub-parsers and referenced files
-    if (!Config->File_IsReferenced_Get())
+    if (!Config->File_IsReferenced_Get() && !Dimensions_AreDisplayed)
     {
         for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Video); StreamPos++)
+        {
+            const string Bits_Pixel_Frame=Retrieve_Value(Stream_Video, StreamPos, Video_Bits__Pixel_Frame_).To_UTF8();
+            Streams_Finish_MultiView(StreamPos);
             Streams_Finish_Rotation(Stream_Video, StreamPos);
+            if (!Bits_Pixel_Frame.empty())
+                Fill(Stream_Video, StreamPos, Video_Bits__Pixel_Frame_, Bits_Pixel_Frame, true); //About the frame
+        }
         for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Image); StreamPos++)
             Streams_Finish_Rotation(Stream_Image, StreamPos);
     }
@@ -2958,6 +2965,66 @@ static float64 Ratio_Simplest(const string& Value)
             return Candidate;
     }
     return Ratio;
+}
+
+//---------------------------------------------------------------------------
+void File__Analyze::Streams_Finish_MultiView(size_t StreamPos)
+{
+    //Part of the frame used by a view, the other layouts have views of the size of the frame
+    struct layout_part
+    {
+        const char* Layout;
+        int8u Width_Num;
+        int8u Width_Den;
+        int8u Height_Num;
+        int8u Height_Den;
+    };
+    static const layout_part Layout_Parts[]=
+    {
+        {"Side by Side"      , 1, 2, 1, 1},
+        {"Column Interleaved", 1, 2, 1, 1},
+        {"Top-Bottom"        , 1, 1, 1, 2},
+        {"Row Interleaved"   , 1, 1, 1, 2},
+        {"Tile Format"       , 2, 3, 2, 3},
+    };
+    if (Retrieve_IsEmpty(Stream_Video, StreamPos, Video_Width) || Retrieve_IsEmpty(Stream_Video, StreamPos, Video_Height))
+        return;
+    const Variant Layout=Retrieve_Value(Stream_Video, StreamPos, Video_MultiView_Layout);
+    for (const auto& Part : Layout_Parts)
+    {
+        if (!Layout.Text_StartsWith(Part.Layout))
+            continue;
+
+        //Stored and sampled dimensions are the ones of the frame
+        const string Sampled_Width=Retrieve_Value(Stream_Video, StreamPos, Video_Sampled_Width).To_UTF8();
+        const string Sampled_Height=Retrieve_Value(Stream_Video, StreamPos, Video_Sampled_Height).To_UTF8();
+        auto Resize=[&](size_t Field, int8u Num, int8u Den)
+        {
+            const auto Value=Retrieve_Value(Stream_Video, StreamPos, Field).To_int64u();
+            if (Value && Num!=Den)
+                Fill(Stream_Video, StreamPos, Field, Value*Num/Den, 10, true);
+        };
+        for (const auto Field : {Video_Width, Video_Width_Original, Video_Width_CleanAperture, Video_Active_Width})
+            Resize(Field, Part.Width_Num, Part.Width_Den);
+        for (const auto Field : {Video_Height, Video_Height_Original, Video_Height_CleanAperture, Video_Active_Height})
+            Resize(Field, Part.Height_Num, Part.Height_Den);
+        if (!Sampled_Width.empty())
+            Fill(Stream_Video, StreamPos, Video_Sampled_Width, Sampled_Width, true);
+        if (!Sampled_Height.empty())
+            Fill(Stream_Video, StreamPos, Video_Sampled_Height, Sampled_Height, true);
+
+        //The display aspect ratio is the one of a view, which is stretched at display
+        const int Num=Part.Width_Den*Part.Height_Num;
+        const int Den=Part.Width_Num*Part.Height_Den;
+        if (Num!=Den)
+            for (const auto Field : {Video_PixelAspectRatio, Video_PixelAspectRatio_Original, Video_PixelAspectRatio_CleanAperture})
+            {
+                const auto Ratio=Ratio_Simplest(Retrieve_Value(Stream_Video, StreamPos, Field).To_UTF8());
+                if (Ratio>0)
+                    Fill(Stream_Video, StreamPos, Field, Ratio*Num/Den, 3, true);
+            }
+        return;
+    }
 }
 
 //---------------------------------------------------------------------------

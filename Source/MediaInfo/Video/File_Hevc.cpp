@@ -279,6 +279,7 @@ void File_Hevc::Streams_Fill()
         Fill(Stream_Video, 0, "ChromaSubsampling_Position", "Type "+std::to_string(chroma_sample_loc_type_bottom_field));
     }
     Streams_Fill_AmbientViewingEnvironment();
+    Streams_Fill_FramePacking();
 }
 
 //---------------------------------------------------------------------------
@@ -2603,6 +2604,7 @@ void File_Hevc::sei_message(int32u &seq_parameter_set_id)
         case   5 :   sei_message_user_data_unregistered(payloadSize); break;
         case   6 :   sei_message_recovery_point(); break;
         //case  32 :   sei_message_mainconcept(payloadSize); break;
+        case  45 :   sei_message_frame_packing_arrangement(); break;
         case 129 :   sei_message_active_parameter_sets(); break;
         case 132 :   sei_message_decoded_picture_hash(payloadSize); break;
         case 136 :   sei_time_code(); break;

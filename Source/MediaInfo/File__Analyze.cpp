@@ -699,6 +699,7 @@ File__Analyze::File__Analyze ()
     IsSub=false;
     StreamSource=IsContainer;
     StreamSource_IsShared=false;
+    Dimensions_AreDisplayed=false;
 
     //In
     Sub_Level=0;
