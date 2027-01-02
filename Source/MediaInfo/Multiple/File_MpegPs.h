@@ -335,7 +335,7 @@ private :
     File__Analyze* ChooseParser_AAC();
     File__Analyze* ChooseParser_PCM();
     File__Analyze* ChooseParser_SmpteSt0302();
-    File__Analyze* ChooseParser_RLE();
+    File__Analyze* ChooseParser_RLE(const char* Format="RLE");
     File__Analyze* ChooseParser_AribStdB24B37(bool HasCcis=false);
     File__Analyze* ChooseParser_DvbSubtitle();
     File__Analyze* ChooseParser_PGS();

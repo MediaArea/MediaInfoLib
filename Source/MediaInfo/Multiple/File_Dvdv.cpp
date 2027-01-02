@@ -188,7 +188,7 @@ static const char*  IFO_Language_MoreA[]=
 
 static const char*  IFO_Format_T[]=
 {
-    "RLE",
+    "VobSub",
     "",
     "",
     "",

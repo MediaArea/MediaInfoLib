@@ -150,7 +150,7 @@ FFmpeg;Format;wma*;WMA
 # Text
 FFmpeg;Format;arib_caption;ARIB STD B24/B37
 FFmpeg;Format;dvb_teletext;Teletext*
-FFmpeg;Format;dvd_subtitle;VobSub|RLE
+FFmpeg;Format;dvd_subtitle;VobSub
 FFmpeg;Format;hdmv_pgs_subtitle;PGS
 FFmpeg;Format;mov_text;Timed Text
 FFmpeg;Format;subrip;SubRip|UTF-8

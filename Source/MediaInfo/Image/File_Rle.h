@@ -29,6 +29,9 @@ namespace MediaInfoLib
 class File_Rle : public File__Analyze
 {
 public :
+    //In
+    const char* Format;
+
     File_Rle();
 
 private :
