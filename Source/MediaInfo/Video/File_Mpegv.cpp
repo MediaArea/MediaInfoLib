@@ -2755,11 +2755,7 @@ bool File_Mpegv::Demux_UnpacketizeContainer_Test()
                         Demux_Offset--;
                 }
                 if (Demux_Offset+4>Buffer_Size)
-                {
-                    if (Config->IsFinishing)
-                        Demux_Offset=Buffer_Size;
                     break;
-                }
 
                 if (Demux_IntermediateItemFound)
                 {
@@ -2787,10 +2783,9 @@ bool File_Mpegv::Demux_UnpacketizeContainer_Test()
 
             if (Demux_Offset+4>Buffer_Size)
             {
-                if (FrameIsAlwaysComplete)
-                    Demux_Offset=Buffer_Size; //We are sure that the next bytes are a start
-                else if (!Config->IsFinishing)
+                if (!FrameIsAlwaysComplete && !Config->IsFinishing)
                     return false; //No complete frame
+                Demux_Offset=Buffer_Size; //We are sure that the next bytes are a start
             }
         }
 

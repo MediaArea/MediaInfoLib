@@ -857,11 +857,7 @@ bool File_Hevc::Demux_UnpacketizeContainer_Test()
                 }
 
                 if (Demux_Offset+6>Buffer_Size)
-                {
-                    if (Config->IsFinishing)
-                        Demux_Offset=Buffer_Size;
                     break;
-                }
 
                 zero_byte=Buffer[Demux_Offset+2]==0x00;
                 int8u nal_unit_type=Buffer[Demux_Offset+(zero_byte?4:3)]>>1;
@@ -918,8 +914,12 @@ bool File_Hevc::Demux_UnpacketizeContainer_Test()
                 Demux_Offset++;
             }
 
-            if (Demux_Offset+6>Buffer_Size && !FrameIsAlwaysComplete && !Config->IsFinishing)
-                return false; //No complete frame
+            if (Demux_Offset+6>Buffer_Size)
+            {
+                if (!FrameIsAlwaysComplete && !Config->IsFinishing)
+                    return false; //No complete frame
+                Demux_Offset=Buffer_Size; //We are sure that the next bytes are a start
+            }
 
             if (Demux_Offset && Buffer[Demux_Offset-1]==0x00)
                 Demux_Offset--;

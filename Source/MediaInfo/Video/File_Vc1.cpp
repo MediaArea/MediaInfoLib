@@ -554,8 +554,12 @@ bool File_Vc1::Demux_UnpacketizeContainer_Test()
             Demux_Offset++;
         }
 
-        if (Demux_Offset+4>Buffer_Size && !Config->IsFinishing)
-            return false; //No complete frame
+        if (Demux_Offset+4>Buffer_Size)
+        {
+            if (!Config->IsFinishing)
+                return false; //No complete frame
+            Demux_Offset=Buffer_Size;
+        }
 
         if (!Status[IsAccepted])
         {
