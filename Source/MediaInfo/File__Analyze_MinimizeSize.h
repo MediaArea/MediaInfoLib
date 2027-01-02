@@ -1542,6 +1542,7 @@ public :
     void Streams_Finish_HumanReadable();
 
 protected :
+    void Streams_Finish_MultiView(size_t StreamPos);
     void Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPos);
     void Streams_Finish_StreamOnly();
     void Streams_Finish_StreamOnly(stream_t StreamKid, size_t StreamPos);
