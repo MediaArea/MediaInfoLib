@@ -6669,7 +6669,7 @@ void File_Mpeg4::moov_trak_edts_elst()
     }
 
     //Unknown duration of the track, e.g. if the edits are repeated without limit (animated images)
-    if (Stream.tkhd_Duration==(int64u)-1 && !Stream.edts.empty())
+    if ((!Stream.tkhd_Duration || Stream.tkhd_Duration==(int64u)-1) && !Stream.edts.empty())
     {
         Stream.tkhd_Duration=0;
         for (const auto& edts : Stream.edts)
@@ -7009,7 +7009,7 @@ void File_Mpeg4::moov_trak_mdia_mdhd()
         Streams[moov_trak_tkhd_TrackID].mdhd_TimeScale=TimeScale;
 
         //Coherency tests
-        if (Streams[moov_trak_tkhd_TrackID].tkhd_Duration!=(int64u)-1 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*1.01>=Duration*0.99 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*0.99<=Duration*1.01 && TimeScale && moov_mvhd_TimeScale!=TimeScale && moov_mvhd_TimeScale)
+        if (Streams[moov_trak_tkhd_TrackID].tkhd_Duration && Streams[moov_trak_tkhd_TrackID].tkhd_Duration!=(int64u)-1 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*1.01>=Duration*0.99 && Streams[moov_trak_tkhd_TrackID].tkhd_Duration*0.99<=Duration*1.01 && TimeScale && moov_mvhd_TimeScale!=TimeScale && moov_mvhd_TimeScale)
         {
             float64 Ratio=((float64)TimeScale)/((float64)moov_mvhd_TimeScale);
             Streams[moov_trak_tkhd_TrackID].tkhd_Duration=float64_int64s(Streams[moov_trak_tkhd_TrackID].tkhd_Duration/Ratio);
@@ -8209,6 +8209,16 @@ void File_Mpeg4::moov_trak_mdia_minf_stbl_stsd_tmcd()
 
         //Filling
         Streams[moov_trak_tkhd_TrackID].TimeCode=tc;
+
+        //Unknown duration of the track, the one of the media if it is known
+        auto& Stream=Streams[moov_trak_tkhd_TrackID];
+        if (!Stream.tkhd_Duration || Stream.tkhd_Duration==(int64u)-1)
+        {
+            const bool IsKnown=Stream.mdhd_TimeScale && Stream.mdhd_Duration!=(int32u)-1 && Stream.mdhd_Duration!=(int64u)-1;
+            Stream.tkhd_Duration=IsKnown?float64_int64s(((float64)Stream.mdhd_Duration)/Stream.mdhd_TimeScale*moov_mvhd_TimeScale):0;
+        }
+        if (Stream.tkhd_Duration && moov_mvhd_TimeScale && Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Duration"))
+            Fill(StreamKind_Last, StreamPos_Last, "Duration", (Variant(Stream.tkhd_Duration)*1000/moov_mvhd_TimeScale).WithDecimals(0));
 
         //Preparing TimeCode parser
         File_Mpeg4_TimeCode* Parser=new File_Mpeg4_TimeCode;
@@ -12724,7 +12734,7 @@ void File_Mpeg4::moov_trak_tkhd()
         }
         Streams[moov_trak_tkhd_TrackID].IsEnabled = Enabled;
         if (Alternate_Group) Fill(StreamKind_Last, StreamPos_Last, "AlternateGroup", Alternate_Group);
-        if (moov_mvhd_TimeScale && Duration!=((Version==0)?(int32u)-1:(int64u)-1))
+        if (moov_mvhd_TimeScale && Duration && Duration!=((Version==0)?(int32u)-1:(int64u)-1))
             Fill(StreamKind_Last, StreamPos_Last, "Duration", (Variant(Duration)*1000/moov_mvhd_TimeScale).WithDecimals(0));
         if (!Date_Created.empty())
         {
@@ -12739,7 +12749,7 @@ void File_Mpeg4::moov_trak_tkhd()
             Fill(StreamKind_Last, StreamPos_Last, "Tagged_Date", Date_Modified);
         }
         Fill(StreamKind_Last, StreamPos_Last, General_ID, moov_trak_tkhd_TrackID, 10, true);
-        Streams[moov_trak_tkhd_TrackID].tkhd_Duration=!Version && Duration==(int32u)-1?(int64u)-1:Duration; //-1 is for an unknown duration
+        Streams[moov_trak_tkhd_TrackID].tkhd_Duration=!Version && Duration==(int32u)-1?(int64u)-1:Duration; //0 or -1 is for an unknown duration
         //Scales of the stored width and height (without the sign of a mirrored picture) by the matrices of the track and of the movie
         float32 Scale_Width=std::sqrt(std::pow(a*moov_mvhd_Scale_Width, 2)+std::pow(b*moov_mvhd_Scale_Height, 2));
         const float32 Scale_Height=std::sqrt(std::pow(c*moov_mvhd_Scale_Width, 2)+std::pow(d*moov_mvhd_Scale_Height, 2));
