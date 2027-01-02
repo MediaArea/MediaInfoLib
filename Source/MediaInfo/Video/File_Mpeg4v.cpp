@@ -761,8 +761,12 @@ bool File_Mpeg4v::Demux_UnpacketizeContainer_Test()
             Demux_Offset++;
         }
 
-        if (Demux_Offset+4>Buffer_Size && !Config->IsFinishing)
-            return false; //No complete frame
+        if (Demux_Offset+4>Buffer_Size)
+        {
+            if (!Config->IsFinishing)
+                return false; //No complete frame
+            Demux_Offset=Buffer_Size;
+        }
 
         bool MustDemux=Status[IsAccepted] || video_object_layer_start_IsParsed;
         if (!MustDemux)
