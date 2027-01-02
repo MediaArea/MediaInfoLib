@@ -2434,7 +2434,7 @@ void File_Exif::Data_Parse()
                 const auto ImageOffset = Infos_Thumbnail.find(IFD0::JPEGInterchangeFormat);
                 if (ImageOffset != Infos_Thumbnail.end() && ImageOffset->second.size() == 1) {
                     int32u IFD_Offset = Variant(ImageOffset->second.at(0)).To_int32u();
-                    GoToNext(IFD_Offset);
+                    GoToImage(IFD_Offset);
                     currentIFD = Kind_ParsingThumbnail;
                     return;
                 }
@@ -2449,7 +2449,7 @@ void File_Exif::Data_Parse()
                 const auto ImageOffset = Infos_Thumbnail.find(IFD0::JPEGInterchangeFormat);
                 if (ImageOffset != Infos_Thumbnail.end() && ImageOffset->second.size() == 1) {
                     int32u IFD_Offset = Variant(ImageOffset->second.at(0)).To_int32u();
-                    GoToNext(IFD_Offset);
+                    GoToImage(IFD_Offset);
                     currentIFD = Kind_ParsingNikonPreview;
                     return;
                 }
@@ -2813,7 +2813,9 @@ void File_Exif::Get_IFDOffset(int8u KindOfIFD, bool Is64Bit)
         Trusted_IsNot("MPF IFD after the MP Attribute IFD");
         IFDOffset = 0;
     }
-    if (KindOfIFD != (int8u)-1 && IFDOffset)
+    if (KindOfIFD == Kind_IFD1 && IFDOffset)
+        IFD_Offsets[IFDOffset] = KindOfIFD; // Also if the offset is already used, e.g. empty GPS IFD having the offset of the thumbnail IFD
+    else if (KindOfIFD != (int8u)-1 && IFDOffset)
         IFD_Offsets.insert({ IFDOffset, KindOfIFD }); // First kind if the offset is already used, e.g. GPS also used for Interoperability by Windows Phone 7
 }
 
@@ -3209,6 +3211,20 @@ void File_Exif::GoToNext(int64u GoTo_)
         Element_Offset -= Element_Size;
         Element_Size = 0;
     }
+}
+
+//---------------------------------------------------------------------------
+void File_Exif::GoToImage(int64u GoTo_)
+{
+    if (IsSub) {
+        const auto IsImage = [&](size_t Pos) { return Pos <= Buffer_Size && Buffer_Size - Pos >= 3 && Buffer[Pos] == 0xFF && Buffer[Pos + 1] == 0xD8 && Buffer[Pos + 2] == 0xFF; };
+        const auto End = Buffer_Offset + (size_t)Element_Size;
+        if (GoTo_ + OffsetFromContainer < End && !IsImage((size_t)GoTo_ + OffsetFromContainer) && IsImage(End)) {
+            Element_Offset = Element_Size; // The image begins after the last value, its offset is wrong
+            return;
+        }
+    }
+    GoToNext(GoTo_);
 }
 
 } //NameSpace

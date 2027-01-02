@@ -215,6 +215,8 @@ void File_Aptx100::FileHeader_Parse()
     }
     if (Zero_4C)
         IsNok=true;
+    if (!Language.empty() && std::none_of(Language.begin(), Language.end(), [](char Value) {return (Value>='0' && Value<='9') || (Value>='A' && Value<='Z') || (Value>='a' && Value<='z');}))
+        IsNok=true; //Random content
     if (Start_FF>99 || Start_SS>59 || Start_MM>59 || Start_HH>23)
         IsNok=true;
     if (End_FF>99 || End_SS>59 || End_MM>59 || End_HH>23)
