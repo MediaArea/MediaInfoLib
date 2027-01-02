@@ -2971,6 +2971,10 @@ void File__Analyze::Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPo
         size_t Height;
         size_t Width_Original;
         size_t Height_Original;
+        size_t Sampled_Width;
+        size_t Sampled_Height;
+        size_t Stored_Width;
+        size_t Stored_Height;
         size_t Width_Offset;
         size_t Height_Offset;
         size_t Swapped[4][2]; // Other width and height pairs
@@ -2978,7 +2982,7 @@ void File__Analyze::Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPo
     };
     static const rotation_fields Fields_Video=
     {
-        Video_Rotation, Video_Width, Video_Height, Video_Width_Original, Video_Height_Original, Video_Width_Offset, Video_Height_Offset,
+        Video_Rotation, Video_Width, Video_Height, Video_Width_Original, Video_Height_Original, Video_Sampled_Width, Video_Sampled_Height, Video_Stored_Width, Video_Stored_Height, Video_Width_Offset, Video_Height_Offset,
         {
             {Video_Width_CleanAperture, Video_Height_CleanAperture},
             {Video_Stored_Width, Video_Stored_Height},
@@ -2992,7 +2996,7 @@ void File__Analyze::Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPo
     };
     static const rotation_fields Fields_Image=
     {
-        Image_Rotation, Image_Width, Image_Height, Image_Width_Original, Image_Height_Original, Image_Width_Offset, Image_Height_Offset,
+        Image_Rotation, Image_Width, Image_Height, Image_Width_Original, Image_Height_Original, NoField, NoField, NoField, NoField, Image_Width_Offset, Image_Height_Offset,
         {
             {Image_Active_Width, Image_Active_Height},
             {NoField, NoField},
@@ -3032,10 +3036,18 @@ void File__Analyze::Streams_Finish_Rotation(stream_t StreamKind, size_t StreamPo
     {
         auto Width=Retrieve_Value(StreamKind, StreamPos, Fields.Width).To_int64s();
         auto Height=Retrieve_Value(StreamKind, StreamPos, Fields.Height).To_int64s();
-        const Variant Width_Original_S=Retrieve_Value(StreamKind, StreamPos, Fields.Width_Original);
-        const Variant Height_Original_S=Retrieve_Value(StreamKind, StreamPos, Fields.Height_Original);
-        auto Width_Original=Width_Original_S.empty()?Width:Width_Original_S.To_int64s();
-        auto Height_Original=Height_Original_S.empty()?Height:Height_Original_S.To_int64s();
+        auto Size_BeforeCrop=[&](size_t Field_Original, size_t Field_Sampled, size_t Field_Stored, int64s Size)
+        {
+            for (const auto Field : {Field_Original, Field_Sampled, Field_Stored})
+            {
+                const Variant Value=Retrieve_Value(StreamKind, StreamPos, Field);
+                if (!Value.empty())
+                    return Value.To_int64s();
+            }
+            return Size;
+        };
+        auto Width_Original=Size_BeforeCrop(Fields.Width_Original, Fields.Sampled_Width, Fields.Stored_Width, Width);
+        auto Height_Original=Size_BeforeCrop(Fields.Height_Original, Fields.Sampled_Height, Fields.Stored_Height, Height);
         auto Left=Width_Offset.To_int64s();
         auto Top=Height_Offset.To_int64s();
         auto Left_New=Rotation>0?(Height_Original-Top-Height):Top;

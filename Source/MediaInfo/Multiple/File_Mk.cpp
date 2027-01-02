@@ -959,6 +959,13 @@ static float64 Mk_FrameRate_FromDefaultDuration(int64u DefaultDuration)
 }
 
 //---------------------------------------------------------------------------
+// A crop bigger than the picture is invalid and ignored
+static int64u Mk_Size_Cropped(int64u Size, int64u Crop_Begin, int64u Crop_End)
+{
+    return Crop_Begin<Size && Crop_End<Size-Crop_Begin?(Size-Crop_Begin-Crop_End):Size;
+}
+
+//---------------------------------------------------------------------------
 void File_Mk::Streams_Finish()
 {
     Segment_Tags_Tag_Targets_Remap();
@@ -1276,14 +1283,22 @@ void File_Mk::Streams_Finish()
 
         if (Temp->second.DisplayAspectRatio!=0)
         {
+            //Crop, the default values of DisplayWidth and DisplayHeight are the sizes after crop
+            const auto PixelWidth=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int64u();
+            const auto PixelHeight=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int64u();
+            const auto Width=Mk_Size_Cropped(PixelWidth, Temp->second.PixelCropLeft, Temp->second.PixelCropRight);
+            const auto Height=Mk_Size_Cropped(PixelHeight, Temp->second.PixelCropTop, Temp->second.PixelCropBottom);
+            if (!Temp->second.DisplayWidth_IsSet && Width!=PixelWidth)
+                Temp->second.DisplayAspectRatio*=((float32)Width)/PixelWidth;
+            if (!Temp->second.DisplayHeight_IsSet && Height!=PixelHeight)
+                Temp->second.DisplayAspectRatio*=((float32)PixelHeight)/Height;
+
             //Corrections
             if (Temp->second.DisplayAspectRatio>=1.777 && Temp->second.DisplayAspectRatio<=1.778)
                 Temp->second.DisplayAspectRatio=((float32)16)/9;
             if (Temp->second.DisplayAspectRatio>=1.333 && Temp->second.DisplayAspectRatio<=1.334)
                 Temp->second.DisplayAspectRatio=((float32)4)/3;
             Fill(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio, Temp->second.DisplayAspectRatio, 3, true);
-            int64u Width=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width);
-            int64u Height=Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height);
             if (Width)
                 Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Temp->second.DisplayAspectRatio*Height/Width, 3, true);
         }
@@ -1647,19 +1662,43 @@ void File_Mk::Streams_Finish()
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Num);
                 Clear(Stream_Video, StreamPos_Last, Video_FrameRate_Den);
             }
+        }
 
-            //Crop
-            if (Temp->second.PixelCropLeft || Temp->second.PixelCropRight)
+        //Crop
+        if (StreamKind_Last==Stream_Video)
+        {
+            auto Crop=[&](size_t Field, size_t Field_Original, size_t Field_Stored, size_t Field_Offset, int64u Crop_Begin, int64u Crop_End)
             {
-                Fill(Stream_Video, StreamPos_Last, Video_Width_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width), true);
-                Fill(Stream_Video, StreamPos_Last, Video_Width, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Width).To_int64u()-Temp->second.PixelCropLeft-Temp->second.PixelCropRight, 10, true);
-                Fill(Stream_Video, StreamPos_Last, Video_Width_Offset, Temp->second.PixelCropLeft, 10, true);
-            }
-            if (Temp->second.PixelCropTop || Temp->second.PixelCropBottom)
+                const auto PixelSize=Retrieve_Value(Stream_Video, StreamPos_Last, Field).To_int64u();
+                const auto Size=Mk_Size_Cropped(PixelSize, Crop_Begin, Crop_End);
+                if (Size==PixelSize)
+                    return false;
+                if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Field_Stored)) //The size stored in the video stream (e.g. multiple of 16) has the priority
+                    Fill(Stream_Video, StreamPos_Last, Field_Stored, PixelSize);
+                Fill(Stream_Video, StreamPos_Last, Field, Size, 10, true);
+                Fill(Stream_Video, StreamPos_Last, Field_Offset, Crop_Begin, 10, true);
+                if (Retrieve_Value(Stream_Video, StreamPos_Last, Field_Original).To_int64u()==Size)
+                    Clear(Stream_Video, StreamPos_Last, Field_Original); //Same crop in the video stream
+                return true;
+            };
+            const bool Width_IsCropped=Crop(Video_Width, Video_Width_Original, Video_Stored_Width, Video_Width_Offset, Temp->second.PixelCropLeft, Temp->second.PixelCropRight);
+            const bool Height_IsCropped=Crop(Video_Height, Video_Height_Original, Video_Stored_Height, Video_Height_Offset, Temp->second.PixelCropTop, Temp->second.PixelCropBottom);
+            if (Width_IsCropped || Height_IsCropped)
             {
-                Fill(Stream_Video, StreamPos_Last, Video_Height_Original, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height), true);
-                Fill(Stream_Video, StreamPos_Last, Video_Height, Retrieve_Value(Stream_Video, StreamPos_Last, Video_Height).To_int64u()-Temp->second.PixelCropTop-Temp->second.PixelCropBottom, 10, true);
-                Fill(Stream_Video, StreamPos_Last, Video_Height_Offset, Temp->second.PixelCropTop, 10, true);
+                //The display aspect ratio of the video stream is the one before crop
+                if (Temp->second.DisplayAspectRatio)
+                {
+                    if (Retrieve_IsEmpty(Stream_Video, StreamPos_Last, Video_PixelAspectRatio_Original))
+                    {
+                        Clear(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio_Original);
+                        Clear(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio_Original_String);
+                    }
+                }
+                else
+                {
+                    Clear(Stream_Video, StreamPos_Last, Video_DisplayAspectRatio);
+                    Fill(Stream_Video, StreamPos_Last, Video_PixelAspectRatio, Retrieve_Value(Stream_Video, StreamPos_Last, Video_PixelAspectRatio), true); //Also computes the display aspect ratio
+                }
             }
         }
 
@@ -5551,6 +5590,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_DisplayHeight()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         TrackVideoDisplayHeight=UInteger;
+        Stream[TrackNumber].DisplayHeight_IsSet=UInteger?true:false;
         if (TrackNumber!=(int64u)-1 && TrackVideoDisplayWidth && TrackVideoDisplayHeight)
             Stream[TrackNumber].DisplayAspectRatio=((float)TrackVideoDisplayWidth)/(float)TrackVideoDisplayHeight;
     FILLING_END();
@@ -5567,6 +5607,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_DisplayWidth()
         if (Segment_Info_Count>1)
             return; //First element has the priority
         TrackVideoDisplayWidth=UInteger;
+        Stream[TrackNumber].DisplayWidth_IsSet=UInteger?true:false;
         if (TrackNumber!=(int64u)-1 && TrackVideoDisplayWidth && TrackVideoDisplayHeight)
             Stream[TrackNumber].DisplayAspectRatio=((float)TrackVideoDisplayWidth)/(float)TrackVideoDisplayHeight;
     FILLING_END();
@@ -5770,7 +5811,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_PixelHeight()
             return; //First element has the priority
         Fill(Stream_Video, StreamPos_Last, Video_Height, UInteger, 10, true);
         if (!TrackVideoDisplayHeight)
-            TrackVideoDisplayHeight=UInteger; //Default value of DisplayHeight is PixelHeight
+            TrackVideoDisplayHeight=UInteger; //Default value of DisplayHeight is PixelHeight, the crop is taken into account later
 
         //In case CodecID was defined before this item, some decoders are not initialized with the correct values, filling it now
         #if defined(MEDIAINFO_FFV1_YES)
@@ -5800,7 +5841,7 @@ void File_Mk::Segment_Tracks_TrackEntry_Video_PixelWidth()
             return; //First element has the priority
         Fill(Stream_Video, StreamPos_Last, Video_Width, UInteger, 10, true);
         if (!TrackVideoDisplayWidth)
-            TrackVideoDisplayWidth=UInteger; //Default value of DisplayWidth is PixelWidth
+            TrackVideoDisplayWidth=UInteger; //Default value of DisplayWidth is PixelWidth, the crop is taken into account later
 
         //In case CodecID was defined before this item, some decoders are not initialized with the correct values, filling it now
         #if defined(MEDIAINFO_FFV1_YES)
