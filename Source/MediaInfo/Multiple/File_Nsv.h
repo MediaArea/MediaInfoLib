@@ -53,6 +53,7 @@ private :
 
     //Elements
     Private* P;
+    int8u SyncFrame_NotTrusted[13]{}; //Formats, sizes and frame rate of the last sync frame which is not trusted
 };
 
 

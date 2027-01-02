@@ -241,6 +241,9 @@ void File_Apv::Read_Buffer_OutOfBand()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+static const size_t Apv_FrameHeader_MaxSize = 1879; // With 4 quantization matrices and the sizes of 400 tiles
+
+//---------------------------------------------------------------------------
 void File_Apv::Header_Parse()
 {
     //Parsing
@@ -361,6 +364,11 @@ void File_Apv::Data_Parse()
 //---------------------------------------------------------------------------
 void File_Apv::frame()
 {
+    if (Element_Size < Apv_FrameHeader_MaxSize && !Element_IsComplete_Get() && File_Offset + Buffer_Size < File_Size) {
+        Element_WaitForMoreData();
+        return;
+    }
+
     frame_header();
 
     FILLING_BEGIN();

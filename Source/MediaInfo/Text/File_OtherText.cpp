@@ -34,7 +34,7 @@ namespace MediaInfoLib
 
 void File_OtherText::Read_Buffer_Continue()
 {
-    if (Buffer_Size<0x200)
+    if (Buffer_Size<0x200 || (!IsSub && Buffer_Size<0x2002 && File_Offset+Buffer_Size<File_Size)) //0x1000 UTF-16 characters after a BOM
     {
         Element_WaitForMoreData();
         return;

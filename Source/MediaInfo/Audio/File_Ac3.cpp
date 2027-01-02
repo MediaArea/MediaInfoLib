@@ -2278,11 +2278,24 @@ bool File_Ac3::Synchronize()
         HD_AccessUnit_Skipped=true;
     }
 
+    //Testing if the frame is in a SMPTE ST 337 data burst, such stream has its own parser
+    const auto IsInDataBurst=[&]() -> bool
+    {
+        return !IsSub && !Status[IsAccepted]
+            && ((Buffer_Offset>= 8 && (CC4(Buffer+Buffer_Offset- 8)==0xF8724E1F || CC4(Buffer+Buffer_Offset- 8)==0x72F81F4E)) //16-bit words, big or little endian
+             || (Buffer_Offset>=10 &&  CC5(Buffer+Buffer_Offset-10)==0x6F87254E1FLL)                                          //20-bit words, big endian
+             || (Buffer_Offset>=12 &&  CC6(Buffer+Buffer_Offset-12)==0x96F872A54E1FLL));                                      //24-bit words, big endian
+    };
+
     //Synchronizing
     while (Buffer_Offset+8<=Buffer_Size)
     {
         if (!FrameSynchPoint_Test())
+        {
+            if (IsInDataBurst())
+                Reject("AC-3"); //The bytes before the frame are not kept
             return false; //Need more data
+        }
         if (Synched)
             break;
         Buffer_Offset++;
@@ -2320,11 +2333,7 @@ bool File_Ac3::Synchronize()
         return false;
     }
 
-    //Testing if the frame is in a SMPTE ST 337 data burst, such stream has its own parser
-    if (!IsSub && !Status[IsAccepted]
-     && ((Buffer_Offset>= 8 && (CC4(Buffer+Buffer_Offset- 8)==0xF8724E1F || CC4(Buffer+Buffer_Offset- 8)==0x72F81F4E)) //16-bit words, big or little endian
-      || (Buffer_Offset>=10 &&  CC5(Buffer+Buffer_Offset-10)==0x6F87254E1FLL)                                          //20-bit words, big endian
-      || (Buffer_Offset>=12 &&  CC6(Buffer+Buffer_Offset-12)==0x96F872A54E1FLL)))                                      //24-bit words, big endian
+    if (IsInDataBurst())
     {
         delete[] Save_Buffer; Save_Buffer=NULL; //Byte swapped copy of a little endian frame
         Reject("AC-3");

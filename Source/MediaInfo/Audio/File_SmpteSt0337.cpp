@@ -1081,20 +1081,22 @@ void File_SmpteSt0337::Header_Parse()
     {
         Size*=BitDepth; Size/=Stream_Bits;
     }
+    int8u Padding=(int8u)(Size%BitDepth);
+    if (Padding)
+        Size+=BitDepth-Padding;
 
     // Coherency test
     if (!IsSub && !Status[IsAccepted] && File_Offset+Buffer_Size<File_Size)
     {
-        size_t Offset=Buffer_Offset+(size_t)(BitDepth*4/8+Size/8);
+        size_t Offset=Buffer_Offset+(size_t)(BitDepth*4/8+(Size+7)/8);
         while (Offset<Buffer_Size && Buffer[Offset]==0x00)
             Offset++;
+        Offset-=NullPadding_Size; // The first bytes of the next sync word may be null
         if (Offset+BitDepth/4>Buffer_Size)
         {
             Element_WaitForMoreData();
             return;
         }
-        Offset/=BitDepth/4;
-        Offset*=BitDepth/4;
         bool IsOK=true;
         for (int8u Pos=0; Pos<BitDepth/4; Pos++)
             if (Buffer[Buffer_Offset+Pos]!=Buffer[Offset+Pos])
@@ -1112,9 +1114,6 @@ void File_SmpteSt0337::Header_Parse()
     }
 
     // Filling
-    int8u Padding=(int8u)(Size%BitDepth);
-    if (Padding)
-        Size+=BitDepth-Padding;
     Header_Fill_Size(BitDepth*4/8+(Size+7)/8);
     Header_Fill_Code(0, "SMPTE ST 337");
 }
