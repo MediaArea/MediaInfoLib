@@ -12827,10 +12827,17 @@ void File_Mpeg4::moov_trak_tref_clcp()
 void File_Mpeg4::moov_trak_tref_dpnd()
 {
     Element_Name("MPEG-4 dependency");
+    int32u TrackID;
 
     //Parsing
     while (Element_Offset<Element_Size)
-        Skip_B4(                                                "track-ID");
+    {
+        Get_B4(TrackID,                                         "track-ID");
+        FILLING_BEGIN();
+            Streams[moov_trak_tkhd_TrackID].Infos_List["Depends on"].push_back(TrackID);
+            Streams[TrackID].Infos_List["Dependent"].push_back(moov_trak_tkhd_TrackID);
+        FILLING_END();
+    }
 }
 
 //---------------------------------------------------------------------------
