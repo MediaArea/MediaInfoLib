@@ -3256,6 +3256,8 @@ void File_Aac::raw_data_block(size_t BitsNotIncluded)
     {
         if (Data_BS_Remain()>BitsNotIncluded)
             Skip_BS(Data_BS_Remain()-BitsNotIncluded,           "raw_data_block");
+        if (Mode==Mode_ADTS && Frame_IsCut)
+            Trusted_IsNot("Not ending by END element"); //As when it is parsed
         return;
     }
 
