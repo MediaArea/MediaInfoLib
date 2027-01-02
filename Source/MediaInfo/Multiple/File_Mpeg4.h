@@ -371,6 +371,7 @@ private :
     void moov_trak_mdia_minf_stbl_stsh();
     void moov_trak_mdia_minf_stbl_stss();
     void moov_trak_mdia_minf_stbl_stsz();
+    void moov_trak_mdia_minf_stbl_stsz_PcmMultiplier(int32u Sample_Size, int32u Sample_Count);
     void moov_trak_mdia_minf_stbl_stts();
     void moov_trak_mdia_minf_stbl_subs();
     void moov_trak_mdia_minf_stbl_subs_Common();

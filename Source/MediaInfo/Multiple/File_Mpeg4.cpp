@@ -949,7 +949,12 @@ void File_Mpeg4::Streams_Finish()
                     //It is not known which frame is used
                 }
                 else if (Temp->second.stsz_Total.empty())
-                    Fill(StreamKind_Last, StreamPos_Last, "StreamSize", FrameCount*Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier/Temp->second.stsz_SamplesPerPacket);
+                {
+                    int64u Frame_Size=Temp->second.stsz_Sample_Size*Temp->second.stsz_Sample_Multiplier;
+                    if (Frame_Size==1 && StreamKind_Last==Stream_Audio)
+                        Frame_Size=std::max(Frame_Size, Temp->second.stsz_Sample_Count*Temp->second.stts_Min/Temp->second.stts_Duration); //stsz may have the count of bytes
+                    Fill(StreamKind_Last, StreamPos_Last, "StreamSize", FrameCount*Frame_Size/Temp->second.stsz_SamplesPerPacket);
+                }
                 else if (FrameCount<=Temp->second.stsz_Total.size())
                 {
                     int64u StreamSize=0;
