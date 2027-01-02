@@ -914,6 +914,26 @@ static void Mk_Value_Add(string& Item, const string& Value)
 }
 
 //---------------------------------------------------------------------------
+// Same with the list of the values already in Item, for a big count of values
+static void Mk_Value_Add(string& Item, std::set<string>& Present, const string& Value)
+{
+    if (Present.find(Value)!=Present.end())
+        return; // Already present
+    const string Separator(" / ");
+    for (size_t Pos=0;;)
+    {
+        const auto End=Value.find(Separator, Pos);
+        Present.insert(Value.substr(Pos, End==string::npos?End:(End-Pos)));
+        if (End==string::npos)
+            break;
+        Pos=End+Separator.size();
+    }
+    if (!Item.empty())
+        Item+=Separator;
+    Item+=Value;
+}
+
+//---------------------------------------------------------------------------
 // Language code for comparisons, ISO 639-1 if any (e.g. "eng" and "en" are the same)
 static string Mk_Language_Normalized(const string& Language)
 {
@@ -978,7 +998,7 @@ void File_Mk::Streams_Finish()
                 if ((Tag->first!="Encoded_Library" || Retrieve_Value(Stream_General, 0, "Encoded_Library")!=Tag->second) // Avoid repetition if Info block is same as tags
                  && (Tag->first!="Encoded_Date" || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Encoded_Date")!=Tag->second)
                  && (Tag->first!="Title" || Retrieve_Value(StreamKind_Last, StreamPos_Last, "Title")!=Tag->second))
-                    Fill(Stream_General, 0, Tag->first.c_str(), Tag->second);
+                    Segment_Tags_Tag_Item_Fill(Stream_General, 0, Tag->first, Tag->second);
         }
 
     //With a collection, the generic code considers that the title is not the one of a movie, only true for formats storing the name of a series there
@@ -1269,7 +1289,7 @@ void File_Mk::Streams_Finish()
                         }
                     }
                     if (Tag->first!="BPS" && (Tag->first!="Language" || Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, "Language"))) // Prioritize Tracks block over tags
-                        Fill(StreamKind_Last, StreamPos_Last, Tag->first.c_str(), Tag->second);
+                        Segment_Tags_Tag_Item_Fill(StreamKind_Last, StreamPos_Last, Tag->first, Tag->second);
                 }
             }
         }
@@ -4272,12 +4292,12 @@ void File_Mk::Segment_Tags()
 void File_Mk::Segment_Tags_Tag()
 {
     //Init
-    if (Segment_Tags_Tag_List.empty() || !Segment_Tags_Tag_List.back().Items.empty())
+    if (Segment_Tags_Tag_List.empty() || !Segment_Tags_Tag_List.back().Items.empty() || !Segment_Tags_Tag_List.back().Titles.empty())
         Segment_Tags_Tag_List.emplace_back();
     else
         Segment_Tags_Tag_List.back()=tag(); // The previous Tag element has no tag
     Segment_Tags_Tag_SimpleTag_TagString_Value.clear();
-    Segment_Tags_Tag_SimpleTag_Title_Pos=(size_t)-1;
+    Segment_Tags_Tag_SimpleTags.clear();
 }
 
 //---------------------------------------------------------------------------
@@ -4287,11 +4307,7 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_TagLanguage()
     string Data=String_Get();
 
     FILLING_BEGIN();
-        if (Element_Level!=5 || Segment_Tags_Tag_SimpleTag_HasLanguageBCP47) //5 is the first level of a tag, TagLanguageBCP47 has the priority
-            return;
-        Segment_Tags_Tag_SimpleTag_Language=Data;
-        if (!Segment_Tags_Tag_List.empty() && Segment_Tags_Tag_SimpleTag_Title_Pos<Segment_Tags_Tag_List.back().Titles.size())
-            Segment_Tags_Tag_List.back().Titles[Segment_Tags_Tag_SimpleTag_Title_Pos].Language=Data;
+        Segment_Tags_Tag_SimpleTag_Language_Set(Data, false);
     FILLING_END();
 }
 
@@ -4302,25 +4318,32 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_TagLanguageIETF()
     string Data=String_Get();
 
     FILLING_BEGIN();
-        if (Element_Level!=5 || Data.empty()) //5 is the first level of a tag
-            return;
-        Segment_Tags_Tag_SimpleTag_HasLanguageBCP47=true;
-        Segment_Tags_Tag_SimpleTag_Language=Data;
-        if (!Segment_Tags_Tag_List.empty() && Segment_Tags_Tag_SimpleTag_Title_Pos<Segment_Tags_Tag_List.back().Titles.size())
-            Segment_Tags_Tag_List.back().Titles[Segment_Tags_Tag_SimpleTag_Title_Pos].Language=Data;
+        if (!Data.empty())
+            Segment_Tags_Tag_SimpleTag_Language_Set(Data, true);
     FILLING_END();
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Segment_Tags_Tag_SimpleTag_Language_Set(const string& Language, bool IsBCP47)
+{
+    if (Segment_Tags_Tag_List.empty())
+        return;
+    auto& SimpleTag=Segment_Tags_Tag_SimpleTags[Element_Level-5]; //5 is the first level of a tag
+    if (SimpleTag.HasLanguageBCP47 && !IsBCP47)
+        return; //TagLanguageBCP47 has the priority
+
+    SimpleTag.HasLanguageBCP47=IsBCP47;
+    SimpleTag.Language=Language;
+    if (SimpleTag.Values && SimpleTag.Pos<SimpleTag.Values->size())
+        (*SimpleTag.Values)[SimpleTag.Pos].Language=Language;
 }
 
 //---------------------------------------------------------------------------
 void File_Mk::Segment_Tags_Tag_SimpleTag()
 {
     Segment_Tag_SimpleTag_TagNames.resize(Element_Level - 4); //4 is the first level of a tag main element
-    if (Segment_Tag_SimpleTag_TagNames.empty())
-    {
-        Segment_Tags_Tag_SimpleTag_Language.clear();
-        Segment_Tags_Tag_SimpleTag_HasLanguageBCP47=false;
-        Segment_Tags_Tag_SimpleTag_Title_Pos=(size_t)-1;
-    }
+    Segment_Tags_Tag_SimpleTags.resize(Element_Level - 4);
+    Segment_Tags_Tag_SimpleTags.emplace_back();
 }
 
 //---------------------------------------------------------------------------
@@ -4348,14 +4371,20 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_Assign()
     if (Segment_Tag_SimpleTag_TagNames.empty() || Segment_Tags_Tag_SimpleTag_TagString_Value.empty() || Segment_Tags_Tag_List.empty())
         return;
     auto& Items=Segment_Tags_Tag_List.back().Items;
+    auto& SimpleTag=Segment_Tags_Tag_SimpleTags[Element_Level-5]; //5 is the first level of a tag
     auto TagString=std::move(Segment_Tags_Tag_SimpleTag_TagString_Value);
+    const auto Value_Add=[&](tag::values& Values)
+    {
+        SimpleTag.Values=&Values;
+        SimpleTag.Pos=Values.size();
+        Values.push_back({ SimpleTag.Language, TagString });
+    };
     if (Segment_Tag_SimpleTag_TagNames.size()==1 && Segment_Tag_SimpleTag_TagNames[0]=="TITLE")
     {
-        auto& Titles=Segment_Tags_Tag_List.back().Titles;
-        Segment_Tags_Tag_SimpleTag_Title_Pos=Titles.size();
-        Titles.push_back({ Segment_Tags_Tag_SimpleTag_Language, TagString });
+        Value_Add(Segment_Tags_Tag_List.back().Titles);
+        return;
     }
-    if (Segment_Tag_SimpleTag_TagNames.size()==1 && Segment_Tag_SimpleTag_TagNames[0]=="DURATION" && Mk_Language_Normalized(Segment_Tags_Tag_SimpleTag_Language)=="und")
+    if (Segment_Tag_SimpleTag_TagNames.size()==1 && Segment_Tag_SimpleTag_TagNames[0]=="DURATION" && Mk_Language_Normalized(SimpleTag.Language)=="und")
         Segment_Tags_Tag_List.back().Duration_Und=TagString;
     if (Segment_Tag_SimpleTag_TagNames[0]=="AERMS_OF_USE") Segment_Tag_SimpleTag_TagNames[0]="TermsOfUse"; //Typo in the source file
     if (Segment_Tag_SimpleTag_TagNames[0]=="ARTIST") Segment_Tag_SimpleTag_TagNames[0]="Performer";
@@ -4403,7 +4432,7 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_Assign()
         else
         {
             Segment_Tag_SimpleTag_TagNames[0]="TimeCode_FirstFrame";
-            Items["TimeCode_Source"]="Matroska tags";
+            Items["TimeCode_Source"]={ { string(), "Matroska tags" } };
         }
     }
     if (Segment_Tag_SimpleTag_TagNames[0]=="TITLE") Segment_Tag_SimpleTag_TagNames[0]="Title";
@@ -4427,7 +4456,7 @@ void File_Mk::Segment_Tags_Tag_SimpleTag_Assign()
     }
 
     if (!TagName.empty())
-        Mk_Value_Add(Items[TagName], TagString);
+        Value_Add(Items[TagName]);
 }
 
 //---------------------------------------------------------------------------
@@ -4440,6 +4469,74 @@ void File_Mk::Segment_Tags_Tag_Targets()
     Segment_Tags_Tag_List.back().TagEditionUIDs.clear();
     Segment_Tags_Tag_List.back().TagChapterUIDs.clear();
     Segment_Tags_Tag_List.back().TagAttachmentUIDs.clear();
+}
+
+//---------------------------------------------------------------------------
+// Statistics (read by Streams_Finish()), dates, time codes, encoder...
+static bool Mk_Tag_IsTechnical(const string& Name)
+{
+    static const char* const Prefixes[]={ "BPS", "DURATION", "Encoded_Library", "Language", "NUMBER_OF_", "SOURCE_ID", "TimeCode_", "Track/Position", "_STATISTICS_" };
+    for (const auto Prefix : Prefixes)
+        if (!Name.rfind(Prefix, 0))
+            return true;
+    return Name.find("_Date")!=string::npos;
+}
+
+//---------------------------------------------------------------------------
+// Values of a tag, with their language if it is a text with different values in different languages (e.g. "fr:Bonjour / en:Hello")
+string File_Mk::Segment_Tags_Tag_Values_Join(const string& Name, const tag::values& Values)
+{
+    bool HasOtherLanguage=false, HasOtherValue=false;
+    for (const auto& Value : Values)
+    {
+        if (Mk_Language_Normalized(Value.Language)!=Mk_Language_Normalized(Values.front().Language))
+            HasOtherLanguage=true;
+        if (Value.Value!=Values.front().Value)
+            HasOtherValue=true;
+    }
+
+    string ToReturn;
+    std::set<string> ToReturn_Present;
+    if (!HasOtherLanguage || !HasOtherValue || Mk_Tag_IsTechnical(Name))
+    {
+        for (const auto& Value : Values)
+            Mk_Value_Add(ToReturn, ToReturn_Present, Value.Value);
+        return ToReturn;
+    }
+
+    std::set<string> Values_WithLanguage, Values_All, Value_Und_Present;
+    string Value_Und;
+    for (const auto& Value : Values)
+    {
+        Values_All.insert(Value.Value);
+        if (Mk_Language_Normalized(Value.Language)!="und")
+            Values_WithLanguage.insert(Value.Value);
+        else
+            Mk_Value_Add(Value_Und, Value_Und_Present, Value.Value);
+    }
+    for (const auto& Value : Values)
+    {
+        string PerLanguage;
+        if (Mk_Language_Normalized(Value.Language)=="und")
+        {
+            if (Values_WithLanguage.find(Value.Value)!=Values_WithLanguage.end())
+                continue; // Same text with a language, e.g. a file copied by FFmpeg
+        }
+        else
+        {
+            PerLanguage=MediaInfoLib::Config.Iso639_1_Get(Value.Language);
+            if (PerLanguage.empty())
+                PerLanguage=Value.Language;
+            PerLanguage+=':';
+        }
+        Mk_Value_Add(ToReturn, ToReturn_Present, PerLanguage+Value.Value);
+    }
+    if (Name=="Title")
+    {
+        Values_All.insert(Value_Und);
+        Segment_Tags_Tag_Titles_Values[ToReturn].insert(Values_All.begin(), Values_All.end());
+    }
+    return ToReturn;
 }
 
 //---------------------------------------------------------------------------
@@ -4466,6 +4563,7 @@ void File_Mk::Segment_Tags_Tag_Targets_Remap()
         for (const auto& ChapterAtom : EditionEntry.ChapterAtoms)
             ChapterUIDs.emplace(ChapterAtom.ChapterUID, EditionEntry.EditionUID);
 
+    std::map<tagid, std::map<string, std::vector<const tag::values*> > > Items_PerTarget; // Same tag may be in several Tag elements with the same target
     for (auto& Tag : Segment_Tags_Tag_List)
     {
         //A Tag element is for all its targets, 0 or no TagTrackUID is for all tracks, 0 or no TagBlockAddIDValue is for the track itself
@@ -4481,13 +4579,10 @@ void File_Mk::Segment_Tags_Tag_Targets_Remap()
         string Title_Und;
         if (!Tag.Titles.empty())
         {
-            string Title_Others;
-            for (const auto& Title : Tag.Titles)
-                Mk_Value_Add(Mk_Language_Normalized(Title.Language)=="und" ? Title_Und : Title_Others, Title.Value);
-            string& Title_All=Tag.Items["Title"];
-            Title_All=Title_Und;
-            if (!Title_Others.empty())
-                Mk_Value_Add(Title_All, Title_Others);
+            const auto Others=std::stable_partition(Tag.Titles.begin(), Tag.Titles.end(), [](const tag::value& Title) { return Mk_Language_Normalized(Title.Language)=="und"; });
+            for (auto Title=Tag.Titles.begin(); Title!=Others; ++Title)
+                Mk_Value_Add(Title_Und, Title->Value);
+            Tag.Items["Title"]=Tag.Titles;
         }
 
         //Tags of chapters, editions or attachments, not of the segment nor of tracks
@@ -4526,7 +4621,7 @@ void File_Mk::Segment_Tags_Tag_Targets_Remap()
                 {
                     tagspertrack& Items = Items_PerUID[UID]; // Creates it if not yet present, else take the previous one
                     for (const auto& Item : Tag.Items)
-                        Items[Item.first] = Item.second;
+                        Items[Item.first] = Segment_Tags_Tag_Values_Join(Item.first, Item.second);
                     if (IsAttachment && !Title_Und.empty())
                         Segment_Tags_Tag_Titles_Attachments[UID] = Title_Und;
                 }
@@ -4557,15 +4652,27 @@ void File_Mk::Segment_Tags_Tag_Targets_Remap()
 
         for (const auto& Target : Targets)
         {
-            tagspertrack& Items = Segment_Tags_Tag_Items[Target]; // Creates it if not yet present, else take the previous one
+            auto& Items = Items_PerTarget[Target];
             for (const auto& Item : Tag.Items)
-                Mk_Value_Add(Items[Item.first], Item.second); // Same tag may be in several Tag elements with the same target
+            {
+                auto& Values = Items[Item.first];
+                if (Values.empty() || Values.back() != &Item.second) // Several tracks may have the same TrackUID
+                    Values.push_back(&Item.second);
+            }
             if (!Title_Und.empty() && Target.TagTrackUID && !Target.TagBlockAddIDValue)
                 Segment_Tags_Tag_Titles_Tracks[Target.TagTrackUID] = Title_Und;
             if (!Tag.Duration_Und.empty() && Target.TagTrackUID && !Target.TagBlockAddIDValue)
                 Segment_Tags_Tag_Durations_Tracks[Target.TagTrackUID] = Tag.Duration_Und;
         }
     }
+    for (const auto& Items : Items_PerTarget)
+        for (const auto& Item : Items.second)
+        {
+            tag::values Values;
+            for (const auto Tag_Values : Item.second)
+                Values.insert(Values.end(), Tag_Values->begin(), Tag_Values->end());
+            Mk_Value_Add(Segment_Tags_Tag_Items[Items.first][Item.first], Segment_Tags_Tag_Values_Join(Item.first, Values));
+        }
     Segment_Tags_Tag_List.clear();
 }
 
@@ -4624,7 +4731,19 @@ void File_Mk::Segment_Tags_Tag_Fill(stream_t StreamKind, size_t StreamPos, const
 {
     for (const auto& Item : Items)
         if (Item.first!="Title" || Retrieve_Value(StreamKind, StreamPos, "Title")!=Item.second) // Avoid repetition if the title is the same as the one from the element
-            Fill(StreamKind, StreamPos, Item.first.c_str(), Item.second);
+            Segment_Tags_Tag_Item_Fill(StreamKind, StreamPos, Item.first, Item.second);
+}
+
+//---------------------------------------------------------------------------
+void File_Mk::Segment_Tags_Tag_Item_Fill(stream_t StreamKind, size_t StreamPos, const string& Name, const string& Value)
+{
+    bool Replace=false;
+    if (Name=="Title")
+    {
+        const auto Values=Segment_Tags_Tag_Titles_Values.find(Value);
+        Replace=Values!=Segment_Tags_Tag_Titles_Values.end() && Values->second.find(Retrieve_Value(StreamKind, StreamPos, "Title").To_UTF8())!=Values->second.end(); // The element has the text of one of the tags, which have the language in addition
+    }
+    Fill(StreamKind, StreamPos, Name.c_str(), Value, Replace);
 }
 
 //---------------------------------------------------------------------------
