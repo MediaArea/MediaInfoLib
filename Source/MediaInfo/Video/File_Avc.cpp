@@ -1497,6 +1497,8 @@ bool File_Avc::Demux_UnpacketizeContainer_Test()
             }
             RandomAccess=Buffer_Offset_Random+6<=Buffer_Size && (Buffer[Buffer_Offset_Random+(zero_byte?4:3)]&0x1F)==0x07; //seq_parameter_set
         }
+        else
+            return true; //Not the start of a frame
     }
 
     auto Buffer_Restore=[&]()
