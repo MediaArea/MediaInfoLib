@@ -378,20 +378,18 @@ void File__Nalu::Read_Buffer_Continue()
 {
     if (!SizedBlocks_Probe || !FrameIsAlwaysComplete || Buffer_Offset>=Buffer_Size)
         return;
-    PacketMustAlwaysBeComplete=true; //Up to the next block with a known framing
-    if (Packet_RemainingSize)
-    {
-        Element_WaitForMoreData();
+    if (Packet_WaitForEnd())
         return;
-    }
 
     const auto Framing=NaluFraming_Probe(Buffer+Buffer_Offset, Buffer_Size-Buffer_Offset, NaluHeader, lengthSizeMinusOne);
     if (Framing==NaluFraming_Unknown)
+    {
+        Packet_Skip(); //If the block is too big for having its end
         return; //Trying again with the next block
+    }
     if (!NaluFraming_Probe_ConfigurationRecord())
         return;
     SizedBlocks_Probe=false;
-    PacketMustAlwaysBeComplete=false;
     if (Framing==NaluFraming_AnnexB)
     {
         SizedBlocks=false;

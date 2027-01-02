@@ -4256,7 +4256,6 @@ void File_Hevc::VPS_SPS_PPS()
     MustParse_VPS_SPS_PPS=false;
     FILLING_BEGIN_PRECISE();
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
-        PacketMustAlwaysBeComplete=false;
         Accept("HEVC");
     FILLING_ELSE();
         //The configuration record is not a frame
@@ -4431,7 +4430,6 @@ void File_Hevc::VPS_SPS_PPS_FromMatroska()
     MustParse_VPS_SPS_PPS=false;
     FILLING_BEGIN_PRECISE();
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
-        PacketMustAlwaysBeComplete=false;
         Accept("HEVC");
     FILLING_ELSE();
         SizedBlocks_Probe=true; //The size of the NAL unit length and the framing are not reliable

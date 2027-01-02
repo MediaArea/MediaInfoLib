@@ -4987,7 +4987,6 @@ void File_Avc::SPS_PPS()
 
         MustParse_SPS_PPS=false;
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
-        PacketMustAlwaysBeComplete=false;
         if (!Status[IsAccepted])
             Accept("AVC");
     FILLING_ELSE();
