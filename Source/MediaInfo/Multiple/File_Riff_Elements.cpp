@@ -922,7 +922,9 @@ void File_Riff::AIFF_COMM()
     Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, numChannels);
     if (sampleSize)
         Fill(Stream_Audio, StreamPos_Last, Audio_BitDepth, sampleSize);
-    Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, sampleRate, 0);
+    const bool sampleRate_IsInRange=sampleRate>=0 && sampleRate<4294967296.0; //Else not convertible to a 32-bit integer
+    if (sampleRate_IsInRange)
+        Fill(Stream_Audio, StreamPos_Last, Audio_SamplingRate, sampleRate, 0);
 
     //Compute the current codec ID
     Element_Code=(int64u)-1;
@@ -947,12 +949,9 @@ void File_Riff::AIFF_COMM()
         SamplesPerFrame=0;
     if (SamplesPerFrame)
         Fill(Stream_Audio, StreamPos_Last, Audio_SamplingCount, ((int64u)numSampleFrames)*SamplesPerFrame);
-    if (sampleRate)
-        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(numSampleFrames)*(SamplesPerFrame?SamplesPerFrame:1)*1000/((sampleRate>0 && sampleRate<4294967296.0 && sampleRate==std::floor(sampleRate))?Variant((int64u)sampleRate):Variant::Float(sampleRate, 3))).WithDecimals(0));
+    if (sampleRate && sampleRate_IsInRange)
+        Fill(Stream_Audio, StreamPos_Last, Audio_Duration, (Variant(numSampleFrames)*(SamplesPerFrame?SamplesPerFrame:1)*1000/(sampleRate==std::floor(sampleRate)?Variant((int64u)sampleRate):Variant::Float(sampleRate, 3))).WithDecimals(0));
 
-    #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES) || MEDIAINFO_DEMUX
-    const bool sampleRate_IsInRange=sampleRate>=0 && sampleRate<4294967296.0; //Else not convertible to a 32-bit integer
-    #endif
     #if defined(MEDIAINFO_PCM_YES) || defined(MEDIAINFO_DTS_YES) || defined(MEDIAINFO_SMPTEST0337_YES)
     if (Codec.empty() || Format=="PCM") //AIFF, or AIFF-C with a PCM compression type
     {
