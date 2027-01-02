@@ -1030,6 +1030,7 @@ void File_Mk::Streams_Finish()
         bool HasStats=false;
         size_t Track_StreamCount=1; //Several streams in the track, e.g. programs
         const bool IsOneFieldPerBlock=Temp->second.Field_Count_InThisBlock_1 && !Temp->second.Field_Count_InThisBlock_Other; //What Matroska calls a frame (DefaultDuration, statistics tags) is then a field
+        const bool IsCompressed=Temp->second.ContentCompAlgo!=(int32u)-1 && Temp->second.ContentCompAlgo!=3; //Frames not decompressed so not parsed, header stripping is supported
 
         //Tags (per track)
         if (Temp->second.TrackUID && Temp->second.TrackUID!=(int64u)-1)
@@ -1050,6 +1051,7 @@ void File_Mk::Streams_Finish()
                     Item->second.erase(Item2);
                     bool Tags_Verified=false;
                     bool Tags_CopiedByLavf=false;
+                    bool Tags_BeforeCompression=false;
                     {
                         string Hutc = Retrieve_Value(Stream_General, 0, "Encoded_Date").To_UTF8();
                         Text_Remove(Hutc, " UTC");
@@ -1078,6 +1080,11 @@ void File_Mk::Streams_Finish()
                                 HasStats=false;
                             }
                         }
+                        // mkvmerge since version 13 and mkvpropedit since version 21 count the bytes before the compression. Only for video, as its bit rate and size in the file then come from the blocks or are estimated from the overall bit rate
+                        if (StreamKind_Last==Stream_Video && IsCompressed
+                         && ((App.find("mkvmerge v")==0 && Variant(App.substr(10)).To_int32u()>=13)
+                          || (App.find("mkvpropedit v")==0 && Variant(App.substr(13)).To_int32u()>=21)))
+                            Tags_BeforeCompression=true;
                         if (Utc>=Hutc && !Tags_CopiedByLavf)
                             Tags_Verified=true;
                         else
@@ -1102,7 +1109,11 @@ void File_Mk::Streams_Finish()
                                     if (TempTag=="BPS")
                                     {
                                         if (Tags_Verified)
-                                        { Item->second["BitRate"]=TagValue; Set=true; }
+                                        {
+                                            if (!Tags_BeforeCompression)
+                                                Item->second["BitRate"]=TagValue;
+                                            Set=true;
+                                        }
                                         else
                                             TempTag="BitRate";
                                     }
@@ -1154,7 +1165,7 @@ void File_Mk::Streams_Finish()
                                     {
                                         if (Tags_Verified)
                                         {
-                                            Item->second["StreamSize"]=TagValue;
+                                            Item->second[Tags_BeforeCompression?"StreamSize_Demuxed":"StreamSize"]=TagValue;
                                             Set=true;
                                         }
                                         else
@@ -1525,6 +1536,8 @@ void File_Mk::Streams_Finish()
                 }
             #endif //MEDIAINFO_PCM_YES
             Finish(Temp->second.Parser);
+            if (IsCompressed)
+                Temp->second.Parser->Clear(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize)); //Size of CodecPrivate only
 
             //Several audio streams in the track (e.g. programs), each one is merged in its own stream
             const size_t Parser_Count=StreamKind_Last==Stream_Audio?Temp->second.Parser->Count_Get(Stream_Audio):0;
