@@ -2468,7 +2468,10 @@ bool File_Ac3::Demux_UnpacketizeContainer_Test()
         {
             if (!FrameSynchPoint_Test())
             {
+                Synched=true;
                 Buffer_Offset=Buffer_Offset_Save;
+                if (TimeStamp_IsPresent)
+                    Buffer_Offset-=16;
                 return false; //Need more data
             }
             if (Synched)
