@@ -706,7 +706,8 @@ static std::string DisplayAspectRatio_String(float DAR)
     else if (DAR_Landscape>=(float)1.65 && DAR_Landscape<(float)1.70)   DARS="5:3";
     else if (DAR_Landscape>=(float)1.74 && DAR_Landscape<(float)1.82)   DARS="16:9";
     else if (DAR_Landscape>=(float)1.82 && DAR_Landscape<(float)1.88)   DARS="1.85:1";
-    else if (DAR_Landscape>=(float)2.15 && DAR_Landscape<(float)2.22)   DARS="2.2:1";
+    else if (DAR_Landscape>=(float)2.15 && DAR_Landscape<(float)2.205)  DARS="2.2:1";
+    else if (DAR_Landscape>=(float)2.205 && DAR_Landscape<(float)2.22)  DARS="2.21:1";
     else if (DAR_Landscape>=(float)2.23 && DAR_Landscape<(float)2.30)   DARS="2.25:1";
     else if (DAR_Landscape>=(float)2.30 && DAR_Landscape<(float)2.37)   DARS="2.35:1";
     else if (DAR_Landscape>=(float)2.37 && DAR_Landscape<(float)2.395)  DARS="2.39:1";
