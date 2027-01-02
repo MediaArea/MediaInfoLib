@@ -208,8 +208,15 @@ void File_Cdxa::Streams_Finish ()
     if (!MI)
         return;
 
+    //The format may be known only at the end of the data
+    if (MI->Info)
+    {
+        MI->Open_Buffer_Select();
+        MI->Info->Open_Buffer_Finalize();
+    }
+
     //If nothing
-    if (MI->Info==NULL || !MI->Info->Status[IsAccepted])
+    if (MI->Info==NULL || !MI->Info->Status[IsAccepted] || MI->Info->Retrieve_IsEmpty(Stream_General, 0, General_Format))
     {
         Fill(Stream_General, 0, General_Format, "CDXA");
     }
@@ -217,9 +224,11 @@ void File_Cdxa::Streams_Finish ()
     {
 
         //General
-        MI->Info->Open_Buffer_Finalize();
+        const bool FileSize_IsKnown=!Retrieve_IsEmpty(Stream_General, 0, General_FileSize);
         Merge(*(MI->Info));
         Merge(*(MI->Info), Stream_General, 0, 0);
+        if (FileSize_IsKnown)
+            Fill(Stream_General, 0, General_FileSize, File_Size, 10, true); //Not the size of the content
         const string Format=Retrieve_Value(Stream_General, 0, General_Format).To_UTF8();
         const Variant InternetMediaType=Retrieve_Value(Stream_General, 0, General_InternetMediaType); //The one of the format in CDXA
         Fill(Stream_General, 0, General_Format, "CDXA/"+Format, true);

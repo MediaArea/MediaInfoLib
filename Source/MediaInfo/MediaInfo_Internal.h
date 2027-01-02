@@ -163,6 +163,8 @@ private :
 
     //Open Buffer
     bool Info_IsMultipleParsing;
+    void Open_Buffer_Select ();
+    void Open_Buffer_Interrupted ();
 
     //Config
     std::vector<std::vector<Variant> > Stream;

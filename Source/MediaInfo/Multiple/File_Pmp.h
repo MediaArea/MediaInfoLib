@@ -32,7 +32,6 @@ class File_Pmp : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
 private :
     //Buffer
     bool FileHeader_Begin();

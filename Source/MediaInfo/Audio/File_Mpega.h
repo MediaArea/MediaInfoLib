@@ -24,7 +24,6 @@ class File_Mpega : public File__Analyze, public File__Tags_Helper
 {
 public :
     //In
-    int64u Frame_Count_Valid;
     bool   CalculateDelay;
     #if MEDIAINFO_CONFORMANCE
         int32u DecoderSpecificInfo_Header; //MPEG Audio frame header from MP4 DecoderSpecificInfo, 0 if absent

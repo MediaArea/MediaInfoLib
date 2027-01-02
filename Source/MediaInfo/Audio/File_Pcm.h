@@ -47,7 +47,6 @@ class File_Pcm : public File_Pcm_Base
 {
 public :
     //In
-    int64u          Frame_Count_Valid;
     std::string      Codec;
     int32u          SamplingRate;
     int8u           BitDepth_Significant;

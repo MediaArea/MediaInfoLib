@@ -390,6 +390,7 @@ void File_Swf::FileHeader_Parse()
         }
 
         //Filling
+        IsInCompetition=false; //Found by its signature, the count of frames is only for the filling
         Accept("SWF");
 
         if (!IsSub)
@@ -707,6 +708,7 @@ bool File_Swf::Decompress()
         return false;
     }
 
+    IsInCompetition=false; //Found by its signature, the count of frames is only for the filling
     Accept("SWF");
 
     Fill(Stream_General, 0, General_Format, "ShockWave");

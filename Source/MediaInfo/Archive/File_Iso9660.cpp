@@ -405,6 +405,7 @@ void File_Iso9660::File()
         GoTo(MI_Current_StartOffset+File_GoTo);
     else if (Status[Config->ParseSpeed>=1?IsFinished:IsFilled] || File_Offset+Buffer_Offset+Element_Size>=MI_Current_EndOffset)
     {
+        MI_Current->Open_Buffer_Select();
         MI_Current->Info->Open_Buffer_Finalize();
         Manage_Files();
     }

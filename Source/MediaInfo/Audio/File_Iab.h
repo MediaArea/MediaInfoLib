@@ -24,7 +24,6 @@ class File_Iab : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
 
     //Out
     #if MEDIAINFO_CONFORMANCE

@@ -31,7 +31,6 @@ class File_AvsV : public File__Analyze
 {
 public :
     //In
-    int64u Frame_Count_Valid;
 
     //constructor/Destructor
     File_AvsV();

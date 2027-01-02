@@ -40,6 +40,10 @@ private :
     void Read_Buffer_Continue();
     void Read_Buffer_Continue_Block(const int8u* Block, size_t Block_Size, bool Block_IsLast);
 
+    //Selection
+    size_t Parser_First_Get() const;
+    void Parser_Select(size_t Pos);
+
     //Temp
     std::vector<File__Analyze*> Parser;
 };

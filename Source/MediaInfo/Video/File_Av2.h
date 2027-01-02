@@ -28,7 +28,6 @@ class File_Av2 : public File__Analyze
 {
 public :
     //In
-    int64u  Frame_Count_Valid{};
     bool    IsAnnexB{};
     int8u   InBand_max_profile_idc{ (int8u)-1 }; //From the in-band configuration of the container, (int8u)-1 if none
     int8u   InBand_max_level_idx{};
