@@ -580,6 +580,12 @@ void File_Mpega::Streams_Finish()
             DurationIssue(float64_int64s(Duration), ExpectedDurationS.To_int64u(), false, "MPEG-Audio");
         }
         Fill(Stream_Audio, 0, Audio_Duration, Duration, 0, true);
+        if (VBR_FileSize && !VBR_Frames && BitRate_Mode=="VBR") //All frames are parsed, BitRate is the one of the first frames only
+        {
+            Clear(Stream_General, 0, General_Duration);
+            Clear(Stream_General, 0, General_OverallBitRate);
+            Clear(Stream_Audio, 0, Audio_BitRate);
+        }
         // Only use PTS-based frame count calculation if FrameCount is not already known 
         // (e.g., from VBR_Frames/Info tag).
         if (FrameCount==0 && Retrieve_Value(Stream_Audio, 0, Audio_BitRate_Mode)=="CBR" && ID<4 && sampling_frequency<4)
