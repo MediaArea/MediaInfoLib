@@ -834,7 +834,7 @@ bool File_Hevc::Demux_UnpacketizeContainer_Test()
     else
     {
         bool zero_byte=Buffer[Buffer_Offset+2]==0x00;
-        if (!(((Buffer[Buffer_Offset+(zero_byte?4:3)]&0x40)==0 && (Buffer[Buffer_Offset+(zero_byte?6:5)]&0x80)!=0x80)
+        if (!(((Buffer[Buffer_Offset+(zero_byte?4:3)]&0x40)==0 && (Buffer_Offset+(zero_byte?6:5)>=Buffer_Size || (Buffer[Buffer_Offset+(zero_byte?6:5)]&0x80)!=0x80))
            || (Buffer[Buffer_Offset+(zero_byte?4:3)]&0x7E)==(38<<1)))
         {
             if (Demux_Offset==0)
@@ -939,6 +939,8 @@ bool File_Hevc::Demux_UnpacketizeContainer_Test()
             }
             RandomAccess=Buffer_Offset_Random+6<=Buffer_Size && (Buffer[Buffer_Offset_Random+(zero_byte?4:3)]&0x7E)==(32<<1); //video_parameter_set
         }
+        else
+            return true; //Not the start of a frame
     }
 
     auto Buffer_Restore=[&]()
