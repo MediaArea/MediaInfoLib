@@ -899,7 +899,7 @@ void File_Mpeg4::Streams_Finish()
             float64 Duration_tkhd_L=((float64)(Temp->second.tkhd_Duration-1))/moov_mvhd_TimeScale;
             float64 Duration_stts=((float64)Temp->second.stts_Duration)/Temp->second.mdhd_TimeScale;
             const Variant Duration_stts_ms=(Variant(Temp->second.stts_Duration)*1000/Temp->second.mdhd_TimeScale).WithDecimals(0);
-            if (!IsFragmented && Duration_stts && Temp->second.tkhd_Duration!=(int64u)-1 && !(Duration_stts>=Duration_tkhd_L && Duration_stts<=Duration_tkhd_H))
+            if (!IsFragmented && Duration_stts && Temp->second.tkhd_Duration && Temp->second.tkhd_Duration!=(int64u)-1 && !(Duration_stts>=Duration_tkhd_L && Duration_stts<=Duration_tkhd_H))
             {
                 //There is a difference between media/stts atom and track atom
                 Fill(StreamKind_Last, StreamPos_Last, "Source_Duration", Duration_stts_ms);
