@@ -2077,13 +2077,10 @@ std::bitset<32> MediaInfo_Internal::Open_NextPacket ()
     bool Demux_EventWasSent=false;
     if (Info && !Info->Status[File__Analyze::IsFinished]) //There is no more Info after the end of the parsing
     {
+        CS.Leave(); //Locked by the methods called
         #if !defined(MEDIAINFO_READER_NO)
             if (Reader)
-            {
-                CS.Leave();
                 Demux_EventWasSent=(Reader->Format_Test_PerParser_Continue(this)==2);
-                CS.Enter();
-            }
             else
         #endif //defined(MEDIAINFO_READER_NO)
             {
@@ -2099,6 +2096,7 @@ std::bitset<32> MediaInfo_Internal::Open_NextPacket ()
                     Demux_EventWasSent=Config.Demux_EventWasSent;
                 #endif //MEDIAINFO_DEMUX && MEDIAINFO_NEXTPACKET
             }
+        CS.Enter();
     }
 
     std::bitset<32> ToReturn=Info==NULL?std::bitset<32>(0x0F):Info->Status;
