@@ -453,7 +453,7 @@ int32u EbuCore_AudioCompressionCodeCS_termID(MediaInfo_Internal &MI, size_t Stre
         }
         return 0;
     }
-    if (Format=="PCM")
+    if (Format=="PCM" && Profile!="A-Law" && Profile!="U-Law") //Linear PCM
         return 110000;
 
     return 0;

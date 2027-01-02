@@ -807,8 +807,8 @@ in24;PCM;4CC;A;PCM;;;http://www.apple.com/quicktime/download/standalone.html
 in32;PCM;4CC;A;PCM;;;http://www.apple.com/quicktime/download/standalone.html
 fl32;PCM ;4CC;A;PCM;;;http://www.apple.com/quicktime/download/standalone.html
 fl64;PCM;4CC;A;PCM;;;http://www.apple.com/quicktime/download/standalone.html
-alaw;A-Law;4CC;A;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html
-ulaw;U-Law;4CC;A;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html
+alaw;A-Law;4CC;A;PCM;;;http://www.apple.com/quicktime/download/standalone.html
+ulaw;U-Law;4CC;A;PCM;;;http://www.apple.com/quicktime/download/standalone.html
 .mp3;MPEG-1/2 L3;2CC;A;MPEG-A;;MPEG-1 or 2 layer 3;http://www.iis.fraunhofer.de/amm/index.html
 MPEG-4 AAC main;AAC Main;Mp4v2;A;AAC;;;
 MPEG-4 AAC LC;AAC LC;Mp4v2;A;AAC;;;
@@ -844,8 +844,8 @@ LA;LA;MediaInfo;A;;;Lossless Audio Codec;la;http://www.lossless-audio.com/
 3;PCM;2CC;A;PCM;;IEEE FLOAT;http://www.microsoft.com/windows/;
 4;VSELP;2CC;A;;;Compaq VSELP;
 5;CVSD;2CC;A;;;IBM CVSD;
-6;A-Law;2CC;A;ADPCM;;CCITT A-Law;http://www.microsoft.com/windows/
-7;U-Law;2CC;A;ADPCM;;CCITT U-Law;http://www.microsoft.com/windows/
+6;A-Law;2CC;A;PCM;;CCITT A-Law;http://www.microsoft.com/windows/
+7;U-Law;2CC;A;PCM;;CCITT U-Law;http://www.microsoft.com/windows/
 8;DTS;2CC;A;DTS;;;
 9;DRM;2CC;A;;;Microsoft;
 A;WMSpeech;2CC;A;;;;
@@ -972,8 +972,8 @@ FF;AAC;2CC;A;AAC;;;
 163;WMA Lossless;2CC;A;;;Windows Media Audio 3;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx
 163;WMA Pro;2CC;A;;;WMA Pro over S/PDIF
 170;ADPCM;2CC;A;ADPCM;;Unisys Nap ADPCM
-171;U-Law;2CC;A;ADPCM;;Unisys Nap U-law
-172;A-Law;2CC;A;ADPCM;;Unisys Nap A-law
+171;U-Law;2CC;A;PCM;;Unisys Nap U-law
+172;A-Law;2CC;A;PCM;;Unisys Nap A-law
 173;16K;2CC;A;;;Unisys Nap 16K
 174;G.700;2CC;A;;;SyCom Technologies
 175;ADPCM;2CC;A;ADPCM;;SyCom Technologies

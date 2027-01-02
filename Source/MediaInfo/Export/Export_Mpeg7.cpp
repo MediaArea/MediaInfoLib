@@ -898,7 +898,7 @@ int32u Mpeg7_AudioCodingFormatCS_termID(MediaInfo_Internal &MI, size_t StreamPos
         }
         return 0;
     }
-    if (Format=="PCM")
+    if (Format=="PCM" && Profile!="A-Law" && Profile!="U-Law") //Linear PCM
         return 80000;
 
     //Out of specs

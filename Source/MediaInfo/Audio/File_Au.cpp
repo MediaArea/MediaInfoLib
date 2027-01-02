@@ -42,7 +42,7 @@ const char* Au_Format(int32u sample_format)
 {
     switch (sample_format)
     {
-        case  1 : return "ADPCM";
+        case  1 : return "PCM";
         case  2 : return "PCM";
         case  3 : return "PCM";
         case  4 : return "PCM";
@@ -55,7 +55,7 @@ const char* Au_Format(int32u sample_format)
         case 12 : return "PCM";
         case 13 : return "PCM";
         case 14 : return "PCM";
-        case 17 : return "ADPCM";
+        case 17 : return "PCM";
         case 18 : return "PCM";
         case 19 : return "PCM";
         case 20 : return "PCM";
@@ -65,7 +65,19 @@ const char* Au_Format(int32u sample_format)
         case 24 : return "ADPCM";
         case 25 : return "ADPCM";
         case 26 : return "ADPCM";
-        case 27 : return "ADPCM";
+        case 27 : return "PCM";
+        default : return "";
+    }
+}
+
+//---------------------------------------------------------------------------
+const char* Au_Format_Profile(int32u sample_format)
+{
+    switch (sample_format)
+    {
+        case  1 :
+        case 17 : return "U-Law";
+        case 27 : return "A-Law";
         default : return "";
     }
 }
@@ -150,6 +162,7 @@ void File_Au::FileHeader_Parse()
 
         Stream_Prepare(Stream_Audio);
         Fill(Stream_Audio, 0, Audio_Format, Au_Format(sample_format));
+        Fill(Stream_Audio, 0, Audio_Format_Profile, Au_Format_Profile(sample_format));
         Fill(Stream_Audio, 0, Audio_CodecID, Au_sample_format(sample_format));
         Fill(Stream_Audio, 0, Audio_Codec, Au_sample_format(sample_format));
         Fill(Stream_Audio, 0, Audio_Channel_s_, channels);

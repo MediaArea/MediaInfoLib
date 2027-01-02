@@ -11,8 +11,8 @@ ACE8;ACE 8;;ACE 8-to-3;;
 ADP4;ADPCM;Intel;;;
 agsm;GSM 6.10;;;;
 alac;ALAC;;Apple Lossless Audio Codec;http://www.apple.com/quicktime/download/standalone.html;
-alaw;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;;;;;8
-ALAW;ADPCM;;;;;;;;8
+alaw;PCM;;;http://www.apple.com/quicktime/download/standalone.html;A-Law;;;;8
+ALAW;PCM;;;;A-Law;;;;8
 apac;APAC;;;
 CBD2;CBD2;;Cuberoot-Delta-Exact DPCM;;
 dtsc;DTS;;;http://www.dts.com;
@@ -66,8 +66,8 @@ SDX2;SDX2;;Squareroot-Delta-Exact DPCM;;
 sevc;EVRC;;;http://www.apple.com/quicktime/download/standalone.html;
 sowt;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
 twos;PCM;;;http://www.apple.com/quicktime/download/standalone.html;
-ulaw;ADPCM;;;http://www.apple.com/quicktime/download/standalone.html;;;;;8
-ULAW;ADPCM;;;;;;;;8
+ulaw;PCM;;;http://www.apple.com/quicktime/download/standalone.html;U-Law;;;;8
+ULAW;PCM;;;;U-Law;;;;8
 usac;USAC;;;;
 VAPC;ADPCM;Nintendo 64;VADPCM;;
 vdva;PCM;;;http://www.apple.com/quicktime/download/standalone.html;

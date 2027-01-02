@@ -4,8 +4,8 @@
 3;PCM;IEEE ;;http://www.microsoft.com/windows/;Float
 4;VSELP;Compaq;;;
 5;CVSD;IBM;;;
-6;ADPCM;CCITT;;http://www.microsoft.com/windows/;A-Law
-7;ADPCM;CCITT;;http://www.microsoft.com/windows/;U-Law
+6;PCM;CCITT;;http://www.microsoft.com/windows/;A-Law;;;;8
+7;PCM;CCITT;;http://www.microsoft.com/windows/;U-Law;;;;8
 8;DTS;;Digital Theater Systems;;
 9;DRM;Microsoft;;;
 A;WMA;;Windows Media Audio;http://www.microsoft.com/windows/windowsmedia/format/codecdownload.aspx;Voice
@@ -105,7 +105,7 @@ B0;AAC;NEC Corporation;;;
 FF;AAC;;;;
 100;ADPCM;;;;
 101;IRAT;BeCubed;;;
-102;ADPCM;IBM;;;A-law
+102;PCM;IBM;;;A-Law;;;;8
 103;ADPCM;IBM AVC;;;
 111;G.723;Vivo;;;
 112;SIREN;Vivo;;;
@@ -133,8 +133,8 @@ FF;AAC;;;;
 165;XMA;;Xbox Media Audio;;;
 166;XMA2;;Xbox Media Audio 2;;;
 170;ADPCM;Unisys Nap;;;;
-171;ADPCM;Unisys Nap;;;U-law;
-172;ADPCM;Unisys Nap;;;A-law;
+171;PCM;Unisys Nap;;;U-Law;;;;8
+172;PCM;Unisys Nap;;;A-Law;;;;8
 173;16K;Unisys Nap;;;;
 174;G.700;SyCom Technologies;;;;
 175;ADPCM;SyCom Technologies;;;;
