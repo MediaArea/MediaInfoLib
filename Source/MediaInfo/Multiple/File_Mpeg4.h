@@ -556,6 +556,8 @@ private :
     int32u                                  FrameCount_MaxPerStream;
     bool                                    data_offset_present;
     int64u                                  moof_traf_base_data_offset;
+    int64u                                  moof_Size;
+    bool                                    moof_traf_implicit_base_data_offset_IsChecked;
     int64u                                  moof_traf_implicit_base_data_offset; //Used if there is no base data offset
     int32u                                  moof_traf_default_sample_duration;
     int32u                                  moof_traf_default_sample_size;
