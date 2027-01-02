@@ -105,6 +105,8 @@ void File_ChannelGrouping::Streams_Fill()
 
     Fill(Common->Parsers[0]);
     Merge(*Common->Parsers[0]);
+    if (Retrieve_Value(Stream_Audio, 0, Audio_Format)!="PCM")
+        StreamSource_IsShared=true; //The data of this channel is not the one of the stream found in the group
 }
 
 //---------------------------------------------------------------------------

@@ -1336,6 +1336,16 @@ void File_Mpeg4::Streams_Finish()
                         }
                     }
 
+                    //With a full parsing, the parser counts all the data it received, including the decoder configuration, and without the samples if it is not possible to jump to them
+                    if (Config->ParseSpeed>=1.0 && New_Count==1 && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize))
+                     && (!Temp->second.Parsers[0]->Frame_Count || Retrieve_IsEmpty(Stream_General, 0, "IsTruncated"))) //With a truncated file, the sample tables are not the size of the parsed frames
+                    {
+                        if (Temp->second.stsz_StreamSize)
+                            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize), Temp->second.stsz_StreamSize, 10, true);
+                        else
+                            Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
+                    }
+
                     //Law rating
                     Variant LawRating=Temp->second.Parsers[0]->Retrieve_Value(Stream_General, 0, General_LawRating);
                     if (!LawRating.empty())
@@ -3809,6 +3819,7 @@ void File_Mpeg4::Descriptors()
 
     //Filling
     Finish(&MI);
+    MI.Clear(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_StreamSize)); //Size of the descriptors, not of the stream
     Merge(MI, StreamKind_Last, 0, StreamPos_Last);
 
     //Object type without known format: the format of the sample entry is not the one of the stream, the Codec ID is shown instead
