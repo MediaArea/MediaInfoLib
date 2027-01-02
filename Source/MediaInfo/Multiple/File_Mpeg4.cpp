@@ -2977,6 +2977,7 @@ void File_Mpeg4::mdat_Pos_Fill()
         size_t  stco_Count=(size_t)-1;
         bool    stco_IsDifferent=false;
         int64u  LocalPTS=0;
+        int32u  SameSizeSamples_Count=0;
 
         //For each stream
         for (std::map<int32u, stream>::iterator Temp=Streams.begin(); Temp!=Streams.end(); ++Temp)
@@ -3180,7 +3181,7 @@ void File_Mpeg4::mdat_Pos_Fill()
                                         mdat_Pos_Caption.push_back(mdat_Pos_Temp2);
                                 }
                                 Chunk_Offset += Size;
-                                if (Chunk_Offset >= File_Size)
+                                if (Chunk_Offset >= File_Size || (File_Size == (int64u)-1 && ++SameSizeSamples_Count >= SameSizeSamples_Max))
                                 {
                                     stco_Current = stco_Max - 1;
                                     break; //Coherency issues

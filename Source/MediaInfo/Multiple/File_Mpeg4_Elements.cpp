@@ -5136,7 +5136,10 @@ void File_Mpeg4::moof_traf_trun()
     FILLING_END();
     if (!sample_size_present)
     {
-        Stream->second.stsz.resize(Stream->second.stsz.size()+sample_count, moof_traf_default_sample_size);
+        int64u stsz_Size=Stream->second.stsz.size()+(int64u)sample_count;
+        if (File_Size==(int64u)-1)
+            stsz_Size=std::min(stsz_Size, std::max<int64u>(Stream->second.stsz.size(), SameSizeSamples_Max/Streams.size()));
+        Stream->second.stsz.resize((size_t)stsz_Size, moof_traf_default_sample_size);
         Stream->second.stsz_StreamSize+=((int64u)sample_count)*moof_traf_default_sample_size;
     }
 
@@ -12509,7 +12512,7 @@ void File_Mpeg4::stream::PresentationTimes(int64u File_Size, int64s& First, int6
         return;
     int64u SampleCount_Max=std::max(stsz_Total.size(), stsz.size());
     if (!SampleCount_Max)
-        SampleCount_Max=stsz_Sample_Size?std::min(stsz_Sample_Count, File_Size/stsz_Sample_Size):0; //Not more samples than the file can hold
+        SampleCount_Max=stsz_Sample_Size?std::min(stsz_Sample_Count, File_Size==(int64u)-1?SameSizeSamples_Max:(File_Size/stsz_Sample_Size)):0; //Not more samples than the file can hold
     SampleCount_Max=std::min(SampleCount_Max, std::min(stts_FrameCount, ctts_SampleCount));
     std::vector<int64s> Times;
     Times.reserve((size_t)SampleCount_Max);
