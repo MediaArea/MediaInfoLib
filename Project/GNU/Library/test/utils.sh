@@ -96,7 +96,7 @@ xml_is_valid()
 
 output_xml_is_a_valid_mi()
 {
-    xml_is_valid "$1" mediainfo.xsd https://mediaarea.net/mediainfo/mediainfo_2_0.xsd
+    xml_is_valid "$1" mediainfo.xsd https://github.com/MediaArea/MediaAreaXml/raw/master/mediainfo.xsd
 }
 
 output_xml_is_a_valid_mt()
