@@ -1008,6 +1008,7 @@ void File_Mk::Streams_Finish()
         }
         float64 FrameRate_FromTags = 0.0;
         bool HasStats=false;
+        string BitRate_FromTags;
         size_t Track_StreamCount=1; //Several streams in the track, e.g. programs
         const bool IsOneFieldPerBlock=Temp->second.Field_Count_InThisBlock_1 && !Temp->second.Field_Count_InThisBlock_Other; //What Matroska calls a frame (DefaultDuration, statistics tags) is then a field
 
@@ -1177,6 +1178,12 @@ void File_Mk::Streams_Finish()
                         }
                         else
                             TempTag+=*Back;
+                    }
+                    if (Tags_Verified)
+                    {
+                        Item2=Item->second.find("BitRate");
+                        if (Item2!=Item->second.end())
+                            BitRate_FromTags=Item2->second;
                     }
                     if (Statistics_Duration && Statistics_FrameCount)
                     {
@@ -1637,6 +1644,20 @@ void File_Mk::Streams_Finish()
             {
                 Clear(Stream_Audio, StreamPos_Last, Audio_Channel_s__Original);
                 Fill(Stream_Audio, StreamPos_Last, Audio_Channel_s_, 6, 10, true); //Some muxers do not count LFE in the channel count, let's say it is normal
+            }
+
+            //Special case: AC-3 and E-AC-3, the bit rate from the stream is the one of the first frames, the statistics are about the whole track (e.g. concatenated streams with different bit rates)
+            if (StreamKind_Last==Stream_Audio && Track_StreamCount==1 && !Temp->second.Parser_IsHiddenInPcm
+             && (Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="AC-3"
+              || Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_Format)=="E-AC-3"))
+            {
+                const auto BitRate_Tags=Variant(BitRate_FromTags).To_float64();
+                const auto BitRate_Stream=Retrieve_Value(Stream_Audio, StreamPos_Last, Audio_BitRate).To_float64();
+                if (BitRate_Tags && BitRate_Stream && std::fabs(BitRate_Tags-BitRate_Stream)>BitRate_Stream*0.01)
+                {
+                    Fill(Stream_Audio, StreamPos_Last, Audio_BitRate_Mode, "VBR", Unlimited, true, true);
+                    Fill(Stream_Audio, StreamPos_Last, Audio_BitRate, BitRate_FromTags, true);
+                }
             }
 
             //VFR
