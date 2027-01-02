@@ -292,7 +292,7 @@ private :
     void AVI__movi_xxxx (int64u End=0); //End: offset in the file of the end of the frame if it is parsed in parts
     bool AVI__movi_xxxx_IsFrame (int32u Name, size_t Level);
     int64u AVI__movi_xxxx_End_Get ();
-    void AVI__movi_xxxx_Parsed (size_t &Pos);
+    bool AVI__movi_xxxx_Parsed (size_t &Pos);
     void AVI__movi_xxxx_End ();
     void AVI__movi_xxxx___dc ();
     void AVI__movi_xxxx___tx ();

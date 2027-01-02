@@ -2902,7 +2902,8 @@ void File_Riff::AVI__movi_xxxx(int64u End)
                 continue;
             }
             Open_Buffer_Continue(StreamItem.Parsers[Pos], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)(Element_Size-Element_Offset));
-            AVI__movi_xxxx_Parsed(Pos);
+            if (!AVI__movi_xxxx_Parsed(Pos))
+                continue; //An event already sent is from the container, the next parsers still need the data
 
             #if MEDIAINFO_DEMUX
                 if (Config->Demux_EventWasSent)
@@ -2923,7 +2924,8 @@ void File_Riff::AVI__movi_xxxx(int64u End)
 }
 
 //---------------------------------------------------------------------------
-void File_Riff::AVI__movi_xxxx_Parsed(size_t &Pos)
+//Return false if the parser is rejected and removed
+bool File_Riff::AVI__movi_xxxx_Parsed(size_t &Pos)
 {
     stream& StreamItem = Stream[Stream_ID];
     Element_Show();
@@ -2937,6 +2939,7 @@ void File_Riff::AVI__movi_xxxx_Parsed(size_t &Pos)
             delete static_cast<MediaInfoLib::File__Analyze*>(*(StreamItem.Parsers.begin()+Pos));
             StreamItem.Parsers.erase(StreamItem.Parsers.begin()+Pos);
             Pos--;
+            return false;
         }
         else if (StreamItem.Parsers.size()>1 && StreamItem.Parsers[Pos]->Status[IsAccepted])
         {
@@ -2951,6 +2954,7 @@ void File_Riff::AVI__movi_xxxx_Parsed(size_t &Pos)
             Pos=0;
         }
     }
+    return true;
 }
 
 //---------------------------------------------------------------------------
