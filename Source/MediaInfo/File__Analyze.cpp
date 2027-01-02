@@ -5789,7 +5789,8 @@ void File__Analyze::Demux_UnpacketizeContainer_Demux (bool random_access)
     if (StreamIDs_Size>=2)
         Element_Code=StreamIDs[StreamIDs_Size-2];
     StreamIDs_Size--;
-    Demux(Buffer+Buffer_Offset, Demux_Offset-Buffer_Offset, ContentType_MainStream);
+    if (Demux_Offset>Buffer_Offset) //Else the same event would be sent at each call in case of packet per packet parsing
+        Demux(Buffer+Buffer_Offset, Demux_Offset-Buffer_Offset, ContentType_MainStream);
     StreamIDs_Size++;
     if (StreamIDs_Size>=2)
         StreamIDs[StreamIDs_Size-2]=Element_Code;
