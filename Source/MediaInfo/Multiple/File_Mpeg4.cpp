@@ -1272,6 +1272,7 @@ void File_Mpeg4::Streams_Finish()
                     string ID;
                     Variant StreamSave;
                     Variant StreamMoreSave;
+                    const int64u StreamSize_Track=Retrieve_Value(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize)).To_int64u();
                     if (New_Count > 1)
                     {
                         if (StreamKind_Last==Stream_Audio)
@@ -1340,7 +1341,9 @@ void File_Mpeg4::Streams_Finish()
                     if (Config->ParseSpeed>=1.0 && New_Count==1 && !Retrieve_IsEmpty(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize))
                      && (!Temp->second.Parsers[0]->Frame_Count || Retrieve_IsEmpty(Stream_General, 0, "IsTruncated"))) //With a truncated file, the sample tables are not the size of the parsed frames
                     {
-                        if (Temp->second.stsz_StreamSize)
+                        if (StreamSize_Track && StreamSize_Track<Temp->second.stsz_StreamSize) //Track shorter than its media
+                            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize), StreamSize_Track, 10, true);
+                        else if (Temp->second.stsz_StreamSize)
                             Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize), Temp->second.stsz_StreamSize, 10, true);
                         else
                             Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize));
