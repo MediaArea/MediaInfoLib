@@ -2401,6 +2401,7 @@ void File_MpegTs::Read_Buffer_AfterParsing()
              && (!Config->File_IgnoreSequenceFileSize_Get() || Config->File_Names_Pos!=Config->File_Names.size()) // TODO: temporary disabling theses options for MPEG-TS (see above), because it does not work as expected
             #endif //MEDIAINFO_ADVANCED
              && MpegTs_ScanUpTo == (int64u)-1
+             && (File_Size!=(int64u)-1 || Config->File_Names.size()>1) //Else no jump, parsing up to the end
              && File_Offset+Buffer_Size<File_Size-MpegTs_JumpTo_End && MpegTs_JumpTo_End)
             {
                 #if !defined(MEDIAINFO_MPEGTS_PCR_YES) && !defined(MEDIAINFO_MPEGTS_PESTIMESTAMP_YES)

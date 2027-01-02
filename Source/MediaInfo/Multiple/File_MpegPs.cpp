@@ -1468,7 +1468,8 @@ void File_MpegPs::Read_Buffer_AfterParsing()
                 Fill(Stream_General, 0, General_Format, "MPEG-PS");
         }
         Fill("MPEG-PS");
-        if (!ShouldContinueParsing && File_Offset+Buffer_Size+SizeToAnalyze<File_Size && Config->ParseSpeed<1.0)
+        if (!ShouldContinueParsing && File_Offset+Buffer_Size+SizeToAnalyze<File_Size && Config->ParseSpeed<1.0
+         && (File_Size!=(int64u)-1 || Config->File_Names.size()>1)) //Else no jump, parsing up to the end
         {
             //Jumping
             GoToFromEnd(SizeToAnalyze, "MPEG-PS");
