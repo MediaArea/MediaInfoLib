@@ -3271,6 +3271,7 @@ void File_Aac::raw_data_block(size_t BitsNotIncluded)
     raw_data_block_Pos=0;
     ChannelPos_Temp=0;
     gain_control_data_present_InPacket=false;
+    Pns_InPacket=false;
     int8u id_syn_ele=0, id_syn_ele_Previous;
     bool HasEnd=false;
     do
@@ -3334,6 +3335,8 @@ void File_Aac::raw_data_block(size_t BitsNotIncluded)
     FILLING_BEGIN()
         if (!gain_control_data_present_AtLeastOnce && gain_control_data_present_InPacket)
             gain_control_data_present_AtLeastOnce=true;
+        if (Pns_InPacket)
+            Pns_AtLeastOnce=true;
     FILLING_END()
 }
 
@@ -3813,6 +3816,8 @@ void File_Aac::section_data()
                 Element_End0();
                 return; //Error
             }
+            if (sect_cb[g][i]==13) //NOISE_HCB
+                Pns_InPacket=true;
             sect_start[g][i]=k;
             sect_end[g][i]=k+sect_len;
             for (int16u sfb=k; sfb<k+sect_len; sfb++)

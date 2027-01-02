@@ -413,6 +413,8 @@ protected :
     bool                            CanFill;
     bool                            gain_control_data_present_InPacket;
     bool                            gain_control_data_present_AtLeastOnce;
+    bool                            Pns_InPacket;
+    bool                            Pns_AtLeastOnce;
 
 private :
     void FillInfosHEAACv2(const string& Format_Settings);
