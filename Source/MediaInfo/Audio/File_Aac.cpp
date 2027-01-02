@@ -124,6 +124,7 @@ File_Aac::File_Aac()
     //Temp
     CanFill=true;
     gain_control_data_present_AtLeastOnce=false;
+    Pns_AtLeastOnce=false;
 }
 
 //---------------------------------------------------------------------------
@@ -249,16 +250,10 @@ void File_Aac::Streams_Update()
 //---------------------------------------------------------------------------
 void File_Aac::Streams_Finish()
 {
-    for (int g = 0; g < num_window_groups; g++)
+    if (Pns_AtLeastOnce)
     {
-        for (int8u i = 0; i < num_sec[g]; i++)
-        {
-            if (sect_cb[g][i] == 13) //NOISE_HCB
-            {
-                Fill(Stream_Audio, 0, Audio_Format_Settings, "PNS");
-                break;
-            }
-        }
+        Fill(Stream_Audio, 0, Audio_Format_Settings, "PNS");
+        Pns_AtLeastOnce=false; //May be called several times
     }
 
     bool AllFramesAreCounted=(Mode==Mode_ADTS || Mode==Mode_LATM) && !IsSub && Frame_Count_NotParsedIncluded && Frame_Count_NotParsedIncluded!=(int64u)-1 && File_Offset+Buffer_Size==File_Size; //All frames up to the end of the file
