@@ -15,7 +15,8 @@ TESTS = \
     filename.sh \
     longpath.sh \
     delay_string4.sh \
-    company.sh
+    company.sh \
+    inform_quotes.sh
 
 check_PROGRAMS = mil_analyze mil_filename mil_longpath mil_company
 mil_analyze_SOURCES = \
