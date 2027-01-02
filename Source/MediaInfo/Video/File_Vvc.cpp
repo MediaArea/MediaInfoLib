@@ -2220,7 +2220,6 @@ void File_Vvc::VPS_SPS_PPS()
     MustParse_VPS_SPS_PPS=false;
     FILLING_BEGIN_PRECISE();
         SizedBlocks_Probe=false; //The framing is the one of the configuration record
-        PacketMustAlwaysBeComplete=false;
         Accept("VVC");
     FILLING_ELSE();
         //The configuration record is not a frame
