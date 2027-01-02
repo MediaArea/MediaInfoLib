@@ -213,6 +213,12 @@ void File_Cdxa::Streams_Finish ()
     {
         MI->Open_Buffer_Select();
         MI->Info->Open_Buffer_Finalize();
+
+        //Details
+        #if MEDIAINFO_TRACE
+        if (Config_Trace_Level && MI->Info->Status[IsAccepted])
+            Element_Show_Add(MI->Info);
+        #endif //MEDIAINFO_TRACE
     }
 
     //If nothing
