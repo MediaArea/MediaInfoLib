@@ -296,7 +296,7 @@ void File_Cdxa::Data_Parse()
 
     //Testing if MediaInfo always need data
     File_GoTo=MI->Open_Buffer_Continue_GoTo_Get();
-    if (File_GoTo==(int64u)-1 && MI->Info->Status[IsFilled] && File_Size!=(int64u)-1 && File_Offset+Buffer_Size<File_Size/2)
+    if (File_GoTo==(int64u)-1 && Config->ParseSpeed<1.0 && MI->Info->Status[IsFilled] && File_Size!=(int64u)-1 && File_Offset+Buffer_Size<File_Size/2)
         GoToFromEnd(File_Offset+Buffer_Size);
     if (File_GoTo!=(int64u)-1)
         Info("CDXA, Jumping to end of file");
