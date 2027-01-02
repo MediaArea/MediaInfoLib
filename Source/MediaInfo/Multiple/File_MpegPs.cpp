@@ -235,6 +235,7 @@ File_MpegPs::File_MpegPs()
     #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
         FromAribStdB24B37=false;
     #endif //defined(MEDIAINFO_ARIBSTDB24B37_YES)
+    PES_IsCut=false;
 
     //Out
     HasTimeStamps=false;
@@ -1361,6 +1362,8 @@ void File_MpegPs::Read_Buffer_Continue()
             Config->State_Set(((float)Buffer_TotalBytes)/(2*SizeToAnalyze));
     }
 
+    if (PES_IsCut)
+        Buffer_DataSizeToParse=0;
     if (Buffer_DataSizeToParse)
     {
         #if MEDIAINFO_EVENTS
@@ -1437,6 +1440,9 @@ void File_MpegPs::Read_Buffer_Continue()
 //---------------------------------------------------------------------------
 void File_MpegPs::Read_Buffer_AfterParsing()
 {
+    if (PES_IsCut)
+        Buffer_Offset=Buffer_Size; //Incomplete header
+
     if (!Status[IsFilled])
     {
         //In case of problem with some streams
@@ -1583,6 +1589,8 @@ bool File_MpegPs::Header_Parse_PES_packet(int8u stream_id)
     //Parsing
     int16u PES_packet_length;
     Get_B2 (PES_packet_length,                                  "PES_packet_length");
+    if (PES_IsCut && PES_packet_length && Buffer_Size-Buffer_Offset>6 && 6+(size_t)PES_packet_length>Buffer_Size-Buffer_Offset)
+        PES_packet_length=(int16u)(Buffer_Size-Buffer_Offset-6);
     #if MEDIAINFO_DEMUX
         if (Demux_UnpacketizeContainer && Buffer_Offset+6+PES_packet_length>Buffer_Size)
             return false;
