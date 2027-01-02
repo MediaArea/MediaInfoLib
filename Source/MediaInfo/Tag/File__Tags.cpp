@@ -357,7 +357,7 @@ bool File__Tags_Helper::Synched_Test()
                 Parser_Buffer_Size=ApeTagItems_Size;
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 #ifdef MEDIAINFO_APETAG_YES
                     Parser=new File_ApeTag;
@@ -403,7 +403,7 @@ bool File__Tags_Helper::Synched_Test()
                 }
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 #ifdef MEDIAINFO_ID3V2_YES
                     Parser=new File_Id3v2;
@@ -463,7 +463,7 @@ bool File__Tags_Helper::Synched_Test()
                 }
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 #ifdef MEDIAINFO_APETAG_YES
                     Parser=new File_ApeTag;
@@ -481,13 +481,13 @@ bool File__Tags_Helper::Synched_Test()
                         break;
                     return false;
                 }
-                //Searching for "LYRICS200", after the bytes already searched when waiting for more data
+                //Searching for the first end marker, "LYRICS200" or "LYRICSEND", after the bytes already searched when waiting for more data
                 size_t Search_Begin=Lyrics_Searched_Offset==Base->File_Offset+Base->Buffer_Offset && Lyrics_Searched_Size>8 && Lyrics_Searched_Size<=Base->Buffer_Size-Base->Buffer_Offset?Lyrics_Searched_Size-8:0;
                 std::string Buf((const char*)(Base->Buffer+Base->Buffer_Offset+Search_Begin), Base->Buffer_Size-Base->Buffer_Offset-Search_Begin);
                 size_t Pos2=Buf.find("LYRICS200");
-                size_t Pos1=std::string::npos;
-                if (Pos2==std::string::npos)
-                    Pos1=Buf.find("LYRICSEND");
+                size_t Pos1=Buf.find("LYRICSEND");
+                if (Pos1<Pos2)
+                    Pos2=std::string::npos; //End marker of another block
                 if (Pos2!=std::string::npos)
                     Parser_Buffer_Size=Search_Begin+Pos2+9;
                 else if (Pos1!=std::string::npos)
@@ -504,7 +504,7 @@ bool File__Tags_Helper::Synched_Test()
                     return false;
                 if (!TagSizeIsFinal)
                     File_BeginTagSize+=Parser_Buffer_Size;
-                if (Base->File_Offset_FirstSynched==(int64u)-1)
+                if (Base->File_Offset_FirstSynched==(int64u)-1 && Base->Buffer_TotalBytes_FirstSynched_Max<(int64u)-1-Parser_Buffer_Size)
                     Base->Buffer_TotalBytes_FirstSynched_Max+=Parser_Buffer_Size;
                 Parser_Format=File__Analyze::Tags_Lyrics3;
                 if (Pos2!=std::string::npos)
